@@ -3,35 +3,40 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-parecer-quem-grava-texto
-commit: add4c2d636a517c1e8e16fb4fec17cdef3683dca
-parecer: reprovado
+commit: e5f4a67868c80ad1fc5ed4c017c374221537c743
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-15
 ---
-# Review: v049 (PR 1539, corte C15, quem grava e envia o parecer, E1.2417)
+# Review: v049 (PR 1539, revalidação da volta E1.2420, E1.2424)
 
-Instância diferente da autora (E1.2405). Base `8027294d5ac2`, diff de 2 commits (6426b3fc, a linha nova e o texto encurtado; add4c2d6, a volta dos trechos protegidos por invariante).
+Instância nova do `tech-lead`, diferente da autora (E1.2405 e E1.2420); substitui a da E1.2417, que não pôde ser retomada. Revalidação por delta (H3, `R-REVIEW`).
 
-## O que foi lido
-- A linha nova, igual nos dois agentes, logo abaixo de "Commite o parecer na branch revisada" (`agents/qa-engineer.md:20`, `agents/security-engineer.md:17`): bate com o texto da E1.2405 (linha `Parecer:` do brief; sem o campo, o envio escrito no brief; conflito numa linha do relatório). O `agents/tech-lead.md` fica fora, como o pedido manda.
-- O texto encurtado em volta, frase a frase contra a base, para conferir que não mudou o que os agentes dizem (o foco desta etapa). No `security-engineer` nada mudou de sentido: o "revisa o pipeline e a infra pelo lado da segurança" que saiu do item 4 já está no item 2 ("review de segurança de código, configuração, pipeline e infra"); "pela skill `qa-testing`" que saiu do `qa-engineer` segue carregada pelo frontmatter (`skills: qa-testing`). No `qa-engineer`, três trechos mudaram de sentido (A1 a A3).
-- `tests/test_parecer_quem_grava_texto.py`: confere a linha uma vez por arquivo e a posição dela; texto de agente não tem comportamento a executar, e ler o texto é a prova possível aqui.
-- `tests/mutantes/v049-parecer-quem-grava-texto.json`: um mutante por arquivo, `de` único em cada um.
-- Orçamento (`docs/regras/orcamento.json`): `qa-engineer` com 3959 de 3962 caracteres, `security-engineer` com 6644 de 6645; o teto não mudou.
+## Delta lido
+`forge-check parecer delta docs/reviews/v049-parecer-quem-grava-texto.md`: intervalo `add4c2d636a5..e5f4a67868c8`, no domínio `agents/qa-engineer.md`, `agents/security-engineer.md`, `tests/mutantes/v049-parecer-quem-grava-texto.json` e `tests/test_parecer_quem_grava_texto.py`. Nada fora dele foi relido.
 
-## Tamanho (H1)
-Só texto de agente, teste, spec e fragmento; sem código de controle; um comportamento.
+Palavra a palavra, contra a base `8027294d5ac2` e contra o head aprovado antes:
+- `agents/qa-engineer.md:14` · "contrato da API não coberto" voltou, igual à base: o QA automatiza só a lacuna. A1 resolvido.
+- `agents/qa-engineer.md:26` · "reporta, indica o dono" (base: "reporta e indica quem corrige"). O QA segue reportando e apontando no relatório quem corrige; "dono" é o termo do time para quem corrige o artefato (`security-engineer`: "o dono do artefato implementa"). Sem mudança de sentido. A2 resolvido.
+- `agents/qa-engineer.md:20` e `agents/security-engineer.md:17` · o corte "com a delegação" em "e o conflito vai numa linha do relatório": "o conflito" retoma o rótulo da mesma linha, "Brief e delegação divergem", e não há outro conflito no parágrafo a que se referir. O que o agente faz (linha `Parecer:` manda; sem ela, o envio do brief; o conflito numa linha do relatório, sem adivinhar) é o mesmo. Sem mudança de sentido.
+- `agents/security-engineer.md:18` · "(o diff do seu domínio desde o parecer)" voltou, igual à base (corrige o A2 do QA). O resto da linha não muda contra a base.
+- Nenhuma outra palavra dos dois agentes mudou no intervalo.
+- `tests/test_parecer_quem_grava_texto.py` · `REGRA` acompanha o texto novo; a classe nova prende cada trecho devolvido à linha da instrução que ele limita (exige uma só linha com a marca), não a qualquer lugar do arquivo. Texto de agente não tem ramo a executar; ler o texto é a prova possível.
+- `tests/mutantes/v049-parecer-quem-grava-texto.json` · três mutantes novos, um por trecho devolvido, cada `de` único no arquivo (`grep -c -F` = 1 nos três); cada `para` é exatamente o texto cortado que o review e o QA reprovaram.
+
+## Achados anteriores
+- A1 (bloqueante): resolvido em e5f4a678.
+- A2 (recomendado): resolvido em e5f4a678.
+- A3 (recomendado): não tocado na volta; segue aberto e vira cartão nas ideias depois do merge (abaixo).
 
 ## Checagens por ferramenta (citadas, sem refazer)
-- CI do head (run 49651889121, headSha add4c2d6): todos os checks concluídos e verdes fora `bateria (espera parecer)`, que espera os pareceres; `mutação (specs do diff)` da spec do PR passou.
-- Rodado aqui: `python3 -E -s -m unittest tests.test_parecer_quem_grava_texto tests.test_orcamento_instrucao`, 13 testes, OK.
+- CI do head (run 49657713415, headSha e5f4a678, completed success): todos os checks concluídos e verdes fora `bateria (espera parecer)`; `mutação (specs do diff)` da spec do PR passou.
+- Rodado aqui: `python3 -E -s -m unittest tests.test_parecer_quem_grava_texto tests.test_orcamento_instrucao`, 14 testes, OK. O `bin/forge-mutante` local não rodou (máquina acima do teto de carga, nada executado); vale o job de mutação do CI no mesmo sha.
 
 ## Achados
-- A1 (bloqueante) agents/qa-engineer.md:14 · "contrato da API não coberto" virou "contrato da API": o QA passa a automatizar todo o contrato, não só a lacuna. Muda o que o agente faz, contra o "sem mudar o que diz" do PR. Volte "não coberto" e corte os 9 caracteres que faltam em outra frase.
-- A2 (recomendado) agents/qa-engineer.md:26 · "reporta e indica quem corrige" virou "reporta ao dono": antes o QA apontava quem corrige no relatório; agora parece mandar o defeito direto ao dono. Sugestão: "reporta e indica o dono".
-- A3 (recomendado) agents/qa-engineer.md:3 · a descrição perdeu "a partir da especificação" e "planejar e escrever": é o texto que o Jarvis lê para delegar, e o "parte da especificação, sem o código" só ficou no corpo.
+- A3 (recomendado) agents/qa-engineer.md:3 · a descrição segue sem "a partir da especificação" e "planejar e escrever": é o texto que o Jarvis lê para delegar. Não tocado nesta volta; vira cartão depois do merge.
 
 ## Parecer
-Reprovado por A1: a linha nova está certa e no lugar, e o CI do head está verde, mas o encurtamento mudou uma instrução do `qa-engineer` (o alcance da automação do contrato da API), e o PR declara que o texto ficou mais curto sem mudar o que diz. A correção é de uma frase; a margem do orçamento do `qa-engineer` é de 3 caracteres, então o autor precisa cortar em outro lugar sem mudar sentido. A2 e A3 não bloqueiam; vale corrigi-los na mesma volta, já que os arquivos são os mesmos. O `security-engineer` está sem mudança de sentido.
+Aprovado: a volta devolve os dois trechos que mudavam o que o `qa-engineer` faz e o "desde o parecer" do `security-engineer`, presos por teste e mutante, e o corte "com a delegação" na linha nova não muda o sentido. CI do head verde.
 
-- ci: add4c2d636a517c1e8e16fb4fec17cdef3683dca verde
+- ci: e5f4a67868c80ad1fc5ed4c017c374221537c743 verde
