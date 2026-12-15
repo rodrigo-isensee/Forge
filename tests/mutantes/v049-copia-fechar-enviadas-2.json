@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-copia-fechar-enviadas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "jarvis: o varrer --apagar cortado pelo teto encerra a limpeza",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ \"$rc\" != 124 ] || return 124\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_apagar_cortado_pelo_teto_nao_roda_o_enviadas"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "jarvis: sem sobra do teto, o --enviadas não roda (o timeout 0 não corta)",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ \"$resto\" -gt 0 ] || return 124  # o `timeout 0` não corta nada\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_sem_sobra_do_teto_o_enviadas_nao_roda"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "jarvis: o --enviadas recebe só o que sobrou do teto",
+      "arquivo": "scripts/jarvis",
+      "de": "timeout \"$resto\" python3 -I \"$1\" varrer --apagar --enviadas",
+      "para": "timeout \"$teto_limpeza\" python3 -I \"$1\" varrer --apagar --enviadas",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_o_enviadas_recebe_o_que_sobrou_do_teto"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "jarvis: o rc do varrer --apagar falho chega ao aviso",
+      "arquivo": "scripts/jarvis",
+      "de": "python3 -I \"$1\" varrer --apagar || rc=$?",
+      "para": "python3 -I \"$1\" varrer --apagar || true",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_apagar_que_falha_ainda_roda_o_enviadas_e_avisa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "jarvis: o rc do --enviadas falho (sem rede ou credencial) chega ao aviso",
+      "arquivo": "scripts/jarvis",
+      "de": "python3 -I \"$1\" varrer --apagar --enviadas || rc=$?",
+      "para": "python3 -I \"$1\" varrer --apagar --enviadas || true",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_enviadas_que_falha_avisa_e_nao_vira_o_rc_da_sessao"
+      ]
+    }
+  ]
+}

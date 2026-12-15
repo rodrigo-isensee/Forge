@@ -7,7 +7,7 @@
 # `forge-check fontes`, a fonte de harness e mostra uma linha se houver versão nova. Retoma a última conversa, com
 # chat remoto e, se instalado, o canal do Telegram. Carrega também o plugin de desenvolvimento `forge-dev` (a pasta
 # `dev/` da mesma cópia, com o agente AQ), só nesta sessão. Dentro do tmux (criado/anexado automaticamente) a sessão sobrevive ao fechamento do terminal. Recusa abrir (sai 1) com commit fora do remoto ou cópia suja no ~/Forge ou nas cópias das branches do agentes.json das últimas 24 h.
-# Ao fechar a sessão, limpa as cópias sem uso uma vez (forge-copia varrer --apagar da vigente, teto FORGE_LIMPEZA_TETO, 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude.
+# Ao fechar a sessão, limpa as cópias sem uso uma vez (forge-copia varrer --apagar da vigente e, se ela tem o modo, o --apagar --enviadas, que solta também a cópia limpa com tudo num ramo vivo do origin; teto FORGE_LIMPEZA_TETO para os dois, 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude.
 # Uso: jarvis-forge [--sem-tmux] [--dev] | jarvis-forge --atualizar-vigente | jarvis-forge --limpar
 #   --sem-tmux           abre direto no terminal, sem criar ou anexar a sessão do tmux
 #   --atualizar-vigente  atualiza a cópia vigente para a origin/develop (recusa se tiver mudanças ou commits locais) e sai
@@ -117,24 +117,36 @@ print(len(agentes.vigentes(estado["agentes"], time.time(), hook.expira_s())))' "
 }
 # A ferramenta é sempre a da vigente (a sessão não a edita), nunca a do ~/Forge; o script não apaga nada por conta própria:
 # a forge-copia já recusa cópia suja, com commit fora do remoto ou com agente vigente. Roda num python3 -I (fora do sandbox,
-# sem PYTHONPATH nem o site do usuário; desenho, linha 26).
+# sem PYTHONPATH nem o site do usuário; desenho, linha 26). Com `--enviadas` (o fechar; C10b, D3 = 4b), depois do varrer
+# --apagar (o fim do item) roda o varrer --apagar --enviadas no que sobrou do teto: os critérios somam, e sem rede ou sem
+# credencial o fim do item já rodou. O --limpar segue só com o varrer --apagar.
 limpar_copias() {
-  local ferramenta="$vigente/bin/forge-copia"
+  local ferramenta="$vigente/bin/forge-copia" inicio=$SECONDS rc=0 resto
   if [ ! -x "$ferramenta" ] || ! grep -qF '"varrer"' "$ferramenta"; then
     echo "jarvis-forge: a cópia vigente não tem 'forge-copia varrer'; não limpei as cópias: atualize a vigente com 'jarvis-forge --atualizar-vigente'." >&2
     return 1
   fi
-  (cd "$HOME/Forge" && timeout "$teto_limpeza" python3 -I "$ferramenta" varrer --apagar)
+  (cd "$HOME/Forge" && timeout "$teto_limpeza" python3 -I "$ferramenta" varrer --apagar) || rc=$?
+  [ "${1:-}" = --enviadas ] || return "$rc"
+  [ "$rc" != 124 ] || return 124
+  resto=$((teto_limpeza - (SECONDS - inicio)))
+  [ "$resto" -gt 0 ] || return 124  # o `timeout 0` não corta nada
+  (cd "$HOME/Forge" && timeout "$resto" python3 -I "$ferramenta" varrer --apagar --enviadas) || rc=$?
+  return "$rc"
 }
 # Ao fechar: a saída da ferramenta vai ao registro (arquivo, para o teto não esperar filho que segure a saída) e a tela
 # recebe uma linha, mais uma de aviso se a limpeza falhou; a falha nunca vira o código da sessão.
 limpar_ao_fechar() {
-  local estado registro rc=0
+  local estado registro rc=0 modo=--enviadas
   [ "$limpeza" = 1 ] || return 0
   estado="${XDG_STATE_HOME:-$HOME/.local/state}/forge"
   registro="$estado/limpeza-ao-fechar.log"
-  echo "jarvis-forge: limpando as cópias sem uso (forge-copia varrer --apagar, até $teto_limpeza s; FORGE_LIMPEZA=0 desliga); saída em $registro" >&2
-  { mkdir -p "$estado" && limpar_copias > "$registro" 2>&1; } || rc=$?
+  if ! grep -qF -- '"--enviadas"' "$vigente/bin/forge-copia" 2>/dev/null; then
+    modo=""
+    echo "jarvis-forge: aviso: a cópia vigente não tem 'forge-copia varrer --enviadas'; limpo só pelo fim do item: atualize a vigente com 'jarvis-forge --atualizar-vigente'." >&2
+  fi
+  echo "jarvis-forge: limpando as cópias sem uso (forge-copia varrer --apagar${modo:+ e --apagar $modo}, até $teto_limpeza s; FORGE_LIMPEZA=0 desliga); saída em $registro" >&2
+  { mkdir -p "$estado" && limpar_copias "$modo" > "$registro" 2>&1; } || rc=$?
   if [ "$rc" = 124 ]; then
     echo "jarvis-forge: aviso: a limpeza das cópias passou do teto de $teto_limpeza s e foi cortada; a próxima termina o que ficou." >&2
   elif [ "$rc" != 0 ]; then
