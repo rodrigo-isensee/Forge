@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o --lote recusa --principal",
       "arquivo": "bin/forge-fechar",
-      "de": "$medir$copia_principal\" ]",
-      "para": "$medir\" ]",
+      "de": "$medir$copia_principal$raiz_pedidos\" ]",
+      "para": "$medir$raiz_pedidos\" ]",
       "testes": [
         "tests.test_fechar_busca_pareceres.FecharBuscaPareceres.test_lote_recusa_principal"
       ]
