@@ -11,6 +11,36 @@
       "testes": [
         "tests.test_forge_disco_tamanho.IgualAoDu.test_nomes_estranhos_somam_como_o_du"
       ]
+    },
+    {
+      "id": "M10",
+      "guarda": "desvio: folga maior que os 10 MB da D0 (E1.2274)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "FOLGA_COPIA_MB = 10  #",
+      "para": "FOLGA_COPIA_MB = 11  #",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Meta.test_cabe_ate_a_arvore_mais_a_folga_e_nem_um_byte_a_mais"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "guarda: a cópia de árvore mais 10 MB exatos ainda cabe (E1.2274)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "    return ocupado <= arvore + FOLGA_COPIA_MB",
+      "para": "    return ocupado < arvore + FOLGA_COPIA_MB",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Meta.test_cabe_ate_a_arvore_mais_a_folga_e_nem_um_byte_a_mais"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "desvio: a meta ignora a árvore e volta ao teto fixo (E1.2274)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "    return ocupado <= arvore + FOLGA_COPIA_MB",
+      "para": "    return ocupado <= 50 * 1024 * 1024 + 0 * FOLGA_COPIA_MB",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Meta.test_arvore_acima_de_50_mb_ainda_cabe"
+      ]
     }
   ]
 }

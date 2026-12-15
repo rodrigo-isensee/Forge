@@ -1,6 +1,7 @@
 """bin/forge_disco.py (COPIA-LEVE-DISCO, v049 E1.2266): `tamanho_da_copia(caminho)` devolve os bytes que a cópia ocupa de
 fato (blocos alocados, como o `du`): não segue atalho, conta cada inode uma vez, deixa fora os objetos emprestados por
-alternates e dá erro com o caminho, nunca 0 em silêncio. `LIMITE_COPIA_MB` mora só ali.
+alternates e dá erro com o caminho, nunca 0 em silêncio. A meta (D0 de 14/12, E1.2274) compara isso com a árvore de
+trabalho: `cabe_na_meta` aceita até a árvore mais `FOLGA_COPIA_MB`, que mora só ali.
 
 Os 6 ataques do rascunho (staging/coach-2261/1-copia-medida-tamanho-tech-lead.md), um por classe. O `git` e o `du` rodam
 com ambiente limpo (AR-4), sem shell; o `git` pelo ponto único `sem_manutencao`."""
@@ -42,9 +43,19 @@ class Base(unittest.TestCase):
         return forge_disco.tamanho_da_copia(self.copia)
 
 
-class Limite(unittest.TestCase):
-    def test_limite_da_copia_e_50_mb(self):
-        self.assertEqual(forge_disco.LIMITE_COPIA_MB, 50)
+class Meta(unittest.TestCase):
+    """D0 de 14/12: a cópia nova cabe na árvore de trabalho mais até 10 MB; a meta é relativa, sem teto fixo."""
+    def test_folga_e_10_mb_acima_da_arvore_e_o_teto_fixo_saiu(self):
+        self.assertEqual(forge_disco.FOLGA_COPIA_MB, 10)
+        self.assertFalse(hasattr(forge_disco, "LIMITE_COPIA_MB"))
+
+    def test_cabe_ate_a_arvore_mais_a_folga_e_nem_um_byte_a_mais(self):
+        arvore = 91 * MIB
+        self.assertTrue(forge_disco.cabe_na_meta(arvore + 10 * MIB, arvore))
+        self.assertFalse(forge_disco.cabe_na_meta(arvore + 10 * MIB + 1, arvore))
+
+    def test_arvore_acima_de_50_mb_ainda_cabe(self):
+        self.assertTrue(forge_disco.cabe_na_meta(79 * MIB + 5 * MIB, 79 * MIB))
 
 
 class Atalhos(Base):

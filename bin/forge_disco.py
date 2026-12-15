@@ -1,7 +1,8 @@
 """Forge: o uso do disco e o limiar único da cópia de trabalho (MP6, v0474 E3.251).
 
 Acima de LIMIAR_DISCO por cento de uso, o `forge-copia` recusa cópia nova e manda limpar; o `forge-placar` mostra a medida.
-`tamanho_da_copia` mede uma cópia contra LIMITE_COPIA_MB (COPIA-LEVE-DISCO, v049 E1.2266); ainda sem chamador.
+`tamanho_da_copia` mede o que uma cópia ocupa (COPIA-LEVE-DISCO, v049 E1.2266); a meta (DECISÃO DO DONO D0 de 14/12,
+E1.2274) compara isso com a árvore de trabalho: `cabe_na_meta` aceita até a árvore mais FOLGA_COPIA_MB. Ainda sem chamador.
 Os números moram só aqui. Só biblioteca padrão.
 """
 import os
@@ -9,7 +10,7 @@ import shutil
 import stat
 
 LIMIAR_DISCO = 90  # por cento de uso; acima dele, cópia nova é recusada
-LIMITE_COPIA_MB = 50  # meta do cartão COPIA-LEVE-DISCO para o que uma cópia de trabalho ocupa
+FOLGA_COPIA_MB = 10  # D0 de 14/12: a cópia nova custa a árvore de trabalho mais até 10 MB (MiB)
 
 
 def pasta_existente(caminho):
@@ -31,7 +32,8 @@ def tamanho_da_copia(caminho):
     """Bytes que a cópia ocupa de fato: blocos alocados, como o `du`. Atalho conta só o próprio inode (não é seguido),
     cada inode conta uma vez (hardlink, laço de montagem) e a varredura não sai da pasta, então os objetos emprestados
     por `objects/info/alternates` ficam fora. Entrada apagada durante a varredura fica fora; qualquer outro erro
-    (caminho ausente, arquivo no lugar da pasta, permissão negada) sobe como OSError com o caminho, nunca vira 0."""
+    (caminho ausente, arquivo no lugar da pasta, permissão negada) sobe como OSError com o caminho, nunca vira 0.
+    Mede o que a cópia ocupa; a meta compara isso com a árvore de trabalho (`cabe_na_meta`), sem teto fixo."""
     raiz = os.fspath(caminho)
     topo = os.stat(raiz)
     vistos, total, pendentes = {(topo.st_dev, topo.st_ino)}, topo.st_blocks * 512, [raiz]
@@ -56,3 +58,9 @@ def tamanho_da_copia(caminho):
             if stat.S_ISDIR(st.st_mode):
                 pendentes.append(entrada.path)
     return total
+
+
+def cabe_na_meta(ocupado, arvore):
+    """Meta da D0 de 14/12: a cópia (bytes que ela ocupa) cabe na árvore de trabalho (bytes) mais FOLGA_COPIA_MB.
+    A D0 mede `ocupado` pelo delta do `df`; `tamanho_da_copia` conta o clone de blocos pelo tamanho cheio, como o `du`."""
+    return ocupado <= arvore + FOLGA_COPIA_MB * 1024 * 1024
