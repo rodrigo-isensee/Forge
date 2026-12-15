@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-h10-ligacao-voltas-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "H10 a ligação (v049 E1.2242 b): nao-medido sai como veio, nunca 0 nem número",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "medida[f] if isinstance(medida[f], str) else",
+      "para": "medida[f] if isinstance(medida[f], float) else",
+      "testes": [
+        "tests.test_voltas_entrega_ligacao.LigacaoDaEntrega.test_5_duas_maes_uma_linha_cada_em_ordem_e_a_aberta_nao_vira_zero"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "H10 a ligação (v049 E1.2242 b): sem --tempo, nada novo",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if tempo and (entrega := linha_da_entrega(",
+      "para": "if (entrega := linha_da_entrega(",
+      "testes": [
+        "tests.test_voltas_entrega_ligacao.LigacaoDaEntrega.test_1_sem_tempo_nada_novo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "H10 a ligação (v049 E1.2242 b): sem parte, nenhuma linha (nem vazia) com --tempo",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if tempo and (entrega := linha_da_entrega(nome, por_cartao, ctx)):",
+      "para": "if tempo:",
+      "testes": [
+        "tests.test_voltas_entrega_ligacao.LigacaoDaEntrega.test_4_pedido_sem_parte_nao_ganha_linha"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "H10 a ligação (v049 E1.2242 c): NFKC na forma normalizada (dígito e letra de largura total)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "unicodedata.normalize(\"NFKC\", chave).casefold()",
+      "para": "chave.casefold()",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "H10 a ligação (v049 E1.2242 a): o ctx real leva COLUNAS_NA_DEVELOP",
+      "arquivo": "bin/forge-check",
+      "de": "\"sem_controle\": sem_controle, \"COLUNAS_NA_DEVELOP\": COLUNAS_NA_DEVELOP,",
+      "para": "\"sem_controle\": sem_controle,",
+      "testes": [
+        "tests.test_voltas_entrega_ligacao.LigacaoDaEntrega.test_1_tempo_liga_a_linha_da_entrega_com_o_ctx_real"
+      ]
+    }
+  ]
+}
