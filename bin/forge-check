@@ -10359,6 +10359,17 @@ def linhas_citadas(etapas):
     return {LINHA_DO_GITHOOKS} | {f'- "{sem_controle(texto)}" ({id_})' for id_, (_, texto) in etapas.items()}
 
 
+def citacoes_do_brief_de_volta(texto, secoes, ref):
+    """E1.2383 (decisão do dono 15/12 16:32, opção A: não barrar o que está só citado): no brief com `Volta-de:` e `--ref`, a
+    (tipo, id, entrada) de cada linha de sonda do Entregar, pelo formato que o `brief gerar --volta` copia do parecer: na escrita,
+    sai como as conferidas (`caminhos_do_entregar`), e a `conferir_volta` recusa a sonda sem par no parecer lido da ref.
+    E1.2413 (revisao-seguranca A1 e A2, correção 2): sem `--ref`, nenhuma (a linha citada segue conferida como escrita); o achado
+    nunca sai pelo formato, só pareado com o parecer lido da ref (`achados_do_pedido`)."""
+    if not ref or not VOLTA_DE.search(texto):
+        return set()
+    return {(m.group(1), m.group(3), m.group(4)) for m in map(SONDA_NO_ENTREGAR.match, secoes.get("Entregar", [])) if m}
+
+
 def caminhos_do_entregar(secoes, sondas=frozenset()):
     """VV-3: cada palavra com `/` dentro de crases no `## Entregar` e cada item da linha `- arquivos:` (0.43.1), na ordem e sem
     repetir. Fora o texto citado conferido em `sondas`: a linha inteira igual a uma de `linhas_citadas`, a entrada das linhas de
@@ -10891,8 +10902,9 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     pedido_id = m.group(1) if m else caminho_pedido.stem
     cobradas = decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief, pedido_id)
     sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set()
+    citadas = citacoes_do_brief_de_volta(texto, secoes_por(texto, CABECALHO_BRIEF), ref)  # E1.2383: só na escrita, a sonda que a volta pareia
     linhas = conferir_brief(texto, pedido_txt, destino, brief.name, pedido_id, conteudo, caminho if destino else None, bytes_anterior, cobradas,
-                            raiz=raiz, sondas=sondas)
+                            raiz=raiz, sondas=sondas | citadas)
     linhas += [(o, False) for o in (linha_de_origem(caminho_pedido), linha_de_origem(brief)) if o]
     linhas += aviso_de_base_sha(raiz, texto)
     linhas += reprova_do_sobre(raiz, texto)
