@@ -281,7 +281,8 @@ class NegocioComoRecomendadoNoReview(NegocioNoParecer):
 
     def test_tech_lead_pergunta_negocio_em_vez_de_abrir_cartao(self):
         self.assertAgenteLevaNegocioAoDono()
-        self.assertIn("`(negocio)`", self.texto("docs/regras/R-REVIEW.md"))
+        # review A1: na mesma linha do `(negocio)` (o `.` não passa da quebra), o negócio decidido pelo dono não reprova
+        self.assertRegex(self.texto("docs/regras/R-REVIEW.md"), r"`\(negocio\)`.*já no diff sem decisão do dono, `bloqueante`")
 
     def test_bloco_negocio_nao_quebra_o_parecer_aprovado(self):
         self.assertEqual(self.problemas("aprovado", "recomendado"), [])
@@ -315,7 +316,7 @@ class PrivacidadeSemAtaqueNaSeguranca(NegocioNoParecer):
     def test_seguranca_pergunta_privacidade_sem_ataque(self):
         self.assertAgenteLevaNegocioAoDono()
         regra = self.texto("docs/regras/R-SEGURANCA.md")
-        self.assertIn("Privacidade sem ataque: `(negocio)`.", regra)
+        self.assertIn("Sugestão de privacidade sem ataque: `(negocio)` (`R-REVIEW`).", regra)  # segurança A1: só a sugestão
 
     def test_lista_fechada_de_negocio_tem_os_quatro_itens(self):
         regra = self.texto("docs/regras/R-DECISAO.md")

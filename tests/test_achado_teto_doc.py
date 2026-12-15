@@ -47,7 +47,7 @@ CARTAO = {
     "agents/qa-engineer.md": "o `recomendado` segue a regra e promovê-lo",
     "agents/security-engineer.md": "o seu `recomendado` volta e é corrigido antes do merge",
     "skills/briefs-e-conferencia/SKILL.md": "o recomendado da segurança e o CI vermelho viram **um** brief de volta",
-    "skills/briefs-e-conferencia/autor-ate-o-merge.md": "a de review e a de QA viram cartão depois do merge",
+    "skills/briefs-e-conferencia/autor-ate-o-merge.md": "a de review e a de QA seguem `R-REVIEW` (META85)",
     "skills/trabalho-em-paralelo/SKILL.md": "o `recomendado` segue `R-REVIEW`)",
     "templates/projeto/docs/reviews/_modelo.md": "não devolve e vira cartão depois do merge",
     "templates/projeto/docs/qa/_modelo.md": "não devolve e vira cartão depois do merge",
@@ -78,6 +78,7 @@ class RecomendadoViraCartao(unittest.TestCase):
     def test_o_brief_de_volta_inclui_so_o_recomendado_da_seguranca(self):
         volta = ler("skills/briefs-e-conferencia/autor-ate-o-merge.md")
         self.assertIn("Recomendação não entra, salvo a de segurança, que entra por `--incluir <parecer>:A<n>`", volta)
+        self.assertNotIn("a de review e a de QA viram cartão", volta)  # DECISÃO DO DONO 2026-12-14 23:38: a regra fica só em R-REVIEW
 
     def test_nenhum_texto_manda_corrigir_antes_o_recomendado_de_review_ou_qa(self):
         """A regra antiga ('achado `recomendado` incluso' na correção antes dos portões) gerava a volta que a META85 corta."""
