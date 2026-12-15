@@ -17,7 +17,7 @@
       "guarda": "Revisar-sha não resolvido no código sai como None (e a branch do parecer quebra) no lugar de PREENCHER",
       "arquivo": "bin/forge-check",
       "de": "revisar = sha_a_revisar(codigo_em, f\"refs/heads/{branch}\") or PREENCHER",
-      "para": "revisar = sha_a_revisar(codigo_em, f\"refs/heads/{branch}\")",
+      "para": "revisar = sha_a_revisar(codigo_em, f\"refs/heads/{branch}\") or None",
       "testes": [
         "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
       ]
@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo",
         "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_tag_homonima_nao_sombreia_a_branch"
+      ]
+    },
+    {
+      "id": "RF22",
+      "guarda": "o Revisar-sha do código não é lido (sai PREENCHER mesmo com a branch no código)",
+      "arquivo": "bin/forge-check",
+      "de": "revisar = sha_a_revisar(codigo_em, f\"refs/heads/{branch}\") or PREENCHER",
+      "para": "revisar = None or PREENCHER",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo"
       ]
     }
   ]
