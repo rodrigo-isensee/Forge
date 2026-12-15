@@ -21,6 +21,36 @@
       "testes": [
         "tests.test_forge.ForgeInit.test_modelos_de_dependencias_e_copias_ficam_fora_do_git"
       ]
+    },
+    {
+      "id": "M46",
+      "guarda": "so a chave de topo abre ou fecha o bloco dos importadores",
+      "arquivo": "bin/forge-copia",
+      "de": "        if linha[:1] not in (\"\", \" \"):  # chave de topo",
+      "para": "        if False:  # chave de topo",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_link_do_importador_do_pnpm_e_relativo_a_pasta_dele"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "so a linha de importador troca a pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "elif imp is not None and importador:",
+      "para": "elif imp is not None:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_link_do_importador_do_pnpm_e_relativo_a_pasta_dele"
+      ]
+    },
+    {
+      "id": "M48",
+      "guarda": "fora do bloco dos importadores o link e relativo ao lockfile",
+      "arquivo": "bin/forge-copia",
+      "de": "imp if t == \"link\" and imp else \".\"",
+      "para": "imp if t == \"link\" else \".\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_link_do_importador_do_pnpm_e_relativo_a_pasta_dele"
+      ]
     }
   ]
 }

@@ -345,10 +345,11 @@ def locais(copia, pasta, texto):
     real; None se alguma leva para fora dela. No bloco `importers:` do pnpm-lock, o `link:` é relativo à pasta do importador."""
     achados, imp = set(), None
     for linha in texto.splitlines():
+        importador = re.fullmatch(r"  ['\"]?([^\s'\"]+?)['\"]?:\s*", linha)  # a pasta de um importador
         if linha[:1] not in ("", " "):  # chave de topo: só a `importers:` abre o bloco dos importadores
             imp = "." if linha.rstrip() == "importers:" else None
-        elif imp is not None and (m := re.fullmatch(r"  ['\"]?([^\s'\"]+?)['\"]?:\s*", linha)):
-            imp = m.group(1)
+        elif imp is not None and importador:
+            imp = importador.group(1)
         achados |= {os.path.join(imp if t == "link" and imp else ".", c) for t, c in re.findall(r"(link|file):([^\s'\",}]+)", linha)}
     with contextlib.suppress(ValueError, AttributeError, TypeError):
         achados |= {str(v.get("resolved")) for v in json.loads(texto).get("packages", {}).values() if isinstance(v, dict) and v.get("link") is True}
@@ -435,7 +436,7 @@ def pelo_novo(topo, pasta, nome, origem, ancora):
 def sem_sobra(topo, novo):
     """C6a: True se não há o <pasta>.novo, depois de apagar o que um forge-copia morto no meio do clone deixou: o que não está no
     git da cópia. O rmtree não segue link (o .novo que é link sobe OSError e fica); o versionado fica, e a cópia instala a própria."""
-    if os.path.lexists(novo) and ler(["git", "-C", topo, "ls-files", "--", novo]) == (0, ""):
+    if ler(["git", "-C", topo, "ls-files", "--", novo]) == (0, ""):  # sem o .novo, o rmtree sobe OSError
         with contextlib.suppress(OSError):
             shutil.rmtree(novo)
     return not os.path.lexists(novo)
