@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-diario-mutantes-prazo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M13",
+      "guarda": "sem o timeout no runner o passo falha fechado antes de rodar spec",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "nenhuma spec roda sem prazo\"; exit 1; }",
+      "para": "nenhuma spec roda sem prazo\"; }",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_sem_timeout_no_runner_falha_fechado"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "cada spec roda sob o timeout",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "            timeout 900 python3 bin/forge-mutante $linha",
+      "para": "            python3 bin/forge-mutante $linha",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_spec_lenta_sai_nomeada_e_o_laco_segue"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o prazo por spec é de 900 s",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "timeout 900 python3",
+      "para": "timeout 9000 python3",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_spec_lenta_sai_nomeada_e_o_laco_segue"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a saída da spec chega ao rc sem abortar o passo",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "--processos 2 || rc=$?",
+      "para": "--processos 2 || rc=0",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_mutante_vivo_continua_vivo_e_nao_vira_prazo"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "o rc 124 do timeout é a spec sem fim",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "[ \"$rc\" -ne 124 ] ||",
+      "para": "[ \"$rc\" -ne 125 ] ||",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_spec_lenta_sai_nomeada_e_o_laco_segue"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "a spec sem fim marca o job como falho",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "em 900 s em: $linha\"; ruim=1; continue; }",
+      "para": "em 900 s em: $linha\"; continue; }",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_spec_lenta_sai_nomeada_e_o_laco_segue"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "rc diferente de 0 continua mutante vivo ou inválido",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "[ \"$rc\" -eq 0 ] ||",
+      "para": "[ \"$rc\" -ge 0 ] ||",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_mutante_vivo_continua_vivo_e_nao_vira_prazo"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "cada spec escreve a sua linha no resumo do passo",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "            echo \"spec ${linha%% *} $((SECONDS - inicio)) s\" >> \"$GITHUB_STEP_SUMMARY\"\n",
+      "para": "",
+      "testes": [
+        "tests.test_diario_mutantes_prazo.DiarioMutantesPrazoPorSpec.test_resumo_tem_uma_linha_por_spec_com_os_segundos"
+      ]
+    }
+  ]
+}

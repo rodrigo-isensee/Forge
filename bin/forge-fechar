@@ -2,7 +2,7 @@
 # Forge: fecha uma entrega na branch de integração com os passos mecânicos do integrador (TA-5, R-FLUXO, R-CONTRIB).
 # Uso: forge-fechar <pedido> --ref <branch> [--base origin/develop] [--titulo T] [--origem T] [--muda T]
 #                  [--medir RUN|ARQUIVO] [--espera SEGUNDOS] [--esperar-rotulo] [--limpar] [--sem-limpar] [--dry-run]
-#                  [--cartao ID ...] [--cartao-para COLUNA] [--quadro PASTA] [--principal PASTA]
+#                  [--cartao ID ...] [--cartao-para COLUNA] [--quadro PASTA] [--principal PASTA] [--raiz-pedidos PASTA]
 # Roda em ordem e para no primeiro erro: (1) forge-check pr; (1c) a árvore do sha conferido (base andou sem conflito: a do merge com ela) é promovível (scripts/promover-homolog.py
 # --conferir-ref, do diretório deste script; rc diferente de 0, prazo de 300 s ou script ausente param); (2) git ls-remote do head; (3) abre o PR (ou reusa o aberto, também o rascunho do autor, um só e com o head conferido);
 # (2b) se a base andou desde o ponto de partida: com conflito real (`git merge-tree --write-tree`) ou falha de leitura, para e devolve ao agente; sem
@@ -76,6 +76,9 @@
 # KANBAN.md só avisam (o PR já foi conferido; o cartão do corpo não para o fechamento).
 # --cartao-para COLUNA (QUADRO-ATUALIZADO-PELO-MERGE): o destino dos cartões (do --cartao e do corpo): `Pronto` (padrão) ou `Aguardando sua
 # validação`; outro valor para antes do passo 1. Cartão já no destino, ou já em Pronto, nada grava (o merge não devolve cartão).
+# --raiz-pedidos PASTA (FECHAR-RAIZ-PEDIDOS, v049 E1.2265): repassada, como 1 argumento, ao forge-check pr do passo 1 (e mostrada no do --dry-run),
+# para o item cujo pedido mora fora do clone; quem confere a pasta é o forge-check. Valor vazio ou que começa com - é recusado; --lote, --laco,
+# --corte e --promover a recusam (não a repassam). Sem ela, o passo 1 é o de sempre.
 # --principal PASTA (FECHAR-BUSCA-PARECERES-CITADOS): antes do passo 1, os commits de `parecer conferido` do pedido que esta cópia não lê
 # vêm da origin pelo sha40 e depois desta cópia git (só leitura, sem ref nova); os que faltam em todas saem num aviso. Valor vazio e
 # --principal com --promover, --lote ou --limpar (que não buscam pareceres) são erro de uso.
@@ -212,6 +215,7 @@ sha_1c="" arvore_1c=""  # FECHAR-1C-ANTES-DO-2B: o sha e o texto do 1c nascem va
 args_originais=("$@")  # H4: o recomeço da cadeia depois do merge da base (passo 2b) roda o mesmo comando com `--trazida`
 cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0 para_cartao=Pronto  # FECHAR-MOVE-CARTAO
 copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
+raiz_pedidos="" raiz_check=()  # FECHAR-RAIZ-PEDIDOS: nascem vazias (nada herdado do ambiente)
 esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
 while [ $# -gt 0 ]; do
@@ -232,6 +236,9 @@ while [ $# -gt 0 ]; do
     --quadro) quadro="${2-}"; shift 2 || die "--quadro pede a pasta do KANBAN.md" ;;
     --principal) copia_principal="${2-}"; shift 2 || die "--principal pede a pasta de uma cópia git"
       [ -n "$copia_principal" ] || die "--principal pede a pasta de uma cópia git (recebi o valor vazio)" ;;
+    --raiz-pedidos) raiz_pedidos="${2-}"; shift 2 || die "--raiz-pedidos pede a pasta dos pedidos"
+      case "$raiz_pedidos" in ''|-*) die "--raiz-pedidos pede a pasta dos pedidos (recebi $(printf '%q' "$raiz_pedidos")): valor vazio ou que começa com - é recusado" ;; esac
+      raiz_check=(--raiz-pedidos "$raiz_pedidos") ;;
     --limpar) limpar=1; shift ;;
     --sem-limpar) sem_limpar=1; shift ;;
     --dry-run) seco=1; shift ;;
@@ -249,7 +256,7 @@ done
 
 if [ "$lote" = 1 ]; then
   # Só os itens, --base, --espera, --espera-ci e --dry-run: o resto é de cada item, que o lote não repassa.
-  if [ -n "$ref$promover_sha$titulo$origem$muda$medir$copia_principal" ] || [ "$limpar$sem_limpar$esperar$item_de_lote" != 0000 ] || [ "${#cartoes[@]}" != 0 ]; then
+  if [ -n "$ref$promover_sha$titulo$origem$muda$medir$copia_principal$raiz_pedidos" ] || [ "$limpar$sem_limpar$esperar$item_de_lote" != 0000 ] || [ "${#cartoes[@]}" != 0 ]; then
     die "--lote recebe só os itens <pedido>:<branch> e --base, --espera, --espera-ci ou --dry-run"
   fi
   { [ "${#posicionais[@]}" -ge 2 ] && [ "${#posicionais[@]}" -le 3 ]; } || die "--lote pede 2 ou 3 itens <pedido>:<branch> (diretriz 26); um item só vai sem --lote"
@@ -269,13 +276,13 @@ else
 fi
 if [ "$laco" = 1 ]; then
   # Os itens e o resto vêm da lista de PRs; o laço só repassa --base, --espera e --espera-ci a cada grupo.
-  if [ "${#posicionais[@]}" != 0 ] || [ -n "$ref$promover_sha$titulo$origem$muda$copia_principal$medir" ] || [ "$lote$limpar$sem_limpar$esperar$item_de_lote" != 00000 ] || [ "${#cartoes[@]}" != 0 ]; then
+  if [ "${#posicionais[@]}" != 0 ] || [ -n "$ref$promover_sha$titulo$origem$muda$copia_principal$medir$raiz_pedidos" ] || [ "$lote$limpar$sem_limpar$esperar$item_de_lote" != 00000 ] || [ "${#cartoes[@]}" != 0 ]; then
     die "--laco recebe só --base, --espera, --espera-ci ou --dry-run (os itens vêm dos PRs abertos)"
   fi
   pedido=laco ref=laco  # só para as checagens de nome abaixo
 fi
 if [ "$corte" = 1 ]; then
-  if [ "${#posicionais[@]}" != 0 ] || [ -n "$ref$promover_sha$titulo$origem$muda$copia_principal$medir" ] || [ "$lote$limpar$sem_limpar$esperar$item_de_lote" != 00000 ] || [ "${#cartoes[@]}" != 0 ]; then
+  if [ "${#posicionais[@]}" != 0 ] || [ -n "$ref$promover_sha$titulo$origem$muda$copia_principal$medir$raiz_pedidos" ] || [ "$lote$limpar$sem_limpar$esperar$item_de_lote" != 00000 ] || [ "${#cartoes[@]}" != 0 ]; then
     die "--corte recebe só --base, --espera, --espera-ci ou --dry-run (a versão vem do contador)"
   fi
   pedido=corte ref=corte  # só para as checagens de nome abaixo
@@ -285,7 +292,7 @@ if [ "$esperar_pareceres" = 1 ] && { [ "$lote$laco$corte$limpar" != 0000 ] || [ 
 fi
 [ -n "$pedido" ] || die "informe o pedido (forge-fechar <pedido> --ref <branch>)"
 if [ -n "$promover_sha" ]; then
-  if [ -n "$copia_principal" ] || [ -n "$ref$titulo$origem$muda$medir" ] || [ "$limpar$sem_limpar$esperar$item_de_lote" != 0000 ] || [ "${#cartoes[@]}" != 0 ]; then
+  if [ -n "$copia_principal" ] || [ -n "$ref$titulo$origem$muda$medir$raiz_pedidos" ] || [ "$limpar$sem_limpar$esperar$item_de_lote" != 0000 ] || [ "${#cartoes[@]}" != 0 ]; then
     die "--promover recebe só o pedido da release, o sha da marca e --espera, --espera-ci ou --dry-run"
   fi
   [[ "$promover_sha" =~ ^[0-9a-f]{40}$ ]] || die "--promover pede o sha de 40 hex do commit da marca (recebi: $promover_sha)"
@@ -2242,7 +2249,7 @@ if [ "$seco" = 1 ]; then
     branch_criada="$sha_dry"
     echo "registro: criei a branch local $ref na origin/$ref (${sha_dry:0:12}, sem rastreio); ela sai no fim do --dry-run e o passo real lê o servidor (para conferir um head mais novo, git fetch origin $ref e repita)"
   fi
-  passo 1 "$check pr $pedido --ref refs/heads/$ref --base $base"
+  passo 1 "$check pr $pedido --ref refs/heads/$ref --base $base${raiz_pedidos:+ --raiz-pedidos $(printf '%q' "$raiz_pedidos")}"
   passo "1c" "python3 -I $promover --conferir-ref $sha_dry (a árvore que entra na $alvo é promovível; rc diferente de 0, prazo de 300 s ou script ausente param; o passo real antes busca a origin/homolog)"
   # FECHAR-DRY-RUN-1C (v0478): o --conferir-ref roda de verdade (só leitura), contra a origin/homolog local, sem busca (o --dry-run não fala com o servidor).
   # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, o --conferir-ref sairia com o fatal do git; para antes, claro.
@@ -2493,7 +2500,7 @@ buscar_pareceres_citados() {
 }
 buscar_pareceres_citados
 
-passo 1 "pareceres: $check pr $pedido --ref $ref_check --base $base"
+passo 1 "pareceres: $check pr $pedido --ref $ref_check --base $base${raiz_pedidos:+ --raiz-pedidos $(printf '%q' "$raiz_pedidos")}"
 # GH-VERSAO-MINIMA: o gh antigo (2.45 do apt do Ubuntu) não tem `gh pr checks --json`, e a espera do passo 4 dependeria dele; para aqui, antes de
 # abrir qualquer coisa. Sem origin/homolog no clone, busca-a (só leitura); falha na busca é aviso, o forge-check diz se precisa dela.
 gh_minima="2.47"
@@ -2517,7 +2524,7 @@ while :; do
   fi
   saida_p1="$(mktemp)" || die "parou no passo 1: não criei o arquivo da saída do forge-check pr; nada foi aberto nem mesclado"
   rc_p1=0
-  saida_em_fundo="$saida_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || rc_p1=$?
+  saida_em_fundo="$saida_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" "${raiz_check[@]}" || rc_p1=$?
   violacoes_p1="$(cat "$saida_p1")"
   rm -f "$saida_p1"
   [ -z "$violacoes_p1" ] || printf '%s\n' "$violacoes_p1"

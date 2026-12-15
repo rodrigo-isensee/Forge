@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-h10-ligacao-voltas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "H10 a ligação (v049 E1.2242 c): hífen Unicode (Pd) vira `-` na forma normalizada",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "\"-\" if unicodedata.category(c) == \"Pd\" or c == \"\\u2212\" else c",
+      "para": "\"-\" if c == \"\\u2212\" else c",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "H10 a ligação (v049 E1.2242 c): o sinal de menos U+2212 (Sm) também vira `-`",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "\"-\" if unicodedata.category(c) == \"Pd\" or c == \"\\u2212\" else c",
+      "para": "\"-\" if unicodedata.category(c) == \"Pd\" else c",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "H10 a ligação (v049 E1.2242 c): espaço e largura zero (Cf) saem da forma normalizada",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if not (c.isspace() or unicodedata.category(c) == \"Cf\"))",
+      "para": "if True)",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "H10 a ligação (v049 E1.2242 c): o ID impresso só em ASCII visível (nada imita outra linha ou campo)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "c if \"!\" <= c <= \"~\" else",
+      "para": "c if True else",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos",
+        "tests.test_voltas_entrega_ligacao.LigacaoDaEntrega.test_2_forma_nao_ascii_derruba_e_sai_escapada_sem_controle"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "H10 a ligação (v049 E1.2242 c): estranha só se a forma normalizada tem cara de parte",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if normalizada.fullmatch(_forma(c)) and not cara_de_parte",
+      "para": "if not cara_de_parte",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos",
+        "tests.test_voltas_entrega.HorasDaEntrega.test_sem_cara_de_parte_nem_normalizada_nao_derruba"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "H10 a ligação (v049 E1.2242 c): estranha é a cara de parte normalizada que a forma ASCII exata recusa",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "and not cara_de_parte.fullmatch(c)), None)\n    if estranha",
+      "para": "and cara_de_parte.fullmatch(c)), None)\n    if estranha",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "H10 a ligação (v049 E1.2242 c): a forma estranha derruba todos os campos, no lugar de sumir da soma",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if estranha is not None:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "H10 a ligação (v049 E1.2242 b): pedido sem parte não ganha linha",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if not any(cara.fullmatch(_forma(c)) for c in por_cartao):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_voltas_entrega_ligacao.LigacaoDaEntrega.test_4_pedido_sem_parte_nao_ganha_linha"
+      ]
+    }
+  ]
+}

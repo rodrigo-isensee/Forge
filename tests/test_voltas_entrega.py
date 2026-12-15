@@ -135,6 +135,25 @@ class HorasDaEntrega(unittest.TestCase):
                 self.assertEqual(set(r), set(fv.CAMPOS_DA_ENTREGA))
                 self.assertEqual(set(r.values()), {f"{NM}:parte-fora-do-padrao:ENT-P{fora[5:]}"})
 
+    def test_formas_nao_ascii_com_cara_de_parte_derrubam_todos_os_campos(self):
+        """E1.2242 (c): a chave que, normalizada (NFKC, casefold, hífen Unicode, espaço e largura zero fora, dígito Unicode), é
+        `<mae>-p<dígitos>` mas não é a forma ASCII exata derruba a entrega, no lugar de sumir da soma; o ID sai escapado, em ASCII."""
+        formas = {"ent-p\u0661": "ent-p\\u0661", "ent-p\uff11": "ent-p\\uff11", "ent\u2011p2": "ent\\u2011p2",
+                  "ent\u2013p2": "ent\\u2013p2", "ent-\u00a0p1": "ent-\\u00a0p1", "ent-p1\u200b": "ent-p1\\u200b",
+                  "\uff45\uff4e\uff54-p2": "\\uff45\\uff4e\\uff54-p2", "ent -p3": "ent\\u0020-p3", "ent\u2212p4": "ent\\u2212p4", "ent-p\u0661\n": "ent-p\\u0661\\u000a"}
+        for chave, impressa in formas.items():
+            with self.subTest(chave=ascii(chave)):
+                r = fv.horas_da_entrega({"ent": MAE, "ent-p1": andou("10:05", "10:40"), chave: andou("10:05", "12:40")}, "ENT", CTX)
+                self.assertEqual(set(r), set(fv.CAMPOS_DA_ENTREGA))
+                self.assertEqual(set(r.values()), {f"{NM}:parte-fora-do-padrao:{impressa}"})
+
+    def test_sem_cara_de_parte_nem_normalizada_nao_derruba(self):
+        """`-EXTRA`, outra mãe e `-PX` seguem fora da soma e não derrubam; a forma ASCII exata segue casando só por [0-9]."""
+        for chave in ("ent-extra", "entx-p1", "ent-px", "ent\uff58-p1", "\u0435nt-p2"):  # o último: `е` cirílico, homóglifo não detectável
+            with self.subTest(chave=ascii(chave)):
+                r = fv.horas_da_entrega({"ent": MAE, "ent-p1": andou("10:05", "10:40"), chave: andou("10:05", "12:40")}, "ENT", CTX)
+                self.assertEqual((r["partes"], r["parede"]), (1, 40))
+
     def test_s2_parte_so_com_a_chegada_derruba_o_esforco(self):
         """Sonda S2 da revisão de segurança (965a671 A2): a parte cujo único movimento é a chegada não tem intervalo; o esforço não
         soma 0."""

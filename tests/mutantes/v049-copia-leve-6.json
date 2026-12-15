@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CLB36",
+      "guarda": "COPIA-CLONE-BASE (E1.2170): só o origin da lista positiva usa a base",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not URL_DA_BASE.fullmatch(url):\n        return None, f\"o origin {url!r} não é",
+      "para": "    if False:\n        return None, f\"o origin {url!r} não é",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_origin_fora_da_lista_positiva_nao_usa_base_mesmo_com_a_marca"
+      ]
+    },
+    {
+      "id": "CLB37",
+      "guarda": "COPIA-CLONE-BASE (E1.2170): objetos/ como link não é referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.islink(objetos) or os.path.islink(base):",
+      "para": "    if os.path.islink(base):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_objetos_que_e_link_nao_e_referencia"
+      ]
+    },
+    {
+      "id": "CLB38",
+      "guarda": "COPIA-CLONE-BASE (E1.2170): a base como link não é referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.islink(objetos) or os.path.islink(base):",
+      "para": "    if os.path.islink(objetos):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_base_que_e_link_nao_e_referencia"
+      ]
+    },
+    {
+      "id": "CLB39",
+      "guarda": "COPIA-CLONE-BASE (E1.2170): só a base com forge.conferida é referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if marca.strip() != \"true\":",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_base_sem_a_marca_e_com_objeto_falso_nao_e_referencia"
+      ]
+    },
+    {
+      "id": "CLB40",
+      "guarda": "COPIA-CLONE-BASE (E1.2170): sem a base, o clone avisa o motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if sem:\n        print(f\"forge-copia: aviso: clono sem",
+      "para": "    if False:\n        print(f\"forge-copia: aviso: clono sem",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_sem_base_clona_como_hoje_e_avisa"
+      ]
+    },
+    {
+      "id": "CLB41",
+      "guarda": "COPIA-CLONE-BASE (E1.2170): com a base conferida, o clone a usa por --reference-if-able",
+      "arquivo": "bin/forge-copia",
+      "de": "*([\"--reference-if-able\", base] if base else [])",
+      "para": "*([\"--reference-if-able\", base] if False else [])",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_com_a_base_conferida_a_copia_le_os_objetos_dela"
+      ]
+    },
+    {
+      "id": "CLB42",
+      "guarda": "COPIA-CLONE-BASE (E1.2170): a sombra do varrer lista a base antes do alternates da cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "*([base] if base else [])",
+      "para": "*([base] if False else [])",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_limpar_e_a_sombra_do_varrer_contam_o_commit_que_so_a_base_tem"
+      ]
+    }
+  ]
+}
