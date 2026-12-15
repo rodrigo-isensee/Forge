@@ -11832,16 +11832,19 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     tipo = tipo_da_etapa(etapa)
     saida.append(f"Tipo: {tipo}")
     lembrar_do_jarvis(raiz, tipo)
-    repo, prefixos = (codigo_em, ("refs/heads/", "refs/heads/")) if codigo_em else (raiz, ("refs/remotes/origin/", ""))  # E1.2342: os shas do código
-    sha_base = base_sha_real(repo, base, branch, prefixos[0]) or PREENCHER
+    repo, da_base = (codigo_em, "refs/heads/") if codigo_em else (raiz, "refs/remotes/origin/")  # E1.2342: a base no repositório do código
+    sha_base = base_sha_real(repo, base, branch, da_base) or PREENCHER
     if branch:
         saida.append(f"Branch: {branch}   Base: {base}   Base-sha: {sha_base}")
     if etapa or coberta:
         saida.append(f"Etapa: {etapa or PREENCHER}" + (f"   Cobre: {coberta}" if coberta else ""))  # sem --etapa, o brief não passa
     revisar = PREENCHER
     if branch and etapa in ETAPAS_DE_PARECER:  # AQ-5: o parecer grava este sha em `commit:`, nunca o HEAD de agora
-        revisar = sha_a_revisar(repo, prefixos[1] + branch) or PREENCHER
-        saida.append(f"Revisar-sha: {revisar}")
+        if codigo_em:  # E1.2342 (A1 da segurança): o sha do código, pela branch dele (tag homônima não a sombreia)
+            revisar = sha_a_revisar(codigo_em, f"refs/heads/{branch}") or PREENCHER
+            saida.append(f"Revisar-sha: {revisar}")
+        else:
+            saida.append(f"Revisar-sha: {sha_a_revisar(raiz, branch) or PREENCHER}")
     ramo_do_parecer = f"{branch}-parecer-{papel_destino}-{revisar[:12]}"  # E1.2342: onde cai o commit do parecer no código fora
     if coberta:
         saida += ["", "## Entregar", f"- \"{sem_controle(dados['etapas'][coberta][1])}\" ({coberta})",

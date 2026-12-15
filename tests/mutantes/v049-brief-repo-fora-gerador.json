@@ -76,13 +76,12 @@
     },
     {
       "id": "RF17",
-      "guarda": "com o código fora, o Revisar-sha e o Base-sha voltam a sair do repositório de controle e pelo nome solto",
+      "guarda": "com o código fora, o Base-sha volta a sair do repositório de controle",
       "arquivo": "bin/forge-check",
-      "de": "repo, prefixos = (codigo_em, (\"refs/heads/\", \"refs/heads/\")) if codigo_em else",
-      "para": "repo, prefixos = (codigo_em, (\"refs/heads/\", \"refs/heads/\")) if False else",
+      "de": "repo, da_base = (codigo_em, \"refs/heads/\") if codigo_em else",
+      "para": "repo, da_base = (codigo_em, \"refs/heads/\") if False else",
       "testes": [
-        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo",
-        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_tag_homonima_nao_sombreia_a_branch"
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo"
       ]
     }
   ]

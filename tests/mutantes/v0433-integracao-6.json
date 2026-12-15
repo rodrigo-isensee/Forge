@@ -6,8 +6,8 @@
       "id": "I81",
       "guarda": "bin/forge-check:8561 sha_a_revisar(raiz, branch) or PREENCHER (negada)",
       "arquivo": "bin/forge-check",
-      "de": "        revisar = sha_a_revisar(repo, prefixos[1] + branch) or PREENCHER",
-      "para": "        revisar = not (sha_a_revisar(repo, prefixos[1] + branch) or PREENCHER)",
+      "de": "        saida.append(f\"Revisar-sha: {sha_a_revisar(raiz, branch) or PREENCHER}\")",
+      "para": "        saida.append(f\"Revisar-sha: {not (sha_a_revisar(raiz, branch) or PREENCHER)}\")",
       "testes": [
         "tests.test_t1_codigo_sem_teste",
         "tests.test_aq5_parecer_novo",
