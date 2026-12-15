@@ -22,6 +22,26 @@
       "testes": [
         "tests.test_forge_check_pr_slug.PrSlug.test_nome_do_arquivo_de_parecer_aponta_o_pedido_do_frontmatter"
       ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.2362): arquivo sem frontmatter legível não dá dica nem quebra",
+      "arquivo": "bin/forge-check",
+      "de": "elif campos is not None and campos.get(\"pedido\") and Path(rel).stem == pedido:",
+      "para": "elif True and campos.get(\"pedido\") and Path(rel).stem == pedido:",
+      "testes": [
+        "tests.test_forge_check_pr_slug.PrSlug.test_arquivo_sem_pedido_ou_sem_frontmatter_nao_traz_a_dica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.2362): arquivo sem `pedido:` não dá dica",
+      "arquivo": "bin/forge-check",
+      "de": "elif campos is not None and campos.get(\"pedido\") and Path(rel).stem == pedido:",
+      "para": "elif campos is not None and True and Path(rel).stem == pedido:",
+      "testes": [
+        "tests.test_forge_check_pr_slug.PrSlug.test_arquivo_sem_pedido_ou_sem_frontmatter_nao_traz_a_dica"
+      ]
     }
   ]
 }

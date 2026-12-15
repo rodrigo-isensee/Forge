@@ -60,3 +60,16 @@ class PrSlug(Repositorio):
         self.assertEqual(rc, 1, saida)
         self.assertIn("docs/reviews: review: sem parecer para o pedido `nada` (R-REVIEW)", saida)
         self.assertNotIn("isto parece o nome de um arquivo de parecer", saida)
+
+    def test_arquivo_sem_pedido_ou_sem_frontmatter_nao_traz_a_dica(self):
+        self.gravar("docs/reviews/sem-pedido.md", PARECER.format(commit=self.base).replace("pedido: x\n", ""))
+        self.gravar("docs/reviews/sem-fm.md", "# Parecer sem frontmatter\n")
+        self.git("add", "docs/reviews")
+        self.commit("docs(review): pareceres sem pedido")
+        for nome in ("sem-pedido", "sem-fm"):
+            with self.subTest(nome=nome):
+                rc, saida = self.rodar_isolado("pr", nome, "--base", "develop")
+                self.assertEqual(rc, 1, saida)
+                self.assertNotIn("Traceback", saida)
+                self.assertIn(f"docs/reviews: review: sem parecer para o pedido `{nome}` (R-REVIEW)", saida)
+                self.assertNotIn("isto parece o nome de um arquivo de parecer", saida)
