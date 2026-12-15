@@ -4246,8 +4246,6 @@ class Guarda:
         `env`, `script` (terminal falso), interpretador ou aspas: o agente não roda (R-CONFORMIDADE); a pessoa roda no terminal."""
         todas = [w.strip("'\"`;()") for p in palavras for w in p.split()]
         direto = nome_do_caminho(palavras[0]) in ("forge", *BINARIOS_DE_ATUALIZACAO)  # só o comando em si, não o texto que ele recebe
-        if so_ajuda_da_atualizacao(palavras):  # P6: a ajuda não troca nada; com envolvedor (env, nohup) na frente, a varredura segue
-            return
         for i, palavra in enumerate(todas[:1] if direto else todas):
             nome = nome_do_caminho(palavra)
             sub = next((x for x in todas[i + 1:] if not x.startswith("-")), "")
@@ -4261,6 +4259,8 @@ class Guarda:
                             "quem envia a sugestão é você, no seu terminal: `forge sugerir --fila`", "sugerir")
                 continue
             if nome in BINARIOS_DE_ATUALIZACAO or (nome == "forge" and not so_binarios and sub in SUBCOMANDOS_DE_ATUALIZACAO):
+                if so_ajuda_da_atualizacao(palavras):  # P6: a ajuda não troca nada; com envolvedor (env, nohup), a recusa segue
+                    continue  # só no ramo da recusa: o caminho que não recusa não paga o passo (CORPUS-CUSTO-CONTADOR)
                 self.barrar("R-CONFORMIDADE", f"`{nome}{' ' + sub if nome == 'forge' else ''}` troca o plugin e mexe no projeto",
                             "quem roda é a pessoa, no terminal (rode no terminal: forge atualizar); o agente só oferece e explica",
                             "atualizar")

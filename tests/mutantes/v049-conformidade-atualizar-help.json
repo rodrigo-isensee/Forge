@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "atualizacao: só a ajuda sai antes da recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if so_ajuda_da_atualizacao(palavras):  # P6",
-      "para": "        if False:  # P6",
+      "de": "                if so_ajuda_da_atualizacao(palavras):  # P6",
+      "para": "                if False:  # P6",
       "testes": [
         "tests.test_conformidade_verde.AjudaDaAtualizacao.test_so_a_ajuda_passa"
       ]
