@@ -164,8 +164,10 @@ class VoltaRetomadaEAceiteEmParalelo(unittest.TestCase):
         self.assertIn("brief único ao autor, retomado por `SendMessage`; sem o id, instância nova", passo6)
 
     def test_o_recomendado_de_seguranca_nao_exploravel_so_pega_carona(self):  # decisão do dono 28/11 11:47 C (v0481)
+        """A regra mora em R-SEGURANCA (DECISÃO DO DONO 2026-12-14 23:38 tira o destino do recomendado do Jarvis); o passo 6 a cita."""
         passo6 = next(l for l in ler(JARVIS).splitlines() if l.startswith("6. **QA**"))
-        self.assertIn("o de segurança volta (o não explorável pelo revisor sem outra volta vira cartão)", passo6)
+        self.assertIn("o recomendado segue `R-REVIEW` e `R-SEGURANCA`", passo6)
+        self.assertIn("A que o revisor abre com `não explorável:`, sem outra volta, vira cartão", ler("docs/regras/R-SEGURANCA.md"))
 
     def test_o_tech_lead_e_retomado_e_recebe_o_aceite_sem_altera_lo(self):
         texto = ler("agents/tech-lead.md")

@@ -31,5 +31,5 @@ Texto completo em `${CLAUDE_PLUGIN_ROOT}/docs/regras/`: `R-SEGURANCA` parecer de
 ## Limites
 - Não altera código de produção nem workflow: propõe. Correção de workflow: escreve o `devops-engineer`, envia o dono (o token do bot não tem o escopo `workflow`).
 - O hook `conformidade` dá ao seu papel a escrita exclusiva em `docs/security/`; sem merge, PR nem instalação de pacote.
-- Decisões de produto e risco aceito são do usuário, levadas pelo Jarvis (`R-DECISAO`).
+- Decisões de produto, negócio (`(negocio)`) e risco aceito são do usuário, pelo Jarvis (`R-DECISAO`).
 - Melhoria de fábrica percebida aqui → skill `contribuir-com-o-forge`.

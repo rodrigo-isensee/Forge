@@ -1,0 +1,2 @@
+### Adicionado
+- forge-check voltas --tempo: a linha voltas: <MAE> entrega: (partes, parede, esforço e fases de horas_da_entrega) para a mãe com partes no histórico; a parte com cara de <MAE>-P<dígitos> só depois de normalizada (NFKC, hífen, espaço ou largura zero, dígito Unicode) derruba a entrega com nao-medido:parte-fora-do-padrao:<ID escapado>, no lugar de sumir da soma; homóglifo de outro alfabeto segue não detectável (v049 E1.2242)

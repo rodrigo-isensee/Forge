@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-medida-tamanho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "guarda: pasta apagada depois de vista fica fora (ataque 5)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "        except FileNotFoundError:\n            if pasta == raiz:",
+      "para": "        except IsADirectoryError:\n            if pasta == raiz:",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Corrida.test_pasta_apagada_entre_o_stat_e_a_listagem_fica_fora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "guarda: só a pasta apagada fica fora; permissão negada sobe com o caminho (ataque 3)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "        except FileNotFoundError:\n            if pasta == raiz:",
+      "para": "        except OSError:\n            if pasta == raiz:",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Erros.test_permissao_negada_em_subpasta_da_erro_com_o_caminho"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "guarda: a raiz que some não vira 0 (ataque 3)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "            if pasta == raiz:\n                raise",
+      "para": "            if False:\n                raise",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Erros.test_copia_que_some_depois_de_medida_a_raiz_da_erro"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "guarda: a raiz que some sobe o erro (ataque 3)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "            if pasta == raiz:\n                raise",
+      "para": "            if pasta == raiz:\n                pass",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Erros.test_copia_que_some_depois_de_medida_a_raiz_da_erro"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "guarda: entrada apagada depois de listada fica fora (ataque 5)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "            except FileNotFoundError:\n                continue  # apagada",
+      "para": "            except IsADirectoryError:\n                continue  # apagada",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Corrida.test_arquivo_apagado_na_varredura_fica_fora"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "desvio: somar atalho (ataque 1)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "st = entrada.stat(follow_symlinks=False)",
+      "para": "st = entrada.stat(follow_symlinks=True)",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Atalhos.test_atalho_para_pasta_enorme_e_para_o_pai_nao_entra_na_conta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "desvio: contar hardlink 2 vezes (ataque 2)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "            if chave in vistos:\n                continue",
+      "para": "            if False:\n                continue",
+      "testes": [
+        "tests.test_forge_disco_tamanho.Hardlinks.test_hardlink_conta_uma_vez"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "guarda: desce nas subpastas (ataque 6)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "            if stat.S_ISDIR(st.st_mode):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_forge_disco_tamanho.IgualAoDu.test_nomes_estranhos_somam_como_o_du"
+      ]
+    }
+  ]
+}

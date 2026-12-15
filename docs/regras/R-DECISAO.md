@@ -5,21 +5,19 @@ verificada_por: `forge-check brief selar` (corte de escopo); vigia (`entrada-sem
 ---
 # R-DECISAO: Decisões do dono uma a uma, com opções e recomendação, sem prazo que decida
 
-Propósito: texto único desta regra. Público: o time.
-
 Revisar em: 2027-01-07
 Medida: decisões aplicadas sem resposta do dono (meta 0) e espera por decisão
 
-- Vai ao dono: produto, escopo, prioridade, regra de negócio, custo, acesso, exceção a regra, mais tokens ou tempo de entrega. Decisão técnica é do time.
+- Vai ao dono: produto, escopo, prioridade, negócio, custo, acesso, exceção a regra, mais tokens ou tempo de entrega. Decisão técnica é do time. Negócio: quem vê o quê, o que aparece, dados pessoais, regra de cálculo.
 - **Dono acima do projeto:** decisão explícita do dono vale mais que regra do projeto (`praticas.md`, ADR), gravada no pedido como exceção com data; nunca mais que regra com ID, `R-SEGURANCA` ou `R-MAIN`.
 - **Uma por vez:** uma decisão por mensagem, a de maior peso primeiro; a próxima espera a resposta. Cada uma com contexto, **as opções** (prós e contra, se afrouxa o processo, o tempo e os tokens a mais ou a menos, marcados `medido`, `estimado` ou `não medido`, e se esse custo fica maior ou menor que o das outras opções) e **a recomendação** com motivo. Cada opção traz tokens e velocidade; cada decisão, a origem.
-- **Decisão ruim não passa calada:** a que não deixa o Forge mais rápido, seguro ou barato nem mede algo, ou soma regra sem ganho medido, volta ao dono antes de cumprir, com evidência, custos e alternativa; confirmada, cumpra e registre "decisão contra a recomendação".
+- **Decisão ruim não passa calada:** a que não deixa o Forge mais rápido, seguro ou barato nem mede algo, ou soma regra sem ganho medido, volta ao dono antes de cumprir, com evidência, custos e alternativa. Confirmada, cumpra e registre "decisão contra a recomendação".
 - **Sem prazo vencido:** nenhuma decisão do dono é aplicada por prazo; sem resposta, fica pendente.
 - **Corte de escopo é explícito:** a marca "Retira do escopo original" com trecho do pedido, motivo, consequência e decisão do dono; o pedido ganha "Fora do escopo". Item sumido sem marca reprova (`corte: sem marca` no selo do brief; na entrega, `pendente:` no review).
 
 ## Complemento: bloqueante e recomendação
 - **Teste de bloqueante:** vai ao dono só a dúvida com leituras de resultado bem distinto, que o projeto não resolve e cara de desfazer. Senão vira "Suposições" (base, `muda com`, `custo de reverter`).
-- **O teste não se aplica** a custo, acesso, exceção a regra nem a fato de negócio declarado.
+- **O teste não se aplica** a custo, acesso, exceção a regra nem a negócio (na dúvida, é).
 - **Escada da recomendação:** o que o usuário disse, fato do projeto, regra ou ADR, prática da fábrica, preferência do time.
 - **Decisão só vale gravada:** pedido, lista ou decisão do dono vai ao pedido ou ao quadro no mesmo turno; a que muda regra vira PR na hora; a fala literal, por `forge-check pedido fala --gravar` (não amplia autorização), lida antes de perguntar de novo. Proposta aprovada leva versão nomeada (`versão: X.Y`). Versão cheia passa para a seguinte com vaga.
 

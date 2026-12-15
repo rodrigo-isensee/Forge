@@ -1,0 +1,40 @@
+{
+  "pedido": "v049-testes-sem-mapa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o pedido que não é arquivo no disco (bin, bin/, ., pasta apagada ou inexistente) segue na suíte completa e não entra em sem_mapa (revisao-seguranca f1824d6 A1, 6d3297c A3)",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and not (raiz / caminho).is_file():\n",
+      "para": "        if casou is None and False:\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_diretorio_pedido_segue_na_completa",
+        "tests.test_testes_tocados.Execucao.test_diretorio_pedido_segue_na_completa",
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_caminho_que_nao_e_arquivo_no_disco_segue_na_completa",
+        "tests.test_testes_tocados.Execucao.test_pasta_apagada_ou_inexistente_pedida_segue_na_completa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a pasta que casa com o mapa (skills/qa-testing) segue o plano dirigido, sem cair na completa",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and not (raiz / caminho).is_file():\n",
+      "para": "        if True and not (raiz / caminho).is_file():\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_diretorio_pedido_segue_na_completa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a pasta apagada ou inexistente pedida segue na completa, não só a que existe (revisao-seguranca 6d3297c A3: is_dir não a vê)",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and not (raiz / caminho).is_file():\n",
+      "para": "        if casou is None and (raiz / caminho).is_dir():\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_caminho_que_nao_e_arquivo_no_disco_segue_na_completa",
+        "tests.test_testes_tocados.Execucao.test_pasta_apagada_ou_inexistente_pedida_segue_na_completa"
+      ]
+    }
+  ]
+}
