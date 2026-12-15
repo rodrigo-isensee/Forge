@@ -12,6 +12,16 @@
         "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_diretorio_pedido_segue_na_completa",
         "tests.test_testes_tocados.Execucao.test_diretorio_pedido_segue_na_completa"
       ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a pasta que casa com o mapa (skills/qa-testing) segue o plano dirigido, sem cair na completa",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and (raiz / caminho).is_dir():  # a pasta pedida (bin, .) segue na completa (segurança A1)\n",
+      "para": "        if True and (raiz / caminho).is_dir():  # a pasta pedida (bin, .) segue na completa (segurança A1)\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_diretorio_pedido_segue_na_completa"
+      ]
     }
   ]
 }

@@ -205,6 +205,8 @@ class Mapa(unittest.TestCase):
             with self.subTest(pasta):
                 sem_mapa = []
                 self.assertEqual(self.f.planejar([pasta, "LICENSE"], RAIZ, sem_mapa), ("completo", [f"{pasta} sem mapa"]))
+        sem_mapa = []  # a pasta que casa com o mapa segue o plano dela, sem cair na completa
+        self.assertEqual((self.f.planejar(["skills/qa-testing"], RAIZ, sem_mapa)[0], sem_mapa), ("dirigido", []))
 
     def test_caminho_sem_mapa_cai_na_completa(self):
         for caminho in ("coisa-nova/x.py", ".githooks/pre-push", "LICENSE",
