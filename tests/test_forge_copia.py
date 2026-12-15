@@ -372,7 +372,8 @@ class Instalar(Base):
         for stack in (BIN.parent.parent / "stacks").iterdir():
             spec = json.loads((stack / "instalar.json").read_text())
             self.assertTrue(all("lock" in f for f in spec["detecta"]), f"{stack.name}: detecta tem de apontar o lockfile")
-            instala = [c for c in spec["comandos"] if "install" in c]
+            todos = spec["comandos"] + [c for lista in spec.get("por_lockfile", {}).values() for c in lista]  # C5
+            instala = [c for c in todos if "install" in c or c[:2] == ["npm", "ci"]]
             self.assertTrue(instala, stack.name)
             for c in instala:
                 if c[0] == "pnpm" or c[0] == "npm":
