@@ -3,36 +3,32 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-parecer-quem-grava-texto
-commit: add4c2d636a517c1e8e16fb4fec17cdef3683dca
+commit: e5f4a67868c80ad1fc5ed4c017c374221537c743
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-15
 ---
-# Review de segurança: v049 (PR 1539, corte C15, quem grava e envia o parecer, E1.2419)
+# Review de segurança: v049 (PR 1539, revalidação da volta E1.2420, E1.2426)
 
-Base `8027294d5ac2`, diff de 2 commits (6426b3fc, add4c2d6): `agents/qa-engineer.md`, `agents/security-engineer.md`, teste, spec de mutantes e fragmento de changelog. Pergunta da etapa: a regra nova e o texto encurtado afrouxam algum controle dos agentes de portão? Resposta: não.
+Volta por delta sobre o parecer anterior (add4c2d6, E1.2419, no git). Pergunta da etapa: o A1 ("desde o parecer") voltou e nada foi afrouxado? Resposta: sim, voltou, e nada foi afrouxado.
 
 ## Gatilhos
 Gatilhos: controles do Forge (texto dos agentes de portão)
 
-## O que foi lido
-- Regra nova (`agents/qa-engineer.md:20`, `agents/security-engineer.md:17`): desempata brief × delegação a favor do brief, que é selado (sha256) e conferido por `forge-check brief`; a delegação é texto livre sem selo. Preferir o artefato selado aperta, não afrouxa. O escopo é só o envio do parecer: a linha fica logo abaixo de "Commite o parecer na branch revisada", cujos limites seguem intactos (só o arquivo do parecer, só em `docs/security/`, nunca `docs/security/aceites/`, nem código); e quem barra a escrita fora da pasta é o hook `conformidade`, não o texto. Sem o campo, vale o envio escrito no brief; sem os dois, o conflito vai ao relatório "sem adivinhar": nenhum caminho deixa o agente escolher a instrução mais frouxa. Nenhuma via contorna `R-VERIFY` (pull --rebase, sem `--force`).
-- Campo `Parecer:` do brief: não existe ainda no gerador (`bin/forge-check` só usa `Parecer:` como linha do merge, M15.1); o 1.º ramo da regra fica dormente até o C11, como a E1.2405 declara (interino). Hoje vale o 2.º ramo, o envio escrito no brief.
-- Texto encurtado do `security-engineer`, frase a frase contra a base: invariantes de `tests/config.json` todos presentes (CI verde); o "revisa o pipeline e a infra" que saiu do item 4 segue no item 2 e nos Limites; "requisitos de segurança"/"review de segurança" → "requisitos"/"review" no parágrafo que abre com "postura de segurança", sem perda; item 5 sem mudança de sentido. Única perda: A1.
-- Texto encurtado do `qa-engineer`, pelo lado da segurança: casos de abuso com `R-SEGURANCA`, "Não declara seguro", proibição de `skip`, oráculo EXT-1 e `R-CONFORMIDADE` mantidos. O A1 do review (contrato da API) muda o alcance da automação para mais, não afrouxa controle; fica com o review.
+## Delta lido
+`forge-check parecer delta docs/security/v049-parecer-quem-grava-texto.md`, intervalo `add4c2d6..e5f4a678`. No domínio: `agents/qa-engineer.md`, `agents/security-engineer.md`, `tests/test_parecer_quem_grava_texto.py`; fora: `tests/mutantes/v049-parecer-quem-grava-texto.json`, lido mesmo assim porque prende a guarda.
+- `agents/security-engineer.md:18`: volta "(o diff do seu domínio desde o parecer)". A âncora do delta volta ao texto.
+- `agents/security-engineer.md:17` e `agents/qa-engineer.md:20`: "o conflito com a delegação vai" passa a "o conflito vai". Não afrouxa: o conflito fica definido pela marca da própria linha ("Brief e delegação divergem"), a precedência do brief selado continua igual e o "sem adivinhar" se mantém. Nenhum ramo deixa o agente escolher a instrução mais frouxa.
+- `agents/qa-engineer.md`: "contrato da API não coberto" e "reporta, indica o dono". Mudam o alcance da automação e a forma de reportar, e nenhum dos dois toca controle de segurança. "Não declara seguro", proibição de `skip`, casos de abuso e oráculo EXT-1 continuam lá.
+- Teste novo `EncurtarSemMudarOSentido` prende os três trechos à linha da instrução que cada um limita, com uma linha por marca. Os mutantes M3, M4 e M5 da spec revertem cada trecho. O M4 cobre o A1. Rodei o teste aqui no e5f4a678: 3 testes, OK.
 
-## Achados
-- A1 (recomendado) agents/security-engineer.md:18 · não explorável: "o diff do seu domínio desde o parecer" perdeu "desde o parecer"; a âncora do delta fica só no comando, que a define. Lido como diff desde a base, é mais amplo, não mais frouxo. Cartão; voltar o termo quando houver margem no orçamento.
-
-## Sondas
-
-## Detalhe dos achados
-A1 · evidência `agents/security-engineer.md:18` (base: "(o diff do seu domínio desde o parecer)") · caminho de ataque: nenhum; quem calcula o delta é `forge-check parecer delta`, e a leitura errada possível do texto relê mais, não menos · severidade: informativa · correção mínima: voltar "desde o parecer" (17 caracteres; o arquivo está a 1 do teto do orçamento, então cortar em outra frase) · esforço P · dono: autor do PR (tech-lead da E1.2405).
+## Achados anteriores
+- A1 (recomendado, `agents/security-engineer.md:18`): corrigido no e5f4a678 e preso pelo teste e pelo mutante M4.
 
 ## Provas
-- CI do Revisar-sha (run 49651889121, headSha add4c2d6): todos os jobs `success` (bateria, suíte 10/10, instalação, mutação das specs do diff de `tests/mutantes/v049-parecer-quem-grava-texto.json`), só os de push na develop pulados.
-- Rodado aqui no add4c2d6: `python3 -E -s -m unittest tests.test_parecer_quem_grava_texto`, 2 testes, OK. Os mutantes da spec, pelo CI (a máquina recusou por carga).
-- ci: add4c2d636a517c1e8e16fb4fec17cdef3683dca verde
+- CI do Revisar-sha (run 49657713415, headSha e5f4a678, conclusion success): bateria (passos, verificações longas, pareceres), suíte 10/10, instalação, mutação (specs do diff, incluindo esta spec) e catraca estão `pass`. Os jobs de push na develop foram pulados. Só `bateria (espera parecer)` ficou pendente, à espera do parecer.
+- `python3 -E -s -m unittest tests.test_parecer_quem_grava_texto`: `Ran 3 tests ... OK`.
+- ci: e5f4a67868c80ad1fc5ed4c017c374221537c743 verde
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Só leitura de texto e do diff; varreduras de segredo e de dependência não se aplicam (sem dependência nem segredo no diff).
+Nenhum risco aceito. Esta volta foi só leitura de texto e do diff. As varreduras de segredo e de dependência não se aplicam, porque o diff não tem dependência nem segredo.
