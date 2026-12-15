@@ -2370,14 +2370,17 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 saida.append(f"{caminho_impresso(nome)}: parecer conferido {p[:7]} fora da branch; quem retoma a branch o traz ({rid})")
             elif blob_de(raiz, p, nome) != blob_de(raiz, ref or "HEAD", nome):
                 saida.append(f"{caminho_impresso(nome)}: blob diferente do último parecer conferido {p[:7]} ({rid})")
-        achados = []
+        achados, dica = [], ""
         for rel, texto in documentos(raiz, tipo, ref):
             # CI-ITEM-ACEITA-NENHUM-NO-PARECER (v049 E1.1205): na branch de trabalho, o bloco de achados no estrito, como o `docs --base`
             campos, viol = validar_documento(rel, texto, estrito=de_trabalho)
             if campos is not None and campos.get("pedido") == pedido:
                 achados.append((campos.get("data", ""), rel, campos, viol, texto))
+            elif campos is not None and campos.get("pedido") and Path(rel).stem == pedido:  # FORGE-CHECK-PR-SLUG-SEM-PARECER
+                dica = f"; isto parece o nome de um arquivo de parecer; use o `pedido:` do frontmatter dele: {nome_seguro(campos['pedido'])}"
         if not achados:
             motivo = f" ({gatilhos_de_seguranca[0]})" if tipo == "revisao-seguranca" else ""
+            motivo += dica  # só texto: o rc e a conferência não mudam
             ausente(f"{pasta}: {tipo}: sem parecer para o pedido `{pedido}`{motivo} ({rid})")
             continue
         da_branch = [a for a in achados if branch and a[2].get("branch") == branch]  # E11
@@ -13370,7 +13373,7 @@ def main():
     pt.add_argument("--base", default="origin/develop", help="base da comparação (padrão: origin/develop)")
     pt.add_argument("--corpo", help="o arquivo do corpo do PR (o do --body-file); sem ele, o corpo do PR aberto da branch")
     pr = sub.add_parser("pr", parents=[comum], help="pareceres de review e QA de um pedido; sem --ref, o parecer do disco precisa estar commitado, igual ao do HEAD")
-    pr.add_argument("pedido")
+    pr.add_argument("pedido", help="id do pedido, o `pedido:` do frontmatter dos pareceres (ex.: v049); não o nome do arquivo nem da branch")
     pr.add_argument("--ref", help="lê os pareceres desta ref do git e compara com ela (padrão: disco e HEAD; sem --ref, o parecer do disco precisa estar commitado, igual ao do HEAD)")
     pr.add_argument("--base", help="branch de destino: merge dela depois do parecer não o invalida (diff efetivo); padrão numa branch de trabalho: develop")
     pr.add_argument("--previo", action="store_true", help="só o pré-voo do pre-push (FC-6): parecer ausente vira aviso e não conta para o rc; "
