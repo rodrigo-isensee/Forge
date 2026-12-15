@@ -3,44 +3,36 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-deps-modelo
-commit: 331c11b0e388e65dd52257a7969170f750704c67
+commit: 992cbf0612a1b67656537a8b37bfd922a6d56ca2
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-15
 ---
-# Review de segurança: v049 (E1.2398, PR 1535, corte C6a do COPIA-LEVE-DISCO)
+# Review de segurança: v049 (E1.2423, PR 1535, corte C6a do COPIA-LEVE-DISCO), revalidação
 
-Gatilhos: controles do Forge (`bin/forge-copia`), dependência de terceiros reaproveitada entre cópias, remoção de pasta, git sobre pasta que o agente escreve.
+Gatilhos: controles do Forge (`bin/forge-copia`, `bin/forge-init`), dependência de terceiros reaproveitada entre cópias, remoção de pasta, git sobre pasta que o agente escreve.
 
-- ci: 331c11b0e388e65dd52257a7969170f750704c67 verde
+- ci: 992cbf0612a1b67656537a8b37bfd922a6d56ca2 verde
 
-Lido: o diff `origin/develop...331c11b0` em `bin/forge-copia`, `bin/forge-testes`, `stacks/node-react/` e `tests/test_forge_copia_deps.py`, contra as linhas C6a da tabela de ataques e a seção "Na cópia (C6a, dentro do sandbox)" de `docs/arquitetura/copia-leve-disco.md`. Os commits depois do Revisar-sha (e478ea1b, 3b2d775e) só tocam `docs/qa/` e `docs/reviews/`. Rodei `tests/test_forge_copia_deps.py` no Revisar-sha: 21 testes, OK.
+## Delta lido
+`forge-check parecer delta` de 331c11b0..992cbf06, no domínio: `bin/forge-copia` (`modelo_valido` recusa `.` e `..` na config, `resumo` por blocos com `O_NOFOLLOW`, `locais` com o importador, `sem_sobra`) e `bin/forge-init:232`. Rodei `tests/test_forge_copia_deps.py` no Revisar-sha: 24 testes, OK. A rodada anterior fica no git (7c437262).
 
-## Ataques do C6a
-| Ataque do desenho | Barrado por | Teste |
-|---|---|---|
-| modelo noutra montagem ou sem reflink | `bin/forge-copia:439` (mesmo `st_dev`) e `--reflink=always` sem volta para cópia cheia | `test_modelo_noutra_montagem_nem_tenta_o_clone`, `test_sem_reflink_instala_a_propria` |
-| modelo alterado depois da âncora | `bin/forge-copia:405`: confere o resultado no `.novo` (caminho, tipo, modo, tamanho, mtime, sha256, alvo de link) contra a âncora, nunca contra o modelo | `test_modelo_alterado_depois_da_ancora_instala_a_propria` |
-| pacote local mudado sem mudar o lockfile | id de árvore do git de cada dependência local na chave | `test_pacote_local_mudado_sem_mudar_o_lockfile_muda_a_chave` (ver A1 para a resolução do caminho) |
-| dependência local fora da cópia | `bin/forge-copia:341`: `realpath` dentro do topo da cópia, senão recusa a chave | `test_dependencia_local_fora_da_copia_recusa_a_chave`, `test_dependencia_local_fora_do_git_recusa_a_chave` |
-| link no modelo, em `deps/`, no `.novo` ou na âncora | `bin/forge-copia:435` (`islink` nos três níveis), `O_NOFOLLOW` na âncora, no lockfile e na config, `lexists` do `.novo`, e o inode do `.novo` conferido depois do clone | `test_link_no_modelo_ou_no_novo_nao_e_seguido`, `test_novo_ja_na_copia_nao_e_seguido`, `test_novo_trocado_por_link_durante_o_clone_e_recusado`, `test_ancora_como_link_nao_e_lida`, `test_config_da_chave_como_link_nao_e_lida` |
-| interrupção no meio do clone | a pasta só aparece pelo `rename` atômico (`bin/forge-copia:411`); `.novo` que sobra fica no exclude e bloqueia o modelo na próxima vez | `test_interrupcao_no_meio_do_clone_nao_deixa_metade` |
-| pasta de dependências no git | a pasta e o `.novo` no `info/exclude` da cópia antes do clone (`bin/forge-copia:394`, `O_NOFOLLOW`) | `test_pasta_de_dependencias_fica_fora_do_git_da_copia` |
-
-Os TOCTOU que sobram (o modelo trocado entre o `islink` e o clone) caem na conferência do resultado contra a âncora, que está fora do `allowWrite`. A limpeza do `.novo` usa `unlink` se ele virou link e `shutil.rmtree`, que não segue link. O clone por blocos não leva xattr nem ACL (`--preserve=timestamps,links`). Hoje nenhum código grava modelo nem âncora (isso é do C6b e do C7), então o caminho novo fica inerte até lá.
+## Achados anteriores
+- A1 (link do lockfile resolvido pela raiz): **fechado**. `bin/forge-copia:343` junta o `link:` à pasta do importador. Sondas de novo em `locais()`: S1 (`apps/web` com `link:../lib`) dá `['apps/lib']`, antes `None`; S2 (`apps` com `link:lib`) dá `['apps/lib']`, antes `['lib']`. Variantes: importador entre aspas e linhas CRLF dão `['apps/lib']`; importador `../..` ou absoluto, `link:` absoluto, `link:../..` e importador que é link para fora dão `None` (a chave é recusada); chave de topo depois de `importers:` fecha o bloco. Teste: o do link do importador em `tests/test_forge_copia_deps.py` (linha 34 do diff do delta).
+- A2 (`.forge/deps/` e `.forge/wt/` versionáveis): **fechado**. `bin/forge-init:232` os soma aos `ignorados` nos dois ramos (`.gitignore` e `info/exclude`). Teste: `test_modelos_de_dependencias_e_copias_ficam_fora_do_git` (`git check-ignore`).
 
 ## Achados
-- A1 (recomendado) bin/forge-copia:341 · não explorável: o `link:` do lockfile da stack é relativo ao importador, mas o código resolve na pasta do lockfile. Importador aninhado com `../` recusa a chave (sonda S1: None); `link:lib` sob o importador `apps` vira `lib` da raiz (S2), e a chave usa a árvore errada.
-- A2 (recomendado) bin/forge-init:232 · não explorável: `.forge/deps/` (e `.forge/wt/`) fora dos `ignorados` do projeto, que o desenho (linha 110) põe no C6a. Nada cria `.forge/deps/` antes do C7; até lá, nada a versionar. Correção: somar os dois aos `ignorados` no C6a ou, no máximo, no C7.
+- A3 (recomendado) bin/forge-copia:441 · não explorável: o rmtree da sobra segue a pasta do lockfile se ela virar link depois do `achar_lockfile` (sonda S3: apagou `<fora>/<pasta>.novo`); o `git ls-files` dá rc 0 e nada. Só apaga um `<pasta>.novo`, com os direitos de quem roda; sem ganho.
+- A4 (recomendado) bin/forge-copia:353 · não explorável: o `file:` sob importador aninhado é lido da raiz, mas o specifier cru é relativo ao importador; `file:../../b` em `apps/web` recusa a chave (`None`). Falha segura: perde o ganho; a linha `version:`, da raiz, mantém a árvore certa.
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1** · evidência: `bin/forge-copia:341` junta cada `link:` à pasta do lockfile. Sonda local, chamando `locais()` do script: o importador `apps/web` com `link:../lib` dá `None` (a chave é recusada e a cópia instala a própria); o importador `apps` com `link:lib` dá `['lib']` em vez de `apps/lib`. · caminho de ataque: nenhum. A chave errada só escolhe outro modelo, e qualquer modelo precisa bater com a âncora, que só o atalho grava. O dano é de correção: um modelo velho numa coincidência rara, ou o ganho perdido em monorepo com importadores aninhados. · severidade: baixa. · correção mínima: resolver o `link:` pela chave do importador (a pasta do importador relativa à do lockfile) ou recusar a chave quando houver `link:` sob importador diferente da raiz. · esforço: P · dono: `tech-lead`.
+**A3** · evidência: `bin/forge-copia:436-442`; o `sem_sobra` chama `git ls-files -- <pasta>/<nome>.novo` e, com saída vazia, `shutil.rmtree`. Sonda S3 local: cópia com `p -> <fora>` (link), `sem_sobra(topo, "<topo>/p/<nome>.novo")` deu `True` e apagou `<fora>/<nome>.novo`; o `.novo` que é ele próprio link fica (rmtree recusa) e o versionado fica, inclusive com `[` no nome da pasta. · caminho de ataque: exige um processo que troque a subpasta do lockfile por link entre o `achar_lockfile` e o `sem_sobra`, numa cópia recém-criada; o efeito se limita a apagar uma pasta com o nome `<pasta do modelo>.novo` onde o link apontar, com os direitos de quem roda o `forge-copia`. Quem consegue trocar a pasta já apaga o que quiser nela. · severidade: informativa. · correção mínima: no `sem_sobra`, conferir `os.path.realpath(os.path.dirname(novo)) == os.path.dirname(novo)` antes do rmtree (ou abrir a pasta com `O_NOFOLLOW|O_DIRECTORY` e passar `dir_fd`). · esforço: P · dono: `tech-lead`.
 
-**A2** · evidência: `bin/forge-init:232` lista só `.forge/run/`, `.forge/perfil`, `.forge/novo-projeto.json`, `.forge/onboarding.md` e `.forge/ordens/`. · caminho de ataque: quando o C7 promover um modelo para `<projeto>/.forge/deps/<chave>/`, um `git add -A` na raiz do projeto versiona centenas de MB de código de terceiros e pode enviá-lo ao remoto. Hoje a pasta não existe. · severidade: baixa. · correção mínima: somar `.forge/deps/` e `.forge/wt/` aos `ignorados` (os dois ramos, `.gitignore` e `info/exclude`), com teste do `forge-init`. · esforço: P · dono: `tech-lead`.
+**A4** · evidência: `bin/forge-copia:353` usa o importador só para `link:`; o `file:` sempre vale da pasta do lockfile. No lockfile da stack, a linha `specifier:` repete o texto cru do manifesto, relativo ao importador, e a `version:` do `file:` vem relativa à raiz. · caminho de ataque: nenhum. Ou o specifier sai da cópia e a chave é recusada (a cópia instala a própria), ou cai noutra pasta versionada e entra uma árvore a mais na chave, que só a deixa mais sensível; a árvore certa sempre entra pela `version:`. · severidade: informativa. · correção mínima: resolver o `file:` da linha `specifier:` pelo importador, como o `link:`, ou ignorar a `specifier:` e ler só a `version:`. · esforço: P · dono: `tech-lead`.
 
-Fica para o parecer do C7: o C6a confia na âncora para os alvos de link do modelo. A recusa de link que sai da cópia é do C7, e eu a confiro lá.
+Fica para o C7, como antes: a recusa de link do modelo que sai da cópia e a migração dos `ignorados` novos para os projetos já iniciados (o `forge-init` só cobre o projeto novo ou reiniciado).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, `tests/test_forge_copia_deps.py` no Revisar-sha, uma sonda local em `locais()` (sem rede), `gh run view` do CI do Revisar-sha. Sem reflink nesta estação; o clone real por blocos fica com os testes, que usam o `cp` falso.
+Nenhum risco aceito. Ferramentas: `forge-check parecer delta`, leitura do diff, `tests/test_forge_copia_deps.py` no Revisar-sha, sondas locais em `locais()` e `sem_sobra()` (sem rede, em pasta temporária), `gh pr checks 1535` e `gh run view` do CI do Revisar-sha.
