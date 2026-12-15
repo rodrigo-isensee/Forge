@@ -1,0 +1,38 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RF9",
+      "guarda": "com o código fora, o PQ do envio ao origin volta",
+      "arquivo": "bin/forge-check",
+      "de": "if branch and not codigo_em:  # E1.2326",
+      "para": "if branch:  # E1.2326",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_codigo_sem_push_nem_clone_e_com_a_forma_local"
+      ]
+    },
+    {
+      "id": "RF10",
+      "guarda": "o --codigo-em não é validado e qualquer caminho entra no brief",
+      "arquivo": "bin/forge-check",
+      "de": "if codigo_em is not None:  # E1.2326",
+      "para": "if False:  # E1.2326",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_pasta_que_nao_e_repositorio_recusa",
+        "tests.test_brief_repo_fora_gerador.Recusa.test_o_proprio_repositorio_de_controle_recusa"
+      ]
+    },
+    {
+      "id": "RF11",
+      "guarda": "a recusa do --codigo-em não para o gerador",
+      "arquivo": "bin/forge-check",
+      "de": "        if motivo:\n            print(f\"brief gerar: recusado: {motivo}\")",
+      "para": "        if False:\n            print(f\"brief gerar: recusado: {motivo}\")",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_pasta_que_nao_e_repositorio_recusa",
+        "tests.test_brief_repo_fora_gerador.Recusa.test_subpasta_do_repositorio_recusa"
+      ]
+    }
+  ]
+}

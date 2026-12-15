@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RF1",
+      "guarda": "o caminho relativo vira absoluto pelo cwd e passa",
+      "arquivo": "bin/forge-check",
+      "de": "real = os.path.realpath(caminho) if os.path.isabs(caminho) else None",
+      "para": "real = os.path.realpath(caminho) if True else None",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_caminho_relativo_recusa_mesmo_sendo_repositorio"
+      ]
+    },
+    {
+      "id": "RF2",
+      "guarda": "caminho fora da forma de shell (G-5) vai ao comando do brief",
+      "arquivo": "bin/forge-check",
+      "de": "if real is None or valor_de_shell_seguro(\"raiz\", real) is None:\n        return None, \"--codigo-em: caminho absoluto",
+      "para": "if real is None:\n        return None, \"--codigo-em: caminho absoluto",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_caminho_fora_da_forma_de_shell_recusa"
+      ]
+    },
+    {
+      "id": "RF3",
+      "guarda": "pasta inexistente vai ao git em vez de recusar com o motivo",
+      "arquivo": "bin/forge-check",
+      "de": "git(real, \"rev-parse\", \"--show-toplevel\") if os.path.isdir(real) else (1, \"\")",
+      "para": "git(real, \"rev-parse\", \"--show-toplevel\") if True else (1, \"\")",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_pasta_inexistente_recusa"
+      ]
+    },
+    {
+      "id": "RF4",
+      "guarda": "subpasta de um repositório passa como o topo dele",
+      "arquivo": "bin/forge-check",
+      "de": "if rc or os.path.realpath(topo) != real:",
+      "para": "if rc:",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_subpasta_do_repositorio_recusa"
+      ]
+    },
+    {
+      "id": "RF5",
+      "guarda": "o próprio repositório de controle (ou worktree dele) passa como repositório de fora",
+      "arquivo": "bin/forge-check",
+      "de": "if not rc and os.path.realpath(comum) == os.path.realpath(do_controle):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_o_proprio_repositorio_de_controle_recusa",
+        "tests.test_brief_repo_fora_gerador.Recusa.test_worktree_do_repositorio_de_controle_recusa"
+      ]
+    },
+    {
+      "id": "RF6",
+      "guarda": "a cópia do parecer cria branch nova em vez de ler a branch revisada",
+      "arquivo": "bin/forge-check",
+      "de": "forma = f\"--detach {copia} {branch}\" if parecer else",
+      "para": "forma = f\"--detach {copia} {branch}\" if False else",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
+      ]
+    },
+    {
+      "id": "RF7",
+      "guarda": "com o código fora, a cópia volta a sair por forge-copia clone",
+      "arquivo": "bin/forge-check",
+      "de": "if copia and codigo_em and valor_de_shell_seguro(\"raiz\", copia):",
+      "para": "if copia and False and valor_de_shell_seguro(\"raiz\", copia):",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_codigo_sem_push_nem_clone_e_com_a_forma_local"
+      ]
+    },
+    {
+      "id": "RF8",
+      "guarda": "com o código fora, o parecer volta a mandar git push",
+      "arquivo": "bin/forge-check",
+      "de": "(ENVIO_LOCAL if codigo_em else ENVIO_DO_PARECER)",
+      "para": "(ENVIO_LOCAL if False else ENVIO_DO_PARECER)",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
+      ]
+    }
+  ]
+}
