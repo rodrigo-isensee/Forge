@@ -129,7 +129,7 @@ limpar_copias() {
   (cd "$HOME/Forge" && timeout "$teto_limpeza" python3 -I "$ferramenta" varrer --apagar) || rc=$?
   [ "${1:-}" = --enviadas ] || return "$rc"
   [ "$rc" != 124 ] || return 124
-  resto=$((teto_limpeza - (SECONDS - inicio)))
+  resto=$((10#$teto_limpeza - (SECONDS - inicio)))  # base 10: 080 e 010 não são octais
   [ "$resto" -gt 0 ] || return 124  # o `timeout 0` não corta nada
   (cd "$HOME/Forge" && timeout "$resto" python3 -I "$ferramenta" varrer --apagar --enviadas) || rc=$?
   return "$rc"

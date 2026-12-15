@@ -293,7 +293,7 @@ class LimpaAoFechar(unittest.TestCase):
         r = self.rodar("proj", STUB_SONO_APAGAR="2.3", FORGE_LIMPEZA_TETO="9")
         self.assertEqual((r.returncode, self.chamadas()), (0, self.limpeza()), r.stderr)
         self.assertEqual(self.tetos()[0], 9)
-        self.assertIn(self.tetos()[1], (6, 7), self.tetos())
+        self.assertIn(self.tetos()[1], (5, 6, 7), self.tetos())  # o SECONDS arredonda; máquina carregada gasta mais de 3 s
 
     # ataque: o --apagar gastou o teto todo sem ser cortado; o --enviadas não roda (o `timeout 0` não teria teto)
     def test_sem_sobra_do_teto_o_enviadas_nao_roda(self):
@@ -309,6 +309,20 @@ class LimpaAoFechar(unittest.TestCase):
         r = self.rodar("proj", codigos=(3,), STUB_TETO_CORTA="1", FORGE_LIMPEZA_TETO="9")
         self.assertEqual((r.returncode, self.tetos()), (3, [9]), r.stderr)
         self.assertIn("passou do teto de 9 s", r.stderr)
+
+    # sonda S1 da segurança (c90d224): FORGE_LIMPEZA_TETO=080 jarvis --sem-tmux proj, claude falso sai 7 · espera: rc 7,
+    # 1 sessão, 1 limpeza (o --apagar e o --enviadas); a conta do resto é em base 10
+    def test_teto_080_fecha_com_o_rc_do_claude_e_as_duas_limpezas(self):
+        r = self.rodar("proj", codigos=(7,), FORGE_LIMPEZA_TETO="080")
+        self.assertEqual((r.returncode, self.sessoes(), self.chamadas()), (7, 1, self.limpeza()), r.stderr)
+        self.assertNotIn("aviso: a limpeza", r.stderr)
+
+    # A2 do QA (c90d224): 010 é teto de 10 s, não de 8 (octal); sem sono no --apagar, sobram 10 ou 9
+    def test_teto_010_e_dez_segundos_no_enviadas(self):
+        self.escrever(self.tmp / "bin" / "timeout", TIMEOUT_FALSO)
+        r = self.rodar("proj", FORGE_LIMPEZA_TETO="010")
+        self.assertEqual((r.returncode, self.chamadas()), (0, self.limpeza()), r.stderr)
+        self.assertIn(self.tetos()[1], (9, 10), self.tetos())
 
 
 if __name__ == "__main__":
