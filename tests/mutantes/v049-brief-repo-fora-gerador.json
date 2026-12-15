@@ -45,12 +45,13 @@
     },
     {
       "id": "RF6",
-      "guarda": "a cópia do parecer cria branch nova em vez de ler a branch revisada",
+      "guarda": "a cópia do parecer volta a sair sem a branch própria no Revisar-sha (commit em HEAD solto, tag homônima sombreia)",
       "arquivo": "bin/forge-check",
-      "de": "forma = f\"--detach {copia} {branch}\" if parecer else",
-      "para": "forma = f\"--detach {copia} {branch}\" if False else",
+      "de": "forma = f\"--no-track -b {parecer[0]} {copia} {parecer[1]}\" if parecer else",
+      "para": "forma = f\"--no-track -b {parecer[0]} {copia} {parecer[1]}\" if False else",
       "testes": [
-        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone",
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_commit_do_parecer_cai_na_branch_que_o_envio_nomeia"
       ]
     },
     {
@@ -71,6 +72,17 @@
       "para": "(ENVIO_LOCAL if False else ENVIO_DO_PARECER)",
       "testes": [
         "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
+      ]
+    },
+    {
+      "id": "RF17",
+      "guarda": "com o código fora, o Revisar-sha e o Base-sha voltam a sair do repositório de controle e pelo nome solto",
+      "arquivo": "bin/forge-check",
+      "de": "repo, prefixos = (codigo_em, (\"refs/heads/\", \"refs/heads/\")) if codigo_em else",
+      "para": "repo, prefixos = (codigo_em, (\"refs/heads/\", \"refs/heads/\")) if False else",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo",
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_tag_homonima_nao_sombreia_a_branch"
       ]
     }
   ]

@@ -78,10 +78,11 @@
       "id": "RF16",
       "guarda": "o parecer ganha a cópia do autor (-b da base) no repositório do código",
       "arquivo": "bin/forge-check",
-      "de": "linha_da_copia_local(codigo_em, copia, branch, base, etapa in ETAPAS_DE_PARECER)",
-      "para": "linha_da_copia_local(codigo_em, copia, branch, base, False)",
+      "de": "linha_da_copia_local(codigo_em, copia, branch, base, (ramo_do_parecer, revisar) if etapa in ETAPAS_DE_PARECER else None)",
+      "para": "linha_da_copia_local(codigo_em, copia, branch, base, None)",
       "testes": [
-        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone",
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_commit_do_parecer_cai_na_branch_que_o_envio_nomeia"
       ]
     }
   ]

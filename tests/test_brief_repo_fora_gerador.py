@@ -3,6 +3,8 @@ Com o código num repositório diferente do de controle (o que guarda o pedido e
 `forge-copia clone`: a cópia é `git worktree add --no-track -b <b> <destino> <base>` no repositório do código e a entrega é o
 commit local. Sem a opção, a saída não muda. Caminho que não é repositório git, ou é o próprio de controle, é recusado. Não depende de rede."""
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -35,7 +37,15 @@ AMBIENTE = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FO
 
 
 def git(pasta, *args):
-    subprocess.run(["git", "-C", str(pasta), *args], check=True, capture_output=True, env=sem_manutencao(AMBIENTE), timeout=60)
+    r = subprocess.run(["git", "-C", str(pasta), *args], check=True, capture_output=True, text=True, env=sem_manutencao(AMBIENTE), timeout=60)
+    return r.stdout.strip()
+
+
+def commit(pasta, nome):
+    (pasta / nome).write_text(nome + "\n", encoding="utf-8")
+    git(pasta, "add", nome)
+    git(pasta, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", nome)
+    return git(pasta, "rev-parse", "HEAD")
 
 
 def repositorio(pasta, arquivos):
@@ -76,7 +86,7 @@ class ComOCodigoFora(Base):
         self.assertNotIn("git push", saida)
         self.assertNotIn("forge-copia clone", saida)
         self.assertNotIn("git ls-remote origin", saida)  # a entrega é o commit local: sem PQ de envio
-        self.assertRegex(saida, rf"`git -C {self.codigo} worktree add --no-track -b melhoria/x \S+ develop`")
+        self.assertRegex(saida, rf"`git -C {self.codigo} worktree add --no-track -b melhoria/x \S+ refs/heads/develop`")
         self.assertIn("commit local", saida)
 
     def test_parecer_sem_push_nem_clone(self):
@@ -84,7 +94,7 @@ class ComOCodigoFora(Base):
         self.assertEqual(rc, 0, saida + erro)
         self.assertNotIn("git push", saida)
         self.assertNotIn("forge-copia clone", saida)
-        self.assertRegex(saida, rf"`git -C {self.codigo} worktree add --detach \S+ melhoria/x`")
+        self.assertRegex(saida, rf"`git -C {self.codigo} worktree add --no-track -b melhoria/x-parecer-revisor-exemplo-\S+ \S+ PREENCHER`")
         self.assertIn("commit local", saida)
 
     def test_sem_branch_sai_sem_copia(self):
@@ -108,6 +118,56 @@ class ComOCodigoFora(Base):
         self.assertEqual(rc, 0, parecer + erro)
         self.assertIn("git push origin melhoria/x", parecer)
         self.assertNotIn("worktree add --detach", parecer)
+
+
+class ShaECommitNoCodigo(Base):
+    """E1.2342: as sondas do review (S1) e da segurança (S1, S2) do PR 1511, gravadas como casos."""
+    def comando_da_copia(self, saida):
+        m = re.search(rf"`(git -C {re.escape(str(self.codigo))} worktree add [^`]+)`", saida)
+        self.assertIsNotNone(m, saida)
+        return shlex.split(m.group(1))
+
+    def rodar(self, comando):
+        subprocess.run(comando, check=True, capture_output=True, env=sem_manutencao(AMBIENTE), timeout=60)
+        return Path(comando[-2])
+
+    def test_commit_do_parecer_cai_na_branch_que_o_envio_nomeia(self):  # A1 do review e do QA (sonda S1 do review)
+        git(self.codigo, "branch", "melhoria/x")
+        git(self.codigo, "worktree", "add", "-q", str(self.tmp / "autor"), "melhoria/x")  # a branch na worktree do autor
+        commit(self.tmp / "autor", "recurso.txt")
+        rc, saida, erro = self.gerar("revisor-exemplo", "review", "E1.2", "--codigo-em", self.codigo)
+        self.assertEqual(rc, 0, saida + erro)
+        copia = self.rodar(self.comando_da_copia(saida))
+        sha = commit(copia, "parecer.md")
+        contem = git(self.codigo, "branch", "--format=%(refname:short)", "--contains", sha).split()
+        self.assertEqual(len(contem), 1, contem)
+        self.assertRegex(saida, rf"- envio: [^\n]*`{re.escape(contem[0])}`")
+
+    def test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo(self):  # A1 da segurança (sonda S1)
+        git(self.controle, "branch", "melhoria/x")
+        commit(self.controle, "outro.txt")
+        base = git(self.codigo, "rev-parse", "develop")
+        git(self.codigo, "switch", "-q", "--no-track", "-c", "melhoria/x")
+        cabeca = commit(self.codigo, "recurso.txt")
+        git(self.codigo, "switch", "-q", "develop")
+        rc, saida, erro = self.gerar("revisor-exemplo", "review", "E1.2", "--codigo-em", self.codigo)
+        self.assertEqual(rc, 0, saida + erro)
+        self.assertIn(f"Revisar-sha: {cabeca}", saida)
+        self.assertIn(f"Base-sha: {base}", saida)
+
+    def test_tag_homonima_nao_sombreia_a_branch(self):  # A2 da segurança (sonda S2)
+        base = git(self.codigo, "rev-parse", "develop")
+        git(self.codigo, "tag", "melhoria/x", "develop")
+        git(self.codigo, "switch", "-q", "--no-track", "-c", "melhoria/x")
+        cabeca = commit(self.codigo, "recurso.txt")
+        git(self.codigo, "switch", "-q", "--no-track", "-c", "solta")
+        git(self.codigo, "tag", "develop", commit(self.codigo, "fora.txt"))  # a tag da base num commit fora dela
+        rc, saida, erro = self.gerar("revisor-exemplo", "review", "E1.2", "--codigo-em", self.codigo)
+        self.assertEqual(rc, 0, saida + erro)
+        self.assertEqual(git(self.rodar(self.comando_da_copia(saida)), "rev-parse", "HEAD"), cabeca)
+        rc, saida, erro = self.gerar("dev-exemplo", "codigo", "E1.1", "--codigo-em", self.codigo, branch="melhoria/y")
+        self.assertEqual(rc, 0, saida + erro)
+        self.assertEqual(git(self.rodar(self.comando_da_copia(saida)), "rev-parse", "HEAD"), base)
 
 
 class Recusa(Base):
