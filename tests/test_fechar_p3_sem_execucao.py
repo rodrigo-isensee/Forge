@@ -53,9 +53,11 @@ class P3SemExecucao(lote.Ambiente):
 
     def test_marca_no_topo_sem_execucao_espera_o_prazo_como_antes(self):
         (self.estado / f"runs_{self.depois}").write_text("")
-        r, dt = self.promover(self.depois, "--espera-ci", "4")
+        # O forge-fechar conta o prazo por $SECONDS (resolução de 1 s): o prazo inteiro de 6 s pode acabar com pouco mais de 5 s reais
+        # (E1.2285: 3,46 s e 3,71 s com prazo 4 no CI). A carência (2 intervalos de 1 s) acaba em uns 3 s; o limite de 5 s separa os dois.
+        r, dt = self.promover(self.depois, "--espera-ci", "6")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
-        self.assertGreaterEqual(dt, 4, "sem carência: o prazo inteiro")
+        self.assertGreaterEqual(dt, 5, "sem carência: o prazo inteiro (6 s, menos 1 s da resolução do $SECONDS)")
         self.assertIn("parou no passo P3", r.stderr)
         self.assertIn("não terminou no prazo", r.stderr)
         self.assertNotIn(AVISO, r.stderr)

@@ -137,11 +137,18 @@ jobs:
                   print(spec.as_posix() + (" --ids " + ",".join(ids) if fora else ""))
           PY
           echo "specs da fatia: $(wc -l < "$RUNNER_TEMP/fatia.txt")" >> "$GITHUB_STEP_SUMMARY"
+          # Prazo por spec (15 min): a spec lenta sai nomeada (rc 124 do timeout) e o laço segue, em vez de o job inteiro sair
+          # `cancelled` nos 60 min sem dizer qual spec prendeu; sem o timeout no runner, falha fechado.
+          command -v timeout >/dev/null || { echo "timeout ausente do runner: nenhuma spec roda sem prazo"; exit 1; }
           ruim=0
           while IFS= read -r linha; do
             [ -n "$linha" ] || continue
+            inicio=$SECONDS; rc=0
             # shellcheck disable=SC2086
-            python3 bin/forge-mutante $linha --processos 2 || { echo "mutante vivo ou inválido em: $linha"; ruim=1; }
+            timeout 900 python3 bin/forge-mutante $linha --processos 2 || rc=$?
+            echo "spec ${linha%% *} $((SECONDS - inicio)) s" >> "$GITHUB_STEP_SUMMARY"
+            [ "$rc" -ne 124 ] || { echo "mutante sem fim em 900 s em: $linha"; ruim=1; continue; }
+            [ "$rc" -eq 0 ] || { echo "mutante vivo ou inválido em: $linha"; ruim=1; }
           done < "$RUNNER_TEMP/fatia.txt"
           exit "$ruim"
 
