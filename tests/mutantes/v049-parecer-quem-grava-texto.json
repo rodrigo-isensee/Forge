@@ -1,0 +1,22 @@
+{
+  "pedido": "v049-parecer-quem-grava-texto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o qa-engineer segue a linha Parecer: do brief quando brief e delegação divergem (issue 1525)",
+      "arquivo": "agents/qa-engineer.md",
+      "de": "o que manda é a linha `Parecer:` do brief; sem o campo, vale o envio escrito no brief, e o conflito",
+      "para": "o que manda é a delegação; sem o campo, vale o envio escrito no brief, e o conflito",
+      "testes": ["tests.test_parecer_quem_grava_texto"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o security-engineer segue a linha Parecer: do brief quando brief e delegação divergem (issue 1525)",
+      "arquivo": "agents/security-engineer.md",
+      "de": "o que manda é a linha `Parecer:` do brief; sem o campo, vale o envio escrito no brief, e o conflito",
+      "para": "o que manda é a delegação; sem o campo, vale o envio escrito no brief, e o conflito",
+      "testes": ["tests.test_parecer_quem_grava_texto"]
+    }
+  ]
+}
