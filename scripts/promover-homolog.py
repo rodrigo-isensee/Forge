@@ -46,6 +46,7 @@ PASTAS_DE_PARECER = ("docs/reviews", "docs/qa", "docs/security", "docs/devops")
 PASTAS_LIVRES = ("docs/security", "docs/devops")
 CATRACA = "catraca"
 ROTULO = "afrouxa-regra"
+CHAVE = re.compile(r"^([a-z_][a-z0-9_]*): ?(.*)$")  # a linha do frontmatter no critério do forge-check (ler_frontmatter)
 PENDENTES = {"pending", "queued", "in_progress"}
 FORGE_CHECK = Path(__file__).resolve().parent.parent / "bin" / "forge-check"
 FORGE_ERROS = Path(__file__).resolve().parent.parent / "bin" / "forge_erros.py"  # regra 1 dos erros (P1, E14.856)
@@ -91,6 +92,21 @@ def frontmatter(texto):
     return None
 
 
+def frontmatter_limpo(texto):
+    """Sem erro pelo critério do forge-check: cada linha é `chave: valor` em coluna 0 e minúscula, sem chave repetida."""
+    vistas = set()
+    for linha in texto.splitlines()[1:]:
+        if linha.strip() == "---":
+            return True
+        if not linha.strip():
+            continue
+        m = CHAVE.match(linha)
+        if not m or m.group(1) in vistas:
+            return False
+        vistas.add(m.group(1))
+    return False
+
+
 def versao_de(ref, vazio="0.0.0"):
     texto = mostrar(ref, ".claude-plugin/plugin.json")
     try:
@@ -130,7 +146,7 @@ def conferir_pareceres(ref, base):
         campos = frontmatter(texto)
         if str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
             outros.append(arquivo)
-        elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos:  # anterior ao contrato (E1.1685)
+        elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos and frontmatter_limpo(texto):  # anterior ao contrato (E1.1685; E1.2385)
             outros.append(arquivo)
         elif campos is None:
             problemas.append(f"{arquivo}: sem frontmatter")

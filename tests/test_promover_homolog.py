@@ -272,6 +272,30 @@ class Pareceres(Promover):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn("docs/reviews/antigo.md: parecer ''", r.stderr)
 
+    def test_contrato_zero_com_frontmatter_com_erro_segue_parando(self):
+        """E1.2385: o `contrato: 0` só tira da conta o frontmatter sem erro pelo critério do forge-check (ler_frontmatter):
+        chave indentada, chave com maiúscula (o `Parecer: reprovado` sumia) e chave repetida param a promoção."""
+        casos = {
+            "indentada": ANTIGO.replace("contrato: 0", " contrato: 0"),
+            "maiuscula": ANTIGO.replace("pedido: velho", "pedido: velho\nParecer: reprovado"),
+            "repetida": ANTIGO.replace("contrato: 0", "contrato: 1\ncontrato: 0"),
+        }
+        self.pronta()
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.avancar(docs__reviews__antigo_md=texto)
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("docs/reviews/antigo.md: parecer ''", r.stderr)
+
+    def test_contrato_zero_com_linha_em_branco_no_frontmatter_segue_fora_da_conta(self):
+        """E1.2385: a linha em branco no frontmatter não é erro no forge-check; o documento antigo segue fora da conta."""
+        self.pronta()
+        self.avancar(docs__reviews__antigo_md=ANTIGO.replace("pedido: velho", "\npedido: velho"))
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fora da conta: docs/reviews/antigo.md", r.stdout)
+
     def test_contrato_zero_fora_dos_pareceres_fica_como_hoje(self):
         """E1.1685 A4: o que não é `.md` ou começa com `_` segue ignorado, com ou sem `contrato: 0`."""
         self.pronta()
