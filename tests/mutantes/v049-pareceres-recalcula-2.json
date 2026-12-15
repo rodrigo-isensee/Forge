@@ -1,0 +1,38 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PRC7",
+      "guarda": "sem PR aberto com o commit do status, nada a fazer (nao busca run sem head)",
+      "arquivo": ".github/workflows/pareceres.yml",
+      "de": "[ -n \"$head\" ] ||",
+      "para": "[ -z \"$head\" ] ||",
+      "testes": ["tests.test_pareceres_recalcula.PareceresRecalculaRoda.test_sem_pr_aberto_com_o_commit_nao_busca_run_nem_posta"]
+    },
+    {
+      "id": "PRC8",
+      "guarda": "o run sai do head do PR, nao do sha do status (ancestral)",
+      "arquivo": ".github/workflows/pareceres.yml",
+      "de": "-f head_sha=\"$head\"",
+      "para": "-f head_sha=\"$SHA\"",
+      "testes": ["tests.test_pareceres_recalcula.PareceresRecalculaRoda.test_status_no_commit_ancestral_reexecuta_o_run_do_head_do_pr"]
+    },
+    {
+      "id": "PRC9",
+      "guarda": "so PR aberto conta (o fechado nao da o head)",
+      "arquivo": ".github/workflows/pareceres.yml",
+      "de": "select(.state == \"open\" and .head.repo",
+      "para": "select(.head.repo",
+      "testes": ["tests.test_pareceres_recalcula.FiltroDoPrComJq.test_pr_fechado_de_fork_de_outra_base_ou_lista_vazia_nao_devolve_nada"]
+    },
+    {
+      "id": "PRC10",
+      "guarda": "so PR com head do proprio repositorio (fork nao da o head)",
+      "arquivo": ".github/workflows/pareceres.yml",
+      "de": ".head.repo.full_name == env.REPO and .base.repo",
+      "para": ".base.repo",
+      "testes": ["tests.test_pareceres_recalcula.FiltroDoPrComJq.test_pr_fechado_de_fork_de_outra_base_ou_lista_vazia_nao_devolve_nada"]
+    }
+  ]
+}
