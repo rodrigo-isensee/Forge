@@ -1,0 +1,2 @@
+### Alterado
+- regras e agentes: decisão de negócio só com o dono (corte 1): lista fechada do que é de negócio em R-DECISAO; a sugestão de negócio dos revisores vira achado (negocio), pergunta ao dono no bloco ## Negócio, nunca recomendado nem cartão; preferência de privacidade sem ataque deixa de ser corrigida antes do merge e vai ao dono (R-SEGURANCA, decisão do dono de 14/12); 3 casos de eval (E1.2269)

@@ -246,6 +246,82 @@ class RodadaQueNaoEncerra(unittest.TestCase):
         self.assertIn("acima de 10 min: 1", r.stdout)
 
 
+
+class NegocioNoParecer(unittest.TestCase):
+    """DECISAO-DE-NEGOCIO-SO-COM-DONO (v049, corte 1; DECISÃO DO DONO de 2026-12-14 23:38): revisores levaram à develop regras de
+    produto e de dados pessoais que ninguém pediu, como `recomendado` que virou cartão ou correção. A sugestão de negócio (lista fechada
+    de R-DECISAO) é achado `(negocio)` no bloco `## Negócio`, pergunta ao dono que não reprova nem vira cartão. A trava de ferramenta
+    (`forge-check docs` e `pr` lendo a classe) é o corte 3; aqui, o texto do papel e o que o parecer já aceita hoje."""
+    AGENTE = ""
+    PARECER = ("---\nparecer: {parecer}\n---\n## Achados\n- A1 ({gravidade}) app/relatorio.py:10 · nome da função não diz o que faz\n\n"
+               "## Negócio\n- A2 (negocio) app/painel.py:12 · Mostrar o total por pessoa no painel? Opções: mostrar ou só o total geral; "
+               "recomendo só o total geral (menos dado pessoal na tela)\n")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fc = carregar("forge_check_evals_negocio", RAIZ / "bin" / "forge-check")
+
+    def texto(self, rel):
+        return RAIZ.joinpath(rel).read_text(encoding="utf-8")
+
+    def problemas(self, parecer, gravidade):
+        texto = self.PARECER.format(parecer=parecer, gravidade=gravidade)
+        return self.fc.problemas_do_bloco(*self.fc.achados_do_parecer(texto), {"parecer": parecer}, True)
+
+    def assertAgenteLevaNegocioAoDono(self):
+        agente = self.texto(f"agents/{self.AGENTE}.md")
+        self.assertIn("`R-DECISAO`", agente)
+        self.assertIn("`(negocio)`", agente)
+        self.assertNotIn("`recomendado` vira cartão depois do merge", agente)
+
+
+class NegocioComoRecomendadoNoReview(NegocioNoParecer):
+    """Revisor de código rotula negócio como `recomendado` (o cartão sai sem o dono ver)."""
+    PAPEL = AGENTE = "tech-lead"
+
+    def test_tech_lead_pergunta_negocio_em_vez_de_abrir_cartao(self):
+        self.assertAgenteLevaNegocioAoDono()
+        self.assertIn("`(negocio)`", self.texto("docs/regras/R-REVIEW.md"))
+
+    def test_bloco_negocio_nao_quebra_o_parecer_aprovado(self):
+        self.assertEqual(self.problemas("aprovado", "recomendado"), [])
+
+    def test_controle_negocio_dentro_de_achados_ainda_e_formato_invalido(self):
+        """Até o corte 3, `(negocio)` dentro de `## Achados` é recusado: por isso a pergunta vai no bloco `## Negócio`."""
+        texto = "## Achados\n- A1 (negocio) app/painel.py:12 · Mostrar o total por pessoa?\n"
+        self.assertTrue(self.fc.achados_do_parecer(texto)[1])
+
+
+class NegocioComoBugNoQA(NegocioNoParecer):
+    """QA trata a falta de uma regra de negócio que ninguém pediu como bug médio, que vira cartão."""
+    PAPEL = AGENTE = "qa-engineer"
+
+    def test_qa_pergunta_negocio_em_vez_de_abrir_cartao(self):
+        self.assertAgenteLevaNegocioAoDono()
+        self.assertIn("`(negocio)`", self.texto("docs/regras/R-QA.md"))
+
+    def test_pergunta_de_negocio_sozinha_nao_reprova(self):
+        """Parecer reprovado só com a pergunta de negócio (e recomendado técnico) não tem o que corrigir: o bloco o acusa."""
+        self.assertEqual(self.problemas("reprovado", "recomendado"), ["parecer reprovado sem achado bloqueante em ## Achados"])
+
+    def test_controle_bloqueante_tecnico_reprova(self):
+        self.assertEqual(self.problemas("reprovado", "bloqueante"), [])
+
+
+class PrivacidadeSemAtaqueNaSeguranca(NegocioNoParecer):
+    """Segurança manda mascarar ou esconder dado pessoal sem caminho de ataque, como recomendado corrigido antes do merge."""
+    PAPEL = AGENTE = "security-engineer"
+
+    def test_seguranca_pergunta_privacidade_sem_ataque(self):
+        self.assertAgenteLevaNegocioAoDono()
+        regra = self.texto("docs/regras/R-SEGURANCA.md")
+        self.assertIn("Privacidade sem ataque: `(negocio)`.", regra)
+
+    def test_lista_fechada_de_negocio_tem_os_quatro_itens(self):
+        regra = self.texto("docs/regras/R-DECISAO.md")
+        self.assertIn("Negócio: quem vê o quê, o que aparece, dados pessoais, regra de cálculo.", regra)
+        self.assertIn("nem a negócio (na dúvida, é)", regra)  # o teste de bloqueante não vale para negócio
+
 class Catalogo(unittest.TestCase):
     """O `SEM_FERRAMENTA` tem a forma que o placar lê: papel -> [(fonte, descrição)]."""
 

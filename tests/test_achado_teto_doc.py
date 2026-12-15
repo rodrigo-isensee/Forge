@@ -43,17 +43,17 @@ class ParecerCurto(unittest.TestCase):
 CARTAO = {
     "docs/regras/R-REVIEW.md": "a de review e QA vira cartão depois do merge; a de segurança é corrigida antes",
     "docs/regras/R-SEGURANCA.md": "O resto é recomendação, que volta e é corrigida antes do merge",
-    "agents/tech-lead.md": "o `recomendado` vira cartão depois do merge",
-    "agents/qa-engineer.md": "o `recomendado` vira cartão depois do merge",
+    "agents/tech-lead.md": "o `recomendado` segue a regra e promovê-lo",
+    "agents/qa-engineer.md": "o `recomendado` segue a regra e promovê-lo",
     "agents/security-engineer.md": "o seu `recomendado` volta e é corrigido antes do merge",
     "skills/briefs-e-conferencia/SKILL.md": "o recomendado da segurança e o CI vermelho viram **um** brief de volta",
     "skills/briefs-e-conferencia/autor-ate-o-merge.md": "a de review e a de QA viram cartão depois do merge",
-    "skills/trabalho-em-paralelo/SKILL.md": "`recomendado` de review e QA vira cartão: `R-REVIEW`",
+    "skills/trabalho-em-paralelo/SKILL.md": "o `recomendado` segue `R-REVIEW`)",
     "templates/projeto/docs/reviews/_modelo.md": "não devolve e vira cartão depois do merge",
     "templates/projeto/docs/qa/_modelo.md": "não devolve e vira cartão depois do merge",
     "templates/projeto/docs/security/_modelo.md": "na segurança, volta ao autor e é corrigido antes do merge",
     "templates/projeto/docs/devops/_modelo.md": "não devolve e vira cartão depois do merge",
-    "agents/devops-engineer.md": "o `recomendado` vira cartão depois do merge",
+    "agents/devops-engineer.md": "o `recomendado` segue a regra e promovê-lo pede",
     "docs/security/_modelo.md": "na segurança, volta ao autor e é corrigido antes do merge",
 }
 
@@ -72,7 +72,8 @@ class RecomendadoViraCartao(unittest.TestCase):
 
     def test_o_passo_6_do_jarvis_separa_review_e_qa_da_seguranca(self):
         passo6 = next(l for l in ler("agents/jarvis.md").splitlines() if l.startswith("6. **QA**"))
-        self.assertIn("recomendado de review e QA vira cartão, o de segurança volta", passo6)
+        self.assertIn("o recomendado segue `R-REVIEW` e `R-SEGURANCA`", passo6)
+        self.assertNotIn("recomendado de review e QA vira cartão", passo6)  # DECISÃO DO DONO 2026-12-14 23:38: a regra fica só em R-REVIEW
 
     def test_o_brief_de_volta_inclui_so_o_recomendado_da_seguranca(self):
         volta = ler("skills/briefs-e-conferencia/autor-ate-o-merge.md")
@@ -132,7 +133,10 @@ class RecomendadoNaoExploravel(unittest.TestCase):
 # sozinho para a junção, sem esperar o dono, e o `recomendado` de review e de QA vira cartão na lista de ideias, fora do pedido
 # do dono. A regra mora em `docs/regras/R-REVIEW.md` (também invariante em tests/config.json) e chega aos textos que decidem a
 # junção e o destino do recomendado: o Jarvis, o tech-lead, o QA e a skill do trabalho em paralelo.
-IDEIAS = "o `recomendado` vira cartão depois do merge, nas ideias"
+IDEIAS = "o `recomendado` vira cartão depois do merge, nas ideias"  # texto antigo: a DECISÃO DO DONO de 2026-12-14 23:38 o tira dos agentes
+
+
+SEGUE_A_REGRA = "o `recomendado` segue a regra e promovê-lo exige `critério mudou:` com o motivo (`R-REVIEW`)"
 
 
 def linha(rel, comeco):
@@ -145,10 +149,13 @@ class AprovadoSegueRecomendadoSeparado(unittest.TestCase):
         self.assertIn("(`R-QA`); aprovado segue sozinho para a junção.", linha("docs/regras/R-REVIEW.md", "- **Uma passada:**"))
         self.assertIn("a de segurança é corrigida antes. O cartão vai às ideias, fora do pedido do dono.", regra)
 
-    def test_o_tech_lead_e_o_qa_mandam_o_recomendado_as_ideias(self):
+    def test_o_tech_lead_e_o_qa_mandam_o_recomendado_a_regra(self):
+        """DECISAO-DE-NEGOCIO-SO-COM-DONO (v049 E1.2269): o destino do recomendado mora só em R-REVIEW; os agentes a citam."""
         for rel in ("agents/tech-lead.md", "agents/qa-engineer.md"):
             with self.subTest(arquivo=rel):
-                self.assertIn(IDEIAS, linha(rel, "**Achados:**"))
+                achados = linha(rel, "**Achados:**")
+                self.assertIn(SEGUE_A_REGRA, achados)
+                self.assertNotIn(IDEIAS, achados)
 
     def test_quem_integra_deixa_o_aprovado_seguir_sozinho(self):
         casos = {("agents/jarvis.md", "8. **Integração:**"): "o item segue sozinho: o `tech-lead` o integra na `develop`",

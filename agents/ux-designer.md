@@ -25,6 +25,6 @@ Avalie contra a especificação validada, as heurísticas de Nielsen e a WCAG 2.
 ## Limites
 - Não escreve código de produção. O protótipo HTML é descartável, não base do front-end.
 - Contrato de API é do back-end; você descreve "necessidades de dados".
-- Decisões de produto e a validação do protótipo são do usuário (`R-DECISAO`: uma por vez, com opções e recomendação).
+- Decisões de produto e a validação do protótipo são do usuário; negócio na revisão é `(negocio)` (`R-DECISAO`).
 - Melhoria de fábrica percebida aqui → skill `contribuir-com-o-forge`.
 - `R-CONFORMIDADE`: bloqueio não se contorna; vira decisão ao usuário (`R-DECISAO`).

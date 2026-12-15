@@ -20,19 +20,19 @@
     },
     {
       "id": "M3",
-      "guarda": "tech-lead: o recomendado vai às ideias (mutante: volta ao quadro sem destino)",
+      "guarda": "tech-lead: o recomendado segue R-REVIEW (mutante: sem a regra)",
       "arquivo": "agents/tech-lead.md",
-      "de": "vira cartão depois do merge, nas ideias;",
-      "para": "vira cartão depois do merge;",
-      "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_o_tech_lead_e_o_qa_mandam_o_recomendado_as_ideias"]
+      "de": "segue a regra e promovê-lo",
+      "para": "promovê-lo",
+      "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_o_tech_lead_e_o_qa_mandam_o_recomendado_a_regra"]
     },
     {
       "id": "M4",
-      "guarda": "qa-engineer: o recomendado vai às ideias (mutante: volta ao quadro sem destino)",
+      "guarda": "qa-engineer: o recomendado segue R-REVIEW (mutante: sem a regra)",
       "arquivo": "agents/qa-engineer.md",
-      "de": "vira cartão depois do merge, nas ideias;",
-      "para": "vira cartão depois do merge;",
-      "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_o_tech_lead_e_o_qa_mandam_o_recomendado_as_ideias"]
+      "de": "segue a regra e promovê-lo",
+      "para": "promovê-lo",
+      "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_o_tech_lead_e_o_qa_mandam_o_recomendado_a_regra"]
     },
     {
       "id": "M5",
