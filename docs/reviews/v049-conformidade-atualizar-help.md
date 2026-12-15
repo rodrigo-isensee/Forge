@@ -3,29 +3,26 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-conformidade-atualizar-help
-commit: 2637561e06ea17f4f0a1692af5ac1c6b5489837d
+commit: 7096e2a5067ad8442c413c3d301ba7b1dd002d18
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-15
 ---
-# Review: v049 (E1.2389, PR 1534, E1.2381)
-
-## Achados
-- A1 (recomendado) hooks/conformidade.py:4262 · o comentário diz que com envolvedor (env, nohup) a recusa segue, mas `env forge atualizar --help` e `nohup forge atualizar --help` passam (rc 0; o envolvedor sai antes). Inofensivo, só a ajuda; corrija o comentário ou fixe o caso num teste.
+# Review: v049 (E1.2399, PR 1534, revalidação da volta E1.2393)
 
 ## Sondas
 
 ## Parecer
-Aprovado. O diff faz o que a E1.2381 pede, nem mais nem menos: `forge atualizar` e `forge voltar-versao` com só `--help` ou `-h`, e os binários `forge-atualizar` e `forge-voltar-versao` com só a ajuda, deixam de ser recusados; qualquer outra forma segue com a recusa de R-CONFORMIDADE.
+Aprovado. Revalidação só do delta (H3): `forge-check parecer delta docs/reviews/v049-conformidade-atualizar-help.md` leu o intervalo 2637561e..3d3c541a e, no domínio do review, `changelog.d/v049-conformidade-atualizar-help.md`, `hooks/conformidade.py`, `tests/mutantes/v049-conformidade-atualizar-help.json` e `tests/test_conformidade_verde.py`. Nada fora disso foi relido.
 
-- Correção: conferi que a ajuda não age. `bin/forge` só faz `exec` do binário; `main` de `bin/forge-atualizar` e de `bin/forge-voltar-versao` imprime o uso e retorna 0 antes de qualquer ação quando há `-h` ou `--help`. A função exige igualdade exata da lista (`palavras[2:]` ou `palavras[1:]` igual a `["--help"]` ou `["-h"]`), então `--help --sim`, `--help=1`, `-h -h`, `forge -h atualizar` e `forge sugerir --help` seguem recusados.
-- Sondas de contorno minhas (todas sem defeito): substituição `$(forge atualizar)` e crase depois da ajuda, `;`, `&`, `&&`, `||` e quebra de linha com a atualização em seguida: rc 2. `env forge atualizar` e `env forge atualizar --help --sim`: rc 2. Ajuda por `bash -c`, com redirecionamento ou variável de ambiente: rc 0, só a ajuda (ver A1 sobre o comentário).
-- Custo: o passo novo roda só dentro do ramo que já ia recusar; o caminho comum não paga nada a mais.
-- Tamanho: 13 linhas de código em `hooks/conformidade.py`, um comportamento (H1).
-- Testes: amostra real da recusa como 1.º caso, 13 controles de recusa com piso afirmado, e testes da função para o subcomando e o programa errados. Commits: teste vermelho, correção, ajuste de custo; Conventional Commits em português. Fragmento em `changelog.d/`.
-- Guardas: as 4 linhas de guarda mudadas (`hooks/conformidade.py:1221`, `:1222`, `:1223`, `:4262`) têm mutante declarado em `tests/mutantes/v049-conformidade-atualizar-help.json`; `forge-mutante --cobertura --base e2259c84` diz "coberta" nas 4, e o check `mutação (specs do diff)` passou no CI do head. A mutação local não rodou: a máquina estava acima do teto de carga (o `forge-mutante` saiu sem executar).
-- Rodei à mão só os testes do item: `tests.test_conformidade_verde` nas classes `AjudaDaAtualizacao`, `SoAjudaPelaFuncao` e `AtualizacaoAtrasDoBusybox`, 7 testes OK.
+- A1 anterior (recomendado, comentário sobre env e nohup): resolvido. A ajuda agora passa só quando o comando escrito, sem as atribuições (`originais`), começa pelo próprio programa (`escritas[:1] == palavras[:1]`, `hooks/conformidade.py:4263`). Atrás de `env`, `nohup` ou `xargs` a recusa segue, e o comentário em `:4263-4264` diz isso, agora com verdade. A docstring de `atualizacao` descreve o parâmetro novo.
+- Correção: o `xargs -I --help` (S1 e S2 da segurança) trocava a ajuda pela entrada; com a condição nova, as 5 variantes da troca e `env`/`nohup` caem na recusa. O ramo `busybox` chama `atualizacao` sem `escritas`, então a ajuda por applet também segue recusada; é o lado seguro.
+- Custo: o passo novo roda só dentro do ramo que já ia recusar (CORPUS-CUSTO-CONTADOR), sem mudança no caminho comum.
+- Tamanho: 2 linhas de código mudadas e 1 de docstring, um comportamento (H1).
+- Testes: 7 casos novos em `ATUALIZACAO_AINDA_RECUSADA` (as variantes do xargs, `env` e `nohup`), com o piso subido para 20. Commits na ordem teste vermelho, correção, mutante, em Conventional Commits em português. O fragmento do changelog foi atualizado.
+- Guardas: a única linha de guarda mudada (`hooks/conformidade.py:4263`) tem três mutantes em `tests/mutantes/v049-conformidade-atualizar-help.json`: o antigo, com o `de` ajustado; um que tira o operando novo; um que tira o `so_ajuda`. `forge-mutante --cobertura --base 2637561e` diz "coberta" com os três. A mutação local não rodou: o semáforo saiu 3, com a máquina acima do teto de carga (load1/nproc 1.00). O check `mutação (specs do diff)` passou no CI do Revisar-sha.
+- Rodei à mão os testes do item, `tests.test_conformidade_verde` nas classes `AjudaDaAtualizacao` e `SoAjudaPelaFuncao`: 5 testes OK.
 
-- ci: 2637561e06ea17f4f0a1692af5ac1c6b5489837d verde
-Checks do head concluídos e verdes, incluindo as 10 partes da suíte, a instalação e a mutação; fora ficam `catraca` e `bateria (espera parecer)`/`catraca (espera rótulo)`, que esperam o parecer ou o rótulo.
+- ci: 7096e2a5067ad8442c413c3d301ba7b1dd002d18 verde
+Run 49637275637: todos os jobs do Revisar-sha terminaram com sucesso (as 10 partes da suíte, a instalação, a mutação e o teto de pulados). Ficam fora a `catraca` e a `catraca (conferência)`, que esperam o parecer.
 - suíte: rc=0 módulos=tests.test_conformidade_verde
