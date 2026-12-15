@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-papel-sem-bash-texto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2394: agents/ux-designer.md diz que, sem Bash, a prova por comando vira prova por arquivo",
+      "arquivo": "agents/ux-designer.md",
+      "de": "- Sem Bash, `PQ-N (cmd)` e `forge-check proximo` viram prova por Glob/Read: relate `PQ-N: arquivo (equivalente a <cmd>)`.\n",
+      "para": "",
+      "testes": [
+        "tests.test_papel_sem_bash_prova.PapelSemBashProvaPorArquivo.test_cada_agente_traz_a_regra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.2394: agents/software-architect.md diz que, sem Bash, a prova por comando vira prova por arquivo",
+      "arquivo": "agents/software-architect.md",
+      "de": "- Sem Bash, `PQ-N (cmd)` e `forge-check proximo` viram prova por Glob/Read: relate `PQ-N: arquivo (equivalente a <cmd>)`.\n",
+      "para": "",
+      "testes": [
+        "tests.test_papel_sem_bash_prova.PapelSemBashProvaPorArquivo.test_cada_agente_traz_a_regra"
+      ]
+    }
+  ]
+}
