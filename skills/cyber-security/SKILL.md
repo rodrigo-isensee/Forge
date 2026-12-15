@@ -25,7 +25,7 @@ description: Revisão de cibersegurança e boas práticas de um sistema (checkli
 **GitHub Actions/CI:** `permissions:` mínimas por job, ações fixadas por SHA (ou revisadas via Dependabot), nenhuma `pull_request_target` com checkout de código de fork, segredos só onde necessário, cache sem envenenamento, proteção de branch e revisão obrigatória.
 **Cadeia de suprimentos:** auditoria de dependências, lockfile versionado e instalação congelada, atualização automática (Dependabot), licenças permissivas, scripts de instalação revisados, pacotes recém-publicados ou com um mantenedor só; plugins de terceiros no Claude Code (código que executa na máquina: licença, auditoria, auto-update). Comandos exatos na `seguranca.md` da stack.
 **Segredos e configuração:** `.env` fora do git, `.env.example` sem valores reais, varredura de histórico por segredos, configuração validada na partida, rotação possível.
-**LGPD:** base legal e minimização; dado pessoal só onde a regra de negócio exige; acesso restrito e registrado; retenção; direito de eliminação viável com tabelas append-only (documentar a estratégia).
+**LGPD:** base legal e minimização; dado pessoal só onde o dono exige (`(negocio)`); acesso restrito e registrado; retenção; direito de eliminação viável com tabelas append-only (documentar a estratégia).
 **Regras invioláveis do projeto como requisito de segurança:** trate cada regra do `CLAUDE.md` do projeto (ex.: restrições sobre dados pessoais, segregação de fontes) como requisito a verificar; credenciais só em `.env`.
 
 **Suíte:** a suíte inteira roda só no CI; cite o CI verde ou o PQ conferido; rode o teste novo de abuso e o que tirar dúvida; sem eles, devolva.
