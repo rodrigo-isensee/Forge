@@ -3,65 +3,70 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pareceres-recalcula
-commit: 5c29fa39dba83a85053c96ebf11614fdcb15150d
-parecer: reprovado
-escopo: completo
+commit: d43cc36bee3680e7f5a586bdd5fa995d443c9b64
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-15
 ---
-# QA: v049, E1.2273 (PR 1501: pareceres.yml reexecuta o job de pareceres no evento status)
+# QA: v049, E1.2302 (PR 1501: revalidação do delta da volta E1.2290)
 
-- ci: 5c29fa39dba83a85053c96ebf11614fdcb15150d verde
+- ci: d43cc36bee3680e7f5a586bdd5fa995d443c9b64 verde via 49312fdbf6f60c0a2d646ef40f03e9819e15d2de
 
-`commit:` é o do meu commit de teste (5c29fa39), em cima do código revisado 28d1f8e3 (o Revisar-sha; o diff entre os dois é só o arquivo de teste novo e os pareceres). `gh pr checks 1501` no 5c29fa39: tudo verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo. O run do 28d1f8e3 (49449095479) também fechou em success.
+O descendente 49312fdb difere do Revisar-sha só em `docs/reviews/v049-pareceres-recalcula.md` (G3.7). `gh pr checks 1501` no head: tudo verde, inclusive as duas `mutação (specs do diff)`, fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo.
 
-## Achados
-- A1 (bloqueante) .github/workflows/pareceres.yml:51 · confirmo o A1 do devops e do review: o run é buscado por `head_sha` do status (o Revisar-sha, ancestral do head), e o teste não pega, porque o `gh` falso responde a qualquer `head_sha` (tests/test_pareceres_recalcula.py:20). Resolver o PR pelo sha e buscar o run pelo head do PR.
-- A2 (bloqueante) tests/mutantes/v049-pareceres-recalcula.json:6 · confirmo o A2 do review: `bin/forge-mutante --conferir --base 8790562b` sai com erro; M1 a M6 repetem ids de apoio-cpu-periodo-zero, brief-cache-modulo e brief-gerar-cache. Renomear com prefixo próprio (nos 6, e em `tests/mutantes/`).
-- A3 (recomendado) tests/test_pareceres_recalcula.py:63 · confirmo o A3 do review: na correção do A1, o `gh` falso deve responder ao run só pelo head do PR e ao `commits/<sha>/pulls`, com o par ancestral/head; mutante novo por linha de guarda nova (`forge-mutante --cobertura`).
+## Delta testado (`forge-check parecer delta`, 5c29fa39..d43cc36)
+`pareceres.yml` (PR por `commits/<sha>/pulls`, run pelo `head.sha` do PR, aviso no run em andamento), `tests/test_pareceres_recalcula.py`, as duas specs de mutantes e o changelog.
 
-## Prova de que o teste novo cai sem a implementação (vermelho antes do verde)
-`bin/forge-testes --vermelho 8790562b --modulos test_pareceres_recalcula`:
+## Resolução dos achados da rodada anterior
+- A1 resolvido: o `gh` falso só responde ao run pelo `head_sha=$HEAD` do PR; `test_status_no_commit_ancestral...` afirma que nenhuma chamada usa o sha do status. Cai na base (abaixo) e o mutante da linha 60 (volta ao `$SHA`) morre.
+- A2 resolvido: ids próprios das duas specs, sem repetir os de outras specs; `bin/forge-mutante --conferir --base 8790562b` sai limpo ("o trecho de cada spec do diff está no lugar").
+- A3 (recomendado) resolvido: quatro mutantes novos cobrem cada guarda nova; `--cobertura --base 5c29fa39` lista as linhas 58, 59, 60 e 63 como cobertas.
+
+## Vermelho antes do verde
+`bin/forge-testes --vermelho 5c29fa39 --modulos tests.test_pareceres_recalcula,tests.test_pareceres_recalcula_jq`:
 ```
-vermelho: base=8790562bdc5e head=8beb2de9928b módulos=test_pareceres_recalcula (restrito por --modulos)
-revertidos à base: .github/workflows/pareceres.yml, changelog.d/v049-pareceres-recalcula.md, docs/devops/..., docs/reviews/..., docs/security/...
-mantidos no HEAD: tests/mutantes/v049-pareceres-recalcula.json, tests/test_pareceres_recalcula.py
-(8 testes) · H=ok · B=erro · prova (API ausente)
-contagem: prova (API ausente)=8
+vermelho: base=5c29fa39dba8 head=49312fdbf6f6 módulos=test_pareceres_recalcula,test_pareceres_recalcula_jq
+FiltroDoPrComJq.test_pr_aberto_do_proprio_repositorio_devolve_o_head · H=ok · B=falha · prova (asserção)
+FiltroDoPrComJq.test_pr_fechado_de_fork_de_outra_base_ou_lista_vazia_nao_devolve_nada · H=ok · B=falha · prova (asserção)
+PareceresRecalculaRoda.test_falha_da_api_ou_id_fora_da_forma_sai_vermelho_sem_postar · prova (asserção)
+PareceresRecalculaRoda.test_parecer_verde_reexecuta_so_o_job_de_pareceres_do_ultimo_run_do_head · prova (asserção)
+PareceresRecalculaRoda.test_run_em_andamento_deixa_aviso_no_log · prova (asserção)
+PareceresRecalculaRoda.test_status_no_commit_ancestral_reexecuta_o_run_do_head_do_pr · prova (asserção)
+contagem: não prova (passa na base)=11; prova (asserção)=6
 ```
-Os 8 testes provam: na base o arquivo `pareceres.yml` não existe e todos caem; no head todos passam. Observação: o vermelho é de arquivo ausente, não de comportamento errado; o que prova o comportamento são os mutantes (abaixo).
+Os 11 "passa na base" são testes que já existiam e guardam o que a volta não mudou (os estáticos, o status que não é parecer, o run sem job), mais `test_sem_pr_aberto_com_o_commit...`, que passa na base porque lá o fluxo sem PR também não posta; a guarda dele é provada pelo mutante da linha 59 (morre). Nenhum teste cai no HEAD.
 
-## Mutantes M1 a M6: sem veredito nesta rodada
-`bin/forge-mutante tests/mutantes/v049-pareceres-recalcula.json` não executou nada (duas tentativas, com 45 s entre elas):
+## O teste jq real ainda passa
+`python3 -m unittest tests.test_pareceres_recalcula tests.test_pareceres_recalcula_jq`: 17 testes, OK (jq real nos filtros do run, do job e, novo, do PR).
+
+## Mutantes das duas specs (10)
+Rodei localmente (máquina com folga: load1/nproc 0.00) `bin/forge-mutante` sobre as duas specs, no rev 49312fdbf6f6; os jobs `mutação (specs do diff)` do CI do head também fecharam verdes (o log do job não abriu no sandbox, vale o check verde):
 ```
-pesado: semáforo indisponível no sandbox (pasta da máquina não grava): a vez é do PreToolUse da chamada externa
-forge-mutante: o semáforo da máquina saiu 3 e a máquina está acima do teto: load1/nproc 1.00 no teto 0.75 ou acima. Nada foi executado
+mutante · morreu · .github/workflows/pareceres.yml:52
+mutante · morreu · .github/workflows/pareceres.yml:54
+mutante · morreu · .github/workflows/pareceres.yml:63
+mutante · morreu · .github/workflows/pareceres.yml:67
+mutante · morreu · .github/workflows/pareceres.yml:34
+mutante · morreu · .github/workflows/pareceres.yml:17
+mutante · morreu · .github/workflows/pareceres.yml:59
+mutante · morreu · .github/workflows/pareceres.yml:60
+mutante · morreu · .github/workflows/pareceres.yml:58
+mutante · morreu · .github/workflows/pareceres.yml:58
 ```
-Não contornei o semáforo à mão. Mutante sem rodar não aprova: na volta, rodar a spec renomeada (A2) com `--base 8beb2de9`. O CI do PR roda `mutação (specs do diff)` verde para a spec, e a cobertura (`--cobertura --base 8790562b`) deu 6 de 6 condições cobertas (review). Nenhum desses dois vale como "morreu" por mutante.
+Dez de dez morreram; nenhum sobrevivente.
 
-## O que acrescentei: `tests/test_pareceres_recalcula_jq.py` (commit 5c29fa39)
-O `gh` falso ignora o `--jq`; a guarda de fork (A1 da segurança) e o `FILTRO_JOB` (A2) não rodavam em teste (A4 do devops). O arquivo novo extrai os dois filtros do próprio yml e roda `jq` real (jq 1.8.1; sem `jq` o teste falha, não pula) sobre JSON no formato da API:
-- run do próprio repositório sai `77 completed`; fork, `head_repository` nulo, lista vazia e repositório de nome parecido (`o/r2`) saem vazios;
-- job de pareceres vermelho, ou agregador "falta parecer" verde, devolve o id (também com a ordem trocada); tudo verde, job ausente, lista vazia, agregador de espera vermelho, job pulado e nome parecido não devolvem nada.
-
-Verde: `python3 -m unittest tests.test_pareceres_recalcula_jq tests.test_pareceres_recalcula` = 12 testes, OK. Sanidade à mão no yml (revertida com `git checkout`, não é `forge-mutante`): trocar `==` por `!=` na guarda de fork derruba 4 casos; `failure` por `success` no job, 3; trocar a condição do agregador por `true`, 3; `select(.name == ...)` por `!=`, 6.
-Ao testar achei um caso meu irreal (job de pareceres sem conclusão) que o filtro devolve: não acontece, porque o run só chega ao filtro com `completed`; tirei o caso.
-
-## Critério → teste → resultado
-O pedido não tem `CA-n` de UX; as obrigações são as do cartão VEL-PARECERES-RECALCULA, lidas do comentário do yml e da spec de mutantes.
+## Critério → teste → resultado (só o que mudou)
 | Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| só parecer verde reexecuta, só os 4 contextos | test_status_que_nao_e_parecer_ou_nao_e_verde_nao_chama_nem_a_api | `parecer-review-x`, pending, failure, error | passou |
-| reexecuta só o job de pareceres do run do head | test_parecer_verde_reexecuta_so_o_job... | o run achado por `head_sha` do status | passou, mas fixa o defeito (A1) |
-| run em andamento, sem run, sem job: não posta | test_sem_run_run_em_andamento... | `in_progress`, `queued`, vazio | passou |
-| API falha ou id fora da forma: vermelho sem POST | test_falha_da_api_ou_id_fora_da_forma... | `5; rm -rf /`, `abc` | passou |
-| só repositório próprio (guarda de fork) | test_run_de_fork_ausente_ou_lista_vazia... (novo) | fork, nulo, nome parecido | passou |
-| filtro do job de pareceres | test_job_de_pareceres_vermelho... e test_job_verde_pendente... (novos) | 3 + 6 formas | passou |
-| gatilho só `status`, permissão mínima, um job por head | 3 testes estáticos | `actions: write` uma vez | passou |
-| run do head quando o status está num ancestral | nenhum | status em ancestral do head | falta (A1, A3) |
+| run do head quando o status está em ancestral | test_status_no_commit_ancestral_reexecuta_o_run_do_head_do_pr | sha do status diferente do head | passou, cai na base |
+| sem PR aberto: não busca run nem posta | test_sem_pr_aberto_com_o_commit_nao_busca_run_nem_posta | lista vazia | passou |
+| só PR aberto, do próprio repositório | FiltroDoPrComJq (2 testes, jq real) | fechado, fork, fork apagado, outra base, nome parecido | passou |
+| API de PR falha: vermelho sem POST | test_falha_da_api_ou_id_fora_da_forma... (`pulls`) | falha da API | passou |
+| run em andamento: aviso, sem POST | test_run_em_andamento_deixa_aviso_no_log | `in_progress` | passou |
 
 ## Parecer
-Reprovado. A1 é o defeito do fluxo comum (Z10), com a prova S1 do review no #1438; A2 é saída de ferramenta. Os recomendados de segurança (A1 e A2) e devops (A2, A3, A5, A6) seguem nos pareceres de origem: os de segurança A1 e A2 ficam cobertos pelo teste novo; não os repito. Na volta: corrigir A1, renomear os ids (A2), rodar `forge-mutante` completo e `--cobertura` sobre a guarda nova, e reexecutar o vermelho do teste do A1 contra o código atual (deve cair).
+Aprovado. A1 e A2 resolvidos, o A3 recomendado também, vermelho provado nos testes novos, jq real verde, 10 de 10 mutantes mortos e CI do head verde.
