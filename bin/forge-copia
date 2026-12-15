@@ -27,8 +27,9 @@ link simbólico), a própria pasta, destino já ocupado, e nome de branch ou bas
 CLONE-NOME-UNICO: destino já ocupado (cópia de outra branch ou em uso por outro agente) nunca é reusado; a recusa diz a branch dele
 e sugere um nome livre na mesma pasta, <branch-sem-prefixo>-<papel> (sem --papel, <branch-sem-prefixo>), com -2, -3... se já tomado.
 O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópia só do agente destino (branch e papel; E172.7).
-Com --instalar, depois de criar, roda na cópia os comandos de stacks/<stack>/instalar.json (lista de argv, sem shell) das stacks cujos
-arquivos de `detecta` (o lockfile) existem na cópia, com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
+Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.json (lista de argv, sem shell; `por_lockfile` troca
+os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
+nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -293,8 +294,25 @@ def env_sem_credencial():
             and not any(x in k.upper() for x in padroes)}
 
 
+def achar_lockfile(copia, detecta):
+    """C5: (pasta, lockfile) achados na raiz da cópia ou numa subpasta direta, nessa ordem fixa: a raiz, as subpastas em ordem
+    alfabética e, em cada pasta, a ordem de `detecta`. Só conta o arquivo cujo caminho real é o literal (nem a subpasta nem o
+    lockfile são link, nem levam para fora ou mais fundo). Avisa os outros achados, que ficam sem instalar."""
+    raiz = os.path.realpath(copia)
+    achados = [(pasta, f) for pasta in [raiz] + [os.path.join(raiz, s) for s in sorted(os.listdir(raiz))] for f in detecta
+               if os.path.isfile(os.path.join(pasta, f)) and os.path.realpath(os.path.join(pasta, f)) == os.path.join(pasta, f)]
+    for pasta, f in achados[1:]:
+        print(f"forge-copia: aviso: ignorei {os.path.relpath(os.path.join(pasta, f), raiz)} (instalo só o primeiro lockfile)", file=sys.stderr)
+    return achados[0] if achados else (None, None)
+
+
+def argvs(lista):
+    """Lista de comandos, cada um argv não vazio de textos (nunca texto para shell)."""
+    return isinstance(lista, list) and all(isinstance(c, list) and c and all(isinstance(x, str) for x in c) for c in lista)
+
+
 def instalar(copia):
-    """Roda os comandos de instalação das stacks detectadas na cópia. Devolve 0 ou 1."""
+    """Roda os comandos de instalação das stacks detectadas na cópia, na pasta do lockfile achado. Devolve 0 ou 1."""
     pacotes = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "stacks")
     achou = False
     for nome in sorted(os.listdir(pacotes) if os.path.isdir(pacotes) else []):
@@ -303,20 +321,22 @@ def instalar(copia):
             continue
         try:
             spec = json.load(open(arq, encoding="utf-8"))
-            detecta, comandos = spec["detecta"], spec["comandos"]
-            ok = all(isinstance(c, list) and c and all(isinstance(x, str) for x in c) for c in comandos)
+            detecta, comandos, por_lockfile = spec["detecta"], spec["comandos"], spec.get("por_lockfile", {})
+            ok = argvs(comandos) and isinstance(por_lockfile, dict) and all(argvs(c) for c in por_lockfile.values())
+            ok = ok and isinstance(detecta, list) and all(isinstance(f, str) and f and "/" not in f for f in detecta)
         except (OSError, ValueError, KeyError, TypeError):
             ok = False
-        if not ok or not isinstance(detecta, list):
+        if not ok:
             print(f"forge-copia: instalar.json inválido na stack {nome}", file=sys.stderr)
             return 1
-        if not any(os.path.exists(os.path.join(copia, f)) for f in detecta):
+        pasta, lockfile = achar_lockfile(copia, detecta)
+        if not pasta:
             continue
         achou = True
-        for cmd in comandos:
-            print(f"forge-copia: instalando ({nome}): {' '.join(cmd)}", file=sys.stderr)
+        for cmd in por_lockfile.get(lockfile, comandos):
+            print(f"forge-copia: instalando ({nome}, {lockfile} em {os.path.relpath(pasta, os.path.realpath(copia))}): {' '.join(cmd)}", file=sys.stderr)
             try:
-                rc = subprocess.run(cmd, cwd=copia, env=env_sem_credencial()).returncode
+                rc = subprocess.run(cmd, cwd=pasta, env=env_sem_credencial()).returncode
             except OSError as e:
                 print(f"forge-copia: comando de instalação indisponível ({cmd[0]}): {e.strerror}", file=sys.stderr)
                 return 1

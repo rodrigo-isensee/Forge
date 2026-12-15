@@ -1,0 +1,18 @@
+{
+  "pedido": "v049-copia-instalar-subpasta-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M18",
+      "guarda": "npm ci da copia sem os scripts das dependencias",
+      "arquivo": "stacks/node-react/instalar.json",
+      "de": "[[\"npm\", \"ci\", \"--ignore-scripts\"]]",
+      "para": "[[\"npm\", \"ci\"]]",
+      "testes": [
+        "tests.test_forge_copia.Instalar.test_todo_instalar_json_usa_modo_congelado_ou_hash_e_detecta_o_lockfile",
+        "tests.test_forge_copia.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci",
+        "tests.test_forge_copia.Subpasta.test_package_lock_em_subpasta_instala_sem_rodar_script_de_dependencia"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-comando-com-pasta-texto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CP1",
+      "guarda": "o item manda a pasta pela opção -C: sem `-C <cópia>`, a forma por opção some do texto",
+      "arquivo": "skills/checagem-do-brief/por-tema.md",
+      "de": "`-C <cópia>` (`<ferramenta>",
+      "para": "a opção da ferramenta (`<ferramenta>",
+      "testes": [
+        "tests.test_brief_comando_com_pasta.RegraComandoComAPasta.test_skill_traz_a_regra_com_todos_os_termos"
+      ]
+    },
+    {
+      "id": "CP2",
+      "guarda": "o item exige o cd e o comando na mesma linha: sem isso, um cd em chamada anterior parece valer",
+      "arquivo": "skills/checagem-do-brief/por-tema.md",
+      "de": "`cd <cópia> && <comando>` na mesma linha.",
+      "para": "`cd <cópia> && <comando>`.",
+      "testes": [
+        "tests.test_brief_comando_com_pasta.RegraComandoComAPasta.test_skill_traz_a_regra_com_todos_os_termos"
+      ]
+    }
+  ]
+}

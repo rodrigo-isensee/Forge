@@ -1,0 +1,51 @@
+{
+  "pedido": "v049-selo-escrita-citada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem --ref nenhuma linha sai da escrita pelo formato (revisao-seguranca A2, S3)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not ref or not VOLTA_DE.search(texto):\n        return set()\n    return {(m.group(1)",
+      "para": "    if not VOLTA_DE.search(texto):\n        return set()\n    return {(m.group(1)",
+      "testes": [
+        "tests.test_brief_sonda_escrita.EscritaForjadaNaVolta.test_sonda_inventada_sem_ref_segue_barrada",
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sem_ref_ou_sem_volta_de_a_entrada_segue_barrada",
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_sem_ref_seguem_barradas"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem Volta-de a linha com o formato segue conferida na escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    if not ref or not VOLTA_DE.search(texto):\n        return set()\n    return {(m.group(1)",
+      "para": "    if not ref:\n        return set()\n    return {(m.group(1)",
+      "testes": [
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_citacoes_do_brief_de_volta_tiram_so_a_sonda_com_ref",
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sem_ref_ou_sem_volta_de_a_entrada_segue_barrada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "com --ref a linha de sonda sai da escrita pelo formato (a volta recusa a sem par)",
+      "arquivo": "bin/forge-check",
+      "de": "for m in map(SONDA_NO_ENTREGAR.match, secoes.get(\"Entregar\", [])) if m}",
+      "para": "for m in map(SONDA_NO_ENTREGAR.match, secoes.get(\"Entregar\", [])) if m and False}",
+      "testes": [
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_citacoes_do_brief_de_volta_tiram_so_a_sonda_com_ref",
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_ref_ilegivel_ou_parecer_fora_da_ref_segue_recusada_pela_volta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "as citacoes do brief de volta chegam a escrita",
+      "arquivo": "bin/forge-check",
+      "de": "                            raiz=raiz, sondas=sondas | citadas)",
+      "para": "                            raiz=raiz, sondas=sondas)",
+      "testes": [
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_ref_ilegivel_ou_parecer_fora_da_ref_segue_recusada_pela_volta",
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_com_problema_segue_recusada_pela_volta"
+      ]
+    }
+  ]
+}

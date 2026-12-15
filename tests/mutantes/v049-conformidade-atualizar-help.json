@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-conformidade-atualizar-help",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "atualizacao: só a ajuda sai antes da recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if escritas[:1] == palavras[:1] and so_ajuda_da_atualizacao(palavras):  # P6",
+      "para": "                if False:  # P6",
+      "testes": [
+        "tests.test_conformidade_verde.AjudaDaAtualizacao.test_so_a_ajuda_passa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "so_ajuda_da_atualizacao: só o atualizar e o voltar-versao do forge têm a ajuda liberada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if nome == \"forge\" and palavras[1:2] in ([\"atualizar\"], [\"voltar-versao\"]):",
+      "para": "    if nome == \"forge\":",
+      "testes": [
+        "tests.test_conformidade_verde.SoAjudaPelaFuncao.test_outro_subcomando_do_forge_com_ajuda_nao_e_a_ajuda_da_atualizacao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "so_ajuda_da_atualizacao: depois do subcomando, só a ajuda e nada mais",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        return palavras[2:] in AJUDA_DA_ATUALIZACAO",
+      "para": "        return True",
+      "testes": [
+        "tests.test_conformidade_verde.AjudaDaAtualizacao.test_atualizar_e_voltar_versao_seguem_recusados"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "so_ajuda_da_atualizacao: o binário passa só com a ajuda sozinha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return nome in (\"forge-atualizar\", \"forge-voltar-versao\") and palavras[1:] in AJUDA_DA_ATUALIZACAO",
+      "para": "    return nome in (\"forge-atualizar\", \"forge-voltar-versao\")",
+      "testes": [
+        "tests.test_conformidade_verde.AjudaDaAtualizacao.test_atualizar_e_voltar_versao_seguem_recusados"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "so_ajuda_da_atualizacao: o subcomando conta só depois do forge",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if nome == \"forge\" and palavras[1:2] in ([\"atualizar\"], [\"voltar-versao\"]):",
+      "para": "    if palavras[1:2] in ([\"atualizar\"], [\"voltar-versao\"]):",
+      "testes": [
+        "tests.test_conformidade_verde.SoAjudaPelaFuncao.test_outro_programa_com_o_mesmo_argumento_nao_e_a_ajuda_da_atualizacao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "so_ajuda_da_atualizacao: a ajuda sozinha vale só para os binários de atualização",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return nome in (\"forge-atualizar\", \"forge-voltar-versao\") and palavras[1:] in AJUDA_DA_ATUALIZACAO",
+      "para": "    return palavras[1:] in AJUDA_DA_ATUALIZACAO",
+      "testes": [
+        "tests.test_conformidade_verde.SoAjudaPelaFuncao.test_outro_programa_com_o_mesmo_argumento_nao_e_a_ajuda_da_atualizacao"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "atualizacao: a ajuda passa só escrita sem lançador (o xargs -I troca a ajuda pela entrada)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if escritas[:1] == palavras[:1] and so_ajuda_da_atualizacao(palavras):  # P6",
+      "para": "                if so_ajuda_da_atualizacao(palavras):  # P6",
+      "testes": [
+        "tests.test_conformidade_verde.AjudaDaAtualizacao.test_atualizar_e_voltar_versao_seguem_recusados"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "atualizacao: escrita sem lançador não basta, só a ajuda passa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if escritas[:1] == palavras[:1] and so_ajuda_da_atualizacao(palavras):  # P6",
+      "para": "                if escritas[:1] == palavras[:1]:  # P6",
+      "testes": [
+        "tests.test_conformidade_verde.AjudaDaAtualizacao.test_atualizar_e_voltar_versao_seguem_recusados"
+      ]
+    }
+  ]
+}
