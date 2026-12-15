@@ -762,6 +762,23 @@ class Enviadas(BaseVarrer):
             self.assertTrue((self.wt / nome / ".git").is_dir())
         self.assertFalse(self.registro.exists())
 
+    def test_commit_so_em_tag_ou_nota_local_fica(self):
+        """S1 (segurança, c4fbe56 A1): o commit guardado só por tag local ou nota, com a ref remota velha (o sujeira o dá como na
+        origem), segura o clone; a nota guarda o commit dela, enviado ao ramo velho junto."""
+        for nome, guardar, ref in (("c-tag", ("tag", "guardado"), "refs/tags/guardado"),
+                                   ("c-nota", ("notes", "add", "-m", "n"), "refs/notes/commits")):
+            d = self.novo(nome)
+            arvore = self.git(d, "rev-parse", "HEAD^{tree}").stdout.strip()
+            solto = self.git(d, *self.quem, "commit-tree", arvore, "-p", "HEAD", "-m", "só na ref local").stdout.strip()
+            self.git(d, *self.quem, *guardar, solto)
+            self.git(d, "push", "-q", "origin", f"{solto}:refs/heads/velho", f"{ref}^{{commit}}:refs/heads/velho-ref")
+            self.git(d, "fetch", "-q", "origin")
+            self.git(self.origem, "branch", "-q", "-D", "velho", "velho-ref")
+            self.envelhecer(d)
+        r = self.enviadas("--seco")
+        for nome in ("c-tag", "c-nota"):
+            self.assertEqual(self.linha(r, nome), f"fica {nome!r}: commit fora dos ramos vivos do origin (ls-remote de agora)")
+
     def test_pr_aberto_pela_branch_pelo_head_ou_pelo_nome_fica(self):
         """Cada cópia casa com um PR aberto por um sinal só: a branch, o HEAD (enviado a um ramo vivo) ou o nome; o nome curto não segura."""
         self.novo("c-b1", "melhoria/pela-branch")

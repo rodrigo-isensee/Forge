@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-varrer-enviadas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CVE41",
+      "guarda": "COPIA-VARRER-ENVIADAS: no clone, toda ref local fora de refs/remotes entra no critério, não só as branches (S1)",
+      "arquivo": "bin/forge-copia",
+      "de": "[\"--exclude=refs/remotes/*\", \"--all\"]), *reflog.split()]",
+      "para": "[\"--branches\"]), *reflog.split()]",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_commit_so_em_tag_ou_nota_local_fica"
+      ]
+    }
+  ]
+}

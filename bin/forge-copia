@@ -60,9 +60,9 @@ nosso em ${XDG_STATE_HOME}/forge/sombra, com ambiente positivo e sem abrir a con
 roda no principal e o worktree remove com o comum do principal no ambiente;
 com include ou worktreeConfig na config do principal, nenhuma worktree sai.
 COPIA-VARRER-ENVIADAS (varrer --enviadas, v049 E1.2247, à mão): no lugar do fim do item (e do clone do fechamento), a cópia sai
-com o HEAD, as branches locais (no clone) e o reflog do HEAD contidos num ramo vivo do origin pelo ls-remote de agora (a ref
-remota velha da cópia e a base de objetos não contam), sem PR aberto da branch, do HEAD ou do nome dela (8 caracteres ou mais) e
-fora de promocao*; as outras travas do --apagar valem iguais, e a conferência de novo, pela sombra, também. Antes de apagar, grava
+com o HEAD, as refs locais fora de refs/remotes (no clone: branches, tags, notas) e o reflog do HEAD contidos num ramo vivo do
+origin pelo ls-remote de agora (a ref remota velha da cópia e a base de objetos não contam), sem PR aberto da branch, do HEAD ou
+do nome dela (8 caracteres ou mais) e fora de promocao*; as outras travas do --apagar valem iguais, e a conferência de novo, pela sombra, também. Antes de apagar, grava
 no ${XDG_STATE_HOME}/forge/limpeza.jsonl o motivo `enviadas`, o caminho e o sha do HEAD; sem gravar, a cópia fica. ls-remote ou
 gh pr list falho (sem credencial, sem rede): sai 2 antes de tudo, sem apagar nada.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
@@ -514,7 +514,8 @@ def do_origin(topo):
 
 def enviada(g, real, worktree, branch, env):
     """COPIA-VARRER-ENVIADAS: (motivo para a cópia ficar, None) ou (None, sha do HEAD), com o critério do limpar_wt.py (E1.2135):
-    sem PR aberto e com o HEAD, as branches locais (no clone; na worktree são do principal) e o reflog do HEAD num ramo vivo."""
+    sem PR aberto e com o HEAD, as refs locais fora de refs/remotes (no clone; na worktree são do principal) e o reflog do HEAD num
+    ramo vivo."""
     vivos, ramos, shas = env
     nome = os.path.basename(real)
     head = ler([*g, "rev-parse", "--verify", "-q", "HEAD"])[1].strip()  # sem HEAD, o rev-list abaixo falha e a cópia fica
@@ -523,7 +524,7 @@ def enviada(g, real, worktree, branch, env):
     if branch in ramos or head in shas or any(len(s) >= 8 and s in nome for s in (r.split("/", 1)[-1] for r in ramos)):
         return "PR aberto (da branch, do HEAD ou do nome da cópia)", None
     rc, reflog = ler([*g, "log", "-g", "--format=%H", "HEAD"])
-    revs = ["HEAD", *([] if worktree else ["--branches"]), *reflog.split()]
+    revs = ["HEAD", *([] if worktree else ["--exclude=refs/remotes/*", "--all"]), *reflog.split()]  # no clone, toda ref local (S1)
     rc_rev, fora = ler([*g, "rev-list", "--ignore-missing", *revs, "--not", *vivos])  # o vivo que a cópia não tem não solta nada
     if rc or rc_rev or fora.strip():
         return "commit fora dos ramos vivos do origin (ls-remote de agora)", None

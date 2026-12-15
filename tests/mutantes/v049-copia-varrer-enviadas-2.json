@@ -65,10 +65,10 @@
     },
     {
       "id": "CVE15",
-      "guarda": "COPIA-VARRER-ENVIADAS: as branches locais do clone entram no critério",
+      "guarda": "COPIA-VARRER-ENVIADAS: as refs locais do clone entram no critério",
       "arquivo": "bin/forge-copia",
-      "de": "*([] if worktree else [\"--branches\"])",
-      "para": "*([] if True else [\"--branches\"])",
+      "de": "*([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"])",
+      "para": "*([] if True else [\"--exclude=refs/remotes/*\", \"--all\"])",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam"
       ]
@@ -77,8 +77,8 @@
       "id": "CVE16",
       "guarda": "COPIA-VARRER-ENVIADAS: o reflog do HEAD entra no critério",
       "arquivo": "bin/forge-copia",
-      "de": "[\"HEAD\", *([] if worktree else [\"--branches\"]), *reflog.split()]",
-      "para": "[\"HEAD\", *([] if worktree else [\"--branches\"])]",
+      "de": "[\"HEAD\", *([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"]), *reflog.split()]",
+      "para": "[\"HEAD\", *([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"])]",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam"
       ]

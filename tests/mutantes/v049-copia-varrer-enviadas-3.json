@@ -76,8 +76,8 @@
       "id": "CVE24",
       "guarda": "COPIA-VARRER-ENVIADAS: a worktree não responde pelas branches do principal",
       "arquivo": "bin/forge-copia",
-      "de": "*([] if worktree else [\"--branches\"])",
-      "para": "*([] if False else [\"--branches\"])",
+      "de": "*([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"])",
+      "para": "*([] if False else [\"--exclude=refs/remotes/*\", \"--all\"])",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_worktree_nao_responde_pelas_branches_do_principal"
       ]
