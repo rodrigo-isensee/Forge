@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-testes-sem-mapa
-commit: 7b498d228af5beed58d5d4fa27f8b38cfa14797b
+commit: d0b9028266d68c366b5aa4359f5936cccba280e5
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,50 @@ data: 2026-12-14
 ---
 # QA: v049 (PR 1496, FORGE-TESTES-SEM-MAPA, E1.2240)
 
-- ci: 7b498d228af5beed58d5d4fa27f8b38cfa14797b verde
+- ci: d0b9028266d68c366b5aa4359f5936cccba280e5 verde
+Comentário: `gh run list` na branch: CI, Catraca e Obsoletas do `d0b90282` concluídos em success; o descendente `f50b0ab7` (diff só em docs/reviews/ e docs/security/) também, e no `gh pr checks 1496` só falta `bateria`, que espera este parecer. A suíte inteira não foi rerrodada (PARECER-LE-O-CI).
+
+## Revalidação da volta 2 (delta 6d3297c2..d0b90282, E1.2264)
+
+O delta do domínio do QA: a guarda de `planejar` em `bin/forge-testes:422` passa de "é pasta" para "não é arquivo no disco" (achado A3 da segurança: a pasta apagada e a que nunca existiu iam para a lista de sem mapa e davam "nada a rodar" com rc 0), três testes novos e as duas specs de mutantes. Os testes antigos que pediam um nome sem mapa agora criam o arquivo antes (o que não existe vai à completa).
+
+Vermelho antes do verde, rodado por mim (`bin/forge-testes --vermelho 6d3297c2 --modulos test_testes_tocados`, rc=0, 193 s; as cópias reverteram `bin/forge-testes` e o fragmento do changelog):
+```
+vermelho: base=6d3297c2f056 head=d0b9028266d6 módulos=test_testes_tocados (restrito por --modulos)
+tests.test_testes_tocados.Execucao.test_pasta_apagada_ou_inexistente_pedida_segue_na_completa · H=ok · B=falha · prova (asserção)
+tests.test_testes_tocados.ExecucaoAfetados.test_pasta_apagada_ou_inexistente_pedida_segue_na_completa · H=ok · B=falha · prova (asserção)
+tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_caminho_que_nao_e_arquivo_no_disco_segue_na_completa · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=241; prova (asserção)=3; pulado=1
+```
+Nenhum teste cai no head. Os 3 métodos cobrem os casos por `subTest`: no `Mapa`, `tests/evals`, `pasta-que-nunca-existiu` e `bin/sub-inexistente` (mais o arquivo que existe e segue no aviso); no `Execucao` (herdado por `ExecucaoAfetados`), com `--listar`, `tests/evals`, `tests/evals/`, `pasta-que-nunca-existiu` e o módulo apagado dentro da pasta apagada, e, sem `--listar`, as duas pastas com rc 2 (a completa recusada, nunca rc 0), sem "nada a rodar" e sem criar `.forge`. A contagem do brief (8) é de casos; o veredito do `--vermelho` é por método, e 3 provam. O teste novo do módulo fora do discover (existe no disco, em pasta sem `__init__.py`, segue na completa com a lista de sem mapa) passa na base de propósito: a guarda do módulo de teste já existia e quem a prova é o mutante dela (abaixo), que morre.
+
+Módulo inteiro no head, sem `-I`: `python3 -m unittest tests.test_testes_tocados` → `Ran 245 tests in 96.778s`, `OK (skipped=1)`. Sondas à mão sempre com `--listar`: `pasta-que-nunca-existiu` e `tests/evals` devolvem `suíte completa (<pasta> sem mapa)`.
+
+Mutantes das duas specs, numa chamada só, `bin/forge-mutante tests/mutantes/v049-testes-sem-mapa.json tests/mutantes/v049-testes-sem-mapa-2.json` (a 1.ª tentativa saiu 2 por carga, sem nada executado; repetida quando a máquina teve folga, `load1/nproc 0.00`):
+```
+forge-mutante: pedido=v049-testes-sem-mapa rev=d0b9028266d6 spec=aefc25840e733d5e8de4dae23ed03ec23e97969edcc59264cc9a3789e2aa1f7d spec=3d52cc8d3062b0200e365f85930c60fc02b1bb2b6a819c979a3a3b361fb69112
+morreu · bin/forge-testes:419
+morreu · bin/forge-testes:419
+morreu · bin/forge-testes:1650
+morreu · bin/forge-testes:1657
+morreu · bin/forge-testes:1657
+morreu · bin/forge-testes:1674
+morreu · bin/forge-testes:419
+morreu · bin/forge-testes:1657
+morreu · bin/forge-testes:422
+morreu · bin/forge-testes:422
+morreu · bin/forge-testes:422
+rc=0
+```
+Os 11 morreram, nenhum sobrevivente: 8 da primeira spec (um deles agora também derrubado pelo teste do módulo fora do discover) e 3 da segunda. O terceiro da segunda é o novo: volta a condição para "é pasta" e cai nos testes da pasta apagada e inexistente, o que prova que `is_dir` não bastava. A única condição Python mudada no delta (linha 422) tem os três mutantes (desligada, sempre ligada, o sentido antigo); nenhuma linha de guarda mudada ficou sem mutante.
+
+Carga (cgroup sem `cpu.pressure`; `cpu.stat`): `usage_usec` 148828852889 no início do vermelho e 149846498742 ao fim dele; no fim das sondas, `nr_throttled` 208421 e `throttled_usec` 18233711527. A máquina teve folga na rodada dos mutantes (`load1/nproc 0.00`).
+
+| Critério | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| Pasta apagada ou inexistente pedida segue na completa, nunca "nada a rodar" com rc 0 (A3 da segurança) | `Mapa.test_com_a_lista_sem_mapa_o_caminho_que_nao_e_arquivo_no_disco_segue_na_completa`; `Execucao.test_pasta_apagada_ou_inexistente_pedida_segue_na_completa` | pasta apagada, nunca existida, subpasta inexistente, com e sem barra final, módulo dentro da pasta apagada; com e sem `--listar`; arquivo que existe sem mapa segue no aviso | passou; cai na base |
+| Módulo de teste existente que o discover não acha segue na completa | `Mapa.test_com_a_lista_sem_mapa_o_modulo_de_teste_fora_do_discover_segue_na_completa` | pasta sem `__init__.py` | passou; passa na base, a prova é o mutante da guarda do módulo |
+| Pedidos antigos de nome sem mapa seguem no aviso | os cinco testes de `Execucao` que ganharam a criação do arquivo | arquivo existe no disco | passou |
 
 ## Revalidação da volta 1 (delta 4b12c220..7b498d22, E1.2249)
 
