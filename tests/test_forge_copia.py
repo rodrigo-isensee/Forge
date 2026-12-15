@@ -378,6 +378,8 @@ class Instalar(Base):
             for c in instala:
                 if c[0] == "pnpm" or c[0] == "npm":
                     self.assertTrue("--frozen-lockfile" in c or c[:2] == ["npm", "ci"], f"{stack.name}: {c}")
+                    if c[:2] == ["npm", "ci"]:
+                        self.assertIn("--ignore-scripts", c, stack.name)  # npm roda os scripts das dependências por padrão
                 else:
                     self.assertTrue("--no-deps" in c or "--require-hashes" in c, f"{stack.name}: {c}")
                     if "-r" in c:
@@ -500,7 +502,29 @@ class Subpasta(Base):
     def test_node_react_instala_o_package_lock_com_npm_ci(self):
         spec = json.loads((BIN.parent.parent / "stacks" / "node-react" / "instalar.json").read_text())
         self.assertEqual(spec["detecta"], ["pnpm-lock.yaml", "package-lock.json"])  # ordem fixa: pnpm antes do npm
-        self.assertEqual(spec["por_lockfile"], {"package-lock.json": [["npm", "ci"]]})
+        self.assertEqual(spec["por_lockfile"], {"package-lock.json": [["npm", "ci", "--ignore-scripts"]]})
+
+    def test_package_lock_em_subpasta_instala_sem_rodar_script_de_dependencia(self):
+        """Sonda S1 da segurança (v049): dependência local com script de pós-instalação que grava $MARCA; sem rede."""
+        marca = self.fora / "marca"
+        script = "node -e \"require('fs').writeFileSync(process.env.MARCA, 'x')\""
+        (self.origem / "web" / "dep").mkdir(parents=True)
+        (self.origem / "web" / "dep" / "package.json").write_text(json.dumps(
+            {"name": "dep", "version": "1.0.0", "scripts": {"postinstall": script}}))
+        (self.origem / "web" / "package.json").write_text(json.dumps(
+            {"name": "app", "version": "1.0.0", "dependencies": {"dep": "file:dep"}}))
+        (self.origem / "web" / "package-lock.json").write_text(json.dumps(
+            {"name": "app", "version": "1.0.0", "lockfileVersion": 3, "requires": True, "packages": {
+                "": {"name": "app", "version": "1.0.0", "dependencies": {"dep": "file:dep"}},
+                "dep": {"version": "1.0.0", "hasInstallScript": True},
+                "node_modules/dep": {"resolved": "dep", "link": True}}}))
+        self.arquivos()
+        self.env.update({"MARCA": str(marca), "npm_config_audit": "false", "npm_config_fund": "false",
+                         "npm_config_offline": "true", "npm_config_cache": str(self.fora / "cache")})
+        d, r = self.instala("s11", (BIN.parent.parent / "stacks" / "node-react" / "instalar.json").read_text())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((d / "web" / "node_modules" / "dep").exists(), r.stderr)  # instalou na subpasta
+        self.assertFalse(marca.exists(), "o script de pós-instalação da dependência rodou")
 
 
 def disco(usado, livre):

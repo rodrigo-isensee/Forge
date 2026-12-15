@@ -57,8 +57,8 @@
       "id": "M14",
       "guarda": "package-lock instala com npm ci",
       "arquivo": "stacks/node-react/instalar.json",
-      "de": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"ci\"]]}",
-      "para": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"install\"]]}",
+      "de": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"ci\", \"--ignore-scripts\"]]}",
+      "para": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"install\", \"--ignore-scripts\"]]}",
       "testes": [
         "tests.test_forge_copia.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci",
         "tests.test_forge_copia.Instalar.test_todo_instalar_json_usa_modo_congelado_ou_hash_e_detecta_o_lockfile"
