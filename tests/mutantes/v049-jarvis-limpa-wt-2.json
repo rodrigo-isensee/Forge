@@ -36,8 +36,8 @@
       "id": "M12",
       "guarda": "a ferramenta roda isolada (python3 -I)",
       "arquivo": "scripts/jarvis",
-      "de": "python3 -I \"$raiz/bin/forge-copia\"",
-      "para": "python3 \"$raiz/bin/forge-copia\"",
+      "de": "timeout \"$teto_limpeza\" python3 -I \"$1\" varrer --apagar ||",
+      "para": "timeout \"$teto_limpeza\" python3 \"$1\" varrer --apagar ||",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_ferramenta_roda_isolada_mesmo_com_pythonpath"
       ]
