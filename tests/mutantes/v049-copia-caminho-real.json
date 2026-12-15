@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "a cópia em --detach passa pela conferência do fechamento",
       "arquivo": "bin/forge-copia",
-      "de": "if solto else None\n",
+      "de": "if solto and not env else None\n",
       "para": "if False else None\n",
       "testes": [
         "tests.test_forge_copia.Limpar.test_head_solto_fica",

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-enviadas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CVE33",
+      "guarda": "COPIA-VARRER-ENVIADAS: o clone com o registro gravado sai",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not sujou and env and not registrar(real, head):",
+      "para": "    if not sujou and env:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
+      ]
+    },
+    {
+      "id": "CVE34",
+      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, nada de ls-remote nem de critério novo",
+      "arquivo": "bin/forge-copia",
+      "de": "    env = do_origin(dados[0]) if enviadas else None",
+      "para": "    env = do_origin(dados[0]) if True else None",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE35",
+      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, o varrer não aborta pelo origin",
+      "arquivo": "bin/forge-copia",
+      "de": "    if enviadas and env is None:",
+      "para": "    if env is None:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE36",
+      "guarda": "COPIA-VARRER-ENVIADAS: com o origin lido, o --enviadas segue",
+      "arquivo": "bin/forge-copia",
+      "de": "    if enviadas and env is None:",
+      "para": "    if enviadas:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
+      ]
+    },
+    {
+      "id": "CVE37",
+      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, o motivo segue o do fim do item",
+      "arquivo": "bin/forge-copia",
+      "de": "            motivo = \"enviada: limpa, sem PR aberto e com tudo num ramo vivo do origin\" if env else motivo",
+      "para": "            motivo = \"enviada: limpa, sem PR aberto e com tudo num ramo vivo do origin\" if True else motivo",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE38",
+      "guarda": "COPIA-VARRER-ENVIADAS: com --enviadas, o motivo diz enviada",
+      "arquivo": "bin/forge-copia",
+      "de": "            motivo = \"enviada: limpa, sem PR aberto e com tudo num ramo vivo do origin\" if env else motivo",
+      "para": "            motivo = \"enviada: limpa, sem PR aberto e com tudo num ramo vivo do origin\" if False else motivo",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_seco_lista_sem_apagar_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE39",
+      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, os outros modos seguem",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.enviadas and a.modo != \"varrer\":",
+      "para": "    if a.modo != \"varrer\":",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE40",
+      "guarda": "COPIA-VARRER-ENVIADAS: o varrer aceita o --enviadas",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.enviadas and a.modo != \"varrer\":",
+      "para": "    if a.enviadas:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_seco_lista_sem_apagar_e_sem_registro"
+      ]
+    }
+  ]
+}

@@ -16,8 +16,8 @@
       "id": "M35",
       "guarda": "COPIA-VARRER-APAGAR (A7): a releitura da lista positiva faz a cópia hostil ficar",
       "arquivo": "bin/forge-copia",
-      "de": "    if motivo:\n        return f\"a cópia {real} tem {motivo}; ela fica\"\n",
-      "para": "    if False:\n        return f\"a cópia {real} tem {motivo}; ela fica\"\n",
+      "de": "    if motivo:\n        return f\"a cópia {real} tem {motivo}; ela fica\", None\n",
+      "para": "    if False:\n        return f\"a cópia {real} tem {motivo}; ela fica\", None\n",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_s1_j1_filtro_na_janela"
       ]
