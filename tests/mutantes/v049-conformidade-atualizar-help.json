@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "atualizacao: só a ajuda sai antes da recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "                if so_ajuda_da_atualizacao(palavras):  # P6",
+      "de": "                if escritas[:1] == palavras[:1] and so_ajuda_da_atualizacao(palavras):  # P6",
       "para": "                if False:  # P6",
       "testes": [
         "tests.test_conformidade_verde.AjudaDaAtualizacao.test_so_a_ajuda_passa"
@@ -60,6 +60,16 @@
       "para": "    return palavras[1:] in AJUDA_DA_ATUALIZACAO",
       "testes": [
         "tests.test_conformidade_verde.SoAjudaPelaFuncao.test_outro_programa_com_o_mesmo_argumento_nao_e_a_ajuda_da_atualizacao"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "atualizacao: a ajuda passa só escrita sem lançador (o xargs -I troca a ajuda pela entrada)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if escritas[:1] == palavras[:1] and so_ajuda_da_atualizacao(palavras):  # P6",
+      "para": "                if so_ajuda_da_atualizacao(palavras):  # P6",
+      "testes": [
+        "tests.test_conformidade_verde.AjudaDaAtualizacao.test_atualizar_e_voltar_versao_seguem_recusados"
       ]
     }
   ]
