@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_conformidade_verde.AjudaDaAtualizacao.test_atualizar_e_voltar_versao_seguem_recusados"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "atualizacao: escrita sem lançador não basta, só a ajuda passa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if escritas[:1] == palavras[:1] and so_ajuda_da_atualizacao(palavras):  # P6",
+      "para": "                if escritas[:1] == palavras[:1]:  # P6",
+      "testes": [
+        "tests.test_conformidade_verde.AjudaDaAtualizacao.test_atualizar_e_voltar_versao_seguem_recusados"
+      ]
     }
   ]
 }
