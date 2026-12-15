@@ -113,7 +113,8 @@ class Subpasta(tfc.Base):
         self.arquivos("marca.lock")
         for i, spec in enumerate(({"detecta": ["web/marca.lock"], "comandos": [PWD]},
                                   {"detecta": ["marca.lock"], "comandos": [PWD], "por_lockfile": [PWD]},
-                                  {"detecta": ["marca.lock"], "comandos": [PWD], "por_lockfile": {"marca.lock": ["sh -c true"]}})):
+                                  {"detecta": ["marca.lock"], "comandos": [PWD], "por_lockfile": {"marca.lock": ["sh -c true"]}},
+                                  {"detecta": ["marca.lock"], "comandos": ""})):
             (self.fora / "raiz").exists() and tfc.shutil.rmtree(self.fora / "raiz")
             d, r = self.instala(f"s10-{i}", spec)
             self.assertEqual(r.returncode, 1, (spec, r.stderr))
