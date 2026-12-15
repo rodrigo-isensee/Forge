@@ -3,34 +3,30 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-repo-fora-gerador
-commit: fd9ba7a11a1e05be4f207981a1719fc6f1fc97df
-parecer: reprovado
+commit: 3b2d64b9c1e64d7d1c9b61743503059561a95cf0
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-15
 ---
-# Review: v049 (E1.2333, PR 1511, 1.ª rodada)
+# Review: v049 (E1.2355, PR 1511, revalidação da volta E1.2342)
 
-Revisão do `forge-check brief gerar --codigo-em` (E1.2326) em fd9ba7a1, diff contra a base 265e408f: `bin/forge-check`, `bin/forge-testes`, teste novo, duas specs de mutante e o fragmento do changelog.
+Revalidação (H3, `R-REVIEW`) em 3b2d64b9, feita por outra instância, não a autora. Li só o `forge-check parecer delta docs/reviews/v049-brief-repo-fora-gerador.md`, no intervalo fd9ba7a1..3b2d64b9 (5 commits da volta). No domínio estão `bin/forge-check`, o fragmento do changelog, as specs `tests/mutantes/v049-brief-repo-fora-gerador.json`, `-2.json`, `-3.json` e `z075-autoconfere-brief.json`, e `tests/test_brief_repo_fora_gerador.py`.
 
 ## Achados
 
-- A1 (bloqueante) bin/forge-check:11768 · No parecer, a cópia sai por `worktree add --detach` e o envio (ENVIO_LOCAL) manda commitar o parecer: o commit fica em HEAD solto, fora de qualquer branch (S1), e o dono não o acha para enviar. O brief tem de dizer onde o commit do parecer cai.
-- A2 (recomendado) bin/forge-check:11908 · Com `--codigo-em`, o brief de parecer segue pedindo a linha `- ci:` pelo `gh pr checks` (G3) e o `forge-check pr --previo`, que leem um PR que a forma local não abre; decida o que vale sem PR.
-
-## Sondas
-
-- S1 · num repo com `melhoria/x` numa worktree do autor, `git worktree add --detach <rev> melhoria/x`, commit do parecer nela e `git branch --contains <sha>` · espera: o commit numa branch que o dono envia · obtido: 0 branches; `merge-base --is-ancestor <sha> melhoria/x` rc=1
+- A1 (recomendado) bin/forge-check:11848 · O nome da branch do parecer é `<branch>-parecer-<papel>-<sha12>`. Se o brief sai de novo para o mesmo papel no mesmo Revisar-sha (uma instância trocada, como nesta etapa), o `worktree add -b` falha com `a branch named ... already exists` (rc=255, sondado). A falha é visível; vira cartão.
 
 ## Parecer
 
-Reprovado por A1.
+Aprovado. O bloqueante A1 da 1.ª rodada está resolvido, e os A1 e A2 da segurança também.
 
-- O que o cartão pede (checklist 1): o brief de código sai sem `git push`, sem `forge-copia clone` e sem o PQ do `ls-remote`, e sem a opção a saída não muda. Gerei os dois briefs, `codigo` e `review`, na base do próprio teste e eles batem com isso. As recusas (caminho relativo, fora da forma de shell, subpasta, pasta inexistente, o repositório de controle e uma worktree dele) têm teste de comportamento cada uma.
-- A1 · bin/forge-check:11768 e :11889 · `--detach` impede o conflito com a branch que já está na worktree do autor, o que é correto. Mas o ENVIO_LOCAL diz "commit local só do parecer", e a linha da cópia, "a entrega é o commit local, que o dono do repositório envia". Em HEAD solto, esse commit não fica em `melhoria/x` (S1): o dono não o envia, e o `forge-check pr` da branch não vê o parecer. `test_parecer_sem_push_nem_clone` confere só o texto, então o defeito passa verde. Sugestão: nas etapas de parecer, o brief deve dizer o destino do commit, por exemplo o revisor informa o sha e o dono o traz para a branch, ou o parecer vai para uma branch própria do revisor. Inclua um teste que confira o destino. Severidade: bloqueia, porque contradiz o requisito do item: a entrega é o commit que o dono envia.
-- A2 · bin/forge-check:11908 (`linha_do_ci_do_parecer`) e as PQs do `forge-check pr` · Fica fora do que o item declarou. Vira cartão.
-- Guardas e mutantes (V2): cada linha de guarda nova tem um mutante por operando, nas duas specs em `tests/mutantes/`. As duas pernas `mutação (specs do diff)` do CI estão verdes. Rodei `python3 -m unittest tests.test_brief_repo_fora_gerador`: 13 testes, OK. O teste roda o subprocesso com `-I` e ambiente sem `GIT_`/`FORGE_`.
-- Tamanho (H1): 48 linhas de código, um comportamento. Nomes e funções estão curtos e claros (checklist 3). O refactor fd9ba7a1 tira o `isdir` e se apoia no `git -C` que falha. Conferi que o `git()` roda com `-C <raiz>` e que a pasta inexistente cai em rc≠0, coberto por `test_pasta_inexistente_recusa`.
-- Commits (checklist 9): 4 commits coerentes, em Conventional Commits em português.
+- A1 da 1.ª rodada (commit do parecer em HEAD solto) · bin/forge-check:11772 e :11748 · No parecer, a cópia agora cria uma branch própria (`--no-track -b <ramo> <cópia> <Revisar-sha>`), e o ENVIO_LOCAL dá o nome dessa branch e diz que o dono a junta à branch do item. `test_commit_do_parecer_cai_na_branch_que_o_envio_nomeia` roda o comando que o brief imprime, commita nele e confere que o commit fica em exatamente uma branch, a mesma que o envio nomeia. Isso é a sonda S1 transformada em caso de teste, e confere o destino do commit, não o texto.
+- Shas no repositório do código · bin/forge-check:11835 e :11843 · Com `--codigo-em`, o Base-sha sai de `refs/heads/<base>` e o Revisar-sha sai de `sha_a_revisar(codigo_em, "refs/heads/<branch>")`, ambos no repositório do código. O `ref_publicada` não acha `refs/remotes/origin/refs/heads/...` e devolve a própria ref, então a ref cheia não muda o comportamento. Sem a opção, o caminho do controle fica como estava (a linha do Revisar-sha sem `--codigo-em` não mudou). `test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo` e `test_tag_homonima_nao_sombreia_a_branch` cobrem os dois shas e as duas cópias (autor e parecer) com tag homônima.
+- Guardas e mutantes (V2) · Cada linha de guarda mudada tem mutante declarado, com teste de comportamento do ramo de falha. São elas: a escolha do repositório da base em :11835, o `or PREENCHER` do Base-sha (na spec `-3.json` e na `z075-autoconfere-brief.json`, ajustada à linha nova), o `if codigo_em` e o `or PREENCHER` do Revisar-sha em :11843-11844, o `if parecer` da forma em :11772 e o `if etapa in ETAPAS_DE_PARECER else None` em :11875. As quatro pernas `mutação (specs do diff)` do CI estão verdes. Rodei `python3 -m unittest tests.test_brief_repo_fora_gerador` com o teste do Base-sha ausente de `tests.test_etapa_do_brief`: 17 testes, OK.
+- Tamanho (H1) · O item soma 63 linhas inseridas em `bin/` contra a base, dentro do teto, e tem um comportamento só.
+- Legibilidade (checklist 3) · `ramo_do_parecer` é calculado sempre, mas só é usado com `--codigo-em` em etapa de parecer. É barato e mantém o `format` simples. O fragmento do changelog cobre a mudança da volta.
+- Commits (checklist 9) · São 5 commits coerentes, em Conventional Commits em português. O `fb116606` desfaz a mudança na linha do Revisar-sha sem `--codigo-em` que o `a11a91f0` tinha acompanhado na spec, e a linha volta intacta.
+- A1 · bin/forge-check:11848 · Problema e sonda no bloco Achados. Sugestão: na reemissão para o mesmo sha, o brief diz para reusar a branch existente, ou o nome ganha um sufixo da instância. Severidade: recomendado (falha visível, sem dado perdido).
 
-- ci: fd9ba7a11a1e05be4f207981a1719fc6f1fc97df verde
-`gh pr checks 1511` no head: tudo verde, a suíte 1-10, instalação, mutação nas duas specs, catraca (conferência) e bateria (passos, verificações longas). Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
+- ci: 3b2d64b9c1e64d7d1c9b61743503059561a95cf0 verde
+`gh pr checks 1511` no head, run 49575923342 com headSha 3b2d64b9: suíte 1-10, instalação, as quatro specs de mutação, catraca (conferência), bateria (passos, verificações longas, pareceres) e teto de pulados verdes. Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
