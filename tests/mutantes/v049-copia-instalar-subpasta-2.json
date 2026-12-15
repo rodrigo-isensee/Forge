@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "o lockfile com comandos proprios usa os dele",
       "arquivo": "bin/forge-copia",
-      "de": "por_lockfile.get(lockfile, comandos):",
-      "para": "comandos:",
+      "de": "cmds = por_lockfile.get(lockfile, comandos)",
+      "para": "cmds = comandos",
       "testes": [
         "tests.test_forge_copia.Subpasta.test_comando_do_lockfile_proprio"
       ]
@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "o comando roda na pasta do lockfile",
       "arquivo": "bin/forge-copia",
-      "de": "cwd=pasta, env=",
-      "para": "cwd=copia, env=",
+      "de": "rc = subprocess.run(cmd, cwd=pasta, env=",
+      "para": "rc = subprocess.run(cmd, cwd=copia, env=",
       "testes": [
         "tests.test_forge_copia.Subpasta.test_lockfile_em_subpasta_instala_nela"
       ]

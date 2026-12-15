@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-copia-deps-modelo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "pasta do modelo com nome simples",
+      "arquivo": "bin/forge-copia",
+      "de": "return (bool(nome.fullmatch(m[\"pasta\"])) and m[\"pasta\"] not in",
+      "para": "return (m[\"pasta\"] not in",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pasta do modelo nao e . nem ..",
+      "arquivo": "bin/forge-copia",
+      "de": " and m[\"pasta\"] not in (\".\", \"..\") and argvs(",
+      "para": " and argvs(",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "versao do modelo e um argv",
+      "arquivo": "bin/forge-copia",
+      "de": " and argvs([m[\"versao\"]])\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "config do modelo e lista",
+      "arquivo": "bin/forge-copia",
+      "de": "            and isinstance(m[\"config\"], list) and all(nome",
+      "para": "            and all(nome",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "config do modelo so com nomes simples",
+      "arquivo": "bin/forge-copia",
+      "de": " and all(nome.fullmatch(f) and f not in (\".\", \"..\") for f in m[\"config\"]))",
+      "para": ")",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "stack sem modelo segue valida",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in spec and not modelo_valido(spec[\"modelo\"]):",
+      "para": "if not modelo_valido(spec[\"modelo\"]):",
+      "testes": [
+        "tests.test_forge_copia.Instalar.test_roda_o_comando_declarado_dentro_da_copia"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "modelo invalido no instalar.json sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in spec and not modelo_valido(spec[\"modelo\"]):",
+      "para": "if \"modelo\" in spec:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    }
+  ]
+}

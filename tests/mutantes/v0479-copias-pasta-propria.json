@@ -67,8 +67,8 @@
       "id": "M7",
       "guarda": "MODELO-COPIAS-EM-PASTA-PROPRIA: o .gitignore que já existe não é tocado",
       "arquivo": "bin/forge-copia",
-      "de": "os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW",
-      "para": "os.O_CREAT | os.O_TRUNC",
+      "de": "fd = os.open(arq, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW",
+      "para": "fd = os.open(arq, os.O_WRONLY | os.O_CREAT | os.O_TRUNC",
       "testes": [
         "tests.test_forge_copia.Projeto.test_gitignore_que_ja_existe_nao_e_tocado"
       ]
