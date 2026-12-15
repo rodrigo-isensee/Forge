@@ -1,0 +1,17 @@
+{
+  "pedido": "v049-testes-sem-mapa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a pasta pedida (bin, bin/, .) segue na suíte completa e não entra em sem_mapa (revisao-seguranca f1824d6 A1)",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and (raiz / caminho).is_dir():  # a pasta pedida (bin, .) segue na completa (segurança A1)\n",
+      "para": "        if casou is None and False:  # a pasta pedida (bin, .) segue na completa (segurança A1)\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_diretorio_pedido_segue_na_completa",
+        "tests.test_testes_tocados.Execucao.test_diretorio_pedido_segue_na_completa"
+      ]
+    }
+  ]
+}

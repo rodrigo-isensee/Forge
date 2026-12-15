@@ -401,7 +401,7 @@ def caminhos_pedidos(pedidos, origem, raiz):
 
 def planejar(caminhos, raiz=Path("."), sem_mapa=None):
     """Devolve ("dirigido", [módulos]) ou ("completo", [motivo]). Com a lista `sem_mapa` (FORGE-TESTES-SEM-MAPA), o
-    caminho sem mapa entra nela em vez de levar à suíte completa; o módulo de teste apagado segue na completa."""
+    caminho sem mapa entra nela em vez de levar à suíte completa; o módulo de teste apagado e a pasta seguem na completa."""
     modulos = set()
     for caminho in caminhos:
         if caminho in ALTERA_O_MAPA:
@@ -415,6 +415,8 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
         casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         casou = casou or modulos_do_workflow(caminho, raiz)  # E14.789: o workflow do CI, pelos testes que o leem
         if casou is None and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também
+            return "completo", [f"{caminho} sem mapa"]
+        if casou is None and (raiz / caminho).is_dir():  # a pasta pedida (bin, .) segue na completa (segurança A1)
             return "completo", [f"{caminho} sem mapa"]
         if casou is None:
             sem_mapa.append(caminho)
