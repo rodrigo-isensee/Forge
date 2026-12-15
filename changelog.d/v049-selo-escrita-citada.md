@@ -1,0 +1,2 @@
+### Alterado
+- forge-check brief selar: no brief de volta (com Volta-de:), a linha de sonda e a de achado copiadas do parecer saem da conferência de escrita pelo formato, mesmo sem o parecer relido (o de outro repositório, sem --ref): o caminho só citado ali não barra mais o selo. A linha - arquivos:, a linha comum do Entregar e o brief sem Volta-de seguem conferidos e barrados; a conferência da volta segue recusando a sonda sem par no parecer. Afrouxa a barreira de escrita do selo por decisão do dono de 15/12 16:32, opção A (v049 E1.2383)
