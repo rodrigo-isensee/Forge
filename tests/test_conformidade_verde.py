@@ -661,7 +661,12 @@ ATUALIZACAO_AINDA_RECUSADA = (
     "forge atualizar", "forge atualizar --fixar", "forge voltar-versao", "forge-atualizar", "forge-voltar-versao",
     "forge atualizar --help --sim", "forge atualizar --sim --help", "forge atualizar --help=1", "forge -h atualizar",
     "forge atualizar --help; forge atualizar", "forge voltar-versao -h && forge voltar-versao", "forge-atualizar -h --fixar",
-    "forge sugerir --help")
+    "forge sugerir --help",
+    # A1 da segurança (E1.2393): atrás do lançador a ajuda escrita não é o argv real; o `-I --help` do xargs troca a ajuda
+    # pela entrada (S1, S2 e as variantes da troca), e `env`/`nohup` seguem a recusa que o comentário do hook promete
+    "echo --sim | xargs -I --help forge atualizar --help", "echo --ja-confirmado | xargs -I -h forge-voltar-versao -h",
+    "echo --ja-confirmado | xargs -I-h forge-voltar-versao -h", "echo --sim | xargs -i--help forge atualizar --help",
+    "echo --sim | xargs --replace=--help forge atualizar --help", "env forge atualizar --help", "nohup forge atualizar --help")
 
 
 class AjudaDaAtualizacao(CloneDoForge):
@@ -673,7 +678,7 @@ class AjudaDaAtualizacao(CloneDoForge):
             self.libera(self.rodar_em(proj, c, "forge:tech-lead"), c)
 
     def test_atualizar_e_voltar_versao_seguem_recusados(self):
-        self.assertGreaterEqual(len(ATUALIZACAO_AINDA_RECUSADA), 13)
+        self.assertGreaterEqual(len(ATUALIZACAO_AINDA_RECUSADA), 20)
         proj = self.projeto()
         for c in ATUALIZACAO_AINDA_RECUSADA:
             r = self.rodar_em(proj, c, "forge:tech-lead")
