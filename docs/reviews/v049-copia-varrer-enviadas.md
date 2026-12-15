@@ -3,31 +3,28 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-varrer-enviadas
-commit: ae59b7f13c4f11c48b2e7901bb9db213d397a3a9
+commit: 402189ce22ee6ee30854aabcd9bf05e28d8f9d83
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-15
 ---
-# Review: v049, forge-copia varrer --enviadas (PR #1500, COPIA-LEVE-DISCO C10, E1.2247; review E1.2328)
+# Review: v049, forge-copia varrer --enviadas (PR #1500, COPIA-LEVE-DISCO C10; revalidação E1.2339)
 
-Revisor: instância do tech-lead diferente da autora, em cópia própria (`forge-copia clone --revisao`) no head `ae59b7f1`, que é a junção da develop (E1.2323) sobre o commit da entrega `2ccec900`. Diff contra a base: 11 arquivos, +756/-26; código em `bin/forge-copia` (cerca de 100 linhas, dentro do teto H1), o resto é teste, specs de mutante e o fragmento do changelog.
+Revisor: nova instância do tech-lead (a do review anterior, aprovado em `35ba288b`, não pôde ser retomada), sem ser a autora, em cópia própria (`forge-copia clone --revisao`). Revalidação só no delta da volta E1.2331 (`402189ce`), pelo `forge-check parecer delta docs/reviews/v049-copia-varrer-enviadas.md`: intervalo `ae59b7f1..4b5b78e4`, sem o que veio da base; no domínio, `bin/forge-copia`, `changelog.d/v049-copia-varrer-enviadas.md`, `tests/mutantes/v049-copia-varrer-enviadas-{2,3,6}.json` e `tests/test_forge_copia_varrer.py`. O merge da develop `e82a802e` entra só como base.
 
 ## Achados
-- A1 (recomendado) bin/forge-copia:990 · A ajuda diz "solta também", mas com --enviadas o critério troca o fim do item (linha 459): a cópia de item mesclado por squash e ramo apagado sai no --apagar e fica no --apagar --enviadas. Alinhar o texto, e o C10b (troca da flag no fechar) precisa decidir se soma os dois critérios.
+- A1 (recomendado) bin/forge-copia:991 · Mantido da 1.ª rodada, fora do delta: a ajuda do --enviadas diz "solta também", mas o critério troca o fim do item; a cópia de item mesclado por squash com ramo apagado sai no --apagar e fica no --apagar --enviadas. Alinhar o texto; o C10b decide se soma os dois critérios.
 
 ## Parecer
-**Aprovado.** O corte faz o que o C10 do desenho pede (`docs/arquitetura/copia-leve-disco.md`, linhas do C10 e da D3 = 4b): `varrer --enviadas --seco|--apagar`, à mão, com o critério do `limpar_wt.py` e as travas do `--apagar`.
+**Aprovado.** A volta fecha o A1 e a sonda S1 da segurança (`c4fbe56c`): no clone, o `enviada()` troca `--branches` por `--exclude=refs/remotes/* --all`, e commit guardado só por tag local, nota ou outra ref própria (stash incluso) segura a cópia.
 
-- **Critério:** HEAD, branches locais (só no clone; na worktree são do principal) e reflog do HEAD contra os shas do `ls-remote --heads` de agora, por `rev-list --ignore-missing ... --not <vivos>`; a ref remota velha e a base de objetos não contam (E1.2177). Vivo que a cópia não tem não solta nada; lista de vivos vazia segura toda cópia. Falha do reflog ou do rev-list segura a cópia.
-- **PR aberto:** pela branch, pelo sha do HEAD ou pelo nome da cópia (8 caracteres ou mais); `promocao*` fica. Mais conservador que o necessário, na direção segura.
-- **Falha fechada:** `ls-remote` ou `gh pr list` com rc diferente de zero, ou saída fora do formato, aborta o varrer inteiro com rc 2 antes da trava e do lixo, sem apagar nada.
-- **Registro:** a linha `enviadas` com caminho e sha do HEAD vai ao `limpeza.jsonl` antes de apagar, com `O_NOFOLLOW` e 0600; sem gravar, a cópia fica (no clone, volta ao nome pelo mesmo caminho do A5). A ordem "grava antes" pode deixar uma linha de worktree que o `worktree remove` recusou depois; é o lado seguro para o oráculo do "reabre se" do dono (alarme a mais, nunca perda calada).
-- **Releitura (A1/A5 do --apagar):** a `conferida()` passou a devolver par e repete o `enviada()` pela sombra, antes do remove e depois do rename; todos os chamadores foram atualizados (busca por `conferida(` no arquivo: 3 usos).
-- **Sem --enviadas o varrer não muda** (teste `test_sem_enviadas_o_varrer_segue_igual_e_sem_registro`), e `--enviadas` fora do `varrer` é recusado.
-- **Testes:** classe `Enviadas` com 13 casos, gh e origin falsos, sem `GH_TOKEN` herdado e `XDG_STATE_HOME` temporário (AR-4); o falso do gh casa o argv exato do script (item 12 do checklist). Rodei a classe nova na cópia: `Ran 13 tests in 14.922s`, `OK`.
-- **Mutantes:** 40 mutantes em 5 specs novas (uma linha de guarda por mutante, cada disjunção das guardas novas com o seu) e 3 specs realinhadas ao `de` novo, sem mudar o `para` de sentido. Pela decisão do dono de 15/12 09:32 (exceção única do 1499 e do 1500), a prova de mutação é o job do CI: os 8 jobs `mutação (specs do diff)` estão verdes no `ae59b7f1`; não rodei mutação local.
-- **Fora do escopo deste corte:** o gatilho de fechar (C10b), a credencial do origin privado (C4) e a segurança do `ls-remote` e do `gh` fora do sandbox, que ficam com o `security-engineer` e o `devops-engineer` (`R-SEGURANCA`).
-- Commits: um `feat(copia)` com a mensagem do desenho e o merge da develop (E1.2323), sem mudança de patch.
+- **Critério (bin/forge-copia:527):** o `--exclude` vale para o `--all` seguinte, então entram todas as refs locais menos as remotas (a ref remota velha segue sem contar, E1.2177); a worktree segue sem as refs do principal. O reflog do HEAD continua. Mudança de 1 linha de código, mais o texto da ajuda (62-65) e a docstring.
+- **Efeito nas cópias reais:** as tags que o clone traz do origin não seguram cópia à toa. Prova na minha cópia: `git rev-list --ignore-missing --exclude='refs/remotes/*' --all --not <ls-remote --heads>` deu 0 commits com as 93 tags do origin presentes. Se um dia houver tag fora de ramo vivo, a cópia fica: o erro vai para o lado seguro.
+- **Teste novo** `test_commit_so_em_tag_ou_nota_local_fica`: commit solto preso só por tag leve e, no outro clone, pela nota (o commit de notas fica fora do ramo vivo), com o ramo remoto apagado depois do fetch (a ref remota velha fica). Rodei no `402189ce` com o ambiente limpo, junto dos testes das guardas realinhadas (reflog, ramo do clone, ramo da worktree): `Ran 3 tests in 4.032s`, `OK`.
+- **Mutante da troca** (`tests/mutantes/v049-copia-varrer-enviadas-6.json`, guarda da linha 527, volta a `--branches`): o `forge-mutante` recusou pelo semáforo da máquina (load1/nproc 1.00, teto 0.75); apliquei a troca à mão (`de` com 1 ocorrência), rodei o teste dele e voltei o arquivo: `AssertionError: "sairia 'c-tag': enviada: limpa, ..." != "fica 'c-tag': commit fora dos ramos vivos ..."`, `FAILED (failures=1)`: mutante morto. No CI, os jobs `mutação (specs do diff)` de `-2`, `-3` e `-6` estão verdes.
+- **Âncoras realinhadas** (`-2.json` e `-3.json`): trocam só o `de` e o `para` para a linha nova, mantendo o sentido (forçar o ramo da worktree, tirar o reflog, forçar o ramo do clone).
+- **Changelog:** o fragmento descreve o critério novo; sem outro arquivo editado.
+- Commit: um `fix(copia)` em português, mensagem com o motivo e a origem (A1 e S1 do `c4fbe56`).
 
-- ci: ae59b7f13c4f11c48b2e7901bb9db213d397a3a9 verde
-`gh pr checks 1500`: 30 pass (suíte 10/10, 8 jobs de mutação, instalação, catraca), 5 skipping de push na develop; só `bateria (espera parecer)` pendente, que espera este parecer.
+- ci: 402189ce22ee6ee30854aabcd9bf05e28d8f9d83 verde
+Run CI 49555298403 no `402189ce`: 28 jobs success, 5 skipped (os de push na develop e a cobertura informativa); no head `4b5b78e4`, `gh pr checks 1500` todo pass.
