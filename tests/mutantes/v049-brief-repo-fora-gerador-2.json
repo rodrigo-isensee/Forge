@@ -33,6 +33,56 @@
         "tests.test_brief_repo_fora_gerador.Recusa.test_pasta_que_nao_e_repositorio_recusa",
         "tests.test_brief_repo_fora_gerador.Recusa.test_subpasta_do_repositorio_recusa"
       ]
+    },
+    {
+      "id": "RF12",
+      "guarda": "sem o teste do None, o caminho relativo quebra o gerador em vez de recusar com o motivo",
+      "arquivo": "bin/forge-check",
+      "de": "if real is None or valor_de_shell_seguro(\"raiz\", real) is None:\n        return None, \"--codigo-em: caminho absoluto",
+      "para": "if valor_de_shell_seguro(\"raiz\", real) is None:\n        return None, \"--codigo-em: caminho absoluto",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_caminho_relativo_recusa_mesmo_sendo_repositorio"
+      ]
+    },
+    {
+      "id": "RF13",
+      "guarda": "o git que falha na pasta deixa o topo vazio, que vira o cwd e passa por topo",
+      "arquivo": "bin/forge-check",
+      "de": "if rc or os.path.realpath(topo) != real:",
+      "para": "if os.path.realpath(topo) != real:",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.Recusa.test_o_cwd_fora_de_repositorio_recusa"
+      ]
+    },
+    {
+      "id": "RF14",
+      "guarda": "sem a cópia sugerida (sem --branch), a linha local quebra o gerador",
+      "arquivo": "bin/forge-check",
+      "de": "if copia and codigo_em and valor_de_shell_seguro(\"raiz\", copia):",
+      "para": "if codigo_em and valor_de_shell_seguro(\"raiz\", copia):",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_sem_branch_sai_sem_copia"
+      ]
+    },
+    {
+      "id": "RF15",
+      "guarda": "a cópia fora da forma de shell (G-5) vai ao comando git -C ... worktree add",
+      "arquivo": "bin/forge-check",
+      "de": "if copia and codigo_em and valor_de_shell_seguro(\"raiz\", copia):",
+      "para": "if copia and codigo_em:",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_copia_fora_da_forma_de_shell_nao_sai"
+      ]
+    },
+    {
+      "id": "RF16",
+      "guarda": "o parecer ganha a cópia do autor (-b da base) no repositório do código",
+      "arquivo": "bin/forge-check",
+      "de": "linha_da_copia_local(codigo_em, copia, branch, base, etapa in ETAPAS_DE_PARECER)",
+      "para": "linha_da_copia_local(codigo_em, copia, branch, base, False)",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
+      ]
     }
   ]
 }

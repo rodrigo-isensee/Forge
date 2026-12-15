@@ -1,7 +1,7 @@
 """E1.2326 BRIEF-REPO-DE-CODIGO-FORA-SEM-PUSH-NEM-CLONE (v049, 2ª parte): `forge-check brief gerar --codigo-em <repositório>`.
 Com o código num repositório diferente do de controle (o que guarda o pedido e os briefs), o brief sai sem `git push` e sem
 `forge-copia clone`: a cópia é `git worktree add --no-track -b <b> <destino> <base>` no repositório do código e a entrega é o
-commit local. Sem a opção, a saída não muda. Caminho que não é repositório git, ou é o próprio de controle, é recusado. Sem rede."""
+commit local. Sem a opção, a saída não muda. Caminho que não é repositório git, ou é o próprio de controle, é recusado. Não depende de rede."""
 import os
 import shutil
 import subprocess
@@ -9,6 +9,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
@@ -32,7 +35,7 @@ AMBIENTE = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FO
 
 
 def git(pasta, *args):
-    subprocess.run(["git", "-C", str(pasta), *args], check=True, capture_output=True, env=AMBIENTE, timeout=60)
+    subprocess.run(["git", "-C", str(pasta), *args], check=True, capture_output=True, env=sem_manutencao(AMBIENTE), timeout=60)
 
 
 def repositorio(pasta, arquivos):
@@ -46,17 +49,22 @@ def repositorio(pasta, arquivos):
     return pasta
 
 
+def controle(pasta):
+    return repositorio(pasta, {"docs/pedidos/exemplo.md": PEDIDO, "KANBAN.md": "# Quadro\n"})
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(os.path.realpath(tempfile.mkdtemp(prefix="forge-repo-fora-")))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.controle = repositorio(self.tmp / "controle", {"docs/pedidos/exemplo.md": PEDIDO, "KANBAN.md": "# Quadro\n"})
-        self.codigo = repositorio(self.tmp / "codigo", {"README.md": "código\n"})
+        self.controle = controle(self.tmp / "controle")
+        self.codigo = repositorio(self.tmp / "codigo", {"leia.txt": "código\n"})
         (self.tmp / "home").mkdir()
 
-    def gerar(self, destino, etapa, cobre, *extra):
+    def gerar(self, destino, etapa, cobre, *extra, branch="melhoria/x"):
+        ramo = ["--branch", branch] if branch else []
         r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.controle), "brief", "gerar", "--pedido", "exemplo",
-                            "--destino", f"forge:{destino}", "--branch", "melhoria/x", "--etapa", etapa, "--cobre", cobre, *map(str, extra)],
+                            "--destino", f"forge:{destino}", *ramo, "--etapa", etapa, "--cobre", cobre, *map(str, extra)],
                            capture_output=True, text=True, env=dict(AMBIENTE, HOME=str(self.tmp / "home")), cwd=self.tmp, timeout=120)
         return r.returncode, r.stdout, r.stderr
 
@@ -79,6 +87,18 @@ class ComOCodigoFora(Base):
         self.assertRegex(saida, rf"`git -C {self.codigo} worktree add --detach \S+ melhoria/x`")
         self.assertIn("commit local", saida)
 
+    def test_sem_branch_sai_sem_copia(self):
+        rc, saida, erro = self.gerar("dev-exemplo", "codigo", "E1.1", "--codigo-em", self.codigo, branch=None)
+        self.assertEqual(rc, 0, saida + erro)
+        self.assertNotIn("worktree add", saida)
+
+    def test_copia_fora_da_forma_de_shell_nao_sai(self):  # o controle com espaço: a cópia sugerida dentro dele não vai ao comando
+        self.controle = controle(self.tmp / "con trole")
+        rc, saida, erro = self.gerar("dev-exemplo", "codigo", "E1.1", "--codigo-em", self.codigo)
+        self.assertEqual(rc, 0, saida + erro)
+        self.assertNotIn("worktree add", saida)
+        self.assertNotIn("forge-copia clone", saida)
+
     def test_sem_a_opcao_a_saida_traz_clone_e_push(self):
         rc, codigo, erro = self.gerar("dev-exemplo", "codigo", "E1.1")
         self.assertEqual(rc, 0, codigo + erro)
@@ -98,6 +118,11 @@ class Recusa(Base):
         self.assertEqual(rc, 1)
         self.assertIn("--codigo-em", saida)
         self.assertNotIn("## Entregar", saida)
+
+    def test_o_cwd_fora_de_repositorio_recusa(self):  # o git falha e o topo vazio, lido como o cwd, empataria com ele
+        rc, saida, _ = self.gerar("dev-exemplo", "codigo", "E1.1", "--codigo-em", self.tmp)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("não é o topo", saida)
 
     def test_subpasta_do_repositorio_recusa(self):
         (self.codigo / "sub").mkdir()
@@ -121,7 +146,7 @@ class Recusa(Base):
         self.assertIn("caminho absoluto", saida)
 
     def test_caminho_fora_da_forma_de_shell_recusa(self):
-        espaco = repositorio(self.tmp / "co digo", {"README.md": "x\n"})
+        espaco = repositorio(self.tmp / "co digo", {"leia.txt": "x\n"})
         rc, saida, _ = self.gerar("dev-exemplo", "codigo", "E1.1", "--codigo-em", espaco)
         self.assertEqual(rc, 1, saida)
         self.assertIn("caminho absoluto", saida)

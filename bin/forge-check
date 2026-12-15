@@ -11758,8 +11758,8 @@ def repositorio_do_codigo(raiz, caminho):
     if rc or os.path.realpath(topo) != real:
         return None, f"--codigo-em: {caminho_impresso(real)} não é o topo de um repositório git"
     _, comum = git(real, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    rc, do_controle = git(raiz, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if not rc and os.path.realpath(comum) == os.path.realpath(do_controle):
+    _, do_controle = git(raiz, "rev-parse", "--path-format=absolute", "--git-common-dir")  # sem git, nada empata com o `.git` real
+    if os.path.realpath(comum) == os.path.realpath(do_controle):
         return None, f"--codigo-em: {caminho_impresso(real)} é o repositório de controle do pedido; sem a opção, o brief já serve"
     return real, None
 

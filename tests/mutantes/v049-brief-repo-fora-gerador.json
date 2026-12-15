@@ -46,7 +46,7 @@
       "id": "RF5",
       "guarda": "o próprio repositório de controle (ou worktree dele) passa como repositório de fora",
       "arquivo": "bin/forge-check",
-      "de": "if not rc and os.path.realpath(comum) == os.path.realpath(do_controle):",
+      "de": "if os.path.realpath(comum) == os.path.realpath(do_controle):",
       "para": "if False:",
       "testes": [
         "tests.test_brief_repo_fora_gerador.Recusa.test_o_proprio_repositorio_de_controle_recusa",
