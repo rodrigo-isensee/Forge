@@ -8,8 +8,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 AGENTES = ("agents/qa-engineer.md", "agents/security-engineer.md")
 ANCORA = "**Brief e delegação divergem:**"
-REGRA = ("o que manda é a linha `Parecer:` do brief; sem o campo, vale o envio escrito no brief, e o conflito com a "
-         "delegação vai numa linha do relatório, sem adivinhar")
+REGRA = ("o que manda é a linha `Parecer:` do brief; sem o campo, vale o envio escrito no brief, e o conflito vai numa "
+         "linha do relatório, sem adivinhar")
 
 
 def ler(rel):
@@ -32,6 +32,24 @@ class QuemGravaOParecer(unittest.TestCase):
                 i = next((n for n, l in enumerate(linhas) if ANCORA in l), None)
                 self.assertIsNotNone(i, f"{rel}: falta a linha com {ANCORA!r}")
                 self.assertIn("**Commite o parecer na branch revisada**", linhas[i - 1])
+
+
+# E1.2420 (review e QA de bc8593c): o encurtamento da E1.2405 tirou trechos que mudam o que o agente faz. Cada um fica preso
+# à linha da instrução que ele limita: (arquivo, marca da linha, trecho que a linha precisa trazer).
+SENTIDO = (
+    ("agents/qa-engineer.md", "3. Automatize:", "contrato da API não coberto"),  # só a lacuna, não o contrato todo
+    ("agents/security-engineer.md", "forge-check parecer delta docs/security/", "(o diff do seu domínio desde o parecer)"),
+    ("agents/qa-engineer.md", "Não corrige código de produção", "indica o dono"),  # o relatório aponta quem corrige
+)
+
+
+class EncurtarSemMudarOSentido(unittest.TestCase):
+    def test_a_linha_da_instrucao_traz_o_limite_que_ela_tinha(self):
+        for rel, marca, trecho in SENTIDO:
+            with self.subTest(arquivo=rel, trecho=trecho):
+                linhas = [l for l in ler(rel).splitlines() if marca in l]
+                self.assertEqual(len(linhas), 1, f"{rel}: precisa de uma linha com {marca!r}")
+                self.assertIn(trecho, linhas[0])
 
 
 if __name__ == "__main__":
