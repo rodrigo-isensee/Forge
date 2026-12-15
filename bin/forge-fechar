@@ -1623,11 +1623,19 @@ ja_no_alvo() {
 # concluírem ou o prazo acabar, a cada FORGE_FECHAR_INTERVALO. Define ci_st: verde (todas em success, skipped ou neutral), vermelho (alguma
 # com outra conclusão), cancelado (só canceladas: a branch andou e a execução não prova nada), pendente (prazo esgotado, inclusive sem
 # execução registrada) ou ilegivel (a leitura falhou 3 vezes). As que não passaram vão para ci_ruins, uma por linha (`run <id> <conclusão>`).
+# FECHAR-P3-SEM-EXECUCAO (I-264): com o 4.º argumento (o topo da branch) diferente do <sha> e sem execução na 1.ª leitura, a branch andou
+# antes do CI dele: carência de 2 intervalos e ci_st=sem_execucao; uma execução que aparece na carência devolve o prazo inteiro.
 esperar_ci() {
-  local t0=$SECONDS linhas
+  local t0=$SECONDS linhas prazo=$3 carencia=0 leitura=0
   while :; do
     if ! linhas="$(ler "$gh" run list --branch "$1" --event push --commit "$2" --json databaseId,status,conclusion \
       --jq '.[] | [.databaseId, .status, .conclusion] | @tsv')"; then ci_st=ilegivel; return 0; fi
+    leitura=$((leitura + 1))
+    if [ -z "$linhas" ] && [ "$leitura" = 1 ] && [ -n "${4:-}" ] && [ "$4" != "$2" ]; then
+      carencia=1 prazo=$((intervalo * 2 < $3 ? intervalo * 2 : $3))
+    elif [ -n "$linhas" ]; then
+      carencia=0 prazo=$3
+    fi
     ci_ruins="$(printf '%s\n' "$linhas" | awk -F'\t' 'NF >= 2 && $2 == "completed" && $3 !~ /^(success|skipped|neutral)$/ {
       gsub(/[^0-9]/, "", $1); gsub(/[^a-z_]/, "", $3); print "run " $1 " " ($3 == "" ? "?" : $3) }')"
     if [ -n "$ci_ruins" ]; then
@@ -1636,7 +1644,10 @@ esperar_ci() {
     fi
     # Sem execução registrada, a linha vazia não está "completed": não é verde.
     if printf '%s\n' "$linhas" | awk -F'\t' '$2 != "completed" {f = 1} END {exit f}'; then ci_st=verde; return 0; fi
-    if [ $((SECONDS - t0)) -ge "$3" ]; then ci_st=pendente; return 0; fi
+    if [ $((SECONDS - t0)) -ge "$prazo" ]; then
+      if [ "$carencia" = 1 ]; then ci_st=sem_execucao; else ci_st=pendente; fi
+      return 0
+    fi
     dormir "$intervalo"
   done
 }
@@ -1647,6 +1658,7 @@ msg_ci() {
   case "$ci_st" in
     vermelho) echo "a $1 está vermelha no ${2:0:7} ($ruins): prioridade máxima, corrija ou reverta antes do próximo merge" ;;
     cancelado) echo "o CI do push na $1 no ${2:0:7} foi cancelado ($ruins; a $1 andou depois dele): acompanhe o CI do topo até o fim" ;;
+    sem_execucao) echo "o commit ${2:0:7} da $1 não tem execução de CI de push (a $1 andou antes dele)" ;;
     pendente) echo "o CI do push na $1 no ${2:0:7} não terminou no prazo; acompanhe até o fim (gh run list --branch $1 --commit $2)" ;;
     *) echo "não consegui ler o CI do push na $1 no ${2:0:7} (gh run list)" ;;
   esac
@@ -1858,10 +1870,10 @@ promover_marca() {
   buscar_de origin "${falta[@]}"
   promovivel "$sha"
   passo P3 "CI do push na develop no commit da marca (a prova da develop, reaproveitada)"
-  esperar_ci develop "$sha" "$espera_ci"
+  esperar_ci develop "$sha" "$espera_ci" "$dev"
   case "$ci_st" in
     verde) echo "CI do push na develop verde no ${sha:0:7}." ;;
-    cancelado) p3_cancelado=1; echo "aviso: $(msg_ci develop "$sha"); sem a prova da develop, decide o CI do PR de promoção." >&2 ;;
+    cancelado | sem_execucao) p3_cancelado=1; echo "aviso: $(msg_ci develop "$sha"); sem a prova da develop, decide o CI do PR de promoção." >&2 ;;
     *) die "parou no passo P3: $(msg_ci develop "$sha"); nada foi promovido" ;;
   esac
   ramo="promocao/$versao"

@@ -6,8 +6,8 @@
       "id": "IL-M17",
       "guarda": "prazo da espera do CI acaba em pendente",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ $((SECONDS - t0)) -ge \"$3\" ]; then ci_st=pendente",
-      "para": "if [ $((SECONDS - t0)) -ge 99999 ]; then ci_st=pendente",
+      "de": "if [ $((SECONDS - t0)) -ge \"$prazo\" ]; then",
+      "para": "if [ $((SECONDS - t0)) -ge 99999 ]; then",
       "testes": [
         "tests.test_fechar_lote.EsperaCiDevelop.test_sem_execucao_no_prazo_para_sem_mesclar"
       ]

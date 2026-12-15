@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "K-166: a etapa com entrega conferida recusa a delegação nova",
       "arquivo": "bin/forge-check",
-      "de": "    if coberta and coberta in etapas_conferidas(raiz, caminho_pedido, historico):  # K-166",
-      "para": "    if coberta and coberta not in etapas_conferidas(raiz, caminho_pedido, historico):  # K-166",
+      "de": "    if coberta and coberta in conferidas:  # K-166",
+      "para": "    if coberta and coberta not in conferidas:  # K-166",
       "testes": [
         "tests.test_trilha_forge_check.ModeloDePedidoNoGerar"
       ]
