@@ -3,74 +3,52 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-repo-codigo-c1
-commit: d2f05a7ae08bf40bde28328ff1d197ef9a1581c0
+commit: 04269e5c040591e68a6f17c9e86bd6bf03c71946
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-15
 ---
-# QA: v049 (parecer delta com o código em outro repositório, PR 1533, E1.2375)
+# QA: v049 (parecer delta com o código em outro repositório, PR 1533, revalidação E1.2431)
 
-Primeira rodada, passada única (`R-QA`), head d2f05a7a, base e2259c84. Diff: `bin/forge-check` (30 linhas: `repo_de_codigo`, `--repo`, ligação no `parecer_delta`), `tests/test_parecer_delta.py` (8 testes novos), a spec de mutantes e o fragmento de changelog. O `gh pr view 1533` confirma o head igual ao Revisar-sha.
+Revalidação só do delta da volta E1.2380 (commit 04269e5c, sobre o merge da develop b0f3e443, que fica fora). Diff: `bin/forge-check` (27 linhas: `docs` da --raiz, `dois`, `buscar`, `except ValueError`), `tests/test_parecer_delta.py` (+5 testes na classe `DoisRepositorios`), as specs `v049-repo-codigo-c1-2` e `-3` (novas) e as 4 realinhadas (`v047-forge-check-fc2-2`, `v0479-meta85-forge-check-5`, `-6`, `-7`), o fragmento de changelog. O head do PR avançou depois só com `docs/reviews/` (e9e921bb) e `docs/security/` (b2ecdae5).
 
-- ci: d2f05a7ae08bf40bde28328ff1d197ef9a1581c0 verde
+- ci: 04269e5c040591e68a6f17c9e86bd6bf03c71946 verde via e9e921bb43930e68da7412861ad54d13a2b49bb8
 
-CI do head (`gh pr checks 1533`): as 10 partes da suíte (python 3.12), teto de pulados, `bateria (python 3.14)`, passos, pareceres, verificações longas, instalação, mutação (lista e specs do diff), árvore já provada e conferência da catraca, todos `pass`; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, os que esperam o parecer e o rótulo. Não rodei a suíte inteira.
+O run do 04269e5c foi substituído pelo do descendente e9e921bb, cujo diff contra ele é só `docs/reviews/v049-repo-codigo-c1.md` (G3.7). Run 49667519828 do e9e921bb, `completed success`: as 10 partes da suíte, `teto de pulados (python 3.12)`, `bateria (python 3.14)`, passos, pareceres, verificações longas, instalação, árvore já provada, mutação (lista das specs) e as 7 `mutação (specs do diff)`, todas `pass`; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, os que esperam parecer e rótulo. O run seguinte (b2ecdae5, só parecer de segurança) estava na fila e não entra. Não rodei a suíte inteira.
 
 Contagem: 0 críticos, 0 altos, 0 médios, 0 baixos.
 
+## A1 da 1.ª rodada (fixado)
+O limite "dois repositórios não dispensam teste do QA" agora tem teste (`DoisRepositorios.test_qa_do_repositorio_de_codigo_nao_dispensa_teste`: QA forjado no repositório do código, o teste continua em `no dominio`, sem `dispensado:`), mutante (RCC12 e RCC18) e linha no changelog ("nenhum teste do QA é dispensado ... falha fechada"). A1 fechado.
+
 ## Vermelho antes do verde (rodado por mim)
-`bin/forge-testes --vermelho e2259c84f9272d2204880d04967a2d42865912c1 --modulos tests.test_parecer_delta`:
+`bin/forge-testes --vermelho b0f3e443 --modulos tests.test_parecer_delta` (base = pai do 04269e5c):
 ```
-vermelho: base=e2259c84f927 head=d2f05a7ae08b módulos=test_parecer_delta (restrito por --modulos)
-revertidos à base: bin/forge-check, changelog.d/v049-repo-codigo-c1.md
-mantidos no HEAD: tests/mutantes/v049-repo-codigo-c1.json, tests/test_parecer_delta.py
-...test_declaracao_do_pedido_le_o_delta_no_repositorio_de_codigo · H=ok · B=falha · prova (asserção)
-...test_declaracao_que_nao_e_git_sai_com_rc_3 · H=ok · B=falha · prova (asserção)
-...test_repo_le_o_delta_no_repositorio_de_codigo · H=ok · B=falha · prova (asserção)
-...test_repo_que_nao_e_git_sai_com_rc_3 · H=ok · B=falha · prova (asserção)
-...test_repo_vence_a_declaracao · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=7; prova (asserção)=5
+vermelho: base=b0f3e44310fa head=e9e921bb4393 módulos=test_parecer_delta (restrito por --modulos)
+revertidos à base: bin/forge-check, changelog.d/v049-repo-codigo-c1.md, docs/reviews/v049-repo-codigo-c1.md
+tests.test_parecer_delta.DoisRepositorios.test_aceite_da_raiz_dos_documentos_vale · H=ok · B=falha · prova (asserção)
+tests.test_parecer_delta.DoisRepositorios.test_aceite_do_repositorio_de_codigo_nao_vale · H=ok · B=falha · prova (asserção)
+tests.test_parecer_delta.DoisRepositorios.test_base_nao_e_buscada_com_a_config_do_codigo · H=ok · B=falha · prova (asserção)
+tests.test_parecer_delta.DoisRepositorios.test_byte_nulo_na_declaracao_sai_com_rc_3 · H=ok · B=falha · prova (asserção)
+tests.test_parecer_delta.DoisRepositorios.test_qa_do_repositorio_de_codigo_nao_dispensa_teste · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=12; prova (asserção)=5
 ```
-Os 5 testes de comportamento novo caem na base (o "commit não existe" de antes). Os 3 "nada muda" novos (sem `--repo` nem declaração, pedido ausente, pedido fora de `docs/pedidos/`) passam na base de propósito: guardam o que não pode mudar; o terceiro e o segundo são mortos pelos mutantes abaixo.
+Os 5 testes novos caem na base e passam no head. Os 12 que passam na base são os da 1.ª rodada (já provados lá) e os 4 de `DocumentoDeDevops`.
 
-## Mutantes das guardas
-`bin/forge-mutante --cobertura --base e2259c84f9272d2204880d04967a2d42865912c1` lista as 3 condições mudadas (bin/forge-check:4994, 4998 e 5030) como cobertas pela spec do pedido ("declarado, não provado", que a rodada abaixo prova): nenhuma linha de guarda sem mutante. A 1.ª tentativa de `bin/forge-mutante tests/mutantes/v049-repo-codigo-c1.json` recusou por carga (rc=2, "acima do teto"), sem contornar; na 2.ª, com folga (load1/nproc 0.00), a rodada seguiu:
-```
-forge-mutante: pedido=v049-repo-codigo-c1 rev=d2f05a7ae08b spec=d7b2c56055ea791f2e495f36e696aa71f50e0027f88379a7f82021cd9e16139e
-morreu · bin/forge-check:4991 (o except do pedido fora de docs/pedidos)
-morreu · bin/forge-check:4994 (arquivo do pedido ausente)
-morreu · bin/forge-check:4997 (a recusa sai com o rc dela)
-morreu · bin/forge-check:4998 (raiz do código só com declaração ou --repo)
-morreu · bin/forge-check:5030 (para na recusa do repositório)
-morreu · bin/forge-check:5029 (commits, diff e branch lidos no repositório de código)
-morreu · bin/forge-check:13564 (o --repo chega ao delta)
-morreu · bin/forge-check:4994 (pedido fora, sem is_file em None)
-rc=0
-```
-Oito de oito mortos, nenhum sobrevivente. O job `mutação (specs do diff)` do CI do mesmo sha também passou.
+## Mutantes (o job do CI vale como prova, por carga alta)
+`bin/forge-mutante --cobertura --base b0f3e443` lista as 9 condições mudadas (bin/forge-check:2527, 2528, 4672, 5040, 5052, 5053, 5054, 5079, 5100) todas `coberta`, nenhuma sem mutante. As specs `-2` (RCC9 a RCC16) e `-3` (RCC17 a RCC19) mapeiam cada uma delas a testes que as derrubam, e as 4 specs realinhadas só trocaram o trecho `de` para a linha nova. No CI do e9e921bb passaram, todos `success`: `mutação (specs do diff)` de `v049-repo-codigo-c1`, `-2`, `-3`, `v047-forge-check-fc2-2`, `v0479-meta85-forge-check-5`, `-6` e `-7`, e `mutação (lista das specs)`. Isso equivale a nenhum sobrevivente. Não rerrodei os mutantes à mão.
 
-## Limite da dispensa de testes no modo de dois repositórios (provado)
-Com o código em outro repositório, `parecer_delta` troca a `raiz` pela do código antes de `testes_do_qa`, que procura `docs/qa/` nessa raiz. Os pareceres moram na `--raiz`, então o QA aprovado não é achado e nenhum teste do QA é dispensado. Reproduzi com o mesmo cenário (review no commit A, QA aprovado no commit T só de teste, T = HEAD):
-- um repositório só: `dispensado: "tests/test_novo.py" (teste do QA aprovado em ...)`, `revalida: não`;
-- dois repositórios (`--repo`): `no dominio: "tests/test_novo.py"` com o diff, `revalida: sim (desatualizado: tests/test_novo.py mudou depois do parecer; ...)`.
-Falha para o lado seguro (o review relê um teste a mais, nunca deixa de reler), é o limite que o autor registrou no histórico do pedido, e não bloqueia. Mas nenhum teste o fixa nem o texto do changelog o diz (A1).
-
-## Critério → teste → resultado
-| Critério (E1.2372) | Teste | Fronteira protegida | Resultado |
+## Critério → teste → resultado (delta E1.2380)
+| Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| `parecer delta` lê commits, diff e branch no `--repo` | `RepositorioDeCodigo.test_repo_le_o_delta_no_repositorio_de_codigo` | `--repo` apontando para subpasta do repositório (raiz do git) | passou, vermelho na base |
-| Sem `--repo`, lê a linha `Repositório de código:` do pedido | `test_declaracao_do_pedido_le_o_delta_no_repositorio_de_codigo` | declaração em linha própria | passou, vermelho na base |
-| `--repo` vence a linha | `test_repo_vence_a_declaracao` | declaração inválida ignorada | passou, vermelho na base |
-| Caminho que não é repositório git sai com rc 3 | `test_repo_que_nao_e_git_sai_com_rc_3`, `test_declaracao_que_nao_e_git_sai_com_rc_3` | pasta comum, nos dois caminhos | passou, vermelho na base |
-| Sem declaração nem `--repo`, nada muda | `test_sem_repo_nem_declaracao_nada_muda`, `DocumentoDeDevops.*` (4, já existentes) | sem pedido gravado | passou |
-| Pedido ausente ou fora de `docs/pedidos/`: sem declaração, sem traceback | `test_pedido_ausente_nada_muda`, `test_pedido_fora_de_docs_pedidos_nada_muda` | `pedido:` com `../` | passou |
-| `proximo` e `entrega` | n/a | fora deste PR (cortes próprios, E1.2372 em parte) | n/a |
+| A1 do QA: dois repositórios não dispensam teste | `test_qa_do_repositorio_de_codigo_nao_dispensa_teste` | QA aprovado só no repositório do código | passou, vermelho na base |
+| S2 da segurança: aceite só da --raiz dos documentos | `test_aceite_do_repositorio_de_codigo_nao_vale`, `test_aceite_da_raiz_dos_documentos_vale` | aceite forjado no código x aceite legítimo | passaram, vermelho na base |
+| S3: a base não é buscada com a config do código | `test_base_nao_e_buscada_com_a_config_do_codigo` | `uploadpack` do código não executa (marca ausente) | passou, vermelho na base |
+| A3: byte nulo na declaração, rc 3 sem traceback | `test_byte_nulo_na_declaracao_sai_com_rc_3` | `\0` no caminho | passou, vermelho na base |
+| Um repositório só: nada muda | `RepositorioDeCodigo.*`, `DocumentoDeDevops.*`, `test_volta_por_delta` e `test_meta85_revalida` (suíte do CI) | sem `--repo` nem declaração | passaram no CI |
 
-Janela de carga (cgroup, `cpu.stat`, sem `cpu.pressure`): início `usage_usec 277426107453`, fim `usage_usec 277594649160`; rodada curta (vermelho de 12 s e mutantes), sem E2E nem velocidade.
-
-## Achados
-- A1 (recomendado) bin/forge-check:5043 · No modo de dois repositórios `testes_do_qa` lê `docs/qa/` da raiz do código e não acha o QA: a dispensa de testes some e o review relê o teste do QA. Seguro, mas sem teste que o fixe nem linha no changelog; registrar ou ligar a dispensa à `--raiz` dos pareceres.
+Janela de carga (cgroup, `cpu.stat`, sem `cpu.pressure`): início `usage_usec 318854039215`, `throttled_usec 42580139596`; fim `usage_usec 319106417810`, `throttled_usec 42608131856`. Rodada curta (vermelho de 27 s), sem E2E nem velocidade; carga alta, por isso a mutação vem do job do CI.
