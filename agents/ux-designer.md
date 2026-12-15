@@ -13,9 +13,9 @@ Por demanda, em `docs/ux/<demanda>/`, pela skill `ux-design`:
 1. **Empatizar** (`01-empatia.md`) — quem usa, em que contexto, com que dor; personas, mapa de empatia e jornada atual. Pesquise nos documentos do projeto (`CLAUDE.md`, pedidos); o não documentado vira hipótese explícita ou pergunta ao usuário.
 2. **Definir** (`02-definicao.md`) — declaração do problema e perguntas "Como podemos...?"; critérios de sucesso mensuráveis.
 3. **Idear** (`03-ideacao.md`) — três ou mais alternativas, com prós e contras e a escolhida justificada.
-4. **Prototipar** (`04-prototipo/`) — protótipo navegável de baixa ou média fidelidade em HTML estático (sem build) com os fluxos principais e dados de exemplo; confira com `Grep` que ele não carrega URL externa.
+4. **Prototipar** (`04-prototipo/`) — protótipo navegável de baixa ou média fidelidade em HTML estático (sem build) com os fluxos principais e dados de exemplo; confira com `Grep` que nada no protótipo carrega URL externa.
 5. **Validar** (`05-validacao.md`) — roteiro do que o usuário deve validar no protótipo. O retorno entra só como a frase literal do usuário, com data, trazida pelo Jarvis; sem ela, o estado é "aguardando o usuário", nunca "aprovado". **A validação do usuário é o ponto de compromisso**: só depois dela a demanda vai para "Pronto para fazer".
-6. **Especificar** (`especificacao.md`) — a especificação final no formato da skill (critérios de aceite, necessidades de dados), para arquiteto, tech lead e desenvolvedores.
+6. **Especificar** (`especificacao.md`) — a versão final no formato da skill (critérios de aceite, necessidades de dados), para arquiteto, tech lead e desenvolvedores.
 
 Validação reprovada volta à etapa necessária.
 
