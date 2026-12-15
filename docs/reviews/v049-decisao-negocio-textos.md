@@ -30,3 +30,6 @@ Aprovado. Os três achados da 1.ª rodada estão resolvidos, os cortes de texto 
 - **Testes do delta, rodados à mão:** `python3 -I tests/evals/test_erros_por_papel.py` deu `OK (expected failures=3)`. `python3 -I tests/test_achado_teto_doc.py` deu `OK`. Não rodei a suíte inteira, que roda no CI.
 - **Catraca:** está vermelha por dois motivos. O primeiro é o teste renomeado na 1.ª rodada, que pede o rótulo `afrouxa-regra` do dono. O segundo são os dois valores esperados já conferidos no parecer anterior. Nenhum dos dois vem do delta.
 - **CI do Revisar-sha:** todos os checks estão verdes, menos a `suíte (python 3.12, parte 3/10)`. O único teste que falha nela é `AntiDuplicacao.test_regra_so_na_fonte` sobre `docs/reviews/v049-decisao-negocio-textos.md`, o parecer anterior, que este substitui. A prova verde vem do descendente que só toca pareceres (G3.7), na linha abaixo.
+
+- ci: c5275823ab4f2d598e0f0673917fd6190e3f8c21 verde via 0004a263a26866edda40dae9eb0bf5c416252e92
+No descendente 0004a263, que só muda este parecer, todos os checks estão verdes, a parte 3/10 inclusa. Ficam de fora a `catraca` e a `catraca (conferência)`, que esperam o rótulo do dono, e a `bateria (espera parecer)`, que espera os pareceres.
