@@ -3,39 +3,40 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selo-escrita-citada
-commit: 2a068b9fd84ed0b8464e346517b786d7426f0a16
+commit: b2d73441fd954b0c2a6791410b25f073cdbd7f48
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-15
 ---
-# QA: v049 selo-escrita-citada (PR 1536, E1.2407)
+# QA: v049 selo-escrita-citada (PR 1536, E1.2415, revalidação da volta E1.2413)
 
-- ci: 2a068b9fd84ed0b8464e346517b786d7426f0a16 verde
-CI do head lido com `gh pr checks 1536`: suíte 1/10 a 10/10, pareceres, passos, instalação, teto de pulados, mutação (lista e as 4 specs do diff) e a conferência da catraca, tudo pass; só `catraca` (espera o rótulo) fora.
+- ci: b2d73441fd954b0c2a6791410b25f073cdbd7f48 verde
+CI do head lido com `gh pr checks 1536` (run 49652082001, headSha b2d73441): suíte 1/10 a 10/10, pareceres, passos, python 3.14, instalação, teto de pulados, mutação (lista e as 3 specs do diff com job) e a conferência da catraca, tudo pass; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam o parecer e o rótulo.
+
+## O que mudou (`forge-check parecer delta`, 2a068b9f..b2d73441)
+No domínio do QA: `bin/forge-check` (`citacoes_do_brief_de_volta` agora só devolve a sonda, só com `Volta-de:` e `--ref`, chamada em `avaliar_brief`; o achado sai só pareado por `achados_do_pedido`), `tests/test_brief_sonda_escrita.py`, `tests/test_brief_ej34_sonda.py`, as specs `v049-selo-escrita-citada.json`, `v048-brief-achado-escrita.json`, `v0481-brief-sonda-escrita.json` e o fragmento do changelog. Sem bug: a escrita só deixa de barrar o que a volta pareia com o parecer lido da `--ref`; sem `--ref` ou sem `Volta-de:` tudo segue conferido como escrita.
 
 ## Critério → teste → resultado
 | Critério (obrigação) | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Decisão do dono 15/12 16:32 (opção A): as linhas reais S1, S2 (sonda) e A1 (achado) do brief 1232, sem o parecer relido, não barram a escrita | `CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_nao_barram_a_escrita` | sem `--ref`, parecer de outro repositório | passou; cai na base (`H=ok · B=falha`) |
-| Só o texto citado sai; a decisão do recomendado após o último ` · ` segue conferida | `test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado`, `RecomendadoComCaminhoDeBriefs.test_caminho_na_decisao_segue_barrado` | com e sem separador, com e sem `Volta-de:` | passou; `B=erro (API ausente)` |
-| Segue barrado: linha `- arquivos:`, linha comum do Entregar, sonda fora do formato (sem sha) | `test_arquivos_ou_linha_comum_com_pasta_de_parecer_segue_barrada` | os três casos em subTest | passou |
-| Brief sem `Volta-de:` segue barrado (sonda e achado) | `test_sem_volta_de_a_entrada_segue_barrada`, `test_sem_volta_de_o_achado_segue_barrado` | ausência do cabeçalho | passou |
-| A volta segue recusando sonda sem par, parecer de outro pedido ou com problema, ref ilegível (só a escrita deixou de barrar) | `..._segue_recusada_pela_volta` (4 testes), `test_sonda_alterada_ou_sem_par_no_parecer_e_recusada` | `rc=1` com mensagem `volta:` | passou |
-| Achado já conferido pelo parecer sai inteiro, com separador no texto | `test_achado_conferido_com_separador_no_texto_sai_inteiro`, `test_achado_com_separador_sem_parecer_valido_mantem_o_fim` | separador ` · `, parecer válido e inválido | passou (guarda de regressão, passa na base; M4 a prova) |
+| Decisão do dono 15/12 16:32 (opção A) com a correção de segurança A1/A2: as linhas reais S1, S2, A1 do brief 1232 não barram a escrita quando a `--ref` tem os pareceres | `CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_com_ref_nao_barram_a_escrita` | `--ref` com parecer pareado | passou (CI e local) |
+| Sem `--ref` as mesmas linhas seguem barradas (S3) | `test_linhas_citadas_do_brief_1232_sem_ref_seguem_barradas`, `SondaComCaminhoDeHook.test_sem_ref_ou_sem_volta_de_a_entrada_segue_barrada` | sem `--ref`, sem `Volta-de:` | passou; cai no 2a068b9f (`prova (asserção)`) |
+| Marca inventada (S1: A99; S2: parecer inexistente; S9 sonda) segue barrada ou recusada pela volta | `EscritaForjadaNaVolta.test_achado_com_marca_inventada_segue_barrado`, `test_sonda_inventada_sem_ref_segue_barrada`, `test_sonda_inventada_com_ref_e_recusada_pela_volta` | com e sem `--ref` | passou; os dois primeiros caem no 2a068b9f, o terceiro é guarda (passa nos dois) |
+| O achado só sai pareado: texto alterado, outro pedido, parecer com problema, sem `--ref`/`Volta-de:`, decisão com caminho seguem barrados | `AchadoComCaminhoDeHook` (4 testes `segue_barrado`), `RecomendadoComCaminhoDeBriefs.test_recomendado_com_texto_alterado_ou_caminho_na_decisao_segue_barrado` | texto, pedido, parecer inválido, decisão | passou; os quatro primeiros e o recomendado caem no 2a068b9f |
+| API: `citacoes_do_brief_de_volta(texto, secoes, ref)` só tira a sonda, e só com `--ref` e `Volta-de:` | `test_citacoes_do_brief_de_volta_tiram_so_a_sonda_com_ref` | sonda/achado/linha comum × com e sem `Volta-de:`/`--ref` | passou; cai no 2a068b9f (exceção de assinatura) |
+| A volta segue recusando sonda sem par, de outro pedido ou com problema; `- arquivos:`, linha comum e sonda sem sha seguem barradas | `SondaComCaminhoDeHook` (5 testes), `test_arquivos_ou_linha_comum_com_pasta_de_parecer_segue_barrada` | `rc=1` com `volta:` | passou (guardas; passam nos dois heads) |
 
-## Cenários e resultado real
-Vermelho antes do verde (`bin/forge-testes --vermelho 92464bcc7ec25e04f12fa0f110f086f86787ab8d --modulos test_brief_sonda_escrita,test_brief_ej34_sonda`, rc=0): `revertidos à base: bin/forge-check, changelog.d/v049-selo-escrita-citada.md`; `contagem: não prova (passa na base)=26; prova (API ausente)=1; prova (asserção)=10`. As linhas reais caem na base: `CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_nao_barram_a_escrita · H=ok · B=falha · prova (asserção)`. Os 26 que passam na base são os de "segue barrado/recusado" (guardas que o afrouxamento não pode quebrar).
+## Vermelho antes do verde
+`bin/forge-testes --vermelho 2a068b9fd84ed0b8464e346517b786d7426f0a16 --modulos test_brief_sonda_escrita,test_brief_ej34_sonda`, rc=0:
+`vermelho: base=2a068b9fd84e head=b2d73441fd95 módulos=test_brief_sonda_escrita,test_brief_ej34_sonda (restrito por --modulos)`; `revertidos à base: bin/forge-check, changelog.d/v049-selo-escrita-citada.md, docs/qa/..., docs/reviews/..., docs/security/...`; `contagem: não prova (passa na base)=26; prova (asserção)=9; prova (exceção)=1`. `EscritaForjadaNaVolta.test_achado_com_marca_inventada_segue_barrado` e `test_sonda_inventada_sem_ref_segue_barrada` voltam `H=ok · B=falha`: a escrita forjada da volta caiu antes e agora passa. Contra a base do pedido (92464bcc, `--vermelho`, rc=0): `não prova=32; prova (API ausente)=1; prova (asserção)=3`: os testes de comportamento da base (barrado sem `Volta-de:`/`--ref`) são guardas que passam também na base, como esperado para um afrouxamento.
 
-Mutantes (`bin/forge-mutante tests/mutantes/v049-selo-escrita-citada.json --processos 2`, rev=2a068b9fd84e): M1 a M7 `morreu`. `--cobertura --base 92464bcc`: as linhas 10368, 10372, 10374, 10376 estão `coberta` por M1 a M6; 10490 por M7; nenhuma condição sem mutante. As três specs antigas editadas: `v048-brief-achado-escrita.json` rodou, M1 a M6 `morreu`; `v0481-brief-sonda-escrita.json` e `-2.json` o `forge-mutante` recusou por carga (load1/nproc 1.00, teto 0.75, nada executado), valem os jobs de CI `mutação (specs do diff)` dessas duas, pass no head.
+## Mutantes
+`bin/forge-mutante tests/mutantes/v049-selo-escrita-citada.json --processos 2` no rev b2d73441fd95 (spec eee07676…): `M1 morreu · bin/forge-check:10368`, `M2 morreu · :10368`, `M3 morreu · :10370`, `M4 morreu · :10907`, rc=0. `--cobertura --base 92464bcc`: as condições das linhas 10368 e 10370 estão `coberta` por M1 a M3; a linha 10907 é a atribuição `sondas | citadas`, coberta por M4 (não é condição). Specs antigas editadas: `v0481-brief-sonda-escrita.json` e `-2.json` e a do pedido: job de CI `mutação (specs do diff)` pass no head. A `v048-brief-achado-escrita.json` não tem job de CI e o `forge-mutante` recusou por carga na minha janela (`load1/nproc 1.00 no teto 0.75 ... Nada foi executado`, rc=2, três tentativas); apliquei à mão, numa cópia em `$TMPDIR` com o controle verde (6 testes `AchadoComCaminhoDeHook` OK), os 6 mutantes `de`→`para` da spec e rodei os testes nomeados: M1 a M6 todos caem, nenhum sobrevive. O nome dos testes renomeados na spec confere com os existentes no módulo.
 
-Janela de carga: cpu.pressure não existe no cgroup; `cpu.stat` no início da rodada `usage_usec 298758878646`, `throttled_usec` ao fim `40620540364` (`nr_throttled 417099`, acumulado do cgroup); `usage_usec` ao fim 299038492197.
+Janela de carga: `cpu.pressure` não existe no cgroup; `cpu.stat` no início da rodada `usage_usec 305727157218`, `throttled_usec 40891077609`; no fim `usage_usec 306369772331`, `throttled_usec 40897675294` (acumulado do cgroup).
 
-Leitura do diff: `citacoes_do_brief_de_volta` só atua com `Volta-de:` e na escrita; o achado já conferido pelo parecer fica como estava. Sem bug.
-
-Risco residual, é a própria decisão do dono (opção A) e não achado: no brief de volta sem `--ref`, uma linha com o formato de sonda ou de achado deixa de ser lida como escrita mesmo com texto alterado; a barreira passa a ser a conferência da volta com o parecer, que no repositório distinto não roda. O que vai a segurança.
-
-Suíte inteira: não rodada, vale o CI do head.
+Suíte inteira: não rodada, vale o CI do head. Sem achado.
