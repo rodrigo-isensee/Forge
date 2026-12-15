@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-copia-deps-modelo-7",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M44",
+      "guarda": "FORGE-INIT: os modelos de dependencias ficam fora do git do projeto (A2 da seguranca)",
+      "arquivo": "bin/forge-init",
+      "de": " '.forge/deps/' '.forge/wt/'",
+      "para": " '.forge/wt/'",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modelos_de_dependencias_e_copias_ficam_fora_do_git"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "FORGE-INIT: as copias de trabalho ficam fora do git do projeto (A2 da seguranca)",
+      "arquivo": "bin/forge-init",
+      "de": " '.forge/deps/' '.forge/wt/'",
+      "para": " '.forge/deps/'",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modelos_de_dependencias_e_copias_ficam_fora_do_git"
+      ]
+    }
+  ]
+}
