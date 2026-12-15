@@ -56,8 +56,8 @@
       "id": "M9",
       "guarda": "B1: o Base-sha ausente sai PREENCHER, não None",
       "arquivo": "bin/forge-check",
-      "de": "    sha_base = base_sha_real(raiz, base, branch) or PREENCHER\n",
-      "para": "    sha_base = base_sha_real(raiz, base, branch)\n",
+      "de": "    sha_base = base_sha_real(repo, base, branch, da_base) or PREENCHER\n",
+      "para": "    sha_base = base_sha_real(repo, base, branch, da_base)\n",
       "testes": [
         "tests.test_etapa_do_brief.PqDoExecutor.test_sem_base_remota_o_sha_fica_preencher"
       ]
