@@ -9,8 +9,7 @@
       "de": "if m and (m.group(1), m.group(3), m.group(4)) in conferidos else linha",
       "para": "if None else linha",
       "testes": [
-        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_achado_conferido_com_separador_no_texto_sai_inteiro",
-        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_volta_com_a_sonda_e_o_achado_do_parecer_sela"
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_volta_com_o_achado_do_parecer_nao_barra_a_escrita"
       ]
     },
     {
@@ -31,7 +30,7 @@
       "de": "entregar = [sem_texto_de_achado(linha, sondas) for linha in secoes.get(\"Entregar\", [])]",
       "para": "entregar = list(secoes.get(\"Entregar\", []))",
       "testes": [
-        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_achado_conferido_com_separador_no_texto_sai_inteiro"
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_volta_com_o_achado_do_parecer_nao_barra_a_escrita"
       ]
     },
     {

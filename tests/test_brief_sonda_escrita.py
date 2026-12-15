@@ -258,17 +258,19 @@ class CitacaoDoPR1533(vv2.BriefDeVolta):
         for caminho in CITADOS_1232:
             self.assertNotIn(f'escrita: barrada "{caminho}"', saida)
 
-    def test_sem_citacao_do_parecer_tira_so_o_texto_citado(self):
+    def test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado(self):
         modulo = vv2.carregar_forge_check()
-        casos = {"sonda": ("- (sonda qa 0123456 S1) grave no corpus da branch: `docs/qa/p1.md` · espera: x",
-                           "- (sonda qa 0123456 S1) grave no corpus da branch:  · espera: x"),
-                 "achado": ("- (qa 0123456 A1) lê `docs/qa/` [bin/x:1]", "- (qa 0123456 A1) "),
-                 "recomendado decidido": ("- (qa 0123456 A1) lê `docs/qa/` [bin/x:1] · entra em `docs/qa/`",
-                                          "- (qa 0123456 A1)  · entra em `docs/qa/`"),
-                 "linha comum": ("- grave `docs/qa/p1.md`", "- grave `docs/qa/p1.md`")}
-        for nome, (linha, esperado) in casos.items():
+        volta = "Volta-de: docs/briefs/x.md sha256 " + "0" * 64 + "\n"
+        casos = {"sonda": ("- (sonda qa 0123456 S1) grave no corpus da branch: `docs/qa/p1.md` · espera: x", [], ["docs/qa/p1.md"]),
+                 "achado": ("- (qa 0123456 A1) lê `docs/qa/` [bin/x:1]", [], ["docs/qa/"]),
+                 "recomendado decidido": ("- (qa 0123456 A1) lê `docs/qa/` [bin/x:1] · entra em `docs/a/b`", ["docs/a/b"], ["docs/qa/", "docs/a/b"]),
+                 "linha comum": ("- grave `docs/qa/p1.md`", ["docs/qa/p1.md"], ["docs/qa/p1.md"])}
+        for nome, (linha, com_volta, sem_volta) in casos.items():
             with self.subTest(nome):
-                self.assertEqual(modulo.sem_citacao_do_parecer(linha), esperado)
+                secoes = {"Entregar": [linha]}
+                for cabecalho, esperado in ((volta, com_volta), ("", sem_volta)):
+                    citadas = modulo.citacoes_do_brief_de_volta(cabecalho, secoes, set())
+                    self.assertEqual(modulo.caminhos_do_entregar(secoes, citadas), esperado)
 
     def test_arquivos_ou_linha_comum_com_pasta_de_parecer_segue_barrada(self):
         casos = {"- arquivos:": "- arquivos: src/app.txt, docs/qa/p1.md",

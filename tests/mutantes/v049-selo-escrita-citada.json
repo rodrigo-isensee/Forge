@@ -4,67 +4,78 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "a linha de sonda do brief de volta sai da escrita pelo formato",
-      "de": "    if m := SONDA_NO_ENTREGAR.match(linha):\n",
-      "para": "    if m := None:\n",
+      "guarda": "sem Volta-de a linha com o formato segue conferida na escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    if not VOLTA_DE.search(texto):\n        return set()\n    citadas = set()",
+      "para": "    if False:\n        return set()\n    citadas = set()",
       "testes": [
-        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_sem_citacao_do_parecer_tira_so_o_texto_citado",
-        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_nao_barram_a_escrita"
-      ],
-      "arquivo": "bin/forge-check"
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado",
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sem_volta_de_a_entrada_segue_barrada",
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_sem_volta_de_o_achado_segue_barrado"
+      ]
     },
     {
       "id": "M2",
-      "guarda": "a linha de achado do brief de volta sai da escrita pelo formato; a outra fica intacta",
-      "de": "    if not (m := re.match(ACHADO_NO_ENTREGAR, linha)):\n",
-      "para": "    if True:\n",
+      "guarda": "a linha de sonda do brief de volta sai da escrita pelo formato",
+      "arquivo": "bin/forge-check",
+      "de": "        if m := SONDA_NO_ENTREGAR.match(linha):\n            citadas.add(",
+      "para": "        if m := None:\n            citadas.add(",
       "testes": [
-        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_sem_citacao_do_parecer_tira_so_o_texto_citado",
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado",
         "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_nao_barram_a_escrita"
-      ],
-      "arquivo": "bin/forge-check"
+      ]
     },
     {
       "id": "M3",
-      "guarda": "sem o separador o achado sai inteiro",
-      "de": "(separador + decisao if separador else \"\")",
-      "para": "(separador + decisao if True else \"\")",
+      "guarda": "a linha de achado do brief de volta sai da escrita pelo formato",
+      "arquivo": "bin/forge-check",
+      "de": "elif (m := re.match(ACHADO_NO_ENTREGAR, linha)) and (m.group(1), m.group(3), m.group(4)) not in conferidos:",
+      "para": "elif (m := None) and (m.group(1), m.group(3), m.group(4)) not in conferidos:",
       "testes": [
-        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_sem_citacao_do_parecer_tira_so_o_texto_citado"
-      ],
-      "arquivo": "bin/forge-check"
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado",
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_nao_barram_a_escrita"
+      ]
     },
     {
       "id": "M4",
-      "guarda": "a decisao do recomendado depois do separador segue conferida",
-      "de": "(separador + decisao if separador else \"\")",
-      "para": "(separador + decisao if False else \"\")",
+      "guarda": "o achado ja conferido pelo parecer fica como esta (o texto com separador sai inteiro)",
+      "arquivo": "bin/forge-check",
+      "de": "elif (m := re.match(ACHADO_NO_ENTREGAR, linha)) and (m.group(1), m.group(3), m.group(4)) not in conferidos:",
+      "para": "elif (m := re.match(ACHADO_NO_ENTREGAR, linha)):",
       "testes": [
-        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_sem_citacao_do_parecer_tira_so_o_texto_citado",
-        "tests.test_brief_ej34_sonda.RecomendadoComCaminhoDeBriefs.test_caminho_na_decisao_segue_barrado"
-      ],
-      "arquivo": "bin/forge-check"
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_achado_conferido_com_separador_no_texto_sai_inteiro"
+      ]
     },
     {
       "id": "M5",
-      "guarda": "sem Volta-de a linha com o formato segue conferida na escrita",
-      "de": "    if volta:  # E1.2383",
-      "para": "    if True:  # E1.2383",
+      "guarda": "sem o separador o texto do achado sai inteiro",
+      "arquivo": "bin/forge-check",
+      "de": "citadas.add((m.group(1), m.group(3), antes if separador else m.group(4)))",
+      "para": "citadas.add((m.group(1), m.group(3), antes if True else m.group(4)))",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sem_volta_de_a_entrada_segue_barrada",
-        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_sem_volta_de_o_achado_segue_barrado"
-      ],
-      "arquivo": "bin/forge-check"
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado"
+      ]
     },
     {
       "id": "M6",
-      "guarda": "o brief com Volta-de chega a escrita como brief de volta",
-      "de": "bool(VOLTA_DE.search(texto)))",
-      "para": "False)",
+      "guarda": "com o separador a decisao do recomendado segue conferida",
+      "arquivo": "bin/forge-check",
+      "de": "citadas.add((m.group(1), m.group(3), antes if separador else m.group(4)))",
+      "para": "citadas.add((m.group(1), m.group(3), antes if False else m.group(4)))",
+      "testes": [
+        "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado",
+        "tests.test_brief_ej34_sonda.RecomendadoComCaminhoDeBriefs.test_caminho_na_decisao_segue_barrado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "as citacoes do brief de volta chegam a escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    sondas |= citacoes_do_brief_de_volta(texto, secoes, sondas)",
+      "para": "    sondas |= set()",
       "testes": [
         "tests.test_brief_sonda_escrita.CitacaoDoPR1533.test_linhas_citadas_do_brief_1232_nao_barram_a_escrita"
-      ],
-      "arquivo": "bin/forge-check"
+      ]
     }
   ]
 }
