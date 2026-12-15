@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-varrer-enviadas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CVE9",
+      "guarda": "COPIA-VARRER-ENVIADAS: PR aberto do HEAD segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if branch in ramos or head in shas or any(",
+      "para": "    if branch in ramos or any(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_pr_aberto_pela_branch_pelo_head_ou_pelo_nome_fica"
+      ]
+    },
+    {
+      "id": "CVE10",
+      "guarda": "COPIA-VARRER-ENVIADAS: PR aberto com o nome da cópia segura",
+      "arquivo": "bin/forge-copia",
+      "de": " or any(len(s) >= 8 and s in nome for s in (r.split(\"/\", 1)[-1] for r in ramos)):",
+      "para": ":",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_pr_aberto_pela_branch_pelo_head_ou_pelo_nome_fica"
+      ]
+    },
+    {
+      "id": "CVE11",
+      "guarda": "COPIA-VARRER-ENVIADAS: nome de PR curto (menos de 8) não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "any(len(s) >= 8 and s in nome",
+      "para": "any(len(s) >= 1 and s in nome",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_pr_aberto_pela_branch_pelo_head_ou_pelo_nome_fica"
+      ]
+    },
+    {
+      "id": "CVE12",
+      "guarda": "COPIA-VARRER-ENVIADAS: commit fora dos ramos vivos (HEAD, reflog, branch) segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or rc_rev or fora.strip():",
+      "para": "    if rc or rc_rev:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam",
+        "tests.test_forge_copia_varrer.Enviadas.test_commit_na_janela_que_sai_do_origin_fica"
+      ]
+    },
+    {
+      "id": "CVE13",
+      "guarda": "COPIA-VARRER-ENVIADAS: rev-list do critério falho segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or rc_rev or fora.strip():",
+      "para": "    if rc or fora.strip():",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_git_que_decide_falhando_segura"
+      ]
+    },
+    {
+      "id": "CVE14",
+      "guarda": "COPIA-VARRER-ENVIADAS: reflog do HEAD falho segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or rc_rev or fora.strip():",
+      "para": "    if rc_rev or fora.strip():",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_git_que_decide_falhando_segura"
+      ]
+    },
+    {
+      "id": "CVE15",
+      "guarda": "COPIA-VARRER-ENVIADAS: as refs locais do clone entram no critério",
+      "arquivo": "bin/forge-copia",
+      "de": "*([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"])",
+      "para": "*([] if True else [\"--exclude=refs/remotes/*\", \"--all\"])",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam"
+      ]
+    },
+    {
+      "id": "CVE16",
+      "guarda": "COPIA-VARRER-ENVIADAS: o reflog do HEAD entra no critério",
+      "arquivo": "bin/forge-copia",
+      "de": "[\"HEAD\", *([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"]), *reflog.split()]",
+      "para": "[\"HEAD\", *([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"])]",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-enviadas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CVE1",
+      "guarda": "COPIA-VARRER-ENVIADAS: --enviadas fora do varrer é recusado",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.enviadas and a.modo != \"varrer\":",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_enviadas_fora_do_varrer_e_recusado"
+      ]
+    },
+    {
+      "id": "CVE2",
+      "guarda": "COPIA-VARRER-ENVIADAS: ls-remote ou gh falho aborta o --enviadas inteiro antes de tudo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if enviadas and env is None:\n        return recusa(",
+      "para": "    if False:\n        return recusa(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_gh_ou_ls_remote_falhando_aborta_tudo_sem_apagar"
+      ]
+    },
+    {
+      "id": "CVE3",
+      "guarda": "COPIA-VARRER-ENVIADAS: ls-remote falho (sem credencial) aborta",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or rc_gh or any(len(par) != 2",
+      "para": "    if rc_gh or any(len(par) != 2",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_gh_ou_ls_remote_falhando_aborta_tudo_sem_apagar"
+      ]
+    },
+    {
+      "id": "CVE4",
+      "guarda": "COPIA-VARRER-ENVIADAS: gh pr list falho aborta",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or rc_gh or any(len(par) != 2",
+      "para": "    if rc or any(len(par) != 2",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_gh_ou_ls_remote_falhando_aborta_tudo_sem_apagar"
+      ]
+    },
+    {
+      "id": "CVE5",
+      "guarda": "COPIA-VARRER-ENVIADAS: saída do gh fora do formato aborta",
+      "arquivo": "bin/forge-copia",
+      "de": "rc_gh or any(len(par) != 2 for par in pares):",
+      "para": "rc_gh:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_gh_ou_ls_remote_falhando_aborta_tudo_sem_apagar"
+      ]
+    },
+    {
+      "id": "CVE6",
+      "guarda": "COPIA-VARRER-ENVIADAS: cópia de promoção pelo nome fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if nome.startswith(\"promocao\") or branch.startswith(\"promocao\"):",
+      "para": "    if branch.startswith(\"promocao\"):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_travas_do_apagar_valem"
+      ]
+    },
+    {
+      "id": "CVE7",
+      "guarda": "COPIA-VARRER-ENVIADAS: cópia de promoção pela branch fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if nome.startswith(\"promocao\") or branch.startswith(\"promocao\"):",
+      "para": "    if nome.startswith(\"promocao\"):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_travas_do_apagar_valem"
+      ]
+    },
+    {
+      "id": "CVE8",
+      "guarda": "COPIA-VARRER-ENVIADAS: PR aberto da branch segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if branch in ramos or head in shas or any(",
+      "para": "    if head in shas or any(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_pr_aberto_pela_branch_pelo_head_ou_pelo_nome_fica"
+      ]
+    }
+  ]
+}

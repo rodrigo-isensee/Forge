@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-enviadas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CVE25",
+      "guarda": "COPIA-VARRER-ENVIADAS: o motivo do enviada segura a cópia no avaliar",
+      "arquivo": "bin/forge-copia",
+      "de": "return (motivo, None) if motivo else (None, (g, real, worktree, branch, solto))",
+      "para": "return (motivo, None) if True else (None, (g, real, worktree, branch, solto))",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_seco_lista_sem_apagar_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE26",
+      "guarda": "COPIA-VARRER-ENVIADAS: na conferência de novo, a sujeira vence o critério",
+      "arquivo": "bin/forge-copia",
+      "de": "return (motivo, None) if motivo or not env else",
+      "para": "return (motivo, None) if not env else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_escrita_na_janela_fica_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE27",
+      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, a conferência de novo não chama o critério",
+      "arquivo": "bin/forge-copia",
+      "de": "return (motivo, None) if motivo or not env else",
+      "para": "return (motivo, None) if motivo else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    },
+    {
+      "id": "CVE28",
+      "guarda": "COPIA-VARRER-ENVIADAS: a worktree registra uma vez, e o clone só no caminho dele",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree and env and not registrar(real, head):",
+      "para": "    if env and not registrar(real, head):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
+      ]
+    },
+    {
+      "id": "CVE29",
+      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, a worktree não vai ao registro",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree and env and not registrar(real, head):",
+      "para": "    if worktree and not registrar(real, head):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE30",
+      "guarda": "COPIA-VARRER-ENVIADAS: a worktree com o registro gravado sai",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree and env and not registrar(real, head):",
+      "para": "    if worktree and env:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
+      ]
+    },
+    {
+      "id": "CVE31",
+      "guarda": "COPIA-VARRER-ENVIADAS: o clone que sujou no rename não vai ao registro",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not sujou and env and not registrar(real, head):",
+      "para": "    if env and not registrar(real, head):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_escrita_na_janela_fica_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE32",
+      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, o clone não vai ao registro",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not sujou and env and not registrar(real, head):",
+      "para": "    if not sujou and not registrar(real, head):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
+      ]
+    }
+  ]
+}
