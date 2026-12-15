@@ -4,43 +4,83 @@
   "mutantes": [
     {
       "id": "M25",
-      "guarda": "o .novo criado sai na falha",
+      "guarda": "chave ilegivel instala a propria",
       "arquivo": "bin/forge-copia",
-      "de": "    if criado:\n",
-      "para": "    if False:\n",
+      "de": "chave, motivo = None, f\"chave ilegível ({e})\"",
+      "para": "raise",
       "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_sem_reflink_instala_a_propria",
-        "tests.test_forge_copia_deps.Modelo.test_interrupcao_no_meio_do_clone_nao_deixa_metade"
+        "tests.test_forge_copia_deps.Modelo.test_config_da_chave_como_link_nao_e_lida",
+        "tests.test_forge_copia_deps.Modelo.test_runtime_ausente_ou_versao_ilegivel_instala_a_propria"
       ]
     },
     {
       "id": "M26",
-      "guarda": ".novo que virou link sai sem seguir",
+      "guarda": "sem chave nao procura modelo",
       "arquivo": "bin/forge-copia",
-      "de": "os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)",
-      "para": "shutil.rmtree(novo)",
+      "de": "    if not chave:\n        pass",
+      "para": "    if False:\n        pass",
       "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_novo_trocado_por_link_durante_o_clone_e_recusado"
+        "tests.test_forge_copia_deps.Modelo.test_dependencia_local_fora_da_copia_recusa_a_chave"
       ]
     },
     {
       "id": "M27",
-      "guarda": "com o modelo usado a instalacao propria nao roda",
+      "guarda": "modelo sem ancora nao e usado",
       "arquivo": "bin/forge-copia",
-      "de": "if \"modelo\" in spec and do_modelo(",
-      "para": "if False and do_modelo(",
+      "de": "elif not (os.path.lexists(origem) and os.path.lexists(ancora)):",
+      "para": "elif not (os.path.lexists(origem)):",
       "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+        "tests.test_forge_copia_deps.Modelo.test_modelo_sem_ancora_nao_e_usado"
       ]
     },
     {
       "id": "M28",
-      "guarda": "pasta de dependencias fora do git da copia",
+      "guarda": "ancora sem modelo nao e usada",
       "arquivo": "bin/forge-copia",
-      "de": "            excluir(copia, [\"/\"",
-      "para": "            ([\"/\"",
+      "de": "elif not (os.path.lexists(origem) and os.path.lexists(ancora)):",
+      "para": "elif not (os.path.lexists(ancora)):",
       "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_pasta_de_dependencias_fica_fora_do_git_da_copia"
+        "tests.test_forge_copia_deps.Modelo.test_ancora_sem_modelo_nao_e_usada"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "modelo, pasta da chave ou deps como link nao e seguido",
+      "arquivo": "bin/forge-copia",
+      "de": "elif any(os.path.islink(c) for c in (deps, os.path.dirname(origem), origem)):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_link_no_modelo_ou_no_novo_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "pasta de dependencias ja na copia nao e misturada",
+      "arquivo": "bin/forge-copia",
+      "de": "elif os.path.lexists(alvo) or os.path.lexists(alvo + \".novo\"):",
+      "para": "elif os.path.lexists(alvo + \".novo\"):",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_pasta_de_dependencias_ja_versionada_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": ".novo ja na copia nao e seguido",
+      "arquivo": "bin/forge-copia",
+      "de": "elif os.path.lexists(alvo) or os.path.lexists(alvo + \".novo\"):",
+      "para": "elif os.path.lexists(alvo):",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_ja_na_copia_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "modelo noutra montagem nem tenta o clone",
+      "arquivo": "bin/forge-copia",
+      "de": "elif montagem(origem) != montagem(pasta):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_noutra_montagem_nem_tenta_o_clone"
       ]
     }
   ]

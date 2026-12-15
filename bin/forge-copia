@@ -317,9 +317,8 @@ def argvs(lista):
 def modelo_valido(m):
     """C6a: `modelo` do instalar.json: a pasta que os comandos criam, o argv da versão do runtime e os arquivos de config da chave."""
     nome = re.compile(r"[\w.-]+")
-    return (isinstance(m, dict) and isinstance(m.get("pasta"), str) and bool(nome.fullmatch(m["pasta"])) and m["pasta"] not in (".", "..")
-            and argvs([m.get("versao")]) and isinstance(m.get("config"), list)
-            and all(isinstance(f, str) and nome.fullmatch(f) for f in m["config"]))
+    return (bool(nome.fullmatch(m["pasta"])) and m["pasta"] not in (".", "..") and argvs([m["versao"]])
+            and isinstance(m["config"], list) and all(nome.fullmatch(f) for f in m["config"]))
 
 
 def conteudo(caminho):
@@ -337,9 +336,9 @@ def locais(copia, pasta, texto):
     real; None se alguma leva para fora dela."""
     achados = set(re.findall(r"(?:link|file):([^\s'\",}]+)", texto))
     with contextlib.suppress(ValueError, AttributeError, TypeError):
-        achados |= {v.get("resolved") for v in json.loads(texto).get("packages", {}).values() if isinstance(v, dict) and v.get("link") is True}
+        achados |= {str(v.get("resolved")) for v in json.loads(texto).get("packages", {}).values() if isinstance(v, dict) and v.get("link") is True}
     topo = os.path.realpath(copia)
-    reais = [os.path.realpath(os.path.join(pasta, c)) for c in achados if isinstance(c, str)]
+    reais = [os.path.realpath(os.path.join(pasta, c)) for c in achados]
     if any(not r.startswith(topo + os.sep) for r in reais):
         return None
     return sorted(os.path.relpath(r, topo) for r in reais)
@@ -388,66 +387,67 @@ def montagem(caminho):
     return os.stat(caminho).st_dev
 
 
-def excluir(copia, linhas):
-    """Põe as linhas no info/exclude do git da cópia (as que faltam), sem seguir link."""
-    arq = ler(["git", "-C", copia, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])[1]  # "" se o git falha
-    falta = [x for x in linhas if x not in conteudo(arq.strip()).decode("utf-8", "replace").splitlines()]
-    fd = os.open(arq.strip(), os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644)
-    with os.fdopen(fd, "a", encoding="utf-8") as f:
-        f.write("\n" + "\n".join(falta) + "\n" if falta else "")
+def pelo_novo(topo, pasta, nome, origem, ancora):
+    """C6a: o clone de blocos em <pasta>/<nome>.novo, conferido contra a âncora (nunca contra o modelo, que é gravável), com a marca
+    .forge-deps e renomeado para <nome>; os dois no info/exclude da cópia. Devolve None ou o motivo; o .novo que criou não fica."""
+    novo, rel = os.path.join(pasta, nome + ".novo"), os.path.relpath(pasta, topo)
+    arq = ler(["git", "-C", topo, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])[1].strip()  # "": falha
+    with os.fdopen(os.open(arq, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644), "a", encoding="utf-8") as f:
+        f.write("".join(f"\n/{os.path.normpath(os.path.join(rel, n))}" for n in (nome, nome + ".novo")) + "\n")
+    esperado = json.load(os.fdopen(os.open(ancora, os.O_RDONLY | os.O_NOFOLLOW), encoding="utf-8"))
+    os.mkdir(novo, 0o755)
+    try:
+        ino = os.lstat(novo).st_ino
+        rc = subprocess.run(["cp", "-RT", "--preserve=timestamps,links", "--reflink=always", "--", origem, novo]).returncode
+        st = os.lstat(novo)  # o .novo trocado (por link ou outra pasta) durante o clone não é o que criei
+        if rc or (stat.S_IFMT(st.st_mode), st.st_ino) != (stat.S_IFDIR, ino):
+            motivo = f"o clone de blocos falhou (rc={rc}; outra montagem, sistema sem reflink ou o .novo trocado)"
+        elif manifesto(novo) != esperado:
+            motivo = "o modelo não bate com a âncora: foi alterado depois dela"
+        else:
+            marca = os.open(os.path.join(novo, ".forge-deps"), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+            with os.fdopen(marca, "w") as f:
+                f.write(os.path.basename(os.path.dirname(origem)))  # a chave: <deps>/<chave>/<nome>
+            os.rename(novo, os.path.join(pasta, nome))
+            return None
+    except OSError as e:
+        motivo = f"o clone de blocos falhou ({e})"
+    with contextlib.suppress(OSError):
+        os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)
+    return motivo
 
 
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
-    """C6a: clona por blocos o modelo da chave para <pasta>/<modelo>.novo, confere o resultado contra a âncora (nunca o modelo,
-    que é gravável) e só então o renomeia, com a marca .forge-deps. True se as dependências vieram do modelo; senão avisa, o
-    .novo não fica e a instalação própria segue."""
+    """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
+    True se vieram do modelo; senão avisa e a instalação própria segue."""
     try:
         chave, motivo = chave_do_modelo(copia, pasta, lockfile, modelo, cmds)
     except OSError as e:
         chave, motivo = None, f"chave ilegível ({e})"
+    topo = os.path.realpath(copia)
+    deps = os.path.join(os.path.dirname(os.path.dirname(topo)), "deps")
+    origem, ancora = os.path.join(deps, str(chave), modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
+    alvo = os.path.join(pasta, modelo["pasta"])
     if not chave:
-        print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
-        return False
-    topo, criado, confere = os.path.realpath(copia), False, False
-    deps = os.path.join(os.path.dirname(raiz()) if raiz_do_projeto() else raiz(), "deps")
-    origem, ancora = os.path.join(deps, chave, modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
-    alvo, novo = os.path.join(pasta, modelo["pasta"]), os.path.join(pasta, modelo["pasta"] + ".novo")
-    if not (os.path.lexists(origem) and os.path.lexists(ancora)):
+        pass  # o motivo veio da chave
+    elif not (os.path.lexists(origem) and os.path.lexists(ancora)):
         motivo = f"sem modelo de dependências da chave {chave} (falta o modelo ou a âncora)"
     elif any(os.path.islink(c) for c in (deps, os.path.dirname(origem), origem)):
         motivo = f"o modelo da chave {chave} é link"
-    elif os.path.lexists(alvo) or os.path.lexists(novo):
+    elif os.path.lexists(alvo) or os.path.lexists(alvo + ".novo"):
         motivo = f"{os.path.relpath(alvo, topo)} ou o .novo já existe na cópia"
     elif montagem(origem) != montagem(pasta):
         motivo = f"o modelo da chave {chave} está em outra montagem"
-    try:
-        if not motivo:
-            rel = os.path.relpath(pasta, topo)
-            excluir(copia, ["/" + os.path.normpath(os.path.join(rel, n)) for n in (modelo["pasta"], modelo["pasta"] + ".novo")])
-            os.mkdir(novo, 0o755)
-            criado, ino = True, os.lstat(novo).st_ino
-            rc = subprocess.run(["cp", "-RT", "--preserve=timestamps,links", "--reflink=always", "--", origem, novo]).returncode
-            if rc or not stat.S_ISDIR(os.lstat(novo).st_mode) or os.lstat(novo).st_ino != ino:
-                motivo = f"o clone de blocos falhou (rc={rc}; outra montagem, sistema sem reflink ou o .novo trocado)"
-        if not motivo:
-            with contextlib.suppress(OSError, ValueError):
-                confere = manifesto(novo) == json.load(os.fdopen(os.open(ancora, os.O_RDONLY | os.O_NOFOLLOW), encoding="utf-8"))
-            if not confere:
-                motivo = f"o modelo da chave {chave} não bate com a âncora: foi alterado depois dela"
-        if not motivo:
-            marca = os.open(os.path.join(novo, ".forge-deps"), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-            with os.fdopen(marca, "w") as f:
-                f.write(chave)
-            os.rename(novo, alvo)
-            print(f"forge-copia: {os.path.relpath(alvo, topo)} veio do modelo conferido da chave {chave}", file=sys.stderr)
-            return True
-    except OSError as e:
-        motivo = f"o modelo da chave {chave} falhou ({e})"
-    if criado:
-        with contextlib.suppress(OSError):
-            os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)
-    print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
-    return False
+    else:
+        try:
+            motivo = pelo_novo(topo, pasta, modelo["pasta"], origem, ancora)
+        except (OSError, ValueError) as e:
+            motivo = f"o modelo da chave {chave} falhou antes do clone ({e})"
+    if motivo:
+        print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
+        return False
+    print(f"forge-copia: {os.path.relpath(alvo, topo)} veio do modelo conferido da chave {chave}", file=sys.stderr)
+    return True
 
 
 def instalar(copia):

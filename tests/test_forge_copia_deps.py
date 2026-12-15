@@ -53,6 +53,8 @@ class Modelo(tfc.Base):
         self.cp_log = self.fora / "cp.log"
         self.env.update({"XDG_STATE_HOME": str(self.fora / "estado"), "PATH": f"{fbin}:{self.env['PATH']}",
                          "CP_LOG": str(self.cp_log), "CP_FORA": str(self.fora / "alvo-da-troca")})
+        self.wt = self.pasta / "wt"
+        self.wt.mkdir()
         self.escreve("marca.lock", "nucleo: link:pacotes/nucleo\n")
         self.escreve("pacotes/nucleo/index.js", "1\n")
         self.pacote(SPEC)
@@ -64,7 +66,7 @@ class Modelo(tfc.Base):
 
     def chave(self, nome="a0"):
         """Cópia sem modelo: instala a própria e diz a chave."""
-        d, r = self.pasta / nome, self.roda(self.pasta / nome, "--instalar")
+        d, r = self.wt / nome, self.roda(self.wt / nome, "--instalar")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((d / "dm" / "propria").read_text(), "propria\n", r.stderr)
         return CHAVE.search(r.stderr).group(1)
@@ -96,43 +98,42 @@ class Modelo(tfc.Base):
     def test_clona_o_modelo_conferido_com_reflink_obrigatorio(self):
         chave = self.chave()
         self.modelo(chave)
-        d = self.pasta / "a1"
+        d = self.wt / "a1"
         self.usou_o_modelo(d, self.roda(d, "--instalar"), chave)
         self.assertIn("-RT --preserve=timestamps,links --reflink=always --", self.cp_log.read_text())
 
     def test_sem_reflink_instala_a_propria(self):
         self.modelo(self.chave())
         self.env["CP_MODO"] = "falha"
-        d = self.pasta / "a1"
+        d = self.wt / "a1"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "clone de blocos falhou")
 
     def test_modelo_noutra_montagem_nem_tenta_o_clone(self):
         chave = self.chave()
         dm, _ = self.modelo(chave)
-        d = self.pasta / "a1"
+        d = self.wt / "a1"
         self.assertEqual(self.roda(d).returncode, 0)
         real = MOD.montagem
         err = io.StringIO()
-        with mock.patch.dict(os.environ, self.env), mock.patch.object(MOD, "raiz", return_value=str(self.pasta)), \
-                mock.patch.object(MOD, "raiz_do_projeto", return_value=None), \
-                mock.patch.object(MOD, "montagem", side_effect=lambda c: -1 if c == str(dm) else real(c)), redirect_stderr(err):
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(MOD, "montagem", side_effect=lambda c: -1 if c == str(dm) else real(c)), redirect_stderr(err):
             self.assertFalse(MOD.do_modelo(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"]))
         self.assertIn("outra montagem", err.getvalue())
         self.assertFalse(self.cp_log.exists() and "a1" in self.cp_log.read_text(), "tentou o clone noutra montagem")
 
     def test_modelo_alterado_depois_da_ancora_instala_a_propria(self):
         chave = self.chave()
-        for i, altera in enumerate((lambda dm: (dm / "pacote.js").write_text("trocad\n"),  # mesmo tamanho
-                                    lambda dm: (dm / "a-mais.js").write_text("x"),
-                                    lambda dm: os.mkfifo(dm / "fila"),
-                                    lambda dm: ((dm / "pacote.js").unlink(), os.symlink("/etc/passwd", dm / "pacote.js")))):
+        bate = "não bate com a âncora"
+        for i, (altera, motivo) in enumerate(((lambda dm: (dm / "pacote.js").write_text("trocad\n"), bate),  # mesmo tamanho
+                                              (lambda dm: (dm / "a-mais.js").write_text("x"), bate),
+                                              (lambda dm: os.mkfifo(dm / "fila"), "tipo de arquivo inesperado"),
+                                              (lambda dm: ((dm / "pacote.js").unlink(), os.symlink("/etc/passwd", dm / "pacote.js")), bate))):
             dm, ancora = self.modelo(chave)
             st = (dm / "pacote.js").stat()
             altera(dm)
             if not (dm / "pacote.js").is_symlink():
                 os.utime(dm / "pacote.js", ns=(st.st_atime_ns, st.st_mtime_ns))
-            d = self.pasta / f"b{i}"
-            self.instalou_a_propria(d, self.roda(d, "--instalar"), "não bate com a âncora")
+            d = self.wt / f"b{i}"
+            self.instalou_a_propria(d, self.roda(d, "--instalar"), motivo)
             shutil.rmtree(dm.parent)
             ancora.unlink()
 
@@ -153,12 +154,12 @@ class Modelo(tfc.Base):
         for i, lock in enumerate(("nucleo: link:../../fora\n", "nucleo: file:atalho\n")):
             (self.origem / "atalho").exists() or os.symlink(str(self.fora), self.origem / "atalho")
             self.escreve("marca.lock", lock)
-            d = self.pasta / f"c{i}"
+            d = self.wt / f"c{i}"
             self.instalou_a_propria(d, self.roda(d, "--instalar"), "dependência local fora da cópia")
 
     def test_dependencia_local_fora_do_git_recusa_a_chave(self):
         self.escreve("marca.lock", "nucleo: link:nao-versionada\n")
-        d = self.pasta / "c9"
+        d = self.wt / "c9"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "dependência local fora do git da cópia")
 
     def test_runtime_ausente_ou_versao_ilegivel_instala_a_propria(self):
@@ -167,11 +168,12 @@ class Modelo(tfc.Base):
                                               (["sh", "-c", "echo v20; exit 3"], "versão ilegível"))):
             shutil.rmtree(self.fora / "raiz")
             self.pacote({**SPEC, "modelo": {**SPEC["modelo"], "versao": versao}})
-            d = self.pasta / f"r{i}"
+            d = self.wt / f"r{i}"
             self.instalou_a_propria(d, self.roda(d, "--instalar"), motivo)
 
     def test_dependencia_local_do_json_entra_na_chave(self):
-        self.escreve("marca.lock", json.dumps({"packages": {"node_modules/n": {"resolved": "pacotes/nucleo", "link": True}}}))
+        self.escreve("marca.lock", json.dumps({"packages": {"": 1, "node_modules/y": {"version": "1.0.0"},
+                                                               "node_modules/n": {"resolved": "pacotes/nucleo", "link": True}}}))
         chave = self.chave()
         self.escreve("pacotes/nucleo/index.js", "2\n")
         self.assertNotEqual(self.chave("a1"), chave)
@@ -180,7 +182,7 @@ class Modelo(tfc.Base):
         os.symlink(str(self.fora / "segredo"), self.origem / ".cfg")
         (self.fora / "segredo").write_text("x")
         self.arquivos()
-        d = self.pasta / "k1"
+        d = self.wt / "k1"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "chave ilegível")
 
     def test_link_no_modelo_ou_no_novo_nao_e_seguido(self):
@@ -188,13 +190,19 @@ class Modelo(tfc.Base):
         dm, _ = self.modelo(chave)
         shutil.move(dm, self.fora / "dm-real")
         os.symlink(self.fora / "dm-real", dm)
-        d = self.pasta / "l0"
+        d = self.wt / "l0"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "é link")
         os.unlink(dm)
         shutil.move(self.fora / "dm-real", dm)
         shutil.move(dm.parent, self.fora / "chave-real")
         os.symlink(self.fora / "chave-real", dm.parent)
-        d = self.pasta / "l1"
+        d = self.wt / "l1"
+        self.instalou_a_propria(d, self.roda(d, "--instalar"), "é link")
+        os.unlink(dm.parent)
+        shutil.move(self.fora / "chave-real", dm.parent)
+        shutil.move(self.pasta / "deps", self.fora / "deps-real")
+        os.symlink(self.fora / "deps-real", self.pasta / "deps")
+        d = self.wt / "l6"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "é link")
 
     def test_novo_ja_na_copia_nao_e_seguido(self):
@@ -202,15 +210,22 @@ class Modelo(tfc.Base):
         self.modelo(chave)
         os.symlink(str(self.fora / "alvo"), self.origem / "dm.novo")
         self.arquivos()
-        d, r = self.pasta / "l2", self.roda(self.pasta / "l2", "--instalar")
+        d, r = self.wt / "l2", self.roda(self.wt / "l2", "--instalar")
         self.assertIn("já existe", r.stderr)
         self.assertFalse((self.fora / "alvo").exists(), "escreveu pelo link")
         self.assertTrue((d / "dm.novo").is_symlink())
 
+    def test_pasta_de_dependencias_ja_versionada_instala_a_propria(self):
+        self.modelo(self.chave())
+        self.escreve("dm/versionado.js", "v\n")
+        d, r = self.wt / "l5", self.roda(self.wt / "l5", "--instalar")
+        self.assertIn("já existe", r.stderr)
+        self.assertFalse((d / "dm" / "pacote.js").exists(), "misturou o modelo na pasta versionada")
+
     def test_novo_trocado_por_link_durante_o_clone_e_recusado(self):
         self.modelo(self.chave())
         self.env["CP_MODO"] = "troca"
-        d = self.pasta / "l3"
+        d = self.wt / "l3"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "clone de blocos falhou")
 
     def test_ancora_como_link_nao_e_lida(self):
@@ -218,13 +233,13 @@ class Modelo(tfc.Base):
         _, ancora = self.modelo(chave)
         shutil.move(ancora, self.fora / "ancora-real")
         os.symlink(self.fora / "ancora-real", ancora)
-        d = self.pasta / "l4"
-        self.instalou_a_propria(d, self.roda(d, "--instalar"), "não bate com a âncora")
+        d = self.wt / "l4"
+        self.instalou_a_propria(d, self.roda(d, "--instalar"), "falhou antes do clone")
 
     def test_interrupcao_no_meio_do_clone_nao_deixa_metade(self):
         self.modelo(self.chave())
         self.env["CP_MODO"] = "corta"
-        d = self.pasta / "i1"
+        d = self.wt / "i1"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "clone de blocos falhou")
         self.assertFalse((d / "dm" / "parcial").exists())
 
@@ -232,23 +247,30 @@ class Modelo(tfc.Base):
         chave = self.chave()
         _, ancora = self.modelo(chave)
         ancora.unlink()
-        d = self.pasta / "s1"
+        d = self.wt / "s1"
+        self.instalou_a_propria(d, self.roda(d, "--instalar"), "sem modelo de dependências da chave")
+
+    def test_ancora_sem_modelo_nao_e_usada(self):
+        dm, _ = self.modelo(self.chave())
+        shutil.rmtree(dm)
+        d = self.wt / "s2"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "sem modelo de dependências da chave")
 
     def test_pasta_de_dependencias_fica_fora_do_git_da_copia(self):
         chave = self.chave()
         self.modelo(chave)
-        d = self.pasta / "g1"
+        d = self.wt / "g1"
         self.usou_o_modelo(d, self.roda(d, "--instalar"), chave)
         self.git(d, "add", "-A")
         self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
 
     def test_modelo_invalido_no_instalar_json_e_recusado(self):
         for i, modelo in enumerate(({"pasta": "a/b", "versao": ["x"], "config": []}, {"pasta": "dm", "versao": "x", "config": []},
-                                    {"pasta": "..", "versao": ["x"], "config": []}, {"pasta": "dm", "versao": ["x"], "config": ["a/b"]})):
+                                    {"pasta": "..", "versao": ["x"], "config": []}, {"pasta": "dm", "versao": ["x"], "config": ["a/b"]},
+                                    {"pasta": "dm", "versao": ["x"], "config": "ab"}, "x")):
             shutil.rmtree(self.fora / "raiz")
             self.pacote({**SPEC, "modelo": modelo})
-            r = self.roda(self.pasta / f"v{i}", "--instalar")
+            r = self.roda(self.wt / f"v{i}", "--instalar")
             self.assertEqual(r.returncode, 1, (modelo, r.stderr))
             self.assertIn("inválido", r.stderr)
 

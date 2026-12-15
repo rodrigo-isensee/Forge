@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-copia-deps-modelo-5",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "falha avisa e instala a propria",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        print(f\"forge-copia: aviso: {motivo}; instalo",
+      "para": "    if False:\n        print(f\"forge-copia: aviso: {motivo}; instalo",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_sem_reflink_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "stack sem modelo nao procura modelo",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in spec and do_modelo(",
+      "para": "if do_modelo(",
+      "testes": [
+        "tests.test_forge_copia.Instalar.test_roda_o_comando_declarado_dentro_da_copia"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "com o modelo usado a instalacao propria nao roda",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in spec and do_modelo(copia, pasta, lockfile, spec[\"modelo\"], cmds):",
+      "para": "if \"modelo\" in spec:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_sem_reflink_instala_a_propria"
+      ]
+    }
+  ]
+}
