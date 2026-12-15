@@ -26,7 +26,7 @@
       "id": "M32",
       "guarda": "parecer delta: o revalida vem do veredito do forge-check pr (mutante: ignora o veredito)",
       "arquivo": "bin/forge-check",
-      "de": "    campo, motivo = veredito_do_parecer(raiz, campos.get(\"pedido\", \"\"), campos, tipo, ate, base, dispensados) or (None, None)",
+      "de": "    campo, motivo = veredito_do_parecer(raiz, campos.get(\"pedido\", \"\"), campos, tipo, ate, base, dispensados, docs) or (None, None)",
       "para": "    campo, motivo = (None, None)",
       "testes": [
         "tests.test_meta85_revalida.RevalidaSoQuemBarrou.test_parecer_que_barrou_revalida",

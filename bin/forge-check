@@ -2520,11 +2520,12 @@ def livres_do_pedido(pedido):
     return LIVRES + ANEXOS_DO_PORTAO + (f"changelog.d/{pedido}.md", f"{ACEITES_DO_USUARIO[0]}{pedido}.md")
 
 
-def veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados):
+def veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados, docs=None):
     """META85 (uma fonte só do `forge-check pr` e do `revalida:` do `parecer delta`): (campo, motivo) do que barra o parecer em `ref`
     (None: o HEAD e a árvore), ou None se ele vale. `parecer`: não aprova ou é `riscos-aceitos` sem o aceite do usuário; `commit`:
     o `commit:` é só de parecer (AQ-5) ou o domínio mudou depois dele (`commit_vale`, PARECER-CONTEUDO)."""
-    if campos.get("parecer") == "riscos-aceitos" and not aceite_do_usuario(raiz, pedido, campos.get("commit"), ref):
+    fonte, onde = (docs, None) if docs else (raiz, ref)  # E1.2380: com `docs` (a --raiz dos documentos), o aceite lido no disco dela
+    if campos.get("parecer") == "riscos-aceitos" and not aceite_do_usuario(fonte, pedido, campos.get("commit"), onde):
         return "parecer", (f"`riscos-aceitos` só vale com o aceite do usuário em docs/security/aceites/{pedido}.md (`aceite: sim` e "
                            "`commit:` igual ao do parecer, gravado à mão por ele)")
     if not parecer_que_aprova(campos):
@@ -4654,7 +4655,7 @@ def escopo_sem_a_base(raiz, inicio, fim, base, nomes):
     return [n for n in nomes if n in proprios or n in desfeitos], f"escopo: sem o que veio da base ({base})"
 
 
-def base_do_delta_em_dia(raiz, base, inicio, fim):
+def base_do_delta_em_dia(raiz, base, inicio, fim, buscar=True):
     """PARECER-DELTA-SEM-MERGE-DA-DEVELOP: com a `origin/<base>` local atrás do que a branch integrou (o segundo pai de um merge do
     primeiro pai de `inicio..fim` fora dela), o `escopo_sem_a_base` contaria a base inteira como do autor (140 arquivos no v047). Busca a
     base uma vez (`git fetch origin <base>`) e devolve a linha a imprimir; None sem merge assim. Sem rede, ou merge de outra branch, a
@@ -4668,6 +4669,9 @@ def base_do_delta_em_dia(raiz, base, inicio, fim):
     fora = [pais[2] for pais in map(str.split, saida.splitlines()) if len(pais) == 3 and not e_ancestral(raiz, pais[2], antes)]
     if not fora:
         return None
+    if not buscar:  # E1.2380 (A2 da segurança): o repositório de código declarado não busca, com a config local dele
+        return (f"aviso: o merge de {fora[0][:7]} não está na origin/{base} local e o repositório de código não busca a base: "
+                "o que ele trouxe conta inteiro")
     try:
         git(raiz, "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{base}:refs/remotes/origin/{base}")
     except subprocess.TimeoutExpired:
@@ -4995,6 +4999,9 @@ def repo_de_codigo(prefixo, raiz, pedido, repo=None):
     except modulo.RecusaRepo as e:
         print(f"{prefixo}: {sem_controle(str(e))}")
         return e.rc, None
+    except ValueError:  # E1.2380 (A3 da segurança): byte nulo no caminho; recusa rc 3, sem traceback
+        print(f"{prefixo}: o caminho do repositório de código tem byte nulo; não é repositório git")
+        return 3, None
     return 0, raiz if achado == modulo.NAO_MEDIDO else Path(achado)
 
 
@@ -5026,9 +5033,11 @@ def parecer_delta(raiz, arquivo, ate, base, repo=None):
     if tipo not in DOMINIO_DO_PARECER:
         print(f"parecer delta: {caminho_impresso(rel)}: tipo {nome_seguro(tipo or '')} não é review, qa, revisao-devops nem revisao-seguranca")
         return 2
+    docs = raiz  # E1.2380 (A1 da segurança): QA e aceite do usuário só da --raiz dos documentos, nunca do repositório do código
     recusa, raiz = repo_de_codigo("parecer delta", raiz, campos.get("pedido", ""), repo)  # E1.2372: o parecer veio da --raiz;
     if recusa:  # commits, diff e branch, do repositório de código
         return recusa
+    dois = os.path.realpath(raiz) != os.path.realpath(docs)
     inicio, fim = sha_do_commit(raiz, campos.get("commit", "")), sha_do_commit(raiz, ate or "HEAD")
     if not inicio or not fim:
         print(f"parecer delta: commit {nome_seguro(campos.get('commit', '') if not inicio else ate or 'HEAD')} não existe")
@@ -5040,8 +5049,9 @@ def parecer_delta(raiz, arquivo, ate, base, repo=None):
     print(f"dominio: {DOMINIO_DO_PARECER[tipo]}" + (f"; mais {', '.join(map(caminho_impresso, dominio_mais(campos)))}" if dominio_mais(campos) else ""))
     print(f"intervalo: {inicio}..{fim}")
     no = predicado_do_dominio(raiz, tipo, inicio, fim, dominio_mais(campos))
-    q, dispensados = testes_do_qa(raiz, campos.get("pedido"), campos.get("branch"), fim, inicio) if tipo == "review" else (None, set())
-    em_dia = base_do_delta_em_dia(raiz, base, inicio, fim)
+    dispensa = tipo == "review" and not dois  # E1.2380: em dois repositórios, nenhum teste do QA dispensado (falha fechada)
+    q, dispensados = testes_do_qa(raiz, campos.get("pedido"), campos.get("branch"), fim, inicio) if dispensa else (None, set())
+    em_dia = base_do_delta_em_dia(raiz, base, inicio, fim, buscar=not dois)  # A2: sem fetch com a config do repositório declarado
     if isinstance(em_dia, FalhaDoGit):
         print("parecer delta: " + FALHA_DO_DELTA.format(em_dia.passo))
         return 2
@@ -5065,7 +5075,8 @@ def parecer_delta(raiz, arquivo, ate, base, repo=None):
         elif n not in dentro:
             print(f"fora do dominio: {nome_seguro(n)}")
     branch = branch_do_pr(raiz, campos.get("pedido", ""), ate, base)  # E14.60: a mesma branch do `pr`, inclusive a dos pareceres
-    revalida = revalida_do_parecer(raiz, campos, tipo, fim, base_sem_flag_do_pr(raiz, ate, branch, base), dispensados)  # A1 E34.10: a base do `pr`
+    revalida = revalida_do_parecer(raiz, campos, tipo, fim, base_sem_flag_do_pr(raiz, ate, branch, base), dispensados,
+                                   docs if dois else None)  # A1 E34.10: a base do `pr`
     if not dentro:
         print("delta: nenhum arquivo do domínio mudou")
         print(revalida)
@@ -5082,11 +5093,11 @@ def parecer_delta(raiz, arquivo, ate, base, repo=None):
     return 0
 
 
-def revalida_do_parecer(raiz, campos, tipo, ate, base, dispensados):
+def revalida_do_parecer(raiz, campos, tipo, ate, base, dispensados, docs=None):
     """META85-REVALIDA-SO-QUEM-BARROU: a linha `revalida:` do `parecer delta`, derivada do `veredito_do_parecer`, o mesmo do
     `forge-check pr` (uma fonte só, para as duas respostas nunca divergirem): revalida o parecer que barrou (o reprovado e o
     `riscos-aceitos` sem o aceite do usuário) e o aprovado cujo domínio mudou; o aprovado de domínio intacto segue valendo."""
-    campo, motivo = veredito_do_parecer(raiz, campos.get("pedido", ""), campos, tipo, ate, base, dispensados) or (None, None)
+    campo, motivo = veredito_do_parecer(raiz, campos.get("pedido", ""), campos, tipo, ate, base, dispensados, docs) or (None, None)
     if campo == "parecer":
         return f"revalida: sim (este parecer barrou: {motivo})"
     if motivo:
