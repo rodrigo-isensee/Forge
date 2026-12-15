@@ -21,7 +21,8 @@
       "para": "        if casou is None and (sem_mapa is None):  # o teste apagado também\n",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_caminho_vai_para_ela_e_nao_para_a_completa",
-        "tests.test_testes_tocados.CaminhoFiltroEAviso.test_caminho_de_modulo_inexistente_ou_misturado_com_outro_arquivo_segue_o_mapa"
+        "tests.test_testes_tocados.CaminhoFiltroEAviso.test_caminho_de_modulo_inexistente_ou_misturado_com_outro_arquivo_segue_o_mapa",
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_modulo_de_teste_fora_do_discover_segue_na_completa"
       ]
     },
     {

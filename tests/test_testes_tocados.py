@@ -222,6 +222,18 @@ class Mapa(unittest.TestCase):
         self.assertEqual(self.f.planejar(["LICENSE"], raiz, sem_mapa), ("dirigido", []))
         self.assertEqual(sem_mapa, ["LICENSE"])
 
+    def test_com_a_lista_sem_mapa_o_modulo_de_teste_fora_do_discover_segue_na_completa(self):  # M2, com a guarda da A3
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        raiz = Path(t.name)
+        (raiz / "LICENSE").write_text("x\n", encoding="utf-8")
+        (raiz / "tests" / "sem_pacote").mkdir(parents=True)  # sem __init__.py: o discover não o acha, existe no disco
+        modulo = "tests/sem_pacote/test_fora.py"
+        (raiz / modulo).write_text("import unittest\n", encoding="utf-8")
+        sem_mapa = []
+        self.assertEqual(self.f.planejar([modulo, "LICENSE"], raiz, sem_mapa), ("completo", [f"{modulo} sem mapa"]))
+        self.assertEqual(sem_mapa, [])
+
     def test_caminho_sem_mapa_cai_na_completa(self):
         for caminho in ("coisa-nova/x.py", ".githooks/pre-push", "LICENSE",
                         "tests/catraca.py", "tests/fixtures/a.txt", "bin/forge-inexistente"):
