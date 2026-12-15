@@ -3,84 +3,59 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-repo-fora-gerador
-commit: fd9ba7a11a1e05be4f207981a1719fc6f1fc97df
-parecer: reprovado
-escopo: completo
+commit: 3b2d64b9c1e64d7d1c9b61743503059561a95cf0
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-15
 ---
-# QA: v049 (PR 1511, E1.2334)
+# QA: v049 (PR 1511, E1.2356, revalidação da volta E1.2342)
 
-- ci: fd9ba7a11a1e05be4f207981a1719fc6f1fc97df verde
+- ci: 3b2d64b9c1e64d7d1c9b61743503059561a95cf0 verde
 
-Comentário: `gh run view 49551938507` (run do CI no fd9ba7a1): suíte 1/10 a 10/10, instalação, teto de pulados, árvore já provada, bateria (passos, verificações longas, python 3.14, pareceres) e as três pernas de mutação (lista das specs e as duas specs do diff) concluídas com sucesso; os `skipping` são de push na develop. O head e79f350f só soma `docs/reviews/`; o `bateria (pareceres)` dele vermelho espera os pareceres e fica fora da prova (PARECER-LE-O-CI).
+Comentário: `gh pr checks 1511` no head 3b2d64b9 (run 49575923342): suíte 1/10 a 10/10, instalação, teto de pulados, árvore já provada, bateria (passos, verificações longas, python 3.14, pareceres, suíte verde) e as quatro specs de mutação do diff (`v049-brief-repo-fora-gerador`, `-2`, `-3`, `z075-autoconfere-brief`) concluídas com sucesso; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendem, fora da prova (PARECER-LE-O-CI).
 
-## Achados
-
-- A1 (bloqueante) bin/forge-check:11768 · Brief de parecer com `--codigo-em`: a cópia sai com `worktree add --detach` e o envio manda commitar o parecer nela; o commit fica em HEAD solto (provado: não é ancestral de `melhoria/x`), e o dono não o envia. Falta dizer onde o commit cai.
-- A2 (recomendado) bin/forge-check:11908 · Com `--codigo-em`, o brief de parecer ainda traz a linha G3 (`gh pr checks`) e o PQ `forge-check pr --previo`, que leem um PR que a forma local não abre; decidir o que vale sem PR (cartão, fora deste item).
-
-## Escopo e diff (1.ª rodada: tudo)
-Diff `265e408f..fd9ba7a1`: `bin/forge-check` (+47/-8: `repositorio_do_codigo`, `linha_da_copia_local`, `ENVIO_LOCAL`, ramo em `montar_brief` e `cmd_brief_gerar`, opção `--codigo-em`), `bin/forge-testes` (módulo novo no mapa), `tests/test_brief_repo_fora_gerador.py` (13 testes), duas specs de mutante, fragmento do changelog. Sem UI, sem API, sem gatilho de segurança (`R-SEGURANCA`): acessibilidade e E2E não se aplicam.
+## Escopo e diff (revalidação: só o delta da volta)
+`forge-check parecer delta` (fd9ba7a1..3b2d64b9): `bin/forge-check` (Revisar-sha e Base-sha lidos no repositório do código por `refs/heads/`, cópia do parecer em branch própria no Revisar-sha, `ENVIO_LOCAL` nomeando essa branch), `tests/test_brief_repo_fora_gerador.py` (classe nova `ShaECommitNoCodigo`, 3 testes), três specs de mutante mudadas (a cópia do parecer, a cópia do autor e o Base-sha ausente da `z075-autoconfere-brief`) e uma nova (`v049-brief-repo-fora-gerador-3.json`, cinco mutantes por operando), mais o do Base-sha do código na spec 1, fragmento do changelog. Sem UI, sem API: acessibilidade e E2E não se aplicam.
 
 ## Critério → teste → resultado
-Sem especificação UX: os critérios são os do cartão E1.2326 (brief sem push, sem clone, com worktree no código; sem a opção, nada muda; recusas).
-
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Brief de código sem `git push`, sem `forge-copia clone`, sem PQ `ls-remote`, com `worktree add --no-track -b` | `test_codigo_sem_push_nem_clone_e_com_a_forma_local` | n/a | passou |
-| Brief de parecer sem push e sem clone, com `worktree add --detach` | `test_parecer_sem_push_nem_clone` | n/a | passou, mas o texto testado é o do defeito A1 (o teste confere a forma, não o destino do commit) |
-| Sem branch, sai sem cópia | `test_sem_branch_sai_sem_copia` | branch vazia | passou |
-| Cópia fora da forma de shell não vai ao comando | `test_copia_fora_da_forma_de_shell_nao_sai` | controle com espaço | passou |
-| Sem a opção a saída não muda | `test_sem_a_opcao_a_saida_traz_clone_e_push` | regressão | passou (passa na base, como controle) |
-| Recusas: não repositório, cwd, subpasta, controle, worktree do controle, relativo, forma de shell, inexistente | 8 testes de `Recusa` | topo, `.git` comum igual, caminho relativo, espaço, inexistente | passaram |
-| Commit do parecer chega a uma branch que o dono envia | nenhum | HEAD solto | sem teste: falha provada por sonda (A1) |
+| A1 do QA (E1.2334): o commit do parecer cai numa branch que o envio nomeia | `ShaECommitNoCodigo.test_commit_do_parecer_cai_na_branch_que_o_envio_nomeia` (executa o `worktree add` do brief, commita, exige 1 branch contendo o sha e igual à citada no envio) | branch revisada já presa em outra worktree | passou, vermelho na base |
+| Revisar-sha e Base-sha saem do repositório do código, não do de controle | `test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo` | mesma branch com sha diferente nos dois repositórios | passou, vermelho na base |
+| Tag homônima não sombreia a branch (Revisar-sha e base do autor) | `test_tag_homonima_nao_sombreia_a_branch` | tag `melhoria/x` e tag `develop` em commit fora da base | passou, vermelho na base |
+| Forma local do parecer e do autor (`refs/heads/<base>`, branch própria) | `test_parecer_sem_push_nem_clone`, `test_codigo_sem_push_nem_clone_e_com_a_forma_local` (ajustados) | forma do comando | passaram, vermelhos na base |
+| Sem a opção a saída não muda | `test_sem_a_opcao_a_saida_traz_clone_e_push` (ganhou `Base-sha: PREENCHER`) | regressão | passou (passa na base, controle) |
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho 265e408f7be0b44a0e9feda7ab056180e4846a09 --modulos test_brief_repo_fora_gerador` (rc 0):
+`bin/forge-testes --vermelho fd9ba7a11a1e05be4f207981a1719fc6f1fc97df --modulos test_brief_repo_fora_gerador` (rc 0), rodado por mim:
 
 ```
-vermelho: base=265e408f7be0 head=e79f350f8ac4 módulos=test_brief_repo_fora_gerador (restrito por --modulos)
-revertidos à base: bin/forge-check, bin/forge-testes, changelog.d/v049-brief-repo-fora-gerador.md, docs/reviews/v049-brief-repo-fora-gerador.md
-mantidos no HEAD: tests/mutantes/v049-brief-repo-fora-gerador-2.json, tests/mutantes/v049-brief-repo-fora-gerador.json, tests/test_brief_repo_fora_gerador.py
-contagem: não prova (passa na base)=1; prova (asserção)=12
+vermelho: base=fd9ba7a11a1e head=3b2d64b9c1e6 módulos=test_brief_repo_fora_gerador (restrito por --modulos)
+revertidos à base: bin/forge-check, changelog.d/v049-brief-repo-fora-gerador.md, docs/qa/v049-brief-repo-fora-gerador.md, docs/reviews/v049-brief-repo-fora-gerador.md, docs/security/v049-brief-repo-fora-gerador.md
+mantidos no HEAD: tests/mutantes/v049-brief-repo-fora-gerador-2.json, tests/mutantes/v049-brief-repo-fora-gerador-3.json, tests/mutantes/v049-brief-repo-fora-gerador.json, tests/mutantes/z075-autoconfere-brief.json, tests/test_brief_repo_fora_gerador.py
+tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_codigo_sem_push_nem_clone_e_com_a_forma_local · H=ok · B=falha · prova (asserção)
+tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone · H=ok · B=falha · prova (asserção)
+tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_commit_do_parecer_cai_na_branch_que_o_envio_nomeia · H=ok · B=falha · prova (asserção)
+tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo · H=ok · B=falha · prova (asserção)
+tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_tag_homonima_nao_sombreia_a_branch · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=11; prova (asserção)=5
 ```
 
-O único que passa na base é o controle de regressão (`test_sem_a_opcao_a_saida_traz_clone_e_push`), esperado.
+Os três testes das sondas (A1 do review e do QA, A1 e A2 da segurança) caem na base e passam no head. Os 11 que passam na base são os de recusa e controles de regressão, já provados na 1.ª rodada.
 
 ## Mutantes
-`bin/forge-mutante --cobertura --base 265e408f7be0b44a0e9feda7ab056180e4846a09`: as 11 linhas de guarda mudadas em `bin/forge-check` (11754, 11755, 11758, 11762, 11769, 11864, 11865, 11889, 11903, 11990, 11992) vêm `coberta`, sem condição sem mutante. A 1.ª tentativa de `bin/forge-mutante` recusou por carga (semáforo 3, load1/nproc 1.00); na 3.ª, com folga (load1/nproc 0.00), rodei as duas specs juntas:
+`bin/forge-mutante --cobertura --base fd9ba7a11a1e05be4f207981a1719fc6f1fc97df`: as linhas de guarda mudadas (11835, 11836, 11843, 11844, 11899) vêm `coberta` (cada uma com o mutante declarado, "declarado, não provado" localmente), sem condição sem mutante; o operando `etapa in ETAPAS_DE_PARECER` e o `parecer`/`None` da cópia têm mutante na spec 3 e nas specs 1 e 2.
 
-```
-forge-mutante: pedido=v049 rev=e79f350f8ac4 duas specs (as 15 linhas de saída, uma por mutante)
-morreu · bin/forge-check:11754
-morreu · bin/forge-check:11755
-morreu · bin/forge-check:11758
-morreu · bin/forge-check:11762
-morreu · bin/forge-check:11769
-morreu · bin/forge-check:11864
-morreu · bin/forge-check:11889
-morreu · bin/forge-check:11903
-morreu · bin/forge-check:11990
-morreu · bin/forge-check:11992
-morreu · bin/forge-check:11755
-morreu · bin/forge-check:11758
-morreu · bin/forge-check:11864
-morreu · bin/forge-check:11864
-morreu · bin/forge-check:11865
-```
+`bin/forge-mutante --base fd9ba7a11a1e05be4f207981a1719fc6f1fc97df` com as quatro specs: recusou por carga nas cinco tentativas espaçadas (semáforo 3, load1/nproc 1.00 no teto 0.75), sem contornar a trava; nada foi executado, então não é veredito local. A prova é o job do CI no mesmo head, como o brief manda: `mutação (specs do diff)` das quatro specs e `mutação (lista das specs)` concluídos com sucesso no run 49575923342. Nenhum sobrevivente declarado no CI.
 
-Nenhum sobrevivente. O código testado (fd9ba7a1) e o rodado (e79f350f) diferem só em `docs/reviews/`. Limite: o mutante da linha 11889 mata no texto de `ENVIO_LOCAL` e não no destino do commit, por isso a falha de A1 passa pela suíte e pelos mutantes.
-
-## Sondas (cenários além do teste)
-- S1 · `--codigo-em` com o caminho do topo, com barra final, com `/../` e com uma worktree do repositório do código (nenhuma é a do controle): as quatro geram o brief com o `git -C <caminho real> worktree add`; o caminho com `..` sai normalizado.
-- S2 · A1 reproduzido fora do código do autor: no repo `codigo`, `melhoria/x`; `git worktree add --detach par melhoria/x`; commit do parecer nela: `git branch --contains HEAD` lista só `(HEAD detached at ...)` (0 branches reais) e `git merge-base --is-ancestor HEAD melhoria/x` sai com `nao-ancestral`. O dono não acha o commit pela branch e o `forge-check pr` da branch não o vê.
-- S3 · `--gravar` com `--codigo-em` grava o brief normalmente (`docs/briefs/exemplo-revisor-exemplo-1.md`).
+## Sondas
+- S1 · rodar o `worktree add` que o brief de parecer traz e commitar nela · espera: o commit pertence a uma branch única, a que o envio nomeia · obtido: `test_commit_do_parecer_cai_na_branch_que_o_envio_nomeia` passa no head e cai na base
 
 ## Parecer
-Reprovado por A1: o requisito do item é que a entrega seja o commit local que o dono do repositório do código envia, e na forma do parecer esse commit não pertence a nenhuma branch. Defeito provado (S2), severidade alta (contorno: o dono traz o sha à mão, o que o brief não diz). Bug aberto sem relatório separado em `docs/qa/bugs/`, por o brief pedir só o arquivo do parecer. Correção é do autor (`forge:software-engineer`): dizer no brief o destino do commit do parecer (branch própria do revisor, ou o revisor informa o sha) e ter teste que confira o destino; o mutante por operando acompanha a linha mudada. A2 vira cartão depois do merge.
+Aprovado. O defeito A1 da 1.ª rodada (commit do parecer em HEAD solto) está corrigido e protegido por teste que executa o comando do brief; os dois furos da segurança (shas do repositório errado, tag homônima) também. Nenhum achado novo no delta. O A2 recomendado da 1.ª rodada segue como cartão depois do merge (fora deste delta).
 
-Janela de carga: não é rodada de velocidade nem E2E; a rodada dos mutantes teve carga na 1.ª tentativa (`cpu.stat` do cgroup, sem `cpu.pressure`: `nr_throttled` 340895 e `throttled_usec` 36782955641 antes; 341022 e 36785913742 antes da 3.ª tentativa) e folga na 3.ª.
+Janela de carga (`cpu.stat` do cgroup, sem `cpu.pressure`): início da rodada `nr_throttled` 365086, `throttled_usec` 38233299100; fim `nr_throttled` 367016, `throttled_usec` 38272032730. Não é rodada de velocidade nem E2E; a carga alta só atrasou o mutante local.
