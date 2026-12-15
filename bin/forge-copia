@@ -30,6 +30,9 @@ O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópi
 Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.json (lista de argv, sem shell; `por_lockfile` troca
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
+COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
+sem link; chave: lockfile, config, versão maior, plataforma, argv e árvore git das dependências locais) para <pasta>.novo, confere contra a
+âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -311,6 +314,142 @@ def argvs(lista):
     return isinstance(lista, list) and all(isinstance(c, list) and c and all(isinstance(x, str) for x in c) for c in lista)
 
 
+def modelo_valido(m):
+    """C6a: `modelo` do instalar.json: a pasta que os comandos criam, o argv da versão do runtime e os arquivos de config da chave."""
+    nome = re.compile(r"[\w.-]+")
+    return (isinstance(m, dict) and isinstance(m.get("pasta"), str) and bool(nome.fullmatch(m["pasta"])) and m["pasta"] not in (".", "..")
+            and argvs([m.get("versao")]) and isinstance(m.get("config"), list)
+            and all(isinstance(f, str) and nome.fullmatch(f) for f in m["config"]))
+
+
+def conteudo(caminho):
+    """Os bytes do arquivo sem seguir link (b"" se não existe); link ou outro erro sobe OSError."""
+    try:
+        fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return b""
+    with os.fdopen(fd, "rb") as f:
+        return f.read()
+
+
+def locais(copia, pasta, texto):
+    """C6a: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à cópia pelo caminho
+    real; None se alguma leva para fora dela."""
+    achados = set(re.findall(r"(?:link|file):([^\s'\",}]+)", texto))
+    with contextlib.suppress(ValueError, AttributeError, TypeError):
+        achados |= {v.get("resolved") for v in json.loads(texto).get("packages", {}).values() if isinstance(v, dict) and v.get("link") is True}
+    topo = os.path.realpath(copia)
+    reais = [os.path.realpath(os.path.join(pasta, c)) for c in achados if isinstance(c, str)]
+    if any(not r.startswith(topo + os.sep) for r in reais):
+        return None
+    return sorted(os.path.relpath(r, topo) for r in reais)
+
+
+def chave_do_modelo(copia, pasta, lockfile, modelo, cmds):
+    """C6a: (chave, None) ou (None, motivo). A chave é o sha256 do lockfile, da configuração da pasta, da versão maior do runtime,
+    da plataforma, do id de árvore no git de cada dependência local e do argv do instalar."""
+    lock = conteudo(os.path.join(pasta, lockfile))
+    rels = locais(copia, pasta, lock.decode("utf-8", "replace"))
+    if rels is None:
+        return None, "dependência local fora da cópia"
+    arvores = [ler(["git", "-C", copia, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}"]) for rel in rels]
+    if any(rc for rc, _ in arvores):
+        return None, "dependência local fora do git da cópia"
+    r = subprocess.run(modelo["versao"], cwd=pasta, env=env_sem_credencial(), capture_output=True, text=True)  # sem ele: OSError
+    maior = re.search(r"\d+", r.stdout)
+    if r.returncode or not maior:
+        return None, f"versão ilegível ({' '.join(modelo['versao'])})"
+    config = [hashlib.sha256(conteudo(os.path.join(pasta, f))).hexdigest() for f in modelo["config"]]
+    dados = [hashlib.sha256(lock).hexdigest(), config, maior.group(), "{0.sysname}-{0.machine}".format(os.uname()),
+             [s.strip() for _, s in arvores], cmds]
+    return hashlib.sha256(json.dumps(dados).encode()).hexdigest(), None
+
+
+def manifesto(pasta):
+    """C6a: a lista ordenada [caminho, tipo, modo, tamanho, mtime_ns, sha256 ou alvo do link] da árvore, sem seguir link; a âncora
+    guarda a mesma lista (o C7 a grava); pasta que não abre fica de fora, e a lista não bate."""
+    itens = []
+    for topo, dirs, arqs in os.walk(pasta):
+        for nome in dirs + arqs:
+            c = os.path.join(topo, nome)
+            s, rel = os.lstat(c), os.path.relpath(c, pasta)
+            if stat.S_ISLNK(s.st_mode):
+                itens.append([rel, "l", 0, 0, 0, os.readlink(c)])
+            elif stat.S_ISDIR(s.st_mode):
+                itens.append([rel, "d", stat.S_IMODE(s.st_mode), 0, 0, ""])
+            elif stat.S_ISREG(s.st_mode):
+                itens.append([rel, "f", stat.S_IMODE(s.st_mode), s.st_size, s.st_mtime_ns, hashlib.sha256(conteudo(c)).hexdigest()])
+            else:
+                raise OSError(f"tipo de arquivo inesperado: {rel}")
+    return sorted(itens)
+
+
+def montagem(caminho):
+    return os.stat(caminho).st_dev
+
+
+def excluir(copia, linhas):
+    """Põe as linhas no info/exclude do git da cópia (as que faltam), sem seguir link."""
+    arq = ler(["git", "-C", copia, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])[1]  # "" se o git falha
+    falta = [x for x in linhas if x not in conteudo(arq.strip()).decode("utf-8", "replace").splitlines()]
+    fd = os.open(arq.strip(), os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, "a", encoding="utf-8") as f:
+        f.write("\n" + "\n".join(falta) + "\n" if falta else "")
+
+
+def do_modelo(copia, pasta, lockfile, modelo, cmds):
+    """C6a: clona por blocos o modelo da chave para <pasta>/<modelo>.novo, confere o resultado contra a âncora (nunca o modelo,
+    que é gravável) e só então o renomeia, com a marca .forge-deps. True se as dependências vieram do modelo; senão avisa, o
+    .novo não fica e a instalação própria segue."""
+    try:
+        chave, motivo = chave_do_modelo(copia, pasta, lockfile, modelo, cmds)
+    except OSError as e:
+        chave, motivo = None, f"chave ilegível ({e})"
+    if not chave:
+        print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
+        return False
+    topo, criado, confere = os.path.realpath(copia), False, False
+    deps = os.path.join(os.path.dirname(raiz()) if raiz_do_projeto() else raiz(), "deps")
+    origem, ancora = os.path.join(deps, chave, modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
+    alvo, novo = os.path.join(pasta, modelo["pasta"]), os.path.join(pasta, modelo["pasta"] + ".novo")
+    if not (os.path.lexists(origem) and os.path.lexists(ancora)):
+        motivo = f"sem modelo de dependências da chave {chave} (falta o modelo ou a âncora)"
+    elif any(os.path.islink(c) for c in (deps, os.path.dirname(origem), origem)):
+        motivo = f"o modelo da chave {chave} é link"
+    elif os.path.lexists(alvo) or os.path.lexists(novo):
+        motivo = f"{os.path.relpath(alvo, topo)} ou o .novo já existe na cópia"
+    elif montagem(origem) != montagem(pasta):
+        motivo = f"o modelo da chave {chave} está em outra montagem"
+    try:
+        if not motivo:
+            rel = os.path.relpath(pasta, topo)
+            excluir(copia, ["/" + os.path.normpath(os.path.join(rel, n)) for n in (modelo["pasta"], modelo["pasta"] + ".novo")])
+            os.mkdir(novo, 0o755)
+            criado, ino = True, os.lstat(novo).st_ino
+            rc = subprocess.run(["cp", "-RT", "--preserve=timestamps,links", "--reflink=always", "--", origem, novo]).returncode
+            if rc or not stat.S_ISDIR(os.lstat(novo).st_mode) or os.lstat(novo).st_ino != ino:
+                motivo = f"o clone de blocos falhou (rc={rc}; outra montagem, sistema sem reflink ou o .novo trocado)"
+        if not motivo:
+            with contextlib.suppress(OSError, ValueError):
+                confere = manifesto(novo) == json.load(os.fdopen(os.open(ancora, os.O_RDONLY | os.O_NOFOLLOW), encoding="utf-8"))
+            if not confere:
+                motivo = f"o modelo da chave {chave} não bate com a âncora: foi alterado depois dela"
+        if not motivo:
+            marca = os.open(os.path.join(novo, ".forge-deps"), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+            with os.fdopen(marca, "w") as f:
+                f.write(chave)
+            os.rename(novo, alvo)
+            print(f"forge-copia: {os.path.relpath(alvo, topo)} veio do modelo conferido da chave {chave}", file=sys.stderr)
+            return True
+    except OSError as e:
+        motivo = f"o modelo da chave {chave} falhou ({e})"
+    if criado:
+        with contextlib.suppress(OSError):
+            os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)
+    print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
+    return False
+
+
 def instalar(copia):
     """Roda os comandos de instalação das stacks detectadas na cópia, na pasta do lockfile achado. Devolve 0 ou 1."""
     pacotes = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "stacks")
@@ -324,6 +463,7 @@ def instalar(copia):
             detecta, comandos, por_lockfile = spec["detecta"], spec["comandos"], spec.get("por_lockfile", {})
             ok = argvs(comandos) and isinstance(por_lockfile, dict) and all(argvs(c) for c in por_lockfile.values())
             ok = ok and isinstance(detecta, list) and all(isinstance(f, str) and f and "/" not in f for f in detecta)
+            ok = ok and ("modelo" not in spec or modelo_valido(spec["modelo"]))  # C6a
         except (OSError, ValueError, KeyError, TypeError):
             ok = False
         if not ok:
@@ -333,7 +473,10 @@ def instalar(copia):
         if not pasta:
             continue
         achou = True
-        for cmd in por_lockfile.get(lockfile, comandos):
+        cmds = por_lockfile.get(lockfile, comandos)
+        if "modelo" in spec and do_modelo(copia, pasta, lockfile, spec["modelo"], cmds):
+            continue  # C6a: as dependências vieram do modelo conferido
+        for cmd in cmds:
             print(f"forge-copia: instalando ({nome}, {lockfile} em {os.path.relpath(pasta, os.path.realpath(copia))}): {' '.join(cmd)}", file=sys.stderr)
             try:
                 rc = subprocess.run(cmd, cwd=pasta, env=env_sem_credencial()).returncode

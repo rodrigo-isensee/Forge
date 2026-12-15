@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-deps-modelo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "modelo invalido no instalar.json sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "ok = ok and (\"modelo\" not in spec or modelo_valido(spec[\"modelo\"]))",
+      "para": "ok = ok",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pasta do modelo nao e . nem ..",
+      "arquivo": "bin/forge-copia",
+      "de": " and m[\"pasta\"] not in (\".\", \"..\")",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "config do modelo so com nomes simples",
+      "arquivo": "bin/forge-copia",
+      "de": "and all(isinstance(f, str) and nome.fullmatch(f) for f in m[\"config\"]))",
+      "para": "and True)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "versao do modelo e um argv",
+      "arquivo": "bin/forge-copia",
+      "de": "and argvs([m.get(\"versao\")]) and isinstance",
+      "para": "and isinstance",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "dependencia local fora da copia recusa a chave",
+      "arquivo": "bin/forge-copia",
+      "de": "if any(not r.startswith(topo + os.sep) for r in reais):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_dependencia_local_fora_da_copia_recusa_a_chave"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "link true do lockfile JSON entra na chave",
+      "arquivo": "bin/forge-copia",
+      "de": "if isinstance(v, dict) and v.get(\"link\") is True}",
+      "para": "if False}",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_dependencia_local_do_json_entra_na_chave"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem dependencias locais legiveis nao ha chave",
+      "arquivo": "bin/forge-copia",
+      "de": "if rels is None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_dependencia_local_fora_da_copia_recusa_a_chave"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "dependencia local fora do git recusa a chave",
+      "arquivo": "bin/forge-copia",
+      "de": "if any(rc for rc, _ in arvores):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_dependencia_local_fora_do_git_recusa_a_chave"
+      ]
+    }
+  ]
+}

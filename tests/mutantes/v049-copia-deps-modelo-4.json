@@ -1,0 +1,47 @@
+{
+  "pedido": "v049-copia-deps-modelo-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "o .novo criado sai na falha",
+      "arquivo": "bin/forge-copia",
+      "de": "    if criado:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_sem_reflink_instala_a_propria",
+        "tests.test_forge_copia_deps.Modelo.test_interrupcao_no_meio_do_clone_nao_deixa_metade"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": ".novo que virou link sai sem seguir",
+      "arquivo": "bin/forge-copia",
+      "de": "os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)",
+      "para": "shutil.rmtree(novo)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_trocado_por_link_durante_o_clone_e_recusado"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "com o modelo usado a instalacao propria nao roda",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in spec and do_modelo(",
+      "para": "if False and do_modelo(",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "pasta de dependencias fora do git da copia",
+      "arquivo": "bin/forge-copia",
+      "de": "            excluir(copia, [\"/\"",
+      "para": "            ([\"/\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_pasta_de_dependencias_fica_fora_do_git_da_copia"
+      ]
+    }
+  ]
+}

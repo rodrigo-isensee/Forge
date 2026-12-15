@@ -1,0 +1,77 @@
+{
+  "pedido": "v049-copia-deps-modelo-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M10",
+      "guarda": "versao que sai com erro nao da chave",
+      "arquivo": "bin/forge-copia",
+      "de": "if r.returncode or not maior:",
+      "para": "if not maior:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_runtime_ausente_ou_versao_ilegivel_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "versao sem numero nao da chave",
+      "arquivo": "bin/forge-copia",
+      "de": "if r.returncode or not maior:",
+      "para": "if r.returncode:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_runtime_ausente_ou_versao_ilegivel_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "link no manifesto pelo alvo",
+      "arquivo": "bin/forge-copia",
+      "de": "if stat.S_ISLNK(s.st_mode):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "pasta no manifesto",
+      "arquivo": "bin/forge-copia",
+      "de": "elif stat.S_ISDIR(s.st_mode):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "arquivo no manifesto com sha256",
+      "arquivo": "bin/forge-copia",
+      "de": "elif stat.S_ISREG(s.st_mode):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "tipo inesperado no modelo nao confere",
+      "arquivo": "bin/forge-copia",
+      "de": "raise OSError(f\"tipo de arquivo inesperado: {rel}\")",
+      "para": "continue",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_alterado_depois_da_ancora_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "chave ilegivel instala a propria",
+      "arquivo": "bin/forge-copia",
+      "de": "chave, motivo = None, f\"chave ilegível ({e})\"",
+      "para": "raise",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_config_da_chave_como_link_nao_e_lida",
+        "tests.test_forge_copia_deps.Modelo.test_runtime_ausente_ou_versao_ilegivel_instala_a_propria"
+      ]
+    }
+  ]
+}
