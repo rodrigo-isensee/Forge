@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "NT1",
       "guarda": "R-REVIEW: aprovado segue sozinho para a junção (mutante: a frase sai)",
       "arquivo": "docs/regras/R-REVIEW.md",
       "de": "(`R-QA`); aprovado segue sozinho para a junção.",
@@ -11,7 +11,7 @@
       "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_a_regra_traz_o_aprovado_sozinho_e_o_recomendado_nas_ideias"]
     },
     {
-      "id": "M2",
+      "id": "NT2",
       "guarda": "R-REVIEW: o cartão do recomendado vai às ideias, fora do pedido do dono (mutante: a frase sai)",
       "arquivo": "docs/regras/R-REVIEW.md",
       "de": " O cartão vai às ideias, fora do pedido do dono.",
@@ -19,7 +19,7 @@
       "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_a_regra_traz_o_aprovado_sozinho_e_o_recomendado_nas_ideias"]
     },
     {
-      "id": "M3",
+      "id": "NT3",
       "guarda": "tech-lead: o recomendado segue R-REVIEW (mutante: sem a regra)",
       "arquivo": "agents/tech-lead.md",
       "de": "segue a regra e promovê-lo",
@@ -27,7 +27,7 @@
       "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_o_tech_lead_e_o_qa_mandam_o_recomendado_a_regra"]
     },
     {
-      "id": "M4",
+      "id": "NT4",
       "guarda": "qa-engineer: o recomendado segue R-REVIEW (mutante: sem a regra)",
       "arquivo": "agents/qa-engineer.md",
       "de": "segue a regra e promovê-lo",
@@ -35,7 +35,7 @@
       "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_o_tech_lead_e_o_qa_mandam_o_recomendado_a_regra"]
     },
     {
-      "id": "M5",
+      "id": "NT5",
       "guarda": "jarvis passo 8: o item aprovado segue sozinho (mutante: a frase sai)",
       "arquivo": "agents/jarvis.md",
       "de": "o item segue sozinho: o `tech-lead` o integra",
@@ -43,7 +43,7 @@
       "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_quem_integra_deixa_o_aprovado_seguir_sozinho"]
     },
     {
-      "id": "M6",
+      "id": "NT6",
       "guarda": "tech-lead item 5: o item segue sozinho para a develop (mutante: só entra)",
       "arquivo": "agents/tech-lead.md",
       "de": "o item segue sozinho para a `develop`",
@@ -51,7 +51,7 @@
       "testes": ["tests.test_achado_teto_doc.AprovadoSegueRecomendadoSeparado.test_quem_integra_deixa_o_aprovado_seguir_sozinho"]
     },
     {
-      "id": "M7",
+      "id": "NT7",
       "guarda": "trabalho-em-paralelo D2: o PR aprovado segue sozinho (mutante: a frase sai)",
       "arquivo": "skills/trabalho-em-paralelo/SKILL.md",
       "de": "a entrega conferida e segue sozinho;",
