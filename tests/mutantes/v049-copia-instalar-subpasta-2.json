@@ -1,0 +1,68 @@
+{
+  "pedido": "v049-copia-instalar-subpasta-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o lockfile com comandos proprios usa os dele",
+      "arquivo": "bin/forge-copia",
+      "de": "por_lockfile.get(lockfile, comandos):",
+      "para": "comandos:",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_comando_do_lockfile_proprio"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o comando roda na pasta do lockfile",
+      "arquivo": "bin/forge-copia",
+      "de": "cwd=pasta, env=",
+      "para": "cwd=copia, env=",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_lockfile_em_subpasta_instala_nela"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "so conta o lockfile que existe",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.path.isfile(os.path.join(pasta, f)) and os.path.realpath",
+      "para": "if os.path.realpath",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_lockfile_em_subpasta_instala_nela"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "spec invalida sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not ok:\n            print(f\"forge-copia: instalar.json",
+      "para": "        if False:\n            print(f\"forge-copia: instalar.json",
+      "testes": [
+        "tests.test_forge_copia.Instalar.test_spec_invalida_sai_1",
+        "tests.test_forge_copia.Subpasta.test_spec_invalida_do_c5_sai_1"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "node-react detecta o package-lock depois do pnpm",
+      "arquivo": "stacks/node-react/instalar.json",
+      "de": "\"detecta\": [\"pnpm-lock.yaml\", \"package-lock.json\"]",
+      "para": "\"detecta\": [\"package-lock.json\", \"pnpm-lock.yaml\"]",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "package-lock instala com npm ci",
+      "arquivo": "stacks/node-react/instalar.json",
+      "de": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"ci\", \"--ignore-scripts\"]]}",
+      "para": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"install\", \"--ignore-scripts\"]]}",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci",
+        "tests.test_forge_copia.Instalar.test_todo_instalar_json_usa_modo_congelado_ou_hash_e_detecta_o_lockfile"
+      ]
+    }
+  ]
+}

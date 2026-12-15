@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "so instala a stack detectada na copia",
       "arquivo": "bin/forge-copia",
-      "de": "if not any(os.path.exists(os.path.join(copia, f)) for f in detecta):",
-      "para": "if False:",
+      "de": "        if not pasta:\n            continue",
+      "para": "        if False:\n            continue",
       "testes": [
         "tests.test_forge_copia.Instalar.test_stack_nao_detectada_avisa_e_sai_0"
       ]
@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "detecta que nao e lista e invalido",
       "arquivo": "bin/forge-copia",
-      "de": "if not ok or not isinstance(detecta, list):",
-      "para": "if not ok:",
+      "de": "ok = ok and isinstance(detecta, list) and ",
+      "para": "ok = ok and ",
       "testes": [
         "tests.test_forge_copia.Instalar.test_spec_invalida_sai_1"
       ]

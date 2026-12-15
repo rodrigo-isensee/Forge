@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-copia-instalar-subpasta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "lockfile ou subpasta que e link (para fora ou mais fundo) nao conta",
+      "arquivo": "bin/forge-copia",
+      "de": "and os.path.realpath(os.path.join(pasta, f)) == os.path.join(pasta, f)]",
+      "para": "]",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_lockfile_que_e_link_nao_conta",
+        "tests.test_forge_copia.Subpasta.test_subpasta_que_e_link_para_fora_nao_instala",
+        "tests.test_forge_copia.Subpasta.test_subpasta_link_para_mais_fundo_nao_instala"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "subpastas em ordem alfabetica",
+      "arquivo": "bin/forge-copia",
+      "de": "sorted(os.listdir(raiz))",
+      "para": "sorted(os.listdir(raiz), reverse=True)",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_duas_subpastas_instala_so_na_primeira_em_ordem_alfabetica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a raiz vem antes das subpastas",
+      "arquivo": "bin/forge-copia",
+      "de": "for pasta in [raiz] + [",
+      "para": "for pasta in [",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_raiz_vem_antes_da_subpasta_e_avisa_a_ignorada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "os outros lockfiles achados sao avisados",
+      "arquivo": "bin/forge-copia",
+      "de": "for pasta, f in achados[1:]:",
+      "para": "for pasta, f in achados[2:]:",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_raiz_vem_antes_da_subpasta_e_avisa_a_ignorada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "instala so o primeiro lockfile na ordem fixa",
+      "arquivo": "bin/forge-copia",
+      "de": "return achados[0] if achados",
+      "para": "return achados[-1] if achados",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_raiz_vem_antes_da_subpasta_e_avisa_a_ignorada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "por_lockfile que nao e dicionario e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "isinstance(por_lockfile, dict) and all(",
+      "para": "all(",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_spec_invalida_do_c5_sai_1"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "comando de por_lockfile fora do formato argv e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "and all(argvs(c) for c in por_lockfile.values())",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_spec_invalida_do_c5_sai_1"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "detecta com barra (fundo ou fora) e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "and f and \"/\" not in f for f in detecta)",
+      "para": "and f for f in detecta)",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_spec_invalida_do_c5_sai_1"
+      ]
+    }
+  ]
+}
