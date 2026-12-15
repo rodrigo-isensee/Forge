@@ -38,6 +38,9 @@ jobs:
           SHA: ${{ github.event.sha }}
           CONTEXTO: ${{ github.event.context }}
           ESTADO: ${{ github.event.state }}
+          # filtro do jq em env: o $p é variável do jq, não do shell (evita SC2016)
+          FILTRO_JOB: >-
+            .jobs | (map(select(.name == "bateria (pareceres)")) | first) as $p | if $p == null then empty elif $p.conclusion == "failure" or any(.[]; .name == "bateria (suíte verde, falta parecer)" and .conclusion == "success") then $p.id else empty end
         run: |
           set -euo pipefail
           [ "$ESTADO" = success ] || { echo "status não verde: nada a fazer"; exit 0; }
@@ -50,7 +53,7 @@ jobs:
           [ -n "$run" ] || { echo "sem run de CI de PR neste head: nada a fazer"; exit 0; }
           [ "${run#* }" = completed ] || { echo "run ${run% *} ainda não terminou (${run#* }): não aceita rerun"; exit 0; }
           job=$(gh api "repos/$REPO/actions/runs/${run% *}/jobs?per_page=100" \
-            --jq '.jobs | (map(select(.name == "bateria (pareceres)")) | first) as $p | if $p == null then empty elif $p.conclusion == "failure" or any(.[]; .name == "bateria (suíte verde, falta parecer)" and .conclusion == "success") then $p.id else empty end')
+            --jq "$FILTRO_JOB")
           [ -n "$job" ] || { echo "o job de pareceres não está em espera nem vermelho: nada a fazer"; exit 0; }
           case "$job" in *[!0-9]*) echo "id do job fora da forma"; exit 1 ;; esac
           gh api -X POST "repos/$REPO/actions/jobs/$job/rerun"

@@ -30,6 +30,11 @@ def sem_comentarios(texto):
     return re.sub(r"(?m)^\s*#.*$", "", texto)
 
 
+def filtro_job():
+    """O filtro do jq vive em env: (FILTRO_JOB); o teste o entrega ao script como o Actions faria."""
+    return re.search(r"(?m)^          FILTRO_JOB: >-\n\s+(.*)\n", yml()).group(1)
+
+
 def script():
     corpo = yml().split("        run: |\n", 1)[1]
     return "\n".join(l[10:] for l in corpo.splitlines() if l.startswith("          ") or not l.strip()) + "\n"
@@ -44,7 +49,7 @@ class PareceresRecalculaRoda(unittest.TestCase):
             (pasta / "gh").chmod(0o755)
             log = pasta / "chamadas"
             env = {"PATH": f"{pasta}:/usr/bin:/bin", "REPO": "o/r", "SHA": SHA, "CONTEXTO": contexto, "ESTADO": estado,
-                   "RUN": run, "JOB": job, "FALHA": falha, "FALSO_LOG": str(log), "TMPDIR": tmp}
+                   "RUN": run, "JOB": job, "FALHA": falha, "FALSO_LOG": str(log), "TMPDIR": tmp, "FILTRO_JOB": filtro_job()}
             r = subprocess.run(["bash", "--noprofile", "--norc", "-c", script()], env=env, capture_output=True, text=True, timeout=30)
             chamadas = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
             return r.returncode, [c for c in chamadas if "-X POST" in c], chamadas
@@ -108,7 +113,7 @@ class PareceresRecalculaEstatico(unittest.TestCase):
 
     def test_o_ci_continua_sem_escrita_e_so_o_job_de_pareceres_e_reexecutado(self):
         self.assertEqual(sem_comentarios(self.y).count("-X POST"), 1)
-        self.assertEqual(script().count('select(.name == "bateria (pareceres)")'), 1)
+        self.assertEqual(sem_comentarios(self.y).count('select(.name == "bateria (pareceres)")'), 1)
         self.assertEqual(script().count("/rerun"), 1)
 
 
