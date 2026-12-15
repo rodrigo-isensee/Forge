@@ -6,8 +6,8 @@
       "id": "CP1",
       "guarda": "o item manda a pasta pela opção -C: sem `-C <cópia>`, a forma por opção some do texto",
       "arquivo": "skills/checagem-do-brief/por-tema.md",
-      "de": "`-C <cópia>` (`pnpm -C",
-      "para": "a opção da ferramenta (`pnpm -C",
+      "de": "`-C <cópia>` (`<ferramenta>",
+      "para": "a opção da ferramenta (`<ferramenta>",
       "testes": [
         "tests.test_brief_comando_com_pasta.RegraComandoComAPasta.test_skill_traz_a_regra_com_todos_os_termos"
       ]

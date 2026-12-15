@@ -6,7 +6,7 @@ from pathlib import Path
 
 POR_TEMA = Path(__file__).resolve().parent.parent / "skills" / "checagem-do-brief" / "por-tema.md"
 TERMOS = ("volta ao início a cada chamada", "`cd` em chamada separada não vale", "`-C <cópia>`",
-          "`pnpm -C", "`git -C", "`cd <cópia> && <comando>`", "mesma linha")
+          "`<ferramenta> -C <cópia>`", "`git -C", "`cd <cópia> && <comando>`", "mesma linha")
 
 
 def linha_da_regra(texto):
