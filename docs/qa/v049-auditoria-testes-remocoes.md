@@ -3,36 +3,33 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-auditoria-testes-remocoes
-commit: 67cccf15c3b6dc62faad3c1bf9f6f6cda6749727
-parecer: aprovado
-escopo: completo
+commit: 62e4d937986da8485e3a71563eec624df52bed98
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-16
 ---
-# QA: v049 (E1.2567, PR 1561, auditoria dos testes: juntar, tirar ou manter)
+# QA: v049 (E1.2567, PR 1561, revalidação do delta 67cccf15..62e4d937)
 
-Entrega só de documento: `docs/avaliacoes/auditoria-testes-2611-remocoes.md`, sem teste nem código mudado. Conferi cada linha da lista (T-1 a T-10, F-1, F-2) contra os arquivos da branch, sem rodar suíte (ordem do dono; o CI do PR cobre). Do Revisar-sha ao head `21aa4995` só muda `docs/reviews/` (`git diff --stat`).
+Delta: só T-2 e T-8 em `docs/avaliacoes/auditoria-testes-2611-remocoes.md` (os A1 e A2 do parecer anterior). Sem teste nem código mudado. De `62e4d937` ao head `bfc9c5ef` só muda `docs/reviews/`.
 
-- ci: 67cccf15c3b6dc62faad3c1bf9f6f6cda6749727 verde
-`gh pr checks 1561` no head: suíte 10/10, instalação, mutação (lista e diff), catraca (conferência), bateria (passos, python 3.14, verificações longas, pareceres) verdes; só "bateria (espera parecer)" pendente. Runs CI e Catraca do `67cccf15`: success.
+Conferi contra o código da branch:
+- A1 aplicado: `tests/config.json:716` traz a frase "maior ou menor" de `docs/regras/R-DECISAO.md`; `tests/test_pergunta_maior_menor.py` cobra essa frase e 3 da skill `modo-iniciante`. T-2 agora diz que só as 3 da skill perdem guarda e a pergunta ao dono diz o mesmo.
+- A2 aplicado: `tests/test_pre_push_patch.py` tem `CoberturaDaCatraca` (6 testes, linha 166); T-8 agora diz que ela e o módulo só saem se o dono descartar o patch PP1.
+- À mão, no `62e4d937` (cópia limpa): `test_pergunta_maior_menor` e `test_pre_push_patch` (13 testes) OK; `test_forge.AntiDuplicacao.test_regra_so_na_fonte` OK.
+- No head `bfc9c5ef`: `test_regra_so_na_fonte` cai (reproduzido local), porque `docs/reviews/v049-auditoria-testes-remocoes.md:16` copia a frase de `R-DECISAO.md`. No CI do run 49834685750, `suíte (python 3.12, parte 3/10)` e `bateria` ficaram vermelhos pelo mesmo motivo. Sem CI verde do head não gravo `ci:` (G3).
 
 ## Achados
-- A1 (recomendado) docs/avaliacoes/auditoria-testes-2611-remocoes.md:43 · T-2 diz que tirar o módulo deixa a frase de R-DECISAO sumir sem alarme, mas ela já é invariante em `tests/config.json:716`. Só as 3 frases da skill modo-iniciante ficam sem guarda; corrigir a pergunta ao dono.
-- A2 (recomendado) docs/avaliacoes/auditoria-testes-2611-remocoes.md:49 · T-8: `CoberturaDaCatraca` (6 testes) é a única cobertura da guarda PREPUSH-LEVE-COBERTURA-CATRACA, só do patch PP1 e fora do hook; o fd e o intervalo seguem em `test_prepush_unico`. Dizer isso na pergunta.
+- A1 (bloqueante) docs/reviews/v049-auditoria-testes-remocoes.md:16 · copia a frase de R-DECISAO e derruba `test_forge.AntiDuplicacao.test_regra_so_na_fonte` no CI do head; citar o ID `R-DECISAO` ou reticências, como a avaliação faz. Dono: o review (fora do domínio do QA).
 
 ## Critério → teste → resultado
-Sem especificação UX nem `CA-n` (documento de auditoria); a obrigação do brief vira duas conferências.
-
 | Critério | Teste (conferência) | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Lista confere com o código | T-1 `ParecerCurto.test_os_dois_modelos_seguem_iguais` existe e duplica em bytes `test_modelos_citados` (linha 46); T-2 1 teste, 0,0 s; T-3 e T-4 nos dois módulos; T-5 título 1x em `config.json`; T-6 2 frases em `config.json:333-334`; T-7 `test_testes_tocados.py:1223` e `bin/forge-testes:82`; T-8 12 testes e `patches/prepush-unico.patch` presente; T-9 5+5+4=14 testes, `testes_fora_do_ci` `{}`, pesos 26,5+5,7+37,0; T-10 2 testes, 23,4 s | contagens e caminhos | passou |
-| Números de hoje | 427 arquivos `test_*.py`, 10.641 métodos (AST), 1.857 specs, 12.404 mutantes, `pesos-d4.json` 366 entradas: iguais ao documento | n/a | passou |
-| Nenhum "tirar" é a única cobertura de guarda | T-1, T-5 (duplicata/invariante) e T-3, T-4, T-6 (comportamento ou frase no invariante) cobertos; T-2 cobertura parcial (A1); T-8 única guarda do PP1, já condicionada a o dono descartar o patch (A2); T-7 prova frase falsa; T-9 e T-10 marcados manter | guarda única | passou (com A1 e A2) |
-| Nada removido ou mudado | `git diff --stat` do PR: 1 doc novo, 1 fragmento, 2 pareceres; zero arquivo em `tests/` | n/a | passou |
-| Divergência do brief anterior (seção 0) | `docs/avaliacoes/auditoria-testes-2611.md` existe na base | n/a | passou |
+| A1 de T-2 aplicado e correto | `config.json:716` e as 4 asserções do módulo | guarda única | passou |
+| A2 de T-8 aplicado e correto | `CoberturaDaCatraca`, 6 testes, condiciona a saída ao descarte do PP1 | guarda única | passou |
+| CI do head verde | `gh pr checks 1561`: parte 3/10 e bateria vermelhas | n/a | falhou (A1, fora do QA) |
 
-Vermelho antes do verde e mutação: não se aplicam (nenhum teste ou regra de código novo).
-Janela de carga: não se aplica (sem rodada de E2E ou velocidade).
+Vermelho antes do verde e mutação: não se aplicam (nenhum teste ou regra nova). Janela de carga: não se aplica.
