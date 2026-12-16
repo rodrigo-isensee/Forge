@@ -3,7 +3,7 @@ tipo: revisao-devops
 contrato: 1
 pedido: release-0.50.0
 branch: melhoria/v049-release-0500b
-commit: e20d66f61476606ecb5ceeed0ebd652317f9cba6
+commit: f3bb4bd07093c49b56df4ca0d215586025facabb
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-15
@@ -34,7 +34,8 @@ Aprovado. `pareceres.yml`, item a item da checklist de workflow:
 
 Ferramentas: `shellcheck` e `py_compile` rodaram; `actionlint` e `zizmor` ausentes (A1).
 
-CI: não há PR para a branch (a E3.1 abre), então não há CI do head para ler e a linha `- ci:` do G3 não pôde ser gravada. O parecer vale para o diff lido e deve ser reconferido pelo CI do PR no `Revisar-sha`.
+CI do PR 1549 em f3bb4bd (run 49701478634): todos os jobs passaram, menos `bateria (pareceres)`, que falha só porque este parecer ainda não estava publicado (a republicação resolve); por isso a linha de CI não pode ser gravada como verde.
+- ci: f3bb4bd07093c49b56df4ca0d215586025facabb pendente (só falta este parecer)
 
 ## Custo e rollback
 Custo: o `pareceres.yml` roda por evento `status` com `parecer-*` verde, até 3 minutos por execução e 1 rerun de job. Dentro da franquia gratuita.
