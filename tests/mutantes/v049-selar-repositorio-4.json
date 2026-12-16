@@ -21,6 +21,57 @@
       "testes": [
         "tests.test_selo_e_entrega.Hook.test_brief_vencido_so_avisa"
       ]
+    },
+    {
+      "id": "SR24",
+      "guarda": "o sha de 40 da cópia do corpo diferente do Revisar-sha reprova (segurança A4, S6)",
+      "arquivo": "bin/forge-check",
+      "de": "    if shas - {sha} or sufixos - {sha[:12]}:",
+      "para": "    if sufixos - {sha[:12]}:",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s6_so_o_corpo_editado_reprova"
+      ]
+    },
+    {
+      "id": "SR25",
+      "guarda": "o sufixo -parecer-<papel>-<sha12> do corpo diferente do Revisar-sha reprova (segurança A4)",
+      "arquivo": "bin/forge-check",
+      "de": "    if shas - {sha} or sufixos - {sha[:12]}:",
+      "para": "    if shas - {sha}:",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s6_so_o_sufixo_do_corpo_editado_reprova"
+      ]
+    },
+    {
+      "id": "SR26",
+      "guarda": "com o cabeçalho já no head, o corpo ainda é conferido (segurança A4, S6)",
+      "arquivo": "bin/forge-check",
+      "de": "        return copia_fora_do_sha(texto, esperado, reprovas)",
+      "para": "        return texto",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s6_so_o_corpo_editado_reprova"
+      ]
+    },
+    {
+      "id": "SR27",
+      "guarda": "com o Revisar-sha regravado, o corpo é conferido (segurança A4, S4 e S5)",
+      "arquivo": "bin/forge-check",
+      "de": "    return copia_fora_do_sha(novo + copia_no_sha(texto[fim:], digitado, esperado), esperado, reprovas)",
+      "para": "    return novo + copia_no_sha(texto[fim:], digitado, esperado)",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s4_revisar_sha_editado_com_a_branch_que_anda_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s5_revisar_sha_apagado_com_a_branch_que_anda_reprova"
+      ]
+    },
+    {
+      "id": "SR28",
+      "guarda": "a cópia do corpo só vale no texto de linha_da_copia_local (review A1, S1)",
+      "arquivo": "bin/forge-check",
+      "de": "COPIA_NO_CODIGO = r\"criada no repositório do código com `git -C (\\S+) worktree add \"",
+      "para": "COPIA_NO_CODIGO = r\"`git -C (\\S+) worktree add \"",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_exemplo_de_git_c_fora_da_linha_da_copia_nao_reprova"
+      ]
     }
   ]
 }
