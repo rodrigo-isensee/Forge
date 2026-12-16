@@ -14,25 +14,26 @@
     },
     {
       "id": "SR30",
-      "guarda": "o último argumento do worktree add em qualquer grafia é comparado ao Revisar-sha (segurança f2fa28a A5, S7 a S9)",
+      "guarda": "a linha da cópia diferente da de linha_da_copia_local reprova (segurança f01a2c78 A6, S10 a S12, S7 a S9 e o sufixo apagado)",
       "arquivo": "bin/forge-check",
-      "de": "    shas = set(re.findall(r\"worktree add [^`\\n]* ([^\\s`]+)`\", linhas))",
-      "para": "    shas = set(re.findall(r\"worktree add [^`\\n]* ([0-9a-f]{40})`\", linhas))",
+      "de": "    if any(not molde.fullmatch(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token",
+      "para": "    if False:  # segurança f01a2c78 A6: a linha inteira, nunca um token",
       "testes": [
-        "tests.test_selo_repositorio.CabecalhoECorpo.test_s7_ref_no_worktree_add_reprova",
-        "tests.test_selo_repositorio.CabecalhoECorpo.test_s8_sha_em_maiusculas_no_worktree_add_reprova",
-        "tests.test_selo_repositorio.CabecalhoECorpo.test_s9_sha_curto_no_worktree_add_reprova"
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s10_espaco_antes_da_crase_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s11_linha_sem_crase_de_fecho_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s12_outro_comando_depois_do_sha_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_parecer_apagado_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s7_ref_no_worktree_add_reprova"
       ]
     },
     {
       "id": "SR31",
-      "guarda": "o fim do sufixo -parecer- em qualquer tamanho e caixa é comparado a sha[:12] (segurança f2fa28a A5)",
+      "guarda": "a linha inteira casa, não um trecho dela (segurança f01a2c78 A6): fullmatch trocado por search",
       "arquivo": "bin/forge-check",
-      "de": "    sufixos = {fim.rsplit(\"-\", 1)[-1] for fim in re.findall(r\"-parecer-([^\\s`]+)\", linhas)}",
-      "para": "    sufixos = set(re.findall(r\"-parecer-[A-Za-z0-9._-]+-([0-9a-f]{12})(?![0-9a-f])\", linhas))",
+      "de": "    if any(not molde.fullmatch(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token",
+      "para": "    if any(not molde.search(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token",
       "testes": [
-        "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_em_maiusculas_reprova",
-        "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_de_outro_tamanho_reprova"
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_texto_a_mais_no_fim_da_linha_reprova"
       ]
     },
     {
@@ -64,6 +65,16 @@
       "testes": [
         "tests.test_selo_repositorio.CabecalhoECorpo.test_s2_linha_da_copia_reescrita_com_o_sha_da_develop_reprova",
         "tests.test_selo_repositorio.CabecalhoECorpo.test_s1_copia_sem_a_linha_canonica_reprova_na_funcao"
+      ]
+    },
+    {
+      "id": "SR35",
+      "guarda": "com Repositório: no cabeçalho, o git -C da linha é ele, literal (segurança f01a2c78 A6)",
+      "arquivo": "bin/forge-check",
+      "de": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if repositorio else r\"\\S+\")",
+      "para": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if False else r\"\\S+\")",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_git_c_diferente_do_repositorio_reprova_na_funcao"
       ]
     }
   ]
