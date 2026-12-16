@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR1",
+      "guarda": "sem a linha `Repositório:` nada muda: a base sai do origin/<base> da raiz",
+      "arquivo": "bin/forge-check",
+      "de": "return raiz, \"refs/remotes/origin/\", None",
+      "para": "return raiz, \"refs/heads/\", None",
+      "testes": [
+        "tests.test_selo_repositorio.SemALinha.test_sem_a_linha_o_selo_segue_na_raiz"
+      ]
+    },
+    {
+      "id": "SR2",
+      "guarda": "sem a linha, o selo nunca lê um caminho vazio",
+      "arquivo": "bin/forge-check",
+      "de": "if not valores:\n        return raiz,",
+      "para": "if False:\n        return raiz,",
+      "testes": [
+        "tests.test_selo_repositorio.SemALinha.test_sem_a_linha_o_selo_segue_na_raiz"
+      ]
+    },
+    {
+      "id": "SR3",
+      "guarda": "linhas `Repositório:` divergentes reprovam",
+      "arquivo": "bin/forge-check",
+      "de": "if len(valores) > 1:",
+      "para": "if len(valores) > 2:",
+      "testes": [
+        "tests.test_selo_repositorio.Recusa.test_linhas_divergentes_reprovam"
+      ]
+    },
+    {
+      "id": "SR4",
+      "guarda": "caminho inválido (o controle, sem git, subpasta, relativo) reprova pela validação do --codigo-em",
+      "arquivo": "bin/forge-check",
+      "de": "repo, motivo = repositorio_do_codigo(raiz, valores.pop())",
+      "para": "repo, motivo = valores.pop(), None",
+      "testes": [
+        "tests.test_selo_repositorio.Recusa.test_o_proprio_controle_reprova"
+      ]
+    },
+    {
+      "id": "SR5",
+      "guarda": "a branch no repositório do código por refs/heads/: tag homônima não sombreia",
+      "arquivo": "bin/forge-check",
+      "de": "return branch if repo == raiz else f\"refs/heads/{branch}\"",
+      "para": "return branch",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_tag_homonima_nao_sombreia_a_branch_nem_a_base"
+      ]
+    },
+    {
+      "id": "SR6",
+      "guarda": "a checagem do brief reprova o repositório inválido",
+      "arquivo": "bin/forge-check",
+      "de": "        return [(motivo, True)]",
+      "para": "        return []",
+      "testes": [
+        "tests.test_selo_repositorio.DaFuncao.test_aviso_reprova_o_repositorio_invalido"
+      ]
+    },
+    {
+      "id": "SR7",
+      "guarda": "o selo reprova o repositório inválido sem calcular na raiz",
+      "arquivo": "bin/forge-check",
+      "de": "if motivo:  # E1.2479: falha fechada",
+      "para": "if False:  # E1.2479: falha fechada",
+      "testes": [
+        "tests.test_selo_repositorio.Recusa.test_o_proprio_controle_reprova"
+      ]
+    },
+    {
+      "id": "SR8",
+      "guarda": "o brief gerar --codigo-em grava a linha `Repositório:`",
+      "arquivo": "bin/forge-check",
+      "de": "if codigo_em:  # E1.2479",
+      "para": "if False:  # E1.2479",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_gerar_grava_a_linha_e_o_selo_fica_em_dia"
+      ]
+    }
+  ]
+}
