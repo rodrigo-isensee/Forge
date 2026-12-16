@@ -36,7 +36,7 @@
       "id": "M4",
       "guarda": "jarvis: fora de projeto (sem .forge/config.json) não roda",
       "arquivo": "scripts/jarvis",
-      "de": "if [ ! -f .forge/config.json ] || [ -e .claude-plugin ]; then return 0; fi",
+      "de": "if [ -e .claude-plugin ] || [ ! -f .forge/config.json ]; then return 0; fi",
       "para": "if [ -e .claude-plugin ]; then return 0; fi",
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_fora_de_projeto_nao_roda"
@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "jarvis: no Forge (.claude-plugin) não roda: é do jarvis-forge",
       "arquivo": "scripts/jarvis",
-      "de": "if [ ! -f .forge/config.json ] || [ -e .claude-plugin ]; then return 0; fi",
+      "de": "if [ -e .claude-plugin ] || [ ! -f .forge/config.json ]; then return 0; fi",
       "para": "if [ ! -f .forge/config.json ]; then return 0; fi",
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_no_forge_nao_roda"
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "jarvis: só na raiz do git (subpasta de outro repositório não)",
       "arquivo": "scripts/jarvis",
-      "de": "  if [ \"$(git rev-parse --show-toplevel 2>/dev/null)\" != \"$(pwd -P)\" ]; then return 0; fi\n  if ! grep -qF -- '\"--atualizar\"'",
-      "para": "  if false; then return 0; fi\n  if ! grep -qF -- '\"--atualizar\"'",
+      "de": "  [ \"$(git rev-parse --show-toplevel 2>/dev/null)\" = \"$(pwd -P)\" ] || return 0\n",
+      "para": "  true || return 0\n",
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_subpasta_de_outro_repositorio_nao_roda"
       ]

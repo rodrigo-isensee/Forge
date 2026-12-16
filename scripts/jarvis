@@ -70,8 +70,8 @@ atualizar_base() {
   raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   ferramenta="$raiz/bin/forge-copia"
   if [ -e "$raiz/.git" ]; then return 0; fi
-  if [ ! -f .forge/config.json ] || [ -e .claude-plugin ]; then return 0; fi
-  if [ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$(pwd -P)" ]; then return 0; fi
+  if [ -e .claude-plugin ] || [ ! -f .forge/config.json ]; then return 0; fi
+  [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || return 0
   if ! grep -qF -- '"--atualizar"' "$ferramenta" 2>/dev/null; then
     echo "jarvis: aviso: a forge-copia deste plugin não tem o 'base --atualizar'; a base de objetos não foi atualizada." >&2
     return 0
@@ -80,13 +80,11 @@ atualizar_base() {
   registro="$estado/base-na-abertura-${projeto//[^A-Za-z0-9._-]/_}.log"
   { mkdir -p "$estado" && timeout "$teto_base" python3 -I "$ferramenta" base --atualizar </dev/null > "$registro" 2>&1; } || rc=$?
   segundos=$((SECONDS - inicio))
-  if [ "$rc" = 0 ]; then
-    echo "jarvis: base de objetos em dia em $segundos s (forge-copia base --atualizar; FORGE_BASE=0 desliga); saída em $registro" >&2
-  elif [ "$rc" = 124 ]; then
-    echo "jarvis: aviso: a base de objetos passou do teto de $teto_base s ($segundos s) e foi cortada; a sessão abre e a próxima abertura continua." >&2
-  else
-    echo "jarvis: aviso: a base de objetos não foi atualizada (rc $rc, $segundos s): $(tail -n 1 "$registro" 2>/dev/null || true); a sessão abre assim mesmo." >&2
-  fi
+  case "$rc" in
+    0) echo "jarvis: base de objetos em dia em $segundos s (forge-copia base --atualizar; FORGE_BASE=0 desliga); saída em $registro" >&2 ;;
+    124) echo "jarvis: aviso: a base de objetos passou do teto de $teto_base s ($segundos s) e foi cortada; a sessão abre e a próxima abertura continua." >&2 ;;
+    *) echo "jarvis: aviso: a base de objetos não foi atualizada (rc $rc, $segundos s): $(tail -n 1 "$registro" 2>/dev/null || true); a sessão abre assim mesmo." >&2 ;;
+  esac
 }
 if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
   if [ "$usa_tmux" = 1 ] && tmux has-session -t "$sessao" 2>/dev/null; then :; else atualizar_plugin; fi

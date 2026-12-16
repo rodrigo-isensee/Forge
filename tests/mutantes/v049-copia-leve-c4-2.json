@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "jarvis: o teto cortado tem o aviso próprio",
       "arquivo": "scripts/jarvis",
-      "de": "  elif [ \"$rc\" = 124 ]; then\n    echo \"jarvis: aviso: a base de objetos passou",
-      "para": "  elif false; then\n    echo \"jarvis: aviso: a base de objetos passou",
+      "de": "    124) echo \"jarvis: aviso: a base de objetos passou",
+      "para": "    124x) echo \"jarvis: aviso: a base de objetos passou",
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_teto_corta_avisa_e_a_sessao_abre"
       ]
@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "jarvis: só o rc 0 imprime a base em dia",
       "arquivo": "scripts/jarvis",
-      "de": "  if [ \"$rc\" = 0 ]; then\n    echo \"jarvis: base de objetos em dia",
-      "para": "  if true; then\n    echo \"jarvis: base de objetos em dia",
+      "de": "    0) echo \"jarvis: base de objetos em dia",
+      "para": "    *) echo \"jarvis: base de objetos em dia",
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_falha_do_git_da_base_avisa_com_o_rc_e_a_sessao_abre"
       ]
