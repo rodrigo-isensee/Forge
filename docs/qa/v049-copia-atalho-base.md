@@ -14,8 +14,8 @@ data: 2026-12-16
 ---
 # QA: v049-copia-atalho-base (PR 1556, E1.2482)
 
-- ci: 357ddab3fb989661df97d9755319a7d98b6f32af verde via 7b5e6c586ef87854b392de9d50fb3bf3f5747e72
-O run do `357ddab3` foi cancelado pelo envio do parecer seguinte. O descendente `7b5e6c58` (diff só em `docs/devops/`, um arquivo) tem o CI verde, e o head atual `fa7a648f` (mais `docs/reviews/`) também: `gh pr checks 1556` com as 10 partes da suíte, `mutação (specs do diff)` das duas specs, `mutação (lista das specs)`, `instalação`, `bateria (python 3.14)` e `árvore já provada` verdes.
+- suíte: 357ddab3fb989661df97d9755319a7d98b6f32af rc=0 módulos=test_jarvis_base_abertura,test_jarvis_limpa_wt,test_jarvis_forge_limpeza,test_testes_tocados
+Rodei os 4 módulos (305 testes, OK, 1 pulado herdado) no head `fa7a648f`, que não difere do `357ddab3` em `scripts/`, `bin/` nem `tests/` (só `docs/`). O run de CI do `357ddab3` foi cancelado pelo envio do parecer seguinte, e a linha `- ci: ... verde via` não serve: o diff do descendente `7b5e6c58` está em `docs/devops/`, fora das pastas que o G3.7 aceita. O CI do head atual `fa7a648f` está todo verde: `gh pr checks 1556` com as 10 partes da suíte, `mutação (specs do diff)` das duas specs, `mutação (lista das specs)`, `instalação`, `bateria (python 3.14)` e `árvore já provada` verdes.
 
 ## Achados
 - A1 (recomendado) tests/test_jarvis_base_abertura.py:116 · os segundos da linha da abertura só casam `\d+`: o mutante `segundos=0` (scripts/jarvis:82) sobrevive, e o C4 lê esses segundos para o critério de reversão. Prove com forge-copia falsa que dorme 2 s e confira `>= 2`.
