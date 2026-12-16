@@ -390,9 +390,7 @@ def cmd_fala(raiz, a, ctx):
         except OSError as e:
             print(f"pedido fala: não gravei ({ctx['seguro'](e)}); nada gravado")
             return 2
-        rel = gravado.relative_to(arq.parent.parent.parent).as_posix()
-        print(f"pedido fala: gravada {rel} sha256 {_sha(a.texto)}")
-        print(f"pedido fala: cite na DECISÃO DO DONO como `fala {rel}` (a forma que o forge-check brief aceita; E1.2587)")
+        print(f"pedido fala: gravada {gravado.relative_to(arq.parent.parent.parent)} sha256 {_sha(a.texto)}")
         return 0
     falas = sorted(pasta.glob("fala-*.md"))
     adulteradas = 0

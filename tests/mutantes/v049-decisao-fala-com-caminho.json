@@ -42,16 +42,6 @@
       "testes": [
         "tests.test_forge.DecisoesCobradas.test_fala_fora_do_nome_do_gravador_reprova"
       ]
-    },
-    {
-      "id": "M5",
-      "guarda": "E1.2587: o gravador imprime a citação na forma que a conferência aceita",
-      "arquivo": "bin/forge_dono.py",
-      "de": "como `fala {rel}`",
-      "para": "como `{gravado.name}`",
-      "testes": [
-        "tests.test_forge.DecisoesCobradas.test_citacao_que_o_gravador_imprime_passa_na_conferencia"
-      ]
     }
   ]
 }

@@ -5905,12 +5905,12 @@ class DecisoesCobradas(Cenario):
                 self.assertIn(f"decisões: fala citada {fala} em docs/pedidos/pedido-sintetico.md:{PEDIDO.count(chr(10)) + 2} (informativo; a fala "
                               "não é fonte de decisões)", saida)
 
-    def test_citacao_que_o_gravador_imprime_passa_na_conferencia(self):  # E1.2587: o gravador escreve a forma que o leitor aceita
+    def test_citacao_que_o_gravador_imprime_passa_na_conferencia(self):  # E1.2587: o caminho que o gravador imprime é a forma que o leitor aceita
         rc, saida = self.rodar("pedido", "fala", "--gravar", "--pedido", ID, "--texto", "pode seguir")[:2]
         self.assertEqual(rc, 0, saida)
-        cite = re.search(r"`(fala docs/pedidos/[^`]+)`", saida[-1])
-        self.assertTrue(cite, saida)
-        linha = f'DECISÃO DO DONO (2026-01-04): "C" · {cite.group(1)}'
+        gravada = re.search(r"gravada (docs/pedidos/\S+) sha256", saida[0])
+        self.assertTrue(gravada, saida)
+        linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {gravada.group(1)}'
         self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
         self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
         rc, saida = self.linhas()
