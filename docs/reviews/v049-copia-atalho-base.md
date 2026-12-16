@@ -3,34 +3,31 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-atalho-base
-commit: 357ddab3fb989661df97d9755319a7d98b6f32af
+commit: b9962b0667a2488624ebb27eca0d0ae1282cf512
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-16
 ---
-# Review: v049-copia-atalho-base (PR 1556, E1.2481)
+# Review: v049-copia-atalho-base (PR 1556, E1.2512, revalidação)
 
 ## Achados
-- A1 (recomendado) scripts/jarvis:75 · a guarda do `grep -qF '"--atualizar"'` não tem caso real: a forge-copia vem do mesmo plugin que o atalho (o próprio arquivo diz isso no C10b, :164) e o teste dela lê o texto da fonte; troque por `[ -x "$ferramenta" ] || return 0`, como o limpar_ao_fechar (:178).
-- A2 (recomendado) scripts/jarvis:72 · as três guardas de projeto (:72-74) repetem as do limpar_ao_fechar (:178-180), e o desenho (E1.2177, item 3) pede reaproveitar a chamada do fechar; extraia um ajudante comum no próximo corte que tocar o atalho (C3 ou C7).
-- A3 (recomendado) scripts/jarvis:91 · repete o `tmux has-session` da linha 90; um só `if` com `atualizar_plugin; atualizar_base` no ramo de abertura diz o mesmo com uma consulta só (o mutante da reanexação muda de texto junto).
+- A1 (recomendado) scripts/jarvis:88 · o texto "sem saída, o registro ... não foi escrito" também sai quando o registro foi escrito e ficou vazio (a forge-copia falhou sem imprimir); "sem saída no registro $registro" diz o certo nos dois casos.
+- A2 (recomendado) bin/forge-copia:1113 · a mesma URL com `usuario:senha@` vaza pelo caminho do clone: o motivo de `base_conferida` formata `url!r` e o aviso de :1246 o imprime; passe por `sem_credencial`. Linha anterior a este PR e fora do C4: vai como cartão, não segura o merge.
 
 ## Sondas
 
 ## Parecer
-Aprovado. O diff faz o que o C4 do desenho (`docs/arquitetura/copia-leve-disco.md`, tabela de cortes e linhas C3/C4 dos ataques) pede, sem mais: o atalho chama `forge-copia base --atualizar` do próprio plugin, num `python3 -I`, com `timeout 120`, entrada `/dev/null`, saída no registro, `|| rc=$?` e uma linha com os segundos; a falha (teto, rc 2 do sandbox, rc 1 do origin privado, O3) só avisa e a sessão abre com o código do claude. Roda uma vez por abertura, nunca ao reanexar nem na volta dentro do tmux (`FORGE_ABERTURA_FEITA`), só num projeto e na raiz do git. `FORGE_BASE` é validado como o `FORGE_LIMPEZA` (rc 2 antes de abrir).
+Aprovado. Revalidação só do delta `357ddab3..b9962b06` (64e05e6b e b9962b06), lido por `forge-check parecer delta`: `bin/forge-copia`, `scripts/jarvis`, as duas specs de `tests/mutantes/v049-copia-leve-c4*.json`, `tests/test_jarvis_base_abertura.py` e `tests/test_jarvis_limpa_wt.py`. Os achados do parecer anterior que ficaram fora do delta (A2 e A3, recomendados) seguem como estavam.
 
-Arquivos fora da lista do brief do autor, julgados:
-- `bin/forge-testes`: uma linha, o teste novo no mapa do `scripts/(jarvis|...)`; é o que liga o teste ao arquivo tocado (sem ela o `test_testes_tocados` cai). Faz parte do comportamento; correto.
-- `README.md`: a frase nova descreve o comportamento implementado (uma vez, nunca ao reanexar, plugin, fora do sandbox, 120 s, registro, segundos, falha só avisa, `FORGE_BASE=0`). Coerente com o código e com a ajuda (`sed -n '2,15p'`, cabeçalho conferido).
-- `tests/mutantes/v049-copia-leve-c4-2.json`: as guardas que passaram de 8 (o `case` do rc, o teto, a reanexação, a entrada vazia, o `-I`, a ajuda); cada uma com teste de comportamento. Nenhuma spec antiga editada.
+- A1 anterior resolvido: a guarda que lia o texto da ferramenta virou `[ ! -x "$ferramenta" ]` (scripts/jarvis:75), a mesma do limpar_ao_fechar. O teste agora tira o bit de execução (`chmod 0o644`) e confere o comportamento, não o texto da fonte; o mutante dessa guarda em `tests/mutantes/v049-copia-leve-c4.json` foi reescrito com o `de` novo e morre.
+- `tests/test_jarvis_limpa_wt.py` (fora da lista do brief do autor): o `FORGE_BASE="0"` é necessário. Com a guarda `-x`, a forge-copia falsa (executável) desse teste passa a rodar na abertura e suja o registro. Sonda: tirei a linha na minha cópia e `tests.test_jarvis_limpa_wt` deu 18 falhas; com ela, verde. A mudança é mínima e o comentário diz por quê.
+- Segurança A1: `sem_credencial` (bin/forge-copia:605) tira o userinfo só na recusa do origin fora da lista (:1080), o único ponto do `base --atualizar` em que a URL pode ter `@` (as mensagens de :1150, :1155 e :1168 vêm depois do `fullmatch` de `URL_DA_BASE`, que não aceita `@`). O `umask 077` fica numa subshell, então não vaza para a sessão, e o `|| rc=$?` continua pegando o rc. O teste usa a forge-copia de verdade e confere a tela, o registro e o modo 0600; o mutante que devolve a URL crua (bin/forge-copia:1080, em `tests/mutantes/v049-copia-leve-c4-2.json`) morre.
+- QA A1 a A3: os segundos vêm da forge-copia (stub que dorme 2 s, com faixa de 2 a 30); bordas de `FORGE_BASE` (`2`, `01`, `10`, `-1`); registro que não se escreve dá aviso sem linha vazia (com o texto do A1 acima).
 
-Regras de leitura (`docs/engineering/praticas.md`): nomes claros e funções curtas; a duplicação vira A2, recomendado porque o desenho deixa o ajudante para os cortes seguintes e o comportamento está certo. `R-FLUXO`, `R-CUSTO` e `R-NEUTRO` sem ofensa no diff. Teto H1: 38 linhas de código, dentro de 150. Commits em Conventional Commits, um por passo.
+Ferramentas, rodadas na cópia: `shellcheck scripts/jarvis` limpo; `python3 -m unittest tests.test_jarvis_base_abertura tests.test_jarvis_limpa_wt`, 39 testes OK; `bin/forge-mutante --cobertura --base 357ddab3`: guardas do delta cobertas (scripts/jarvis:75, a guarda do `-x`; :82, o `|| rc=$?` da subshell, com três mutantes nas duas specs), sobram só textos sem guarda (:68 `local`, :87 `|| true` do `tail`); `bin/forge-mutante --ids` com os mutantes de scripts/jarvis:75, :82 e bin/forge-copia:1080: os três morreram. As duas entradas editadas na spec `v049-copia-leve-c4.json` são deste PR, ainda fora da develop, e acompanham o texto novo da guarda.
 
-Ferramentas, citadas e não refeitas: `shellcheck scripts/jarvis` limpo (rodei na cópia, igual ao parecer de devops); `python3 -m unittest tests.test_jarvis_base_abertura` 15 testes OK na cópia; `bin/forge-mutante --cobertura --base 24332a38` com toda guarda do diff coberta (`scripts/jarvis:66,69,72,73,74,75,81,91`). A mutação local foi recusada pelo semáforo da máquina (carga acima do teto); vale o CI, com os dois jobs `mutação (specs do diff)` das duas specs de `tests/mutantes/v049-copia-leve-c4*.json` verdes no head.
+Regras de leitura: nomes claros, função curta e com docstring que cita a origem; sem duplicação nova. Teto H1: o delta acrescenta ~10 linhas de código, e o item continua bem abaixo de 150. Commits em Conventional Commits.
 
-Segurança e devops: cito o parecer de devops (`docs/devops/v049-copia-atalho-base.md`, aprovado; o `timeout -k` é o A1 dele, não repito). O caminho da ferramenta só do plugin, nunca de work tree nem do PATH, e o `-I` têm teste e mutante.
+CI: o run do head (49749777458 e catraca 49749777323, `headSha` b9962b06) está concluído e verde, fora `bateria (espera parecer)`, que espera os pareceres.
 
-CI: o run do `Revisar-sha` foi cancelado pelo envio do parecer de devops; o descendente 7b5e6c58 só acrescenta `docs/devops/v049-copia-atalho-base.md` e tem o CI completo verde (suíte 1 a 10, bateria 3.14, instalação, mutação, catraca), fora `bateria (espera parecer)`, que espera os pareceres.
-
-- ci: 357ddab3fb989661df97d9755319a7d98b6f32af verde via 7b5e6c586ef87854b392de9d50fb3bf3f5747e72
+- ci: b9962b0667a2488624ebb27eca0d0ae1282cf512 verde
