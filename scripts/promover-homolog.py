@@ -46,6 +46,7 @@ PASTAS_DE_PARECER = ("docs/reviews", "docs/qa", "docs/security", "docs/devops")
 PASTAS_LIVRES = ("docs/security", "docs/devops")
 CATRACA = "catraca"
 ROTULO = "afrouxa-regra"
+CHAVE = re.compile(r"^([a-z_][a-z0-9_]*): ?(.*)$")  # a linha do frontmatter no critério do forge-check (ler_frontmatter)
 PENDENTES = {"pending", "queued", "in_progress"}
 FORGE_CHECK = Path(__file__).resolve().parent.parent / "bin" / "forge-check"
 FORGE_ERROS = Path(__file__).resolve().parent.parent / "bin" / "forge_erros.py"  # regra 1 dos erros (P1, E14.856)
@@ -61,19 +62,22 @@ def parar(msg, codigo=1):
     sys.exit(codigo)
 
 
-def git(*args, ok_vazio=False):
+def git(*args, ok_vazio=False, cru=False):
+    """`cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436)."""
     try:
-        r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=120)
+        r = subprocess.run(["git", *args], capture_output=True, text=not cru, timeout=120)
     except subprocess.TimeoutExpired:
         parar(f"git {' '.join(args)} passou de 120 s")
+    if cru:
+        r.stdout, r.stderr = r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
     if r.returncode and not ok_vazio:
         parar(f"git {' '.join(args)}: {r.stderr.strip() or r.stdout.strip()}")
     return r
 
 
-def mostrar(ref, caminho):
+def mostrar(ref, caminho, cru=False):
     """Texto do arquivo na ref; None se não existe lá."""
-    r = git("show", f"{ref}:{caminho}", ok_vazio=True)
+    r = git("show", f"{ref}:{caminho}", ok_vazio=True, cru=cru)
     return r.stdout if r.returncode == 0 else None
 
 
@@ -89,6 +93,24 @@ def frontmatter(texto):
             chave, _, valor = linha.partition(":")
             campos[chave.strip()] = valor.strip()
     return None
+
+
+def frontmatter_limpo(texto):
+    """Sem erro pelo critério do forge-check (ler_frontmatter): cada linha, cortada só no LF, é `chave: valor` em coluna 0 e
+    minúscula, sem chave repetida nem lista malformada; outro separador de linha (CR solto, FF, U+2028...) é erro (E1.2436)."""
+    vistas = set()
+    for linha in texto.split("\n")[1:]:
+        if len(linha.splitlines()) > 1:
+            return False
+        if linha.strip() == "---":
+            return True
+        if not linha.strip():
+            continue
+        m = CHAVE.match(linha)
+        if not m or m.group(1) in vistas or m.group(2).strip().startswith("[") != m.group(2).strip().endswith("]"):
+            return False
+        vistas.add(m.group(1))
+    return False
 
 
 def versao_de(ref, vazio="0.0.0"):
@@ -126,11 +148,11 @@ def conferir_pareceres(ref, base):
                 and str(Path(n).parent) in PASTAS_DE_PARECER]
     problemas, outros = [], []
     for arquivo in sorted(arquivos):
-        texto = mostrar(ref, arquivo) or ""
+        texto = mostrar(ref, arquivo, cru=True) or ""  # o CR solto chega ao frontmatter_limpo (E1.2436)
         campos = frontmatter(texto)
         if str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
             outros.append(arquivo)
-        elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos:  # anterior ao contrato (E1.1685)
+        elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos and frontmatter_limpo(texto):  # anterior ao contrato (E1.1685; E1.2385)
             outros.append(arquivo)
         elif campos is None:
             problemas.append(f"{arquivo}: sem frontmatter")

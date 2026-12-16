@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-repo-codigo-brief-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RCB1",
+      "guarda": "sem --codigo-em, o brief gerar lê a linha do pedido",
+      "arquivo": "bin/forge-check",
+      "de": "    if codigo_em is None:  # E1.2453: sem a opção,",
+      "para": "    if False:  # E1.2453: sem a opção,",
+      "testes": [
+        "tests.test_repo_codigo_brief.Gerar.test_a_linha_do_pedido_vale_o_codigo_em"
+      ]
+    },
+    {
+      "id": "RCB2",
+      "guarda": "a recusa do repositório de código para o brief gerar (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "raiz, pedido)\n        if recusa:\n            return recusa\n        codigo_em",
+      "para": "raiz, pedido)\n        if False:\n            return recusa\n        codigo_em",
+      "testes": [
+        "tests.test_repo_codigo_brief.Gerar.test_caminho_que_nao_e_git_recusa_com_rc_3",
+        "tests.test_repo_codigo_brief.Gerar.test_linhas_divergentes_recusam_com_rc_2"
+      ]
+    },
+    {
+      "id": "RCB3",
+      "guarda": "o repositório da própria raiz não vira --codigo-em",
+      "arquivo": "bin/forge-check",
+      "de": "codigo_em = None if mesmo_repositorio(raiz, repo) else",
+      "para": "codigo_em = None if False else",
+      "testes": [
+        "tests.test_repo_codigo_brief.Gerar.test_a_linha_que_aponta_o_proprio_controle_nao_muda_nada",
+        "tests.test_repo_codigo_brief.MesmoRepositorio.test_a_worktree_do_codigo_como_raiz_nao_vira_codigo_em"
+      ]
+    },
+    {
+      "id": "RCB4",
+      "guarda": "o git que falha numa das pastas não empata",
+      "arquivo": "bin/forge-check",
+      "de": "    return all(not cod and saida for cod, saida in comuns) and os.path",
+      "para": "    return True and os.path",
+      "testes": [
+        "tests.test_repo_codigo_brief.MesmoRepositorio.test_worktree_do_codigo_e_o_mesmo_repositorio"
+      ]
+    },
+    {
+      "id": "RCB5",
+      "guarda": "pastas de .git comum diferente não são o mesmo repositório",
+      "arquivo": "bin/forge-check",
+      "de": "os.path.realpath(comuns[0][1]) == os.path.realpath(comuns[1][1])",
+      "para": "True",
+      "testes": [
+        "tests.test_repo_codigo_brief.MesmoRepositorio.test_worktree_do_codigo_e_o_mesmo_repositorio",
+        "tests.test_repo_codigo_brief.Gerar.test_a_linha_do_pedido_vale_o_codigo_em"
+      ]
+    },
+    {
+      "id": "RCB6",
+      "guarda": "a mesma pasta é o mesmo repositório, também fora do git",
+      "arquivo": "bin/forge-check",
+      "de": "    if Path(uma) == Path(outra):\n        return True\n",
+      "para": "    if False:\n        return True\n",
+      "testes": [
+        "tests.test_repo_codigo_brief.MesmoRepositorio.test_raiz_fora_do_git_sem_a_linha_nao_vira_codigo_em",
+        "tests.test_repo_codigo_brief.MesmoRepositorio.test_worktree_do_codigo_e_o_mesmo_repositorio"
+      ]
+    }
+  ]
+}

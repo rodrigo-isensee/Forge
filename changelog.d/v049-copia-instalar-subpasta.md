@@ -1,2 +1,0 @@
-### Adicionado
-- bin/forge-copia --instalar acha o lockfile na raiz da cópia ou numa subpasta direta e instala nela (ordem fixa: raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro, os outros avisados; lockfile ou subpasta que é link não conta); a stack node-react detecta também o package-lock.json e o instala com `npm ci --ignore-scripts` (`por_lockfile`), sem os scripts de instalação das dependências (v049 E1.2361, corte C5 do COPIA-LEVE-DISCO)
