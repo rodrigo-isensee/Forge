@@ -370,6 +370,38 @@ class CabecalhoECorpo(Base):
         fc.copia_fora_do_sha(f"{cabecalho}Repositório: /outro\n\n## Ler\n{linha}\n", sha, reprovas)
         self.assertEqual(reprovas, [])
 
+    def reprova_a_copia_trocada(self, sufixo):  # segurança e5427caa A7: a cópia só na forma de `valor_de_shell_seguro("raiz")`
+        texto = self.gerar("--codigo-em", self.codigo)
+        copia = re.search(r"\(CLONE-NOME-UNICO\): `([^`]+)`", texto).group(1)
+        self.assertEqual(texto.count(copia), 2, texto)
+        self.brief.write_text(texto.replace(copia, copia + sufixo), encoding="utf-8")
+        antes = self.brief.read_text(encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("diverge do Revisar-sha", saida)
+        self.assertEqual(self.brief.read_text(encoding="utf-8"), antes)
+
+    def test_s13_copia_com_ponto_e_virgula_e_comentario_reprova(self):  # o `#` apagava o Revisar-sha no shell
+        self.reprova_a_copia_trocada(";#")
+
+    def test_s14_copia_com_substituicao_de_comando_reprova(self):  # o `$(...)` executava no shell
+        self.reprova_a_copia_trocada("$(git${IFS}-C${IFS}A${IFS}rev-parse${IFS}develop)")
+
+    def molde_reprova(self, codigo_em, copia):  # sem `Repositório:` no cabeçalho, o `git -C` e a cópia na forma da geração
+        sha = "a" * 40
+        linha = fc.linha_da_copia_local(codigo_em, copia, "melhoria/x", None, (f"melhoria/x-parecer-tl-{sha[:12]}", sha))
+        reprovas = []
+        fc.copia_fora_do_sha(f"Agente destino: forge:tl\nPedido: exemplo\nBranch: melhoria/x   Base: develop\nRevisar-sha: {sha}\n\n"
+                             f"## Ler\n{linha}\n", sha, reprovas)
+        return reprovas
+
+    def test_git_c_com_ponto_e_virgula_sem_repositorio_reprova_na_funcao(self):  # segurança e5427caa A7
+        self.assertEqual(self.molde_reprova("/r", "/wt/y"), [])
+        self.assertEqual(len(self.molde_reprova("/r;#", "/wt/y")), 1)
+
+    def test_copia_com_ponto_ponto_reprova_na_funcao(self):  # `valor_de_shell_seguro("raiz")` recusa `..` na geração
+        self.assertEqual(len(self.molde_reprova("/r", "/wt/../y")), 1)
+
     def test_s1_copia_de_rodada_anterior_citada_fora_da_linha_nao_reprova(self):  # review f2fa28a A1
         self.gerar("--codigo-em", self.codigo)
         self.trocar("## Entregar\n", "## Entregar\n- volta 1 revisada na cópia /wt/x-parecer-revisor-exemplo-bbbbbbbbbbbb, "

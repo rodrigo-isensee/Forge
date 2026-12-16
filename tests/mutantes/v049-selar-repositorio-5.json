@@ -71,10 +71,20 @@
       "id": "SR35",
       "guarda": "com Repositório: no cabeçalho, o git -C da linha é ele, literal (segurança f01a2c78 A6)",
       "arquivo": "bin/forge-check",
-      "de": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if repositorio else r\"\\S+\")",
-      "para": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if False else r\"\\S+\")",
+      "de": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if repositorio else raiz)",
+      "para": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if False else raiz)",
       "testes": [
         "tests.test_selo_repositorio.CabecalhoECorpo.test_git_c_diferente_do_repositorio_reprova_na_funcao"
+      ]
+    },
+    {
+      "id": "SR36",
+      "guarda": "a cópia com `..` reprova, como na geração (valor_de_shell_seguro(\"raiz\"); segurança e5427caa A7)",
+      "arquivo": "bin/forge-check",
+      "de": "    raiz = rf\"(?![A-Za-z0-9._/~-]*\\.\\.){FORMA_DE_SHELL['raiz'].pattern}\"  # segurança e5427caa A7: sem metacaractere nem `..`",
+      "para": "    raiz = rf\"{FORMA_DE_SHELL['raiz'].pattern}\"  # segurança e5427caa A7: sem metacaractere nem `..`",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_copia_com_ponto_ponto_reprova_na_funcao"
       ]
     }
   ]

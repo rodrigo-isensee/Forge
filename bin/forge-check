@@ -12370,13 +12370,15 @@ def copia_fora_do_sha(texto, sha, reprovas):
 
 def molde_da_copia_do_parecer(cabecalho, sha):
     """A linha de `linha_da_copia_local` do parecer deste brief (branch, `Agente destino:` e `sha`), como expressão que casa a linha
-    inteira: só a cópia (o mesmo caminho nas duas vezes) varia, e o `git -C` sem `Repositório:` no cabeçalho; o resto é literal."""
+    inteira: só a cópia (o mesmo caminho nas duas vezes) varia, e o `git -C` sem `Repositório:` no cabeçalho; o resto é literal.
+    Os dois variáveis só na forma que a geração exige (`valor_de_shell_seguro("raiz")`; segurança e5427caa A7, S13 e S14)."""
     branch = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho)
     papel = nome_do_papel(grupo(r"^\s*Agente destino:\s*(\S+)", cabecalho))
     repositorio = grupo(REPOSITORIO_DO_BRIEF, cabecalho)
     linha = re.escape(linha_da_copia_local("\ue000", "\ue001", branch, None, (f"{branch}-parecer-{papel}-{sha[:12]}", sha)))
-    linha = linha.replace("\ue000", re.escape(repositorio) if repositorio else r"\S+")
-    return re.compile(linha.replace("\ue001", r"(?P<copia>[^\s`]+)", 1).replace("\ue001", "(?P=copia)"))
+    raiz = rf"(?![A-Za-z0-9._/~-]*\.\.){FORMA_DE_SHELL['raiz'].pattern}"  # segurança e5427caa A7: sem metacaractere nem `..`
+    linha = linha.replace("\ue000", re.escape(repositorio) if repositorio else raiz)
+    return re.compile(linha.replace("\ue001", rf"(?P<copia>{raiz})", 1).replace("\ue001", "(?P=copia)"))
 
 
 def copia_no_sha(corpo, antigo, novo):
