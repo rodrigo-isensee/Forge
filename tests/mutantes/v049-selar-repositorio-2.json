@@ -31,6 +31,26 @@
       "testes": [
         "tests.test_selo_repositorio.DaFuncao.test_a_volta_mantem_o_base_sha_anterior_do_codigo"
       ]
+    },
+    {
+      "id": "SR12",
+      "guarda": "com a linha, o Base-sha sai do repositório do código, não da raiz",
+      "arquivo": "bin/forge-check",
+      "de": "repo = repo or raiz",
+      "para": "repo = raiz",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_o_selo_recalcula_os_dois_shas_no_codigo"
+      ]
+    },
+    {
+      "id": "SR13",
+      "guarda": "o Revisar-sha pela ref da branch no código (refs/heads/), nunca a ref solta",
+      "arquivo": "bin/forge-check",
+      "de": "sha_a_revisar(raiz, ref or branch)",
+      "para": "sha_a_revisar(raiz, branch)",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_tag_homonima_nao_sombreia_a_branch_nem_a_base"
+      ]
     }
   ]
 }

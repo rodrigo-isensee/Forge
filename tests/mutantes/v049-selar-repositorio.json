@@ -36,8 +36,8 @@
       "id": "SR4",
       "guarda": "caminho inválido (o controle, sem git, subpasta, relativo) reprova pela validação do --codigo-em",
       "arquivo": "bin/forge-check",
-      "de": "repo, motivo = repositorio_do_codigo(raiz, valores.pop())",
-      "para": "repo, motivo = valores.pop(), None",
+      "de": "if motivo:\n        return None, None, f\"base: a linha",
+      "para": "if False:\n        return None, None, f\"base: a linha",
       "testes": [
         "tests.test_selo_repositorio.Recusa.test_o_proprio_controle_reprova"
       ]
@@ -46,8 +46,8 @@
       "id": "SR5",
       "guarda": "a branch no repositório do código por refs/heads/: tag homônima não sombreia",
       "arquivo": "bin/forge-check",
-      "de": "return branch if repo == raiz else f\"refs/heads/{branch}\"",
-      "para": "return branch",
+      "de": "return branch if repo == raiz else",
+      "para": "return branch if repo != raiz else",
       "testes": [
         "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_tag_homonima_nao_sombreia_a_branch_nem_a_base"
       ]
@@ -56,8 +56,8 @@
       "id": "SR6",
       "guarda": "a checagem do brief reprova o repositório inválido",
       "arquivo": "bin/forge-check",
-      "de": "        return [(motivo, True)]",
-      "para": "        return []",
+      "de": "if motivo:\n        return [(motivo, True)]",
+      "para": "if False:\n        return [(motivo, True)]",
       "testes": [
         "tests.test_selo_repositorio.DaFuncao.test_aviso_reprova_o_repositorio_invalido"
       ]
