@@ -48,7 +48,7 @@
       "guarda": "o texto da notificação só vale se for str",
       "arquivo": "hooks/segundo_plano.py",
       "de": "return texto if isinstance(texto, str) else \"\"",
-      "para": "return texto or \"\"",
+      "para": "return texto if texto else \"\"",
       "testes": [
         "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
       ]
