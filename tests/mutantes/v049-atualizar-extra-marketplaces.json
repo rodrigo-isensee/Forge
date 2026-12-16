@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-atualizar-extra-marketplaces",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "marketplace_declarada: arquivo ilegível ou sem a entrada é pulado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        except (OSError, ValueError, KeyError, TypeError):\n            continue\n        if not isinstance(fonte, dict)",
+      "para": "        except (OSError, ValueError, KeyError, TypeError):\n            raise\n        if not isinstance(fonte, dict)",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNaConfiguracaoGerenciada.test_sem_entrada_ou_com_a_fonte_exata_nada_e_achado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "marketplace_declarada: fonte que não é objeto conta como outra fonte",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if not isinstance(fonte, dict) or any(",
+      "para": "if any(",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNaConfiguracaoGerenciada.test_fonte_que_nao_e_objeto_e_achada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "marketplace_declarada: basta uma chave (source, url, ref) diferente",
+      "arquivo": "bin/forge-atualizar",
+      "de": "or any(fonte.get(chave) != valor",
+      "para": "or all(fonte.get(chave) != valor",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNoUsuario.test_git_url_na_main_para_antes_de_mexer_com_os_comandos_certos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "marketplace_declarada: endereço que já termina em .git não ganha outro",
+      "arquivo": "bin/forge-atualizar",
+      "de": "url if url.endswith(\".git\") else f\"{url}.git\"",
+      "para": "f\"{url}.git\"",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNoUsuario.test_a_fonte_exata_da_troca_segue_e_atualiza"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "main: entrada declarada com outra fonte para antes de mexer",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if declaradas:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNoUsuario.test_git_url_na_main_para_antes_de_mexer_com_os_comandos_certos"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "explicar_declarada: só a configuração gerenciada leva a marca",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if gerenciado else \"\")",
+      "para": "if True else \"\")",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNoUsuario.test_git_url_na_main_para_antes_de_mexer_com_os_comandos_certos"
+      ]
+    }
+  ]
+}

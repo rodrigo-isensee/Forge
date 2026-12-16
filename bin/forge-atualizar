@@ -108,6 +108,48 @@ def explicar_preso(presos, nova):
             f"{comando_forge('salvar')} e rode de novo.")
 
 
+# Onde o Claude Code lê a configuração gerenciada (a da organização), por sistema; a pasta `.d` junta arquivos avulsos
+GERENCIADOS = (Path("/etc/claude-code"), Path("/Library/Application Support/ClaudeCode"))
+
+
+def arquivos_que_declaram():
+    """Os arquivos que o Claude Code confere no `marketplace add` (usuário e gerenciados): [(arquivo, gerenciado)]."""
+    arquivos = [(fv.casa() / ".claude" / "settings.json", False)]
+    for pasta in GERENCIADOS:
+        arquivos.append((pasta / "managed-settings.json", True))
+        arquivos += [(a, True) for a in sorted(pasta.glob("managed-settings.d/*.json"))]
+    return arquivos
+
+
+def marketplace_declarada(url, nova):
+    """As entradas `extraKnownMarketplaces.forge` (usuário ou gerenciadas) que não são a fonte que a troca vai registrar:
+    [(arquivo, fonte, gerenciado)]. Com qualquer uma, o Claude Code recusa o `marketplace add <url>#v<nova>` ("its source doesn't
+    match its extraKnownMarketplaces entry"), e a troca só reverteria. Ele compara git, endereço com `.git` e ref, exatos."""
+    alvo = {"source": "git", "url": url if url.endswith(".git") else f"{url}.git", "ref": f"v{nova}"}
+    achadas = []
+    for arquivo, gerenciado in arquivos_que_declaram():
+        try:
+            fonte = json.loads(arquivo.read_text(encoding="utf-8"))["extraKnownMarketplaces"][fv.MARKETPLACE]["source"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if not isinstance(fonte, dict) or any(fonte.get(chave) != valor for chave, valor in alvo.items()):
+            achadas.append((arquivo, fv.fonte_para_add(fonte) or json.dumps(fonte, ensure_ascii=False), gerenciado))
+    return achadas, alvo
+
+
+def explicar_declarada(achadas, alvo, nova):
+    linhas = "\n".join(f"  - {arquivo}: {fonte}" + (" (configuração gerenciada: só quem administra esta máquina a muda)" if gerenciado else "")
+                       for arquivo, fonte, gerenciado in achadas)
+    return (f"O Claude Code não deixa o forge atualizar trocar a fonte do Forge para a {nova}: extraKnownMarketplaces.{fv.MARKETPLACE} está "
+            f"declarada com outra fonte, e ele recusa a troca (\"its source doesn't match its extraKnownMarketplaces entry\"). Não edito esse "
+            f"arquivo. Não mudei nada.\n{linhas}\nO que fazer, à sua escolha:\n"
+            f"  1. Atualizar pela fonte declarada (serve se ela segue a main do Forge, sem versão fixa): claude plugin marketplace update "
+            f"{fv.MARKETPLACE} e claude plugin update {fv.PLUGIN} --scope user; feche e abra a sessão; depois, no projeto: "
+            f"{comando_forge('upgrade --simular')} e {comando_forge('upgrade')}.\n"
+            f"  2. Seguir pelo forge atualizar, com ponto de retorno: no arquivo acima, troque a fonte por "
+            f"{json.dumps(alvo, ensure_ascii=False)} (ou apague a entrada) e rode de novo; na configuração gerenciada, peça a quem a administra.")
+
+
 def raiz_do_projeto():
     codigo, topo = git(Path.cwd(), "rev-parse", "--show-toplevel")
     if codigo != 0 or not (Path(topo) / ".forge" / "versao").is_file():
@@ -336,6 +378,10 @@ def main():
     presos = marketplace_preso(projeto, nova)
     if presos:
         print(explicar_preso(presos, nova))
+        return 1
+    declaradas, alvo = marketplace_declarada(url, nova)
+    if declaradas:  # antes da develop e do plugin: a troca seria recusada e só a cópia da develop avançaria
+        print(explicar_declarada(declaradas, alvo, nova))
         return 1
 
     with tempfile.TemporaryDirectory(prefix="forge-nova-") as tmp:
