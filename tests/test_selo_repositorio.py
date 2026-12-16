@@ -138,7 +138,7 @@ class ShasNoRepositorioDoCodigo(Base):
         self.trocar("## Entregar\n", f"## Entregar\nRepositório: {self.codigo}\n")
         rc, saida = self.selar()
         self.assertEqual(rc, 1, saida)
-        self.assertIn("não calculei o sha a revisar", saida)
+        self.assertIn("o cabeçalho não tem a linha `Repositório:`", saida)  # E1.2503 (A3): a cópia do corpo sem a linha reprova
 
 
 class SemALinha(Base):
@@ -158,7 +158,7 @@ class SemALinha(Base):
         self.trocar(f"Repositório: {self.codigo}\n", "")
         rc, saida = self.selar()
         self.assertEqual(rc, 1, saida)
-        self.assertIn("não calculei o sha a revisar", saida)
+        self.assertIn("o cabeçalho não tem a linha `Repositório:`", saida)  # E1.2503 (A3): a cópia do corpo sem a linha reprova
 
 
 class Recusa(Base):
@@ -230,6 +230,11 @@ class DaFuncao(Base):
         self.assertEqual(len(reprova), 1, reprova)
         self.assertIn("não está em refs/heads/develop", reprova[0][0])
 
+    def test_linhas_divergentes_sem_copia_no_corpo_reprovam(self):  # E1.2503: sem a cópia, só a guarda das linhas as recusa
+        outro = repositorio(self.tmp / "outro", {"leia.txt": "x\n"})
+        texto = self.cabeca("melhoria/x", self.base, self.codigo).replace("\n\n", f"\nRepositório: {outro}\n\n", 1)
+        self.assertIn("linhas `Repositório:` divergentes", fc.repositorio_do_brief(str(self.controle), texto)[2] or "")
+
     def test_aviso_reprova_o_repositorio_invalido(self):
         reprova = fc.aviso_de_base_sha(str(self.controle), self.cabeca("melhoria/x", self.base, self.controle))
         self.assertEqual(len(reprova), 1, reprova)
@@ -242,6 +247,71 @@ class DaFuncao(Base):
         texto = f"Volta-de: docs/briefs/anterior.md sha256 {digest}\n" + self.cabeca("melhoria/x", ZEROS, self.codigo)
         self.assertEqual(fc.base_sha_esperado(str(self.controle), texto, "develop", "melhoria/x", str(self.codigo), "refs/heads/"),
                          self.head)
+
+
+class CabecalhoECorpo(Base):
+    """E1.2503 (sondas S1 a S3 do parecer de segurança de 1d254b5): a linha `Repositório:` e a cópia do corpo (`git -C <repo> worktree
+    add ... <Revisar-sha>`) nunca divergem depois do selo; a branch que anda entre o gerar e o selar leva o corpo junto."""
+
+    def test_s1_outro_repositorio_no_cabecalho_reprova(self):
+        self.gerar("--codigo-em", self.codigo, etapa="seguranca")
+        outro = repositorio(self.tmp / "outro", {"leia.txt": "x\n"})
+        git(outro, "switch", "-q", "--no-track", "-c", "melhoria/x")
+        commit(outro, "b.txt")
+        self.trocar(f"Repositório: {self.codigo}", f"Repositório: {outro}")
+        antes = self.brief.read_text(encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("diverge do `git -C` da cópia no corpo", saida)
+        self.assertEqual(self.brief.read_text(encoding="utf-8"), antes)
+
+    def test_s2_a_branch_que_anda_leva_o_corpo_junto(self):
+        self.gerar("--codigo-em", self.codigo)
+        self.assertIn(f"-parecer-revisor-exemplo-{self.head[:12]}", self.brief.read_text(encoding="utf-8"))
+        git(self.codigo, "switch", "-q", "melhoria/x")
+        novo = commit(self.codigo, "volta.txt")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        texto = self.brief.read_text(encoding="utf-8")
+        self.assertEqual(self.cabecalho("Revisar-sha"), novo)
+        self.assertRegex(texto, rf"worktree add --no-track -b melhoria/x-parecer-revisor-exemplo-{novo[:12]} \S+ {novo}`")
+        self.assertEqual(texto.count(f"-parecer-revisor-exemplo-{novo[:12]}"), 2, texto)  # a cópia e o envio
+        self.assertNotIn(self.head[:12], texto)
+
+    def test_s3_grafia_variante_com_branch_homonima_no_controle_reprova(self):
+        self.gerar("--codigo-em", self.codigo)
+        git(self.controle, "branch", "melhoria/x")
+        self.trocar("Repositório:", "Repositorio:")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("o cabeçalho não tem a linha `Repositório:`", saida)
+        self.assertNotIn("corrigido: Revisar-sha", saida)
+
+    def test_brief_vencido_avisa_a_pasta_do_codigo_que_sumiu(self):  # review 1d254b5 A2: o hook `agentes` mostra o motivo
+        self.gerar("--codigo-em", self.codigo)
+        self.assertEqual(fc.brief_vencido(str(self.controle), self.brief, self.brief.read_bytes()), [])
+        shutil.rmtree(self.codigo)
+        avisos = fc.brief_vencido(str(self.controle), self.brief, self.brief.read_bytes())
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("a linha `Repositório:` não vale", avisos[0])
+
+
+class EntregaNoCodigo(Base):
+    """Review 1d254b5 A1: o head e o `--desde` das linhas `forge-check entrega` saem do repositório do código."""
+
+    def test_head_e_desde_no_codigo(self):
+        git(self.codigo, "switch", "-q", "melhoria/x")
+        commit(self.codigo, "depois.txt")
+        de_outra = commit(self.controle, "outra.txt")  # a última conferida do pedido, de fora da branch: nunca o Desde (E12)
+        pedido = self.controle / "docs/pedidos/exemplo.md"
+        pedido.write_text(pedido.read_text(encoding="utf-8") + f"\n## Histórico\n- 2026-01-01: entrega conferida {self.head}\n"
+                          f"- 2026-01-02: entrega conferida {de_outra}\n", encoding="utf-8")
+        self.gerar("--codigo-em", self.codigo, destino="dev-exemplo", etapa="codigo", cobre="E1.1")
+        with self.brief.open("a", encoding="utf-8") as f:
+            f.write(f"- PQ-9 (cmd): `bin/forge-check entrega exemplo --branch melhoria/x --base-sha {ZEROS} --desde {ZEROS}`\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"--base-sha {self.base} --desde {self.head}`", self.brief.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
