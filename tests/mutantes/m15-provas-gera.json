@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "comando recusado não lê a espera (comando ausente não quebra)",
       "arquivo": "bin/forge-check",
-      "de": "espera = None if motivo else espera_do_script",
-      "para": "espera = None if False else espera_do_script",
+      "de": "return None if motivo else espera_do_script",
+      "para": "return None if False else espera_do_script",
       "testes": [
         "tests.test_brief_gravar.ProvasGerar.test_so_a_lista_do_script_entra_e_a_espera_sem_rc0_ganha_o_prefixo"
       ]
@@ -85,7 +85,7 @@
     {
       "id": "M9",
       "guarda": "espera recusada pelo ler_espera sai fora",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_provas.py",
       "de": "if motivo or espera is None:",
       "para": "if motivo:",
       "testes": [
