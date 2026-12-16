@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "marketplace_declarada: endereço que já termina em .git não ganha outro",
       "arquivo": "bin/forge-atualizar",
-      "de": "url if url.endswith(\".git\") else f\"{url}.git\"",
-      "para": "f\"{url}.git\"",
+      "de": "url if url.endswith(\".git\") else",
+      "para": "url if url.endswith(\".gitx\") else",
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNoUsuario.test_a_fonte_exata_da_troca_segue_e_atualiza"
       ]
@@ -60,6 +60,26 @@
       "para": "if True else \"\")",
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNoUsuario.test_git_url_na_main_para_antes_de_mexer_com_os_comandos_certos"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "marketplace_declarada: a fonte aparece como o endereço do add (o JSON só quando não há)",
+      "arquivo": "bin/forge-atualizar",
+      "de": "fv.fonte_para_add(fonte) or json.dumps(fonte",
+      "para": "None or json.dumps(fonte",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNoUsuario.test_git_url_na_main_para_antes_de_mexer_com_os_comandos_certos"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "marketplace_declarada: fonte sem endereço de add aparece como o JSON dela",
+      "arquivo": "bin/forge-atualizar",
+      "de": "or json.dumps(fonte, ensure_ascii=False), gerenciado)",
+      "para": "or \"\", gerenciado)",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.DeclaradaNaConfiguracaoGerenciada.test_fonte_que_nao_e_objeto_e_achada"
       ]
     }
   ]
