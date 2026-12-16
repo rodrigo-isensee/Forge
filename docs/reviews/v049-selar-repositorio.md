@@ -3,27 +3,28 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-repositorio
-commit: 3170880d91f12c97be2c15d88db10c4b873e76f0
-parecer: aprovado
+commit: 6af084272818d8fb7da9ab6f02ff1097c25c4fa8
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-16
 ---
-# Review: v049-selar-repositorio (PR 1558, revalidação E1.2554, volta 4)
+# Review: v049-selar-repositorio (PR 1558, revalidação E1.2554, volta 5)
 
-Revalidação (H3) do review de 86910fa no head 3170880, só o delta. Instância distinta do autor.
+Revalidação (H3) do review de 3170880 no head 6af0842, só o delta. Instância distinta do autor.
 
-Delta lido (`forge-check parecer delta docs/reviews/v049-selar-repositorio.md`, intervalo 86910fa6..3170880d, domínio código e testes): `bin/forge-check`, `changelog.d/v049-selar-repositorio.md`, `skills/checagem-do-brief/por-tema.md`, `tests/mutantes/v049-selar-repositorio-5.json`, `tests/test_selo_repositorio.py` (commits 7ad8a14f, 29fa5d94, 3170880d; o 4466dc15 é o meu parecer anterior).
+Delta lido (`forge-check parecer delta docs/reviews/v049-selar-repositorio.md`, intervalo 3170880d..6af08427, domínio código e testes): `bin/forge-check`, `tests/mutantes/v049-selar-repositorio-5.json`, `tests/test_selo_repositorio.py` (commits c83462cc e 6af08427; f01a2c78, 906484d3 e 0368a74f são pareceres).
 
 ## Parecer
-Aprovado. O A2 do parecer anterior está resolvido:
-- `copia_fora_do_sha` (`bin/forge-check:12359`): com `Repositório:` no cabeçalho e nenhuma linha que case `COPIA_NO_CODIGO` no corpo, reprova e devolve o texto sem regravar. A função só roda em brief de parecer (`corrigir_revisar_sha` sai antes fora de `ETAPAS_DE_PARECER`), e `linha_da_copia_local` sempre grava o texto canônico, então brief gerado não cai na guarda; sem `Repositório:`, nada muda.
-- Minhas sondas viraram testes e reprovam: `test_s1_copia_sem_a_linha_canonica_reprova_na_funcao` (S1) e `test_s2_linha_da_copia_reescrita_com_o_sha_da_develop_reprova` (S2, rc=1, brief intacto). O ramo sem `Repositório:` tem `test_sem_repositorio_e_sem_a_linha_nao_reprova_na_funcao`.
-- Mutantes da guarda `bin/forge-check:12359` em `tests/mutantes/v049-selar-repositorio-5.json`, um por operando: sem o operando do `Repositório:`, sem o `not linhas` e com a guarda desligada (`if False`). Rodei aqui os três com `bin/forge-mutante --ids`: os três morreram.
-- A5 da segurança e sondas S7 a S9: o delta não toca as comparações literais (sha do `worktree add` e sufixo `-parecer-`); os testes S7 (ref), S8 (maiúsculas) e S9 (sha curto) seguem no módulo e passam reprovando. O fechamento do A5 é da segurança (`R-SEGURANCA`).
+Reprovado, só pelo CI vermelho no Revisar-sha (A3). A correção do código está certa:
+- `copia_fora_do_sha` (`bin/forge-check:12365`) exige `fullmatch` de cada linha com `COPIA_NO_CODIGO` contra `molde_da_copia_do_parecer`, montado da própria `linha_da_copia_local` com a branch, o papel e o Revisar-sha do cabeçalho. Fonte única da forma, sem lista de grafias. A cópia é o único trecho livre (o mesmo caminho nas duas ocorrências, por retrorreferência), e o `git -C` é literal quando há `Repositório:`.
+- Testes novos S10, S11, S12, sufixo apagado, texto a mais no fim e `git -C` diferente: reprovam. Os legítimos (brief gerado sem edição, `test_s2_a_branch_que_anda_leva_o_corpo_junto`) seguem passando, assim como S1, S2 e S7 a S9 e os testes do A2 e do A5. Rodei `bin/forge-testes tests/test_selo_repositorio.py`: 43 casos, OK.
+- Mutantes de `tests/mutantes/v049-selar-repositorio-5.json` sobre `bin/forge-check:12365` (guarda desligada; `fullmatch` trocado por `search`) e `:12378` (`git -C` livre): a job `mutação (specs do diff)` do `-5.json` passou no run 49820807291. Aqui o `bin/forge-mutante --ids` não rodou por causa da carga da máquina (semáforo saiu com 3).
+- Cerca de 20 linhas de código no delta, dentro do H1. Os commits seguem Conventional Commits.
 
-Resíduo aceito, sem achado: um brief com a linha canônica certa e outra linha reescrita fora dela passa, por desenho do A1 (citação de outra rodada não conta); a linha canônica, a que o agente segue, continua conferida.
+O A7 da segurança (metacaractere de shell no trecho livre da cópia, S13 e S14) fica com a segurança (`R-SEGURANCA`). Não refaço essa análise aqui.
 
-Documentação (`por-tema.md`) e changelog batem com o código. Cerca de 6 linhas de código no delta, dentro do H1; commits em Conventional Commits. Rodei `python3 -m unittest tests.test_selo_repositorio` com ambiente limpo: 37 casos, OK.
+- ci: 6af084272818d8fb7da9ab6f02ff1097c25c4fa8 vermelho
+Run `CI` 49820807291: `suíte (python 3.12, parte 6/10)` em fail com `test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes` (acusa dois mutantes do `-4.json`); `mutação (specs do diff) (tests/mutantes/v049-selar-repositorio-4.json)` e `bateria` também em fail.
 
-- ci: 3170880d91f12c97be2c15d88db10c4b873e76f0 verde
-Run `CI` 49809757281 no head: suíte 10/10, as 5 specs de mutação do diff (o `-5.json` incluso), instalação, verificações longas e `bateria (pareceres)`; `catraca (conferência)` do run 49809757299 verde. Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
+## Achados
+- A3 (bloqueante) bin/forge-check:12365 · a guarda trocada deixou órfãos os mutantes de tests/mutantes/v049-selar-repositorio-4.json:26 e :36 (`de` com a linha removida); suíte 6/10 e mutação do -4.json vermelhas no CI. Apagá-los ou apontá-los para :12365.
