@@ -1,0 +1,39 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR29",
+      "guarda": "só a linha de linha_da_copia_local é conferida (review f2fa28a A1, S1)",
+      "arquivo": "bin/forge-check",
+      "de": "    linhas = \"\\n\".join(linha for linha in corpo.splitlines() if re.search(COPIA_NO_CODIGO, linha))",
+      "para": "    linhas = \"\\n\".join(linha for linha in corpo.splitlines() if True)",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s1_copia_de_rodada_anterior_citada_fora_da_linha_nao_reprova"
+      ]
+    },
+    {
+      "id": "SR30",
+      "guarda": "o último argumento do worktree add em qualquer grafia é comparado ao Revisar-sha (segurança f2fa28a A5, S7 a S9)",
+      "arquivo": "bin/forge-check",
+      "de": "    shas = set(re.findall(r\"worktree add [^`\\n]* ([^\\s`]+)`\", linhas))",
+      "para": "    shas = set(re.findall(r\"worktree add [^`\\n]* ([0-9a-f]{40})`\", linhas))",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s7_ref_no_worktree_add_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s8_sha_em_maiusculas_no_worktree_add_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s9_sha_curto_no_worktree_add_reprova"
+      ]
+    },
+    {
+      "id": "SR31",
+      "guarda": "o fim do sufixo -parecer- em qualquer tamanho e caixa é comparado a sha[:12] (segurança f2fa28a A5)",
+      "arquivo": "bin/forge-check",
+      "de": "    sufixos = {fim.rsplit(\"-\", 1)[-1] for fim in re.findall(r\"-parecer-([^\\s`]+)\", linhas)}",
+      "para": "    sufixos = set(re.findall(r\"-parecer-[A-Za-z0-9._-]+-([0-9a-f]{12})(?![0-9a-f])\", linhas))",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_em_maiusculas_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_de_outro_tamanho_reprova"
+      ]
+    }
+  ]
+}
