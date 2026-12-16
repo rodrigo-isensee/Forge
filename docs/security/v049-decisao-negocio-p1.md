@@ -3,35 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-decisao-negocio-p1
-commit: 4047cc50992b4c774d8a525860e8b546b2ecadd6
+commit: 04a852c3c64e45e2cc669c1675246e2efa32922e
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-16
 ---
-# Review de segurança: v049 (E1.2510, PR 1560)
+# Review de segurança: v049 (E1.2520, PR 1560, revalidação)
 
-Escopo da etapa: os cortes compensatórios em `agents/security-engineer.md` e nos outros agentes (jarvis, qa-engineer, tech-lead, ux-designer) e em `skills/kanban-scrum/` não tiram gatilho de segurança. Diff lido inteiro (base 327441778853614a630ebf1ccdb00d97a6c37bb8 até o Revisar-sha, 9 arquivos).
+Escopo: só o delta 956b5a98..04a852c3 (commit 04a852c3, E1.2517). `forge-check parecer delta` desde o parecer anterior (4047cc50) lista no domínio `agents/security-engineer.md`, `skills/kanban-scrum/SKILL.md` e `skills/kanban-scrum/movimento.md`; fora do domínio, `tests/test_teste_de_negocio.py`. A rodada anterior fica no git (0f79aa5a).
+
+ci: `gh pr checks 1560` no head 04a852c3 (run 49754772462): bateria (pareceres, passos, python 3.14, suíte verde falta parecer, verificações longas), catraca e catraca (conferência), instalação 3.14, mutação (lista e diff), suíte 3.12 partes 1 a 10/10, teto de pulados e árvore já provada em `pass`; os `skipping` são os jobs de push na develop e a cobertura informativa; pendente só `bateria (espera parecer)`, à espera dos pareceres.
 
 ## Gatilhos
-Gatilhos: controles do Forge (texto dos agentes de portão e da skill que encaminha achado).
+Gatilhos: controles do Forge (texto do agente de portão de segurança e da skill que encaminha achado).
 
-Resultado do foco:
-- `agents/security-engineer.md:3`: a lista de gatilhos da descrição segue inteira (autenticação, dados pessoais, segredos, dependência nova, banco, CI/CD, Docker, controles do Forge) e o portão segue citado (`R-SEGURANCA`); o corte tirou só o caminho `docs/security/`, que segue no corpo (responsabilidade 3 e `Limites`, linha 34).
-- `agents/security-engineer.md:30,33,35`: cortes de redação; `R-SEGURANCA`, `R-DECISAO` e o risco aceito como decisão do usuário seguem.
-- `agents/tech-lead.md:3`: sai "com o QA e a segurança" da descrição; o corpo mantém a passada junto da segurança (`agents/tech-lead.md:14`) e a citação do parecer do `security-engineer` (`agents/tech-lead.md:49`).
-- `agents/qa-engineer.md`: os casos de abuso com gatilho (linha 13), a passada em paralelo à segurança (linha 15) e o "não declara seguro" (linha 27) seguem.
-- `skills/kanban-scrum/SKILL.md`: o passo "só fecha o pai com bloqueantes, críticos e altos fechados" saiu; a garantia segue em `docs/regras/R-QA.md:16`, e o portão de segurança vem do parecer, não desse passo. O trecho do custo mudou para `movimento.md` sem perda.
-- A lista de gatilhos e o critério de bloqueio, na fonte (`docs/regras/R-SEGURANCA.md`), não foram tocados.
+Delta lido:
+- A1 (E1.2510): fechado. `skills/kanban-scrum/SKILL.md:78` e `agents/security-engineer.md:35` agora dizem que o achado de segurança com caminho de ataque segue `R-SEGURANCA` (bloqueante ou aceite em `docs/security/aceites/`) e não vira `(negocio)`; a `DECISÃO DO DONO` deixa de servir de atalho ao aceite formal de risco. `tests/test_teste_de_negocio.py:53-58` prende a ressalva nos dois textos (CI verde).
+- Corte "Você propõe; o dono do artefato implementa." (linha 7): o limite segue em `agents/security-engineer.md:33` ("Não altera código de produção nem workflow: propõe") e na skill `cyber-security` ("Limites"). Sem perda de controle.
+- Corte "Seu parecer é sobre o commit final." (responsabilidade 5): o vínculo do parecer ao head segue em `agents/security-engineer.md:15` (`commit` = o Revisar-sha) e na validade presa ao domínio (`R-REVIEW`, linha 18); o `forge-check parecer` confere o commit. Sem perda.
+- "de forma defensiva e estática" para "defensivo e estático" (linha 3): só redação; a lista de gatilhos da descrição e o portão (`R-SEGURANCA`) seguem inteiros, e a seção "Postura" não mudou.
+- `skills/kanban-scrum/SKILL.md:67,86` e `movimento.md:6`: o registro de retrabalho e o custo do trecho mudam de lugar sem perda; não tocam gatilho nem portão.
 
-Nenhum gatilho saiu. Resta uma ambiguidade nova (A1), que não abre bypass: o merge segue preso ao parecer de segurança e ao aceite do usuário em `docs/security/aceites/`, que a ferramenta confere.
+Nenhum gatilho nem controle saiu no delta.
 
 ## Achados
-- A1 (recomendado) skills/kanban-scrum/SKILL.md:78 · o teste de negócio manda (b) quem vê o quê e (c) dado pessoal para `(negocio)` sem cartão, sem ressalvar o achado de segurança com ataque; contradiz agents/security-engineer.md:13 e R-SEGURANCA (só privacidade sem ataque é negocio)
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1.** Evidência: `skills/kanban-scrum/SKILL.md:78` e `agents/security-engineer.md:35` (teste de negócio "sim ou dúvida, `(negocio)`, sem cartão") contra `agents/security-engineer.md:13` ("achado de segurança vira cartão ao dono do artefato") e `docs/regras/R-SEGURANCA.md:15` ("sugestão de privacidade sem ataque: `(negocio)`"). Caminho: um bloqueante de segurança provado sobre controle de acesso ou exposição de dado pessoal responde "sim" às perguntas (b) e (c); pelo texto novo, ele não vira cartão nem brief até a `DECISÃO DO DONO`, e a frase "sem a linha, não é aceito como recomendado" sugere que a linha do dono o rebaixa, um atalho fora do aceite formal de risco. O merge segue barrado pelo parecer, então o efeito é atraso da correção de segurança e um texto que convida a pular o aceite, não bypass. Severidade: baixa. Correção mínima: na linha 78 da skill e na linha 35 do agente, ressalvar que o achado de segurança com gatilho e caminho de ataque segue `R-SEGURANCA` (bloqueante e cartão ao dono do artefato) e que a `DECISÃO DO DONO` não substitui o aceite de risco em `docs/security/aceites/`. Esforço: P. Dono: autor da branch (o agente que escreveu o E1.2502).
+Sem achado novo. A1 da rodada anterior: fechado no 04a852c3.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Suíte: CI do PR 1560 no Revisar-sha verde (suíte 10/10, bateria, catraca, instalação, mutação); falta só `bateria (espera parecer)`, que espera os pareceres. Teste novo `tests/test_teste_de_negocio.py` coberto pelo CI. Ferramentas: só leitura e diff locais; varredura de segredos e de dependências não se aplica (só texto de agentes e um teste sem dependência).
+Nenhum risco aceito. Ferramentas: só leitura e diff locais; varredura de segredos e de dependências não se aplica (texto de agente e de skill e um teste sem dependência nova).
