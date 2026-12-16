@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR22",
+      "guarda": "sem correção, o brief_vencido devolve o aviso do Repositório: inválido (review A2)",
+      "arquivo": "bin/forge-check",
+      "de": "caminho)[1] or avisos_do_repositorio(raiz, texto)",
+      "para": "caminho)[1] or []",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_brief_vencido_avisa_a_pasta_do_codigo_que_sumiu"
+      ]
+    },
+    {
+      "id": "SR23",
+      "guarda": "o brief_vencido segue devolvendo as correções do selo (D3)",
+      "arquivo": "bin/forge-check",
+      "de": "    return corrigir_derivados(raiz, texto, ler_pedido_do_selo(caminho), caminho)[1] or avisos_do_repositorio(raiz, texto)",
+      "para": "    return [] or avisos_do_repositorio(raiz, texto)",
+      "testes": [
+        "tests.test_selo_e_entrega.Hook.test_brief_vencido_so_avisa"
+      ]
+    }
+  ]
+}

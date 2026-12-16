@@ -16,8 +16,8 @@
       "id": "SR2",
       "guarda": "sem a linha, o selo nunca lê um caminho vazio",
       "arquivo": "bin/forge-check",
-      "de": "if not valores:\n        return raiz,",
-      "para": "if False:\n        return raiz,",
+      "de": "if not valores:\n        if no_corpo:",
+      "para": "if False:\n        if no_corpo:",
       "testes": [
         "tests.test_selo_repositorio.SemALinha.test_sem_a_linha_o_selo_segue_na_raiz"
       ]
@@ -29,7 +29,7 @@
       "de": "if len(valores) > 1:",
       "para": "if len(valores) > 2:",
       "testes": [
-        "tests.test_selo_repositorio.Recusa.test_linhas_divergentes_reprovam"
+        "tests.test_selo_repositorio.DaFuncao.test_linhas_divergentes_sem_copia_no_corpo_reprovam"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "if motivo:\n        return None, None, f\"base: a linha",
       "para": "if False:\n        return None, None, f\"base: a linha",
       "testes": [
-        "tests.test_selo_repositorio.Recusa.test_o_proprio_controle_reprova"
+        "tests.test_selo_repositorio.DaFuncao.test_aviso_reprova_o_repositorio_invalido"
       ]
     },
     {
