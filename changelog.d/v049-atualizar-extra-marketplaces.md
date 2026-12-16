@@ -1,0 +1,2 @@
+### Corrigido
+- forge atualizar: com extraKnownMarketplaces.forge declarada no settings do usuário ou na configuração gerenciada com outra fonte (o Claude Code recusa a troca: "its source doesn't match its extraKnownMarketplaces entry"), para antes de mexer na develop e no plugin e mostra os dois caminhos: claude plugin marketplace update forge e claude plugin update forge@forge, ou trocar a entrada pela fonte exata da tag (v049 E1.2527).
