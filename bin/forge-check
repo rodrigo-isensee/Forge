@@ -11387,7 +11387,7 @@ def pasta_fora_do_clone(raiz, caminho_pedido):
     return "" if pasta in (Path(raiz).resolve(), raiz_principal(raiz).resolve()) else str(pasta)
 
 
-FORMA_DE_SHELL = {"branch": re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*"), "sha": re.compile(r"[0-9a-f]{40}"), "raiz": re.compile(r"[A-Za-z0-9._/~-]+")}
+FORMA_DE_SHELL = {"branch": re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*"), "sha": re.compile(r"[0-9a-f]{40}"), "raiz": re.compile(r"[/~][A-Za-z0-9._/~-]*")}  # segurança f84ef71 A7: `-` no início vira opção do git
 
 
 def valor_de_shell_seguro(tipo, valor):

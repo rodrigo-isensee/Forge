@@ -370,11 +370,11 @@ class CabecalhoECorpo(Base):
         fc.copia_fora_do_sha(f"{cabecalho}Repositório: /outro\n\n## Ler\n{linha}\n", sha, reprovas)
         self.assertEqual(reprovas, [])
 
-    def reprova_a_copia_trocada(self, sufixo):  # segurança e5427caa A7: a cópia só na forma de `valor_de_shell_seguro("raiz")`
+    def reprova_a_copia_trocada(self, sufixo, troca=None):  # segurança e5427caa A7: a cópia só na forma de `valor_de_shell_seguro("raiz")`
         texto = self.gerar("--codigo-em", self.codigo)
         copia = re.search(r"\(CLONE-NOME-UNICO\): `([^`]+)`", texto).group(1)
         self.assertEqual(texto.count(copia), 2, texto)
-        self.brief.write_text(texto.replace(copia, copia + sufixo), encoding="utf-8")
+        self.brief.write_text(texto.replace(copia, troca or copia + sufixo), encoding="utf-8")
         antes = self.brief.read_text(encoding="utf-8")
         rc, saida = self.selar()
         self.assertEqual(rc, 1, saida)
@@ -387,6 +387,9 @@ class CabecalhoECorpo(Base):
     def test_s14_copia_com_substituicao_de_comando_reprova(self):  # o `$(...)` executava no shell
         self.reprova_a_copia_trocada("$(git${IFS}-C${IFS}A${IFS}rev-parse${IFS}develop)")
 
+    def test_s15_copia_com_traco_inicial_reprova(self):  # segurança f84ef71 A7: `-f` virava opção do `git worktree add`
+        self.reprova_a_copia_trocada("", troca="-f")
+
     def molde_reprova(self, codigo_em, copia):  # sem `Repositório:` no cabeçalho, o `git -C` e a cópia na forma da geração
         sha = "a" * 40
         linha = fc.linha_da_copia_local(codigo_em, copia, "melhoria/x", None, (f"melhoria/x-parecer-tl-{sha[:12]}", sha))
@@ -398,6 +401,9 @@ class CabecalhoECorpo(Base):
     def test_git_c_com_ponto_e_virgula_sem_repositorio_reprova_na_funcao(self):  # segurança e5427caa A7
         self.assertEqual(self.molde_reprova("/r", "/wt/y"), [])
         self.assertEqual(len(self.molde_reprova("/r;#", "/wt/y")), 1)
+
+    def test_git_c_com_traco_inicial_sem_repositorio_reprova_na_funcao(self):  # segurança f84ef71 A7: só `/` ou `~` no início
+        self.assertEqual(len(self.molde_reprova("-x", "/wt/y")), 1)
 
     def test_copia_com_ponto_ponto_reprova_na_funcao(self):  # `valor_de_shell_seguro("raiz")` recusa `..` na geração
         self.assertEqual(len(self.molde_reprova("/r", "/wt/../y")), 1)
