@@ -1,0 +1,2 @@
+### Alterado
+- Prova do parecer: o forge-check pr <pedido> --previo com rc=0 vale com veredito aprovado, PR aberto no head e CI do commit concluído; com reprovado, revalidação antes da conferência do Jarvis, proposta em patch sem PR ou CI pendente, a prova é o forge-check docs com rc=0 mais a linha ci: lida na hora; o forge-check pr segue no fechamento (checagem-do-brief/por-tema.md, envio-de-parecer.md item 7; v049 E1.2501).
