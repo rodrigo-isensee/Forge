@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-parecer-quem-grava-texto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o qa-engineer segue a linha Parecer: do brief quando brief e delegação divergem (issue 1525)",
+      "arquivo": "agents/qa-engineer.md",
+      "de": "o que manda é a linha `Parecer:` do brief; sem o campo, vale o envio escrito no brief, e o conflito",
+      "para": "o que manda é a delegação; sem o campo, vale o envio escrito no brief, e o conflito",
+      "testes": ["tests.test_parecer_quem_grava_texto"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o security-engineer segue a linha Parecer: do brief quando brief e delegação divergem (issue 1525)",
+      "arquivo": "agents/security-engineer.md",
+      "de": "o que manda é a linha `Parecer:` do brief; sem o campo, vale o envio escrito no brief, e o conflito",
+      "para": "o que manda é a delegação; sem o campo, vale o envio escrito no brief, e o conflito",
+      "testes": ["tests.test_parecer_quem_grava_texto"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o qa-engineer automatiza só o contrato da API não coberto (E1.2420, A1 do review)",
+      "arquivo": "agents/qa-engineer.md",
+      "de": "contrato da API não coberto,",
+      "para": "contrato da API,",
+      "testes": ["tests.test_parecer_quem_grava_texto"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o security-engineer lê o delta desde o parecer (E1.2420, A2 do QA)",
+      "arquivo": "agents/security-engineer.md",
+      "de": "(o diff do seu domínio desde o parecer)",
+      "para": "(o diff do seu domínio)",
+      "testes": ["tests.test_parecer_quem_grava_texto"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o qa-engineer reporta e indica o dono (E1.2420, A2 do review)",
+      "arquivo": "agents/qa-engineer.md",
+      "de": "reporta, indica o dono.",
+      "para": "reporta ao dono.",
+      "testes": ["tests.test_parecer_quem_grava_texto"]
+    }
+  ]
+}

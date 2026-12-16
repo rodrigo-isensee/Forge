@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "comando roda com ambiente filtrado",
       "arquivo": "bin/forge-copia",
-      "de": "cwd=copia, env=env_sem_credencial()",
-      "para": "cwd=copia",
+      "de": "rc = subprocess.run(cmd, cwd=pasta, env=env_sem_credencial())",
+      "para": "rc = subprocess.run(cmd, cwd=pasta)",
       "testes": [
         "tests.test_forge_copia.Instalar.test_instalacao_roda_sem_credencial_no_ambiente"
       ]

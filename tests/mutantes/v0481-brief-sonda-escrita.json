@@ -30,7 +30,7 @@
       "para": "if m else linha",
       "testes": [
         "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sem_ref_ou_sem_volta_de_a_entrada_segue_barrada",
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_de_outro_pedido_segue_barrada"
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_de_outro_pedido_segue_recusada_pela_volta"
       ]
     },
     {

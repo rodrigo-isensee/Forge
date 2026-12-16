@@ -931,6 +931,14 @@ class ForgeInit(unittest.TestCase):
         (self.tmp / ".forge/ordens/ordens-em-vigor.md").write_text("ordem do dono\n", encoding="utf-8")
         git("check-ignore", "-q", ".forge/ordens/ordens-em-vigor.md", cwd=self.tmp)  # não ignorado: sai com 1 e levanta
 
+    def test_modelos_de_dependencias_e_copias_ficam_fora_do_git(self):  # A2 da segurança v049 (C6a): `git add -A` não os leva
+        self.rodar()
+        for rel in (".forge/deps/chave/node_modules/a.js", ".forge/wt/copia/a.js"):
+            with self.subTest(rel=rel):
+                (self.tmp / rel).parent.mkdir(parents=True)
+                (self.tmp / rel).write_text("x\n", encoding="utf-8")
+                git("check-ignore", "-q", rel, cwd=self.tmp)  # não ignorado: sai com 1 e levanta
+
     def test_projeto_antigo_fica_com_versao_zero(self):
         (self.tmp / "KANBAN.md").write_text("# Quadro\n", encoding="utf-8")
         saida = self.rodar().stdout

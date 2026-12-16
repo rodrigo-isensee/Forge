@@ -36,8 +36,8 @@
       "id": "M5",
       "guarda": "FECHAR-REF-POR-NOME: o passo 1 do dry-run mostra refs/heads/<branch>, nao o nome curto",
       "arquivo": "bin/forge-fechar",
-      "de": "passo 1 \"$check pr $pedido --ref refs/heads/$ref --base $base\"",
-      "para": "passo 1 \"$check pr $pedido --ref $ref --base $base\"",
+      "de": "passo 1 \"$check pr $pedido --ref refs/heads/$ref --base $base$",
+      "para": "passo 1 \"$check pr $pedido --ref $ref --base $base$",
       "testes": [
         "tests.test_fechar_ref_por_nome.FecharRefPorNome.test_dry_run_descreve_o_nome"
       ]

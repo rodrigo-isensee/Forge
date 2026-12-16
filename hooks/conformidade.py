@@ -1210,6 +1210,17 @@ def guardar_exato(linha):
 
 BINARIOS_DE_ATUALIZACAO = {"forge-atualizar", "forge-voltar-versao", "forge-sugerir"}
 SUBCOMANDOS_DE_ATUALIZACAO = {"atualizar", "voltar-versao", "sugerir"}
+AJUDA_DA_ATUALIZACAO = (["--help"], ["-h"])  # P6 (v049 E1.2381): só a ajuda, sem mais nada na chamada
+
+
+def so_ajuda_da_atualizacao(palavras):
+    """`forge atualizar --help`, `forge voltar-versao -h` e os binários com só a ajuda: o binário imprime o uso e sai antes
+    de agir (`main` de `bin/forge-atualizar` e de `bin/forge-voltar-versao`). Outra opção junto, o `sugerir` ou o `forge -h`
+    antes do subcomando seguem com a recusa."""
+    nome = nome_do_caminho(palavras[0])
+    if nome == "forge" and palavras[1:2] in (["atualizar"], ["voltar-versao"]):
+        return palavras[2:] in AJUDA_DA_ATUALIZACAO
+    return nome in ("forge-atualizar", "forge-voltar-versao") and palavras[1:] in AJUDA_DA_ATUALIZACAO
 ENVOLVEDORES = {"env", "script", "nohup", "sudo", "command", "exec", "time", "timeout", "setsid", "stdbuf", "unbuffer", "xargs",
                 "nice", "ionice", "busybox", "expect", "socat"}
 SUGESTAO = "se deveria valer, registre como sugestão ao Forge"
@@ -2962,7 +2973,7 @@ class Guarda:
         if prog in SHELLS:
             self.atualizacao(palavras, so_binarios=True)
         elif prog in ENVOLVEDORES or INTERPRETES.match(prog) or prog == "forge" or prog in BINARIOS_DE_ATUALIZACAO:
-            self.atualizacao(palavras)
+            self.atualizacao(palavras, escritas=originais)
         no_lugar = bool(PERL_OU_RUBY.match(prog)) and edita_no_lugar(args)
         argumentos_do_forge_check = args_do_forge_check(prog, args)
         if argumentos_do_forge_check is not None:
@@ -4230,9 +4241,10 @@ class Guarda:
                     return True
         return False
 
-    def atualizacao(self, palavras, so_binarios=False):
+    def atualizacao(self, palavras, so_binarios=False, escritas=()):
         """`forge atualizar`, `forge voltar-versao` e os binários `forge-atualizar` e `forge-voltar-versao`, direto ou por baixo de
-        `env`, `script` (terminal falso), interpretador ou aspas: o agente não roda (R-CONFORMIDADE); a pessoa roda no terminal."""
+        `env`, `script` (terminal falso), interpretador ou aspas: o agente não roda (R-CONFORMIDADE); a pessoa roda no terminal.
+        `escritas`: o comando como veio escrito, sem as atribuições; a ajuda só passa se ele começa pelo próprio programa."""
         todas = [w.strip("'\"`;()") for p in palavras for w in p.split()]
         direto = nome_do_caminho(palavras[0]) in ("forge", *BINARIOS_DE_ATUALIZACAO)  # só o comando em si, não o texto que ele recebe
         for i, palavra in enumerate(todas[:1] if direto else todas):
@@ -4248,6 +4260,9 @@ class Guarda:
                             "quem envia a sugestão é você, no seu terminal: `forge sugerir --fila`", "sugerir")
                 continue
             if nome in BINARIOS_DE_ATUALIZACAO or (nome == "forge" and not so_binarios and sub in SUBCOMANDOS_DE_ATUALIZACAO):
+                if escritas[:1] == palavras[:1] and so_ajuda_da_atualizacao(palavras):  # P6: a ajuda não troca nada; atrás de
+                    # lançador (env, nohup, xargs, cujo `-I --help` põe a entrada no lugar da ajuda), a recusa segue
+                    continue  # só no ramo da recusa: o caminho que não recusa não paga o passo (CORPUS-CUSTO-CONTADOR)
                 self.barrar("R-CONFORMIDADE", f"`{nome}{' ' + sub if nome == 'forge' else ''}` troca o plugin e mexe no projeto",
                             "quem roda é a pessoa, no terminal (rode no terminal: forge atualizar); o agente só oferece e explica",
                             "atualizar")

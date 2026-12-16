@@ -1,0 +1,57 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RF18",
+      "guarda": "Base-sha não resolvido sai como None no lugar de PREENCHER",
+      "arquivo": "bin/forge-check",
+      "de": "sha_base = base_sha_real(repo, base, branch, da_base) or PREENCHER",
+      "para": "sha_base = base_sha_real(repo, base, branch, da_base)",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_sem_a_opcao_a_saida_traz_clone_e_push"
+      ]
+    },
+    {
+      "id": "RF19",
+      "guarda": "Revisar-sha não resolvido no código sai como None (e a branch do parecer quebra) no lugar de PREENCHER",
+      "arquivo": "bin/forge-check",
+      "de": "revisar = sha_a_revisar(codigo_em, f\"refs/heads/{branch}\") or PREENCHER",
+      "para": "revisar = sha_a_revisar(codigo_em, f\"refs/heads/{branch}\") or None",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_parecer_sem_push_nem_clone"
+      ]
+    },
+    {
+      "id": "RF20",
+      "guarda": "a cópia do autor sai na forma do parecer (branch própria no Revisar-sha) e não na branch da etapa",
+      "arquivo": "bin/forge-check",
+      "de": "(ramo_do_parecer, revisar) if etapa in ETAPAS_DE_PARECER else None)",
+      "para": "(ramo_do_parecer, revisar) if True else None)",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_codigo_sem_push_nem_clone_e_com_a_forma_local"
+      ]
+    },
+    {
+      "id": "RF21",
+      "guarda": "com o código fora, o Revisar-sha volta a sair do repositório de controle e pelo nome solto",
+      "arquivo": "bin/forge-check",
+      "de": "        if codigo_em:  # E1.2342 (A1 da segurança)",
+      "para": "        if False:  # E1.2342 (A1 da segurança)",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo",
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_tag_homonima_nao_sombreia_a_branch"
+      ]
+    },
+    {
+      "id": "RF22",
+      "guarda": "o Revisar-sha do código não é lido (sai PREENCHER mesmo com a branch no código)",
+      "arquivo": "bin/forge-check",
+      "de": "revisar = sha_a_revisar(codigo_em, f\"refs/heads/{branch}\") or PREENCHER",
+      "para": "revisar = None or PREENCHER",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.ShaECommitNoCodigo.test_revisar_sha_e_base_sha_saem_do_repositorio_do_codigo"
+      ]
+    }
+  ]
+}

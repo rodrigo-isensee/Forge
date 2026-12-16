@@ -1,6 +1,7 @@
 """LIMPEZA-CLONES-VELHOS, PR-10 de docs/arquitetura/limpeza-clones-velhos.md (corte C11 do COPIA-LEVE-DISCO): o atalho
 `jarvis` dos projetos limpa <projeto>/.forge/wt ao fechar, pela `forge-copia varrer --apagar` do próprio plugin, rodada na
-raiz do projeto num `python3 -I`, com teto, opt-out `FORGE_LIMPEZA=0` e o código de saída do claude preservado.
+raiz do projeto num `python3 -I`, com teto, opt-out `FORGE_LIMPEZA=0` e o código de saída do claude preservado. Corte C10b
+do COPIA-LEVE-DISCO (D3 = 4b): depois do `varrer --apagar`, o `varrer --apagar --enviadas`, no que sobra do mesmo teto.
 
 Os ataques A1 a A11 da E1.773 que decidem o que sai (trabalho, outro repositório, link, corrida, gh, config, interrupção,
 ociosa) são barrados pela própria `forge-copia varrer` (tests.test_forge_copia_varrer); aqui, os do atalho: a ferramenta é
@@ -41,15 +42,22 @@ TMUX_FALSO = """case "${1:-}" in
     exec env -i "${servidor[@]}" bash -c "${@: -1}" ;;
 esac
 exit 0"""
+# STUB_*_ENVIADAS valem só no --enviadas, STUB_SONO_APAGAR (time.sleep) só no varrer --apagar
 COPIA_FALSA = """#!/usr/bin/env python3
-import os, sys
+import os, sys, time
 with open(os.environ["REGISTRO_COPIA"], "a", encoding="utf-8") as f:
     f.write(f"{os.getcwd()}|{' '.join(sys.argv[1:])}|isolado={sys.flags.isolated}\\n")
 print("forge-copia: --apagar: 0 apagadas", flush=True)
-if os.environ.get("STUB_COPIA_SONO"):
-    os.execvp("sleep", ["sleep", os.environ["STUB_COPIA_SONO"]])
-sys.exit(int(os.environ.get("STUB_COPIA_RC", "0")))
+sufixo = "_ENVIADAS" if sys.argv[-1] == "--enviadas" else ""
+if not sufixo and os.environ.get("STUB_SONO_APAGAR"):
+    time.sleep(float(os.environ["STUB_SONO_APAGAR"]))
+if os.environ.get("STUB_COPIA_SONO" + sufixo):
+    os.execvp("sleep", ["sleep", os.environ["STUB_COPIA_SONO" + sufixo]])
+sys.exit(int(os.environ.get("STUB_COPIA_RC" + sufixo, os.environ.get("STUB_COPIA_RC", "0"))))
 """
+# o timeout falso grava o teto que a forge-copia recebeu e roda o comando sem cortar (com STUB_TETO_CORTA, corta na hora)
+TIMEOUT_FALSO = ('case "$*" in *forge-copia*) echo "$1" >> "$REGISTRO_TETO"; [ -z "${STUB_TETO_CORTA:-}" ] || exit 124 ;; esac\n'
+                 'shift\nexec "$@"')
 
 
 class LimpaAoFechar(unittest.TestCase):
@@ -69,12 +77,13 @@ class LimpaAoFechar(unittest.TestCase):
                             ("forge-copia", COPIA_FALSA.replace("isolado=", "do-path=isolado="))):
             self.escrever(bin_falso / nome, corpo, bash=nome != "forge-copia")
         self.reg_copia, self.reg_claude, self.fila = self.tmp / "copia.log", self.tmp / "claude.log", self.tmp / "fila"
+        self.reg_teto = self.tmp / "teto.log"
         self.estado = self.tmp / "estado"
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("FORGE_", "STUB_", "XDG_", "CLAUDE_")) and k not in ("TMUX", "PYTHONPATH")}
         self.env = sem_git_herdado(env, HOME=str(self.home), PATH=f"{bin_falso}:{env['PATH']}", XDG_STATE_HOME=str(self.estado),
                                    REGISTRO_COPIA=str(self.reg_copia), REGISTRO_CLAUDE=str(self.reg_claude),
-                                   FILA=str(self.fila), FORGE_JARVIS_ESPERA_TESTE="0")
+                                   FILA=str(self.fila), REGISTRO_TETO=str(self.reg_teto), FORGE_JARVIS_ESPERA_TESTE="0")
         self.projeto = self.criar_projeto("proj")
 
     def criar_projeto(self, nome, git=True):
@@ -109,8 +118,9 @@ class LimpaAoFechar(unittest.TestCase):
         return len(self.reg_claude.read_text(encoding="utf-8").splitlines()) if self.reg_claude.exists() else 0
 
     def limpeza(self, projeto=None):
-        """a única chamada esperada: a forge-copia do plugin, varrer --apagar, na raiz do projeto, num python3 -I (AR-5)"""
-        return [f"{projeto or self.projeto}|varrer --apagar|isolado=1"]
+        """as chamadas esperadas: a forge-copia do plugin, varrer --apagar e depois varrer --apagar --enviadas (C10b), na raiz do
+        projeto, num python3 -I (AR-5)"""
+        return [f"{projeto or self.projeto}|varrer --apagar|isolado=1", f"{projeto or self.projeto}|varrer --apagar --enviadas|isolado=1"]
 
     # ataque 1 (AR-6): sem exec, a sessão fecha, limpa uma vez e sai com o código do claude
     def test_fechar_limpa_uma_vez_na_raiz_do_projeto_e_preserva_o_rc(self):
@@ -249,6 +259,70 @@ class LimpaAoFechar(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("FORGE_LIMPEZA=0", r.stdout)
         self.assertIn("-h, --help", r.stdout)
+
+
+    # C10b (D3 = 4b): os ataques da tabela "Ataques antes do código" que cabem ao atalho. A URL fora da lista positiva e a
+    # cópia recém-usada são da própria forge-copia (tests.test_forge_copia_varrer); a ferramenta e o modo vêm do mesmo
+    # plugin que o atalho, então não há "vigente antiga sem o modo" aqui.
+    def tetos(self):
+        return [int(t) for t in self.reg_teto.read_text().split()] if self.reg_teto.exists() else []
+
+    # ataque: ls-remote ou gh sem rede ou sem credencial (o --enviadas sai 2 sem apagar); o fim do item já rodou
+    def test_enviadas_que_falha_avisa_e_nao_vira_o_rc_da_sessao(self):
+        r = self.rodar("proj", codigos=(7,), STUB_COPIA_RC_ENVIADAS="2")
+        self.assertEqual((r.returncode, self.chamadas()), (7, self.limpeza()), r.stderr)
+        self.assertIn("aviso: a limpeza das cópias saiu com 2", r.stderr)
+
+    # ataque: o --apagar falho não impede o --enviadas, e o aviso dá o rc dele
+    def test_apagar_que_falha_ainda_roda_o_enviadas_e_avisa(self):
+        r = self.rodar("proj", STUB_COPIA_RC="1", STUB_COPIA_RC_ENVIADAS="0")
+        self.assertEqual((r.returncode, self.chamadas()), (0, self.limpeza()), r.stderr)
+        self.assertIn("aviso: a limpeza das cópias saiu com 1", r.stderr)
+
+    # ataque: ls-remote ou gh pendurado; o teto corta o --enviadas
+    def test_enviadas_pendurado_e_cortado_pelo_teto(self):
+        inicio = time.monotonic()
+        r = self.rodar("proj", codigos=(5,), STUB_COPIA_SONO_ENVIADAS="20", FORGE_LIMPEZA_TETO="2")
+        self.assertLess(time.monotonic() - inicio, 15, "o teto não cortou o --enviadas")
+        self.assertEqual((r.returncode, self.chamadas()), (5, self.limpeza()), r.stderr)
+        self.assertIn("passou do teto de 2 s", r.stderr)
+
+    # ataque: o mesmo teto para os dois; o --enviadas recebe só o que sobrou do varrer --apagar
+    def test_o_enviadas_recebe_o_que_sobrou_do_teto(self):
+        self.escrever(self.tmp / "bin" / "timeout", TIMEOUT_FALSO)
+        r = self.rodar("proj", STUB_SONO_APAGAR="2.3", FORGE_LIMPEZA_TETO="9")
+        self.assertEqual((r.returncode, self.chamadas()), (0, self.limpeza()), r.stderr)
+        self.assertEqual(self.tetos()[0], 9)
+        self.assertIn(self.tetos()[1], (5, 6, 7), self.tetos())  # o SECONDS arredonda; máquina carregada gasta mais de 3 s
+
+    # ataque: o --apagar gastou o teto todo sem ser cortado; o --enviadas não roda (o `timeout 0` não teria teto)
+    def test_sem_sobra_do_teto_o_enviadas_nao_roda(self):
+        self.escrever(self.tmp / "bin" / "timeout", TIMEOUT_FALSO)
+        r = self.rodar("proj", codigos=(3,), STUB_SONO_APAGAR="1.5", FORGE_LIMPEZA_TETO="1")
+        self.assertEqual((r.returncode, self.chamadas()[1:], self.tetos()), (3, [], [1]), r.stderr)
+        self.assertIn("passou do teto de 1 s", r.stderr)
+
+
+    # ataque: o varrer --apagar cortado pelo teto encerra a limpeza, mesmo que o relógio em segundos diga que sobrou tempo
+    def test_apagar_cortado_pelo_teto_nao_roda_o_enviadas(self):
+        self.escrever(self.tmp / "bin" / "timeout", TIMEOUT_FALSO)
+        r = self.rodar("proj", codigos=(3,), STUB_TETO_CORTA="1", FORGE_LIMPEZA_TETO="9")
+        self.assertEqual((r.returncode, self.tetos()), (3, [9]), r.stderr)
+        self.assertIn("passou do teto de 9 s", r.stderr)
+
+    # sonda S1 da segurança (c90d224): FORGE_LIMPEZA_TETO=080 jarvis --sem-tmux proj, claude falso sai 7 · espera: rc 7,
+    # 1 sessão, 1 limpeza (o --apagar e o --enviadas); a conta do resto é em base 10
+    def test_teto_080_fecha_com_o_rc_do_claude_e_as_duas_limpezas(self):
+        r = self.rodar("proj", codigos=(7,), FORGE_LIMPEZA_TETO="080")
+        self.assertEqual((r.returncode, self.sessoes(), self.chamadas()), (7, 1, self.limpeza()), r.stderr)
+        self.assertNotIn("aviso: a limpeza", r.stderr)
+
+    # A2 do QA (c90d224): 010 é teto de 10 s, não de 8 (octal); sem sono no --apagar, sobram 10 ou 9
+    def test_teto_010_e_dez_segundos_no_enviadas(self):
+        self.escrever(self.tmp / "bin" / "timeout", TIMEOUT_FALSO)
+        r = self.rodar("proj", FORGE_LIMPEZA_TETO="010")
+        self.assertEqual((r.returncode, self.chamadas()), (0, self.limpeza()), r.stderr)
+        self.assertIn(self.tetos()[1], (9, 10), self.tetos())
 
 
 if __name__ == "__main__":

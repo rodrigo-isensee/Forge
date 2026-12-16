@@ -1,0 +1,90 @@
+{
+  "pedido": "v049-repo-codigo-c1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RCC1",
+      "guarda": "pedido fora de docs/pedidos/ vale como sem declaração, sem traceback",
+      "arquivo": "bin/forge-check",
+      "de": "    except PedidoFora:  # o `pedido:` do parecer aponta para fora de docs/pedidos/: sem declaração, como antes",
+      "para": "    except ZeroDivisionError:  # o `pedido:` do parecer aponta para fora de docs/pedidos/: sem declaração, como antes",
+      "testes": [
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_pedido_fora_de_docs_pedidos_nada_muda"
+      ]
+    },
+    {
+      "id": "RCC2",
+      "guarda": "pedido ausente vale como sem declaração",
+      "arquivo": "bin/forge-check",
+      "de": "str(caminho) if caminho and arquivo_existe(caminho) else None, repo=repo)",
+      "para": "str(caminho) if caminho else None, repo=repo)",
+      "testes": [
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_pedido_ausente_nada_muda"
+      ]
+    },
+    {
+      "id": "RCC3",
+      "guarda": "a recusa do resolver_repo sai com o rc dela",
+      "arquivo": "bin/forge-check",
+      "de": "        return e.rc, None\n",
+      "para": "        return 0, None\n",
+      "testes": [
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_repo_que_nao_e_git_sai_com_rc_3",
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_declaracao_que_nao_e_git_sai_com_rc_3"
+      ]
+    },
+    {
+      "id": "RCC4",
+      "guarda": "sem --repo e sem declaração o git segue o da raiz; com um deles, o do código",
+      "arquivo": "bin/forge-check",
+      "de": "    return 0, raiz if achado == modulo.NAO_MEDIDO else Path(achado)",
+      "para": "    return 0, raiz if achado != modulo.NAO_MEDIDO else Path(achado)",
+      "testes": [
+        "tests.test_parecer_delta.DocumentoDeDevops.test_parecer_de_devops_sai_do_delta",
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_declaracao_do_pedido_le_o_delta_no_repositorio_de_codigo"
+      ]
+    },
+    {
+      "id": "RCC5",
+      "guarda": "o parecer delta para na recusa do repositório",
+      "arquivo": "bin/forge-check",
+      "de": "    if recusa:  # commits, diff e branch, do repositório de código",
+      "para": "    if False:  # commits, diff e branch, do repositório de código",
+      "testes": [
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_repo_que_nao_e_git_sai_com_rc_3"
+      ]
+    },
+    {
+      "id": "RCC6",
+      "guarda": "commits, diff e branch lidos no repositório de código",
+      "arquivo": "bin/forge-check",
+      "de": "    recusa, raiz = repo_de_codigo(\"parecer delta\"",
+      "para": "    recusa, _ = repo_de_codigo(\"parecer delta\"",
+      "testes": [
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_repo_le_o_delta_no_repositorio_de_codigo",
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_declaracao_do_pedido_le_o_delta_no_repositorio_de_codigo"
+      ]
+    },
+    {
+      "id": "RCC7",
+      "guarda": "o --repo da linha de comando chega ao parecer delta",
+      "arquivo": "bin/forge-check",
+      "de": "        return cmd_parecer_delta(raiz, a.arquivo, a.ate, a.base, a.repo)",
+      "para": "        return cmd_parecer_delta(raiz, a.arquivo, a.ate, a.base, None)",
+      "testes": [
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_repo_le_o_delta_no_repositorio_de_codigo",
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_repo_vence_a_declaracao"
+      ]
+    },
+    {
+      "id": "RCC8",
+      "guarda": "sem arquivo do pedido achado (pedido fora) não chama is_file em None",
+      "arquivo": "bin/forge-check",
+      "de": "str(caminho) if caminho and arquivo_existe(caminho) else None, repo=repo)",
+      "para": "str(caminho) if arquivo_existe(caminho) else None, repo=repo)",
+      "testes": [
+        "tests.test_parecer_delta.RepositorioDeCodigo.test_pedido_fora_de_docs_pedidos_nada_muda"
+      ]
+    }
+  ]
+}

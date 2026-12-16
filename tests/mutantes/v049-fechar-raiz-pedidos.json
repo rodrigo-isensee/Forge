@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-fechar-raiz-pedidos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FR1",
+      "guarda": "--raiz-pedidos sem valor para (shift 2 que falha)",
+      "arquivo": "bin/forge-fechar",
+      "de": "shift 2 || die \"--raiz-pedidos pede a pasta dos pedidos\"",
+      "para": "shift 2 || break",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_sem_valor_ou_valor_vazio_e_recusado"]
+    },
+    {
+      "id": "FR2",
+      "guarda": "valor que começa com - é recusado (injeção de opção no forge-check)",
+      "arquivo": "bin/forge-fechar",
+      "de": "case \"$raiz_pedidos\" in ''|-*) die",
+      "para": "case \"$raiz_pedidos\" in '') die",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_dir_com_hifen_e_recusado_antes_de_tudo"]
+    },
+    {
+      "id": "FR3",
+      "guarda": "--lote recusa --raiz-pedidos",
+      "arquivo": "bin/forge-fechar",
+      "de": "$medir$copia_principal$raiz_pedidos\" ]",
+      "para": "$medir$copia_principal\" ]",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_modos_que_nao_repassam_recusam_a_opcao"]
+    },
+    {
+      "id": "FR4",
+      "guarda": "--laco recusa --raiz-pedidos",
+      "arquivo": "bin/forge-fechar",
+      "de": "$copia_principal$medir$raiz_pedidos\" ] || [ \"$lote$limpar$sem_limpar$esperar$item_de_lote\" != 00000 ] || [ \"${#cartoes[@]}\" != 0 ]; then\n    die \"--laco recebe",
+      "para": "$copia_principal$medir\" ] || [ \"$lote$limpar$sem_limpar$esperar$item_de_lote\" != 00000 ] || [ \"${#cartoes[@]}\" != 0 ]; then\n    die \"--laco recebe",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_modos_que_nao_repassam_recusam_a_opcao"]
+    },
+    {
+      "id": "FR5",
+      "guarda": "--corte recusa --raiz-pedidos",
+      "arquivo": "bin/forge-fechar",
+      "de": "$copia_principal$medir$raiz_pedidos\" ] || [ \"$lote$limpar$sem_limpar$esperar$item_de_lote\" != 00000 ] || [ \"${#cartoes[@]}\" != 0 ]; then\n    die \"--corte recebe",
+      "para": "$copia_principal$medir\" ] || [ \"$lote$limpar$sem_limpar$esperar$item_de_lote\" != 00000 ] || [ \"${#cartoes[@]}\" != 0 ]; then\n    die \"--corte recebe",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_modos_que_nao_repassam_recusam_a_opcao"]
+    },
+    {
+      "id": "FR6",
+      "guarda": "--promover recusa --raiz-pedidos",
+      "arquivo": "bin/forge-fechar",
+      "de": "$ref$titulo$origem$muda$medir$raiz_pedidos\" ]",
+      "para": "$ref$titulo$origem$muda$medir\" ]",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_modos_que_nao_repassam_recusam_a_opcao"]
+    },
+    {
+      "id": "FR7",
+      "guarda": "o passo 1 repassa a pasta ao forge-check pr",
+      "arquivo": "bin/forge-fechar",
+      "de": "--base \"$base\" \"${raiz_check[@]}\" || rc_p1=$?",
+      "para": "--base \"$base\" || rc_p1=$?",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_dir_com_espaco_aspas_e_subshell_chega_como_um_argumento"]
+    },
+    {
+      "id": "FR8",
+      "guarda": "o repasse leva a pasta como 1 argumento (com aspas)",
+      "arquivo": "bin/forge-fechar",
+      "de": "--base \"$base\" \"${raiz_check[@]}\" || rc_p1=$?",
+      "para": "--base \"$base\" ${raiz_check[@]} || rc_p1=$?",
+      "testes": ["tests.test_fechar_raiz_pedidos.RaizPedidos.test_dir_com_espaco_aspas_e_subshell_chega_como_um_argumento"]
+    }
+  ]
+}

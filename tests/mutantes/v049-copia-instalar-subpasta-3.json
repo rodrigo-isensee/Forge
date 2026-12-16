@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-copia-instalar-subpasta-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M15",
+      "guarda": "sem lockfile achado devolve vazio",
+      "arquivo": "bin/forge-copia",
+      "de": "return achados[0] if achados else (None, None)",
+      "para": "return achados[0] if True else (None, None)",
+      "testes": [
+        "tests.test_forge_copia.Instalar.test_stack_nao_detectada_avisa_e_sai_0"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "lista de comandos que nao e lista e invalida",
+      "arquivo": "bin/forge-copia",
+      "de": "return isinstance(lista, list) and all(",
+      "para": "return True and all(",
+      "testes": [
+        "tests.test_forge_copia.Subpasta.test_spec_invalida_do_c5_sai_1"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "comandos fora do formato argv e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "ok = argvs(comandos) and isinstance(por_lockfile, dict)",
+      "para": "ok = True and isinstance(por_lockfile, dict)",
+      "testes": [
+        "tests.test_forge_copia.Instalar.test_spec_invalida_sai_1"
+      ]
+    }
+  ]
+}

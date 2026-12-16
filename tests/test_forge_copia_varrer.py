@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia  # noqa: E402
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from test_forge_copia import BIN, GH_ESTADOS, Base  # noqa: E402
 
 
@@ -265,7 +265,7 @@ class Apagar(BaseVarrer):
     def lixo(self):
         return sorted(os.listdir(self.wt / ".lixo")) if (self.wt / ".lixo").is_dir() else []
 
-    def no_processo(self, antes=None, **trocas):
+    def no_processo(self, antes=None, argv=("varrer", "--apagar"), **trocas):
         """Roda o `varrer --apagar` no processo, com as funções de `trocas` (nome: side_effect) no lugar e, para cada nome de `antes`,
         a ação chamada com os mesmos argumentos logo antes da função original (a que falta no módulo não é trocada); devolve
         (rc, saída, módulo)."""
@@ -283,7 +283,7 @@ class Apagar(BaseVarrer):
             travas, travar = [], mod.travar
             pilha.enter_context(mock.patch.object(mod, "travar", side_effect=lambda: travas.append(travar()) or travas[-1]))
             pilha.callback(lambda: [os.close(fd) for fd in travas if fd is not None])  # a trava sai com a varredura, como no processo
-            rc = mod.main(["varrer", "--apagar"])
+            rc = mod.main(list(argv))
         return rc, saida.getvalue(), mod
 
     def test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho(self):
@@ -681,6 +681,254 @@ class Apagar(BaseVarrer):
         r = self.apagar()
         self.assertIn("fica 'w1': config do principal com include ou worktreeConfig", r.stdout)
         self.assertTrue(w.is_dir())
+
+
+GH_ENVIADAS = ('#!/bin/sh\n[ -f "$GH_FALHA" ] && exit 1\n'
+               'case "$*" in "pr list --state open --limit 1000 --json headRefName,headRefOid --jq "*) cat "$GH_ABERTOS"; exit 0 ;; esac\n'
+               + GH_ESTADOS.split("\n", 2)[2])  # o argv exato do forge-copia (item 12); linhas "<branch> <sha>" dos PRs abertos
+
+
+class Enviadas(BaseVarrer):
+    """COPIA-VARRER-ENVIADAS (v049 E1.2247, COPIA-LEVE-DISCO C10): `varrer --enviadas --seco|--apagar` solta a cópia limpa com o HEAD,
+    as branches e o reflog num ramo vivo do origin (ls-remote de agora) e sem PR aberto, com todas as travas do --apagar; o gh e o
+    origin são falsos (pasta local), sem GH_TOKEN herdado e com XDG_STATE_HOME temporário (AR-4)."""
+    quem = ("-c", "user.name=t", "-c", "user.email=t@t")
+    no_processo, lixo = Apagar.no_processo, Apagar.lixo  # sem herdar os testes do Apagar
+
+    def setUp(self):
+        super().setUp()
+        for n in ("GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_REPO"):
+            self.env.pop(n, None)
+        (self.home.parent / "falsos" / "gh").write_text(GH_ENVIADAS)
+        self.abertos = self.home.parent / "abertos"
+        self.abertos.write_text("")
+        self.env["GH_ABERTOS"] = str(self.abertos)
+        self.registro = self.home.parent / "estado" / "forge" / "limpeza.jsonl"
+
+    def enviadas(self, modo="--apagar", rc=0):
+        r = self.copia("varrer", "--enviadas", modo)
+        self.assertEqual(r.returncode, rc, r.stderr + r.stdout)
+        return r
+
+    def linha(self, r, nome):
+        return [lin for lin in r.stdout.splitlines() if lin.startswith((f"fica {nome!r}: ", f"sairia {nome!r}: ", f"apagada {nome!r}: "))][0]
+
+    def em_ramo_apagado(self, d, reset=False):
+        """Commit da cópia enviado a um ramo do origin que depois sai (a ref remota da cópia fica velha, sem prune); `reset` o deixa só
+        no reflog. O --apagar sem --enviadas o daria como na origem (--not --remotes)."""
+        self.git(d, *self.quem, "commit", "-q", "--allow-empty", "-m", "velho")
+        self.git(d, "push", "-q", "origin", "HEAD:refs/heads/velho")
+        self.git(self.origem, "branch", "-q", "-D", "velho")
+        if reset:
+            self.git(d, "reset", "-q", "--hard", "HEAD~")
+        return self.envelhecer(d)
+
+    def test_seco_lista_sem_apagar_e_sem_registro(self):
+        self.novo("c1")
+        self.git(self.novo("solta"), "switch", "-q", "--detach")  # em --detach com branch de item: não é o clone do fechamento
+        self.envelhecer(self.wt / "solta")
+        self.estados.write_text("OPEN false\n")  # o item não acabou: o --enviadas não pede o fim do item
+        antes = self.retrato()
+        r = self.enviadas("--seco")
+        for nome in ("c1", "solta"):
+            self.assertEqual(self.linha(r, nome), f"sairia {nome!r}: enviada: limpa, sem PR aberto e com tudo num ramo vivo do origin")
+        self.assertEqual(self.retrato(), antes)
+        self.assertFalse(self.registro.exists())
+
+    def test_apagar_solta_e_registra_motivo_caminho_e_head(self):
+        d, w = self.novo("c1"), self.wt / "w1"
+        head = self.git(d, "rev-parse", "HEAD").stdout.strip()
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        self.envelhecer(w)
+        r = self.enviadas()
+        self.assertIn("2 apagadas e 0 ficam", r.stdout)
+        self.assertFalse(d.exists() or w.exists())
+        linhas = [json.loads(lin) for lin in self.registro.read_text().splitlines()]
+        self.assertEqual([(x["motivo"], x["caminho"], x["head"]) for x in linhas],
+                         [("enviadas", str(d), head), ("enviadas", str(w), head)])
+
+    def test_ramo_remoto_velho_e_commit_so_no_reflog_ficam(self):
+        """E1.2177: só o ls-remote de agora decide; a ref remota velha da cópia e os objetos que ela guarda não contam."""
+        self.em_ramo_apagado(self.novo("no-head"))
+        self.em_ramo_apagado(self.novo("no-reflog"), reset=True)
+        self.git(self.novo("na-branch"), "branch", "-q", "outra", "develop")
+        self.em_ramo_apagado(self.wt / "na-branch")
+        self.git(self.wt / "na-branch", "switch", "-q", "outra")
+        self.git(self.wt / "na-branch", "reflog", "expire", "--expire=all", "--all")  # sai do reflog: fica só na branch local
+        self.envelhecer(self.wt / "na-branch")
+        r = self.enviadas()
+        for nome in ("no-head", "no-reflog", "na-branch"):
+            self.assertIn("commit fora dos ramos vivos do origin", self.linha(r, nome))
+            self.assertTrue((self.wt / nome / ".git").is_dir())
+        self.assertFalse(self.registro.exists())
+
+    def test_commit_so_em_tag_ou_nota_local_fica(self):
+        """S1 (segurança, c4fbe56 A1): o commit guardado só por tag local ou nota, com a ref remota velha (o sujeira o dá como na
+        origem), segura o clone; a nota guarda o commit dela, enviado ao ramo velho junto."""
+        for nome, guardar, ref in (("c-tag", ("tag", "guardado"), "refs/tags/guardado"),
+                                   ("c-nota", ("notes", "add", "-m", "n"), "refs/notes/commits")):
+            d = self.novo(nome)
+            arvore = self.git(d, "rev-parse", "HEAD^{tree}").stdout.strip()
+            solto = self.git(d, *self.quem, "commit-tree", arvore, "-p", "HEAD", "-m", "só na ref local").stdout.strip()
+            self.git(d, *self.quem, *guardar, solto)
+            self.git(d, "push", "-q", "origin", f"{solto}:refs/heads/velho", f"{ref}^{{commit}}:refs/heads/velho-ref")
+            self.git(d, "fetch", "-q", "origin")
+            self.git(self.origem, "branch", "-q", "-D", "velho", "velho-ref")
+            self.envelhecer(d)
+        r = self.enviadas("--seco")
+        for nome in ("c-tag", "c-nota"):
+            self.assertEqual(self.linha(r, nome), f"fica {nome!r}: commit fora dos ramos vivos do origin (ls-remote de agora)")
+
+    def test_pr_aberto_pela_branch_pelo_head_ou_pelo_nome_fica(self):
+        """Cada cópia casa com um PR aberto por um sinal só: a branch, o HEAD (enviado a um ramo vivo) ou o nome; o nome curto não segura."""
+        self.novo("c-b1", "melhoria/pela-branch")
+        h = self.novo("c-h1", "melhoria/h1")
+        self.git(h, *self.quem, "commit", "-q", "--allow-empty", "-m", "no pr")
+        self.git(h, "push", "-q", "origin", "HEAD:refs/heads/outra-h")
+        self.envelhecer(h)
+        head = self.git(h, "rev-parse", "HEAD").stdout.strip()
+        self.novo("c-slug-comprido", "melhoria/q2")
+        self.novo("c-curto", "melhoria/q3")
+        self.abertos.write_text(f"melhoria/pela-branch 0000\noutra/x {head}\nmelhoria/slug-comprido 0000\nm/curto 0000\n")
+        r = self.enviadas("--seco")
+        for nome in ("c-b1", "c-h1", "c-slug-comprido"):  # o motivo de sair também diz "sem PR aberto": confere o começo
+            self.assertTrue(self.linha(r, nome).startswith(f"fica {nome!r}: PR aberto ("), r.stdout)
+        self.assertTrue(self.linha(r, "c-curto").startswith("sairia "), r.stdout)  # o nome de PR com menos de 8 não segura
+        self.abertos.write_text("")
+        self.assertTrue(self.linha(self.enviadas("--seco"), "c-h1").startswith("sairia "))  # sem o PR, o HEAD num ramo vivo sai
+
+    def test_travas_do_apagar_valem(self):
+        (self.novo("suja") / "novo").write_text("x\n")
+        g = self.novo("guardada")
+        (g / "s").write_text("x\n")
+        self.git(g, "add", "s")
+        self.git(g, *self.quem, "stash", "-q")
+        self.envelhecer(g)
+        recente = self.novo("recente")
+        self.git(recente, "status")
+        os.utime(recente / ".git" / "HEAD", None)
+        dona = self.novo("dona")
+        self.git(dona, "worktree", "add", "-q", "-b", "melhoria/filha", str(self.fora / "filha"))
+        self.envelhecer(dona)
+        for nome in ("promocao-1", "dono-1"):
+            self.novo(nome)
+        self.novo("c-promo", "promocao/0.1")
+        r = self.enviadas()
+        for nome, motivo in (("suja", "mudança ou arquivo novo"), ("guardada", "stash"), ("recente", "uso recente"),
+                             ("dona", "worktree ligada"), ("promocao-1", "cópia de promoção"), ("dono-1", "nome protegido"),
+                             ("c-promo", "cópia de promoção")):
+            self.assertIn(motivo, self.linha(r, nome))
+            self.assertTrue((self.wt / nome).is_dir())
+        self.assertIn("0 apagadas", r.stdout)
+
+    def test_gh_ou_ls_remote_falhando_aborta_tudo_sem_apagar(self):
+        self.novo("c1")
+        (self.wt / ".lixo").mkdir()
+        (self.wt / ".lixo" / "sobra").mkdir()  # nem a sobra de uma varredura interrompida sai
+        antes = self.retrato()
+        (self.home.parent / "gh-falha").write_text("")
+        r = self.enviadas(rc=2)
+        self.assertIn("nada apagado", r.stderr)
+        os.unlink(self.home.parent / "gh-falha")
+        self.git(self.origem, "remote", "set-url", "origin", str(self.fora / "sem-credencial.git"))
+        r = self.enviadas(rc=2)
+        self.assertIn("ls-remote", r.stderr)
+        self.git(self.origem, "remote", "set-url", "origin", str(self.origem))
+        self.abertos.write_text("linha-sem-sha\n")  # saída do gh fora do formato também aborta
+        self.enviadas(rc=2)
+        na_wt = lambda r: {x for x in r if x[0].startswith(str(self.wt))}  # noqa: E731 - o set-url muda só a config da origem
+        self.assertEqual(na_wt(self.retrato()), na_wt(antes))
+        self.assertFalse(self.registro.exists())
+
+    def test_sem_gravar_o_registro_nada_sai(self):
+        d, w = self.novo("c1"), self.wt / "w1"
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        self.envelhecer(w)
+        self.registro.parent.mkdir(parents=True)
+        self.registro.mkdir()  # o registro que não se abre para escrever
+        r = self.enviadas()
+        self.assertIn("não gravei o limpeza.jsonl", self.linha(r, "c1"))
+        self.assertIn("não gravei o limpeza.jsonl", self.linha(r, "w1"))
+        self.assertTrue((d / ".git").is_dir() and w.is_dir())
+        self.assertEqual(self.lixo(), [])
+        self.registro.rmdir()
+        alvo = self.fora / "alheio.jsonl"
+        alvo.write_text("")
+        self.registro.symlink_to(alvo)  # o registro trocado por link não é seguido
+        self.assertIn("não gravei o limpeza.jsonl", self.linha(self.enviadas(), "c1"))
+        self.assertEqual(alvo.read_text(), "")
+        self.assertTrue((d / ".git").is_dir())
+
+    def test_git_que_decide_falhando_segura(self):
+        """O reflog ou o rev-list do critério que falha: a cópia fica (a saída vazia de um git falho não solta nada)."""
+        self.novo("c1")
+        ler = SourceFileLoader("forge_copia_ler", str(BIN)).load_module().ler
+        for sinal in ("-g", "--ignore-missing"):
+            rc, saida, _ = self.no_processo(ler=lambda cmd, cwd=None, _s=sinal: (128, "") if _s in cmd else ler(cmd, cwd),
+                                            argv=("varrer", "--enviadas", "--seco"))
+            self.assertEqual(rc, 0, saida)
+            self.assertIn("fica 'c1': commit fora dos ramos vivos do origin", saida)
+
+    def test_commit_na_janela_que_sai_do_origin_fica(self):
+        """Entre a 1.ª conferência e a remoção, o commit enviado a um ramo que sai: a conferência de novo, pela sombra, o pega."""
+        d = self.novo("c1")
+        rc, saida, _ = self.no_processo(antes={"remover": lambda *_: self.em_ramo_apagado(d)}, argv=("varrer", "--enviadas", "--apagar"))
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("fica 'c1': ", saida)
+        self.assertIn("commit fora dos ramos vivos do origin", saida)
+        self.assertTrue((d / ".git").is_dir())
+
+    def test_escrita_na_janela_fica_e_sem_registro(self):
+        """A escrita depois da 1.ª conferência (c1) e entre ela e o rename (c2): a sujeira vence o critério e nada vai ao registro."""
+        c1, c2 = self.novo("c1"), self.novo("c2")
+        original = os.rename
+
+        def rename(src, dst, **kw):
+            if os.path.basename(src) == c2.name:
+                (c2 / "escrito-no-meio").write_text("x\n")
+            return original(src, dst, **kw)
+        with mock.patch.object(os, "rename", side_effect=rename):
+            rc, saida, _ = self.no_processo(antes={"remover": lambda _c, _l, nome, *_: (c1 / "x").write_text("x\n") if nome == "c1" else None},
+                                            argv=("varrer", "--enviadas", "--apagar"))
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("fica 'c1': a cópia", saida)
+        self.assertIn("voltou ao nome 'c2'", saida)
+        self.assertTrue((c1 / "x").is_file() and (c2 / "escrito-no-meio").is_file())
+        self.assertFalse(self.registro.exists())
+
+    def test_sem_enviadas_o_varrer_segue_igual_e_sem_registro(self):
+        d, w = self.novo("c1"), self.wt / "w1"
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        self.envelhecer(w)
+        r = self.copia("varrer", "--seco")
+        self.assertEqual(self.linha(r, "c1"), "sairia 'c1': o item de 'melhoria/x' acabou; limpa e com tudo na origem")
+        r = self.copia("varrer", "--apagar")
+        self.assertIn("2 apagadas e 0 ficam", r.stdout)
+        self.assertFalse(d.exists() or w.exists() or self.registro.exists())
+
+    def test_worktree_nao_responde_pelas_branches_do_principal(self):
+        """A branch local do principal fora do origin segura o clone que a tem, nunca a worktree (ela não sai com a worktree)."""
+        remoto = self.fora / "remoto.git"
+        self.git(self.fora, "clone", "-q", "--bare", str(self.origem), str(remoto))
+        remoto_sem_manutencao(remoto)
+        self.git(self.origem, "remote", "set-url", "origin", str(remoto))
+        sha = self.git(self.origem, *self.quem, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "só no principal").stdout.strip()
+        self.git(self.origem, "update-ref", "refs/heads/solta", sha)
+        w = self.wt / "w1"
+        self.assertEqual(self.copia("worktree", str(w), "--branch", "melhoria/w").returncode, 0)
+        self.envelhecer(w)
+        r = self.enviadas("--seco")
+        self.assertTrue(self.linha(r, "w1").startswith("sairia 'w1': enviada"), r.stdout)
+
+    def test_enviadas_fora_do_varrer_e_recusado(self):
+        d = self.novo("c1")
+        for argv in (("limpar", str(d), "--enviadas"), ("clone", str(self.wt / "c2"), "--enviadas", "--branch", "m/x",
+                                                       "--origem", str(self.origem))):
+            r = self.copia(*argv)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("--enviadas é só do varrer", r.stderr)
+        self.assertTrue(d.is_dir())
+        self.assertFalse((self.wt / "c2").exists())
 
 
 if __name__ == "__main__":

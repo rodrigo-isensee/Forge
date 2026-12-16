@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-perna-mutacao-sem-sufixo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2311: a perna de nome igual à base (matriz vazia, sem sufixo) conta como perna da família",
+      "arquivo": "bin/forge-check",
+      "de": "        perna = lambda c: base is not None and (c.get(\"name\") == base or str(c.get(\"name\")).startswith(base + \" (\"))",
+      "para": "        perna = lambda c: base is not None and (str(c.get(\"name\")).startswith(base + \" (\"))",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_perna_sem_sufixo_da_matriz_vazia_conta_e_segue_o_criterio"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.2311: par sem ` (*)` não é família (a perna só vale com a base)",
+      "arquivo": "bin/forge-check",
+      "de": "        perna = lambda c: base is not None and (c.get(\"name\") == base or str(c.get(\"name\")).startswith(base + \" (\"))",
+      "para": "        perna = lambda c: True and (c.get(\"name\") == base or str(c.get(\"name\")).startswith(base + \" (\"))",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_perna_sem_sufixo_da_matriz_vazia_conta_e_segue_o_criterio"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.2311 ataque 3: perna sem sufixo de outro workflow não substitui a do CI",
+      "arquivo": "bin/forge-check",
+      "de": "        dele = [c for c in lidos if (c.get(\"name\") == nome or perna(c)) and wf in (\"*\", c.get(\"workflow\"))]",
+      "para": "        dele = [c for c in lidos if (c.get(\"name\") == nome or perna(c)) and True]",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_perna_sem_sufixo_da_matriz_vazia_conta_e_segue_o_criterio"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.2311: a perna da família (com ou sem sufixo) entra nos checks do par",
+      "arquivo": "bin/forge-check",
+      "de": "        dele = [c for c in lidos if (c.get(\"name\") == nome or perna(c)) and wf in (\"*\", c.get(\"workflow\"))]",
+      "para": "        dele = [c for c in lidos if (c.get(\"name\") == nome or False) and wf in (\"*\", c.get(\"workflow\"))]",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_perna_sem_sufixo_da_matriz_vazia_conta_e_segue_o_criterio"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.2311: o par de nome exato (fora de família) segue achado pelo nome",
+      "arquivo": "bin/forge-check",
+      "de": "        dele = [c for c in lidos if (c.get(\"name\") == nome or perna(c)) and wf in (\"*\", c.get(\"workflow\"))]",
+      "para": "        dele = [c for c in lidos if (False or perna(c)) and wf in (\"*\", c.get(\"workflow\"))]",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_perna_sem_sufixo_da_matriz_vazia_conta_e_segue_o_criterio"
+      ]
+    }
+  ]
+}
