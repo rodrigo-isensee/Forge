@@ -870,7 +870,11 @@ jobs:
           python3 bin/forge-mutante "$SPEC" --base "$(git rev-parse HEAD^1)"
 
   agregador:
-    name: bateria${{ (needs.bateria.result == 'success' && needs.pareceres.result == 'success' && needs.verificacoes.result == 'success' && needs.partes-doze.result == 'success' && needs.pulados-doze.result == 'success' && needs.mutacao-lista.result == 'success' && needs.mutacao.result == 'success') && needs.pareceres.outputs.espera || '' }}
+    name: bateria${{ github.event_name != 'pull_request' && ' (fora de PR)' || (needs.bateria.result == 'success' && needs.pareceres.result == 'success' && needs.verificacoes.result == 'success' && needs.partes-doze.result == 'success' && needs.pulados-doze.result == 'success' && needs.mutacao-lista.result == 'success' && needs.mutacao.result == 'success') && needs.pareceres.outputs.espera || '' }}
+    # CI-BATERIA-DISPATCH-SEM-PARECER (v049 E1.2578, AT1 de docs/security/ataques-mescla-automatica-develop.md): o nome exato `bateria`
+    # (o do ruleset da develop) só sai de rodada de pull_request, onde o job de pareceres de fato roda. Em workflow_dispatch e push o
+    # job de pareceres é pulado e o agregador aceita o pulo; sem este prefixo o dispatch na própria branch daria um `bateria` verde
+    # sem nenhum parecer. Fora de PR o nome é `bateria (fora de PR)`, que nenhum ruleset exige.
     # E47.1: o sufixo " (suíte verde, falta parecer)" deixa o check exigido `bateria` pendente (amarelo), ainda barrando a junção.
     # E47.6: só com todos os needs em success; com teste vermelho e parecer faltando, o vermelho fica no nome exato.
     # Agregador do check exigido: só passa com os passos, as 10 partes da suíte no 3.12 e o teto de pulados em success.
