@@ -3,37 +3,36 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-repositorio
-commit: 9d2ebc6869433eb084cf27820873c60fa16f1be6
+commit: 5cf7020267433e1fbee3195a1e901284ce1dbdf5
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-16
 ---
-# Review de segurança: v049-selar-repositorio (PR 1558, E1.2494)
+# Review de segurança: v049-selar-repositorio (PR 1558, E1.2524, revalidação)
 
 Gatilhos: controle do Forge (selo do brief), caminho lido de arquivo editável.
 
-Diff `3274417..9d2ebc6` (`bin/forge-check`, teste e mutantes novos). Foco: o caminho do `Repositório:` do cabeçalho não desvia o selo.
+ci: `gh pr checks 1558` no head 5cf70202, runs 49762373777 e 49762388579: suíte 1-10/10, mutação (as 4 specs), instalação, bateria (passos, pareceres, verificações longas, python 3.14), teto de pulados e catraca (conferência) em pass; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
 
-O que segura: controle, worktree do controle, symlink para os dois e caminho relativo reprovam (`repositorio_do_codigo`, `bin/forge-check:11834`, pelo `.git` comum após `realpath`); `..` normaliza para o repositório certo; tag homônima no código não sombreia (`refs/heads/`, `ref_da_branch`); só git de leitura, `--end-of-options`; valor fora da forma de shell reprova. O que não segura: o selo não cruza o cabeçalho com o corpo do brief, e o corpo (`git -C <repo> worktree add ... <sha>`) fica com o repositório e o sha do `gerar`.
+Delta lido (`forge-check parecer delta`, 9d2ebc68..5cf70202): no domínio, `bin/forge-check` (`repositorio_do_brief` cruza a linha com o `git -C` do corpo, `avisos_do_repositorio` no hook, `copia_no_sha` no Revisar-sha regravado) e `skills/checagem-do-brief/por-tema.md` (texto coerente com o código). Sondas refeitas no fixture `Base` de `tests/test_selo_repositorio.py`, por script fora do repositório.
+
+Achados anteriores:
+- A1: corrigido. `bin/forge-check:11448` reprova a linha que diverge do `git -C` do corpo; S1 refeita dá rc=1.
+- A2: corrigido no caminho sem edição (S2 refeita: cabeçalho, sha e sufixo `-parecer-` do corpo iguais ao head novo). A variante com edição continua aberta e virou o A4.
+- A3: corrigido. Sem a linha canônica e com `git -C` no corpo, `bin/forge-check:11441` reprova; S3 refeita dá rc=1, e o hook avisa (`avisos_do_repositorio`).
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:11440 · Trocar `Repositório:` por outro repositório válido sela rc=0 com Base-sha e Revisar-sha dele, e o corpo segue com `git -C <original>` e o sha original (S1). Reprovar quando o `git -C` do corpo diverge da linha.
-- A2 (bloqueante) bin/forge-check:12317 · Sem edição alguma: a branch anda entre gerar e selar, o selo regrava o Revisar-sha do cabeçalho e deixa o sha velho no `worktree add` e no nome da branch do parecer do corpo (S2). O revisor revisa o commit velho sob o sha novo.
-- A3 (recomendado) bin/forge-check:11436 · Grafia variante (`Repositorio:` sem acento) não casa e cai na raiz em silêncio; com branch homônima no controle, sela rc=0 com o sha do controle e o corpo aponta o código (S3). Corpo com `git -C` sem a linha canônica deve reprovar.
+- A4 (bloqueante) bin/forge-check:12353 · `copia_no_sha` troca o sha do corpo só quando ele é igual ao Revisar-sha do cabeçalho, e com o cabeçalho igual ao head (`:12335`) nada cruza. Com o Revisar-sha editado, apagado ou só o corpo editado, o selo dá rc=0 e o corpo fica com outro sha (S4, S5, S6).
 
 ## Sondas
-- S1 · gerar --codigo-em A (etapa seguranca); trocar `Repositório: A` por B (outro repo, mesma branch); brief selar --sem-selar · espera: rc=1, divergência cabeçalho×corpo · obtido: rc=0, Revisar-sha=head de B, corpo com sha de A
-- S2 · gerar --codigo-em A; commit novo em melhoria/x de A; brief selar --sem-selar · espera: cabeçalho e corpo com o head novo, ou reprova · obtido: rc=0, cabeçalho com o head novo, `worktree add` do corpo com o head do gerar
-- S3 · gerar --codigo-em A; trocar `Repositório:` por `Repositorio:`; branch melhoria/x também no controle; brief selar --sem-selar · espera: rc=1 · obtido: rc=0, Revisar-sha = sha do controle, corpo com `git -C A`
+- S4 · gerar --codigo-em A; commit novo em melhoria/x de A; Revisar-sha do cabeçalho trocado por zeros; brief selar --sem-selar · espera: corpo com o head novo, ou rc=1 · obtido: rc=0, cabeçalho com o head novo, `worktree add` e sufixo `-parecer-` com o sha do gerar
+- S5 · gerar --codigo-em A; commit novo em melhoria/x de A; linha Revisar-sha apagada; brief selar --sem-selar · espera: corpo com o head novo, ou rc=1 · obtido: rc=0, cabeçalho com o head novo, corpo com o sha do gerar
+- S6 · gerar --codigo-em A; só o sha do `worktree add` do corpo trocado pelo da develop; brief selar --sem-selar · espera: rc=1, divergência cabeçalho×corpo · obtido: rc=0, "campos derivados em dia", corpo com o sha da develop
 
 ## Detalhe dos achados
-Sondas no próprio fixture do teste novo (`tests/test_selo_repositorio.py`, classe `Base`), script fora do repositório; reproduzem o A1 do QA.
+**A4, gravidade baixa.** É a mesma família de A1 e A2 (o cabeçalho e o corpo do brief selado divergem), e quem a explora é o mesmo agente do A1: quem escreve o brief antes do selo (o Jarvis, por erro de modelo ou instrução injetada). O que ganha: o selo diz "em dia" e o revisor cria a cópia num sha diferente do `commit:` que vai gravar no parecer. Com o corpo apontando a develop (S6), o parecer aprova sob o sha do código um commit sem a mudança. O docstring de `copia_no_sha` promete o contrário ("o revisor nunca revisa o commit velho sob o sha novo"). A correção nova deste PR tem como chave o valor do cabeçalho, quando devia ter o sha do corpo.
 
-**A1, é explorável? Sim, mas só localmente e com gravidade baixa.** Quem: quem escreve o brief antes do selo, ou seja o Jarvis (erro de modelo ou instrução injetada vinda de conteúdo lido). Remoto, não. O que ganha: o selo existe para que Base-sha e Revisar-sha venham da ferramenta, não do texto. Com a linha editável e sem cruzamento, quem edita o brief escolhe de onde os shas saem. Repositório sem relação: o sha de B não existe em A, o revisor cria a cópia pelo sha do corpo e o `commit:` do parecer não bate com o código, o que aparece adiante. Clone do mesmo projeto: o selo dá "em dia" sem nada a corrigir. Um clone atrasado passado já no `--codigo-em` do gerar dá o mesmo resultado sem edição. Esse risco residual é da escolha do caminho e fica fora deste PR. Correção mínima (P): no `corrigir_derivados`, ler o `git -C <x> worktree add` do corpo e reprovar se `realpath(x)` diferir do repositório da linha. Dono: autor do PR (dev do `forge-check`).
-
-**A2, gravidade média.** Não precisa de atacante: basta um commit do autor entre o `gerar` e o `selar`, o que é comum numa volta. O brief selado manda revisar o sha velho (corpo) e gravar `commit:` com o novo (cabeçalho). É um parecer válido no formato sobre código que ninguém revisou. O caminho é novo neste PR, porque antes o selo reprovava `não calculei`. Correção mínima (P): ao corrigir o Revisar-sha, regravar também o sha e o `-parecer-<papel>-<sha12>` da linha de `linha_da_copia_local` (`bin/forge-check:11850`), ou reprovar a divergência. Um teste: commit em A após o gerar, selar, os três shas iguais. Dono: o mesmo.
-
-**A3, gravidade baixa.** Precisa da linha estragada e de branch homônima no controle. Uma correção do A1 que exija a linha canônica sempre que o corpo tiver `git -C ... worktree add` fecha também este caso.
+Correção mínima (P): depois de `corrigir_revisar_sha`, no brief de parecer com `git -C ... worktree add`, ler o sha de 40 e o sufixo `-parecer-<papel>-<sha12>` do corpo e reprovar se algum diferir do Revisar-sha final do cabeçalho, também quando o cabeçalho já estava certo (`:12335`). Outra saída: trocar o sha do corpo lido do próprio corpo, sem depender do valor do cabeçalho. Teste: S4, S5 e S6 como casos. Dono: autor do PR (dev do `forge-check`).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. CI: o run 49734753570 do head de código está verde (suíte, mutação, instalação), segundo o review. Rodei aqui só as sondas, sem a suíte. Ferramentas: só leitura do código e git local; nenhuma varredura externa se aplica.
+Nenhum risco aceito. Não rodei a suíte, que rodou no CI (linha `ci:` acima). Aqui rodei só as sondas S1 a S6. Ferramentas: leitura do código e git local; nenhuma varredura externa se aplica.
