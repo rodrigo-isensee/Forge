@@ -27,8 +27,8 @@
       "id": "M3",
       "guarda": "E1.2587: pasta só de pontos (travessia) não é fala",
       "arquivo": "bin/forge-check",
-      "de": "FALA_CITADA = r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-\\d{8}-\\d{6}-\\d{2}\\.md\"",
-      "para": "FALA_CITADA = r\"docs/pedidos/[A-Za-z0-9._-]+/fala-\\d{8}-\\d{6}-\\d{2}\\.md\"",
+      "de": "FALA_CITADA = r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-[0-9]{8}-[0-9]{6}-[0-9]{2}\\.md\"",
+      "para": "FALA_CITADA = r\"docs/pedidos/[A-Za-z0-9._-]+/fala-[0-9]{8}-[0-9]{6}-[0-9]{2}\\.md\"",
       "testes": [
         "tests.test_forge.DecisoesCobradas.test_fala_fora_do_nome_do_gravador_reprova"
       ]
@@ -37,10 +37,51 @@
       "id": "M4",
       "guarda": "E1.2587: só o nome que o gravador escreve (fala-AAAAMMDD-HHMMSS-NN) é fala",
       "arquivo": "bin/forge-check",
-      "de": "FALA_CITADA = r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-\\d{8}-\\d{6}-\\d{2}\\.md\"",
+      "de": "FALA_CITADA = r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-[0-9]{8}-[0-9]{6}-[0-9]{2}\\.md\"",
       "para": "FALA_CITADA = r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-[^/]+\\.md\"",
       "testes": [
         "tests.test_forge.DecisoesCobradas.test_fala_fora_do_nome_do_gravador_reprova"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.2587 (A1, sonda S1): só dígito ASCII; o de largura total segue reprovado",
+      "arquivo": "bin/forge-check",
+      "de": "FALA_CITADA = r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-[0-9]{8}-[0-9]{6}-[0-9]{2}\\.md\"",
+      "para": "FALA_CITADA = r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-\\d{8}-\\d{6}-\\d{2}\\.md\"",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_fora_do_nome_do_gravador_reprova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.2587: pasta no lugar do arquivo não conta como fala existente",
+      "arquivo": "bin/forge-check",
+      "de": "        if real is not None and real.is_file():  # E1.2587",
+      "para": "        if real is not None:  # E1.2587",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_citada_inexistente_sai_ausente_sem_reprovar"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.2587: fala inexistente sai marcada (ausente)",
+      "arquivo": "bin/forge-check",
+      "de": "                ausente = \"\" if fala_existe(raiz, rel) else \" (ausente)\"",
+      "para": "                ausente = \"\"",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_citada_inexistente_sai_ausente_sem_reprovar"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.2587: fala gravada não sai (ausente)",
+      "arquivo": "bin/forge-check",
+      "de": "                ausente = \"\" if fala_existe(raiz, rel) else \" (ausente)\"",
+      "para": "                ausente = \" (ausente)\"",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_citada_pelo_caminho_nao_reprova",
+        "tests.test_forge.DecisoesCobradas.test_citacao_que_o_gravador_imprime_passa_na_conferencia"
       ]
     }
   ]

@@ -5895,6 +5895,7 @@ class DecisoesCobradas(Cenario):
 
     def test_fala_citada_pelo_caminho_nao_reprova(self):  # E1.2587: a fala do `pedido fala --gravar` citada pelo caminho, nas duas formas
         fala = f"docs/pedidos/{ID}/fala-20261216-135200-00.md"
+        self.gravar(fala, "pode seguir\n")
         for citado in (fala, f"~/.forge-contrib/{fala}"):
             with self.subTest(citado):
                 linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {citado}'
@@ -5916,9 +5917,24 @@ class DecisoesCobradas(Cenario):
         rc, saida = self.linhas()
         self.assertEqual(rc, 0, saida)
         self.assertTrue([l for l in saida if l.startswith("decisões: fala citada docs/pedidos/pedido-sintetico/fala-")], saida)
+        self.assertNotIn("(ausente)", "\n".join(saida))
+
+    def test_fala_citada_inexistente_sai_ausente_sem_reprovar(self):  # E1.2587 (review A1, segurança A2): sem o arquivo, `(ausente)`, sem ler
+        fala = f"docs/pedidos/{ID}/fala-20261216-135200-00.md"
+        linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {fala}'
+        self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+        self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+        for antes in ("ausente", "pasta"):
+            with self.subTest(antes):
+                if antes == "pasta":
+                    (self.tmp / fala).mkdir(parents=True)
+                rc, saida = self.linhas()
+                self.assertEqual(rc, 0, saida)
+                self.assertIn(f"decisões: fala citada {fala} (ausente) em docs/pedidos/pedido-sintetico.md:", "\n".join(saida))
 
     def test_fala_fora_do_nome_do_gravador_reprova(self):  # E1.2587: só o nome que o gravador escreve passa
-        for citado in (f"docs/pedidos/{ID}/fala-1.md", f"docs/pedidos/{ID}/nota-20261216-135200-00.md", "docs/pedidos/../fala-20261216-135200-00.md"):
+        for citado in (f"docs/pedidos/{ID}/fala-1.md", f"docs/pedidos/{ID}/nota-20261216-135200-00.md", "docs/pedidos/../fala-20261216-135200-00.md",
+                       f"docs/pedidos/{ID}/fala-\uff12\uff10\uff12\uff16\uff11\uff12\uff11\uff16-135200-00.md"):  # sonda S1: dígito de largura total
             with self.subTest(citado):
                 linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {citado}'
                 self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
