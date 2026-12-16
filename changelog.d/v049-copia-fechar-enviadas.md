@@ -1,2 +1,0 @@
-### Alterado
-- O fechar dos atalhos `jarvis-forge` e `jarvis` solta também as cópias limpas com tudo num ramo vivo do origin: depois do `forge-copia varrer --apagar`, roda o `varrer --apagar --enviadas` no que sobra do mesmo teto `FORGE_LIMPEZA_TETO` (corte C10b do COPIA-LEVE-DISCO, D3 do dono; afrouxa LIMPEZA-AO-FIM-DO-ITEM). Vigente sem o modo segue só com o `--apagar` e avisa; `FORGE_LIMPEZA=0` desliga os dois.
