@@ -64,12 +64,12 @@
     },
     {
       "id": "M7",
-      "guarda": "jarvis: plugin sem o modo base --atualizar não roda e avisa",
+      "guarda": "jarvis: plugin sem a forge-copia executável não roda e avisa (como o limpar_ao_fechar)",
       "arquivo": "scripts/jarvis",
-      "de": "if ! grep -qF -- '\"--atualizar\"' \"$ferramenta\" 2>/dev/null; then",
+      "de": "if [ ! -x \"$ferramenta\" ]; then",
       "para": "if false; then",
       "testes": [
-        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_sem_o_modo_no_plugin_nao_roda_e_avisa",
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_forge_copia_sem_execucao_nao_roda_e_avisa",
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_sem_a_forge_copia_do_plugin_nao_usa_a_do_path"
       ]
     },
@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "jarvis: o rc da forge-copia falha chega ao aviso (AR-6)",
       "arquivo": "scripts/jarvis",
-      "de": "base --atualizar </dev/null > \"$registro\" 2>&1; } || rc=$?",
-      "para": "base --atualizar </dev/null > \"$registro\" 2>&1; } || true",
+      "de": "base --atualizar </dev/null > \"$registro\" 2>&1 ) || rc=$?",
+      "para": "base --atualizar </dev/null > \"$registro\" 2>&1 ) || true",
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_falha_do_git_da_base_avisa_com_o_rc_e_a_sessao_abre"
       ]

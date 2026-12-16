@@ -65,25 +65,27 @@ atualizar_plugin() {
 # privado sem credencial (a base não nasce, O3): uma linha de aviso com os segundos, e a sessão abre.
 teto_base=120
 atualizar_base() {
-  local raiz ferramenta estado registro inicio=$SECONDS rc=0 segundos
+  local raiz ferramenta estado registro inicio=$SECONDS rc=0 segundos ultima
   [ "$base_objetos" = 1 ] || return 0
   raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   ferramenta="$raiz/bin/forge-copia"
   if [ -e "$raiz/.git" ]; then return 0; fi
   if [ -e .claude-plugin ] || [ ! -f .forge/config.json ]; then return 0; fi
   [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || return 0
-  if ! grep -qF -- '"--atualizar"' "$ferramenta" 2>/dev/null; then
-    echo "jarvis: aviso: a forge-copia deste plugin não tem o 'base --atualizar'; a base de objetos não foi atualizada." >&2
+  if [ ! -x "$ferramenta" ]; then
+    echo "jarvis: aviso: este plugin não tem a forge-copia; a base de objetos não foi atualizada." >&2
     return 0
   fi
   estado="${XDG_STATE_HOME:-$HOME/.local/state}/forge"
   registro="$estado/base-na-abertura-${projeto//[^A-Za-z0-9._-]/_}.log"
-  { mkdir -p "$estado" && timeout "$teto_base" python3 -I "$ferramenta" base --atualizar </dev/null > "$registro" 2>&1; } || rc=$?
+  # umask 077: a pasta e o registro só do dono (segurança A1 do PR 1556)
+  ( umask 077 && mkdir -p "$estado" && timeout "$teto_base" python3 -I "$ferramenta" base --atualizar </dev/null > "$registro" 2>&1 ) || rc=$?
   segundos=$((SECONDS - inicio))
   case "$rc" in
     0) echo "jarvis: base de objetos em dia em $segundos s (forge-copia base --atualizar; FORGE_BASE=0 desliga); saída em $registro" >&2 ;;
     124) echo "jarvis: aviso: a base de objetos passou do teto de $teto_base s ($segundos s) e foi cortada; a sessão abre e a próxima abertura continua." >&2 ;;
-    *) echo "jarvis: aviso: a base de objetos não foi atualizada (rc $rc, $segundos s): $(tail -n 1 "$registro" 2>/dev/null || true); a sessão abre assim mesmo." >&2 ;;
+    *) ultima="$(tail -n 1 "$registro" 2>/dev/null || true)"
+       echo "jarvis: aviso: a base de objetos não foi atualizada (rc $rc, $segundos s): ${ultima:-sem saída, o registro $registro não foi escrito}; a sessão abre assim mesmo." >&2 ;;
   esac
 }
 if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then

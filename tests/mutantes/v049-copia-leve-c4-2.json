@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_abertura_atualiza_a_base_antes_da_sessao_e_mostra_os_segundos"
       ]
+    },
+    {
+      "id": "M16",
+      "guarda": "forge-copia: a recusa do origin fora da lista não imprime a credencial da URL (segurança A1 do PR 1556)",
+      "arquivo": "bin/forge-copia",
+      "de": "return recusa(f\"o origin {sem_credencial(url)!r} está fora",
+      "para": "return recusa(f\"o origin {url!r} está fora",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_credencial_do_origin_fora_da_tela_e_do_registro"
+      ]
     }
   ]
 }

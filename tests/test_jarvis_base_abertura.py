@@ -20,6 +20,7 @@ desligada (`FORGE_LIMPEZA=0`), que é de tests.test_jarvis_limpa_wt. Nunca a red
 Rodar: python3 -m unittest tests.test_jarvis_base_abertura
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,15 +45,16 @@ TMUX_FALSO = """case "${1:-}" in
       FORGE_JARVIS_ESPERA_TESTE=0 bash -c "${@: -1}" ;;
 esac
 exit 0"""
-# o "--atualizar" no texto é o que o atalho procura para saber que a ferramenta tem o modo
+# STUB_COPIA_DORME: os segundos que a forge-copia leva (o atalho os mostra na linha da abertura)
 COPIA_FALSA = """#!/usr/bin/env python3
-import os, sys
+import os, sys, time
+time.sleep(int(os.environ.get("STUB_COPIA_DORME", "0")))
 entrada = sys.stdin.read() if not sys.stdin.isatty() else "tty"
 with open(os.environ["REGISTRO"], "a", encoding="utf-8") as f:
     f.write(f"copia|{os.getcwd()}|{' '.join(sys.argv[1:])}|isolado={sys.flags.isolated}|entrada={entrada!r}\\n")
 print("forge-copia: aviso: o git da base falhou (rc 128); ela segue como estava" if os.environ.get("STUB_COPIA_RC") else
       "forge-copia: base de objetos em dia", file=sys.stderr)
-sys.exit(int(os.environ.get("STUB_COPIA_RC", "0")))  # modo: "--atualizar"
+sys.exit(int(os.environ.get("STUB_COPIA_RC", "0")))
 """
 # o timeout falso grava o teto que a forge-copia recebeu e roda o comando (com STUB_TETO_CORTA, corta como o de verdade: 124)
 TIMEOUT_FALSO = ('case "$*" in *forge-copia*) echo "teto|$1" >> "$REGISTRO"; [ -z "${STUB_TETO_CORTA:-}" ] || exit 124 ;; esac\n'
@@ -117,6 +119,15 @@ class BaseNaAbertura(unittest.TestCase):
         registro = self.estado / "forge" / "base-na-abertura-proj.log"
         self.assertIn("base de objetos em dia", registro.read_text(encoding="utf-8"))
 
+    # QA A1 do PR 1556: os segundos são os da forge-copia (o C4 os lê para o critério de reversão), não um número qualquer
+    def test_os_segundos_da_linha_sao_os_da_forge_copia(self):
+        r = self.rodar("proj", STUB_COPIA_DORME="2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        segundos = re.search(r"jarvis: base de objetos em dia em (\d+) s", r.stderr)
+        self.assertIsNotNone(segundos, r.stderr)
+        self.assertGreaterEqual(int(segundos.group(1)), 2, r.stderr)
+        self.assertLess(int(segundos.group(1)), 30, r.stderr)
+
     # A1 (AR-6): o teto corta o fetch pendurado; aviso com o teto e os segundos; a sessão abre e o rc é o do claude
     def test_teto_corta_avisa_e_a_sessao_abre(self):
         r = self.rodar("proj", STUB_TETO_CORTA="1", STUB_CLAUDE_RC="3")
@@ -139,7 +150,7 @@ class BaseNaAbertura(unittest.TestCase):
         r = self.rodar("proj")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.linhas(), ["claude|sessao"])
-        self.assertIn("jarvis: aviso: a forge-copia deste plugin não tem o 'base --atualizar'", r.stderr)
+        self.assertIn("jarvis: aviso: este plugin não tem a forge-copia", r.stderr)
         self.assertNotIn("No such file", r.stderr)
 
     # A3: a forge-copia de verdade, de dentro do sandbox, recusa (rc 2) sem rodar git; o atalho só avisa e a sessão abre
@@ -162,13 +173,34 @@ class BaseNaAbertura(unittest.TestCase):
         self.assertEqual(len(avisos), 1, r.stderr)
         self.assertRegex(avisos[0], r"\(rc 1, \d+ s\): forge-copia: aviso: o git da base falhou")
 
-    # A5: plugin com uma forge-copia sem o modo: nada roda, uma linha de aviso
-    def test_sem_o_modo_no_plugin_nao_roda_e_avisa(self):
-        self.escrever(self.plugin / "bin" / "forge-copia", COPIA_FALSA.replace('"--atualizar"', "sem o modo"), bash=False)
+    # A5 (review A1 do PR 1556, como o limpar_ao_fechar): forge-copia sem execução no plugin: nada roda, uma linha de aviso
+    def test_forge_copia_sem_execucao_nao_roda_e_avisa(self):
+        (self.plugin / "bin" / "forge-copia").chmod(0o644)
         r = self.rodar("proj")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.linhas(), ["claude|sessao"])
-        self.assertIn("jarvis: aviso: a forge-copia deste plugin não tem o 'base --atualizar'", r.stderr)
+        self.assertIn("jarvis: aviso: este plugin não tem a forge-copia", r.stderr)
+
+    # segurança A1 do PR 1556 (sonda S1): origin com credencial na URL: a recusa da forge-copia real não a mostra na tela nem
+    # no registro, e o registro é só do dono
+    def test_credencial_do_origin_fora_da_tela_e_do_registro(self):
+        for nome in ("forge-copia", "forge_disco.py"):
+            shutil.copy(RAIZ / "bin" / nome, self.plugin / "bin" / nome)
+        subprocess.run(["git", "-C", str(self.projeto), "remote", "add", "origin",
+                        "https://usuario:SEGREDO_FALSO@github.com/dono/repo.git"], env=self.env, check=True, timeout=30)
+        r = self.rodar("proj")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stderr, r"\(rc 2, \d+ s\): forge-copia: recusado: o origin 'https://\*\*\*@github.com/dono/repo'")
+        registro = self.estado / "forge" / "base-na-abertura-proj.log"
+        self.assertNotIn("SEGREDO_FALSO", r.stderr + registro.read_text(encoding="utf-8"))
+        self.assertEqual(registro.stat().st_mode & 0o077, 0, oct(registro.stat().st_mode))
+
+    # QA A3 do PR 1556: o registro não pode ser escrito (estado sem escrita, como no sandbox): o aviso diz isso, sem linha vazia
+    def test_registro_que_nao_se_escreve_avisa_sem_linha_vazia(self):
+        self.estado.write_text("não é pasta\n", encoding="utf-8")
+        r = self.rodar("proj")
+        self.assertEqual((r.returncode, self.linhas()), (0, ["claude|sessao"]), r.stderr)
+        self.assertRegex(r.stderr, r"\(rc 1, \d+ s\): sem saída, o registro .*base-na-abertura-proj\.log não foi escrito; a sessão")
 
     # A6: sem .forge/config.json não é projeto do Forge
     def test_fora_de_projeto_nao_roda(self):
@@ -207,11 +239,14 @@ class BaseNaAbertura(unittest.TestCase):
         self.assertEqual((r.returncode, self.linhas()), (0, ["claude|sessao"]), r.stderr)
         self.assertNotIn("base de objetos", r.stderr)
 
-    # A8: valor que não é 0 nem 1 recusa antes de abrir
+    # A8: valor que não é 0 nem 1 recusa antes de abrir; QA A2 do PR 1556: a borda logo fora (2) e os vizinhos de 0 e 1
     def test_forge_base_invalido_recusa_antes_de_abrir(self):
-        r = self.rodar("proj", FORGE_BASE="sim")
-        self.assertEqual((r.returncode, self.linhas()), (2, []), r.stderr)
-        self.assertIn("jarvis: FORGE_BASE deve ser 0", r.stderr)
+        for valor in ("sim", "2", "01", "10", "-1"):
+            with self.subTest(valor=valor):
+                self.registro.unlink(missing_ok=True)
+                r = self.rodar("proj", FORGE_BASE=valor)
+                self.assertEqual((r.returncode, self.linhas()), (2, []), r.stderr)
+                self.assertIn("jarvis: FORGE_BASE deve ser 0", r.stderr)
 
     def test_ajuda_mostra_a_base(self):
         r = self.rodar("--help")
