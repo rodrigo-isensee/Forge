@@ -23,7 +23,7 @@ Reprovado por um defeito provado fora do código novo: a mesma mudança apaga a 
 `gh pr checks 1558` no head (run 49820807291, `headSha` igual ao Revisar-sha): vermelhos `suíte (python 3.12, parte 6/10)`, `mutação (specs do diff)` da spec `-4` e `bateria`; o resto verde, inclusive as specs sem sufixo, `-2`, `-3` e `-5`, suíte 1 a 5 e 7 a 10, bateria (passos, pareceres, python 3.14, verificações longas), instalação e catraca (conferência). Pendente só `catraca (espera rótulo)`.
 
 ## Achados
-- A1 (bloqueante) tests/mutantes/v049-selar-repositorio-4.json:26 · duas mutações dessa spec (a segunda, logo abaixo) têm o `de` `if shas - {sha} or sufixos - {sha[:12]}:` fora da fonte: o commit que reescreveu a linha não alinhou a spec (AR-12). CI vermelho: parte 6/10 e job da spec -4 (exit 2). Alinhe ao novo `if any(not molde.fullmatch(...))`.
+- A1 (bloqueante) bin/forge-check:12365 · esta linha reescreveu `if shas - {sha} or sufixos - {sha[:12]}:` e deixou sem alinhar as duas mutações de tests/mutantes/v049-selar-repositorio-4.json:26 que a miram (AR-12). CI vermelho: parte 6/10 e job da spec -4 (exit 2). Alinhe a spec no mesmo commit.
 
 ## Critério → teste → resultado (delta)
 | Critério | Teste | Fronteira protegida | Resultado |
