@@ -180,6 +180,7 @@ Avisa no stderr, sem mudar o código de saída, se o projeto tem migração do F
 import argparse
 import ast
 import collections
+import contextlib
 import datetime
 import difflib
 import errno
@@ -187,6 +188,7 @@ import fcntl
 import fnmatch
 import functools
 import hashlib
+import io
 import json
 import os
 import pwd
@@ -4998,6 +5000,48 @@ def repo_de_codigo(prefixo, raiz, pedido, repo=None):
     return 0, raiz if achado == modulo.NAO_MEDIDO else Path(achado)
 
 
+def mesmo_repositorio(uma, outra):
+    """F-2 parte 2 (REPO-CODIGO-SEGUNDO-REPO-FERRAMENTAS): as duas pastas são cópias do mesmo repositório git (o mesmo `.git` comum: a
+    principal e as worktrees dela). O git que falha numa das duas não empata."""
+    if Path(uma) == Path(outra):
+        return True
+    comuns = [git(pasta, "rev-parse", "--path-format=absolute", "--git-common-dir") for pasta in (uma, outra)]
+    return all(not cod and saida for cod, saida in comuns) and os.path.realpath(comuns[0][1]) == os.path.realpath(comuns[1][1])
+
+
+def git_do_codigo(prefixo, raiz, caminho_pedido):
+    """F-2 parte 2: (0, pasta onde o git da branch roda) para o `brief selar`/`conferir`/`gerar`, o `proximo` e o `entrega`: o
+    repositório da linha `Repositório de código:` do pedido (`repo_de_codigo`); a própria `raiz` sem a linha ou quando a `raiz` já é
+    cópia dele (a worktree do autor, com o HEAD dela). Recusa impressa e (rc, None): 3 se o caminho não é repositório git, 2 se o
+    pedido declara linhas divergentes (falha fechada: nunca o git da raiz por suposição)."""
+    recusa, repo = repo_de_codigo(prefixo, raiz, str(caminho_pedido))
+    if recusa:
+        return recusa, None
+    return 0, raiz if mesmo_repositorio(raiz, repo) else repo
+
+
+def raiz_do_git_da_entrega(prefixo, raiz, pedido):
+    """F-2 parte 2: (0, raiz do git) do `entrega` e do `entrega --pedido`. Com o pedido declarando outro repositório de código, o git
+    passa a rodar nele e a raiz do pedido entra na frente das raízes de brief, como no `--raiz <código> --raiz-pedidos <controle>` que
+    o PQ do autor já usa (B1, versao-075): os documentos seguem lidos da raiz do pedido. O pedido precisa continuar o mesmo arquivo
+    depois da troca (um `docs/pedidos/` homônimo no repositório do código recusa, rc 2). Sem a linha: (0, raiz), nada muda."""
+    global RAIZES_DE_BRIEF
+    caminho = caminho_do_pedido(raiz, pedido)
+    recusa, repo = git_do_codigo(prefixo, raiz, caminho)
+    if recusa or repo == raiz:
+        return recusa, repo
+    RAIZES_DE_BRIEF = (raiz_do_pedido(raiz, caminho), *RAIZES_DE_BRIEF)
+    try:
+        depois = caminho_do_pedido(repo, pedido)
+    except PedidoFora:
+        depois = None
+    if depois is None or os.path.realpath(depois) != os.path.realpath(caminho):
+        print(f"{prefixo}: o repositório de código {caminho_impresso(repo)} tem outro docs/pedidos/ para {nome_seguro(sem_controle(pedido))}; "
+              "o pedido lido seria outro (falha fechada)")
+        return 2, None
+    return 0, repo
+
+
 def cmd_parecer_delta(raiz, arquivo, ate=None, base="develop", repo=None):
     """PARECER-CONTEUDO: o diff desde o `commit:` do parecer até `ate` (padrão HEAD), só nos arquivos do domínio do tipo dele, para a
     revalidação ler só o que mudou, sem o que veio da `base` por merge na branch (FC-DELTA-APOS-MERGE-BASE). Lista também o que mudou
@@ -9363,12 +9407,14 @@ def so_pareceres_a_frente(raiz, remota, head):
     return None, len(campos) // 2
 
 
-def estado_do_commit(raiz, texto):
+def estado_do_commit(raiz, texto, repo=None):
     """M1: brief de etapa que não é `codigo`, com `Branch:` cujo head local não está em `origin/<branch>` (ausente ou atrás), lido do
     remoto por `git ls-remote`: a prova `sha` ou `push` do brief aceitaria um commit só da worktree. Nas etapas de parecer, a branch
     ausente do remoto conferido é só local e passa com aviso: o `Revisar-sha:` grava a ponta local (SUG-SELO-BRANCH-SO-LOCAL). Sem `Etapa:` ou `Branch:`, com etapa
     desconhecida ou `codigo` (o autor ainda vai commitar), sem commit local ou sem remoto conhecido, não há o que conferir (como
-    `parecer_commitado`)."""
+    `parecer_commitado`). F-2 parte 2: com `repo` (o repositório de código do pedido), head e remoto são os dele (`git ls-remote`
+    no origin dele); as mesmas reprovas."""
+    raiz = repo or raiz
     cabecalho = cabecalho_do_brief(texto)
     etapa, branch = grupo(ETAPA_DO_CABECALHO, cabecalho), grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho)
     if not branch or etapa not in ETAPAS_DO_GERAR or etapa == "codigo":
@@ -9800,8 +9846,9 @@ def cmd_arquivar_historico(raiz, pedido, ate):
             f"pedido com {tamanho} bytes"], 0
 
 
-def branch_do_proximo(raiz, pedido):
-    """(branch, head sha7 ou None) pela linha `Branch:` dos briefs do pedido, se for uma só; senão (None, None)."""
+def branch_do_proximo(raiz, pedido, repo=None):
+    """(branch, head sha7 ou None) pela linha `Branch:` dos briefs do pedido, se for uma só; senão (None, None). Os briefs vêm das
+    raízes de `raiz`; o head, do git de `repo` (F-2 parte 2: o repositório de código do pedido; sem ele, a `raiz`)."""
     branches = set()
     for base in (raiz_principal(raiz), Path(raiz), *RAIZES_DE_BRIEF):
         for arq in sorted((Path(base) / "docs" / "briefs").glob(f"{pedido}-*.md")):
@@ -9815,7 +9862,7 @@ def branch_do_proximo(raiz, pedido):
     if len(branches) != 1:
         return None, None
     branch = branches.pop()
-    head = sha_do_commit(raiz, f"refs/heads/{branch}") or sha_do_commit(raiz, f"refs/remotes/origin/{branch}")
+    head = sha_do_commit(repo or raiz, f"refs/heads/{branch}") or sha_do_commit(repo or raiz, f"refs/remotes/origin/{branch}")
     return branch, head[:7] if head else None
 
 
@@ -10007,9 +10054,14 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     except (OSError, UnicodeDecodeError):
         return [f"proximo: pedido {nome_seguro(sem_controle(pedido))}: {NAO_VERIFICAVEL} (o arquivo do pedido não abre)"], 2
     pedido_id = (re.search(r"^id:\s*(\S+)", pedido_txt, re.M) or [None, caminho.stem])[1]
+    saida = io.StringIO()
+    with contextlib.redirect_stdout(saida):  # a recusa sai como linha do `proximo`, como as outras
+        recusa, repo = git_do_codigo("proximo", raiz, caminho)  # F-2 parte 2: head e merges da branch no repositório de código
+    if recusa:
+        return [sem_controle(l) for l in saida.getvalue().splitlines()], recusa
     historico = [l for l in secoes_por(pedido_txt, CABECALHO_PEDIDO).get("Histórico", []) if l.strip()]
     cabeca = [f"proximo: pedido {caminho_impresso(pedido_id)}"] + (linhas_do_item(raiz, caminho, item) if item is not None else [])
-    etapas = com_branch_mesclada(raiz, etapas_do_proximo(pedido_txt, historico, etapas_conferidas(raiz, caminho, historico)))
+    etapas = com_branch_mesclada(repo, etapas_do_proximo(pedido_txt, historico, etapas_conferidas(raiz, caminho, historico)))
     listadas = [x for x in etapas if x[0] == etapa] if etapa is not None else [x for x in etapas if x[3] not in FECHADAS]
     if etapa is not None and not listadas:
         return cabeca + [f"proximo: etapa {etapa}: {NAO_VERIFICAVEL} (fora do `## Etapas` do pedido)"], 2
@@ -10018,7 +10070,7 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     if etapa is None and len(etapas) > len(listadas):
         cabeca.append(f"proximo: etapas: {len(etapas) - len(listadas)} entregues ou com PR mesclado fora da lista (`--etapa <id>` mostra uma)")
     linhas = []
-    branch, head = branch_do_proximo(raiz, pedido_id)
+    branch, head = branch_do_proximo(raiz, pedido_id, repo)
     linhas.append(f"proximo: branch {branch}" + (f" · head {head}" if head else "") if branch else f"proximo: branch: {NAO_VERIFICAVEL} (nenhum brief do pedido com `Branch:` único)")
     ids = {pedido_id, caminho.stem, *( [branch.removeprefix("melhoria/")] if branch else [])}
     vereditos, reprovados = vereditos_do_proximo(raiz, ids), []
@@ -10567,7 +10619,7 @@ def linhas_da_fonte(raiz, fonte):
     return None, "fora da raiz, ausente ou grande demais"
 
 
-def conferir_citacoes(raiz, texto, secoes, pedido, copias=frozenset(), proprio=None, sondas=frozenset()):
+def conferir_citacoes(raiz, texto, secoes, pedido, copias=frozenset(), proprio=None, sondas=frozenset(), repo=None):
     """P3: (a) todo `(E<n>[.<m>])` do Entregar e do Fora do escopo existe no pedido; (b) trecho entre aspas com fonte explícita,
     `"<trecho>" (<arquivo>:<n>[-<m>])` ou `"<trecho>" (R-<ID>)`, existe literalmente nela (espaços normalizados, reticências cortam);
     (c) `tipo:` e `--etapa` do vocabulário fechado. Offline, só leitura. Lista de (linha, reprova)."""
@@ -10598,7 +10650,7 @@ def conferir_citacoes(raiz, texto, secoes, pedido, copias=frozenset(), proprio=N
                 parecido = difflib.get_close_matches(valor, sorted(valores), n=1, cutoff=0.5)
                 dica = f" (use {parecido[0]})" if parecido else ""
                 saida.append((f"vocabulário: {nome} \"{sem_controle(valor)[:40]}\" não existe{dica}", True))
-    return saida + citacoes_da_p2(raiz, texto, secoes, copias, proprio, sondas)
+    return saida + citacoes_da_p2(raiz, texto, secoes, copias, proprio, sondas, repo)
 
 
 CAMINHO_NO_PQ = re.compile(r"(?<![\w./~$-])([\w.-]+(?:/[\w.@+-]+)+)(?![\w.@+/-]*[*?\[{])")  # com curinga não é cobrado
@@ -10854,12 +10906,14 @@ def pqs_sem_definicao(secoes):
     return [(f"citação: PQ-{n} citado fora do Pronto quando não existe nele", True) for n in sorted(citados - definidos, key=int)]
 
 
-def citacoes_da_p2(raiz, texto, secoes, copias=frozenset(), proprio=None, sondas=frozenset()):
+def citacoes_da_p2(raiz, texto, secoes, copias=frozenset(), proprio=None, sondas=frozenset(), repo=None):
     """ACELERA-P2: sha, registro, caminho do `Ler` e `PQ-n` citados no brief existem; offline, só leitura do disco e do git. O sha
     é lido em todo o corpo, o `Pronto quando` e as linhas de decisão do dono também; o registro, fora do `Pronto quando`. O sha
-    citado na sonda ou no achado copiado de parecer conferido (`sondas`) não é lido (SELO-SHA-SONDA)."""
+    citado na sonda ou no achado copiado de parecer conferido (`sondas`) não é lido (SELO-SHA-SONDA). F-2 parte 2: o sha é lido no
+    git de `repo` (o repositório de código do pedido, onde estão a base e a branch do cabeçalho); o do controle se marca
+    `(outro repositório)`, como o de qualquer outro."""
     corpo = [l for nome, linhas in secoes.items() if nome != "Pronto quando" for l in linhas]
-    return (shas_fora_da_base(raiz, texto, [sem_citacao_conferida(l, sondas) for linhas in secoes.values() for l in linhas], copias)
+    return (shas_fora_da_base(repo or raiz, texto, [sem_citacao_conferida(l, sondas) for linhas in secoes.values() for l in linhas], copias)
             + registros_ausentes(raiz, corpo, proprio) + caminhos_ausentes_do_ler(raiz, texto, secoes.get("Ler", []), proprio) + pqs_sem_definicao(secoes))
 
 
@@ -10905,8 +10959,10 @@ def linha_do_comando_pr(texto):
     return [(f"etapa: comando forge-check pr {branch.removeprefix('melhoria/')} --ref origin/{branch} --base {base}", False)]
 
 
-def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, caminho, bytes_anterior, ref, pareceres, identidade=None):
-    """(id do pedido, linhas) do `forge-check brief`: forma, corte, decisões cobradas, origem e, com `Volta-de:`, as linhas `volta:`."""
+def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, caminho, bytes_anterior, ref, pareceres, identidade=None,
+                  repo=None):
+    """(id do pedido, linhas) do `forge-check brief`: forma, corte, decisões cobradas, origem e, com `Volta-de:`, as linhas `volta:`.
+    F-2 parte 2: `repo` (o repositório de código do pedido, `git_do_codigo`) lê o Base-sha e o head da branch."""
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_pedido.stem
     cobradas = decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief, pedido_id)
@@ -10914,10 +10970,10 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas = conferir_brief(texto, pedido_txt, destino, brief.name, pedido_id, conteudo, caminho if destino else None, bytes_anterior, cobradas,
                             raiz=raiz, sondas=sondas)
     linhas += [(o, False) for o in (linha_de_origem(caminho_pedido), linha_de_origem(brief)) if o]
-    linhas += aviso_de_base_sha(raiz, texto)
+    linhas += aviso_de_base_sha(raiz, texto, repo)
     linhas += reprova_do_sobre(raiz, texto)
     linhas += caminhos_ausentes_do_pq(raiz, texto, secoes_por(texto, CABECALHO_BRIEF))
-    linhas += estado_do_commit(raiz, texto)
+    linhas += estado_do_commit(raiz, texto, repo)
     linhas += avisos_da_etapa(raiz, texto, pedido_id)
     linhas += aviso_de_review_proprio(raiz, texto, ler_pedido_brief(pedido_txt))
     linhas += linha_do_comando_pr(texto)
@@ -10925,7 +10981,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas += premissa_da_pergunta_aberta(texto, pedido_txt)
     linhas += premissa_do_desenho_existente(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), pedido_txt)
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
-    linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)
+    linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas, repo)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
     linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id, sondas)
     if re.search(r"^Volta-de:", texto, re.M):  # brief de volta (M7): o anterior, os blocos copiados e os achados dos pareceres
@@ -11134,8 +11190,12 @@ def cmd_brief_conferir(raiz, arquivo, pedido, destino, anterior=None, ref=None, 
         except (OSError, ValueError) as e:
             print(f"brief: --anterior {nome_seguro(anterior)}: {getattr(e, 'strerror', None) or e}")
             return 2
+    recusa, repo = git_do_codigo("brief", raiz, caminho_pedido)  # F-2 parte 2: o git da branch, no repositório de código do pedido
+    if recusa:
+        return recusa
     lembrar_do_jarvis(raiz, tipo_do_brief(texto))
-    pedido_id, linhas = avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, arquivo, bytes_anterior, ref, pareceres, identidade)
+    pedido_id, linhas = avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, arquivo, bytes_anterior, ref, pareceres, identidade,
+                                      repo)
     linhas = list(linhas) + [(aviso, False) for aviso in avisos_de_suposicao(pedido_txt)]
     reprovado = any(r for _, r in linhas)
     print(f"conferencia-brief-regra: {caminho_impresso(pedido_id)} → {caminho_impresso(brief.name)}")
@@ -11302,8 +11362,12 @@ def cmd_brief_mensagem(raiz, a):
         pedido_txt = caminho_pedido.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return recusar(f"não consegui ler o pedido {nome_seguro(sem_controle(a.pedido))}")
+    recusa, repo = git_do_codigo("brief mensagem", raiz, caminho_pedido)  # F-2 parte 2
+    if recusa:
+        return recusa
     # E15: sem lembrete aqui; a saída inteira vai ao conferente e a primeira linha dela é `modo: brief`
-    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, bytes_anterior, a.ref, a.parecer, identidade)
+    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, bytes_anterior, a.ref, a.parecer, identidade,
+                              repo)
     if any(r for _, r in linhas):
         print("brief mensagem: o brief reprova no `forge-check brief`; corrija antes de enviar ao conferente")
         for linha, reprova in linhas:
@@ -11343,6 +11407,12 @@ def pq_de_merge(base):
     """PQ do merge por ancestralidade (S-18): o commit do merge está na base, não o `gh pr view` do estado."""
     return (f"- PQ-N (cmd): `git merge-base --is-ancestor <mergeCommit> origin/{base}` · espera: rc=0 · "
             f"{PREENCHER}: troque <mergeCommit> pelo sha do commit do merge")
+
+
+def prefixo_da_base(repo, base):
+    """F-2 parte 2: no repositório de código declarado pelo pedido, a base como o `ref_da_base` a lê: `origin/<base>` dele e, sem o
+    remoto, a local (E1.2342). O prefixo da ref, nunca o nome nu (tag homônima não a sombreia)."""
+    return "refs/remotes/origin/" if sha_do_commit(repo, f"refs/remotes/origin/{base}") else "refs/heads/"
 
 
 def base_sha_real(raiz, base, branch, da_base="refs/remotes/origin/"):
@@ -11402,9 +11472,12 @@ def interpolacao_segura(**valores):
     return ruim is None
 
 
-def aviso_de_base_sha(raiz, texto):
+def aviso_de_base_sha(raiz, texto, repo=None):
     """`base:` (reprova, P5) quando o `Base-sha:` do cabeçalho do brief não está na branch dele (E11): brief gerado antes de a base andar.
-    Offline, só com git de leitura."""
+    Offline, só com git de leitura. F-2 parte 2: com `repo` (o repositório de código do pedido), branch e base são lidas nele, a base
+    pelo `origin/<base>` dele ou, sem o remoto, a local (`prefixo_da_base`); as mesmas duas reprovas."""
+    da_base = prefixo_da_base(repo, grupo(CABECALHO_DE_BRIEF_CAMPOS["Base"], cabecalho_do_brief(texto)) or "") if repo and repo != raiz else "refs/remotes/origin/"
+    raiz = repo or raiz
     cabecalho = cabecalho_do_brief(texto)
     branch, base, sha = (grupo(CABECALHO_DE_BRIEF_CAMPOS[campo], cabecalho) for campo in ("Branch", "Base", "Base-sha"))
     if not (branch and base and sha):
@@ -11412,7 +11485,7 @@ def aviso_de_base_sha(raiz, texto):
     existente = next((s for s in (sha_do_commit(raiz, f"refs/heads/{branch}"), sha_do_commit(raiz, f"refs/remotes/origin/{branch}")) if s), None)
     if existente:
         return [] if e_ancestral(raiz, sha, existente) else [(f"base: Base-sha {sha[:7]} não está na branch {caminho_impresso(branch)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
-    remota = sha_do_commit(raiz, f"refs/remotes/origin/{base}")
+    remota = sha_do_commit(raiz, f"{da_base}{base}")
     if remota and not e_ancestral(raiz, sha, remota):
         return [(f"base: Base-sha {sha[:7]} não está em origin/{caminho_impresso(base)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
     return []
@@ -12025,6 +12098,15 @@ def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None
         if motivo:
             print(f"brief gerar: recusado: {motivo}")
             return 1
+    else:  # F-2 parte 2: sem a opção, a linha `Repositório de código:` do pedido faz o mesmo (sem push nem clone, shas do código)
+        recusa, repo = git_do_codigo("brief gerar", raiz, caminho_do_pedido(raiz, pedido))
+        if recusa:
+            return recusa
+        if repo != raiz:
+            codigo_em, motivo = repositorio_do_codigo(raiz, str(repo))
+            if motivo:
+                print(f"brief gerar: recusado: {motivo.replace('--codigo-em', 'Repositório de código do pedido', 1)}")
+                return 1
     cache = modulo_do_bin("forge_check_brief_cache")
     contexto, antes = cache.Contexto(), historico_do_pedido(raiz, pedido)  # o instantâneo do frescor, antes de montar
     if retomada:
@@ -12167,14 +12249,20 @@ def brief_vencido(raiz, arquivo, dados):
     caminho, _, motivo = pedido_do_brief(arquivo, texto)
     if motivo:
         return []
-    return corrigir_derivados(raiz, texto, ler_pedido_do_selo(caminho), caminho)[1]
+    with contextlib.redirect_stdout(io.StringIO()):  # F-2 parte 2: o hook só avisa; a recusa do repositório de código é do `selar`
+        recusa, repo = git_do_codigo("brief", raiz, caminho)
+    if recusa:
+        return []
+    return corrigir_derivados(raiz, texto, ler_pedido_do_selo(caminho), caminho, repo)[1]
 
 
-def base_sha_esperado(raiz, texto, base, branch):
+def base_sha_esperado(raiz, texto, base, branch, repo=None):
     """O Base-sha que a ferramenta calcula para o brief (nunca o digitado): na volta, o do brief anterior enquanto ele for ancestral
     do head da branch (como o `gerar --volta`, P5); senão `base_sha_real` (a base comum da branch com `origin/<base>`, ou o
-    `origin/<base>` de agora). None sem como calcular (sem `origin/<base>`)."""
-    head = next((s for s in (sha_do_commit(raiz, f"refs/heads/{branch}"), sha_do_commit(raiz, f"refs/remotes/origin/{branch}")) if s), None)
+    `origin/<base>` de agora). None sem como calcular (sem `origin/<base>`). F-2 parte 2: `repo` (o repositório de código do pedido,
+    `git_do_codigo`) é onde o git da branch e da base roda; o brief anterior segue lido da `raiz`."""
+    repo = repo or raiz
+    head = next((s for s in (sha_do_commit(repo, f"refs/heads/{branch}"), sha_do_commit(repo, f"refs/remotes/origin/{branch}")) if s), None)
     volta = VOLTA_DE.search(texto)
     if volta and head:
         arquivo, _ = caminho_de_brief(raiz, volta.group(1))
@@ -12183,21 +12271,23 @@ def base_sha_esperado(raiz, texto, base, branch):
         except (OSError, UnicodeDecodeError):
             anterior = ""
         sha = grupo(CABECALHO_DE_BRIEF_CAMPOS["Base-sha"], cabecalho_do_brief(anterior))
-        if sha and sha_do_commit(raiz, sha) == sha and e_ancestral(raiz, sha, head):
+        if sha and sha_do_commit(repo, sha) == sha and e_ancestral(repo, sha, head):
             return sha
-    return base_sha_real(raiz, base, branch)
+    return base_sha_real(repo, base, branch, prefixo_da_base(repo, base) if repo != raiz else "refs/remotes/origin/")
 
 
-def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
+def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido, repo=None):
     """P1 (0.43.1, C3): (texto, [linhas `corrigido:`], [reprovas]) com os campos que a ferramenta calcula reescritos: o `Base-sha:` do
     cabeçalho (`base_sha_esperado`), o `--base-sha` e o `--desde` das linhas `forge-check entrega` (o `--desde` sai do `## Histórico`,
-    `desde_da_branch`; sem base ali, a opção sai) e o hash da referência às decisões (`hash_das_decisoes`)."""
+    `desde_da_branch`; sem base ali, a opção sai) e o hash da referência às decisões (`hash_das_decisoes`). F-2 parte 2: os shas saem do
+    git de `repo` (o repositório de código do pedido, `git_do_codigo`; sem ele, a `raiz`)."""
+    repo = repo or raiz
     cabecalho = cabecalho_do_brief(texto)
     branch, base, digitado = (grupo(CABECALHO_DE_BRIEF_CAMPOS[c], cabecalho) for c in ("Branch", "Base", "Base-sha"))
     if digitado is None:
         digitado = grupo(r"\bBase-sha:[ \t]*(\S+)", cabecalho)
     corrigido, correcoes, reprovas = texto, [], []
-    esperado = base_sha_esperado(raiz, texto, base, branch) if branch and base and branch not in SEM_BRANCH else None
+    esperado = base_sha_esperado(raiz, texto, base, branch, repo) if branch and base and branch not in SEM_BRANCH else None
     if esperado and digitado != esperado:
         fim = len(cabecalho)
         novo_cabecalho, n = re.subn(r"(\bBase-sha:[ \t]*)\S+", lambda m: m.group(1) + esperado, corrigido[:fim], count=1)
@@ -12207,8 +12297,8 @@ def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
             corrigido = novo_cabecalho + corrigido[fim:]
             correcoes.append(f"corrigido: Base-sha {sem_controle(digitado or 'ausente')[:40]} -> {esperado} (calculado do git)")
     sha_base = esperado or (digitado if digitado and re.fullmatch(r"[0-9a-f]{40}", digitado) else None)
-    head = sha_do_commit(raiz, branch) if branch and branch not in SEM_BRANCH else None
-    desde = desde_da_branch(raiz, pedido_txt, head, sha_base, ref_da_base(raiz, base))[0] if head and sha_base and bases_do_pedido(pedido_txt) else None
+    head = sha_do_commit(repo, ref_da_branch(raiz, repo, branch)) if branch and branch not in SEM_BRANCH else None
+    desde = desde_da_branch(repo, pedido_txt, head, sha_base, ref_da_base(repo, base))[0] if head and sha_base and bases_do_pedido(pedido_txt) else None
 
     def entrega(m):
         linha = m.group(0)
@@ -12225,7 +12315,7 @@ def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
         correcoes.append(f"corrigido: --base-sha e --desde das linhas `forge-check entrega` (calculados: {(sha_base or '-')[:12]}, "
                          f"{(desde or 'sem --desde')[:12]})")
         corrigido = novo
-    corrigido = corrigir_revisar_sha(raiz, corrigido, branch, correcoes, reprovas)
+    corrigido = corrigir_revisar_sha(raiz, corrigido, branch, correcoes, reprovas, repo)
     referencia = referencia_do_brief(secoes_por(corrigido, CABECALHO_BRIEF))
     if referencia:
         atual = hash_das_decisoes(decisoes_cobradas(raiz, caminho_pedido, pedido_txt))
@@ -12235,13 +12325,22 @@ def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
     return corrigido, correcoes, reprovas
 
 
-def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas):
+def ref_da_branch(raiz, repo, branch):
+    """F-2 parte 2: a ref da branch no git onde ela é lida: na `raiz`, o nome, como sempre; no repositório de código declarado, a
+    publicada (`refs/remotes/origin/<branch>` dele, E3.49) ou, sem ela, a local por `refs/heads/` (tag homônima não a sombreia, E1.2342)."""
+    if repo is None or repo == raiz or not branch:
+        return branch
+    return ref_publicada(repo, branch) if sha_do_commit(repo, f"refs/remotes/origin/{branch}") else f"refs/heads/{branch}"
+
+
+def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas, repo=None):
     """AQ-5: no brief de review, segurança ou QA com branch, o `Revisar-sha:` do cabeçalho é o `sha_a_revisar` da branch (nunca o
-    digitado); sem a linha, ela entra logo depois da linha do `Branch:`. Devolve o texto; anota em `correcoes` e `reprovas`."""
+    digitado); sem a linha, ela entra logo depois da linha do `Branch:`. Devolve o texto; anota em `correcoes` e `reprovas`.
+    F-2 parte 2: com `repo` (o repositório de código do pedido), a branch e os commits só de parecer são lidos nele."""
     cabecalho = cabecalho_do_brief(texto)
     if grupo(ETAPA_DO_CABECALHO, cabecalho) not in ETAPAS_DE_PARECER or not branch or branch in SEM_BRANCH:
         return texto
-    esperado = sha_a_revisar(raiz, branch)
+    esperado = sha_a_revisar(repo or raiz, ref_da_branch(raiz, repo, branch))
     if not esperado:
         reprovas.append(f"base: não calculei o sha a revisar da branch {nome_seguro(branch)} (Revisar-sha, AQ-5)")
         return texto
@@ -12303,7 +12402,10 @@ def cmd_brief_selar(raiz, a):
         return recusar(motivo)
     if caractere := caractere_disfarcado(texto):
         return recusar(f"o brief tem o caractere U+{ord(caractere):04X} (controle, formato ou uso privado)")
-    novo, correcoes, reprovas = corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido)
+    recusa, repo = git_do_codigo("brief selar", raiz, caminho_pedido)  # F-2 parte 2: shas e base no repositório de código do pedido
+    if recusa:
+        return recusa
+    novo, correcoes, reprovas = corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido, repo)
     sem_selar = getattr(a, "sem_selar", False)
     if not reprovas and novo != texto:
         if not os.access(arquivo, os.W_OK):
@@ -12319,7 +12421,7 @@ def cmd_brief_selar(raiz, a):
         print("resultado: campos derivados " + ("com reprovação (sem selo)" if reprovas else "em dia (sem selo)"))
         return 1 if reprovas else 0
     lembrar_do_jarvis(raiz, tipo_do_brief(texto))
-    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, None, a.ref, a.parecer, identidade)
+    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, None, a.ref, a.parecer, identidade, repo)
     linhas = [(r, True) for r in reprovas] + list(linhas) + [(aviso, False) for aviso in avisos_de_suposicao(pedido_txt)]
     dono = modulo_do_dono()  # E8 (0.45.7): delegar é cumprir; a decisão do dono cobrada passa antes pela conferência do Jarvis
     if dono is None:
@@ -13584,6 +13686,10 @@ def executar(a, raiz):
         rc, linha = diff_vazio(raiz, a.base, a.ref)
         print(linha)
         return rc
+    if a.cmd == "entrega":  # F-2 parte 2: o git no repositório de código do pedido; os documentos seguem da raiz do pedido
+        recusa, raiz = raiz_do_git_da_entrega("entrega", raiz, a.pedido_conferir if a.pedido_conferir is not None else a.pedido)
+        if recusa:
+            return recusa
     if a.cmd == "entrega" and a.pedido_conferir is not None:
         return cmd_entrega_conferir(raiz, a.pedido_conferir, a.branch, a.etapa, a.worktree, not (a.sem_gravar or a.so_leitura), a.so_leitura)
     if a.cmd == "entrega":

@@ -1,0 +1,119 @@
+{
+  "pedido": "v049-repo-codigo-brief",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RCB1",
+      "guarda": "a recusa do repositório de código para o brief selar (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    recusa, repo = git_do_codigo(\"brief selar\", raiz, caminho_pedido)  # F-2 parte 2: shas e base no repositório de código do pedido\n    if recusa:\n        return recusa\n",
+      "para": "    recusa, repo = git_do_codigo(\"brief selar\", raiz, caminho_pedido)  # F-2 parte 2: shas e base no repositório de código do pedido\n",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Recusa.test_todos_os_comandos",
+        "tests.test_repo_codigo_ferramentas.Recusa.test_linhas_divergentes_recusam_com_rc_2"
+      ]
+    },
+    {
+      "id": "RCB2",
+      "guarda": "o Base-sha calculado sai do repositório de código",
+      "arquivo": "bin/forge-check",
+      "de": "    esperado = base_sha_esperado(raiz, texto, base, branch, repo) if branch",
+      "para": "    esperado = base_sha_esperado(raiz, texto, base, branch, None) if branch",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Selar.test_sem_selar_corrige_base_e_revisar_pelo_repositorio_do_codigo"
+      ]
+    },
+    {
+      "id": "RCB3",
+      "guarda": "o Revisar-sha sai do repositório de código",
+      "arquivo": "bin/forge-check",
+      "de": "    corrigido = corrigir_revisar_sha(raiz, corrigido, branch, correcoes, reprovas, repo)",
+      "para": "    corrigido = corrigir_revisar_sha(raiz, corrigido, branch, correcoes, reprovas)",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Selar.test_sem_selar_corrige_base_e_revisar_pelo_repositorio_do_codigo",
+        "tests.test_repo_codigo_ferramentas.Selar.test_selar_sem_as_tres_reprovas_do_segundo_repositorio"
+      ]
+    },
+    {
+      "id": "RCB4",
+      "guarda": "o head e o remoto do M1 são os do repositório de código",
+      "arquivo": "bin/forge-check",
+      "de": "    linhas += estado_do_commit(raiz, texto, repo)",
+      "para": "    linhas += estado_do_commit(raiz, texto)",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Selar.test_branch_so_local_no_codigo_reprova_como_antes"
+      ]
+    },
+    {
+      "id": "RCB5",
+      "guarda": "a base do P5 no repositório de código é a do origin dele",
+      "arquivo": "bin/forge-check",
+      "de": "    remota = sha_do_commit(raiz, f\"{da_base}{base}\")\n    if remota and not e_ancestral(raiz, sha, remota):",
+      "para": "    remota = None\n    if remota and not e_ancestral(raiz, sha, remota):",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Selar.test_branch_nova_com_base_sha_do_controle_reprova"
+      ]
+    },
+    {
+      "id": "RCB6",
+      "guarda": "o sha citado é lido no repositório de código",
+      "arquivo": "bin/forge-check",
+      "de": "    return (shas_fora_da_base(repo or raiz, texto,",
+      "para": "    return (shas_fora_da_base(raiz, texto,",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Selar.test_brief_completo_sela",
+        "tests.test_repo_codigo_ferramentas.Selar.test_sha_do_controle_citado_reprova_sem_a_marca"
+      ]
+    },
+    {
+      "id": "RCB7",
+      "guarda": "o brief gerar toma a linha do pedido como --codigo-em",
+      "arquivo": "bin/forge-check",
+      "de": "        if repo != raiz:\n            codigo_em, motivo = repositorio_do_codigo(raiz, str(repo))",
+      "para": "        if False:\n            codigo_em, motivo = repositorio_do_codigo(raiz, str(repo))",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Gerar.test_a_linha_do_pedido_vale_o_codigo_em"
+      ]
+    },
+    {
+      "id": "RCB8",
+      "guarda": "o head do proximo vem do repositório de código",
+      "arquivo": "bin/forge-check",
+      "de": "    branch, head = branch_do_proximo(raiz, pedido_id, repo)",
+      "para": "    branch, head = branch_do_proximo(raiz, pedido_id)",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Proximo.test_head_da_branch_vem_do_codigo"
+      ]
+    },
+    {
+      "id": "RCB9",
+      "guarda": "a troca de raiz do entrega recusa pedido homônimo no código",
+      "arquivo": "bin/forge-check",
+      "de": "    if depois is None or os.path.realpath(depois) != os.path.realpath(caminho):",
+      "para": "    if depois is None:",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Entrega.test_pedido_homonimo_no_codigo_recusa"
+      ]
+    },
+    {
+      "id": "RCB10",
+      "guarda": "o entrega roda o git no repositório de código",
+      "arquivo": "bin/forge-check",
+      "de": "        recusa, raiz = raiz_do_git_da_entrega(\"entrega\", raiz,",
+      "para": "        recusa, _ = raiz_do_git_da_entrega(\"entrega\", raiz,",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.Entrega.test_intervalo_no_repositorio_do_codigo"
+      ]
+    },
+    {
+      "id": "RCB11",
+      "guarda": "a cópia do mesmo repositório não troca de raiz",
+      "arquivo": "bin/forge-check",
+      "de": "    return all(not cod and saida for cod, saida in comuns) and os.path.realpath(comuns[0][1]) == os.path.realpath(comuns[1][1])",
+      "para": "    return False",
+      "testes": [
+        "tests.test_repo_codigo_ferramentas.MesmoRepositorio.test_worktree_do_codigo_e_o_mesmo_repositorio"
+      ]
+    }
+  ]
+}
