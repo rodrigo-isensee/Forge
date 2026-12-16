@@ -9423,7 +9423,7 @@ def delta_de_brief(texto, anterior):
 TOKEN_DE_MD = re.compile(r"([^\s\"'`()\[\]<>,;:*]+\.md)(?::(\d+))?")  # (arquivo, linha citada ou "")
 PREFIXO_DE_REGISTRO = "~/.forge-contrib/"
 REGISTRO_VALIDO = re.compile(r"docs/pedidos/[A-Za-z0-9._-]+\.md")
-FALA_CITADA = re.compile(r"docs/pedidos/(?!\.+/)[A-Za-z0-9._-]+/fala-\d{8}-\d{6}-\d{2}\.md")  # E1.2587: o nome do `pedido fala --gravar`
+FALA_CITADA = r"docs/pedidos/(?!\.+/)[A-Za-z0-9._-]+/fala-\d{8}-\d{6}-\d{2}\.md"  # E1.2587: o nome do `pedido fala --gravar`; texto, compilado só na chamada (os hooks carregam o módulo; corpus)
 ADR_CITADA = re.compile(r"\bADR[ -]?(\d{4})\b|\bdocs/adr/(\d{4})-")
 DECISAO_COM_ID = re.compile(r"^\W*D-[A-Z0-9][A-Z0-9-]*\s*=\s*\S")
 TETO_DE_REGISTRO = 1024 * 1024
@@ -10190,7 +10190,7 @@ def decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief=None, pedido_id=No
         e_decisao_do_dono = e_linha_de_decisao(linha)
         for token, linha_citada in dict.fromkeys(TOKEN_DE_MD.findall(linha)):
             rel = token[len(PREFIXO_DE_REGISTRO):] if token.startswith(PREFIXO_DE_REGISTRO) else token
-            if FALA_CITADA.fullmatch(rel):  # E1.2587: a fala do dono citada pelo caminho é prova da decisão, não registro de decisões
+            if re.fullmatch(FALA_CITADA, rel):  # E1.2587: a fala do dono citada pelo caminho é prova da decisão, não registro de decisões
                 avisos.append((f"decisões: fala citada {caminho_impresso(rel)} em {proprio}:{n} (informativo; a fala não é fonte de decisões)", False))
             elif e_decisao_do_dono and "docs/pedidos/" in token:
                 if not REGISTRO_VALIDO.fullmatch(rel):
