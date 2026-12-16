@@ -1,3 +1,5 @@
+versao: 0.47.16
+
 # Auditoria dos testes: juntar, tirar ou manter, uma pergunta por teste (v049 E1.2490)
 
 Autor: qa-engineer. Base `develop` `327441778` (16/12/2026). Fonte das medidas: `docs/avaliacoes/auditoria-testes-2611.md`
