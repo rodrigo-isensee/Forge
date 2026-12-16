@@ -38,8 +38,8 @@
       "id": "M5",
       "guarda": "o exigido bateria deixa de ter o nome de hoje (coberto por outro nome)",
       "arquivo": ".github/workflows/ci.yml",
-      "de": "    name: bateria${{ (needs.bateria.result",
-      "para": "    name: bateria-x${{ (needs.bateria.result",
+      "de": "    name: bateria${{ github.event_name != 'pull_request' && ' (fora de PR)' || (needs.bateria.result",
+      "para": "    name: bateria-x${{ github.event_name != 'pull_request' && ' (fora de PR)' || (needs.bateria.result",
       "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_exigidos_do_ruleset_seguem_com_o_nome_de_hoje"]
     },
     {
