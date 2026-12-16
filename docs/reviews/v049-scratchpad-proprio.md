@@ -3,27 +3,21 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-scratchpad-proprio
-commit: b20645541b454272a933125863fc57cd7178ad1d
+commit: 450b110c96c87a3221aa2b1d7bdf917683c21207
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-15
+data: 2026-12-16
 ---
-# Review: v049, PR 1547 (issue 1514, pasta própria no scratchpad)
+# Review: v049, PR 1547 (issue 1514, pasta própria no scratchpad), revalidação E1.2471
 
-Etapa E1.2446 (cobre o código da E1.2441, corte C12). Lido o diff `e0218fbe..b2064554` (`bin/forge-check`, `bin/forge-testes`, `tests/test_brief_scratchpad_proprio.py`, `tests/mutantes/v049-scratchpad-proprio.json`, `changelog.d/v049-scratchpad-proprio.md`).
-
-## Achados
-- A1 (recomendado) bin/forge-check:11934 · a pasta usa o tipo da etapa (`codigo`, `review`), não o id coberto: dois autores de código em paralelo no mesmo pedido recebem a mesma `v049-codigo`, o caso da issue 1514. Segue o C12 ao pé da letra; usar o `Cobre` (`v049-E1.2441`) fecha o caso.
-- A2 (recomendado) bin/forge-check:11424 · o aviso de `interpolacao_segura` diz "PQ do executor não gerado" também quando quem cai é a linha do scratchpad; um parâmetro com o que deixou de sair deixa o aviso certo.
-
-## Sondas
+Etapa E1.2471: só o delta do merge da develop no `450b110c` (H3). Delta lido com `forge-check parecer delta docs/reviews/v049-scratchpad-proprio.md` (intervalo `b2064554..450b110c`, sem o que veio da base): `bin/forge-check` e `bin/forge-testes`.
 
 ## Parecer
-**Aprovado.** Faz o que a etapa pede, nem mais: `montar_brief` acrescenta ao `## Ler` a linha `- scratchpad: use só a pasta <pedido>-<etapa> ...` só com etapa, só em código ou nas etapas de parecer (`ETAPAS_DE_PARECER`), e só com a pasta na forma fechada (`interpolacao_segura`, G-5); o pedido passa antes pelo `sem_controle` (commit b2064554). Sem etapa, `ato-github`, `merge-integracao` (ramo próprio) e pedido fora da forma ficam sem a linha.
+**Aprovado.** O merge só resolveu o conflito em `bin/forge-testes`: a tupla `FORGE_CHECK` é a união das duas pontas (`test_promover_homolog` da develop e `test_brief_scratchpad_proprio` da branch), sem perda nem duplicata (171 módulos, todos existem em `tests/`); `test_repo_codigo_brief` veio da develop intacto. `git diff 24332a38 450b110c -- bin/forge-check` mostra só as 3 linhas da branch já aprovadas; o `mesmo_repositorio` e o ramo do `codigo_em` no `cmd_brief_gerar` vieram da develop (PR 1550) e não cruzam a linha do scratchpad no `montar_brief`.
 
-- Tamanho: 3 linhas de código em `bin/forge-check` e 1 em `bin/forge-testes` (registro do módulo novo no `FORGE_CHECK`), um comportamento só, dentro do H1.
-- Guardas do diff: uma linha (`:11935`), com 4 mutantes em `tests/mutantes/v049-scratchpad-proprio.json` (forma fechada, sem etapa, código, parecer), cada um com teste do ramo de falha; job `mutação (specs do diff)` verde no head.
-- Testes novos rodados à mão: `Ran 5 tests in 0.132s OK`.
-- Falha da parte 5/10 (run 49690336400): é do runner, não do PR. `test_cobertura_por_operando.CustoECache.test_janela_limita_a_comparacao_de_filhos` caiu só no teto de relógio (`22.29 not less than 20`, `tests/test_cobertura_por_operando.py:395`); a asserção de custo (contagem de `ast.dump`) passou. O teste exercita `bin/forge-mutante`, que o diff não toca; aqui rodou em 10,9 s (user 4,0 s, carga 6,5). Rerun só dos jobs que falharam, motivo: teto de relógio estourado pelo runner (R-CUSTO); no rerun a parte 5/10 passou (job 153079561533, 4m34s) e o run fechou verde.
+- `bin/forge-testes --listar bin/forge-check` aponta os três módulos (`test_brief_scratchpad_proprio`, `test_promover_homolog`, `test_repo_codigo_brief`).
+- Rodados à mão (ambiente limpo, `python3 -I`): `test_brief_scratchpad_proprio` com `Ran 5 tests ... OK`; `test_repo_codigo_brief` com `Ran 8 tests ... OK`.
+- Job `mutação (specs do diff) (tests/mutantes/v049-scratchpad-proprio.json)` verde no head.
+- Os achados A1 e A2 da rodada anterior (recomendados) seguem como estavam; o delta não os toca.
 
-- ci: b20645541b454272a933125863fc57cd7178ad1d verde
+- ci: 450b110c96c87a3221aa2b1d7bdf917683c21207 verde
