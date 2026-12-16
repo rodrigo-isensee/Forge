@@ -1,2 +1,0 @@
-### Corrigido
-- forge-check brief gerar sem --codigo-em toma a linha 'Repositório de código: <caminho>' do pedido como a opção (v049 E1.2453, origem PR 1546): Base-sha, Revisar-sha e a linha da cópia saem do repositório do código, sem clone nem push; caminho que não é repositório git recusa com rc 3 e linhas divergentes com rc 2; a linha que aponta o próprio repositório da raiz (ou uma worktree dele) não muda nada; sem a linha, nada muda

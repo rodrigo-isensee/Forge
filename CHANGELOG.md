@@ -4,6 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.50.1] - 2026-12-16
+### Adicionado
+- scripts/ci-reaproveita.py: teste de que os filtros run, base e verdes imprimem vazio com rc 0 para entrada inválida (stdin vazio, texto que não é JSON, lista no lugar de objeto, argumento ausente), com os mutantes do except, do print vazio e do rc (v049 E1.2388)
+- COPIA-LEVE-DISCO C4: o atalho `jarvis` dos projetos atualiza a base de objetos do origin na abertura (`forge-copia base --atualizar` do plugin, num `python3 -I`, teto de 120 s), uma vez por abertura e fora da sessão tmux já aberta; a falha (sem rede, teto, sandbox, origin privado sem credencial) só avisa numa linha com os segundos e a sessão abre; `FORGE_BASE=0` desliga.
+- O `brief gerar` põe no `## Ler` do brief de código e de parecer a pasta própria `<pedido>-<etapa>` no scratchpad da sessão, para um agente em paralelo não ler o arquivo de outro nem casar o `pgrep` com processo alheio (issue 1514).
+### Alterado
+- Lista juntar, tirar ou manter da auditoria dos testes, uma pergunta ao dono por teste, com os números marcados medido, estimado ou não medido; nenhum teste removido (v049 E1.2490)
+- Pareceres: teste de negócio de quatro perguntas por achado (tela ou API, quem vê o quê, dado pessoal, regra de cálculo) na skill kanban-scrum; sim ou dúvida marca (negocio), vai ao dono e não vira cartão; os agentes de parecer o citam e o Jarvis não despacha nem chama de decisão do time o item marcado (DECISAO-NEGOCIO-1, v049 E1.2502).
+- Prova do parecer: o PQ segue o forge-check pr <pedido> --previo em todo caso, com o esperado escrito por caso: rc=0 no aprovado com a linha ci (também antes da conferência do Jarvis); no reprovado, rc!=0 com a linha do veredito como única violação; na proposta em patch sem PR, rc!=0 com a linha ci como única violação e a prova do autor no parecer; aprovado com CI pendente não se emite (checagem-do-brief/por-tema.md, envio-de-parecer.md item 7; v049 E1.2501, E1.2516).
+- varredura de dívida: o achado teste declarado não resolve do forge-mutante sugere o cartão corrigir o teste declarado do <id> em <spec>, em vez de atualizar o trecho; o achado de trecho segue igual (v049 E1.2386)
+### Corrigido
+- forge atualizar: com extraKnownMarketplaces.forge declarada no settings do usuário ou na configuração gerenciada com outra fonte (o Claude Code recusa a troca: "its source doesn't match its extraKnownMarketplaces entry"), para antes de mexer na develop e no plugin e mostra os dois caminhos: claude plugin marketplace update forge e claude plugin update forge@forge, ou trocar a entrada pela fonte exata da tag (v049 E1.2527).
+- Diário: a spec de mutantes m15-provas-gera volta a apontar a guarda de provas gerar (M8 em espera_da_pq, M9 em bin/forge_provas.py), que o refactor FILA-31 F6 tinha movido; os dois mutantes morrem de novo (v049 E1.2458, issue 1371).
+- Diário: o mutante D3H1 da catraca morre com o caso de conflito no merge-tree em que a branch adota o valor da develop (v049 E1.2469).
+- promover-homolog: o documento com `contrato: 0` só sai da conta dos pareceres com o frontmatter sem erro pelo critério do forge-check; chave indentada, com maiúscula ou repetida, lista malformada e linha com separador que não é LF (CR solto, FF, U+2028...) passam a parar a promoção (v049 E1.2385, E1.2436)
+- forge-check brief gerar sem --codigo-em toma a linha 'Repositório de código: <caminho>' do pedido como a opção (v049 E1.2453, origem PR 1546): Base-sha, Revisar-sha e a linha da cópia saem do repositório do código, sem clone nem push; caminho que não é repositório git recusa com rc 3 e linhas divergentes com rc 2; a linha que aponta o próprio repositório da raiz (ou uma worktree dele) não muda nada; sem a linha, nada muda
+- Hook segundo_plano (ainda fora do hooks.json): o shell com a notificação de término no transcript do subagente deixa de contar como vivo (v049 E1.2491, P1b).
+- o `brief selar` calcula Base-sha e Revisar-sha no repositório declarado na linha `Repositório:` do cabeçalho (gravada pelo `brief gerar --codigo-em`), validado como o `--codigo-em`; sem a linha, nada muda (issue 1524); a cópia do corpo (`git -C <repo> worktree add`) sem a linha ou noutro repositório reprova, e o Revisar-sha regravado leva junto o sha e a branch do parecer da cópia; a cópia do parecer na linha dela com sha ou sufixo diferente do Revisar-sha final, em qualquer grafia, reprova, e o brief de parecer com `Repositório:` sem a linha da cópia também
+- O teste da cobertura por operando não tem mais teto de relógio: a contagem de chamadas prova a janela e o cache sem depender da velocidade do runner (v049 E1.2459).
+
 ## [0.50.0] - 2026-12-15
 ### Adicionado
 - forge-check brief gerar --codigo-em <repositório>: com o código num repositório git diferente do de controle, o brief sai sem git push e sem forge-copia clone, com a cópia por git worktree add no repositório do código e a entrega por commit local; caminho relativo, fora do topo ou o próprio repositório de controle é recusado (v049 E1.2326). O Revisar-sha e o Base-sha saem do repositório do código, a cópia do autor parte de refs/heads/<base> e a do parecer cria uma branch própria no Revisar-sha, onde cai o commit do parecer, que o brief nomeia (v049 E1.2342)
