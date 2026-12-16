@@ -11796,6 +11796,15 @@ ENVIO_LOCAL = ("- envio: commit local só do parecer (`git add <caminho>`), com 
                "repositório do código a junta a `{branch}` e a envia")
 
 
+def mesmo_repositorio(uma, outra):
+    """E1.2453: a mesma pasta (mesmo fora do git: o pedido sem a linha devolve a própria raiz) ou o mesmo `.git` comum (a
+    principal e as worktrees dela). O git que falha numa de duas pastas diferentes não empata."""
+    if Path(uma) == Path(outra):
+        return True
+    comuns = [git(pasta, "rev-parse", "--path-format=absolute", "--git-common-dir") for pasta in (uma, outra)]
+    return all(not cod and saida for cod, saida in comuns) and os.path.realpath(comuns[0][1]) == os.path.realpath(comuns[1][1])
+
+
 def repositorio_do_codigo(raiz, caminho):
     """(caminho real, None) se `caminho` é absoluto, na forma de shell (G-5) e o topo de um repositório git cujo `.git` comum não é o
     do repositório de controle (`raiz`); senão (None, motivo). Uma worktree do repositório de controle não é repositório de fora."""
@@ -12043,6 +12052,11 @@ def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None
     BRIEF-GERAR-LENTO: um `Contexto` por chamada (nunca de módulo: os hooks importam este arquivo, T5) guarda as conferidas por
     conteúdo do pedido; antes de gravar, o frescor relê o pedido, e uma etapa do lote conferida no meio recusa tudo (K-166, T6, T7)."""
     destinos = list(destinos) if destinos else [None]
+    if codigo_em is None:  # E1.2453: sem a opção, a linha `Repositório de código:` do pedido vale como ela
+        recusa, repo = repo_de_codigo("brief gerar", raiz, pedido)
+        if recusa:
+            return recusa
+        codigo_em = None if mesmo_repositorio(raiz, repo) else str(repo)
     if codigo_em is not None:  # E1.2326: só repositório de fora, pelo topo; senão nada sai
         codigo_em, motivo = repositorio_do_codigo(raiz, codigo_em)
         if motivo:
