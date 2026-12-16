@@ -272,6 +272,49 @@ class Pareceres(Promover):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn("docs/reviews/antigo.md: parecer ''", r.stderr)
 
+    def test_contrato_zero_com_frontmatter_com_erro_segue_parando(self):
+        """E1.2385: o `contrato: 0` só tira da conta o frontmatter sem erro pelo critério do forge-check (ler_frontmatter):
+        chave indentada, chave com maiúscula (o `Parecer: reprovado` sumia) e chave repetida param a promoção."""
+        casos = {
+            "indentada": ANTIGO.replace("contrato: 0", " contrato: 0"),
+            "maiuscula": ANTIGO.replace("pedido: velho", "pedido: velho\nParecer: reprovado"),
+            "repetida": ANTIGO.replace("contrato: 0", "contrato: 1\ncontrato: 0"),
+        }
+        self.pronta()
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.avancar(docs__reviews__antigo_md=texto)
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("docs/reviews/antigo.md: parecer ''", r.stderr)
+
+    def test_contrato_zero_com_separador_que_nao_e_lf_segue_parando(self):
+        """E1.2436 (sonda S1 da segurança): o forge-check corta as linhas só no LF; CR, FF, U+2028 e os demais separadores
+        do splitlines antes do `---` não fecham o frontmatter, e o `parecer: reprovado` de depois não some."""
+        self.pronta()
+        for sep in ("\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " "):
+            with self.subTest(sep=repr(sep)):
+                self.avancar(docs__reviews__antigo_md=ANTIGO.replace("pedido: velho\n---", f"pedido: velho{sep}---\nparecer: reprovado\n---"))
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("docs/reviews/antigo.md: parecer '", r.stderr)
+
+    def test_contrato_zero_com_crlf_em_todas_as_linhas_segue_fora_da_conta(self):
+        """E1.2436: com CRLF em toda linha os dois leitores concordam (cada linha é um pedaço só); segue fora da conta."""
+        self.pronta()
+        self.avancar(docs__reviews__antigo_md=ANTIGO.replace("\n", "\r\n"))
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fora da conta: docs/reviews/antigo.md", r.stdout)
+
+    def test_contrato_zero_com_linha_em_branco_no_frontmatter_segue_fora_da_conta(self):
+        """E1.2385: a linha em branco no frontmatter não é erro no forge-check; o documento antigo segue fora da conta."""
+        self.pronta()
+        self.avancar(docs__reviews__antigo_md=ANTIGO.replace("pedido: velho", "\npedido: velho"))
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fora da conta: docs/reviews/antigo.md", r.stdout)
+
     def test_contrato_zero_fora_dos_pareceres_fica_como_hoje(self):
         """E1.1685 A4: o que não é `.md` ou começa com `_` segue ignorado, com ou sem `contrato: 0`."""
         self.pronta()
@@ -892,6 +935,31 @@ class PromocaoP6Cancelado(lote.Ambiente):
 class Executavel(unittest.TestCase):
     def test_script_e_executavel(self):
         self.assertTrue(os.access(SCRIPT, os.X_OK))
+
+
+class LeitoresConcordam(unittest.TestCase):
+    """E1.2436 (A1 e A2 do review): o frontmatter_limpo e o ler_frontmatter do forge-check dão o mesmo veredito (zero erro
+    ou erro) em cada forma; se a regex ou a regra de uma fonte mudar sem a outra, este teste cai."""
+
+    def test_mesmo_veredito_que_o_forge_check(self):
+        from importlib.machinery import SourceFileLoader
+        carregador = SourceFileLoader("forge_check", str(RAIZ / "bin" / "forge-check"))
+        forge_check = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check", carregador))
+        carregador.exec_module(forge_check)
+        spec = importlib.util.spec_from_file_location("promover_homolog", SCRIPT)
+        promover = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(promover)
+        casos = {
+            "limpo": ANTIGO, "crlf": ANTIGO.replace("\n", "\r\n"), "branco": ANTIGO.replace("pedido: velho", "\npedido: velho"),
+            "lista": ANTIGO.replace("pedido: velho", "pedido: [a, b]"), "sem espaço": ANTIGO.replace("contrato: 0", "contrato:0"),
+            "indentada": ANTIGO.replace("contrato: 0", " contrato: 0"), "maiuscula": ANTIGO.replace("pedido", "Pedido"),
+            "repetida": ANTIGO.replace("contrato: 0", "contrato: 1\ncontrato: 0"), "digito": ANTIGO.replace("pedido", "1pedido"),
+            "lista sem ]": ANTIGO.replace("pedido: velho", "pedido: [a, b"), "lista sem [": ANTIGO.replace("pedido: velho", "pedido: a]"),
+            "sem fechamento": "---\ntipo: review\ncontrato: 0\n# corpo\n",
+        }
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.assertEqual(promover.frontmatter_limpo(texto), forge_check.ler_frontmatter(texto)[1] == [])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPB9",
+      "guarda": "a notificação de origin só vale em linha user",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if entrada.get(\"type\") == \"user\" and isinstance(origem, dict)",
+      "para": "if isinstance(origem, dict)",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    },
+    {
+      "id": "SPB10",
+      "guarda": "o origin precisa ser objeto",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "\"user\" and isinstance(origem, dict) and origem.get",
+      "para": "\"user\" and origem.get",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    },
+    {
+      "id": "SPB11",
+      "guarda": "o message precisa ser objeto",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "mensagem.get(\"content\") if isinstance(mensagem, dict) else None",
+      "para": "mensagem.get(\"content\") if True else None",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    },
+    {
+      "id": "SPB12",
+      "guarda": "o attachment de notificação só vale em linha attachment",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "elif entrada.get(\"type\") == \"attachment\" and isinstance(anexo, dict)",
+      "para": "elif isinstance(anexo, dict)",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    },
+    {
+      "id": "SPB13",
+      "guarda": "o attachment precisa ser objeto",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "\"attachment\" and isinstance(anexo, dict) and anexo.get",
+      "para": "\"attachment\" and anexo.get",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    }
+  ]
+}
