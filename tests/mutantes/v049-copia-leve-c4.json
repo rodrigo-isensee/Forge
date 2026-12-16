@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-leve-c4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "jarvis: FORGE_BASE com valor fora de 0 e 1 recusa antes de abrir",
+      "arquivo": "scripts/jarvis",
+      "de": "nada foi feito.\" >&2; exit 2 ;;\nesac\nteto_limpeza=",
+      "para": "nada foi feito.\" >&2; : ;;\nesac\nteto_limpeza=",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_forge_base_invalido_recusa_antes_de_abrir"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "jarvis: FORGE_BASE=0 desliga a base na abertura",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ \"$base_objetos\" = 1 ] || return 0\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_forge_base_0_desliga"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "jarvis: plugin que é work tree não roda a forge-copia (AR-5)",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ -e \"$raiz/.git\" ]; then return 0; fi",
+      "para": "if false; then return 0; fi",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_plugin_que_e_work_tree_nao_roda_a_forge_copia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "jarvis: fora de projeto (sem .forge/config.json) não roda",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ -e .claude-plugin ] || [ ! -f .forge/config.json ]; then return 0; fi",
+      "para": "if [ -e .claude-plugin ]; then return 0; fi",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_fora_de_projeto_nao_roda"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "jarvis: no Forge (.claude-plugin) não roda: é do jarvis-forge",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ -e .claude-plugin ] || [ ! -f .forge/config.json ]; then return 0; fi",
+      "para": "if [ ! -f .forge/config.json ]; then return 0; fi",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_no_forge_nao_roda"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "jarvis: só na raiz do git (subpasta de outro repositório não)",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ \"$(git rev-parse --show-toplevel 2>/dev/null)\" = \"$(pwd -P)\" ] || return 0\n",
+      "para": "  true || return 0\n",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_subpasta_de_outro_repositorio_nao_roda"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "jarvis: plugin sem a forge-copia executável não roda e avisa (como o limpar_ao_fechar)",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ ! -x \"$ferramenta\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_forge_copia_sem_execucao_nao_roda_e_avisa",
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_sem_a_forge_copia_do_plugin_nao_usa_a_do_path"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "jarvis: o rc da forge-copia falha chega ao aviso (AR-6)",
+      "arquivo": "scripts/jarvis",
+      "de": "base --atualizar </dev/null > \"$registro\" 2>&1 ) || rc=$?",
+      "para": "base --atualizar </dev/null > \"$registro\" 2>&1 ) || true",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_falha_do_git_da_base_avisa_com_o_rc_e_a_sessao_abre"
+      ]
+    }
+  ]
+}

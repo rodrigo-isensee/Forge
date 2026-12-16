@@ -602,6 +602,11 @@ def sujeira(g, real, worktree, branch, rede=None):
     return None
 
 
+def sem_credencial(url):
+    """A URL sem o `usuario:senha@`, para imprimir: a recusa vai à tela e ao registro do atalho (v049 E1.2504, segurança A1)."""
+    return re.sub(r"://[^/@\s]*@", "://***@", url)
+
+
 def url_normal(url):
     """A URL sem a barra final e depois sem o `.git` final, como o url_normal do forge-fechar (FECHAR-LIMPAR-URL-GIT)."""
     u = url.strip().removesuffix("/")
@@ -1072,7 +1077,7 @@ def base_de_objetos(desligar):
     topo, comum = (ler([*g, "rev-parse", "--path-format=absolute", x])[1].strip() for x in ("--show-toplevel", "--git-common-dir"))
     url = url_normal(ler([*g, "config", "--file", os.path.join(comum, "config"), "--get", "remote.origin.url"])[1])
     if not URL_DA_BASE.fullmatch(url):
-        return recusa(f"o origin {url!r} está fora da lista positiva https://github.com/<dono>/<repo>; nenhum git rodou nele")
+        return recusa(f"o origin {sem_credencial(url)!r} está fora da lista positiva https://github.com/<dono>/<repo>; nenhum git rodou nele")
     if livre := cruza_o_sandbox(topo):
         return recusa(f"a pasta de estado {os.path.realpath(estado())} e {livre}, que o sandbox deixa o agente escrever, se cruzam")
     objetos, base = objetos_da_url(url)
