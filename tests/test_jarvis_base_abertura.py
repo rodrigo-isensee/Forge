@@ -45,15 +45,16 @@ TMUX_FALSO = """case "${1:-}" in
       FORGE_JARVIS_ESPERA_TESTE=0 bash -c "${@: -1}" ;;
 esac
 exit 0"""
-# STUB_COPIA_DORME: os segundos que a forge-copia leva (o atalho os mostra na linha da abertura)
+# STUB_COPIA_DORME: os segundos que a forge-copia leva (o atalho os mostra na linha da abertura); STUB_COPIA_MUDA: não imprime
 COPIA_FALSA = """#!/usr/bin/env python3
 import os, sys, time
 time.sleep(int(os.environ.get("STUB_COPIA_DORME", "0")))
 entrada = sys.stdin.read() if not sys.stdin.isatty() else "tty"
 with open(os.environ["REGISTRO"], "a", encoding="utf-8") as f:
     f.write(f"copia|{os.getcwd()}|{' '.join(sys.argv[1:])}|isolado={sys.flags.isolated}|entrada={entrada!r}\\n")
-print("forge-copia: aviso: o git da base falhou (rc 128); ela segue como estava" if os.environ.get("STUB_COPIA_RC") else
-      "forge-copia: base de objetos em dia", file=sys.stderr)
+if not os.environ.get("STUB_COPIA_MUDA"):
+    print("forge-copia: aviso: o git da base falhou (rc 128); ela segue como estava" if os.environ.get("STUB_COPIA_RC") else
+          "forge-copia: base de objetos em dia", file=sys.stderr)
 sys.exit(int(os.environ.get("STUB_COPIA_RC", "0")))
 """
 # o timeout falso grava o teto que a forge-copia recebeu e roda o comando (com STUB_TETO_CORTA, corta como o de verdade: 124)
@@ -201,6 +202,15 @@ class BaseNaAbertura(unittest.TestCase):
         r = self.rodar("proj")
         self.assertEqual((r.returncode, self.linhas()), (0, ["claude|sessao"]), r.stderr)
         self.assertRegex(r.stderr, r"\(rc 1, \d+ s\): sem saída, o registro .*base-na-abertura-proj\.log não foi escrito; a sessão")
+
+    # review A1 do PR 1556 (E1.2521): a forge-copia falha sem imprimir: o registro existe e ficou vazio; o aviso diz isso, não
+    # que o registro não foi escrito
+    def test_registro_escrito_e_vazio_nao_diz_que_nao_foi_escrito(self):
+        r = self.rodar("proj", STUB_COPIA_RC="1", STUB_COPIA_MUDA="1")
+        self.assertEqual((r.returncode, self.linhas()), (0, [*self.base(), "claude|sessao"]), r.stderr)
+        self.assertEqual((self.estado / "forge" / "base-na-abertura-proj.log").read_text(encoding="utf-8"), "")
+        self.assertNotIn("não foi escrito", r.stderr)
+        self.assertRegex(r.stderr, r"\(rc 1, \d+ s\): sem saída no registro .*base-na-abertura-proj\.log, que ficou vazio; a sessão")
 
     # A6: sem .forge/config.json não é projeto do Forge
     def test_fora_de_projeto_nao_roda(self):

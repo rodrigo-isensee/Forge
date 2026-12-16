@@ -85,7 +85,9 @@ atualizar_base() {
     0) echo "jarvis: base de objetos em dia em $segundos s (forge-copia base --atualizar; FORGE_BASE=0 desliga); saída em $registro" >&2 ;;
     124) echo "jarvis: aviso: a base de objetos passou do teto de $teto_base s ($segundos s) e foi cortada; a sessão abre e a próxima abertura continua." >&2 ;;
     *) ultima="$(tail -n 1 "$registro" 2>/dev/null || true)"
-       echo "jarvis: aviso: a base de objetos não foi atualizada (rc $rc, $segundos s): ${ultima:-sem saída, o registro $registro não foi escrito}; a sessão abre assim mesmo." >&2 ;;
+       # review A1 do PR 1556: registro que não existe (estado sem escrita) não é o mesmo que registro vazio
+       [ -e "$registro" ] || ultima="sem saída, o registro $registro não foi escrito"
+       echo "jarvis: aviso: a base de objetos não foi atualizada (rc $rc, $segundos s): ${ultima:-sem saída no registro $registro, que ficou vazio}; a sessão abre assim mesmo." >&2 ;;
   esac
 }
 if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
