@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: release-0.50.0
 branch: melhoria/v049-release-0500b
-commit: e20d66f61476606ecb5ceeed0ebd652317f9cba6
+commit: f3bb4bd07093c49b56df4ca0d215586025facabb
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-15
@@ -13,6 +13,7 @@ data: 2026-12-15
 Arquivo próprio da leva: `docs/reviews/release-0.50.0.md` é o parecer da marca (E1.5, branch `melhoria/v049-release-0500`) e fica como está.
 
 ## Escopo lido
+- Commit revisado: f3bb4bd0, head do PR 1549 (a catraca só aceita `commit:` entre os commits do PR; a 1.ª publicação, na base e20d66f6, deu `diverge` no run 49701478634, E3.8). `git diff --stat e20d66f6 f3bb4bd0`: só os quatro pareceres da leva (devops, QA, review e segurança), +179; o código lido abaixo é o de e20d66f6, igual no head.
 - Intervalo `origin/main..e20d66f6` (a `main` em 0.49.9; e20d66f6 é a junção do PR 1544, a marca): 23 commits de primeiro pai, os 22 merges da tabela do PR 1544 mais a junção da marca; 203 arquivos, +9554 e -284, dos quais 30 fora de `tests/`, `docs/` e `changelog.d/` (+726 e -136).
 - A árvore de e20d66f6 é igual à do head do PR 1544 (c66f73ac; árvore `696b8fcb` nas duas): a junção não resolveu conflito nem mudou o patch.
 - Lidos no diff contra a `main`, por inteiro: `hooks/conformidade.py`, `tests/catraca.py`, `.github/workflows/pareceres.yml`, `bin/forge-check`, `bin/forge-testes`, `bin/forge-copia`, `bin/forge-fechar`, `bin/forge_voltas.py`, `bin/forge_disco.py`, `bin/forge-init`, `scripts/jarvis`, `scripts/jarvis-forge`, `scripts/placar-mutacao.py`, `stacks/node-react/`, `docs/regras/` (R-DECISAO, R-QA, R-REVIEW, R-SEGURANCA) e as linhas mudadas de `agents/` e `skills/`. Os testes de cada item foram julgados no portão dele; aqui, o conjunto.
@@ -53,7 +54,5 @@ Os afrouxamentos reais para o título e o corpo do PR da `main` (E3.2): `R-SEGUR
 ## Parecer
 Aprovado. A leva faz o que os 22 itens pediram, sem conflito na junção, e a tabela das regras afrouxadas bate com os rótulos e com o diff de cada item contra a `main`. O A1 é recomendado (`R-REVIEW`) e não volta ao autor.
 
-Sem PR desta branch ainda (a E3.1 o abre): o parecer não foi publicado como status. A prova do CI é a do push da `develop` em e20d66f6, cuja árvore é a do head do PR 1544, com a suíte inteira verde no PR.
-
-- ci: e20d66f61476606ecb5ceeed0ebd652317f9cba6 verde
-Run 49695101708 (CI, push na `develop`, e20d66f6): `árvore do PR já provada` e `checagem rápida` em success. O PR 1544 (head c66f73ac, mesma árvore) tem suíte 10/10, instalação, mutação (lista e specs do diff), bateria (passos, verificações longas, python 3.14, pareceres), catraca e teto de pulados em pass.
+- ci: f3bb4bd07093c49b56df4ca0d215586025facabb verde
+Run 49701478634 (PR 1549, head f3bb4bd0): suíte 10/10, instalação, mutação (lista e specs do diff), bateria (passos, verificações longas, python 3.14), teto de pulados, árvore já provada na develop e catraca (conferência) em pass; `bateria (pareceres)`, `bateria` e `catraca` esperam os pareceres. A árvore de e20d66f6 (push na `develop`, run 49695101708) é a do head do PR 1544, com a suíte inteira verde no PR.
