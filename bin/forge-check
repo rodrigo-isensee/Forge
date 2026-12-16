@@ -11931,6 +11931,9 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          f"--papel {papel_destino}` e o --origem do repositório (no Forge, worktree no lugar de clone); nunca a cópia de outro agente")
         if revalidacao:
             saida.append(revalidacao)
+        pasta = f"{pedido_id}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
+        if etapa and (tipo == "codigo" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):  # G-5: só a forma fechada
+            saida.append(f"- scratchpad: use só a pasta {pasta} dentro do scratchpad da sessão e pgrep só pelo seu caminho")
         if existe_achados:
             saida.append(f"- {PREENCHER}: demais leituras do destino (propostas, arquivos)")
     saida += ["", "## Decisões e restrições (decisões do dono por referência ao bloco do pedido; R-BRIEF)"]
