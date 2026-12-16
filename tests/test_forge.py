@@ -5924,10 +5924,14 @@ class DecisoesCobradas(Cenario):
         linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {fala}'
         self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
         self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
-        for antes in ("ausente", "pasta"):
+        (self.tmp / "alheio.md").write_text("fora de docs/pedidos\n", encoding="utf-8")
+        for antes in ("ausente", "pasta", "aponta para fora"):
             with self.subTest(antes):
                 if antes == "pasta":
                     (self.tmp / fala).mkdir(parents=True)
+                elif antes == "aponta para fora":
+                    (self.tmp / fala).rmdir()
+                    (self.tmp / fala).symlink_to(self.tmp / "alheio.md")
                 rc, saida = self.linhas()
                 self.assertEqual(rc, 0, saida)
                 self.assertIn(f"decisões: fala citada {fala} (ausente) em docs/pedidos/pedido-sintetico.md:", "\n".join(saida))

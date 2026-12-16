@@ -55,7 +55,7 @@
     },
     {
       "id": "M6",
-      "guarda": "E1.2587: pasta no lugar do arquivo não conta como fala existente",
+      "guarda": "E1.2587: pasta no lugar do arquivo não conta como fala existente (operando is_file)",
       "arquivo": "bin/forge-check",
       "de": "        if real is not None and real.is_file():  # E1.2587",
       "para": "        if real is not None:  # E1.2587",
@@ -68,7 +68,7 @@
       "guarda": "E1.2587: fala inexistente sai marcada (ausente)",
       "arquivo": "bin/forge-check",
       "de": "                ausente = \"\" if fala_existe(raiz, rel) else \" (ausente)\"",
-      "para": "                ausente = \"\"",
+      "para": "                ausente = \"\" if True else \" (ausente)\"",
       "testes": [
         "tests.test_forge.DecisoesCobradas.test_fala_citada_inexistente_sai_ausente_sem_reprovar"
       ]
@@ -78,7 +78,7 @@
       "guarda": "E1.2587: fala gravada não sai (ausente)",
       "arquivo": "bin/forge-check",
       "de": "                ausente = \"\" if fala_existe(raiz, rel) else \" (ausente)\"",
-      "para": "                ausente = \" (ausente)\"",
+      "para": "                ausente = \"\" if False else \" (ausente)\"",
       "testes": [
         "tests.test_forge.DecisoesCobradas.test_fala_citada_pelo_caminho_nao_reprova",
         "tests.test_forge.DecisoesCobradas.test_citacao_que_o_gravador_imprime_passa_na_conferencia"
