@@ -9,7 +9,8 @@
       "de": "and (arq, nome) in da_branch]",
       "para": "]",
       "testes": [
-        "tests.test_catraca.TestesAfrouxados.test_valor_que_a_base_trocou_e_entrou_por_merge_depois_da_aprovacao_nao_barra"
+        "tests.test_catraca.TestesAfrouxados.test_valor_que_a_base_trocou_e_entrou_por_merge_depois_da_aprovacao_nao_barra",
+        "tests.test_catraca.TestesAfrouxados.test_conflito_resolvido_com_o_valor_da_base_nao_barra"
       ]
     },
     {
