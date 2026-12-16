@@ -1,0 +1,57 @@
+{
+  "pedido": "v049-decisao-fala-com-caminho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2587: a fala citada pelo caminho não cai em registro citado ausente",
+      "arquivo": "bin/forge-check",
+      "de": "            if FALA_CITADA.fullmatch(rel):  # E1.2587",
+      "para": "            if False:  # E1.2587",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_citada_pelo_caminho_nao_reprova",
+        "tests.test_forge.DecisoesCobradas.test_citacao_que_o_gravador_imprime_passa_na_conferencia"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.2587: a fala citada é informativa, não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "(informativo; a fala não é fonte de decisões)\", False))",
+      "para": "(informativo; a fala não é fonte de decisões)\", True))",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_citada_pelo_caminho_nao_reprova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.2587: pasta só de pontos (travessia) não é fala",
+      "arquivo": "bin/forge-check",
+      "de": "FALA_CITADA = re.compile(r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-\\d{8}-\\d{6}-\\d{2}\\.md\")",
+      "para": "FALA_CITADA = re.compile(r\"docs/pedidos/[A-Za-z0-9._-]+/fala-\\d{8}-\\d{6}-\\d{2}\\.md\")",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_fora_do_nome_do_gravador_reprova"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.2587: só o nome que o gravador escreve (fala-AAAAMMDD-HHMMSS-NN) é fala",
+      "arquivo": "bin/forge-check",
+      "de": "FALA_CITADA = re.compile(r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-\\d{8}-\\d{6}-\\d{2}\\.md\")",
+      "para": "FALA_CITADA = re.compile(r\"docs/pedidos/(?!\\.+/)[A-Za-z0-9._-]+/fala-[^/]+\\.md\")",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_fora_do_nome_do_gravador_reprova"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.2587: o gravador imprime a citação na forma que a conferência aceita",
+      "arquivo": "bin/forge_dono.py",
+      "de": "como `fala {rel}`",
+      "para": "como `{gravado.name}`",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_citacao_que_o_gravador_imprime_passa_na_conferencia"
+      ]
+    }
+  ]
+}

@@ -5893,6 +5893,40 @@ class DecisoesCobradas(Cenario):
         self.assertEqual(rc, 1, saida)
         self.assertIn('decisões: registro citado ausente "docs/pedidos/r.md"', saida)
 
+    def test_fala_citada_pelo_caminho_nao_reprova(self):  # E1.2587: a fala do `pedido fala --gravar` citada pelo caminho, nas duas formas
+        fala = f"docs/pedidos/{ID}/fala-20261216-135200-00.md"
+        for citado in (fala, f"~/.forge-contrib/{fala}"):
+            with self.subTest(citado):
+                linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {citado}'
+                self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+                self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+                rc, saida = self.linhas()
+                self.assertEqual(rc, 0, saida)
+                self.assertIn(f"decisões: fala citada {fala} em docs/pedidos/pedido-sintetico.md:{PEDIDO.count(chr(10)) + 2} (informativo; a fala "
+                              "não é fonte de decisões)", saida)
+
+    def test_citacao_que_o_gravador_imprime_passa_na_conferencia(self):  # E1.2587: o gravador escreve a forma que o leitor aceita
+        rc, saida = self.rodar("pedido", "fala", "--gravar", "--pedido", ID, "--texto", "pode seguir")[:2]
+        self.assertEqual(rc, 0, saida)
+        cite = re.search(r"`(fala docs/pedidos/[^`]+)`", saida[-1])
+        self.assertTrue(cite, saida)
+        linha = f'DECISÃO DO DONO (2026-01-04): "C" · {cite.group(1)}'
+        self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+        self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+        rc, saida = self.linhas()
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue([l for l in saida if l.startswith("decisões: fala citada docs/pedidos/pedido-sintetico/fala-")], saida)
+
+    def test_fala_fora_do_nome_do_gravador_reprova(self):  # E1.2587: só o nome que o gravador escreve passa
+        for citado in (f"docs/pedidos/{ID}/fala-1.md", f"docs/pedidos/{ID}/nota-20261216-135200-00.md", "docs/pedidos/../fala-20261216-135200-00.md"):
+            with self.subTest(citado):
+                linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {citado}'
+                self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+                self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+                rc, saida = self.linhas()
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("decisões: registro citado ausente", "\n".join(saida))
+
     def test_travessia_absoluto_e_link_para_fora_nao_sao_lidos(self):  # 9 e abuso 11
         fora = self.tmp / "alheio.md"
         fora.write_text('DECISÃO DO DONO (2026-02-01): "segredo de fora".\n', encoding="utf-8")

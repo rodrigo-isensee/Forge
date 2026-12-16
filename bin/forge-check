@@ -101,7 +101,7 @@ não está no Entregar nem cortado com a marca (com `--ref`, e `--parecer` para 
 `brief` cobra todas as linhas `DECISÃO DO DONO` do pedido e de cada registro em `docs/pedidos/` que uma delas cita (um nível; só dentro
 da raiz, a cópia principal na frente; `~/.forge-contrib/` é aceito como prefixo) e toda `ADR NNNN` citada no pedido: `fonte:` por fonte lida,
 `decisões: falta ...` (reprova) por linha ausente de `Decisões e restrições`, `decisões: registro citado ausente` e `grande demais` (reprovam),
-`decisões: fonte fora da regra ... (não verificável)` para referência a outro `.md` (não reprova, nunca some) e `decisões: ok`; a contradição
+`decisões: fonte fora da regra ... (não verificável)` para referência a outro `.md` (não reprova, nunca some), `decisões: fala citada ...` (informativo) para a fala `docs/pedidos/<id>/fala-<AAAAMMDD>-<HHMMSS>-<NN>.md` do `pedido fala --gravar` e `decisões: ok`; a contradição
 literal continua do conferente (CONF-CORRECAO, E2). A frase só conta quando abre a linha (recuo, marcador de lista, `>` e ênfase antes dela): citada no meio do texto sai `decisões: menção fora do início ...` (informativo, nunca some). `brief mensagem` (E3; só imprime) devolve a mensagem ao conferente (`modo: brief`,
 cabeçalho, `Arquivo:` e `Brief-sha256:`, sem o texto do brief: TEMPO-B1) só se o brief passa em `forge-check brief`: resolve o arquivo só em `docs/briefs/`,
 lê uma vez, confere e hasheia o mesmo buffer, e recusa (rc 2) delimitador, caractere de controle ou de formato, nomeando o campo (`--etapa`, `--parecer 2`, ou `texto do brief, linha N, coluna M`) e o U+XXXX, nunca o valor; reprovado, rc 1 e sem o texto. Sem `--destino`, o destino é o `Agente destino:` do cabeçalho do brief (uma linha só; com `--destino`, têm de ser iguais) e `Arquivo:` sai com o caminho absoluto.
@@ -9423,6 +9423,7 @@ def delta_de_brief(texto, anterior):
 TOKEN_DE_MD = re.compile(r"([^\s\"'`()\[\]<>,;:*]+\.md)(?::(\d+))?")  # (arquivo, linha citada ou "")
 PREFIXO_DE_REGISTRO = "~/.forge-contrib/"
 REGISTRO_VALIDO = re.compile(r"docs/pedidos/[A-Za-z0-9._-]+\.md")
+FALA_CITADA = re.compile(r"docs/pedidos/(?!\.+/)[A-Za-z0-9._-]+/fala-\d{8}-\d{6}-\d{2}\.md")  # E1.2587: o nome do `pedido fala --gravar`
 ADR_CITADA = re.compile(r"\bADR[ -]?(\d{4})\b|\bdocs/adr/(\d{4})-")
 DECISAO_COM_ID = re.compile(r"^\W*D-[A-Z0-9][A-Z0-9-]*\s*=\s*\S")
 TETO_DE_REGISTRO = 1024 * 1024
@@ -10176,7 +10177,8 @@ def decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief=None, pedido_id=No
     """O que o conferente cobra do brief, sem julgamento: todas as linhas `DECISÃO DO DONO` do pedido e de cada registro em
     `docs/pedidos/` que uma delas cita ou que o `Depende de:` do pedido nomeia (um nível), mais toda `ADR NNNN` citada no pedido. Devolve
     `{"fontes": [(rel, [(n, linha)])] (a primeira é o pedido), "adrs": [NNNN], "avisos": [(linha de saída, reprova)]}`. Ordem fixa:
-    mesma entrada, mesma saída. Referência a outro `.md` numa linha de decisão sai `não verificável`, nunca some (M2.2). Com `brief`, a
+    mesma entrada, mesma saída. Referência a outro `.md` numa linha de decisão sai `não verificável`, nunca some (M2.2); a fala do dono
+    (`FALA_CITADA`) sai informativa e não é lida (E1.2587). Com `brief`, a
     chave `aprovacao` traz a hora da última aprovação dele no pedido `pedido_id` (`hora_da_aprovacao`, P-N4)."""
     proprio = f"docs/pedidos/{caminho_impresso(caminho_pedido.name)}"
     do_pedido = linhas_de_decisao(pedido_txt)
@@ -10188,7 +10190,9 @@ def decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief=None, pedido_id=No
         e_decisao_do_dono = e_linha_de_decisao(linha)
         for token, linha_citada in dict.fromkeys(TOKEN_DE_MD.findall(linha)):
             rel = token[len(PREFIXO_DE_REGISTRO):] if token.startswith(PREFIXO_DE_REGISTRO) else token
-            if e_decisao_do_dono and "docs/pedidos/" in token:
+            if FALA_CITADA.fullmatch(rel):  # E1.2587: a fala do dono citada pelo caminho é prova da decisão, não registro de decisões
+                avisos.append((f"decisões: fala citada {caminho_impresso(rel)} em {proprio}:{n} (informativo; a fala não é fonte de decisões)", False))
+            elif e_decisao_do_dono and "docs/pedidos/" in token:
                 if not REGISTRO_VALIDO.fullmatch(rel):
                     avisos.append((f"decisões: registro citado ausente {nome_seguro(sem_controle(token))}", True))
                 elif rel != proprio and rel not in vistos:
