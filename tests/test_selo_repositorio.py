@@ -320,6 +320,38 @@ class CabecalhoECorpo(Base):
         self.assertEqual(rc, 1, saida)
         self.assertIn("diverge do Revisar-sha", saida)
 
+    def reprova_a_grafia(self, de, para):  # segurança f2fa28a A5: só o literal do Revisar-sha passa, em qualquer grafia
+        self.gerar("--codigo-em", self.codigo)
+        self.trocar(de, para)
+        antes = self.brief.read_text(encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("diverge do Revisar-sha", saida)
+        self.assertEqual(self.brief.read_text(encoding="utf-8"), antes)
+
+    def test_s7_ref_no_worktree_add_reprova(self):
+        self.reprova_a_grafia(f" {self.head}`", " refs/heads/develop`")
+
+    def test_s8_sha_em_maiusculas_no_worktree_add_reprova(self):
+        self.reprova_a_grafia(f" {self.head}`", f" {self.base.upper()}`")
+
+    def test_s9_sha_curto_no_worktree_add_reprova(self):
+        self.reprova_a_grafia(f" {self.head}`", f" {self.base[:12]}`")
+
+    def test_sufixo_em_maiusculas_reprova(self):
+        self.reprova_a_grafia(f"-parecer-revisor-exemplo-{self.head[:12]}", "-parecer-revisor-exemplo-ABCDEF012345")
+
+    def test_sufixo_de_outro_tamanho_reprova(self):
+        self.reprova_a_grafia(f"-parecer-revisor-exemplo-{self.head[:12]}", f"-parecer-revisor-exemplo-{self.base[:13]}")
+
+    def test_s1_copia_de_rodada_anterior_citada_fora_da_linha_nao_reprova(self):  # review f2fa28a A1
+        self.gerar("--codigo-em", self.codigo)
+        self.trocar("## Entregar\n", "## Entregar\n- volta 1 revisada na cópia /wt/x-parecer-revisor-exemplo-bbbbbbbbbbbb, "
+                                     "`git worktree add /wt/y cccccccccccccccccccccccccccccccccccccccc`\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("diverge do Revisar-sha", saida)
+
     def test_exemplo_de_git_c_fora_da_linha_da_copia_nao_reprova(self):  # review 6f043e3 A1 (S1)
         texto = ("Pedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: 0\n\n## Decisões\n"
                  "- `git -C <repo> worktree add --no-track -b <b> <destino>`\n")
