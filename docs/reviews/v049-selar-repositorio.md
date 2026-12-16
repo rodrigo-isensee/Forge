@@ -3,35 +3,30 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-repositorio
-commit: 5cf7020267433e1fbee3195a1e901284ce1dbdf5
+commit: fe8b210b9ef58f46bbb2299429776ed8d626e1b0
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-16
 ---
-# Review: v049-selar-repositorio (PR 1558, revalidação E1.2522)
+# Review: v049-selar-repositorio (PR 1558, revalidação E1.2537)
 
-Revalidação (H3) do review de 9d2ebc6 no head 5cf7020, só o delta. Instância distinta do autor (tech-lead-1284/1296).
+Revalidação (H3) do review de 5cf7020 no head fe8b210, só o delta. Instância distinta do autor.
 
-Delta lido (`forge-check parecer delta docs/reviews/v049-selar-repositorio.md`, intervalo 9d2ebc68..f88c7c67, domínio código e testes): `bin/forge-check`, `changelog.d/v049-selar-repositorio.md`, `skills/checagem-do-brief/por-tema.md`, `tests/mutantes/v049-selar-repositorio.json`, `-3.json`, `-4.json`, `tests/test_selo_repositorio.py`. O código entrou em 1d254b5a..5cf70202 (3 commits: fix, test, docs); f88c7c6 e c838584 só trazem pareceres de segurança e QA.
+Delta lido (`forge-check parecer delta docs/reviews/v049-selar-repositorio.md`, intervalo 5cf70202..fe8b210b, domínio código e testes): `bin/forge-check`, `changelog.d/v049-selar-repositorio.md`, `skills/checagem-do-brief/por-tema.md`, `tests/mutantes/v049-selar-repositorio-4.json`, `tests/test_selo_repositorio.py` (commits a7ce221e, a44dd768, fe8b210b).
 
 ## Achados
-- A1 (recomendado) bin/forge-check:11429 · `COPIA_NO_CODIGO` lê o brief inteiro: brief sem `Repositório:` que cite a forma `git -C <repo> worktree add ...` como exemplo reprova o selo (S1); ancorar no texto de `linha_da_copia_local` evita.
+- A1 (recomendado) bin/forge-check:12355 · `copia_fora_do_sha` lê o corpo inteiro: brief de parecer que cite a cópia de uma rodada anterior (`-parecer-<papel>-<sha12 velho>`, comum em revalidação) reprova o selo (S1), a mesma classe do A1 de 5cf7020; ancorar na linha de `linha_da_copia_local` evita.
 
 ## Sondas
-- S1 · `repositorio_do_brief` com cabeçalho sem `Repositório:` e, nas Decisões, `` `git -C <repo> worktree add --no-track -b <b> <destino>` `` · espera: (raiz, refs/remotes/origin/, None) · obtido: (None, None, "base: o corpo cria a cópia com `git -C` e o cabeçalho não tem a linha `Repositório:`...")
+- S1 · `copia_fora_do_sha` com Revisar-sha `a`*40 e, em `## Ler`, `- volta 1 revisada na cópia /wt/x-parecer-tech-lead-bbbbbbbbbbbb` · espera: sem reprova (citação, não a cópia) · obtido: `base: a cópia do parecer no corpo (...) diverge do Revisar-sha aaaaaaaaaaaa; gere o brief de novo`
 
 ## Parecer
-Aprovado. Os achados da rodada anterior foram resolvidos:
-- A1 anterior (head e `--desde` das linhas `forge-check entrega` sem teste): o caso `EntregaNoCodigo.test_head_e_desde_no_codigo` cobre os dois, com uma conferida de fora da branch no `## Histórico` (nunca o Desde, E12). Os dois últimos mutantes de `tests/mutantes/v049-selar-repositorio-3.json` são exatamente a troca `repo` -> `raiz` da minha sonda; rodei os dois à mão aqui e os dois morrem (FAILED, failures=1), e o arquivo foi restaurado (`git status` limpo).
-- A2 anterior (`Repositório:` inválido sem aviso no hook `agentes`): `brief_vencido` agora devolve as correções ou, sem elas, `avisos_do_repositorio`, que só lê o motivo de `repositorio_do_brief`. Ainda só de leitura e sem barrar (D3). `test_brief_vencido_avisa_a_pasta_do_codigo_que_sumiu` prova os dois lados (vazio com a pasta presente, 1 aviso depois do `rmtree`); os mutantes de `avisos_do_repositorio` (`-3.json`) e os dois de `brief_vencido` (`-4.json`) guardam o aviso e as correções que já existiam.
+Aprovado. Os achados cobrados nesta rodada foram resolvidos:
+- A1 anterior (review, `COPIA_NO_CODIGO` lia qualquer `git -C ... worktree add`): o padrão agora exige o texto fixo de `linha_da_copia_local` ("criada no repositório do código com `git -C ..."), o mesmo que `montar_brief` grava. `test_exemplo_de_git_c_fora_da_linha_da_copia_nao_reprova` é exatamente a minha S1 anterior e espera (raiz, `refs/remotes/origin/`, None); o mutante da linha `bin/forge-check:11429` (`tests/mutantes/v049-selar-repositorio-4.json`) volta o padrão antigo e o teste o mata.
+- A4 da segurança (cópia do parecer fora do Revisar-sha): `copia_fora_do_sha` roda nos dois caminhos de `corrigir_revisar_sha` (Revisar-sha já igual e regravado) sobre o texto final e reprova, sem regravar, quando o sha de 40 de `worktree add` ou o sufixo `-parecer-<papel>-<sha12>` diverge. Os casos S4 (Revisar-sha editado), S5 (apagado), S6 (só o sha do corpo) e S6 do sufixo cobrem cada ramo, e os quatro mutantes novos de `tests/mutantes/v049-selar-repositorio-4.json` (linhas 12336, 12347 e 12356) tiram um lado por vez (um por linha de guarda). O sufixo com lookahead `(?![0-9a-f])` não aceita prefixo mais longo. O fechamento do A4 é da segurança (`R-SEGURANCA`).
+- O A1 acima é recomendado: a falha é fechada (reprova, não aceita), com saída clara, e o brief que o `brief gerar` monta não cita cópia antiga; o custo é um falso positivo em brief editado à mão.
 
-O resto do delta:
-- `repositorio_do_brief` cruza a linha `Repositório:` com a cópia do corpo (`git -C <repo> worktree add`): sem a linha ou com outro repositório, reprova fechado. Os dois lados vêm em realpath (o `repo` de `repositorio_do_codigo` já sai resolvido), então link simbólico não diverge à toa. Os casos `test_s1_...` e `test_s3_...` de `CabecalhoECorpo` (das sondas da segurança) cobrem os dois casos e conferem que o brief não é regravado. Os testes antigos que esperavam "não calculei o sha" passam a esperar a reprova nova, que chega mais cedo, e nada se afrouxa.
-- `copia_no_sha` leva o Revisar-sha regravado ao sha da linha `worktree add` e ao sufixo `-parecer-<papel>-<sha12>`. A guarda `SHA40.match(antigo)` impede usar um valor digitado como padrão de regex (só hexadecimal entra no `rf""`) e deixa intacto o brief cujo Revisar-sha era ausente ou inválido. O lookahead `(?![0-9a-f])` evita trocar um prefixo mais longo. O caso `test_s2_a_branch_que_anda_leva_o_corpo_junto` confere as 2 ocorrências e a ausência do sha velho.
-- Specs: os mutantes das guardas `not valores`, `len(valores) > 1` e `if motivo` (`tests/mutantes/v049-selar-repositorio.json`) foram reapontados para os casos que de fato isolam cada guarda (com a cópia no corpo, a guarda nova reprova antes). Há um mutante por linha de guarda nova (11440, 11448, `copia_no_sha`, `avisos_do_repositorio`, `brief_vencido`), dividido em `-3.json` (8) e `-4.json` (2) pelo teto de 8.
-- Documentação (`por-tema.md`) e changelog batem com o código.
+Documentação (`por-tema.md`) e changelog batem com o código. Delta de cerca de 15 linhas de código em `bin/forge-check`, um comportamento, dentro do H1; commits em Conventional Commits. Rodado aqui, ambiente limpo: `python3 -m unittest tests.test_selo_repositorio`, 28 casos, OK. A mutação local não roda no sandbox (semáforo); a prova é o CI do head.
 
-Rodado aqui, com ambiente limpo: `python3 -m unittest tests.test_selo_repositorio`, 23 casos, OK; `tests.test_selo_e_entrega.Hook`, 11 casos, OK. Tamanho do delta: cerca de 25 linhas de código em `bin/forge-check`, um comportamento (selo coerente entre cabeçalho e corpo), dentro do H1. Commits em Conventional Commits. A segurança tem parecer próprio (`R-SEGURANCA`).
-
-- ci: 5cf7020267433e1fbee3195a1e901284ce1dbdf5 verde
-Run `CI` 49762373777 no head, success: suíte 10/10, as 4 specs de mutação do diff, instalação, verificações longas e `bateria (pareceres)`. O `catraca (conferência)` vermelho do run 49762373415 foi resolvido pelo run 49762388579 da Catraca no mesmo sha, que passou. O `CI` vermelho de f88c7c6 é o `bateria (pareceres)` do parecer de segurança reprovado, fora do código.
+- ci: fe8b210b9ef58f46bbb2299429776ed8d626e1b0 verde
+Run `CI` 49777039194 no head: suíte 10/10, as 4 specs de mutação do diff (`-4.json` com os cinco mutantes novos), instalação, verificações longas e `bateria (pareceres)`; `catraca (conferência)` do run 49777725515 verde.
