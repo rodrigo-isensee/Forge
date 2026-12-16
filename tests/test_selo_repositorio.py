@@ -287,6 +287,44 @@ class CabecalhoECorpo(Base):
         self.assertIn("o cabeçalho não tem a linha `Repositório:`", saida)
         self.assertNotIn("corrigido: Revisar-sha", saida)
 
+    def reprova_a_copia(self):
+        git(self.codigo, "switch", "-q", "melhoria/x")
+        commit(self.codigo, "volta.txt")
+        antes = self.brief.read_text(encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("a cópia do parecer no corpo (`worktree add` ou o sufixo `-parecer-`) diverge do Revisar-sha", saida)
+        self.assertEqual(self.brief.read_text(encoding="utf-8"), antes)
+
+    def test_s4_revisar_sha_editado_com_a_branch_que_anda_reprova(self):  # segurança 6f043e3 A4
+        self.gerar("--codigo-em", self.codigo)
+        self.trocar(f"Revisar-sha: {self.head}", f"Revisar-sha: {ZEROS}")
+        self.reprova_a_copia()
+
+    def test_s5_revisar_sha_apagado_com_a_branch_que_anda_reprova(self):
+        self.gerar("--codigo-em", self.codigo)
+        self.trocar(f"Revisar-sha: {self.head}\n", "")
+        self.reprova_a_copia()
+
+    def test_s6_so_o_corpo_editado_reprova(self):
+        self.gerar("--codigo-em", self.codigo)
+        self.trocar(f" {self.head}`", f" {self.base}`")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("diverge do Revisar-sha", saida)
+
+    def test_s6_so_o_sufixo_do_corpo_editado_reprova(self):
+        self.gerar("--codigo-em", self.codigo)
+        self.trocar(f"-parecer-revisor-exemplo-{self.head[:12]}", f"-parecer-revisor-exemplo-{self.base[:12]}")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("diverge do Revisar-sha", saida)
+
+    def test_exemplo_de_git_c_fora_da_linha_da_copia_nao_reprova(self):  # review 6f043e3 A1 (S1)
+        texto = ("Pedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: 0\n\n## Decisões\n"
+                 "- `git -C <repo> worktree add --no-track -b <b> <destino>`\n")
+        self.assertEqual(fc.repositorio_do_brief(str(self.controle), texto), (str(self.controle), "refs/remotes/origin/", None))
+
     def test_brief_vencido_avisa_a_pasta_do_codigo_que_sumiu(self):  # review 1d254b5 A2: o hook `agentes` mostra o motivo
         self.gerar("--codigo-em", self.codigo)
         self.assertEqual(fc.brief_vencido(str(self.controle), self.brief, self.brief.read_bytes()), [])

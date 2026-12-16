@@ -11426,7 +11426,7 @@ def interpolacao_segura(**valores):
 
 
 REPOSITORIO_DO_BRIEF = r"^\s*Repositório:[ \t]*(\S*)"  # E1.2479: gravada pelo `brief gerar --codigo-em`
-COPIA_NO_CODIGO = r"`git -C (\S+) worktree add "  # E1.2503: a do corpo, escrita por `linha_da_copia_local`
+COPIA_NO_CODIGO = r"criada no repositório do código com `git -C (\S+) worktree add "  # E1.2503: o texto de `linha_da_copia_local`
 
 
 def repositorio_do_brief(raiz, texto):
@@ -12333,7 +12333,7 @@ def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas, ref):
         return texto
     digitado = grupo(r"^\s*Revisar-sha:[ \t]*(\S+)", cabecalho)
     if digitado == esperado:
-        return texto
+        return copia_fora_do_sha(texto, esperado, reprovas)
     fim = len(cabecalho)
     if digitado is None:
         novo, n = re.subn(r"^(.*\bBranch:.*)$", lambda m: f"{m.group(1)}\nRevisar-sha: {esperado}", texto[:fim], count=1, flags=re.M)
@@ -12344,7 +12344,19 @@ def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas, ref):
         return texto
     correcoes.append(f"corrigido: Revisar-sha {sem_controle(digitado or 'ausente')[:40]} -> {esperado} (o código da branch, sem os "
                      "commits só de parecer)")
-    return novo + copia_no_sha(texto[fim:], digitado, esperado)
+    return copia_fora_do_sha(novo + copia_no_sha(texto[fim:], digitado, esperado), esperado, reprovas)
+
+
+def copia_fora_do_sha(texto, sha, reprovas):
+    """Segurança 6f043e3 A4: com o cabeçalho final, o sha da cópia do parecer e o sufixo `-parecer-<papel>-<sha12>` do corpo são o
+    Revisar-sha; outro valor (o corpo editado, ou o Revisar-sha editado ou apagado antes do selo) reprova, sem adivinhar o certo."""
+    corpo = texto[len(cabecalho_do_brief(texto)):]
+    shas = set(re.findall(r"worktree add [^`\n]* ([0-9a-f]{40})`", corpo))
+    sufixos = set(re.findall(r"-parecer-[A-Za-z0-9._-]+-([0-9a-f]{12})(?![0-9a-f])", corpo))
+    if shas - {sha} or sufixos - {sha[:12]}:
+        reprovas.append(f"base: a cópia do parecer no corpo (`worktree add` ou o sufixo `-parecer-`) diverge do Revisar-sha {sha[:12]}; "
+                        "gere o brief de novo")
+    return texto
 
 
 def copia_no_sha(corpo, antigo, novo):
