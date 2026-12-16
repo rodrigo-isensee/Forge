@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-metrica-inicio-develop-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "METRICA-INICIO-DEVELOP com --ref o --inicio não diz a fonte",
+      "arquivo": "bin/forge-contador",
+      "de": "print(\"\\n\".join(inicio_develop(a.raiz, ref)) + (f\" ({fonte})\" if fonte else \"\"))",
+      "para": "print(\"\\n\".join(inicio_develop(a.raiz, ref)) + (f\" ({fonte})\" if True else \"\"))",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_dois_itens_com_o_proprio_t0_e_valores_abaixo_de_20"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "METRICA-INICIO-DEVELOP --inicio imprime a medida",
+      "arquivo": "bin/forge-contador",
+      "de": "        if a.inicio:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_sem_quadro_a_fonte_e_o_commit"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "METRICA-INICIO-DEVELOP 4.9: a marca é a última que não contém a REF, mesmo fora da first-parent",
+      "arquivo": "bin/forge-contador",
+      "de": "\"tag\", \"--no-contains\", ref,",
+      "para": "\"tag\", \"--merged\", ref,",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_janela_pela_marca_fora_da_linha_e_divergencia_de_fragmentos"
+      ]
+    }
+  ]
+}

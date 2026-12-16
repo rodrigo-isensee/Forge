@@ -538,5 +538,157 @@ class RitmoPorDia(Base):
         self.assertIn("data ilegível no commit abc1234", r.stderr)
 
 
+class InicioDevelop(Base):
+    """METRICA-INICIO-DEVELOP (v049 E1.2580): --inicio mede do 1.º commit da branch ao merge do PR, por item."""
+
+    def setUp(self):
+        super().setUp()
+        self.env["TZ"] = "UTC"
+        self.em("2026-12-01T00:00:00+00:00", "raiz")
+
+    def em(self, quando, msg, autor=None):
+        self.env["GIT_COMMITTER_DATE"], self.env["GIT_AUTHOR_DATE"] = quando, autor or quando
+        self.commit({msg: msg}, msg)
+        del self.env["GIT_COMMITTER_DATE"], self.env["GIT_AUTHOR_DATE"]
+
+    def merge(self, ramo, n, quando, de="x/"):
+        self.env["GIT_COMMITTER_DATE"] = quando
+        self.git("switch", "-q", "develop")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m",
+                 f"Merge pull request #{n} from {de}{ramo}", ramo)
+        del self.env["GIT_COMMITTER_DATE"]
+
+    def item(self, ramo, n, inicios, entrada):
+        self.git("switch", "-q", "-c", ramo, "develop")
+        for i, quando in enumerate(inicios):
+            self.em(quando, f"{ramo}-{i}")
+        self.merge(ramo, n, entrada)
+
+    def inicio(self):
+        r = self.contador("--inicio", "--ref", "develop")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.splitlines()
+
+    def test_dois_itens_com_o_proprio_t0_e_valores_abaixo_de_20(self):  # 4.2: cada PR com o seu t0
+        self.item("a", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:30:00+00:00")
+        self.item("b", 2, ["2026-12-01T10:30:00+00:00"], "2026-12-01T12:00:00+00:00")
+        self.assertEqual(self.inicio(), [
+            "inicio: #1 90 min, t0 commit 2026-12-01T10:00:00Z, t1 2026-12-01T11:30:00Z",
+            "inicio: #2 90 min, t0 commit 2026-12-01T10:30:00Z, t1 2026-12-01T12:00:00Z",
+            "inicio-develop: 2 itens, valores: #1=90 #2=90, nao-medidos=0, desde o início, t0 commit"])
+
+    def test_volta_e_branch_reaberta_nao_reiniciam_o_t0(self):  # 4.1 e 4.3
+        self.item("a", 7, ["2026-12-01T08:00:00+00:00", "2026-12-02T08:00:00+00:00"], "2026-12-02T09:00:00+00:00")
+        self.assertIn("inicio: #7 1500 min, t0 commit 2026-12-01T08:00:00Z", self.inicio()[0])
+
+    def test_squash_nao_e_medido(self):  # 4.4
+        self.em("2026-12-01T10:00:00+00:00", "feat: a (#3)")
+        self.assertEqual(self.inicio()[0], "inicio: #3 não medido (squash, sem os pais do merge)")
+
+    def test_mais_de_50_commits_nao_e_medido(self):  # 4.5
+        self.item("a", 4, ["2026-12-01T10:00:00+00:00"] * 51, "2026-12-01T11:00:00+00:00")
+        self.assertEqual(self.inicio()[0], "inicio: #4 não medido (51 commits, história alheia)")
+
+    def test_50_commits_ainda_e_medido(self):  # 4.5: o teto é "mais de 50"
+        self.item("a", 4, ["2026-12-01T10:00:00+00:00"] * 50, "2026-12-01T11:00:00+00:00")
+        self.assertIn("inicio: #4 60 min", self.inicio()[0])
+
+    def test_merge_da_homolog_na_branch_nao_e_medido(self):  # 4.5
+        self.git("switch", "-q", "-c", "homolog")
+        self.em("2026-12-01T09:00:00+00:00", "promocao")
+        self.git("switch", "-q", "-c", "a", "develop")
+        self.em("2026-12-01T10:00:00+00:00", "a0")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m",
+                 "Merge branch 'homolog' into a", "homolog")
+        self.merge("a", 5, "2026-12-01T11:00:00+00:00")
+        self.assertEqual(self.inicio()[0], "inicio: #5 não medido (merge da homolog ou da main na branch)")
+
+    def test_merge_de_outra_branch_com_main_no_nome_ainda_mede(self):  # 4.5: nome exato, não substring
+        self.git("switch", "-q", "-c", "main-menu")
+        self.em("2026-12-01T09:00:00+00:00", "menu")
+        self.git("switch", "-q", "-c", "a", "develop")
+        self.em("2026-12-01T10:00:00+00:00", "a0")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m",
+                 "Merge branch 'main-menu' into a", "main-menu")
+        self.merge("a", 5, "2026-12-01T11:00:00+00:00")
+        self.assertIn("inicio: #5 120 min", self.inicio()[0])
+
+    def test_sem_quadro_a_fonte_e_o_commit(self):  # 4.6
+        self.item("a", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T10:01:00+00:00")
+        self.assertTrue(self.inicio()[-1].endswith(", t0 commit"))
+
+    def test_branch_fora_da_develop_nao_e_item(self):  # 4.7
+        self.git("switch", "-q", "-c", "a")
+        self.em("2026-12-01T10:00:00+00:00", "a0")
+        self.git("switch", "-q", "develop")
+        self.assertEqual(self.inicio(), ["inicio-develop: 0 itens, valores:, nao-medidos=0, desde o início, "
+                                         "t0 commit"])
+
+    def test_fusos_diferentes_e_t1_antes_de_t0(self):  # 4.8
+        self.item("a", 1, ["2026-12-01T07:00:00-03:00"], "2026-12-01T10:30:00+00:00")
+        self.item("b", 2, ["2026-12-01T12:00:00+00:00"], "2026-12-01T11:00:00+00:00")
+        linhas = self.inicio()
+        self.assertIn("inicio: #1 30 min", linhas[0])
+        self.assertEqual(linhas[1], "inicio: #2 não medido (t1 antes de t0)")
+
+    def test_janela_pela_marca_fora_da_linha_e_divergencia_de_fragmentos(self):  # 4.9
+        self.git("tag", "v0.9.0")  # a anterior, na linha da develop: a janela não começa nela
+        self.item("a", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:00:00+00:00")
+        self.git("switch", "-q", "-c", "homolog")
+        self.em("2026-12-01T12:00:00+00:00", "marca na homolog")
+        self.git("tag", "v1.0.0")
+        self.git("switch", "-q", "develop")
+        self.commit({"changelog.d/a.md": "a", "changelog.d/b.md": "b"}, "fragmentos")
+        self.item("b", 2, ["2026-12-02T10:00:00+00:00"], "2026-12-02T11:00:00+00:00")
+        self.assertEqual(self.inicio(), [
+            "inicio: #2 60 min, t0 commit 2026-12-02T10:00:00Z, t1 2026-12-02T11:00:00Z",
+            "inicio-develop: 1 itens, valores: #2=60, nao-medidos=0, desde v1.0.0, t0 commit, "
+            "divergencia: 1 itens e 2 fragmentos"])
+
+    def test_fragmentos_iguais_aos_itens_sem_divergencia(self):
+        self.commit({"changelog.d/a.md": "a"}, "fragmento")
+        self.item("a", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:00:00+00:00")
+        self.assertNotIn("divergencia", self.inicio()[-1])
+
+    def test_p50_e_p85_com_20_itens(self):
+        for n in range(1, 21):
+            self.item(f"r{n}", n, [f"2026-12-{n + 1:02d}T00:00:00+00:00"], f"2026-12-{n + 1:02d}T00:{n * 2:02d}:00+00:00")
+        self.assertEqual(self.inicio()[-1], "inicio-develop: 20 itens, P50 21 min, P85 34 min, nao-medidos=0, "
+                                            "desde o início, t0 commit")
+
+    def test_pr_de_homolog_main_e_release_nao_e_item(self):
+        self.item("homolog", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:00:00+00:00")
+        self.item("main", 2, ["2026-12-01T12:00:00+00:00"], "2026-12-01T13:00:00+00:00")
+        self.item("melhoria/release-1", 3, ["2026-12-01T14:00:00+00:00"], "2026-12-01T15:00:00+00:00")
+        self.em("2026-12-01T16:00:00+00:00", "chore: direto")
+        self.assertEqual(self.inicio(), ["inicio-develop: 0 itens, valores:, nao-medidos=0, desde o início, "
+                                         "t0 commit"])
+
+    def test_merge_sem_commit_proprio_nao_e_medido(self):
+        arvore = self.git("rev-parse", "HEAD^{tree}").stdout.strip()
+        self.em("2026-12-01T01:00:00+00:00", "segundo")
+        sha = self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", arvore, "-p", "HEAD", "-p", "HEAD~1",
+                       "-m", "Merge pull request #6 from x/velha").stdout.strip()
+        self.git("update-ref", "refs/heads/develop", sha)
+        self.assertEqual(self.inicio()[0], "inicio: #6 não medido (branch sem commit próprio)")
+
+    def test_inicio_com_por_dia_e_recusado(self):
+        r = self.contador("--inicio", "--por-dia", "--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("--inicio e --por-dia não andam juntos", r.stderr)
+
+    def test_data_ilegivel_do_merge_e_erro_com_o_sha(self):
+        falso = self.dir / "falso"
+        falso.mkdir()
+        real = subprocess.run(["sh", "-c", "command -v git"], capture_output=True, text=True, check=True).stdout.strip()
+        (falso / "git").write_text(f'#!/bin/sh\nif [ "$3" = log ]; then printf "abc1234def\\ta b\\tontem\\tMerge pull '
+                                   f'request #9 from x/b\\n"; exit 0; fi\nexec {real} "$@"\n', encoding="utf-8")
+        (falso / "git").chmod(0o755)
+        self.env["PATH"] = f"{falso}{os.pathsep}{self.env.get('PATH', '')}"
+        r = self.contador("--inicio", "--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("data ilegível no merge abc1234", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

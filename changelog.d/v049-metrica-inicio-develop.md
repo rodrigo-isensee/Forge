@@ -1,0 +1,2 @@
+### Adicionado
+- forge-contador --inicio: minutos do primeiro commit da branch ao merge do PR na develop, por item, desde a última marca vX.Y.Z que não contém a ref (também a da homolog); squash, mais de 50 commits, merge da homolog ou da main na branch e t1 antes de t0 saem não medido com o motivo; o resumo inicio-develop: traz P50 e P85 com 20 itens ou mais, os valores abaixo disso, e a divergência contra os fragmentos (v049 E1.2580)
