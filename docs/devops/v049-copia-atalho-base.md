@@ -3,7 +3,7 @@ tipo: revisao-devops
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-atalho-base
-commit: 357ddab3fb989661df97d9755319a7d98b6f32af
+commit: b9962b0667a2488624ebb27eca0d0ae1282cf512
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-16
@@ -28,3 +28,16 @@ Aprovado, sem bloqueante. Mudança em `scripts/jarvis`, `README.md`, `bin/forge-
 
 ## Custo e rollback
 Sem minutos de CI novos além da suíte do PR; sem recurso novo. Rollback: reverter o commit, ou `FORGE_BASE=0` por usuário sem tocar no código.
+
+## Revalidação no head b9962b06 (E1.2515)
+Aprovado, sem bloqueante. Delta lido de 357ddab3 a b9962b06 em `scripts/jarvis` (e `bin/forge-copia:605`, que sustenta a frase de segredo).
+
+- umask: `( umask 077 && mkdir -p ... && timeout ... > "$registro" )` em subshell; o umask não vaza para o resto da abertura, a pasta e o registro nascem só do dono, e o `|| rc=$?` segue valendo (rc do subshell). Correto.
+- Guarda `-x`: `[ ! -x "$ferramenta" ]` troca o `grep` por `--atualizar`; ferramenta ausente ou sem permissão avisa e segue, sem bloquear a abertura. Se o `--atualizar` sumir de uma forge-copia executável, o python recusa com rc e o ramo de erro mostra a última linha. Aceitável.
+- Registro vazio: `${ultima:-sem saída, ...}` cobre o registro não escrito; a saída do `tail` fica em variável.
+- Frase "sem segredo no log" do parecer anterior: o caminho do `base --atualizar` só imprime a URL depois de `URL_DA_BASE.fullmatch` (forge-copia:1150, 1155, 1168), que não admite `usuario:senha@`; a recusa de origin fora da lista agora passa por `sem_credencial()` (forge-copia:605 e 1080), que mascara `://***@`. A frase vale para o `base --atualizar`. A ressalva do ajudante de credencial (E1.2460/O1) segue fora deste PR.
+- Verificado: `shellcheck scripts/jarvis` limpo, `bash -n` ok, `tests/test_jarvis_base_abertura.py` 18 testes OK na cópia. ci no head b9962b06 lido na hora (`gh pr view 1556`, `gh run list`): verde (suíte 1 a 10, bateria 3.14, mutação das duas specs, catraca, instalação, teto de pulados; os SKIPPED são os jobs de push na develop). O run do 357ddab3 foi cancelado e rerodado verde; neste head não houve rerun. `actionlint` e `zizmor` não se aplicam (sem workflow).
+
+### Achados da revalidação
+- A3 (recomendado) bin/forge-copia:1113 · `base_conferida` ainda imprime a URL na recusa de origin fora da lista, sem `sem_credencial()`; é o caminho do `clone`, fora do log do atalho. Aplique o mesmo mascaramento em outra entrega.
+- A1 e A2 do parecer anterior seguem abertos como recomendado (`timeout -k 5 120`; fsck com carga abaixo de 3,0 antes do PR da homolog).
