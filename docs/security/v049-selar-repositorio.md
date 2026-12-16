@@ -3,38 +3,36 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-repositorio
-commit: 6af084272818d8fb7da9ab6f02ff1097c25c4fa8
+commit: 4b2b3c5265ca1936bc85148c0be0879852b2325d
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-16
 ---
-# Review de segurança: v049-selar-repositorio (PR 1558, E1.2556, revalidação)
+# Review de segurança: v049-selar-repositorio (PR 1558, E1.2556, revalidação da volta 6)
 
 Gatilhos: controle do Forge (selo do brief), caminho lido de arquivo editável.
 
-- ci: 6af084272818d8fb7da9ab6f02ff1097c25c4fa8 vermelho
+- ci: 4b2b3c5265ca1936bc85148c0be0879852b2325d verde
 
-`gh pr checks 1558` no head 6af08427, run 49820807291: `suíte (python 3.12, parte 6/10)` e `mutação (specs do diff)` de `tests/mutantes/v049-selar-repositorio-4.json` em fail (spec com o `de` fora da fonte atual, no teste `test_forge_mutante` que confere todas as specs); `bateria` em fail; o resto em pass. Fora do meu domínio (spec de mutante): fica com o autor, mas o CI vermelho já impede aprovar.
+`gh pr checks 1558` no head 4b2b3c52 (runs 49843001180, 49843001203, 49843001380): 27 pass, 5 skipping (jobs de push na develop e a cobertura informativa), pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
 
-Delta lido (`forge-check parecer delta`, 3170880d..6af08427): no domínio, só `bin/forge-check` (`copia_fora_do_sha` passa a exigir `fullmatch` da linha inteira contra `molde_da_copia_do_parecer`, montado de `linha_da_copia_local` com a branch, o papel e o Revisar-sha do cabeçalho; o `git -C` literal do `Repositório:`). Sondas por script fora do repositório sobre o fixture `Base` de `tests/test_selo_repositorio.py`, etapa `seguranca`.
+Delta lido (`forge-check parecer delta`, 6af08427..4b2b3c52): no domínio, só `bin/forge-check` (`molde_da_copia_do_parecer`: a cópia e o `git -C` sem `Repositório:` passam a casar `(?![A-Za-z0-9._/~-]*\.\.)` + `FORMA_DE_SHELL["raiz"]`). Os testes novos (S13, S14, `git -C` com `;`, cópia com `..`) ficam fora do domínio; rodei `tests.test_selo_repositorio` aqui: 47 testes OK. Sondas por script fora do repositório sobre o fixture `Base` desse módulo.
 
 Achados anteriores:
-- A6: corrigido. S10, S11, S12 e o sufixo `-parecer-` apagado dão rc=1 com "diverge do Revisar-sha"; dois espaços entre tokens e tab antes do sha também reprovam.
-- A5: segue fechado (S7, S8, S9 refeitas: rc=1, "diverge do Revisar-sha").
-- A2 do review (linha reescrita): rc=1 ("o corpo não tem a linha da cópia do parecer"). S1 (outro `Repositório:`) e `git -C` diferente: rc=1 ("`Repositório:` diverge do `git -C`"). S4 (Revisar-sha zerado com a branch que anda): rc=1.
-- Legítimos: brief sem edição dá rc=0; S2 (a branch anda sem edição) dá rc=0 e o corpo segue o head novo, sem o sha velho.
+- A7: parcialmente corrigido. S13 (`;#`), S14 (`$(...)`) e a cópia com `/../` agora dão rc=1 ("diverge do Revisar-sha"). Sem `Repositório:`, `git -C` com `/r;#`, `/r$(x)` e `/r/../s` reprova. Segue aberto pela S15, abaixo.
+- A6, A5 e A2 do review: seguem fechados. S1 a S12 estão no módulo, que passou inteiro, incluindo o sufixo apagado, o texto a mais no fim da linha e o `git -C` diferente do `Repositório:`.
+- Legítimos: o brief gerado sem edição dá rc=0 ("campos derivados em dia"); a S2 (a branch que anda) passa no módulo.
 
 ## Achados
-- A7 (bloqueante) bin/forge-check:12379 · explorável: S13. A cópia do molde é `[^\s`]+`, que aceita metacaractere de shell. Cópia `<caminho>;#` passa com rc=0 e o `#` apaga o Revisar-sha: o git cria a branch do parecer no HEAD do código (a develop). `$(...)` também passa e executa (S14).
+- A7 (bloqueante) bin/forge-check:12379 · explorável: S15. A forma nova aceita cópia que começa com `-`: com a cópia `-f`, o selo dá rc=0 e o `git worktree add` lê `-f` como opção e o sha como pasta, e cria a branch do parecer no HEAD do código (a develop), não no Revisar-sha.
 
 ## Sondas
-- S13 · gerar --codigo-em A; nas duas ocorrências da cópia, `<cópia>` trocado por `<cópia>;#`; brief selar --sem-selar; depois o comando da linha no shell · espera: rc=1 · obtido: rc=0 "campos derivados em dia"; branch do parecer criada no sha da develop, não no Revisar-sha
-- S14 · gerar --codigo-em A; cópia trocada por `<cópia>$(git${IFS}-C${IFS}A${IFS}rev-parse${IFS}develop)` nas duas ocorrências; brief selar --sem-selar · espera: rc=1 · obtido: rc=0 "campos derivados em dia"; o shell executa a substituição
+- S15 · gerar --codigo-em; a cópia trocada por `-f` nas duas ocorrências; brief selar --sem-selar; depois o `git -C ... worktree add` da linha no shell · espera: rc=1 no selo · obtido: rc=0 "campos derivados em dia"; o git dá rc=0 e a branch do parecer fica na develop, não no Revisar-sha
 
 ## Detalhe dos achados
-**A7, gravidade baixa.** Mesmo agente e mesmo ganho do A5 e do A6: quem escreve o brief antes do selo (o Jarvis, por erro de modelo ou instrução injetada) muda o que o comando da cópia faz e o selo diz "em dia". O `fullmatch` fixou tudo menos a cópia, e a cópia é o único trecho livre: com `;#` o resto da linha, sha incluso, vira comentário, e o revisor revisa a develop sob o Revisar-sha (S13); com `$(...)`, qualquer comando sem espaço roda no shell do revisor (S14). A geração já recusa cópia fora da forma (`valor_de_shell_seguro("raiz", ...)`, em `montar_brief`), e a conferência não usa a mesma forma. O mesmo vale para o `\S+` do `git -C` quando o cabeçalho não tem `Repositório:` (`:12378`).
+**A7, gravidade baixa.** O agente e o ganho são os mesmos do A5 e do A6: quem escreve o brief antes do selo (o Jarvis, por erro do modelo ou por instrução injetada) muda o que o comando da cópia faz e o selo diz "em dia". `FORMA_DE_SHELL["raiz"]` barra metacaractere e `..`, mas não barra o `-` no começo, e no `git worktree add` o argumento com `-` na frente vira opção. Com `-f`, o sha cai na posição da pasta e o commit-ish fica vazio: o git cria a branch do parecer no HEAD, e o revisor revisa a develop sob o Revisar-sha, como na S13. Na sonda, a linha ficou `git -C <código> worktree add --no-track -b melhoria/x-parecer-revisor-exemplo-<sha12> -f <sha>`, e a branch do parecer foi parar em 0234cda (develop), não em 857f143 (Revisar-sha). A geração sempre escreve um caminho absoluto (`copia_sugerida`, em `~/.forge-contrib/wt/`), então nenhum legítimo começa com `-`. O `git -C` sem `Repositório:` também aceita `-x`, mas aí o `-C` consome o argumento como pasta e o comando falha, sem ganho.
 
-Correção mínima (P): em `molde_da_copia_do_parecer`, trocar `[^\s`]+` da cópia e o `\S+` do `git -C` pela forma de `FORMA_DE_SHELL["raiz"]`; ou, após o `fullmatch`, exigir `valor_de_shell_seguro("raiz", m["copia"])` (o que barra `..` também) e reprovar se for None. Testes: S13 e S14 como casos, mais `git -C` sem `Repositório:` com `;`. Dono: autor do PR (dev do `forge-check`).
+Correção mínima (P): em `molde_da_copia_do_parecer`, exigir a `/` inicial na forma da cópia e do `git -C` (`/` seguida de `[A-Za-z0-9._/~-]*`, com a mesma lookahead que barra `..`). Teste: S15 (cópia `-f` com rc=1) e `git -C -x` sem `Repositório:` com rc=1, na função. Dono: o autor do PR (dev do `forge-check`).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Não rodei a suíte, que rodou no CI (linha `ci:` acima, vermelho). Aqui rodei só as sondas S1, S2, S4, S7 a S14, o sufixo apagado, o `git -C` diferente, a linha reescrita e os legítimos. Ferramentas: leitura do código e git local; nenhuma varredura externa se aplica.
+Nenhum risco aceito. A suíte rodou no CI (linha `ci:` acima, verde). Aqui rodei só `tests.test_selo_repositorio` (47 OK), a S13, a S14, a cópia com `..`, o `git -C` sem `Repositório:` em seis grafias, a S15 e o legítimo. Ferramentas: leitura do código e git local. Nenhuma varredura externa se aplica.
