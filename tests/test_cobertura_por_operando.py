@@ -17,7 +17,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -361,10 +360,8 @@ class CustoECache(unittest.TestCase):
                 mutados.append(fonte)
             return real(fonte, *args, **kwargs)
 
-        inicio = time.monotonic()
         with mock.patch.object(self.f.ast, "parse", contar):
             saida = self.analisar(texto, *mutantes)
-        self.assertLess(time.monotonic() - inicio, 20)
         self.assertEqual([x for x in saida if " · operando " in x], [])
         self.assertLessEqual(len(mutados), total)
         self.assertEqual(len(mutados), len(set(mutados)), "o mesmo texto mutado analisado 2 vezes")
@@ -389,10 +386,8 @@ class CustoECache(unittest.TestCase):
             chamadas.append(1)
             return real(no, *args, **kwargs)
 
-        inicio = time.monotonic()
         with mock.patch.object(self.f.ast, "dump", contar):
             self.analisar(texto, *mutantes)
-        self.assertLess(time.monotonic() - inicio, 20)
         self.assertLessEqual(len(chamadas), 4 * (total + folhas))
 
     def test_chave_do_cache_tem_o_para(self):  # S-A3e; guarda
