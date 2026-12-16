@@ -3,7 +3,7 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: release-0.50.1
 branch: melhoria/v049-release-0.50.1b
-commit: bf60c81c902c694ce732865b1177c99c3a973f0c
+commit: f87345ca8ecd9fedd55f269195fbb53aabf95e80
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-16
@@ -14,7 +14,7 @@ A leva vai de `origin/main` (9efc09eb, a 0.50.0) até bf60c81c, a junção da ma
 
 Gatilhos: controle de portão (`bin/forge-check`: selo do brief no repositório do brief, `Repositório:` e cópia do parecer, `brief gerar` pelo repositório de código do pedido, forma `raiz`; `scripts/promover-homolog.py`), hook (`hooks/segundo_plano.py`, fora do `hooks.json`), escrita fora da cópia (`scripts/jarvis` com a base de objetos na abertura), configuração do usuário (`bin/forge-atualizar` lê `extraKnownMarketplaces`), regras afrouxadas rotuladas (tabela do PR 1565).
 
-- ci: bf60c81c902c694ce732865b1177c99c3a973f0c verde (push na develop, run 49900342803, CI success). Esta branch não tem PR. A suíte inteira fica para o CI do PR dos pareceres (E3.1), e este parecer não afirma esse CI.
+- ci: bf60c81c902c694ce732865b1177c99c3a973f0c verde (push na develop, run 49900342803, CI success). O commit do parecer é f87345ca, a ponta da branch dos pareceres (PR 1567) antes dos pareceres de E2: `forge-check delta --parecer docs/security/release-0.50.1-leva.md f87345ca` dá `delta: nenhum` desde bf60c81c. A suíte inteira fica para o CI do PR 1567, e este parecer não afirma esse CI.
 
 ## O que li
 - Os pareceres de segurança da leva estão todos em `aprovado`: os 13 dos PRs, o `docs/security/v049.md` e o da marca (`docs/security/release-0.50.1.md`). Nenhum bloqueante ficou aberto. Os três `recomendado` abertos começam por `não explorável:` e seguem em cartão: v049-atualizar-extra-marketplaces A1, v049-copia-atalho-base A2 e v049-selar-repositorio A8.
