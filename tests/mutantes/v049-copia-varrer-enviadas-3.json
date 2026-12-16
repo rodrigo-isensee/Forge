@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-enviadas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CVE17",
+      "guarda": "COPIA-VARRER-ENVIADAS: o --enviadas não pede o fim do item",
+      "arquivo": "bin/forge-copia",
+      "de": "    if env:  # COPIA-VARRER-ENVIADAS",
+      "para": "    if False:  # COPIA-VARRER-ENVIADAS",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_seco_lista_sem_apagar_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE18",
+      "guarda": "COPIA-VARRER-ENVIADAS: no --enviadas, a cópia em --detach não passa pela conferência do fechamento",
+      "arquivo": "bin/forge-copia",
+      "de": "if solto and not env else None\n",
+      "para": "if solto else None\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_seco_lista_sem_apagar_e_sem_registro"
+      ]
+    },
+    {
+      "id": "CVE19",
+      "guarda": "COPIA-VARRER-ENVIADAS: a conferência de novo, pela sombra, refaz o critério",
+      "arquivo": "bin/forge-copia",
+      "de": "return (motivo, None) if motivo or not env else enviada(g, real, worktree, branch, env)",
+      "para": "return (motivo, None) if True else enviada(g, real, worktree, branch, env)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_commit_na_janela_que_sai_do_origin_fica"
+      ]
+    },
+    {
+      "id": "CVE20",
+      "guarda": "COPIA-VARRER-ENVIADAS: worktree sem registro gravado não sai",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree and env and not registrar(real, head):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_gravar_o_registro_nada_sai"
+      ]
+    },
+    {
+      "id": "CVE21",
+      "guarda": "COPIA-VARRER-ENVIADAS: clone sem registro gravado não sai",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not sujou and env and not registrar(real, head):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_gravar_o_registro_nada_sai"
+      ]
+    },
+    {
+      "id": "CVE22",
+      "guarda": "COPIA-VARRER-ENVIADAS: registro que é link não é seguido",
+      "arquivo": "bin/forge-copia",
+      "de": "f | os.O_NOFOLLOW, 0o600",
+      "para": "f, 0o600",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_gravar_o_registro_nada_sai"
+      ]
+    },
+    {
+      "id": "CVE23",
+      "guarda": "COPIA-VARRER-ENVIADAS: falha ao gravar o registro devolve False",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        return False\n    return True",
+      "para": "    except OSError:\n        return True\n    return True",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_sem_gravar_o_registro_nada_sai"
+      ]
+    },
+    {
+      "id": "CVE24",
+      "guarda": "COPIA-VARRER-ENVIADAS: a worktree não responde pelas branches do principal",
+      "arquivo": "bin/forge-copia",
+      "de": "*([] if worktree else [\"--exclude=refs/remotes/*\", \"--all\"])",
+      "para": "*([] if False else [\"--exclude=refs/remotes/*\", \"--all\"])",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_worktree_nao_responde_pelas_branches_do_principal"
+      ]
+    }
+  ]
+}

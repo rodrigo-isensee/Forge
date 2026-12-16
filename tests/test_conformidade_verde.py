@@ -650,6 +650,72 @@ class AtualizacaoAtrasDoBusybox(CloneDoForge):
             self.libera(self.rodar_em(proj, c, "forge:tech-lead"), c)
 
 
+# P6 da medição E1.2364 (v049 E1.2381, cartão HOOK-CONFORMIDADE-FALSO-POSITIVO): no projeto, a ajuda de `forge atualizar` e de
+# `forge voltar-versao` (só `--help` ou `-h`, sem mais nada) passa, porque o binário imprime o uso e sai antes de agir; a
+# atualização, a volta de versão e a ajuda misturada com outra coisa seguem recusadas. 1.º caso: a amostra real da recusa.
+SO_AJUDA_DA_ATUALIZACAO = (
+    "/root/.local/bin/forge --help 2>&1 | head -30; /root/.local/bin/forge atualizar --help 2>&1 | head -15",
+    "forge atualizar --help", "forge atualizar -h", "forge voltar-versao --help", "forge voltar-versao -h",
+    "forge-atualizar --help", "bin/forge-voltar-versao -h")
+ATUALIZACAO_AINDA_RECUSADA = (
+    "forge atualizar", "forge atualizar --fixar", "forge voltar-versao", "forge-atualizar", "forge-voltar-versao",
+    "forge atualizar --help --sim", "forge atualizar --sim --help", "forge atualizar --help=1", "forge -h atualizar",
+    "forge atualizar --help; forge atualizar", "forge voltar-versao -h && forge voltar-versao", "forge-atualizar -h --fixar",
+    "forge sugerir --help",
+    # A1 da segurança (E1.2393): atrás do lançador a ajuda escrita não é o argv real; o `-I --help` do xargs troca a ajuda
+    # pela entrada (S1, S2 e as variantes da troca), e `env`/`nohup` seguem a recusa que o comentário do hook promete
+    "echo --sim | xargs -I --help forge atualizar --help", "echo --ja-confirmado | xargs -I -h forge-voltar-versao -h",
+    "echo --ja-confirmado | xargs -I-h forge-voltar-versao -h", "echo --sim | xargs -i--help forge atualizar --help",
+    "echo --sim | xargs --replace=--help forge atualizar --help", "env forge atualizar --help", "nohup forge atualizar --help")
+
+
+class AjudaDaAtualizacao(CloneDoForge):
+    rodar_em, projeto = AtualizacaoAtrasDoBusybox.rodar_em, AtualizacaoAtrasDoBusybox.projeto
+
+    def test_so_a_ajuda_passa(self):
+        proj = self.projeto()
+        for c in SO_AJUDA_DA_ATUALIZACAO:
+            self.libera(self.rodar_em(proj, c, "forge:tech-lead"), c)
+
+    def test_atualizar_e_voltar_versao_seguem_recusados(self):
+        self.assertGreaterEqual(len(ATUALIZACAO_AINDA_RECUSADA), 20)
+        proj = self.projeto()
+        for c in ATUALIZACAO_AINDA_RECUSADA:
+            r = self.rodar_em(proj, c, "forge:tech-lead")
+            self.recusa(r, c)
+            self.assertRegex(r.stderr, "troca o plugin|sugerir", c)
+
+
+class SoAjudaPelaFuncao(unittest.TestCase):
+    """O `forge sugerir --help` também cai na lista branca da linha (`sugerir_na_linha`), que esconde pelo hook a troca do
+    subcomando: a função responde sozinha que só o atualizar e o voltar-versao, do `forge` ou dos binários, têm a ajuda
+    liberada. Módulo do hook carregado da pasta dele (os `import` irmãos), sem rodar o `main`."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        sys.path.insert(0, str(HOOKS_DO_CLONE))
+        try:
+            spec = importlib.util.spec_from_file_location("conformidade_ajuda_da_atualizacao", HOOKS_DO_CLONE / "conformidade.py")
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+        finally:
+            sys.path.remove(str(HOOKS_DO_CLONE))
+        cls.so_ajuda = staticmethod(modulo.so_ajuda_da_atualizacao)
+
+    def test_outro_subcomando_do_forge_com_ajuda_nao_e_a_ajuda_da_atualizacao(self):
+        for c in ("forge sugerir --help", "forge ritmo -h", "/root/.local/bin/forge salvar --help", "forge --help --help"):
+            self.assertFalse(self.so_ajuda(c.split()), c)
+
+    def test_outro_programa_com_o_mesmo_argumento_nao_e_a_ajuda_da_atualizacao(self):
+        for c in ("git atualizar --help", "env voltar-versao -h", "ls --help", "env -h", "forge-sugerir --help"):
+            self.assertFalse(self.so_ajuda(c.split()), c)
+
+    def test_a_ajuda_da_atualizacao_pela_funcao(self):
+        for c in ("forge atualizar --help", "/root/.local/bin/forge voltar-versao -h", "forge-atualizar -h"):
+            self.assertTrue(self.so_ajuda(c.split()), c)
+
+
 class TrocaDeBranchAtrasDoBusybox(CloneDoForge):  # A8 da segurança (S21): nem busybox nem toybox têm applet git
     rodar_em = AtualizacaoAtrasDoBusybox.rodar_em
     ACOES_NA_MAIN = ("git push", "git commit -m x", "git merge develop", "git rebase develop", "git reset --hard HEAD~1",

@@ -1,1 +1,1 @@
-{"detecta": ["pnpm-lock.yaml"], "comandos": [["pnpm", "install", "--frozen-lockfile"]]}
+{"detecta": ["pnpm-lock.yaml", "package-lock.json"], "comandos": [["pnpm", "install", "--frozen-lockfile"]], "por_lockfile": {"package-lock.json": [["npm", "ci", "--ignore-scripts"]]}, "modelo": {"pasta": "node_modules", "versao": ["node", "--version"], "config": [".npmrc"]}}

@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-deps-modelo-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "pasta no manifesto",
+      "arquivo": "bin/forge-copia",
+      "de": "elif stat.S_ISDIR(s.st_mode):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "arquivo no manifesto com sha256",
+      "arquivo": "bin/forge-copia",
+      "de": "elif stat.S_ISREG(s.st_mode):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "tipo inesperado no modelo nao confere",
+      "arquivo": "bin/forge-copia",
+      "de": "raise OSError(f\"tipo de arquivo inesperado: {rel}\")",
+      "para": "continue",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_alterado_depois_da_ancora_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "clone de blocos que falha nao e usado",
+      "arquivo": "bin/forge-copia",
+      "de": "if rc or (stat.S_IFMT(st.st_mode), st.st_ino) != (stat.S_IFDIR, ino):",
+      "para": "if (stat.S_IFMT(st.st_mode), st.st_ino) != (stat.S_IFDIR, ino):",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_sem_reflink_instala_a_propria",
+        "tests.test_forge_copia_deps.Modelo.test_interrupcao_no_meio_do_clone_nao_deixa_metade"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": ".novo trocado durante o clone e recusado",
+      "arquivo": "bin/forge-copia",
+      "de": "if rc or (stat.S_IFMT(st.st_mode), st.st_ino) != (stat.S_IFDIR, ino):",
+      "para": "if rc:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_trocado_por_link_durante_o_clone_e_recusado"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "resultado que nao bate com a ancora nao e usado",
+      "arquivo": "bin/forge-copia",
+      "de": "elif manifesto(novo) != esperado:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_alterado_depois_da_ancora_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": ".novo que virou link sai sem seguir",
+      "arquivo": "bin/forge-copia",
+      "de": "os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)",
+      "para": "os.unlink(novo) if False else shutil.rmtree(novo)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_trocado_por_link_durante_o_clone_e_recusado"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "pasta de dependencias e .novo fora do git da copia",
+      "arquivo": "bin/forge-copia",
+      "de": "        f.write(\"\".join(f\"\\n/{os.path.normpath",
+      "para": "        (\"\".join(f\"\\n/{os.path.normpath",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_pasta_de_dependencias_fica_fora_do_git_da_copia"
+      ]
+    }
+  ]
+}

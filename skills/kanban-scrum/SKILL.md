@@ -70,11 +70,11 @@ A linha não se escreve à mão: a cada mudança de estado, inclusive "Aguardand
 Métricas de fluxo e DORA, medição do retrabalho e retrospectiva: skill `kanban-metricas`, do `agile-coach`.
 
 ## Bugs e retrabalho
-Todo achado de code review, revisão de UX e bug do QA volta ao autor por este processo. O Jarvis cria os cartões no mesmo dia do parecer; o agile-coach audita.
+Todo achado de code review, revisão de UX e bug do QA volta ao autor por este processo, fora o `(negocio)`, que vai ao dono. O Jarvis cria os cartões no mesmo dia do parecer; o agile-coach audita.
 
 **1. Achado vira cartão**
 - ID `K-NNN` normal, título com prefixo `[bug]` (defeito: não cumpre spec, regra ou teste) ou `[ajuste]` (melhoria pedida em revisão, sem defeito). Obs. com: `origem` (code review / QA / UX), `pai` (cartão de origem, ex. K-004), `severidade` (bloqueante, crítico, alto, médio, baixo; a maior do grupo), contagem por severidade e link do parecer (`docs/reviews/...` ou `docs/qa/...`) com os números dos achados. O texto do achado fica no parecer; o cartão não o copia.
-- Severidade: bloqueante = fere regra inviolável, ADR ou critério de pronto; crítico = quebra função principal ou acessibilidade essencial; alto = desvio da spec que a próxima fase replicaria; médio = desvio localizado; baixo = polimento. "Recomendado" do code review conta como médio, salvo se o parecer disser que vira bloqueante.
+- Severidade: bloqueante = fere regra inviolável, ADR ou critério de pronto; crítico = quebra função principal ou acessibilidade essencial; alto = desvio da spec que a próxima fase replicaria; médio = desvio localizado; baixo = polimento.
 
 **2. Agrupamento**
 Um cartão por (origem, área, faixa de severidade), revisável de uma vez: bloqueantes/críticos de code review num cartão; altos de UX noutro; médios e baixos de UX juntos. Nunca um cartão por achado. Achado novo de severidade maior que a do grupo, ou de outra área, vira cartão próprio. Tamanho máximo: o que o autor entrega e o revisor lê em uma sessão; senão dividir por área.

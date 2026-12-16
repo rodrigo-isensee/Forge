@@ -4,7 +4,8 @@ biblioteca padrão.
 
 Importado pelo `bin/forge-check` só quando um desses dois roda. `ctx` traz do forge-check os nomes que ele divide com `retro`, `medida`,
 `transcricao custo` e o quadro (`_sem_acento`, `_ler_tabela`, `_hora`, `_minutos`, `_numero`, `ISO8601`, `rodadas_de_brief`,
-`relogios_do_cartao`, `tipo_da_espera`, `linhas_da_secao`, `cartoes_do_pedido`, `nome_seguro` e `sem_controle`).
+`relogios_do_cartao`, `tipo_da_espera`, `linhas_da_secao`, `cartoes_do_pedido`, `nome_seguro`, `sem_controle`, `COLUNAS_NA_DEVELOP`
+e `tempo_ativo`, de forge_medidas, para a linha `entrega:` do `voltas --tempo`).
 VOLTAS-NAO-MEDIDO-NO-V049: as voltas do pedido também saem dos briefs de volta (docs/briefs) selados e provados no `## Histórico`.
 """
 import datetime
@@ -13,6 +14,7 @@ import os
 import re
 import stat
 import sys
+import unicodedata
 from pathlib import Path
 
 
@@ -164,6 +166,17 @@ def _fases_fechadas(movimentos, ctx):
     return segundos
 
 
+def _forma(chave):
+    """A forma normalizada de um ID (E1.2242 c): NFKC, casefold, hífen Unicode vira `-`, espaço e largura zero (Cf) saem."""
+    return "".join("-" if unicodedata.category(c) == "Pd" or c == "\u2212" else c
+                   for c in unicodedata.normalize("NFKC", chave).casefold() if not (c.isspace() or unicodedata.category(c) == "Cf"))
+
+
+def _escapada(chave):
+    """O ID só em ASCII visível: o resto (espaço, controle, não ASCII) sai `\\uXXXX`; nada imita outra linha nem outro campo."""
+    return "".join(c if "!" <= c <= "~" else f"\\u{ord(c):04x}" for c in chave)
+
+
 def horas_da_entrega(por_cartao, mae, ctx):
     """Minutos da entrega `mae` pelas partes `<mae>-P<n>` (casamento exato) de {cartão: [(hora, de, para, motivo)]}: `parede` do primeiro
     movimento da mãe ou de uma parte até a última parte na develop (`ultima`), `esforco` (soma do `tempo_ativo` de cada parte) e as fases
@@ -178,6 +191,10 @@ def horas_da_entrega(por_cartao, mae, ctx):
     fora = next((m.group(1) for c in sorted(movs) if (m := cara_de_parte.fullmatch(c)) and not padrao.fullmatch(c)), None)
     if fora is not None:
         return dict.fromkeys(CAMPOS_DA_ENTREGA, f"{NAO_MEDIDO}:parte-fora-do-padrao:{mae}-P{fora}")
+    normalizada = re.compile(re.escape(_forma(mae)) + r"-p\d+")  # \d Unicode: a cara de parte fora da forma ASCII exata (E1.2242 c)
+    estranha = next((c for c in sorted(movs) if normalizada.fullmatch(_forma(c)) and not cara_de_parte.fullmatch(c)), None)
+    if estranha is not None:
+        return dict.fromkeys(CAMPOS_DA_ENTREGA, f"{NAO_MEDIDO}:parte-fora-do-padrao:{_escapada(estranha)}")
     partes = {int(m.group(1)): c for c in movs if (m := padrao.fullmatch(c))}
     falta = next((k for k in range(1, max(partes, default=0)) if k not in partes), None)
     if not partes or falta:
@@ -199,6 +216,17 @@ def horas_da_entrega(por_cartao, mae, ctx):
     return medida | {"partes": len(partes), "ultima": f"{mae}-P{ultima}",
                      "parede": ctx["_minutos"](inicio, fins[ultima]) if fins[ultima] > inicio else f"{NAO_MEDIDO}:sem-intervalo",
                      "esforco": f"{NAO_MEDIDO}:sem-tempo-ativo:{mae}-P{sem_ativo}" if sem_ativo else round(sum(ativos.values()), 1)}
+
+
+def linha_da_entrega(mae, por_cartao, ctx):
+    """`voltas: <MAE> entrega: partes=… … ultima=…` (E1.2242 b), ou None se nenhum cartão tem cara de parte da mãe; o `nao-medido:<motivo>`
+    sai como veio, nunca 0."""
+    cara = re.compile(re.escape(_forma(mae)) + r"-p\d+")
+    if not any(cara.fullmatch(_forma(c)) for c in por_cartao):
+        return None
+    medida = horas_da_entrega(por_cartao, mae, ctx)
+    return f"voltas: {mae} entrega: " + " ".join(
+        f"{f}={medida[f] if isinstance(medida[f], str) else ctx['_numero'](medida[f])}" for f in CAMPOS_DA_ENTREGA)
 
 
 # ---- VOLTAS-NAO-MEDIDO-NO-V049: as voltas do pedido pelos briefs de volta selados e provados no `## Histórico` (só leitura) ----
@@ -341,6 +369,8 @@ def cmd_voltas(raiz, pedido, ctx, tempo=False):
                   f"{_numero(pronto) if pronto is not None else '-'} meta={META_PRONTO_ATE_DEVELOP} dentro={dentro}")
         if tempo:
             print(linha_do_tempo(nome, sorted(por_cartao.get(chave, []), key=lambda m: m[0]), rodadas, ctx))
+        if tempo and (entrega := linha_da_entrega(nome, por_cartao, ctx)):
+            print(entrega)
         if reversoes := reversoes_do_pedido(pasta / f"{nome}.md", ctx):  # L11 (OK-6): o placar da escolha provisória revertida pelo dono
             print(f"voltas: {nome} reversoes={reversoes}")
         if movimento or linhas:

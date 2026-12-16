@@ -1,0 +1,38 @@
+{
+  "pedido": "v049-repo-codigo-c1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RCC17",
+      "guarda": "o riscos-aceitos sem aceite na fonte certa barra (S2)",
+      "arquivo": "bin/forge-check",
+      "de": "not aceite_do_usuario(fonte, pedido, campos.get(\"commit\"), onde):",
+      "para": "not aceite_do_usuario(raiz, pedido, campos.get(\"commit\"), ref):",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_do_repositorio_de_codigo_nao_vale",
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_da_raiz_dos_documentos_vale"
+      ]
+    },
+    {
+      "id": "RCC18",
+      "guarda": "o QA só dispensa teste fora do modo de dois repositórios (S1)",
+      "arquivo": "bin/forge-check",
+      "de": "fim, inicio) if dispensa else (None, set())",
+      "para": "fim, inicio) if tipo == \"review\" else (None, set())",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_qa_do_repositorio_de_codigo_nao_dispensa_teste"
+      ]
+    },
+    {
+      "id": "RCC19",
+      "guarda": "o revalida passa a raiz dos documentos ao veredito",
+      "arquivo": "bin/forge-check",
+      "de": "base, dispensados, docs) or (None, None)",
+      "para": "base, dispensados) or (None, None)",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_do_repositorio_de_codigo_nao_vale",
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_da_raiz_dos_documentos_vale"
+      ]
+    }
+  ]
+}

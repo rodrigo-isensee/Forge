@@ -17,14 +17,18 @@ Uso: scripts/placar-mutacao.py --desde TAG [--versao VERSÃO]
   `aviso: ...` quando --desde não é tag neste clone ou não é a tag da release imediatamente anterior à --versao. A marca
   anterior na develop (o último commit do HEAD que mudou a versão do `.claude-plugin/plugin.json`) vale como a tag, sem
   aviso: a tag fica no merge da main, fora do histórico da develop (PLACAR-DESDE-MARCA, v0478 E138.3).
+  A duração de cada rodada (`time.monotonic()`, em segundos inteiros arredondados para cima) vai ao stderr, sem mudar
+  o stdout: `duracao: <spec> <n> s` por spec (` recusada` na recusada sem rodar) e `duracao: total <n> s specs=<n>`.
 Saída: 0 sempre que mediu (sobrevivente e spec envelhecida são dado do placar); 2 se TAG não é commit.
 Roda dentro da trava da suíte (`R-TETO`, pesado): cada spec é uma rodada do `forge-mutante`.
 """
 import argparse
+import math
 import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 AMOSTRA = "tests/mutantes/placar.json"
@@ -104,6 +108,11 @@ def causa_da_recusa(feito):
     return limpa.removeprefix(PREFIXO)[:TETO_DA_CAUSA]
 
 
+def segundos(gasto):
+    """Segundos inteiros arredondados para cima (o `gasto` já vem sem negativo)."""
+    return math.ceil(gasto)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="placar-mutacao.py", description="Placar de mutação da release (não é portão).")
     p.add_argument("--desde", required=True, help="tag ou marca (commit na develop) da release anterior")
@@ -121,10 +130,15 @@ def main(argv=None):
     amostra = [AMOSTRA, *novas[:TETO_DE_SPECS]]
     total = dict.fromkeys(COLUNAS, 0)
     falhas, recusas = [], []  # recusas: o forge-mutante não rodou (as `recusada:` de nome ficam acima)
+    gasto_total = 0.0
     for spec in amostra:  # uma rodada por spec, R-1: `--` antes do caminho
+        inicio = time.monotonic()
         feito = subprocess.run([sys.executable, str(raiz / "bin" / "forge-mutante"), "--", spec], cwd=raiz,
                                capture_output=True, text=True)
+        gasto = max(0.0, time.monotonic() - inicio)  # o relógio que anda para trás dá 0, nunca negativo
+        gasto_total += gasto
         causa = causa_da_recusa(feito)
+        print(f"duracao: {spec} {segundos(gasto)} s" + (" recusada" if causa is not None else ""), file=sys.stderr)
         if causa is not None:
             recusas.append(spec)
             print(f"spec: {spec} rc=2 recusa={causa}")
@@ -137,6 +151,7 @@ def main(argv=None):
     print(f"placar: {a.versao} " + " ".join(f"{k}={v}" for k, v in total.items()) + f" specs={len(amostra)}"
           + (f" falhas={len(falhas)} ({', '.join(falhas)})" if falhas else "")
           + (f" recusadas={len(recusas)} ({', '.join(recusas)})" if recusas else ""))
+    print(f"duracao: total {segundos(gasto_total)} s specs={len(amostra)}", file=sys.stderr)
     return 0  # placar, não portão
 
 
