@@ -3,41 +3,39 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-repositorio
-commit: 9d2ebc6869433eb084cf27820873c60fa16f1be6
-parecer: reprovado
-escopo: completo
+commit: 5cf7020267433e1fbee3195a1e901284ce1dbdf5
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-16
 ---
-# QA: v049 selar-repositorio (E1.2493, PR 1558)
+# QA: v049 selar-repositorio, revalidação (E1.2523, PR 1558)
 
-CI do head (`gh pr checks 1558`): tudo verde fora `catraca (conferência)`, que falhou (T1/R-CONTRIB: corpo do PR sem "Projeto de origem" e "Como medir" na rodada do CI). O corpo atual já traz as duas seções; falta rerodar a conferência (motivo escrito: texto do PR mudado depois da rodada). `bateria`, `catraca` e `bateria (pareceres)` esperam o parecer e o rótulo. Sem `- ci:` por isso: o head não está todo verde.
+Delta 1d254b5a..5cf70202 (E1.2503). Os dois achados da rodada anterior estão resolvidos.
 
-## Achados
-- A1 (bloqueante) bin/forge-check:11439 · Provado: gerar com --codigo-em A, trocar a linha `Repositório:` por B (outro repo válido, mesma branch) e selar dá rc=0 e regrava Base-sha e Revisar-sha com os shas de B; o corpo segue com `git -C A worktree add ... <sha de A>`. Reprovar a divergência cabeçalho × corpo.
-- A2 (bloqueante) .github/pull_request_template.md:1 · `catraca (conferência)` vermelha no head (T1/R-CONTRIB, corpo antigo do PR). O corpo foi corrigido; rerodar a conferência e confirmar o CI do head verde (PQ-N exige).
+- ci: 5cf7020267433e1fbee3195a1e901284ce1dbdf5 verde
 
-## Critério → teste → resultado
+CI lido em 2026-12-16T09:56Z nos check-runs do sha: suíte 1/10 a 10/10, bateria (passos, python 3.14, verificações longas), instalação, teto de pulados, as 5 mutações (lista e 4 specs) e a conferência da catraca (a de 09:20Z, success, depois do rerun com o corpo do PR corrigido) verdes. Ficam fora a catraca, a bateria (pareceres) e a bateria, que esperam parecer e rótulo.
+
+## Critério → teste → resultado (delta)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Selo calcula shas no repositório declarado | test_gerar_grava_a_linha..., test_o_selo_recalcula_os_dois_shas_no_codigo | n/a | passou |
-| Tag homônima não sombreia (E1.2342) | test_tag_homonima_nao_sombreia... | ref solta × refs/heads | passou |
-| Linha fora do cabeçalho não vale | test_a_linha_fora_do_cabecalho_nao_vale | limite do cabeçalho | passou |
-| Sem a linha, nada muda | test_sem_a_linha_o_selo_segue_na_raiz, test_review_sem_a_linha_reprova_como_antes | ausência | passou (o 1.º passa também na base: controle, esperado) |
-| Caminho inválido recusa (controle, worktree, sem git, subpasta, relativo) | 5 testes de `Recusa` | permissão/limite do repositório | passou |
-| Linhas divergentes reprovam | test_linhas_divergentes_reprovam | duplicidade | passou |
-| Reprova uma vez só | test_caminho_invalido_reprova_uma_vez | n/a | passou |
-| Volta mantém Base-sha anterior | test_a_volta_mantem_o_base_sha_anterior_do_codigo | P5 | passou |
-| Aviso lê a base no código | test_aviso_le_a_base_no_codigo, test_aviso_reprova_o_repositorio_invalido | base inexistente | passou |
-| Ataque próprio: Repositório divergente do `--codigo-em` | script do QA (fora do repo) | integridade cabeçalho × corpo | FALHOU (A1) |
+| A1: Repositório trocado no cabeçalho diverge do git -C do corpo, reprova e não regrava | test_s1_outro_repositorio_no_cabecalho_reprova | cabeçalho × corpo | passou (vermelho na base) |
+| Corpo com git -C sem a linha canônica reprova (grafia variante, linha removida) | test_s3_grafia_variante..., SemALinha, ShasNoRepositorioDoCodigo (2 testes ajustados) | ausência da linha | passou |
+| Branch que anda leva cópia e sufixo da branch ao sha novo | test_s2_a_branch_que_anda_leva_o_corpo_junto | sha velho nunca sob o novo | passou |
+| Hook agentes avisa repositório sumido | test_brief_vencido_avisa_a_pasta_do_codigo_que_sumiu | pasta ausente | passou |
+| Head e --desde saem do código | test_head_e_desde_no_codigo | n/a | passou (controle, passa na base) |
+| Divergência de linhas sem cópia no corpo | test_linhas_divergentes_sem_copia_no_corpo_reprovam | duplicidade | passou (controle) |
 
-## Cenários e resultado real
-- `python3 -I -m unittest discover -s tests -p test_selo_repositorio.py`: `Ran 17 tests ... OK`.
-- Vermelho antes do verde: `bin/forge-testes --vermelho 327441778853614a630ebf1ccdb00d97a6c37bb8 --modulos test_selo_repositorio`:
-  `vermelho: base=327441778853 head=9d2ebc686943 módulos=test_selo_repositorio` ... `contagem: não prova (passa na base)=1; prova (asserção)=15; prova (exceção)=1` (o 1 é o controle "sem a linha").
-- Mutantes: `bin/forge-mutante tests/mutantes/v049-selar-repositorio.json tests/mutantes/v049-selar-repositorio-2.json`: SR1 a SR13 todos `morreu`. `--cobertura --base 327441778853...`: só linhas `coberta ... declarado, não provado` (sem condição sem mutante).
-- Ataque: o selo aceita a edição do `Repositório:` porque `repositorio_do_brief` só valida o caminho (topo git, fora do controle), sem cruzar com o `git -C <repo> worktree add` do corpo; a saída mostra apenas `corrigido: Base-sha ... Revisar-sha ...`.
-- Janela de carga: a mudança não é de velocidade nem E2E; n/a.
+## Provas
+- Testes: python3 -I -m unittest discover -s tests -p test_selo_repositorio.py: Ran 23 tests, OK.
+- Vermelho antes do verde: bin/forge-testes --vermelho 1d254b5a --modulos test_selo_repositorio: saída "vermelho: base=1d254b5a0e86 head=f88c7c67dc87 módulos=test_selo_repositorio" (head = 5cf70202 mais um commit só de docs/security), rc=0, "contagem: não prova (passa na base)=17; prova (asserção)=6". Provam: s1, s2, s3, brief_vencido, review_sem_a_linha, linha_fora_do_cabecalho; os 17 que passam na base são controles do que já existia ou guardas só de função.
+- Mutantes: bin/forge-mutante das 4 specs (v049-selar-repositorio.json, -2, -3, -4): SR1 a SR23 todos "morreu" (23 de 23), nenhum sobrevivente nem sem veredito. A checagem --cobertura --base 1d254b5a lista só linhas "coberta ... declarado, não provado" (11440, 11448, 12245, 12251, 12353), nenhuma condição sem mutante.
+- Janela de carga: n/a (a mudança não é de velocidade nem E2E).
+
+## Resolução dos achados anteriores
+- A1: resolvido; o selo reprova "a linha Repositório: diverge do git -C da cópia no corpo" sem regravar o brief (s1 afirma o brief intacto).
+- A2: resolvido; a conferência da catraca está verde no sha.
