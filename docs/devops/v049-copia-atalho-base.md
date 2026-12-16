@@ -3,7 +3,7 @@ tipo: revisao-devops
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-atalho-base
-commit: b9962b0667a2488624ebb27eca0d0ae1282cf512
+commit: 82f495fb9379741012af9253a521e06ddad3e24d
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-16
@@ -41,3 +41,11 @@ Aprovado, sem bloqueante. Delta lido de 357ddab3 a b9962b06 em `scripts/jarvis` 
 ### Achados da revalidação
 - A3 (recomendado) bin/forge-copia:1113 · `base_conferida` ainda imprime a URL na recusa de origin fora da lista, sem `sem_credencial()`; é o caminho do `clone`, fora do log do atalho. Aplique o mesmo mascaramento em outra entrega.
 - A1 e A2 do parecer anterior seguem abertos como recomendado (`timeout -k 5 120`; fsck com carga abaixo de 3,0 antes do PR da homolog).
+
+## Revalidação no head 82f495fb (E1.2532)
+Aprovado, sem bloqueante. Delta lido de b9962b06 a 82f495fb em `scripts/jarvis:89` (e o teste novo).
+
+- Ramo de erro: `[ -e "$registro" ] || ultima="sem saída, o registro ... não foi escrito"` distingue registro inexistente de registro vazio; o `${ultima:-...}` cobre o vazio com mensagem própria. Só muda o texto do aviso; o rc e o fluxo (a sessão abre assim mesmo) ficam como estavam.
+- Pipeline, container, IaC e ambiente: nada tocado (`.github/`, `Dockerfile*`, `compose*` sem mudança no delta). Sem custo novo (`R-CUSTO`).
+- Verificado: `shellcheck scripts/jarvis` limpo, `bash -n` ok, `tests/test_jarvis_base_abertura.py` 19 testes OK na cópia. Os commits após 82f495fb (82d4fa83 e a81a1ce8) são só pareceres em `docs/`. CI no head a81a1ce8 lido na hora: 3 sucessos, 5 pulados (jobs de push), 7 ainda em andamento; o merge é do `tech-lead` com tudo verde. Sem rerun meu. `actionlint` e `zizmor` não se aplicam (sem workflow).
+- A1, A2 e A3 seguem `recomendado` e abertos; nenhum promovido.
