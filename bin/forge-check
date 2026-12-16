@@ -12351,8 +12351,9 @@ def copia_fora_do_sha(texto, sha, reprovas):
     """Segurança 6f043e3 A4: com o cabeçalho final, o sha da cópia do parecer e o sufixo `-parecer-<papel>-<sha12>` do corpo são o
     Revisar-sha; outro valor (o corpo editado, ou o Revisar-sha editado ou apagado antes do selo) reprova, sem adivinhar o certo.
     Com `Repositório:` no cabeçalho, o corpo sem a linha canônica reprova (review 4466dc1 A2: a linha reescrita não some da conferência).
-    Só a linha de `linha_da_copia_local` (review f2fa28a A1: citar a cópia de uma rodada anterior não reprova); o último argumento do
-    `worktree add` e o fim do sufixo valem em qualquer grafia (ref, sha curto, maiúsculas) e só o literal passa (segurança f2fa28a A5)."""
+    Só a linha de `linha_da_copia_local` (review f2fa28a A1: citar a cópia de uma rodada anterior não reprova), e ela inteira é a que
+    `linha_da_copia_local` gera para o Revisar-sha, o papel e a branch do brief (`molde_da_copia_do_parecer`); qualquer outra grafia
+    reprova, sem extrair o sha da linha (segurança f01a2c78 A6: o que não se acha nunca vale como acerto)."""
     cabecalho = cabecalho_do_brief(texto)
     corpo = texto[len(cabecalho):]
     linhas = "\n".join(linha for linha in corpo.splitlines() if re.search(COPIA_NO_CODIGO, linha))
@@ -12360,12 +12361,22 @@ def copia_fora_do_sha(texto, sha, reprovas):
         reprovas.append("base: o brief tem `Repositório:` e o corpo não tem a linha da cópia do parecer (`criada no repositório do "
                         "código com`); gere o brief de novo")
         return texto
-    shas = set(re.findall(r"worktree add [^`\n]* ([^\s`]+)`", linhas))
-    sufixos = {fim.rsplit("-", 1)[-1] for fim in re.findall(r"-parecer-([^\s`]+)", linhas)}
-    if shas - {sha} or sufixos - {sha[:12]}:
+    molde = molde_da_copia_do_parecer(cabecalho, sha)
+    if any(not molde.fullmatch(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token
         reprovas.append(f"base: a cópia do parecer no corpo (`worktree add` ou o sufixo `-parecer-`) diverge do Revisar-sha {sha[:12]}; "
                         "gere o brief de novo")
     return texto
+
+
+def molde_da_copia_do_parecer(cabecalho, sha):
+    """A linha de `linha_da_copia_local` do parecer deste brief (branch, `Agente destino:` e `sha`), como expressão que casa a linha
+    inteira: só a cópia (o mesmo caminho nas duas vezes) varia, e o `git -C` sem `Repositório:` no cabeçalho; o resto é literal."""
+    branch = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho)
+    papel = nome_do_papel(grupo(r"^\s*Agente destino:\s*(\S+)", cabecalho))
+    repositorio = grupo(REPOSITORIO_DO_BRIEF, cabecalho)
+    linha = re.escape(linha_da_copia_local("\ue000", "\ue001", branch, None, (f"{branch}-parecer-{papel}-{sha[:12]}", sha)))
+    linha = linha.replace("\ue000", re.escape(repositorio) if repositorio else r"\S+")
+    return re.compile(linha.replace("\ue001", r"(?P<copia>[^\s`]+)", 1).replace("\ue001", "(?P=copia)"))
 
 
 def copia_no_sha(corpo, antigo, novo):

@@ -344,6 +344,32 @@ class CabecalhoECorpo(Base):
     def test_sufixo_de_outro_tamanho_reprova(self):
         self.reprova_a_grafia(f"-parecer-revisor-exemplo-{self.head[:12]}", f"-parecer-revisor-exemplo-{self.base[:13]}")
 
+    def test_s10_espaco_antes_da_crase_reprova(self):  # segurança f01a2c78 A6: sem token colado à crase, nada a comparar
+        self.reprova_a_grafia(f" {self.head}`", f" {self.base} `")
+
+    def test_s11_linha_sem_crase_de_fecho_reprova(self):
+        self.reprova_a_grafia(f" {self.head}`", f" {self.base}")
+
+    def test_s12_outro_comando_depois_do_sha_reprova(self):  # o último argumento não é o commit-ish do git
+        self.reprova_a_grafia(f" {self.head}`", f" {self.base} && echo {self.head}`")
+
+    def test_sufixo_parecer_apagado_reprova(self):  # sem `-parecer-`, o conjunto de sufixos ficava vazio e passava
+        self.reprova_a_grafia(f"-parecer-revisor-exemplo-{self.head[:12]}", "")
+
+    def test_texto_a_mais_no_fim_da_linha_reprova(self):  # a linha inteira, não um prefixo dela
+        self.reprova_a_grafia("nunca a cópia de outro agente\n", f"nunca a cópia de outro agente; ou `git worktree add /wt/z {self.base}`\n")
+
+    def test_git_c_diferente_do_repositorio_reprova_na_funcao(self):  # o `git -C` da linha é o `Repositório:` do cabeçalho
+        sha = "a" * 40
+        linha = fc.linha_da_copia_local("/outro", "/wt/y", "melhoria/x", None, (f"melhoria/x-parecer-tl-{sha[:12]}", sha))
+        cabecalho = f"Agente destino: forge:tl\nPedido: exemplo\nBranch: melhoria/x   Base: develop\nRevisar-sha: {sha}\n"
+        reprovas = []
+        fc.copia_fora_do_sha(f"{cabecalho}Repositório: /r\n\n## Ler\n{linha}\n", sha, reprovas)
+        self.assertEqual(len(reprovas), 1, reprovas)
+        reprovas = []
+        fc.copia_fora_do_sha(f"{cabecalho}Repositório: /outro\n\n## Ler\n{linha}\n", sha, reprovas)
+        self.assertEqual(reprovas, [])
+
     def test_s1_copia_de_rodada_anterior_citada_fora_da_linha_nao_reprova(self):  # review f2fa28a A1
         self.gerar("--codigo-em", self.codigo)
         self.trocar("## Entregar\n", "## Entregar\n- volta 1 revisada na cópia /wt/x-parecer-revisor-exemplo-bbbbbbbbbbbb, "
