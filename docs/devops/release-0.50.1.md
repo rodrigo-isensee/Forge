@@ -3,7 +3,7 @@ tipo: revisao-devops
 contrato: 1
 pedido: release-0.50.1
 branch: melhoria/v049-release-0.50.1b
-commit: bf60c81c902c694ce732865b1177c99c3a973f0c
+commit: f87345ca8ecd9fedd55f269195fbb53aabf95e80
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-16
