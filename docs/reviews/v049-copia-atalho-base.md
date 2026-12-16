@@ -3,31 +3,26 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-atalho-base
-commit: b9962b0667a2488624ebb27eca0d0ae1282cf512
+commit: 82f495fb9379741012af9253a521e06ddad3e24d
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-16
 ---
-# Review: v049-copia-atalho-base (PR 1556, E1.2512, revalidação)
-
-## Achados
-- A1 (recomendado) scripts/jarvis:88 · o texto "sem saída, o registro ... não foi escrito" também sai quando o registro foi escrito e ficou vazio (a forge-copia falhou sem imprimir); "sem saída no registro $registro" diz o certo nos dois casos.
-- A2 (recomendado) bin/forge-copia:1113 · a mesma URL com `usuario:senha@` vaza pelo caminho do clone: o motivo de `base_conferida` formata `url!r` e o aviso de :1246 o imprime; passe por `sem_credencial`. Linha anterior a este PR e fora do C4: vai como cartão, não segura o merge.
+# Review: v049-copia-atalho-base (PR 1556, E1.2529, revalidação)
 
 ## Sondas
 
 ## Parecer
-Aprovado. Revalidação só do delta `357ddab3..b9962b06` (64e05e6b e b9962b06), lido por `forge-check parecer delta`: `bin/forge-copia`, `scripts/jarvis`, as duas specs de `tests/mutantes/v049-copia-leve-c4*.json`, `tests/test_jarvis_base_abertura.py` e `tests/test_jarvis_limpa_wt.py`. Os achados do parecer anterior que ficaram fora do delta (A2 e A3, recomendados) seguem como estavam.
+Aprovado. Revalidação só do delta `b9962b06..82f495fb` (o commit de código 82f495fb; ad058517 e os anteriores dele são pareceres), lido por `forge-check parecer delta`: `scripts/jarvis`, `tests/mutantes/v049-copia-leve-c4-3.json` e `tests/test_jarvis_base_abertura.py`. Fora do delta nada foi relido; o A2 do parecer anterior (recomendado, `bin/forge-copia:1113`, linha anterior ao PR) segue como cartão.
 
-- A1 anterior resolvido: a guarda que lia o texto da ferramenta virou `[ ! -x "$ferramenta" ]` (scripts/jarvis:75), a mesma do limpar_ao_fechar. O teste agora tira o bit de execução (`chmod 0o644`) e confere o comportamento, não o texto da fonte; o mutante dessa guarda em `tests/mutantes/v049-copia-leve-c4.json` foi reescrito com o `de` novo e morre.
-- `tests/test_jarvis_limpa_wt.py` (fora da lista do brief do autor): o `FORGE_BASE="0"` é necessário. Com a guarda `-x`, a forge-copia falsa (executável) desse teste passa a rodar na abertura e suja o registro. Sonda: tirei a linha na minha cópia e `tests.test_jarvis_limpa_wt` deu 18 falhas; com ela, verde. A mudança é mínima e o comentário diz por quê.
-- Segurança A1: `sem_credencial` (bin/forge-copia:605) tira o userinfo só na recusa do origin fora da lista (:1080), o único ponto do `base --atualizar` em que a URL pode ter `@` (as mensagens de :1150, :1155 e :1168 vêm depois do `fullmatch` de `URL_DA_BASE`, que não aceita `@`). O `umask 077` fica numa subshell, então não vaza para a sessão, e o `|| rc=$?` continua pegando o rc. O teste usa a forge-copia de verdade e confere a tela, o registro e o modo 0600; o mutante que devolve a URL crua (bin/forge-copia:1080, em `tests/mutantes/v049-copia-leve-c4-2.json`) morre.
-- QA A1 a A3: os segundos vêm da forge-copia (stub que dorme 2 s, com faixa de 2 a 30); bordas de `FORGE_BASE` (`2`, `01`, `10`, `-1`); registro que não se escreve dá aviso sem linha vazia (com o texto do A1 acima).
+- A1 anterior resolvido: `scripts/jarvis:89` passa a dizer "não foi escrito" só quando o registro não existe (`[ -e "$registro" ]`); registro existente e vazio cai no padrão do `${ultima:-...}`, "sem saída no registro ..., que ficou vazio". Com registro escrito, a última linha segue como antes. Os dois ramos têm teste de comportamento: o novo `test_registro_escrito_e_vazio_nao_diz_que_nao_foi_escrito` (stub que falha sem imprimir, confere o registro vazio no disco e o texto do aviso) e o já existente do registro que não se escreve (estado sem escrita).
+- Guarda do delta com um mutante por ramo em `tests/mutantes/v049-copia-leve-c4-3.json`: a troca da condição por `false` (o vazio diria "não foi escrito") e por `true` (o inexistente diria "ficou vazio"), cada uma presa ao teste do seu ramo.
+- O stub ganhou `STUB_COPIA_MUDA` só para calar a saída; os testes antigos não o usam e não mudam.
 
-Ferramentas, rodadas na cópia: `shellcheck scripts/jarvis` limpo; `python3 -m unittest tests.test_jarvis_base_abertura tests.test_jarvis_limpa_wt`, 39 testes OK; `bin/forge-mutante --cobertura --base 357ddab3`: guardas do delta cobertas (scripts/jarvis:75, a guarda do `-x`; :82, o `|| rc=$?` da subshell, com três mutantes nas duas specs), sobram só textos sem guarda (:68 `local`, :87 `|| true` do `tail`); `bin/forge-mutante --ids` com os mutantes de scripts/jarvis:75, :82 e bin/forge-copia:1080: os três morreram. As duas entradas editadas na spec `v049-copia-leve-c4.json` são deste PR, ainda fora da develop, e acompanham o texto novo da guarda.
+Ferramentas, rodadas na cópia: `shellcheck scripts/jarvis` limpo; `python3 -m unittest tests.test_jarvis_base_abertura`, 19 testes OK; `bin/forge-mutante --cobertura --base b9962b06`: `scripts/jarvis:89` coberta pelos dois mutantes da spec nova. `bin/forge-mutante` da spec recusou por carga da máquina (load no teto); apliquei as duas trocas à mão, uma por vez, e rodei o teste declarado de cada uma: as duas morreram, e a cópia voltou limpa. O CI do head também roda essa spec (job `mutação (specs do diff)` da `v049-copia-leve-c4-3.json`, verde).
 
-Regras de leitura: nomes claros, função curta e com docstring que cita a origem; sem duplicação nova. Teto H1: o delta acrescenta ~10 linhas de código, e o item continua bem abaixo de 150. Commits em Conventional Commits.
+Regras de leitura: comentário cita a origem; nomes claros; sem duplicação. Teto H1: o delta soma 2 linhas de código; o item segue abaixo de 150. Commit em Conventional Commits.
 
-CI: o run do head (49749777458 e catraca 49749777323, `headSha` b9962b06) está concluído e verde, fora `bateria (espera parecer)`, que espera os pareceres.
+CI: run 49770094816 e catraca 49770094948, `headSha` 82f495fb, concluídos e verdes, `bateria (pareceres)` incluída.
 
-- ci: b9962b0667a2488624ebb27eca0d0ae1282cf512 verde
+- ci: 82f495fb9379741012af9253a521e06ddad3e24d verde
