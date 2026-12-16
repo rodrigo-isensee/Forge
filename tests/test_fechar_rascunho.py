@@ -3,6 +3,7 @@ parecer, checks e rótulo roda `gh pr ready`, preso ao head conferido (C-02a a C
 
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
+import shlex
 import sys
 import unittest
 from pathlib import Path
@@ -41,6 +42,23 @@ class RascunhoDaEntrega(unittest.TestCase):
         # v049 E1.347; A1 da segurança, PR 1207)
         depois = [c for c in chamadas[iprd + 1:] if "/check-runs?" not in c and not c.startswith("gh pr view ")]
         self.assertEqual(depois[0], f"gh pr merge melhoria/x --merge --match-head-commit {sha}")
+
+    def test_registro_do_pronto_sai_antes_do_gh_pr_ready(self):
+        # FECHAR-REGISTRO-ANTES-DO-READY (v049 E1.2387, A1 da E1.2123): o `gh` falso, embrulhado, imprime uma marca no `pr ready`; a linha de
+        # registro tem de sair antes dela na mesma saída (quem lê o log vê o que vai acontecer antes da mudança no GitHub)
+        marcado = self.tmp / "gh-marca"
+        marcado.write_text('#!/usr/bin/env bash\n[ "$1 $2" = "pr ready" ] && echo "MARCA-GH-PR-READY"\n'
+                           f'exec {shlex.quote(str(self.tmp / "gh"))} "$@"\n', encoding="utf-8")
+        marcado.chmod(0o755)
+        (self.estado / "aberto").write_text("9 develop\n")
+        (self.estado / "pre").write_text("develop true\n")
+        r = self.fechar("p1", "--ref", "melhoria/x", FORGE_GH=str(marcado))
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        linhas = r.stdout.splitlines()
+        self.assertEqual(linhas.count("MARCA-GH-PR-READY"), 1, r.stdout)
+        registro = [i for i, linha in enumerate(linhas) if linha.startswith("registro: o rascunho #9 vira pronto")]
+        self.assertEqual(len(registro), 1, r.stdout)
+        self.assertLess(registro[0], linhas.index("MARCA-GH-PR-READY"), r.stdout)
 
     def test_pr_aberto_sem_rascunho_nao_registra_o_pronto(self):
         (self.estado / "aberto").write_text("9 develop\n")

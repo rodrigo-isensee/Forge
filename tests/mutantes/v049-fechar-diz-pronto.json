@@ -21,6 +21,16 @@
       "testes": [
         "tests.test_fechar_rascunho.RascunhoDaEntrega.test_pr_aberto_sem_rascunho_nao_registra_o_pronto"
       ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-REGISTRO-ANTES-DO-READY: o registro do rascunho que vira pronto sai antes do gh pr ready",
+      "arquivo": "bin/forge-fechar",
+      "de": "      echo \"registro: o rascunho #$pr_n vira pronto (gh pr ready no head ${remoto_sha:0:12}, depois dos pareceres, checks e rótulo)\"\n      \"$gh\" pr ready \"$ref\" || reler_apos_ready\n",
+      "para": "      \"$gh\" pr ready \"$ref\" || reler_apos_ready\n      echo \"registro: o rascunho #$pr_n vira pronto (gh pr ready no head ${remoto_sha:0:12}, depois dos pareceres, checks e rótulo)\"\n",
+      "testes": [
+        "tests.test_fechar_rascunho.RascunhoDaEntrega.test_registro_do_pronto_sai_antes_do_gh_pr_ready"
+      ]
     }
   ]
 }
