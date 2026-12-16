@@ -60,13 +60,13 @@ class ShaARevisar(Base):
         for texto, digitado in ((cabeca + "Revisar-sha: " + "1" * 40 + "\n\n## Objetivo\n", "1" * 40), (cabeca + "\n## Objetivo\n", "ausente")):
             with self.subTest(digitado=digitado):
                 correcoes, reprovas = [], []
-                novo = fc.corrigir_revisar_sha(self.proj, texto, "melhoria/x", correcoes, reprovas)
+                novo = fc.corrigir_revisar_sha(self.proj, texto, "melhoria/x", correcoes, reprovas, "melhoria/x")
                 self.assertEqual(reprovas, [])
                 self.assertIn(f"Revisar-sha: {codigo}\n", novo)
                 self.assertEqual(novo.count("Revisar-sha:"), 1)
                 self.assertTrue(correcoes[0].startswith(f"corrigido: Revisar-sha {digitado} -> {codigo}"), correcoes)
         texto = "Branch: melhoria/x\nEtapa: codigo\n\n## Objetivo\n"
-        self.assertEqual(fc.corrigir_revisar_sha(self.proj, texto, "melhoria/x", [], []), texto)  # só nas etapas de parecer
+        self.assertEqual(fc.corrigir_revisar_sha(self.proj, texto, "melhoria/x", [], [], "melhoria/x"), texto)  # só nas etapas de parecer
 
 
 class RecusaNoPr(Base):
