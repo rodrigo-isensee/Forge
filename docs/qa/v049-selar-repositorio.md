@@ -3,42 +3,37 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-repositorio
-commit: 6af084272818d8fb7da9ab6f02ff1097c25c4fa8
-parecer: reprovado
+commit: 4b2b3c5265ca1936bc85148c0be0879852b2325d
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-16
 ---
-# QA: v049 selar-repositorio, revalidação da volta 5 (E1.2555, PR 1558)
+# QA: v049 selar-repositorio, revalidação da volta 6 (E1.2555, PR 1558)
 
-Delta 3170880d..6af08427 (`forge-check parecer delta`): `bin/forge-check` (`copia_fora_do_sha` passa a comparar a linha inteira da cópia com o molde de `linha_da_copia_local`, por `fullmatch`, com o `git -C` literal do `Repositório:`), `tests/test_selo_repositorio.py` e `tests/mutantes/v049-selar-repositorio-5.json`. Nada fora disso se relê.
+Delta e5427caa..4b2b3c52 (`forge-check parecer delta`): `bin/forge-check` (`molde_da_copia_do_parecer`: a cópia e o `git -C` sem `Repositório:` só na forma `FORMA_DE_SHELL["raiz"]`, sem `..`), `tests/test_selo_repositorio.py` (S13, S14, `git -C` com `;`, cópia com `..`), specs de mutantes `-4` (duas mutações realinhadas) e `-5` (uma realinhada, uma nova) e AR-12 em 6. Nada fora disso se relê.
 
-Reprovado por um defeito provado fora do código novo: a mesma mudança apaga a linha `if shas - {sha} or sufixos - {sha[:12]}:` e deixa duas mutações da spec `-4` apontando para ela. O CI do head ficou vermelho por isso (catraca de AR-12 e job da spec `-4`).
+Aprovado no domínio do QA: o achado A1 da volta 5 está resolvido (spec `-4` alinhada à fonte), os 4 testes novos provam por asserção, os 15 mutantes das specs `-4` e `-5` morreram e o brief gerado sem edição passa.
 
-- ci: 6af084272818d8fb7da9ab6f02ff1097c25c4fa8 vermelho
+- ci: 4b2b3c5265ca1936bc85148c0be0879852b2325d verde
 
-`gh pr checks 1558` no head (run 49820807291, `headSha` igual ao Revisar-sha): vermelhos `suíte (python 3.12, parte 6/10)`, `mutação (specs do diff)` da spec `-4` e `bateria`; o resto verde, inclusive as specs sem sufixo, `-2`, `-3` e `-5`, suíte 1 a 5 e 7 a 10, bateria (passos, pareceres, python 3.14, verificações longas), instalação e catraca (conferência). Pendente só `catraca (espera rótulo)`.
-
-## Achados
-- A1 (bloqueante) bin/forge-check:12365 · esta linha reescreveu `if shas - {sha} or sufixos - {sha[:12]}:` e deixou sem alinhar as duas mutações de tests/mutantes/v049-selar-repositorio-4.json:26 que a miram (AR-12). CI vermelho: parte 6/10 e job da spec -4 (exit 2). Alinhe a spec no mesmo commit.
+`gh pr checks 1558`, head `4b2b3c52` (run 49843001203): concluídos e verdes bateria (passos, pareceres, python 3.14, verificações longas, suíte verde falta parecer), suíte 1 a 10, mutação (lista e as 6 specs do diff, `-4` e `-5` inclusas), instalação, teto de pulados, árvore provada, catraca (conferência). Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo.
 
 ## Critério → teste → resultado (delta)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Espaço antes da crase de fecho no `worktree add` reprova | test_s10_espaco_antes_da_crase_reprova | token solto da crase | passou (vermelho na base) |
-| Linha sem a crase de fecho reprova | test_s11_linha_sem_crase_de_fecho_reprova | fim da linha | passou (vermelho na base) |
-| Outro comando depois do sha reprova | test_s12_outro_comando_depois_do_sha_reprova | último argumento que não é o commit-ish | passou (vermelho na base) |
-| Sufixo `-parecer-` apagado reprova | test_sufixo_parecer_apagado_reprova | conjunto de sufixos vazio | passou (vermelho na base) |
-| `git -C` diferente do `Repositório:` reprova | test_git_c_diferente_do_repositorio_reprova_na_funcao | `git -C` literal | passou (vermelho na base) |
-| Texto a mais no fim da linha reprova (linha inteira, não prefixo) | test_texto_a_mais_no_fim_da_linha_reprova | fim da linha | passou (controle: passa também na base; o mutante `fullmatch` por `search` o prova) |
-| A2, A5, S1, S2, S7 a S9 seguem reprovando; o brief gerado sem edição passa | test_s1, test_s2, test_s7, test_s8, test_s9, test_gerar_grava_a_linha_e_o_selo_fica_em_dia | grafia do sha, linha canônica | passou (todos H=ok no módulo inteiro) |
-| Toda spec de mutante confere com a fonte | test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes | `de` presente na fonte | FALHOU (A1), no CI e na cópia |
+| Cópia do corpo com `;#` reprova | test_s13_copia_com_ponto_e_virgula_e_comentario_reprova | metacaractere de shell na cópia | passou (vermelho na base) |
+| Cópia do corpo com `$(...)` reprova | test_s14_copia_com_substituicao_de_comando_reprova | substituição de comando | passou (vermelho na base) |
+| `git -C` com `;` sem `Repositório:` reprova | test_git_c_com_ponto_e_virgula_sem_repositorio_reprova_na_funcao | `git -C` só na forma raiz | passou (vermelho na base) |
+| Cópia com `..` reprova | test_copia_com_ponto_ponto_reprova_na_funcao | `..` na cópia | passou (vermelho na base) |
+| A2, A5, A6, A7, S1, S2, S7 a S9 seguem reprovando; o brief gerado sem edição passa | `tests.test_selo_repositorio.CabecalhoECorpo` (28) e test_gerar_grava_a_linha_e_o_selo_fica_em_dia | grafia do sha, linha canônica | passou (módulo inteiro, H=ok) |
+| Toda spec de mutante confere com a fonte (A1 da volta 5) | tests.test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes | `de` presente na fonte | passou |
 
 ## Provas
-- Vermelho antes do verde: `bin/forge-testes --vermelho 3170880d91f12c97be2c15d88db10c4b873e76f0 --modulos tests.test_selo_repositorio`, rodado por mim: `vermelho: base=3170880d91f1 head=6af084272818 módulos=test_selo_repositorio (restrito por --modulos)`; "mantidos no HEAD: tests/mutantes/v049-selar-repositorio-5.json, tests/test_selo_repositorio.py"; "contagem: não prova (passa na base)=38; prova (asserção)=5". Os 5 provam por asserção (B=falha, H=ok); o sexto teste novo (texto a mais no fim) passa na base e só o mutante o prova.
-- Mutantes: `bin/forge-mutante tests/mutantes/v049-selar-repositorio-5.json`, rodado por mim: as 7 mutações morreram (`bin/forge-check` linhas 12359, 12360 em três, 12365 em duas e 12378; "morreu" em todas). Conferi a spec contra o diff: a linha `fullmatch`, o molde, a troca por `search` e o `git -C` literal têm cada um um mutante; nenhuma guarda mudada sem mutante.
-- Falha reproduzida na cópia: `python3 -m unittest tests.test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes` falha com as duas entradas da spec `-4` fora da fonte (as mesmas do log do CI).
+- Vermelho antes do verde: `bin/forge-testes --vermelho 6af084272818d8fb7da9ab6f02ff1097c25c4fa8 --modulos tests.test_selo_repositorio`, rodado por mim: `vermelho: base=6af084272818 head=4b2b3c5265ca módulos=test_selo_repositorio (restrito por --modulos)`; os 4 testes novos com `H=ok · B=falha · prova (asserção)`; "contagem: não prova (passa na base)=43; prova (asserção)=4". A base é o código anterior ao delta (6af08427; o e5427caa só muda pareceres).
+- Mutantes: `bin/forge-mutante --base e5427caa tests/mutantes/v049-selar-repositorio-4.json tests/mutantes/v049-selar-repositorio-5.json`, rodado por mim: `base=e5427caa98fc mb=e5427caa98fc rev=4b2b3c5265ca`; os 15 mutantes "morreu" (as guardas novas em bin/forge-check:12379, 12380 e 12381). `--cobertura --base e5427caa` lista só as duas specs editadas, sem condição mudada sem mutante; cada linha de guarda do diff tem o seu.
+- `python3 -m unittest tests.test_forge.AntiDuplicacao`: 2 testes, OK. `python3 -m unittest tests.test_selo_repositorio.CabecalhoECorpo`: 28 testes, OK.
 - Janela de carga: n/a (mudança de regra, sem velocidade nem E2E).
