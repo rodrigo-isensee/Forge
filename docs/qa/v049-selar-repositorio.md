@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-repositorio
-commit: 5cf7020267433e1fbee3195a1e901284ce1dbdf5
+commit: fe8b210b9ef58f46bbb2299429776ed8d626e1b0
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,30 +12,27 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-16
 ---
-# QA: v049 selar-repositorio, revalidação (E1.2523, PR 1558)
+# QA: v049 selar-repositorio, revalidação da volta 2 (E1.2538, PR 1558)
 
-Delta 1d254b5a..5cf70202 (E1.2503). Os dois achados da rodada anterior estão resolvidos.
+Delta 5cf70202..fe8b210b (E1.2528, `forge-check parecer delta`): `bin/forge-check` (função `copia_fora_do_sha`, chamada nos dois retornos de `corrigir_revisar_sha`; âncora do `git -C` ancorada no texto de `linha_da_copia_local`), `skills/checagem-do-brief/por-tema.md`, `changelog.d`, `tests/test_selo_repositorio.py` (5 testes novos) e `tests/mutantes/v049-selar-repositorio-4.json` (5 mutantes novos). Nada fora disso se relê.
 
-- ci: 5cf7020267433e1fbee3195a1e901284ce1dbdf5 verde
+- ci: fe8b210b9ef58f46bbb2299429776ed8d626e1b0 verde
 
-CI lido em 2026-12-16T09:56Z nos check-runs do sha: suíte 1/10 a 10/10, bateria (passos, python 3.14, verificações longas), instalação, teto de pulados, as 5 mutações (lista e 4 specs) e a conferência da catraca (a de 09:20Z, success, depois do rerun com o corpo do PR corrigido) verdes. Ficam fora a catraca, a bateria (pareceres) e a bateria, que esperam parecer e rótulo.
+`gh run view 49777039194` (CI do sha): suíte 1/10 a 10/10, bateria (passos, python 3.14, verificações longas), instalação, teto de pulados, mutação (lista das specs) e as 4 specs de mutação do diff em success; falham só `bateria` e `bateria (pareceres)`, que esperam parecer e rótulo. Catraca (conferência) em success. Os commits depois do sha (4ffd63ba e 83792841) tocam só `docs/reviews/` e `docs/security/` (`git diff --name-only fe8b210 83792841`).
 
 ## Critério → teste → resultado (delta)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| A1: Repositório trocado no cabeçalho diverge do git -C do corpo, reprova e não regrava | test_s1_outro_repositorio_no_cabecalho_reprova | cabeçalho × corpo | passou (vermelho na base) |
-| Corpo com git -C sem a linha canônica reprova (grafia variante, linha removida) | test_s3_grafia_variante..., SemALinha, ShasNoRepositorioDoCodigo (2 testes ajustados) | ausência da linha | passou |
-| Branch que anda leva cópia e sufixo da branch ao sha novo | test_s2_a_branch_que_anda_leva_o_corpo_junto | sha velho nunca sob o novo | passou |
-| Hook agentes avisa repositório sumido | test_brief_vencido_avisa_a_pasta_do_codigo_que_sumiu | pasta ausente | passou |
-| Head e --desde saem do código | test_head_e_desde_no_codigo | n/a | passou (controle, passa na base) |
-| Divergência de linhas sem cópia no corpo | test_linhas_divergentes_sem_copia_no_corpo_reprovam | duplicidade | passou (controle) |
+| Sha da cópia no corpo diferente do Revisar-sha reprova (segurança A4) | test_s6_so_o_corpo_editado_reprova | corpo editado, cabeçalho intacto | passou (vermelho na base) |
+| Sufixo do `-parecer-` do corpo diferente reprova | test_s6_so_o_sufixo_do_corpo_editado_reprova | sufixo de 12 | passou (vermelho na base) |
+| Revisar-sha editado com a branch que anda reprova | test_s4_revisar_sha_editado_com_a_branch_que_anda_reprova | cabeçalho regravado × corpo | passou (vermelho na base) |
+| Revisar-sha apagado com a branch que anda reprova | test_s5_revisar_sha_apagado_com_a_branch_que_anda_reprova | cabeçalho ausente; brief intacto | passou (vermelho na base) |
+| Exemplo de `git -C` fora da linha da cópia não reprova (review A1, S1) | test_exemplo_de_git_c_fora_da_linha_da_copia_nao_reprova | âncora do texto gerado | passou (vermelho na base) |
 
 ## Provas
-- Testes: python3 -I -m unittest discover -s tests -p test_selo_repositorio.py: Ran 23 tests, OK.
-- Vermelho antes do verde: bin/forge-testes --vermelho 1d254b5a --modulos test_selo_repositorio: saída "vermelho: base=1d254b5a0e86 head=f88c7c67dc87 módulos=test_selo_repositorio" (head = 5cf70202 mais um commit só de docs/security), rc=0, "contagem: não prova (passa na base)=17; prova (asserção)=6". Provam: s1, s2, s3, brief_vencido, review_sem_a_linha, linha_fora_do_cabecalho; os 17 que passam na base são controles do que já existia ou guardas só de função.
-- Mutantes: bin/forge-mutante das 4 specs (v049-selar-repositorio.json, -2, -3, -4): SR1 a SR23 todos "morreu" (23 de 23), nenhum sobrevivente nem sem veredito. A checagem --cobertura --base 1d254b5a lista só linhas "coberta ... declarado, não provado" (11440, 11448, 12245, 12251, 12353), nenhuma condição sem mutante.
-- Janela de carga: n/a (a mudança não é de velocidade nem E2E).
+- Vermelho antes do verde: `bin/forge-testes --vermelho 5cf70202 --modulos tests.test_selo_repositorio`, rodado por mim: lista "mantidos no HEAD: tests/mutantes/v049-selar-repositorio-4.json, tests/test_selo_repositorio.py"; "contagem: não prova (passa na base)=23; prova (asserção)=5". Os 5 provam por asserção (B=falha, H=ok): s4, s5, s6 (corpo), s6 (sufixo) e o do exemplo de `git -C`. Os 23 restantes são controles anteriores ao delta.
+- Mutantes: a mutação local é barrada pelo semáforo do sandbox, como o brief previu; a prova é o CI do sha. O job `mutação (specs do diff) (tests/mutantes/v049-selar-repositorio-4.json)` do run 49777039194 concluiu success (e o do head 83792841, run 49785336301, também), e o `bin/forge-mutante` sai com 0 só se todos morreram. Conferi a spec contra o diff: as 5 guardas novas (condição `shas`/`sufixos` em duas metades, os dois retornos de `corrigir_revisar_sha` e a âncora do `git -C`) têm cada uma um mutante, com o teste que deve cair; os 23 anteriores seguem nas 4 specs, também em success. Sem guarda do diff sem mutante.
+- Janela de carga: n/a (mudança de regra, sem velocidade nem E2E).
 
-## Resolução dos achados anteriores
-- A1: resolvido; o selo reprova "a linha Repositório: diverge do git -C da cópia no corpo" sem regravar o brief (s1 afirma o brief intacto).
-- A2: resolvido; a conferência da catraca está verde no sha.
+## Fora do meu domínio, para ciência
+O parecer de segurança no head (A5) aponta que `copia_fora_do_sha` só lê sha de 40 em minúsculas; ref, sha curto ou maiúsculo no `worktree add` passam. Está fora dos 5 critérios do delta e é bloqueio da segurança, não meu; quem corrigir deve somar teste e mutante, e o QA reteste o delta seguinte.
