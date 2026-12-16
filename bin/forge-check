@@ -12350,10 +12350,16 @@ def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas, ref):
 def copia_fora_do_sha(texto, sha, reprovas):
     """Segurança 6f043e3 A4: com o cabeçalho final, o sha da cópia do parecer e o sufixo `-parecer-<papel>-<sha12>` do corpo são o
     Revisar-sha; outro valor (o corpo editado, ou o Revisar-sha editado ou apagado antes do selo) reprova, sem adivinhar o certo.
+    Com `Repositório:` no cabeçalho, o corpo sem a linha canônica reprova (review 4466dc1 A2: a linha reescrita não some da conferência).
     Só a linha de `linha_da_copia_local` (review f2fa28a A1: citar a cópia de uma rodada anterior não reprova); o último argumento do
     `worktree add` e o fim do sufixo valem em qualquer grafia (ref, sha curto, maiúsculas) e só o literal passa (segurança f2fa28a A5)."""
-    corpo = texto[len(cabecalho_do_brief(texto)):]
+    cabecalho = cabecalho_do_brief(texto)
+    corpo = texto[len(cabecalho):]
     linhas = "\n".join(linha for linha in corpo.splitlines() if re.search(COPIA_NO_CODIGO, linha))
+    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda
+        reprovas.append("base: o brief tem `Repositório:` e o corpo não tem a linha da cópia do parecer (`criada no repositório do "
+                        "código com`); gere o brief de novo")
+        return texto
     shas = set(re.findall(r"worktree add [^`\n]* ([^\s`]+)`", linhas))
     sufixos = {fim.rsplit("-", 1)[-1] for fim in re.findall(r"-parecer-([^\s`]+)", linhas)}
     if shas - {sha} or sufixos - {sha[:12]}:

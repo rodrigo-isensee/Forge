@@ -352,6 +352,27 @@ class CabecalhoECorpo(Base):
         self.assertEqual(rc, 0, saida)
         self.assertNotIn("diverge do Revisar-sha", saida)
 
+    def test_s2_linha_da_copia_reescrita_com_o_sha_da_develop_reprova(self):  # review 4466dc1 A2 (S2): em 86910fa dava rc=0
+        self.gerar("--codigo-em", self.codigo)
+        texto = self.brief.read_text(encoding="utf-8")
+        self.assertIn("criada no repositório do código com", texto)
+        self.brief.write_text(texto.replace("criada no repositório do código com", "criada com", 1)
+                              .replace(f" {self.head}`", f" {self.base}`", 1), encoding="utf-8")
+        antes = self.brief.read_text(encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("o corpo não tem a linha da cópia do parecer", saida)
+        self.assertEqual(self.brief.read_text(encoding="utf-8"), antes)
+
+    def test_s1_copia_sem_a_linha_canonica_reprova_na_funcao(self):  # review 4466dc1 A2 (S1)
+        sha = "a" * 40
+        texto = (f"Pedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: 0\nRepositório: /r\nRevisar-sha: {sha}\n\n## Ler\n"
+                 f"- cópia: `git -C /r worktree add --no-track -b melhoria/x-parecer-tl-{'c' * 12} /wt/y {'c' * 40}`\n")
+        reprovas = []
+        fc.copia_fora_do_sha(texto, sha, reprovas)
+        self.assertEqual(len(reprovas), 1, reprovas)
+        self.assertIn("o corpo não tem a linha da cópia do parecer", reprovas[0])
+
     def test_exemplo_de_git_c_fora_da_linha_da_copia_nao_reprova(self):  # review 6f043e3 A1 (S1)
         texto = ("Pedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: 0\n\n## Decisões\n"
                  "- `git -C <repo> worktree add --no-track -b <b> <destino>`\n")

@@ -34,6 +34,17 @@
         "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_em_maiusculas_reprova",
         "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_de_outro_tamanho_reprova"
       ]
+    },
+    {
+      "id": "SR32",
+      "guarda": "com Repositório: no cabeçalho, o corpo sem a linha canônica da cópia reprova (review 4466dc1 A2, S1 e S2)",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "para": "    if False:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s2_linha_da_copia_reescrita_com_o_sha_da_develop_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s1_copia_sem_a_linha_canonica_reprova_na_funcao"
+      ]
     }
   ]
 }
