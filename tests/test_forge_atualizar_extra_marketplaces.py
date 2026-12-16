@@ -52,7 +52,7 @@ class DeclaradaNoUsuario(Base):
         codigo, saida = self.rodar(ATUALIZAR, respostas=["s"])
         self.assert_parou_antes_de_mexer(codigo, saida, develop)
         self.assertIn(f"{self.home / '.claude' / 'settings.json'}: https://github.com/dono/Forge.git#main", saida)
-        self.assertNotIn("configuração gerenciada", saida)
+        self.assertNotIn("(configuração gerenciada:", saida)
 
     def test_github_repo_sem_ref_tambem_para(self):
         self.publicar("9.9.0")
@@ -114,7 +114,7 @@ class DeclaradaNaConfiguracaoGerenciada(unittest.TestCase):
         self.assertEqual([(a.name, f, g) for a, f, g in achadas],
                          [("managed-settings.json", "https://github.com/dono/Forge.git#main", True), ("10-forge.json", "dono/Forge", True)])
         texto = self.modulo.explicar_declarada(achadas, alvo, "9.9.0")
-        self.assertIn("configuração gerenciada", texto)
+        self.assertIn("(configuração gerenciada:", texto)
         self.assertIn("peça a quem a administra", texto)
 
     def test_sem_entrada_ou_com_a_fonte_exata_nada_e_achado(self):
