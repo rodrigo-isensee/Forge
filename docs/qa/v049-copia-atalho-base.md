@@ -3,78 +3,60 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-atalho-base
-commit: 357ddab3fb989661df97d9755319a7d98b6f32af
+commit: b9962b0667a2488624ebb27eca0d0ae1282cf512
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-16
 ---
-# QA: v049-copia-atalho-base (PR 1556, E1.2482)
+# QA: v049-copia-atalho-base (PR 1556, E1.2513, revalidação do delta 357ddab3..b9962b06)
 
-- suíte: 357ddab3fb989661df97d9755319a7d98b6f32af rc=0 módulos=test_jarvis_base_abertura,test_jarvis_limpa_wt,test_jarvis_forge_limpeza,test_testes_tocados
-Rodei os 4 módulos (305 testes, OK, 1 pulado herdado) no head `fa7a648f`, que não difere do `357ddab3` em `scripts/`, `bin/` nem `tests/` (só `docs/`). O run de CI do `357ddab3` foi cancelado pelo envio do parecer seguinte, e a linha `- ci: ... verde via` não serve: o diff do descendente `7b5e6c58` está em `docs/devops/`, fora das pastas que o G3.7 aceita. O CI do head atual `fa7a648f` está todo verde: `gh pr checks 1556` com as 10 partes da suíte, `mutação (specs do diff)` das duas specs, `mutação (lista das specs)`, `instalação`, `bateria (python 3.14)` e `árvore já provada` verdes.
+- suíte: b9962b0667a2488624ebb27eca0d0ae1282cf512 rc=0 módulos=test_jarvis_base_abertura,test_jarvis_limpa_wt
+- ci: b9962b0667a2488624ebb27eca0d0ae1282cf512 verde
 
-## Achados
-- A1 (recomendado) tests/test_jarvis_base_abertura.py:116 · os segundos da linha da abertura só casam `\d+`: o mutante `segundos=0` (scripts/jarvis:82) sobrevive, e o C4 lê esses segundos para o critério de reversão. Prove com forge-copia falsa que dorme 2 s e confira `>= 2`.
-- A2 (recomendado) tests/test_jarvis_base_abertura.py:212 · o teste de FORGE_BASE inválido usa só `sim`: o mutante `0|1|2) ;;` (scripts/jarvis:35) sobrevive. Some `2` à entrada recusada (a borda logo fora do limite).
-- A3 (recomendado) scripts/jarvis:81 · no sandbox, com `~/.local/state` sem escrita, o `mkdir` ou o `>` do registro falham antes da forge-copia: o aviso sai com a última linha vazia (`rc 1, 0 s): ;`). Cosmético; a sessão abre.
+Leitura do CI na hora: `gh pr checks 1556` mostrou as 10 partes da suíte, `mutação (specs do diff)` das duas specs, `mutação (lista das specs)`, `instalação`, `bateria (python 3.14)`, `árvore já provada` e `catraca (conferência)` verdes no `b9962b06`. O run `49749777458` depois foi cancelado só nos jobs `bateria (pareceres)` e `bateria` (os que esperam o parecer) pelo envio do parecer de devops (`0728682f`, só `docs/devops/`); os demais jobs do run ficaram `success`. O head do PR agora é `0728682f`, com o run dele em andamento; o `Revisar-sha` é `b9962b06`.
 
-## Ataques próprios (antes de ler os testes do autor)
-Mundo temporário próprio (`FORGE_ABERTURA_FEITA`, `SANDBOX_RUNTIME`, `TMUX` e `FORGE_*` limpos; o `FORGE_ABERTURA_FEITA` herdado da sessão me fez ver a base sem rodar, e foi limpo), plugin falso com a `bin/forge-copia` e o `forge_disco.py` **reais**, `claude` falso. Nenhum chegou à rede.
+## Delta lido (`forge-check parecer delta`)
+`bin/forge-copia` (função `sem_credencial`), `scripts/jarvis` (umask, `-x`, última linha), as duas specs de mutantes e os testes `test_jarvis_base_abertura.py` e `test_jarvis_limpa_wt.py`.
 
-| Ataque | Esperado | Obtido |
-|---|---|---|
-| B1 origin `ext::sh -c 'touch <arq>'` | recusa sem rodar git | rc 2, "fora da lista positiva; nenhum git rodou nele", arquivo não criado, sessão abre |
-| B2 origin `file://` | recusa | rc 2, sessão abre |
-| B3 origin `git@github.com:x/y` e projeto com nome de espaço e acento | recusa; registro com nome sanitizado | rc 2; `base-na-abertura-p_q__.log` |
-| B4 `.forge/config.json` numa pasta que não é repositório git | nada roda | nenhuma chamada, sem aviso, sessão abre |
-| B5 repositório sem origin | recusa | rc 2 ("origin ''") |
-| B6 `FORGE_BASE=` vazio | vale o padrão 1 | roda |
-| B7 estado sem escrita (como no sandbox) | só avisa | rc 1, aviso, sessão abre (A3 acima) |
-| B8 `.forge` como link | não escreve em `.forge` | roda a base (nada escreve ali); sem dano |
-| B9 URL `https://user:tok@github.com/x/y` (credencial na URL) | recusa | rc 2 |
-| B10 `FORGE_BASE=01` | recusa antes de abrir | rc 2, nada foi feito |
+## Os A1-A3 do QA anterior
+- A1 (segundos): resolvido. `test_os_segundos_da_linha_sao_os_da_forge_copia` (forge-copia falsa dorme 2 s; confere `>= 2` e `< 30`). Meu mutante `segundos=0` agora cai (1 falha).
+- A2 (FORGE_BASE inválido): resolvido, e a leitura do autor está certa. O autor testa `sim`, `2`, `01`, `10`, `-1`; `0` e `1` são os valores válidos e já têm teste próprio (`0` em `test_forge_base_0_desliga`; `1` é o padrão que os outros testes da abertura exercitam, e o vazio é o B6 do parecer anterior). Recusar `0` ou `1` seria o contrário do contrato. A borda logo fora (`2`) e os vizinhos de texto (`01`, `10`) cobrem a lista positiva `0|1`. Meu mutante `0|1|2)` agora cai (1 falha).
+- A3 (aviso com a última linha vazia): resolvido. `test_registro_que_nao_se_escreve_avisa_sem_linha_vazia` (estado é um arquivo, não pasta): o aviso diz `sem saída, o registro ... não foi escrito`. Meu mutante que volta a `$ultima` pura cai (1 falha).
 
-## Critério → teste → resultado
-Os critérios são as linhas C3/C4 da tabela de ataques do desenho (`docs/arquitetura/copia-leve-disco.md`) e o comportamento do título do corte; `R-QA` pede o vermelho antes do verde.
+## Teste da credencial e FORGE_BASE=0 em test_jarvis_limpa_wt
+- `test_credencial_do_origin_fora_da_tela_e_do_registro`: usa a `forge-copia` e o `forge_disco.py` reais, origin `https://usuario:SEGREDO_FALSO@github.com/dono/repo.git`; confere a tela com `https://***@github.com/dono/repo`, o segredo fora da tela e do registro, e o registro só do dono (`mode & 0o077 == 0`). Cai na base (`B=falha`). Mutantes meus: M16 (voltar a `{url!r}`) cai (1 falha); trocar a regex de `sem_credencial` cai (1 falha); tirar o `umask 077` cai (1 falha).
+- `FORGE_BASE=0` em `tests/test_jarvis_limpa_wt.py`: isola o módulo da limpeza da base na abertura (a base é de `test_jarvis_base_abertura`). Os dois módulos passam juntos (39 testes, OK) e o `test_forge_base_0_desliga` guarda o valor.
 
+## Critério → teste → resultado (delta)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| C4: a base é atualizada antes da sessão, com os segundos, o registro e o rc do claude | `test_abertura_atualiza_a_base_antes_da_sessao_e_mostra_os_segundos` | ordem base < sessão, teto 120, `-I`, entrada vazia | passou; cai na base |
-| A1 fetch pendurado: teto corta, aviso, sessão abre | `test_teto_corta_avisa_e_a_sessao_abre` | rc 124 | passou; cai na base |
-| A2 forge-copia do repositório ou do PATH nunca roda | `test_plugin_que_e_work_tree...`, `test_sem_a_forge_copia_do_plugin...` | plugin com `.git`, plugin sem a ferramenta | passou; o segundo cai na base, o primeiro já passava (guarda que a base não tinha comportamento a quebrar) |
-| A3 `--atualizar` no sandbox: rc 2 da forge-copia real, o atalho só avisa | `test_dentro_do_sandbox...` | `SANDBOX_RUNTIME=1` | passou; cai na base |
-| A4 origin privado (O3): rc 1, aviso com o rc | `test_falha_do_git_da_base...` | rc diferente de 0 e 124 | passou; cai na base |
-| A5 plugin sem o modo | `test_sem_o_modo_no_plugin...` | texto sem `"--atualizar"` | passou; cai na base |
-| A6 fora de projeto, no Forge, em subpasta de outro repositório | três testes | `config.json`, `.claude-plugin`, raiz do git | passaram; já passavam na base (a guarda nova é negativa) |
-| A7 tmux: roda uma vez; sessão aberta só reanexa | `test_com_tmux_roda_uma_vez`, `test_sessao_tmux_aberta_so_reanexa` | volta dentro do tmux, `has-session` | passaram; o primeiro cai na base |
-| `FORGE_BASE=0` desliga | `test_forge_base_0_desliga` | n/a | passou; já passava na base |
-| A8 `FORGE_BASE` inválido recusa | `test_forge_base_invalido...` | `sim` (falta o `2`, A2) | passou; cai na base |
-| Ajuda mostra a base | `test_ajuda_mostra_a_base` | `sed -n '2,15p'` | passou; cai na base |
+| QA A1: segundos são os da forge-copia | `test_os_segundos_da_linha_sao_os_da_forge_copia` | 2 s dormidos, teto 30 | passou; cai na base |
+| QA A2: FORGE_BASE fora de 0/1 recusa | `test_forge_base_invalido_recusa_antes_de_abrir` (5 subtestes) | `2`, `01`, `10`, `-1`, `sim` | passou; mutante `0|1|2` morre; não cai na base porque o código já recusava, a prova é o mutante |
+| QA A3: registro não gravável avisa sem linha vazia | `test_registro_que_nao_se_escreve_avisa_sem_linha_vazia` | estado sem escrita | passou; cai na base |
+| Segurança A1: credencial fora da tela e do registro, registro só do dono | `test_credencial_do_origin_fora_da_tela_e_do_registro` | `usuario:senha@`, modo do arquivo | passou; cai na base |
+| Review A1: forge-copia sem execução não roda | `test_forge_copia_sem_execucao_nao_roda_e_avisa` | `chmod 644` | passou; cai na base |
+| Isolamento do módulo da limpeza | `tests/test_jarvis_limpa_wt.py` com `FORGE_BASE=0` | n/a | passou (39 testes nos dois módulos) |
 
 ## Cenários e resultado real
-- Execução local: `python3 -m unittest tests.test_jarvis_base_abertura` · 15 testes, OK.
-- Vermelho antes do verde (o autor usa `--vermelho`; rodei de novo):
+- Execução local: `python3 -m unittest tests.test_jarvis_base_abertura tests.test_jarvis_limpa_wt` · 39 testes, OK.
+- Vermelho antes do verde:
   ```
-  vermelho: base=24332a381ba7 head=fa7a648f345f módulos=test_jarvis_base_abertura (restrito por --modulos)
-  revertidos à base: README.md, bin/forge-testes, changelog.d/v049-copia-atalho-base.md, docs/devops/v049-copia-atalho-base.md, docs/reviews/v049-copia-atalho-base.md, scripts/jarvis
-  contagem: não prova (passa na base)=6; prova (asserção)=9
+  vermelho: base=357ddab3fb98 head=b9962b0667a2 módulos=test_jarvis_base_abertura (restrito por --modulos)
+  revertidos à base: bin/forge-copia, docs/devops/..., docs/qa/..., docs/reviews/..., docs/security/..., scripts/jarvis
+  contagem: não prova (passa na base)=9; prova (asserção)=9
   ```
-  Os 9 que caem na base batem com o brief. Os 6 que passam na base são guardas negativas (nada roda): quem os prova são os mutantes das guardas de `scripts/jarvis:72-75` e da reanexação (`:91`), nas duas specs.
-- `bin/forge-mutante --cobertura --base 24332a38`: toda guarda do diff (`scripts/jarvis:66,69,72,73,74,75,81,91`) tem mutante (`coberta`); nenhuma sem.
-- Os 15 mutantes declarados (8 + 7): a rodada local foi **recusada pelo semáforo da máquina** (`load1/nproc 1.00` acima do teto 0,75; carga 10 a 12 em 4 núcleos durante toda a janela, `forge-pesado status` livre). Nada foi executado, e não declaro a saída. Vale o CI do head: `mutação (specs do diff)` das duas specs (`v049-copia-leve-c4.json`, 8 mutantes, e `v049-copia-leve-c4-2.json`, 7) e `mutação (lista das specs)` passaram. Conferi a lista contra o diff: toda linha de guarda mudada tem mutante.
-- Mutantes meus, à mão, numa cópia descartável, contra o teste do autor (`python3 -m unittest tests.test_jarvis_base_abertura`):
-  - `0|1|2)` no `case` de FORGE_BASE: **sobrevive** (A2)
-  - `segundos=0`: **sobrevive** (A1)
-  - `inicio=999999`: cai (4 falhas)
-  - rc fixo no aviso: cai (1 falha)
-  - tirar o `mkdir -p "$estado"`: cai (5 falhas)
-  - rodar sempre na abertura (tirar a guarda `FORGE_ABERTURA_FEITA`): cai (1 falha)
-- Janela de carga: não aplicável (sem E2E de velocidade); a carga alta só afetou a rodada local de mutantes, acima.
-- Acessibilidade e contrato de API: n/a (atalho de shell, sem tela nem API).
+  Caem na base: os segundos (A1), o registro não gravável (A3), a credencial, a forge-copia sem execução, `sem_a_forge_copia_do_plugin_nao_usa_a_do_path` e o teto. Os 9 que passam na base são guardas negativas, `FORGE_BASE` inválido (o código já recusava) e testes já existentes; os mutantes é que os provam.
+- Mutantes declarados do delta (M16 em `v049-copia-leve-c4-2.json`; M7 e M8 atualizados em `v049-copia-leve-c4.json`): `bin/forge-mutante --base 357ddab3fb989661df97d9755319a7d98b6f32af ...` foi **recusado pelo semáforo da máquina** (`load1/nproc 1.00` no teto 0,75; `pesado: semáforo indisponível no sandbox`). Nada executado, e não declaro a saída da ferramenta. Rodei à mão, numa cópia, a troca exata de cada um contra o módulo de teste, e eles caem como a spec pede:
+  - M16 (`{sem_credencial(url)!r}` por `{url!r}`): cai (1 falha)
+  - M7 (`[ ! -x "$ferramenta" ]` por `false`): cai (2 falhas, os dois testes da spec)
+  - M8 (`) || rc=$?` por `) || true`): cai (5 falhas, entre elas o teste da spec)
+  Vale também o CI do `b9962b06`: `mutação (specs do diff)` das duas specs verdes. Conferi a lista contra o diff: toda linha de guarda mudada (`-x`, `umask`/rc, `sem_credencial`) tem mutante.
+- Janela de carga: n/a (sem E2E de velocidade); a carga só impediu a rodada da ferramenta de mutantes, acima.
+- Acessibilidade e contrato de API: n/a (atalho de shell).
 
 ## Parecer
-Aprovado. O diff faz o que o C4 pede e os ataques do desenho viram teste: os 8 do autor, e os meus 10 com a `forge-copia` real não furaram a lista positiva (`ext::`, `file://`, `git@`, credencial na URL) nem derrubaram a abertura. Os três achados são `recomendado`: dois são lacunas de teste (o código está certo), um é aviso cosmético. Não há bug a registrar em `docs/qa/bugs/`. A aprovação depende do CI do head todo verde (está) e da conferência dos mutantes pelo CI, já que a rodada local foi recusada pela carga.
+Aprovado no delta. Os três achados do QA anterior estão resolvidos com teste que prova (vermelho na base ou mutante que cai), o teste da credencial fecha o A1 da segurança com a ferramenta real, e o `FORGE_BASE=0` no módulo da limpeza só isola. Sem achado novo, sem bug a registrar em `docs/qa/bugs/`. A aprovação vale pelo CI do `b9962b06` (verde) e pelos mutantes conferidos à mão, porque a ferramenta foi recusada pela carga.
