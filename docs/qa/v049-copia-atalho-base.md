@@ -18,7 +18,7 @@ data: 2026-12-16
 O run do `357ddab3` foi cancelado pelo envio do parecer seguinte. O descendente `7b5e6c58` (diff só em `docs/devops/`, um arquivo) tem o CI verde, e o head atual `fa7a648f` (mais `docs/reviews/`) também: `gh pr checks 1556` com as 10 partes da suíte, `mutação (specs do diff)` das duas specs, `mutação (lista das specs)`, `instalação`, `bateria (python 3.14)` e `árvore já provada` verdes.
 
 ## Achados
-- A1 (recomendado) tests/test_jarvis_base_abertura.py:116 · os segundos da linha da abertura só casam `\d+`: o mutante `segundos=0` (scripts/jarvis:80) sobrevive, e o C4 lê esses segundos para o critério de reversão. Prove com forge-copia falsa que dorme 2 s e confira `>= 2`.
+- A1 (recomendado) tests/test_jarvis_base_abertura.py:116 · os segundos da linha da abertura só casam `\d+`: o mutante `segundos=0` (scripts/jarvis:82) sobrevive, e o C4 lê esses segundos para o critério de reversão. Prove com forge-copia falsa que dorme 2 s e confira `>= 2`.
 - A2 (recomendado) tests/test_jarvis_base_abertura.py:212 · o teste de FORGE_BASE inválido usa só `sim`: o mutante `0|1|2) ;;` (scripts/jarvis:35) sobrevive. Some `2` à entrada recusada (a borda logo fora do limite).
 - A3 (recomendado) scripts/jarvis:81 · no sandbox, com `~/.local/state` sem escrita, o `mkdir` ou o `>` do registro falham antes da forge-copia: o aviso sai com a última linha vazia (`rc 1, 0 s): ;`). Cosmético; a sessão abre.
 
@@ -63,9 +63,9 @@ Os critérios são as linhas C3/C4 da tabela de ataques do desenho (`docs/arquit
   revertidos à base: README.md, bin/forge-testes, changelog.d/v049-copia-atalho-base.md, docs/devops/v049-copia-atalho-base.md, docs/reviews/v049-copia-atalho-base.md, scripts/jarvis
   contagem: não prova (passa na base)=6; prova (asserção)=9
   ```
-  Os 9 que caem na base batem com o brief. Os 6 que passam na base são guardas negativas (nada roda): quem os prova são os mutantes M3 a M7 e M11.
+  Os 9 que caem na base batem com o brief. Os 6 que passam na base são guardas negativas (nada roda): quem os prova são os mutantes das guardas de `scripts/jarvis:72-75` e da reanexação (`:91`), nas duas specs.
 - `bin/forge-mutante --cobertura --base 24332a38`: toda guarda do diff (`scripts/jarvis:66,69,72,73,74,75,81,91`) tem mutante (`coberta`); nenhuma sem.
-- Mutantes M1 a M15: a rodada local foi **recusada pelo semáforo da máquina** (`load1/nproc 1.00` acima do teto 0,75; carga 10 a 12 em 4 núcleos durante toda a janela, `forge-pesado status` livre). Nada foi executado, e não declaro a saída. Vale o CI do head: `mutação (specs do diff)` das duas specs (`v049-copia-leve-c4.json`, 8 mutantes, e `v049-copia-leve-c4-2.json`, 7) e `mutação (lista das specs)` passaram. Conferi a lista contra o diff: toda linha de guarda mudada tem mutante.
+- Os 15 mutantes declarados (8 + 7): a rodada local foi **recusada pelo semáforo da máquina** (`load1/nproc 1.00` acima do teto 0,75; carga 10 a 12 em 4 núcleos durante toda a janela, `forge-pesado status` livre). Nada foi executado, e não declaro a saída. Vale o CI do head: `mutação (specs do diff)` das duas specs (`v049-copia-leve-c4.json`, 8 mutantes, e `v049-copia-leve-c4-2.json`, 7) e `mutação (lista das specs)` passaram. Conferi a lista contra o diff: toda linha de guarda mudada tem mutante.
 - Mutantes meus, à mão, numa cópia descartável, contra o teste do autor (`python3 -m unittest tests.test_jarvis_base_abertura`):
   - `0|1|2)` no `case` de FORGE_BASE: **sobrevive** (A2)
   - `segundos=0`: **sobrevive** (A1)
