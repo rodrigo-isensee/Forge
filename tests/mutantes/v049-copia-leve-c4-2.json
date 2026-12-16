@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-copia-leve-c4-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "jarvis: o teto cortado tem o aviso próprio",
+      "arquivo": "scripts/jarvis",
+      "de": "  elif [ \"$rc\" = 124 ]; then\n    echo \"jarvis: aviso: a base de objetos passou",
+      "para": "  elif false; then\n    echo \"jarvis: aviso: a base de objetos passou",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_teto_corta_avisa_e_a_sessao_abre"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "jarvis: só o rc 0 imprime a base em dia",
+      "arquivo": "scripts/jarvis",
+      "de": "  if [ \"$rc\" = 0 ]; then\n    echo \"jarvis: base de objetos em dia",
+      "para": "  if true; then\n    echo \"jarvis: base de objetos em dia",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_falha_do_git_da_base_avisa_com_o_rc_e_a_sessao_abre"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "jarvis: a sessão tmux já aberta só reanexa (não atualiza a base)",
+      "arquivo": "scripts/jarvis",
+      "de": "2>/dev/null; then :; else atualizar_base; fi",
+      "para": "2>/dev/null; then atualizar_base; else atualizar_base; fi",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_sessao_tmux_aberta_so_reanexa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "jarvis: a forge-copia não lê a entrada do terminal (nada pede senha)",
+      "arquivo": "scripts/jarvis",
+      "de": "base --atualizar </dev/null >",
+      "para": "base --atualizar >",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_abertura_atualiza_a_base_antes_da_sessao_e_mostra_os_segundos"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "jarvis: a forge-copia roda isolada (python3 -I, AR-5)",
+      "arquivo": "scripts/jarvis",
+      "de": "timeout \"$teto_base\" python3 -I \"$ferramenta\"",
+      "para": "timeout \"$teto_base\" python3 \"$ferramenta\"",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_abertura_atualiza_a_base_antes_da_sessao_e_mostra_os_segundos"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "jarvis: o teto da base é o de 120 s",
+      "arquivo": "scripts/jarvis",
+      "de": "teto_base=120\n",
+      "para": "teto_base=600\n",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_abertura_atualiza_a_base_antes_da_sessao_e_mostra_os_segundos"
+      ]
+    }
+  ]
+}
