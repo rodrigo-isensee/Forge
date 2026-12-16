@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.0
 branch: melhoria/v049-release-0500b
-commit: e20d66f61476606ecb5ceeed0ebd652317f9cba6
+commit: f3bb4bd07093c49b56df4ca0d215586025facabb
 parecer: aprovado
 escopo: completo
 bugs_criticos: 0
