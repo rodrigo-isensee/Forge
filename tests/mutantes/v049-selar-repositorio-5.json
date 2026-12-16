@@ -37,6 +37,26 @@
     },
     {
       "id": "SR32",
+      "guarda": "sem a linha canônica da cópia reprova só com Repositório: no cabeçalho (review 4466dc1 A2): tira o operando do Repositório:",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "para": "    if not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_sem_repositorio_e_sem_a_linha_nao_reprova_na_funcao"
+      ]
+    },
+    {
+      "id": "SR33",
+      "guarda": "com Repositório: no cabeçalho, reprova só sem a linha canônica da cópia (review 4466dc1 A2, S1 e S2): tira o operando da linha",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "para": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M):  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_gerar_grava_a_linha_e_o_selo_fica_em_dia"
+      ]
+    },
+    {
+      "id": "SR34",
       "guarda": "com Repositório: no cabeçalho, o corpo sem a linha canônica da cópia reprova (review 4466dc1 A2, S1 e S2)",
       "arquivo": "bin/forge-check",
       "de": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",

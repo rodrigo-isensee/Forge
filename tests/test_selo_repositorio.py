@@ -373,6 +373,13 @@ class CabecalhoECorpo(Base):
         self.assertEqual(len(reprovas), 1, reprovas)
         self.assertIn("o corpo não tem a linha da cópia do parecer", reprovas[0])
 
+    def test_sem_repositorio_e_sem_a_linha_nao_reprova_na_funcao(self):  # a guarda do A2 vale só com `Repositório:`
+        sha = "a" * 40
+        reprovas = []
+        fc.copia_fora_do_sha(f"Pedido: exemplo\nBranch: melhoria/x   Base: develop\nRevisar-sha: {sha}\n\n## Ler\n- cópia: clone\n",
+                             sha, reprovas)
+        self.assertEqual(reprovas, [])
+
     def test_exemplo_de_git_c_fora_da_linha_da_copia_nao_reprova(self):  # review 6f043e3 A1 (S1)
         texto = ("Pedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: 0\n\n## Decisões\n"
                  "- `git -C <repo> worktree add --no-track -b <b> <destino>`\n")
