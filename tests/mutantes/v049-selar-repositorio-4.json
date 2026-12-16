@@ -26,7 +26,7 @@
       "id": "SR24",
       "guarda": "a cópia do corpo só na forma de valor_de_shell_seguro(\"raiz\") (segurança e5427caa A7, S13 e S14)",
       "arquivo": "bin/forge-check",
-      "de": "    return re.compile(linha.replace(\"\\ue001\", rf\"(?P<copia>{raiz})\", 1).replace(\"\\ue001\", \"(?P=copia)\"))",
+      "de": "    return re.compile(linha.replace(\"\\ue001\", rf\"(?P<copia>{forma})\", 1).replace(\"\\ue001\", \"(?P=copia)\"))",
       "para": "    return re.compile(linha.replace(\"\\ue001\", r\"(?P<copia>[^\\s`]+)\", 1).replace(\"\\ue001\", \"(?P=copia)\"))",
       "testes": [
         "tests.test_selo_repositorio.CabecalhoECorpo.test_s13_copia_com_ponto_e_virgula_e_comentario_reprova",
@@ -37,7 +37,7 @@
       "id": "SR25",
       "guarda": "sem Repositório:, o git -C da linha só na forma de valor_de_shell_seguro(\"raiz\") (segurança e5427caa A7)",
       "arquivo": "bin/forge-check",
-      "de": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if repositorio else raiz)",
+      "de": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if repositorio else forma)",
       "para": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if repositorio else r\"\\S+\")",
       "testes": [
         "tests.test_selo_repositorio.CabecalhoECorpo.test_git_c_com_ponto_e_virgula_sem_repositorio_reprova_na_funcao"
