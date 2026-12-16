@@ -2,6 +2,7 @@
 
 - **Severidade:** média (afrouxa uma recusa; nada é lido nem executado)
 - **Responsável sugerido:** o autor do PR 1566 (`bin/forge-check`)
+- **Estado:** corrigido em 5df68dbf (`[0-9]` no `FALA_CITADA`, sonda S1 no teste, mutante que volta o `\d`); verificado pelo QA na volta 1
 - **Ambiente:** head 6d02e10c, Python 3.x, `re` em modo texto
 
 ## Passos

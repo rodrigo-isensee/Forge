@@ -3,39 +3,35 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-decisao-fala-com-caminho
-commit: 6d02e10ca3cfe9968176e1b87499ffda546dba40
-parecer: reprovado
-escopo: completo
+commit: 5df68dbf7e2f2a365009ec4c64b57f72ebf5191d
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
+bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-16
 ---
-# QA: v049 decisao-fala-com-caminho (PR 1566, E1.2593)
+# QA: v049 decisao-fala-com-caminho (PR 1566, E1.2593), volta 1
 
-- ci: 6d02e10ca3cfe9968176e1b87499ffda546dba40 verde via e8af918e63e109ad228a5ad6a51759b4bea303ca
+- ci: 5df68dbf7e2f2a365009ec4c64b57f72ebf5191d verde
 
-Escopo: o diff contra a base 4e6ad767 muda `bin/forge-check` (constante `FALA_CITADA` e um ramo em `decisoes_cobradas`), `tests/test_forge.py`, a spec de mutantes e o fragmento de changelog. Depois de 6d02e10c só entraram os pareceres de review (e8af918e) e de segurança (9f31e3b0), só em docs/reviews e docs/security. O CI de e8af918e está verde; o de 9f31e3b0 só falha em `bateria` e `bateria (pareceres)`, que esperam este parecer.
-
-## Achados
-- A1 (bloqueante) bin/forge-check:9426 · FALA_CITADA usa `\d`, que casa dígito Unicode: reproduzido, `re.fullmatch` aceita `fala-` com dígitos de largura total, nome que o gravador nunca escreve, e a recusa de registro ausente (que a base fazia) afrouxa. Trocar por `[0-9]` e somar o caso ao teste da recusa e à spec de mutantes.
-
-## Motivo
-Reprovo pelo requisito do brief "sem afrouxar a recusa", o mesmo defeito do achado A1 do parecer de segurança; o bug está em `docs/qa/bugs/v049-fala-citada-digito-unicode.md`. Nenhuma sonda do plano antecipado cobria dígito não ASCII: lacuna do meu plano, achada pela leitura da regex depois do review de segurança.
+Este parecer substitui o reprovado de `commit: 6d02e10c`. Escopo: só o delta 6d02e10c..5df68dbf (`forge-check parecer delta`): `FALA_CITADA` com `[0-9]`, `fala_existe` e o marcador `(ausente)` em `decisoes_cobradas`, o teste novo e a sonda S1, as duas specs de mutantes, o changelog. `gh pr checks 1566` no head: tudo verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam este parecer e o rótulo.
 
 ## Critério → teste → resultado
-| Critério (brief) | Teste | Fronteira protegida | Resultado |
+| Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Fala citada pelo caminho (com e sem `~/.forge-contrib/`) é informativa e não reprova | `test_fala_citada_pelo_caminho_nao_reprova` | as duas formas do prefixo; rc 0 e a linha `decisões: fala citada ...` | passou; vermelho na base |
-| A forma gravada por `pedido fala --gravar` passa na conferência | `test_citacao_que_o_gravador_imprime_passa_na_conferencia` | usa o caminho real que o gravador imprime, não um literal | passou; vermelho na base |
-| A recusa de registro ausente não afrouxa | `test_fala_fora_do_nome_do_gravador_reprova` | `fala-1.md`, `nota-...md`, pasta `..` (travessia); falta dígito não ASCII | passou, mas não cobre dígito Unicode (A1); verde na base, como deve (guarda) |
+| A1 do parecer anterior: só dígito ASCII | `test_fala_fora_do_nome_do_gravador_reprova` (sonda S1: dígito de largura total) | dígito Unicode, `fala-1.md`, `nota-...`, pasta `..` | passou; cai na base 6d02e10c |
+| Fala citada pelo caminho é informativa, sem `(ausente)` quando o arquivo existe | `test_fala_citada_pelo_caminho_nao_reprova`, `test_citacao_que_o_gravador_imprime_passa_na_conferencia` | as duas formas do prefixo; forma que o gravador imprime | passou |
+| Fala inexistente sai `(ausente)`, sem ler e sem reprovar | `test_fala_citada_inexistente_sai_ausente_sem_reprovar` | ausente, pasta no lugar do arquivo, symlink para fora de `docs/pedidos/` | passou; cai na base nos 3 subcasos |
 
-## Cenários e resultado real
-- **Brief diz 4 testes novos; o diff traz 3** (`git diff 4e6ad767..HEAD -- tests/test_forge.py | grep -c '^+    def test_'` = 3). Os 3 cobrem as asserções pedidas; a diferença é de contagem no texto do brief, não de cobertura.
-- `python3 -m unittest tests.test_forge.DecisoesCobradas`: 33 testes OK no head. `python3 -m unittest tests.test_forge.AntiDuplicacao`: 2 testes OK.
-- **Vermelho antes do verde.** `bin/forge-testes --vermelho 4e6ad767cd648776a5fee1500cc13daaeada4adb --modulos test_forge` saiu "sem veredito" (prazo de 600 s por cópia: o módulo inteiro é grande demais); não vale como vermelho. Refeito à mão numa cópia descartável do head em $TMPDIR com só `bin/forge-check` voltado ao da base: falham `test_fala_citada_pelo_caminho_nao_reprova` (as duas formas, "1 != 0", saída `decisões: registro citado ausente ".../fala-20261216-135200-00.md"`) e `test_citacao_que_o_gravador_imprime_passa_na_conferencia`; `test_fala_fora_do_nome_do_gravador_reprova` passa na base, esperado (prova que a recusa continua). Classe inteira na base: "FAILED (failures=3)" (2 testes, 3 subtestes); no head, OK.
-- **Os 4 mutantes da spec**: `bin/forge-mutante tests/mutantes/v049-decisao-fala-com-caminho.json --processos 4`, rodado uma vez antes de a carga subir: 4 linhas `morreu`: `bin/forge-check:10193` (ramo da fala), `bin/forge-check:10194` (severidade informativa) e `bin/forge-check:9426` duas vezes (as duas faixas da regex). As tentativas seguintes saíram rc=2 "a máquina está acima do teto: load1/nproc 1.00" (nada executado, sem veredito). Confirmação pelo CI do PR: `mutação (specs do diff) (tests/mutantes/v049-decisao-fala-com-caminho.json)` pass e `mutação (lista das specs)` pass.
-- **Cobertura da lista contra o diff**: `bin/forge-mutante --cobertura --base 4e6ad767cd648776a5fee1500cc13daaeada4adb` → `coberta · bin/forge-check:10193 · ... · declarado, não provado` (a única condição Python mudada tem mutante); a severidade e as duas faixas da regex têm mutante próprio.
-- Leitura do código contra o abuso: `re.fullmatch` ancora o caminho inteiro; `(?!\.+/)` recusa a pasta só de pontos; a fala não é lida (não vira fonte de decisões). Falha: o `\d` do padrão (A1).
+## Provas
+- `python3 -m unittest tests.test_forge.DecisoesCobradas tests.test_forge.AntiDuplicacao`: 36 testes OK no head.
+- Vermelho (cópia descartável em $TMPDIR, só `bin/forge-check` voltado a 6d02e10c): `FAILED (failures=4)`: `test_fala_citada_inexistente_sai_ausente_sem_reprovar` nos 3 subcasos (`ausente`, `pasta`, `aponta para fora`) e `test_fala_fora_do_nome_do_gravador_reprova` no subcaso de largura total. No head, OK.
+- Sonda direta: `re.fullmatch` do padrão novo com `fala-` de dígitos de largura total: `False`.
+- Mutantes declarados (`tests/mutantes/v049-decisao-fala-com-caminho.json` e `-2.json`): a máquina estava acima do teto (`forge-mutante`: "load1/nproc 1.00 no teto 0.75", nada executado), então valem os jobs do CI no head: `mutação (specs do diff) (...fala-com-caminho.json)` pass, `mutação (specs do diff) (...fala-com-caminho-2.json)` pass e `mutação (lista das specs)` pass. Conferência da lista contra o diff: um desfaz o `[0-9]` (volta o `\d`); dois cobrem os dois operandos de `real is not None and real.is_file()`; dois cobrem as duas faixas do `(ausente)`. Cada linha de guarda mudada tem mutante.
+- `fala_existe` só chama `is_file()` sobre o resultado de `dentro_da_raiz`: não lê o arquivo, e caminho fora da raiz ou pasta não conta como fala.
 - Sem teste pulado; sem banco nem navegador; sem janela de carga (não é velocidade nem E2E).
+
+## Bug anterior
+`docs/qa/bugs/v049-fala-citada-digito-unicode.md` fica no diff como registro meu, estado corrigido em 5df68dbf (severidade média, sem bug aberto).
