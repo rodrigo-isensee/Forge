@@ -49,6 +49,14 @@ class TesteDeNegocio(unittest.TestCase):
                 self.assertIn("sim ou dúvida, `(negocio)`", frase)
                 self.assertIn("sem cartão", frase)
 
+    def test_achado_de_seguranca_com_ataque_nao_vira_negocio(self):
+        """E1.2510 A1 (R-SEGURANCA): o "sim" em (b) ou (c) não tira do portão o achado com caminho de ataque; ele segue
+        bloqueante ou com aceite em docs/security/aceites/, e a DECISÃO DO DONO não substitui esse aceite."""
+        ressalva = "caminho de ataque segue `R-SEGURANCA` (bloqueante ou aceite em `docs/security/aceites/`) e não vira `(negocio)`"
+        self.assertIn(ressalva, linha(KANBAN, MARCA))
+        frase = linha("agents/security-engineer.md", "teste de negócio (`kanban-scrum`) por achado")
+        self.assertIn("com caminho de ataque, `R-SEGURANCA` (bloqueante ou aceite em `docs/security/aceites/`)", frase)
+
     def test_o_jarvis_espera_o_dono_e_le_o_teste_na_skill(self):
         """O núcleo do Jarvis não tem folga (orçamento e diretriz 25): ele traz o resumo, e a proibição de "decisão do time"
         fica na skill que ele lê antes de disparar ou mover cartão."""

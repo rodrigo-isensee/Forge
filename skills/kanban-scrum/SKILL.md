@@ -64,7 +64,7 @@ Append-only, uma linha por movimento — é a fonte das métricas:
 | 2026-10-10T14:05:00-03:00 | K-012 | Pronto para fazer | Em andamento | — |
 ```
 
-A linha não se escreve à mão: a cada mudança de estado, inclusive "Aguardando o dono" e "Sem credencial", rode `forge-check movimento <cartão> --de <coluna> --para <coluna> [--motivo <texto>]`. Ele grava a hora real (ISO 8601, com fuso), cria o arquivo se faltar e move a linha do cartão para a seção de destino no `KANBAN.md` (casos de borda: `movimento.md` nesta skill). Coluna fora do quadro e custo do trecho: `movimento.md`.
+A linha não se escreve à mão: a cada mudança de estado, inclusive "Aguardando o dono" e "Sem credencial", rode `forge-check movimento <cartão> --de <coluna> --para <coluna> [--motivo <texto>]`. Ele grava a hora real (ISO 8601, com fuso), cria o arquivo se faltar e move a linha do cartão para a seção de destino no `KANBAN.md` (casos de borda, coluna fora do quadro e custo do trecho: `movimento.md` nesta skill).
 
 ## Métricas e retrospectiva
 Métricas de fluxo e DORA, medição do retrabalho e retrospectiva: skill `kanban-metricas`, do `agile-coach`.
@@ -75,7 +75,7 @@ Todo achado de code review, revisão de UX e bug do QA volta ao autor por este p
 **1. Achado vira cartão**
 - ID `K-NNN` normal, título com prefixo `[bug]` (defeito: não cumpre spec, regra ou teste) ou `[ajuste]` (melhoria pedida em revisão, sem defeito). Obs. com: `origem` (code review / QA / UX), `pai` (cartão de origem, ex. K-004), `severidade` (bloqueante, crítico, alto, médio, baixo; a maior do grupo), contagem por severidade e link do parecer (`docs/reviews/...` ou `docs/qa/...`) com os números dos achados. O texto do achado fica no parecer; o cartão não o copia.
 - Severidade: bloqueante = fere regra inviolável, ADR ou critério de pronto; crítico = quebra função principal ou acessibilidade essencial; alto = desvio da spec que a próxima fase replicaria; médio = desvio localizado; baixo = polimento.
-- **Teste de negócio antes do cartão (`R-DECISAO`):** o parecer responde, por achado e recomendado: a mudança altera (a) o que aparece na tela ou na API, (b) quem vê o quê, (c) dado pessoal (identificador, matrícula, saúde, idade), (d) regra de cálculo, total, limiar ou supressão? Sim ou dúvida: `(negocio)`, sem cartão nem brief. O Jarvis o leva ao dono como pergunta, uma por vez, com recomendação. Sem a linha `DECISÃO DO DONO`, não é despachado, juntado nem aceito como recomendado. "Decisão do time" sobre item com sim é `ERRO-JARVIS:`, com `Prevenção: sem trava possível`.
+- **Teste de negócio antes do cartão (`R-DECISAO`):** o parecer responde, por achado e recomendado: a mudança altera (a) o que aparece na tela ou na API, (b) quem vê o quê, (c) dado pessoal (identificador, matrícula, saúde, idade), (d) regra de cálculo, total, limiar ou supressão? Sim ou dúvida: `(negocio)`, sem cartão nem brief. Achado de segurança com caminho de ataque segue `R-SEGURANCA` (bloqueante ou aceite em `docs/security/aceites/`) e não vira `(negocio)`. O Jarvis o leva ao dono como pergunta, uma por vez, com recomendação. Sem a linha `DECISÃO DO DONO`, não é despachado, juntado nem aceito como recomendado. "Decisão do time" sobre item com sim é `ERRO-JARVIS:`, com `Prevenção: sem trava possível`.
 
 **2. Agrupamento**
 Um cartão por (origem, área, faixa de severidade), revisável de uma vez: bloqueantes/críticos de code review num cartão; altos de UX noutro; médios e baixos de UX juntos. Nunca um cartão por achado. Achado novo de severidade maior que a do grupo, ou de outra área, vira cartão próprio. Tamanho máximo: o que o autor entrega e o revisor lê em uma sessão; senão dividir por área.
@@ -83,7 +83,7 @@ Um cartão por (origem, área, faixa de severidade), revisável de uma vez: bloq
 **3. Fluxo**
 - Entra em "Em andamento" com o autor original, sem passar por "Pronto para fazer". Depois: Code review, QA, e revisão de UX se houver interface (nenhuma coluna pulada, `R-QA`).
 - Review e segurança que reprovam em paralelo geram uma devolução só: o Jarvis monta um brief único com os achados dos dois e o autor corrige tudo de uma vez, antes de nova conferência.
-- Conta como retrabalho (métrica: cartão devolvido). O histórico registra `Code review -> Em andamento` no pai e `Entrada -> Em andamento` nos cartões de bug.
+- Conta como retrabalho (métrica: cartão devolvido).
 - O cartão pai vai para "Bloqueado" (motivo: "aguardando bugs K-xxx", origem Em andamento) até todos os bugs bloqueantes, críticos e altos fecharem; só então volta e segue o fluxo com os bugs. Exceção de WIP do pai: `R-WIP` (senão o mesmo trabalho conta duas vezes). A idade do pai continua correndo (cycle time não para).
 - Bug aprovado em code review e QA fecha junto com o pai: não tem "Pronto" próprio, vai com o pai para "Aguardando sua validação"; o histórico registra "Fechado com K-xxx".
 
