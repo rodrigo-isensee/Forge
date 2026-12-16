@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-ci-reaproveita-entrada-invalida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CRE1",
+      "guarda": "entrada inválida cai no except, sem traceback",
+      "arquivo": "scripts/ci-reaproveita.py",
+      "de": "    except Exception:  # noqa: BLE001",
+      "para": "    except ZeroDivisionError:  # noqa: BLE001",
+      "testes": [
+        "tests.test_suite_partes.ReaproveitaEntradaInvalida.test_entrada_invalida_imprime_vazio_com_rc_zero"
+      ]
+    },
+    {
+      "id": "CRE2",
+      "guarda": "o except imprime vazio (falha fechada: não reaproveita)",
+      "arquivo": "scripts/ci-reaproveita.py",
+      "de": "        print(\"\")\n",
+      "para": "        print(\"0\")\n",
+      "testes": [
+        "tests.test_suite_partes.ReaproveitaEntradaInvalida.test_entrada_invalida_imprime_vazio_com_rc_zero"
+      ]
+    },
+    {
+      "id": "CRE3",
+      "guarda": "o filtro sai com rc 0 na entrada inválida",
+      "arquivo": "scripts/ci-reaproveita.py",
+      "de": "    return 0\n",
+      "para": "    return 1\n",
+      "testes": [
+        "tests.test_suite_partes.ReaproveitaEntradaInvalida.test_entrada_invalida_imprime_vazio_com_rc_zero"
+      ]
+    }
+  ]
+}
