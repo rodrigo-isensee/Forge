@@ -36,8 +36,8 @@
       "id": "FC2-M6",
       "guarda": "sem merge fora da base local não há busca; com ele, há",
       "arquivo": "bin/forge-check",
-      "de": "    if not fora:\n        return None\n    try:",
-      "para": "    if fora:\n        return None\n    try:",
+      "de": "    if not fora:\n        return None\n    if not buscar:",
+      "para": "    if fora:\n        return None\n    if not buscar:",
       "testes": [
         "tests.test_volta_por_delta.DeltaComBaseAtrasada.test_busca_a_base_atrasada_e_mostra_so_o_do_autor"
       ]

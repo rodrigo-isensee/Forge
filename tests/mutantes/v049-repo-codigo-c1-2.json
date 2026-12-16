@@ -1,0 +1,90 @@
+{
+  "pedido": "v049-repo-codigo-c1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RCC9",
+      "guarda": "byte nulo no caminho do repositório de código vira recusa, sem traceback (A3)",
+      "arquivo": "bin/forge-check",
+      "de": "    except ValueError:  # E1.2380 (A3 da segurança)",
+      "para": "    except ZeroDivisionError:  # E1.2380 (A3 da segurança)",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_byte_nulo_na_declaracao_sai_com_rc_3"
+      ]
+    },
+    {
+      "id": "RCC10",
+      "guarda": "a recusa do byte nulo sai com rc 3",
+      "arquivo": "bin/forge-check",
+      "de": "        return 3, None\n",
+      "para": "        return 0, None\n",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_byte_nulo_na_declaracao_sai_com_rc_3"
+      ]
+    },
+    {
+      "id": "RCC11",
+      "guarda": "o modo de dois repositórios é a raiz do código diferente da --raiz dos documentos",
+      "arquivo": "bin/forge-check",
+      "de": "    dois = os.path.realpath(raiz) != os.path.realpath(docs)",
+      "para": "    dois = False",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_qa_do_repositorio_de_codigo_nao_dispensa_teste",
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_do_repositorio_de_codigo_nao_vale",
+        "tests.test_parecer_delta.DoisRepositorios.test_base_nao_e_buscada_com_a_config_do_codigo"
+      ]
+    },
+    {
+      "id": "RCC12",
+      "guarda": "em dois repositórios nenhum teste do QA é dispensado (S1)",
+      "arquivo": "bin/forge-check",
+      "de": "    dispensa = tipo == \"review\" and not dois",
+      "para": "    dispensa = tipo == \"review\"",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_qa_do_repositorio_de_codigo_nao_dispensa_teste"
+      ]
+    },
+    {
+      "id": "RCC13",
+      "guarda": "em dois repositórios a base não é buscada (S3)",
+      "arquivo": "bin/forge-check",
+      "de": "buscar=not dois",
+      "para": "buscar=True",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_base_nao_e_buscada_com_a_config_do_codigo"
+      ]
+    },
+    {
+      "id": "RCC14",
+      "guarda": "sem busca, o aviso sai antes do git fetch (A2)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not buscar:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_base_nao_e_buscada_com_a_config_do_codigo"
+      ]
+    },
+    {
+      "id": "RCC15",
+      "guarda": "o aceite do usuário vem da --raiz dos documentos, no disco (S2)",
+      "arquivo": "bin/forge-check",
+      "de": "(docs, None) if docs else (raiz, ref)",
+      "para": "(docs, None) if False else (raiz, ref)",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_do_repositorio_de_codigo_nao_vale",
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_da_raiz_dos_documentos_vale"
+      ]
+    },
+    {
+      "id": "RCC16",
+      "guarda": "o parecer_delta passa a --raiz dos documentos ao revalida em dois repositórios",
+      "arquivo": "bin/forge-check",
+      "de": "docs if dois else None)",
+      "para": "docs if False else None)",
+      "testes": [
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_do_repositorio_de_codigo_nao_vale",
+        "tests.test_parecer_delta.DoisRepositorios.test_aceite_da_raiz_dos_documentos_vale"
+      ]
+    }
+  ]
+}

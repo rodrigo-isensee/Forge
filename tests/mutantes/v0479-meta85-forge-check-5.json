@@ -6,7 +6,7 @@
       "id": "M22",
       "guarda": "veredito: riscos-aceitos sem o aceite do usuário barra (mutante: vale sem aceite, afrouxa)",
       "arquivo": "bin/forge-check",
-      "de": "    if campos.get(\"parecer\") == \"riscos-aceitos\" and not aceite_do_usuario(raiz, pedido, campos.get(\"commit\"), ref):\n        return \"parecer\"",
+      "de": "    if campos.get(\"parecer\") == \"riscos-aceitos\" and not aceite_do_usuario(fonte, pedido, campos.get(\"commit\"), onde):\n        return \"parecer\"",
       "para": "    if False:\n        return \"parecer\"",
       "testes": [
         "tests.test_forge.ForgeCheck.test_riscos_aceitos_sem_o_arquivo_de_aceite_reprova",
