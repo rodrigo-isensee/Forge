@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M17",
+      "guarda": "o pedido pelo nome passa pela regra, sem depender do link duro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) and not link_duro_protegido(alvo):",
+      "para": "    if not link_duro_protegido(alvo):",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M18",
+      "guarda": "A9: o link duro com linha protegida passa pela regra, seja qual for o nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) and not link_duro_protegido(alvo):",
+      "para": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo):",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_link_duro_para_o_pedido_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M19",
+      "guarda": "o Write compara o content, não as edições",
+      "arquivo": "hooks/conformidade.py",
+      "de": "entrada.get(\"content\") if \"content\" in entrada else edicoes_em_ordem",
+      "para": "entrada.get(\"content\") if False else edicoes_em_ordem",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M20",
+      "guarda": "o Write no pedido novo (vazio) compara o content",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if \"content\" in entrada or (antes and depois is not None):",
+      "para": "    if antes and depois is not None:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M21",
+      "guarda": "A3: a edição que o hook não lê cai na comparação das strings",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if \"content\" in entrada or (antes and depois is not None):",
+      "para": "    if \"content\" in entrada or antes:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M22",
+      "guarda": "A3: as strings do MultiEdit vêm da lista de edits",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if isinstance(entrada.get(\"edits\"), list) else [entrada]) if isinstance(e, dict)]",
+      "para": "if isinstance(entrada.get(\"edits\"), dict) else [entrada]) if isinstance(e, dict)]",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M23",
+      "guarda": "a edição que não é objeto fica fora das strings, sem erro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if isinstance(entrada.get(\"edits\"), list) else [entrada]) if isinstance(e, dict)]",
+      "para": "if isinstance(entrada.get(\"edits\"), list) else [entrada]) if True]",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    }
+  ]
+}

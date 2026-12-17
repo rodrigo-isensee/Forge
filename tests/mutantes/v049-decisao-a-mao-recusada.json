@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "DM-M1",
-      "guarda": "texto que não é str ou sem a frase não tem linha de decisão",
+      "guarda": "só texto que não é str vale vazio (o texto é lido)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not isinstance(texto, str) or FRASE_DO_DONO not in texto:",
-      "para": "    if True:",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(linha for",
+      "para": "    if True:\n        return collections.Counter()\n    return collections.Counter(linha for",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
       ]
@@ -65,12 +65,12 @@
     },
     {
       "id": "DM-M7",
-      "guarda": "a edição que o hook não lê recusa a remoção (falha fechada)",
+      "guarda": "texto que não é str vale vazio, sem erro (falha fechada pela comparação)",
       "arquivo": "hooks/conformidade.py",
-      "de": "return depois is None or bool(protegidas - linhas_protegidas(depois))",
-      "para": "return depois is not None and bool(protegidas - linhas_protegidas(depois))",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(linha for",
+      "para": "    if False:\n        return collections.Counter()\n    return collections.Counter(linha for",
       "testes": [
-        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_texto_que_nao_e_str_vale_vazio"
       ]
     },
     {

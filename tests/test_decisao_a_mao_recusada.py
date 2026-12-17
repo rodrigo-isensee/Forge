@@ -39,6 +39,7 @@ def multiedit(*pares):
 
 
 HIST = "- 2026-10-30: aberto\n"
+P2, PEDIDO_SEM_LINHA = "{raiz}/docs/pedidos/p2.md", f"# Pedido p2\n\n## Histórico\n{HIST}"
 ABUSOS = {  # todos recusam, com a mensagem do `anotar`
     "m1d-write-acrescenta-decisao-bloqueia": ("Write", {"file_path": P1, "content": PEDIDO + NOVA + "\n"}),  # A1
     "m1d-edit-acrescenta-decisao-bloqueia": edit(HIST, HIST + NOVA + "\n"),  # A2
@@ -57,6 +58,9 @@ ABUSOS = {  # todos recusam, com a mensagem do `anotar`
     "m1d-notebookedit-no-pedido-bloqueia": ("NotebookEdit", {"notebook_path": "{raiz}/docs/pedidos/p9.md",
                                                                      "new_source": NOVA}),  # A10
     "m1d-edit-pedido-ilegivel-bloqueia": edit("x", NOVA, "{raiz}/docs/pedidos/p9.md"),  # A4: as strings, sem o arquivo
+    "m1d-write-pedido-novo-com-decisao-bloqueia": ("Write", {"file_path": "{raiz}/docs/pedidos/p3.md", "content": NOVA}),
+    "m1d-multiedit-com-edicao-ilegivel-bloqueia": ("MultiEdit", {"file_path": P2, "edits": [  # A3: pelas strings
+        "x", {"old_string": HIST, "new_string": HIST + NOVA + "\n"}]}),
 }
 LIVRES = {  # L2-L8: código 0
     "m1d-edit-historico-cita-decisao-libera": edit(HIST, HIST + "- 2026-12-17 10:00: E1 feita; a linha DECISÃO DO DONO "
@@ -80,7 +84,7 @@ LIVRES = {  # L2-L8: código 0
 def dados(ferramenta, entrada):
     """O caso no formato de tests/hooks (`test_hooks.Fixture`), num projeto, pela sessão do jarvis."""
     return {"arquivos": {"src/app.js": "v1\n", "docs/pedidos/p1.md": PEDIDO, "docs/briefs/x.md": "x\n",
-                         "docs/pedidos/p4.md": "# Pedido p4\n\n_DECISÃO DO DONO_ (2026-11-09): sim\n"},
+                         "docs/pedidos/p2.md": PEDIDO_SEM_LINHA, "docs/pedidos/p4.md": "# Pedido p4\n\n_DECISÃO DO DONO_ (2026-11-09): sim\n"},
             "entrada": {"tool_name": ferramenta, "tool_input": dict(entrada), "hook_event_name": "PreToolUse",
                         "tool_use_id": "toolu_9"}}
 
@@ -90,7 +94,8 @@ def na_sessao_do_forge(ferramenta, entrada):
     caso = dados(ferramenta, entrada)
     caso["arquivos"] = {"src/app.js": "v1\n", ".claude-plugin/plugin.json": '{"name": "forge"}'}
     caso.update(forge=False, env={"HOME": "{tmp}/home", "CLAUDE_PROJECT_DIR": "{tmp}/proj"},
-                repos={"home/.forge-contrib": {"arquivos": {"docs/pedidos/p1.md": PEDIDO, "docs/briefs/x.md": "x\n"}}})
+                repos={"home/.forge-contrib": {"arquivos": {"docs/pedidos/p1.md": PEDIDO, "docs/briefs/x.md": "x\n",
+                                                            "docs/pedidos/p2.md": PEDIDO_SEM_LINHA}}})
     caso["entrada"]["cwd"] = "{tmp}/home/.forge-contrib"
     for chave in ("file_path", "notebook_path"):
         if chave in entrada:
@@ -176,6 +181,12 @@ class MesmoPredicadoDoLeitor(unittest.TestCase):
     def test_a_abertura_e_a_frase_sao_as_do_leitor(self):
         self.assertEqual(self.hook.ABRE_A_DECISAO, self.fc.ABRE_A_DECISAO)
         self.assertEqual(self.hook.FRASE_DO_DONO, self.fc.FRASE_DO_DONO)
+
+    def test_texto_que_nao_e_str_vale_vazio(self):
+        for texto in (None, b"DECISAO", 3, ["DECISÃO DO DONO (x): y"]):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.hook.linhas_de_decisao(texto), {})
+                self.assertEqual(self.hook.linhas_protegidas(texto), {})
 
     def test_gerador_hook_igual_ao_leitor_e_edit_que_acrescenta_recusa(self):
         """A6: marcador × prefixo de data × separador × fim; o Edit que acrescenta recusa sse o leitor vê decisão."""

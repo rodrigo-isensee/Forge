@@ -1767,7 +1767,7 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
 
 def linhas_de_decisao(texto):
     """O multiconjunto das linhas de decisão do dono (`LINHA_DE_DECISAO`, um passe linear); não str vale vazio."""
-    if not isinstance(texto, str) or FRASE_DO_DONO not in texto:
+    if not isinstance(texto, str):
         return collections.Counter()
     return collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha))
 
@@ -1820,8 +1820,8 @@ def remove_linha_protegida(caminho, entrada, pasta):
     if not protegidas:
         return False
     if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
-        depois = edicoes_em_ordem(antes, entrada)
-        return depois is None or bool(protegidas - linhas_protegidas(depois))  # a que o hook não lê: falha fechada
+        # a edição que o hook não lê dá None, sem linha protegida: as de hoje faltam, e recusa (falha fechada)
+        return bool(protegidas - linhas_protegidas(edicoes_em_ordem(antes, entrada)))
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
 
 
