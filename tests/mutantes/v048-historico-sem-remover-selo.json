@@ -66,8 +66,8 @@
       "id": "HS-M7",
       "guarda": "a edição que o hook não lê recusa (falha fechada)",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if not (isinstance(velho, str) and isinstance(novo, str)):",
-      "para": "        if False:",
+      "de": "        if not (isinstance(velho, str) and isinstance(novo, str)) or (literal and velho not in depois):",
+      "para": "        if False or (literal and velho not in depois):",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
       ]

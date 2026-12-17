@@ -1825,11 +1825,12 @@ def remove_linha_protegida(caminho, entrada, pasta):
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
 
 
-def edicoes_em_ordem(depois, entrada):
-    """O texto depois das edições do Edit ou do MultiEdit, aplicadas em ordem; None se o hook não lê uma delas."""
+def edicoes_em_ordem(depois, entrada, literal=False):
+    """O texto depois das edições do Edit ou do MultiEdit, aplicadas em ordem; None se o hook não lê uma delas ou, com
+    `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings)."""
     for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
         velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
-        if not (isinstance(velho, str) and isinstance(novo, str)):
+        if not (isinstance(velho, str) and isinstance(novo, str)) or (literal and velho not in depois):
             return None
         depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
     return depois
@@ -1855,7 +1856,7 @@ def acrescenta_decisao(alvo, entrada):
     if "notebook_path" in entrada:
         return True
     antes = texto_regular(alvo)
-    depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada)
+    depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada, literal=True)
     if "content" in entrada or (antes and depois is not None):
         return bool(linhas_de_decisao(depois) - linhas_de_decisao(antes))
     edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
@@ -2633,7 +2634,8 @@ class Guarda:
             self.checar_escrita(caminho, self.h.cwd())
             if acrescenta_linha_de_portao(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita à mão no pedido",
-                            "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`")
+                            "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`",
+                            trava=TRAVA, alvo=caminho)
             if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
                             trava=TRAVA, alvo=caminho)

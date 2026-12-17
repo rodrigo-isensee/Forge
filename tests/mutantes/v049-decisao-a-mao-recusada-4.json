@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M24",
+      "guarda": "A9: o link duro sem linha protegida, fora do pedido, segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(linhas_protegidas(texto_regular(alvo)))",
+      "para": "    return True",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_link_duro_para_o_pedido_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M25",
+      "guarda": "A9: o pedido pelo til vale pelo HOME da sessão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada):",
+      "para": "    if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), caminho)), entrada):",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_pelo_til_na_pasta_de_controle_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M26",
+      "guarda": "S9: a recusa do M1 à mão é trava, vale na sessão do Forge",
+      "arquivo": "hooks/conformidade.py",
+      "de": "`forge-check entrega --pedido`\",\n                            trava=TRAVA, alvo=caminho)",
+      "para": "`forge-check entrega --pedido`\")",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_linha_de_portao_a_mao_na_pasta_de_controle_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M27",
+      "guarda": "review A1: o old_string que não está no arquivo cai nas strings",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or (literal and velho not in depois):",
+      "para": ":",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    }
+  ]
+}

@@ -57,6 +57,7 @@ ABUSOS = {  # todos recusam, com a mensagem do `anotar`
     "m1d-edit-por-caminho-torto-bloqueia": edit(HIST, HIST + NOVA + "\n", "{raiz}/docs//pedidos/./p1.md"),  # A9
     "m1d-notebookedit-no-pedido-bloqueia": ("NotebookEdit", {"notebook_path": "{raiz}/docs/pedidos/p9.md",
                                                                      "new_source": NOVA}),  # A10
+    "m1d-edit-velho-ausente-bloqueia": edit("ausente\n", HIST + NOVA + "\n"),  # A3: o Edit que casa aspas, pelas strings
     "m1d-edit-pedido-ilegivel-bloqueia": edit("x", NOVA, "{raiz}/docs/pedidos/p9.md"),  # A4: as strings, sem o arquivo
     "m1d-write-pedido-novo-com-decisao-bloqueia": ("Write", {"file_path": "{raiz}/docs/pedidos/p3.md", "content": NOVA}),
     "m1d-multiedit-com-edicao-ilegivel-bloqueia": ("MultiEdit", {"file_path": P2, "edits": [  # A3: pelas strings
@@ -160,6 +161,24 @@ class DecisaoAMaoRecusada(unittest.TestCase):
         self.assertIn(MOTIVO, erro)
         codigo, erro = executar(dados(*edit("v1\n", NOVA + "\n", "{raiz}/src/app.js")), duro)  # nome único: livre
         self.assertEqual(codigo, 0, erro)
+        codigo, erro = executar(dados(*edit("v1\n", NOVA + "\n", "{raiz}/src/app.js")),  # duro sem linha protegida: livre
+                                lambda raiz: os.link(raiz / "src/app.js", raiz / "src/dup.js"))
+        self.assertEqual(codigo, 0, erro)
+
+    def test_pedido_pelo_til_na_pasta_de_controle_bloqueia(self):
+        """A9: o pedido pelo `~` (HOME da sessão); tirar o `nota: ` cria a decisão que as strings não veem."""
+        caso = na_sessao_do_forge(*edit("nota: ", ""))
+        caso["entrada"]["tool_input"]["file_path"] = "~/" + ".forge-contrib/docs/" + "pedidos/p1.md"
+        codigo, erro = executar(caso)
+        self.assertEqual(codigo, 2, erro)
+        self.assertIn(MOTIVO, erro)
+
+    def test_linha_de_portao_a_mao_na_pasta_de_controle_bloqueia(self):
+        """S9 da segurança: a recusa do M1 vai com trava, senão a `GuardaDaProva` a descarta na sessão do Forge."""
+        selo = "- 2026-12-17 10:00: brief " + "selado docs/briefs/x.md " + "a" * 64 + "\n"
+        codigo, erro = executar(na_sessao_do_forge(*edit(HIST, HIST + selo)))
+        self.assertEqual(codigo, 2, erro)
+        self.assertIn("escrita à mão no pedido", erro)
 
     def test_remocao_e_bash_usam_o_mesmo_predicado(self):
         """A6 na trava irmã (HISTORICO-SEM-REMOVER-SELO): a linha `1. DECISÃO…` não sai, e o Bash no pedido que só tem a
