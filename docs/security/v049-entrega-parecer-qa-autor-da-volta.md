@@ -3,36 +3,33 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-entrega-parecer-qa-autor-da-volta
-commit: 9db4a429f9792d2f856fb07f45389ece2ce98513
+commit: 4e8a89284de5cf3e3924558b44161374a65ec85f
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-17
 ---
-# Review de segurança: v049 (E1.2661, PR 1578, parecer de QA do autor da volta)
+# Review de segurança: v049 (E1.2669, PR 1578, revalidação da volta 1)
 
-Escopo: diff `86a14f29..9db4a429` (5 arquivos): `bin/forge-check:3759` (a janela do `veredito_trocado` no `parecer_publicado_na_volta`), 7 testes em `tests/test_forge_check_entrega.py:523-576`, a spec de mutantes nova, o EV13 realinhado e o fragmento do changelog.
+Delta lido: `forge-check parecer delta` de `9db4a429..4e8a8928`. No domínio: `bin/forge-check` (`veredito_trocado` com `fora` em :3651 e :3671; `parecer_publicado_na_volta` em :3763-3765) e `tests/test_forge_check_entrega.py:578-607` (os 3 testes novos). Fora do domínio: o fragmento do changelog e as specs de mutantes. Estas eu só conferi no CI.
 
-Afrouxamento real: sim. Com o parecer trazido (o `parecer conferido` P do blob do head), a troca de veredito antes de P deixa de contar; antes, contava desde o Base-sha. O afrouxamento é limitado e intencional: sem P, a janela continua a começar no Base-sha (`parecer_trazido` devolve None e o `or base_sha` entra), e a árvore do próprio P segue lida (`versoes = [de] + shas`). Por isso o rótulo `afrouxa-regra` que a catraca pede tem motivo real, e não só por tocar o `bin/forge-check`.
+Afrouxamento real: sim. Com o parecer trazido (o `parecer conferido` P do blob do head), as versões do próprio arquivo antes de P deixam de contar na troca de veredito. Antes da PR 1561, elas contavam desde o Base-sha. O afrouxamento agora é mais estreito que o da rodada anterior: as versões de outro arquivo da pasta voltam a contar desde o Base-sha (:3765, `fora=nome`), e tudo de P em diante conta, inclusive o próprio arquivo (:3763, sem `fora`). Sem P, nada muda: tudo conta desde o Base-sha. O título do PR traz o destaque `afrouxa-regra` com o motivo.
 
 ## Gatilhos
 Gatilhos: controle do Forge (`bin/forge-check entrega`, a guarda da troca de veredito do parecer de portão)
 
-## Achados
-- A1 (recomendado) bin/forge-check:3759 · Com P, o reprovado do mesmo `commit:` em outro arquivo da pasta, apagado antes de P, deixa de contar (sonda: rc 0; antes, fora). O diff de P só mostra o aprovado: o comentário em :3757 ("já foi lido na conferência de P") não vale ali. Dispensar antes de P só as versões de `nome`.
-
 ## Sondas
 
 ## Detalhe dos achados
-Conferido o pedido do brief:
-- Com o parecer trazido, a janela começa em P (`bin/forge-check:3759`); sem ele, no Base-sha. `parecer_trazido` (`bin/forge-check:3001`) exige o blob do head igual ao de P e P ancestral do head. Os testes do conferido do reprovado, sem registro, registro de outro papel e texto mudado depois da publicação ficam fora, como devem.
-- A troca depois de P segue contando (`test_pr_1561_troca_depois_da_conferida_segue_fora`), e o reprovado de outro arquivo ainda presente na árvore de P também conta. Isso foi provado por uma sonda própria no scratchpad (rc 1, x.md e y.md fora).
-- Os 8 testes (os 7 novos e o do EV13) passam localmente. Os mutantes da spec `tests/mutantes/v049-entrega-parecer-qa-autor-da-volta.json` e o EV13 de `tests/mutantes/v049-entrega-volta-pareceres-2.json` morrem em `bin/forge-check:3759`. A suíte inteira está verde no CI do head (run 50146950219); faltam só o parecer e o rótulo.
+Achado anterior:
+- A1 (recomendado, `bin/forge-check:3759` da rodada anterior): corrigido. A minha sonda da rodada anterior agora é recusada. Ela grava o reprovado de X2 em `docs/qa/y.md`, apaga o y.md antes de P e grava o aprovado de X2 em `docs/qa/x.md`, com P conferido. Antes ela dava rc 0. Agora, rerodada sobre o head, dá rc 1 com `escopo: fora do declarado no brief "docs/qa/x.md"`. O caso virou teste: `test_pr_1578_reprovado_em_outro_arquivo_apagado_antes_de_p_segue_fora` (:596). O comentário em :3760-3762 e a docstring em :3651 agora descrevem o que o código faz.
 
-A1. Evidência: `bin/forge-check:3759`, com o comentário em `:3757`. A sonda, fora da árvore e sobre a classe `VoltaComPortaoRetomado`, segue estes passos: o autor qa-engineer grava `docs/qa/y.md` reprovado com `commit:` X2, depois o apaga, depois grava `docs/qa/x.md` aprovado de X2, publicado, com `parecer conferido` do commit do aprovado. Esperado: fora, como no Base-sha. Obtido: rc 0, `escopo: ok (anexo do portão ...) docs/qa/x.md`.
-
-Caminho de ataque: uma instância qa-engineer autora da volta tira o reprovado de X2 de outra instância QA e grava o aprovado num arquivo novo. O Jarvis confere P vendo, no diff de P, só um aprovado novo, e não a troca. Atenuantes: o `reprovados_escondidos` aceita por desenho (AQ-5) a troca do mesmo papel sobre o mesmo commit, e o ator é um agente da fábrica com o papel QA. Severidade: baixa.
-
-Correção mínima: com P, dispensar antes de P só as versões do próprio `nome`, e contar desde o Base-sha as de outro arquivo da pasta. Acrescentar o caso da sonda como teste negativo. A alternativa é corrigir o comentário e a docstring, registrar o caso como aceito e levar a escolha ao dono. Esforço: P. Dono: tech-lead.
+Conferido no delta:
+- `fora` compara o caminho completo da versão (`ls-tree -r --name-only`) com o `nome` do diff, que é o mesmo formato. Só o arquivo exato é dispensado: outro nome, uma subpasta ou um arquivo de nome parecido seguem contando.
+- A janela de P em diante (:3763) inclui a árvore do próprio P (`versoes = [de] + shas`). Assim, o reprovado de outro arquivo que ainda está presente em P conta duas vezes, o que não abre brecha. O teste do presente em P está em :592, e a troca no próprio arquivo depois de P, com volta ao mesmo blob, está em :600.
+- O git que falha em qualquer uma das duas chamadas conta como trocado: a falha continua fechada.
+- Fiz uma sonda extra, que não é achado. O próprio x.md reprova X2, é apagado e é recriado aprovado em P: dá rc 0. É a mesma troca, do mesmo papel e no mesmo arquivo, que a PR 1561 aceita por desenho (o reprovado de X2 seguido do aprovado de X2 no x.md, dispensados antes de P). Apagar o arquivo no meio não dá ao autor nada além do que o caso aceito já dá.
+- Os mutantes das três specs do diff morrem no CI do head (os jobs `mutação (specs do diff)` estão verdes). Também morrem nas guardas de :3763 (a troca no próprio arquivo depois de P, e o trazido que recusa sempre), de :3765 (o `fora` desligado e o trazido que dispensa a busca) e de :3671 (o `fora` que dispensa a pasta inteira). Localmente, o `forge-mutante` não rodou porque o semáforo de carga da máquina estava no teto. Os 10 testes do PR 1561 e do PR 1578 passam localmente.
+- A suíte inteira está verde no CI do head 4e8a8928. Faltam só os checks que esperam o parecer e o rótulo do dono.
 
 ## Riscos aceitos e ferramentas
-Não há risco aceito. Usei leitura estática, git, gh (só leitura), o executor de testes local e `forge-mutante`. Não rodei a varredura de segredos: o diff não tem credencial e as fixtures são sintéticas.
+Não há risco aceito. Usei leitura estática, git, gh (só leitura) e o executor de testes local, com as sondas no scratchpad. O `forge-mutante` local foi recusado pela carga da máquina, e cito o CI no lugar dele. Não rodei a varredura de segredos: o delta não tem credencial e as fixtures são sintéticas.
