@@ -4,6 +4,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.50.2] - 2026-12-17
+### Adicionado
+- Catraca: testes por fixture do filtro das rodadas e do último check catraca (jq tirado do catraca.yml), do FORA_DA_ENTREGA por nome em qualquer workflow, da linha teto: excedido malformada e do pr-texto só com a base develop (v049 E1.2623)
+- forge-contador --inicio: minutos do primeiro commit da branch ao merge do PR na develop, por item, desde a última marca vX.Y.Z que não contém a ref (também a da homolog); squash, mais de 50 commits, merge da homolog ou da main na branch e t1 antes de t0 saem não medido com o motivo; o resumo inicio-develop: traz P50 e P85 com 20 itens ou mais, os valores abaixo disso, e a divergência contra os fragmentos (v049 E1.2580)
+### Alterado
+- forge-check: o AQ-5 aceita o commit: só de parecer do próprio PR quando o PR não tem commit de código desde o merge-base (o PR só de pareceres, como o 1567): sha40 fora do head, parecer aprovado, sha a revisar igual ao merge-base, commit no PR e, de lá até ele, só pareceres do PR (A ou M, modo 100644, nome na forma, branch, pedido e tipo da pasta); fora disso, a recusa de hoje; afrouxa o AQ-5 nesse caso (release-0.50.1 E3.8)
+### Corrigido
+- CI: o agregador do ci.yml fora de pull_request (workflow_dispatch, push) deixa de se chamar bateria e passa a bateria (fora de PR); o check exigido pelo ruleset da develop só sai de rodada de PR com o job de pareceres de fato rodado (AT1, CI-BATERIA-DISPATCH-SEM-PARECER, v049 E1.2578).
+- forge-check, projeto com o código em outro repositório: o `brief selar` confere o Revisar-sha da linha da cópia do parecer no repositório do código declarado (que tem de ser o `Repositório de código:` do pedido, quando ele o declara), e o sha fora dos dois segue recusado; o `brief gerar --codigo-em` e o selo leem a base em `origin/<base>` do código, e na local só sem ela; o código com o mesmo origin do controle é recusado (v049 E1.2648, issues 1524 e 1529)
+- forge-check brief: a linha DECISÃO DO DONO que cita a fala do dono pelo caminho que o pedido fala --gravar imprime (fala docs/pedidos/<id>/fala-AAAAMMDD-HHMMSS-NN.md, com ou sem ~/.forge-contrib/, só dígitos ASCII) não reprova mais a instrução com "registro citado ausente": sai "decisões: fala citada ..." (informativo, marcada "(ausente)" quando o arquivo não existe ou o nome da pasta passa do limite do sistema, sem ler e sem traceback), e o teste prova que o caminho gravado passa na conferência (v049 E1.2587).
+- forge-check entrega --pedido sem entrega conferida aceita o registro de bug do QA (docs/qa/bugs/) pela regra por commit: cada commit que o muda só muda docs/qa/ e traz o parecer de QA com commit: igual a um Revisar-sha selado de QA da branch e do pedido, fora da base e ancestral dele; o Revisar-sha não vira o Desde (v049 E1.2612)
+
 ## [0.50.1] - 2026-12-16
 ### Adicionado
 - scripts/ci-reaproveita.py: teste de que os filtros run, base e verdes imprimem vazio com rc 0 para entrada inválida (stdin vazio, texto que não é JSON, lista no lugar de objeto, argumento ausente), com os mutantes do except, do print vazio e do rc (v049 E1.2388)
