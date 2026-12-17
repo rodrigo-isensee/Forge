@@ -673,7 +673,7 @@ class InicioDevelop(Base):
             "inicio-develop: 1 itens, valores: #1375=45, nao-medidos=0, desde o início, t0 commit"])
 
     def test_zero_fragmentos_logo_depois_da_release_nao_e_divergencia(self):  # QA A1
-        self.commit({"changelog.d/README.md": "r"}, "release junta os fragmentos")
+        self.commit({"changelog.d/nota.txt": "r"}, "release junta os fragmentos")  # só o que não é fragmento
         self.item("a", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:00:00+00:00")
         self.assertEqual(self.inicio()[-1], "inicio-develop: 1 itens, valores: #1=60, nao-medidos=0, desde o início, "
                                             "t0 commit")
