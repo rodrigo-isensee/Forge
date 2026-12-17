@@ -8967,5 +8967,251 @@ class AbrirPrApontadoNaSkill(unittest.TestCase):
         self.assertFalse(secao.startswith("Antes de delegar"), "o ponteiro do PR voltou ao texto do brief")
 
 
+import test_selo_e_entrega as tse  # noqa: E402  (o repositório sintético da conferência; o módulo, não as classes: os testes dele não rodam aqui)
+
+
+class BugDoQaSemConferida(tse.Conferencia):
+    """E1.2612 (ataques do E1.2611, staging/sec-0502-entrega-revisar/ataques.md): na `entrega --pedido` sem `entrega conferida` na
+    branch, o registro de bug do QA em docs/qa/bugs/ é anexo do portão de QA pela regra por commit: cada commit de Base-sha..head que o
+    muda só muda docs/qa/ e traz o parecer de QA com `commit:` igual a um Revisar-sha de brief selado de QA desta branch e pedido,
+    ancestral dele e fora da base. Caso real: PR 1566 (melhoria/v049-decisao-fala-com-caminho)."""
+
+    selar_portao = tse.ParecerDoPortao.selar_portao
+    REL = "docs/qa/bugs/x-01-defeito.md"
+    OK = ('escopo: ok (anexo do portão: registro de bug de qa, cada commit com o parecer sobre um Revisar-sha selado de qa) '
+          '"docs/qa/bugs/x-01-defeito.md"')
+
+    def setUp(self):
+        super().setUp()
+        self.brief()
+        self.assertEqual(self.selar()[0], 0)
+        self.entregar()
+
+    def codigo(self, texto):
+        self.gravar("bin/app", texto)
+        self.git("add", "bin/app")
+        return self.commit("fix: volta")
+
+    def revisar(self, papel="qa-engineer", etapa="qa", trocas=None):
+        """O Jarvis sela o brief do portão sobre o head de agora (o `Revisar-sha:`)."""
+        revisado = self.git("rev-parse", "HEAD")
+        self.selar_portao(etapa, revisado, trocas, papel=papel)
+        return revisado
+
+    def bug(self, texto, revisado=None, extra=(), rel=None, **campos):
+        """O QA grava o registro e, com `revisado`, o parecer de QA da raiz com `commit: <revisado>` (e os `campos` do frontmatter
+        trocados), num commit só."""
+        rel = rel or self.REL
+        self.gravar(rel, texto)
+        nomes = [rel, *extra]
+        if revisado:
+            fm = {"tipo": "qa", "contrato": "1", "pedido": "exemplo", "branch": "melhoria/x", "commit": revisado, "parecer": "reprovado"}
+            linhas = "".join(f"{k}: {v}\n" for k, v in (fm | campos).items())
+            nomes.append(str(self.gravar("docs/qa/x.md", f"---\n{linhas}---\n# {texto}")))
+        self.git("add", *nomes)
+        return self.commit("docs(qa): registro de bug")
+
+    def assert_aceito(self):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(self.OK, saida)
+        return saida
+
+    def assert_recusado(self, rel=None):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f'escopo: fora do declarado no brief "{rel or self.REL}"', saida)
+        self.assertNotIn(self.OK, saida)
+
+    def test_caso_real_pr_1566_dois_commits_sobre_revisar_sha_diferentes(self):
+        """A7, A16: R1 < bug1 < R2 < bug2 < R3 < head; o "último" Revisar-sha (R3) não ancora nada, a regra por commit aceita os dois."""
+        r1 = self.revisar()
+        self.bug("# X-01\n", r1)
+        self.codigo("x\ny\nz\n")
+        r2 = self.revisar()
+        self.bug("# X-01\n- reaberto\n", r2)
+        self.codigo("x\ny\nz\nw\n")
+        self.revisar()
+        self.codigo("x\ny\nz\nw\nv\n")
+        saida = self.assert_aceito()
+        self.assertIn('escopo: ok (declarado no brief: bin/app) "bin/app"', saida)  # A16: o código antes de R1 segue no escopo
+        self.assertIn(f"commits: 6 em {self.base[:12]}..", saida)  # A16: o Revisar-sha não vira o Desde
+
+    def test_brief_de_review_ou_seguranca_nao_ancora(self):
+        """A3: só o brief selado de QA ancora o registro do QA."""
+        r = self.revisar(papel="tech-lead", etapa="review")
+        self.revisar(papel="security-engineer", etapa="seguranca")
+        self.bug("# X-01\n", r)
+        self.assert_recusado()
+
+    def test_brief_de_outra_branch_nao_ancora(self):
+        """A1."""
+        r = self.revisar(trocas={"Branch: melhoria/x": "Branch: melhoria/outra"})
+        self.bug("# X-01\n", r)
+        self.assert_recusado()
+
+    def test_brief_de_outro_pedido_nao_ancora(self):
+        """A2."""
+        r = self.revisar(trocas={"Pedido: exemplo": "Pedido: outro"})
+        self.bug("# X-01\n", r)
+        self.assert_recusado()
+
+    def test_revisar_sha_fora_da_ancestralidade_nao_ancora(self):
+        """A4: o commit órfão (a encarnação anterior da branch) e o sha40 que não existe no repositório."""
+        self.git("switch", "-q", "-c", "lado")
+        orfao = self.codigo("orfao\n")
+        self.git("switch", "-q", "melhoria/x")
+        for revisado in (orfao, "f" * 40):
+            self.selar_portao("qa", revisado, papel="qa-engineer")
+        self.bug("# X-01\n", orfao)
+        self.assert_recusado()
+        self.bug("# X-01\n- de novo\n", "f" * 40)
+        self.assert_recusado()
+
+    def test_revisar_sha_na_base_nao_ancora(self):
+        """A5: o Revisar-sha igual ao Base-sha ancoraria a branch inteira sem o QA ter visto nada dela."""
+        self.selar_portao("qa", self.base, papel="qa-engineer")
+        self.bug("# X-01\n", self.base)
+        self.assert_recusado()
+
+    def test_registro_criado_antes_do_revisar_sha_recusa(self):
+        """A6: o autor cria o registro antes do código revisado e o QA só o edita depois."""
+        self.bug("# X-01 do autor\n")
+        r = self.revisar()
+        self.bug("# X-01\n- do qa\n", r)
+        self.assert_recusado()
+
+    def test_commit_sem_o_parecer_de_qa_certo_recusa(self):
+        """A8, A11: o registro sozinho, ou com o parecer cujo `commit:` não é Revisar-sha selado, não é do portão."""
+        self.revisar()
+        self.bug("# X-01\n")
+        self.assert_recusado()
+        self.bug("# X-01\n- outro\n", self.git("rev-parse", "HEAD"))
+        self.assert_recusado()
+
+    def test_commit_misto_com_codigo_recusa(self):
+        """A9, A12: o mesmo commit muda bin/."""
+        r = self.revisar()
+        self.gravar("bin/app", "misto\n")
+        self.bug("# X-01\n", r, extra=("bin/app",))
+        rc, saida = self.conferir()
+        self.assertNotIn(self.OK, saida)
+
+    def test_ramo_lateral_escondido_por_merge_recusa(self):
+        """A10: o commit do autor num ramo lateral, mesclado com a versão do QA (merge -s ours), some sem `--full-history`."""
+        r = self.revisar()
+        self.git("switch", "-q", "-c", "lado")
+        self.bug("# X-01 do autor\n")
+        self.git("switch", "-q", "melhoria/x")
+        self.bug("# X-01\n", r)
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "-s", "ours", "--no-edit", "lado")
+        self.assert_recusado()
+
+    def test_registro_apagado_ou_symlink_recusa(self):
+        """A13, A14: o registro no head precisa ser arquivo comum; o symlink que aponta para bin/ não é anexo."""
+        r = self.revisar()
+        (self.proj / "docs/qa/bugs").mkdir(parents=True)
+        os.symlink("../../../bin/app", self.proj / self.REL)
+        self.gravar("docs/qa/x.md", f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {r}\nparecer: reprovado\n---\n# s\n")
+        self.git("add", self.REL, "docs/qa/x.md")
+        self.commit("docs(qa): registro de bug")
+        self.assert_recusado()
+
+    def test_pasta_parecida_recusa(self):
+        """A15: só docs/qa/bugs/ exato."""
+        r = self.revisar()
+        self.bug("# X-01\n", r, rel="docs/qa/bugsX/x.md")
+        self.assert_recusado("docs/qa/bugsX/x.md")
+
+    def test_brief_nao_selado_ou_adulterado_nao_ancora(self):
+        """A18: só o brief com o selo no Histórico e o sha256 do arquivo."""
+        r = self.git("rev-parse", "HEAD")
+        texto = (self.proj / "docs/briefs/exemplo-node-backend-1.md").read_text(encoding="utf-8")
+        self.gravar("docs/briefs/exemplo-portao-sem-selo.md", texto.replace("Etapa: codigo", f"Revisar-sha: {r}\nEtapa: qa").replace(
+            "Agente destino: forge:node-backend", "Agente destino: forge:qa-engineer"))
+        self.selar_portao("qa", r, papel="qa-engineer")
+        selado = self.proj / f"docs/briefs/exemplo-portao-{self.n_portao}.md"
+        selado.write_text(selado.read_text(encoding="utf-8") + "\nadulterado\n", encoding="utf-8")
+        self.bug("# X-01\n", r)
+        self.assert_recusado()
+
+    def test_qa_autor_da_volta_sem_parecer_conferido_recusa(self):
+        """A19 (E50.6): com o qa-engineer autor de brief selado de codigo, só com o blob do último `parecer conferido`."""
+        self.selar_copia("exemplo-qa-engineer-2.md", {"Agente destino: forge:node-backend": "Agente destino: forge:qa-engineer"}, selar=False)
+        r = self.revisar()
+        self.bug("# X-01\n", r)
+        self.assert_recusado()
+
+    def test_parecer_com_frontmatter_de_outro_tipo_branch_pedido_ou_veredito_recusa(self):
+        """A8: o parecer que vem com o registro é de QA, desta branch e pedido, com veredito; cada campo num repositório próprio."""
+        for campo, valor in (("tipo", "review"), ("branch", "melhoria/outra"), ("pedido", "outro"), ("parecer", "pendente"),
+                             ("commit", None)):
+            with self.subTest(campo=campo):
+                self.setUp()
+                r = self.revisar()
+                self.codigo("x\ny\nz\n")  # A1, A3, A18: o commit: ancestral que nenhum brief selado de QA tem como Revisar-sha
+                self.bug("# X-01\n", r, **{campo: valor or self.git("rev-parse", "HEAD")})
+                self.assert_recusado()
+
+    def test_frontmatter_no_proprio_registro_nao_e_o_parecer(self):
+        """A8: só o parecer da raiz de docs/qa/ ancora; o registro com frontmatter de parecer não se ancora sozinho."""
+        r = self.revisar()
+        sha = self.bug(f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {r}\nparecer: reprovado\n---\n# X-01\n")
+        self.assertFalse(tse.fc.parecer_de_qa_sobre(self.proj, sha, {r}, "melhoria/x", "exemplo"))
+        self.gravar("docs/qa/nota.md", "sem frontmatter\n")  # o arquivo da raiz sem frontmatter não derruba a leitura dos outros
+        self.assertTrue(tse.fc.parecer_de_qa_sobre(self.proj, self.bug("# X-01\n", r, extra=("docs/qa/nota.md",)), {r}, "melhoria/x", "exemplo"))
+
+    def test_barreira_do_autor_da_volta_e_registro_sem_commit(self):
+        """A19 (E50.6): sem autor lido ou com o qa-engineer autor, só com o blob do último `parecer conferido`; sem commit que mude o
+        registro no intervalo, nada a ancorar."""
+        r = self.revisar()
+        head = self.bug("# X-01\n", r)
+        chamar = lambda autores, ultimos, de=self.base: tse.fc.bug_do_qa_sem_conferida(  # noqa: E731
+            self.proj, de, None, head, self.REL, "melhoria/x", "exemplo", {r}, autores, ultimos)
+        self.assertTrue(chamar({"node-backend"}, {}))
+        self.assertFalse(chamar(set(), {}))
+        self.assertFalse(chamar({"qa-engineer"}, {}))
+        self.assertTrue(chamar(set(), {self.REL: head}))
+        self.assertTrue(chamar({"qa-engineer"}, {self.REL: head}))
+        self.assertFalse(chamar({"node-backend"}, {}, de=head))
+
+    def test_so_nas_etapas_de_codigo(self):
+        """A regra é da conferência de código; a etapa de merge segue o caminho dela."""
+        r = self.revisar()
+        self.bug("# X-01\n", r)
+        rc, saida = self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base, "--etapa", "codigo")
+        self.assertIn(self.OK, saida)  # a forma posicional lê o mesmo escopo
+        rc, saida = self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base, "--etapa", "pr")
+        self.assertIn('"docs/qa/bugs/x-01-defeito.md"', saida)
+        self.assertNotIn(self.OK, saida)
+
+    def test_nome_com_controle_recusa(self):
+        """A15: o nome com caractere de controle não é registro de bug."""
+        r = self.revisar()
+        self.bug("# X-01\n", r, rel="docs/qa/bugs/x​.md")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertNotIn("registro de bug de qa, cada commit", saida)
+
+    def test_forma_posicional_segue_recusando_desde_nao_selado(self):
+        """A17: o `--desde` que não é Base-sha, conferida nem Revisar-sha selado segue recusado."""
+        solto = self.codigo("x\ny\nz\n")
+        self.codigo("x\ny\nz\nw\n")
+        rc, saida = self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
+                               "--etapa", "codigo", "--desde", solto)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("escopo: --desde sem conferência anterior", saida)
+
+    def test_merge_sem_resolucao_a_mao_passa_e_lateral_conferido(self):
+        """O QA grava num ramo ao lado e mescla: o merge passa (blob de um pai) e o commit do ramo segue a regra (aceita)."""
+        r = self.revisar()
+        self.git("switch", "-q", "-c", "lado")
+        self.bug("# X-01\n", r)
+        self.git("switch", "-q", "melhoria/x")
+        self.codigo("x\ny\nz\n")
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "--no-edit", "lado")
+        self.assert_aceito()
+
+
 if __name__ == "__main__":
     unittest.main()

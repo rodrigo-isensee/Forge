@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CE17",
+      "guarda": "o selo lê a base pela mesma função do gerar (B5)",
+      "arquivo": "bin/forge-check",
+      "de": "return repo, prefixo_da_base(repo, grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Base\"], cabecalho)), None",
+      "para": "return repo, \"refs/heads/\", None",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_local_atrasada_e_remoto_dao_o_mesmo_no_gerar_e_no_selo"
+      ]
+    },
+    {
+      "id": "CE18",
+      "guarda": "o gerar lê o remoto do código (B1)",
+      "arquivo": "bin/forge-check",
+      "de": "(codigo_em, prefixo_da_base(codigo_em, base)) if codigo_em",
+      "para": "(codigo_em, \"refs/heads/\") if codigo_em",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_base_sha_do_remoto_do_codigo"
+      ]
+    },
+    {
+      "id": "CE19",
+      "guarda": "sem base no código, nada do origin do controle (B2)",
+      "arquivo": "bin/forge-check",
+      "de": "sha_base = base_sha_real(repo, base, branch, da_base) or PREENCHER",
+      "para": "sha_base = base_sha_real(repo, base, branch, da_base) or base_sha_real(raiz, base, branch) or PREENCHER",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_sem_base_no_codigo_nao_usa_a_do_controle"
+      ]
+    },
+    {
+      "id": "CE20",
+      "guarda": "o código com o origin do controle recusa (B4)",
+      "arquivo": "bin/forge-check",
+      "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
+      ]
+    },
+    {
+      "id": "CE21",
+      "guarda": "sem origin nos dois, nada empata (B4)",
+      "arquivo": "bin/forge-check",
+      "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
+      "para": "if url_do_origin(real) == url_do_origin(raiz):",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_em_por_link_grava_o_caminho_real"
+      ]
+    },
+    {
+      "id": "CE22",
+      "guarda": "outro origin não recusa (B4)",
+      "arquivo": "bin/forge-check",
+      "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
+      "para": "if url_do_origin(real) != \"\":",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
+      ]
+    },
+    {
+      "id": "CE23",
+      "guarda": "a URL normalizada como no forge-fechar: barra e .git finais (B4)",
+      "arquivo": "bin/forge-check",
+      "de": "[1].removesuffix(\"/\").removesuffix(\".git\")  # sem ela",
+      "para": "[1]  # sem ela",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CE9",
+      "guarda": "o cabeçalho tem de ser o repositório de código do pedido (A4)",
+      "arquivo": "bin/forge-check",
+      "de": "    if motivo or repo == raiz:\n        return repo, da_base, motivo\n    modulo",
+      "para": "    if True:\n        return repo, da_base, motivo\n    modulo",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_repositorio_do_cabecalho_diferente_do_pedido_reprova"
+      ]
+    },
+    {
+      "id": "CE10",
+      "guarda": "o motivo do repositório inválido não se perde (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "    if motivo or repo == raiz:\n",
+      "para": "    if repo == raiz:\n",
+      "testes": [
+        "tests.test_selo_repositorio.Recusa.test_pasta_sem_git_reprova"
+      ]
+    },
+    {
+      "id": "CE11",
+      "guarda": "sem `Repositório:` no brief, a raiz, como hoje (A4)",
+      "arquivo": "bin/forge-check",
+      "de": "    if motivo or repo == raiz:\n",
+      "para": "    if motivo:\n",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sem_a_linha_no_brief_vale_a_raiz_mesmo_com_o_pedido"
+      ]
+    },
+    {
+      "id": "CE12",
+      "guarda": "o cabeçalho que é o repositório de código do pedido sela (A4, o lado legítimo)",
+      "arquivo": "bin/forge-check",
+      "de": "if declarado == modulo.NAO_MEDIDO or mesmo_repositorio(declarado, repo):",
+      "para": "if declarado == modulo.NAO_MEDIDO:",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_repositorio_do_pedido_igual_sela"
+      ]
+    },
+    {
+      "id": "CE13",
+      "guarda": "sem a linha no pedido, vale o cabeçalho (A4)",
+      "arquivo": "bin/forge-check",
+      "de": "if declarado == modulo.NAO_MEDIDO or mesmo_repositorio(declarado, repo):",
+      "para": "if mesmo_repositorio(declarado, repo):",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_so_no_codigo_sela"
+      ]
+    },
+    {
+      "id": "CE14",
+      "guarda": "a declaração ilegível do pedido reprova, sem erro (A4)",
+      "arquivo": "bin/forge-check",
+      "de": "    except (modulo.RecusaRepo, ValueError):\n        return None, None, fora",
+      "para": "    except (modulo.RecusaRepo, ValueError):\n        declarado = modulo.NAO_MEDIDO",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_pedido_ilegivel_reprova"
+      ]
+    },
+    {
+      "id": "CE15",
+      "guarda": "a base do remoto completo do código no gerar e no selo, sem a ref solta (B3)",
+      "arquivo": "bin/forge-check",
+      "de": "return \"refs/remotes/origin/\" if sha_do_commit(repo, f\"refs/remotes/origin/{base}\") else \"refs/heads/\"",
+      "para": "return \"origin/\" if sha_do_commit(repo, f\"refs/remotes/origin/{base}\") else \"refs/heads/\"",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_ref_homonima_nao_sombreia_o_remoto"
+      ]
+    },
+    {
+      "id": "CE16",
+      "guarda": "sem o remoto, a base local do código (B5)",
+      "arquivo": "bin/forge-check",
+      "de": "if sha_do_commit(repo, f\"refs/remotes/origin/{base}\") else \"refs/heads/\"",
+      "para": "if True else \"refs/heads/\"",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_o_selo_recalcula_os_dois_shas_no_codigo"
+      ]
+    }
+  ]
+}
