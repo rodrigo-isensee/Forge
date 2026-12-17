@@ -47,7 +47,7 @@
       "id": "EV13",
       "guarda": "nenhuma versão da pasta troca o veredito de X",
       "arquivo": "bin/forge-check",
-      "de": "    return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "de": "    return not veredito_trocado(raiz, parecer_trazido(raiz, ultimos, head, nome) or base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
       "para": "    return True",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_veredito_trocado_sobre_o_mesmo_commit_segue_fora"
