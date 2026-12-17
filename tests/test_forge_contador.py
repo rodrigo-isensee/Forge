@@ -665,6 +665,8 @@ class InicioDevelop(Base):
         self.assertEqual(self.inicio(), ["inicio-develop: 0 itens, valores:, nao-medidos=0, desde o início, "
                                          "t0 commit"])
 
+    # sonda S1 do review (a141190), no repositório real dá "inicio: #1375 321 min" e 1 item:
+    # `bin/forge-contador --inicio --ref 9ea930c4` (merge do PR 1375, que traz changelog.d/v049-modelo-release-pre-requisitos.md)
     def test_release_no_meio_do_nome_e_item(self):  # review A1, S1: o PR 1375 da develop
         self.item("melhoria/v049-modelo-release-pre-requisitos", 1375, ["2026-12-01T10:00:00+00:00"],
                   "2026-12-01T10:45:00+00:00")
