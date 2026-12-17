@@ -377,6 +377,18 @@ pausa="$faixa_valor"
 # FECHAR-DA-RAIZ: teto de cada tentativa do `git push --delete` da limpeza (o pre-push roda nele); o pior caso (3 tentativas no teto, 2 pausas de 30 s no máximo e a conferência da remota, 10 s) fica em até 300 s com o teto de 75 s.
 faixa FORGE_FECHAR_TETO_DELETE "${FORGE_FECHAR_TETO_DELETE:-75}" 1 75 3
 teto_delete="$faixa_valor"
+# uri_enc <texto>: percent-encoding byte a byte (só A-Za-z0-9._~- ficam), como o @uri do jq; o nome de branch entra no jq e na URL só assim (sem injeção)
+uri_enc() {
+  local LC_ALL=C s="$1" i c out=""
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [A-Za-z0-9._~-]) out+="$c" ;;
+      *) out+="$(printf '%%%02X' "'$c")" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
 # ler <comando...>: leitura idempotente; imprime a saída da primeira tentativa que passa (até 3, com pausa); falha se as 3 falham.
 ler() {
   local n=0 saida_ler
@@ -1275,15 +1287,15 @@ checks_do_head_verdes() {
       || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado"
     if [ -n "$prova" ]; then
       [[ "$pr_n" =~ ^[0-9]{1,9}$ && "$alvo" =~ ^[A-Za-z0-9._-]+$ ]] || die "parou no passo $1: sem o número do PR ou a base para provar a rodada dos checks; nada foi mesclado"
-      [[ "$ref" =~ ^[A-Za-z0-9._/-]{1,200}$ ]] || die "parou no passo $1: nome de branch fora do padrão para ler os PRs do head; nada foi mesclado"
-      suites="$(ler "$gh" api "repos/{owner}/{repo}/actions/runs?head_sha=$remoto_sha&event=pull_request&per_page=100" --jq ".workflow_runs[] | select(.event == \"pull_request\" and .head_sha == \"$remoto_sha\" and .head_branch == \"$ref\" and (.path | test(\"^[.]github/workflows/(ci|catraca)[.]yml(@|\$)\")) and .head_repository.id == .repository.id and any(.pull_requests[]?; .number == $pr_n and .base.ref == \"$alvo\")) | .check_suite_id")" \
+      ref_enc="$(uri_enc "$ref")"
+      suites="$(ler "$gh" api "repos/{owner}/{repo}/actions/runs?head_sha=$remoto_sha&event=pull_request&per_page=100" --jq ".workflow_runs[] | select(.event == \"pull_request\" and .head_sha == \"$remoto_sha\" and (.head_branch | @uri) == \"$ref_enc\" and (.path | test(\"^[.]github/workflows/(ci|catraca)[.]yml(@|\$)\")) and .head_repository.id == .repository.id and any(.pull_requests[]?; .number == $pr_n and .base.ref == \"$alvo\")) | .check_suite_id")" \
         || die "parou no passo $1: não consegui ler as rodadas do head $remoto_sha; nada foi mesclado"
       # A1 da volta 1 (review, QA e segurança de 250f707): o pull_requests[] da rodada lista os PRs ABERTOS do mesmo head na hora da leitura, não só
       # o que a disparou; a rodada de um 2º PR (outra base, já fechado) lista também este e passaria no filtro acima. Outro PR com este sha, no
       # estado, recusa: a prova da rodada só vale com um único PR dono do head. Volta 2 (A1 de QA e segurança de c8f9e0d): commits/<sha>/pulls
       # não devolve PR fechado sem merge (sonda: o PR 1546, fechado, head 7771d4e6, devolve 0); a lista por branch (pulls?head=<dono>:<ref>&state=all)
       # devolve-o, e o sha do head do PR é conferido no --jq.
-      outros="$(ler "$gh" api "repos/{owner}/{repo}/pulls?head={owner}:$ref&state=all&per_page=100" --jq ".[] | select(.number != $pr_n and .head.sha == \"$remoto_sha\") | \"#\\(.number) (\\(.base.ref), \\(.state))\"")" \
+      outros="$(ler "$gh" api "repos/{owner}/{repo}/pulls?head={owner}:${ref_enc//%2F//}&state=all&per_page=100" --jq ".[] | select(.number != $pr_n and .head.sha == \"$remoto_sha\") | \"#\\(.number) (\\(.base.ref), \\(.state))\"")" \
         || die "parou no passo $1: não consegui ler os PRs do head $remoto_sha; nada foi mesclado"
       [ -z "$outros" ] || die "parou no passo $1: o head ${remoto_sha:0:12} é também de outro PR ($(printf '%s' "$outros" | tr '\n' ' ')); a rodada de um não prova o outro (AT2-CATRACA-OUTRA-BASE); nada foi mesclado"
     fi

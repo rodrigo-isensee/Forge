@@ -147,7 +147,7 @@ case "$1 $2" in
   "api repos/{owner}/{repo}/pulls?"*)
     # volta 2 (A1/A2): a lista por branch, como pulls?head=<dono>:<ref>&state=all a devolve: todo PR da branch, inclusive o fechado sem merge
     # (pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR. O head.sha de cada PR vem do arquivo.
-    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/pulls\?head=\{owner\}:[A-Za-z0-9._/-]+\&state=all\&per_page=100$ ]] || exit 64
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/pulls\?head=\{owner\}:[A-Za-z0-9._~%/-]+\&state=all\&per_page=100$ ]] || exit 64
     [ "$3" = --jq ] || exit 64
     falha_n falha_pulls && { echo "HTTP 502" >&2; exit 1; }
     if [ -f "$ESTADO/pulls.json" ]; then jq -r "$4" "$ESTADO/pulls.json"; else echo '[]' | jq -r "$4"; fi

@@ -18,7 +18,7 @@ import test_fechar as fechar_base  # noqa: E402  (o módulo: a classe seria cole
 import test_fechar_checks_exigidos as exig  # noqa: E402
 
 API = '''# a chamada já foi registrada no começo do gh falso; a dos check-runs do head (FECHAR-CHECKS-ANTES-DO-MERGE) segue para o falso de base
-if [ "$1" = api ] && [[ "$2" != "repos/{owner}/{repo}/commits/"* && "$2" != "repos/{owner}/{repo}/actions/runs?"* ]]; then
+if [ "$1" = api ] && [[ "$2" != "repos/{owner}/{repo}/commits/"* && "$2" != "repos/{owner}/{repo}/actions/runs?"* && "$2" != "repos/{owner}/{repo}/pulls?"* ]]; then
   [ "$3" = --jq ] || exit 64
   case "$2" in
     "repos/{owner}/{repo}/rules/branches/develop") f=api_regras ;;
