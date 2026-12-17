@@ -675,5 +675,40 @@ class PareceresEnvTest(unittest.TestCase):
         self.assertTrue({"HEAD_REPO", "BASE_REPO", "PR_NUMBER", "HEAD_REF"} <= env, sorted(env))
 
 
+class BateriaForaDePrNaoTemONomeExigido(unittest.TestCase):
+    """CI-BATERIA-DISPATCH-SEM-PARECER (v049 E1.2578, AT1): o check `bateria` do ruleset da develop só sai de rodada de pull_request,
+    onde o job de pareceres roda. Avalia a expressão `name:` do agregador do ci.yml (o que o Actions renderiza) por evento."""
+
+    JOBS = ("bateria", "pareceres", "verificacoes", "partes-doze", "pulados-doze", "mutacao-lista", "mutacao")
+
+    def nome(self, evento, resultado="success", espera=""):
+        texto = ler_wf("ci.yml")
+        (achado,) = re.findall(r"(?m)^  agregador:\n    name: bateria\$\{\{ (.+) \}\}$", texto)
+        expr = re.sub(r"needs\.([\w-]+)\.result", r'R["\1"]', achado)
+        expr = re.sub(r"needs\.pareceres\.outputs\.espera", "ESPERA", expr)
+        expr = expr.replace("github.event_name", "EVENTO").replace("&&", " and ").replace("||", " or ")
+        escopo = {"R": {j: resultado for j in self.JOBS}, "ESPERA": espera, "EVENTO": evento}
+        return "bateria" + eval(expr, {"__builtins__": {}}, escopo)  # noqa: S307 (expressão do nosso workflow, ambiente vazio)
+
+    def test_em_pr_com_tudo_verde_o_nome_e_o_exigido(self):
+        self.assertEqual(self.nome("pull_request"), "bateria")
+
+    def test_em_pr_sem_o_parecer_o_nome_segue_o_da_espera(self):
+        self.assertEqual(self.nome("pull_request", espera=" (suíte verde, falta parecer)"), "bateria (suíte verde, falta parecer)")
+
+    def test_fora_de_pr_nunca_tem_o_nome_exato_nem_o_de_espera(self):
+        for evento in ("workflow_dispatch", "push", "schedule", "pull_request_target", ""):
+            for resultado in ("success", "failure", "skipped", "cancelled"):
+                with self.subTest(evento=evento, resultado=resultado):
+                    nome = self.nome(evento, resultado, espera=" (suíte verde, falta parecer)")
+                    self.assertNotEqual(nome, "bateria")
+                    self.assertEqual(nome, "bateria (fora de PR)")
+
+    def test_a_rodada_fora_de_pr_ainda_aceita_o_pulo_do_job_de_pareceres(self):
+        """O prefixo é só no nome: o agregador fora de PR segue verde com `pareceres` pulado (rodada do push), sem o nome exigido."""
+        texto = ler_wf("ci.yml")
+        self.assertIn('[ "$PARECERES" = skipped ] && [ "$EVENTO" != pull_request ]', texto)
+
+
 if __name__ == "__main__":
     unittest.main()

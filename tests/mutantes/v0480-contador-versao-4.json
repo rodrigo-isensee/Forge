@@ -26,7 +26,7 @@
       "id": "M27",
       "guarda": "com changelog.d/ conta fragmentos; sem ele, os PRs mesclados",
       "arquivo": "bin/forge-contador",
-      "de": "    if any(nomes):\n",
+      "de": "    if frag is not None:\n",
       "para": "    if True:\n",
       "testes": [
         "tests.test_forge_contador.SemChangelog.test_conta_merges_e_squashes_desde_a_marca"

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-metrica-inicio-develop-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "METRICA-INICIO-DEVELOP P50 e P85 só com 20 itens ou mais",
+      "arquivo": "bin/forge-contador",
+      "de": "    if len(valores) >= 20:",
+      "para": "    if len(valores) > 20:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_p50_e_p85_com_20_itens"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "METRICA-INICIO-DEVELOP 4.9: divergência entre itens e fragmentos no resumo",
+      "arquivo": "bin/forge-contador",
+      "de": "    if frag and frag != len(valores) + nao:",
+      "para": "    if frag and False:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_janela_pela_marca_fora_da_linha_e_divergencia_de_fragmentos"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "METRICA-INICIO-DEVELOP --inicio com --por-dia é recusado (operando a.por_dia)",
+      "arquivo": "bin/forge-contador",
+      "de": "    if a.inicio and a.por_dia:",
+      "para": "    if a.inicio:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_dois_itens_com_o_proprio_t0_e_valores_abaixo_de_20"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "METRICA-INICIO-DEVELOP --inicio com --por-dia é recusado (operando a.inicio)",
+      "arquivo": "bin/forge-contador",
+      "de": "    if a.inicio and a.por_dia:",
+      "para": "    if a.por_dia:",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "METRICA-INICIO-DEVELOP 4.9: sem marca, a janela é a REF inteira",
+      "arquivo": "bin/forge-contador",
+      "de": "janela, desde = ([ref, f\"^{marca}\"], marca) if marca else",
+      "para": "janela, desde = ([ref, f\"^{marca}\"], marca) if True else",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_dois_itens_com_o_proprio_t0_e_valores_abaixo_de_20"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "METRICA-INICIO-DEVELOP commit sem número de PR não é item",
+      "arquivo": "bin/forge-contador",
+      "de": "        if not m or RAMO_FORA.search(assunto):",
+      "para": "        if RAMO_FORA.search(assunto):",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_pr_de_homolog_main_e_release_nao_e_item"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "METRICA-INICIO-DEVELOP item sem medida conta em nao-medidos, não nos valores",
+      "arquivo": "bin/forge-contador",
+      "de": "        if valor is None:",
+      "para": "        if valor is None and False:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_squash_nao_e_medido"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "METRICA-INICIO-DEVELOP 4.9: sem fragmento (0, logo depois da release) não há divergência (operando frag)",
+      "arquivo": "bin/forge-contador",
+      "de": "    if frag and frag != len(valores) + nao:",
+      "para": "    if frag != len(valores) + nao:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_zero_fragmentos_logo_depois_da_release_nao_e_divergencia"
+      ]
+    }
+  ]
+}

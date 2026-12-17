@@ -7,6 +7,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import contextlib
+import errno
 import io
 import json
 import os
@@ -5893,6 +5894,79 @@ class DecisoesCobradas(Cenario):
         self.assertEqual(rc, 1, saida)
         self.assertIn('decisões: registro citado ausente "docs/pedidos/r.md"', saida)
 
+    def test_fala_citada_pelo_caminho_nao_reprova(self):  # E1.2587: a fala do `pedido fala --gravar` citada pelo caminho, nas duas formas
+        fala = f"docs/pedidos/{ID}/fala-20261216-135200-00.md"
+        self.gravar(fala, "pode seguir\n")
+        for citado in (fala, f"~/.forge-contrib/{fala}"):
+            with self.subTest(citado):
+                linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {citado}'
+                self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+                self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+                rc, saida = self.linhas()
+                self.assertEqual(rc, 0, saida)
+                self.assertIn(f"decisões: fala citada {fala} em docs/pedidos/pedido-sintetico.md:{PEDIDO.count(chr(10)) + 2} (informativo; a fala "
+                              "não é fonte de decisões)", saida)
+
+    def test_citacao_que_o_gravador_imprime_passa_na_conferencia(self):  # E1.2587: o caminho que o gravador imprime é a forma que o leitor aceita
+        rc, saida = self.rodar("pedido", "fala", "--gravar", "--pedido", ID, "--texto", "pode seguir")[:2]
+        self.assertEqual(rc, 0, saida)
+        gravada = re.search(r"gravada (docs/pedidos/\S+) sha256", saida[0])
+        self.assertTrue(gravada, saida)
+        linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {gravada.group(1)}'
+        self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+        self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+        rc, saida = self.linhas()
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue([l for l in saida if l.startswith("decisões: fala citada docs/pedidos/pedido-sintetico/fala-")], saida)
+        self.assertNotIn("(ausente)", "\n".join(saida))
+
+    def test_fala_citada_inexistente_sai_ausente_sem_reprovar(self):  # E1.2587 (review A1, segurança A2): sem o arquivo, `(ausente)`, sem ler
+        fala = f"docs/pedidos/{ID}/fala-20261216-135200-00.md"
+        linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {fala}'
+        self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+        self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+        (self.tmp / "alheio.md").write_text("fora de docs/pedidos\n", encoding="utf-8")
+        for antes in ("ausente", "pasta", "aponta para fora"):
+            with self.subTest(antes):
+                if antes == "pasta":
+                    (self.tmp / fala).mkdir(parents=True)
+                elif antes == "aponta para fora":
+                    (self.tmp / fala).rmdir()
+                    (self.tmp / fala).symlink_to(self.tmp / "alheio.md")
+                rc, saida = self.linhas()
+                self.assertEqual(rc, 0, saida)
+                self.assertIn(f"decisões: fala citada {fala} (ausente) em docs/pedidos/pedido-sintetico.md:", "\n".join(saida))
+
+    def test_fala_com_nome_de_pasta_longo_sai_ausente_sem_traceback(self):  # E1.2599 (segurança A3): OSError do is_file no 3.12
+        fala = f"docs/pedidos/{'a' * 300}/fala-20261216-135200-00.md"
+        linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {fala}'
+        self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+        self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+        rc, saida = self.linhas()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("Traceback", "\n".join(saida))
+        self.assertIn(f"decisões: fala citada {fala} (ausente) em docs/pedidos/pedido-sintetico.md:", "\n".join(saida))
+        fc = carregar_forge_check()  # o 3.13+ já engole o ENAMETOOLONG no is_file: o falso reproduz o 3.12 em qualquer versão
+
+        def is_file_do_312(caminho):
+            if len(caminho.name) > 255 or any(len(p) > 255 for p in caminho.parts):
+                raise OSError(errno.ENAMETOOLONG, "File name too long", str(caminho))
+            return False
+
+        with mock.patch.object(fc.Path, "is_file", is_file_do_312):
+            self.assertFalse(fc.fala_existe(str(self.tmp), fala))
+
+    def test_fala_fora_do_nome_do_gravador_reprova(self):  # E1.2587: só o nome que o gravador escreve passa
+        for citado in (f"docs/pedidos/{ID}/fala-1.md", f"docs/pedidos/{ID}/nota-20261216-135200-00.md", "docs/pedidos/../fala-20261216-135200-00.md",
+                       f"docs/pedidos/{ID}/fala-\uff12\uff10\uff12\uff16\uff11\uff12\uff11\uff16-135200-00.md"):  # sonda S1: dígito de largura total
+            with self.subTest(citado):
+                linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {citado}'
+                self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+                self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+                rc, saida = self.linhas()
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("decisões: registro citado ausente", "\n".join(saida))
+
     def test_travessia_absoluto_e_link_para_fora_nao_sao_lidos(self):  # 9 e abuso 11
         fora = self.tmp / "alheio.md"
         fora.write_text('DECISÃO DO DONO (2026-02-01): "segredo de fora".\n', encoding="utf-8")
@@ -8587,6 +8661,240 @@ class RodarUmModuloComIsolamento(unittest.TestCase):
         r = self.rodar("python3 -I -m unittest tests.test_x")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("No module named 'tests'", r.stderr)
+
+
+PARECER_DO_PR = "---\ntipo: {tipo}\ncontrato: 1\npedido: {pedido}\nbranch: {branch}\ncommit: {commit}\nparecer: aprovado\n---\n# P\n"
+
+
+class AQ5PrSoDePareceres(unittest.TestCase):
+    """E3.8 da release-0.50.1 (opção b): o AQ-5 aceita o `commit:` só de parecer do próprio PR quando o PR não tem commit de código
+    (o PR 1567); cada ataque da E3.5 que se aplica à opção b cai na recusa. Sem rede, git num repositório temporário."""
+
+    def setUp(self):
+        self.fc = carregar_forge_check()
+        self.qa, self.rv, self.sg = (self.fc.PASTA_E_REGRA[t][0] for t in ("qa", "review", "revisao-seguranca"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-aq5-pr-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.env = sem_manutencao({k: v for k, v in ambiente_limpo().items() if not k.startswith(("GITHUB_", "GH_"))})  # AR-4
+        self.git("init", "-q", "-b", "develop")
+        self.gravar("bin/app", "x\n")
+        self.gravar("KANBAN.md", "# Quadro\n")
+        self.r = self.commit("base")
+
+    def git(self, *args):
+        r = subprocess.run(["git", "-C", str(self.tmp), *args], capture_output=True, text=True, env=self.env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def gravar(self, rel, texto):
+        arq = self.tmp / rel
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(texto, encoding="utf-8")
+        self.git("add", "--", rel)
+
+    def commit(self, mensagem="c"):
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", mensagem)
+        return self.git("rev-parse", "HEAD")
+
+    def parecer(self, rel, tipo=None, pedido="x", branch="melhoria/x", commit="0" * 40):
+        tipo = tipo or self.fc.tipo_da_pasta(os.path.dirname(rel))
+        self.gravar(rel, PARECER_DO_PR.format(tipo=tipo, pedido=pedido, branch=branch, commit=commit))
+
+    def do_zero(self):
+        """Volta à develop sem a branch do PR, para o próximo subcaso."""
+        self.git("switch", "-q", "-f", "develop")
+        self.git("clean", "-q", "-fdx")
+        if "melhoria/x" in self.git("branch", "--list", "melhoria/x"):
+            self.git("branch", "-q", "-D", "melhoria/x")
+
+    def pr(self, antes=None):
+        """O PR 1567 reproduzido: (`antes`, um commit), o `-leva.md`, X (só o parecer do QA do pedido) e o head com o review em X."""
+        self.git("switch", "-q", "-c", "melhoria/x")
+        if antes:
+            antes()
+            self.commit("antes")
+        self.parecer(f"{self.rv}/x-leva.md")
+        self.commit("leva")
+        self.parecer(f"{self.qa}/x.md")
+        self.x = self.commit("qa")
+        self.parecer(f"{self.rv}/x.md", commit=self.x)
+        self.head = self.commit("review")
+        return self.x
+
+    def campos(self, **mais):
+        return {"parecer": "aprovado", "branch": "melhoria/x", "commit": self.x, **mais}
+
+    def recusa(self, x=None, campos=None, base="develop", ref="melhoria/x"):
+        """O que o AQ-5 diz no PR: a recusa de hoje passada pelo `aq5_no_pr_so_de_pareceres`, como no `veredito_do_parecer`."""
+        campos = campos or self.campos(commit=x or self.x)
+        motivo = self.fc.commit_de_pareceres_paralelos(self.tmp, campos["commit"], "x")
+        return motivo and self.fc.aq5_no_pr_so_de_pareceres(self.tmp, campos, "x", base, ref, motivo)
+
+    def test_pr_so_de_pareceres_vale_no_aq5_e_no_veredito(self):
+        self.pr()
+        self.assertIsNone(self.recusa())
+        self.assertIsNone(self.fc.veredito_do_parecer(self.tmp, "x", self.campos(), "review", "melhoria/x", "develop", ()))
+
+    def test_sem_base_a_recusa_de_hoje(self):
+        self.pr()
+        self.assertIn("é um commit só de parecer", self.recusa(base=None))
+        self.assertIn("é um commit só de parecer", self.fc.commit_de_pareceres_paralelos(self.tmp, self.x, "x"))
+
+    def test_a1_e_a5_commit_de_codigo_no_pr(self):
+        def entra_e_sai():
+            self.gravar("bin/app", "y\n")
+            self.commit("entra")
+            self.gravar("bin/app", "x\n")
+        for nome, antes in (("a1", lambda: self.gravar("bin/app", "y\n")), ("a5", entra_e_sai)):
+            with self.subTest(nome=nome):
+                self.do_zero()
+                self.pr(antes)
+                self.assertIn("grave `commit:", self.recusa())
+
+    def test_a2_arquivo_livre_que_nao_e_parecer(self):
+        for rel in ("KANBAN.md", "docs/kanban/a.md", "docs/ux/a.md", f"{self.sg}/ameacas/a.md", f"{self.sg}/aceites/x.md",
+                    "docs/engineering/achados-recorrentes.md", "changelog.d/x.md"):
+            with self.subTest(rel=rel):
+                self.do_zero()
+                self.pr(lambda: self.parecer(rel, tipo="qa"))
+                self.assertIsNotNone(self.recusa())
+
+    def test_a3_riscos_aceitos_fica_de_fora(self):
+        self.pr()
+        self.assertIn("grave `commit:", self.recusa(campos=self.campos(parecer="riscos-aceitos")))  # R..X só de pareceres: a dica de hoje
+
+    def test_a4_merge_no_pr(self):
+        self.git("switch", "-q", "-c", "lado")
+        self.parecer(f"{self.qa}/x-lado.md")
+        self.commit("lado")
+        self.git("switch", "-q", "develop")
+        self.pr(lambda: self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "--no-commit", "lado"))
+        self.assertEqual(len(self.git("rev-list", "--merges", f"{self.r}..{self.x}").split()), 1)
+        self.assertIsNotNone(self.recusa())
+
+    def test_a6_a7_a8_nome_modo_e_frontmatter(self):
+        def symlink():
+            (self.tmp / self.qa).mkdir(parents=True, exist_ok=True)
+            os.symlink("../../bin/app", self.tmp / self.qa / "l.md")
+            self.git("add", f"{self.qa}/l.md")
+        casos = {
+            "modelo": lambda: self.parecer(f"{self.rv}/_modelo.md"),
+            "maiuscula no nome": lambda: self.parecer(f"{self.sg}/NOTAS.md"),
+            "maiusculo": lambda: self.parecer(f"{self.qa}/X.MD"),
+            "py": lambda: self.parecer(f"{self.qa}/x.md.py"),
+            "subpasta": lambda: self.parecer(f"{self.rv}/sub/x.md", tipo="review"),
+            "tipo de outra pasta": lambda: self.parecer(f"{self.qa}/y.md", tipo="review"),
+            "outro pedido": lambda: self.parecer(f"{self.sg}/outro.md", pedido="outro"),
+            "outra branch": lambda: self.parecer(f"{self.qa}/x-leva.md", branch="melhoria/outra"),
+            "executavel": lambda: (self.parecer(f"{self.qa}/y.md"), self.git("update-index", "--chmod=+x", f"{self.qa}/y.md")),
+            "sem frontmatter": lambda: self.gravar(f"{self.qa}/y.md", "# sem frontmatter\n"),
+            "symlink": symlink,
+            "gitlink": lambda: self.git("update-index", "--add", "--cacheinfo", f"160000,{self.r},{self.qa}/g.md"),
+        }
+        for nome, antes in casos.items():
+            with self.subTest(nome=nome):
+                self.do_zero()
+                self.pr(antes)
+                self.assertIsNotNone(self.recusa())
+
+    def test_a8_parecer_da_develop_apagado_e_regravado(self):
+        self.parecer(f"{self.qa}/x-leva.md")  # o reprovado da develop, apagado e regravado no PR
+        self.gravar("bin/app", "z\n")
+        self.r = self.commit("develop com parecer")
+
+        def apaga_e_regrava():
+            self.git("rm", "-q", f"{self.qa}/x-leva.md")
+            self.commit("apaga")
+            self.parecer(f"{self.qa}/x-leva.md")
+        self.pr(apaga_e_regrava)
+        self.assertIsNotNone(self.recusa())
+
+    def test_a8_symlink_da_develop_trocado_por_parecer(self):
+        (self.tmp / self.qa).mkdir(parents=True)
+        os.symlink("../../bin/app", self.tmp / self.qa / "x-leva.md")  # status T, modo novo 100644: só o status o recusa
+        self.git("add", f"{self.qa}/x-leva.md")
+        self.gravar("bin/app", "z\n")
+        self.r = self.commit("develop com symlink")
+
+        def troca():
+            os.unlink(self.tmp / self.qa / "x-leva.md")
+            self.parecer(f"{self.qa}/x-leva.md")
+        self.pr(troca)
+        self.assertIn(" T\0", self.git("diff-tree", "--no-commit-id", "--raw", "-z", "-r", "melhoria/x~3"))
+        self.assertIsNotNone(self.recusa())
+
+    def test_a9_commit_fora_do_head(self):
+        self.pr()
+        self.git("switch", "-q", "-c", "outro", "develop")
+        self.parecer(f"{self.qa}/x.md")
+        self.commit("outro")
+        self.assertIsNotNone(self.recusa(ref="outro"))
+
+    def test_a10_r_do_sha_a_revisar_diferente_do_merge_base(self):
+        self.parecer(f"{self.qa}/x-dev.md")  # a develop termina num commit só de parecer do pedido: o sha_a_revisar o pula
+        self.commit("develop")
+        self.pr()
+        self.assertNotEqual(self.fc.sha_a_revisar(self.tmp, self.x), self.git("merge-base", "develop", self.x))
+        self.assertIsNotNone(self.recusa())
+
+    def test_a11_commit_fora_da_forma(self):
+        self.pr()
+        self.git("tag", "t", self.x)
+        for forma in (self.x[:12], "t", "melhoria/x~1"):
+            with self.subTest(forma=forma):
+                self.assertIsNotNone(self.recusa(x=forma, campos=self.campos(commit=forma)))
+
+    def test_a13_commit_igual_ao_head_ou_acima_do_teto(self):
+        self.pr()
+        self.assertIsNotNone(self.recusa(ref=self.x))
+        for n in range(self.fc.TETO_DE_COMMITS_SO_DE_PARECER):
+            self.parecer(f"{self.qa}/x-{n}.md")
+            self.commit(f"p{n}")
+        self.parecer(f"{self.qa}/x.md", commit="1" * 40)
+        x = self.commit("x")
+        self.parecer(f"{self.rv}/x.md", commit=x)
+        self.commit("review")
+        self.assertIsNone(self.fc.sha_a_revisar(self.tmp, x))
+        self.assertIsNotNone(self.recusa(x=x, campos=self.campos(commit=x)))
+
+    def test_branch_ausente_no_parecer_e_nos_arquivos_nao_vale(self):
+        self.git("switch", "-q", "-c", "melhoria/x")
+        self.gravar(f"{self.qa}/x.md", "---\ntipo: qa\npedido: x\n---\n")
+        self.x = self.commit("qa")
+        self.commit("head")
+        self.assertIsNotNone(self.recusa(campos={"parecer": "aprovado", "commit": self.x}))
+
+    def test_a14_kanban_no_pr_sem_a_dica_do_commit_da_base(self):
+        self.pr(lambda: self.gravar("KANBAN.md", "# Quadro\nmudou\n"))
+        motivo = self.recusa()
+        self.assertIn("o PR não tem commit de código", motivo)
+        self.assertNotIn("grave `commit:", motivo)
+        self.assertEqual(self.fc.veredito_do_parecer(self.tmp, "x", self.campos(), "review", "melhoria/x", "develop", ()), ("commit", motivo))
+        self.do_zero()
+
+        def codigo_e_kanban():  # com commit de código no PR, a dica do sha do código segue (ele está no PR)
+            self.gravar("bin/app", "y\n")
+            self.commit("codigo")
+            self.gravar("KANBAN.md", "# Quadro\nmudou\n")
+        self.pr(codigo_e_kanban)
+        self.assertIn("grave `commit:", self.recusa())
+
+    def test_git_que_falha_nao_vale(self):
+        self.pr()
+        git = self.fc.git
+        for sub in ("rev-list", "diff-tree"):
+            def falha(raiz, *args, sub=sub, **kw):
+                if args[0] == sub and "--parents" not in args and ("--raw" in args or sub == "rev-list"):
+                    return (1, b"" if kw.get("bruto") else "")
+                return git(raiz, *args, **kw)
+            with self.subTest(sub=sub), mock.patch.object(self.fc, "git", falha):
+                self.assertFalse(self.fc.pareceres_do_pr(self.tmp, self.r, self.x, "melhoria/x", "x"))
+
+        def impar(raiz, *args, **kw):
+            return (0, b":100644 100644 a b M\0") if "--raw" in args else git(raiz, *args, **kw)
+        with mock.patch.object(self.fc, "git", impar):
+            self.assertFalse(self.fc.pareceres_do_pr(self.tmp, self.r, self.x, "melhoria/x", "x"))
+
 
 
 class NotaSquashNaDevelop(unittest.TestCase):

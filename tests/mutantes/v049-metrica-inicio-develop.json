@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-metrica-inicio-develop",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "METRICA-INICIO-DEVELOP 4.4: squash sem pais não é medido",
+      "arquivo": "bin/forge-contador",
+      "de": "    if len(pais) < 2:",
+      "para": "    if len(pais) < 1:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_squash_nao_e_medido"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "METRICA-INICIO-DEVELOP merge sem commit próprio não é medido",
+      "arquivo": "bin/forge-contador",
+      "de": "    if not commits:",
+      "para": "    if not commits and False:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_merge_sem_commit_proprio_nao_e_medido"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "METRICA-INICIO-DEVELOP 4.5: mais de 50 commits não é medido",
+      "arquivo": "bin/forge-contador",
+      "de": "    if len(commits) > TETO_COMMITS:",
+      "para": "    if len(commits) > TETO_COMMITS + 1:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_mais_de_50_commits_nao_e_medido"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "METRICA-INICIO-DEVELOP 4.5: merge da homolog na branch não é medido",
+      "arquivo": "bin/forge-contador",
+      "de": "    if any(len(p.split()) > 1 and DE_FORA.search(a)",
+      "para": "    if False and any(len(p.split()) > 1 and DE_FORA.search(a)",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_merge_da_homolog_na_branch_nao_e_medido"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "METRICA-INICIO-DEVELOP 4.5: homolog ou main pelo nome exato, não por substring",
+      "arquivo": "bin/forge-contador",
+      "de": "DE_FORA = re.compile(r\"(^|[\\s'/])(homolog|main)('|\\s|$)\")",
+      "para": "DE_FORA = re.compile(r\"(homolog|main)\")",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_merge_de_outra_branch_com_main_no_nome_ainda_mede"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "METRICA-INICIO-DEVELOP 4.8: t1 antes de t0 não é medido, nunca negativo",
+      "arquivo": "bin/forge-contador",
+      "de": "    if t1 < t0:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_fusos_diferentes_e_t1_antes_de_t0"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "METRICA-INICIO-DEVELOP PR de homolog, main ou release não é item",
+      "arquivo": "bin/forge-contador",
+      "de": "        if not m or RAMO_FORA.search(assunto):",
+      "para": "        if not m:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_pr_de_homolog_main_e_release_nao_e_item"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "METRICA-INICIO-DEVELOP data ilegível do merge é erro com o sha",
+      "arquivo": "bin/forge-contador",
+      "de": "            t1 = dt.datetime.fromisoformat(quando)\n        except ValueError as e:",
+      "para": "            t1 = dt.datetime.fromisoformat(quando)\n        except TypeError as e:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_data_ilegivel_do_merge_e_erro_com_o_sha"
+      ]
+    }
+  ]
+}

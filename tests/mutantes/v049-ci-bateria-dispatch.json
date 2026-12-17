@@ -1,0 +1,30 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o agregador fora de pull_request volta a poder se chamar `bateria` (o dispatch na própria branch dá o check exigido sem parecer)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "github.event_name != 'pull_request' && ' (fora de PR)' || (needs.bateria.result",
+      "para": "(needs.bateria.result",
+      "testes": ["tests.test_ci_workflow.BateriaForaDePrNaoTemONomeExigido.test_fora_de_pr_nunca_tem_o_nome_exato_nem_o_de_espera"]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o push deixa de ter o nome exigido; o workflow_dispatch segue com `bateria`",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "github.event_name != 'pull_request' && ' (fora de PR)'",
+      "para": "github.event_name == 'push' && ' (fora de PR)'",
+      "testes": ["tests.test_ci_workflow.BateriaForaDePrNaoTemONomeExigido.test_fora_de_pr_nunca_tem_o_nome_exato_nem_o_de_espera"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o sufixo de fora de PR some e o nome fora de PR vira o exato",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "&& ' (fora de PR)' ||",
+      "para": "&& '' ||",
+      "testes": ["tests.test_ci_workflow.BateriaForaDePrNaoTemONomeExigido.test_fora_de_pr_nunca_tem_o_nome_exato_nem_o_de_espera"]
+    }
+  ]
+}
