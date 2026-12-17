@@ -55,9 +55,9 @@
     },
     {
       "id": "M6",
-      "guarda": "E1.2587: pasta no lugar do arquivo não conta como fala existente (operando is_file)",
+      "guarda": "E1.2587: pasta no lugar do arquivo não conta como fala existente (operando arquivo_existe)",
       "arquivo": "bin/forge-check",
-      "de": "        if real is not None and real.is_file():  # E1.2587",
+      "de": "        if real is not None and arquivo_existe(real):  # E1.2587",
       "para": "        if real is not None:  # E1.2587",
       "testes": [
         "tests.test_forge.DecisoesCobradas.test_fala_citada_inexistente_sai_ausente_sem_reprovar"

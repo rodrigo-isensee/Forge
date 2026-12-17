@@ -7,6 +7,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import contextlib
+import errno
 import io
 import json
 import os
@@ -5935,6 +5936,25 @@ class DecisoesCobradas(Cenario):
                 rc, saida = self.linhas()
                 self.assertEqual(rc, 0, saida)
                 self.assertIn(f"decisões: fala citada {fala} (ausente) em docs/pedidos/pedido-sintetico.md:", "\n".join(saida))
+
+    def test_fala_com_nome_de_pasta_longo_sai_ausente_sem_traceback(self):  # E1.2599 (segurança A3): OSError do is_file no 3.12
+        fala = f"docs/pedidos/{'a' * 300}/fala-20261216-135200-00.md"
+        linha = f'DECISÃO DO DONO (2026-01-04): "C" · fala {fala}'
+        self.gravar("docs/pedidos/pedido-sintetico.md", self.PEDIDO_CITANDO + linha + "\n")
+        self.gravar(ARQ, com_decisoes(CITA_R, linha, DECISAO_R1, DECISAO_R2, LINHA_TERCEIRO))
+        rc, saida = self.linhas()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("Traceback", "\n".join(saida))
+        self.assertIn(f"decisões: fala citada {fala} (ausente) em docs/pedidos/pedido-sintetico.md:", "\n".join(saida))
+        fc = carregar_forge_check()  # o 3.13+ já engole o ENAMETOOLONG no is_file: o falso reproduz o 3.12 em qualquer versão
+
+        def is_file_do_312(caminho):
+            if len(caminho.name) > 255 or any(len(p) > 255 for p in caminho.parts):
+                raise OSError(errno.ENAMETOOLONG, "File name too long", str(caminho))
+            return False
+
+        with mock.patch.object(fc.Path, "is_file", is_file_do_312):
+            self.assertFalse(fc.fala_existe(str(self.tmp), fala))
 
     def test_fala_fora_do_nome_do_gravador_reprova(self):  # E1.2587: só o nome que o gravador escreve passa
         for citado in (f"docs/pedidos/{ID}/fala-1.md", f"docs/pedidos/{ID}/nota-20261216-135200-00.md", "docs/pedidos/../fala-20261216-135200-00.md",

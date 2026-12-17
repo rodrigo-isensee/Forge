@@ -9464,7 +9464,7 @@ def fala_existe(raiz, rel):
     """True se a fala `rel` é arquivo dentro de `docs/pedidos/` numa das raízes de pedidos; só confere, não lê (E1.2587)."""
     for base in raizes_de_pedidos(raiz):
         real = dentro_da_raiz(base, rel, ("docs/pedidos",))
-        if real is not None and real.is_file():  # E1.2587: caminho que sai da raiz ou pasta no lugar do arquivo não conta como fala
+        if real is not None and arquivo_existe(real):  # E1.2587: caminho que sai da raiz, pasta no lugar do arquivo ou nome longo demais (OSError no 3.12, A3) não conta como fala
             return True
     return False
 
