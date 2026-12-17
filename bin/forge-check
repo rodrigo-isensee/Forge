@@ -101,7 +101,7 @@ não está no Entregar nem cortado com a marca (com `--ref`, e `--parecer` para 
 `brief` cobra todas as linhas `DECISÃO DO DONO` do pedido e de cada registro em `docs/pedidos/` que uma delas cita (um nível; só dentro
 da raiz, a cópia principal na frente; `~/.forge-contrib/` é aceito como prefixo) e toda `ADR NNNN` citada no pedido: `fonte:` por fonte lida,
 `decisões: falta ...` (reprova) por linha ausente de `Decisões e restrições`, `decisões: registro citado ausente` e `grande demais` (reprovam),
-`decisões: fonte fora da regra ... (não verificável)` para referência a outro `.md` (não reprova, nunca some) e `decisões: ok`; a contradição
+`decisões: fonte fora da regra ... (não verificável)` para referência a outro `.md` (não reprova, nunca some), `decisões: fala citada ...` (informativo; `(ausente)` se o arquivo não existe, sem ler) para a fala `docs/pedidos/<id>/fala-<AAAAMMDD>-<HHMMSS>-<NN>.md` do `pedido fala --gravar` e `decisões: ok`; a contradição
 literal continua do conferente (CONF-CORRECAO, E2). A frase só conta quando abre a linha (recuo, marcador de lista, `>` e ênfase antes dela): citada no meio do texto sai `decisões: menção fora do início ...` (informativo, nunca some). `brief mensagem` (E3; só imprime) devolve a mensagem ao conferente (`modo: brief`,
 cabeçalho, `Arquivo:` e `Brief-sha256:`, sem o texto do brief: TEMPO-B1) só se o brief passa em `forge-check brief`: resolve o arquivo só em `docs/briefs/`,
 lê uma vez, confere e hasheia o mesmo buffer, e recusa (rc 2) delimitador, caractere de controle ou de formato, nomeando o campo (`--etapa`, `--parecer 2`, ou `texto do brief, linha N, coluna M`) e o U+XXXX, nunca o valor; reprovado, rc 1 e sem o texto. Sem `--destino`, o destino é o `Agente destino:` do cabeçalho do brief (uma linha só; com `--destino`, têm de ser iguais) e `Arquivo:` sai com o caminho absoluto.
@@ -2533,7 +2533,8 @@ def veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados, docs
     if not COMMIT.match(campos.get("commit") or ""):
         return None
     if paralelo := commit_de_pareceres_paralelos(raiz, campos["commit"], pedido):  # AQ-5: o HEAD com os pareceres paralelos
-        return "commit", paralelo
+        if paralelo := aq5_no_pr_so_de_pareceres(raiz, campos, pedido, base, ref, paralelo):  # E3.8 da release-0.50.1 (opção b)
+            return "commit", paralelo
     motivo = commit_vale(raiz, campos["commit"], ref or "HEAD", base, livres_do_pedido(pedido), estritos=FRAGMENTOS, dominio=tipo,
                          mais=dominio_mais(campos), dispensados=dispensados)
     return ("commit", motivo) if motivo else None
@@ -4098,6 +4099,68 @@ def fora_de_parecer(raiz, x, head):
 def so_pareceres_depois(raiz, x, head):
     """E1.568: `fora_de_parecer` sem motivo."""
     return fora_de_parecer(raiz, x, head) is None
+
+
+NOME_DE_PARECER_DO_PR = r"[a-z0-9][a-z0-9._-]*\.md"  # A6: nem `_modelo.md`, nem maiúscula (o leia-me), nem subpasta; texto: nada roda no import
+
+
+def tipo_da_pasta(pasta):
+    """O `tipo:` do parecer gravado na `pasta` (`PASTA_E_REGRA`), ou None."""
+    return {p: tipo for tipo, (p, _) in PASTA_E_REGRA.items()}.get(pasta)
+
+
+def aq5_no_pr_so_de_pareceres(raiz, campos, pedido, base, ref, motivo):
+    """E3.8 da release-0.50.1 (opção b): a recusa `motivo` do AQ-5 vista no PR. None quando o `commit:` é o commit só de parecer do
+    próprio PR sem código (`pr_so_de_pareceres`); o motivo dito, sem a dica do sha da base que a catraca recusaria (diverge), quando o
+    PR não tem código mas tem commit fora de parecer (A14); senão, o `motivo` de hoje. Sem `base`, o `motivo` de hoje."""
+    if not base:
+        return motivo
+    x, certo = campos["commit"], sha_a_revisar(raiz, campos["commit"])
+    if pr_so_de_pareceres(raiz, x, certo, base, campos, pedido, ref or "HEAD"):
+        return None
+    if git(raiz, "merge-base", "--end-of-options", base, x)[1] == certo and (fora := fora_de_parecer(raiz, certo, x)):  # certo None: != ""
+        return (f"{x[:12]} é um commit só de parecer e o PR não tem commit de código, mas {fora}; tire esse commit do PR ou grave o "
+                "parecer sobre o código (AQ-5)")
+    return motivo
+
+
+def pr_so_de_pareceres(raiz, x, r, base, campos, pedido, ref):
+    """E3.8 da release-0.50.1 (opção b; ataques A1 a A13 da E3.5): True se o `commit:` X (só de parecer) é de um PR sem commit de
+    código: X é sha40 que não é o head (1, A11, A13), o parecer é `aprovado` (2, A3), R = `sha_a_revisar(X)` (None: A13) é o merge-base
+    da base com X (3, A5, A10; com X na base, o merge-base é o próprio X, nunca o R), X está no PR (4, A9) e R..X só traz pareceres do PR
+    (5, `pareceres_do_pr`). O git que falha não vale."""
+    if not SHA40.fullmatch(x) or x == sha_do_commit(raiz, ref):  # 1
+        return False
+    if campos.get("parecer") != "aprovado" or not campos.get("branch"):  # 2
+        return False
+    if git(raiz, "merge-base", "--end-of-options", base, x)[1] != r or not e_ancestral(raiz, x, ref):  # 3 e 4
+        return False
+    return pareceres_do_pr(raiz, r, x, campos.get("branch"), pedido)  # 5
+
+
+def pareceres_do_pr(raiz, r, x, branch, pedido):
+    """Aperto 5 da opção b: `fora_de_parecer(R, X)` (sem merge, só a raiz de uma pasta de parecer: A1, A2, A4) e, commit a commit,
+    cada arquivo é A ou M (sem D), modo 100644 (A8), nome `NOME_DE_PARECER_DO_PR` (A6) e, em X, `branch:`, `pedido:` e o `tipo:` da
+    pasta do PR (A7; o nome `-leva.md` vale)."""
+    if fora_de_parecer(raiz, r, x):
+        return False
+    cod, saida = git(raiz, "rev-list", f"{r}..{x}")
+    if cod:
+        return False
+    for sha in saida.split():
+        cod, bruto = git(raiz, "diff-tree", "--no-commit-id", "--raw", "-z", "-r", "--no-renames", sha, bruto=True)
+        partes = nomes_z(bruto)
+        if cod or len(partes) % 2:
+            return False
+        for meta, nome in zip(partes[::2], partes[1::2]):
+            modo, status = meta.split()[1], meta.split()[-1]
+            pasta, arquivo = os.path.split(nome)
+            if status not in ("A", "M") or modo != "100644" or not re.fullmatch(NOME_DE_PARECER_DO_PR, arquivo):  # A6, A8
+                return False
+            lido = ler_frontmatter(git(raiz, "cat-file", "blob", f"{x}:{nome}")[1])[0]
+            if not lido or (lido.get("branch"), lido.get("pedido"), lido.get("tipo")) != (branch, pedido, tipo_da_pasta(pasta)):  # A7
+                return False
+    return True
 
 
 def aceito_no_publicar(raiz, pareceres, x, branch):
@@ -9462,6 +9525,7 @@ def delta_de_brief(texto, anterior):
 TOKEN_DE_MD = re.compile(r"([^\s\"'`()\[\]<>,;:*]+\.md)(?::(\d+))?")  # (arquivo, linha citada ou "")
 PREFIXO_DE_REGISTRO = "~/.forge-contrib/"
 REGISTRO_VALIDO = re.compile(r"docs/pedidos/[A-Za-z0-9._-]+\.md")
+FALA_CITADA = r"docs/pedidos/(?!\.+/)[A-Za-z0-9._-]+/fala-[0-9]{8}-[0-9]{6}-[0-9]{2}\.md"  # E1.2587: o nome do `pedido fala --gravar` (dígito ASCII: `\d` casa o de largura total); texto, compilado só na chamada (os hooks carregam o módulo; corpus)
 ADR_CITADA = re.compile(r"\bADR[ -]?(\d{4})\b|\bdocs/adr/(\d{4})-")
 DECISAO_COM_ID = re.compile(r"^\W*D-[A-Z0-9][A-Z0-9-]*\s*=\s*\S")
 TETO_DE_REGISTRO = 1024 * 1024
@@ -9496,6 +9560,15 @@ def linhas_de_decisao(texto, frase=FRASE_DO_DONO):
 def mencoes_da_frase(texto):
     """[(número da linha, linha)] que citam a frase do dono sem abri-la: não são cobradas, mas nunca somem (aparecem como informativas)."""
     return [(n, l.strip()) for n, l in enumerate(texto.split("\n"), 1) if FRASE_DO_DONO in l and not e_linha_de_decisao(l)]
+
+
+def fala_existe(raiz, rel):
+    """True se a fala `rel` é arquivo dentro de `docs/pedidos/` numa das raízes de pedidos; só confere, não lê (E1.2587)."""
+    for base in raizes_de_pedidos(raiz):
+        real = dentro_da_raiz(base, rel, ("docs/pedidos",))
+        if real is not None and arquivo_existe(real):  # E1.2587: caminho que sai da raiz, pasta no lugar do arquivo ou nome longo demais (OSError no 3.12, A3) não conta como fala
+            return True
+    return False
 
 
 def ler_registro(raiz, rel, pastas=("docs/pedidos",), erros="replace", bases=None):
@@ -10215,7 +10288,8 @@ def decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief=None, pedido_id=No
     """O que o conferente cobra do brief, sem julgamento: todas as linhas `DECISÃO DO DONO` do pedido e de cada registro em
     `docs/pedidos/` que uma delas cita ou que o `Depende de:` do pedido nomeia (um nível), mais toda `ADR NNNN` citada no pedido. Devolve
     `{"fontes": [(rel, [(n, linha)])] (a primeira é o pedido), "adrs": [NNNN], "avisos": [(linha de saída, reprova)]}`. Ordem fixa:
-    mesma entrada, mesma saída. Referência a outro `.md` numa linha de decisão sai `não verificável`, nunca some (M2.2). Com `brief`, a
+    mesma entrada, mesma saída. Referência a outro `.md` numa linha de decisão sai `não verificável`, nunca some (M2.2); a fala do dono
+    (`FALA_CITADA`) sai informativa, marcada `(ausente)` se o arquivo não existe, e não é lida (E1.2587). Com `brief`, a
     chave `aprovacao` traz a hora da última aprovação dele no pedido `pedido_id` (`hora_da_aprovacao`, P-N4)."""
     proprio = f"docs/pedidos/{caminho_impresso(caminho_pedido.name)}"
     do_pedido = linhas_de_decisao(pedido_txt)
@@ -10227,7 +10301,10 @@ def decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief=None, pedido_id=No
         e_decisao_do_dono = e_linha_de_decisao(linha)
         for token, linha_citada in dict.fromkeys(TOKEN_DE_MD.findall(linha)):
             rel = token[len(PREFIXO_DE_REGISTRO):] if token.startswith(PREFIXO_DE_REGISTRO) else token
-            if e_decisao_do_dono and "docs/pedidos/" in token:
+            if re.fullmatch(FALA_CITADA, rel):  # E1.2587: a fala do dono citada pelo caminho é prova da decisão, não registro de decisões
+                ausente = "" if fala_existe(raiz, rel) else " (ausente)"  # E1.2587: caminho com erro de digitação não sai igual à fala gravada
+                avisos.append((f"decisões: fala citada {caminho_impresso(rel)}{ausente} em {proprio}:{n} (informativo; a fala não é fonte de decisões)", False))
+            elif e_decisao_do_dono and "docs/pedidos/" in token:
                 if not REGISTRO_VALIDO.fullmatch(rel):
                     avisos.append((f"decisões: registro citado ausente {nome_seguro(sem_controle(token))}", True))
                 elif rel != proprio and rel not in vistos:
