@@ -47,7 +47,7 @@
       "guarda": "pedido sem linha protegida segue livre, também na edição que o hook não lê",
       "arquivo": "hooks/conformidade.py",
       "de": "    if not protegidas:\n        return False",
-      "para": "    if False:\n        return False",
+      "para": "    if not protegidas:\n        return True",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
       ]
