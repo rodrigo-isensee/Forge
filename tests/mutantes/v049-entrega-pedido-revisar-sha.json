@@ -1,0 +1,136 @@
+{
+ "pedido": "v049",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "RS1",
+   "guarda": "A19: sem autor lido, só com o parecer conferido",
+   "arquivo": "bin/forge-check",
+   "de": "(not autores or PAPEL_DO_BRIEF_DO_PARECER[\"qa\"] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # A19",
+   "para": "(PAPEL_DO_BRIEF_DO_PARECER[\"qa\"] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # A19",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_barreira_do_autor_da_volta_e_registro_sem_commit"
+   ]
+  },
+  {
+   "id": "RS2",
+   "guarda": "A19: com o qa-engineer autor, só com o parecer conferido",
+   "arquivo": "bin/forge-check",
+   "de": "(not autores or PAPEL_DO_BRIEF_DO_PARECER[\"qa\"] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # A19",
+   "para": "(not autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # A19",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_barreira_do_autor_da_volta_e_registro_sem_commit"
+   ]
+  },
+  {
+   "id": "RS3",
+   "guarda": "A19: o parecer conferido libera o autor qa-engineer",
+   "arquivo": "bin/forge-check",
+   "de": "(not autores or PAPEL_DO_BRIEF_DO_PARECER[\"qa\"] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # A19",
+   "para": "(not autores or PAPEL_DO_BRIEF_DO_PARECER[\"qa\"] in autores) and True:\n        return False  # A19",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_barreira_do_autor_da_volta_e_registro_sem_commit"
+   ]
+  },
+  {
+   "id": "RS4",
+   "guarda": "A19: o autor de codigo que não é o QA não precisa do parecer conferido",
+   "arquivo": "bin/forge-check",
+   "de": "(not autores or PAPEL_DO_BRIEF_DO_PARECER[\"qa\"] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # A19",
+   "para": "True and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # A19",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_barreira_do_autor_da_volta_e_registro_sem_commit"
+   ]
+  },
+  {
+   "id": "RS5",
+   "guarda": "A13, A14: o registro no head é arquivo comum (100644), nem symlink nem apagado",
+   "arquivo": "bin/forge-check",
+   "de": "head, \"--\", nome)[1].startswith(\"100644 blob \"):",
+   "para": "head, \"--\", nome)[1].startswith(\"\"):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_registro_apagado_ou_symlink_recusa"
+   ]
+  },
+  {
+   "id": "RS6",
+   "guarda": "A5: o Revisar-sha na base não ancora",
+   "arquivo": "bin/forge-check",
+   "de": "not ja_na_base(raiz, r, base_sha, base_ref)",
+   "para": "True",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_revisar_sha_na_base_nao_ancora"
+   ]
+  },
+  {
+   "id": "RS7",
+   "guarda": "A10: o rev-list com --full-history não esconde o ramo lateral atrás do merge",
+   "arquivo": "bin/forge-check",
+   "de": "\"rev-list\", \"--full-history\", f\"{base_sha}..{head}\", \"--\", nome)[1]",
+   "para": "\"rev-list\", f\"{base_sha}..{head}\", \"--\", nome)[1]",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_ramo_lateral_escondido_por_merge_recusa"
+   ]
+  },
+  {
+   "id": "RS8",
+   "guarda": "sem commit que mude o registro no intervalo, nada ancora",
+   "arquivo": "bin/forge-check",
+   "de": "return bool(shas) and all(\n",
+   "para": "return True and all(\n",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_barreira_do_autor_da_volta_e_registro_sem_commit"
+   ]
+  },
+  {
+   "id": "RS9",
+   "guarda": "cada commit do registro passa pela regra",
+   "arquivo": "bin/forge-check",
+   "de": "return bool(shas) and all(\n        commit_so_de_parecer(raiz, sha, nome, pasta) and parecer_de_qa_sobre(raiz, sha, ancoras, branch, pedido_id) for sha in shas)",
+   "para": "return bool(shas)",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_commit_sem_o_parecer_de_qa_certo_recusa"
+   ]
+  },
+  {
+   "id": "RS10",
+   "guarda": "A6: todo commit que muda o registro, não algum",
+   "arquivo": "bin/forge-check",
+   "de": "return bool(shas) and all(\n",
+   "para": "return bool(shas) and any(\n",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_registro_criado_antes_do_revisar_sha_recusa"
+   ]
+  },
+  {
+   "id": "RS11",
+   "guarda": "A9: o commit do registro só muda docs/qa/",
+   "arquivo": "bin/forge-check",
+   "de": "commit_so_de_parecer(raiz, sha, nome, pasta) and parecer_de_qa_sobre(",
+   "para": "parecer_de_qa_sobre(",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_commit_misto_com_codigo_recusa"
+   ]
+  },
+  {
+   "id": "RS12",
+   "guarda": "A8, A11: o commit do registro traz o parecer de QA ancorado",
+   "arquivo": "bin/forge-check",
+   "de": " and parecer_de_qa_sobre(raiz, sha, ancoras, branch, pedido_id) for sha",
+   "para": " for sha",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_commit_sem_o_parecer_de_qa_certo_recusa"
+   ]
+  },
+  {
+   "id": "RS13",
+   "guarda": "só o merge (3+ shas na linha de pais) dispensa o parecer no próprio commit",
+   "arquivo": "bin/forge-check",
+   "de": "\"--parents\", \"-n\", \"1\", sha)[1].split()) > 2:",
+   "para": "\"--parents\", \"-n\", \"1\", sha)[1].split()) > 1:",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_commit_sem_o_parecer_de_qa_certo_recusa"
+   ]
+  }
+ ]
+}
