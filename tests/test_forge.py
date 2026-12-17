@@ -8307,8 +8307,7 @@ class TmpdirComRecuo(unittest.TestCase):
     def test_formas_do_recuo(self):
         checagem = (RAIZ / "skills" / "checagem-do-brief" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("(`${TMPDIR:-/tmp}/<papel>-<pedido>/`; o `:-/tmp` vale quando o ambiente do agente não define `TMPDIR`)", checagem)
-
-    def test_cache_do_gh_com_caminho_literal(self):  # v049 E1.2684: `$TMPDIR` ao lado de gh pr create, a conformidade recusa
+        # v049 E1.2684: o cache do gh vai num caminho literal; `$TMPDIR` ao lado de gh pr create, a conformidade recusa
         esperar = (RAIZ / "skills" / "esperar-estado" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("`XDG_CACHE_HOME=/tmp/claude-<uid>/s/<sessão>/scratchpad`, sem variável.", esperar)
         self.assertEqual(re.findall(r"XDG_CACHE_HOME=\S*\$", esperar), [])

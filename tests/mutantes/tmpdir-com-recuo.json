@@ -32,7 +32,7 @@
       "de": "`XDG_CACHE_HOME=/tmp/claude-<uid>/s/<sessão>/scratchpad`, sem variável.",
       "para": "`XDG_CACHE_HOME=${TMPDIR:-/tmp}`, sem variável.",
       "testes": [
-        "tests.test_forge.TmpdirComRecuo.test_cache_do_gh_com_caminho_literal"
+        "tests.test_forge.TmpdirComRecuo.test_formas_do_recuo"
       ]
     }
   ]
