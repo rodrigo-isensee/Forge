@@ -3,28 +3,24 @@ tipo: review
 contrato: 1
 pedido: release-0.50.2
 branch: melhoria/marca-0.50.2
-commit: 294ba50eaa5db520dcbe060e3c27eddb73a1d19f
-parecer: reprovado
+commit: 827543219bc8cbc2169d4a8d97a6ea8d02e7aa30
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-17
 ---
-# Review: release-0.50.2, leva da 0.50.2 contra a main (E2.1)
+# Review: release-0.50.2, leva da 0.50.2 contra a main (E2.1, revalidada na E2.7)
 
 ## Escopo lido
-- Commit revisado: 294ba50e, head do PR 1575 (marca da 0.50.2, em rascunho, base `develop`), o `Revisar-sha` do brief. Instância que não é a autora da marca, numa cópia própria (`forge-copia clone --revisao`).
-- Intervalo `origin/main..294ba50e` (a `main` em 0.50.1): os merges dos PRs 1563, 1564, 1566, 1567, 1568, 1569 e 1570 (os 7 itens já na `develop` antes da ordem do dono de 17/12 11:50), o do 1574 (c047b2b4, o Base-sha) e os dois commits da marca (0bdc7d16: versão, `CHANGELOG.md` e fragmentos; 294ba50e: `tests/pesos-d4.json` regerado). Nada de fora da lista entra.
-- Código fora de `tests/` e `docs/`: `bin/forge-check` (+199 -27), `bin/forge-contador` (+84), `.github/workflows/ci.yml` (nome do agregador), os dois manifestos (0.50.1 para 0.50.2) e o `CHANGELOG.md`. Lidos por inteiro no diff contra a `main`. Os testes e mutantes de cada item foram julgados no portão dele; aqui, o conjunto e a marca.
+- Commit revisado: 82754321, head do PR 1575 (marca da 0.50.2, base `develop`), o `Revisar-sha` do brief E2.7. Instância que não é a autora da marca, numa cópia própria (`forge-copia clone --revisao`).
+- Revalidação (H3, `R-REVIEW`): li só o delta do `forge-check parecer delta docs/reviews/release-0.50.2.md`, intervalo `294ba50e..82754321`, domínio código e testes. No domínio: só `tests/pesos-d4.json` (a chave `test_forge_mutante` sai de 235.6 s para 81.9 s; entram `test_forge_mutante.Execucao` 89.0 s e `test_forge_mutante.Cobertura` 64.8 s). Os demais commits do intervalo são pareceres de QA, devops e segurança, fora do domínio.
+- A leitura da leva da 1.ª rodada (8 PRs contra a `main`, `bin/forge-check`, `bin/forge-contador`, `ci.yml`, manifestos e `CHANGELOG.md`) segue valendo: o delta não toca nenhum deles.
 
-## Checklist
-1. Escopo: 8 PRs, 7 fragmentos juntados em 7 entradas da seção `[0.50.2]` (o 1567 é só pareceres, sem fragmento); `changelog.d/` só com o `README.md`; 0.50.2 nos dois manifestos.
-2. Regras: `tests/config.json` não muda; nenhum `--no-verify` nem `--force`; nada que custe dinheiro (`R-CUSTO`). O `ci.yml` tem parecer do devops (E2.3) e os controles, da segurança (E2.4): cito, sem refazer.
-3. Consistência: os quatro itens no `bin/forge-check` (1566 fala citada, 1568 bug do QA sem conferida, 1570 AQ-5 no PR só de pareceres, 1574 `--codigo-em` no selo) mexem em funções disjuntas; o 1574 reaproveita `repositorio_do_brief` (selo) e `montar_brief` (gerar) pelo mesmo `prefixo_da_base`, sem duplicar.
-4. Erros: as guardas novas falham fechadas (git que falha não vale em `pr_so_de_pareceres`, `bug_do_qa_sem_conferida` e no ramo `no_codigo` de `shas_fora_da_base`); `repositorio_conferido` devolve motivo e o selo não cai nos shas da raiz.
-7. Testes: `test_selo_repositorio` (o do 1574, com os casos do critério do dono) rodado nesta cópia: 70 testes, OK.
-9. Commits da marca: mensagens no padrão; o 294ba50e quebra a suíte (A1).
+## Checklist (só o delta)
+7. A1 fecha: as classes `Execucao` (tests/test_forge_mutante.py:401) e `Cobertura` (tests/test_forge_mutante.py:1032) existem no módulo, e a chave `módulo.Classe` é a forma que tests/test_pesos_teto.py:6 indica para dividir a unidade. A soma das três chaves (235.7 s) bate com o peso antigo, e a maior unidade (89.0 s) fica abaixo do limite de 225 s. `test_pesos_teto` rodado nesta cópia no 82754321: 2 testes, OK. No CI, a `suíte (python 3.12, parte 2/10)`, que falhava no 294ba50e, passa.
+9. Commit da volta: `fix(ci): divide test_forge_mutante em unidades Execucao e Cobertura nos pesos (release-0.50.2 E3.2)`, no padrão, um comportamento só.
 
 ## Regras afrouxadas da leva
-Rótulo `afrouxa-regra` lido por `gh pr view` em cada PR: 1563, 1566, 1568, 1570 e 1574; sem rótulo: 1564, 1567, 1569 (e o 1575). A última coluna é a leitura desta E2.1 do diff de cada item contra a `main`.
+O delta não toca código de controle, então a tabela da 1.ª rodada vale sem mudança. Rótulo `afrouxa-regra` lido por `gh pr view` na 1.ª rodada: 1563, 1566, 1568, 1570 e 1574; sem rótulo: 1564, 1567, 1569 (e o 1575).
 
 | PR | Controle tocado | Rótulo | afrouxamento real | Motivo (lido no diff) |
 |---|---|---|---|---|
@@ -36,16 +32,10 @@ Rótulo `afrouxa-regra` lido por `gh pr view` em cada PR: 1563, 1566, 1568, 1570
 | #1569 | só testes da catraca | não | não | testes e fixtures; a catraca não muda |
 | #1570 | `bin/forge-check` (AQ-5 em `veredito_do_parecer`) | sim | sim | o AQ-5 passa a aceitar `commit:` de commit só de parecer, antes recusado, no PR sem commit de código desde o merge-base; efeito limitado: R..X só traz pareceres do PR, o código de X é o de R e o `commit_vale` segue; decidido pelo dono (17/12 11:48, opção b) |
 | #1574 | `bin/forge-check` (selo e `brief gerar --codigo-em`) | sim | não | critério do dono conferido no diff e nos testes: sha só no código sela (ramo `no_codigo`, ancestral do Base-sha ou da branch no código), inexistente nos dois segue recusado, nenhum sha aceito sem `e_ancestral`, que falha para o inexistente; acrescenta recusas (origin igual ao do controle, `Repositório:` diferente do declarado no pedido) |
+| #1575 (volta, 82754321) | `tests/pesos-d4.json` (pesos da suite-paralela) | não | não | só divide a unidade em chaves `módulo.Classe`; o limite de 225 s e o teste que o cobra não mudam |
 
-afrouxamento real: sim, só no #1570 (AQ-5 no PR só de pareceres), decidido pelo dono e sem código que escape do parecer; nos outros sete, afrouxamento real: não. O rótulo do PR da `main` cabe pelo #1570.
-
-## Achados
-- A1 (bloqueante) tests/pesos-d4.json:227 · o 294ba50e regrava test_forge_mutante com 235.6 s (era 163.6), acima do limite de 225 s de tests/test_pesos_teto.py:31; a parte 2/10 da suíte do PR 1575 falha nisso. Dividir o módulo (ou chave módulo.Classe) e regravar os pesos.
-
-## Sondas
-- S1 · python3 -I -m unittest discover -s tests -t tests -p test_pesos_teto.py no 294ba50e · espera: OK · obtido: FAILED (failures=1), test_forge_mutante pesa 235.6 s, acima de 225 s; com o pesos-d4.json do c047b2b4, OK
+afrouxamento real: sim, só no #1570 (AQ-5 no PR só de pareceres), decidido pelo dono e sem código que escape do parecer; nos outros, afrouxamento real: não. O rótulo do PR da `main` cabe pelo #1570.
 
 ## Parecer
-Reprovado. O código da leva faz o que os 8 itens pediram e a tabela acima responde ao rótulo: um afrouxamento real (#1570, AQ-5, com decisão do dono), os demais não. O que reprova é a marca: o commit de pesos 294ba50e põe o módulo `test_forge_mutante` acima de 25% do teto do job, e a suíte do PR 1575 fica vermelha (A1, defeito provado, `R-REVIEW`). A correção é da autora da marca; na volta, leio só o delta.
-
-CI do 294ba50e (`gh pr checks 1575`, run 50118478715): `suíte (python 3.12, parte 2/10)` em fail (anotação `tests/test_pesos_teto.py:31`) e o agregador `bateria` em fail; as outras partes da suíte, instalação, mutação, catraca e verificações em pass. Sem CI verde, nenhuma linha `ci:`.
+Aprovado. O A1 da 1.ª rodada (test_forge_mutante acima de 25% do teto do job) fecha com a divisão em `Execucao` e `Cobertura` nos pesos; o delta não traz achado novo. CI do head lido por `gh pr checks 1575` (run 50125397279): suíte em 10 partes, instalação, mutação, teto de pulados, catraca (conferência) e verificações em pass; `bateria (espera parecer)` pendente, à espera deste parecer.
+- ci: 827543219bc8cbc2169d4a8d97a6ea8d02e7aa30 verde
