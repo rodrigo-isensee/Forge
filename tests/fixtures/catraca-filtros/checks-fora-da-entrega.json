@@ -1,0 +1,5 @@
+{
+  "nota": "Checks do PR (gh pr checks --json name,bucket,workflow), além dos agregados verdes, para o FORA_DA_ENTREGA: o filtro é pelo nome, em qualquer workflow.",
+  "mesmo_nome_em_outro_workflow": [{"name": "bateria (espera parecer)", "bucket": "fail", "workflow": "Outro"}],
+  "outro_nome_no_mesmo_workflow": [{"name": "bateria (espera parecerX)", "bucket": "fail", "workflow": "Outro"}]
+}
