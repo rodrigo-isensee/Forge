@@ -34,12 +34,12 @@
     },
     {
       "id": "CE12",
-      "guarda": "outro repositório que o declarado no pedido não vale (A4)",
+      "guarda": "o cabeçalho que é o repositório de código do pedido sela (A4, o lado legítimo)",
       "arquivo": "bin/forge-check",
       "de": "if declarado == modulo.NAO_MEDIDO or mesmo_repositorio(declarado, repo):",
       "para": "if declarado == modulo.NAO_MEDIDO:",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_repositorio_do_cabecalho_diferente_do_pedido_reprova"
+        "tests.test_selo_codigo_em.Citacao.test_repositorio_do_pedido_igual_sela"
       ]
     },
     {
