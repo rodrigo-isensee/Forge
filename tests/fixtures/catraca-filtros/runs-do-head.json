@@ -1,0 +1,12 @@
+{
+  "nota": "Rodadas do catraca.yml no head (API actions/workflows/catraca.yml/runs) para o filtro do passo 'Rodada mais nova no mesmo head decide'. Esta rodada: id 100, head aaaa..., ramo melhoria/x de dono/projeto. Só a 110 conta; cada outra difere da 110 num campo só (o campo em 'difere').",
+  "workflow_runs": [
+    {"id": 100, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "event": "pull_request", "head_branch": "melhoria/x", "head_repository": {"full_name": "dono/projeto"}},
+    {"id": 90, "difere": "id", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "event": "pull_request", "head_branch": "melhoria/x", "head_repository": {"full_name": "dono/projeto"}},
+    {"id": 110, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "event": "pull_request", "head_branch": "melhoria/x", "head_repository": {"full_name": "dono/projeto"}},
+    {"id": 120, "difere": "head_repository", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "event": "pull_request", "head_branch": "melhoria/x", "head_repository": {"full_name": "terceiro/projeto"}},
+    {"id": 130, "difere": "head_branch", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "event": "pull_request", "head_branch": "melhoria/y", "head_repository": {"full_name": "dono/projeto"}},
+    {"id": 140, "difere": "event", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "event": "workflow_dispatch", "head_branch": "melhoria/x", "head_repository": {"full_name": "dono/projeto"}},
+    {"id": 150, "difere": "head_sha", "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "event": "pull_request", "head_branch": "melhoria/x", "head_repository": {"full_name": "dono/projeto"}}
+  ]
+}

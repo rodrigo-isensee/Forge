@@ -2849,6 +2849,21 @@ class TamanhoNoTextoDoPr(Base):
         self.assertEqual(len(achadas), 1, achadas)
         self.assertEqual(saida, "")
 
+    def test_linha_teto_malformada_barra(self):
+        """I-181 A1 (v049 E1.2623): a linha `teto: excedido` fora da forma, dentro de `violacoes_do_tamanho` (não só na regex do
+        forge_tamanho), barra o item de 151 linhas e nada imprime; a forma certa, no fim, passa."""
+        self.codigo(151)
+        for linha in ("teto: excedido 151 linhas, sem a vírgula do excedido", "teto: excedido, 151 linhas",
+                      "teto: excedido, 151 linhas,   ", "teto: excedido, cento e cinquenta e uma linhas, por extenso",
+                      "Teto: Excedido, 151 linhas, maiúsculas", "nota teto: excedido, 151 linhas, no meio da linha",
+                      "teto: excedido, 151 linha, singular", "+ teto: excedido, 151 linhas, marcador de lista que não vale"):
+            with self.subTest(linha=linha):
+                achadas, saida = self.tamanho(self.ORIGEM + linha + "\n")
+                self.assertEqual(len(achadas), 1, achadas)
+                self.assertRegex(achadas[0], r"^R-REVIEW: 151 linhas de código acima do teto")
+                self.assertEqual(saida, "")
+        self.assertEqual(self.tamanho(self.ORIGEM + self.EXCECAO)[0], [])
+
     def test_so_testes_passa(self):
         self.codigo(500, "tests/test_grande.py")
         self.assertEqual(self.tamanho(), ([], ""))
@@ -4731,6 +4746,91 @@ class Workflows(unittest.TestCase):
 
     def test_dependabot_vai_para_a_develop(self):
         self.assertIn("target-branch: develop", (self.RAIZ / "dependabot.yml").read_text(encoding="utf-8"))
+
+
+class FiltrosSobreFixtures(unittest.TestCase):
+    """G2 de SIMPLIFICA-CI (v049 E1.2623; CATRACA-TESTE-FILTRO-POR-FIXTURE, R1076-FILTRO-POR-NOME, I-181 A2): os filtros da catraca
+    rodados sobre dados de fixture (tests/fixtures/catraca-filtros/), não o texto deles; o jq é o tirado do catraca.yml."""
+    FIXTURES = AQUI / "fixtures" / "catraca-filtros"
+    CATRACA = (AQUI.parent / ".github" / "workflows" / "catraca.yml").read_text(encoding="utf-8")
+    HEAD = "a" * 40
+
+    def fixture(self, nome):
+        return json.loads((self.FIXTURES / nome).read_text(encoding="utf-8"))
+
+    def jq(self, filtro, dados, **env):
+        r = subprocess.run(["jq", "-r", filtro], input=json.dumps(dados), capture_output=True, text=True, timeout=30,
+                           env={"PATH": os.environ.get("PATH", ""), **env})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def filtro_das_rodadas(self):
+        """O `--jq "..."` do passo da rodada mais nova, com as aspas do shell desfeitas e `$HEAD_SHA` e `$RUN_ID` trocados."""
+        i = self.CATRACA.index("Rodada mais nova no mesmo head decide")
+        m = re.search(r'--jq "((?:[^"\\]|\\.)*)"', self.CATRACA[i:self.CATRACA.index("\n  catraca:", i)])
+        self.assertIsNotNone(m, "passo da rodada mais nova sem --jq")
+        filtro = re.sub(r"\\([\"\\$`])", r"\1", m.group(1)).replace("$HEAD_SHA", self.HEAD).replace("$RUN_ID", "100")
+        self.assertNotIn("$", filtro, "o filtro usa variável do shell que o teste não troca")
+        return filtro
+
+    def test_rodada_mais_nova_conta_so_a_do_mesmo_pr_e_head(self):
+        dados, filtro = self.fixture("runs-do-head.json"), self.filtro_das_rodadas()
+        env = {"HEAD_REF": "melhoria/x", "HEAD_REPO": "dono/projeto"}
+        self.assertEqual(self.jq(filtro, dados, **env), "1")
+        so_velhas = {"workflow_runs": [r for r in dados["workflow_runs"] if r["id"] != 110]}
+        self.assertEqual(self.jq(filtro, so_velhas, **env), "0")
+        da_110 = next(r for r in dados["workflow_runs"] if r["id"] == 110)
+        estranhas = [r for r in dados["workflow_runs"] if "difere" in r]
+        self.assertEqual(len(estranhas), 5)
+        for r in estranhas:  # cada conjunção do select pesa: igualar o único campo diferente faz a rodada contar
+            with self.subTest(difere=r["difere"]):
+                igual = dict(r, **{r["difere"]: 111 if r["difere"] == "id" else da_110[r["difere"]]})
+                runs = [igual if x is r else x for x in dados["workflow_runs"]]
+                self.assertEqual(self.jq(filtro, {"workflow_runs": runs}, **env), "2")
+
+    def test_ultimo_check_catraca_do_head(self):
+        m = re.search(r"check-runs\?check_name=catraca[^\"]*\" --jq '([^']*)'", self.CATRACA)
+        self.assertIsNotNone(m, "passo de regras sem o --jq do check catraca")
+        casos = self.fixture("check-runs-catraca.json")["casos"]
+        self.assertGreaterEqual(len(casos), 4)
+        for caso in casos:
+            with self.subTest(caso["nome"]):
+                self.assertEqual(self.jq(m.group(1), {"check_runs": caso["check_runs"]}), caso["espera"])
+
+    def test_fora_da_entrega_filtra_por_nome_em_qualquer_workflow(self):
+        """R1076-FILTRO-POR-NOME (A1 do QA do #1076): comportamento atual, defeito sem conserto aqui (vira ideia). Na entrega, o
+        `bateria (espera parecer)` vermelho de outro workflow some como o status pendente; um nome diferente do mesmo workflow,
+        não. O merge (`checks_ruins` sem `fora`) segue barrando o de mesmo nome. Quando o filtro olhar o workflow, a 1.ª asserção
+        inverte."""
+        fc = catraca.forge_check()
+        dados = self.fixture("checks-fora-da-entrega.json")
+        verdes = [{"name": p.split("/", 1)[1].replace(" (*)", " (tests/mutantes/x.json)"), "bucket": "pass", "workflow": "CI"}
+                  for p in fc.JOBS_DO_AGREGADOR]
+
+        def prova(extra):
+            def gh_json(raiz, *args):
+                if args[:3] == ("pr", "view", "melhoria/x"):
+                    return {"number": 9, "headRefOid": self.HEAD, "baseRefName": "develop", "title": "test(catraca): x"}, ""
+                return (verdes + extra, "") if args[:3] == ("pr", "checks", "9") else (None, "chamada inesperada")
+            with mock.patch.object(fc, "gh_json", gh_json), mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: ([], None)):
+                return fc.prova_do_ci(Path("."), "melhoria/x", self.HEAD), fc.checks_ruins(Path("."), {"number": 9})[1]
+
+        linhas, ruins = prova(dados["mesmo_nome_em_outro_workflow"])
+        self.assertFalse(linhas[0][1], linhas)
+        self.assertIn("Outro/bateria (espera parecer) (fail)", ruins)
+        linhas, _ = prova(dados["outro_nome_no_mesmo_workflow"])
+        self.assertTrue(linhas[0][1], linhas)
+        self.assertIn("Outro/bateria (espera parecerX) (fail)", linhas[0][0])
+
+    def test_texto_do_pr_e_t1_so_com_a_base_develop(self):
+        """I-181 A2: o passo do `--modo pr-texto` (T1 e teto do H1) só roda no PR para a develop, numa conjunção sem `||`."""
+        passos = re.findall(r"(?ms)^      - name: (.*?)(?=^      - name: |\n  catraca:)", self.CATRACA)
+        dele = [p for p in passos if "--modo pr-texto" in p]
+        self.assertEqual(len(dele), 1, "um passo só roda o pr-texto")
+        cond = re.search(r"(?m)^        if: \$\{\{ (.*) \}\}$", dele[0])
+        self.assertIsNotNone(cond, "o passo do pr-texto sem if:")
+        self.assertNotIn("||", cond.group(1))
+        self.assertIn("github.base_ref == 'develop'", [p.strip() for p in cond.group(1).split("&&")])
 
 
 class GateDoCi(unittest.TestCase):
