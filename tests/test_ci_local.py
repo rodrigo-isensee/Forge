@@ -1215,7 +1215,7 @@ class EsperaAmarelaNosWorkflows(unittest.TestCase):
         a condição do sufixo é avaliada pelo avaliador do ci-local, com cada `needs` reprovado de cada vez."""
         for arquivo, (job, check, _) in self.CASOS.items():
             agregador = self.agregador(arquivo)
-            m = re.fullmatch(rf"{check}\$\{{\{{ \((.+)\) && needs\.{job}\.outputs\.espera \|\| '' \}}\}}", agregador["nome"])
+            m = re.fullmatch(rf"{check}\$\{{\{{ (?:github\.event_name != 'pull_request' && ' \(fora de PR\)' \|\| )?\((.+)\) && needs\.{job}\.outputs\.espera \|\| '' \}}\}}", agregador["nome"])
             self.assertIsNotNone(m, agregador["nome"])
             verdes = {f"needs.{n}.result": "success" for n in agregador["needs"]}
             self.assertTrue(ci.avaliar_se(m.group(1), verdes))

@@ -7,7 +7,11 @@ na primeira linha desde a última marca vX.Y.Z, ou "sem contagem" se não der pa
 que o repositório já conhece (sem rede; o stdout não muda). Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
 Teto: teto_versao no config.json do .forge (padrão 20).
 --por-dia (M2-REGISTRO-RITMO-DIA): itens que entraram na REF por dia (data do committer no fuso da máquina),
-com os PRs e as junções do GitLab (o ramo entre aspas), desde a última marca ou --desde; o resto sai em "fora:" e não conta."""
+com os PRs e as junções do GitLab (o ramo entre aspas), desde a última marca ou --desde; o resto sai em "fora:" e não conta.
+--inicio (METRICA-INICIO-DEVELOP, docs/kanban/metrica-inicio-develop.md): por PR mesclado na first-parent da REF desde a
+última marca vX.Y.Z que não contém a REF (4.9: a da homolog também), minutos do 1.º commit da branch (t0, data do autor)
+ao merge (t1, data do committer); squash, mais de 50 commits, merge da homolog/main na branch ou t1 antes de t0 saem
+"não medido" com o motivo; PR de homolog, main ou release-<versão> não é item. Resumo: P50 e P85 com 20 itens ou mais."""
 import argparse, json, math, os, re, statistics, subprocess, sys
 import datetime as dt
 from pathlib import Path
@@ -17,6 +21,10 @@ FECHADAS = {"Pronto", "Fechado sem entrega"}
 VERSAO = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 PR = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
 JUNCAO_GITLAB = re.compile(r"^Merge branch '.+' into 'develop'$")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto
+RAMO_FORA = re.compile(r"^Merge pull request #\d+ from \S*?(/homolog$|/main$|[/-]release-\d)")  # 1.: não é item;
+# a release é release-<versão>, com ou sem sufixo (release-0.49.4-com-1341); release-<palavra> é item
+DE_FORA = re.compile(r"(^|[\s'/])(homolog|main)('|\s|$)")  # 4.5: merge da homolog ou da main dentro da branch
+TETO_COMMITS = 50  # 4.5: acima disso a branch traz história alheia
 CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1: o assunto do commit não manda sequência ao terminal
 
 
@@ -95,15 +103,77 @@ def versao_seguinte(raiz, ref):
 
 
 def entregues(raiz, ref):
-    nomes = git(raiz, "ls-tree", "-z", "--name-only", ref, "changelog.d/").split("\0")
-    if any(nomes):
-        return sum(1 for n in nomes if n.endswith(".md") and Path(n).name.lower() != "readme.md")
+    frag = fragmentos(raiz, ref)
+    if frag is not None:
+        return frag
     marca = ultima_marca(raiz, ref)
     log = git(raiz, "log", "-z", "--first-parent", "--format=%P%x09%s", f"{marca}..{ref}" if marca else ref)
     assuntos = [c.partition("\t")[::2] for c in filter(None, log.split("\0"))]  # (pais, assunto); NUL entre commits:
     # \r, \x1c ou U+2028 no assunto não partem um commit em dois; a junção do GitLab tem dois pais, o commit comum um
     prs = sum(1 for pais, a in assuntos if PR.search(a) or (len(pais.split()) >= 2 and JUNCAO_GITLAB.match(a)))
     return "sem contagem" if assuntos and not prs else prs
+
+
+def fragmentos(raiz, ref):
+    nomes = git(raiz, "ls-tree", "-z", "--name-only", ref, "changelog.d/").split("\0")
+    return sum(1 for n in nomes if n.endswith(".md") and Path(n).name.lower() != "readme.md") if any(nomes) else None
+
+
+def minutos_do_item(raiz, pais, t1):
+    """(minutos, 't0 commit <data>') ou (None, motivo); t0 é o 1.º commit de p1..p2 e não reinicia nas voltas (4.1, 4.3)."""
+    if len(pais) < 2:
+        return None, "squash, sem os pais do merge"
+    log = git(raiz, "log", "-z", "--format=%aI%x09%P%x09%s", f"{pais[0]}..{pais[1]}")
+    commits = [registro.split("\t", 2) for registro in filter(None, log.split("\0"))]
+    if not commits:
+        return None, "branch sem commit próprio"
+    if len(commits) > TETO_COMMITS:
+        return None, f"{len(commits)} commits, história alheia"
+    if any(len(p.split()) > 1 and DE_FORA.search(a) for _, p, a in commits):
+        return None, "merge da homolog ou da main na branch"
+    try:
+        t0 = dt.datetime.fromisoformat(commits[-1][0])
+    except ValueError:  # fuso fora de ±24h num commit cru: o item fica sem medida, o resto segue
+        return None, "data ilegível"
+    if t1 < t0:
+        return None, "t1 antes de t0"
+    return round((t1 - t0).total_seconds() / 60), f"t0 commit {commits[-1][0]}"
+
+
+def inicio_develop(raiz, ref):
+    """Linhas 'inicio:' por item, em ordem de entrada, e o resumo 'inicio-develop:'."""
+    marca = next(iter(git(raiz, "tag", "--no-contains", ref, "--sort=-v:refname", "--list", "v[0-9]*").split()), None)
+    janela, desde = ([ref, f"^{marca}"], marca) if marca else ([ref], "o início")
+    log = git(raiz, "log", "-z", "--first-parent", "--format=%H%x09%P%x09%cI%x09%s", *janela)
+    linhas, medidos, nao = [], [], 0
+    for merge in filter(None, log.split("\0")):
+        sha, pais, quando, assunto = merge.split("\t", 3)
+        m = PR.search(assunto)
+        if not m or RAMO_FORA.search(assunto):
+            continue
+        try:
+            t1 = dt.datetime.fromisoformat(quando)
+        except ValueError as e:
+            raise Erro(f"data ilegível no merge {sha[:7]}: {quando!r}") from e
+        pr = m.group(m.lastindex)  # o grupo que casou: o do merge ou o do squash
+        valor, nota = minutos_do_item(raiz, pais.split(), t1)
+        if valor is None:
+            nao += 1
+            linhas.insert(0, f"inicio: #{pr} não medido ({nota})")
+        else:
+            medidos.insert(0, (pr, valor))
+            linhas.insert(0, f"inicio: #{pr} {valor} min, {nota}, t1 {quando}")
+    valores = [v for _, v in medidos]
+    if len(valores) >= 20:
+        q = statistics.quantiles(valores, n=20, method="inclusive")
+        conta = f"P50 {q[9]:.0f} min, P85 {q[16]:.0f} min"
+    else:
+        conta = " ".join(["valores:"] + [f"#{n}={v}" for n, v in medidos])
+    resumo = f"inicio-develop: {len(valores)} itens, {conta}, nao-medidos={nao}, desde {desde}, t0 commit"
+    frag = fragmentos(raiz, ref)
+    if frag and frag != len(valores) + nao:  # 0 fragmentos (logo depois da release) não é divergência
+        resumo += f", divergencia: {len(valores) + nao} itens e {frag} fragmentos"
+    return linhas + [resumo]
 
 
 def visivel(texto):
@@ -208,9 +278,12 @@ def main(argv=None):
     p.add_argument("--data", type=dt.date.fromisoformat, default=dt.date.today())
     p.add_argument("--por-dia", action="store_true", help="itens que entraram na REF por dia, com os PRs")
     p.add_argument("--desde", type=dt.date.fromisoformat, help="com --por-dia, conta a partir desta data (AAAA-MM-DD)")
+    p.add_argument("--inicio", action="store_true", help="minutos do 1.º commit da branch ao merge na REF, por item")
     a = p.parse_args(argv)
     if a.ref and a.ref.startswith("-"):
         p.error(f"--ref {a.ref!r} começa com '-': o git a leria como opção")
+    if a.inicio and a.por_dia:
+        p.error("--inicio e --por-dia não andam juntos")
     if a.desde and not a.por_dia:
         p.error("--desde pede --por-dia")
     if a.desde and a.desde > a.data:
@@ -221,6 +294,9 @@ def main(argv=None):
         ref, fonte = (a.ref, None) if a.ref else ref_padrao(a.raiz)
         if a.ref:
             print("\n".join(conferir_ref(a.raiz, a.ref)), file=sys.stderr)
+        if a.inicio:
+            print("\n".join(inicio_develop(a.raiz, ref)) + (f" ({fonte})" if fonte else ""))
+            return 0
         if a.por_dia:
             print("\n".join(por_dia(a.raiz, ref, a.desde)) + (f" ({fonte})" if fonte else ""))
             return 0

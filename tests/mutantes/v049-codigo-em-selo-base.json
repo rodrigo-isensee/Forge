@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CE1",
+      "guarda": "a busca no código existe: o Revisar-sha da cópia sela (A1)",
+      "arquivo": "bin/forge-check",
+      "de": "            if no_codigo:  # E1.2648",
+      "para": "            if False:  # E1.2648",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_so_no_codigo_sela"
+      ]
+    },
+    {
+      "id": "CE2",
+      "guarda": "só a linha canônica da cópia vale no código (A7)",
+      "arquivo": "bin/forge-check",
+      "de": "no_codigo = bool(canonica.fullmatch(linha))",
+      "para": "no_codigo = bool(canonica)",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_do_codigo_fora_da_linha_da_copia_reprova"
+      ]
+    },
+    {
+      "id": "CE3",
+      "guarda": "existir no código não basta: o sha tem de estar na base ou na branch (A3)",
+      "arquivo": "bin/forge-check",
+      "de": "if not any(e_ancestral(codigo, sha, ponta) for ponta in pontas_no_codigo):",
+      "para": "if not any(True for ponta in pontas_no_codigo):",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_de_branch_solta_do_codigo_reprova"
+      ]
+    },
+    {
+      "id": "CE4",
+      "guarda": "sem o código conferido (caminho inválido ou outro que o do pedido), a cópia segue a regra da raiz (A4, A5)",
+      "arquivo": "bin/forge-check",
+      "de": "if codigo not in (None, raiz) else None",
+      "para": "if True else None",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_caminho_invalido_nao_dispensa_o_sha",
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_repositorio_do_cabecalho_diferente_do_pedido_reprova"
+      ]
+    },
+    {
+      "id": "CE5",
+      "guarda": "o molde só com o Revisar-sha lido (A2)",
+      "arquivo": "bin/forge-check",
+      "de": "if revisar else re.compile(r\"(?!)\")",
+      "para": "if True else re.compile(r\"(?!)\")",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_caminho_invalido_nao_dispensa_o_sha"
+      ]
+    },
+    {
+      "id": "CE6",
+      "guarda": "sem o código conferido, nenhuma linha casa com o molde vazio (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "re.compile(r\"(?!)\")  # sem o código",
+      "para": "re.compile(r\".*\")  # sem o código",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_caminho_invalido_nao_dispensa_o_sha"
+      ]
+    },
+    {
+      "id": "CE7",
+      "guarda": "o mesmo sha reprova uma vez",
+      "arquivo": "bin/forge-check",
+      "de": "if (sha, copia, no_codigo) in vistos or linha[m.end():]",
+      "para": "if linha[m.end():]",
+      "testes": [
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_o_mesmo_sha_reprova_uma_vez"
+      ]
+    },
+    {
+      "id": "CE8",
+      "guarda": "a marca (outro repositório) segue dispensando só o sha dela",
+      "arquivo": "bin/forge-check",
+      "de": "if (sha, copia, no_codigo) in vistos or linha[m.end():].lstrip().startswith(OUTRO_REPOSITORIO):",
+      "para": "if (sha, copia, no_codigo) in vistos:",
+      "testes": [
+        "tests.test_citacao_p2.ShaCitado.test_outro_repositorio_marcado_passa"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-decisao-fala-com-caminho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.2587: caminho que sai de docs/pedidos (dentro_da_raiz None) não conta como fala existente (operando real is not None)",
+      "arquivo": "bin/forge-check",
+      "de": "        if real is not None and arquivo_existe(real):  # E1.2587",
+      "para": "        if True and arquivo_existe(real):  # E1.2587",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_citada_inexistente_sai_ausente_sem_reprovar"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.2599 (segurança A3): nome longo demais não propaga OSError, sai como fala ausente (arquivo_existe no lugar de is_file)",
+      "arquivo": "bin/forge-check",
+      "de": "        if real is not None and arquivo_existe(real):  # E1.2587",
+      "para": "        if real is not None and real.is_file():  # E1.2587",
+      "testes": [
+        "tests.test_forge.DecisoesCobradas.test_fala_com_nome_de_pasta_longo_sai_ausente_sem_traceback"
+      ]
+    }
+  ]
+}
