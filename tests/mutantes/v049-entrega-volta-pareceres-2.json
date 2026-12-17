@@ -6,8 +6,8 @@
       "id": "EV9",
       "guarda": "sem autor lido, falha fechada (E50.6)",
       "arquivo": "bin/forge-check",
-      "de": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
-      "para": "    if not parecer_trazido(raiz, ultimos, head, nome) and (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "de": "    if not trazido and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "para": "    if not trazido and (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_sem_autor_lido_so_com_o_parecer_trazido"
       ]
@@ -16,8 +16,8 @@
       "id": "EV10",
       "guarda": "o papel autor da volta sem o parecer trazido não ancora (E50.6)",
       "arquivo": "bin/forge-check",
-      "de": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
-      "para": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores):",
+      "de": "    if not trazido and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "para": "    if not trazido and (not autores):",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_papel_autor_sem_parecer_trazido_segue_fora"
       ]
@@ -47,7 +47,7 @@
       "id": "EV13",
       "guarda": "nenhuma versão da pasta troca o veredito de X",
       "arquivo": "bin/forge-check",
-      "de": "    return not veredito_trocado(raiz, parecer_trazido(raiz, ultimos, head, nome) or base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "de": "    return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo, fora=nome if trazido else None)",
       "para": "    return True",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_veredito_trocado_sobre_o_mesmo_commit_segue_fora"

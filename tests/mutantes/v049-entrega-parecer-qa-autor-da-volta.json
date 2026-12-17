@@ -4,22 +4,53 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA: com o parecer trazido, a troca de veredito conta só do P em diante (mutante: desde o Base-sha, como antes)",
+      "guarda": "ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA: com o parecer trazido, o próprio arquivo conta do P em diante (mutante: a troca nele depois do P some)",
       "arquivo": "bin/forge-check",
-      "de": "return not veredito_trocado(raiz, parecer_trazido(raiz, ultimos, head, nome) or base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
-      "para": "return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "de": "    if trazido and veredito_trocado(raiz, trazido, head, nome, x, fm[\"parecer\"], branch, tipo):",
+      "para": "    if False and veredito_trocado(raiz, trazido, head, nome, x, fm[\"parecer\"], branch, tipo):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1578_troca_no_proprio_arquivo_depois_de_p_segue_fora"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA: o parecer trazido só recusa com a troca no próprio arquivo do P em diante (mutante: o trazido recusa sempre)",
+      "arquivo": "bin/forge-check",
+      "de": "    if trazido and veredito_trocado(raiz, trazido, head, nome, x, fm[\"parecer\"], branch, tipo):",
+      "para": "    if trazido and True:",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1561_autor_qa_reprova_e_aprova_o_mesmo_commit_conferido"
       ]
     },
     {
       "id": "M2",
-      "guarda": "ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA: a troca depois do P continua contando (mutante: o parecer trazido dispensa a conferência da troca)",
+      "guarda": "ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA: com o parecer trazido, a troca no próprio arquivo antes do P não conta (mutante: desde o Base-sha, como antes)",
       "arquivo": "bin/forge-check",
-      "de": "return not veredito_trocado(raiz, parecer_trazido(raiz, ultimos, head, nome) or base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
-      "para": "return bool(parecer_trazido(raiz, ultimos, head, nome)) or not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "de": "    return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo, fora=nome if trazido else None)",
+      "para": "    return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo, fora=None)",
       "testes": [
-        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1561_troca_depois_da_conferida_segue_fora"
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1561_autor_qa_reprova_e_aprova_o_mesmo_commit_conferido"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "PR 1578 (segurança A1): com o parecer trazido, o reprovado de outro arquivo da pasta conta desde o Base-sha (mutante: o trazido dispensa a busca)",
+      "arquivo": "bin/forge-check",
+      "de": "    return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo, fora=nome if trazido else None)",
+      "para": "    return bool(trazido) or not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo, fora=None)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1578_reprovado_em_outro_arquivo_apagado_antes_de_p_segue_fora",
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1578_reprovado_em_outro_arquivo_presente_em_p_segue_fora"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "PR 1578 (segurança A1): `fora` dispensa só as versões do próprio arquivo (mutante: dispensa a pasta inteira)",
+      "arquivo": "bin/forge-check",
+      "de": "            if versao == fora:\n                continue",
+      "para": "            if fora:\n                continue",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1578_reprovado_em_outro_arquivo_apagado_antes_de_p_segue_fora"
       ]
     }
   ]

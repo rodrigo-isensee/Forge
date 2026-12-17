@@ -575,6 +575,37 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
         self.assertEqual(rc, 1, saida)
         self.assertNotIn(ANEXO["qa"], saida)
 
+    def reprovado_em_y_e_aprovado_conferido(self, apagar_antes_de_p):
+        """PR 1578 (QA A1, segurança A1): o qa-engineer autor da volta; docs/qa/y.md reprova X2 e sai da pasta antes ou depois do
+        `parecer conferido` P do aprovado de X2 em docs/qa/x.md. O diff de P não mostra o y.md: a troca conta desde o Base-sha."""
+        self.autor("qa-engineer")
+        self.outro_arquivo("docs/qa/y.md", f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x2}\n"
+                                           "parecer: reprovado\n---\n# reprovado em outro arquivo\n")
+        apagar = lambda: (self.git("rm", "-q", "docs/qa/y.md"), self.commit("docs(qa): tira o y.md"))
+        if apagar_antes_de_p:
+            apagar()
+        aprovado = self.volta("qa")
+        self.historico(f"parecer conferido {aprovado}")
+        if not apagar_antes_de_p:
+            apagar()
+
+    def test_pr_1578_reprovado_em_outro_arquivo_presente_em_p_segue_fora(self):
+        self.reprovado_em_y_e_aprovado_conferido(apagar_antes_de_p=False)
+        self.assert_qa_fora()
+
+    def test_pr_1578_reprovado_em_outro_arquivo_apagado_antes_de_p_segue_fora(self):
+        self.reprovado_em_y_e_aprovado_conferido(apagar_antes_de_p=True)
+        self.assert_qa_fora()
+
+    def test_pr_1578_troca_no_proprio_arquivo_depois_de_p_segue_fora(self):
+        """Depois de P, o x.md reprova X2 e volta ao texto aprovado (o mesmo blob: P segue trazido); a troca no próprio arquivo de P
+        em diante conta."""
+        _, aprovado = self.qa_trocado_e_conferido()
+        self.historico(f"parecer conferido {aprovado}")
+        self.volta("qa", publicar=False, veredito="reprovado")
+        self.volta("qa", publicar=False)
+        self.assert_qa_fora()
+
     def rodada_x3(self):
         self.gravar("bin/app", "x\ny\nz\nw\n")
         self.git("add", "bin/app")
