@@ -67,8 +67,8 @@
       "id": "M13",
       "guarda": "SELO-SHA-SONDA: a citação lê as linhas sem o texto conferido",
       "arquivo": "bin/forge-check",
-      "de": "    return (shas_fora_da_base(raiz, texto, [sem_citacao_conferida(l, sondas) for linhas in secoes.values() for l in linhas], copias)\n",
-      "para": "    return (shas_fora_da_base(raiz, texto, [l for linhas in secoes.values() for l in linhas], copias)\n",
+      "de": "    return (shas_fora_da_base(raiz, texto, [sem_citacao_conferida(l, sondas) for linhas in secoes.values() for l in linhas], copias, codigo)\n",
+      "para": "    return (shas_fora_da_base(raiz, texto, [l for linhas in secoes.values() for l in linhas], copias, codigo)\n",
       "testes": [
         "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_volta_com_a_sonda_do_parecer_nao_confere_o_sha_citado"
       ]
@@ -77,8 +77,8 @@
       "id": "M14",
       "guarda": "SELO-SHA-SONDA: as sondas conferidas chegam à checagem de citação",
       "arquivo": "bin/forge-check",
-      "de": "ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)\n",
-      "para": "ler_pedido_brief(pedido_txt), copias, pedido_id)\n",
+      "de": "ler_pedido_brief(pedido_txt), copias, pedido_id, sondas, codigo)\n",
+      "para": "ler_pedido_brief(pedido_txt), copias, pedido_id, frozenset(), codigo)\n",
       "testes": [
         "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_volta_com_a_sonda_do_parecer_nao_confere_o_sha_citado"
       ]
