@@ -137,7 +137,17 @@ case "$1 $2" in
     exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
     # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR (o número do PR servido pelo falso varia por teste; os casos com PRs escrevem pulls.json)
+    # volta 2 (A2 do QA de c8f9e0d): como a plataforma, commits/<sha>/pulls NÃO devolve PR fechado sem merge (sonda: PR 1546, fechado, devolve 0);
+    # só o aberto e o mesclado (merged_at). O script não o usa mais; o falso fica para o mutante que o troca de volta.
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/pulls\?per_page=100$ ]] || exit 64
+    [ "$3" = --jq ] || exit 64
+    falha_n falha_pulls && { echo "HTTP 502" >&2; exit 1; }
+    if [ -f "$ESTADO/pulls.json" ]; then jq 'map(select(.state == "open" or .merged_at != null))' "$ESTADO/pulls.json" | jq -r "$4"; else echo '[]' | jq -r "$4"; fi
+    exit $? ;;
+  "api repos/{owner}/{repo}/pulls?"*)
+    # volta 2 (A1/A2): a lista por branch, como pulls?head=<dono>:<ref>&state=all a devolve: todo PR da branch, inclusive o fechado sem merge
+    # (pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR. O head.sha de cada PR vem do arquivo.
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/pulls\?head=\{owner\}:[A-Za-z0-9._/-]+\&state=all\&per_page=100$ ]] || exit 64
     [ "$3" = --jq ] || exit 64
     falha_n falha_pulls && { echo "HTTP 502" >&2; exit 1; }
     if [ -f "$ESTADO/pulls.json" ]; then jq -r "$4" "$ESTADO/pulls.json"; else echo '[]' | jq -r "$4"; fi

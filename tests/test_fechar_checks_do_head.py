@@ -6,6 +6,8 @@ completed/success (a conta do dono passaria pelo bypass do ruleset): terminada f
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
 import json
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -166,18 +168,20 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
                 self.setUp()
                 self.recusa(VERDES, "check sem rodada de PR (#7, base develop)", suites)
 
-    def rodada(self, suite, prs, evento="pull_request", path=".github/workflows/ci.yml"):
+    def rodada(self, suite, prs, evento="pull_request", path=".github/workflows/ci.yml", branch="melhoria/x"):
         """Uma rodada como o actions/runs a devolve: pull_requests[] traz os PRs ABERTOS do head na hora da leitura, não só o que a disparou."""
         sha = self.git("rev-parse", "melhoria/x")
-        return {"event": evento, "head_sha": sha, "path": path, "head_repository": {"id": 1}, "repository": {"id": 1}, "check_suite_id": suite,
+        return {"event": evento, "head_sha": sha, "head_branch": branch, "path": path, "head_repository": {"id": 1}, "repository": {"id": 1}, "check_suite_id": suite,
                 "pull_requests": [{"number": n, "base": {"ref": b}} for n, b in prs]}
 
     def cenario(self, rodadas, pulls):
         (self.estado / "rodadas.json").write_text(json.dumps({"workflow_runs": rodadas}))
         (self.estado / "pulls.json").write_text(json.dumps(pulls))
 
-    def pr(self, n, base, estado):
-        return {"number": n, "state": estado, "base": {"ref": base}}
+    def pr(self, n, base, estado, sha=None, mesclado=False):
+        """Um PR como pulls?head=<dono>:<ref>&state=all o devolve (volta 2): com head.sha e, se mesclado, merged_at; o fechado sem merge entra."""
+        return {"number": n, "state": estado, "base": {"ref": base}, "head": {"sha": sha or self.git("rev-parse", "melhoria/x")},
+                "merged_at": "2026-12-01T00:00:00Z" if mesclado else None}
 
     def test_a_rodada_de_outra_base_que_lista_o_pr_a_nao_prova_o_cartao_ca2(self):
         # A1 da volta 1: a rodada do 2º PR (#9, base z, já fechado; suíte 88) lista também o PR A (#7, base develop) e passaria no any(...);
@@ -189,7 +193,7 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
 
     def test_outro_pr_mesclado_no_mesmo_sha_tambem_recusa(self):
         self.runs(VERDES_77)
-        self.cenario([self.rodada(77, [(7, "develop")])], [self.pr(7, "develop", "open"), self.pr(12, "homolog", "closed")])
+        self.cenario([self.rodada(77, [(7, "develop")])], [self.pr(7, "develop", "open"), self.pr(12, "homolog", "closed", mesclado=True)])
         self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "#12 (homolog, closed)")
 
     def test_outro_pr_de_numero_menor_tambem_recusa(self):
@@ -216,15 +220,58 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
                      [self.pr(7, "develop", "open")])
         self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "check sem rodada de PR (#7, base develop)")
 
+    def test_pr_fechado_sem_merge_da_mesma_branch_e_sha_recusa_ca2(self):
+        # volta 2 (A1 do QA e da segurança de c8f9e0d): o 2º PR do CA2 está fechado sem merge; commits/<sha>/pulls não o devolve (sonda: PR 1546,
+        # fechado, head 7771d4e6, devolve 0) e só a lista por branch o traz; a rodada dele (suíte 88) lista também o #7
+        self.runs(["bateria\t11\tcompleted\tsuccess\t88", "bateria (python 3.14)\t12\tcompleted\tsuccess\t88", "catraca\t13\tcompleted\tsuccess\t88"])
+        self.cenario([self.rodada(88, [(7, "develop"), (9, "z")])], [self.pr(7, "develop", "open"), self.pr(9, "z", "closed")])
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "é também de outro PR (#9 (z, closed))")
+
+    def test_falso_de_commits_pulls_nao_devolve_o_fechado_sem_merge(self):
+        # A2: o modelo do endpoint antigo é o da plataforma (sem o fechado sem merge, com o mesclado); a lista por branch traz os três
+        self.cenario([], [self.pr(7, "develop", "open"), self.pr(9, "z", "closed"), self.pr(12, "homolog", "closed", mesclado=True)])
+        sha = self.git("rev-parse", "melhoria/x")
+        env = {**os.environ, "ESTADO": str(self.estado), "REGISTRO": str(self.estado / "reg")}
+
+        def api(caminho):
+            return subprocess.run([str(self.tmp / "gh"), "api", caminho, "--jq", '[.[].number] | join(",")'], env=env, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(api(f"repos/{{owner}}/{{repo}}/commits/{sha}/pulls?per_page=100"), "7,12")
+        self.assertEqual(api("repos/{owner}/{repo}/pulls?head={owner}:melhoria/x&state=all&per_page=100"), "7,9,12")
+
+    def test_rodada_de_pr_aberto_de_outra_branch_com_o_mesmo_sha_nao_conta(self):
+        # volta 2 (segurança de c8f9e0d, correção 1): a rodada é de outra branch (head_branch), com o sha copiado; sem rodada da branch, recusa
+        self.runs(VERDES_77)
+        self.cenario([self.rodada(77, [(7, "develop")], branch="melhoria/outra")], [self.pr(7, "develop", "open")])
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "check sem rodada de PR (#7, base develop)")
+
+    def test_corpus_da_plataforma_o_fechado_sem_merge_so_vem_pela_lista_da_branch(self):
+        # sondas S1 a S3 gravadas da API real (PR 1546, fechado sem merge, head 7771d4e6): commits/<sha>/pulls devolve 0 PRs, a lista por branch o traz
+        pasta = Path(__file__).resolve().parent / "fixtures" / "at2-catraca-outra-base"
+        s1, s2, s3 = (json.loads((pasta / n).read_text(encoding="utf-8")) for n in
+                      ("s1-commits-pulls-do-fechado.json", "s2-commits-pulls-do-aberto.json", "s3-pulls-por-branch.json"))
+        self.assertEqual(s1["prs"], [])
+        self.assertEqual([(p["number"], p["state"], p["base"]) for p in s2["prs"]], [(1573, "open", "develop")])
+        (fechado,) = s3["prs"]
+        self.assertEqual((fechado["number"], fechado["state"], fechado["merged_at"], fechado["head_sha"]),
+                         (1546, "closed", None, "7771d4e6af096e7d9fc029d523e8eddd9c71c3e5"))
+        self.assertIn("commits/7771d4e6af096e7d9fc029d523e8eddd9c71c3e5/pulls", s1["comando"])
+
+    def test_pr_de_outro_sha_da_mesma_branch_nao_conta(self):
+        # a lista por branch traz PRs velhos da branch (outro head.sha): só o do mesmo sha recusa
+        self.runs(VERDES_77)
+        self.cenario([self.rodada(77, [(7, "develop")])], [self.pr(7, "develop", "open"), self.pr(5, "develop", "closed", sha="0" * 40)])
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+
     def test_leitura_dos_prs_do_sha_que_falha_para(self):
         (self.estado / "falha_pulls").write_text("3")
         self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x"), "não consegui ler os PRs do head")
 
-    def test_leitura_dos_prs_do_sha_pede_o_commit_e_so_leitura(self):
-        sha = self.git("rev-parse", "melhoria/x")
+    def test_leitura_dos_prs_do_sha_pede_a_lista_por_branch_e_so_leitura(self):
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertTrue([c for c in self.chamadas() if c.startswith(f"gh api repos/{{owner}}/{{repo}}/commits/{sha}/pulls?per_page=100 --jq ")])
+        self.assertTrue([c for c in self.chamadas() if c.startswith("gh api repos/{owner}/{repo}/pulls?head={owner}:melhoria/x&state=all&per_page=100 --jq ")])
+        self.assertFalse([c for c in self.chamadas() if "/commits/" in c and "/pulls?" in c])
 
     def test_leitura_das_rodadas_que_falha_para(self):
         (self.estado / "falha_rodadas").write_text("3")

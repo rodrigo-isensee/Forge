@@ -1,0 +1,1 @@
+{"comando":"pulls?head=rodrigo-isensee:melhoria/v049-repo-codigo-brief\u0026state=all\u0026per_page=100","prs":[{"base":"develop","head_sha":"7771d4e6af096e7d9fc029d523e8eddd9c71c3e5","merged_at":null,"number":1546,"state":"closed"}],"sonda":"S3"}
