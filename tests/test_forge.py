@@ -8697,7 +8697,7 @@ class AQ5PrSoDePareceres(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def parecer(self, rel, tipo=None, pedido="x", branch="melhoria/x", commit="0" * 40):
-        tipo = tipo or self.fc.TIPO_DA_PASTA[os.path.dirname(rel)]
+        tipo = tipo or self.fc.tipo_da_pasta(os.path.dirname(rel))
         self.gravar(rel, PARECER_DO_PR.format(tipo=tipo, pedido=pedido, branch=branch, commit=commit))
 
     def do_zero(self):

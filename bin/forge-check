@@ -4106,8 +4106,12 @@ def so_pareceres_depois(raiz, x, head):
     return fora_de_parecer(raiz, x, head) is None
 
 
-NOME_DE_PARECER_DO_PR = re.compile(r"[a-z0-9][a-z0-9._-]*\.md")  # A6: nem `_modelo.md`, nem maiúscula (o leia-me), nem subpasta
-TIPO_DA_PASTA = {pasta: tipo for tipo, (pasta, _) in PASTA_E_REGRA.items()}
+NOME_DE_PARECER_DO_PR = r"[a-z0-9][a-z0-9._-]*\.md"  # A6: nem `_modelo.md`, nem maiúscula (o leia-me), nem subpasta; texto: nada roda no import
+
+
+def tipo_da_pasta(pasta):
+    """O `tipo:` do parecer gravado na `pasta` (`PASTA_E_REGRA`), ou None."""
+    return {p: tipo for tipo, (p, _) in PASTA_E_REGRA.items()}.get(pasta)
 
 
 def pr_so_de_pareceres(raiz, x, r, base, campos, pedido, ref):
@@ -4141,10 +4145,10 @@ def pareceres_do_pr(raiz, r, x, branch, pedido):
         for meta, nome in zip(partes[::2], partes[1::2]):
             modo, status = meta.split()[1], meta.split()[-1]
             pasta, arquivo = os.path.split(nome)
-            if status not in ("A", "M") or modo != "100644" or not NOME_DE_PARECER_DO_PR.fullmatch(arquivo):  # A6, A8
+            if status not in ("A", "M") or modo != "100644" or not re.fullmatch(NOME_DE_PARECER_DO_PR, arquivo):  # A6, A8
                 return False
             lido = ler_frontmatter(git(raiz, "cat-file", "blob", f"{x}:{nome}")[1])[0]
-            if not lido or (lido.get("branch"), lido.get("pedido"), lido.get("tipo")) != (branch, pedido, TIPO_DA_PASTA.get(pasta)):  # A7
+            if not lido or (lido.get("branch"), lido.get("pedido"), lido.get("tipo")) != (branch, pedido, tipo_da_pasta(pasta)):  # A7
                 return False
     return True
 
