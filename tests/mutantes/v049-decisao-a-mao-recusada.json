@@ -27,7 +27,7 @@
       "guarda": "L2 e L3: a frase só conta no início da linha (citação no meio segue livre)",
       "arquivo": "hooks/conformidade.py",
       "de": "if LINHA_DE_DECISAO.match(linha))",
-      "para": "if LINHA_DE_DECISAO.search(linha))",
+      "para": "if FRASE_DO_DONO in linha)",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
       ]
