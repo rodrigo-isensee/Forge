@@ -1264,11 +1264,20 @@ mover_cartoes() {
 # a develop andou, o run não prova nada e decide o CI do PR, como no P3). Caso real: o push cancelado da 0.48.4 (run 46491875052) deixou jobs
 # cancelled e a checagem rápida em failure; o PR de promoção trouxe os mesmos nomes em skipped. Falha ou cancelado sem execução mais nova do
 # mesmo nome em success ou skipped segue parando.
+# AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2): com o 3º argumento `prova` (passo 6), cada exigido só conta se o check-run é de uma suíte cuja
+# rodada é do evento pull_request deste PR (pr_n) com a base $alvo, de ci.yml ou catraca.yml, deste repositório e deste head (actions/runs,
+# só leitura). Check de dispatch, de push ou de outro PR (outra base, PR já fechado) no mesmo sha fica sem rodada: espera e depois para.
+# Os demais check-runs (FECHAR-NUNCA-AUTO) seguem lidos sem esse filtro: ele só estreita o exigido, nunca afrouxa.
 checks_do_head_verdes() {
-  local runs par nome ultima falta falta_q falta_e ini="$2"
+  local runs par nome ultima falta falta_q falta_e ini="$2" prova="${3:-}" suites="" exig
   while :; do
-    runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
+    runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv')" \
       || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado"
+    if [ -n "$prova" ]; then
+      [[ "$pr_n" =~ ^[0-9]{1,9}$ && "$alvo" =~ ^[A-Za-z0-9._-]+$ ]] || die "parou no passo $1: sem o número do PR ou a base para provar a rodada dos checks; nada foi mesclado"
+      suites="$(ler "$gh" api "repos/{owner}/{repo}/actions/runs?head_sha=$remoto_sha&event=pull_request&per_page=100" --jq ".workflow_runs[] | select(.event == \"pull_request\" and .head_sha == \"$remoto_sha\" and (.path | test(\"^[.]github/workflows/(ci|catraca)[.]yml(@|\$)\")) and .head_repository.id == .repository.id and any(.pull_requests[]?; .number == $pr_n and .base.ref == \"$alvo\")) | .check_suite_id")" \
+        || die "parou no passo $1: não consegui ler as rodadas do head $remoto_sha; nada foi mesclado"
+    fi
     runs="$(printf '%s\n' "$runs" | awk -F'\t' -v p3="$p3_cancelado" 'NF >= 4 {k++; l[k] = $0; n[k] = $1; id[k] = $2 + 0; c[k] = $4
       if (($4 == "success" || $4 == "skipped") && (!($1 in novo) || $2 + 0 > novo[$1])) novo[$1] = $2 + 0}
       END {for (i = 1; i <= k; i++) {
@@ -1276,9 +1285,12 @@ checks_do_head_verdes() {
         if (superada && c[i] != "success" && (c[i] == "cancelled" || p3 == 1)) continue
         print l[i]}}')"
     falta=""
+    exig="$runs"
+    [ -z "$prova" ] || exig="$(printf '%s\n' "$runs" | awk -F'\t' -v s="$suites" 'BEGIN {n = split(s, v, "\n"); for (i = 1; i <= n; i++) if (v[i] != "") ok[v[i]] = 1} $5 in ok')"
     for par in "${exigidos[@]}"; do
       nome="${par#*/}"
-      ultima="$(printf '%s\n' "$runs" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {print e}')"
+      ultima="$(printf '%s\n' "$exig" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {print e}')"
+      if [ -z "$ultima" ] && [ -n "$prova" ] && printf '%s\n' "$runs" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" {f = 1} END {exit !f}'; then ultima="check sem rodada de PR (#$pr_n, base $alvo)"; fi
       case "$ultima" in
         completed/success) ;;
         completed/*) die "parou no passo $1: o check obrigatório $nome do head ${remoto_sha:0:12} terminou em ${ultima#completed/} na execução mais recente; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar)" ;;
@@ -2740,7 +2752,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
   if [ "${pre_estado:-OPEN}" = MERGED ]; then
     echo "o PR já consta como MERGED; o merge não se repete."
   else
-    checks_do_head_verdes 6 "$inicio"  # o prazo é o do passo 4: o --espera vale para as duas esperas juntas
+    checks_do_head_verdes 6 "$inicio" prova  # o prazo é o do passo 4: o --espera vale para as duas esperas juntas
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge

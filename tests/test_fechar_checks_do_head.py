@@ -15,7 +15,7 @@ import test_fechar_espera_catraca as seq  # noqa: E402
 
 # a saída do --jq do script: nome, id, status, conclusão
 VERDES = ["bateria\t11\tcompleted\tsuccess", "bateria (python 3.14)\t12\tcompleted\tsuccess", "catraca\t13\tcompleted\tsuccess"]
-JQ = '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv'
+JQ = '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv'
 
 
 class FecharChecksDoHead(unittest.TestCase):
@@ -128,6 +128,52 @@ class FecharChecksDoHead(unittest.TestCase):
     def test_leitura_dos_check_runs_que_falha_para(self):
         (self.estado / "falha_check_runs").write_text("3")
         self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x"), "não consegui ler os check-runs do head")
+
+
+class FecharCheckDeOutraRodada(unittest.TestCase):
+    """AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2 do documento de ataques da mescla automática): cada exigido só conta se o check-run é de
+    uma suíte de rodada pull_request deste PR com a base develop (a suíte 77 do falso); a mesma conta no mesmo sha, de outra suíte, não prova nada."""
+    setUp, tearDown, git, fechar = base.Fechar.setUp, base.Fechar.tearDown, base.Fechar.git, base.Fechar.fechar
+    chamadas, merges = base.Fechar.chamadas, base.Fechar.merges
+    runs, assert_recusou = FecharChecksDoHead.runs, FecharChecksDoHead.assert_recusou
+
+    def recusa(self, linhas, texto, suites=None):
+        self.runs(linhas)
+        if suites is not None:
+            (self.estado / "suites").write_text(suites)
+        r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+        self.assert_recusou(r, "o check obrigatório")
+        self.assertIn(texto, r.stderr)
+
+    def test_catraca_verde_de_outro_pr_ou_base_no_mesmo_sha_nao_vale(self):
+        # CA2 e o 2º PR fechado: a catraca verde (id maior) é da suíte 88, que não é rodada de PR deste PR com base develop
+        self.recusa([*VERDES[:2], "catraca\t30\tcompleted\tsuccess\t88"], "check sem rodada de PR (#7, base develop)", "77\n")
+        self.setUp()
+        self.recusa(["bateria\t11\tcompleted\tsuccess\t88", VERDES[1], "catraca\t13\tcompleted\tsuccess\t88"], "check sem rodada de PR", "77\n")
+
+    def test_bateria_de_dispatch_verde_nao_cobre_a_do_pr_pendente(self):
+        # CA1: o dispatch dá `bateria` success (suíte 88, id maior); a do PR (suíte 77) segue rodando e é a que vale
+        self.recusa(["bateria\t11\tin_progress\t-\t77", "bateria\t50\tcompleted\tsuccess\t88", *VERDES[1:]], "(lida: in_progress/-)")
+
+    def test_vermelho_da_rodada_do_pr_para_mesmo_com_verde_de_outra_suite_mais_novo(self):
+        self.recusa([*VERDES[:2], "catraca\t13\tcompleted\tfailure\t77", "catraca\t30\tcompleted\tsuccess\t88"], "terminou em failure")
+
+    def test_sem_nenhuma_rodada_de_pr_provada_recusa_os_tres(self):
+        for suites in ("", "88\n"):
+            with self.subTest(suites=suites):
+                self.setUp()
+                self.recusa(VERDES, "check sem rodada de PR (#7, base develop)", suites)
+
+    def test_leitura_das_rodadas_que_falha_para(self):
+        (self.estado / "falha_rodadas").write_text("3")
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x"), "não consegui ler as rodadas do head")
+
+    def test_a_leitura_das_rodadas_pede_o_pr_a_base_e_o_evento(self):
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        [rodadas] = [c for c in self.chamadas() if "/actions/runs?" in c]
+        for trecho in ('.event == "pull_request"', '.number == 7 and .base.ref == "develop"', ".head_repository.id == .repository.id", "(ci|catraca)"):
+            self.assertIn(trecho, rodadas)
 
 
 class PrazoUnico(unittest.TestCase):
