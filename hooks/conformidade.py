@@ -66,6 +66,14 @@ LINHA_DE_PORTAO = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief 
 LINHA_PROTEGIDA = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega "
                              r"conferida [0-9a-f]{40}|.*\bparecer conferido [0-9a-f]{40}\b).*$|^\s*(?:[-*+>]\s*)*"
                              r"(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?DECISÃO DO DONO\b.*$")
+# DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657, A6 da segurança): a linha de decisão do dono pelo mesmo predicado do leitor
+# (`ABRE_A_DECISAO` e `e_linha_de_decisao` do forge-check; paridade em tests/test_decisao_a_mao_recusada.py), linha a
+# linha pelo `splitlines()`, como o `ler_pedido_brief`.
+FRASE_DO_DONO = "DECISÃO DO DONO"
+ABRE_A_DECISAO = r"^\s*(?:(?:[-*+>_]|\d+[.)])\s*)*(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?"
+LINHA_DE_DECISAO = re.compile(rf"{ABRE_A_DECISAO}{re.escape(FRASE_DO_DONO)}(?![^\W_])")
+CORRIGIR_DECISAO = ("quem grava é a ferramenta: `forge-check anotar <pedido> --tipo decisao --confere <critério> --literal "
+                    "\"<fala do dono>\"` (R-DECISAO)")
 PEDIDO_NO_TEXTO = r"[^\s'\"()=,;]*docs/pedidos/[^/\s'\"()=,;]+\.md"  # texto: compila no uso (custo do corpus)
 LINHA_QUE_NAO_SAI = "linha `brief selado`, `entrega conferida`, `parecer conferido` ou `DECISÃO DO DONO`"
 HISTORICO_SO_CRESCE = ("essas linhas não saem nem mudam; acrescente pelo `forge-check anotar` ou pelo Edit que só "
@@ -1757,15 +1765,29 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
     return bool(novas - antigas)
 
 
+def linhas_de_decisao(texto):
+    """O multiconjunto das linhas de decisão do dono (`LINHA_DE_DECISAO`, um passe linear); não str vale vazio."""
+    if not isinstance(texto, str) or FRASE_DO_DONO not in texto:
+        return collections.Counter()
+    return collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha))
+
+
 def linhas_protegidas(texto):
-    """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA`; texto que não é str vale vazio (falha fechada)."""
-    return collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter()
+    """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA` unido ao das de decisão pelo predicado do leitor (o maior
+    dos dois por linha); texto que não é str vale vazio (falha fechada)."""
+    return linhas_de_decisao(texto) | (
+        collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter())
 
 
 def texto_do_pedido(alvo):
     """O texto de `alvo` (caminho real) se é `docs/pedidos/<nome>.md` regular; senão, ou ilegível, ''. Sem esperar FIFO."""
     if not re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", str(alvo)):
         return ""
+    return texto_regular(alvo)
+
+
+def texto_regular(alvo):
+    """O texto de `alvo` se é arquivo regular; senão, ou ilegível, ''. Sem esperar FIFO."""
     try:
         fd = os.open(alvo, os.O_RDONLY | os.O_NONBLOCK)
     except OSError:
@@ -1798,14 +1820,47 @@ def remove_linha_protegida(caminho, entrada, pasta):
     if not protegidas:
         return False
     if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
-        depois = antes
-        for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
-            velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
-            if not (isinstance(velho, str) and isinstance(novo, str)):
-                return True  # edição que o hook não lê: falha fechada
-            depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
-        return bool(protegidas - linhas_protegidas(depois))
+        depois = edicoes_em_ordem(antes, entrada)
+        return depois is None or bool(protegidas - linhas_protegidas(depois))  # a que o hook não lê: falha fechada
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
+
+
+def edicoes_em_ordem(depois, entrada):
+    """O texto depois das edições do Edit ou do MultiEdit, aplicadas em ordem; None se o hook não lê uma delas."""
+    for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
+        velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
+        if not (isinstance(velho, str) and isinstance(novo, str)):
+            return None
+        depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
+    return depois
+
+
+def link_duro_protegido(alvo):
+    """A9: o arquivo com outro nome (`st_nlink > 1`) que tem linha protegida vale como pedido, seja qual for o nome."""
+    try:
+        if os.stat(alvo).st_nlink < 2:
+            return False
+    except OSError:
+        return False
+    return bool(linhas_protegidas(texto_regular(alvo)))
+
+
+def acrescenta_decisao(alvo, entrada):
+    """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
+    real, como no M1; o link duro com linha protegida também) deixa uma linha de decisão do dono que não havia, pelo
+    multiconjunto do arquivo inteiro antes e depois das edições em ordem; com o arquivo vazio ou ilegível, ou a edição
+    que o hook não lê, pelas strings, que não abrem a porta. NotebookEdit no pedido: o hook não o modela (falha fechada)."""
+    if not re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) and not link_duro_protegido(alvo):
+        return False
+    if "notebook_path" in entrada:
+        return True
+    antes = texto_regular(alvo)
+    depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada)
+    if "content" in entrada or (antes and depois is not None):
+        return bool(linhas_de_decisao(depois) - linhas_de_decisao(antes))
+    edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
+    return bool(sum((linhas_de_decisao(e.get("new_string")) for e in edicoes), collections.Counter()) -
+                sum((linhas_de_decisao(e.get("old_string")) for e in edicoes), collections.Counter()))
 
 
 def emenda(args):
@@ -2582,13 +2637,16 @@ class Guarda:
             if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
                             trava=TRAVA, alvo=caminho)
+            if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada):
+                self.barrar("R-CONFORMIDADE", "linha `DECISÃO DO DONO` escrita à mão no pedido", CORRIGIR_DECISAO,
+                            trava=TRAVA, alvo=caminho)
 
     def historico_pelo_bash(self, alvo, remocao=False):
         """HISTORICO-SEM-REMOVER-SELO: o Bash que escreve num pedido com linha de `LINHA_PROTEGIDA` (ou apaga a pasta que
         o contém) recusa: o hook não sabe o que o `sed`, a redireção ou o interpretador deixam no arquivo. Trava: vale
         também na sessão do Forge, onde o pedido da pasta de controle é do jarvis."""
         for pedido in pedidos_no_alvo(alvo, remocao):
-            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):
+            if linhas_protegidas(texto_do_pedido(pedido)):
                 self.barrar("R-CONFORMIDADE", f"escrita pelo Bash em {pedido.name}, que tem {LINHA_QUE_NAO_SAI}",
                             HISTORICO_SO_CRESCE, trava=TRAVA, alvo=pedido)
 
