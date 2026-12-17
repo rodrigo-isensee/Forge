@@ -10802,12 +10802,13 @@ def shas_fora_da_base(raiz, texto, corpo, copias=frozenset(), codigo=None):
     for linha in corpo:
         for m in SHA_CITADO.finditer(linha):
             sha, copia = m.group(1), e_copia_de_decisao(linha, copias)
-            no_codigo = bool(canonica and sha == revisar and canonica.fullmatch(linha))
+            no_codigo = bool(canonica and canonica.fullmatch(linha))  # o molde só casa com o Revisar-sha na linha
             if (sha, copia, no_codigo) in vistos or linha[m.end():].lstrip().startswith(OUTRO_REPOSITORIO):
                 continue
             vistos.add((sha, copia, no_codigo))
             if no_codigo:  # E1.2648 (A1 a A3): o commit existe no código e está na base ou na branch dele; sem a marca de fora
-                if sha_do_commit(codigo, sha) != sha or not any(e_ancestral(codigo, sha, p) for p in (base_sha, branch and f"refs/heads/{branch}") if p):
+                pontas_no_codigo = filter(None, (sha_do_commit(codigo, p) for p in (base_sha, f"refs/heads/{branch}")))
+                if not any(e_ancestral(codigo, sha, ponta) for ponta in pontas_no_codigo):  # o que não existe não é ancestral
                     saida.append((f"citação: sha {sha[:7]} da cópia do parecer não existe ou não está na base nem na branch do "
                                   "repositório do código", True))
                 continue
@@ -11582,7 +11583,7 @@ def repositorio_do_brief(raiz, texto):
 def prefixo_da_base(repo, base):
     """E1.2648 (issue 1529, B1 e B5): o prefixo da ref da base no repositório do código, no gerar e no selo: `refs/remotes/origin/`
     se a ref completa existe (o clone sem a base local), senão `refs/heads/`; nunca a ref solta (B3) nem a raiz de controle (B2)."""
-    return "refs/remotes/origin/" if base and sha_do_commit(repo, f"refs/remotes/origin/{base}") else "refs/heads/"
+    return "refs/remotes/origin/" if sha_do_commit(repo, f"refs/remotes/origin/{base}") else "refs/heads/"
 
 
 def repositorio_conferido(raiz, texto, caminho_pedido):
@@ -12009,8 +12010,7 @@ def repositorio_do_codigo(raiz, caminho):
 
 def url_do_origin(pasta):
     """A URL do `origin` de `pasta` sem a barra final e depois sem o `.git` final (o `url_normal` do forge-fechar, E166.1); '' sem ela."""
-    rc, url = git(pasta, "config", "--get", "remote.origin.url")
-    return "" if rc else url.removesuffix("/").removesuffix(".git")
+    return git(pasta, "config", "--get", "remote.origin.url")[1].removesuffix("/").removesuffix(".git")  # sem ela, saída vazia
 
 
 def linha_da_copia_local(codigo_em, copia, branch, base, parecer):

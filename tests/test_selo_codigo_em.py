@@ -143,6 +143,23 @@ class Citacao(Preenchido):
         self.assertEqual(rc, 1, saida)
         self.assertIn(f"citação: sha {self.head[:7]} não existe ou não está na base nem na branch; de outro", saida)
 
+    def test_o_mesmo_sha_reprova_uma_vez(self):
+        texto = self.preenchido()
+        self.assertEqual(len(fc.shas_fora_da_base(str(self.controle), texto, [f"- a {FALSO}", f"- b {FALSO}"])), 1)
+
+    def test_sem_a_linha_no_brief_vale_a_raiz_mesmo_com_o_pedido(self):  # A4: sem `Repositório:`, como hoje
+        self.declarar_no_pedido(self.codigo)
+        texto = "Pedido: exemplo\nBranch: melhoria/x   Base: develop\n\n## Entregar\n"
+        self.assertEqual(fc.repositorio_conferido(str(self.controle), texto, self.controle / "docs/pedidos/exemplo.md"),
+                         (str(self.controle), "refs/remotes/origin/", None))
+
+    def test_pedido_ilegivel_reprova(self):  # A4: a declaração que não se lê não vale como ausente
+        self.declarar_no_pedido("relativo/codigo")
+        texto = f"Pedido: exemplo\nBranch: melhoria/x   Base: develop\nRepositório: {self.codigo}\n\n## Entregar\n"
+        repo, _, motivo = fc.repositorio_conferido(str(self.controle), texto, self.controle / "docs/pedidos/exemplo.md")
+        self.assertIsNone(repo)
+        self.assertIn("não é o `Repositório de código:` do pedido", motivo)
+
     def test_fsmonitor_do_codigo_nao_executa(self):  # A8: só leitura de objetos e refs no repositório de outro dono
         marca = self.tmp / "marca"
         script = self.tmp / "fsmonitor.sh"
