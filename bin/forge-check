@@ -3728,7 +3728,8 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     """E1.2137 (v049, PRs 1462, 1473 e 1480): na volta com o portão retomado (H2), sem brief selado com o `Revisar-sha:` novo, o
     parecer do head com `commit: X` ancora como o selado quando X é trabalho da branch (`trabalho_da_branch`: sha40 ancestral do
     head, fora do Base-sha); o registro do `parecer publicar` (o selo do portão no lugar do `Revisar-sha:` do Jarvis) tem X, o
-    contexto do `tipo` e o sha256 do texto do head; nenhuma versão da pasta troca o veredito de X; e o papel autor da volta (E50.6)
+    contexto do `tipo` e o sha256 do texto do head; nenhuma versão da pasta troca o veredito de X (com o parecer trazido, do
+    `parecer conferido` P em diante: PR 1561); e o papel autor da volta (E50.6)
     só vale com o parecer trazido; volta 1 (segurança A1 e A2): nem o superado (`superado_na_pasta`) nem o de frontmatter que o retorno de
     carro (CR) muda. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). O git ou o registro que falha não
     vale."""
@@ -3753,7 +3754,9 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
         return False
     if superado_na_pasta(raiz, base_sha, head, x, branch, tipo):
         return False
-    return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo)
+    # ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA (PR 1561): o veredito trocado antes do `parecer conferido` P do blob do head já foi lido
+    # na conferência de P (como a remoção do S4); a troca só conta de P em diante. Sem P, desde o Base-sha.
+    return not veredito_trocado(raiz, parecer_trazido(raiz, ultimos, head, nome) or base_sha, head, nome, x, fm["parecer"], branch, tipo)
 
 
 def superado_na_pasta(raiz, de, head, x, branch, tipo):

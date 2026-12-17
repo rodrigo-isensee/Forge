@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-entrega-parecer-qa-autor-da-volta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA: com o parecer trazido, a troca de veredito conta só do P em diante (mutante: desde o Base-sha, como antes)",
+      "arquivo": "bin/forge-check",
+      "de": "return not veredito_trocado(raiz, parecer_trazido(raiz, ultimos, head, nome) or base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "para": "return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1561_autor_qa_reprova_e_aprova_o_mesmo_commit_conferido"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA: a troca depois do P continua contando (mutante: o parecer trazido dispensa a conferência da troca)",
+      "arquivo": "bin/forge-check",
+      "de": "return not veredito_trocado(raiz, parecer_trazido(raiz, ultimos, head, nome) or base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "para": "return bool(parecer_trazido(raiz, ultimos, head, nome)) or not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1561_troca_depois_da_conferida_segue_fora"
+      ]
+    }
+  ]
+}
