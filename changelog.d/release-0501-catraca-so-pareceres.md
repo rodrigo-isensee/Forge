@@ -1,0 +1,2 @@
+### Alterado
+- forge-check: o AQ-5 aceita o commit: só de parecer do próprio PR quando o PR não tem commit de código desde o merge-base (o PR só de pareceres, como o 1567): sha40 fora do head, parecer aprovado, sha a revisar igual ao merge-base, commit no PR e, de lá até ele, só pareceres do PR (A ou M, modo 100644, nome na forma, branch, pedido e tipo da pasta); fora disso, a recusa de hoje; afrouxa o AQ-5 nesse caso (release-0.50.1 E3.8)

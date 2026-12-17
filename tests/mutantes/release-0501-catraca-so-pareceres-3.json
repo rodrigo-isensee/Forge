@@ -1,0 +1,66 @@
+{
+  "pedido": "release-0501-catraca-so-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E3.8 condição 5 (A8): só A e M, sem D",
+      "arquivo": "bin/forge-check",
+      "de": "if status not in (\"A\", \"M\") or modo != \"100644\" or not NOME_DE_PARECER_DO_PR.fullmatch(arquivo):  # A6, A8",
+      "para": "if modo != \"100644\" or not NOME_DE_PARECER_DO_PR.fullmatch(arquivo):  # A6, A8",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a8_symlink_da_develop_trocado_por_parecer"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E3.8 condição 5 (A8): só o modo 100644",
+      "arquivo": "bin/forge-check",
+      "de": "if status not in (\"A\", \"M\") or modo != \"100644\" or not NOME_DE_PARECER_DO_PR.fullmatch(arquivo):  # A6, A8",
+      "para": "if status not in (\"A\", \"M\") or not NOME_DE_PARECER_DO_PR.fullmatch(arquivo):  # A6, A8",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a6_a7_a8_nome_modo_e_frontmatter"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E3.8 condição 5 (A6): nome de parecer na forma",
+      "arquivo": "bin/forge-check",
+      "de": "if status not in (\"A\", \"M\") or modo != \"100644\" or not NOME_DE_PARECER_DO_PR.fullmatch(arquivo):  # A6, A8",
+      "para": "if status not in (\"A\", \"M\") or modo != \"100644\":  # A6, A8",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a6_a7_a8_nome_modo_e_frontmatter"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E3.8 condição 5 (A7): arquivo sem frontmatter não vale",
+      "arquivo": "bin/forge-check",
+      "de": "if not lido or (lido.get(\"branch\"), lido.get(\"pedido\"), lido.get(\"tipo\")) != (branch, pedido, TIPO_DA_PASTA.get(pasta)):  # A7",
+      "para": "if (lido.get(\"branch\"), lido.get(\"pedido\"), lido.get(\"tipo\")) != (branch, pedido, TIPO_DA_PASTA.get(pasta)):  # A7",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a6_a7_a8_nome_modo_e_frontmatter"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E3.8 condição 5 (A7): branch, pedido e tipo da pasta",
+      "arquivo": "bin/forge-check",
+      "de": "if not lido or (lido.get(\"branch\"), lido.get(\"pedido\"), lido.get(\"tipo\")) != (branch, pedido, TIPO_DA_PASTA.get(pasta)):  # A7",
+      "para": "if not lido:  # A7",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a6_a7_a8_nome_modo_e_frontmatter"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E3.8: o veredito passa base, campos e ref ao AQ-5",
+      "arquivo": "bin/forge-check",
+      "de": "commit_de_pareceres_paralelos(raiz, campos[\"commit\"], pedido, base, campos, ref)",
+      "para": "commit_de_pareceres_paralelos(raiz, campos[\"commit\"], pedido)",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_pr_so_de_pareceres_vale_no_aq5_e_no_veredito"
+      ]
+    }
+  ]
+}

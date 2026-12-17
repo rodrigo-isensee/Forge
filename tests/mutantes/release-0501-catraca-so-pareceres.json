@@ -1,0 +1,86 @@
+{
+  "pedido": "release-0501-catraca-so-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E3.8 opção b: sem base, a recusa de hoje",
+      "arquivo": "bin/forge-check",
+      "de": "    if base and campos and pr_so_de_pareceres(raiz, commit, certo, base, campos, pedido, ref or \"HEAD\"):",
+      "para": "    if campos and pr_so_de_pareceres(raiz, commit, certo, base, campos, pedido, ref or \"HEAD\"):",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_sem_base_ou_sem_campos_a_recusa_de_hoje"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E3.8 opção b: sem campos, a recusa de hoje",
+      "arquivo": "bin/forge-check",
+      "de": "    if base and campos and pr_so_de_pareceres(raiz, commit, certo, base, campos, pedido, ref or \"HEAD\"):",
+      "para": "    if base and pr_so_de_pareceres(raiz, commit, certo, base, campos, pedido, ref or \"HEAD\"):",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_sem_base_ou_sem_campos_a_recusa_de_hoje"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E3.8 opção b: o predicado decide",
+      "arquivo": "bin/forge-check",
+      "de": "    if base and campos and pr_so_de_pareceres(raiz, commit, certo, base, campos, pedido, ref or \"HEAD\"):",
+      "para": "    if base and campos:",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a3_riscos_aceitos_fica_de_fora"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E3.8 A14: sem base, a recusa de hoje",
+      "arquivo": "bin/forge-check",
+      "de": "    if base and git(raiz, \"merge-base\", base, commit)[1] == certo and (motivo := fora_de_parecer(raiz, certo, commit)):  # certo None: != \"\"\n        return (f\"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR \"",
+      "para": "    if git(raiz, \"merge-base\", base, commit)[1] == certo and (motivo := fora_de_parecer(raiz, certo, commit)):  # certo None: != \"\"\n        return (f\"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR \"",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_sem_base_ou_sem_campos_a_recusa_de_hoje"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E3.8 A14: só com R no merge-base (PR sem código)",
+      "arquivo": "bin/forge-check",
+      "de": "    if base and git(raiz, \"merge-base\", base, commit)[1] == certo and (motivo := fora_de_parecer(raiz, certo, commit)):  # certo None: != \"\"\n        return (f\"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR \"",
+      "para": "    if base and (motivo := fora_de_parecer(raiz, certo, commit)):  # certo None: != \"\"\n        return (f\"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR \"",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a14_kanban_no_pr_sem_a_dica_do_commit_da_base"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E3.8 A14: só com commit fora de parecer em R..X",
+      "arquivo": "bin/forge-check",
+      "de": "    if base and git(raiz, \"merge-base\", base, commit)[1] == certo and (motivo := fora_de_parecer(raiz, certo, commit)):  # certo None: != \"\"\n        return (f\"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR \"",
+      "para": "    if base and git(raiz, \"merge-base\", base, commit)[1] == certo:  # certo None: != \"\"\n        return (f\"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR \"",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a3_riscos_aceitos_fica_de_fora"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E3.8 condição 1 (A11): o commit: é sha40",
+      "arquivo": "bin/forge-check",
+      "de": "if not SHA40.fullmatch(x) or x == sha_do_commit(raiz, ref):  # 1",
+      "para": "if x == sha_do_commit(raiz, ref):  # 1",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a11_commit_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E3.8 condição 1 (A13): o commit: não é o head",
+      "arquivo": "bin/forge-check",
+      "de": "if not SHA40.fullmatch(x) or x == sha_do_commit(raiz, ref):  # 1",
+      "para": "if not SHA40.fullmatch(x):  # 1",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a13_commit_igual_ao_head_ou_acima_do_teto"
+      ]
+    }
+  ]
+}

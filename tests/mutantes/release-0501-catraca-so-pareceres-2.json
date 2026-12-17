@@ -1,0 +1,86 @@
+{
+  "pedido": "release-0501-catraca-so-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E3.8 condição 2 (A3): só o aprovado",
+      "arquivo": "bin/forge-check",
+      "de": "if campos.get(\"parecer\") != \"aprovado\" or not campos.get(\"branch\"):  # 2",
+      "para": "if not campos.get(\"branch\"):  # 2",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a3_riscos_aceitos_fica_de_fora"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E3.8 condição 2: o parecer traz a branch",
+      "arquivo": "bin/forge-check",
+      "de": "if campos.get(\"parecer\") != \"aprovado\" or not campos.get(\"branch\"):  # 2",
+      "para": "if campos.get(\"parecer\") != \"aprovado\":  # 2",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_branch_ausente_no_parecer_e_nos_arquivos_nao_vale"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E3.8 condição 3 (A10): R é o merge-base",
+      "arquivo": "bin/forge-check",
+      "de": "if git(raiz, \"merge-base\", \"--end-of-options\", base, x)[1] != r or not e_ancestral(raiz, x, ref):  # 3 e 4",
+      "para": "if not e_ancestral(raiz, x, ref):  # 3 e 4",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a10_r_do_sha_a_revisar_diferente_do_merge_base"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E3.8 condição 4 (A9): X é ancestral do head",
+      "arquivo": "bin/forge-check",
+      "de": "if git(raiz, \"merge-base\", \"--end-of-options\", base, x)[1] != r or not e_ancestral(raiz, x, ref):  # 3 e 4",
+      "para": "if git(raiz, \"merge-base\", \"--end-of-options\", base, x)[1] != r:  # 3 e 4",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a9_commit_fora_do_head"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E3.8 condição 5 (A4): fora_de_parecer de R..X",
+      "arquivo": "bin/forge-check",
+      "de": "    if fora_de_parecer(raiz, r, x):\n        return False\n    cod, saida",
+      "para": "    if False:\n        return False\n    cod, saida",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a4_merge_no_pr"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E3.8 condição 5: rev-list que falha não vale",
+      "arquivo": "bin/forge-check",
+      "de": "    cod, saida = git(raiz, \"rev-list\", f\"{r}..{x}\")\n    if cod:",
+      "para": "    cod, saida = git(raiz, \"rev-list\", f\"{r}..{x}\")\n    if False:",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_git_que_falha_nao_vale"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E3.8 condição 5: diff-tree que falha não vale",
+      "arquivo": "bin/forge-check",
+      "de": "        if cod or len(partes) % 2:",
+      "para": "        if len(partes) % 2:",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_git_que_falha_nao_vale"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E3.8 condição 5: saída -z ímpar não vale",
+      "arquivo": "bin/forge-check",
+      "de": "        if cod or len(partes) % 2:",
+      "para": "        if cod:",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_git_que_falha_nao_vale"
+      ]
+    }
+  ]
+}

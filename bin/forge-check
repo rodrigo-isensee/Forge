@@ -1027,12 +1027,18 @@ def commit_vale(raiz, commit, ate="HEAD", base=None, livres=LIVRES, estritos=(),
     return f"desatualizado: {caminho_impresso(alvo)} mudou depois do parecer; peça novo parecer{qual}{doms}"
 
 
-def commit_de_pareceres_paralelos(raiz, commit, pedido):
+def commit_de_pareceres_paralelos(raiz, commit, pedido, base=None, campos=None, ref=None):
     """AQ-5: o motivo da recusa se o `commit:` do parecer é um commit só de parecer (o HEAD da branch depois que outro parecer da mesma
-    rodada entrou), com a dica do sha certo (`sha_a_revisar` a partir dele, o mesmo do `Revisar-sha:` do brief selado); senão None."""
+    rodada entrou), com a dica do sha certo (`sha_a_revisar` a partir dele, o mesmo do `Revisar-sha:` do brief selado); senão None.
+    E3.8 da release-0.50.1 (opção b): no PR só de pareceres (`pr_so_de_pareceres`), o commit só de parecer do próprio PR vale."""
     if not sha_do_commit(raiz, commit) or not so_de_parecer(raiz, commit, pedido):
         return None
     certo = sha_a_revisar(raiz, commit)
+    if base and campos and pr_so_de_pareceres(raiz, commit, certo, base, campos, pedido, ref or "HEAD"):
+        return None
+    if base and git(raiz, "merge-base", base, commit)[1] == certo and (motivo := fora_de_parecer(raiz, certo, commit)):  # certo None: != ""
+        return (f"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR "
+                "ou grave o parecer sobre o código (AQ-5)")  # A14: o `commit:` da base seria recusado pela catraca (diverge)
     return (f"{commit[:12]} é um commit só de parecer (o HEAD com os pareceres paralelos), não o código revisado; grave "
             f"`commit: {certo or 'o Revisar-sha do brief selado'}` (o `Revisar-sha:` do brief selado; `forge-check parecer novo` já o "
             "preenche) (AQ-5)")
@@ -2532,7 +2538,7 @@ def veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados, docs
         return "parecer", "o último parecer não é aprovado"
     if not COMMIT.match(campos.get("commit") or ""):
         return None
-    if paralelo := commit_de_pareceres_paralelos(raiz, campos["commit"], pedido):  # AQ-5: o HEAD com os pareceres paralelos
+    if paralelo := commit_de_pareceres_paralelos(raiz, campos["commit"], pedido, base, campos, ref):  # AQ-5: o HEAD com os pareceres paralelos
         return "commit", paralelo
     motivo = commit_vale(raiz, campos["commit"], ref or "HEAD", base, livres_do_pedido(pedido), estritos=FRAGMENTOS, dominio=tipo,
                          mais=dominio_mais(campos), dispensados=dispensados)
@@ -4098,6 +4104,49 @@ def fora_de_parecer(raiz, x, head):
 def so_pareceres_depois(raiz, x, head):
     """E1.568: `fora_de_parecer` sem motivo."""
     return fora_de_parecer(raiz, x, head) is None
+
+
+NOME_DE_PARECER_DO_PR = re.compile(r"[a-z0-9][a-z0-9._-]*\.md")  # A6: nem `_modelo.md`, nem maiúscula (o leia-me), nem subpasta
+TIPO_DA_PASTA = {pasta: tipo for tipo, (pasta, _) in PASTA_E_REGRA.items()}
+
+
+def pr_so_de_pareceres(raiz, x, r, base, campos, pedido, ref):
+    """E3.8 da release-0.50.1 (opção b; ataques A1 a A13 da E3.5): True se o `commit:` X (só de parecer) é de um PR sem commit de
+    código: X é sha40 que não é o head (1, A11, A13), o parecer é `aprovado` (2, A3), R = `sha_a_revisar(X)` (None: A13) é o merge-base
+    da base com X (3, A5, A10; com X na base, o merge-base é o próprio X, nunca o R), X está no PR (4, A9) e R..X só traz pareceres do PR
+    (5, `pareceres_do_pr`). O git que falha não vale."""
+    if not SHA40.fullmatch(x) or x == sha_do_commit(raiz, ref):  # 1
+        return False
+    if campos.get("parecer") != "aprovado" or not campos.get("branch"):  # 2
+        return False
+    if git(raiz, "merge-base", "--end-of-options", base, x)[1] != r or not e_ancestral(raiz, x, ref):  # 3 e 4
+        return False
+    return pareceres_do_pr(raiz, r, x, campos.get("branch"), pedido)  # 5
+
+
+def pareceres_do_pr(raiz, r, x, branch, pedido):
+    """Aperto 5 da opção b: `fora_de_parecer(R, X)` (sem merge, só a raiz de uma pasta de parecer: A1, A2, A4) e, commit a commit,
+    cada arquivo é A ou M (sem D), modo 100644 (A8), nome `NOME_DE_PARECER_DO_PR` (A6) e, em X, `branch:`, `pedido:` e o `tipo:` da
+    pasta do PR (A7; o nome `-leva.md` vale)."""
+    if fora_de_parecer(raiz, r, x):
+        return False
+    cod, saida = git(raiz, "rev-list", f"{r}..{x}")
+    if cod:
+        return False
+    for sha in saida.split():
+        cod, bruto = git(raiz, "diff-tree", "--no-commit-id", "--raw", "-z", "-r", "--no-renames", sha, bruto=True)
+        partes = nomes_z(bruto)
+        if cod or len(partes) % 2:
+            return False
+        for meta, nome in zip(partes[::2], partes[1::2]):
+            modo, status = meta.split()[1], meta.split()[-1]
+            pasta, arquivo = os.path.split(nome)
+            if status not in ("A", "M") or modo != "100644" or not NOME_DE_PARECER_DO_PR.fullmatch(arquivo):  # A6, A8
+                return False
+            lido = ler_frontmatter(git(raiz, "cat-file", "blob", f"{x}:{nome}")[1])[0]
+            if not lido or (lido.get("branch"), lido.get("pedido"), lido.get("tipo")) != (branch, pedido, TIPO_DA_PASTA.get(pasta)):  # A7
+                return False
+    return True
 
 
 def aceito_no_publicar(raiz, pareceres, x, branch):
