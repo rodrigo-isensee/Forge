@@ -1,0 +1,15 @@
+{
+  "nota": "Check-runs 'catraca' do head (API commits/<sha>/check-runs) para o filtro do passo de regras: só os do github-actions, o de started_at mais novo decide; nenhum vira 'nenhum'.",
+  "casos": [
+    {"nome": "sem check", "espera": "nenhum", "check_runs": []},
+    {"nome": "só de outro app", "espera": "nenhum", "check_runs": [
+      {"app": {"slug": "outro-app"}, "started_at": "2026-12-01T12:00:00Z", "conclusion": "success"}]},
+    {"nome": "o mais novo do github-actions decide, fora da ordem da lista", "espera": "success", "check_runs": [
+      {"app": {"slug": "github-actions"}, "started_at": "2026-12-01T11:00:00Z", "conclusion": "success"},
+      {"app": {"slug": "outro-app"}, "started_at": "2026-12-01T12:00:00Z", "conclusion": "failure"},
+      {"app": {"slug": "github-actions"}, "started_at": "2026-12-01T10:00:00Z", "conclusion": "failure"}]},
+    {"nome": "verde velho, vermelho novo", "espera": "cancelled", "check_runs": [
+      {"app": {"slug": "github-actions"}, "started_at": "2026-12-01T10:00:00Z", "conclusion": "success"},
+      {"app": {"slug": "github-actions"}, "started_at": "2026-12-01T11:00:00Z", "conclusion": "cancelled"}]}
+  ]
+}
