@@ -10775,7 +10775,6 @@ COPIADA_DE = re.compile(r"\s*\(copiada de [^()]*\)\s*$")  # o sufixo que o brief
 REGISTRO_CITADO = re.compile(r"(?<![\w-])docs/(?:pedidos|briefs)/[\w.@+-]+?\.md\b")
 CAMINHO_ABSOLUTO = re.compile(r"(?<![\w./~$-])(~?/[\w.@+-]+(?:/[\w.@+-]+)+)")
 OUTRO_REPOSITORIO, NOVO = "(outro repositório)", "(novo)"
-NENHUMA_LINHA = re.compile(r"(?!)")  # E1.2648: sem o repositório do código conferido, nenhuma linha vai a ele
 
 
 def e_copia_de_decisao(linha, copias):
@@ -10798,7 +10797,7 @@ def shas_fora_da_base(raiz, texto, corpo, copias=frozenset(), codigo=None):
     pontas = (base_sha, branch and f"refs/heads/{branch}", branch and f"refs/remotes/origin/{branch}")
     refs = [s for s in dict.fromkeys(sha_do_commit(raiz, p) for p in pontas) if s]
     revisar = grupo(REVISAR_SHA, cabecalho) if codigo not in (None, raiz) else None
-    canonica = molde_da_copia_do_parecer(cabecalho, revisar) if revisar else NENHUMA_LINHA
+    canonica = molde_da_copia_do_parecer(cabecalho, revisar) if revisar else re.compile(r"(?!)")  # sem o código: nenhuma linha
     saida, vistos = [], set()
     for linha in corpo:
         for m in SHA_CITADO.finditer(linha):
