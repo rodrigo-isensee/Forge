@@ -2,75 +2,12 @@
   "pedido": "v049",
   "executor": "unittest",
   "mutantes": [
-    {
-      "id": "M1",
-      "guarda": "o filtro por suíte some: o exigido volta a valer pelo nome, de qualquer rodada",
-      "arquivo": "bin/forge-fechar",
-      "de": "[ -z \"$prova\" ] || exig=",
-      "para": "[ -n \"$prova\" ] || exig=",
-      "testes": [
-        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"
-      ]
-    },
-    {
-      "id": "M2",
-      "guarda": "o passo 6 deixa de pedir a prova da rodada",
-      "arquivo": "bin/forge-fechar",
-      "de": "checks_do_head_verdes 6 \"$inicio\" prova",
-      "para": "checks_do_head_verdes 6 \"$inicio\"",
-      "testes": [
-        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"
-      ]
-    },
-    {
-      "id": "M3",
-      "guarda": "toda suíte passa pelo filtro, provada ou não",
-      "arquivo": "bin/forge-fechar",
-      "de": "$5 in ok')",
-      "para": "NF')",
-      "testes": [
-        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"
-      ]
-    },
-    {
-      "id": "M4",
-      "guarda": "a rodada de dispatch ou de push volta a contar (o evento sai do filtro)",
-      "arquivo": "bin/forge-fechar",
-      "de": "select(.event == \\\"pull_request\\\" and ",
-      "para": "select(",
-      "testes": [
-        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"
-      ]
-    },
-    {
-      "id": "M5",
-      "guarda": "a rodada de outro PR volta a contar (o número sai do filtro)",
-      "arquivo": "bin/forge-fechar",
-      "de": ".number == $pr_n and ",
-      "para": "",
-      "testes": [
-        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"
-      ]
-    },
-    {
-      "id": "M6",
-      "guarda": "a rodada de PR de outra base volta a contar",
-      "arquivo": "bin/forge-fechar",
-      "de": ".base.ref == \\\"$alvo\\\"",
-      "para": ".base.ref != \\\"\\\"",
-      "testes": [
-        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"
-      ]
-    },
-    {
-      "id": "M7",
-      "guarda": "rodada de fork ou de head_repository alheio volta a contar",
-      "arquivo": "bin/forge-fechar",
-      "de": " and .head_repository.id == .repository.id",
-      "para": "",
-      "testes": [
-        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"
-      ]
-    }
+    {"id": "M1", "guarda": "o filtro por suíte some: o exigido volta a valer pelo nome, de qualquer rodada", "arquivo": "bin/forge-fechar", "de": "[ -z \"$prova\" ] || exig=", "para": "[ -n \"$prova\" ] || exig=", "testes": ["tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"]},
+    {"id": "M2", "guarda": "o passo 6 deixa de pedir a prova da rodada", "arquivo": "bin/forge-fechar", "de": "checks_do_head_verdes 6 \"$inicio\" prova", "para": "checks_do_head_verdes 6 \"$inicio\"", "testes": ["tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"]},
+    {"id": "M3", "guarda": "toda suíte passa pelo filtro, provada ou não", "arquivo": "bin/forge-fechar", "de": "$5 in ok')", "para": "NF')", "testes": ["tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"]},
+    {"id": "M4", "guarda": "a rodada de dispatch ou de push volta a contar (o evento sai do filtro)", "arquivo": "bin/forge-fechar", "de": "select(.event == \\\"pull_request\\\" and ", "para": "select(", "testes": ["tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"]},
+    {"id": "M5", "guarda": "a rodada de outro PR volta a contar (o número sai do filtro)", "arquivo": "bin/forge-fechar", "de": ".number == $pr_n and ", "para": "", "testes": ["tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"]},
+    {"id": "M6", "guarda": "a rodada de PR de outra base volta a contar", "arquivo": "bin/forge-fechar", "de": ".base.ref == \\\"$alvo\\\"", "para": ".base.ref != \\\"\\\"", "testes": ["tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"]},
+    {"id": "M7", "guarda": "rodada de fork ou de head_repository alheio volta a contar", "arquivo": "bin/forge-fechar", "de": " and .head_repository.id == .repository.id", "para": "", "testes": ["tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada"]}
   ]
 }

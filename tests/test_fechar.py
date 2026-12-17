@@ -137,7 +137,7 @@ case "$1 $2" in
     # --jq (nome, id, status, conclusão): check_runs_<sha>, senão check_runs, senão os três exigidos verdes. Como o GitHub real (PR 745), o
     # filter=latest devolve uma linha por suíte: a catraca do rótulo traz a execução velha cancelled (id menor) ao lado da nova verde (E75.6)
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/([0-9a-f]{40})/check-runs\?filter=latest\&per_page=100$ ]] || exit 64
-    [ "${*:3}" = '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv' ] || exit 64
+    [[ "${*:3}" == '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-")'*'] | @tsv' ]] || exit 64
     falha_n falha_check_runs && { echo "HTTP 502" >&2; exit 1; }
     # pre_apos_checks (E114.5, A2 da segurança): a base e o rascunho do PR mudam durante a leitura dos check-runs (vale para as leituras seguintes)
     [ -f "$ESTADO/pre_apos_checks" ] && cp "$ESTADO/pre_apos_checks" "$ESTADO/pre"
@@ -145,10 +145,12 @@ case "$1 $2" in
     # a 5ª coluna é a suíte do check-run (RB2, v049 E1.2615): linha de 4 colunas dos testes antigos ganha a suíte 77, a da rodada de PR de pr_n e base develop
     suite() { awk -F'\t' 'BEGIN {OFS = "\t"} NF == 4 {$5 = 77} {print}'; }
     falha_n check_runs_pendentes && { printf 'bateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\ncatraca\t903\tin_progress\t-\n' | suite; exit 0; }
-    { cat "$ESTADO/check_runs_${BASH_REMATCH[1]}" 2>/dev/null || cat "$ESTADO/check_runs" 2>/dev/null \
+    set -o pipefail
+    {
+    cat "$ESTADO/check_runs_${BASH_REMATCH[1]}" 2>/dev/null || cat "$ESTADO/check_runs" 2>/dev/null \
       || printf 'catraca\t900\tcompleted\tcancelled\nbateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\ncatraca\t903\tcompleted\tsuccess\n'
     # FECHAR-READY-ANTES-DA-CATRACA (v049 E1.347): como no GitHub, o `pr ready` dispara a rodada nova da Catraca; depois dele, ela já verde
-    ! grep -q '^gh pr ready' "$REGISTRO" || printf 'catraca\t9999\tcompleted\tsuccess\n'; } | suite
+    ! grep -q '^gh pr ready' "$REGISTRO" || printf 'catraca\t9999\tcompleted\tsuccess\n'; } | suite || exit 1
     exit 0 ;;
   "run list")
     # FECHAR-ESPERA-CI-DEVELOP: só a forma que o script pede (evento push, commit e o --jq dele); a saída é a do --jq: id, status e conclusão.
