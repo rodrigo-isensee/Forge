@@ -246,9 +246,11 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
 
     def test_corpus_da_plataforma_o_fechado_sem_merge_so_vem_pela_lista_da_branch(self):
         # sondas S1 a S3 gravadas da API real (PR 1546, fechado sem merge, head 7771d4e6): commits/<sha>/pulls devolve 0 PRs, a lista por branch o traz
-        pasta = Path(__file__).resolve().parent / "fixtures" / "at2-catraca-outra-base"
-        s1, s2, s3 = (json.loads((pasta / n).read_text(encoding="utf-8")) for n in
-                      ("s1-commits-pulls-do-fechado.json", "s2-commits-pulls-do-aberto.json", "s3-pulls-por-branch.json"))
+        raiz = Path(__file__).resolve().parent.parent
+        s1, s2, s3 = (json.loads((raiz / n).read_text(encoding="utf-8")) for n in (
+            "tests/fixtures/at2-catraca-outra-base/s1-commits-pulls-do-fechado.json",
+            "tests/fixtures/at2-catraca-outra-base/s2-commits-pulls-do-aberto.json",
+            "tests/fixtures/at2-catraca-outra-base/s3-pulls-por-branch.json"))
         self.assertEqual(s1["prs"], [])
         self.assertEqual([(p["number"], p["state"], p["base"]) for p in s2["prs"]], [(1573, "open", "develop")])
         (fechado,) = s3["prs"]
