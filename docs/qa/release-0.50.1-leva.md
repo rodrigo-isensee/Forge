@@ -3,20 +3,20 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.1
 branch: melhoria/v049-release-0.50.1b
-commit: f87345ca8ecd9fedd55f269195fbb53aabf95e80
+commit: f9b6d761d4499920f16af13140b988d053425b01
 parecer: aprovado
 escopo: completo
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-16
+data: 2026-12-17
 ---
 # QA: release-0.50.1, leva origin/main..bf60c81c (E2.2)
 
-- ci: bf60c81c902c694ce732865b1177c99c3a973f0c verde
+- ci: f9b6d761d4499920f16af13140b988d053425b01 verde
 
-Comentário: a branch `melhoria/v049-release-0.50.1b` não tem PR aberto (o PR 1565 da marca já está mesclado). O sha é a junção da marca na `develop`: `gh run list --commit bf60c81c...` mostra o run `CI` (evento push, `develop`) `completed`/`success`; nele "checagem rápida (push na develop)" e "árvore do PR já provada (push na develop)" passam e o resto fica `skipped` por a árvore já ter sido provada no PR 1565. Sem rerrodada da suíte inteira (PARECER-LE-O-CI).
+Comentário: revalidação do PR 1567 só do delta f87345ca..f9b6d761 (E3.17). `gh pr checks 1567` no head f9b6d761: todos os checks concluídos e verdes (suíte 10/10 partes, bateria em partes, instalação, mutação das specs do diff, `bateria`, `catraca`, `catraca (conferência)`); só ficam `skipping` os de push na develop. O delta é o merge da develop (PRs 1564, 1566 e 1570: `bin/forge-check`, `bin/forge-contador`, testes, specs de mutantes e pareceres desses PRs, cada um com QA, review e segurança aprovados). `forge-check parecer delta docs/qa/release-0.50.1-leva.md`: "delta: nenhum arquivo do domínio mudou" (sem o que veio da base). O escopo testado abaixo (leva origin/main..bf60c81c) segue valendo; o A2 da rodada anterior (sem PR) está resolvido pelo PR 1567. Sem rerrodada da suíte inteira (PARECER-LE-O-CI).
 
 ## Escopo testado
 `origin/main` (9efc09eb, base de mesclagem e20d66f6) até `bf60c81c`: 187 commits, 114 arquivos (+4971/-218). Código tocado: `bin/forge-atualizar`, `bin/forge-check`, `bin/forge-copia`, `bin/forge-testes`, `hooks/segundo_plano.py`, `scripts/jarvis`, `scripts/promover-homolog.py`, `scripts/varredura-divida.py`; 20 specs de `tests/mutantes/`; 15 PRs da marca (#1540 a #1562) e a marca em si (15 fragmentos juntados, `0.50.1` nos dois manifestos). Pedido de controle: sim (`bin/forge-check`, `bin/forge-testes`, hook).
@@ -42,4 +42,3 @@ Comentário: a branch `melhoria/v049-release-0.50.1b` não tem PR aberto (o PR 1
 
 ## Achados
 - A1 (recomendado) CHANGELOG.md:13 · ao copiar a tabela das regras afrouxadas para o PR da `main`, a linha do #1561 deve citar também `docs/avaliacoes/auditoria-testes-2611-remocoes.md`, além de `docs/qa/` (mesmo ponto do A1 de `docs/qa/release-0.50.1.md`).
-- A2 (recomendado) docs/qa/release-0.50.1-leva.md:20 · a branch `melhoria/v049-release-0.50.1b` não tem PR: o `- ci:` vale pelo run do push da develop em `bf60c81c` (árvore já provada no PR 1565); abrir o PR dos pareceres antes do merge para os checks `bateria` e `catraca` do head existirem.
