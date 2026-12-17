@@ -6,8 +6,8 @@
       "id": "P1",
       "guarda": "contrato 0 com o campo parecer segue cobrando o aprovado (A1)",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "== \"0\" and \"parecer\" not in campos:",
-      "para": "== \"0\":",
+      "de": "== \"0\" and \"parecer\" not in campos and",
+      "para": "== \"0\" and",
       "testes": [
         "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_parecer_nao_aprovado_segue_parando"
       ]

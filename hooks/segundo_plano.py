@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Forge: segundo_plano (AGENTE-PRESO-ESPERANDO-SHELL, R-TETO; v049 E1.1535, P1a dos desenhos 78 e 79).
+"""Forge: segundo_plano (AGENTE-PRESO-ESPERANDO-SHELL, R-TETO; v049 E1.1535 e E1.2491, P1a e P1b dos desenhos 78 e 79).
 
 PreToolUse do `SubagentHandback`: recusa (saída 2) a entrega do subagente que tem no próprio transcript um shell lançado ao
 segundo plano (`toolUseResult.backgroundTaskId` de uma linha `user` de sidechain, campo do Claude Code, nunca texto de saída).
 O transcript sai do `transcript_path` do evento, em duas formas só: o da sessão (`<projeto>/<session_id>.jsonl`, e o do
 agente fica em `<session_id>/subagents/agent-<agent_id>.jsonl`) ou o do próprio agente; sem link no caminho, só arquivo
-regular, lido inteiro do começo até TETO_DO_TRANSCRIPT, com PRAZO_DA_LEITURA_S. Neste passo ainda não há "terminado" (P1b)
-nem válvula (P1c), e o hook fica fora do hooks.json até o P1d.
+regular, lido inteiro do começo até TETO_DO_TRANSCRIPT, com PRAZO_DA_LEITURA_S. O shell com a notificação de término no
+mesmo transcript não conta (P1b, `texto_de_notificacao`). Ainda não há válvula (P1c); o hook fica fora do hooks.json até o P1d.
 Falha aberta de propósito: lê dado externo do Claude Code, não o registro da fábrica (diferente do
 HOOK-ESTADO-ILEGIVEL-LIBERA do agentes.py); a falha fechada prenderia todo agente quando a forma mudar. Toda dúvida libera e
 grava `segundo_plano: duvida <motivo>` no erros.log, com o motivo de MOTIVOS (`interno` leva o tipo da exceção); a entrega
@@ -24,6 +24,10 @@ from agentes import ID_DE_AGENTE, SESSAO_UUID
 TETO_DO_TRANSCRIPT = 16 * 1024 * 1024  # A5: 6,6x o maior visto; acima dele, dúvida `tamanho` sem ler
 PRAZO_DA_LEITURA_S = 2.0  # A5: monotônico, conferido a cada linha; bem abaixo do `timeout` do hook
 ID_DE_SHELL = re.compile(r"b[0-9a-z]{8}")
+# P1b: o bloco que o Claude Code escreve no fim do shell, linha a linha (o `<summary>` vem com `<` escapado, não forja bloco);
+# só status de fim termina.
+TERMINO = re.compile(r"<task-notification>\n<task-id>(b[0-9a-z]{8})</task-id>\n(?:<[a-z-]+>[^<\n]*</[a-z-]+>\n)*?"
+                     r"<status>(?:completed|failed|killed|stopped)</status>\n")
 
 
 class Duvida(Exception):
@@ -65,10 +69,23 @@ def ler_inteiro(alvo):
         raise Duvida("leitura") from None
 
 
+def texto_de_notificacao(entrada):
+    """P1b: o texto da notificação de término nos dois campos do Claude Code (lista positiva, AR-15): a linha `user` com
+    `origin.kind == task-notification` (bloco no `message.content` de texto) ou o `attachment` com `commandMode` igual."""
+    origem, mensagem, anexo = entrada.get("origin"), entrada.get("message"), entrada.get("attachment")
+    if entrada.get("type") == "user" and isinstance(origem, dict) and origem.get("kind") == "task-notification":
+        texto = mensagem.get("content") if isinstance(mensagem, dict) else None
+    elif entrada.get("type") == "attachment" and isinstance(anexo, dict) and anexo.get("commandMode") == "task-notification":
+        texto = anexo.get("prompt")
+    else:
+        return ""
+    return texto if isinstance(texto, str) else ""
+
+
 def lancados(dados, prazo):
-    """Os `backgroundTaskId` lançados, em ordem e sem repetir (lista positiva sobre campos, AR-15). Linha que não abre como
-    objeto JSON, ou aninhada demais (A16), é pulada. Id fora de ID_DE_SHELL é `forma` (versão nova do Claude Code, AR-14)."""
-    ids = []
+    """Os `backgroundTaskId` lançados e sem notificação de término, em ordem (lista positiva sobre campos, AR-15). Linha que
+    não abre como objeto JSON, ou aninhada demais (A16), é pulada. Id fora de ID_DE_SHELL é `forma` (AR-14)."""
+    ids, terminados = [], set()
     for linha in dados.split(b"\n"):
         if time.monotonic() > prazo:
             raise Duvida("prazo")
@@ -76,7 +93,10 @@ def lancados(dados, prazo):
             entrada = json.loads(linha)
         except (ValueError, RecursionError):
             continue
-        if not (isinstance(entrada, dict) and entrada.get("type") == "user" and entrada.get("isSidechain") is True):
+        if not (isinstance(entrada, dict) and entrada.get("isSidechain") is True):
+            continue
+        terminados.update(TERMINO.findall(texto_de_notificacao(entrada)))
+        if entrada.get("type") != "user":
             continue
         resultado = entrada.get("toolUseResult")
         tid = resultado.get("backgroundTaskId") if isinstance(resultado, dict) else None
@@ -85,7 +105,7 @@ def lancados(dados, prazo):
         if not ID_DE_SHELL.fullmatch(tid):
             raise Duvida("forma")
         ids.append(tid)
-    return ids
+    return [tid for tid in ids if tid not in terminados]
 
 
 def decidir(hook):

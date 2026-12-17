@@ -1,0 +1,91 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR29",
+      "guarda": "só a linha de linha_da_copia_local é conferida (review f2fa28a A1, S1)",
+      "arquivo": "bin/forge-check",
+      "de": "    linhas = \"\\n\".join(linha for linha in corpo.splitlines() if re.search(COPIA_NO_CODIGO, linha))",
+      "para": "    linhas = \"\\n\".join(linha for linha in corpo.splitlines() if True)",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s1_copia_de_rodada_anterior_citada_fora_da_linha_nao_reprova"
+      ]
+    },
+    {
+      "id": "SR30",
+      "guarda": "a linha da cópia diferente da de linha_da_copia_local reprova (segurança f01a2c78 A6, S10 a S12, S7 a S9 e o sufixo apagado)",
+      "arquivo": "bin/forge-check",
+      "de": "    if any(not molde.fullmatch(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token",
+      "para": "    if False:  # segurança f01a2c78 A6: a linha inteira, nunca um token",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s10_espaco_antes_da_crase_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s11_linha_sem_crase_de_fecho_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s12_outro_comando_depois_do_sha_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_sufixo_parecer_apagado_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s7_ref_no_worktree_add_reprova"
+      ]
+    },
+    {
+      "id": "SR31",
+      "guarda": "a linha inteira casa, não um trecho dela (segurança f01a2c78 A6): fullmatch trocado por search",
+      "arquivo": "bin/forge-check",
+      "de": "    if any(not molde.fullmatch(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token",
+      "para": "    if any(not molde.search(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_texto_a_mais_no_fim_da_linha_reprova"
+      ]
+    },
+    {
+      "id": "SR32",
+      "guarda": "sem a linha canônica da cópia reprova só com Repositório: no cabeçalho (review 4466dc1 A2): tira o operando do Repositório:",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "para": "    if not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_sem_repositorio_e_sem_a_linha_nao_reprova_na_funcao"
+      ]
+    },
+    {
+      "id": "SR33",
+      "guarda": "com Repositório: no cabeçalho, reprova só sem a linha canônica da cópia (review 4466dc1 A2, S1 e S2): tira o operando da linha",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "para": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M):  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_gerar_grava_a_linha_e_o_selo_fica_em_dia"
+      ]
+    },
+    {
+      "id": "SR34",
+      "guarda": "com Repositório: no cabeçalho, o corpo sem a linha canônica da cópia reprova (review 4466dc1 A2, S1 e S2)",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "para": "    if False:  # review 4466dc1 A2: a linha reescrita não escapa da guarda",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s2_linha_da_copia_reescrita_com_o_sha_da_develop_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s1_copia_sem_a_linha_canonica_reprova_na_funcao"
+      ]
+    },
+    {
+      "id": "SR35",
+      "guarda": "com Repositório: no cabeçalho, o git -C da linha é ele, literal (segurança f01a2c78 A6)",
+      "arquivo": "bin/forge-check",
+      "de": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if repositorio else forma)",
+      "para": "    linha = linha.replace(\"\\ue000\", re.escape(repositorio) if False else forma)",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_git_c_diferente_do_repositorio_reprova_na_funcao"
+      ]
+    },
+    {
+      "id": "SR36",
+      "guarda": "a cópia com `..` reprova, como na geração (valor_de_shell_seguro(\"raiz\"); segurança e5427caa A7)",
+      "arquivo": "bin/forge-check",
+      "de": "    forma = rf\"(?![A-Za-z0-9._/~-]*\\.\\.){FORMA_DE_SHELL['raiz'].pattern}\"  # segurança e5427caa A7: sem metacaractere nem `..`",
+      "para": "    forma = rf\"{FORMA_DE_SHELL['raiz'].pattern}\"  # segurança e5427caa A7: sem metacaractere nem `..`",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_copia_com_ponto_ponto_reprova_na_funcao"
+      ]
+    }
+  ]
+}

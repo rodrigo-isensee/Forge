@@ -1,0 +1,88 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPB1",
+      "guarda": "só a linha de sidechain conta, também para o término",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if not (isinstance(entrada, dict) and entrada.get(\"isSidechain\") is True):",
+      "para": "if not isinstance(entrada, dict):",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina",
+        "tests.test_hook_segundo_plano.Passa.test_so_o_campo_do_claude_code_conta"
+      ]
+    },
+    {
+      "id": "SPB2",
+      "guarda": "o lançado só vem de linha user, depois de ler o término",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "        if entrada.get(\"type\") != \"user\":\n            continue",
+      "para": "        if False:\n            continue",
+      "testes": [
+        "tests.test_hook_segundo_plano.Passa.test_so_o_campo_do_claude_code_conta"
+      ]
+    },
+    {
+      "id": "SPB3",
+      "guarda": "a notificação em linha user exige origin.kind task-notification",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "isinstance(origem, dict) and origem.get(\"kind\") == \"task-notification\":",
+      "para": "isinstance(origem, dict):",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    },
+    {
+      "id": "SPB4",
+      "guarda": "a notificação em attachment exige commandMode task-notification",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "isinstance(anexo, dict) and anexo.get(\"commandMode\") == \"task-notification\":",
+      "para": "isinstance(anexo, dict):",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    },
+    {
+      "id": "SPB5",
+      "guarda": "o texto da notificação só vale se for str",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "return texto if isinstance(texto, str) else \"\"",
+      "para": "return texto if texto else \"\"",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_campo_do_claude_code_termina"
+      ]
+    },
+    {
+      "id": "SPB6",
+      "guarda": "o shell terminado sai da lista",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "return [tid for tid in ids if tid not in terminados]",
+      "para": "return ids",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_lancado_e_terminado_rc0_passa",
+        "tests.test_hook_segundo_plano.Terminado.test_notificacao_juntada"
+      ]
+    },
+    {
+      "id": "SPB7",
+      "guarda": "só status de fim termina o shell",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "<status>(?:completed|failed|killed|stopped)</status>",
+      "para": "<status>(?:[a-z]+)</status>",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_status_que_nao_e_fim_recusa"
+      ]
+    },
+    {
+      "id": "SPB8",
+      "guarda": "o término só vale para o próprio id",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "ids if tid not in terminados]",
+      "para": "ids if not terminados]",
+      "testes": [
+        "tests.test_hook_segundo_plano.Terminado.test_so_o_proprio_id"
+      ]
+    }
+  ]
+}

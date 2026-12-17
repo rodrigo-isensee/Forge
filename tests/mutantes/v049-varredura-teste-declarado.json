@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-varredura-teste-declarado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "VARREDURA-CARTAO-TESTE-DECLARADO (E1.2386): o achado teste declarado não resolve vira o cartão de corrigir o teste; o de trecho segue com atualizar o trecho",
+      "arquivo": "scripts/varredura-divida.py",
+      "de": "acao = \"corrigir o teste declarado\" if medida.startswith(TESTE_DECLARADO) else \"atualizar o trecho\"",
+      "para": "acao = \"corrigir o teste declarado\" if not medida.startswith(TESTE_DECLARADO) else \"atualizar o trecho\"",
+      "testes": [
+        "tests.test_varredura_divida.Varredura.test_lista_cada_achado_em_ordem_estavel"
+      ]
+    }
+  ]
+}

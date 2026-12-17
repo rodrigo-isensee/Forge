@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-promover-frontmatter-leitor-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "F9",
+      "guarda": "o frontmatter_limpo corta as linhas só no LF, como o forge-check (S1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "for linha in texto.split(\"\\n\")[1:]:",
+      "para": "for linha in texto.splitlines()[1:]:",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
+      ]
+    },
+    {
+      "id": "F10",
+      "guarda": "lista malformada é erro, como no forge-check (A2)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": " or m.group(2).strip().startswith(\"[\") != m.group(2).strip().endswith(\"]\"):",
+      "para": ":",
+      "testes": [
+        "tests.test_promover_homolog.LeitoresConcordam.test_mesmo_veredito_que_o_forge_check"
+      ]
+    },
+    {
+      "id": "F11",
+      "guarda": "o parecer é lido cru, com o CR solto (S1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "texto = mostrar(ref, arquivo, cru=True)",
+      "para": "texto = mostrar(ref, arquivo, cru=False)",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
+      ]
+    },
+    {
+      "id": "F12",
+      "guarda": "a saída crua do git é decodificada",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if cru:\n        r.stdout, r.stderr",
+      "para": "    if False:\n        r.stdout, r.stderr",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
+      ]
+    },
+    {
+      "id": "F13",
+      "guarda": "a leitura crua tira o modo texto do subprocess (sem a troca de CR por LF)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "capture_output=True, text=not cru,",
+      "para": "capture_output=True, text=True,",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
+      ]
+    }
+  ]
+}

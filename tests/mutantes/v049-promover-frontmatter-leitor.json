@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-promover-frontmatter-leitor",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "F1",
+      "guarda": "chave indentada é erro (coluna 0, como o forge-check)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "CHAVE = re.compile(r\"^([a-z_]",
+      "para": "CHAVE = re.compile(r\"^\\s*([a-z_]",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_frontmatter_com_erro_segue_parando"
+      ]
+    },
+    {
+      "id": "F2",
+      "guarda": "chave com maiúscula é erro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "[a-z_][a-z0-9_]*): ?(.*)$\")  # a linha",
+      "para": "[A-Za-z_][A-Za-z0-9_]*): ?(.*)$\")  # a linha",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_frontmatter_com_erro_segue_parando"
+      ]
+    },
+    {
+      "id": "F3",
+      "guarda": "chave repetida é erro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if not m or m.group(1) in vistas or",
+      "para": "if not m or",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_frontmatter_com_erro_segue_parando"
+      ]
+    },
+    {
+      "id": "F4",
+      "guarda": "linha em branco no frontmatter não é erro (como o forge-check)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        if not linha.strip():\n            continue\n        m = CHAVE",
+      "para": "        if False:\n            continue\n        m = CHAVE",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_linha_em_branco_no_frontmatter_segue_fora_da_conta"
+      ]
+    },
+    {
+      "id": "F5",
+      "guarda": "o fechamento --- encerra o frontmatter limpo",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        if linha.strip() == \"---\":\n            return True",
+      "para": "        if linha.strip() == \"+++\":\n            return True",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_sem_parecer_e_documento_livre"
+      ]
+    },
+    {
+      "id": "F6",
+      "guarda": "contrato 0 só sai da conta com frontmatter limpo",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": " and frontmatter_limpo(texto):",
+      "para": ":",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_frontmatter_com_erro_segue_parando"
+      ]
+    },
+    {
+      "id": "F7",
+      "guarda": "linha fora da forma chave: valor é erro (indentada ou com maiúscula)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if not m or m.group(1) in vistas",
+      "para": "if False or m.group(1) in vistas",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_frontmatter_com_erro_segue_parando"
+      ]
+    },
+    {
+      "id": "F8",
+      "guarda": "linha com outro separador (CR solto, FF, U+2028...) é erro (S1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        if len(linha.splitlines()) > 1:\n            return False",
+      "para": "        if False:\n            return False",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR37",
+      "guarda": "a raiz começa com `/` ou `~`, nunca `-` (segurança f84ef71 A7, S15): na geração e no molde da cópia do parecer",
+      "arquivo": "bin/forge-check",
+      "de": "FORMA_DE_SHELL = {\"branch\": re.compile(r\"[A-Za-z0-9][A-Za-z0-9._/-]*\"), \"sha\": re.compile(r\"[0-9a-f]{40}\"), \"raiz\": re.compile(r\"[/~][A-Za-z0-9._/~-]*\")}  # segurança f84ef71 A7: `-` no início vira opção do git",
+      "para": "FORMA_DE_SHELL = {\"branch\": re.compile(r\"[A-Za-z0-9][A-Za-z0-9._/-]*\"), \"sha\": re.compile(r\"[0-9a-f]{40}\"), \"raiz\": re.compile(r\"[A-Za-z0-9._/~-]+\")}  # segurança f84ef71 A7: `-` no início vira opção do git",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s15_copia_com_traco_inicial_reprova",
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_git_c_com_traco_inicial_sem_repositorio_reprova_na_funcao"
+      ]
+    }
+  ]
+}

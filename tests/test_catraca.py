@@ -713,6 +713,12 @@ class TestesAfrouxados(Base):
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
 
+    def test_conflito_resolvido_com_o_valor_da_base_nao_barra(self):
+        """E1.2469 (diário, D3H1): o conflito recua à versão aprovada crua; o valor que a branch adotou da develop não é dela."""
+        resolvido = self.ESPACADO.replace("), 3,", "), 5,")
+        achadas, _ = self.volta_com_a_base(lambda t: t, lambda t: t.replace("), 3,", "), 5,"), resolve=resolvido)
+        self.assertEqual(achadas, [])
+
     def test_merge_union_no_gitattributes_da_arvore_nao_desliga_o_recuo_ao_aprovado(self):
         """A1 da segurança (S1): o `merge=union` posto na árvore depois da aprovação juntaria as duas linhas do conflito no
         `merge-tree` (árvore mesclada ilegível); com os atributos da árvore vazia, o conflito recua à versão aprovada."""

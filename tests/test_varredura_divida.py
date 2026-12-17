@@ -55,8 +55,8 @@ def rodar(*args, script=SCRIPT):
                           env=env, cwd=tempfile.gettempdir())
 
 
-def mutante(ident, de, arquivo="codigo.py"):
-    return {"id": ident, "guarda": "g", "arquivo": arquivo, "de": de, "para": "troca", "testes": ["tests.test_x.C.test_y"]}
+def mutante(ident, de, arquivo="codigo.py", teste="tests.test_x.C.test_y"):
+    return {"id": ident, "guarda": "g", "arquivo": arquivo, "de": de, "para": "troca", "testes": [teste]}
 
 
 def fotografia(pasta):
@@ -73,7 +73,7 @@ class Varredura(unittest.TestCase):
         gravar(self.raiz, "codigo.py", "if x > 1:\n    dobro\n    dobro\n")
         gravar(self.raiz, "tests/mutantes/ok.json", json.dumps({"pedido": "ok", "executor": "unittest", "mutantes": [
             mutante("M1", "if x > 1:"), mutante("M2", "sumiu"), mutante("M3", "dobro"),
-            mutante("M4", "if x > 1:", "nao-existe.py")]}))
+            mutante("M4", "if x > 1:", "nao-existe.py"), mutante("M5", "if x > 1:", teste="tests.test_x.C.test_sumiu")]}))
         gravar(self.raiz, "docs/regras/R-COBERTA.md", "x")
         gravar(self.raiz, "docs/regras/R-SOLTA.md", "x")
         gravar(self.raiz, "tests/test_x.py", "# R-COBERTA e R-SOLTA2\nclass C:\n    def test_y(self):\n        pass\n")  # o teste da spec existe (E1.1953)
@@ -107,9 +107,10 @@ class Varredura(unittest.TestCase):
             "mutante-velho · tests/mutantes/ok.json M2 · o trecho aparece 0 vezes em codigo.py (precisa de uma) · cartão: atualizar o trecho do M2 em tests/mutantes/ok.json",
             "mutante-velho · tests/mutantes/ok.json M3 · o trecho aparece 2 vezes em codigo.py (precisa de uma) · cartão: atualizar o trecho do M3 em tests/mutantes/ok.json",
             "mutante-velho · tests/mutantes/ok.json M4 · o trecho aparece 0 vezes em nao-existe.py (precisa de uma) · cartão: atualizar o trecho do M4 em tests/mutantes/ok.json",
+            "mutante-velho · tests/mutantes/ok.json M5 · teste declarado não resolve: tests.test_x.C.test_sumiu (C sem test_sumiu) · cartão: corrigir o teste declarado do M5 em tests/mutantes/ok.json",
             "regra-sem-teste · R-SOLTA · nenhum teste em tests/ cita o ID · cartão: teste que cubra R-SOLTA",
             f"copias · {self.wt} · 2 cópias, 3 MB · cartão: limpar as cópias sem branch aberta (git worktree remove)",
-            "varredura: 9 achado(s)"])
+            "varredura: 10 achado(s)"])
 
     def test_so_le(self):
         antes = (fotografia(self.tmp), git(self.raiz, "for-each-ref"), git(self.raiz, "status", "--porcelain"))
@@ -168,7 +169,7 @@ class Varredura(unittest.TestCase):
 
     def test_copias_abaixo_do_limite_ou_fora_do_forge_nao_se_listam(self):
         self.assertFalse([linha for linha in self.varrer("--mb", "3") if linha.startswith("copias")])
-        self.assertEqual(self.varrer("--copias", str(self.tmp / "nada"), "--mb", "0")[-1], "varredura: 8 achado(s)")
+        self.assertEqual(self.varrer("--copias", str(self.tmp / "nada"), "--mb", "0")[-1], "varredura: 9 achado(s)")
         gravar(self.raiz, ".forge/versao", "0.0.0")
         self.assertFalse([linha for linha in self.varrer("--mb", "0") if linha.startswith("copias")])
         (self.raiz / ".forge" / "versao").unlink()

@@ -36,6 +36,8 @@ echo "claude $*" >> "$FAKE_DIR/claude.log"
 if [ -f "$FAKE_DIR/claude-falha" ] && [[ "$*" == *"$(cat "$FAKE_DIR/claude-falha")"* ]]; then
   echo "claude falso: falhou de propósito" >&2; exit 1
 fi
+# A marketplace do Forge registrada sem entrada no settings do usuário (a entrada lá faz o `add` da tag ser recusado, E1.2527)
+if [ "$2 $3 $4" = "marketplace list --json" ] && [ -f "$FAKE_DIR/lista.json" ]; then cat "$FAKE_DIR/lista.json"; exit 0; fi
 # Imita o defeito do `claude` real: `marketplace remove` sem `--scope` reescreve o settings.json do projeto (o cwd)
 if [ "$2 $3" = "marketplace remove" ] && [[ "$*" != *"--scope user"* ]] && [ -f "$PWD/.claude/settings.json" ]; then
   echo '{}' > "$PWD/.claude/settings.json"
@@ -77,9 +79,8 @@ class Base(unittest.TestCase):
         self.montar_projeto()
         self.escrever_home(".claude/plugins/installed_plugins.json",
                            json.dumps({"version": 2, "plugins": {"forge@forge": [{"scope": "user", "version": VERSAO}]}}))
-        self.escrever_home(".claude/settings.json", json.dumps({
-            "sandbox": {"enabled": True},
-            "extraKnownMarketplaces": {"forge": {"source": {"source": "github", "repo": "dono/Forge"}}}}))
+        self.escrever_home(".claude/settings.json", json.dumps({"sandbox": {"enabled": True}}))
+        (self.fake / "lista.json").write_text(json.dumps([{"name": "forge", "source": "github", "repo": "dono/Forge"}]), encoding="utf-8")
         self.publicar(VERSAO)
 
     def _escrever_arquivos_do_preparo(self):
@@ -1045,6 +1046,7 @@ class Revisao(Base):
 
     def test_sem_a_marketplace_no_claude_nao_mexe_em_nada(self):
         self.escrever_home(".claude/settings.json", json.dumps({"sandbox": {"enabled": True}}))
+        (self.fake / "lista.json").unlink()
         r = self.py(f"print(v.fixar_plugin(v.url_do_forge(), '{VERSAO}'))")
         self.assertIn("False", r.stdout)
         self.assertEqual([c for c in self.chamadas_do_claude() if "list" not in c], [])
@@ -1182,20 +1184,21 @@ class CtrlCNaTroca(Base):
         codigo, saida = self.rodar(ATUALIZAR, "--fixar", respostas=[])
         self.assertEqual(codigo, 0, saida)
         arq, dados = self.estado()
-        self.assertEqual(dados, {"fonte": "dono/Forge", "escopo": "user"})
+        self.assertEqual(dados, {"fonte": "dono/Forge", "escopo": "outro"})
         self.assertEqual(arq.stat().st_mode & 0o777, 0o600)
 
     def test_atualizar_grava_a_fonte_original_antes_da_troca(self):
         self.publicar("9.9.0")
         (self.fake / "claude-falha").write_text("#v9.9.0", encoding="utf-8")
         self.rodar(ATUALIZAR, respostas=["s"])
-        self.assertEqual(self.estado()[1], {"fonte": "dono/Forge", "escopo": "user"})
+        self.assertEqual(self.estado()[1], {"fonte": "dono/Forge", "escopo": "outro"})
 
     def test_voltar_sem_marketplace_se_recupera_pelo_arquivo_de_estado(self):
         self.publicar("9.9.0")
         codigo, saida = self.rodar(ATUALIZAR, respostas=["s"])
         self.assertEqual(codigo, 0, saida)
         self.escrever_home(".claude/settings.json", json.dumps({"sandbox": {"enabled": True}, "extraKnownMarketplaces": {}}))
+        (self.fake / "lista.json").unlink()
         (self.fake / "claude.log").unlink()
         codigo, saida = self.rodar(VOLTAR, respostas=["s"])
         self.assertEqual(codigo, 0, saida)
@@ -1205,6 +1208,7 @@ class CtrlCNaTroca(Base):
 
     def test_sem_marketplace_e_sem_estado_mostra_os_comandos_manuais_do_forge(self):
         self.escrever_home(".claude/settings.json", json.dumps({"sandbox": {"enabled": True}}))
+        (self.fake / "lista.json").unlink()
         r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import forge_versoes as v\n"
                             f"print(v.fixar_plugin(v.url_do_forge(), '{VERSAO}')[1])", str(RAIZ / "bin")],
                            env=self.env, cwd=self.proj, capture_output=True, text=True)
