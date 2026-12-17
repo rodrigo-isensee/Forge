@@ -1269,7 +1269,7 @@ mover_cartoes() {
 # só leitura). Check de dispatch, de push ou de outro PR (outra base, PR já fechado) no mesmo sha fica sem rodada: espera e depois para.
 # Os demais check-runs (FECHAR-NUNCA-AUTO) seguem lidos sem esse filtro: ele só estreita o exigido, nunca afrouxa.
 checks_do_head_verdes() {
-  local runs par nome ultima falta falta_q falta_e ini="$2" prova="${3:-}" suites="" exig
+  local runs par nome ultima falta falta_q falta_e ini="$2" prova="${3:-}" suites="" exig outros
   while :; do
     runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv')" \
       || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado"
@@ -1277,6 +1277,12 @@ checks_do_head_verdes() {
       [[ "$pr_n" =~ ^[0-9]{1,9}$ && "$alvo" =~ ^[A-Za-z0-9._-]+$ ]] || die "parou no passo $1: sem o número do PR ou a base para provar a rodada dos checks; nada foi mesclado"
       suites="$(ler "$gh" api "repos/{owner}/{repo}/actions/runs?head_sha=$remoto_sha&event=pull_request&per_page=100" --jq ".workflow_runs[] | select(.event == \"pull_request\" and .head_sha == \"$remoto_sha\" and (.path | test(\"^[.]github/workflows/(ci|catraca)[.]yml(@|\$)\")) and .head_repository.id == .repository.id and any(.pull_requests[]?; .number == $pr_n and .base.ref == \"$alvo\")) | .check_suite_id")" \
         || die "parou no passo $1: não consegui ler as rodadas do head $remoto_sha; nada foi mesclado"
+      # A1 da volta 1 (review, QA e segurança de 250f707): o pull_requests[] da rodada lista os PRs ABERTOS do mesmo head na hora da leitura, não só
+      # o que a disparou; a rodada de um 2º PR (outra base, já fechado) lista também este e passaria no filtro acima. Outro PR com este sha, no
+      # estado que commits/<sha>/pulls devolver, recusa: a prova da rodada só vale com um único PR dono do head.
+      outros="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/pulls?per_page=100" --jq ".[] | select(.number != $pr_n) | \"#\\(.number) (\\(.base.ref), \\(.state))\"")" \
+        || die "parou no passo $1: não consegui ler os PRs do head $remoto_sha; nada foi mesclado"
+      [ -z "$outros" ] || die "parou no passo $1: o head ${remoto_sha:0:12} é também de outro PR ($(printf '%s' "$outros" | tr '\n' ' ')); a rodada de um não prova o outro (AT2-CATRACA-OUTRA-BASE); nada foi mesclado"
     fi
     runs="$(printf '%s\n' "$runs" | awk -F'\t' -v p3="$p3_cancelado" 'NF >= 4 {k++; l[k] = $0; n[k] = $1; id[k] = $2 + 0; c[k] = $4
       if (($4 == "success" || $4 == "skipped") && (!($1 in novo) || $2 + 0 > novo[$1])) novo[$1] = $2 + 0}

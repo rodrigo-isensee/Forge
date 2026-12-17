@@ -5,6 +5,7 @@ completed/success (a conta do dono passaria pelo bypass do ruleset): terminada f
 
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ import test_fechar_espera_catraca as seq  # noqa: E402
 
 # a saída do --jq do script: nome, id, status, conclusão
 VERDES = ["bateria\t11\tcompleted\tsuccess", "bateria (python 3.14)\t12\tcompleted\tsuccess", "catraca\t13\tcompleted\tsuccess"]
+VERDES_77 = ["bateria\t11\tcompleted\tsuccess\t77", "bateria (python 3.14)\t12\tcompleted\tsuccess\t77", "catraca\t13\tcompleted\tsuccess\t77"]
 JQ = '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv'
 
 
@@ -26,7 +28,7 @@ class FecharChecksDoHead(unittest.TestCase):
         (self.estado / "check_runs").write_text("".join(f"{l}\n" for l in linhas))
 
     def leituras(self):
-        return [c for c in self.chamadas() if c.startswith("gh api repos/{owner}/{repo}/commits/")]
+        return [c for c in self.chamadas() if c.startswith("gh api repos/{owner}/{repo}/commits/") and "/check-runs?" in c]
 
     def assert_recusou(self, r, texto):
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
@@ -164,6 +166,61 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
                 self.setUp()
                 self.recusa(VERDES, "check sem rodada de PR (#7, base develop)", suites)
 
+    def rodada(self, suite, prs, evento="pull_request", path=".github/workflows/ci.yml"):
+        """Uma rodada como o actions/runs a devolve: pull_requests[] traz os PRs ABERTOS do head na hora da leitura, não só o que a disparou."""
+        sha = self.git("rev-parse", "melhoria/x")
+        return {"event": evento, "head_sha": sha, "path": path, "head_repository": {"id": 1}, "repository": {"id": 1}, "check_suite_id": suite,
+                "pull_requests": [{"number": n, "base": {"ref": b}} for n, b in prs]}
+
+    def cenario(self, rodadas, pulls):
+        (self.estado / "rodadas.json").write_text(json.dumps({"workflow_runs": rodadas}))
+        (self.estado / "pulls.json").write_text(json.dumps(pulls))
+
+    def pr(self, n, base, estado):
+        return {"number": n, "state": estado, "base": {"ref": base}}
+
+    def test_a_rodada_de_outra_base_que_lista_o_pr_a_nao_prova_o_cartao_ca2(self):
+        # A1 da volta 1: a rodada do 2º PR (#9, base z, já fechado; suíte 88) lista também o PR A (#7, base develop) e passaria no any(...);
+        # commits/<sha>/pulls mostra o #9 no mesmo sha, e o fechamento do #7 recusa
+        self.runs(["bateria\t11\tcompleted\tsuccess\t88", "bateria (python 3.14)\t12\tcompleted\tsuccess\t88", "catraca\t13\tcompleted\tsuccess\t88"])
+        self.cenario([self.rodada(88, [(7, "develop"), (9, "z")])], [self.pr(7, "develop", "open"), self.pr(9, "z", "closed")])
+        r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+        self.assert_recusou(r, "é também de outro PR (#9 (z, closed))")
+
+    def test_outro_pr_mesclado_no_mesmo_sha_tambem_recusa(self):
+        self.runs(VERDES_77)
+        self.cenario([self.rodada(77, [(7, "develop")])], [self.pr(7, "develop", "open"), self.pr(12, "homolog", "closed")])
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "#12 (homolog, closed)")
+
+    def test_so_o_proprio_pr_no_sha_e_a_rodada_dele_mescla(self):
+        # o filtro roda de verdade sobre a rodada fictícia: a do #7 (suíte 77) conta; a de outra base (suíte 88, lista só #9) não entra
+        self.runs(VERDES_77)
+        self.cenario([self.rodada(77, [(7, "develop")]), self.rodada(88, [(9, "z")])], [self.pr(7, "develop", "open")])
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+
+    def test_rodada_de_outra_base_que_lista_so_ela_nao_cobre_os_exigidos(self):
+        # o efeito do --jq, não a forma da chamada: os check-runs são da suíte 88, cuja rodada é do #9 (base z); sem rodada do #7, recusa
+        self.runs(["bateria\t11\tcompleted\tsuccess\t88", "bateria (python 3.14)\t12\tcompleted\tsuccess\t88", "catraca\t13\tcompleted\tsuccess\t88"])
+        self.cenario([self.rodada(88, [(9, "z")])], [self.pr(7, "develop", "open")])
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "check sem rodada de PR (#7, base develop)")
+
+    def test_rodada_de_dispatch_ou_de_workflow_alheio_nao_conta_no_filtro_real(self):
+        self.runs(VERDES_77)
+        self.cenario([self.rodada(77, [(7, "develop")], evento="workflow_dispatch"), self.rodada(77, [(7, "develop")], path=".github/workflows/outro.yml")],
+                     [self.pr(7, "develop", "open")])
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "check sem rodada de PR (#7, base develop)")
+
+    def test_leitura_dos_prs_do_sha_que_falha_para(self):
+        (self.estado / "falha_pulls").write_text("3")
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x"), "não consegui ler os PRs do head")
+
+    def test_leitura_dos_prs_do_sha_pede_o_commit_e_so_leitura(self):
+        sha = self.git("rev-parse", "melhoria/x")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertTrue([c for c in self.chamadas() if c.startswith(f"gh api repos/{{owner}}/{{repo}}/commits/{sha}/pulls?per_page=100 --jq ")])
+
     def test_leitura_das_rodadas_que_falha_para(self):
         (self.estado / "falha_rodadas").write_text("3")
         self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x"), "não consegui ler as rodadas do head")
@@ -207,7 +264,7 @@ class PrazoUnico(unittest.TestCase):
         self.assertIn(f"o check obrigatório catraca do head {sha[:12]} não está verde (completed/success) na execução mais recente "
                       f"(lida: in_progress/-) após {self.ESPERA}s; nada foi mesclado", r.stderr)
         self.assertEqual(self.merges(), [])
-        self.assertEqual(len([c for c in self.chamadas() if c.startswith("gh api repos/{owner}/{repo}/commits/")]), 1)
+        self.assertEqual(len([c for c in self.chamadas() if c.startswith("gh api repos/{owner}/{repo}/commits/") and "/check-runs?" in c]), 1)
 
 
 if __name__ == "__main__":

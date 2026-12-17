@@ -130,8 +130,18 @@ case "$1 $2" in
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/actions/runs\?head_sha=([0-9a-f]{40})\&event=pull_request\&per_page=100$ ]] || exit 64
     [[ "$*" == *'.event == "pull_request"'*'.head_sha == "'"${BASH_REMATCH[1]}"'"'*'(ci|catraca)'*'.head_repository.id == .repository.id'*'.number == '*' and .base.ref == "develop"'* ]] || exit 64
     falha_n falha_rodadas && { echo "HTTP 502" >&2; exit 1; }
+    # rodadas.json (volta 1, A2 do QA): rodadas fictícias com o campo pull_requests[] como o GitHub o devolve (os PRs ABERTOS do head); o --jq do script
+    # roda de verdade sobre elas, e o efeito do filtro (não a forma da chamada) decide as suítes. Sem o arquivo, vale o `suites` pronto.
+    [ -f "$ESTADO/rodadas.json" ] && { [ "$3" = --jq ] && jq -r "$4" "$ESTADO/rodadas.json"; exit $?; }
     cat "$ESTADO/suites" 2>/dev/null || echo 77
     exit 0 ;;
+  "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
+    # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, só o PR 7 (base develop)
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/pulls\?per_page=100$ ]] || exit 64
+    [ "$3" = --jq ] || exit 64
+    falha_n falha_pulls && { echo "HTTP 502" >&2; exit 1; }
+    if [ -f "$ESTADO/pulls.json" ]; then jq -r "$4" "$ESTADO/pulls.json"; else echo '[{"number": 7, "state": "open", "base": {"ref": "develop"}}]' | jq -r "$4"; fi
+    exit $? ;;
   "api repos/{owner}/{repo}/commits/"*)
     # FECHAR-CHECKS-ANTES-DO-MERGE: só a forma que o script pede (sha de 40 hex, os mais recentes, 100 por página, o --jq dele); a saída é a do
     # --jq (nome, id, status, conclusão): check_runs_<sha>, senão check_runs, senão os três exigidos verdes. Como o GitHub real (PR 745), o
