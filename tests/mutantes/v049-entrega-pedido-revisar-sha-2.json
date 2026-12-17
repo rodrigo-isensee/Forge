@@ -1,0 +1,133 @@
+{
+ "pedido": "v049",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "RS14",
+   "guarda": "A8: só o parecer da raiz de docs/qa/ ancora (o registro com frontmatter não se ancora)",
+   "arquivo": "bin/forge-check",
+   "de": "not na_raiz(nome, PASTA_E_REGRA[\"qa\"][0])",
+   "para": "False",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_frontmatter_no_proprio_registro_nao_e_o_parecer"
+   ]
+  },
+  {
+   "id": "RS15",
+   "guarda": "A8: o parecer que ancora tem isinstance(fm, dict)",
+   "arquivo": "bin/forge-check",
+   "de": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "para": "if fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_frontmatter_no_proprio_registro_nao_e_o_parecer"
+   ]
+  },
+  {
+   "id": "RS16",
+   "guarda": "A8: o parecer que ancora tem fm.get(\"tipo\") == \"qa\"",
+   "arquivo": "bin/forge-check",
+   "de": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "para": "if isinstance(fm, dict) and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_parecer_com_frontmatter_de_outro_tipo_branch_pedido_ou_veredito_recusa"
+   ]
+  },
+  {
+   "id": "RS17",
+   "guarda": "A8: o parecer que ancora tem fm.get(\"branch\") == branch",
+   "arquivo": "bin/forge-check",
+   "de": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "para": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_parecer_com_frontmatter_de_outro_tipo_branch_pedido_ou_veredito_recusa"
+   ]
+  },
+  {
+   "id": "RS18",
+   "guarda": "A8: o parecer que ancora tem fm.get(\"pedido\") == pedido_id",
+   "arquivo": "bin/forge-check",
+   "de": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "para": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_parecer_com_frontmatter_de_outro_tipo_branch_pedido_ou_veredito_recusa"
+   ]
+  },
+  {
+   "id": "RS19",
+   "guarda": "A8: o parecer que ancora tem fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"}",
+   "arquivo": "bin/forge-check",
+   "de": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "para": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_parecer_com_frontmatter_de_outro_tipo_branch_pedido_ou_veredito_recusa"
+   ]
+  },
+  {
+   "id": "RS20",
+   "guarda": "A8: o parecer que ancora tem str(fm.get(\"commit\")) in ancoras",
+   "arquivo": "bin/forge-check",
+   "de": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "para": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_parecer_com_frontmatter_de_outro_tipo_branch_pedido_ou_veredito_recusa"
+   ]
+  },
+  {
+   "id": "RS21",
+   "guarda": "A8: o parecer que ancora tem e_ancestral(raiz, str(fm.get(\"commit\")), sha)",
+   "arquivo": "bin/forge-check",
+   "de": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n                and e_ancestral(raiz, str(fm.get(\"commit\")), sha):",
+   "para": "if isinstance(fm, dict) and fm.get(\"tipo\") == \"qa\" and fm.get(\"branch\") == branch and fm.get(\"pedido\") == pedido_id \\\n                and fm.get(\"parecer\") in {\"aprovado\", \"reprovado\"} and str(fm.get(\"commit\")) in ancoras \\\n               :",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_revisar_sha_fora_da_ancestralidade_nao_ancora"
+   ]
+  },
+  {
+   "id": "RS22",
+   "guarda": "A15: a regra só vale com etapa in ETAPAS_DE_CODIGO",
+   "arquivo": "bin/forge-check",
+   "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
+   "para": "valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_so_nas_etapas_de_codigo"
+   ]
+  },
+  {
+   "id": "RS23",
+   "guarda": "A15: a regra só vale com nome.startswith(BUGS_DO_QA)",
+   "arquivo": "bin/forge-check",
+   "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
+   "para": "etapa in ETAPAS_DE_CODIGO and valido is None and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_pasta_parecida_recusa"
+   ]
+  },
+  {
+   "id": "RS24",
+   "guarda": "A15: a regra só vale com not com_controle(nome)",
+   "arquivo": "bin/forge-check",
+   "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
+   "para": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_nome_com_controle_recusa"
+   ]
+  },
+  {
+   "id": "RS25",
+   "guarda": "o registro só sai ok pela regra por commit",
+   "arquivo": "bin/forge-check",
+   "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
+   "para": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome):",
+   "testes": [
+    "tests.test_forge.BugDoQaSemConferida.test_commit_sem_o_parecer_de_qa_certo_recusa"
+   ]
+  }
+ ],
+ "isentas": [
+  {
+   "arquivo": "bin/forge-check",
+   "trecho": "valido is None and nome.startswith(BUGS_DO_QA)",
+   "motivo": "equivalente: com conferida (valido), o arquivo só entra no diff se mudou depois dela, e o E62.1 da linha de cima já aceita tudo o que a regra por commit aceitaria (ela é mais estrita)"
+  }
+ ]
+}

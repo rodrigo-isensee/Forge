@@ -8836,11 +8836,13 @@ class BugDoQaSemConferida(tse.Conferencia):
 
     def test_parecer_com_frontmatter_de_outro_tipo_branch_pedido_ou_veredito_recusa(self):
         """A8: o parecer que vem com o registro é de QA, desta branch e pedido, com veredito; cada campo num repositório próprio."""
-        for campo, valor in (("tipo", "review"), ("branch", "melhoria/outra"), ("pedido", "outro"), ("parecer", "pendente")):
+        for campo, valor in (("tipo", "review"), ("branch", "melhoria/outra"), ("pedido", "outro"), ("parecer", "pendente"),
+                             ("commit", None)):
             with self.subTest(campo=campo):
                 self.setUp()
                 r = self.revisar()
-                self.bug("# X-01\n", r, **{campo: valor})
+                self.codigo("x\ny\nz\n")  # A1, A3, A18: o commit: ancestral que nenhum brief selado de QA tem como Revisar-sha
+                self.bug("# X-01\n", r, **{campo: valor or self.git("rev-parse", "HEAD")})
                 self.assert_recusado()
 
     def test_frontmatter_no_proprio_registro_nao_e_o_parecer(self):
@@ -8848,7 +8850,40 @@ class BugDoQaSemConferida(tse.Conferencia):
         r = self.revisar()
         sha = self.bug(f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {r}\nparecer: reprovado\n---\n# X-01\n")
         self.assertFalse(tse.fc.parecer_de_qa_sobre(self.proj, sha, {r}, "melhoria/x", "exemplo"))
-        self.assertTrue(tse.fc.parecer_de_qa_sobre(self.proj, self.bug("# X-01\n", r), {r}, "melhoria/x", "exemplo"))
+        self.gravar("docs/qa/nota.md", "sem frontmatter\n")  # o arquivo da raiz sem frontmatter não derruba a leitura dos outros
+        self.assertTrue(tse.fc.parecer_de_qa_sobre(self.proj, self.bug("# X-01\n", r, extra=("docs/qa/nota.md",)), {r}, "melhoria/x", "exemplo"))
+
+    def test_barreira_do_autor_da_volta_e_registro_sem_commit(self):
+        """A19 (E50.6): sem autor lido ou com o qa-engineer autor, só com o blob do último `parecer conferido`; sem commit que mude o
+        registro no intervalo, nada a ancorar."""
+        r = self.revisar()
+        head = self.bug("# X-01\n", r)
+        chamar = lambda autores, ultimos, de=self.base: tse.fc.bug_do_qa_sem_conferida(  # noqa: E731
+            self.proj, de, None, head, self.REL, "melhoria/x", "exemplo", {r}, autores, ultimos)
+        self.assertTrue(chamar({"node-backend"}, {}))
+        self.assertFalse(chamar(set(), {}))
+        self.assertFalse(chamar({"qa-engineer"}, {}))
+        self.assertTrue(chamar(set(), {self.REL: head}))
+        self.assertTrue(chamar({"qa-engineer"}, {self.REL: head}))
+        self.assertFalse(chamar({"node-backend"}, {}, de=head))
+
+    def test_so_nas_etapas_de_codigo(self):
+        """A regra é da conferência de código; a etapa de merge segue o caminho dela."""
+        r = self.revisar()
+        self.bug("# X-01\n", r)
+        rc, saida = self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base, "--etapa", "codigo")
+        self.assertIn(self.OK, saida)  # a forma posicional lê o mesmo escopo
+        rc, saida = self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base, "--etapa", "pr")
+        self.assertIn('"docs/qa/bugs/x-01-defeito.md"', saida)
+        self.assertNotIn(self.OK, saida)
+
+    def test_nome_com_controle_recusa(self):
+        """A15: o nome com caractere de controle não é registro de bug."""
+        r = self.revisar()
+        self.bug("# X-01\n", r, rel="docs/qa/bugs/x​.md")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertNotIn("registro de bug de qa, cada commit", saida)
 
     def test_forma_posicional_segue_recusando_desde_nao_selado(self):
         """A17: o `--desde` que não é Base-sha, conferida nem Revisar-sha selado segue recusado."""

@@ -4192,10 +4192,10 @@ def bug_do_qa_sem_conferida(raiz, base_sha, base_ref, head, nome, branch, pedido
     if not git(raiz, "--literal-pathspecs", "ls-tree", "--full-tree", head, "--", nome)[1].startswith("100644 blob "):
         return False  # A13, A14 (o git que falha não imprime nada)
     ancoras = {r for r in revisados if not ja_na_base(raiz, r, base_sha, base_ref)}  # A5
-    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", nome)  # A10: o ramo lateral também
+    shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", nome)[1].split()  # A10; o git que falha: nenhum
     pasta = PASTA_E_REGRA["qa"][0]
-    return not cod and bool(shas.split()) and all(
-        commit_so_de_parecer(raiz, sha, nome, pasta) and parecer_de_qa_sobre(raiz, sha, ancoras, branch, pedido_id) for sha in shas.split())
+    return bool(shas) and all(
+        commit_so_de_parecer(raiz, sha, nome, pasta) and parecer_de_qa_sobre(raiz, sha, ancoras, branch, pedido_id) for sha in shas)
 
 
 def parecer_de_qa_sobre(raiz, sha, ancoras, branch, pedido_id):
@@ -4203,12 +4203,14 @@ def parecer_de_qa_sobre(raiz, sha, ancoras, branch, pedido_id):
     um parecer de QA desta branch e pedido com `commit:` igual a um Revisar-sha das `ancoras` ancestral de `sha` (A4, A6)."""
     if len(git(raiz, "rev-list", "--parents", "-n", "1", sha)[1].split()) > 2:
         return True
-    cod, saida = git(raiz, "diff-tree", "--root", "--no-commit-id", "--name-only", "-z", "-r", "--no-renames", sha, bruto=True)
-    for nome in ([] if cod else nomes_z(saida)):
-        fm = frontmatter_do_parecer(raiz, sha, nome) if na_raiz(nome, PASTA_E_REGRA["qa"][0]) else None
-        revisado = str((fm or {}).get("commit", ""))
-        if fm and fm.get("tipo") == "qa" and fm.get("branch") == branch and fm.get("pedido") == pedido_id \
-                and fm.get("parecer") in ("aprovado", "reprovado") and revisado in ancoras and e_ancestral(raiz, revisado, sha):
+    saida = git(raiz, "diff-tree", "--root", "--no-commit-id", "--name-only", "-z", "-r", "--no-renames", sha, bruto=True)[1]
+    for nome in nomes_z(saida):  # o git que falha não imprime nome
+        if not na_raiz(nome, PASTA_E_REGRA["qa"][0]):
+            continue
+        fm = frontmatter_do_parecer(raiz, sha, nome)
+        if isinstance(fm, dict) and fm.get("tipo") == "qa" and fm.get("branch") == branch and fm.get("pedido") == pedido_id \
+                and fm.get("parecer") in {"aprovado", "reprovado"} and str(fm.get("commit")) in ancoras \
+                and e_ancestral(raiz, str(fm.get("commit")), sha):
             return True
     return False
 
