@@ -37,7 +37,7 @@
       "guarda": "o Write no pedido novo (vazio) compara o content",
       "arquivo": "hooks/conformidade.py",
       "de": "    if \"content\" in entrada or (antes and depois is not None):",
-      "para": "    if antes and depois is not None:",
+      "para": "    if False or (antes and depois is not None):",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
       ]
