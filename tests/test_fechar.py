@@ -136,11 +136,11 @@ case "$1 $2" in
     cat "$ESTADO/suites" 2>/dev/null || echo 77
     exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
-    # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, só o PR 7 (base develop)
+    # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR (o número do PR servido pelo falso varia por teste; os casos com PRs escrevem pulls.json)
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/pulls\?per_page=100$ ]] || exit 64
     [ "$3" = --jq ] || exit 64
     falha_n falha_pulls && { echo "HTTP 502" >&2; exit 1; }
-    if [ -f "$ESTADO/pulls.json" ]; then jq -r "$4" "$ESTADO/pulls.json"; else echo '[{"number": 7, "state": "open", "base": {"ref": "develop"}}]' | jq -r "$4"; fi
+    if [ -f "$ESTADO/pulls.json" ]; then jq -r "$4" "$ESTADO/pulls.json"; else echo '[]' | jq -r "$4"; fi
     exit $? ;;
   "api repos/{owner}/{repo}/commits/"*)
     # FECHAR-CHECKS-ANTES-DO-MERGE: só a forma que o script pede (sha de 40 hex, os mais recentes, 100 por página, o --jq dele); a saída é a do
