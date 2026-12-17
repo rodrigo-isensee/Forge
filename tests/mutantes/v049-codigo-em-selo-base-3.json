@@ -9,7 +9,7 @@
       "de": "return repo, prefixo_da_base(repo, grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Base\"], cabecalho)), None",
       "para": "return repo, \"refs/heads/\", None",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_local_atrasada_e_remoto_dao_o_mesmo_no_gerar_e_no_selo"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_local_atrasada_e_remoto_dao_o_mesmo_no_gerar_e_no_selo"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "(codigo_em, prefixo_da_base(codigo_em, base)) if codigo_em",
       "para": "(codigo_em, \"refs/heads/\") if codigo_em",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_base_sha_do_remoto_do_codigo"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_base_sha_do_remoto_do_codigo"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "sha_base = base_sha_real(repo, base, branch, da_base) or PREENCHER",
       "para": "sha_base = base_sha_real(repo, base, branch, da_base) or base_sha_real(raiz, base, branch) or PREENCHER",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_sem_base_no_codigo_nao_usa_a_do_controle"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_sem_base_no_codigo_nao_usa_a_do_controle"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
       "para": "if False:",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
       "para": "if url_do_origin(real) == url_do_origin(raiz):",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_codigo_em_por_link_grava_o_caminho_real"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_em_por_link_grava_o_caminho_real"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
       "para": "if url_do_origin(real) != \"\":",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "[1].removesuffix(\"/\").removesuffix(\".git\")  # sem ela",
       "para": "[1]  # sem ela",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
       ]
     }
   ]

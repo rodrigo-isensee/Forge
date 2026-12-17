@@ -9,7 +9,7 @@
       "de": "    if motivo or repo == raiz:\n        return repo, da_base, motivo\n    modulo",
       "para": "    if True:\n        return repo, da_base, motivo\n    modulo",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_repositorio_do_cabecalho_diferente_do_pedido_reprova"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_repositorio_do_cabecalho_diferente_do_pedido_reprova"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "    if motivo or repo == raiz:\n",
       "para": "    if motivo:\n",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_sem_a_linha_no_brief_vale_a_raiz_mesmo_com_o_pedido"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sem_a_linha_no_brief_vale_a_raiz_mesmo_com_o_pedido"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "if declarado == modulo.NAO_MEDIDO or mesmo_repositorio(declarado, repo):",
       "para": "if declarado == modulo.NAO_MEDIDO:",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_repositorio_do_pedido_igual_sela"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_repositorio_do_pedido_igual_sela"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": "if declarado == modulo.NAO_MEDIDO or mesmo_repositorio(declarado, repo):",
       "para": "if mesmo_repositorio(declarado, repo):",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_sha_so_no_codigo_sela"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_so_no_codigo_sela"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "    except (modulo.RecusaRepo, ValueError):\n        return None, None, fora",
       "para": "    except (modulo.RecusaRepo, ValueError):\n        declarado = modulo.NAO_MEDIDO",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_pedido_ilegivel_reprova"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_pedido_ilegivel_reprova"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "return \"refs/remotes/origin/\" if sha_do_commit(repo, f\"refs/remotes/origin/{base}\") else \"refs/heads/\"",
       "para": "return \"origin/\" if sha_do_commit(repo, f\"refs/remotes/origin/{base}\") else \"refs/heads/\"",
       "testes": [
-        "tests.test_selo_codigo_em.BaseNoRemoto.test_ref_homonima_nao_sombreia_o_remoto"
+        "tests.test_selo_repositorio.CodigoEmBaseNoRemoto.test_ref_homonima_nao_sombreia_o_remoto"
       ]
     },
     {

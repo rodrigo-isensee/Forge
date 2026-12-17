@@ -9,7 +9,7 @@
       "de": "            if no_codigo:  # E1.2648",
       "para": "            if False:  # E1.2648",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_sha_so_no_codigo_sela"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_so_no_codigo_sela"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "no_codigo = bool(canonica.fullmatch(linha))",
       "para": "no_codigo = bool(canonica)",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_sha_do_codigo_fora_da_linha_da_copia_reprova"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_do_codigo_fora_da_linha_da_copia_reprova"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "if not any(e_ancestral(codigo, sha, ponta) for ponta in pontas_no_codigo):",
       "para": "if not any(True for ponta in pontas_no_codigo):",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_sha_de_branch_solta_do_codigo_reprova"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_sha_de_branch_solta_do_codigo_reprova"
       ]
     },
     {
@@ -39,8 +39,8 @@
       "de": "if codigo not in (None, raiz) else None",
       "para": "if True else None",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_caminho_invalido_nao_dispensa_o_sha",
-        "tests.test_selo_codigo_em.Citacao.test_repositorio_do_cabecalho_diferente_do_pedido_reprova"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_caminho_invalido_nao_dispensa_o_sha",
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_repositorio_do_cabecalho_diferente_do_pedido_reprova"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "de": "canonica = molde_da_copia_do_parecer(cabecalho, revisar) if revisar else NENHUMA_LINHA",
       "para": "canonica = molde_da_copia_do_parecer(cabecalho, revisar) if True else NENHUMA_LINHA",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_caminho_invalido_nao_dispensa_o_sha"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_caminho_invalido_nao_dispensa_o_sha"
       ]
     },
     {
@@ -60,7 +60,7 @@
       "de": "NENHUMA_LINHA = re.compile(r\"(?!)\")",
       "para": "NENHUMA_LINHA = re.compile(r\".*\")",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_caminho_invalido_nao_dispensa_o_sha"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_caminho_invalido_nao_dispensa_o_sha"
       ]
     },
     {
@@ -70,7 +70,7 @@
       "de": "if (sha, copia, no_codigo) in vistos or linha[m.end():]",
       "para": "if linha[m.end():]",
       "testes": [
-        "tests.test_selo_codigo_em.Citacao.test_o_mesmo_sha_reprova_uma_vez"
+        "tests.test_selo_repositorio.CodigoEmCitacao.test_o_mesmo_sha_reprova_uma_vez"
       ]
     },
     {
