@@ -3,7 +3,7 @@
 Propósito: especificar a medida que o dono pediu em 16/12 ("meça início→develop por item"), sem código; a implementação vira cartão do `tech-lead`. Público: `tech-lead` (implementa), `agile-coach` (lê nas retrospectivas). Etapa: E1.2576 (v049). Todo número leva a marca de `R-DECISAO`; a linha de base abaixo é `medido` à mão, com os comandos citados. A medida serve ao processo, nunca a um agente ou pessoa.
 
 ## 1. Definição
-- **Item:** um PR mesclado na `develop` que vem de branch `melhoria/*` (um item do changelog = um fragmento em `changelog.d/`). Fora: PR `homolog`/`main`, release (`release-<versão>` no fim do nome da branch, como `melhoria/v049-release-0500b`; `release-` no meio do nome é item), back-merge.
+- **Item:** um PR mesclado na `develop` que vem de branch `melhoria/*` (um item do changelog = um fragmento em `changelog.d/`). Fora: PR `homolog`/`main`, release (`release-<versão>` no nome da branch, com ou sem sufixo depois da versão, como `melhoria/v049-release-0500b` e `release-0.49.4-com-1341`; `release-` seguido de palavra é item), back-merge.
 - **Início (`t0`):** o que vem primeiro, com a fonte gravada na linha:
   1. `quadro`: primeiro movimento do cartão do item para "Em andamento" em `docs/kanban/historico.md` (o mesmo "primeiro movimento" que `forge-check voltas` usa em `relogios:`). Vale em projeto com quadro.
   2. `commit`: data do autor do primeiro commit da branch, `git log --format=%aI <p1>..<p2> | tail -1` (`p1`/`p2` = pais do merge). Vale no Forge, que não tem `KANBAN.md` nem `historico.md` na própria árvore (o pedido mora em `~/.forge-contrib`), e como reserva quando o cartão não tem movimento.

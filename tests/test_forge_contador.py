@@ -674,6 +674,16 @@ class InicioDevelop(Base):
             "inicio: #1375 45 min, t0 commit 2026-12-01T10:00:00Z, t1 2026-12-01T10:45:00Z",
             "inicio-develop: 1 itens, valores: #1375=45, nao-medidos=0, desde o início, t0 commit"])
 
+    # sonda S2 do review (592f4c0), no repositório real dá #1344 fora e 17 itens:
+    # `bin/forge-contador --inicio --ref 0e6c434b` (merge do PR 1344, branch release-0.49.4-com-1341)
+    def test_release_com_sufixo_depois_da_versao_nao_e_item(self):  # review A1 e A2 (592f4c0)
+        self.item("melhoria/release-0.49.4-com-1341", 1344, ["2026-12-01T10:00:00+00:00"], "2026-12-01T10:33:00+00:00")
+        self.item("melhoria/release-0-48-3", 2, ["2026-12-01T11:00:00+00:00"], "2026-12-01T11:30:00+00:00")
+        self.item("melhoria/a", 3, ["2026-12-01T12:00:00+00:00"], "2026-12-01T12:10:00+00:00")
+        self.assertEqual(self.inicio(), [
+            "inicio: #3 10 min, t0 commit 2026-12-01T12:00:00Z, t1 2026-12-01T12:10:00Z",
+            "inicio-develop: 1 itens, valores: #3=10, nao-medidos=0, desde o início, t0 commit"])
+
     def test_zero_fragmentos_logo_depois_da_release_nao_e_divergencia(self):  # QA A1
         self.commit({"changelog.d/nota.txt": "r"}, "release junta os fragmentos")  # só o que não é fragmento
         self.item("a", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:00:00+00:00")

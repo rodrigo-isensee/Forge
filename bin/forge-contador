@@ -21,8 +21,8 @@ FECHADAS = {"Pronto", "Fechado sem entrega"}
 VERSAO = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 PR = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
 JUNCAO_GITLAB = re.compile(r"^Merge branch '.+' into 'develop'$")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto
-RAMO_FORA = re.compile(r"^Merge pull request #\d+ from \S*?(/homolog$|/main$|[/-]release-\d[\w.]*$)")  # 1.: não é item;
-# a release é release-<versão> no fim do nome (melhoria/v049-release-0500b); release- no meio do nome é item
+RAMO_FORA = re.compile(r"^Merge pull request #\d+ from \S*?(/homolog$|/main$|[/-]release-\d)")  # 1.: não é item;
+# a release é release-<versão>, com ou sem sufixo (release-0.49.4-com-1341); release-<palavra> é item
 DE_FORA = re.compile(r"(^|[\s'/])(homolog|main)('|\s|$)")  # 4.5: merge da homolog ou da main dentro da branch
 TETO_COMMITS = 50  # 4.5: acima disso a branch traz história alheia
 CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1: o assunto do commit não manda sequência ao terminal
