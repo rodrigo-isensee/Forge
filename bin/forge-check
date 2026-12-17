@@ -10775,6 +10775,7 @@ COPIADA_DE = re.compile(r"\s*\(copiada de [^()]*\)\s*$")  # o sufixo que o brief
 REGISTRO_CITADO = re.compile(r"(?<![\w-])docs/(?:pedidos|briefs)/[\w.@+-]+?\.md\b")
 CAMINHO_ABSOLUTO = re.compile(r"(?<![\w./~$-])(~?/[\w.@+-]+(?:/[\w.@+-]+)+)")
 OUTRO_REPOSITORIO, NOVO = "(outro repositório)", "(novo)"
+NENHUMA_LINHA = re.compile(r"(?!)")  # E1.2648: sem o repositório do código conferido, nenhuma linha vai a ele
 
 
 def e_copia_de_decisao(linha, copias):
@@ -10797,12 +10798,12 @@ def shas_fora_da_base(raiz, texto, corpo, copias=frozenset(), codigo=None):
     pontas = (base_sha, branch and f"refs/heads/{branch}", branch and f"refs/remotes/origin/{branch}")
     refs = [s for s in dict.fromkeys(sha_do_commit(raiz, p) for p in pontas) if s]
     revisar = grupo(REVISAR_SHA, cabecalho) if codigo not in (None, raiz) else None
-    canonica = molde_da_copia_do_parecer(cabecalho, revisar) if revisar else None
+    canonica = molde_da_copia_do_parecer(cabecalho, revisar) if revisar else NENHUMA_LINHA
     saida, vistos = [], set()
     for linha in corpo:
         for m in SHA_CITADO.finditer(linha):
             sha, copia = m.group(1), e_copia_de_decisao(linha, copias)
-            no_codigo = bool(canonica and canonica.fullmatch(linha))  # o molde só casa com o Revisar-sha na linha
+            no_codigo = bool(canonica.fullmatch(linha))  # o molde só casa com o Revisar-sha na linha
             if (sha, copia, no_codigo) in vistos or linha[m.end():].lstrip().startswith(OUTRO_REPOSITORIO):
                 continue
             vistos.add((sha, copia, no_codigo))
@@ -11592,14 +11593,14 @@ def repositorio_conferido(raiz, texto, caminho_pedido):
     repo, da_base, motivo = repositorio_do_brief(raiz, texto)
     if motivo or repo == raiz:
         return repo, da_base, motivo
-    modulo = modulo_do_bin("forge_repo_codigo")
+    modulo, fora = modulo_do_bin("forge_repo_codigo"), "base: a linha `Repositório:` não é o `Repositório de código:` do pedido; gere o brief de novo"
     try:
         declarado = modulo.resolver_repo(str(caminho_pedido))
     except (modulo.RecusaRepo, ValueError):
-        declarado = None
-    if declarado == modulo.NAO_MEDIDO or (declarado and mesmo_repositorio(declarado, repo)):
+        return None, None, fora
+    if declarado == modulo.NAO_MEDIDO or mesmo_repositorio(declarado, repo):
         return repo, da_base, None
-    return None, None, "base: a linha `Repositório:` não é o `Repositório de código:` do pedido; gere o brief de novo"
+    return None, None, fora
 
 
 def ref_da_branch(raiz, repo, branch):
@@ -12003,7 +12004,7 @@ def repositorio_do_codigo(raiz, caminho):
     _, do_controle = git(raiz, "rev-parse", "--path-format=absolute", "--git-common-dir")  # sem git, nada empata com o `.git` real
     if os.path.realpath(comum) == os.path.realpath(do_controle):
         return None, f"--codigo-em: {caminho_impresso(real)} é o repositório de controle do pedido; sem a opção, o brief já serve"
-    if (url := url_do_origin(real)) and url == url_do_origin(raiz):  # E1.2648 (B4): outro clone do controle
+    if url_do_origin(real) == url_do_origin(raiz) != "":  # E1.2648 (B4): outro clone do controle
         return None, f"--codigo-em: {caminho_impresso(real)} tem o origin do repositório de controle (outro clone dele)"
     return real, None
 

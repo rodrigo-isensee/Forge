@@ -36,8 +36,8 @@
       "id": "CE20",
       "guarda": "o código com o origin do controle recusa (B4)",
       "arquivo": "bin/forge-check",
-      "de": "if (url := url_do_origin(real)) and url == url_do_origin(raiz):",
-      "para": "if False and (url := url_do_origin(real)) and url == url_do_origin(raiz):",
+      "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
+      "para": "if False:",
       "testes": [
         "tests.test_selo_codigo_em.BaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
       ]
@@ -46,8 +46,8 @@
       "id": "CE21",
       "guarda": "sem origin nos dois, nada empata (B4)",
       "arquivo": "bin/forge-check",
-      "de": "if (url := url_do_origin(real)) and url == url_do_origin(raiz):",
-      "para": "if url_do_origin(raiz) == url_do_origin(real):",
+      "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
+      "para": "if url_do_origin(real) == url_do_origin(raiz):",
       "testes": [
         "tests.test_selo_codigo_em.BaseNoRemoto.test_codigo_em_por_link_grava_o_caminho_real"
       ]
@@ -56,8 +56,8 @@
       "id": "CE22",
       "guarda": "outro origin não recusa (B4)",
       "arquivo": "bin/forge-check",
-      "de": "if (url := url_do_origin(real)) and url == url_do_origin(raiz):",
-      "para": "if (url := url_do_origin(real)):",
+      "de": "if url_do_origin(real) == url_do_origin(raiz) != \"\":",
+      "para": "if url_do_origin(real) != \"\":",
       "testes": [
         "tests.test_selo_codigo_em.BaseNoRemoto.test_codigo_com_origin_do_controle_recusa"
       ]

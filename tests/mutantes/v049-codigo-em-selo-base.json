@@ -16,7 +16,7 @@
       "id": "CE2",
       "guarda": "só a linha canônica da cópia vale no código (A7)",
       "arquivo": "bin/forge-check",
-      "de": "no_codigo = bool(canonica and canonica.fullmatch(linha))",
+      "de": "no_codigo = bool(canonica.fullmatch(linha))",
       "para": "no_codigo = bool(canonica)",
       "testes": [
         "tests.test_selo_codigo_em.Citacao.test_sha_do_codigo_fora_da_linha_da_copia_reprova"
@@ -47,18 +47,18 @@
       "id": "CE5",
       "guarda": "o molde só com o Revisar-sha lido (A2)",
       "arquivo": "bin/forge-check",
-      "de": "canonica = molde_da_copia_do_parecer(cabecalho, revisar) if revisar else None",
-      "para": "canonica = molde_da_copia_do_parecer(cabecalho, revisar) if True else None",
+      "de": "canonica = molde_da_copia_do_parecer(cabecalho, revisar) if revisar else NENHUMA_LINHA",
+      "para": "canonica = molde_da_copia_do_parecer(cabecalho, revisar) if True else NENHUMA_LINHA",
       "testes": [
         "tests.test_selo_codigo_em.Citacao.test_caminho_invalido_nao_dispensa_o_sha"
       ]
     },
     {
       "id": "CE6",
-      "guarda": "sem molde, nenhuma linha vai ao código (A5)",
+      "guarda": "sem o código conferido, nenhuma linha casa com o molde vazio (A5)",
       "arquivo": "bin/forge-check",
-      "de": "no_codigo = bool(canonica and canonica.fullmatch(linha))",
-      "para": "no_codigo = bool(canonica.fullmatch(linha))",
+      "de": "NENHUMA_LINHA = re.compile(r\"(?!)\")",
+      "para": "NENHUMA_LINHA = re.compile(r\".*\")",
       "testes": [
         "tests.test_selo_codigo_em.Citacao.test_caminho_invalido_nao_dispensa_o_sha"
       ]
