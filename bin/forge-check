@@ -3648,12 +3648,12 @@ def revisados_selados(raiz, caminho, texto, branch, pedido_id, tipo):
     return revisados - {None}
 
 
-def veredito_trocado(raiz, de, head, nome, revisado, parecer, branch, tipo):
+def veredito_trocado(raiz, de, head, nome, revisado, parecer, branch, tipo, fora=None):
     """Volta 1 (segurança A1): uma versão de parecer da pasta do portão do `tipo` no intervalo (em `de` ou num commit de `de..head` que
     toca a pasta), de qualquer arquivo dela (volta 2, segurança A5) ou das subpastas (volta 3, segurança A8) e com `branch:` igual, tem o
     mesmo `commit:` com outro `parecer:` (o veredito mudou sem nova revisão). O `rev-list` usa `--full-history` (volta 3, segurança A7):
-    a simplificação de história esconderia o commit do revisor atrás de um merge que apaga o parecer dele. O git que falha conta como
-    trocado (falha fechada)."""
+    a simplificação de história esconderia o commit do revisor atrás de um merge que apaga o parecer dele. Com `fora`, as versões desse
+    arquivo não contam (PR 1578, segurança A1: quem as lê é a chamada desde o P). O git que falha conta como trocado (falha fechada)."""
     pasta = f"{PASTA_E_REGRA[tipo][0]}/"
     cod, shas = git(raiz, "rev-list", "--full-history", f"{de}..{head}", "--", pasta)
     if cod:
@@ -3668,6 +3668,8 @@ def veredito_trocado(raiz, de, head, nome, revisado, parecer, branch, tipo):
         if cod:
             return True
         for versao in nomes.splitlines():
+            if versao == fora:
+                continue
             if f"{sha}:{versao}" not in citam:
                 continue
             fm = ler_frontmatter(git(raiz, "show", f"{sha}:{versao}")[1])[0] or {}  # o arquivo sem frontmatter não é parecer
@@ -3728,7 +3730,8 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     """E1.2137 (v049, PRs 1462, 1473 e 1480): na volta com o portão retomado (H2), sem brief selado com o `Revisar-sha:` novo, o
     parecer do head com `commit: X` ancora como o selado quando X é trabalho da branch (`trabalho_da_branch`: sha40 ancestral do
     head, fora do Base-sha); o registro do `parecer publicar` (o selo do portão no lugar do `Revisar-sha:` do Jarvis) tem X, o
-    contexto do `tipo` e o sha256 do texto do head; nenhuma versão da pasta troca o veredito de X; e o papel autor da volta (E50.6)
+    contexto do `tipo` e o sha256 do texto do head; nenhuma versão da pasta troca o veredito de X (com o parecer trazido, as
+    do próprio arquivo só do `parecer conferido` P em diante: PRs 1561 e 1578); e o papel autor da volta (E50.6)
     só vale com o parecer trazido; volta 1 (segurança A1 e A2): nem o superado (`superado_na_pasta`) nem o de frontmatter que o retorno de
     carro (CR) muda. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). O git ou o registro que falha não
     vale."""
@@ -3743,7 +3746,8 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
         return False
     if fm.get("parecer") not in ("aprovado", "reprovado") or x not in trabalho_da_branch(raiz, head, base_sha):
         return False
-    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):
+    trazido = parecer_trazido(raiz, ultimos, head, nome)
+    if not trazido and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):
         return False
     selo = (x, pareceres.CONTEXTOS.get(tipo), hashlib.sha256(texto.encode()).hexdigest())
     try:
@@ -3753,7 +3757,12 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
         return False
     if superado_na_pasta(raiz, base_sha, head, x, branch, tipo):
         return False
-    return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo)
+    # ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA (PR 1561): as versões do próprio `nome` antes do `parecer conferido` P do blob do head
+    # foram lidas na conferência de P e contam só de P em diante; as de outro arquivo da pasta, que o diff de P não mostra, contam
+    # desde o Base-sha (PR 1578, segurança A1). Sem P, tudo desde o Base-sha.
+    if trazido and veredito_trocado(raiz, trazido, head, nome, x, fm["parecer"], branch, tipo):
+        return False
+    return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo, fora=nome if trazido else None)
 
 
 def superado_na_pasta(raiz, de, head, x, branch, tipo):
