@@ -31,6 +31,36 @@
       "testes": [
         "tests.test_forge_contador.InicioDevelop.test_janela_pela_marca_fora_da_linha_e_divergencia_de_fragmentos"
       ]
+    },
+    {
+      "id": "M20",
+      "guarda": "METRICA-INICIO-DEVELOP release é release-<versão> no fim do nome, não release- em qualquer ponto",
+      "arquivo": "bin/forge-contador",
+      "de": "|[/-]release-\\d[\\w.]*$)\")",
+      "para": "|release-)\")",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_release_no_meio_do_nome_e_item"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "METRICA-INICIO-DEVELOP branch de release (release-<versão>) não é item",
+      "arquivo": "bin/forge-contador",
+      "de": "|[/-]release-\\d[\\w.]*$)\")",
+      "para": "|[/-]release-x[\\w.]*$)\")",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_pr_de_homolog_main_e_release_nao_e_item"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "METRICA-INICIO-DEVELOP data do autor ilegível no t0: item não medido, sem traceback",
+      "arquivo": "bin/forge-contador",
+      "de": "        t0 = dt.datetime.fromisoformat(commits[-1][0])\n    except ValueError:",
+      "para": "        t0 = dt.datetime.fromisoformat(commits[-1][0])\n    except TypeError:",
+      "testes": [
+        "tests.test_forge_contador.InicioDevelop.test_data_do_autor_ilegivel_nao_e_medido"
+      ]
     }
   ]
 }

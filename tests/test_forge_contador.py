@@ -659,10 +659,37 @@ class InicioDevelop(Base):
     def test_pr_de_homolog_main_e_release_nao_e_item(self):
         self.item("homolog", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:00:00+00:00")
         self.item("main", 2, ["2026-12-01T12:00:00+00:00"], "2026-12-01T13:00:00+00:00")
-        self.item("melhoria/release-1", 3, ["2026-12-01T14:00:00+00:00"], "2026-12-01T15:00:00+00:00")
+        self.item("melhoria/v049-release-0500b", 3, ["2026-12-01T14:00:00+00:00"], "2026-12-01T15:00:00+00:00")
+        self.item("melhoria/release-0.49.5", 4, ["2026-12-01T14:00:00+00:00"], "2026-12-01T15:00:00+00:00")
         self.em("2026-12-01T16:00:00+00:00", "chore: direto")
         self.assertEqual(self.inicio(), ["inicio-develop: 0 itens, valores:, nao-medidos=0, desde o início, "
                                          "t0 commit"])
+
+    def test_release_no_meio_do_nome_e_item(self):  # review A1, S1: o PR 1375 da develop
+        self.item("melhoria/v049-modelo-release-pre-requisitos", 1375, ["2026-12-01T10:00:00+00:00"],
+                  "2026-12-01T10:45:00+00:00")
+        self.assertEqual(self.inicio(), [
+            "inicio: #1375 45 min, t0 commit 2026-12-01T10:00:00Z, t1 2026-12-01T10:45:00Z",
+            "inicio-develop: 1 itens, valores: #1375=45, nao-medidos=0, desde o início, t0 commit"])
+
+    def test_zero_fragmentos_logo_depois_da_release_nao_e_divergencia(self):  # QA A1
+        self.commit({"changelog.d/README.md": "r"}, "release junta os fragmentos")
+        self.item("a", 1, ["2026-12-01T10:00:00+00:00"], "2026-12-01T11:00:00+00:00")
+        self.assertEqual(self.inicio()[-1], "inicio-develop: 1 itens, valores: #1=60, nao-medidos=0, desde o início, "
+                                            "t0 commit")
+
+    def test_data_do_autor_ilegivel_nao_e_medido(self):  # segurança A1: fuso +2500 num commit cru
+        self.git("switch", "-q", "-c", "a", "develop")
+        arvore = self.git("rev-parse", "HEAD^{tree}").stdout.strip()
+        pai = self.git("rev-parse", "HEAD").stdout.strip()
+        cru = (f"tree {arvore}\nparent {pai}\nauthor t <t@t> 1764583200 +2500\n"
+               f"committer t <t@t> 1764583200 +0000\n\ncru\n")
+        sha = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--literally", "--stdin"], cwd=self.raiz,
+                             env=self.env, input=cru, capture_output=True, text=True, check=True).stdout.strip()
+        self.git("update-ref", "refs/heads/a", sha)
+        self.merge("a", 8, "2026-12-01T11:00:00+00:00")
+        self.assertEqual(self.inicio(), ["inicio: #8 não medido (data ilegível)",
+                                         "inicio-develop: 0 itens, valores:, nao-medidos=1, desde o início, t0 commit"])
 
     def test_merge_sem_commit_proprio_nao_e_medido(self):
         arvore = self.git("rev-parse", "HEAD^{tree}").stdout.strip()

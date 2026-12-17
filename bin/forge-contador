@@ -11,7 +11,7 @@ com os PRs e as junções do GitLab (o ramo entre aspas), desde a última marca 
 --inicio (METRICA-INICIO-DEVELOP, docs/kanban/metrica-inicio-develop.md): por PR mesclado na first-parent da REF desde a
 última marca vX.Y.Z que não contém a REF (4.9: a da homolog também), minutos do 1.º commit da branch (t0, data do autor)
 ao merge (t1, data do committer); squash, mais de 50 commits, merge da homolog/main na branch ou t1 antes de t0 saem
-"não medido" com o motivo; PR de homolog, main ou release-* não é item. Resumo: P50 e P85 com 20 itens ou mais."""
+"não medido" com o motivo; PR de homolog, main ou release-<versão> não é item. Resumo: P50 e P85 com 20 itens ou mais."""
 import argparse, json, math, os, re, statistics, subprocess, sys
 import datetime as dt
 from pathlib import Path
@@ -21,7 +21,8 @@ FECHADAS = {"Pronto", "Fechado sem entrega"}
 VERSAO = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 PR = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
 JUNCAO_GITLAB = re.compile(r"^Merge branch '.+' into 'develop'$")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto
-RAMO_FORA = re.compile(r"^Merge pull request #\d+ from \S*?(/homolog$|/main$|release-)")  # 1.: não é item
+RAMO_FORA = re.compile(r"^Merge pull request #\d+ from \S*?(/homolog$|/main$|[/-]release-\d[\w.]*$)")  # 1.: não é item;
+# a release é release-<versão> no fim do nome (melhoria/v049-release-0500b); release- no meio do nome é item
 DE_FORA = re.compile(r"(^|[\s'/])(homolog|main)('|\s|$)")  # 4.5: merge da homolog ou da main dentro da branch
 TETO_COMMITS = 50  # 4.5: acima disso a branch traz história alheia
 CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1: o assunto do commit não manda sequência ao terminal
@@ -130,7 +131,10 @@ def minutos_do_item(raiz, pais, t1):
         return None, f"{len(commits)} commits, história alheia"
     if any(len(p.split()) > 1 and DE_FORA.search(a) for _, p, a in commits):
         return None, "merge da homolog ou da main na branch"
-    t0 = dt.datetime.fromisoformat(commits[-1][0])
+    try:
+        t0 = dt.datetime.fromisoformat(commits[-1][0])
+    except ValueError:  # fuso fora de ±24h num commit cru: o item fica sem medida, o resto segue
+        return None, "data ilegível"
     if t1 < t0:
         return None, "t1 antes de t0"
     return round((t1 - t0).total_seconds() / 60), f"t0 commit {commits[-1][0]}"
@@ -167,7 +171,7 @@ def inicio_develop(raiz, ref):
         conta = " ".join(["valores:"] + [f"#{n}={v}" for n, v in medidos])
     resumo = f"inicio-develop: {len(valores)} itens, {conta}, nao-medidos={nao}, desde {desde}, t0 commit"
     frag = fragmentos(raiz, ref)
-    if frag is not None and frag != len(valores) + nao:
+    if frag and frag != len(valores) + nao:  # 0 fragmentos (logo depois da release) não é divergência
         resumo += f", divergencia: {len(valores) + nao} itens e {frag} fragmentos"
     return linhas + [resumo]
 

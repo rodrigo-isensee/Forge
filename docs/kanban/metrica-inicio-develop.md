@@ -3,7 +3,7 @@
 Propósito: especificar a medida que o dono pediu em 16/12 ("meça início→develop por item"), sem código; a implementação vira cartão do `tech-lead`. Público: `tech-lead` (implementa), `agile-coach` (lê nas retrospectivas). Etapa: E1.2576 (v049). Todo número leva a marca de `R-DECISAO`; a linha de base abaixo é `medido` à mão, com os comandos citados. A medida serve ao processo, nunca a um agente ou pessoa.
 
 ## 1. Definição
-- **Item:** um PR mesclado na `develop` que vem de branch `melhoria/*` (um item do changelog = um fragmento em `changelog.d/`). Fora: PR `homolog`/`main`, release (`release-*`), back-merge.
+- **Item:** um PR mesclado na `develop` que vem de branch `melhoria/*` (um item do changelog = um fragmento em `changelog.d/`). Fora: PR `homolog`/`main`, release (`release-<versão>` no fim do nome da branch, como `melhoria/v049-release-0500b`; `release-` no meio do nome é item), back-merge.
 - **Início (`t0`):** o que vem primeiro, com a fonte gravada na linha:
   1. `quadro`: primeiro movimento do cartão do item para "Em andamento" em `docs/kanban/historico.md` (o mesmo "primeiro movimento" que `forge-check voltas` usa em `relogios:`). Vale em projeto com quadro.
   2. `commit`: data do autor do primeiro commit da branch, `git log --format=%aI <p1>..<p2> | tail -1` (`p1`/`p2` = pais do merge). Vale no Forge, que não tem `KANBAN.md` nem `historico.md` na própria árvore (o pedido mora em `~/.forge-contrib`), e como reserva quando o cartão não tem movimento.
@@ -73,7 +73,7 @@ Ressalvas da linha de base: (a) o `t0` é o primeiro commit, não a entrada em "
 6. **Cartão sem movimento ou sem `historico.md`:** cai para `commit`; sem os dois, `não medido`.
 7. **Item que ainda não chegou na `develop`:** fora do P50; aparece só no `status` como idade em curso.
 8. **Relógio e fuso:** tudo em ISO 8601 com fuso, convertido para a mesma zona antes da subtração; `t1 < t0` (relógio ou rebase) vira `não medido`, nunca negativo.
-9. **Janela:** a marca `vX.Y.Z` do `homolog` pode ficar fora da linha da `develop` (a 0.50.0 foi marcada num merge da `homolog`); a janela usa a ancestralidade (`^v0.49.9`), conferida contra o número de fragmentos, e diz no resumo se houve divergência.
+9. **Janela:** a marca `vX.Y.Z` do `homolog` pode ficar fora da linha da `develop` (a 0.50.0 foi marcada num merge da `homolog`); a janela usa a ancestralidade (`^v0.49.9`), conferida contra o número de fragmentos, e diz no resumo se houve divergência (0 fragmentos, logo depois da release, não é divergência).
 
 ## 5. Pronto quando (para o cartão de implementação)
 - Métrica: `forge-contador` imprime a linha `inicio-develop:` e, com `--inicio`, a lista por item, com a fonte de `t0` em cada linha; sem quadro cai em `commit`.

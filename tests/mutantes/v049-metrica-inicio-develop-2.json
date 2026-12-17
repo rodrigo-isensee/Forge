@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "METRICA-INICIO-DEVELOP 4.9: divergência entre itens e fragmentos no resumo",
       "arquivo": "bin/forge-contador",
-      "de": "    if frag is not None and frag != len(valores) + nao:",
-      "para": "    if frag is not None and False:",
+      "de": "    if frag and frag != len(valores) + nao:",
+      "para": "    if frag and False:",
       "testes": [
         "tests.test_forge_contador.InicioDevelop.test_janela_pela_marca_fora_da_linha_e_divergencia_de_fragmentos"
       ]
@@ -74,12 +74,12 @@
     },
     {
       "id": "M16",
-      "guarda": "METRICA-INICIO-DEVELOP 4.9: sem changelog.d/ não há divergência (operando frag is not None)",
+      "guarda": "METRICA-INICIO-DEVELOP 4.9: sem fragmento (0, logo depois da release) não há divergência (operando frag)",
       "arquivo": "bin/forge-contador",
-      "de": "    if frag is not None and frag != len(valores) + nao:",
+      "de": "    if frag and frag != len(valores) + nao:",
       "para": "    if frag != len(valores) + nao:",
       "testes": [
-        "tests.test_forge_contador.InicioDevelop.test_dois_itens_com_o_proprio_t0_e_valores_abaixo_de_20"
+        "tests.test_forge_contador.InicioDevelop.test_zero_fragmentos_logo_depois_da_release_nao_e_divergencia"
       ]
     }
   ]
