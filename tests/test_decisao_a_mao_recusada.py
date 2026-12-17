@@ -75,6 +75,7 @@ LIVRES = {  # L2-L8: código 0
     "m1d-write-brief-com-decisao-libera": ("Write", {"file_path": "{raiz}/docs/briefs/x.md", "content": NOVA + "\n"}),
     "m1d-write-pedido-novo-sem-decisao-libera": ("Write", {"file_path": "{raiz}/docs/pedidos/p3.md",
                                                            "content": "# Pedido p3\n\n## Histórico\n"}),
+    "m1d-edit-velho-ausente-sem-decisao-libera": edit("ausente\n", "outro\n"),  # a remoção não pede o literal
     "m1d-edit-decisao-tecnica-libera": edit(HIST, HIST + TECNICA.replace("fila", "pilha") + "\n"),
     "m1d-edit-frase-nfd-libera": edit(HIST, HIST + unicodedata.normalize("NFD", NOVA) + "\n\u200b" + NOVA + "\n"),
     "fc-anotar-decisao-jarvis-libera": ("Bash", {"command": "forge-check anotar p1 --tipo decisao --confere seguro "

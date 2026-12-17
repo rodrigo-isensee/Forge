@@ -36,10 +36,20 @@
       "id": "DM-M27",
       "guarda": "review A1: o old_string que não está no arquivo cai nas strings",
       "arquivo": "hooks/conformidade.py",
-      "de": " or (literal and velho not in depois):",
-      "para": ":",
+      "de": "(literal and velho not in depois)",
+      "para": "(literal and False)",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M28",
+      "guarda": "só a decisão pede o old_string literal; a remoção segue pela troca",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(literal and velho not in depois)",
+      "para": "(True and velho not in depois)",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
       ]
     }
   ]
