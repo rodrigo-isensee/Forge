@@ -192,6 +192,11 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
         self.cenario([self.rodada(77, [(7, "develop")])], [self.pr(7, "develop", "open"), self.pr(12, "homolog", "closed")])
         self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "#12 (homolog, closed)")
 
+    def test_outro_pr_de_numero_menor_tambem_recusa(self):
+        self.runs(VERDES_77)
+        self.cenario([self.rodada(77, [(7, "develop")])], [self.pr(5, "z", "closed"), self.pr(7, "develop", "open")])
+        self.assert_recusou(self.fechar("p1", "--ref", "melhoria/x", "--espera", "0"), "#5 (z, closed)")
+
     def test_so_o_proprio_pr_no_sha_e_a_rodada_dele_mescla(self):
         # o filtro roda de verdade sobre a rodada fictícia: a do #7 (suíte 77) conta; a de outra base (suíte 88, lista só #9) não entra
         self.runs(VERDES_77)
