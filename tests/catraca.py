@@ -2459,8 +2459,8 @@ def conferir_publicacao(fp, tipo, texto, pr, ramo, dona, publicacoes):
     chamador: o parecer `texto` que aprova, da pasta do `tipo`, contra as `publicacoes` já lidas do PR `pr` (`commits`,
     `statuses` por commit e `comentarios`). Vale o status mais novo do contexto do `tipo` entre os da `dona` (o filtro pela conta
     vem antes de escolher, M1.2): `falta` sem nenhum; `diverge` com o `commit:` fora do PR ou o status mais novo em `failure`,
-    noutro commit, apontando comentário de outro PR ou de outra conta, com sha256 diferente do comentário ou do texto
-    (`fp.normalizar`), ou com `branch:`, `tipo:` ou veredito diferentes; senão `vale`. Autor e committer não entram (A4).
+    noutro commit, apontando comentário de outro PR, de outra conta ou o de outro status do contexto (A1, v049 E1.2682), com
+    sha256 diferente do comentário ou do texto (`fp.normalizar`), ou com `branch:`, `tipo:` ou veredito diferentes; senão `vale`. Autor e committer não entram (A4).
     Publicações fora da forma: ValueError (falha fechada, nunca `falta` nem `vale`)."""
     def sha256(corpo):
         return hashlib.sha256(fp.normalizar(corpo).encode()).hexdigest()
@@ -2478,6 +2478,8 @@ def conferir_publicacao(fp, tipo, texto, pr, ramo, dona, publicacoes):
         d, u = fp.DESCRICAO.fullmatch(s["description"] or ""), fp.URL_DO_COMENTARIO.fullmatch(s["target_url"] or "")
         if not d or s["state"] != "success" or fp.ESTADOS[d[1]] != "success" or not u or int(u[4]) != pr:
             return "diverge"
+        if sum(1 for _, _, t in dela if (v := fp.URL_DO_COMENTARIO.fullmatch(str(t.get("target_url")))) and int(v[5]) == int(u[5])) > 1:
+            return "diverge"  # A1 (v049 E1.2682): cada comentário vale para um status só; o antigo regravado não esconde o novo
         c = next((c for c in publicacoes["comentarios"] if c["id"] == int(u[5])), None)
         if c is None or c["html_url"] != u[0] or fp.login(c["user"]) != conta:
             return "diverge"

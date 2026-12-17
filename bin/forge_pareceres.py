@@ -294,7 +294,8 @@ def vigentes(raiz, pr, head, pedido):
     M15.1), das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. `corpo` é o texto do comentário do sha256
     conferido (M5.1, nunca o do `target_url`) e `anterior`, o da rodada anterior (`rodada_anterior`): o `pr` os confere com a mesma
     `pendencias_do_texto` do arquivo (D-A). C0-1: o índice é o status;
-    o `failure` mais novo barra; comentário sumido ou que não confere não volta a um anterior. C0-2: a origem é ancestral do
+    o `failure` mais novo barra; comentário sumido ou que não confere não volta a um anterior; comentário apontado por mais de
+    um status do contexto não vale (A1, `repetido`). C0-2: a origem é ancestral do
     head e está entre os commits do PR; o domínio da origem ao head fica com quem lê (C2b). Linha do registro (M4.1) de um
     commit do PR sem o status correspondente: Recusa (CONTROLE-RUN-GRAFIA). Erro ou resposta fora do contrato: Recusa."""
     contas, registro, repo = contas_aceitas(raiz), publicados(raiz), repositorio_do_remoto(raiz)
@@ -318,11 +319,22 @@ def vigentes(raiz, pr, head, pedido):
                 _, origem, s = dela[0]
                 lido = (conferido(raiz, repo, aberto | {"headRefOid": origem}, pedido, tipo, s, contas, registro)
                         if ancestral(raiz, origem, head) else (None, "origem do status fora da história do head (C0-2)", None))
+                if repetido(s, dela):  # A1 (v049 E1.2682): o status antigo regravado não vale, nem com o registro dele
+                    lido = (None, "comentário apontado por mais de um status do contexto (A1, v049 E1.2682)", None)
                 lidos[tipo] = (*lido[:2], origem, DESCRICAO.fullmatch(s["description"])[2] if lido[0] else None, lido[2],  # M15.1
                                rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro) if lido[0] else None)
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         raise Recusa(f"leitura do PR: resposta do gh fora do contrato ({type(e).__name__}) (M19.1)") from None
     return lidos
+
+
+def repetido(status, dela):
+    """A1 (v049 E1.2682): o comentário do `status` é apontado por mais de um status de `dela` (os do contexto, das contas aceitas,
+    entre os commits do PR). O `publicar` cria um comentário por status, então cada comentário vale para um status só: o status
+    antigo regravado igual depois de um `failure` não esconde o reprovado. Mesma regra da `conferir_publicacao` da catraca."""
+    u = URL_DO_COMENTARIO.fullmatch(str(status.get("target_url")))  # sem target_url, "None" não casa
+    alvos = [int(v[5]) for _, _, s in dela if (v := URL_DO_COMENTARIO.fullmatch(str(s.get("target_url"))))]
+    return bool(u) and alvos.count(int(u[5])) > 1
 
 
 def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
