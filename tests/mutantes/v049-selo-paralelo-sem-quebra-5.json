@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPQ33",
+      "guarda": "L3: o selo já gravado que imprime `selo: None` esconde que nada foi gravado",
+      "arquivo": "bin/forge-check",
+      "de": "    print(f\"selo: {nova}\" if nova else f\"selo: já gravado para {nome} {sha}\")",
+      "para": "    print(f\"selo: {nova}\" if True else f\"selo: já gravado para {nome} {sha}\")",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_reselar_em_dia_nao_regrava"
+      ]
+    }
+  ]
+}

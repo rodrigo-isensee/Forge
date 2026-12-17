@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPQ1",
+      "guarda": "A1: a completação sem o filtro do papel do destino põe no Fora a etapa nova do próprio destino",
+      "arquivo": "bin/forge-check",
+      "de": "if e not in citados and dono != papel]",
+      "para": "if e not in citados]",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_etapa_nova_do_destino_continua_reprovando"
+      ]
+    },
+    {
+      "id": "SPQ2",
+      "guarda": "A2: procurar o id só nas citações entre parênteses completa o id citado no Objetivo, no Ler ou num PQ",
+      "arquivo": "bin/forge-check",
+      "de": "citados, papel = set(re.findall(ID_INTEIRO, texto)), nome_do_papel(destino)",
+      "para": "citados, papel = ids_em_citacao(texto), nome_do_papel(destino)",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_id_citado_fora_do_entregar_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ3",
+      "guarda": "A3: o título do Fora aceito por prefixo completa o brief escrito à mão com título parecido",
+      "arquivo": "bin/forge-check",
+      "de": "    if TITULO_DO_FORA not in linhas:\n",
+      "para": "    if TITULO_DO_FORA[:17] not in texto:\n",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_titulo_parecido_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ4",
+      "guarda": "A4: a completação dentro do corrigir_derivados dá todo brief selado como vencido a cada etapa nova",
+      "arquivo": "bin/forge-check",
+      "de": "    return corrigido, correcoes, reprovas\n",
+      "para": "    return corrigido, correcoes + completar_fora(corrigido, pedido_txt, destino_do_brief(corrigido, \"\", None, None))[1], reprovas\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_brief_vencido_nao_muda_com_etapa_nova"
+      ]
+    },
+    {
+      "id": "SPQ5",
+      "guarda": "A5: a etapa do pedido com \\d aceita dígito que não é ASCII (E1.٣ vira etapa)",
+      "arquivo": "bin/forge-check",
+      "de": "ETAPA_DO_PEDIDO = re.compile(r\"\\bE([0-9]+)\\.([0-9]+)([a-z]?)",
+      "para": "ETAPA_DO_PEDIDO = re.compile(r\"\\bE(\\d+)\\.(\\d+)([a-z]?)",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_id_com_digito_unicode_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ6",
+      "guarda": "A6: sem o teto de etapas acrescentadas por selo, o pedido de 5 mil etapas novas completa o brief",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(ids) > TETO_DA_COMPLETACAO:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_completar_respeita_teto",
+        "tests.test_selo_paralelo.Selo.test_selo_acima_do_teto_reprova_sem_regravar"
+      ]
+    },
+    {
+      "id": "SPQ7",
+      "guarda": "A0: as etapas arquivadas no lugar das vivas entram no Fora",
+      "arquivo": "bin/forge-check",
+      "de": "ler_pedido_brief(pedido_txt)[\"etapas\"].items() if e not in citados",
+      "para": "{**{e: (p, \"\") for e, p in ler_pedido_brief(pedido_txt)[\"arquivadas\"].items()}, **ler_pedido_brief(pedido_txt)[\"etapas\"]}.items() if e not in citados",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_arquivada_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ8",
+      "guarda": "A8: o selo_do_brief que aceita qualquer selo do nome deixa acionar o conteúdo antigo",
+      "arquivo": "bin/forge-check",
+      "de": "    if ultimo_selo(selos, rel) == sha:\n",
+      "para": "    if (rel, sha) in selos:\n",
+      "testes": [
+        "tests.test_selo_paralelo.SeloDoHook.test_selo_antigo_do_mesmo_nome_barra"
+      ]
+    }
+  ]
+}

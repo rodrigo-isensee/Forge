@@ -180,6 +180,7 @@ Avisa no stderr, sem mudar o código de saída, se o projeto tem migração do F
 import argparse
 import ast
 import collections
+import contextlib
 import datetime
 import difflib
 import errno
@@ -187,6 +188,7 @@ import fcntl
 import fnmatch
 import functools
 import hashlib
+import io
 import json
 import os
 import pwd
@@ -5727,6 +5729,7 @@ def recusa_do_desde(raiz, pedido_txt, ref, base_sha, base):
 
 
 IDS_POR_LINHA_DO_FORA = 40  # BRIEF-VOLTA-FORA-COMPACTO: o pedido de 600 etapas cabe em 15 linhas, longe do teto de caracteres
+TITULO_DO_FORA = "## Fora do escopo (outras etapas do pedido, sem a marca; R-BRIEF)"  # o do `brief gerar`; o selo só completa este (A3)
 
 
 def linhas_de_ids_do_fora(ids):
@@ -5739,7 +5742,7 @@ def fora_do_escopo_do_pedido(dados, cobre, entregues, anterior=()):
     """0.43.1 (C2): o bloco `## Fora do escopo` gerado do pedido: cada etapa de `## Etapas` que não é a `cobre` nem é citada pelo id
     exato no Entregar da volta (`entregues`), sem a marca, agrupada por id (BRIEF-VOLTA-FORA-COMPACTO). Do bloco `anterior` só passam as linhas de corte real (`MARCA_DE_CORTE`, decisão do
     dono); NÃO tocar, worktree e outros textos do brief anterior não passam."""
-    saida = ["## Fora do escopo (outras etapas do pedido, sem a marca; R-BRIEF)\n"]
+    saida = [TITULO_DO_FORA + "\n"]
     etapas = [e for e in dados["etapas"] if e != cobre and e not in entregues]
     saida += linhas_de_ids_do_fora(etapas) or ["- (o pedido não tem outra etapa)\n"]
     saida += [l if l.endswith("\n") else l + "\n" for l in anterior if MARCA_DE_CORTE in l]
@@ -7007,7 +7010,15 @@ def recusa_do_apontador(raiz_pedido, pedido_id, pedido_txt, alvo):
     return None
 
 
-def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confere=None, cartao=None, tipo_pergunta=None):
+def cmd_anotar(raiz, pedido, *args, **kwargs):
+    """S2 (v049): o `anotar_no_pedido` lê, confere e grava o pedido inteiro sob a trava dele (`pedido_travado`, a do selo): uma linha
+    gravada por outro escritor entre a leitura e a escrita não some."""
+    arq = pedido_para_anotar(raiz, pedido)
+    with pedido_travado(arq) if arq else contextlib.nullcontext():  # o link segue recusado lá dentro, sem gravar
+        return anotar_no_pedido(raiz, pedido, *args, **kwargs)
+
+
+def anotar_no_pedido(raiz, pedido, tipo, literal, contexto=None, propagar=False, confere=None, cartao=None, tipo_pergunta=None):
     """P4: grava no pedido a decisão, a pergunta ou a ordem do dono (no fim de `## Decisões do usuário`, criada antes de `## Histórico`
     se faltar) ou a linha do Histórico, com a hora do relógio (nunca do argumento). O `literal` é a fala do dono, entre aspas; o
     `contexto`, a paráfrase, fica fora delas. Nenhuma linha existente muda. (linhas, rc). 0.45.7 (`forge_dono`): a pergunta com
@@ -7081,7 +7092,7 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
                 linhas = (linhas[:-1] if linhas and not linhas[-1] else linhas) + [""] + bloco
             else:
                 linhas[historico:historico] = bloco
-    arq.write_text("\n".join(linhas), encoding="utf-8")
+    regravar_brief(arq, "\n".join(linhas))  # S6: temporário e troca, sob a trava do `cmd_anotar`
     saida, rc = propagar_decisao(raiz_do_pedido(raiz, arq), pedido, nova, propagar) if tipo == "decisao" else ([], 0)
     if "revertida" in atributos:
         saida.append(f"decisao: {dono.MARCA_REVERTIDA} ({atributos['revertida']}): dono contra o time")
@@ -9054,9 +9065,9 @@ PQ = re.compile(r"\bPQ-(\d+)\b\s*(?:\(([^)]*)\))?")
 SAIDA_DE = re.compile(r"\bsaída de\b")
 ESPERA_UNIDADE = r"(?:contém '[^']+'|igual '[^']*'|linhas>?=\d+)"
 ESPERA = re.compile(r"espera:\s*(rc=0(?:\s+e\s+" + ESPERA_UNIDADE + r")?|" + ESPERA_UNIDADE + r")")
-ID_CITADO = re.compile(r"\bE(\d+)(?:\.(\d+)([a-z]?))?\b")  # `E1`, `E1.3` e a etapa com sufixo de letra `E1.3b` (M16)
-CITACAO = re.compile(r"\(\s*(E\d+(?:\.\d+[a-z]?)?(?:\s*(?:,|;|e|\+|/)\s*E\d+(?:\.\d+[a-z]?)?)*)\s*\)")
-ETAPA_DO_PEDIDO = re.compile(r"\bE(\d+)\.(\d+)([a-z]?)\s*\(([^)]*)\)\s*:")
+ID_CITADO = re.compile(r"\bE([0-9]+)(?:\.([0-9]+)([a-z]?))?\b")  # `E1`, `E1.3` e a etapa com sufixo de letra `E1.3b` (M16)
+CITACAO = re.compile(r"\(\s*(E[0-9]+(?:\.[0-9]+[a-z]?)?(?:\s*(?:,|;|e|\+|/)\s*E[0-9]+(?:\.[0-9]+[a-z]?)?)*)\s*\)")
+ETAPA_DO_PEDIDO = re.compile(r"\bE([0-9]+)\.([0-9]+)([a-z]?)\s*\(([^)]*)\)\s*:")  # S5 (v049): só dígito ASCII
 ASPAS = re.compile(r"[\"“]([^\"”]+)[\"”]")
 MARCA_DE_CORTE = "Retira do escopo original"
 # E7: as formas de commit que o hook `conformidade` aceita (ADR 0011, item 2: `-m` de uma linha; o heredoc na forma de
@@ -9416,7 +9427,7 @@ def conferir_corte(brief_secoes, pedido, destino, cobre=None):
     return saida
 
 
-ID_INTEIRO = r"(?<![\w-])E\d+(?:\.\d+[a-z]?)?(?![\w-]|\.\d)"  # palavra inteira: nunca dentro de `RET-X-E2-ENVIO`
+ID_INTEIRO = r"(?<![\w-])E[0-9]+(?:\.[0-9]+[a-z]?)?(?![\w-]|\.\d)"  # palavra inteira: nunca dentro de `RET-X-E2-ENVIO`
 LISTA_DE_IDS = rf"{ID_INTEIRO}(?:\s*(?:,|;|e|\+|/)\s*{ID_INTEIRO})*"
 
 
@@ -9818,8 +9829,7 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
     pedido perdê-las, e arquivo que não abre (link, não regular) não arquiva nada. Devolve (quantas, arquivo)."""
     caminho = Path(caminho)
     arquivo = caminho.parent / PASTA_DO_ARQUIVO / caminho.name
-    with open(caminho, "r+", encoding="utf-8") as f:
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+    with pedido_travado(caminho) as f:
         texto = f.read()
         fechadas = etapas_fechadas(raiz, caminho, texto, protegidas)
         linhas = texto.split("\n")
@@ -9873,8 +9883,7 @@ def cmd_arquivar_historico(raiz, pedido, ate):
     DONO`, toda linha do trecho que ele casa no texto), a que cita etapa ainda em `## Etapas` (o `proximo` lê nela o estado, A2 do
     review), a sem marca e a posterior; logo abaixo do título da seção entra a referência ao arquivo. Sob a trava do pedido, o arquivo
     recebe as linhas e o fsync antes de o pedido perdê-las (falha ao gravar: pedido intacto); acima do `TETO` do `forge_erros` (que o
-    leria ilegível) nada se move. O pedido é regravado no mesmo inode, não por temporário trocado: o `gravar_no_historico` trava o
-    inode e gravaria no antigo. (linhas, rc)."""
+    leria ilegível) nada se move. O pedido é regravado por `pedido_travado`, a trava de todo escritor da ferramenta. (linhas, rc)."""
     if not re.fullmatch(HORA_DO_ATE, ate):
         return ["arquivar-historico: --ate na forma 'AAAA-MM-DD HH:MM'; nada movido"], 2
     arq = pedido_para_anotar(raiz, pedido)
@@ -9884,8 +9893,7 @@ def cmd_arquivar_historico(raiz, pedido, ate):
     if (protegida := linha_protegida_do_hook()) is None:
         return ["arquivar-historico: hook conformidade ilegível (LINHA_PROTEGIDA); nada movido"], 2
     teto = modulo_do_bin("forge_erros").TETO
-    with open(arq, "r+", encoding="utf-8") as f:
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+    with pedido_travado(arq) as f:
         texto = f.read()
         linhas = texto.split("\n")
         inicio = next((i for i, l in enumerate(linhas) if re.fullmatch(r"##\s+Histórico\s*", l)), None)
@@ -9927,7 +9935,7 @@ def cmd_arquivar_historico(raiz, pedido, ate):
         f.seek(0)
         f.write("\n".join(resto))
         f.truncate()
-        tamanho = os.fstat(f.fileno()).st_size
+        tamanho = len(f.getvalue().encode())
     return [f"arquivado: {len(saem)} linhas em docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({len(corpo.encode())} bytes); "
             f"pedido com {tamanho} bytes"], 0
 
@@ -12160,7 +12168,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             saida.append((ENVIO_LOCAL if codigo_em else ENVIO_DO_PARECER).format(pedido=pedido_id, branch=branch, ramo=ramo_do_parecer))
     if citar:
         saida += bloco_de_citacoes(raiz, citar)
-    saida += ["", "## Fora do escopo (outras etapas do pedido, sem a marca; R-BRIEF)"]
+    saida += ["", TITULO_DO_FORA]
     if papel_destino is None:
         saida.append(f"- {PREENCHER}: rode com --destino forge:<nome> para listar as outras etapas do pedido")
     else:
@@ -12325,12 +12333,35 @@ REGISTROS_DO_JARVIS = ("docs/pedidos/", "docs/briefs/", "docs/kanban/", "KANBAN.
 SHA40_NO_TEXTO = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
 
 
-def gravar_no_historico(arq, texto):
-    """Acrescenta `- <data> <hora do relógio>: <texto>` ao fim do `## Histórico` de `arq` (cria a seção no fim se faltar), sob trava
-    exclusiva do próprio arquivo: dois escritores ao mesmo tempo não perdem linha. Nenhuma linha existente muda. Devolve a linha."""
-    with open(arq, "r+", encoding="utf-8") as f:
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+@contextlib.contextmanager
+def pedido_travado(arq):
+    """S2 e S6 (v049): o pedido lido sob a trava exclusiva da pasta dele (alvo estável: o `os.replace` troca o inode do arquivo), como
+    texto em memória; na saída sem erro, o que mudou vai ao disco por temporário e `os.replace` (`regravar_brief`). Dois escritores não
+    perdem linha e quem lê sem trava vê o pedido inteiro, de antes ou de depois, nunca cortado."""
+    fd = os.open(Path(arq).parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        original = Path(arq).read_text(encoding="utf-8")
+        f = io.StringIO(original)
+        yield f
+        if f.getvalue() != original:
+            regravar_brief(arq, f.getvalue())
+    finally:
+        os.close(fd)
+
+
+class SeloRecusado(ValueError):
+    """A9 e A12 (v049): o brief ou o pedido relido sob a trava não é o avaliado; o selo não grava."""
+
+
+def gravar_no_historico(arq, texto, conferir=None):
+    """Acrescenta `- <data> <hora do relógio>: <texto>` ao fim do `## Histórico` de `arq` (cria a seção no fim se faltar), sob a trava
+    do pedido (`pedido_travado`): dois escritores ao mesmo tempo não perdem linha. Nenhuma linha existente muda. Devolve a linha.
+    `conferir(texto atual)`, sob a mesma trava: levanta `SeloRecusado` (nada grava) ou devolve verdadeiro (já gravado: None)."""
+    with pedido_travado(arq) as f:
         linhas = f.read().split("\n")
+        if conferir and conferir("\n".join(linhas)):
+            return None
         nova = f"- {datetime.datetime.now().astimezone().strftime('%Y-%m-%d %H:%M')}: {texto}"
         fim = fim_da_secao(linhas, "Histórico")
         if fim is None:
@@ -12346,6 +12377,11 @@ def gravar_no_historico(arq, texto):
 def selos_do_pedido(texto):
     """[(docs/briefs/<nome>.md, sha256)] das linhas `- <data> <hora>: brief selado <arquivo> <sha256>` do `## Histórico`, na ordem."""
     return [m.groups() for linha in secoes_por(texto, CABECALHO_PEDIDO).get("Histórico", []) if (m := BRIEF_SELADO.match(linha))]
+
+
+def ultimo_selo(selos, rel):
+    """A8 (v049): o sha256 do último selo de `rel` na ordem do Histórico, ou None; o selo antigo do mesmo nome não vale mais."""
+    return next((sha for r, sha in reversed(selos) if r == rel), None)
 
 
 def pedido_do_brief(arquivo, texto):
@@ -12395,7 +12431,7 @@ def selo_do_brief(arquivo, dados=None):
     except (OSError, ValueError):
         return f"o pedido {pid} não abriu"
     rel, sha = f"docs/briefs/{caminho_impresso(arquivo.name)}", hashlib.sha256(dados).hexdigest()
-    if (rel, sha) in selos:
+    if ultimo_selo(selos, rel) == sha:
         return None
     if any(r == rel for r, _ in selos):
         return f"{caminho_impresso(rel)} mudou depois do selo (sha256 {sha[:12]} sem selo)"
@@ -12570,6 +12606,37 @@ def regravar_brief(arquivo, texto):
     return st.st_dev, st.st_ino
 
 
+TETO_DA_COMPLETACAO = IDS_POR_LINHA_DO_FORA * 15  # A6: etapas acrescentadas ao Fora por selo
+
+
+def completar_fora(texto, pedido_txt, destino):
+    """S1 (v049; DECISÃO DO DONO de 16/12 10:17, opção D, afrouxa R-BRIEF): (texto, ids, reprova). No brief com o `TITULO_DO_FORA`
+    (linha exata, A3), as etapas vivas do pedido (A0) que o brief não cita em lugar nenhum (`ID_INTEIRO` no texto inteiro, A2) e que
+    não são do papel do destino (A1) entram em linhas novas no fim do bloco; nenhuma linha muda nem sai. Acima do teto de ids ou do
+    `TETO_DO_BRIEF`, reprova sem completar (A6). Só o `brief selar` a chama, fora do `corrigir_derivados` (A4)."""
+    linhas = texto.split("\n")
+    if TITULO_DO_FORA not in linhas:
+        return texto, [], None
+    citados, papel = set(re.findall(ID_INTEIRO, texto)), nome_do_papel(destino)
+    ids = [e for e, (dono, _) in ler_pedido_brief(pedido_txt)["etapas"].items() if e not in citados and dono != papel]
+    if len(ids) > TETO_DA_COMPLETACAO:
+        return texto, [], f"corte: {len(ids)} etapas novas no pedido, acima de {TETO_DA_COMPLETACAO} por selo; gere o brief de novo (A6)"
+    inicio = linhas.index(TITULO_DO_FORA) + 1
+    fim = next((n for n in range(inicio, len(linhas)) if linhas[n].startswith("#")), len(linhas))  # o bloco acaba no cabeçalho
+    while not linhas[fim - 1].strip():  # para no título, no máximo
+        fim -= 1
+    novo = "\n".join(linhas[:fim] + [linha.rstrip("\n") for linha in linhas_de_ids_do_fora(ids)] + linhas[fim:])
+    if len(novo.encode()) > TETO_DO_BRIEF:
+        return texto, [], f"corte: o brief completado passa de {TETO_DO_BRIEF} bytes; gere o brief de novo (A6)"
+    return novo, ids, None
+
+
+def sem_o_historico(texto):
+    """A12 (v049): o pedido sem o `## Histórico`, onde os outros selos e o `anotar --tipo historico` gravam sem mudar o que o selo
+    decide (etapas, decisões, escopo)."""
+    return re.sub(r"(?ms)^##\s+Histórico\b.*?(?=^## |\Z)", "", texto)
+
+
 def cmd_brief_selar(raiz, a):
     """P1 (0.43.1): o portão do brief. Corrige os campos calculados (`corrigir_derivados`), roda todas as checagens do `forge-check
     brief` e, sem reprovação, grava `- <data> <hora>: brief selado docs/briefs/<nome>.md <sha256>` no `## Histórico` do pedido do
@@ -12601,6 +12668,11 @@ def cmd_brief_selar(raiz, a):
     if caractere := caractere_disfarcado(texto):
         return recusar(f"o brief tem o caractere U+{ord(caractere):04X} (controle, formato ou uso privado)")
     novo, correcoes, reprovas = corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido)
+    novo, acrescentadas, reprova = completar_fora(novo, pedido_txt, destino)  # A4: fora do `corrigir_derivados` (o `brief_vencido`)
+    reprovas += [reprova] if reprova else []
+    if acrescentadas:
+        correcoes.append(f"corrigido: Fora do escopo +{len(acrescentadas)} etapas acrescentadas ao pedido depois do brief "
+                         f"({', '.join(acrescentadas[:10])}{'…' if len(acrescentadas) > 10 else ''})")
     sem_selar = getattr(a, "sem_selar", False)
     if not reprovas and novo != texto:
         if not os.access(arquivo, os.W_OK):
@@ -12632,10 +12704,19 @@ def cmd_brief_selar(raiz, a):
         print("resultado: reprovado (sem selo)")
         return 1
     sha, nome = hashlib.sha256(conteudo).hexdigest(), f"docs/briefs/{caminho_impresso(arquivo.name)}"
-    if (nome, sha) in selos_do_pedido(ler_pedido_do_selo(caminho_pedido)):
-        print(f"selo: já gravado para {nome} {sha}")
-    else:
-        print(f"selo: {gravar_no_historico(caminho_pedido, f'brief selado {nome} {sha}')}")
+
+    def conferir(atual):  # A9 e A12: sob a trava da gravação, o brief e o pedido relidos têm de ser os avaliados
+        if hashlib.sha256(arquivo.read_bytes()).hexdigest() != sha:
+            raise SeloRecusado("o brief mudou durante o selo")
+        if sem_o_historico(ler_pedido_do_selo(caminho_pedido)) != sem_o_historico(pedido_txt):  # o mesmo leitor da 1ª leitura
+            raise SeloRecusado("o pedido mudou durante o selo; sele de novo")
+        return ultimo_selo(selos_do_pedido(atual), nome) == sha
+    try:
+        nova = gravar_no_historico(caminho_pedido, f"brief selado {nome} {sha}", conferir)
+    except (SeloRecusado, OSError) as e:
+        print(f"selo: {sem_controle(str(e))}\nresultado: reprovado (sem selo)")
+        return 1
+    print(f"selo: {nova}" if nova else f"selo: já gravado para {nome} {sha}")
     print(f"Arquivo: {caminho_impresso(arquivo)}")
     print(f"Brief-sha256: {sha}")
     if revisar := grupo(REVISAR_SHA, cabecalho_do_brief(texto)):  # AQ-5: o `commit:` que o parecer grava
