@@ -3,10 +3,10 @@ tipo: review
 contrato: 1
 pedido: release-0.50.1
 branch: melhoria/v049-release-0.50.1b
-commit: f87345ca8ecd9fedd55f269195fbb53aabf95e80
+commit: f9b6d761d4499920f16af13140b988d053425b01
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-16
+data: 2026-12-17
 ---
 # Review: release-0.50.1, leva da 0.50.1 contra a main (E2.1)
 
@@ -39,11 +39,16 @@ Cinco PRs com o rótulo `afrouxa-regra`, relidos com `gh pr view` nos 17 merges 
 
 Os afrouxamentos reais para o título e o corpo do PR da `main` (E3.2): nenhum. A tabela vai como está, com a coluna "Afrouxou de fato".
 
+## Revalidação (E3.16, PR 1567)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0.50.1-leva.md`, intervalo f87345ca..f9b6d761, sem o que veio da `develop`: "delta: nenhum arquivo do domínio mudou".
+- f9b6d761 é o merge da `develop` (3e8b0dea, a junção do PR 1570) sobre d16288d5: `git show --remerge-diff f9b6d761` vazio (merge limpo, nenhum conflito resolvido à mão), e `git diff 3e8b0dea f9b6d761` traz só os quatro pareceres da leva (`docs/devops/`, `docs/qa/`, `docs/reviews/`, `docs/security/`). Nenhum código da leva mudou; o código novo do merge é o do PR 1570, que passou pelos portões dele (E3.11 a E3.13).
+- O julgamento da leva acima segue como estava; o `commit:` passa ao head do PR 1567 para o PARECER-LE-O-CI.
+
 ## Achados
 - A1 (recomendado) bin/forge_disco.py:31 · o A1 da leva da 0.50.0 segue: `tamanho_da_copia` e `cabe_na_meta` continuam sem chamador na 0.50.1 (o C4 do COPIA-LEVE-DISCO, #1556, usa só o `base --atualizar`); conferir no cartão que a medida ganha o chamador ou sai.
 
 ## Parecer
 Aprovado. A leva faz o que os 15 itens pediram, sem conflito na junção, e a tabela das regras afrouxadas bate com os rótulos e com o diff de cada item contra a `main`: nenhum afrouxamento real. O A1 é recomendado (`R-REVIEW`) e não volta ao autor.
 
-- ci: bf60c81c902c694ce732865b1177c99c3a973f0c verde
-Run 49900342803 (push na `develop`, bf60c81c): checagem rápida e árvore do PR já provada em success, a árvore 694bf3d0 é a do head do PR 1565 (2b8111fa), onde `gh pr checks 1565` dá tudo em pass: suíte 10/10, instalação, mutação (lista e specs do diff), bateria (passos, pareceres, verificações longas, python 3.14), teto de pulados, árvore já provada, catraca e catraca (conferência).
+- ci: f9b6d761d4499920f16af13140b988d053425b01 verde
+`gh pr checks 1567` no head f9b6d761 (runs 50067182228 e 50067182094, `pull_request`, success): suíte 10/10, instalação, mutação (lista e specs do diff), bateria (passos, pareceres, verificações longas, python 3.14), teto de pulados, árvore já provada, catraca e catraca (conferência), todos em pass.
