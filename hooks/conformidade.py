@@ -1830,7 +1830,9 @@ def edicoes_em_ordem(depois, entrada, literal=False):
     `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings)."""
     for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
         velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
-        if not (isinstance(velho, str) and isinstance(novo, str)) or (literal and velho not in depois):
+        if not (isinstance(velho, str) and isinstance(novo, str)):
+            return None
+        if literal and velho not in depois:
             return None
         depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
     return depois
