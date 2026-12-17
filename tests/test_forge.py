@@ -8288,9 +8288,8 @@ class TmpdirComRecuo(unittest.TestCase):
     """TMPDIR-DO-AGENTE (0.67 E3, refeito na 0.43.4): o texto que manda criar ou usar pasta temporária recua para `/tmp` quando o
     ambiente do agente não define `TMPDIR`; com `$TMPDIR` vazio, `$TMPDIR/<papel>-<pedido>/` cairia na raiz."""
 
-    # Só descreve, não manda caminho: a `esperar-estado` proíbe a expansão ao lado do envio.
+    # A `esperar-estado` sai da lista (v049 E1.2684): o cache do gh vai num caminho literal, sem TMPDIR.
     DESCRICOES = {
-        "skills/esperar-estado/SKILL.md": ("(sem `$TMPDIR` nem `$?` sem aspas,",),
         "skills/checagem-do-brief/SKILL.md": (),
         "agents/agile-coach.md": (),
     }
@@ -8308,8 +8307,11 @@ class TmpdirComRecuo(unittest.TestCase):
     def test_formas_do_recuo(self):
         checagem = (RAIZ / "skills" / "checagem-do-brief" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("(`${TMPDIR:-/tmp}/<papel>-<pedido>/`; o `:-/tmp` vale quando o ambiente do agente não define `TMPDIR`)", checagem)
+
+    def test_cache_do_gh_com_caminho_literal(self):  # v049 E1.2684: `$TMPDIR` ao lado de gh pr create, a conformidade recusa
         esperar = (RAIZ / "skills" / "esperar-estado" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("pasta gravável (por exemplo, `${TMPDIR:-/tmp}`)", esperar)
+        self.assertIn("`XDG_CACHE_HOME=/tmp/claude-<uid>/s/<sessão>/scratchpad`, sem variável.", esperar)
+        self.assertEqual(re.findall(r"XDG_CACHE_HOME=\S*\$", esperar), [])
 
 
 class TextosAQ3Stack(unittest.TestCase):
