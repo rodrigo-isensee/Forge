@@ -654,3 +654,11 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   passos acima do teto de 7175513 (7175053 + 460 do nível a mais); subprocessos iguais (6816)
 - medida nova: 7175053 + 1214 = 7176267 (+0,017%; +26101 e +0,365% sobre 7150166)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657, PR 1579)
+- o Write, o Edit e o MultiEdit passam pelo `acrescenta_decisao` de `hooks/conformidade.py` (o caminho real e, no
+  pedido, a decisão do dono contada pelo predicado do leitor), e o `linhas_protegidas` une as linhas de decisão
+- CI (run 50159816985, parte 7/10, Python 3.12, tmp a 3 níveis, head 30a59ebd): mede `interpretador` 7177811, 1084
+  passos acima do teto de 7176727 (7176267 + 460 do nível a mais); subprocessos iguais (6816), 557 execuções
+- medida nova: 7176267 + 1084 = 7177351 (+0,015%; +27185 e +0,380% sobre 7150166)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
