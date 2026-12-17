@@ -97,7 +97,7 @@ class Citacao(Preenchido):
         rc, saida = self.selar_completo()
         self.assertEqual(rc, 1, saida)
         self.assertIn("não é o `Repositório de código:` do pedido", saida)
-        self.assertIn(f"citação: sha {self.head[:7]} não existe", saida)  # a cópia volta à regra da raiz
+        self.assertIn(f"citação: sha {self.head[:7]} não existe ou não está na base nem na branch; de outro", saida)  # a regra da raiz
         self.assertEqual(self.brief.read_text(encoding="utf-8"), antes)
 
     def test_caminho_invalido_nao_dispensa_o_sha(self):  # A5: o motivo do `repositorio_do_brief` vale, sem segundo parser
