@@ -4,16 +4,6 @@
   "mutantes": [
     {
       "id": "M9",
-      "guarda": "E3.8 condição 2 (A3): só o aprovado",
-      "arquivo": "bin/forge-check",
-      "de": "if campos.get(\"parecer\") != \"aprovado\" or not campos.get(\"branch\"):  # 2",
-      "para": "if not campos.get(\"branch\"):  # 2",
-      "testes": [
-        "tests.test_forge.AQ5PrSoDePareceres.test_a3_riscos_aceitos_fica_de_fora"
-      ]
-    },
-    {
-      "id": "M10",
       "guarda": "E3.8 condição 2: o parecer traz a branch",
       "arquivo": "bin/forge-check",
       "de": "if campos.get(\"parecer\") != \"aprovado\" or not campos.get(\"branch\"):  # 2",
@@ -23,7 +13,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "M10",
       "guarda": "E3.8 condição 3 (A10): R é o merge-base",
       "arquivo": "bin/forge-check",
       "de": "if git(raiz, \"merge-base\", \"--end-of-options\", base, x)[1] != r or not e_ancestral(raiz, x, ref):  # 3 e 4",
@@ -33,7 +23,7 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "M11",
       "guarda": "E3.8 condição 4 (A9): X é ancestral do head",
       "arquivo": "bin/forge-check",
       "de": "if git(raiz, \"merge-base\", \"--end-of-options\", base, x)[1] != r or not e_ancestral(raiz, x, ref):  # 3 e 4",
@@ -43,7 +33,7 @@
       ]
     },
     {
-      "id": "M13",
+      "id": "M12",
       "guarda": "E3.8 condição 5 (A4): fora_de_parecer de R..X",
       "arquivo": "bin/forge-check",
       "de": "    if fora_de_parecer(raiz, r, x):\n        return False\n    cod, saida",
@@ -53,7 +43,7 @@
       ]
     },
     {
-      "id": "M14",
+      "id": "M13",
       "guarda": "E3.8 condição 5: rev-list que falha não vale",
       "arquivo": "bin/forge-check",
       "de": "    cod, saida = git(raiz, \"rev-list\", f\"{r}..{x}\")\n    if cod:",
@@ -63,7 +53,7 @@
       ]
     },
     {
-      "id": "M15",
+      "id": "M14",
       "guarda": "E3.8 condição 5: diff-tree que falha não vale",
       "arquivo": "bin/forge-check",
       "de": "        if cod or len(partes) % 2:",
@@ -73,13 +63,23 @@
       ]
     },
     {
-      "id": "M16",
+      "id": "M15",
       "guarda": "E3.8 condição 5: saída -z ímpar não vale",
       "arquivo": "bin/forge-check",
       "de": "        if cod or len(partes) % 2:",
       "para": "        if cod:",
       "testes": [
         "tests.test_forge.AQ5PrSoDePareceres.test_git_que_falha_nao_vale"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E3.8 condição 5 (A8): só A e M, sem D",
+      "arquivo": "bin/forge-check",
+      "de": "if status not in (\"A\", \"M\") or modo != \"100644\" or not re.fullmatch(NOME_DE_PARECER_DO_PR, arquivo):  # A6, A8",
+      "para": "if modo != \"100644\" or not re.fullmatch(NOME_DE_PARECER_DO_PR, arquivo):  # A6, A8",
+      "testes": [
+        "tests.test_forge.AQ5PrSoDePareceres.test_a8_symlink_da_develop_trocado_por_parecer"
       ]
     }
   ]

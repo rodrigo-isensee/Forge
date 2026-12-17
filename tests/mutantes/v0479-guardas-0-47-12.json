@@ -46,8 +46,8 @@
       "id": "G5",
       "guarda": "veredito: o commit só de pareceres paralelos barra pelo campo commit (#737, apagada 2006 da base; mutante: não barra)",
       "arquivo": "bin/forge-check",
-      "de": "  # AQ-5: o HEAD com os pareceres paralelos\n        return \"commit\", paralelo",
-      "para": "  # AQ-5: o HEAD com os pareceres paralelos\n        return None",
+      "de": "  # AQ-5: o HEAD com os pareceres paralelos\n        if paralelo := aq5_no_pr_so_de_pareceres(raiz, campos, pedido, base, ref, paralelo):  # E3.8 da release-0.50.1 (opção b)\n            return \"commit\", paralelo",
+      "para": "  # AQ-5: o HEAD com os pareceres paralelos\n        if paralelo := aq5_no_pr_so_de_pareceres(raiz, campos, pedido, base, ref, paralelo):  # E3.8 da release-0.50.1 (opção b)\n            return None",
       "testes": [
         "tests.test_aq5_parecer_novo.RecusaNoPr.test_commit_do_head_com_parecer_paralelo_e_recusado_com_a_dica"
       ]

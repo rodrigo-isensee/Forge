@@ -49,8 +49,8 @@
       "id": "M26",
       "guarda": "veredito: commit só de parecer barra (AQ-5) (mutante: nunca barra)",
       "arquivo": "bin/forge-check",
-      "de": "    if paralelo := commit_de_pareceres_paralelos(raiz, campos[\"commit\"], pedido, base, campos, ref):",
-      "para": "    if (paralelo := commit_de_pareceres_paralelos(raiz, campos[\"commit\"], pedido, base, campos, ref)) and False:",
+      "de": "    if paralelo := commit_de_pareceres_paralelos(raiz, campos[\"commit\"], pedido):",
+      "para": "    if (paralelo := commit_de_pareceres_paralelos(raiz, campos[\"commit\"], pedido)) and False:",
       "testes": [
         "tests.test_aq5_parecer_novo.RecusaNoPr.test_commit_do_head_com_parecer_paralelo_e_recusado_com_a_dica"
       ]

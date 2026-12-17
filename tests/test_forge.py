@@ -8725,18 +8725,20 @@ class AQ5PrSoDePareceres(unittest.TestCase):
         return {"parecer": "aprovado", "branch": "melhoria/x", "commit": self.x, **mais}
 
     def recusa(self, x=None, campos=None, base="develop", ref="melhoria/x"):
-        return self.fc.commit_de_pareceres_paralelos(self.tmp, x or self.x, "x", base, campos or self.campos(), ref)
+        """O que o AQ-5 diz no PR: a recusa de hoje passada pelo `aq5_no_pr_so_de_pareceres`, como no `veredito_do_parecer`."""
+        campos = campos or self.campos(commit=x or self.x)
+        motivo = self.fc.commit_de_pareceres_paralelos(self.tmp, campos["commit"], "x")
+        return motivo and self.fc.aq5_no_pr_so_de_pareceres(self.tmp, campos, "x", base, ref, motivo)
 
     def test_pr_so_de_pareceres_vale_no_aq5_e_no_veredito(self):
         self.pr()
         self.assertIsNone(self.recusa())
         self.assertIsNone(self.fc.veredito_do_parecer(self.tmp, "x", self.campos(), "review", "melhoria/x", "develop", ()))
 
-    def test_sem_base_ou_sem_campos_a_recusa_de_hoje(self):
+    def test_sem_base_a_recusa_de_hoje(self):
         self.pr()
         self.assertIn("é um commit só de parecer", self.recusa(base=None))
         self.assertIn("é um commit só de parecer", self.fc.commit_de_pareceres_paralelos(self.tmp, self.x, "x"))
-        self.assertIn("é um commit só de parecer", self.fc.commit_de_pareceres_paralelos(self.tmp, self.x, "x", "develop", None, "melhoria/x"))
 
     def test_a1_e_a5_commit_de_codigo_no_pr(self):
         def entra_e_sai():
@@ -8867,6 +8869,7 @@ class AQ5PrSoDePareceres(unittest.TestCase):
         motivo = self.recusa()
         self.assertIn("o PR não tem commit de código", motivo)
         self.assertNotIn("grave `commit:", motivo)
+        self.assertEqual(self.fc.veredito_do_parecer(self.tmp, "x", self.campos(), "review", "melhoria/x", "develop", ()), ("commit", motivo))
         self.do_zero()
 
         def codigo_e_kanban():  # com commit de código no PR, a dica do sha do código segue (ele está no PR)

@@ -1027,18 +1027,12 @@ def commit_vale(raiz, commit, ate="HEAD", base=None, livres=LIVRES, estritos=(),
     return f"desatualizado: {caminho_impresso(alvo)} mudou depois do parecer; peça novo parecer{qual}{doms}"
 
 
-def commit_de_pareceres_paralelos(raiz, commit, pedido, base=None, campos=None, ref=None):
+def commit_de_pareceres_paralelos(raiz, commit, pedido):
     """AQ-5: o motivo da recusa se o `commit:` do parecer é um commit só de parecer (o HEAD da branch depois que outro parecer da mesma
-    rodada entrou), com a dica do sha certo (`sha_a_revisar` a partir dele, o mesmo do `Revisar-sha:` do brief selado); senão None.
-    E3.8 da release-0.50.1 (opção b): no PR só de pareceres (`pr_so_de_pareceres`), o commit só de parecer do próprio PR vale."""
+    rodada entrou), com a dica do sha certo (`sha_a_revisar` a partir dele, o mesmo do `Revisar-sha:` do brief selado); senão None."""
     if not sha_do_commit(raiz, commit) or not so_de_parecer(raiz, commit, pedido):
         return None
     certo = sha_a_revisar(raiz, commit)
-    if base and campos and pr_so_de_pareceres(raiz, commit, certo, base, campos, pedido, ref or "HEAD"):
-        return None
-    if base and git(raiz, "merge-base", base, commit)[1] == certo and (motivo := fora_de_parecer(raiz, certo, commit)):  # certo None: != ""
-        return (f"{commit[:12]} é um commit só de parecer e o PR não tem commit de código, mas {motivo}; tire esse commit do PR "
-                "ou grave o parecer sobre o código (AQ-5)")  # A14: o `commit:` da base seria recusado pela catraca (diverge)
     return (f"{commit[:12]} é um commit só de parecer (o HEAD com os pareceres paralelos), não o código revisado; grave "
             f"`commit: {certo or 'o Revisar-sha do brief selado'}` (o `Revisar-sha:` do brief selado; `forge-check parecer novo` já o "
             "preenche) (AQ-5)")
@@ -2538,8 +2532,9 @@ def veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados, docs
         return "parecer", "o último parecer não é aprovado"
     if not COMMIT.match(campos.get("commit") or ""):
         return None
-    if paralelo := commit_de_pareceres_paralelos(raiz, campos["commit"], pedido, base, campos, ref):  # AQ-5: o HEAD com os pareceres paralelos
-        return "commit", paralelo
+    if paralelo := commit_de_pareceres_paralelos(raiz, campos["commit"], pedido):  # AQ-5: o HEAD com os pareceres paralelos
+        if paralelo := aq5_no_pr_so_de_pareceres(raiz, campos, pedido, base, ref, paralelo):  # E3.8 da release-0.50.1 (opção b)
+            return "commit", paralelo
     motivo = commit_vale(raiz, campos["commit"], ref or "HEAD", base, livres_do_pedido(pedido), estritos=FRAGMENTOS, dominio=tipo,
                          mais=dominio_mais(campos), dispensados=dispensados)
     return ("commit", motivo) if motivo else None
@@ -4112,6 +4107,21 @@ NOME_DE_PARECER_DO_PR = r"[a-z0-9][a-z0-9._-]*\.md"  # A6: nem `_modelo.md`, nem
 def tipo_da_pasta(pasta):
     """O `tipo:` do parecer gravado na `pasta` (`PASTA_E_REGRA`), ou None."""
     return {p: tipo for tipo, (p, _) in PASTA_E_REGRA.items()}.get(pasta)
+
+
+def aq5_no_pr_so_de_pareceres(raiz, campos, pedido, base, ref, motivo):
+    """E3.8 da release-0.50.1 (opção b): a recusa `motivo` do AQ-5 vista no PR. None quando o `commit:` é o commit só de parecer do
+    próprio PR sem código (`pr_so_de_pareceres`); o motivo dito, sem a dica do sha da base que a catraca recusaria (diverge), quando o
+    PR não tem código mas tem commit fora de parecer (A14); senão, o `motivo` de hoje. Sem `base`, o `motivo` de hoje."""
+    if not base:
+        return motivo
+    x, certo = campos["commit"], sha_a_revisar(raiz, campos["commit"])
+    if pr_so_de_pareceres(raiz, x, certo, base, campos, pedido, ref or "HEAD"):
+        return None
+    if git(raiz, "merge-base", "--end-of-options", base, x)[1] == certo and (fora := fora_de_parecer(raiz, certo, x)):  # certo None: != ""
+        return (f"{x[:12]} é um commit só de parecer e o PR não tem commit de código, mas {fora}; tire esse commit do PR ou grave o "
+                "parecer sobre o código (AQ-5)")
+    return motivo
 
 
 def pr_so_de_pareceres(raiz, x, r, base, campos, pedido, ref):
