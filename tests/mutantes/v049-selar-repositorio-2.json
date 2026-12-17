@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR9",
+      "guarda": "a checagem confere a base no repositório do código",
+      "arquivo": "bin/forge-check",
+      "de": "if remota and not e_ancestral(repo, sha, remota):",
+      "para": "if remota and not e_ancestral(raiz, sha, remota):",
+      "testes": [
+        "tests.test_selo_repositorio.DaFuncao.test_aviso_le_a_base_no_codigo"
+      ]
+    },
+    {
+      "id": "SR10",
+      "guarda": "a checagem confere a branch no repositório do código",
+      "arquivo": "bin/forge-check",
+      "de": "return [] if e_ancestral(repo, sha, existente)",
+      "para": "return [] if e_ancestral(raiz, sha, existente)",
+      "testes": [
+        "tests.test_selo_repositorio.SeloCompleto.test_base_sha_do_codigo_nao_reprova_na_checagem"
+      ]
+    },
+    {
+      "id": "SR11",
+      "guarda": "na volta, o Base-sha anterior vale se é ancestral do head no repositório do código",
+      "arquivo": "bin/forge-check",
+      "de": "if sha and sha_do_commit(repo, sha) == sha and e_ancestral(repo, sha, head):",
+      "para": "if sha and sha_do_commit(raiz, sha) == sha and e_ancestral(raiz, sha, head):",
+      "testes": [
+        "tests.test_selo_repositorio.DaFuncao.test_a_volta_mantem_o_base_sha_anterior_do_codigo"
+      ]
+    },
+    {
+      "id": "SR12",
+      "guarda": "com a linha, o Base-sha sai do repositório do código, não da raiz",
+      "arquivo": "bin/forge-check",
+      "de": "return base_sha_real(repo, base, branch, da_base)",
+      "para": "return base_sha_real(raiz, base, branch, da_base)",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_o_selo_recalcula_os_dois_shas_no_codigo"
+      ]
+    },
+    {
+      "id": "SR13",
+      "guarda": "o Revisar-sha pela ref da branch no código (refs/heads/), nunca a ref solta",
+      "arquivo": "bin/forge-check",
+      "de": "esperado = sha_a_revisar(raiz, ref)",
+      "para": "esperado = sha_a_revisar(raiz, branch)",
+      "testes": [
+        "tests.test_selo_repositorio.ShasNoRepositorioDoCodigo.test_tag_homonima_nao_sombreia_a_branch_nem_a_base"
+      ]
+    }
+  ]
+}

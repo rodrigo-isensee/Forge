@@ -8,7 +8,7 @@ Linha: `<tipo> · <alvo> · <medida> · cartão: <sugestão>`, em ordem estável
   senão origin/main) ou sem commit há mais de --dias (padrão 30); main, develop, homolog e HEAD ficam fora.
 - teste-lento: os --lentos (padrão 3) módulos (chave sem ponto) de maior tempo em tests/pesos-d4.json.
 - mutante-velho: o que `bin/forge-mutante --conferir --todas` acha no HEAD (trecho `de` que não está uma vez só no
-  `arquivo`, ou a spec que ele recusa).
+  `arquivo`, teste declarado que não resolve, com o cartão de corrigir o teste, ou a spec que ele recusa).
 - regra-sem-teste: docs/regras/R-*.md cujo ID nenhum tests/**/*.py cita.
 - copias (só no Forge): uma linha com o total de --copias (padrão ~/.forge-contrib/wt) acima de --mb (padrão 2048) MB;
   o `du` de milhares de cópias leva cerca de um minuto.
@@ -26,6 +26,7 @@ from pathlib import Path
 
 FIXAS = {"HEAD", "main", "develop", "homolog"}
 REMOTAS = "refs/remotes/origin/"
+TESTE_DECLARADO = "teste declarado não resolve"  # o achado do E1.1953 no forge-mutante --conferir --todas
 FORGE = Path(__file__).resolve().parent.parent
 
 
@@ -75,7 +76,9 @@ def mutantes(raiz):
     for linha in r.stdout.splitlines() if r.returncode == 1 else []:
         spec, _, resto = linha.partition(": ")
         ident, _, medida = resto.partition(" · ")
-        yield "mutante-velho", f"{spec} {ident}", medida.split(" · ")[0], f"atualizar o trecho do {ident} em {spec}"
+        medida = medida.split(" · ")[0]
+        acao = "corrigir o teste declarado" if medida.startswith(TESTE_DECLARADO) else "atualizar o trecho"
+        yield "mutante-velho", f"{spec} {ident}", medida, f"{acao} do {ident} em {spec}"
     if r.returncode == 2:
         erro = " ".join(r.stderr.split()[-40:])
         yield "mutante-velho", "tests/mutantes", erro, "corrigir a spec que o forge-mutante recusa"

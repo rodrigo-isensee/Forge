@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-copia-leve-c4-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "jarvis: só o registro que não existe diz \"não foi escrito\" (review A1 do PR 1556)",
+      "arquivo": "scripts/jarvis",
+      "de": "[ -e \"$registro\" ] || ultima=",
+      "para": "false || ultima=",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_registro_escrito_e_vazio_nao_diz_que_nao_foi_escrito"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "jarvis: o registro que não existe diz \"não foi escrito\" (QA A3 do PR 1556)",
+      "arquivo": "scripts/jarvis",
+      "de": "[ -e \"$registro\" ] || ultima=",
+      "para": "true || ultima=",
+      "testes": [
+        "tests.test_jarvis_base_abertura.BaseNaAbertura.test_registro_que_nao_se_escreve_avisa_sem_linha_vazia"
+      ]
+    }
+  ]
+}

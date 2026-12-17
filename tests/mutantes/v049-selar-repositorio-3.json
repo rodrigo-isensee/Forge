@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR14",
+      "guarda": "a cópia do corpo sem a linha Repositório: no cabeçalho reprova (A3)",
+      "arquivo": "bin/forge-check",
+      "de": "        if no_corpo:",
+      "para": "        if not no_corpo and no_corpo:",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s3_grafia_variante_com_branch_homonima_no_controle_reprova"
+      ]
+    },
+    {
+      "id": "SR15",
+      "guarda": "a linha Repositório: divergente do git -C da cópia do corpo reprova (S1)",
+      "arquivo": "bin/forge-check",
+      "de": "    if no_corpo - {repo}:",
+      "para": "    if no_corpo - {repo} and False:",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s1_outro_repositorio_no_cabecalho_reprova"
+      ]
+    },
+    {
+      "id": "SR16",
+      "guarda": "o Revisar-sha regravado leva a cópia do corpo junto (S2)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (antigo and SHA40.match(antigo)):",
+      "para": "    if antigo:",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s2_a_branch_que_anda_leva_o_corpo_junto"
+      ]
+    },
+    {
+      "id": "SR17",
+      "guarda": "o sha da linha worktree add segue o Revisar-sha novo (S2)",
+      "arquivo": "bin/forge-check",
+      "de": "lambda m: m.group(1) + novo, corpo)",
+      "para": "lambda m: m.group(0), corpo)",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s2_a_branch_que_anda_leva_o_corpo_junto"
+      ]
+    },
+    {
+      "id": "SR18",
+      "guarda": "a branch do parecer segue o Revisar-sha novo (S2)",
+      "arquivo": "bin/forge-check",
+      "de": "lambda m: m.group(1) + novo[:12], corpo)",
+      "para": "lambda m: m.group(0), corpo)",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_s2_a_branch_que_anda_leva_o_corpo_junto"
+      ]
+    },
+    {
+      "id": "SR19",
+      "guarda": "o brief_vencido mostra o Repositório: inválido (review A2)",
+      "arquivo": "bin/forge-check",
+      "de": "    return [invalido] if invalido else []",
+      "para": "    return [invalido] if invalido and False else []",
+      "testes": [
+        "tests.test_selo_repositorio.CabecalhoECorpo.test_brief_vencido_avisa_a_pasta_do_codigo_que_sumiu"
+      ]
+    },
+    {
+      "id": "SR20",
+      "guarda": "o head das linhas forge-check entrega sai do repositório do código (review A1)",
+      "arquivo": "bin/forge-check",
+      "de": "head = sha_do_commit(repo, ref_da_branch(raiz, repo, branch))",
+      "para": "head = sha_do_commit(raiz, ref_da_branch(raiz, repo, branch))",
+      "testes": [
+        "tests.test_selo_repositorio.EntregaNoCodigo.test_head_e_desde_no_codigo"
+      ]
+    },
+    {
+      "id": "SR21",
+      "guarda": "o --desde das linhas forge-check entrega sai do repositório do código (review A1)",
+      "arquivo": "bin/forge-check",
+      "de": "desde = desde_da_branch(repo, pedido_txt",
+      "para": "desde = desde_da_branch(raiz, pedido_txt",
+      "testes": [
+        "tests.test_selo_repositorio.EntregaNoCodigo.test_head_e_desde_no_codigo"
+      ]
+    }
+  ]
+}

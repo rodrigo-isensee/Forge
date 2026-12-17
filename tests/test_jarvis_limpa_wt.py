@@ -83,7 +83,8 @@ class LimpaAoFechar(unittest.TestCase):
                if not k.startswith(("FORGE_", "STUB_", "XDG_", "CLAUDE_")) and k not in ("TMUX", "PYTHONPATH")}
         self.env = sem_git_herdado(env, HOME=str(self.home), PATH=f"{bin_falso}:{env['PATH']}", XDG_STATE_HOME=str(self.estado),
                                    REGISTRO_COPIA=str(self.reg_copia), REGISTRO_CLAUDE=str(self.reg_claude),
-                                   FILA=str(self.fila), REGISTRO_TETO=str(self.reg_teto), FORGE_JARVIS_ESPERA_TESTE="0")
+                                   FILA=str(self.fila), REGISTRO_TETO=str(self.reg_teto), FORGE_JARVIS_ESPERA_TESTE="0",
+                                   FORGE_BASE="0")  # a base na abertura é de tests.test_jarvis_base_abertura
         self.projeto = self.criar_projeto("proj")
 
     def criar_projeto(self, nome, git=True):

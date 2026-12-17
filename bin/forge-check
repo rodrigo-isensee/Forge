@@ -11387,7 +11387,7 @@ def pasta_fora_do_clone(raiz, caminho_pedido):
     return "" if pasta in (Path(raiz).resolve(), raiz_principal(raiz).resolve()) else str(pasta)
 
 
-FORMA_DE_SHELL = {"branch": re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*"), "sha": re.compile(r"[0-9a-f]{40}"), "raiz": re.compile(r"[A-Za-z0-9._/~-]+")}
+FORMA_DE_SHELL = {"branch": re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*"), "sha": re.compile(r"[0-9a-f]{40}"), "raiz": re.compile(r"[/~][A-Za-z0-9._/~-]*")}  # segurança f84ef71 A7: `-` no início vira opção do git
 
 
 def valor_de_shell_seguro(tipo, valor):
@@ -11425,19 +11425,52 @@ def interpolacao_segura(**valores):
     return ruim is None
 
 
+REPOSITORIO_DO_BRIEF = r"^\s*Repositório:[ \t]*(\S*)"  # E1.2479: gravada pelo `brief gerar --codigo-em`
+COPIA_NO_CODIGO = r"criada no repositório do código com `git -C (\S+) worktree add "  # E1.2503: o texto de `linha_da_copia_local`
+
+
+def repositorio_do_brief(raiz, texto):
+    """E1.2479 (issue 1524): (repositório, prefixo da ref da base, motivo) onde o selo calcula Base-sha e Revisar-sha. Sem a linha
+    `Repositório:` no cabeçalho, (raiz, `refs/remotes/origin/`, None), como antes; com ela, o caminho validado por `repositorio_do_codigo`
+    e `refs/heads/` (E1.2342: tag homônima não sombreia); linhas divergentes ou caminho inválido dão (None, None, motivo). E1.2503: a
+    cópia do corpo (`git -C <repo> worktree add`) sem a linha canônica, ou noutro repositório que o dela, também dá motivo."""
+    valores = set(re.findall(REPOSITORIO_DO_BRIEF, cabecalho_do_brief(texto), re.M))
+    no_corpo = {os.path.realpath(c) for c in re.findall(COPIA_NO_CODIGO, texto)}
+    if not valores:
+        if no_corpo:
+            return None, None, "base: o corpo cria a cópia com `git -C` e o cabeçalho não tem a linha `Repositório:`; gere o brief de novo"
+        return raiz, "refs/remotes/origin/", None
+    if len(valores) > 1:
+        return None, None, "base: o cabeçalho tem linhas `Repositório:` divergentes; uma só (o `brief gerar --codigo-em` a grava)"
+    repo, motivo = repositorio_do_codigo(raiz, valores.pop())
+    if motivo:
+        return None, None, f"base: a linha `Repositório:` não vale ({motivo.removeprefix('--codigo-em: ')}); gere o brief de novo"
+    if no_corpo - {repo}:
+        return None, None, "base: a linha `Repositório:` diverge do `git -C` da cópia no corpo; gere o brief de novo"
+    return repo, "refs/heads/", None
+
+
+def ref_da_branch(raiz, repo, branch):
+    """A ref da branch no repositório dos shas: a solta na raiz (como antes), `refs/heads/<branch>` no repositório do código."""
+    return branch if repo == raiz else f"refs/heads/{branch}"
+
+
 def aviso_de_base_sha(raiz, texto):
     """`base:` (reprova, P5) quando o `Base-sha:` do cabeçalho do brief não está na branch dele (E11): brief gerado antes de a base andar.
-    Offline, só com git de leitura."""
+    Offline, só com git de leitura, no repositório do brief (`repositorio_do_brief`)."""
     cabecalho = cabecalho_do_brief(texto)
     branch, base, sha = (grupo(CABECALHO_DE_BRIEF_CAMPOS[campo], cabecalho) for campo in ("Branch", "Base", "Base-sha"))
     if not (branch and base and sha):
         return []
-    existente = next((s for s in (sha_do_commit(raiz, f"refs/heads/{branch}"), sha_do_commit(raiz, f"refs/remotes/origin/{branch}")) if s), None)
+    repo, da_base, motivo = repositorio_do_brief(raiz, texto)
+    if motivo:
+        return [(motivo, True)]
+    existente = next((s for s in (sha_do_commit(repo, f"refs/heads/{branch}"), sha_do_commit(repo, f"refs/remotes/origin/{branch}")) if s), None)
     if existente:
-        return [] if e_ancestral(raiz, sha, existente) else [(f"base: Base-sha {sha[:7]} não está na branch {caminho_impresso(branch)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
-    remota = sha_do_commit(raiz, f"refs/remotes/origin/{base}")
-    if remota and not e_ancestral(raiz, sha, remota):
-        return [(f"base: Base-sha {sha[:7]} não está em origin/{caminho_impresso(base)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
+        return [] if e_ancestral(repo, sha, existente) else [(f"base: Base-sha {sha[:7]} não está na branch {caminho_impresso(branch)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
+    remota = sha_do_commit(repo, f"{da_base}{base}")
+    if remota and not e_ancestral(repo, sha, remota):
+        return [(f"base: Base-sha {sha[:7]} não está em {da_base.removeprefix('refs/remotes/')}{caminho_impresso(base)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
     return []
 
 
@@ -11796,6 +11829,15 @@ ENVIO_LOCAL = ("- envio: commit local só do parecer (`git add <caminho>`), com 
                "repositório do código a junta a `{branch}` e a envia")
 
 
+def mesmo_repositorio(uma, outra):
+    """E1.2453: a mesma pasta (mesmo fora do git: o pedido sem a linha devolve a própria raiz) ou o mesmo `.git` comum (a
+    principal e as worktrees dela). O git que falha numa de duas pastas diferentes não empata."""
+    if Path(uma) == Path(outra):
+        return True
+    comuns = [git(pasta, "rev-parse", "--path-format=absolute", "--git-common-dir") for pasta in (uma, outra)]
+    return all(not cod and saida for cod, saida in comuns) and os.path.realpath(comuns[0][1]) == os.path.realpath(comuns[1][1])
+
+
 def repositorio_do_codigo(raiz, caminho):
     """(caminho real, None) se `caminho` é absoluto, na forma de shell (G-5) e o topo de um repositório git cujo `.git` comum não é o
     do repositório de controle (`raiz`); senão (None, motivo). Uma worktree do repositório de controle não é repositório de fora."""
@@ -11891,6 +11933,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             saida.append(f"Revisar-sha: {revisar}")
         else:
             saida.append(f"Revisar-sha: {sha_a_revisar(raiz, branch) or PREENCHER}")
+    if codigo_em:  # E1.2479: o `brief selar` calcula Base-sha e Revisar-sha neste repositório (`repositorio_do_brief`)
+        saida.append(f"Repositório: {codigo_em}")
     ramo_do_parecer = f"{branch}-parecer-{papel_destino}-{revisar[:12]}"  # E1.2342: onde cai o commit do parecer no código fora
     if coberta:
         saida += ["", "## Entregar", f"- \"{sem_controle(dados['etapas'][coberta][1])}\" ({coberta})",
@@ -11931,6 +11975,9 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          f"--papel {papel_destino}` e o --origem do repositório (no Forge, worktree no lugar de clone); nunca a cópia de outro agente")
         if revalidacao:
             saida.append(revalidacao)
+        pasta = f"{sem_controle(pedido_id)}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
+        if etapa and (tipo == "codigo" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):  # G-5: só a forma fechada
+            saida.append(f"- scratchpad: use só a pasta {pasta} dentro do scratchpad da sessão e pgrep só pelo seu caminho")
         if existe_achados:
             saida.append(f"- {PREENCHER}: demais leituras do destino (propostas, arquivos)")
     saida += ["", "## Decisões e restrições (decisões do dono por referência ao bloco do pedido; R-BRIEF)"]
@@ -12043,6 +12090,11 @@ def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None
     BRIEF-GERAR-LENTO: um `Contexto` por chamada (nunca de módulo: os hooks importam este arquivo, T5) guarda as conferidas por
     conteúdo do pedido; antes de gravar, o frescor relê o pedido, e uma etapa do lote conferida no meio recusa tudo (K-166, T6, T7)."""
     destinos = list(destinos) if destinos else [None]
+    if codigo_em is None:  # E1.2453: sem a opção, a linha `Repositório de código:` do pedido vale como ela
+        recusa, repo = repo_de_codigo("brief gerar", raiz, pedido)
+        if recusa:
+            return recusa
+        codigo_em = None if mesmo_repositorio(raiz, repo) else str(repo)
     if codigo_em is not None:  # E1.2326: só repositório de fora, pelo topo; senão nada sai
         codigo_em, motivo = repositorio_do_codigo(raiz, codigo_em)
         if motivo:
@@ -12190,14 +12242,21 @@ def brief_vencido(raiz, arquivo, dados):
     caminho, _, motivo = pedido_do_brief(arquivo, texto)
     if motivo:
         return []
-    return corrigir_derivados(raiz, texto, ler_pedido_do_selo(caminho), caminho)[1]
+    return corrigir_derivados(raiz, texto, ler_pedido_do_selo(caminho), caminho)[1] or avisos_do_repositorio(raiz, texto)
 
 
-def base_sha_esperado(raiz, texto, base, branch):
+def avisos_do_repositorio(raiz, texto):
+    """E1.2503: o motivo do `Repositório:` inválido, que o selo reprova sem correção, também avisa no hook `agentes`; senão []."""
+    invalido = repositorio_do_brief(raiz, texto)[2]
+    return [invalido] if invalido else []
+
+
+def base_sha_esperado(raiz, texto, base, branch, repo, da_base):
     """O Base-sha que a ferramenta calcula para o brief (nunca o digitado): na volta, o do brief anterior enquanto ele for ancestral
     do head da branch (como o `gerar --volta`, P5); senão `base_sha_real` (a base comum da branch com `origin/<base>`, ou o
-    `origin/<base>` de agora). None sem como calcular (sem `origin/<base>`)."""
-    head = next((s for s in (sha_do_commit(raiz, f"refs/heads/{branch}"), sha_do_commit(raiz, f"refs/remotes/origin/{branch}")) if s), None)
+    `origin/<base>` de agora). None sem como calcular (sem `origin/<base>`). `repo` e `da_base`: os do `repositorio_do_brief` (E1.2479);
+    o brief anterior da volta segue lido da raiz."""
+    head = next((s for s in (sha_do_commit(repo, f"refs/heads/{branch}"), sha_do_commit(repo, f"refs/remotes/origin/{branch}")) if s), None)
     volta = VOLTA_DE.search(texto)
     if volta and head:
         arquivo, _ = caminho_de_brief(raiz, volta.group(1))
@@ -12206,9 +12265,9 @@ def base_sha_esperado(raiz, texto, base, branch):
         except (OSError, UnicodeDecodeError):
             anterior = ""
         sha = grupo(CABECALHO_DE_BRIEF_CAMPOS["Base-sha"], cabecalho_do_brief(anterior))
-        if sha and sha_do_commit(raiz, sha) == sha and e_ancestral(raiz, sha, head):
+        if sha and sha_do_commit(repo, sha) == sha and e_ancestral(repo, sha, head):
             return sha
-    return base_sha_real(raiz, base, branch)
+    return base_sha_real(repo, base, branch, da_base)
 
 
 def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
@@ -12219,8 +12278,11 @@ def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
     branch, base, digitado = (grupo(CABECALHO_DE_BRIEF_CAMPOS[c], cabecalho) for c in ("Branch", "Base", "Base-sha"))
     if digitado is None:
         digitado = grupo(r"\bBase-sha:[ \t]*(\S+)", cabecalho)
+    repo, da_base, motivo = repositorio_do_brief(raiz, texto)
+    if motivo:  # E1.2479: falha fechada, nunca os shas da raiz por suposição
+        return texto, [], [motivo]
     corrigido, correcoes, reprovas = texto, [], []
-    esperado = base_sha_esperado(raiz, texto, base, branch) if branch and base and branch not in SEM_BRANCH else None
+    esperado = base_sha_esperado(raiz, texto, base, branch, repo, da_base) if branch and base and branch not in SEM_BRANCH else None
     if esperado and digitado != esperado:
         fim = len(cabecalho)
         novo_cabecalho, n = re.subn(r"(\bBase-sha:[ \t]*)\S+", lambda m: m.group(1) + esperado, corrigido[:fim], count=1)
@@ -12230,8 +12292,8 @@ def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
             corrigido = novo_cabecalho + corrigido[fim:]
             correcoes.append(f"corrigido: Base-sha {sem_controle(digitado or 'ausente')[:40]} -> {esperado} (calculado do git)")
     sha_base = esperado or (digitado if digitado and re.fullmatch(r"[0-9a-f]{40}", digitado) else None)
-    head = sha_do_commit(raiz, branch) if branch and branch not in SEM_BRANCH else None
-    desde = desde_da_branch(raiz, pedido_txt, head, sha_base, ref_da_base(raiz, base))[0] if head and sha_base and bases_do_pedido(pedido_txt) else None
+    head = sha_do_commit(repo, ref_da_branch(raiz, repo, branch)) if branch and branch not in SEM_BRANCH else None
+    desde = desde_da_branch(repo, pedido_txt, head, sha_base, ref_da_base(repo, base))[0] if head and sha_base and bases_do_pedido(pedido_txt) else None
 
     def entrega(m):
         linha = m.group(0)
@@ -12248,7 +12310,7 @@ def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
         correcoes.append(f"corrigido: --base-sha e --desde das linhas `forge-check entrega` (calculados: {(sha_base or '-')[:12]}, "
                          f"{(desde or 'sem --desde')[:12]})")
         corrigido = novo
-    corrigido = corrigir_revisar_sha(raiz, corrigido, branch, correcoes, reprovas)
+    corrigido = corrigir_revisar_sha(repo, corrigido, branch, correcoes, reprovas, ref_da_branch(raiz, repo, branch))
     referencia = referencia_do_brief(secoes_por(corrigido, CABECALHO_BRIEF))
     if referencia:
         atual = hash_das_decisoes(decisoes_cobradas(raiz, caminho_pedido, pedido_txt))
@@ -12258,19 +12320,20 @@ def corrigir_derivados(raiz, texto, pedido_txt, caminho_pedido):
     return corrigido, correcoes, reprovas
 
 
-def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas):
+def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas, ref):
     """AQ-5: no brief de review, segurança ou QA com branch, o `Revisar-sha:` do cabeçalho é o `sha_a_revisar` da branch (nunca o
-    digitado); sem a linha, ela entra logo depois da linha do `Branch:`. Devolve o texto; anota em `correcoes` e `reprovas`."""
+    digitado); sem a linha, ela entra logo depois da linha do `Branch:`. Devolve o texto; anota em `correcoes` e `reprovas`. `raiz`:
+    o repositório dos shas; `ref`: a da branch nele (`ref_da_branch`, E1.2479)."""
     cabecalho = cabecalho_do_brief(texto)
     if grupo(ETAPA_DO_CABECALHO, cabecalho) not in ETAPAS_DE_PARECER or not branch or branch in SEM_BRANCH:
         return texto
-    esperado = sha_a_revisar(raiz, branch)
+    esperado = sha_a_revisar(raiz, ref)
     if not esperado:
         reprovas.append(f"base: não calculei o sha a revisar da branch {nome_seguro(branch)} (Revisar-sha, AQ-5)")
         return texto
     digitado = grupo(r"^\s*Revisar-sha:[ \t]*(\S+)", cabecalho)
     if digitado == esperado:
-        return texto
+        return copia_fora_do_sha(texto, esperado, reprovas)
     fim = len(cabecalho)
     if digitado is None:
         novo, n = re.subn(r"^(.*\bBranch:.*)$", lambda m: f"{m.group(1)}\nRevisar-sha: {esperado}", texto[:fim], count=1, flags=re.M)
@@ -12281,7 +12344,50 @@ def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas):
         return texto
     correcoes.append(f"corrigido: Revisar-sha {sem_controle(digitado or 'ausente')[:40]} -> {esperado} (o código da branch, sem os "
                      "commits só de parecer)")
-    return novo + texto[fim:]
+    return copia_fora_do_sha(novo + copia_no_sha(texto[fim:], digitado, esperado), esperado, reprovas)
+
+
+def copia_fora_do_sha(texto, sha, reprovas):
+    """Segurança 6f043e3 A4: com o cabeçalho final, o sha da cópia do parecer e o sufixo `-parecer-<papel>-<sha12>` do corpo são o
+    Revisar-sha; outro valor (o corpo editado, ou o Revisar-sha editado ou apagado antes do selo) reprova, sem adivinhar o certo.
+    Com `Repositório:` no cabeçalho, o corpo sem a linha canônica reprova (review 4466dc1 A2: a linha reescrita não some da conferência).
+    Só a linha de `linha_da_copia_local` (review f2fa28a A1: citar a cópia de uma rodada anterior não reprova), e ela inteira é a que
+    `linha_da_copia_local` gera para o Revisar-sha, o papel e a branch do brief (`molde_da_copia_do_parecer`); qualquer outra grafia
+    reprova, sem extrair o sha da linha (segurança f01a2c78 A6: o que não se acha nunca vale como acerto)."""
+    cabecalho = cabecalho_do_brief(texto)
+    corpo = texto[len(cabecalho):]
+    linhas = "\n".join(linha for linha in corpo.splitlines() if re.search(COPIA_NO_CODIGO, linha))
+    if re.search(REPOSITORIO_DO_BRIEF, cabecalho, re.M) and not linhas:  # review 4466dc1 A2: a linha reescrita não escapa da guarda
+        reprovas.append("base: o brief tem `Repositório:` e o corpo não tem a linha da cópia do parecer (`criada no repositório do "
+                        "código com`); gere o brief de novo")
+        return texto
+    molde = molde_da_copia_do_parecer(cabecalho, sha)
+    if any(not molde.fullmatch(linha) for linha in linhas.splitlines()):  # segurança f01a2c78 A6: a linha inteira, nunca um token
+        reprovas.append(f"base: a cópia do parecer no corpo (`worktree add` ou o sufixo `-parecer-`) diverge do Revisar-sha {sha[:12]}; "
+                        "gere o brief de novo")
+    return texto
+
+
+def molde_da_copia_do_parecer(cabecalho, sha):
+    """A linha de `linha_da_copia_local` do parecer deste brief (branch, `Agente destino:` e `sha`), como expressão que casa a linha
+    inteira: só a cópia (o mesmo caminho nas duas vezes) varia, e o `git -C` sem `Repositório:` no cabeçalho; o resto é literal.
+    Os dois variáveis só na forma que a geração exige (`valor_de_shell_seguro("raiz")`; segurança e5427caa A7, S13 e S14)."""
+    branch = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho)
+    papel = nome_do_papel(grupo(r"^\s*Agente destino:\s*(\S+)", cabecalho))
+    repositorio = grupo(REPOSITORIO_DO_BRIEF, cabecalho)
+    linha = re.escape(linha_da_copia_local("\ue000", "\ue001", branch, None, (f"{branch}-parecer-{papel}-{sha[:12]}", sha)))
+    forma = rf"(?![A-Za-z0-9._/~-]*\.\.){FORMA_DE_SHELL['raiz'].pattern}"  # segurança e5427caa A7: sem metacaractere nem `..`
+    linha = linha.replace("\ue000", re.escape(repositorio) if repositorio else forma)
+    return re.compile(linha.replace("\ue001", rf"(?P<copia>{forma})", 1).replace("\ue001", "(?P=copia)"))
+
+
+def copia_no_sha(corpo, antigo, novo):
+    """E1.2503: o sha da cópia do parecer (`linha_da_copia_local`) e o sufixo da branch dela (`-parecer-<papel>-<sha12>`) seguem o
+    Revisar-sha regravado; o revisor nunca revisa o commit velho sob o sha novo."""
+    if not (antigo and SHA40.match(antigo)):
+        return corpo
+    corpo = re.sub(rf"(worktree add [^`\n]* ){antigo}(?=`)", lambda m: m.group(1) + novo, corpo)
+    return re.sub(rf"(-parecer-[A-Za-z0-9._-]+-){antigo[:12]}(?![0-9a-f])", lambda m: m.group(1) + novo[:12], corpo)
 
 
 def regravar_brief(arquivo, texto):
@@ -12343,7 +12449,7 @@ def cmd_brief_selar(raiz, a):
         return 1 if reprovas else 0
     lembrar_do_jarvis(raiz, tipo_do_brief(texto))
     _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, None, a.ref, a.parecer, identidade)
-    linhas = [(r, True) for r in reprovas] + list(linhas) + [(aviso, False) for aviso in avisos_de_suposicao(pedido_txt)]
+    linhas = list(dict.fromkeys([(r, True) for r in reprovas] + list(linhas) + [(aviso, False) for aviso in avisos_de_suposicao(pedido_txt)]))
     dono = modulo_do_dono()  # E8 (0.45.7): delegar é cumprir; a decisão do dono cobrada passa antes pela conferência do Jarvis
     if dono is None:
         linhas.append(("decisões: bin/forge_dono.py ausente; a conferência das decisões (E8) não foi verificada", True))

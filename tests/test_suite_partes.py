@@ -1022,5 +1022,31 @@ class FiacaoDoCI(unittest.TestCase):
         self.assertEqual(release[i:].split("\n")[1], "        if: steps.arvore.outputs.provada != 'true'")
 
 
+class ReaproveitaEntradaInvalida(unittest.TestCase):
+    """CI-REAPROVEITA-EXCEPT-SEM-TESTE (v049 E1.2388): os filtros de scripts/ci-reaproveita.py falham fechados; entrada inválida
+    imprime só a linha vazia com rc 0, que o passo `arvore` do ci.yml lê como "não reaproveita". Traceback ou rc diferente de 0
+    derrubaria o passo; um valor qualquer no lugar do vazio reaproveitaria a suíte sem prova."""
+
+    def filtro(self, argv, entrada):
+        return subprocess.run([sys.executable, "-I", str(RAIZ / "scripts" / "ci-reaproveita.py"), *argv], text=True, capture_output=True,
+                              input=entrada, env={"PATH": os.environ.get("PATH", "")}, timeout=60)
+
+    def test_entrada_invalida_imprime_vazio_com_rc_zero(self):
+        entradas = {"stdin vazio": "", "texto que não é JSON": "não é json", "lista no lugar de objeto": "[]"}
+        for argv in (["run", "dono/repo"], ["base", "abc123"], ["verdes"]):
+            for nome, entrada in entradas.items():
+                with self.subTest(filtro=argv[0], entrada=nome):
+                    r = self.filtro(argv, entrada)
+                    self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "\n", ""))
+        for argv in (["run"], ["base"], [], ["desconhecido"]):  # argumento ausente ou filtro que não existe
+            with self.subTest(argv=argv):
+                r = self.filtro(argv, "{}")
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "\n", ""))
+
+    def test_entrada_valida_nao_imprime_vazio(self):  # controle: o vazio acima vem do except, não de filtro que nunca imprime
+        r = self.filtro(["verdes"], json.dumps({"jobs": [{"name": "teto de pulados (python 3.12)", "conclusion": "success"}]}))
+        self.assertEqual((r.returncode, r.stdout), (0, "1\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

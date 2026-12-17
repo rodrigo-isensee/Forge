@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-scratchpad-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "issue 1514 G-5: pedido e etapa só na forma fechada de interpolacao_segura",
+      "arquivo": "bin/forge-check",
+      "de": "if etapa and (tipo == \"codigo\" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):",
+      "para": "if etapa and (tipo == \"codigo\" or etapa in ETAPAS_DE_PARECER):",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_pedido_fora_da_forma_fechada_sem_a_linha"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "issue 1514: sem etapa, sem a linha",
+      "arquivo": "bin/forge-check",
+      "de": "if etapa and (tipo == \"codigo\" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):",
+      "para": "if (tipo == \"codigo\" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_sem_etapa_sem_a_linha"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "issue 1514: o brief de código traz a linha",
+      "arquivo": "bin/forge-check",
+      "de": "if etapa and (tipo == \"codigo\" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):",
+      "para": "if etapa and (False or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_brief_de_codigo_traz_a_pasta_propria"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "issue 1514: o brief de parecer traz a linha",
+      "arquivo": "bin/forge-check",
+      "de": "if etapa and (tipo == \"codigo\" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):",
+      "para": "if etapa and (tipo == \"codigo\" or False) and interpolacao_segura(pedido=pasta):",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_brief_de_parecer_traz_a_pasta_da_etapa"
+      ]
+    }
+  ]
+}

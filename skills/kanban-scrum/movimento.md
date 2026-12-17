@@ -3,6 +3,9 @@
 Detalhe do `forge-check movimento` (resumo em `SKILL.md`, seção "Histórico"). Além de gravar a linha do histórico, ele move a linha do cartão para a seção de destino no `KANBAN.md`:
 
 - Cartão sem linha no quadro nasce na seção de destino.
+- Retrabalho (achado de review ou QA): o histórico registra `Code review -> Em andamento` no pai e `Entrada -> Em andamento` nos cartões de bug.
+- Coluna que não está no `KANBAN.md` (fora "Sem credencial", "Conferência" e "Review"; `—` só no `--de`) sai com rc 1 e nada é gravado.
+- Ao parar o cartão ("Aguardando o dono", "Sem credencial", "Bloqueado", "Aguardando sua validação"), o motivo ganha `custo do trecho: <N> tokens` (lido das transcrições locais, do último movimento até agora) e, no "Pronto", `custo total`; sem transcrição na janela sai `lacuna`, nunca 0.
 - Cartão com o ID em mais de uma linha do quadro recusa (rc 1, "ID em N linhas", com as seções) e nada é gravado: deixe uma linha só e repita.
 - Vários cartões numa chamada (`forge-check movimento A B --de X --para Y`): todos são conferidos antes de gravar o primeiro, e qualquer recusa deixa tudo como estava; com mais de um, cada cartão precisa estar no quadro (cartão novo: `--de —`), e o `--titulo` não vale.
 - Cabeçalho e separador da tabela nunca contam como cartão, nem linha de outra largura ou fora de tabela.

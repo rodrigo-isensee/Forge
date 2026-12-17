@@ -722,5 +722,57 @@ class PrevioAceitaOCiDoRevisado(ProvaDaSuiteBase):
         self.assertIn("aviso: docs/reviews/p1.md: suíte:", erro)
 
 
+# ---- v049 E1.2516 (PR 1559, PAR-P1): a prova do parecer segue o `forge-check pr <pedido> --previo` em todo caso, com o esperado
+# do caso (skills/checagem-do-brief/por-tema.md, item Parecer): `rc!=0` e a única violação é a linha do caso; o `forge-check docs`
+# não serve de prova, pois não vê nenhuma delas. Sondas da segurança 77b70d0:
+# S1 · forge-check docs <cópia> com parecer tipo review, parecer aprovado, commit 1f6fae54, sem a linha `- ci:`
+# S2 · parecer de segurança aprovado, não commitado; forge-check docs --base develop e forge-check pr v049 --previo --base develop
+class ProvaDoParecerPorCaso(ProvaDaSuiteBase):
+    ACHADO = "## Achados\n- A1 (bloqueante) src/app.py:1 · defeito\n"
+
+    def previo(self, veredito="aprovado", prova=CI_LIDO, commitar=True):
+        """(violações do `--previo`, violações do `docs` no parecer, stderr): o review de `commit:` com a regra PARECER-LE-O-CI e
+        sem PR (o gh sem resposta); QA e segurança ausentes, que o `--previo` rebaixa a aviso."""
+        self.entregar()
+        head = self.commitar({"bin/forge-check": "# PARECER-LE-O-CI\n", "docs/pedidos/p1.md": "# p1\n"}, "regra")
+        texto = REVIEW.format(c=head, prova=prova.format(h=head)).replace("parecer: aprovado", f"parecer: {veredito}")
+        if veredito == "reprovado":
+            texto = texto.replace("## Achados\n", self.ACHADO)
+        arquivo = self.tmp / "docs" / "reviews" / "p1.md"
+        if commitar:
+            self.commitar({"docs/reviews/p1.md": texto}, "review")
+        else:
+            arquivo.parent.mkdir(parents=True, exist_ok=True)
+            arquivo.write_text(texto, encoding="utf-8")
+        erro = io.StringIO()
+        with mock.patch.object(fc, "gh_json", return_value=(None, "no pull requests found")), contextlib.redirect_stderr(erro):
+            pr = fc.pr_da_cli(self.tmp, "p1", base="develop", previo=True)
+            docs = fc.cmd_docs(self.tmp, (str(arquivo),))
+        return pr, docs, erro.getvalue()
+
+    def test_aprovado_com_a_linha_ci_passa_e_a_conferencia_ausente_so_avisa(self):
+        pr, docs, erro = self.previo()  # também a revalidação antes da conferência do Jarvis: rc=0
+        self.assertEqual((pr, docs), ([], []))
+        self.assertIn("conferência: o pedido não tem ## Histórico", erro)
+        self.assertIn("o pré-voo segue (--previo, G3-ENTREGA-PELO-CI)", erro)
+
+    def test_reprovado_a_unica_violacao_e_a_do_veredito(self):
+        pr, docs, _ = self.previo("reprovado", prova="")
+        self.assertEqual(pr, ["docs/reviews/p1.md: parecer: o último parecer não é aprovado (R-REVIEW)"])
+        self.assertEqual(docs, [])
+
+    def test_s1_aprovado_sem_a_linha_ci_so_o_previo_recusa(self):
+        pr, docs, _ = self.previo(prova="")  # CI pendente ou proposta sem PR: não há `- ci: verde` a gravar
+        self.assertEqual(len(pr), 1, pr)
+        self.assertTrue(pr[0].startswith("docs/reviews/p1.md: ci: o parecer aprovado traz a linha `- ci:"), pr)
+        self.assertEqual(docs, [])  # o docs não cobra a linha: não é a prova
+
+    def test_s2_parecer_nao_commitado_so_o_previo_recusa(self):
+        pr, docs, _ = self.previo(commitar=False)
+        self.assertEqual(len(pr), 1, pr)
+        self.assertIn("ausente no commit (HEAD)", pr[0])
+        self.assertEqual(docs, [])
+
+
 if __name__ == "__main__":
     unittest.main()
