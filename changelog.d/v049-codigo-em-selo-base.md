@@ -1,0 +1,2 @@
+### Corrigido
+- forge-check, projeto com o código em outro repositório: o `brief selar` confere o Revisar-sha da linha da cópia do parecer no repositório do código declarado (que tem de ser o `Repositório de código:` do pedido, quando ele o declara), e o sha fora dos dois segue recusado; o `brief gerar --codigo-em` e o selo leem a base em `origin/<base>` do código, e na local só sem ela; o código com o mesmo origin do controle é recusado (v049 E1.2648, issues 1524 e 1529)
