@@ -184,7 +184,7 @@ class ConciliacaoDeFonte(Base):
         (self.proj / ".claude").mkdir(exist_ok=True)
         (self.proj / ".claude" / "settings.json").unlink(missing_ok=True)
         os.symlink(alvo, self.proj / ".claude" / "settings.json")
-        r = subprocess.run(["bash", str(RAIZ / "bin" / "forge-init"), "--nome", "Demo", "--sem-sandbox", str(self.proj)],
+        r = subprocess.run(["bash", str(RAIZ / "bin/forge-init"), "--nome", "Demo", "--sem-sandbox", str(self.proj)],
                            env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("link simbólico", r.stderr)
