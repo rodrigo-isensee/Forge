@@ -131,6 +131,46 @@
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_tabela_de_pares_so_o_equivalente_e_igual"
       ]
+    },
+    {
+      "id": "M22",
+      "guarda": "V4.2: só o tipo github usa o campo repo",
+      "arquivo": "bin/forge-atualizar",
+      "de": "fonte.get(\"source\") == \"github\" and",
+      "para": "True and",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "V4.2: só o tipo git usa o campo url",
+      "arquivo": "bin/forge-atualizar",
+      "de": "fonte.get(\"source\") == \"git\" and",
+      "para": "True and",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "V4.2: ref que não é texto não decide",
+      "arquivo": "bin/forge-atualizar",
+      "de": "or not isinstance(ref, str)",
+      "para": "",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "V4.4: sem plugin instalado no usuário não conta como na versão",
+      "arquivo": "bin/forge-atualizar",
+      "de": "bool(instalada) and",
+      "para": "True and",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_so_o_escopo_do_usuario_conta"
+      ]
     }
   ]
 }

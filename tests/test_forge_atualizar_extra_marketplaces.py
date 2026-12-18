@@ -139,6 +139,8 @@ class ConciliacaoDeFonte(Base):
             {"source": "git", "url": "https://github.com/Forge.git"},             # sem dono
             {"source": "git", "url": "https://github.com/dono/Forge/extra.git"},  # caminho com mais de dois níveis
             {"source": "github", "repo": "dono/Forge", "ref": 5},                 # ref que não é texto
+            {"source": "url", "repo": "dono/Forge"},                              # outro tipo com repo: só github vale
+            {"source": "url", "url": "https://github.com/dono/Forge.git"},        # outro tipo com url: só git vale
         ):
             with self.subTest(fonte=fonte):
                 self.assertIsNone(partes(fonte))
