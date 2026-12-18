@@ -36,8 +36,8 @@
       "id": "DM-M4",
       "guarda": "A8: multiconjunto, não conjunto (a cópia excedente é linha nova)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |\n            collections.Counter(linha for linha in texto.split(\"\\n\") if decisao_do_registro(linha)))",
-      "para": "    return (collections.Counter({linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)}) |\n            collections.Counter({linha for linha in texto.split(\"\\n\") if decisao_do_registro(linha)}))",
+      "de": "    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |\n            collections.Counter(linha for linha in LINHA_COM_A_FRASE.findall(texto) if decisao_do_registro(linha)))",
+      "para": "    return (collections.Counter({linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)}) |\n            collections.Counter({linha for linha in LINHA_COM_A_FRASE.findall(texto) if decisao_do_registro(linha)}))",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
       ]

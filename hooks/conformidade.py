@@ -73,6 +73,7 @@ LINHA_PROTEGIDA = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief 
 FRASE_DO_DONO = "DECISÃO DO DONO"
 ABRE_A_DECISAO = r"^\s*(?:(?:[-*+>_]|\d+[.)])\s*)*(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?"
 LINHA_DE_DECISAO = re.compile(rf"{ABRE_A_DECISAO}{re.escape(FRASE_DO_DONO)}(?![^\W_])")
+LINHA_COM_A_FRASE = re.compile(rf"(?m)^.*{re.escape(FRASE_DO_DONO)}.*$")  # S1: as linhas do `split("\\n")` com a frase
 CORRIGIR_DECISAO = ("quem grava é a ferramenta: `forge-check anotar <pedido> --tipo decisao --confere <critério> --literal "
                     "\"<fala do dono>\"` (R-DECISAO)")
 PEDIDO_NO_TEXTO = r"[^\s'\"()=,;]*docs/pedidos/[^/\s'\"()=,;]+\.md"  # texto: compila no uso (custo do corpus)
@@ -1791,11 +1792,11 @@ def decisao_do_registro(linha):
 
 def linhas_de_decisao(texto):
     """O multiconjunto das linhas de decisão do dono: as do leitor (`LINHA_DE_DECISAO`, pelo `splitlines()`) unidas às que o
-    `forge_dono` conta (`decisao_do_registro`, pelo `split("\\n")` dele; S1); não str vale vazio."""
+    `forge_dono` conta (`decisao_do_registro`, nas linhas do `split("\\n")` dele que têm a frase; S1); não str vale vazio."""
     if not isinstance(texto, str):
         return collections.Counter()
     return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |
-            collections.Counter(linha for linha in texto.split("\n") if decisao_do_registro(linha)))
+            collections.Counter(linha for linha in LINHA_COM_A_FRASE.findall(texto) if decisao_do_registro(linha)))
 
 
 def linhas_protegidas(texto):
@@ -1901,14 +1902,14 @@ def pedido_por_outro_nome(alvo, raizes):
     return False
 
 
-def acrescenta_decisao(alvo, entrada, raizes=()):
+def acrescenta_decisao(alvo, entrada, raizes=tuple):
     """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
-    real, como no M1; o link duro com linha protegida e o arquivo que um pedido de `raizes` alcança também) deixa uma
+    real, como no M1; o link duro com linha protegida e o arquivo que um pedido das `raizes()` alcança também) deixa uma
     linha de decisão do dono que não havia, pelo multiconjunto do arquivo inteiro antes e depois das edições em ordem
     (sem casar literal, com as aspas retas; nem assim, recusa se o pedido cita a frase); com o arquivo vazio ou
     ilegível, pelas strings, que não abrem a porta. NotebookEdit no pedido: o hook não o modela (falha fechada)."""
     if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or
-            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes))):
+            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes()))):
         return False
     if "notebook_path" in entrada:
         return True
@@ -2701,9 +2702,8 @@ class Guarda:
             if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
                             trava=TRAVA, alvo=caminho)
-            raizes = (self.h.cwd(), self.h.raiz, Path.home() / ".forge-contrib")
             if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada,
-                                  raizes):
+                                  lambda: (self.h.cwd(), self.h.raiz, Path.home() / ".forge-contrib")):
                 self.barrar("R-CONFORMIDADE", "linha `DECISÃO DO DONO` escrita à mão no pedido", CORRIGIR_DECISAO,
                             trava=TRAVA, alvo=caminho)
 

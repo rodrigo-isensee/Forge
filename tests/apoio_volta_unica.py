@@ -333,9 +333,11 @@ if _pasta:
 # decisão pelo predicado do leitor no `linhas_protegidas`): 7176267 -> 7177351 (+1084; +27185 e +0,380% sobre 7150166),
 # medido no CI (run 50159816985, parte 7/10, head 30a59ebd, tmp a 3 níveis: 7177811 - 460), subprocessos iguais. Na
 # alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md,
-# "DECISAO-A-MAO-RECUSADA-NA-HORA".
+# "DECISAO-A-MAO-RECUSADA-NA-HORA". A volta E1.2757 (ataques S1-S4: o `forge_dono` na decisão, as aspas retas no Edit, o
+# pedido por outro nome): 7177351 -> 7180061 (+2710; +29895 e +0,418% sobre 7150166), o delta do mesmo corpus medido no
+# Python 3.14 (7205240 -> 7207950, heads 1e660985 e o da volta), que o CI confere no 3.12; prova no mesmo registro.
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7177351}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7180061}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

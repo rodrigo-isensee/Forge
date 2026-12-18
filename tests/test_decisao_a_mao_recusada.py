@@ -181,6 +181,9 @@ class DecisaoAMaoRecusada(unittest.TestCase):
         codigo, erro = executar(dados(*edit(HIST, HIST + NOVA + "\n", "{raiz}/src/duro.md")), duro)
         self.assertEqual(codigo, 2, erro)
         self.assertIn(MOTIVO, erro)
+        codigo, erro = executar(dados(*edit("nota: ", "", "{raiz}/src/duro.md")), duro)  # sem a frase na escrita (E1.2757)
+        self.assertEqual(codigo, 2, erro)
+        self.assertIn(MOTIVO, erro)
         codigo, erro = executar(dados(*edit("v1\n", NOVA + "\n", "{raiz}/src/app.js")), duro)  # nome único: livre
         self.assertEqual(codigo, 0, erro)
         codigo, erro = executar(dados(*edit("v1\n", NOVA + "\n", "{raiz}/src/app.js")),  # duro sem linha protegida: livre

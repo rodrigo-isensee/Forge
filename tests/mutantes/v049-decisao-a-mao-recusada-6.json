@@ -6,7 +6,7 @@
       "id": "DM-M40",
       "guarda": "S3 e S4: o arquivo que um pedido alcança passa pela regra",
       "arquivo": "hooks/conformidade.py",
-      "de": "            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes))):",
+      "de": "            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes()))):",
       "para": "            False):",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_bloqueia"
