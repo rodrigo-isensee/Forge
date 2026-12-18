@@ -215,6 +215,47 @@ class DecisaoAMaoRecusada(unittest.TestCase):
                 if esperado:
                     self.assertIn(MOTIVO, erro)
 
+    def test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia(self):
+        """A1 do review e A1/A2 da segurança (E1.2757): a conferência do pedido por outro nome vale em toda escrita, não só
+        na que traz a frase. Sondas S1-S3 do review, X1/X1b (link pendente) e X2 (a frase completada) da segurança, e a
+        pasta `docs/pedidos` que é link; o arquivo de fora sem pedido que o alcance segue livre."""
+        citada = "# Pedido p6\nnota: DECISÃO DO DONO: sim\n"
+        tira = ("Edit", {"file_path": "{raiz}/src/fora.md", "old_string": "nota: ", "new_string": ""})
+        nova = ("Write", {"file_path": "{raiz}/src/pendente.md", "content": NOVA + "\n"})
+        quase = ("Edit", {"file_path": "{raiz}/src/fora.md", "old_string": "DONOx", "new_string": "DONO"})
+
+        def caso(entrada, fora, links=None):
+            c = dict(dados(*entrada), links=links or {})
+            if fora is not None:
+                c["arquivos"]["src/fora.md"] = fora
+            return c
+
+        def duro(nome):
+            return lambda raiz: os.link(raiz / "src/fora.md", raiz / "docs/pedidos" / nome)
+        simbolico = {"docs/pedidos/p6.md": "../../src/fora.md"}
+        pendente = {"docs/pedidos/p8.md": "../../src/pendente.md"}
+        pasta = caso(("Edit", {"file_path": "{raiz}/outros/p1.md", "old_string": HIST, "new_string": HIST + NOVA + "\n"}),
+                     None, {"docs/pedidos": "../outros"})
+        pasta["arquivos"] = {"src/app.js": "v1\n", "outros/p1.md": PEDIDO}
+        for nome, c, preparar, esperado in (
+                ("s1-simbolico-pelo-nome-do-pedido", caso(("Edit", dict(tira[1], file_path="{raiz}/docs/pedidos/p6.md")),
+                                                          citada, simbolico), None, 2),
+                ("s2-simbolico-pelo-nome-de-fora", caso(tira, citada, simbolico), None, 2),
+                ("s3-duro-sem-linha-protegida", caso(tira, citada), duro("p7.md"), 2),
+                ("x1-pendente-pelo-nome-de-fora", caso(nova, None, pendente), None, 2),
+                ("x1b-pendente-pelo-nome-do-pedido", caso(("Write", dict(nova[1], file_path="{raiz}/docs/pedidos/p8.md")),
+                                                          None, pendente), None, 2),
+                ("x2-duro-completa-a-frase", caso(quase, "# Pedido p9\nDECISÃO DO DONOx (2026-11-10 09:00): y\n"),
+                 duro("p9.md"), 2),
+                ("pasta-de-pedidos-por-link", pasta, None, 2),
+                ("duro-sem-pedido-livre", caso(tira, citada), lambda raiz: os.link(raiz / "src/fora.md", raiz / "src/dup.md"), 0),
+                ("simbolico-para-outro-livre", caso(tira, citada, {"docs/pedidos/p6.md": "../briefs/x.md"}), None, 0)):
+            with self.subTest(caso=nome):
+                codigo, erro = executar(c, preparar)
+                self.assertEqual(codigo, esperado, erro)
+                if esperado:
+                    self.assertIn(MOTIVO, erro)
+
     def test_pedido_pelo_til_na_pasta_de_controle_bloqueia(self):
         """A9: o pedido pelo `~` (HOME da sessão); tirar o `nota: ` cria a decisão que as strings não veem."""
         caso = na_sessao_do_forge(*edit("nota: ", ""))

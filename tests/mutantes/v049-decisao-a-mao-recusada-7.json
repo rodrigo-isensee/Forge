@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M45",
+      "guarda": "S3: a pasta docs/pedidos que é link alcança o arquivo de fora",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if alvo.endswith(\".md\") and os.path.dirname(alvo) == os.path.realpath(pasta):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M46",
+      "guarda": "S3 e A1 da segurança: o link simbólico do pedido, também o pendente, pelo realpath",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if nome.is_symlink() and os.path.realpath(nome.path) == alvo:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    }
+  ]
+}

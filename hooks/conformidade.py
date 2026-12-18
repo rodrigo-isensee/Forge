@@ -1885,15 +1885,24 @@ def aspas_retas(valor):
 
 
 def pedido_por_outro_nome(alvo, raizes):
-    """S3 e S4 da segurança: True se um `docs/pedidos/*.md` de `raizes` é o mesmo arquivo que `alvo` (link simbólico ou duro)."""
+    """S3 e S4 da segurança: True se `alvo` (caminho real) é um `docs/pedidos/*.md` de `raizes` por outro nome, em toda
+    escrita (A1 do review): a pasta por link, o link simbólico (também o pendente, A1 da segurança) ou o duro."""
     try:
         meu = os.stat(alvo)
     except OSError:
-        return False
+        meu = None  # o destino que ainda não existe: só pelo realpath do link
     for raiz in dict.fromkeys(map(str, raizes)):
-        for pedido in glob.glob(os.path.join(glob.escape(raiz), "docs", "pedidos", "*.md")):
+        pasta = os.path.join(raiz, "docs", "pedidos")
+        if alvo.endswith(".md") and os.path.dirname(alvo) == os.path.realpath(pasta):
+            return True
+        nomes = []
+        with contextlib.suppress(OSError), os.scandir(pasta) as lista:
+            nomes = [n for n in lista if n.name.endswith(".md")]
+        for nome in nomes:  # um nome que não se lê não encerra a busca dos outros
+            if nome.is_symlink() and os.path.realpath(nome.path) == alvo:
+                return True
             with contextlib.suppress(OSError):
-                if os.path.samestat(os.stat(pedido), meu):
+                if meu is not None and meu.st_nlink > 1 and os.path.samestat(nome.stat(), meu):
                     return True
     return False
 
@@ -1904,7 +1913,7 @@ def acrescenta_decisao(alvo, entrada, raizes=tuple):
     havia, pelo multiconjunto do arquivo antes e depois das edições em ordem (sem casar literal, com as aspas retas; nem
     assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada."""
     if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or
-            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes()))):
+            pedido_por_outro_nome(alvo, raizes())):
         return False
     if "notebook_path" in entrada:
         return True

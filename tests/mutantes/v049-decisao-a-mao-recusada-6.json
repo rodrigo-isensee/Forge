@@ -4,32 +4,32 @@
   "mutantes": [
     {
       "id": "DM-M40",
-      "guarda": "S3 e S4: o arquivo que um pedido alcança passa pela regra",
+      "guarda": "S3 e S4: o arquivo que um pedido alcança passa pela regra, em toda escrita (A1 do review)",
       "arquivo": "hooks/conformidade.py",
-      "de": "            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes()))):",
+      "de": "            pedido_por_outro_nome(alvo, raizes())):",
       "para": "            False):",
       "testes": [
-        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_bloqueia"
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
       ]
     },
     {
       "id": "DM-M41",
-      "guarda": "S3 e S4: o mesmo arquivo pelo stat (link simbólico ou duro)",
+      "guarda": "S3 e S4: o link duro pelo stat (com ou sem linha protegida; X2)",
       "arquivo": "hooks/conformidade.py",
-      "de": "                if os.path.samestat(os.stat(pedido), meu):",
+      "de": "                if meu is not None and meu.st_nlink > 1 and os.path.samestat(nome.stat(), meu):",
       "para": "                if False:",
       "testes": [
-        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_bloqueia"
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
       ]
     },
     {
       "id": "DM-M42",
-      "guarda": "S3: o arquivo que ainda não existe não é pedido por outro nome",
+      "guarda": "A1 da segurança: o destino que ainda não existe segue para o realpath do link",
       "arquivo": "hooks/conformidade.py",
-      "de": "        meu = os.stat(alvo)\n    except OSError:\n        return False",
-      "para": "        meu = os.stat(alvo)\n    except OSError:\n        return True",
+      "de": "    except OSError:\n        meu = None",
+      "para": "    except OSError:\n        return False",
       "testes": [
-        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
       ]
     },
     {
