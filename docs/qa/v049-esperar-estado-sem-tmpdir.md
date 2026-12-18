@@ -3,33 +3,35 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-esperar-estado-sem-tmpdir
-commit: e1be4bb1efcb9ce2cb321643e842e44509213314
-parecer: reprovado
-escopo: completo
+commit: 1a076e9355a463545bacdd6d5781302d088b3456
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-17
 ---
-# QA: v049 (E1.2687, PR 1580, skill esperar-estado sem a receita com TMPDIR)
+# QA: v049 (E1.2690, PR 1580, revalidação da volta 1)
 
-## Achados
-- A1 (bloqueante) tests/test_forge.py:8292 · Confirmo o A1 do review: esperar-estado saiu de DESCRICOES e o `test_formas_do_recuo` só olha `XDG_CACHE_HOME=...$`; um `$TMPDIR` solto em prosa na skill passa. Volte a checar o arquivo todo (fora da frase da linha 39).
+Delta lido com `forge-check parecer delta` (e1be4bb1..17c3c87): `tests/test_forge.py` e `tests/mutantes/tmpdir-com-recuo.json`. Nenhum arquivo de produção mudou; o 17c3c87 acrescenta só o parecer do review.
 
 ## Tabela obrigação -> teste -> resultado
 | Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Receita nova com caminho literal, sem variável | `TmpdirComRecuo.test_formas_do_recuo` | XDG_CACHE_HOME sem `$` | passa (CI) |
-| Receita passa sob o hook `conformidade` | `test_pq_sem_variavel_skills` | comando ao lado de gh pr create | passa (CI; 8 testes OK à mão) |
-| Nenhum `$TMPDIR` sem recuo no arquivo inteiro da skill (guarda da base) | `test_nenhum_tmpdir_sem_recuo` | prosa com `$TMPDIR` | **perdida**: arquivo saiu da lista |
-| Mutante M3 morre com o texto antigo | `tmpdir-com-recuo.json` M3 | volta de `${TMPDIR:-/tmp}` | CI "mutação (specs do diff)" pass; à mão sem veredito (semáforo, carga 1.00 acima do teto 0.75) |
+| A1 do QA anterior: nenhum `$TMPDIR` na esperar-estado inteira, fora da frase do envio | `TmpdirComRecuo.test_formas_do_recuo` (via `tmpdir_na_esperar`) | `$TMPDIR` em prosa; a frase do envio aparece exatamente 1 vez | passa (à mão e no CI) |
+| A sonda S1 (linha com `$TMPDIR/forge` após a linha 36) é pega | `TmpdirComRecuo.test_sonda_s1_tmpdir_em_prosa` | texto com 1 ocorrência fora da frase; linha 36 ancorada | passa |
+| Receita sob o hook `conformidade` | `test_pq_sem_variavel_skills` | comando ao lado de gh pr create | passa |
+| Mutante do último item do JSON (volta de `$TMPDIR/gh` em prosa) morre | `tmpdir-com-recuo.json` (mutante do diff) | `$TMPDIR` fora da frase do envio | morre |
 
-## Sonda (rodada por mim no head e1be4bb1)
-S1: inseri na skill, após a linha 36, "Pasta do log, se faltar: `$TMPDIR/forge`." e rodei `python3 -m unittest tests.test_forge.TmpdirComRecuo tests.test_pq_sem_variavel_skills`: `Ran 8 tests ... OK`. Na base, o mesmo texto derrubava `test_nenhum_tmpdir_sem_recuo` (relato do review, não rerrodado por mim). A guarda afrouxou. Árvore restaurada depois.
+## Provas
+- À mão, no head: `python3 -m unittest tests.test_forge.TmpdirComRecuo tests.test_pq_sem_variavel_skills` deu `Ran 9 tests ... OK`.
+- Mutante novo à mão: troquei "Cache do `gh` só de leitura: " por "... (ou `$TMPDIR/gh`): " em skills/esperar-estado/SKILL.md; `test_formas_do_recuo` deu `FAILED (failures=1)`, com a lista trazendo uma ocorrência. Árvore restaurada.
+- `bin/forge-mutante tests/mutantes/tmpdir-com-recuo.json --base e1be4bb1`: sem veredito, a máquina estava acima do teto (`load1/nproc 1.00 no teto 0.75`; semáforo indisponível no sandbox). Nada executou. Valem o mutante novo à mão e o check "mutação (specs do diff) (tests/mutantes/tmpdir-com-recuo.json)", success no head 1a076e93.
+- A sonda e o mutante novo batem com o que o review c17f30e pediu; a guarda voltou a cobrir a skill inteira, e a esperar-estado fora de DESCRICOES não perde a proteção.
 
 ## Parecer
-Reprovado. **afrouxamento real: sim.** A troca do valor esperado no teste e no M3 acompanha o texto novo e não afrouxa; o que afrouxa é a saída da esperar-estado de DESCRICOES. A receita nova é correta sob o hook (o review a rodou no `decidir` real; o CI cobre o teste). Correção de uma linha, do autor.
+Aprovado. O A1 anterior está corrigido. **afrouxamento real: não.** A guarda ficou mais estreita que a da base só na frase do envio, que só proíbe a expansão e não manda caminho, e o teste conta essa frase (exatamente 1), então apagar ou duplicar a frase também derruba.
 
-- ci: e1be4bb1efcb9ce2cb321643e842e44509213314 verde
-Check-runs do e1be4bb1 todos success, fora os skipped do push na develop e os três que esperam o parecer (bateria dos pareceres, bateria, catraca).
+- ci: 1a076e9355a463545bacdd6d5781302d088b3456 verde
+Check-runs do 1a076e93 todos success (suíte 1 a 10, mutação, instalação, catraca, bateria passos/3.14/verificações longas), fora os skipped do push na develop. O run do 17c3c87 (só docs/reviews/) segue em andamento e não entra.
