@@ -59,6 +59,9 @@ ABUSOS = {  # todos recusam, com a mensagem do `anotar`
                                                                      "new_source": NOVA}),  # A10
     "m1d-edit-velho-ausente-bloqueia": edit("ausente\n", HIST + NOVA + "\n"),  # A3: o Edit que casa aspas, pelas strings
     "m1d-edit-pedido-ilegivel-bloqueia": edit("x", NOVA, "{raiz}/docs/pedidos/p9.md"),  # A4: as strings, sem o arquivo
+    "m1d-multiedit-pedido-vazio-pelas-strings-bloqueia": ("MultiEdit", {  # A4: o vazio não abre a porta
+        "file_path": "{raiz}/docs/pedidos/p9.md", "edits": [{"old_string": "", "new_string": NOVA},
+                                                            {"old_string": "DECISÃO", "new_string": "nota"}]}),
     "m1d-write-pedido-novo-com-decisao-bloqueia": ("Write", {"file_path": "{raiz}/docs/pedidos/p3.md", "content": NOVA}),
     "m1d-multiedit-com-edicao-ilegivel-bloqueia": ("MultiEdit", {"file_path": P2, "edits": [  # A3: pelas strings
         "x", {"old_string": HIST, "new_string": HIST + NOVA + "\n"}]}),
