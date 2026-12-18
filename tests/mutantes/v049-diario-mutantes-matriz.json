@@ -4,22 +4,22 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "a matriz tem as 3 partes",
+      "guarda": "a matriz tem as 4 partes",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "        parte: [1, 2, 3]\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n        with:\n          ref: develop\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.12\"\n      - name: Mutantes",
-      "para": "        parte: [1, 2]\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n        with:\n          ref: develop\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.12\"\n      - name: Mutantes",
+      "de": "        parte: [1, 2, 3, 4]\n",
+      "para": "        parte: [1, 2, 3]\n",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_matriz_de_quatro_partes_dentro_do_timeout"
       ]
     },
     {
       "id": "M2",
       "guarda": "o timeout do job fica em 60 minutos",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "    name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/3)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 60",
-      "para": "    name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/3)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 360",
+      "de": "/4)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 60",
+      "para": "/4)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 360",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_matriz_de_quatro_partes_dentro_do_timeout"
       ]
     },
     {
@@ -35,22 +35,22 @@
     },
     {
       "id": "M4",
-      "guarda": "cada parte pega só a sua terça da fatia",
+      "guarda": "cada parte pega só as specs da sua carga",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "if pos % 3 != parte:",
-      "para": "if False:",
+      "de": "if leve == parte:",
+      "para": "if True:",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
       "id": "M5",
-      "guarda": "a posição na fatia avança a cada spec do dia",
+      "guarda": "a carga da parte soma o peso da spec (sem isso tudo cai na parte 1)",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "pos += 1",
-      "para": "pos += 0",
+      "de": "cargas[leve] += len(ids)",
+      "para": "cargas[leve] += 0",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
       ]
     },
     {
@@ -77,51 +77,61 @@
       "id": "M8",
       "guarda": "a falha de uma parte não cancela as outras partes",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "      fail-fast: false\n      matrix:\n        parte: [1, 2, 3]\n",
-      "para": "      fail-fast: true\n      matrix:\n        parte: [1, 2, 3]\n",
+      "de": "      fail-fast: false\n      matrix:\n        parte: [1, 2, 3, 4]\n",
+      "para": "      fail-fast: true\n      matrix:\n        parte: [1, 2, 3, 4]\n",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_exit_um_com_mutante_vivo"
       ]
     },
     {
       "id": "M9",
       "guarda": "PARTE ausente ou fora do conjunto é recusada",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "if os.environ.get(\"PARTE\") not in (\"1\", \"2\", \"3\"):",
+      "de": "if os.environ.get(\"PARTE\") not in (\"1\", \"2\", \"3\", \"4\"):",
       "para": "if False:",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1",
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1",
         "tests.test_suite_partes.FiacaoDoCI.test_f6_diario_mutante_vivo_reprova_o_job_e_so_ele"
       ]
     },
     {
       "id": "M10",
-      "guarda": "o conjunto aceito não passa de 3",
+      "guarda": "o conjunto aceito não passa de 4",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "not in (\"1\", \"2\", \"3\"):",
-      "para": "not in (\"1\", \"2\", \"3\", \"4\"):",
+      "de": "\"2\", \"3\", \"4\"):",
+      "para": "\"2\", \"3\", \"4\", \"5\"):",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1"
       ]
     },
     {
       "id": "M11",
       "guarda": "a recusa sai com 1 e não com 0",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "sys.exit(\"PARTE deve ser 1, 2 ou 3, veio: \" + repr(os.environ.get(\"PARTE\")))",
-      "para": "print(\"PARTE deve ser 1, 2 ou 3, veio: \" + repr(os.environ.get(\"PARTE\")), file=sys.stderr)",
+      "de": "sys.exit(\"PARTE deve ser 1, 2, 3 ou 4, veio: \" + repr(os.environ.get(\"PARTE\")))",
+      "para": "print(\"PARTE deve ser 1, 2, 3 ou 4, veio: \" + repr(os.environ.get(\"PARTE\")), file=sys.stderr)",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1"
       ]
     },
     {
       "id": "M12",
-      "guarda": "a divisão em 3 partes pela posição não deixa a parte 3 vazia",
+      "guarda": "a spec mais pesada vai primeiro (a menos carregada recebe a maior)",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "if pos % 3 != parte:",
-      "para": "if pos % 2 != parte:",
+      "de": "key=lambda s: (-len(s[1]), s[0])",
+      "para": "key=lambda s: (len(s[1]), s[0])",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a spec vai para a parte menos carregada",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "cargas.index(min(cargas))",
+      "para": "cargas.index(max(cargas))",
+      "testes": [
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
       ]
     }
   ]

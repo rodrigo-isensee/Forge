@@ -955,7 +955,7 @@ class FiacaoDoCI(unittest.TestCase):
             (tmp / "py" / "python3").symlink_to(sys.executable)
             r = self.rodar_passo(self.passo_do_diario("Mutantes da fatia"), tmp, {}, str(tmp / "py"))
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertIn("PARTE deve ser 1, 2 ou 3", r.stderr)
+            self.assertIn("PARTE deve ser 1, 2, 3 ou 4", r.stderr)
 
     def test_f6_diario_cada_job_le_a_develop_e_a_suite_tem_cinco_partes(self):
         """A1 do QA: `ref: develop` em cada checkout (sem ele o diário testaria a branch padrão), matriz de 5 partes casando com o
