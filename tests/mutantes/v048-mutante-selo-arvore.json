@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "E14.839: árvore do head diferente sem o selo não prova (roda tudo)",
       "arquivo": "scripts/arvore-testada.py",
-      "de": "    if selo:\n        donos = ",
-      "para": "    if False:\n        donos = ",
+      "de": "    if not (len(donos) == 1 and all(",
+      "para": "    if False and not (len(donos) == 1 and all(",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira",
         "tests.test_arvore_testada.ProvaDoPr.test_qualquer_falta_da_prova_roda_a_suite_inteira"
@@ -37,7 +37,7 @@
       "id": "M4",
       "guarda": "E14.839: o selo não afrouxa a base fora do head quando a árvore do head é igual",
       "arquivo": "scripts/arvore-testada.py",
-      "de": "    if not selo and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
+      "de": "    if ancestral and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
       "para": "    if False and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_casos_de_abuso_do_parecer_de_seguranca_a1",
@@ -109,8 +109,8 @@
       "id": "M11",
       "guarda": "E14.839: o selo só vale quando a árvore do head difere (passa a árvore do commit à prova do run)",
       "arquivo": "scripts/arvore-testada.py",
-      "de": "arvore if selada else None",
-      "para": "None",
+      "de": "arvore, not selada)",
+      "para": "arvore, False)",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
       ]
@@ -149,8 +149,8 @@
       "id": "M16",
       "guarda": "E14.839: só a árvore do head diferente passa a exigir o selo",
       "arquivo": "scripts/arvore-testada.py",
-      "de": "arvore if selada else None",
-      "para": "arvore if not selada else None",
+      "de": "arvore, not selada)",
+      "para": "arvore, selada)",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste",
         "tests.test_arvore_testada.ProvaDoPr.test_pr_mesclado_com_a_mesma_arvore_e_o_run_do_pr_verde_prova"
@@ -160,8 +160,8 @@
       "id": "M17",
       "guarda": "E14.839: o motivo só diz selada quando houve selo",
       "arquivo": "scripts/arvore-testada.py",
-      "de": "if selo else ''}",
-      "para": "if not selo else ''}",
+      "de": ", suíte inteira selada\"",
+      "para": ", suíte selada\"",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
       ]

@@ -259,7 +259,7 @@ class ProvaDoPr(unittest.TestCase):
         for numero in {r.get("id") for r in execucoes} | {self.RUN}:
             lista = jobs.get(numero) if isinstance(jobs, dict) else jobs
             respostas[f"repos/{REPO}/actions/runs/{numero}/jobs?per_page=100"] = {
-                "jobs": [self.job(run_id=numero)] if lista is None else lista}
+                "jobs": [self.job(run_id=numero), self.selo(run_id=numero)] if lista is None else lista}
 
         def ler(caminho):
             if chamadas is not None:
@@ -344,12 +344,12 @@ class ProvaDoPr(unittest.TestCase):
     def test_o_run_mais_recente_verde_prova_apesar_de_um_anterior_vermelho(self):
         velho = self.RUN - 1
         ok, motivo = self.prova(runs=[self.rodada(id=velho), self.rodada()],
-                                jobs={velho: [self.job(run_id=velho, conclusion="failure")], self.RUN: [self.job()]})
+                                jobs={velho: [self.job(run_id=velho, conclusion="failure")], self.RUN: [self.job(), self.selo()]})
         self.assertTrue(ok, motivo)
 
     def selo(self, arvore=None, nome="árvore já provada na develop", passos=None, **mudar):
         """O selo é o passo `árvore testada <árvore>` do job `árvore já provada na develop` do run do PR."""
-        passos = ([{"name": "Checkout", "conclusion": "success"}, {"name": f"árvore testada {arvore or self.ARV}", "conclusion": "success"}]
+        passos = ([{"name": "Checkout", "conclusion": "success"}, {"name": f"{at.NOME_DO_SELO}{arvore or self.ARV}", "conclusion": "success"}]
                   if passos is None else passos)
         return self.job(**{"name": nome, "steps": passos, **mudar})
 
@@ -359,7 +359,7 @@ class ProvaDoPr(unittest.TestCase):
         ok, motivo = self.prova(arvore_do_head="9" * 40, status="diverged", status_da_base="diverged",
                                 jobs=[self.job(), self.selo()])
         self.assertTrue(ok, motivo)
-        self.assertIn("árvore selada", motivo)
+        self.assertIn("suíte inteira selada", motivo)
 
     def test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira(self):
         """Árvore diferente roda tudo: sem selo, selo de outra árvore, vermelho, duplicado, de outro run ou com bateria vermelha."""
@@ -367,12 +367,12 @@ class ProvaDoPr(unittest.TestCase):
         casos = {"sem selo": [self.job()],
                  "selo de outra árvore": [self.job(), self.selo("8" * 40)],
                  "selo vermelho": [self.job(), self.selo(conclusion="failure")],
-                 "passo do selo vermelho": [self.job(), self.selo(passos=[{"name": f"árvore testada {self.ARV}", "conclusion": "failure"}])],
-                 "passo do selo pulado": [self.job(), self.selo(passos=[{"name": f"árvore testada {self.ARV}", "conclusion": "skipped"}])],
+                 "passo do selo vermelho": [self.job(), self.selo(passos=[{"name": f"{at.NOME_DO_SELO}{self.ARV}", "conclusion": "failure"}])],
+                 "passo do selo pulado": [self.job(), self.selo(passos=[{"name": f"{at.NOME_DO_SELO}{self.ARV}", "conclusion": "skipped"}])],
                  "job sem passos": [self.job(), self.selo(passos=[])],
                  "job com steps nulo": [self.job(), self.selo(steps=None)],
-                 "dois passos de selo": [self.job(), self.selo(passos=[{"name": f"árvore testada {self.ARV}", "conclusion": "success"},
-                                                                         {"name": f"árvore testada {'8' * 40}", "conclusion": "success"}])],
+                 "dois passos de selo": [self.job(), self.selo(passos=[{"name": f"{at.NOME_DO_SELO}{self.ARV}", "conclusion": "success"},
+                                                                         {"name": f"{at.NOME_DO_SELO}{'8' * 40}", "conclusion": "success"}])],
                  "dois jobs do selo": [self.job(), self.selo(), self.selo()],
                  "job de outro nome com o passo": [self.job(), self.selo(nome="outro job")],
                  "selo de outro run": [self.job(), self.selo(run_id=outro)],
@@ -381,17 +381,31 @@ class ProvaDoPr(unittest.TestCase):
                  "bateria vermelha com selo": [self.job(conclusion="failure"), self.selo()],
                  "selo sem bateria": [self.selo()]}
         for nome, jobs in casos.items():
-            with self.subTest(nome):
-                self.assertFalse(self.prova(arvore_do_head="9" * 40, jobs=jobs)[0], nome)
+            for do_head in ("9" * 40, None):  # C1.4: as mesmas conferências valem com a árvore do head igual à do commit
+                with self.subTest(nome, arvore_do_head=do_head):
+                    self.assertFalse(self.prova(arvore_do_head=do_head, jobs=jobs)[0], nome)
 
-    def test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual(self):
-        """Com a árvore do head igual à do commit o selo é dispensável e a base ou a develop anterior fora do head ainda reprovam."""
-        self.assertTrue(self.prova(jobs=[self.job()])[0])
+    def test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue(self):
+        """S1-a e C1.5: sem o selo `suíte inteira` a bateria sozinha não prova, nem com a árvore igual; com o selo e a base ou a develop
+        anterior fora do head, ainda reprova."""
+        self.assertFalse(self.prova(jobs=[self.job()])[0])
+        self.assertTrue(self.prova(jobs=[self.job(), self.selo()])[0])
         self.assertFalse(self.prova(status_da_base="diverged", jobs=[self.job(), self.selo()])[0])
         self.assertFalse(self.prova(status="diverged", jobs=[self.job(), self.selo()])[0])
 
+    def test_c1_3_nome_antigo_do_selo_nao_prova(self):
+        """C1.3: sem transição, só `suíte inteira, árvore testada <árvore>` por igualdade exata; o nome antigo ou de outra grafia não vale."""
+        self.assertEqual(at.NOME_DO_SELO, "suíte inteira, árvore testada ")
+        for nome in (f"árvore testada {self.ARV}", f"suíte inteira, árvore testada  {self.ARV}", f"Suíte inteira, árvore testada {self.ARV}",
+                     f"suite inteira, árvore testada {self.ARV}", f"suíte inteira, árvore testada {self.ARV} ",
+                     f"suíte inteira, árvore testada {self.ARV}".replace("í", "i\u0301")):
+            for do_head in ("9" * 40, None):
+                with self.subTest(nome, arvore_do_head=do_head):
+                    passos = [{"name": nome, "conclusion": "success"}]
+                    self.assertFalse(self.prova(arvore_do_head=do_head, jobs=[self.job(), self.selo(passos=passos)])[0])
+
     def test_qualquer_falta_da_prova_roda_a_suite_inteira(self):
-        casos = {"árvore do head diferente": dict(arvore_do_head="9" * 40),
+        casos = {"árvore do head diferente sem selo": dict(arvore_do_head="9" * 40, jobs=[self.job()]),
                  "develop anterior fora do head": dict(status="diverged"),
                  "develop anterior atrás do head": dict(status="behind"),
                  "sem o job bateria": dict(jobs=[self.job(name="bateria (pareceres)")]),

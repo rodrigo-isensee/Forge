@@ -1,0 +1,120 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C1-M1",
+      "guarda": "S1, C1.4: o selo é exigido sempre, também com a árvore do head igual",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if not (len(donos) == 1 and all(",
+      "para": "    if False and not (len(donos) == 1 and all(",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue",
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "C1-M2",
+      "guarda": "C1.3: o nome do selo é o novo, sem aceitar o antigo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "NOME_DO_SELO = \"suíte inteira, árvore testada \"",
+      "para": "NOME_DO_SELO = \"árvore testada \"",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_3_nome_antigo_do_selo_nao_prova",
+        "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_do_passo_do_selo_e_o_da_constante_byte_a_byte"
+      ]
+    },
+    {
+      "id": "C1-M3",
+      "guarda": "C1.3: dois passos de selo não provam",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "len(selos) == 1 and",
+      "para": "len(selos) >= 1 and",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "C1-M4",
+      "guarda": "C1.3, C1.6: igualdade exata do nome, não só o prefixo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "campo(selos[0], \"name\", str) == NOME_DO_SELO + selo",
+      "para": "campo(selos[0], \"name\", str).startswith(NOME_DO_SELO)",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_3_nome_antigo_do_selo_nao_prova",
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "C1-M5",
+      "guarda": "C1.5: a base do PR fora do head reprova com a árvore igual",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if ancestral and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
+      "para": "    if False and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
+      ]
+    },
+    {
+      "id": "C1-M6",
+      "guarda": "C1.5: a develop anterior fora do head reprova com a árvore igual",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "if not selada and campo(ler(f\"repos/{repo}/compare/{anterior}...{cabeca}\")",
+      "para": "if False and campo(ler(f\"repos/{repo}/compare/{anterior}...{cabeca}\")",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
+      ]
+    },
+    {
+      "id": "C1-M7",
+      "guarda": "C1.5: a ancestralidade não é desligada por reuso do parâmetro",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "arvore, not selada)",
+      "para": "arvore, False)",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
+      ]
+    },
+    {
+      "id": "C1-M8",
+      "guarda": "C1.2: o selo só sai com o modo inteira",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "&& steps.modo.outputs.modo == 'inteira'\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_selo_e_o_job_leem_a_mesma_saida_modo_por_igualdade_positiva"
+      ]
+    },
+    {
+      "id": "C1-M9",
+      "guarda": "C1.2: o job publica a saída modo",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "      modo: ${{ steps.modo.outputs.modo }}\n",
+      "para": "",
+      "testes": [
+        "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_selo_e_o_job_leem_a_mesma_saida_modo_por_igualdade_positiva"
+      ]
+    },
+    {
+      "id": "C1-M10",
+      "guarda": "C1.2: modo fora de inteira ou afetados reprova o job",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "inteira|afetados) ;; *) echo",
+      "para": "inteira|afetados|*) ;; *) echo",
+      "testes": [
+        "tests.test_ci_workflow.SeloDaSuiteInteira.test_valor_de_modo_fora_de_inteira_ou_afetados_reprova_o_job"
+      ]
+    },
+    {
+      "id": "C1-M11",
+      "guarda": "C1.3, C1.6: o passo do selo no ci.yml tem o nome novo",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "      - name: suíte inteira, árvore testada ${{",
+      "para": "      - name: árvore testada ${{",
+      "testes": [
+        "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_do_passo_do_selo_e_o_da_constante_byte_a_byte",
+        "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_antigo_do_selo_nao_sobrevive_no_workflow"
+      ]
+    }
+  ]
+}

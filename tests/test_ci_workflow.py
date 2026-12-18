@@ -4,6 +4,7 @@ verdade num repositório descartável, com um `gh` falso que confere a consulta 
 scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
 import hashlib
 import importlib
+import importlib.util
 import json
 import os
 import re
@@ -708,6 +709,40 @@ class BateriaForaDePrNaoTemONomeExigido(unittest.TestCase):
         """O prefixo é só no nome: o agregador fora de PR segue verde com `pareceres` pulado (rodada do push), sem o nome exigido."""
         texto = ler_wf("ci.yml")
         self.assertIn('[ "$PARECERES" = skipped ] && [ "$EVENTO" != pull_request ]', texto)
+
+
+class SeloDaSuiteInteira(unittest.TestCase):
+    """C1 (S1, C1.2, C1.3, C1.6): o selo do job `arvore` sai só com o modo `inteira`, numa saída única, com o nome que o --do-pr exige."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("arvore_testada_c1", RAIZ / "scripts" / "arvore-testada.py")
+        cls.at = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.at)
+        cls.job = CI.split("\n  arvore:\n", 1)[1].split("\n  partes-doze:", 1)[0]
+
+    def test_o_nome_do_passo_do_selo_e_o_da_constante_byte_a_byte(self):
+        nomes = re.findall(r"(?m)^      - name: (.*árvore testada.*)$", self.job)
+        self.assertEqual(nomes, [self.at.NOME_DO_SELO + "${{ steps.testada.outputs.testada }}"])
+        self.assertEqual(nomes[0].encode("utf-8"), (self.at.NOME_DO_SELO + "${{ steps.testada.outputs.testada }}").encode("utf-8"))
+
+    def test_o_selo_e_o_job_leem_a_mesma_saida_modo_por_igualdade_positiva(self):
+        selo = self.job.split("      - name: suíte inteira, árvore testada", 1)[1]
+        self.assertIn("&& steps.modo.outputs.modo == 'inteira'\n", selo)
+        self.assertIn("      modo: ${{ steps.modo.outputs.modo }}\n", self.job)
+        self.assertEqual(len(re.findall(r"outputs\.modo\b", CI)), 2)  # a do selo e a saída do job; nenhuma outra fonte de modo
+        self.assertNotIn("outputs.modulos", CI)
+        self.assertNotIn("!= 'inteira'", CI)
+
+    def test_valor_de_modo_fora_de_inteira_ou_afetados_reprova_o_job(self):
+        passo = self.job.split("        id: modo\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn('case "$modo" in inteira|afetados) ;; *) echo "modo fora de inteira|afetados" >&2; exit 1 ;; esac', passo)
+        self.assertIn('echo "modo=$modo" >> "$GITHUB_OUTPUT"', passo)
+        self.assertIn("modo=inteira\n", passo)
+
+    def test_o_nome_antigo_do_selo_nao_sobrevive_no_workflow(self):
+        self.assertEqual(len(re.findall(r"(?m)^      - name: .*árvore testada ", CI)), 1)
+        self.assertNotRegex(CI, r"(?m)^      - name: árvore testada ")
 
 
 if __name__ == "__main__":
