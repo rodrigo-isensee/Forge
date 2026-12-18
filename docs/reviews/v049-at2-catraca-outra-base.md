@@ -3,32 +3,38 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-at2-catraca-outra-base
-commit: 5999cc34c37afffc6d6d9c03ed882e4aaab037ed
+commit: 7a751adf408dff41346352dded0651b8768cc116
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-17
 ---
-# Review: v049 (E1.2663), PR 1573, revalidação da volta 1 (AT2-CATRACA-OUTRA-BASE)
+# Review: v049 (E1.2701), PR 1573, revalidação da volta 2 (AT2-CATRACA-OUTRA-BASE)
 
-Revalidação (H3, R-REVIEW) no head `5999cc34`. Li só o delta do `forge-check parecer delta docs/reviews/v049-at2-catraca-outra-base.md`, intervalo `b4631c85..5999cc34`, sem o que veio da base. No domínio estão `bin/forge-fechar`, `changelog.d/v049-at2-catraca-outra-base.md`, `tests/mutantes/v049-at2-catraca-outra-base.json`, `tests/test_fechar.py`, `tests/test_fechar_auto_merge.py` e `tests/test_fechar_checks_do_head.py`. Entram os commits `5c4d0299` e `930aa9c5` (fix com o mesmo título), o merge da `origin/develop` `3c870693` e `5999cc34`.
+Revalidação (H3, R-REVIEW) no head `7a751adf`. Li só o delta de `forge-check parecer delta docs/reviews/v049-at2-catraca-outra-base.md`, no intervalo `5999cc34..7a751adf`. No domínio estão `bin/forge-fechar`, `changelog.d/v049-at2-catraca-outra-base.md`, `tests/mutantes/v049-at2-catraca-outra-base.json`, `tests/test_fechar.py`, `tests/test_fechar_checks_do_head.py` e `tests/test_forge_fechar.py`. Depois do head só entram pareceres de QA e de segurança (`docs/qa/`, `docs/security/`).
+
+afrouxamento real: não
 
 ## Parecer
-Aprovado. Os três achados da 1.ª rodada estão fechados.
+Aprovado. O A1 de QA e de segurança da volta 1 está fechado: um PR fechado sem merge com o mesmo head agora recusa.
 
-- **A1, fechado.** Em `bin/forge-fechar:1283-1285`, o passo 6 com prova agora lê `commits/<sha>/pulls`. Se algum PR de número diferente de `pr_n` aparece ali, em qualquer estado que a API devolver, o passo para e nomeia esse PR. Se a leitura falha, ele também para. É a correção da segurança (A1), que sigo sem refazer. A falha é fechada e trava só o próprio PR. Na API real, só leitura, `commits/5999cc34…/pulls` devolve só `1573 develop open`. Logo, o caso comum não recusa à toa. O comentário de `bin/forge-fechar:1280-1282` e o fragmento de changelog dizem o que a guarda prova.
-- **A2, fechado.** O falso de `actions/runs` em `tests/test_fechar.py` aplica o `--jq` do script a rodadas fictícias (`rodadas.json`), com o `pull_requests[]` como a API o devolve. Os testes novos de `FecharCheckDeOutraRodada` cobrem cinco casos:
-  - a rodada de outra base que lista o PR A (o CA2);
-  - outro PR fechado, de número maior ou menor;
-  - só o próprio PR, que mescla;
-  - rodada de dispatch ou de workflow alheio;
-  - falha da leitura dos PRs.
-- **Falso de pulls com padrão `[]`.** A API real sempre traz o próprio PR, e o falso, sem `pulls.json`, devolve `[]`. Isso não afrouxa nada. O filtro do próprio número tem teste com o próprio PR em `pulls.json` (`test_so_o_proprio_pr_no_sha_e_a_rodada_dele_mescla`), e os mutantes que trocam esse filtro (o que recusa sempre e o que só conta número maior) caem. Os casos com outro PR também escrevem `pulls.json`. O falso confere o caminho exato por regex ancorada e exige `--jq`, o que atende ao item 12 do checklist. Os filtros de leitura de check-runs em `test_fechar_auto_merge.py` e `test_fechar_checks_do_head.py` agora pedem `/check-runs?` e seguem contando só essa leitura (item 11).
-- **A3, fechado.** A guarda de `pr_n` e da base em `bin/forge-fechar:1277` está declarada como `equivalente`, com o motivo: o passo 3 já validou os dois.
-- **Mutantes.** `tests/mutantes/v049-at2-catraca-outra-base.json` tem 13 mutantes, dentro do limite de 3 a 16 por spec. Cada guarda nova tem o seu: a recusa, a leitura que falha, o filtro do próprio número (duas trocas) e o sha da leitura. Os ids não repetem os de outras specs do pedido. O CI rodou a spec (`mutação (specs do diff)`, verde). No local rodei `tests.test_fechar_checks_do_head` e `tests.test_fechar_auto_merge`: 34 testes, OK.
-- **Tamanho.** O delta em `bin/forge-fechar` tem 7 linhas a mais e 1 a menos. O total do item segue abaixo do teto do H1, num comportamento só.
-- **Merge da develop.** `3c870693` entra pela base, e o delta exclui o que veio dela. O `forge-check pr --previo` confere o alcance.
+- **Leitura dos PRs pela branch.** O passo 6, em `bin/forge-fechar:1298`, troca `commits/<sha>/pulls` por `pulls?head={owner}:<ref>&state=all`. Essa lista traz todo PR da branch em qualquer estado. O `--jq` recusa qualquer outro número com `.head.sha` igual ao head remoto. PR antigo da branch com outro sha não conta, e há teste para esse caso. Se a leitura falhar, o passo para, como antes. Não afrouxa nada:
+  - o PR de outra branch com o sha copiado saiu da lista;
+  - mas a rodada dele já não prova este PR, porque o filtro novo de `head_branch` (`bin/forge-fechar:1291`) descarta a rodada.
 
-Observação, sem achado: `commits/<sha>/pulls` também lista um PR empilhado cujo histórico contenha o head. Nesse caso o fechamento recusa e nomeia o outro PR. É falha fechada, coerente com o cartão.
+  Isso também resolve a observação do parecer anterior: um PR empilhado de outra branch, cujo histórico contém o head, deixou de dar recusa à toa.
+- **Codificação do nome da branch.** `uri_enc` (`bin/forge-fechar:380-392`) codifica byte a byte e deixa passar só os caracteres não reservados. Conferi no local que o resultado bate com o `@uri` do jq em nome com `/`, espaço, `+`, `&`, `=`, aspas e UTF-8. Assim, o nome entra no `--jq` e na URL sem injeção. O `--ref` já passa por `git check-ref-format` (`bin/forge-fechar:316`). A barra é restaurada só na URL (`${ref_enc//%2F//}`), e o `{owner}` da query é preenchido pelo `gh`.
+- **Falso fiel (checklist, item 12).** Em `tests/test_fechar.py`, o falso de `commits/<sha>/pulls` agora omite o PR fechado sem merge, como faz a plataforma. Ele fica só para o mutante que restaura a leitura antiga. O falso novo da lista por branch confere o caminho com uma regex ancorada e exige `--jq`. O teste `test_falso_de_commits_pulls_nao_devolve_o_fechado_sem_merge` prova a diferença entre os dois falsos. Em `tests/test_forge_fechar.py`, o desvio do falso de base passa a incluir `pulls?`. O teste da leitura confere a chamada exata e a ausência de `commits/…/pulls` (item 11).
+- **Mutantes.** A spec `tests/mutantes/v049-at2-catraca-outra-base.json` tem 16 mutantes, no teto por spec. Cada guarda nova tem o seu mutante:
+  - a volta a `commits/<sha>/pulls`, morta por `test_pr_fechado_sem_merge_da_mesma_branch_e_sha_recusa_ca2`;
+  - a remoção da conferência do `.head.sha`, morta por `test_pr_de_outro_sha_da_mesma_branch_nao_conta`;
+  - a remoção do filtro de `head_branch`, morta por `test_rodada_de_pr_aberto_de_outra_branch_com_o_mesmo_sha_nao_conta`;
+  - a troca da branch da lista, morta pelo teste da chamada exata.
 
-- ci: 5999cc34c37afffc6d6d9c03ed882e4aaab037ed verde
-Todos os checks do head estão verdes ou pulados, fora `bateria (espera parecer)`, que espera os pareceres.
+  Os trechos `de` dos mutantes do filtro do próprio número foram ajustados ao texto novo. O CI rodou a spec (`mutação (specs do diff)`, verde no head). No local, o `bin/forge-mutante` recusou por carga da máquina (load no teto), sem executar nada, então vale o CI. No local rodei `tests.test_fechar_checks_do_head` e `tests.test_forge_fechar`: 104 testes, OK.
+- **Tamanho.** O delta em `bin/forge-fechar` tem cerca de 15 linhas de código. O item segue abaixo do teto do H1, num comportamento só.
+
+- ci: 7a751adf408dff41346352dded0651b8768cc116 verde
+Run 50200908023 (CI) concluído com sucesso, catraca 50200907994 verde; nenhum job falhou ou foi cancelado.
+
+## Achados
+- A1 (recomendado) tests/test_fechar_checks_do_head.py:247 · o teste do corpus compara literais com literais e não exercita nem o script nem o falso. Sugestão: servir as sondas S1 a S3 pelo falso de `gh` e aplicar o `--jq` do script, ou remover o teste (a prova já está em `test_falso_de_commits_pulls_nao_devolve_o_fechado_sem_merge`)
