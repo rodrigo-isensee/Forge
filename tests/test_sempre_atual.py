@@ -1415,5 +1415,89 @@ class ProcessoDeOutraParteDaSuite(unittest.TestCase):
         self.assertEqual((achados["claude"], achados["fechar"], achados["duvida"]), (["/p/a"], [], False))
 
 
+class AberturaInstalaATag(Dentro):
+    """v049 E1.2756 (PR-2 do cartão FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO) · a abertura deixa a maior tag da main no cache do plugin."""
+
+    def test_cache_atras_poststart_deixa_a_maior_tag_no_cache(self):
+        """V2.3/V2.4 · cache em 0.47.0: o poststart instala a 0.47.2 pela URL do plugin.json, sem variável FORGE_* mudando a origem"""
+        p = self.cenario_atualiza()
+        self.assertFalse((self.cache / "0.47.2").exists())
+        sujo = self.env(FORGE_REPO_URL="https://example.invalid/x.git", FORGE_PERMITE_LOCAL="1")
+        with mock.patch.object(self, "env", lambda **extra: sujo):
+            self.rodar_dentro(p, gatilho="poststart")
+        self.assertTrue((self.cache / "0.47.2" / ".claude-plugin" / "plugin.json").is_file())
+        self.assertEqual([c["args"][3] for c in self.adds()], [f"{URL}#v0.47.2"])
+
+    def test_dentro_do_claude_nao_instala(self):
+        """V2.1 · com CLAUDECODE=1 a ferramenta recusa (rc 2) e nenhuma chamada ao claude acontece"""
+        p = self.cenario_atualiza()
+        with mock.patch.dict(os.environ, self.env(CLAUDECODE="1"), clear=True), contextlib.redirect_stderr(io.StringIO()):
+            rc = fsa.main(["--gatilho", "poststart", "--projeto", str(p)])
+        self.assertEqual((rc, self.chamadas()), (2, []))
+        self.assertFalse((self.cache / "0.47.2").exists())
+
+    def test_ocupado_nao_instala_nada(self):
+        """V2.2 · claude vivo com agente vigente no projeto: nem `add` nem `update`, o cache fica onde está"""
+        p = self.cenario_atualiza()
+        self.agentes(p, 2)
+        self.rodar_dentro(p, gatilho="poststart", procs=self.claude_vivo(p))
+        self.assertEqual(self.mutacoes(), [])
+        self.assertFalse((self.cache / "0.47.2").exists())
+
+    def instalar_com_sha(self, instalado, conferido):
+        p = self.cenario_atualiza()
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = instalado if e["versao"] == "0.47.2" else "0" * 40
+            return escopos
+
+        def origem(r, tag):
+            r.sha_da_tag = conferido
+            return True, ""
+
+        with mock.patch.object(fsa.Rodada, "listar", listar), mock.patch.object(fsa.Rodada, "tag_na_main", origem):
+            self.rodar_dentro(p, origem=None)
+        return self.resultados("project")
+
+    def test_sha_instalado_igual_ao_conferido_atualiza(self):
+        """V2.4c · o commit que a CLI instalou é o que a conferência viu na main: atualizado"""
+        self.assertIn("atualizado", self.instalar_com_sha("a" * 40, "a" * 40))
+
+    def test_sha_instalado_diferente_do_conferido_falha(self):
+        """V2.4c · a tag foi movida entre a conferência e o `plugin update`: falhou:sha, sem registro de versão nova"""
+        self.assertTrue(any(r.startswith("falhou:sha") for r in self.instalar_com_sha("b" * 40, "a" * 40)))
+
+    def test_conferencia_real_guarda_o_sha_da_tag(self):
+        """V2.4c · `tag_na_main` de verdade grava o commit de 40 hex da tag em `sha_da_tag`"""
+        self.publicar("0.47.2")
+        with mock.patch.dict(os.environ, self.env(), clear=True):
+            rodada = fsa.Rodada("atalho")
+            rodada.neutro, rodada.url = tempfile.mkdtemp(dir=self.tmp), URL
+            self.assertEqual(rodada.tag_na_main("v0.47.2"), (True, ""))
+        self.assertRegex(rodada.sha_da_tag, "^[0-9a-f]{40}$")
+
+    def test_fonte_declarada_divergente_adia_sem_mexer_nos_settings(self):
+        """V2.7 · `add` recusado por extraKnownMarketplaces: adiado:fonte-divergente, aviso, settings iguais e sem `marketplace remove`"""
+        p = self.cenario_atualiza()
+        settings = self.home / ".claude" / "settings.json"
+        antes = settings.read_bytes()
+        original = fsa.Rodada.claude
+
+        def claude(r, args, cwd=None, cap=60):
+            if args[:3] == ["plugin", "marketplace", "add"]:
+                return 1, "Cannot add marketplace: its source doesn't match its extraKnownMarketplaces entry"
+            return original(r, args, cwd, cap)
+
+        with mock.patch.object(fsa.Rodada, "claude", claude):
+            self.rodar_dentro(p)
+        self.assertIn("adiado:fonte-divergente", self.resultados("project"))
+        self.assertEqual((settings.read_bytes(), self.selos_alterados()), (antes, []))
+        self.assertEqual([c for c in self.mutacoes() if "remove" in c["args"]], [])
+        self.assertIn("settings.json", self.rodada.estado["aviso"]["texto"])
+
+
 if __name__ == "__main__":
     unittest.main()

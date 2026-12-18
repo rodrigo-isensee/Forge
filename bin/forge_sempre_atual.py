@@ -214,6 +214,7 @@ class Rodada:
         self.extras = []  # linhas fora de escopo (modelo, sem claude)
         self.url = None
         self.alvo = None
+        self.sha_da_tag = None  # o commit que `tag_na_main` conferiu na `main`: o instalado tem de ser este (ADR 0017)
         self.mensagem = []
 
     # Estado ------------------------------------------------------------------------------------
@@ -563,6 +564,10 @@ class Rodada:
                            PRAZO_LEITURA, SEM_HOOKS)
         if rc != 0:
             return False, f"o commit da {tag} não está na main" if rc == 1 else "não deu para conferir a main"
+        rc, sha = self.rodar(["git", "-C", repo, "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"], self.neutro, PRAZO_LEITURA, SEM_HOOKS)
+        if rc != 0 or not re.fullmatch(r"[0-9a-f]{40}", sha):
+            return False, "não deu para ler o commit da tag"
+        self.sha_da_tag = sha
         return True, ""
 
     def origem_conferida(self, tag, escopos):
@@ -575,6 +580,14 @@ class Rodada:
     def catalogo(self, tag, escopos):
         """`marketplace add <url>#<tag> --scope user` sobre o existente; True só com o `ref` lido igual à tag."""
         rc, saida = self.claude(["plugin", "marketplace", "add", f"{self.url}#{tag}", "--scope", "user"], cap=120)
+        if rc != 0 and "extraKnownMarketplaces" in saida:
+            # V2.7: a fonte declarada nos settings barra o `add`. A ferramenta não reescreve settings nem remove a marketplace (item 4).
+            for e in escopos:
+                self.definir(e, "adiado:fonte-divergente")
+            self.estado["aviso"] = {"texto": "O Forge não atualizou: a fonte de extraKnownMarketplaces.forge em ~/.claude/settings.json (ou "
+                                             ".claude/settings.json do projeto) difere da do Forge; alinhe-a (cartão PR-3) e reabra.", "avisado": False}
+            self.mensagem.append(("falhou", "fonte-divergente"))
+            return False
         if rc != 0:
             self.falhar(escopos, "prazo" if rc is None else "add", saida)
             return False
@@ -641,6 +654,9 @@ class Rodada:
             novo = por_chave.get(e["chave"])
             if novo is None or versao_tupla(novo["versao"]) != alvo:
                 self.falhar([e], "update", f"esperava {versao_texto(alvo)}, achou {novo['versao'] if novo else 'nada'}")
+                continue
+            if self.sha_da_tag and novo["sha"] != self.sha_da_tag:
+                self.falhar([e], "sha", f"instalado {novo['sha'][:12] or 'sem sha'}, conferido {self.sha_da_tag[:12]}")
                 continue
             mudaram[e["chave"]] = e["versao"]
             e.update(versao=novo["versao"], install=novo["install"], sha=novo["sha"])
