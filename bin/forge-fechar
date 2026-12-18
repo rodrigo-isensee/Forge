@@ -2629,7 +2629,7 @@ reler_no_merge() {
   agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
   [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
 }
-# parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta lido NO HEAD do PR, escolhido e lido pelo próprio forge-check ao lado (o `documentos` e o `ler_frontmatter`: só a raiz de
+# parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta lido NO HEAD do PR, escolhido e lido pelo próprio forge-check ao lado (o `documentos`, o `validar_documento` e o `pareceres_divergentes`: só a raiz de
 # docs/<pasta>/, sem README nem _*, CRLF e brancos como ele, o mais novo por data e nome entre os de `branch:` igual a $ref e `pedido:` igual a $pedido). Só segue com `parecer: aprovado` único no frontmatter, sem aceite do dono
 # (aceite_usuario ausente ou nao) e sem bug médio ou baixo aberto; riscos-aceitos, outro veredito, parecer da branch que não se acha ou frontmatter que não se lê param sem merge (falha fechada).
 parecer_aprovado_puro() {
@@ -2644,10 +2644,10 @@ raiz = pathlib.Path.cwd()
 tipo = next(t for t, (p, _, _) in fc.CONTRATOS.items() if p == f"docs/{pasta}")
 achados = []
 for rel, texto in fc.documentos(raiz, tipo, sha):
-    campos, erros = fc.ler_frontmatter(texto)
+    campos, _ = fc.validar_documento(rel, texto)  # a mesma escolha do `forge-check pr`: sem frontmatter ou `contrato: 0` não conta
     if campos is None or campos.get("pedido") != pedido or campos.get("branch") != ref:
         continue
-    achados.append((campos.get("data", ""), rel, campos, erros))
+    achados.append((campos.get("data", ""), rel, campos, fc.ler_frontmatter(texto)[1]))
 if not achados:
     cod, arvore = fc.git(raiz, "rev-parse", "--verify", "--quiet", f"{sha}:docs/{pasta}")
     t = (fc.textos_da_arvore(str(raiz), arvore) if not cod else {}).get(nome + ".md")
@@ -2663,6 +2663,8 @@ if outros:
     print("erro\t" + outros[0].replace("\t", " "))
     sys.exit(0)
 print("escolhido\t" + rel)
+if (div := fc.pareceres_divergentes(achados, campos)):  # FC-PR-PARECER-FORJADO, como o pr: o aprovado forjado não esconde o reprovado
+    print("divergente\t" + div.replace("\t", " "))
 for k in ("parecer", "aceite_usuario", "bugs_medios", "bugs_baixos"):
     print(f"campo\t{k}\t" + ("#2" if k in repetidas else campos.get(k, "#0")).replace("\t", " "))
 PY
@@ -2680,6 +2682,8 @@ PY
     v="$(printf '%s\n' "$lido" | awk -F'\t' -v k="$b" '$1 == "campo" && $2 == k {print $3}')"
     case "$v" in "#0"|0) ;; *) die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto ($v) (RB5); vai ao merge manual do dono" ;; esac
   done
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "divergente" {print $2}')"
+  [ -z "$v" ] || die "parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5); nada foi mesclado"
 }
 elegivel_automatico() {
   local linha rascunho fork autor bot cita_afrouxa arqs rots pasta

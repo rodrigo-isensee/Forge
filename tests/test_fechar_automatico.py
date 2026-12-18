@@ -440,6 +440,14 @@ class Automatico(unittest.TestCase):
         self.grava("docs/" "qa/y.md", texto)
         self.parou(self.rodar(), "aceite do dono")
 
+    def test_aprovado_contrato_zero_mais_novo_nao_vence_o_vigente_com_aceite_do_dono(self):  # qa A1, segurança A5 (S4): o pr o ignora
+        self.pareceres(qa=parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"))
+        self.grava("docs/" "qa/z.md", parecer_texto("qa", contrato="0", data="2026-12-19"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_pareceres_divergentes_da_mesma_branch_param_como_o_forge_check_pr(self):  # FC-PR-PARECER-FORJADO
+        self.grava("docs/" "qa/y.md", parecer_texto("qa", parecer="reprovado", data="2026-12-17"))
+        self.parou(self.rodar(), "divergentes")
 
 
 if __name__ == "__main__":
