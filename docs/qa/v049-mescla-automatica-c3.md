@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mescla-automatica-c3
-commit: 91fb3d84ee0e7373cc253e63680f98ad0b0f6adb
-parecer: aprovado
+commit: 3bece30f28e49284e6676ef7c22849b6c97119c8
+parecer: reprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -12,28 +12,29 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-19
 ---
-# QA: v049-mescla-automatica-c3 (E1.2741, PR 1586, revalidação da volta 1 e da volta de CI)
+# QA: v049-mescla-automatica-c3 (E1.2759, PR 1586, revalidação da volta 3)
 
-afrouxamento real: não (a volta só aperta o `--disparo`: o parecer passa a ser o da branch e do pedido, lido como o `forge-check`; nada sai, e sem a opção nada muda).
+afrouxamento real: não (a volta só aperta o `--disparo`: o parecer passa a ser escolhido e lido pelo `documentos` e `ler_frontmatter` do `forge-check`; nada sai, e sem a opção nada muda).
 
-Revalidação só do delta de `c433908118aadbc2831bdd0807019ac715c5c303` a `91fb3d84ee0e7373cc253e63680f98ad0b0f6adb` (`forge-check parecer delta`: `bin/forge-fechar`, os dois JSON de mutantes e `tests/test_fechar_automatico.py`). Os dois bloqueantes anteriores (leitura do parecer de outro corte e arquivo vazio da branch caindo no do pedido) estão fechados.
+Revalidação só do delta de `91fb3d84ee0e7373cc253e63680f98ad0b0f6adb` a `3bece30f28e49284e6676ef7c22849b6c97119c8` (`forge-check parecer delta`: `bin/forge-fechar`, os dois JSON de mutantes e `tests/test_fechar_automatico.py`). Os pontos A1 (review) e A3/A4 (segurança) da volta 2 estão fechados: só a raiz da pasta, sem README nem `_*`, CRLF e brancos como o `forge-check`, texto lido uma vez, os dois `die` da releitura saíram. Resta um achado: o filtro usa `ler_frontmatter` e não ignora `contrato: 0` como o `forge-check pr` (A1 abaixo, o A5 da segurança, confirmado na leitura de `bin/forge-check:313`).
 
-- ci: 91fb3d84ee0e7373cc253e63680f98ad0b0f6adb verde
+- ci: 3bece30f28e49284e6676ef7c22849b6c97119c8 verde
+
+## Achados
+- A1 (bloqueante) bin/forge-fechar:2648 · o filtro do `--disparo` não ignora `contrato: 0` (o `validar_documento` do forge-check devolve None; aqui só `ler_frontmatter`): um aprovado `contrato: 0` mais novo vence o vigente com aceite do dono ou riscos-aceitos e mescla; nenhum teste nem mutante cobre `contrato`.
 
 ## Critério → teste → resultado
-| Critério (RB5 / CA8, CA9) | Teste | Fronteira protegida | Resultado |
+| Critério (RB5 / CA8, CA9, volta 3) | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Parecer escolhido por branch e pedido do frontmatter, nunca por nome | `test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale`, `test_parecer_de_branch_de_nome_parecido_ou_de_outro_pedido_nao_vale` | branch de outro corte, prefixo da branch, outro pedido | passa |
-| Arquivo vazio da branch não recua ao do pedido | `test_arquivo_vazio_da_branch_nao_cai_no_do_pedido` | arquivo vazio | passa |
-| O mais novo vale, em qualquer nome, como no `forge-check pr` | `test_parecer_da_branch_noutro_nome_vale_como_no_forge_check_pr`, `test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo`, `test_qa_mais_novo_com_aceite_do_dono_noutro_nome_para` | dois pareceres, data mais nova com riscos-aceitos ou aceite do dono | passa |
-| `campo_fm` lê como o `forge-check` (espaço opcional, aparado, chave repetida inválida) | `test_campos_sem_espaco_depois_dos_dois_pontos_valem_como_no_forge_check`, `test_outro_veredito_...` (valor aparado), `test_veredito_repetido_...`, `test_aceite_repetido_...` | `chave:valor`, espaço e tab ao fim, chave repetida | passa |
-| Parecer sem frontmatter, ausente ou só veredito no corpo para (CA8) | `test_parecer_sem_frontmatter_para`, `test_parecer_ausente_no_head_para_sem_merge`, `test_veredito_so_no_corpo_nao_vale` | sem `---`, sem fechamento, linha no corpo | passa |
-| Aceite do dono, bug médio ou baixo aberto para (CA9) | `test_aceite_do_dono_no_parecer_para`, `test_bug_medio_aberto_de_qa_para` | aceite sim, contagem não zero | passa |
+| Só a raiz da pasta vale (subpasta, `bugs/`, `ameacas/`) | `test_aprovado_mais_novo_em_subpasta_nao_vence_o_riscos_aceitos_vigente`, `test_aprovado_mais_novo_em_bugs_ou_ameacas_nao_vence_o_qa_com_aceite_do_dono` | subpasta, pasta irmã | passa |
+| README e `_*` não valem | `test_modelo_e_readme_da_pasta_nao_valem_como_parecer` (M25) | `_modelo.md`, `README.md` | passa |
+| CRLF e brancos como o forge-check (A4) | `test_vigente_com_crlf_e_aceite_do_dono_nao_cai_no_aprovado_antigo`, `test_vigente_com_fecho_de_espaco_no_fim_e_aceite_do_dono_nao_cai_no_aprovado_antigo` | fim de linha CRLF, `---` com espaço | passa |
+| Escolha por branch, pedido, o mais novo, sem frontmatter, aceite, bug médio ou baixo (CA8, CA9) | os testes da volta 2, inalterados | ver parecer anterior | passa |
+| Parecer `contrato: 0` não vale (como o forge-check pr) | nenhum | contrato 0 | sem teste: A1 |
 
 ## Evidência
-- Testes do módulo, rodados à mão no head: `python3 -m unittest tests.test_fechar_automatico` (56 testes, OK). Sonda direta do `campo_fm` reescrito: `parecer:  aprovado <tab>` devolve `aprovado`; `aceite_usuario:sim` devolve `sim`; chave repetida devolve `#2`; ausente devolve `#0`.
-- SC2015: `shellcheck bin/forge-fechar` sem aviso (a escolha do parecer não tem mais `A && B || C` solto).
-- Mutantes (2 specs, `bin/forge-mutante tests/mutantes/v049-mescla-automatica-c3.json tests/mutantes/v049-mescla-automatica-c3-2.json --processos 3`, rodados por mim no head): todos os 23 mutantes `morreu`, nenhum sobrevivente; saída: `M1 … M24 · morreu · bin/forge-fechar:<linha>` (sem M18, retirado porque a guarda do fallback ao pedido deixou de existir). Há mutante para as guardas novas: branch igual, pedido igual, o mais novo, a busca no head por qualquer nome e o espaço opcional do `campo_fm`; as linhas de guarda mudadas no diff têm todas mutante. O check-run `mutação (specs do diff)` do mesmo sha também está `pass`.
-- Vermelho antes do verde: `bin/forge-testes --vermelho origin/develop --modulos test_fechar_automatico`, saída 0: `contagem: não prova (passa na base)=39; prova (asserção)=17` (os testes novos da volta, como `test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo` e `test_qa_mais_novo_com_aceite_do_dono_noutro_nome_para`, aparecem `H=ok · B=falha · prova (asserção)`).
-- CI: `gh pr checks 1586` no head 91fb3d84 (confere com `headRefOid`): suíte 1/10 a 10/10, instalação, mutação, teto de pulados, catraca e conferência concluídos e verdes; só `bateria (espera parecer)` pendente, que espera este parecer.
+- Módulo à mão no head: `python3 -m unittest tests.test_fechar_automatico`: 61 testes, OK. `shellcheck bin/forge-fechar`: sem aviso.
+- Mutantes (`bin/forge-mutante tests/mutantes/v049-mescla-automatica-c3.json tests/mutantes/v049-mescla-automatica-c3-2.json --processos 3`, rev=3bece30f28e4): 23 mutantes, todos `morreu`, nenhum sobrevivente (M1 a M17, M19 a M23 e M25; M18 e M24 já retirados). M25 novo (README e `_*` em subpasta) morreu em `bin/forge-fechar:2646`; M24 removido (o `campo_fm` deixou de existir). Cada guarda mudada na volta (documentos, branch, pedido, o mais novo, semfm, repetida, head) tem mutante; a guarda de `contrato` não existe no código, por isso o A1.
+- Vermelho antes do verde: `bin/forge-testes --vermelho 91fb3d84ee0e7373cc253e63680f98ad0b0f6adb --modulos test_fechar_automatico`, saída 0: `contagem: não prova (passa na base)=56; prova (asserção)=5`; os cinco testes da volta 3 aparecem `H=ok · B=falha · prova (asserção)` (por exemplo `test_vigente_com_crlf_e_aceite_do_dono_nao_cai_no_aprovado_antigo`).
+- CI: check-runs do sha 3bece30f completos e verdes (suíte 1/10 a 10/10, instalação, mutação das duas specs, teto de pulados, catraca (conferência), bateria (passos, pareceres, python 3.14, verificações longas)); o head do PR avançou depois só com pareceres (docs/reviews/ e docs/security/).
 - Janela de carga: não aplicável (não é teste de velocidade nem E2E).
