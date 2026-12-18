@@ -66,6 +66,8 @@ ABUSOS = {  # todos recusam, com a mensagem do `anotar`
         "file_path": "{raiz}/docs/pedidos/p9.md", "edits": [{"old_string": "", "new_string": NOVA},
                                                             {"old_string": "DECISÃO", "new_string": "nota"}]}),
     "m1d-write-pedido-novo-com-decisao-bloqueia": ("Write", {"file_path": "{raiz}/docs/pedidos/p3.md", "content": NOVA}),
+    "m1d-write-pedido-de-outra-pasta-bloqueia": ("Write", {"file_path": "{raiz}/sub/docs/pedidos/p3.md",  # pelo caminho só
+                                                           "content": NOVA}),
     "m1d-multiedit-com-edicao-ilegivel-bloqueia": ("MultiEdit", {"file_path": P2, "edits": [  # A3: pelas strings
         "x", {"old_string": HIST, "new_string": HIST + NOVA + "\n"}]}),
     # S1 (E1.2748): o carimbo que só o `forge_dono` lê (segundos, fuso, `~`, `h`) também conta
@@ -182,6 +184,11 @@ class DecisaoAMaoRecusada(unittest.TestCase):
         self.assertEqual(codigo, 2, erro)
         self.assertIn(MOTIVO, erro)
         codigo, erro = executar(dados(*edit("nota: ", "", "{raiz}/src/duro.md")), duro)  # sem a frase na escrita (E1.2757)
+        self.assertEqual(codigo, 2, erro)
+        self.assertIn(MOTIVO, erro)
+        guardado = dados(*edit(HIST, HIST + NOVA + "\n", "{raiz}/src/duro.md"))  # o duro de um pedido fora das raízes
+        guardado["arquivos"]["arquivo/p1.md"] = PEDIDO
+        codigo, erro = executar(guardado, lambda raiz: os.link(raiz / "arquivo/p1.md", raiz / "src/duro.md"))
         self.assertEqual(codigo, 2, erro)
         self.assertIn(MOTIVO, erro)
         codigo, erro = executar(dados(*edit("v1\n", NOVA + "\n", "{raiz}/src/app.js")), duro)  # nome único: livre

@@ -6,8 +6,8 @@
       "id": "DM-M40",
       "guarda": "S3 e S4: o arquivo que um pedido alcança passa pela regra, em toda escrita (A1 do review)",
       "arquivo": "hooks/conformidade.py",
-      "de": "            pedido_por_outro_nome(alvo, raizes())):",
-      "para": "            False):",
+      "de": " or pedido_por_outro_nome(alvo, raizes())):",
+      "para": " or False):",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
       ]
@@ -16,7 +16,7 @@
       "id": "DM-M41",
       "guarda": "S3 e S4: o link duro pelo stat (com ou sem linha protegida; X2)",
       "arquivo": "hooks/conformidade.py",
-      "de": "                if meu is not None and meu.st_nlink > 1 and os.path.samestat(nome.stat(), meu):",
+      "de": "                if meu is not None and meu.st_nlink > 1 and os.path.samestat(os.stat(nome), meu):",
       "para": "                if False:",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
@@ -24,10 +24,10 @@
     },
     {
       "id": "DM-M42",
-      "guarda": "A1 da segurança: o destino que ainda não existe segue para o realpath do link",
+      "guarda": "A1 da segurança: o destino que ainda não existe não derruba a busca (segue para o realpath do link)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    except OSError:\n        meu = None",
-      "para": "    except OSError:\n        return False",
+      "de": "    with contextlib.suppress(OSError):\n        meu = os.stat(alvo)",
+      "para": "    with contextlib.suppress(ValueError):\n        meu = os.stat(alvo)",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
       ]

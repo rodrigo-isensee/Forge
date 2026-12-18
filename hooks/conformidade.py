@@ -1885,24 +1885,18 @@ def aspas_retas(valor):
 
 
 def pedido_por_outro_nome(alvo, raizes):
-    """S3 e S4 da segurança: True se `alvo` (caminho real) é um `docs/pedidos/*.md` de `raizes` por outro nome, em toda
-    escrita (A1 do review): a pasta por link, o link simbólico (também o pendente, A1 da segurança) ou o duro."""
-    try:
+    """S3 e S4 em toda escrita (A1 do review): `alvo` (caminho real) é um `docs/pedidos/*.md` de `raizes` por outro nome."""
+    meu = None  # o destino que ainda não existe (A1 da segurança): só pelo realpath do link simbólico
+    with contextlib.suppress(OSError):
         meu = os.stat(alvo)
-    except OSError:
-        meu = None  # o destino que ainda não existe: só pelo realpath do link
-    for raiz in dict.fromkeys(map(str, raizes)):
-        pasta = os.path.join(raiz, "docs", "pedidos")
-        if alvo.endswith(".md") and os.path.dirname(alvo) == os.path.realpath(pasta):
+    for pasta in dict.fromkeys(os.path.join(str(raiz), "docs", "pedidos") for raiz in raizes):
+        if alvo.endswith(".md") and os.path.dirname(alvo) == os.path.realpath(pasta):  # a pasta por link
             return True
-        nomes = []
-        with contextlib.suppress(OSError), os.scandir(pasta) as lista:
-            nomes = [n for n in lista if n.name.endswith(".md")]
-        for nome in nomes:  # um nome que não se lê não encerra a busca dos outros
-            if nome.is_symlink() and os.path.realpath(nome.path) == alvo:
+        for nome in glob.glob(os.path.join(glob.escape(pasta), "*.md")):  # um nome ilegível não encerra a busca
+            if os.path.islink(nome) and os.path.realpath(nome) == alvo:
                 return True
             with contextlib.suppress(OSError):
-                if meu is not None and meu.st_nlink > 1 and os.path.samestat(nome.stat(), meu):
+                if meu is not None and meu.st_nlink > 1 and os.path.samestat(os.stat(nome), meu):
                     return True
     return False
 
@@ -1912,8 +1906,7 @@ def acrescenta_decisao(alvo, entrada, raizes=tuple):
     real; o link duro com linha protegida e o que um pedido das `raizes()` alcança também) deixa uma decisão do dono que não
     havia, pelo multiconjunto do arquivo antes e depois das edições em ordem (sem casar literal, com as aspas retas; nem
     assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada."""
-    if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or
-            pedido_por_outro_nome(alvo, raizes())):
+    if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or pedido_por_outro_nome(alvo, raizes())):
         return False
     if "notebook_path" in entrada:
         return True
