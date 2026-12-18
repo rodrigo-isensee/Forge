@@ -29,8 +29,8 @@
       "de": "          PARTE: ${{ matrix.parte }}\n        run: |\n          # Uma spec",
       "para": "          PARTE: 1\n        run: |\n          # Uma spec",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout",
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_matriz_de_quatro_partes_dentro_do_timeout",
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
@@ -60,7 +60,7 @@
       "de": "ruim=1; }",
       "para": "ruim=0; }",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_exit_um_com_mutante_vivo"
       ]
     },
     {
@@ -70,7 +70,7 @@
       "de": "exit \"$ruim\"",
       "para": "exit 0",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_exit_um_com_mutante_vivo"
       ]
     },
     {
