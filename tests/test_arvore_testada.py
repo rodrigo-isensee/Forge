@@ -386,7 +386,7 @@ class ProvaDoPr(unittest.TestCase):
                 with self.subTest(nome, arvore_do_head=do_head):
                     self.assertFalse(self.prova(arvore_do_head=do_head, jobs=jobs)[0], nome)
 
-    def test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue(self):
+    def test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual(self):
         """S1-a e C1.5: sem o selo `suíte inteira` a bateria sozinha não prova, nem com a árvore igual; com o selo e a base ou a develop
         anterior fora do head, ainda reprova."""
         self.assertFalse(self.prova(jobs=[self.job()])[0])

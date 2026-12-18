@@ -9,7 +9,7 @@
       "de": "    if not (len(donos) == 1 and all(",
       "para": "    if False and not (len(donos) == 1 and all(",
       "testes": [
-        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue",
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual",
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
       ]
     },
@@ -52,7 +52,7 @@
       "de": "    if ancestral and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
       "para": "    if False and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
       "testes": [
-        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
       ]
     },
     {
@@ -62,7 +62,7 @@
       "de": "if not selada and campo(ler(f\"repos/{repo}/compare/{anterior}...{cabeca}\")",
       "para": "if False and campo(ler(f\"repos/{repo}/compare/{anterior}...{cabeca}\")",
       "testes": [
-        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
       ]
     },
     {
@@ -72,7 +72,7 @@
       "de": "arvore, not selada)",
       "para": "arvore, False)",
       "testes": [
-        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
       ]
     },
     {
@@ -115,6 +115,13 @@
         "tests.test_arvore_testada.ProvaDoPr.test_c1_6_o_nome_do_passo_do_selo_no_ci_yml_e_o_da_constante_byte_a_byte",
         "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_antigo_do_selo_nao_sobrevive_no_workflow"
       ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/arvore-testada.py",
+      "trecho": "if selo:",
+      "motivo": "a condição saiu inteira: o selo passou a ser exigido sempre (C1.4), sem ramo a mutar; o ramo sem selo reprova e é provado por C1-M3 e C1-M4 e por test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
     }
   ]
 }
