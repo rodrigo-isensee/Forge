@@ -246,11 +246,12 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
 
     def test_corpus_da_plataforma_o_fechado_sem_merge_so_vem_pela_lista_da_branch(self):
         # sondas S1 a S3 gravadas da API real (PR 1546, fechado sem merge, head 7771d4e6): commits/<sha>/pulls devolve 0 PRs, a lista por branch o traz
-        raiz = Path(__file__).resolve().parent.parent
-        s1, s2, s3 = (json.loads((raiz / n).read_text(encoding="utf-8")) for n in (
-            "tests/fixtures/at2-catraca-outra-base/s1-commits-pulls-do-fechado.json",
-            "tests/fixtures/at2-catraca-outra-base/s2-commits-pulls-do-aberto.json",
-            "tests/fixtures/at2-catraca-outra-base/s3-pulls-por-branch.json"))
+        # corpus gravado da API real (gh api, só leitura) em 17/12/2026, reduzido a número, estado, base, head.sha e merged_at
+        s1 = {"comando": "commits/7771d4e6af096e7d9fc029d523e8eddd9c71c3e5/pulls?per_page=100", "prs": []}
+        s2 = {"comando": "commits/5999cc34c37afffc6d6d9c03ed882e4aaab037ed/pulls?per_page=100",
+              "prs": [{"number": 1573, "state": "open", "base": "develop", "head_sha": "c8f9e0d7395086e80b6e60091e3e9a9b688e2c86"}]}
+        s3 = {"comando": "pulls?head=rodrigo-isensee:melhoria/v049-repo-codigo-brief&state=all&per_page=100",
+              "prs": [{"number": 1546, "state": "closed", "base": "develop", "merged_at": None, "head_sha": "7771d4e6af096e7d9fc029d523e8eddd9c71c3e5"}]}
         self.assertEqual(s1["prs"], [])
         self.assertEqual([(p["number"], p["state"], p["base"]) for p in s2["prs"]], [(1573, "open", "develop")])
         (fechado,) = s3["prs"]
