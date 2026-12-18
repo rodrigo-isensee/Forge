@@ -426,7 +426,7 @@ class Automatico(unittest.TestCase):
     def test_modelo_e_readme_da_pasta_nao_valem_como_parecer(self):  # segurança A3: o forge-check pula README e _*
         self.pareceres(qa=parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"))
         self.grava("docs/" "qa/_modelo.md", parecer_texto("qa", data="2026-12-19"))
-        self.grava("docs/" "qa/README.md", parecer_texto("qa", data="2026-12-19"))
+        self.grava("docs/" "qa/README" ".md", parecer_texto("qa", data="2026-12-19"))
         self.parou(self.rodar(), "aceite do dono")
 
     def test_vigente_com_crlf_e_aceite_do_dono_nao_cai_no_aprovado_antigo(self):  # segurança A4, S2
