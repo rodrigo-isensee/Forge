@@ -2604,10 +2604,10 @@ branch_criada=""  # passou do passo 2: a branch criada fica (o merge e a limpeza
 # AUTOMATICO-ELEGIVEL (v049 E1.2694, RB4 e RB8): além da PROTEGIDOS da catraca (lida de tests/catraca.py, sem cópia aqui), os caminhos do portão que ela não lista.
 readonly MANUAIS_AUTOMATICO=(.github/ hooks/ .claude-plugin/ bin/forge-fechar scripts/promover-homolog.py tests/config.json docs/regras/ docs/security/aceites/)
 elegivel_automatico() {
-  local linha rascunho fork autor bot cita_afrouxa titulo_pr arqs rots
+  local linha rascunho fork autor bot cita_afrouxa arqs rots
   linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
     || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
-  read -r rascunho fork autor bot cita_afrouxa titulo_pr <<<"$linha"
+  read -r rascunho fork autor bot cita_afrouxa _ <<<"$linha"
   [ "$rascunho" = false ] || die "parou no passo 3c: o PR #$pr_n é rascunho; o --disparo não o mescla (RB8)"
   [ "$fork" = false ] || die "parou no passo 3c: o PR #$pr_n vem de fork; o --disparo não o mescla (RB8)"
   case "$autor" in *"[bot]"|app/*|"") die "parou no passo 3c: o autor do PR #$pr_n é bot ou desconhecido; o --disparo não o mescla (RB8)" ;; esac
