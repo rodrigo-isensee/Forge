@@ -92,6 +92,36 @@
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_modelo_e_readme_da_pasta_nao_valem_como_parecer"
       ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a escolha do parecer pelo validar_documento (contrato 0 e sem frontmatter não contam)",
+      "arquivo": "bin/forge-fechar",
+      "de": "campos, _ = fc.validar_documento(rel, texto)",
+      "para": "campos, _ = fc.ler_frontmatter(texto)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_aprovado_contrato_zero_mais_novo_nao_vence_o_vigente_com_aceite_do_dono"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "o if dos pareceres divergentes",
+      "arquivo": "bin/forge-fechar",
+      "de": "if (div := fc.pareceres_divergentes(achados, campos)):",
+      "para": "if False and (div := fc.pareceres_divergentes(achados, campos)):",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_pareceres_divergentes_da_mesma_branch_param_como_o_forge_check_pr"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "o die da divergência",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"$v\" ] || die \"parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5)",
+      "para": "[ -z \"$v\" ] || echo \"parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_pareceres_divergentes_da_mesma_branch_param_como_o_forge_check_pr"
+      ]
     }
   ]
 }
