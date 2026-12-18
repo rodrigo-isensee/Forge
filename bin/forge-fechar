@@ -2603,6 +2603,30 @@ fi
 branch_criada=""  # passou do passo 2: a branch criada fica (o merge e a limpeza a usam)
 # AUTOMATICO-ELEGIVEL (v049 E1.2694, RB4 e RB8): além da PROTEGIDOS da catraca (lida de tests/catraca.py, sem cópia aqui), os caminhos do portão que ela não lista.
 readonly MANUAIS_AUTOMATICO=(.github/ hooks/ .claude-plugin/ bin/forge-fechar scripts/promover-homolog.py tests/config.json docs/regras/ docs/security/aceites/)
+# pareceres_do_head: o status mais novo de cada parecer-* do head (a API devolve o mais novo primeiro), uma linha "contexto estado" por contexto.
+pareceres_do_head() {
+  ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/statuses?per_page=100" --jq '[.[] | select(.context | startswith("parecer-"))] | group_by(.context) | .[] | first | "\(.context) \(.state)"'
+}
+# reler_no_merge (--disparo, RB3, v049 E1.2717): logo antes do merge do passo 6, relê o que decidiu a elegibilidade e para sem merge se algo mudou:
+# rodada do head em queued ou in_progress (CA6: um unlabeled enfileirado), citação afrouxa-regra no título, no rótulo ou em item marcado do corpo (o
+# rótulo pedido e depois tirado) e o status mais novo de cada parecer-* diferente do lido no 3c. Leitura que falha também para (falha fechada).
+reler_no_merge() {
+  local rodando cita rots texto agora
+  rodando="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
+    || die "parou no passo 6: não reli as rodadas do head no instante do merge (RB3); nada foi mesclado"
+  rodando="$(printf '%s\n' "$rodando" | awk -F'\t' '$3 == "queued" || $3 == "in_progress" {print $1}')"
+  [ -z "$rodando" ] || die "parou no passo 6: há rodada do head em andamento no instante do merge (RB3): $(printf '%s' "$rodando" | tr '\n' ' '); nada foi mesclado"
+  cita="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
+    || die "parou no passo 6: não reli o título do PR no instante do merge (RB3); nada foi mesclado"
+  read -r _ _ _ _ cita _ <<<"$cita"
+  rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 6: não reli os rótulos do PR no instante do merge (RB3); nada foi mesclado"
+  texto="$(ler "$gh" pr view "$pr_n" --json title,body --jq '.title, .body')" || die "parou no passo 6: não reli o corpo do PR no instante do merge (RB3); nada foi mesclado"
+  [ "$cita" = false ] && ! printf '%s\n' "$rots" | grep -qx 'afrouxa-regra' \
+    && ! printf '%s\n' "$texto" | tail -n +2 | grep -qiE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra' \
+    || die "parou no passo 6: no instante do merge o PR #$pr_n cita ou pede afrouxa-regra (título, rótulo ou item marcado); vai ao merge manual do dono (RB3); nada foi mesclado"
+  agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
+  [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
+}
 elegivel_automatico() {
   local linha rascunho fork autor bot cita_afrouxa arqs rots
   linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
@@ -2628,6 +2652,7 @@ for a in (x for x in saida.split("\0") if x):
     if a.startswith(c.PROTEGIDOS + extras):
         print(a)' "$(dirname "$catraca")" "$PWD" "$base" "$remoto_sha" "$blob_catraca" "${MANUAIS_AUTOMATICO[@]}")" || die "parou no passo 3c: não li os arquivos do PR #$pr_n; nada foi mesclado"
   [ -z "$arqs" ] || die "parou no passo 3c: o PR #$pr_n muda arquivo do portão ou do disparo, que vai ao merge manual (RB4): $(printf '%s' "$arqs" | tr '\n' ' ')"
+  snap_pareceres="$(pareceres_do_head)" || die "parou no passo 3c: não li os pareceres do head; nada foi mesclado (vai ao merge manual)"
   echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
 }
 
@@ -2836,6 +2861,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       ler_pr_antes_do_merge
       conferir_base_no_merge
     fi
+    if [ -z "$mesclado_por" ] && [ "$automatico" = 1 ]; then reler_no_merge; fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
     if [ -n "$mesclado_por" ]; then :

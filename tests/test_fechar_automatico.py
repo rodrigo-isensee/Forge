@@ -4,7 +4,8 @@
 elegível: melhoria/* da develop, aberto e fora de rascunho, do próprio repositório, de autor que não é bot, sem o rótulo nem a citação
 afrouxa-regra no título e sem mudar arquivo do portão (RB4: o `.github/`, os hooks, o próprio forge-fechar, a catraca, as regras e os aceites).
 Cada recusa sai com código 1, sem merge, e vai ao caminho manual (sem a opção). Leitura que falha também para (falha fechada).
-Casos de abuso cobertos: CA11 (RB4), CA12 (RB4) e CA15 (RB8).
+RB3 (v049 E1.2717, 2º corte): no instante do merge o disparo relê o título, os rótulos, as rodadas em fila e o status mais novo de cada parecer-*.
+Casos de abuso cobertos: CA5 (RB3), CA6 (RB3), CA11 (RB4), CA12 (RB4) e CA15 (RB8).
 """
 import json
 import sys
@@ -154,6 +155,81 @@ class Automatico(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("base fora do fluxo: origin/homolog", r.stderr)
         self.assertEqual(self.merges(), [])
+
+    def parou6(self, r, frase):
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("passo 6", r.stderr)
+        self.assertIn(frase, r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def depois(self, nome, texto):
+        """O arquivo <nome> do estado muda na leitura das rodadas do instante do merge (depois da elegibilidade)."""
+        (self.estado / f"apos_checks_{nome}").write_text(texto, encoding="utf-8")
+
+    def test_rodada_em_fila_no_instante_do_merge_para(self):  # CA6: um unlabeled enfileirado depois da catraca verde
+        self.depois("check_runs", "catraca\t903\tcompleted\tsuccess\nbateria\t901\tcompleted\tsuccess\ncatraca\t904\tqueued\t-\n")
+        self.parou6(self.rodar(), "em andamento")
+
+    def test_rodada_em_andamento_no_instante_do_merge_para(self):
+        self.depois("check_runs", "bateria\t901\tcompleted\tsuccess\ncatraca\t904\tin_progress\t-\n")
+        self.parou6(self.rodar(), "em andamento")
+
+    def test_rotulo_aplicado_depois_da_elegibilidade_para(self):
+        self.depois("rotulos", "afrouxa-regra\n")
+        self.parou6(self.rodar(), "afrouxa-regra")
+
+    def test_titulo_editado_para_citar_afrouxa_regra_depois_da_elegibilidade_para(self):
+        self.depois("automatico", "false false autor false true feat: b [afrouxa-regra: R-QA]\n")
+        self.parou6(self.rodar(), "afrouxa-regra")
+
+    def test_rotulo_pedido_no_corpo_e_tirado_para(self):  # CA6: o item marcado do corpo pede o rótulo; sem ele na hora do merge, vai ao dono
+        self.depois("texto", "feat: b\n- [x] Rótulo `afrouxa-regra` pedido ao dono\n")
+        self.parou6(self.rodar(), "afrouxa-regra")
+
+    def test_corpo_que_so_menciona_o_rotulo_segue(self):
+        self.depois("texto", "feat: b\nnão se aplica: afrouxa-regra\n- [ ] afrouxa-regra pedido\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_parecer_que_virou_failure_depois_da_elegibilidade_para(self):  # CA5
+        (self.estado / "statuses.json").write_text(json.dumps([{"context": "parecer-qa", "state": "success"}, {"context": "parecer-review", "state": "success"}]))
+        self.depois("statuses.json", json.dumps([{"context": "parecer-qa", "state": "failure"}, {"context": "parecer-qa", "state": "success"}, {"context": "parecer-review", "state": "success"}]))
+        self.parou6(self.rodar(), "parecer-*")
+
+    def test_status_velho_atras_do_novo_nao_conta(self):  # o mais novo vem primeiro: um failure antigo atrás do success não muda o estado
+        antigo = [{"context": "parecer-qa", "state": "success"}, {"context": "parecer-qa", "state": "failure"}]
+        (self.estado / "statuses.json").write_text(json.dumps(antigo))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_estado_igual_no_instante_do_merge_mescla(self):
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_leitura_dos_pareceres_que_falha_na_elegibilidade_para(self):
+        (self.estado / "falha_statuses").write_text("3\n")
+        self.parou(self.rodar(), "não li os pareceres")
+
+    def test_leitura_dos_pareceres_que_falha_no_instante_do_merge_para(self):
+        self.depois("falha_statuses", "3\n")
+        self.parou6(self.rodar(), "não reli os pareceres")
+
+    def test_leitura_das_rodadas_que_falha_no_instante_do_merge_para(self):
+        self.depois("falha_check_runs", "3\n")
+        self.parou6(self.rodar(), "não reli as rodadas")
+
+    def test_leitura_dos_rotulos_que_falha_no_instante_do_merge_para(self):
+        self.depois("falha_leitura", "3\n")
+        self.parou6(self.rodar(), "não reli")
+
+    def test_sem_o_disparo_nada_e_relido(self):  # o caminho manual segue igual: o rótulo que aparece depois não o muda
+        self.depois("rotulos", "afrouxa-regra\n")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
 
 
 if __name__ == "__main__":
