@@ -89,7 +89,7 @@
       "de": "Path(os.path.realpath(self.h.raiz)), Path(os.path.realpath(Path.home()))",
       "para": "Path(os.path.realpath(self.h.raiz)), Path(Path.home())",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_3"
       ]
     },
     {
