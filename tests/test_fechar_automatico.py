@@ -303,7 +303,7 @@ class Automatico(unittest.TestCase):
 
     def test_outro_veredito_em_qualquer_dos_tres_pareceres_para(self):
         for pasta, tipo in PASTAS.items():
-            for veredito in ("reprovado", "Aprovado", "")  # o valor aparado como no forge-check: "aprovado " é aprovado:
+            for veredito in ("reprovado", "Aprovado", ""):  # o valor é aparado como no forge-check: "aprovado " é aprovado
                 with self.subTest(pasta=pasta, veredito=veredito):
                     self.para_no_parecer(pasta, parecer_texto(tipo, parecer=veredito), "não é aprovado puro")
 
