@@ -6,20 +6,20 @@
       "id": "M1",
       "guarda": "A1 no CI (E1.2682): o comentário apontado por mais de um status do contexto não vale",
       "arquivo": "tests/catraca.py",
-      "de": "and int(v[5]) == int(u[5])) > 1:",
-      "para": "and int(v[5]) == int(u[5])) > 2:",
+      "de": "        if list(alvos.values()).count(int(u[5])) > 1:\n            return \"diverge\"",
+      "para": "        if list(alvos.values()).count(int(u[5])) > 2:\n            return \"diverge\"",
       "testes": [
         "tests.test_pareceres_status_replay.NoCi.test_r12_status_regravado_apos_reprovado_nao_vale"
       ]
     },
     {
       "id": "M2",
-      "guarda": "A1 no CI (E1.2682): conta só os status que apontam o mesmo comentário, não todos os do contexto",
+      "guarda": "A1 no CI (E1.2682): conta os status pelo id, e o commit repetido na lista não duplica o status",
       "arquivo": "tests/catraca.py",
-      "de": "and int(v[5]) == int(u[5])) > 1:",
-      "para": "or int(v[5]) == int(u[5])) > 1:",
+      "de": "alvos = {t[\"id\"]: int(v[5]) for _, _, t in dela",
+      "para": "alvos = {i: int(v[5]) for i, (_, _, t) in enumerate(dela)",
       "testes": [
-        "tests.test_pareceres_status_replay.NoCi.test_r12_mesmo_sha256_dois_comentarios_vale_o_mais_novo"
+        "tests.test_pareceres_status_replay.NoCi.test_commit_repetido_na_lista_nao_duplica_o_status"
       ]
     },
     {
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "A1 local (E1.2682): repetição é mais de um status no mesmo comentário",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    return bool(u) and alvos.count(int(u[5])) > 1",
-      "para": "    return bool(u) and alvos.count(int(u[5])) > 0",
+      "de": "    return bool(u) and list(alvos.values()).count(int(u[5])) > 1",
+      "para": "    return bool(u) and list(alvos.values()).count(int(u[5])) > 0",
       "testes": [
         "tests.test_pareceres_status_replay.NaLeituraLocal.test_legitimo_publicacao_unica_vale"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "A1 local (E1.2682): o mais novo sem target_url segue à conferência de sempre, sem Recusa",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    return bool(u) and alvos.count(int(u[5])) > 1",
-      "para": "    return alvos.count(int(u[5])) > 1",
+      "de": "    return bool(u) and list(alvos.values()).count(int(u[5])) > 1",
+      "para": "    return list(alvos.values()).count(int(u[5])) > 1",
       "testes": [
         "tests.test_pareceres_status_replay.NaLeituraLocal.test_mais_novo_sem_target_url_nao_vale_sem_recusa"
       ]
@@ -56,10 +56,20 @@
       "id": "M6",
       "guarda": "A1 local (E1.2682): o status do contexto sem target_url não aponta comentário e não derruba a leitura",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "(v := URL_DO_COMENTARIO.fullmatch(str(s.get(\"target_url\"))))]",
-      "para": "(v := URL_DO_COMENTARIO.fullmatch(str(s.get(\"target_url\"))) or True)]",
+      "de": "(v := URL_DO_COMENTARIO.fullmatch(str(s.get(\"target_url\"))))}",
+      "para": "(v := URL_DO_COMENTARIO.fullmatch(str(s.get(\"target_url\"))) or True)}",
       "testes": [
         "tests.test_pareceres_status_replay.NaLeituraLocal.test_status_sem_target_url_no_contexto_nao_dispara"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "A1 no CI (E1.2682): o status do contexto sem target_url não aponta comentário e não derruba a conferência",
+      "arquivo": "tests/catraca.py",
+      "de": "(v := fp.URL_DO_COMENTARIO.fullmatch(str(t.get(\"target_url\"))))}",
+      "para": "(v := fp.URL_DO_COMENTARIO.fullmatch(str(t.get(\"target_url\"))) or True)}",
+      "testes": [
+        "tests.test_pareceres_status_replay.NoCi.test_status_sem_target_url_no_contexto_nao_dispara"
       ]
     }
   ]

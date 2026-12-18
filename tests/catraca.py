@@ -2478,8 +2478,10 @@ def conferir_publicacao(fp, tipo, texto, pr, ramo, dona, publicacoes):
         d, u = fp.DESCRICAO.fullmatch(s["description"] or ""), fp.URL_DO_COMENTARIO.fullmatch(s["target_url"] or "")
         if not d or s["state"] != "success" or fp.ESTADOS[d[1]] != "success" or not u or int(u[4]) != pr:
             return "diverge"
-        if sum(1 for _, _, t in dela if (v := fp.URL_DO_COMENTARIO.fullmatch(str(t.get("target_url")))) and int(v[5]) == int(u[5])) > 1:
-            return "diverge"  # A1 (v049 E1.2682): cada comentário vale para um status só; o antigo regravado não esconde o novo
+        # A1 (v049 E1.2682): cada comentário vale para um status só (pelo id: o commit repetido em `commits` não o duplica)
+        alvos = {t["id"]: int(v[5]) for _, _, t in dela if (v := fp.URL_DO_COMENTARIO.fullmatch(str(t.get("target_url"))))}
+        if list(alvos.values()).count(int(u[5])) > 1:
+            return "diverge"
         c = next((c for c in publicacoes["comentarios"] if c["id"] == int(u[5])), None)
         if c is None or c["html_url"] != u[0] or fp.login(c["user"]) != conta:
             return "diverge"

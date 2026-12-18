@@ -333,8 +333,8 @@ def repetido(status, dela):
     entre os commits do PR). O `publicar` cria um comentário por status, então cada comentário vale para um status só: o status
     antigo regravado igual depois de um `failure` não esconde o reprovado. Mesma regra da `conferir_publicacao` da catraca."""
     u = URL_DO_COMENTARIO.fullmatch(str(status.get("target_url")))  # sem target_url, "None" não casa
-    alvos = [int(v[5]) for _, _, s in dela if (v := URL_DO_COMENTARIO.fullmatch(str(s.get("target_url"))))]
-    return bool(u) and alvos.count(int(u[5])) > 1
+    alvos = {s.get("id"): int(v[5]) for _, _, s in dela if (v := URL_DO_COMENTARIO.fullmatch(str(s.get("target_url"))))}
+    return bool(u) and list(alvos.values()).count(int(u[5])) > 1  # por id do status: o mesmo status lido duas vezes é um só
 
 
 def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):

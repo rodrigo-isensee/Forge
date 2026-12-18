@@ -89,6 +89,18 @@ class NoCi(unittest.TestCase):
         comentarios = [comentario(self.aprovado, 101), comentario(self.aprovado, 102)]
         self.assertEqual(no_ci(self.aprovado, statuses, comentarios), "vale")
 
+    def test_commit_repetido_na_lista_nao_duplica_o_status(self):
+        """O mesmo status lido duas vezes (o commit duas vezes em `commits`) é um status só: conta o id, não a leitura."""
+        pub = {"commits": [X, X, HEAD], "statuses": {X: [status(self.aprovado, 1, 101, 1)]},
+               "comentarios": [comentario(self.aprovado, 101)]}
+        self.assertEqual(catraca.conferir_publicacao(fp, "revisao-seguranca", self.aprovado, PR, RAMO, DONA, pub), "vale")
+
+    def test_status_sem_target_url_no_contexto_nao_dispara(self):
+        """Um status do contexto sem `target_url` (mais velho) não aponta comentário nenhum: não conta como repetição."""
+        sem_url = dict(status(self.aprovado, 1, 0, 1), target_url=None)
+        statuses = {X: [sem_url, status(self.aprovado, 2, 101, 2)]}
+        self.assertEqual(no_ci(self.aprovado, statuses, [comentario(self.aprovado, 101)]), "vale")
+
     def test_status_de_outro_contexto_no_mesmo_comentario_nao_conta(self):
         """A regra olha só os status do contexto do tipo: o de outro contexto apontando o mesmo comentário não a dispara."""
         outro = dict(status(self.aprovado, 2, 101, 2), context="parecer-qa")
