@@ -3,57 +3,56 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-decisao-a-mao-recusada
-commit: e761c13a9797d389c2830d344f3279a8bed29968
+commit: c35e4d7867b3303f0e399bc3446fb478d4a3c49b
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-17
+data: 2026-12-18
 ---
-# QA: v049 DECISAO-A-MAO-RECUSADA-NA-HORA (E1.2696, revalidação do PR 1579)
+# QA: v049 DECISAO-A-MAO-RECUSADA-NA-HORA (E1.2769, revalidação do PR 1579, volta E1.2757)
 
-Controle da fábrica (`hooks/conformidade.py`), `R-QA`. afrouxamento real: não. A volta 1 só acrescenta guarda: a recusa do M1 passa a levar `trava=TRAVA`, o `old_string` ausente cai na comparação das strings (recusa mais) e os testes novos fecham as lacunas do parecer anterior. Nenhuma guarda sai nem é enfraquecida.
+Controle da fábrica (`hooks/conformidade.py`), `R-QA`. afrouxamento real: não. O delta `e761c13a..c35e4d78` só acrescenta guarda: a união das decisões ganha a linha que o `forge_dono` conta (S1), o Edit reaplicado com aspas retas recusa se o pedido cita a frase (S2), o pedido por link simbólico ou duro é alcançado (S3/S4) e `bin/forge_dono.py` entra no mapa do `bin/forge-testes`. Nenhuma guarda sai nem enfraquece.
 
-- ci: e761c13a9797d389c2830d344f3279a8bed29968 verde
+- ci: c35e4d7867b3303f0e399bc3446fb478d4a3c49b verde
 
-O run `50192863710` é do head `e761c13a` (conferido por `gh run view --json headSha`). Verdes no `gh pr checks 1579`: bateria (pareceres, passos, python 3.14, suíte verde, verificações longas), instalação, mutação (lista das specs e as 5 specs do diff, a nova inclusa), suíte 3.12 partes 1 a 10, teto de pulados, árvore já provada, catraca (conferência). Ficam de fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo.
+O run `50283697951` é do head (`gh run view --json headSha` = `c35e4d78`). Verdes: bateria (pareceres, passos, python 3.14, suíte verde, verificações longas), instalação, mutação (lista das specs e as 7 specs do diff, `-5` e `-6` inclusas), suíte 3.12 partes 1 a 10, teto de pulados, árvore já provada, catraca (conferência e conferência verde). Ficam fora, pelo brief: `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, e o check `catraca` (run `50283697903`, 4 s) vermelho, que espera o rótulo; não li o log dele.
 
 ## O que mudou
-`forge-check parecer delta` sobre `9fae4178..e761c13a` lista no meu domínio `hooks/conformidade.py` (3 trechos), `tests/test_decisao_a_mao_recusada.py` e a spec nova `tests/mutantes/v049-decisao-a-mao-recusada-4.json`. O resto do diff são pareceres de outros portões.
+`forge-check parecer delta` sobre `e761c13a..c35e4d78` lista no meu domínio: `hooks/conformidade.py`, `bin/forge-testes`, `tests/test_decisao_a_mao_recusada.py`, `tests/test_testes_tocados.py`, `tests/apoio_volta_unica.py`, `tests/provas/v0479-corpus-custo.md`, o fragmento do changelog e as specs `-2` a `-6` e a base. Depois do head, o remoto só ganhou pareceres de devops e review (`398db5a2`, `1734a3af`); nada de código.
 
-## Achados anteriores → teste → resultado
-| Achado | Teste | Fronteira protegida | Resultado |
+## Delta → teste → resultado
+| Item | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| QA A1: link duro sem linha protegida segue livre | `test_link_duro_para_o_pedido_bloqueia` (novo trecho: Edit numa cópia por link duro de `src/app.js`, rc=0) | link duro sem linha protegida, fora do pedido | passou; o mutante de `link_duro_protegido` devolvendo `True` morre |
-| QA A2: pedido pelo `~` | `test_pedido_pelo_til_na_pasta_de_controle_bloqueia` (rc=2, mesma mensagem) | `~` como HOME da sessão | passou; o mutante sem `expanduser` morre |
-| Review A1: `old_string` ausente | fixtures `m1d-edit-velho-ausente-bloqueia`, `m1d-multiedit-pedido-vazio-pelas-strings-bloqueia` (recusam) e `m1d-edit-velho-ausente-sem-decisao-libera` (a remoção não pede o literal) | `old_string` fora do arquivo; `old_string` vazio no MultiEdit | passou; os dois mutantes de `literal` morrem |
-| Segurança S9: recusa do M1 com trava | `test_linha_de_portao_a_mao_na_pasta_de_controle_bloqueia` (rc=2 na sessão do Forge) | sessão da pasta de controle, onde a recusa sem trava é descartada | passou; o mutante sem `trava=TRAVA` morre |
+| S1: carimbo que só o `forge_dono` lê (segundos, fuso, `~`, `h`) | `test_gerador_s1_o_que_o_forge_dono_conta_o_hook_recusa`; mutantes DM-M32 a M36 | linha que o leitor não conta mas o `forge_dono` sim | passou; mutantes mortos |
+| S1: `forge_dono` não carrega, falha fechada | `test_forge_dono_que_nao_carrega_vale_none`, `test_sem_o_forge_dono_toda_linha_com_a_frase_conta` (DM-M33, M43) | `registro_do_dono()` None: toda linha com a frase conta | passou; vermelho na base (API ausente) |
+| S2: Edit com aspas retas sobre frase com curvas | `test_decisao_nova_a_mao_recusa_nas_duas_sessoes`, `test_write_sem_texto_nao_passa_pelas_aspas` (DM-M37 a M39) | aspas curvas e retas; `old_string` que não casa nem assim, com a frase no pedido | passou |
+| S3/S4: pedido por link simbólico ou duro | `test_pedido_por_outro_nome_bloqueia` (DM-M40 a M44) | `os.path.samestat`; escrita sem a frase fora do pedido segue livre | passou; vermelho na base (asserção) |
+| Regra de `bin/forge_dono.py` no mapa | `tests/test_testes_tocados.py` | arquivo tocado roda os hooks, `test_forge_dono`, `test_forge`, `test_oraculo_v047` | passou |
+| `MEDIDA_DO_CORPUS` 7177351 → 7180061 | `tests/provas/v0479-corpus-custo.md`, `tests/apoio_volta_unica.py` | +2710 (+0,418% sobre 7150166), abaixo da alçada de +0,5% | conta conferida (7177351+2710=7180061; 29895/7150166=0,418%); a medida em si é conferida pelo CI (3.12), verde |
+
+Sonda direta em `linhas_de_decisao` (coerente com o `LINHA_DO_REGISTRO` do `forge_dono`, que exige `:` depois da data): `- 2026-12-01 10:00: DECISÃO DO DONO: x` conta; `2026-12-01 10:00:33-03:00: DECISÃO DO DONO: x` conta; `ORDEM DO DONO` e a frase no meio do texto não contam. O brief cita um "caso livre que passou do p1 ao p2" que não consegui identificar com esse nome no delta; os casos livres que sondei seguem livres.
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho 9fae41781cd217ece20a54079396224eb7bf2d07 --modulos test_decisao_a_mao_recusada`:
+`bin/forge-testes --vermelho e761c13a9797d389c2830d344f3279a8bed29968 --modulos test_decisao_a_mao_recusada`:
 ```
-vermelho: base=9fae41781cd2 head=e761c13a9797 módulos=test_decisao_a_mao_recusada (restrito por --modulos)
-revertidos à base: docs/devops/..., docs/qa/..., docs/reviews/..., docs/security/..., hooks/conformidade.py
-mantidos no HEAD: tests/mutantes/v049-decisao-a-mao-recusada-4.json, tests/test_decisao_a_mao_recusada.py
-test_decisao_nova_a_mao_recusa_nas_duas_sessoes · H=ok · B=falha · prova (asserção)
-test_linha_de_portao_a_mao_na_pasta_de_controle_bloqueia · H=ok · B=falha · prova (asserção)
-test_link_duro_para_o_pedido_bloqueia, test_pedido_pelo_til_..., test_link_de_pasta_... e demais · H=ok · B=ok · não prova (passa na base)
-contagem: não prova (passa na base)=9; prova (asserção)=2
+vermelho: base=e761c13a9797 head=c35e4d7867b3 módulos=test_decisao_a_mao_recusada (restrito por --modulos)
+test_pedido_por_outro_nome_bloqueia · H=ok · B=falha · prova (asserção)
+test_gerador_s1_o_que_o_forge_dono_conta_o_hook_recusa · H=ok · B=falha · prova (asserção)
+test_forge_dono_que_nao_carrega_vale_none · H=ok · B=erro · prova (API ausente)
+test_sem_o_forge_dono_toda_linha_com_a_frase_conta · H=ok · B=erro · prova (API ausente)
+contagem: não prova (passa na base)=11; prova (asserção)=3; prova (API ausente)=2
 ```
-Os dois que provam são os de código novo (`old_string` ausente e a trava do M1). O `~` e o link duro já eram recusados no código da base: eram lacuna de teste, e quem prova é o mutante, não a base (abaixo). Um teste que passa na base sem mutante que o prove seria bloqueante; aqui os dois têm mutante que morre.
+Os 11 que passam na base são regressões de guarda que já existia (link duro, `~`, M1 com trava etc., provadas pelos mutantes do parecer anterior), não regra nova.
 
 ## Mutantes
-- Cobertura: `bin/forge-mutante --cobertura --base 9fae41781cd217ece20a54079396224eb7bf2d07`: a condição mudada (`hooks/conformidade.py:1835`, o `literal`) está coberta pelos dois mutantes da spec nova; as demais mudanças do delta não são condição (chamada com `literal=True` e `trava=TRAVA, alvo=caminho`, cobertas pelos mutantes da trava e do literal).
-- Rodada local de `bin/forge-mutante` recusada pelo semáforo da máquina (load acima do teto de 0,75; "Nada foi executado"). Fiz a rodada à mão, em cópia descartável do head, com o mesmo `de`/`para` e os mesmos testes das cinco guardas da spec `-4.json` (link duro sem linha protegida; `~`; trava do M1; `old_string` ausente cai nas strings; só a decisão pede o literal): as cinco morreram (cada teste caiu sob o seu mutante, com o controle verde). A prova oficial é a do CI do head: `mutação (specs do diff) (tests/mutantes/v049-decisao-a-mao-recusada-4.json)` verde no run `50192863710`, junto das outras quatro specs.
-- Mutante sobrevivente: nenhum.
+- Cobertura: `bin/forge-mutante --cobertura --base e761c13a9797d389c2830d344f3279a8bed29968`: toda condição mudada (`conformidade.py` 1779 a 1916 e 2700) sai "coberta" por mutante declarado; nenhuma sem mutante. As linhas "spec editada" só dizem que specs antigas mudaram.
+- `bin/forge-mutante --base e761c13a9797d389c2830d344f3279a8bed29968 tests/mutantes/v049-decisao-a-mao-recusada-5.json tests/mutantes/v049-decisao-a-mao-recusada-6.json`: `base=e761c13a9797 mb=e761c13a9797 rev=c35e4d7867b3`, DM-M32 a DM-M44 (13), todos `morreu` (M33 e M43 por erro do teste sob o mutante, com o controle verde). Sobrevivente: nenhum.
 
 ## Testes
-`python3 -m unittest tests.test_decisao_a_mao_recusada` no head: 11 testes, OK. A suíte inteira é a do CI (partes 1 a 10 verdes no mesmo sha).
+`python3 -m unittest tests.test_decisao_a_mao_recusada tests.test_testes_tocados`: 262 testes, OK (1 pulado, já existente; não conta como aprovado de nada). A suíte inteira é a do CI no mesmo sha.
 
 ## Janela de carga
-`/sys/fs/cgroup/cpu.pressure` não existe (PSI desligado); `cpu.stat` `usage_usec` no início 114664375289 e no fim 115111000718 (`nr_throttled` 179219 e `throttled_usec` 26992378326 só no fim; a rodada é curta e não é E2E nem de velocidade). A carga do nó (loadavg1 8,7 em 4 CPUs) é a razão de a rodada oficial local de mutantes não ter corrido.
-
-## Cenários e resultado real
-Os 11 testes do módulo passam no head; os critérios A1-A11 e L1-L8 do parecer anterior seguem como estavam (tabela do parecer em `9fae4178`), com A9 agora completo (`//`, `./`, `~`, link de pasta, link duro com e sem linha protegida). Nenhum achado aberto.
+Sem `cpu.pressure` consultado; a primeira tentativa de mutantes foi recusada pelo teto (load1/nproc 1,00), a segunda rodou com load 0,00 e 12,5 GB livres. Rodada curta, não é E2E.
