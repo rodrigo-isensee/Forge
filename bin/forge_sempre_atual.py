@@ -606,7 +606,7 @@ class Rodada:
         sha em `barrados` (a abertura seguinte não o promove a última boa) e põe o escopo na fila da volta à última boa."""
         texto = texto or f"instalado {novo['sha'][:12] or 'sem sha'}, conferido {(self.sha_da_tag or '')[:12] or 'nenhum'}"
         self.falhar([e], "sha", texto)
-        self.res[e["chave"]]["depois"] = novo["versao"] or "-"
+        self.res[e["chave"]]["depois"] = novo["versao"]
         e.update(versao=novo["versao"], install=novo["install"], sha=novo["sha"])
         self.estado["barrados"][e["chave"]] = {"versao": novo["versao"], "sha": novo["sha"]}
         self.sha_recusados.append(e)

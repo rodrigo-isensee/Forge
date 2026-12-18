@@ -27,7 +27,7 @@
       "guarda": "V2.4c: o texto próprio do barrado vale (não o do instalado)",
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "        texto = texto or f\"instalado",
-      "para": "        texto = f\"instalado",
+      "para": "        texto = False or f\"instalado",
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_sha_segue_barrado"
       ]
@@ -36,7 +36,7 @@
       "id": "N4",
       "guarda": "V2.4c: o resultado diz a versão que ficou no disco",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "        self.res[e[\"chave\"]][\"depois\"] = novo[\"versao\"] or \"-\"\n",
+      "de": "        self.res[e[\"chave\"]][\"depois\"] = novo[\"versao\"]\n",
       "para": "        pass\n",
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_sem_boa_diz_a_versao_que_esta_no_disco"
