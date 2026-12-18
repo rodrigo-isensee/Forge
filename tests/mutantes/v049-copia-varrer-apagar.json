@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "COPIA-VARRER-APAGAR (A4): o .lixo abre sem seguir link",
       "arquivo": "bin/forge-copia",
-      "de": "os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)",
-      "para": "os.O_RDONLY | os.O_DIRECTORY)",
+      "de": "os.open(LIXO, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=casa)",
+      "para": "os.open(LIXO, os.O_RDONLY | os.O_DIRECTORY, dir_fd=casa)",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a4_lixo_que_e_link_recusa_e_nada_muda"
       ]
