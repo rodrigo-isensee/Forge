@@ -2629,8 +2629,32 @@ reler_no_merge() {
   agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
   [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
 }
+# campo_fm <frontmatter> <chave>: o valor da chave que aparece uma vez; ausente é "#0", repetida é "#<n>" (nunca confundida com um valor).
+campo_fm() { printf '%s\n' "$1" | awk -v k="$2" 'index($0, k": ") == 1 {n++; v=substr($0, length(k)+3)} END {if (n == 1) print v; else print "#" n+0}'; }
+# parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta (docs/<pasta>/<nome da branch ou pedido>.md) lido NO HEAD do PR só segue
+# com `parecer: aprovado` único no frontmatter, sem aceite do dono (aceite_usuario ausente ou nao) e sem bug médio ou baixo aberto; riscos-aceitos, outro
+# veredito, arquivo ou frontmatter que não se lê param sem merge (falha fechada).
+parecer_aprovado_puro() {
+  local pasta="$1" nome="${ref#*/}" cand txt="" fm v b
+  { [[ "$nome" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [ "$nome" != README ]; } || nome="$pedido"
+  for cand in "$nome" "$pedido"; do
+    txt="$(git show "$remoto_sha:docs/$pasta/$cand.md" 2>/dev/null)" && [ -n "$txt" ] && break
+    txt=""
+  done
+  [ -n "$txt" ] || die "parou no passo 3c: não li o parecer docs/$pasta/ do PR #$pr_n no head (RB5); nada foi mesclado (vai ao merge manual)"
+  fm="$(printf '%s\n' "$txt" | awk 'NR == 1 {if ($0 != "---") exit 1; next} $0 == "---" {f=1; exit} {print} END {exit !f}')" \
+    || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não tem frontmatter (RB5); nada foi mesclado (vai ao merge manual)"
+  v="$(campo_fm "$fm" parecer)"
+  [ "$v" = aprovado ] || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não é aprovado puro ($v) (RB5); vai ao merge manual do dono"
+  v="$(campo_fm "$fm" aceite_usuario)"
+  case "$v" in "#0"|nao) ;; *) die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n traz aceite do dono (aceite_usuario: $v) (RB5); vai ao merge manual do dono" ;; esac
+  for b in bugs_medios bugs_baixos; do
+    v="$(campo_fm "$fm" "$b")"
+    case "$v" in "#0"|0) ;; *) die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto ($v) (RB5); vai ao merge manual do dono" ;; esac
+  done
+}
 elegivel_automatico() {
-  local linha rascunho fork autor bot cita_afrouxa arqs rots
+  local linha rascunho fork autor bot cita_afrouxa arqs rots pasta
   linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
     || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
   read -r rascunho fork autor bot cita_afrouxa _ <<<"$linha"
@@ -2655,6 +2679,7 @@ for a in (x for x in saida.split("\0") if x):
         print(a)' "$(dirname "$catraca")" "$PWD" "$base" "$remoto_sha" "$blob_catraca" "${MANUAIS_AUTOMATICO[@]}")" || die "parou no passo 3c: não li os arquivos do PR #$pr_n; nada foi mesclado"
   [ -z "$arqs" ] || die "parou no passo 3c: o PR #$pr_n muda arquivo do portão ou do disparo, que vai ao merge manual (RB4): $(printf '%s' "$arqs" | tr '\n' ' ')"
   snap_pareceres="$(pareceres_do_head)" || die "parou no passo 3c: não li os pareceres do head; nada foi mesclado (vai ao merge manual)"
+  for pasta in reviews qa security; do parecer_aprovado_puro "$pasta"; done
   echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
 }
 

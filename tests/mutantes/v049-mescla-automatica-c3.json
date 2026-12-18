@@ -1,0 +1,107 @@
+{
+  "pedido": "v049-mescla-automatica-c3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só aprovado passa: o veredito igual a aprovado",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$v\" = aprovado ] || die",
+      "para": "[ -n \"$v\" ] || die",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para",
+        "tests.test_fechar_automatico.Automatico.test_outro_veredito_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o veredito diferente de aprovado para sem merge (o die)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$v\" = aprovado ] || die",
+      "para": "[ \"$v\" = aprovado ] || echo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "parecer que não se lê no head para (o die da leitura)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"$txt\" ] || die \"parou no passo 3c: não li o parecer",
+      "para": "[ -n \"$txt\" ] || echo \"parou no passo 3c: não li o parecer",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_ausente_no_head_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a leitura é no head do PR e não na base",
+      "arquivo": "bin/forge-fechar",
+      "de": "git show \"$remoto_sha:docs/$pasta/$cand.md\"",
+      "para": "git show \"origin/develop:docs/$pasta/$cand.md\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "parecer sem frontmatter para (o die do bloco)",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não tem frontmatter",
+      "para": "|| echo \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não tem frontmatter",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_sem_frontmatter_para"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o frontmatter começa na 1ª linha",
+      "arquivo": "bin/forge-fechar",
+      "de": "NR == 1 {if ($0 != \"---\") exit 1; next}",
+      "para": "NR == 1 {next}",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_sem_frontmatter_para"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o frontmatter tem de fechar",
+      "arquivo": "bin/forge-fechar",
+      "de": "{print} END {exit !f}",
+      "para": "{print} END {exit 0}",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_sem_frontmatter_para"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "aceite do dono no parecer para",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"#0\"|nao) ;; *) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n traz",
+      "para": "\"#0\"|nao|sim) ;; *) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n traz",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_aceite_do_dono_no_parecer_para"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o die do aceite do dono",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n traz aceite",
+      "para": "*) echo \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n traz aceite",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_aceite_do_dono_no_parecer_para"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "bug médio aberto para",
+      "arquivo": "bin/forge-fechar",
+      "de": "for b in bugs_medios bugs_baixos; do",
+      "para": "for b in bugs_baixos; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bug_medio_aberto_de_qa_para"
+      ]
+    }
+  ]
+}

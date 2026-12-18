@@ -1,0 +1,97 @@
+{
+  "pedido": "v049-mescla-automatica-c3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M11",
+      "guarda": "bug baixo aberto para",
+      "arquivo": "bin/forge-fechar",
+      "de": "for b in bugs_medios bugs_baixos; do",
+      "para": "for b in bugs_medios; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bug_baixo_aberto_de_qa_para"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o die do bug aberto",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto",
+      "para": "*) echo \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bug_baixo_aberto_de_qa_para"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "contagem que não é zero para",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"#0\"|0) ;; *) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem",
+      "para": "\"#0\"|0|00|zero|-1|\"\") ;; *) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_contagem_que_nao_e_zero_para"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "chave repetida no frontmatter não vale",
+      "arquivo": "bin/forge-fechar",
+      "de": "else print \"#\" n+0}",
+      "para": "else print v}",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_veredito_repetido_no_frontmatter_para",
+        "tests.test_fechar_automatico.Automatico.test_aceite_repetido_no_frontmatter_para"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o parecer de review é conferido",
+      "arquivo": "bin/forge-fechar",
+      "de": "for pasta in reviews qa security; do",
+      "para": "for pasta in qa security; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o parecer de QA é conferido",
+      "arquivo": "bin/forge-fechar",
+      "de": "for pasta in reviews qa security; do",
+      "para": "for pasta in reviews security; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bug_medio_aberto_de_qa_para"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "o parecer de segurança é conferido",
+      "arquivo": "bin/forge-fechar",
+      "de": "for pasta in reviews qa security; do",
+      "para": "for pasta in reviews qa; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o nome do pedido vale quando o da branch não existe",
+      "arquivo": "bin/forge-fechar",
+      "de": "for cand in \"$nome\" \"$pedido\"; do",
+      "para": "for cand in \"$nome\"; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_com_o_nome_do_pedido_vale_quando_o_da_branch_nao_existe"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "a conferência roda no 3c",
+      "arquivo": "bin/forge-fechar",
+      "de": "parecer_aprovado_puro \"$pasta\"; done",
+      "para": "true; done",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    }
+  ]
+}
