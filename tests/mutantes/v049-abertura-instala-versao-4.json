@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-abertura-instala-versao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "N17",
+      "guarda": "V2.4c: o aviso de barrado só sem destino",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if e[\"chave\"] not in {x[\"chave\"] for x, _, _ in fila}:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_com_boa_nao_deixa_o_aviso_de_barrado"
+      ]
+    },
+    {
+      "id": "N18",
+      "guarda": "V2.4c: a volta roda quando há recusado",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        if self.sha_recusados:\n            self.voltar_recusados()",
+      "para": "        if False:\n            self.voltar_recusados()",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_com_ultima_boa_volta_a_ela"
+      ]
+    },
+    {
+      "id": "N19",
+      "guarda": "V2.4c: o estado carrega barrados",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "(\"adiamentos\", dict), (\"barrados\", dict))",
+      "para": "(\"adiamentos\", dict))",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_sem_ultima_boa_fica_barrado_na_2a_abertura"
+      ]
+    },
+    {
+      "id": "N20",
+      "guarda": "V2.5: a pasta do cache não prova a instalação",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "or versao_tupla(novo[\"versao\"]) != alvo:",
+      "para": "or False:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_pasta_do_cache_sem_entrada_instalada_nao_e_prova"
+      ]
+    }
+  ]
+}

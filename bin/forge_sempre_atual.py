@@ -211,6 +211,7 @@ class Rodada:
         self.pasta = None
         self.escopos = []
         self.res = {}  # chave do escopo -> {"antes", "depois", "resultado"}
+        self.sha_recusados = []  # escopos com o commit instalado diferente do conferido na main (V2.4c)
         self.extras = []  # linhas fora de escopo (modelo, sem claude)
         self.url = None
         self.alvo = None
@@ -241,7 +242,7 @@ class Rodada:
             dados = None
         self.estado_existia = isinstance(dados, dict)
         self.estado = dados if isinstance(dados, dict) else {}
-        for chave, tipo in (("bom", dict), ("adiamentos", dict)):
+        for chave, tipo in (("bom", dict), ("adiamentos", dict), ("barrados", dict)):
             if not isinstance(self.estado.get(chave), tipo):
                 self.estado[chave] = tipo()
         return True
@@ -600,6 +601,43 @@ class Rodada:
         cwd = self.neutro if e["escopo"] == "user" else e["projeto"]
         return self.claude(["plugin", "update", fv.PLUGIN, "--scope", e["escopo"]], cwd=cwd)
 
+    def recusar_sha(self, e, novo, texto=None):
+        """V2.4c: o commit instalado não é o conferido na main. Marca o escopo como o que está no disco (versão, pasta, sha), grava o
+        sha em `barrados` (a abertura seguinte não o promove a última boa) e põe o escopo na fila da volta à última boa."""
+        texto = texto or f"instalado {novo['sha'][:12] or 'sem sha'}, conferido {(self.sha_da_tag or '')[:12] or 'nenhum'}"
+        self.falhar([e], "sha", texto)
+        self.res[e["chave"]]["depois"] = novo["versao"] or "-"
+        e.update(versao=novo["versao"], install=novo["install"], sha=novo["sha"])
+        self.estado["barrados"][e["chave"]] = {"versao": novo["versao"], "sha": novo["sha"]}
+        self.sha_recusados.append(e)
+
+    def barrar_recusados(self, livres):
+        """O commit recusado antes continua recusado (mesma versão e sha): nunca em_dia nem última boa. Versão ou sha outros soltam."""
+        for e in livres:
+            b = self.estado["barrados"].get(e["chave"])
+            if isinstance(b, dict) and b.get("versao") == e["versao"] and b.get("sha") == e["sha"]:
+                self.recusar_sha(e, e, "commit recusado antes, não conferido na main")
+            else:
+                self.estado["barrados"].pop(e["chave"], None)
+
+    def voltar_recusados(self):
+        """Escopo com commit recusado e última boa registrada volta a ela (`voltar`); o resultado segue `falhou:sha`."""
+        fila = []
+        for e in self.sha_recusados:
+            bom = self.estado["bom"].get(e["chave"])
+            if isinstance(bom, dict) and versao_tupla(bom.get("versao")) is not None:
+                fila.append((e, bom, "commit instalado diferente do conferido na main"))
+        textos = {e["chave"]: self.res[e["chave"]]["resultado"] for e, _, _ in fila}
+        if fila:
+            self.voltar(fila)
+            for e, _, _ in fila:
+                self.res[e["chave"]]["resultado"] = textos[e["chave"]]
+        for e in self.sha_recusados:
+            if e["chave"] not in {x["chave"] for x, _, _ in fila}:
+                self.estado["aviso"] = {"texto": f"O commit instalado da {e['versao']} não é o da tag conferida na main e não há versão boa "
+                                                 "anterior para voltar; ele fica barrado (não vira versão boa). Reinstale o Forge pela "
+                                                 "fonte oficial.", "avisado": False}
+
     def atualizar(self, livres):
         """Avanço (ou fixação): devolve os escopos que mudaram de versão (chave -> versão de antes)."""
         self.url = self.url_do_catalogo()
@@ -655,8 +693,8 @@ class Rodada:
             if novo is None or versao_tupla(novo["versao"]) != alvo:
                 self.falhar([e], "update", f"esperava {versao_texto(alvo)}, achou {novo['versao'] if novo else 'nada'}")
                 continue
-            if self.sha_da_tag and novo["sha"] != self.sha_da_tag:
-                self.falhar([e], "sha", f"instalado {novo['sha'][:12] or 'sem sha'}, conferido {self.sha_da_tag[:12]}")
+            if novo["sha"] != self.sha_da_tag:  # sem sha conferido (None) também recusa: falha fechada
+                self.recusar_sha(e, novo)
                 continue
             mudaram[e["chave"]] = e["versao"]
             e.update(versao=novo["versao"], install=novo["install"], sha=novo["sha"])
@@ -875,6 +913,7 @@ class Rodada:
         livres = [e for e in ativos if e["chave"] not in adiados]
         if not livres:
             return
+        self.barrar_recusados(livres)
         mudaram = self.atualizar(livres)
         com_boa = self.checar([e for e in livres if e["chave"] not in self.res or e["chave"] in mudaram or
                                self.res[e["chave"]]["resultado"] == "em_dia"], mudaram)
@@ -888,6 +927,8 @@ class Rodada:
                 self.definir(e, "em_dia")
         if com_boa:
             self.voltar([(e, b, i) for e, b, i in com_boa])
+        if self.sha_recusados:
+            self.voltar_recusados()
         if self.gatilho == "atalho" and self.projeto:
             self.modelo(mudaram)
 

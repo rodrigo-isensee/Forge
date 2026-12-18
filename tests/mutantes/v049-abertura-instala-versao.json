@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "V2.4c: o sha instalado é o conferido",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "            if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "de": "            if novo[\"sha\"] != self.sha_da_tag:",
       "para": "            if False:",
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_do_conferido_falha"
@@ -116,7 +116,7 @@
       "id": "M12",
       "guarda": "V2.4c: sem sha conferido nada a comparar",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "de": "if novo[\"sha\"] != self.sha_da_tag:",
       "para": "if True and novo[\"sha\"] != self.sha_da_tag:",
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_sha_conferido_vazio_nao_barra_o_que_foi_instalado"
@@ -126,7 +126,7 @@
       "id": "M13",
       "guarda": "V2.4c: sha diferente falha",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "de": "if novo[\"sha\"] != self.sha_da_tag:",
       "para": "if self.sha_da_tag and False:",
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_do_conferido_falha"
@@ -136,7 +136,7 @@
       "id": "M14",
       "guarda": "V2.4c: sha igual não falha",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "de": "if novo[\"sha\"] != self.sha_da_tag:",
       "para": "if self.sha_da_tag and True:",
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_igual_ao_conferido_atualiza"
