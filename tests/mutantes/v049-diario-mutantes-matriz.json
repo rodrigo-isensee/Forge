@@ -9,7 +9,7 @@
       "de": "        parte: [1, 2, 3, 4]\n",
       "para": "        parte: [1, 2, 3]\n",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_matriz_de_quatro_partes_dentro_do_timeout"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "/4)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 60",
       "para": "/4)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 360",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_matriz_de_quatro_partes_dentro_do_timeout"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
       ]
     },
     {
@@ -29,8 +29,8 @@
       "de": "          PARTE: ${{ matrix.parte }}\n        run: |\n          # Uma spec",
       "para": "          PARTE: 1\n        run: |\n          # Uma spec",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_matriz_de_quatro_partes_dentro_do_timeout",
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout",
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
@@ -40,7 +40,7 @@
       "de": "if leve == parte:",
       "para": "if True:",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "de": "cargas[leve] += len(ids)",
       "para": "cargas[leve] += 0",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
       ]
     },
     {
@@ -60,7 +60,7 @@
       "de": "ruim=1; }",
       "para": "ruim=0; }",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
       ]
     },
     {
@@ -70,7 +70,7 @@
       "de": "exit \"$ruim\"",
       "para": "exit 0",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
       ]
     },
     {
@@ -80,7 +80,7 @@
       "de": "      fail-fast: false\n      matrix:\n        parte: [1, 2, 3, 4]\n",
       "para": "      fail-fast: true\n      matrix:\n        parte: [1, 2, 3, 4]\n",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
       ]
     },
     {
@@ -90,7 +90,7 @@
       "de": "if os.environ.get(\"PARTE\") not in (\"1\", \"2\", \"3\", \"4\"):",
       "para": "if False:",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1",
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1",
         "tests.test_suite_partes.FiacaoDoCI.test_f6_diario_mutante_vivo_reprova_o_job_e_so_ele"
       ]
     },
@@ -101,7 +101,7 @@
       "de": "\"2\", \"3\", \"4\"):",
       "para": "\"2\", \"3\", \"4\", \"5\"):",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1"
       ]
     },
     {
@@ -111,7 +111,7 @@
       "de": "sys.exit(\"PARTE deve ser 1, 2, 3 ou 4, veio: \" + repr(os.environ.get(\"PARTE\")))",
       "para": "print(\"PARTE deve ser 1, 2, 3 ou 4, veio: \" + repr(os.environ.get(\"PARTE\")), file=sys.stderr)",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1"
       ]
     },
     {
@@ -121,7 +121,7 @@
       "de": "key=lambda s: (-len(s[1]), s[0])",
       "para": "key=lambda s: (len(s[1]), s[0])",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
       ]
     },
     {
@@ -131,7 +131,7 @@
       "de": "cargas.index(min(cargas))",
       "para": "cargas.index(max(cargas))",
       "testes": [
-        "tests.test_diario_mutantes_matriz.DiarioMutantesEmQuatroPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte"
       ]
     }
   ]

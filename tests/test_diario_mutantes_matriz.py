@@ -13,14 +13,14 @@ RAIZ = Path(__file__).resolve().parent.parent
 DIARIO = (RAIZ / ".github" / "workflows" / "diario.yml").read_text(encoding="utf-8")
 
 
-class DiarioMutantesEmQuatroPartes(unittest.TestCase):
+class DiarioMutantesEmTresPartes(unittest.TestCase):  # o nome fica (R-CONFORMIDADE); a matriz hoje tem 4 partes
     """v049 E1.1769 (C2 da sonda 1371): o job `mutantes` do diario.yml é uma matriz de 3 partes da fatia do dia (cada uma dentro dos
     60 min), mantém o exit 1 com mutante vivo e o ciclo de 30 dias. O Python do passo é extraído e executado de verdade."""
 
     def job(self):
         return DIARIO.split("\n  mutantes:\n", 1)[1].split("\n  cartao:\n", 1)[0]
 
-    def test_matriz_de_quatro_partes_dentro_do_timeout(self):
+    def test_matriz_de_tres_partes_dentro_do_timeout(self):
         job = self.job()
         self.assertIn("      matrix:\n        parte: [1, 2, 3, 4]\n", job)
         self.assertIn("parte ${{ matrix.parte }}/4", job)
