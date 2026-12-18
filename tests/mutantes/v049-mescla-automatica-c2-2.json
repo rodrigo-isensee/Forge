@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-mescla-automatica-c2-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M15",
+      "guarda": "rodada em waiting, pending ou requested no instante do merge para",
+      "arquivo": "bin/forge-fechar",
+      "de": "$3 != \"completed\"",
+      "para": "$3 == \"queued\" || $3 == \"in_progress\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rodada_em_outro_status_nao_concluido_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "PR que volta a rascunho antes do ready não é posto em pronto pelo disparo",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$automatico\" = 1 ] && [ \"$pre_rascunho\" = true ]",
+      "para": "[ \"$automatico\" = 1 ] && [ \"$pre_rascunho\" = nunca ]",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_pr_que_volta_a_rascunho_antes_do_ready_para_sem_ready_nem_merge"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "a releitura do instante do merge para se o PR voltou a rascunho",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$rasc\" = false ] || die",
+      "para": "[ \"$rasc\" = false ] || echo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_pr_que_volta_a_rascunho_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "título que não se relê no instante do merge para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 6: não reli o título",
+      "para": "|| echo \"parou no passo 6: não reli o título",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_titulo_que_nao_se_rele_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "corpo que não se relê no instante do merge para (falha fechada)",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 6: não reli o corpo",
+      "para": "|| echo \"parou no passo 6: não reli o corpo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_corpo_que_nao_se_rele_no_instante_do_merge_para"
+      ]
+    }
+  ]
+}
