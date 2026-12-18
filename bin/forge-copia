@@ -1013,9 +1013,10 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):
         return f"{motivo} (mudou durante a conferência)"
     if worktree and not wt_ok:
         return "config do principal com include ou worktreeConfig"
-    ident = administracao(real, comum) if worktree else None
-    if worktree and ident is None:
-        return "a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)"
+    if worktree:
+        ident = administracao(real, comum)
+        if ident is None:
+            return "a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)"
     novo = f"{nome}-{int(time.time())}"
     os.rename(nome, novo, src_dir_fd=casa, dst_dir_fd=lixo)  # pelos fds: a pasta trocada por link no meio não move nada de fora
     dentro = os.path.join(os.path.dirname(real), LIXO, novo)

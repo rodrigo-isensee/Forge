@@ -19,16 +19,17 @@
       "de": "    except (OSError, ValueError):\n        return None\n    return os.path.basename(gitdir)",
       "para": "    except ValueError:\n        return None\n    return os.path.basename(gitdir)",
       "testes": [
-        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_git_da_worktree_trocado_por_link_fica"
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_gitdir_da_administracao_trocado_por_link_fica"
       ]
     },
     {
       "id": "M3",
       "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2830, A13): a administração só vale se o gitdir dela aponta para a cópia",
       "arquivo": "bin/forge-copia",
-      "de": "return os.path.basename(gitdir) if os.path.realpath(aponta) == os.path.join(real, \".git\") else None",
-      "para": "return os.path.basename(gitdir)",
+      "de": "os.path.realpath(aponta) == os.path.join(real, \".git\") else None",
+      "para": "os.path.realpath(aponta) != os.path.join(real, \".git\") else None",
       "testes": [
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_t15a_nenhum_git_worktree_remove_nem_prune",
         "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_t15c_administracao_sai_so_quando_aponta_para_a_copia"
       ]
     },
@@ -36,8 +37,8 @@
       "id": "M4",
       "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2830, A13): sem administração conferida, a worktree fica antes da troca de nome",
       "arquivo": "bin/forge-copia",
-      "de": "    if worktree and ident is None:\n",
-      "para": "    if False:\n",
+      "de": "        ident = administracao(real, comum)\n        if ident is None:\n",
+      "para": "        ident = administracao(real, comum)\n        if False:\n",
       "testes": [
         "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_t15c_administracao_sai_so_quando_aponta_para_a_copia"
       ]
@@ -54,22 +55,32 @@
     },
     {
       "id": "M6",
-      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2830, A13): o .git e o gitdir abrem sem seguir link",
+      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2830, A13): o gitdir da administração abre sem seguir link",
       "arquivo": "bin/forge-copia",
       "de": "os.open(nome, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)",
       "para": "os.open(nome, os.O_RDONLY, dir_fd=dir_fd)",
       "testes": [
-        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_git_da_worktree_trocado_por_link_fica"
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_gitdir_da_administracao_trocado_por_link_fica"
       ]
     },
     {
       "id": "M7",
-      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2830, A13): a pasta de administração abre sem seguir link",
+      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2830, A13): <comum>/worktrees abre sem seguir link na remoção da administração",
       "arquivo": "bin/forge-copia",
       "de": "SEM_LINK = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW",
       "para": "SEM_LINK = os.O_RDONLY | os.O_DIRECTORY",
       "testes": [
-        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_administracao_trocada_por_link_nao_e_seguida"
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_worktrees_trocada_por_link_na_remocao_nao_apaga_o_alvo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2830, A13): só a worktree tem a administração conferida antes da troca de nome",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree:\n        ident = administracao(real, comum)",
+      "para": "    if False:\n        ident = administracao(real, comum)",
+      "testes": [
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_t15c_administracao_sai_so_quando_aponta_para_a_copia"
       ]
     }
   ]

@@ -103,12 +103,29 @@ class WorktreeSemSeguirLink(varrer.BaseVarrer):
         self.na_administracao(troca)
         self.assertTrue((copia / "gitdir").is_file())
 
-    def test_git_da_worktree_trocado_por_link_fica(self):
-        """O .git da worktree trocado por link para uma cópia dele: a leitura do <id> não segue link."""
+    def test_gitdir_da_administracao_trocado_por_link_fica(self):
+        """O arquivo gitdir de <comum>/worktrees/<id> trocado por link para um arquivo de fora com o mesmo texto: a leitura não
+        segue link."""
         def troca():
-            os.rename(self.wt / "w1" / ".git", self.fora / "git-w1")
-            os.symlink(self.fora / "git-w1", self.wt / "w1" / ".git")
+            texto = (self.admin("w1") / "gitdir").read_text()
+            (self.fora / "gitdir-w1").write_text(texto)
+            (self.admin("w1") / "gitdir").unlink()
+            os.symlink(self.fora / "gitdir-w1", self.admin("w1") / "gitdir")
         self.na_administracao(troca)
+
+    def test_worktrees_trocada_por_link_na_remocao_nao_apaga_o_alvo(self):
+        """<comum>/worktrees trocada por link para uma cópia dela logo antes de a administração sair: a pasta não abre sem seguir
+        link, e a administração na cópia de fora fica."""
+        self.worktree("w1", "melhoria/w")
+        wts, copia = self.origem / ".git" / "worktrees", self.fora / "worktrees"
+
+        def troca(*_):
+            os.rename(wts, copia)
+            os.symlink(copia, wts)
+        rc, saida, _ = self.no_processo(antes={"tirar_administracao": troca})
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("fica 'w1': não consegui apagar", saida)
+        self.assertTrue((copia / "w1" / "gitdir").is_file())
 
     def test_git_da_worktree_fora_de_worktrees_fica(self):
         """O .git da worktree apontado para uma pasta fora de <comum>/worktrees com o mesmo nome e um gitdir que aponta para ela."""
