@@ -117,12 +117,5 @@
       ]
     }
   ],
-  "isentas": [
-    {
-      "arquivo": "scripts/arvore-testada.py",
-      "trecho": "if selo:\n        donos = ",
-      "motivo": "a condição saiu inteira: o selo passou a ser exigido sempre (C1.4), sem ramo a mutar; o ramo sem selo reprova e é provado por C1-M3 e C1-M4 e por test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual",
-      "linha_base": 225
-    }
-  ]
+  "isentas": []
 }
