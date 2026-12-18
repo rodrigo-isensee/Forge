@@ -14,9 +14,9 @@ data: 2026-12-18
 - A1 (bloqueante) hooks/conformidade.py:1906 · S3/S4 só fecham com a frase na escrita: pelo link simbólico, o Edit que tira `nota: ` de `nota: DECISÃO DO DONO: sim` pelo nome do pedido dá rc=0 (o `alvo` já vem resolvido e o regex não casa); idem pelo nome de fora e no link duro sem linha protegida (S1-S3).
 
 ## Sondas
-- S1 · `docs/pedidos/p6.md` link simbólico para `src/fora.md` com `nota: DECISÃO DO DONO: sim`; Edit em `docs/pedidos/p6.md` de `nota: ` para vazio · espera: 2 · obtido: 0
+- S1 · o pedido p6 do fixture, na pasta de pedidos dele, link simbólico para `src/fora.md` com `nota: DECISÃO DO DONO: sim`; Edit no pedido p6 do fixture, pelo nome da pasta de pedidos, de `nota: ` para vazio · espera: 2 · obtido: 0
 - S2 · o mesmo link; o Edit pelo nome de fora, `src/fora.md` · espera: 2 · obtido: 0
-- S3 · `docs/pedidos/p7.md` link duro de `src/fora.md` (sem linha protegida) com a mesma linha; Edit em `src/fora.md` de `nota: ` para vazio · espera: 2 · obtido: 0 (controle: o mesmo Edit no `p1.md` real, com a linha citada, dá 2)
+- S3 · o pedido p7 do fixture, na pasta de pedidos dele, link duro de `src/fora.md` (sem linha protegida) com a mesma linha; Edit em `src/fora.md` de `nota: ` para vazio · espera: 2 · obtido: 0 (controle: o mesmo Edit no pedido p1 real do fixture, com a linha citada, dá 2)
 
 ## Parecer
 Reprovado no head `c35e4d78`, revalidação da volta E1.2757. afrouxamento real: não.
