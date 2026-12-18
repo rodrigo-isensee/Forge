@@ -41,7 +41,7 @@
       "para": "    if False and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_casos_de_abuso_do_parecer_de_seguranca_a1",
-        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
       ]
     },
     {
@@ -92,7 +92,7 @@
       "para": "\"tree.sha\", str) == arvore\n",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste",
-        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
       ]
     },
     {
@@ -102,7 +102,7 @@
       "de": "if not selada and campo(",
       "para": "if False and campo(",
       "testes": [
-        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
       ]
     },
     {
@@ -112,7 +112,8 @@
       "de": "arvore, not selada)",
       "para": "arvore, False)",
       "testes": [
-        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste",
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_o_selo_suite_inteira_e_exigido_com_a_arvore_do_head_igual_e_a_ancestralidade_segue"
       ]
     },
     {
