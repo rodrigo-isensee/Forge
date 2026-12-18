@@ -3,36 +3,47 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mescla-automatica-c3
-commit: c433908118aadbc2831bdd0807019ac715c5c303
+commit: 91fb3d84ee0e7373cc253e63680f98ad0b0f6adb
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-18
 ---
-# Review: v049 (E1.2734, PR 1586, 3º corte da mescla automática, RB5)
+# Review: v049 (E1.2740, PR 1586, 3º corte da mescla automática, RB5), revalidação
 
-Primeira rodada, sobre o diff `549cf8cf..c4339081` (5 arquivos): `bin/forge-fechar` (+27 linhas de código, dentro do teto H1, um comportamento só), `tests/test_fechar_automatico.py`, as duas specs `tests/mutantes/v049-mescla-automatica-c3*.json` e o fragmento `changelog.d/v049-mescla-automatica-c3.md`. Conferi contra o RB5 e os casos CA8 e CA9 de `docs/security/ataques-mescla-automatica-develop.md` (E1.2575).
+Esta é a revalidação no head `91fb3d84`. Li só o delta do `forge-check parecer delta docs/reviews/v049-mescla-automatica-c3.md`, intervalo `c4339081..91fb3d84`. No domínio entram `bin/forge-fechar`, `tests/test_fechar_automatico.py` e as duas specs `tests/mutantes/v049-mescla-automatica-c3*.json`.
 
-afrouxamento real: não. O diff só acrescenta paradas no `--disparo`, com falha fechada. Sem a opção, o caminho manual não muda, e o teste `test_sem_o_disparo_o_parecer_riscos_aceitos_segue_o_caminho_manual` cobre isso.
+afrouxamento real: não. O `--disparo` só ganhou paradas. O recuo ao `<pedido>.md` sem conferência saiu, e com ele a guarda que o declarava nas specs. O caminho manual não mudou.
 
 ## Achados
-- A1 (bloqueante) bin/forge-fechar:2640 · Sem o docs/<pasta>/<branch>.md, a busca cai em <pedido>.md sem conferir `branch:` nem `pedido:`. Na develop já existem docs/{reviews,qa,security}/v049.md aprovados de outras branches (S1). O RB5 pede o último parecer do PR. Sugestão: exigir `branch:` = $ref e `pedido:` = $pedido no parecer lido.
-- A2 (bloqueante) bin/forge-fechar:2640 · Escolher pelo nome diverge do forge-check pr, que pega o parecer mais novo da branch com qualquer nome (bin/forge-check:2390). Um riscos-aceitos vigente noutro nome fica de fora e o merge sai pelo antigo (S2). Sugestão: a seleção do forge-check pr, ou parar na ambiguidade.
-- A3 (recomendado) tests/test_fechar_automatico.py:346 · O teste do nome do pedido grava o p1.md como parecer da própria branch e não cobre o arquivo de outra branch. Somar o caso da S1, com parada esperada.
+- A1 (bloqueante) bin/forge-fechar:2641 · O git grep desce às subpastas de docs/<pasta>/, e o forge-check pr só lê a raiz, sem README nem _*. Um aprovado mais novo numa subpasta vence o riscos-aceitos vigente e o merge sai (S1). Sugestão: só a raiz, fora README e _*, com teste e guarda.
+- A2 (recomendado) bin/forge-fechar:2655 · Os dois `die` da releitura do blob escolhido (linhas 2655 e 2656) não têm guarda declarada em tests/mutantes/ nem teste do ramo de falha. Pela leitura, o ramo é inalcançável. Sugestão: ler o texto uma vez no laço e guardá-lo, o que apaga as duas linhas.
 
 ## Sondas
-- S1 · melhoria/x sem docs/<pasta>/x.md e com docs/<pasta>/p1.md aprovado de `branch: melhoria/outro-corte` nas três pastas, forge-fechar p1 --ref melhoria/x --disparo · espera: rc=1, passo 3c, sem merge · obtido: rc=0, 1 merge
-- S2 · a S1 mais docs/<pasta>/vigente.md `branch: melhoria/x`, `parecer: riscos-aceitos` nas três pastas · espera: rc=1, sem merge · obtido: rc=0, 1 merge
+- S1 · x.md riscos-aceitos (2026-12-18) e sub/z.md aprovado da mesma branch e pedido (2026-12-19) nas três pastas, forge-fechar p1 --ref melhoria/x --disparo · espera: rc=1, passo 3c, sem merge · obtido: rc=0, 1 merge
 
 ## Parecer
-Reprovado, pelo A1 e pelo A2, que têm a mesma raiz: o parecer que o RB5 lê é escolhido pelo nome do arquivo, sem conferir que é desta branch.
+Reprovado pelo A1.
 
-- **A1.** `bin/forge-fechar:2639-2643`: se o `<branch>.md` falta, o `<pedido>.md` vale sem conferência. Nesta develop, os três `docs/*/v049.md` são aprovados, de `melhoria/v049-varredura-teste-declarado` e `melhoria/v049-teste-janela-sem-relogio`. Corrigir: comparar `campo_fm "$fm" branch` com `$ref` e `pedido` com `$pedido`, e parar se divergirem, com teste do ramo de falha e mutante na guarda nova. Severidade: bloqueia, porque é requisito (RB5) com gatilho provado.
-- **A2.** O `forge-check pr` aceita o parecer da branch em qualquer nome da pasta (`documentos()` lê todos os `.md`). Por isso o vigente pode estar fora dos dois nomes que o RB5 procura. A correção do A1 fecha a S2 como está escrita, porque o antigo deixa de valer e a falta do `<branch>.md` para o merge. Mas não fecha um `<branch>.md` aprovado mais velho ao lado de um riscos-aceitos mais novo, desta mesma branch, com outro nome. Corrigir: a mesma seleção do `forge-check pr`, ou parar quando a pasta tiver mais de um parecer desta branch. Severidade: bloqueia.
-- **A3.** Recomendado: o teste atual prova só o caminho feliz do fallback.
+**O que a volta fechou.** Os achados da 1.ª rodada estão resolvidos, com teste e guarda declarada:
+- A1 e A3: o parecer só vale com `branch:` igual a `$ref` e `pedido:` igual a `$pedido`.
+- A2: entre os candidatos, vale o mais novo por (data, caminho). Conferi a ordenação: `LC_ALL=C sort` sobre `data<TAB>caminho` dá a mesma ordem que o `sorted(key=a[:2])` de `bin/forge-check`.
 
-O resto está correto e coberto. `campo_fm` trata chave ausente (`#0`) e repetida (`#n`) sem confundir com valor. O veredito vem só do frontmatter, nunca do corpo. Valor com espaço, maiúscula, vazio, `00` ou `-1` para. O `aceite_usuario` só passa ausente ou `nao`. Toda leitura que falha para com a frase do passo 3c. A leitura é no `$remoto_sha` conferido no passo 2. As escolhas do autor (incluir `bugs_baixos`, conferir aceite e contagens nos três pareceres) apertam o RB5 e não o afrouxam.
+O resto do delta está correto:
+- O arquivo vazio da branch não entra no `git grep`, cai em "não li" e para.
+- `campo_fm` lê como o `ler_frontmatter`: o espaço depois dos dois-pontos é opcional, o valor é aparado, a chave repetida vira `#n` e a ausente, `#0`.
+- `fm_do_texto` exige `---` exato. Se o forge-check aceitar uma linha que ele recusa, a falha é fechada.
+- A linha que o SC2015 apontava agora usa `if ! { ...; }; then continue; fi`.
+- As guardas novas da escolha têm mutantes declarados: branch, pedido, ordem, grep e espaço opcional.
+- O teste de "aprovado " deixou de esperar parada. Isso está correto, porque o forge-check apara o valor.
 
-Ferramentas (citadas, sem refazer): os jobs `mutação (specs do diff)` das duas specs passaram no head, e o shellcheck faz parte da bateria verde. À mão rodei só as duas sondas, com o harness `test_fechar_automatico.Automatico`, fora do clone e com ambiente limpo (`python3 -I`).
+**A1.** A escolha diverge do `forge-check pr` no conjunto de candidatos. `documentos()` lê só a raiz de `docs/<pasta>/`, por `ls-tree` da pasta, e pula `README.md` e `_*`. O `git grep ... -- "docs/$pasta/"` é recursivo. Com isso, o arquivo de `docs/qa/bugs/` ou `docs/security/ameacas/` entra na disputa, e a conferência de autoria do `forge-check pr` não o vê.
 
-- ci: c433908118aadbc2831bdd0807019ac715c5c303 verde
-gh pr checks 1586 no head: todos concluídos e verdes, com mutação, instalação e suíte 1 a 10. Pendente, à espera do parecer: `bateria (espera parecer)`.
+A S1 prova o gatilho: com o riscos-aceitos vigente na raiz, o merge automático sai. Esse é o desvio que o RB5 fecha (CA8), e é requisito com gatilho provado. Corrigir:
+- filtrar `rel` para um só nível abaixo de `docs/$pasta/`, fora `README.md` e `_*`;
+- escrever o teste da S1, com parada esperada;
+- declarar a guarda nova nas specs.
+
+Ferramentas (citadas, sem refazer): os jobs `mutação (specs do diff)` das duas specs passaram no head, e o shellcheck faz parte da bateria verde. À mão, só a sonda S1, com o harness `test_fechar_automatico.Automatico`, fora do clone, com ambiente limpo (`python3 -I`). A mesma sonda com o aprovado na raiz (`z.md`) mescla, como o forge-check pr, o que confirma que a causa é a subpasta.
+
+- ci: 91fb3d84ee0e7373cc253e63680f98ad0b0f6adb verde
+gh pr checks 1586 no head: todos concluídos e verdes, com mutação, instalação, catraca e suíte de 1 a 10; pendente só `bateria (espera parecer)`.
