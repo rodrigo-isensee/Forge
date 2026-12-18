@@ -222,8 +222,8 @@ class Automatico(unittest.TestCase):
         self.parou6(self.rodar(), "não reli as rodadas")
 
     def test_leitura_dos_rotulos_que_falha_no_instante_do_merge_para(self):
-        self.depois("falha_leitura", "3\n")
-        self.parou6(self.rodar(), "não reli")
+        self.depois("falha_rotulos", "1\n")
+        self.parou6(self.rodar(), "não reli os rótulos")
 
     def test_sem_o_disparo_nada_e_relido(self):  # o caminho manual segue igual: o rótulo que aparece depois não o muda
         self.depois("rotulos", "afrouxa-regra\n")

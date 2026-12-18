@@ -69,6 +69,7 @@ case "$1 $2" in
       *headRefOid*) cat "$ESTADO/head" 2>/dev/null; exit 0 ;;
       *labels*|*title,body*) [ -f "$ESTADO/falha_leitura" ] && exit 1 ;;&
       *labels*)
+        [ -f "$ESTADO/falha_rotulos" ] && exit 1  # só a leitura dos rótulos (RB3, v049 E1.2717), sem derrubar a do título e do corpo
         # rotulo_na_leitura N: o rótulo do dono só aparece a partir da N-ésima leitura (e a catraca passa a verde junto)
         if [ -f "$ESTADO/rotulo_na_leitura" ]; then
           n="$(( $(cat "$ESTADO/leituras_rotulo" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$ESTADO/leituras_rotulo"
