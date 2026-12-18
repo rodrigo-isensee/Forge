@@ -6,8 +6,8 @@
       "id": "M15",
       "guarda": "rodada em waiting, pending ou requested no instante do merge para",
       "arquivo": "bin/forge-fechar",
-      "de": "$3 != \"completed\"",
-      "para": "$3 == \"queued\" || $3 == \"in_progress\"",
+      "de": "$3 != \"completed\" {print $1}",
+      "para": "$3 == \"queued\" || $3 == \"in_progress\" {print $1}",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_rodada_em_outro_status_nao_concluido_no_instante_do_merge_para"
       ]

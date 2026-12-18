@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "rodada do head em fila no instante do merge para (CA6)",
       "arquivo": "bin/forge-fechar",
-      "de": "$3 != \"completed\"",
-      "para": "$3 == \"in_progress\"",
+      "de": "$3 != \"completed\" {print $1}",
+      "para": "$3 == \"in_progress\" {print $1}",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_rodada_em_fila_no_instante_do_merge_para"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "rodada do head em andamento no instante do merge para",
       "arquivo": "bin/forge-fechar",
-      "de": "$3 != \"completed\"",
-      "para": "$3 == \"queued\"",
+      "de": "$3 != \"completed\" {print $1}",
+      "para": "$3 == \"queued\" {print $1}",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_rodada_em_andamento_no_instante_do_merge_para"
       ]
