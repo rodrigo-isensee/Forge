@@ -69,9 +69,13 @@ def aparar(caminho):
         resto = f.read(TETO_BYTES).split(b"\n", 1)[-1]
     tmp = f"{caminho}.{os.getpid()}.tmp"
     novo = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(novo, "wb") as f:
-        f.write(resto)
-    os.replace(tmp, caminho)
+    try:
+        with os.fdopen(novo, "wb") as f:
+            f.write(resto)
+        os.replace(tmp, caminho)
+    except OSError:  # escrita ou troca falhou: o .tmp não fica órfão em ~/.forge-contrib (I-293)
+        os.unlink(tmp)
+        raise
 
 
 def quedas(caminho):

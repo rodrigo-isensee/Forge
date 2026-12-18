@@ -12,6 +12,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / "hooks" / "medir-maquina.py"
@@ -87,6 +88,41 @@ class MedirMaquinaRelogio(unittest.TestCase):
             fio.join(10)
         self.assertEqual(erros, [])
         self.assertEqual(len(self.linhas()), 2, "duas chamadas paralelas anotaram duas linhas")
+
+
+class MedirMaquinaTmpOrfao(unittest.TestCase):
+    """v049 E1.2877 (SIMPLIFICA-HOOKS lote 1, I-293 segunda metade): `aparar` apaga o `.tmp` quando a troca falha."""
+
+    setUp = MedirMaquinaRelogio.setUp
+
+    def orfaos(self):
+        return sorted(p.name for p in self.arquivo.parent.iterdir() if p.name.endswith(".tmp"))
+
+    def test_troca_falha_dentro_do_hook_sai_0_sem_saida_e_sem_tmp(self):
+        grande = AMOSTRA * (140000 // len(AMOSTRA))  # passa do TETO_BYTES: a anotação chama aparar
+        self.arquivo.write_text(grande, encoding="utf-8")
+        velho = time.time() - 301
+        os.utime(self.arquivo, (velho, velho))
+        codigo = ("import os, runpy, sys\n"
+                  "def falha(*a, **k): raise OSError('troca recusada')\n"
+                  "os.replace = falha\n"
+                  "sys.argv = [sys.argv[1]]\n"
+                  "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+        ambiente = {"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "LANG": "C.UTF-8",
+                    "FORGE_MEDIDAS": str(self.arquivo), "FORGE_CGROUP": str(self.cgroup)}
+        r = subprocess.run([sys.executable, "-I", "-c", codigo, str(HOOK)], env=ambiente, input="{}",
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        self.assertEqual(self.orfaos(), [], "a troca falhou e o .tmp ficou órfão")
+        self.assertTrue(self.arquivo.read_text(encoding="utf-8").startswith(grande), "o arquivo das medidas mudou")
+
+    def test_troca_falha_em_aparar_propaga_o_erro_e_apaga_o_tmp(self):
+        modulo = carregar()
+        with mock.patch.object(modulo.os, "replace", side_effect=OSError("troca recusada")), \
+                self.assertRaises(OSError):
+            modulo.aparar(str(self.arquivo))
+        self.assertEqual(self.orfaos(), [], "a troca falhou e o .tmp ficou órfão")
+        self.assertEqual(self.arquivo.read_text(encoding="utf-8"), AMOSTRA)
 
 
 if __name__ == "__main__":
