@@ -36,8 +36,8 @@
       "id": "M14",
       "guarda": "chave repetida no frontmatter não vale",
       "arquivo": "bin/forge-fechar",
-      "de": "else print \"#\" n+0}",
-      "para": "else print v}",
+      "de": "(\"#2\" if k in repetidas else campos.get(k, \"#0\"))",
+      "para": "campos.get(k, \"#0\")",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_veredito_repetido_no_frontmatter_para",
         "tests.test_fechar_automatico.Automatico.test_aceite_repetido_no_frontmatter_para"
@@ -81,6 +81,16 @@
       "para": "true; done",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "o parecer em subpasta ou _*/README fora do forge-check pr não vence o vigente (só o documentos lê)",
+      "arquivo": "bin/forge-fechar",
+      "de": "for rel, texto in fc.documentos(raiz, tipo, sha):",
+      "para": "for rel, texto in [(r, t) for r, t in fc.documentos(raiz, tipo, sha)] + [(f\"{pasta}/sub/{n}\", t) for n, t in fc.textos_da_arvore(str(raiz), fc.git(raiz, \"rev-parse\", \"--verify\", \"--quiet\", f\"{sha}:docs/{pasta}\")[1]).items() if n.startswith(\"_\") or n == \"README.md\"]:",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_modelo_e_readme_da_pasta_nao_valem_como_parecer"
       ]
     }
   ]

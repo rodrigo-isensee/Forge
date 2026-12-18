@@ -37,8 +37,8 @@
       "id": "M4",
       "guarda": "a leitura do parecer é no head do PR e não na base",
       "arquivo": "bin/forge-fechar",
-      "de": "git show \"$remoto_sha:$melhor\"",
-      "para": "git show \"origin/develop:$melhor\"",
+      "de": "\"$remoto_sha\" \"$pasta\" \"$ref\" \"$pedido\" \"$nome\" <<'PY'",
+      "para": "\"refs/remotes/origin/develop\" \"$pasta\" \"$ref\" \"$pedido\" \"$nome\" <<'PY'",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
       ]
@@ -55,10 +55,10 @@
     },
     {
       "id": "M6",
-      "guarda": "o frontmatter começa na 1ª linha",
+      "guarda": "o parecer da branch sem frontmatter na 1ª linha para (o semfm)",
       "arquivo": "bin/forge-fechar",
-      "de": "NR == 1 {if ($0 != \"---\") exit 1; next}",
-      "para": "NR == 1 {next}",
+      "de": "if t is not None and ref in t:",
+      "para": "if False:",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_sem_frontmatter_para"
       ]
@@ -67,8 +67,8 @@
       "id": "M7",
       "guarda": "o frontmatter tem de fechar",
       "arquivo": "bin/forge-fechar",
-      "de": "{print} END {exit !f}",
-      "para": "{print} END {exit 0}",
+      "de": "any(\"sem fechamento\" in e for e in erros)",
+      "para": "False",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_sem_frontmatter_para"
       ]
@@ -107,8 +107,8 @@
       "id": "M20",
       "guarda": "só vale o parecer da branch: branch igual a $ref",
       "arquivo": "bin/forge-fechar",
-      "de": "[ \"$(campo_fm \"$fmc\" branch)\" = \"$ref\" ] && ",
-      "para": "",
+      "de": " or campos.get(\"branch\") != ref:",
+      "para": ":",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale",
         "tests.test_fechar_automatico.Automatico.test_parecer_de_branch_de_nome_parecido_ou_de_outro_pedido_nao_vale"
@@ -118,7 +118,7 @@
       "id": "M21",
       "guarda": "só vale o parecer do pedido: pedido igual a $pedido",
       "arquivo": "bin/forge-fechar",
-      "de": " && [ \"$(campo_fm \"$fmc\" pedido)\" = \"$pedido\" ]",
+      "de": " or campos.get(\"pedido\") != pedido",
       "para": "",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale",
@@ -129,30 +129,20 @@
       "id": "M22",
       "guarda": "o parecer vigente é o mais novo (a data ordena)",
       "arquivo": "bin/forge-fechar",
-      "de": "sort | tail -n 1",
-      "para": "sort | head -n 1",
+      "de": "key=lambda a: a[:2])[-1]",
+      "para": "key=lambda a: a[:2])[0]",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo"
       ]
     },
     {
       "id": "M23",
-      "guarda": "o parecer de qualquer nome da branch é lido (grep no head)",
+      "guarda": "o parecer de qualquer nome da branch é lido (todos os da pasta)",
       "arquivo": "bin/forge-fechar",
-      "de": "git grep -l -z -F -e \"$ref\"",
-      "para": "git grep -l -z -F -e \"x$ref\"",
+      "de": "for rel, texto in fc.documentos(raiz, tipo, sha):",
+      "para": "for rel, texto in [(r, t) for r, t in fc.documentos(raiz, tipo, sha) if r.endswith(\"/\" + nome + \".md\")]:",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_da_branch_noutro_nome_vale_como_no_forge_check_pr"
-      ]
-    },
-    {
-      "id": "M24",
-      "guarda": "campo_fm lê o espaço opcional depois dos dois-pontos",
-      "arquivo": "bin/forge-fechar",
-      "de": "\": ?$\")",
-      "para": "\": $\")",
-      "testes": [
-        "tests.test_fechar_automatico.Automatico.test_campos_sem_espaco_depois_dos_dois_pontos_valem_como_no_forge_check"
       ]
     }
   ]

@@ -397,6 +397,50 @@ class Automatico(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
+    # volta 3 (review A1, segurança A3 e A4): o parecer é escolhido e lido pelo forge-check, não por uma cópia mais frouxa
+    def grava(self, rel, dados):
+        """Acrescenta à melhoria/x um commit com o arquivo `rel` (bytes ou texto) e o envia."""
+        self.git("switch", "-q", "melhoria/x")
+        alvo = self.proj / rel
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_bytes(dados if isinstance(dados, bytes) else dados.encode())
+        self.git("add", "-f", rel)
+        self.git("commit", "-q", "-m", "docs: parecer")
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
+
+    def test_aprovado_mais_novo_em_subpasta_nao_vence_o_riscos_aceitos_vigente(self):  # review A1, S1: o forge-check pr só lê a raiz
+        for pasta, tipo in PASTAS.items():
+            with self.subTest(pasta=pasta):
+                self.setUp()
+                self.pareceres(**{pasta: parecer_texto(tipo, parecer="riscos-aceitos")})
+                self.grava(f"docs/{pasta}/sub/z.md", parecer_texto(tipo, data="2026-12-19"))
+                self.parou(self.rodar(), "não é aprovado puro")
+
+    def test_aprovado_mais_novo_em_bugs_ou_ameacas_nao_vence_o_qa_com_aceite_do_dono(self):  # segurança A3, S1
+        self.pareceres(qa=parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"))
+        self.grava("docs/" "qa/bugs/z.md", parecer_texto("qa", data="2026-12-19"))
+        self.grava("docs/security/ameacas/z.md", parecer_texto("revisao-seguranca", data="2026-12-19"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_modelo_e_readme_da_pasta_nao_valem_como_parecer(self):  # segurança A3: o forge-check pula README e _*
+        self.pareceres(qa=parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"))
+        self.grava("docs/" "qa/_modelo.md", parecer_texto("qa", data="2026-12-19"))
+        self.grava("docs/" "qa/README.md", parecer_texto("qa", data="2026-12-19"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_vigente_com_crlf_e_aceite_do_dono_nao_cai_no_aprovado_antigo(self):  # segurança A4, S2
+        texto = parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1").replace("\n", "\r\n")
+        self.grava("docs/" "qa/y.md", texto.encode())
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_vigente_com_fecho_de_espaco_no_fim_e_aceite_do_dono_nao_cai_no_aprovado_antigo(self):  # segurança A4, S3
+        texto = parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1").replace("\n---\n", "\n--- \n", 1)
+        self.assertIn("--- \n", texto)
+        self.grava("docs/" "qa/y.md", texto)
+        self.parou(self.rodar(), "aceite do dono")
+
+
 
 if __name__ == "__main__":
     unittest.main()
