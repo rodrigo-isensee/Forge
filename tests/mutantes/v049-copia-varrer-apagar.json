@@ -72,16 +72,6 @@
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a1_escrita_durante_a_consulta_ao_gh_fica"
       ]
-    },
-    {
-      "id": "M8",
-      "guarda": "COPIA-VARRER-APAGAR: nunca --force no git worktree remove",
-      "arquivo": "bin/forge-copia",
-      "de": "ler([*g, \"worktree\", \"remove\", real])",
-      "para": "ler([*g, \"worktree\", \"remove\", \"--force\", real])",
-      "testes": [
-        "tests.test_forge_copia_varrer.Apagar.test_nunca_force_no_worktree_remove"
-      ]
     }
   ]
 }

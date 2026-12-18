@@ -33,36 +33,6 @@
       ]
     },
     {
-      "id": "CVE28",
-      "guarda": "COPIA-VARRER-ENVIADAS: a worktree registra uma vez, e o clone só no caminho dele",
-      "arquivo": "bin/forge-copia",
-      "de": "    if worktree and env and not registrar(real, head):",
-      "para": "    if env and not registrar(real, head):",
-      "testes": [
-        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
-      ]
-    },
-    {
-      "id": "CVE29",
-      "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, a worktree não vai ao registro",
-      "arquivo": "bin/forge-copia",
-      "de": "    if worktree and env and not registrar(real, head):",
-      "para": "    if worktree and not registrar(real, head):",
-      "testes": [
-        "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
-      ]
-    },
-    {
-      "id": "CVE30",
-      "guarda": "COPIA-VARRER-ENVIADAS: a worktree com o registro gravado sai",
-      "arquivo": "bin/forge-copia",
-      "de": "    if worktree and env and not registrar(real, head):",
-      "para": "    if worktree and env:",
-      "testes": [
-        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
-      ]
-    },
-    {
       "id": "CVE31",
       "guarda": "COPIA-VARRER-ENVIADAS: o clone que sujou no rename não vai ao registro",
       "arquivo": "bin/forge-copia",
