@@ -580,6 +580,24 @@ class OrigemDaTag(Dentro):
         with mock.patch.object(fsa.Rodada, "rodar", rodar):
             self.assertEqual(self.conferir("v0.47.2", "file://" + str(self.remoto())), (False, "init: sem disco"))
 
+    def rev_parse_responde(self, rc, saida):
+        original = fsa.Rodada.rodar
+
+        def rodar(r, argv, cwd, cap, extra=None):
+            return (rc, saida) if "rev-parse" in argv else original(r, argv, cwd, cap, extra)
+
+        return mock.patch.object(fsa.Rodada, "rodar", rodar)
+
+    def test_rev_parse_da_tag_que_falha_reprova(self):
+        """V2.4c · o commit da tag não lido (rc != 0, ainda que a saída pareça um sha) reprova, sem guardar sha"""
+        with self.rev_parse_responde(128, "a" * 40):
+            self.assertEqual(self.conferir("v0.47.2", "file://" + str(self.remoto())), (False, "não deu para ler o commit da tag"))
+
+    def test_rev_parse_da_tag_com_saida_que_nao_e_sha_reprova(self):
+        """V2.4c · rc 0 com saída que não é 40 hex reprova (o sha guardado é sempre um commit de verdade)"""
+        with self.rev_parse_responde(0, "abc123"):
+            self.assertEqual(self.conferir("v0.47.2", "file://" + str(self.remoto())), (False, "não deu para ler o commit da tag"))
+
     def test_busca_no_prazo_esgotado_reprova(self):
         with mock.patch.object(fsa.Rodada, "git_rede", lambda r, args: (None, "prazo do passo")):
             rodada = fsa.Rodada("atalho")
@@ -1469,6 +1487,46 @@ class AberturaInstalaATag(Dentro):
     def test_sha_instalado_diferente_do_conferido_falha(self):
         """V2.4c · a tag foi movida entre a conferência e o `plugin update`: falhou:sha, sem registro de versão nova"""
         self.assertTrue(any(r.startswith("falhou:sha") for r in self.instalar_com_sha("b" * 40, "a" * 40)))
+
+    def test_sha_conferido_vazio_nao_barra_o_que_foi_instalado(self):
+        """V2.4c · sem sha conferido (None) não há com o que comparar: a atualização segue, sem falhou:sha"""
+        self.assertIn("atualizado", self.instalar_com_sha("b" * 40, None))
+
+    def test_sha_instalado_vazio_diz_sem_sha_na_falha(self):
+        """V2.4c · o `plugin update` não traz sha: falhou:sha com o texto "sem sha" e o conferido encurtado"""
+        r = self.instalar_com_sha("", "a" * 40)
+        self.assertTrue(any(x.startswith("falhou:sha") and "sem sha" in x and "a" * 12 in x for x in r), r)
+
+    def test_add_que_funciona_com_extra_known_na_saida_atualiza(self):
+        """V2.7 · só o `add` recusado (rc != 0) adia; rc 0 com a palavra na saída segue e atualiza"""
+        p = self.cenario_atualiza()
+        original = fsa.Rodada.claude
+
+        def claude(r, args, cwd=None, cap=60):
+            rc, saida = original(r, args, cwd, cap)
+            return (rc, saida + " extraKnownMarketplaces") if args[:3] == ["plugin", "marketplace", "add"] else (rc, saida)
+
+        with mock.patch.object(fsa.Rodada, "claude", claude):
+            self.rodar_dentro(p)
+        r = self.resultados("project")
+        self.assertIn("atualizado", r)
+        self.assertNotIn("adiado:fonte-divergente", r)
+
+    def test_add_recusado_por_outro_motivo_falha_add(self):
+        """V2.7 · `add` recusado sem extraKnownMarketplaces na saída: falhou:add, não adiado:fonte-divergente"""
+        original = fsa.Rodada.claude
+        p = self.cenario_atualiza()
+
+        def claude(r, args, cwd=None, cap=60):
+            if args[:3] == ["plugin", "marketplace", "add"]:
+                return 1, "rede caiu"
+            return original(r, args, cwd, cap)
+
+        with mock.patch.object(fsa.Rodada, "claude", claude):
+            self.rodar_dentro(p)
+        r = self.resultados("project")
+        self.assertTrue(any(x.startswith("falhou:add") for x in r), r)
+        self.assertNotIn("adiado:fonte-divergente", r)
 
     def test_conferencia_real_guarda_o_sha_da_tag(self):
         """V2.4c · `tag_na_main` de verdade grava o commit de 40 hex da tag em `sha_da_tag`"""

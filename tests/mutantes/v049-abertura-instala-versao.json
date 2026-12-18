@@ -8,7 +8,9 @@
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "    if fv.dentro_do_claude():\n        print(\"forge-sempre-atual: roda só",
       "para": "    if False:\n        print(\"forge-sempre-atual: roda só",
-      "testes": ["tests.test_sempre_atual.AberturaInstalaATag.test_dentro_do_claude_nao_instala"]
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_dentro_do_claude_nao_instala"
+      ]
     },
     {
       "id": "M2",
@@ -16,7 +18,9 @@
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "        if lido[0] > 0:\n            return \"agentes\"",
       "para": "        if False:\n            return \"agentes\"",
-      "testes": ["tests.test_sempre_atual.AberturaInstalaATag.test_ocupado_nao_instala_nada"]
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_ocupado_nao_instala_nada"
+      ]
     },
     {
       "id": "M3",
@@ -24,7 +28,9 @@
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "            url = json.loads(texto).get(\"repository\")",
       "para": "            url = os.environ.get(\"FORGE_REPO_URL\") or json.loads(texto).get(\"repository\")",
-      "testes": ["tests.test_sempre_atual.AberturaInstalaATag.test_cache_atras_poststart_deixa_a_maior_tag_no_cache"]
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_cache_atras_poststart_deixa_a_maior_tag_no_cache"
+      ]
     },
     {
       "id": "M4",
@@ -32,7 +38,9 @@
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "        if not self.origem_conferida(tag, pendentes):",
       "para": "        if False:",
-      "testes": ["tests.test_sempre_atual.OrigemDaTag.test_tag_fora_da_main_nada_muda"]
+      "testes": [
+        "tests.test_sempre_atual.OrigemDaTag.test_tag_fora_da_main_nada_muda"
+      ]
     },
     {
       "id": "M5",
@@ -40,7 +48,9 @@
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "            if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
       "para": "            if False:",
-      "testes": ["tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_do_conferido_falha"]
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_do_conferido_falha"
+      ]
     },
     {
       "id": "M6",
@@ -48,7 +58,9 @@
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "        self.sha_da_tag = sha\n        return True, \"\"",
       "para": "        return True, \"\"",
-      "testes": ["tests.test_sempre_atual.AberturaInstalaATag.test_conferencia_real_guarda_o_sha_da_tag"]
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_conferencia_real_guarda_o_sha_da_tag"
+      ]
     },
     {
       "id": "M7",
@@ -56,7 +68,89 @@
       "arquivo": "bin/forge_sempre_atual.py",
       "de": "        if rc != 0 and \"extraKnownMarketplaces\" in saida:",
       "para": "        if False:",
-      "testes": ["tests.test_sempre_atual.AberturaInstalaATag.test_fonte_declarada_divergente_adia_sem_mexer_nos_settings"]
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_fonte_declarada_divergente_adia_sem_mexer_nos_settings"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "V2.4c: rev-parse com rc != 0 reprova",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 or not re.fullmatch(r\"[0-9a-f]{40}\", sha):",
+      "para": "if False or not re.fullmatch(r\"[0-9a-f]{40}\", sha):",
+      "testes": [
+        "tests.test_sempre_atual.OrigemDaTag.test_rev_parse_da_tag_que_falha_reprova"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "V2.4c: saída que não é 40 hex reprova",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 or not re.fullmatch(r\"[0-9a-f]{40}\", sha):",
+      "para": "if rc != 0 or False:",
+      "testes": [
+        "tests.test_sempre_atual.OrigemDaTag.test_rev_parse_da_tag_com_saida_que_nao_e_sha_reprova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "V2.7: só o add recusado adia",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 and \"extraKnownMarketplaces\" in saida:",
+      "para": "if True and \"extraKnownMarketplaces\" in saida:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_add_que_funciona_com_extra_known_na_saida_atualiza"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "V2.7: só a recusa por extraKnownMarketplaces adia",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 and \"extraKnownMarketplaces\" in saida:",
+      "para": "if rc != 0 and True:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_add_recusado_por_outro_motivo_falha_add"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "V2.4c: sem sha conferido nada a comparar",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "para": "if True and novo[\"sha\"] != self.sha_da_tag:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_conferido_vazio_nao_barra_o_que_foi_instalado"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "V2.4c: sha diferente falha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "para": "if self.sha_da_tag and False:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_do_conferido_falha"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "V2.4c: sha igual não falha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "para": "if self.sha_da_tag and True:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_igual_ao_conferido_atualiza"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "V2.4c: o texto diz sem sha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "novo['sha'][:12] or 'sem sha'",
+      "para": "novo['sha'][:12] or ''",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_vazio_diz_sem_sha_na_falha"
+      ]
     }
   ]
 }
