@@ -113,16 +113,6 @@
       ]
     },
     {
-      "id": "M12",
-      "guarda": "V2.4c: sem sha conferido nada a comparar",
-      "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if novo[\"sha\"] != self.sha_da_tag:",
-      "para": "if True and novo[\"sha\"] != self.sha_da_tag:",
-      "testes": [
-        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_conferido_vazio_nao_barra_o_que_foi_instalado"
-      ]
-    },
-    {
       "id": "M13",
       "guarda": "V2.4c: sha diferente falha",
       "arquivo": "bin/forge_sempre_atual.py",
