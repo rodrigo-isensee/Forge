@@ -6,8 +6,8 @@
       "id": "DM-M17",
       "guarda": "o pedido pelo nome passa pela regra, sem depender do link duro",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) and not link_duro_protegido(alvo):",
-      "para": "    if not link_duro_protegido(alvo):",
+      "de": "    if not (re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) or link_duro_protegido(alvo) or",
+      "para": "    if not (False or link_duro_protegido(alvo) or",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
       ]
@@ -16,8 +16,8 @@
       "id": "DM-M18",
       "guarda": "A9: o link duro com linha protegida passa pela regra, seja qual for o nome",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) and not link_duro_protegido(alvo):",
-      "para": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo):",
+      "de": "    if not (re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) or link_duro_protegido(alvo) or",
+      "para": "    if not (re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) or False or",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_link_duro_para_o_pedido_bloqueia"
       ]

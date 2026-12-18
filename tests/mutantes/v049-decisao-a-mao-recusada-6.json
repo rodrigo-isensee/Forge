@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M40",
+      "guarda": "S3 e S4: o arquivo que um pedido alcança passa pela regra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes))):",
+      "para": "            False):",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M41",
+      "guarda": "S3 e S4: o mesmo arquivo pelo stat (link simbólico ou duro)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if os.path.samestat(os.stat(pedido), meu):",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M42",
+      "guarda": "S3: o arquivo que ainda não existe não é pedido por outro nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        meu = os.stat(alvo)\n    except OSError:\n        return False",
+      "para": "        meu = os.stat(alvo)\n    except OSError:\n        return True",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    }
+  ]
+}

@@ -6,8 +6,8 @@
       "id": "DM-M9",
       "guarda": "L6: a regra vale só no pedido (ou no link duro dele)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) and not link_duro_protegido(alvo):",
-      "para": "    if False:",
+      "de": "    if not (re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) or link_duro_protegido(alvo) or",
+      "para": "    if False and (re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) or link_duro_protegido(alvo) or",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
       ]

@@ -16,6 +16,7 @@ import contextlib
 import functools
 import glob
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -1765,11 +1766,36 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
     return bool(novas - antigas)
 
 
+@functools.lru_cache(maxsize=1)
+def registro_do_dono():
+    """S1 da segurança (E1.2748): o `LINHA_DO_REGISTRO` do `bin/forge_dono.py` (segundos, fuso, `~`, `h` no carimbo), lido
+    da mesma cópia do plugin; None se não carrega (quem usa recusa toda linha com a frase: falha fechada)."""
+    try:
+        fonte = Path(__file__).resolve().parent.parent / "bin" / "forge_dono.py"
+        spec = importlib.util.spec_from_file_location("forge_dono_do_hook", fonte)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.LINHA_DO_REGISTRO
+    except Exception:  # noqa: BLE001 — qualquer falha ao carregar vale como "não sei ler": falha fechada
+        return None
+
+
+def decisao_do_registro(linha):
+    """S1: a linha que o `forge_dono` conta como decisão (`frase == DECISÃO DO DONO`); sem ele, toda linha com a frase."""
+    if FRASE_DO_DONO not in linha:
+        return False
+    registro = registro_do_dono()
+    m = registro.match(linha) if registro else None
+    return registro is None or bool(m and m.group("frase") == FRASE_DO_DONO)
+
+
 def linhas_de_decisao(texto):
-    """O multiconjunto das linhas de decisão do dono (`LINHA_DE_DECISAO`, um passe linear); não str vale vazio."""
+    """O multiconjunto das linhas de decisão do dono: as do leitor (`LINHA_DE_DECISAO`, pelo `splitlines()`) unidas às que o
+    `forge_dono` conta (`decisao_do_registro`, pelo `split("\\n")` dele; S1); não str vale vazio."""
     if not isinstance(texto, str):
         return collections.Counter()
-    return collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha))
+    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |
+            collections.Counter(linha for linha in texto.split("\n") if decisao_do_registro(linha)))
 
 
 def linhas_protegidas(texto):
@@ -1848,17 +1874,51 @@ def link_duro_protegido(alvo):
     return bool(linhas_protegidas(texto_regular(alvo)))
 
 
-def acrescenta_decisao(alvo, entrada):
+ASPAS_RETAS = str.maketrans("\u201c\u201d\u2018\u2019", "\"\"''")
+
+
+def aspas_retas(valor):
+    """S2 da segurança: `valor` (texto, ou dict e lista do Edit e do MultiEdit) com as aspas curvas trocadas pelas retas."""
+    if isinstance(valor, dict):
+        return {chave: aspas_retas(v) for chave, v in valor.items()}
+    if isinstance(valor, list):
+        return [aspas_retas(v) for v in valor]
+    return valor.translate(ASPAS_RETAS) if isinstance(valor, str) else valor
+
+
+def pedido_por_outro_nome(alvo, raizes):
+    """S3 e S4 da segurança: True se algum `docs/pedidos/*.md` de `raizes` (o projeto e a pasta de controle) é o mesmo
+    arquivo que `alvo`, pelo link simbólico (o `stat` o segue) ou pelo link duro. Só roda com a frase na escrita."""
+    try:
+        meu = os.stat(alvo)
+    except OSError:
+        return False
+    for raiz in dict.fromkeys(map(str, raizes)):
+        for pedido in glob.glob(os.path.join(glob.escape(raiz), "docs", "pedidos", "*.md")):
+            with contextlib.suppress(OSError):
+                if os.path.samestat(os.stat(pedido), meu):
+                    return True
+    return False
+
+
+def acrescenta_decisao(alvo, entrada, raizes=()):
     """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
-    real, como no M1; o link duro com linha protegida também) deixa uma linha de decisão do dono que não havia, pelo
-    multiconjunto do arquivo inteiro antes e depois das edições em ordem; com o arquivo vazio ou ilegível, ou a edição
-    que o hook não lê, pelas strings, que não abrem a porta. NotebookEdit no pedido: o hook não o modela (falha fechada)."""
-    if not re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) and not link_duro_protegido(alvo):
+    real, como no M1; o link duro com linha protegida e o arquivo que um pedido de `raizes` alcança também) deixa uma
+    linha de decisão do dono que não havia, pelo multiconjunto do arquivo inteiro antes e depois das edições em ordem
+    (sem casar literal, com as aspas retas; nem assim, recusa se o pedido cita a frase); com o arquivo vazio ou
+    ilegível, pelas strings, que não abrem a porta. NotebookEdit no pedido: o hook não o modela (falha fechada)."""
+    if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or
+            (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes))):
         return False
     if "notebook_path" in entrada:
         return True
     antes = texto_regular(alvo)
     depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada, literal=True)
+    if antes and depois is None and "content" not in entrada:  # S2: o Edit casa aspas curvas com retas, nos dois lados
+        antes = aspas_retas(antes)
+        depois = edicoes_em_ordem(antes, aspas_retas(entrada), literal=True)
+        if depois is None and FRASE_DO_DONO in antes:
+            return True  # não casou nem assim e o pedido cita a frase: na dúvida, recusa
     if "content" in entrada or (antes and depois is not None):
         return bool(linhas_de_decisao(depois) - linhas_de_decisao(antes))
     edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
@@ -2641,7 +2701,9 @@ class Guarda:
             if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
                             trava=TRAVA, alvo=caminho)
-            if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada):
+            raizes = (self.h.cwd(), self.h.raiz, Path.home() / ".forge-contrib")
+            if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada,
+                                  raizes):
                 self.barrar("R-CONFORMIDADE", "linha `DECISÃO DO DONO` escrita à mão no pedido", CORRIGIR_DECISAO,
                             trava=TRAVA, alvo=caminho)
 

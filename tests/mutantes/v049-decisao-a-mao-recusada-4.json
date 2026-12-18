@@ -16,8 +16,8 @@
       "id": "DM-M25",
       "guarda": "A9: o pedido pelo til vale pelo HOME da sessão",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada):",
-      "para": "    if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), caminho)), entrada):",
+      "de": "    if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada,",
+      "para": "    if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), caminho)), entrada,",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_pelo_til_na_pasta_de_controle_bloqueia"
       ]
@@ -50,6 +50,37 @@
       "para": "        if True and velho not in depois:",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M29",
+      "guarda": "S1: a linha que o forge_dono conta entra na união",
+      "arquivo": "hooks/conformidade.py",
+      "de": "|\n            collections.Counter(linha for linha in texto.split(\"\\n\") if decisao_do_registro(linha)))",
+      "para": ")",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes",
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_gerador_s1_o_que_o_forge_dono_conta_o_hook_recusa"
+      ]
+    },
+    {
+      "id": "DM-M30",
+      "guarda": "S1: sem a frase na linha, não é decisão (nem na falha fechada)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if FRASE_DO_DONO not in linha:\n        return False\n    registro = registro_do_dono()",
+      "para": "    if False:\n        return False\n    registro = registro_do_dono()",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_sem_o_forge_dono_toda_linha_com_a_frase_conta"
+      ]
+    },
+    {
+      "id": "DM-M31",
+      "guarda": "S1: sem o forge_dono carregado, a linha com a frase conta (falha fechada)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return registro is None or bool(m and m.group(\"frase\") == FRASE_DO_DONO)",
+      "para": "    return bool(m and m.group(\"frase\") == FRASE_DO_DONO)",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_sem_o_forge_dono_toda_linha_com_a_frase_conta"
       ]
     }
   ]

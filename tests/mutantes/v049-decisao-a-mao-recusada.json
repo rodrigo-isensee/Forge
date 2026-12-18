@@ -6,8 +6,8 @@
       "id": "DM-M1",
       "guarda": "só texto que não é str vale vazio (o texto é lido)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(linha for",
-      "para": "    if True:\n        return collections.Counter()\n    return collections.Counter(linha for",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return (collections.Counter(linha for",
+      "para": "    if True:\n        return collections.Counter()\n    return (collections.Counter(linha for",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
       ]
@@ -36,8 +36,8 @@
       "id": "DM-M4",
       "guarda": "A8: multiconjunto, não conjunto (a cópia excedente é linha nova)",
       "arquivo": "hooks/conformidade.py",
-      "de": "return collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha))",
-      "para": "return collections.Counter({linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)})",
+      "de": "    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |\n            collections.Counter(linha for linha in texto.split(\"\\n\") if decisao_do_registro(linha)))",
+      "para": "    return (collections.Counter({linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)}) |\n            collections.Counter({linha for linha in texto.split(\"\\n\") if decisao_do_registro(linha)}))",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
       ]
@@ -67,8 +67,8 @@
       "id": "DM-M7",
       "guarda": "texto que não é str vale vazio, sem erro (falha fechada pela comparação)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(linha for",
-      "para": "    if False:\n        return collections.Counter()\n    return collections.Counter(linha for",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return (collections.Counter(linha for",
+      "para": "    if False:\n        return collections.Counter()\n    return (collections.Counter(linha for",
       "testes": [
         "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_texto_que_nao_e_str_vale_vazio"
       ]
