@@ -54,6 +54,7 @@ UTILITARIOS = ("bash", "sh", "env", "sleep", "cat", "ls", "mkdir", "rm", "cp", "
                "awk", "head", "tail", "sort", "find", "timeout", "readlink", "realpath", "dirname", "basename", "tr", "wc", "id",
                "stat", "install", "flock", "mktemp", "ps", "pgrep", "uname", "touch", "tee", "true", "false", "test", "printf", "xargs",
                "cut", "uniq", "diff", "cmp", "rmdir", "whoami", "hostname", "tty", "nproc")
+# QA (E1.2767): o claude falso grava e lista o gitCommitSha da tag, como o real; nenhuma asserção mudou.
 CLAUDE_FALSO = r'''#!@PY@
 import hashlib, json, os, shutil, subprocess, sys, time
 from pathlib import Path
