@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-decisao-a-mao-recusada
-commit: c35e4d7867b3303f0e399bc3446fb478d4a3c49b
+commit: fd516a36fdfd813906bc9773d368b90247da080d
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,47 +12,40 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-18
 ---
-# QA: v049 DECISAO-A-MAO-RECUSADA-NA-HORA (E1.2769, revalidação do PR 1579, volta E1.2757)
+# QA: v049 DECISAO-A-MAO-RECUSADA-NA-HORA (E1.2793, revalidação do PR 1579, volta E1.2780)
 
-Controle da fábrica (`hooks/conformidade.py`), `R-QA`. afrouxamento real: não. O delta `e761c13a..c35e4d78` só acrescenta guarda: a união das decisões ganha a linha que o `forge_dono` conta (S1), o Edit reaplicado com aspas retas recusa se o pedido cita a frase (S2), o pedido por link simbólico ou duro é alcançado (S3/S4) e `bin/forge_dono.py` entra no mapa do `bin/forge-testes`. Nenhuma guarda sai nem enfraquece.
+Controle da fábrica (`hooks/conformidade.py`), `R-QA`. afrouxamento real: não. O delta `c35e4d78..fd516a36` só amplia a guarda: `pedido_por_outro_nome` passa a valer em toda escrita (não só na que traz a frase), alcança o destino pendente por link simbólico, a pasta `docs/pedidos` que é link e o link duro sem linha protegida. Nenhuma guarda sai nem enfraquece; o arquivo de fora sem pedido que o alcance segue livre.
 
-- ci: c35e4d7867b3303f0e399bc3446fb478d4a3c49b verde
+- ci: fd516a36fdfd813906bc9773d368b90247da080d verde
 
-O run `50283697951` é do head (`gh run view --json headSha` = `c35e4d78`). Verdes: bateria (pareceres, passos, python 3.14, suíte verde, verificações longas), instalação, mutação (lista das specs e as 7 specs do diff, `-5` e `-6` inclusas), suíte 3.12 partes 1 a 10, teto de pulados, árvore já provada, catraca (conferência e conferência verde). Ficam fora, pelo brief: `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, e o check `catraca` (run `50283697903`, 4 s) vermelho, que espera o rótulo; não li o log dele.
+Run `50298513671` (CI), `50298513676` (Catraca) e `50298513670` (Obsoletas) do `fd516a36`, todos `success`. O descendente `31623492` (diff só em docs/reviews e docs/security) também tem CI `50302770864` verde, com as specs `-6` e `-7` e a suíte 3.12 partes 1 a 10. Ficam fora, pelo brief, `bateria (espera parecer)` e `catraca (espera rótulo)`, pendentes.
 
 ## O que mudou
-`forge-check parecer delta` sobre `e761c13a..c35e4d78` lista no meu domínio: `hooks/conformidade.py`, `bin/forge-testes`, `tests/test_decisao_a_mao_recusada.py`, `tests/test_testes_tocados.py`, `tests/apoio_volta_unica.py`, `tests/provas/v0479-corpus-custo.md`, o fragmento do changelog e as specs `-2` a `-6` e a base. Depois do head, o remoto só ganhou pareceres de devops e review (`398db5a2`, `1734a3af`); nada de código.
+`forge-check parecer delta` (base `c35e4d78`) lista no meu domínio: `hooks/conformidade.py`, `tests/test_decisao_a_mao_recusada.py`, specs `-6` (editada) e `-7` (nova), o fragmento do changelog. Depois do `fd516a36` o remoto só ganhou pareceres de segurança e review.
 
 ## Delta → teste → resultado
 | Item | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| S1: carimbo que só o `forge_dono` lê (segundos, fuso, `~`, `h`) | `test_gerador_s1_o_que_o_forge_dono_conta_o_hook_recusa`; mutantes DM-M32 a M36 | linha que o leitor não conta mas o `forge_dono` sim | passou; mutantes mortos |
-| S1: `forge_dono` não carrega, falha fechada | `test_forge_dono_que_nao_carrega_vale_none`, `test_sem_o_forge_dono_toda_linha_com_a_frase_conta` (DM-M33, M43) | `registro_do_dono()` None: toda linha com a frase conta | passou; vermelho na base (API ausente) |
-| S2: Edit com aspas retas sobre frase com curvas | `test_decisao_nova_a_mao_recusa_nas_duas_sessoes`, `test_write_sem_texto_nao_passa_pelas_aspas` (DM-M37 a M39) | aspas curvas e retas; `old_string` que não casa nem assim, com a frase no pedido | passou |
-| S3/S4: pedido por link simbólico ou duro | `test_pedido_por_outro_nome_bloqueia` (DM-M40 a M44) | `os.path.samestat`; escrita sem a frase fora do pedido segue livre | passou; vermelho na base (asserção) |
-| Regra de `bin/forge_dono.py` no mapa | `tests/test_testes_tocados.py` | arquivo tocado roda os hooks, `test_forge_dono`, `test_forge`, `test_oraculo_v047` | passou |
-| `MEDIDA_DO_CORPUS` 7177351 → 7180061 | `tests/provas/v0479-corpus-custo.md`, `tests/apoio_volta_unica.py` | +2710 (+0,418% sobre 7150166), abaixo da alçada de +0,5% | conta conferida (7177351+2710=7180061; 29895/7150166=0,418%); a medida em si é conferida pelo CI (3.12), verde |
-
-Sonda direta em `linhas_de_decisao` (coerente com o `LINHA_DO_REGISTRO` do `forge_dono`, que exige `:` depois da data): `- 2026-12-01 10:00: DECISÃO DO DONO: x` conta; `2026-12-01 10:00:33-03:00: DECISÃO DO DONO: x` conta; `ORDEM DO DONO` e a frase no meio do texto não contam. O brief cita um "caso livre que passou do p1 ao p2" que não consegui identificar com esse nome no delta; os casos livres que sondei seguem livres.
+| A1 do review: conferência do pedido por outro nome em toda escrita (S1 a S3) | `test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia`; DM-M40, M41 | escrita sem a frase fora do pedido; duro sem pedido segue livre | passou; vermelho na base; mutantes mortos |
+| A1/A2 da segurança: destino pendente por link simbólico (X1, X1b), duro que completa a frase (X2) | mesmo teste; DM-M42, M48, M49, M50 | arquivo que ainda não existe (`os.stat` falha); `st_nlink`; `samestat` | passou; mortos |
+| Pasta `docs/pedidos` que é link; `.txt` e simbólico sem `.md` livres | mesmo teste (subcasos); DM-M45, M46 | só `.md`; `dirname` igual ao realpath da pasta | passou; mortos |
+| Write em `sub/docs/pedidos/p3.md` (outra pasta) | `ABUSOS["m1d-write-pedido-de-outra-pasta-bloqueia"]`; duro de pedido fora das raízes em `test_link_duro_...` | pelo caminho só | passou |
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho e761c13a9797d389c2830d344f3279a8bed29968 --modulos test_decisao_a_mao_recusada`:
+`bin/forge-testes --vermelho c35e4d7867b3303f0e399bc3446fb478d4a3c49b --modulos test_decisao_a_mao_recusada` (rc=0):
 ```
-vermelho: base=e761c13a9797 head=c35e4d7867b3 módulos=test_decisao_a_mao_recusada (restrito por --modulos)
-test_pedido_por_outro_nome_bloqueia · H=ok · B=falha · prova (asserção)
-test_gerador_s1_o_que_o_forge_dono_conta_o_hook_recusa · H=ok · B=falha · prova (asserção)
-test_forge_dono_que_nao_carrega_vale_none · H=ok · B=erro · prova (API ausente)
-test_sem_o_forge_dono_toda_linha_com_a_frase_conta · H=ok · B=erro · prova (API ausente)
-contagem: não prova (passa na base)=11; prova (asserção)=3; prova (API ausente)=2
+vermelho: base=c35e4d7867b3 head=3162349257f3 módulos=test_decisao_a_mao_recusada (restrito por --modulos)
+tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=16; prova (asserção)=1
 ```
-Os 11 que passam na base são regressões de guarda que já existia (link duro, `~`, M1 com trava etc., provadas pelos mutantes do parecer anterior), não regra nova.
+Os 16 que passam na base são regressões de guarda anterior, não regra nova do delta. (O head do vermelho é o descendente só de docs; o código é o do `fd516a36`.)
 
 ## Mutantes
-- Cobertura: `bin/forge-mutante --cobertura --base e761c13a9797d389c2830d344f3279a8bed29968`: toda condição mudada (`conformidade.py` 1779 a 1916 e 2700) sai "coberta" por mutante declarado; nenhuma sem mutante. As linhas "spec editada" só dizem que specs antigas mudaram.
-- `bin/forge-mutante --base e761c13a9797d389c2830d344f3279a8bed29968 tests/mutantes/v049-decisao-a-mao-recusada-5.json tests/mutantes/v049-decisao-a-mao-recusada-6.json`: `base=e761c13a9797 mb=e761c13a9797 rev=c35e4d7867b3`, DM-M32 a DM-M44 (13), todos `morreu` (M33 e M43 por erro do teste sob o mutante, com o controle verde). Sobrevivente: nenhum.
+- Cobertura: `bin/forge-mutante --cobertura --base c35e4d78`: `conformidade.py:1893`, `1899` e `1909` cobertos por declarados (M40, M41, M45, M46, M49, M50); `1896` isenta com justificativa que confere (a pasta por link, M45/M46, já recusa). Linha de guarda mudada sem mutante: nenhuma. Aviso: "isenta velha" para `meu.st_nlink > 1` na spec `-7` (a linha já é coberta por M49/M50); só limpeza da spec, não bloqueia.
+- `bin/forge-mutante --base c35e4d7867b3303f0e399bc3446fb478d4a3c49b tests/mutantes/v049-decisao-a-mao-recusada-6.json tests/mutantes/v049-decisao-a-mao-recusada-7.json`: `base=c35e4d7867b3 mb=c35e4d7867b3 rev=3162349257f3`, DM-M40 a M46, M48 a M50 (10, o M47 não existe na spec), todos `morreu` (M43 por erro do teste sob o mutante, com o controle verde). Sobrevivente: nenhum; rc=0.
 
 ## Testes
-`python3 -m unittest tests.test_decisao_a_mao_recusada tests.test_testes_tocados`: 262 testes, OK (1 pulado, já existente; não conta como aprovado de nada). A suíte inteira é a do CI no mesmo sha.
+`python3 -m unittest tests.test_decisao_a_mao_recusada`: 17 testes, OK. A suíte inteira é a do CI no mesmo sha.
 
 ## Janela de carga
-Sem `cpu.pressure` consultado; a primeira tentativa de mutantes foi recusada pelo teto (load1/nproc 1,00), a segunda rodou com load 0,00 e 12,5 GB livres. Rodada curta, não é E2E.
+Início: `/proc/loadavg` 4.49 (nó inteiro, não vale); a 1ª tentativa dos mutantes foi recusada pelo teto, a 2ª rodou com load1/nproc 0.00 e 14,4 GB livres. `cpu.pressure` indisponível no sandbox. Rodada curta, não é E2E.
