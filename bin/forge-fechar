@@ -2621,9 +2621,10 @@ reler_no_merge() {
   read -r _ _ _ _ cita _ <<<"$cita"
   rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 6: não reli os rótulos do PR no instante do merge (RB3); nada foi mesclado"
   texto="$(ler "$gh" pr view "$pr_n" --json title,body --jq '.title, .body')" || die "parou no passo 6: não reli o corpo do PR no instante do merge (RB3); nada foi mesclado"
-  [ "$cita" = false ] && ! printf '%s\n' "$rots" | grep -qx 'afrouxa-regra' \
-    && ! printf '%s\n' "$texto" | tail -n +2 | grep -qiE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra' \
-    || die "parou no passo 6: no instante do merge o PR #$pr_n cita ou pede afrouxa-regra (título, rótulo ou item marcado); vai ao merge manual do dono (RB3); nada foi mesclado"
+  if ! { [ "$cita" = false ] && ! printf '%s\n' "$rots" | grep -qx 'afrouxa-regra' \
+    && ! printf '%s\n' "$texto" | tail -n +2 | grep -qiE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra'; }; then
+    die "parou no passo 6: no instante do merge o PR #$pr_n cita ou pede afrouxa-regra (título, rótulo ou item marcado); vai ao merge manual do dono (RB3); nada foi mesclado"
+  fi
   agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
   [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
 }

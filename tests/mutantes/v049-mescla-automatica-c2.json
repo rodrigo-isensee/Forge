@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "o item não marcado ou a menção solta no corpo não para",
       "arquivo": "bin/forge-fechar",
-      "de": "\\[x\\].*afrouxa-regra' \\\n    ||",
-      "para": "\\[.\\].*afrouxa-regra' \\\n    ||",
+      "de": "\\[x\\].*afrouxa-regra'; }; then",
+      "para": "\\[.\\].*afrouxa-regra'; }; then",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_corpo_que_so_menciona_o_rotulo_segue"
       ]
