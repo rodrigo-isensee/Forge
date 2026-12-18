@@ -82,6 +82,16 @@
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
       ]
+    },
+    {
+      "id": "M21",
+      "guarda": "V4.2: a igualdade das partes (host, caminho, ref, autoUpdate) decide, não só a decidibilidade",
+      "arquivo": "bin/forge-atualizar",
+      "de": "and pa == _partes_da_fonte(b)",
+      "para": "and True",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_tabela_de_pares_so_o_equivalente_e_igual"
+      ]
     }
   ]
 }

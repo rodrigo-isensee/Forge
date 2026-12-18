@@ -123,16 +123,6 @@
       ]
     },
     {
-      "id": "M21",
-      "guarda": "V4.2: a igualdade das partes (host, caminho, ref, autoUpdate) decide, não só a decidibilidade",
-      "arquivo": "bin/forge-atualizar",
-      "de": "and pa == _partes_da_fonte(b)",
-      "para": "and True",
-      "testes": [
-        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_tabela_de_pares_so_o_equivalente_e_igual"
-      ]
-    },
-    {
       "id": "M22",
       "guarda": "V4.2: só o tipo github usa o campo repo",
       "arquivo": "bin/forge-atualizar",
