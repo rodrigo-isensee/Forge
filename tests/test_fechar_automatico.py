@@ -348,6 +348,14 @@ class Automatico(unittest.TestCase):
         self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte", commit="0" * 40) for p, t in PASTAS.items()})
         self.parou(self.rodar(), "não li o parecer")
 
+    def test_parecer_de_branch_de_nome_parecido_ou_de_outro_pedido_nao_vale(self):  # o grep pelo nome da branch acha o prefixo; quem decide é o frontmatter
+        for campos in ({"branch": "melhoria/x-volta"}, {"pedido": "outro"}):
+            with self.subTest(campos=campos):
+                self.setUp()
+                self.pareceres(**{p: None for p in PASTAS})
+                self.pareceres(nome="p1", **{p: parecer_texto(t, **campos) + "melhoria/x\n" for p, t in PASTAS.items()})
+                self.parou(self.rodar(), "não li o parecer")
+
     def test_arquivo_vazio_da_branch_nao_cai_no_do_pedido(self):  # QA A1: vazio para
         self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte") for p, t in PASTAS.items()})
         self.pareceres(**{p: "" for p in PASTAS})

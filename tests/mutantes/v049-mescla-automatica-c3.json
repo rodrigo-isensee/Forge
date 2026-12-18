@@ -110,7 +110,8 @@
       "de": "[ \"$(campo_fm \"$fmc\" branch)\" = \"$ref\" ] && ",
       "para": "",
       "testes": [
-        "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale"
+        "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale",
+        "tests.test_fechar_automatico.Automatico.test_parecer_de_branch_de_nome_parecido_ou_de_outro_pedido_nao_vale"
       ]
     },
     {
@@ -120,7 +121,8 @@
       "de": " && [ \"$(campo_fm \"$fmc\" pedido)\" = \"$pedido\" ]",
       "para": "",
       "testes": [
-        "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale"
+        "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale",
+        "tests.test_fechar_automatico.Automatico.test_parecer_de_branch_de_nome_parecido_ou_de_outro_pedido_nao_vale"
       ]
     },
     {
