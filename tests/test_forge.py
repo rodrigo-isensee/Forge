@@ -8288,7 +8288,7 @@ class TmpdirComRecuo(unittest.TestCase):
     """TMPDIR-DO-AGENTE (0.67 E3, refeito na 0.43.4): o texto que manda criar ou usar pasta temporária recua para `/tmp` quando o
     ambiente do agente não define `TMPDIR`; com `$TMPDIR` vazio, `$TMPDIR/<papel>-<pedido>/` cairia na raiz."""
 
-    # A `esperar-estado` sai da lista (v049 E1.2684): o cache do gh vai num caminho literal, sem TMPDIR.
+    # A `esperar-estado` sai da lista (v049 E1.2684): sem recuo nenhum, o arquivo inteiro vai ao `tmpdir_na_esperar` (E1.2688).
     DESCRICOES = {
         "skills/checagem-do-brief/SKILL.md": (),
         "agents/agile-coach.md": (),
@@ -8310,7 +8310,22 @@ class TmpdirComRecuo(unittest.TestCase):
         # v049 E1.2684: o cache do gh vai num caminho literal; `$TMPDIR` ao lado de gh pr create, a conformidade recusa
         esperar = (RAIZ / "skills" / "esperar-estado" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("`XDG_CACHE_HOME=/tmp/claude-<uid>/s/<sessão>/scratchpad`, sem variável.", esperar)
-        self.assertEqual(re.findall(r"XDG_CACHE_HOME=\S*\$", esperar), [])
+        self.assertEqual(self.tmpdir_na_esperar(esperar), [])
+
+    # Só descreve, não manda caminho: a `esperar-estado` proíbe a expansão ao lado do envio.
+    FRASE_DO_ENVIO = "(sem `$TMPDIR` nem `$?` sem aspas,"
+
+    def tmpdir_na_esperar(self, texto):
+        """v049 E1.2688 (review c17f30e A1): a `esperar-estado` inteira, fora da frase do envio, sem `$TMPDIR` nem `${TMPDIR...}`."""
+        self.assertEqual(texto.count(self.FRASE_DO_ENVIO), 1, self.FRASE_DO_ENVIO)
+        return re.findall(r".{0,40}\$\{?TMPDIR\b.{0,20}", texto.replace(self.FRASE_DO_ENVIO, ""))
+
+    def test_sonda_s1_tmpdir_em_prosa(self):
+        """Sonda S1 do review c17f30e: linha "Pasta do log, se faltar: `$TMPDIR/forge`." após skills/esperar-estado/SKILL.md:36; TmpdirComRecuo e test_pq_sem_variavel_skills"""
+        linhas = (RAIZ / "skills" / "esperar-estado" / "SKILL.md").read_text(encoding="utf-8").splitlines(keepends=True)
+        self.assertTrue(linhas[35].startswith("Cache do `gh` só de leitura:"), linhas[35])
+        sonda = "".join(linhas[:36] + ["Pasta do log, se faltar: `$TMPDIR/forge`.\n"] + linhas[36:])
+        self.assertEqual(len(self.tmpdir_na_esperar(sonda)), 1)
 
 
 class TextosAQ3Stack(unittest.TestCase):

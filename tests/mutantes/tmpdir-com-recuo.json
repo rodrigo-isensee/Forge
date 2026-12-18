@@ -34,6 +34,16 @@
       "testes": [
         "tests.test_forge.TmpdirComRecuo.test_formas_do_recuo"
       ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a esperar-estado inteira, fora da frase do envio, sem $TMPDIR em prosa (v049 E1.2688, review c17f30e A1)",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "Cache do `gh` só de leitura: ",
+      "para": "Cache do `gh` só de leitura (ou `$TMPDIR/gh`): ",
+      "testes": [
+        "tests.test_forge.TmpdirComRecuo.test_formas_do_recuo"
+      ]
     }
   ]
 }
