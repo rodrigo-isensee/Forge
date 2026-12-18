@@ -673,10 +673,11 @@ dormir() {
 # roda em segundo plano e o script espera nele, como o dormir: em primeiro plano, TERM ou INT mandado só ao pid do script ficava pendente até
 # o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho. Com `saida_em_fundo`
 # (um arquivo) na chamada, só o stdout do filho vai para ele: a redireção na chamada da função valeria também para o trap, e o `fim` fecharia
-# o arquivo em vez do log e esperaria o log para sempre.
+# o arquivo em vez do log e esperaria o log para sempre. Com `erro_em_fundo` (outro arquivo, junto do `saida_em_fundo`), o stderr vai para ele.
 em_fundo() {
   local rc=0
-  if [ -n "${saida_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" & else "$@" & fi
+  if [ -n "${erro_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" 2>"$erro_em_fundo" &
+  elif [ -n "${saida_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" & else "$@" & fi
   dorme_pid=$!
   wait "$dorme_pid" || rc=$?
   dorme_pid=""
@@ -2561,6 +2562,15 @@ fi
 # E3.80 (A1 do review): os checks do head ficam para os passos 4 e 6 (a espera e o merge direto preso ao head); o pr não grava o resultado para o hook.
 # Passo 1: com --esperar-pareceres (VEL-MERGE-AUTOMATICO), o head do servidor só avança por parecer do pedido e a saída que só acusa
 # parecer ausente espera até --espera; sem ele, ou com outra violação, uma conferência só, como sempre.
+# avisos_do_recomeco <arquivo> (I-090): no recomeço --trazida, repassa o stderr do forge-check pr sem o aviso `suíte:` (o da 1ª rodada,
+# do head antigo, já saiu) e, se ele veio, diz numa linha que o head agora é o novo. As violações (stdout) e o código não mudam.
+readonly AVISO_SUITE_P1=": suíte: o parecer aprovado só conta com o CI verde no head"
+avisos_do_recomeco() {
+  grep -v -F -e "$AVISO_SUITE_P1" -- "$1" >&2 || true
+  if grep -q -F -e "$AVISO_SUITE_P1" -- "$1"; then
+    echo "aviso: suíte: o head agora é o novo, ${sha_conferido:0:12} (merge da base no 2b); o aviso da suíte do head antigo não se repete, e o CI deste head fica para os passos 4 e 6" >&2
+  fi
+}
 inicio_p=$SECONDS
 while :; do
   if [ "$esperar_pareceres" = 1 ]; then
@@ -2569,10 +2579,13 @@ while :; do
     [ "$srv" = "$sha_conferido" ] || avancar_so_de_parecer "$srv"
   fi
   saida_p1="$(mktemp)" || die "parou no passo 1: não criei o arquivo da saída do forge-check pr; nada foi aberto nem mesclado"
+  erro_p1=""  # I-090: no recomeço --trazida, o stderr do pr passa por avisos_do_recomeco
+  [ "$trazida" = 0 ] || erro_p1="$(mktemp)" || die "parou no passo 1: sem arquivo para os avisos do forge-check pr; nada foi aberto nem mesclado"
   rc_p1=0
-  saida_em_fundo="$saida_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" "${raiz_check[@]}" || rc_p1=$?
+  saida_em_fundo="$saida_p1" erro_em_fundo="$erro_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" "${raiz_check[@]}" || rc_p1=$?
   violacoes_p1="$(cat "$saida_p1")"
   rm -f "$saida_p1"
+  [ -z "$erro_p1" ] || { avisos_do_recomeco "$erro_p1"; rm -f "$erro_p1"; }
   [ -z "$violacoes_p1" ] || printf '%s\n' "$violacoes_p1"
   [ "$rc_p1" != 0 ] || break
   if [ "$esperar_pareceres" != 1 ] || ! so_parecer_ausente "$violacoes_p1"; then
