@@ -1477,7 +1477,7 @@ class AberturaInstalaATag(Dentro):
             rodada = fsa.Rodada("atalho")
             rodada.neutro, rodada.url = tempfile.mkdtemp(dir=self.tmp), URL
             self.assertEqual(rodada.tag_na_main("v0.47.2"), (True, ""))
-        self.assertRegex(rodada.sha_da_tag, "^[0-9a-f]{40}$")
+        self.assertRegex(rodada.sha_da_tag or "", "^[0-9a-f]{40}$")
 
     def test_fonte_declarada_divergente_adia_sem_mexer_nos_settings(self):
         """V2.7 · `add` recusado por extraKnownMarketplaces: adiado:fonte-divergente, aviso, settings iguais e sem `marketplace remove`"""
