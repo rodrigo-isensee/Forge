@@ -2608,17 +2608,18 @@ pareceres_do_head() {
   ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/statuses?per_page=100" --jq '[.[] | select(.context | startswith("parecer-"))] | group_by(.context) | .[] | first | "\(.context) \(.state)"'
 }
 # reler_no_merge (--disparo, RB3, v049 E1.2717): logo antes do merge do passo 6, relê o que decidiu a elegibilidade e para sem merge se algo mudou:
-# rodada do head em queued ou in_progress (CA6: um unlabeled enfileirado), citação afrouxa-regra no título, no rótulo ou em item marcado do corpo (o
+# rodada do head em qualquer status diferente de completed (CA6: um unlabeled enfileirado; waiting, pending e requested também), PR que voltou a rascunho, citação afrouxa-regra no título, no rótulo ou em item marcado do corpo (o
 # rótulo pedido e depois tirado) e o status mais novo de cada parecer-* diferente do lido no 3c. Leitura que falha também para (falha fechada).
 reler_no_merge() {
-  local rodando cita rots texto agora
+  local rodando cita rasc rots texto agora
   rodando="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
     || die "parou no passo 6: não reli as rodadas do head no instante do merge (RB3); nada foi mesclado"
-  rodando="$(printf '%s\n' "$rodando" | awk -F'\t' '$3 == "queued" || $3 == "in_progress" {print $1}')"
+  rodando="$(printf '%s\n' "$rodando" | awk -F'\t' '$3 != "completed" {print $1}')"
   [ -z "$rodando" ] || die "parou no passo 6: há rodada do head em andamento no instante do merge (RB3): $(printf '%s' "$rodando" | tr '\n' ' '); nada foi mesclado"
   cita="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) fim"')" \
     || die "parou no passo 6: não reli o título do PR no instante do merge (RB3); nada foi mesclado"
-  read -r _ _ _ _ cita _ <<<"$cita"
+  read -r rasc _ _ _ cita _ <<<"$cita"
+  [ "$rasc" = false ] || die "parou no passo 6: o PR #$pr_n voltou a rascunho depois da elegibilidade (RB3); o --disparo não o põe em pronto; nada foi mesclado"
   rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 6: não reli os rótulos do PR no instante do merge (RB3); nada foi mesclado"
   texto="$(ler "$gh" pr view "$pr_n" --json title,body --jq '.title, .body')" || die "parou no passo 6: não reli o corpo do PR no instante do merge (RB3); nada foi mesclado"
   if ! { [ "$cita" = false ] && ! printf '%s\n' "$rots" | grep -qx 'afrouxa-regra' \
@@ -2848,6 +2849,10 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
     ler_pr_antes_do_merge
     conferir_base_no_merge
     mesclado_por=""
+    # RB3 (v049 E1.2717): o PR que volta a rascunho depois do 3c não é posto em pronto pelo --disparo (o gh pr ready vem antes da releitura)
+    if [ "$automatico" = 1 ] && [ "$pre_rascunho" = true ]; then
+      die "parou no passo 6: o PR #$pr_n voltou a rascunho depois da elegibilidade (RB3); o --disparo não o põe em pronto; nada foi mesclado"
+    fi
     if [ "$pre_rascunho" = true ]; then
       catraca_do_head 0
       catraca_antes="${catraca_lida%% *}"

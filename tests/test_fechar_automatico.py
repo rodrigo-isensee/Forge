@@ -174,6 +174,30 @@ class Automatico(unittest.TestCase):
         self.depois("check_runs", "bateria\t901\tcompleted\tsuccess\ncatraca\t904\tin_progress\t-\n")
         self.parou6(self.rodar(), "em andamento")
 
+    def test_rodada_em_outro_status_nao_concluido_no_instante_do_merge_para(self):  # waiting, pending e requested também não são completed
+        for status in ("waiting", "pending", "requested"):
+            with self.subTest(status=status):
+                self.setUp()
+                self.depois("check_runs", f"bateria\t901\tcompleted\tsuccess\ncatraca\t904\t{status}\t-\n")
+                self.parou6(self.rodar(), "em andamento")
+
+    def test_pr_que_volta_a_rascunho_antes_do_ready_para_sem_ready_nem_merge(self):  # S1: o --disparo não põe o rascunho em pronto
+        (self.estado / "pre_apos_checks").write_text("develop true\n")
+        self.parou6(self.rodar(), "voltou a rascunho")
+        self.assertNotIn("gh pr ready", "\n".join(self.chamadas()))
+
+    def test_pr_que_volta_a_rascunho_no_instante_do_merge_para(self):  # a releitura também lê o isDraft
+        self.depois("automatico", "true false autor false false feat: b\n")
+        self.parou6(self.rodar(), "voltou a rascunho")
+
+    def test_titulo_que_nao_se_rele_no_instante_do_merge_para(self):
+        self.depois("falha_automatico", "1\n")
+        self.parou6(self.rodar(), "não reli o título")
+
+    def test_corpo_que_nao_se_rele_no_instante_do_merge_para(self):  # falha aberta seria texto vazio: o item marcado de afrouxa-regra não seria visto
+        self.depois("falha_corpo", "1\n")
+        self.parou6(self.rodar(), "não reli o corpo")
+
     def test_rotulo_aplicado_depois_da_elegibilidade_para(self):
         self.depois("rotulos", "afrouxa-regra\n")
         self.parou6(self.rodar(), "afrouxa-regra")
