@@ -2643,7 +2643,7 @@ parecer_aprovado_puro() {
     [ -n "$rel" ] || continue
     cand="$(git show "$remoto_sha:$rel" 2>/dev/null)" || continue
     fmc="$(printf '%s\n' "$cand" | fm_do_texto)" || { [ "${rel##*/}" = "$nome.md" ] && semfm="$rel"; continue; }
-    [ "$(campo_fm "$fmc" branch)" = "$ref" ] && [ "$(campo_fm "$fmc" pedido)" = "$pedido" ] || continue
+    if ! { [ "$(campo_fm "$fmc" branch)" = "$ref" ] && [ "$(campo_fm "$fmc" pedido)" = "$pedido" ]; }; then continue; fi
     d="$(campo_fm "$fmc" data)"
     case "$d" in "#"*) d="" ;; esac
     achados="$achados$d	$rel
