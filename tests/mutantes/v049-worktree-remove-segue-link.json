@@ -83,5 +83,17 @@
         "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_t15c_administracao_sai_so_quando_aponta_para_a_copia"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "ler([*g, \"worktree\", \"remove\", real])[0]",
+      "motivo": "WORKTREE-REMOVE-SEGUE-LINK (A13): o git worktree remove saiu por desenho; a worktree sai pela troca de nome e rmtree pelo fd, provados pelos M1 a M8 desta spec e pelo T15a"
+    },
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "worktree and env and not registrar(real, head)",
+      "motivo": "a worktree passa a gravar o registro do --enviadas na linha do clone (not sujou and env and not registrar), já provada pelos mutantes de v049-copia-varrer-enviadas-3/4/5"
+    }
   ]
 }
