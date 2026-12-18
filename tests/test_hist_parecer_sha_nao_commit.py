@@ -113,8 +113,8 @@ class Leitura(Base):
 
     def test_a8_dois_shas_ou_duas_marcas_na_linha_nao_corrigem(self):
         p2 = self.parecer("r2", parecer="reprovado")
-        dois_shas = correcao(self.p1, self.x[:8]).replace(").", f"); depois parecer conferido {p2}.")
-        self.assertEqual(self.ler(linha(self.x), dois_shas), ({REVIEW: p2}, [self.x]))
+        dois_shas = correcao(p2, self.x[:8]).replace(").", f"); depois parecer conferido {self.p1}.")  # o último é o C que vincula
+        self.assertEqual(self.ler(linha(self.x), dois_shas), ({REVIEW: self.p1}, [self.x]))
         duas_marcas = correcao(self.p1, self.x[:8]).replace(").", f", no lugar do blob {self.x[:8]}).")
         self.assertEqual(self.ler(linha(self.x), duas_marcas), ({REVIEW: self.p1}, [self.x]))
 
