@@ -73,6 +73,7 @@ LINHA_PROTEGIDA = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief 
 FRASE_DO_DONO = "DECISÃO DO DONO"
 ABRE_A_DECISAO = r"^\s*(?:(?:[-*+>_]|\d+[.)])\s*)*(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?"
 LINHA_DE_DECISAO = re.compile(rf"{ABRE_A_DECISAO}{re.escape(FRASE_DO_DONO)}(?![^\W_])")
+ASPAS_RETAS = str.maketrans("\u201c\u201d\u2018\u2019", "\"\"''")  # S2: o Edit do Claude Code casa as curvas com as retas
 LINHA_COM_A_FRASE = re.compile(rf"(?m)^.*{re.escape(FRASE_DO_DONO)}.*$")  # S1: as linhas do `split("\\n")` com a frase
 CORRIGIR_DECISAO = ("quem grava é a ferramenta: `forge-check anotar <pedido> --tipo decisao --confere <critério> --literal "
                     "\"<fala do dono>\"` (R-DECISAO)")
@@ -1772,8 +1773,7 @@ def registro_do_dono():
     """S1 da segurança (E1.2748): o `LINHA_DO_REGISTRO` do `bin/forge_dono.py` (segundos, fuso, `~`, `h` no carimbo), lido
     da mesma cópia do plugin; None se não carrega (quem usa recusa toda linha com a frase: falha fechada)."""
     try:
-        fonte = Path(__file__).resolve().parent.parent / "bin" / "forge_dono.py"
-        spec = importlib.util.spec_from_file_location("forge_dono_do_hook", fonte)
+        spec = importlib.util.spec_from_file_location("forge_dono_do_hook", Path(__file__).resolve().parent.parent / "bin" / "forge_dono.py")
         modulo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(modulo)
         return modulo.LINHA_DO_REGISTRO
@@ -1875,9 +1875,6 @@ def link_duro_protegido(alvo):
     return bool(linhas_protegidas(texto_regular(alvo)))
 
 
-ASPAS_RETAS = str.maketrans("\u201c\u201d\u2018\u2019", "\"\"''")
-
-
 def aspas_retas(valor):
     """S2 da segurança: `valor` (texto, ou dict e lista do Edit e do MultiEdit) com as aspas curvas trocadas pelas retas."""
     if isinstance(valor, dict):
@@ -1888,8 +1885,7 @@ def aspas_retas(valor):
 
 
 def pedido_por_outro_nome(alvo, raizes):
-    """S3 e S4 da segurança: True se algum `docs/pedidos/*.md` de `raizes` (o projeto e a pasta de controle) é o mesmo
-    arquivo que `alvo`, pelo link simbólico (o `stat` o segue) ou pelo link duro. Só roda com a frase na escrita."""
+    """S3 e S4 da segurança: True se um `docs/pedidos/*.md` de `raizes` é o mesmo arquivo que `alvo` (link simbólico ou duro)."""
     try:
         meu = os.stat(alvo)
     except OSError:
@@ -1904,10 +1900,9 @@ def pedido_por_outro_nome(alvo, raizes):
 
 def acrescenta_decisao(alvo, entrada, raizes=tuple):
     """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
-    real, como no M1; o link duro com linha protegida e o arquivo que um pedido das `raizes()` alcança também) deixa uma
-    linha de decisão do dono que não havia, pelo multiconjunto do arquivo inteiro antes e depois das edições em ordem
-    (sem casar literal, com as aspas retas; nem assim, recusa se o pedido cita a frase); com o arquivo vazio ou
-    ilegível, pelas strings, que não abrem a porta. NotebookEdit no pedido: o hook não o modela (falha fechada)."""
+    real; o link duro com linha protegida e o que um pedido das `raizes()` alcança também) deixa uma decisão do dono que não
+    havia, pelo multiconjunto do arquivo antes e depois das edições em ordem (sem casar literal, com as aspas retas; nem
+    assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada."""
     if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or
             (FRASE_DO_DONO in json.dumps(entrada, ensure_ascii=False) and pedido_por_outro_nome(alvo, raizes()))):
         return False
