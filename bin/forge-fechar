@@ -2604,15 +2604,16 @@ branch_criada=""  # passou do passo 2: a branch criada fica (o merge e a limpeza
 # AUTOMATICO-ELEGIVEL (v049 E1.2694, RB4 e RB8): além da PROTEGIDOS da catraca (lida de tests/catraca.py, sem cópia aqui), os caminhos do portão que ela não lista.
 readonly MANUAIS_AUTOMATICO=(.github/ hooks/ .claude-plugin/ bin/forge-fechar scripts/promover-homolog.py tests/config.json docs/regras/ docs/security/aceites/)
 elegivel_automatico() {
-  local linha rascunho fork autor bot titulo_pr arqs rots
-  linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title)"')" \
+  local linha rascunho fork autor bot cita_afrouxa titulo_pr arqs rots
+  linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
     || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
-  read -r rascunho fork autor bot titulo_pr <<<"$linha"
+  read -r rascunho fork autor bot cita_afrouxa titulo_pr <<<"$linha"
   [ "$rascunho" = false ] || die "parou no passo 3c: o PR #$pr_n é rascunho; o --disparo não o mescla (RB8)"
   [ "$fork" = false ] || die "parou no passo 3c: o PR #$pr_n vem de fork; o --disparo não o mescla (RB8)"
   case "$autor" in *"[bot]"|app/*|"") die "parou no passo 3c: o autor do PR #$pr_n é bot ou desconhecido; o --disparo não o mescla (RB8)" ;; esac
   [ "$bot" = false ] || die "parou no passo 3c: o autor do PR #$pr_n é bot; o --disparo não o mescla (RB8)"
-  if printf '%s\n' "$titulo_pr" | grep -qi 'afrouxa-regra'; then die "parou no passo 3c: o título do PR #$pr_n cita afrouxa-regra; vai ao merge manual do dono (RB4)"; fi
+  # o título inteiro é testado no próprio --jq (o read só lê a 1ª linha): título de várias linhas não esconde a citação; valor que não seja false também para
+  if [ "$cita_afrouxa" != false ]; then die "parou no passo 3c: o título do PR #$pr_n cita afrouxa-regra; vai ao merge manual do dono (RB4)"; fi
   rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 3c: não li os rótulos do PR #$pr_n; nada foi mesclado"
   if printf '%s\n' "$rots" | grep -qx 'afrouxa-regra'; then die "parou no passo 3c: o PR #$pr_n tem o rótulo afrouxa-regra; vai ao merge manual do dono (RB4)"; fi
   arqs="$(python3 -I -c "$CARREGAR_CONFERIDO"'

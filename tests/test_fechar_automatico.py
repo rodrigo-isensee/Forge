@@ -6,6 +6,7 @@ afrouxa-regra no título e sem mudar arquivo do portão (RB4: o `.github/`, os h
 Cada recusa sai com código 1, sem merge, e vai ao caminho manual (sem a opção). Leitura que falha também para (falha fechada).
 Casos de abuso cobertos: CA11 (RB4), CA12 (RB4) e CA15 (RB8).
 """
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -63,21 +64,21 @@ class Automatico(unittest.TestCase):
         self.assertEqual(len(self.merges()), 1)
 
     def test_rascunho_para(self):
-        self.leitura("true false autor false feat: b")
+        self.leitura("true false autor false false feat: b")
         self.parou(self.rodar(), "rascunho")
 
     def test_fork_para(self):  # CA15
-        self.leitura("false true autor false feat: b")
+        self.leitura("false true autor false false feat: b")
         self.parou(self.rodar(), "fork")
 
     def test_bot_para_pelo_login_e_pelo_tipo(self):  # CA15
-        for linha in ("false false dependabot[bot] false feat: b", "false false app/robo false feat: b", "false false pessoa true feat: b"):
+        for linha in ("false false dependabot[bot] false false feat: b", "false false app/robo false false feat: b", "false false pessoa true false feat: b"):
             with self.subTest(linha=linha):
                 self.leitura(linha)
                 self.parou(self.rodar(), "bot")
 
     def test_titulo_com_afrouxa_regra_para_mesmo_com_o_rotulo(self):  # CA12
-        self.leitura("false false autor false feat: b [afrouxa-regra: R-QA]")
+        self.leitura("false false autor false true feat: b [afrouxa-regra: R-QA]")
         (self.estado / "rotulos").write_text("afrouxa-regra\n")
         self.parou(self.rodar(), "título")
 
@@ -132,9 +133,26 @@ class Automatico(unittest.TestCase):
                 self.assertIn("--disparo é só do fechamento de um item na develop", r.stderr)
                 self.assertEqual(self.merges(), [])
 
+    def test_citacao_na_2a_linha_do_titulo_tambem_para(self):  # RB4: o título é testado inteiro no --jq, não só a 1ª linha que o read lê
+        json_pr = {"title": "feat: b\n\nNota [Afrouxa-Regra: R-QA]", "isDraft": False, "isCrossRepository": False, "author": {"login": "autor", "is_bot": False}}
+        (self.estado / "automatico_json").write_text(json.dumps(json_pr), encoding="utf-8")
+        self.parou(self.rodar(), "título")
+
+    def test_titulo_de_varias_linhas_sem_a_citacao_segue(self):
+        json_pr = {"title": "feat: b\n\nsó o corpo", "isDraft": False, "isCrossRepository": False, "author": {"login": "autor", "is_bot": False}}
+        (self.estado / "automatico_json").write_text(json.dumps(json_pr), encoding="utf-8")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("é elegível", r.stdout)
+
+    def test_diff_que_nao_le_para_sem_merge(self):  # a leitura do diff decide o portão: falha fechada
+        self.git("config", "diff.renames", "invalido")  # o git do diff do 3c sai com erro; os demais passos não leem essa chave
+        self.parou(self.rodar(), "não li os arquivos")
+
     def test_base_fora_da_develop_recusa(self):
         r = self.fechar("p1", "--ref", "melhoria/x", "--disparo", "--base", "origin/homolog")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("base fora do fluxo: origin/homolog", r.stderr)
         self.assertEqual(self.merges(), [])
 
 

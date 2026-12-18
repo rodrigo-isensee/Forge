@@ -54,8 +54,14 @@ case "$1 $2" in
         merge_oid="$(cat "$ESTADO/merge_commit" 2>/dev/null || echo 0123456789abcdef0123456789abcdef01234567)"
         [ -f "$ESTADO/merge_commit_vazio" ] && merge_oid=-
         echo "$(cat "$ESTADO/estado" 2>/dev/null || echo OPEN) $(head_do_pr head_final) $(cat "$ESTADO/base_final" 2>/dev/null || echo "$pre_base") $merge_oid"; exit 0 ;;
-      # AUTOMATICO-ELEGIVEL (v049 E1.2694): a leitura do 3c (rascunho, fork, autor, bot e título); o arquivo "automatico" a muda, "falha_automatico" a derruba
-      *title,isDraft,isCrossRepository,author*) [ -f "$ESTADO/falha_automatico" ] && exit 1; cat "$ESTADO/automatico" 2>/dev/null || echo "false false autor false feat: b"; exit 0 ;;
+      # AUTOMATICO-ELEGIVEL (v049 E1.2694): a leitura do 3c (rascunho, fork, autor, bot e título); o arquivo "automatico" a muda (rascunho fork autor bot cita_afrouxa título), "falha_automatico" a derruba
+      *title,isDraft,isCrossRepository,author*)
+        [ -f "$ESTADO/falha_automatico" ] && exit 1
+        # o arquivo "automatico_json" passa o --jq do script pelo jq de verdade (título de várias linhas, citação no título inteiro)
+        if [ -f "$ESTADO/automatico_json" ]; then
+          while [ "$1" != "--jq" ]; do shift; done; jq -r "$2" "$ESTADO/automatico_json"; exit $?
+        fi
+        cat "$ESTADO/automatico" 2>/dev/null || echo "false false autor false false feat: b"; exit 0 ;;
       *baseRefName,isDraft*isCrossRepository*)
         echo "$(cat "$ESTADO/pre" 2>/dev/null || echo "develop false") $(cat "$ESTADO/estado" 2>/dev/null || echo OPEN) $(head_do_pr) $(cat "$ESTADO/cross" 2>/dev/null || echo false)"; exit 0 ;;
       *baseRefName,isDraft*) echo "$(cat "$ESTADO/pre" 2>/dev/null || echo "develop false") $(cat "$ESTADO/estado" 2>/dev/null || echo OPEN)"; exit 0 ;;
