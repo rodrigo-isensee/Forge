@@ -15,6 +15,8 @@
 #   --dev                teste manual do dono: usa a cópia de trabalho (--plugin-dir . e ./dev), sem a proteção da cópia vigente
 #   -h, --help           mostra esta ajuda
 set -euo pipefail
+# GH-TOKEN-NO-TMUX (A4, A7): nenhum filho recebe token herdado do terminal ou do servidor tmux; só o claude recebe o lido abaixo
+unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
 sem_tmux=0
 dev=0
 atualizar=0
@@ -381,7 +383,30 @@ if claude plugin list 2>/dev/null | grep -q 'telegram@claude-plugins-official'; 
     args+=(--channels plugin:telegram@claude-plugins-official)
   fi
 fi
+# GH-TOKEN-NO-TMUX: lido do login do gh (nunca do ambiente herdado) só numa abertura nova; fica em variável local, sem export, e
+# só o claude o recebe, por prefixo de ambiente: nunca em argv, no ambiente do tmux, em arquivo nem em mensagem (A1-A3, A5, A9, A10).
+gh_token=""
+if command -v gh >/dev/null 2>&1; then
+  gh_token="$(timeout 20 gh auth token 2>/dev/null)" || gh_token=""
+fi
+if ! [[ "$gh_token" =~ ^[^[:space:][:cntrl:]]{1,255}$ ]]; then
+  gh_token=""
+  echo "jarvis-forge: AVISO: não consegui ler um token válido do gh; abro sem GH_TOKEN. Faça 'gh auth login' (ou 'gh auth switch' na conta do bot) e rode 'jarvis-forge' de novo." >&2
+else
+  # A6: avisa, sem barrar (decisão do dono de 04/12), se a conta do token tem Admin no repositório do origin
+  repo="$(git -C "$HOME/Forge" remote get-url origin 2>/dev/null | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##' || true)"
+  if admin="$(GH_TOKEN="$gh_token" timeout 20 gh api "repos/$repo" --jq .permissions.admin 2>/dev/null)" && [ -n "$repo" ]; then
+    if [ "$admin" = true ]; then
+      conta="$(GH_TOKEN="$gh_token" timeout 20 gh api user --jq .login 2>/dev/null | tr -cd 'A-Za-z0-9_-' || true)"
+      echo "jarvis-forge: AVISO: a conta ${conta:-do gh} tem Admin em $repo; o certo é o gh logado na conta do bot (papel Write). Troque com 'gh auth switch' e reabra." >&2
+    fi
+  else
+    echo "jarvis-forge: AVISO: não conferi as permissões da conta do gh em ${repo:-o repositório}." >&2
+  fi
+fi
 # Sem exec: quando o claude sai, limpa uma vez (só este processo abre o claude; o do tmux saiu pelo exec acima) e sai com o código dele.
-rc=0; claude "${args[@]}" || rc=$?
+rc=0
+if [ -n "$gh_token" ]; then GH_TOKEN="$gh_token" claude "${args[@]}" || rc=$?; else claude "${args[@]}" || rc=$?; fi
+unset gh_token
 limpar_ao_fechar || true
 exit "$rc"
