@@ -1,0 +1,136 @@
+{
+  "pedido": "v049-atualizar-fonte-marketplace-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "V4.2: github com repo que não é texto não decide",
+      "arquivo": "bin/forge-atualizar",
+      "de": "fonte.get(\"source\") == \"github\" and isinstance(fonte.get(\"repo\"), str)",
+      "para": "fonte.get(\"source\") == \"github\"",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "V4.2: git com url que não é texto não decide",
+      "arquivo": "bin/forge-atualizar",
+      "de": "fonte.get(\"source\") == \"git\" and isinstance(fonte.get(\"url\"), str)",
+      "para": "fonte.get(\"source\") == \"git\"",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "V4.2: url git que não é https não decide",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if not achou:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "V4.2: ref ausente vale main (a chave é ref)",
+      "arquivo": "bin/forge-atualizar",
+      "de": "fonte.get(\"ref\") or",
+      "para": "fonte.get(\"branch\") or",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_ref_ausente_vale_main_e_o_campo_e_ref"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "V4.2: o ref padrão é main",
+      "arquivo": "bin/forge-atualizar",
+      "de": "or \"main\"",
+      "para": "or \"master\"",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_ref_ausente_vale_main_e_o_campo_e_ref"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "V4.2: caminho só vale como dono/repositório",
+      "arquivo": "bin/forge-atualizar",
+      "de": "not re.fullmatch(r\"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\", caminho)",
+      "para": "False",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "V4.2: duas fontes indecidíveis não são a mesma fonte",
+      "arquivo": "bin/forge-atualizar",
+      "de": "pa is not None and",
+      "para": "True and",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_duas_fontes_indecidiveis_nao_sao_a_mesma_fonte"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "V4.1: sem settings do projeto não há nota",
+      "arquivo": "bin/forge-atualizar",
+      "de": "do_projeto is None or",
+      "para": "False or",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_nota_do_projeto_so_fala_quando_os_dois_lados_declaram"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "V4.1: sem settings do usuário não há nota",
+      "arquivo": "bin/forge-atualizar",
+      "de": "or do_usuario is None",
+      "para": "or False",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_nota_do_projeto_so_fala_quando_os_dois_lados_declaram"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "V4.1: a nota separa mesma fonte de outra",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if mesma_fonte(do_projeto, do_usuario):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_nota_do_projeto_distingue_mesma_fonte_de_outra"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "V4.4: plugin do usuário na versão igual já conta",
+      "arquivo": "bin/forge-atualizar",
+      "de": "fv.versao_de(instalada) >= fv.versao_de(nova)",
+      "para": "fv.versao_de(instalada) > fv.versao_de(nova)",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_so_o_escopo_do_usuario_conta"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "V4.4: plugin do usuário na versão pula a checagem de fonte declarada",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if no_usuario else marketplace_declarada",
+      "para": "if False else marketplace_declarada",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_plugin_do_usuario_ja_na_versao_nao_readiciona_a_marketplace"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "V4.2: a igualdade das partes (host, caminho, ref, autoUpdate) decide, não só a decidibilidade",
+      "arquivo": "bin/forge-atualizar",
+      "de": "and pa == _partes_da_fonte(b)",
+      "para": "and True",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_tabela_de_pares_so_o_equivalente_e_igual"
+      ]
+    }
+  ]
+}

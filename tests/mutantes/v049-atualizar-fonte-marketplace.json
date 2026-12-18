@@ -72,6 +72,16 @@
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_plugin_do_usuario_ja_na_versao_nao_readiciona_a_marketplace"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "V4.2: fonte que não é objeto não decide a igualdade (None)",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if not isinstance(fonte, dict):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_partes_da_fonte_recusa_o_que_nao_da_para_decidir"
+      ]
     }
   ]
 }

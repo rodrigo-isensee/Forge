@@ -128,6 +128,62 @@ class ConciliacaoDeFonte(Base):
                 self.assertEqual(self.modulo.mesma_fonte(base, fonte), igual)
                 self.assertEqual(self.modulo.mesma_fonte(fonte, base), igual)
 
+    def test_partes_da_fonte_recusa_o_que_nao_da_para_decidir(self):
+        """Ramos de falha de `_partes_da_fonte` (V4.2): cada guarda devolve None em vez de quebrar ou de igualar."""
+        partes = self.modulo._partes_da_fonte
+        for fonte in (
+            "dono/Forge", None, ["dono/Forge"],                                  # não é objeto
+            {"source": "github", "repo": 5}, {"source": "github"},               # repo que não é texto
+            {"source": "git", "url": 5}, {"source": "git"},                       # url que não é texto
+            {"source": "git", "url": "http://github.com/dono/Forge.git"},         # não é https
+            {"source": "git", "url": "https://github.com/Forge.git"},             # sem dono
+            {"source": "git", "url": "https://github.com/dono/Forge/extra.git"},  # caminho com mais de dois níveis
+            {"source": "github", "repo": "dono/Forge", "ref": 5},                 # ref que não é texto
+        ):
+            with self.subTest(fonte=fonte):
+                self.assertIsNone(partes(fonte))
+        self.assertEqual(partes({"source": "git", "url": "https://github.com/dono/Forge.git"}), ("github.com", "dono/Forge", "main", False))
+
+    def test_duas_fontes_indecidiveis_nao_sao_a_mesma_fonte(self):
+        """Dois `None` iguais não são igualdade: `pa is not None` segura o caso."""
+        self.assertFalse(self.modulo.mesma_fonte("dono/Forge", "dono/Forge"))
+        self.assertFalse(self.modulo.mesma_fonte({"source": "url", "url": "x"}, {"source": "url", "url": "x"}))
+
+    def test_ref_ausente_vale_main_e_o_campo_e_ref(self):
+        mesma = self.modulo.mesma_fonte
+        base = {"source": "github", "repo": "dono/Forge"}
+        self.assertTrue(mesma(base, {"source": "github", "repo": "dono/Forge", "ref": "main"}))
+        self.assertFalse(mesma(base, {"source": "github", "repo": "dono/Forge", "ref": "master"}))
+        self.assertFalse(mesma(base, {"source": "github", "repo": "dono/Forge", "ref": "v1"}))
+        self.assertFalse(mesma({"source": "github", "repo": "dono/Forge", "ref": "v1"}, {"source": "github", "repo": "dono/Forge", "ref": "v2"}))
+
+    def settings_com(self, caminho, fonte):
+        arq = caminho / ".claude" / "settings.json"
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(json.dumps({"extraKnownMarketplaces": {"forge": {"source": fonte}}}), encoding="utf-8")
+
+    def test_nota_do_projeto_so_fala_quando_os_dois_lados_declaram(self):
+        nota = self.modulo.nota_do_projeto
+        with mock.patch.object(self.modulo.fv, "casa", lambda: self.home):
+            (self.proj / ".claude" / "settings.json").unlink(missing_ok=True)
+            (self.home / ".claude" / "settings.json").unlink(missing_ok=True)
+            self.assertEqual(nota(self.proj), "")
+            self.settings_com(self.home, GIT_MAIN)       # só o usuário declara
+            self.assertEqual(nota(self.proj), "")
+            (self.home / ".claude" / "settings.json").unlink()
+            self.settings_com(self.proj, GIT_MAIN)       # só o projeto declara
+            self.assertEqual(nota(self.proj), "")
+
+    def test_nota_do_projeto_distingue_mesma_fonte_de_outra(self):
+        nota = self.modulo.nota_do_projeto
+        with mock.patch.object(self.modulo.fv, "casa", lambda: self.home):
+            self.settings_com(self.home, GIT_MAIN)
+            self.settings_com(self.proj, GITHUB)
+            self.assertIn("mesma fonte, só escrita de outro jeito", nota(self.proj))
+            self.settings_com(self.proj, {"source": "github", "repo": "outro/Forge"})
+            self.assertIn("outra fonte", nota(self.proj))
+            self.assertNotIn("mesma fonte", nota(self.proj))
+
     def test_usuario_com_e_sem_ref_contra_o_modelo_do_projeto(self):
         modelo = {"source": "github", "repo": "dono/Forge"}
         self.assertTrue(self.modulo.mesma_fonte({"source": "git", "url": "https://github.com/dono/Forge.git"}, modelo))
