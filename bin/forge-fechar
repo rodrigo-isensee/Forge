@@ -45,6 +45,11 @@
 # (a cada FORGE_FECHAR_INTERVALO, até --espera); qualquer outra violação para na hora. O head do servidor só avança por commits de um pai
 # que mudam só docs/{reviews,qa,security,devops}/<pedido>.md ou /<branch sem o prefixo>.md, o nome real (A ou M, 100644), qualquer outra
 # mudança para; completos, segue o merge de sempre. Só na develop; não combina com --promover, --corte, --laco, --lote nem --limpar.
+# --disparo (AUTOMATICO-ELEGIVEL, v049 E1.2694, RB4 e RB8 do E1.2575): o disparo da mescla automática na develop. Quem mescla é este mesmo script, a
+# cadeia inteira e o merge preso ao head; a opção só acrescenta, depois do passo 3, a conferência de que o PR é elegível: melhoria/* da develop, aberto
+# (não rascunho), do próprio repositório, de autor que não é bot, sem o rótulo nem a citação afrouxa-regra no título e sem mudar arquivo do portão
+# (MANUAIS_AUTOMATICO). Qualquer outro caso (ou leitura que falha) para com código 1 e nada mesclado: vai ao merge manual, sem a opção. Não combina com
+# --promover, --corte, --laco, --lote, --limpar nem --esperar-rotulo. A opção não afrouxa nada: sem ela o caminho é o de sempre.
 # --sem-limpar: faz o merge e pula o passo 7: imprime os comandos da limpeza pendente (o `--limpar` primeiro, que confere o sha; worktree, branch local se existe e branch remota) e sai com
 # código 3 (fechado, limpeza pendente). Incompatível com --limpar (erro de uso). Serve a quem prefere limpar depois (ou fora do sandbox).
 # --esperar-rotulo: em vez de parar quando o PR pede o rótulo do dono e ele não está aplicado, repete a leitura dos checks e do rótulo
@@ -217,6 +222,7 @@ cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0 para
 copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
 raiz_pedidos="" raiz_check=()  # FECHAR-RAIZ-PEDIDOS: nascem vazias (nada herdado do ambiente)
 esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
+automatico=0  # AUTOMATICO-ELEGIVEL: nasce 0, só a linha de comando o liga
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -230,6 +236,7 @@ while [ $# -gt 0 ]; do
     --espera) espera="${2-}"; shift 2 || die "--espera pede os segundos" ;;
     --esperar-rotulo) esperar=1; shift ;;
     --esperar-pareceres) esperar_pareceres=1; shift ;;
+    --disparo) automatico=1; shift ;;
     --armar) die "--armar recusado: o merge automático é proibido pelo dono (FECHAR-SEM-AUTO-MERGE, decisão de 21/11); o forge-fechar espera os checks obrigatórios verdes e mescla direto, preso ao head. Rode sem ele: forge-fechar <pedido> --ref <branch>" ;;
     --cartao) cartoes+=("${2-}"); shift 2 || die "--cartao pede o ID do cartão" ;;
     --cartao-para) para_cartao="${2-}"; shift 2 || die "--cartao-para pede a coluna de destino do cartão" ;;
@@ -290,6 +297,9 @@ fi
 if [ "$esperar_pareceres" = 1 ] && { [ "$lote$laco$corte$limpar" != 0000 ] || [ -n "$promover_sha" ]; }; then
   die "--esperar-pareceres é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote nem --limpar"
 fi
+if [ "$automatico" = 1 ] && { [ "$lote$laco$corte$limpar$esperar" != 00000 ] || [ -n "$promover_sha" ]; }; then
+  die "--disparo é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote, --limpar nem --esperar-rotulo (AUTOMATICO-ELEGIVEL)"
+fi
 [ -n "$pedido" ] || die "informe o pedido (forge-fechar <pedido> --ref <branch>)"
 if [ -n "$promover_sha" ]; then
   if [ -n "$copia_principal" ] || [ -n "$ref$titulo$origem$muda$medir$raiz_pedidos" ] || [ "$limpar$sem_limpar$esperar$item_de_lote" != 0000 ] || [ "${#cartoes[@]}" != 0 ]; then
@@ -319,6 +329,9 @@ case "$base" in
   origin/main|main) die "base main recusada: a main é só do dono (R-MAIN)" ;;
   *) die "base fora do fluxo: $base (use origin/develop; a promoção à homolog é manual)" ;;
 esac
+if [ "$automatico" = 1 ]; then
+  case "$ref" in melhoria/*) ;; *) die "--disparo só vale para branch melhoria/* (AUTOMATICO-ELEGIVEL, RB8): $ref vai ao merge manual" ;; esac
+fi
 # faixa <nome> <valor> <mínimo> <máximo> <dígitos>: só inteiro decimal, no máximo <dígitos> dígitos (o tamanho vem antes do valor, para
 # número enorme não passar na comparação) e dentro da faixa; compara em base 10 (`08` vale 8). Devolve o valor normalizado em `faixa_valor`.
 faixa() {
@@ -2588,6 +2601,35 @@ fi
 [ "$remoto_sha" = "$sha_conferido" ] || die "parou no passo 2: o head local ($sha_conferido) difere do remoto ($remoto_sha); envie a branch"
 
 branch_criada=""  # passou do passo 2: a branch criada fica (o merge e a limpeza a usam)
+# AUTOMATICO-ELEGIVEL (v049 E1.2694, RB4 e RB8): além da PROTEGIDOS da catraca (lida de tests/catraca.py, sem cópia aqui), os caminhos do portão que ela não lista.
+readonly MANUAIS_AUTOMATICO=(.github/ hooks/ .claude-plugin/ bin/forge-fechar scripts/promover-homolog.py tests/config.json docs/regras/ docs/security/aceites/)
+elegivel_automatico() {
+  local linha rascunho fork autor bot titulo_pr arqs rots
+  linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title)"')" \
+    || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
+  read -r rascunho fork autor bot titulo_pr <<<"$linha"
+  [ "$rascunho" = false ] || die "parou no passo 3c: o PR #$pr_n é rascunho; o --disparo não o mescla (RB8)"
+  [ "$fork" = false ] || die "parou no passo 3c: o PR #$pr_n vem de fork; o --disparo não o mescla (RB8)"
+  case "$autor" in *"[bot]"|app/*|"") die "parou no passo 3c: o autor do PR #$pr_n é bot ou desconhecido; o --disparo não o mescla (RB8)" ;; esac
+  [ "$bot" = false ] || die "parou no passo 3c: o autor do PR #$pr_n é bot; o --disparo não o mescla (RB8)"
+  if printf '%s\n' "$titulo_pr" | grep -qi 'afrouxa-regra'; then die "parou no passo 3c: o título do PR #$pr_n cita afrouxa-regra; vai ao merge manual do dono (RB4)"; fi
+  rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 3c: não li os rótulos do PR #$pr_n; nada foi mesclado"
+  if printf '%s\n' "$rots" | grep -qx 'afrouxa-regra'; then die "parou no passo 3c: o PR #$pr_n tem o rótulo afrouxa-regra; vai ao merge manual do dono (RB4)"; fi
+  arqs="$(python3 -I -c "$CARREGAR_CONFERIDO"'
+pasta, raiz, base, ref, blob = sys.argv[1:6]
+extras = tuple(sys.argv[6:])
+sys.path.insert(0, pasta)
+c = carregar(pasta + "/catraca.py", blob, "catraca")
+cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
+if cod:
+    sys.exit(1)
+for a in (x for x in saida.split("\0") if x):
+    if a.startswith(c.PROTEGIDOS + extras):
+        print(a)' "$(dirname "$catraca")" "$PWD" "$base" "$remoto_sha" "$blob_catraca" "${MANUAIS_AUTOMATICO[@]}")" || die "parou no passo 3c: não li os arquivos do PR #$pr_n; nada foi mesclado"
+  [ -z "$arqs" ] || die "parou no passo 3c: o PR #$pr_n muda arquivo do portão ou do disparo, que vai ao merge manual (RB4): $(printf '%s' "$arqs" | tr '\n' ' ')"
+  echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
+}
+
 passo 3 "PR para $alvo"
 ja_mesclado=0
 if git merge-base --is-ancestor "$remoto_sha" "$base" 2>/dev/null; then
@@ -2625,6 +2667,7 @@ else
 fi
 
 if [ "$ja_mesclado" = 0 ]; then
+  if [ "$automatico" = 1 ]; then passo "3c" "elegível para a mescla automática"; elegivel_automatico; fi
   # C3 (F1 parte 2, M13.1, M15.1): com a lista fechada na develop do servidor (base_2b, lida no 2b pelo ls-remote), o agregado
   # `pareceres` sai só do status vigente de cada exigido deste forge-check, e as linhas `Parecer:` dele fecham a mensagem do merge.
   # Sem a lista o passo nem roda: um forge-check sem o `parecer agregar` (o do plugin antes da versão) não para o fechamento dormente.

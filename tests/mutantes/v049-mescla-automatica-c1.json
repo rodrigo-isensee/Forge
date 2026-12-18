@@ -1,0 +1,96 @@
+{
+  "pedido": "v049-mescla-automatica-c1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o PR em rascunho não é mesclado pelo disparo",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$rascunho\" = false ] || die",
+      "para": "[ \"$rascunho\" = false ] || echo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rascunho_para"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o PR de fork não é mesclado pelo disparo",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$fork\" = false ] || die",
+      "para": "[ \"$fork\" = false ] || echo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_fork_para"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o login de bot (sufixo [bot] ou app/) para",
+      "arquivo": "bin/forge-fechar",
+      "de": "*\"[bot]\"|app/*|\"\")",
+      "para": "\"\")",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bot_para_pelo_login_e_pelo_tipo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o autor marcado como bot pelo GitHub para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$bot\" = false ] || die",
+      "para": "[ \"$bot\" = false ] || echo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bot_para_pelo_login_e_pelo_tipo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o título que cita afrouxa-regra vai ao manual, com ou sem o rótulo",
+      "arquivo": "bin/forge-fechar",
+      "de": "grep -qi 'afrouxa-regra'; then die \"parou no passo 3c: o título",
+      "para": "grep -qi 'xafrouxa-regra'; then die \"parou no passo 3c: o título",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_titulo_com_afrouxa_regra_para_mesmo_com_o_rotulo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o rótulo afrouxa-regra aplicado leva ao manual",
+      "arquivo": "bin/forge-fechar",
+      "de": "grep -qx 'afrouxa-regra'; then die \"parou no passo 3c",
+      "para": "grep -qx 'xafrouxa-regra'; then die \"parou no passo 3c",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rotulo_afrouxa_regra_para"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a leitura dos rótulos que falha para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 3c: não li os rótulos",
+      "para": "|| true \"parou no passo 3c: não li os rótulos",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_dos_rotulos_que_falha_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a renomeação de arquivo do portão aparece pelo nome antigo",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"--no-renames\", \"--name-only\", \"-z\", c.base_efetiva(raiz, base, ref), ref)\nif cod:\n",
+      "para": "\"--name-only\", \"-z\", c.base_efetiva(raiz, base, ref), ref)\nif cod:\n",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_renomear_arquivo_do_portao_tambem_para"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "os caminhos do portão que a catraca não lista também são do manual",
+      "arquivo": "bin/forge-fechar",
+      "de": "a.startswith(c.PROTEGIDOS + extras)",
+      "para": "a.startswith(c.PROTEGIDOS)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_arquivo_do_portao_vai_ao_manual_mesmo_com_o_rotulo"
+      ]
+    }
+  ]
+}

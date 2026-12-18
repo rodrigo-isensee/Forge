@@ -1,0 +1,97 @@
+{
+  "pedido": "v049-mescla-automatica-c1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M18",
+      "guarda": "a lista PROTEGIDOS da catraca é do manual",
+      "arquivo": "bin/forge-fechar",
+      "de": "a.startswith(c.PROTEGIDOS + extras)",
+      "para": "a.startswith(extras)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_arquivo_do_portao_vai_ao_manual_mesmo_com_o_rotulo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o .github/ inteiro é do portão (a lista começa nele)",
+      "arquivo": "bin/forge-fechar",
+      "de": "=(.github/ hooks/",
+      "para": "=(hooks/",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_arquivo_do_portao_vai_ao_manual_mesmo_com_o_rotulo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "os aceites de segurança são do portão (a lista termina neles)",
+      "arquivo": "bin/forge-fechar",
+      "de": "docs/regras/ docs/security/aceites/)",
+      "para": "docs/regras/)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_arquivo_do_portao_vai_ao_manual_mesmo_com_o_rotulo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a conferência só roda com o --disparo",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$automatico\" = 1 ]; then passo \"3c\"",
+      "para": "if [ \"$automatico\" = 0 ]; then passo \"3c\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_sem_a_opcao_o_pr_do_portao_segue_o_caminho_manual",
+        "tests.test_fechar_automatico.Automatico.test_pr_elegivel_mescla_pela_cadeia_completa_presa_ao_head"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o disparo só vale para melhoria/*",
+      "arquivo": "bin/forge-fechar",
+      "de": "case \"$ref\" in melhoria/*) ;; *) die \"--disparo só",
+      "para": "case \"$ref\" in *) ;; *) die \"--disparo só",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_branch_fora_de_melhoria_recusa_antes_de_tudo"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o disparo não combina com --limpar",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$lote$laco$corte$limpar$esperar\" != 00000",
+      "para": "\"$lote$laco$corte$esperar\" != 0000",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "o disparo não combina com --esperar-rotulo",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$lote$laco$corte$limpar$esperar\" != 00000",
+      "para": "\"$lote$laco$corte$limpar\" != 0000",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o disparo não combina com --promover",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$automatico\" = 1 ] && { [ \"$lote$laco$corte$limpar$esperar\" != 00000 ] || [ -n \"$promover_sha\" ]; }",
+      "para": "if [ \"$automatico\" = 1 ] && { [ \"$lote$laco$corte$limpar$esperar\" != 00000 ]; }",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a leitura do PR que falha para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 3c: não li o PR",
+      "para": "|| true \"parou no passo 3c: não li o PR",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_que_falha_para_sem_merge"
+      ]
+    }
+  ]
+}
