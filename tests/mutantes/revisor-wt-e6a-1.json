@@ -67,8 +67,8 @@
       "id": "M7",
       "guarda": "regex de parecer conferido cruza com conferida (M5)",
       "arquivo": "bin/forge-check",
-      "de": "if m := PARECER_CONFERIDO.match(linha):",
-      "para": "if m := CONFERIDA.match(linha):",
+      "de": "if (m := PARECER_CONFERIDO.match(linha))]",
+      "para": "if (m := CONFERIDA.match(linha))]",
       "testes": [
         "tests.test_revisor_wt.PrLeParecerConferido.test_regex_nao_se_cruzam"
       ]
@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "sha que o git não lê passa calado",
       "arquivo": "bin/forge-check",
-      "de": "            if cod:\n                ilegiveis.append(p)",
-      "para": "            if False:\n                ilegiveis.append(p)",
+      "de": "        if nomes is None:\n            ilegiveis.append(p)",
+      "para": "        if False:\n            ilegiveis.append(p)",
       "testes": [
         "tests.test_revisor_wt.PrLeParecerConferido.test_sha_que_o_git_nao_le_e_violacao_so_na_branch_de_trabalho"
       ]
