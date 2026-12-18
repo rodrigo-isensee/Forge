@@ -74,16 +74,6 @@
       ]
     },
     {
-      "id": "M18",
-      "guarda": "o nome do pedido vale quando o da branch não existe",
-      "arquivo": "bin/forge-fechar",
-      "de": "for cand in \"$nome\" \"$pedido\"; do",
-      "para": "for cand in \"$nome\"; do",
-      "testes": [
-        "tests.test_fechar_automatico.Automatico.test_parecer_com_o_nome_do_pedido_vale_quando_o_da_branch_nao_existe"
-      ]
-    },
-    {
       "id": "M19",
       "guarda": "a conferência roda no 3c",
       "arquivo": "bin/forge-fechar",

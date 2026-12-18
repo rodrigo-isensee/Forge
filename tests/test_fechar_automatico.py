@@ -29,7 +29,7 @@ PASTAS = {"reviews": "review", "qa": "qa", "security": "revisao-seguranca"}
 
 def parecer_texto(tipo, **campos):
     """O parecer aprovado puro de um tipo, com os campos trocados (valor None tira a chave)."""
-    f = {"tipo": tipo, "contrato": "1", "pedido": "p1", "parecer": "aprovado", "data": "2026-12-18"}
+    f = {"tipo": tipo, "contrato": "1", "pedido": "p1", "branch": "melhoria/x", "parecer": "aprovado", "data": "2026-12-18"}
     if tipo == "qa":
         f.update(aceite_usuario="nao", bugs_medios="0", bugs_baixos="0")
     f.update(campos)
@@ -303,7 +303,7 @@ class Automatico(unittest.TestCase):
 
     def test_outro_veredito_em_qualquer_dos_tres_pareceres_para(self):
         for pasta, tipo in PASTAS.items():
-            for veredito in ("reprovado", "aprovado ", "Aprovado", ""):
+            for veredito in ("reprovado", "Aprovado", "")  # o valor aparado como no forge-check: "aprovado " é aprovado:
                 with self.subTest(pasta=pasta, veredito=veredito):
                     self.para_no_parecer(pasta, parecer_texto(tipo, parecer=veredito), "não é aprovado puro")
 
@@ -330,9 +330,9 @@ class Automatico(unittest.TestCase):
                 self.para_no_parecer(pasta, None, "não li o parecer")
 
     def test_parecer_sem_frontmatter_para(self):
-        self.para_no_parecer("security", "# sem bloco\nparecer: aprovado\n", "não tem frontmatter")
-        self.para_no_parecer("security", "---\nparecer: aprovado\n# sem fechar\n", "não tem frontmatter")
-        self.para_no_parecer("security", "# titulo antes\n---\nparecer: aprovado\n---\n", "não tem frontmatter")
+        self.para_no_parecer("security", "# sem bloco melhoria/x\nparecer: aprovado\n", "não tem frontmatter")
+        self.para_no_parecer("security", "---\nbranch: melhoria/x\nparecer: aprovado\n# sem fechar\n", "não tem frontmatter")
+        self.para_no_parecer("security", "# titulo antes melhoria/x\n---\nparecer: aprovado\n---\n", "não tem frontmatter")
 
     def test_veredito_so_no_corpo_nao_vale(self):  # o veredito é o do frontmatter: a linha no corpo não o troca
         self.para_no_parecer("reviews", parecer_texto("review", parecer="riscos-aceitos") + "parecer: aprovado\n", "não é aprovado puro")
@@ -343,12 +343,39 @@ class Automatico(unittest.TestCase):
     def test_aceite_repetido_no_frontmatter_para(self):
         self.para_no_parecer("qa", parecer_texto("qa").replace("aceite_usuario: nao\n", "aceite_usuario: nao\naceite_usuario: nao\n"), "aceite do dono")
 
-    def test_parecer_com_o_nome_do_pedido_vale_quando_o_da_branch_nao_existe(self):
+    def test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale(self):  # review A1/A3, QA A1, segurança A1 (S1)
         self.pareceres(**{p: None for p in PASTAS})  # tira os da branch (x)
-        self.pareceres(nome="p1")
+        self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte", commit="0" * 40) for p, t in PASTAS.items()})
+        self.parou(self.rodar(), "não li o parecer")
+
+    def test_arquivo_vazio_da_branch_nao_cai_no_do_pedido(self):  # QA A1: vazio para
+        self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte") for p, t in PASTAS.items()})
+        self.pareceres(**{p: "" for p in PASTAS})
+        self.parou(self.rodar(), "não li o parecer")
+
+    def test_parecer_da_branch_noutro_nome_vale_como_no_forge_check_pr(self):  # review A2: qualquer nome, o mais novo
+        self.pareceres(**{p: None for p in PASTAS})
+        self.pareceres(nome="outro-nome")
         r = self.rodar()
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
+
+    def test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo(self):  # review A2 (S2)
+        self.pareceres(nome="vigente", **{p: parecer_texto(t, parecer="riscos-aceitos", data="2026-12-19") for p, t in PASTAS.items()})
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("não é aprovado puro", r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_qa_mais_novo_com_aceite_do_dono_noutro_nome_para(self):  # segurança S1
+        self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte", commit="0" * 40) for p, t in PASTAS.items()})
+        self.pareceres(nome="x-volta", qa=parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_campos_sem_espaco_depois_dos_dois_pontos_valem_como_no_forge_check(self):  # segurança A2 (S2)
+        texto = parecer_texto("qa").replace("aceite_usuario: nao", "aceite_usuario:sim").replace("bugs_medios: 0", "bugs_medios:1")
+        self.para_no_parecer("qa", texto, "aceite do dono")
+        self.para_no_parecer("qa", parecer_texto("qa", bugs_medios="1").replace("bugs_medios: 1", "bugs_medios:1"), "bugs_medios aberto")
 
     def test_aprovado_puro_mescla_e_aceite_nao_ou_ausente_passam(self):
         self.pareceres(qa=parecer_texto("qa", aceite_usuario=None, bugs_medios=None, bugs_baixos=None))

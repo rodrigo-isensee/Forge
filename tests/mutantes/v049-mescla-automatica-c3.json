@@ -27,18 +27,18 @@
       "id": "M3",
       "guarda": "parecer que não se lê no head para (o die da leitura)",
       "arquivo": "bin/forge-fechar",
-      "de": "[ -n \"$txt\" ] || die \"parou no passo 3c: não li o parecer",
-      "para": "[ -n \"$txt\" ] || echo \"parou no passo 3c: não li o parecer",
+      "de": "[ -n \"$melhor\" ] || die \"parou no passo 3c: não li o parecer",
+      "para": "[ -n \"$melhor\" ] || echo \"parou no passo 3c: não li o parecer",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_ausente_no_head_para_sem_merge"
       ]
     },
     {
       "id": "M4",
-      "guarda": "a leitura é no head do PR e não na base",
+      "guarda": "a leitura do parecer é no head do PR e não na base",
       "arquivo": "bin/forge-fechar",
-      "de": "git show \"$remoto_sha:docs/$pasta/$cand.md\"",
-      "para": "git show \"origin/develop:docs/$pasta/$cand.md\"",
+      "de": "git show \"$remoto_sha:$melhor\"",
+      "para": "git show \"origin/develop:$melhor\"",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
       ]
@@ -47,8 +47,8 @@
       "id": "M5",
       "guarda": "parecer sem frontmatter para (o die do bloco)",
       "arquivo": "bin/forge-fechar",
-      "de": "|| die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não tem frontmatter",
-      "para": "|| echo \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não tem frontmatter",
+      "de": "die \"parou no passo 3c: o parecer $nome.md da branch em docs/$pasta/ não tem frontmatter",
+      "para": "echo \"parou no passo 3c: o parecer $nome.md da branch em docs/$pasta/ não tem frontmatter",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_sem_frontmatter_para"
       ]
@@ -101,6 +101,56 @@
       "para": "for b in bugs_baixos; do",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_bug_medio_aberto_de_qa_para"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "só vale o parecer da branch: branch igual a $ref",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$(campo_fm \"$fmc\" branch)\" = \"$ref\" ] && ",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "só vale o parecer do pedido: pedido igual a $pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": " && [ \"$(campo_fm \"$fmc\" pedido)\" = \"$pedido\" ]",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o parecer vigente é o mais novo (a data ordena)",
+      "arquivo": "bin/forge-fechar",
+      "de": "sort | tail -n 1",
+      "para": "sort | head -n 1",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "o parecer de qualquer nome da branch é lido (grep no head)",
+      "arquivo": "bin/forge-fechar",
+      "de": "git grep -l -z -F -e \"$ref\"",
+      "para": "git grep -l -z -F -e \"x$ref\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_da_branch_noutro_nome_vale_como_no_forge_check_pr"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "campo_fm lê o espaço opcional depois dos dois-pontos",
+      "arquivo": "bin/forge-fechar",
+      "de": "\": ?$\")",
+      "para": "\": $\")",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_campos_sem_espaco_depois_dos_dois_pontos_valem_como_no_forge_check"
       ]
     }
   ]

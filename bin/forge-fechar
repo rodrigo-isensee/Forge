@@ -2629,21 +2629,31 @@ reler_no_merge() {
   agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
   [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
 }
-# campo_fm <frontmatter> <chave>: o valor da chave que aparece uma vez; ausente é "#0", repetida é "#<n>" (nunca confundida com um valor).
-campo_fm() { printf '%s\n' "$1" | awk -v k="$2" 'index($0, k": ") == 1 {n++; v=substr($0, length(k)+3)} END {if (n == 1) print v; else print "#" n+0}'; }
-# parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta (docs/<pasta>/<nome da branch ou pedido>.md) lido NO HEAD do PR só segue
-# com `parecer: aprovado` único no frontmatter, sem aceite do dono (aceite_usuario ausente ou nao) e sem bug médio ou baixo aberto; riscos-aceitos, outro
-# veredito, arquivo ou frontmatter que não se lê param sem merge (falha fechada).
+# campo_fm <frontmatter> <chave>: o valor da chave que aparece uma vez, lido como o forge-check (`chave: valor` com o espaço opcional, valor aparado); ausente é "#0", repetida é "#<n>" (nunca confundida com um valor).
+campo_fm() { printf '%s\n' "$1" | awk -v k="$2" '{ if (match($0, /^[a-z_][a-z0-9_]*: ?/) && substr($0, 1, RLENGTH) ~ ("^" k ": ?$")) {n++; v=substr($0, RLENGTH+1); sub(/^[ \t]+/, "", v); sub(/[ \t\r]+$/, "", v)} } END {if (n == 1) print v; else print "#" n+0}'; }
+# fm_do_texto: o frontmatter (entre a 1ª linha --- e o fechamento) do texto que chega no stdin; sem o bloco, rc 1.
+fm_do_texto() { awk 'NR == 1 {if ($0 != "---") exit 1; next} $0 == "---" {f=1; exit} {print} END {exit !f}'; }
+# parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta lido NO HEAD do PR, escolhido como o `forge-check pr`: o mais novo (data e nome) entre os de
+# docs/<pasta>/ de qualquer nome com `branch:` igual a $ref e `pedido:` igual a $pedido. Só segue com `parecer: aprovado` único no frontmatter, sem aceite do dono
+# (aceite_usuario ausente ou nao) e sem bug médio ou baixo aberto; riscos-aceitos, outro veredito, parecer da branch que não se acha ou frontmatter que não se lê param sem merge (falha fechada).
 parecer_aprovado_puro() {
-  local pasta="$1" nome="${ref#*/}" cand txt="" fm v b
-  { [[ "$nome" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [ "$nome" != README ]; } || nome="$pedido"
-  for cand in "$nome" "$pedido"; do
-    txt="$(git show "$remoto_sha:docs/$pasta/$cand.md" 2>/dev/null)" && [ -n "$txt" ] && break
-    txt=""
-  done
-  [ -n "$txt" ] || die "parou no passo 3c: não li o parecer docs/$pasta/ do PR #$pr_n no head (RB5); nada foi mesclado (vai ao merge manual)"
-  fm="$(printf '%s\n' "$txt" | awk 'NR == 1 {if ($0 != "---") exit 1; next} $0 == "---" {f=1; exit} {print} END {exit !f}')" \
-    || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não tem frontmatter (RB5); nada foi mesclado (vai ao merge manual)"
+  local pasta="$1" nome="${ref#*/}" cand cands rel txt="" fm v b melhor="" semfm="" fmc d achados=""
+  cands="$(git grep -l -z -F -e "$ref" "$remoto_sha" -- "docs/$pasta/" 2>/dev/null | tr '\0' '\n' | sed 's/^[^:]*://' | grep -E '\.md$')" || cands=""
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    cand="$(git show "$remoto_sha:$rel" 2>/dev/null)" || continue
+    fmc="$(printf '%s\n' "$cand" | fm_do_texto)" || { [ "${rel##*/}" = "$nome.md" ] && semfm="$rel"; continue; }
+    [ "$(campo_fm "$fmc" branch)" = "$ref" ] && [ "$(campo_fm "$fmc" pedido)" = "$pedido" ] || continue
+    d="$(campo_fm "$fmc" data)"
+    case "$d" in "#"*) d="" ;; esac
+    achados="$achados$d	$rel
+"
+  done <<<"$cands"
+  [ -z "$semfm" ] || [ -n "$achados" ] || die "parou no passo 3c: o parecer $nome.md da branch em docs/$pasta/ não tem frontmatter (RB5); nada foi mesclado (vai ao merge manual)"
+  melhor="$(printf '%s' "$achados" | LC_ALL=C sort | tail -n 1 | cut -f2)"
+  [ -n "$melhor" ] || die "parou no passo 3c: não li o parecer docs/$pasta/ do PR #$pr_n com branch $ref e pedido $pedido no head (RB5); nada foi mesclado (vai ao merge manual)"
+  txt="$(git show "$remoto_sha:$melhor" 2>/dev/null)" || die "parou no passo 3c: não li o parecer docs/$pasta/ do PR #$pr_n no head (RB5); nada foi mesclado (vai ao merge manual)"
+  fm="$(printf '%s\n' "$txt" | fm_do_texto)" || die "parou no passo 3c: o parecer escolhido em docs/$pasta/ perdeu o frontmatter na releitura (RB5); nada foi mesclado"
   v="$(campo_fm "$fm" parecer)"
   [ "$v" = aprovado ] || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não é aprovado puro ($v) (RB5); vai ao merge manual do dono"
   v="$(campo_fm "$fm" aceite_usuario)"
