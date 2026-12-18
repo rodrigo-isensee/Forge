@@ -36,8 +36,8 @@
       "id": "HPS4",
       "guarda": "o sha do submódulo e o do apagado contam como blob de C (A1)",
       "arquivo": "bin/forge-check",
-      "de": "if len(m) == 5 and m[1] in (\"100644\", \"100755\", \"120000\")}",
-      "para": "if len(m) == 5 and m[1] in (\"100644\", \"100755\", \"120000\", \"160000\", \"000000\")}",
+      "de": "if m[1] in (\"100644\", \"100755\", \"120000\")}",
+      "para": "if m[1] in (\"100644\", \"100755\", \"120000\", \"160000\", \"000000\")}",
       "testes": [
         "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a1_gitlink_ou_apagado_com_o_sha_nao_vinculam"
       ]

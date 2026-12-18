@@ -2988,7 +2988,7 @@ def blobs_gravados(raiz, c):
     cod, saida = git(raiz, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", f"{c}^1", c, "--", bruto=True)
     campos = [] if cod else saida.decode("ascii", "replace").split("\0")
     return {m[3] for m in (campos[i].split() for i in range(0, len(campos) - 1, 2))
-            if len(m) == 5 and m[1] in ("100644", "100755", "120000")}
+            if m[1] in ("100644", "100755", "120000")}
 
 
 def conferidos_do_historico(raiz, texto):
