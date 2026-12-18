@@ -4,7 +4,6 @@ verdade num repositório descartável, com um `gh` falso que confere a consulta 
 scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
 import hashlib
 import importlib
-import importlib.util
 import json
 import os
 import re
@@ -716,15 +715,7 @@ class SeloDaSuiteInteira(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location("arvore_testada_c1", RAIZ / "scripts" / "arvore-testada.py")
-        cls.at = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.at)
         cls.job = CI.split("\n  arvore:\n", 1)[1].split("\n  partes-doze:", 1)[0]
-
-    def test_o_nome_do_passo_do_selo_e_o_da_constante_byte_a_byte(self):
-        nomes = re.findall(r"(?m)^      - name: (.*árvore testada.*)$", self.job)
-        self.assertEqual(nomes, [self.at.NOME_DO_SELO + "${{ steps.testada.outputs.testada }}"])
-        self.assertEqual(nomes[0].encode("utf-8"), (self.at.NOME_DO_SELO + "${{ steps.testada.outputs.testada }}").encode("utf-8"))
 
     def test_o_selo_e_o_job_leem_a_mesma_saida_modo_por_igualdade_positiva(self):
         selo = self.job.split("      - name: suíte inteira, árvore testada", 1)[1]

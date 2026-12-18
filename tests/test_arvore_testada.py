@@ -5,6 +5,7 @@ import http.server
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -392,6 +393,13 @@ class ProvaDoPr(unittest.TestCase):
         self.assertTrue(self.prova(jobs=[self.job(), self.selo()])[0])
         self.assertFalse(self.prova(status_da_base="diverged", jobs=[self.job(), self.selo()])[0])
         self.assertFalse(self.prova(status="diverged", jobs=[self.job(), self.selo()])[0])
+
+    def test_c1_6_o_nome_do_passo_do_selo_no_ci_yml_e_o_da_constante_byte_a_byte(self):
+        """C1.6: o `suíte` e o `í` do ci.yml (NFC) e a vírgula e os espaços são os da constante; sem cópia do nome (AR-14)."""
+        ci = (Path(at.__file__).resolve().parent.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        esperado = at.NOME_DO_SELO + "${{ steps.testada.outputs.testada }}"
+        self.assertEqual(re.findall(r"(?m)^      - name: (.*árvore testada.*)$", ci), [esperado])
+        self.assertIn(f"      - name: {esperado}\n".encode("utf-8"), ci.encode("utf-8"))
 
     def test_c1_3_nome_antigo_do_selo_nao_prova(self):
         """C1.3: sem transição, só `suíte inteira, árvore testada <árvore>` por igualdade exata; o nome antigo ou de outra grafia não vale."""

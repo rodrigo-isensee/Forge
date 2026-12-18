@@ -21,7 +21,7 @@
       "para": "NOME_DO_SELO = \"árvore testada \"",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_c1_3_nome_antigo_do_selo_nao_prova",
-        "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_do_passo_do_selo_e_o_da_constante_byte_a_byte"
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_6_o_nome_do_passo_do_selo_no_ci_yml_e_o_da_constante_byte_a_byte"
       ]
     },
     {
@@ -112,7 +112,7 @@
       "de": "      - name: suíte inteira, árvore testada ${{",
       "para": "      - name: árvore testada ${{",
       "testes": [
-        "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_do_passo_do_selo_e_o_da_constante_byte_a_byte",
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_6_o_nome_do_passo_do_selo_no_ci_yml_e_o_da_constante_byte_a_byte",
         "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_antigo_do_selo_nao_sobrevive_no_workflow"
       ]
     }
