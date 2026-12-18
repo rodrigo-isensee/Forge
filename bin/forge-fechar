@@ -2629,8 +2629,64 @@ reler_no_merge() {
   agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
   [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
 }
+# parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta lido NO HEAD do PR, escolhido e lido pelo próprio forge-check ao lado (o `documentos`, o `validar_documento` e o `pareceres_divergentes`: só a raiz de
+# docs/<pasta>/, sem README nem _*, CRLF e brancos como ele, o mais novo por data e nome entre os de `branch:` igual a $ref e `pedido:` igual a $pedido). Só segue com `parecer: aprovado` único no frontmatter, sem aceite do dono
+# (aceite_usuario ausente ou nao) e sem bug médio ou baixo aberto; riscos-aceitos, outro veredito, parecer da branch que não se acha ou frontmatter que não se lê param sem merge (falha fechada).
+parecer_aprovado_puro() {
+  local pasta="$1" nome="${ref#*/}" lido melhor v b
+  lido="$(python3 -I - "$(dirname "$eu")/forge-check" "$remoto_sha" "$pasta" "$ref" "$pedido" "$nome" <<'PY'
+import importlib.machinery, importlib.util, pathlib, re, sys
+caminho, sha, pasta, ref, pedido, nome = sys.argv[1:7]
+carregador = importlib.machinery.SourceFileLoader("forge_check", caminho)
+fc = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check", carregador))
+carregador.exec_module(fc)
+raiz = pathlib.Path.cwd()
+tipo = next(t for t, (p, _, _) in fc.CONTRATOS.items() if p == f"docs/{pasta}")
+achados = []
+for rel, texto in fc.documentos(raiz, tipo, sha):
+    campos, _ = fc.validar_documento(rel, texto)  # a mesma escolha do `forge-check pr`: sem frontmatter ou `contrato: 0` não conta
+    if campos is None or campos.get("pedido") != pedido or campos.get("branch") != ref:
+        continue
+    achados.append((campos.get("data", ""), rel, campos, fc.ler_frontmatter(texto)[1]))
+if not achados:
+    cod, arvore = fc.git(raiz, "rev-parse", "--verify", "--quiet", f"{sha}:docs/{pasta}")
+    t = (fc.textos_da_arvore(str(raiz), arvore) if not cod else {}).get(nome + ".md")
+    if t is not None and ref in t:
+        campos, erros = fc.ler_frontmatter(t)
+        if campos is None or any("sem fechamento" in e for e in erros):
+            print("semfm\t1")
+    sys.exit(0)
+_, rel, campos, erros = sorted(achados, key=lambda a: a[:2])[-1]
+repetidas = {m.group(1) for e in erros if (m := re.search(r"chave repetida `(\w+)`", e))}
+outros = [e for e in erros if "chave repetida" not in e]
+if outros:
+    print("erro\t" + outros[0].replace("\t", " "))
+    sys.exit(0)
+print("escolhido\t" + rel)
+if (div := fc.pareceres_divergentes(achados, campos)):  # FC-PR-PARECER-FORJADO, como o pr: o aprovado forjado não esconde o reprovado
+    print("divergente\t" + div.replace("\t", " "))
+for k in ("parecer", "aceite_usuario", "bugs_medios", "bugs_baixos"):
+    print(f"campo\t{k}\t" + ("#2" if k in repetidas else campos.get(k, "#0")).replace("\t", " "))
+PY
+)" || die "parou no passo 3c: não consegui ler o parecer docs/$pasta/ do PR #$pr_n com o forge-check (RB5); nada foi mesclado (vai ao merge manual)"
+  melhor="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "escolhido" {print $2}')"
+  if printf '%s\n' "$lido" | grep -q '^semfm'; then die "parou no passo 3c: o parecer $nome.md da branch em docs/$pasta/ não tem frontmatter (RB5); nada foi mesclado (vai ao merge manual)"; fi
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "erro" {print $2}')"
+  [ -z "$v" ] || die "parou no passo 3c: o parecer escolhido em docs/$pasta/ não tem frontmatter legível: $v (RB5); nada foi mesclado"
+  [ -n "$melhor" ] || die "parou no passo 3c: não li o parecer docs/$pasta/ do PR #$pr_n com branch $ref e pedido $pedido no head (RB5); nada foi mesclado (vai ao merge manual)"
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "campo" && $2 == "parecer" {print $3}')"
+  [ "$v" = aprovado ] || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não é aprovado puro ($v) (RB5); vai ao merge manual do dono"
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "campo" && $2 == "aceite_usuario" {print $3}')"
+  case "$v" in "#0"|nao) ;; *) die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n traz aceite do dono (aceite_usuario: $v) (RB5); vai ao merge manual do dono" ;; esac
+  for b in bugs_medios bugs_baixos; do
+    v="$(printf '%s\n' "$lido" | awk -F'\t' -v k="$b" '$1 == "campo" && $2 == k {print $3}')"
+    case "$v" in "#0"|0) ;; *) die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto ($v) (RB5); vai ao merge manual do dono" ;; esac
+  done
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "divergente" {print $2}')"
+  [ -z "$v" ] || die "parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5); nada foi mesclado"
+}
 elegivel_automatico() {
-  local linha rascunho fork autor bot cita_afrouxa arqs rots
+  local linha rascunho fork autor bot cita_afrouxa arqs rots pasta
   linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
     || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
   read -r rascunho fork autor bot cita_afrouxa _ <<<"$linha"
@@ -2655,6 +2711,7 @@ for a in (x for x in saida.split("\0") if x):
         print(a)' "$(dirname "$catraca")" "$PWD" "$base" "$remoto_sha" "$blob_catraca" "${MANUAIS_AUTOMATICO[@]}")" || die "parou no passo 3c: não li os arquivos do PR #$pr_n; nada foi mesclado"
   [ -z "$arqs" ] || die "parou no passo 3c: o PR #$pr_n muda arquivo do portão ou do disparo, que vai ao merge manual (RB4): $(printf '%s' "$arqs" | tr '\n' ' ')"
   snap_pareceres="$(pareceres_do_head)" || die "parou no passo 3c: não li os pareceres do head; nada foi mesclado (vai ao merge manual)"
+  for pasta in reviews qa security; do parecer_aprovado_puro "$pasta"; done
   echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
 }
 

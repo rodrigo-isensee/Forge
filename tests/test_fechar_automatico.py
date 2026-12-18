@@ -5,7 +5,8 @@ elegível: melhoria/* da develop, aberto e fora de rascunho, do próprio reposit
 afrouxa-regra no título e sem mudar arquivo do portão (RB4: o `.github/`, os hooks, o próprio forge-fechar, a catraca, as regras e os aceites).
 Cada recusa sai com código 1, sem merge, e vai ao caminho manual (sem a opção). Leitura que falha também para (falha fechada).
 RB3 (v049 E1.2717, 2º corte): no instante do merge o disparo relê o título, os rótulos, as rodadas em fila e o status mais novo de cada parecer-*.
-Casos de abuso cobertos: CA5 (RB3), CA6 (RB3), CA11 (RB4), CA12 (RB4) e CA15 (RB8).
+RB5 (v049 E1.2731, 3º corte): no 3c o disparo lê, no head, o parecer de review, de QA e de segurança e só segue com `parecer: aprovado` puro.
+Casos de abuso cobertos: CA5 (RB3), CA6 (RB3), CA8 (RB5), CA9 (RB5), CA11 (RB4), CA12 (RB4) e CA15 (RB8).
 """
 import json
 import sys
@@ -23,9 +24,43 @@ PROTEGIDOS = [".github/workflows/ci.yml", ".github/ISSUE_TEMPLATE/a.md", "hooks/
               "docs/regras/R-QA.md", "docs/security/aceites/p1.md"]
 
 
+PASTAS = {"reviews": "review", "qa": "qa", "security": "revisao-seguranca"}
+
+
+def parecer_texto(tipo, **campos):
+    """O parecer aprovado puro de um tipo, com os campos trocados (valor None tira a chave)."""
+    f = {"tipo": tipo, "contrato": "1", "pedido": "p1", "branch": "melhoria/x", "parecer": "aprovado", "data": "2026-12-18"}
+    if tipo == "qa":
+        f.update(aceite_usuario="nao", bugs_medios="0", bugs_baixos="0")
+    f.update(campos)
+    return "---\n" + "".join(f"{k}: {v}\n" for k, v in f.items() if v is not None) + "---\n# parecer\n"
+
+
 class Automatico(unittest.TestCase):
-    setUp, tearDown, git, fechar = base.Fechar.setUp, base.Fechar.tearDown, base.Fechar.git, base.Fechar.fechar
+    tearDown, git, fechar = base.Fechar.tearDown, base.Fechar.git, base.Fechar.fechar
     chamadas, merges = base.Fechar.chamadas, base.Fechar.merges
+
+    def setUp(self):
+        """A base mais os três pareceres aprovados puros no head de melhoria/x (RB5 os lê de lá)."""
+        base.Fechar.setUp(self)
+        self.pareceres()
+
+    def pareceres(self, nome="x", **por_tipo):
+        """Grava (e envia) os pareceres de docs/<pasta>/<nome>.md na melhoria/x; por_tipo: pasta -> texto, ou None para não ter o arquivo."""
+        self.git("switch", "-q", "melhoria/x")
+        for pasta, tipo in PASTAS.items():
+            alvo = self.proj / "docs" / pasta / f"{nome}.md"
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            texto = por_tipo.get(pasta, parecer_texto(tipo))
+            if texto is None:
+                alvo.unlink(missing_ok=True)
+                self.git("add", "-A", "--", f"docs/{pasta}")
+                continue
+            alvo.write_text(texto, encoding="utf-8")
+            self.git("add", "-f", f"docs/{pasta}/{nome}.md")
+        self.git("commit", "-q", "--allow-empty", "-m", "docs: pareceres")
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
 
     def leitura(self, linha):
         (self.estado / "automatico").write_text(linha + "\n", encoding="utf-8")
@@ -254,6 +289,165 @@ class Automatico(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
+
+    # RB5 (v049 E1.2731): só aprovado puro, lido no head
+    def para_no_parecer(self, pasta, texto, frase):
+        self.setUp()
+        self.pareceres(**{pasta: texto})
+        self.parou(self.rodar(), frase)
+
+    def test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para(self):  # CA8
+        for pasta, tipo in PASTAS.items():
+            with self.subTest(pasta=pasta):
+                self.para_no_parecer(pasta, parecer_texto(tipo, parecer="riscos-aceitos"), "não é aprovado puro")
+
+    def test_outro_veredito_em_qualquer_dos_tres_pareceres_para(self):
+        for pasta, tipo in PASTAS.items():
+            for veredito in ("reprovado", "Aprovado", ""):  # o valor é aparado como no forge-check: "aprovado " é aprovado
+                with self.subTest(pasta=pasta, veredito=veredito):
+                    self.para_no_parecer(pasta, parecer_texto(tipo, parecer=veredito), "não é aprovado puro")
+
+    def test_aceite_do_dono_no_parecer_para(self):  # CA9
+        for pasta, tipo in PASTAS.items():
+            with self.subTest(pasta=pasta):
+                self.para_no_parecer(pasta, parecer_texto(tipo, aceite_usuario="sim"), "aceite do dono")
+
+    def test_bug_medio_aberto_de_qa_para(self):  # CA9
+        self.para_no_parecer("qa", parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"), "aceite do dono")
+        self.para_no_parecer("qa", parecer_texto("qa", bugs_medios="1"), "bugs_medios aberto")
+
+    def test_bug_baixo_aberto_de_qa_para(self):
+        self.para_no_parecer("qa", parecer_texto("qa", bugs_baixos="2"), "bugs_baixos aberto")
+
+    def test_contagem_que_nao_e_zero_para(self):
+        for valor in ("zero", "00", "-1", ""):
+            with self.subTest(valor=valor):
+                self.para_no_parecer("qa", parecer_texto("qa", bugs_medios=valor), "bugs_medios aberto")
+
+    def test_parecer_ausente_no_head_para_sem_merge(self):
+        for pasta in PASTAS:
+            with self.subTest(pasta=pasta):
+                self.para_no_parecer(pasta, None, "não li o parecer")
+
+    def test_parecer_sem_frontmatter_para(self):
+        self.para_no_parecer("security", "# sem bloco melhoria/x\nparecer: aprovado\n", "não tem frontmatter")
+        self.para_no_parecer("security", "---\nbranch: melhoria/x\nparecer: aprovado\n# sem fechar\n", "não tem frontmatter")
+        self.para_no_parecer("security", "# titulo antes melhoria/x\n---\nparecer: aprovado\n---\n", "não tem frontmatter")
+
+    def test_veredito_so_no_corpo_nao_vale(self):  # o veredito é o do frontmatter: a linha no corpo não o troca
+        self.para_no_parecer("reviews", parecer_texto("review", parecer="riscos-aceitos") + "parecer: aprovado\n", "não é aprovado puro")
+
+    def test_veredito_repetido_no_frontmatter_para(self):
+        self.para_no_parecer("reviews", parecer_texto("review").replace("parecer: aprovado\n", "parecer: aprovado\nparecer: aprovado\n"), "não é aprovado puro")
+
+    def test_aceite_repetido_no_frontmatter_para(self):
+        self.para_no_parecer("qa", parecer_texto("qa").replace("aceite_usuario: nao\n", "aceite_usuario: nao\naceite_usuario: nao\n"), "aceite do dono")
+
+    def test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale(self):  # review A1/A3, QA A1, segurança A1 (S1)
+        self.pareceres(**{p: None for p in PASTAS})  # tira os da branch (x)
+        self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte", commit="0" * 40) for p, t in PASTAS.items()})
+        self.parou(self.rodar(), "não li o parecer")
+
+    def test_parecer_de_branch_de_nome_parecido_ou_de_outro_pedido_nao_vale(self):  # o grep pelo nome da branch acha o prefixo; quem decide é o frontmatter
+        for campos in ({"branch": "melhoria/x-volta"}, {"pedido": "outro"}):
+            with self.subTest(campos=campos):
+                self.setUp()
+                self.pareceres(**{p: None for p in PASTAS})
+                self.pareceres(nome="p1", **{p: parecer_texto(t, **campos) + "melhoria/x\n" for p, t in PASTAS.items()})
+                self.parou(self.rodar(), "não li o parecer")
+
+    def test_arquivo_vazio_da_branch_nao_cai_no_do_pedido(self):  # QA A1: vazio para
+        self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte") for p, t in PASTAS.items()})
+        self.pareceres(**{p: "" for p in PASTAS})
+        self.parou(self.rodar(), "não li o parecer")
+
+    def test_parecer_da_branch_noutro_nome_vale_como_no_forge_check_pr(self):  # review A2: qualquer nome, o mais novo
+        self.pareceres(**{p: None for p in PASTAS})
+        self.pareceres(nome="outro-nome")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo(self):  # review A2 (S2)
+        self.pareceres(nome="vigente", **{p: parecer_texto(t, parecer="riscos-aceitos", data="2026-12-19") for p, t in PASTAS.items()})
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("não é aprovado puro", r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_qa_mais_novo_com_aceite_do_dono_noutro_nome_para(self):  # segurança S1
+        self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte", commit="0" * 40) for p, t in PASTAS.items()})
+        self.pareceres(nome="x-volta", qa=parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_campos_sem_espaco_depois_dos_dois_pontos_valem_como_no_forge_check(self):  # segurança A2 (S2)
+        texto = parecer_texto("qa").replace("aceite_usuario: nao", "aceite_usuario:sim").replace("bugs_medios: 0", "bugs_medios:1")
+        self.para_no_parecer("qa", texto, "aceite do dono")
+        self.para_no_parecer("qa", parecer_texto("qa", bugs_medios="1").replace("bugs_medios: 1", "bugs_medios:1"), "bugs_medios aberto")
+
+    def test_aprovado_puro_mescla_e_aceite_nao_ou_ausente_passam(self):
+        self.pareceres(qa=parecer_texto("qa", aceite_usuario=None, bugs_medios=None, bugs_baixos=None))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_sem_o_disparo_o_parecer_riscos_aceitos_segue_o_caminho_manual(self):
+        self.pareceres(security=parecer_texto("revisao-seguranca", parecer="riscos-aceitos"))
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    # volta 3 (review A1, segurança A3 e A4): o parecer é escolhido e lido pelo forge-check, não por uma cópia mais frouxa
+    def grava(self, rel, dados):
+        """Acrescenta à melhoria/x um commit com o arquivo `rel` (bytes ou texto) e o envia."""
+        self.git("switch", "-q", "melhoria/x")
+        alvo = self.proj / rel
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_bytes(dados if isinstance(dados, bytes) else dados.encode())
+        self.git("add", "-f", rel)
+        self.git("commit", "-q", "-m", "docs: parecer")
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
+
+    def test_aprovado_mais_novo_em_subpasta_nao_vence_o_riscos_aceitos_vigente(self):  # review A1, S1: o forge-check pr só lê a raiz
+        for pasta, tipo in PASTAS.items():
+            with self.subTest(pasta=pasta):
+                self.setUp()
+                self.pareceres(**{pasta: parecer_texto(tipo, parecer="riscos-aceitos")})
+                self.grava(f"docs/{pasta}/sub/z.md", parecer_texto(tipo, data="2026-12-19"))
+                self.parou(self.rodar(), "não é aprovado puro")
+
+    def test_aprovado_mais_novo_em_bugs_ou_ameacas_nao_vence_o_qa_com_aceite_do_dono(self):  # segurança A3, S1
+        self.pareceres(qa=parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"))
+        self.grava("docs/" "qa/bugs/z.md", parecer_texto("qa", data="2026-12-19"))
+        self.grava("docs/security/ameacas/z.md", parecer_texto("revisao-seguranca", data="2026-12-19"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_modelo_e_readme_da_pasta_nao_valem_como_parecer(self):  # segurança A3: o forge-check pula README e _*
+        self.pareceres(qa=parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"))
+        self.grava("docs/" "qa/_modelo.md", parecer_texto("qa", data="2026-12-19"))
+        self.grava("docs/" "qa/README" ".md", parecer_texto("qa", data="2026-12-19"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_vigente_com_crlf_e_aceite_do_dono_nao_cai_no_aprovado_antigo(self):  # segurança A4, S2
+        texto = parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1").replace("\n", "\r\n")
+        self.grava("docs/" "qa/y.md", texto.encode())
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_vigente_com_fecho_de_espaco_no_fim_e_aceite_do_dono_nao_cai_no_aprovado_antigo(self):  # segurança A4, S3
+        texto = parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1").replace("\n---\n", "\n--- \n", 1)
+        self.assertIn("--- \n", texto)
+        self.grava("docs/" "qa/y.md", texto)
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_aprovado_contrato_zero_mais_novo_nao_vence_o_vigente_com_aceite_do_dono(self):  # qa A1, segurança A5 (S4): o pr o ignora
+        self.pareceres(qa=parecer_texto("qa", aceite_usuario="sim", bugs_medios="1"))
+        self.grava("docs/" "qa/z.md", parecer_texto("qa", contrato="0", data="2026-12-19"))
+        self.parou(self.rodar(), "aceite do dono")
+
+    def test_pareceres_divergentes_da_mesma_branch_param_como_o_forge_check_pr(self):  # FC-PR-PARECER-FORJADO
+        self.grava("docs/" "qa/y.md", parecer_texto("qa", parecer="reprovado", data="2026-12-17"))
+        self.parou(self.rodar(), "divergentes")
 
 
 if __name__ == "__main__":
