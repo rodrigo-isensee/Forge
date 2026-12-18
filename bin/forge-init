@@ -92,11 +92,13 @@ PY
 # D1 (0.44.0): o sandbox do modelo só entra com o 4º argumento 1 (projeto novo no Forge com bwrap e credencial).
 mesclar_settings() {
   python3 - "$1" "$2" "${3:-tudo}" "${4:-0}" <<'PY'
-import copy, json, sys
+import copy, json, os, sys
 from pathlib import Path
 DECLARACAO = {"extraKnownMarketplaces", "enabledPlugins"}
 modelo = json.load(open(sys.argv[1], encoding="utf-8"))
 destino, parte = Path(sys.argv[2]), sys.argv[3]
+if destino.is_symlink():  # V4.3: o arquivo pode ter virado link para o settings do usuário (o git guarda link); não lê nem grava
+    sys.exit(f"forge-init: {destino} é um link simbólico; não gravo por ele. Troque-o por um arquivo comum e rode de novo.")
 alvo = json.load(open(destino, encoding="utf-8")) if destino.exists() else {}
 def unir(base, chave, valor):
     if chave not in base:
@@ -112,7 +114,7 @@ for chave, valor in modelo.items():
     if parte == "tudo" or (parte == "declaracao") == (chave in DECLARACAO):
         unir(alvo, chave, valor)
 destino.parent.mkdir(parents=True, exist_ok=True)
-with open(destino, "w", encoding="utf-8") as f:
+with os.fdopen(os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o666), "w", encoding="utf-8") as f:
     json.dump(alvo, f, ensure_ascii=False, indent=2)
     f.write("\n")
 PY
