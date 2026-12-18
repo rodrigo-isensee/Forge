@@ -1,0 +1,38 @@
+{
+  "pedido": "v049-medir-maquina-tmp",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "MEDIR-MAQUINA-TMP-ORFAO (I-293): a escrita ou a troca que falha em aparar cai no ramo que apaga o .tmp",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "    except OSError:  # escrita ou troca falhou",
+      "para": "    except ValueError:  # escrita ou troca falhou",
+      "testes": [
+        "tests.test_hook_medir_maquina_relogio.MedirMaquinaTmpOrfao.test_troca_falha_dentro_do_hook_sai_0_sem_saida_e_sem_tmp",
+        "tests.test_hook_medir_maquina_relogio.MedirMaquinaTmpOrfao.test_troca_falha_em_aparar_propaga_o_erro_e_apaga_o_tmp"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "MEDIR-MAQUINA-TMP-ORFAO (I-293): o .tmp da troca que falhou é apagado",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        os.unlink(tmp)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_hook_medir_maquina_relogio.MedirMaquinaTmpOrfao.test_troca_falha_dentro_do_hook_sai_0_sem_saida_e_sem_tmp",
+        "tests.test_hook_medir_maquina_relogio.MedirMaquinaTmpOrfao.test_troca_falha_em_aparar_propaga_o_erro_e_apaga_o_tmp"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "MEDIR-MAQUINA-TMP-ORFAO (I-293): o erro da troca segue para quem chamou aparar (sem except mudo)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        os.unlink(tmp)\n        raise",
+      "para": "        os.unlink(tmp)\n        return",
+      "testes": [
+        "tests.test_hook_medir_maquina_relogio.MedirMaquinaTmpOrfao.test_troca_falha_em_aparar_propaga_o_erro_e_apaga_o_tmp"
+      ]
+    }
+  ]
+}
