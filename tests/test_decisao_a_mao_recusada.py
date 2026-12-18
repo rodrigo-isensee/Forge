@@ -249,6 +249,10 @@ class DecisaoAMaoRecusada(unittest.TestCase):
                  duro("p9.md"), 2),
                 ("pasta-de-pedidos-por-link", pasta, None, 2),
                 ("duro-sem-pedido-livre", caso(tira, citada), lambda raiz: os.link(raiz / "src/fora.md", raiz / "src/dup.md"), 0),
+                ("arquivo-novo-fora-livre", caso(("Write", dict(nova[1], file_path="{raiz}/src/novo.md")), None), None, 0),
+                ("txt-na-pasta-de-pedidos-livre", caso(("Write", dict(nova[1], file_path="{raiz}/docs/pedidos/nota.txt")),
+                                                       None), None, 0),
+                ("simbolico-sem-md-livre", caso(tira, citada, {"docs/pedidos/p6.txt": "../../src/fora.md"}), None, 0),
                 ("simbolico-para-outro-livre", caso(tira, citada, {"docs/pedidos/p6.md": "../briefs/x.md"}), None, 0)):
             with self.subTest(caso=nome):
                 codigo, erro = executar(c, preparar)

@@ -4,23 +4,75 @@
   "mutantes": [
     {
       "id": "DM-M45",
-      "guarda": "S3: a pasta docs/pedidos que é link alcança o arquivo de fora",
+      "guarda": "S3: só o .md da pasta de pedidos por link é pedido (o .txt dela segue livre)",
       "arquivo": "hooks/conformidade.py",
       "de": "        if alvo.endswith(\".md\") and os.path.dirname(alvo) == os.path.realpath(pasta):",
-      "para": "        if False:",
+      "para": "        if os.path.dirname(alvo) == os.path.realpath(pasta):",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
       ]
     },
     {
       "id": "DM-M46",
-      "guarda": "S3 e A1 da segurança: o link simbólico do pedido, também o pendente, pelo realpath",
+      "guarda": "S3: a pasta docs/pedidos que é link alcança o arquivo de fora",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if nome.is_symlink() and os.path.realpath(nome.path) == alvo:",
-      "para": "            if False:",
+      "de": "        if alvo.endswith(\".md\") and os.path.dirname(alvo) == os.path.realpath(pasta):",
+      "para": "        if alvo.endswith(\".md\"):",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
       ]
+    },
+    {
+      "id": "DM-M47",
+      "guarda": "S3: só o nome .md da pasta de pedidos conta (o link .txt segue livre)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            nomes = [n for n in lista if n.name.endswith(\".md\")]",
+      "para": "            nomes = [n for n in lista if True]",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M48",
+      "guarda": "S3 e A1 da segurança: o link simbólico do pedido, também o pendente, pelo realpath igual ao alvo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if nome.is_symlink() and os.path.realpath(nome.path) == alvo:",
+      "para": "            if nome.is_symlink():",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M49",
+      "guarda": "A1 da segurança: sem stat do alvo (destino pendente), não se lê o st_nlink",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if meu is not None and meu.st_nlink > 1 and os.path.samestat(nome.stat(), meu):",
+      "para": "                if meu.st_nlink > 1 and os.path.samestat(nome.stat(), meu):",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M50",
+      "guarda": "S4: o link duro só vale se é o mesmo arquivo de um pedido (o duro sem pedido segue livre)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if meu is not None and meu.st_nlink > 1 and os.path.samestat(nome.stat(), meu):",
+      "para": "                if meu is not None and meu.st_nlink > 1:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "nome.is_symlink()",
+      "motivo": "só poupa o realpath dos nomes regulares (d_type, sem stat): o nome regular de realpath igual ao alvo é a pasta de pedidos por link, que a condição da pasta (DM-M45, DM-M46) já recusa; sem ele, o mesmo resultado"
+    },
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "meu.st_nlink > 1",
+      "motivo": "só poupa o stat de cada pedido: samestat de dois nomes exige st_nlink > 1, e o mesmo nome é o pedido que o regex do caminho ou a pasta por link já recusam; sem ele, o mesmo resultado"
     }
   ]
 }
