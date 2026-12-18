@@ -1492,6 +1492,11 @@ class AberturaInstalaATag(Dentro):
         """V2.4c · sem sha conferido (None) não há com o que comparar: a atualização segue, sem falhou:sha"""
         self.assertIn("atualizado", self.instalar_com_sha("b" * 40, None))
 
+    def test_sha_instalado_diferente_mostra_os_dois_encurtados(self):
+        """V2.4c · a falha diz o sha instalado e o conferido, 12 caracteres de cada"""
+        r = self.instalar_com_sha("b" * 40, "a" * 40)
+        self.assertTrue(any("instalado " + "b" * 12 + ", conferido " + "a" * 12 in x for x in r), r)
+
     def test_sha_instalado_vazio_diz_sem_sha_na_falha(self):
         """V2.4c · o `plugin update` não traz sha: falhou:sha com o texto "sem sha" e o conferido encurtado"""
         r = self.instalar_com_sha("", "a" * 40)

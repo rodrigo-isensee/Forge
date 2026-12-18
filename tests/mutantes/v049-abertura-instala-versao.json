@@ -151,6 +151,16 @@
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_vazio_diz_sem_sha_na_falha"
       ]
+    },
+    {
+      "id": "M16",
+      "guarda": "V2.4c: a falha mostra o sha instalado",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "instalado {novo['sha'][:12] or",
+      "para": "instalado {'' or",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_mostra_os_dois_encurtados"
+      ]
     }
   ]
 }
