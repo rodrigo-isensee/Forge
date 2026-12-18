@@ -2616,7 +2616,7 @@ reler_no_merge() {
     || die "parou no passo 6: não reli as rodadas do head no instante do merge (RB3); nada foi mesclado"
   rodando="$(printf '%s\n' "$rodando" | awk -F'\t' '$3 == "queued" || $3 == "in_progress" {print $1}')"
   [ -z "$rodando" ] || die "parou no passo 6: há rodada do head em andamento no instante do merge (RB3): $(printf '%s' "$rodando" | tr '\n' ' '); nada foi mesclado"
-  cita="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
+  cita="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) fim"')" \
     || die "parou no passo 6: não reli o título do PR no instante do merge (RB3); nada foi mesclado"
   read -r _ _ _ _ cita _ <<<"$cita"
   rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 6: não reli os rótulos do PR no instante do merge (RB3); nada foi mesclado"
