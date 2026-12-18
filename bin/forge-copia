@@ -56,12 +56,14 @@ commondir ou está travada; é o próprio repositório principal. Passando isso,
 A entrada também fica com agente vigente na branch (agentes.json do principal; ilegível segura todas) ou uso há menos de 60 min.
 COPIA-VARRER-APAGAR (varrer --apagar): com o flock de ${XDG_STATE_HOME:-~/.local/state}/forge/limpeza.trava (outra varredura: sai 2),
 abre por fd, sem seguir link, a pasta das cópias e o .lixo/ dela (um não abre: sai 2; todo rename vai pelos fds, e o git só confere
-no .lixo/ o caminho que dá no inode movido), termina o que sobrou no .lixo/ e tira as que sairiam: a worktree por `git worktree
-remove` sem --force; o clone, conferido de novo, vai para .lixo/<nome>-<epoch>, é conferido lá e só então apagado (sujou:
-volta ao nome; sem voltar, fica em .lixo/fica-<nome>-<epoch>, que a varredura lista e nunca apaga). Falha ao apagar: sai 1. A7 sem
+no .lixo/ o caminho que dá no inode movido), termina o que sobrou no .lixo/ e tira as que sairiam: a cópia (clone ou worktree),
+conferida de novo, vai para .lixo/<nome>-<epoch>, é conferida lá e só então apagada pelo fd (sujou: volta ao nome; sem voltar,
+fica em .lixo/fica-<nome>-<epoch>, que a varredura lista e nunca apaga); a pasta de administração <comum>/worktrees/<id> da
+worktree, conferida antes (o gitdir dela aponta para a cópia), sai depois, pelo fd; nunca `git worktree remove` nem `prune`
+(WORKTREE-REMOVE-SEGUE-LINK: o git apaga pelo caminho e segue o link trocado no meio). Falha ao apagar: sai 1. A7 sem
 janela: depois da consulta ao gh, a lista positiva é relida (o sinal) e todo git que decide roda pela sombra, um GIT_COMMON_DIR
 nosso em ${XDG_STATE_HOME}/forge/sombra, com ambiente positivo e sem abrir a config nem o info/ da cópia; a rede do PR mesclado
-roda no principal e o worktree remove com o comum do principal no ambiente;
+roda no principal;
 com include ou worktreeConfig na config do principal, nenhuma worktree sai.
 COPIA-VARRER-ENVIADAS (varrer --enviadas, v049 E1.2247, à mão): no lugar do fim do item (e do clone do fechamento), a cópia sai
 com o HEAD, as refs locais fora de refs/remotes (no clone: branches, tags, notas) e o reflog do HEAD contidos num ramo vivo do
@@ -959,9 +961,51 @@ def mesma(caminho, nome, fd):
     return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
 
 
+SEM_LINK = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def ler_sem_link(nome, dir_fd=None):
+    """O texto do arquivo `nome`, aberto sem seguir link no fim (pelo `dir_fd`, se dado), sem os brancos das pontas."""
+    with os.fdopen(os.open(nome, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd), encoding="utf-8") as arq:
+        return arq.read().strip()
+
+
+def administracao(real, comum):
+    """WORKTREE-REMOVE-SEGUE-LINK (A13): o <id> da pasta de administração da worktree, lido do .git dela antes da troca de nome e
+    conferido: ela fica em <comum>/worktrees, e o gitdir dela, aberto pelos fds sem seguir link, aponta para <real>/.git. None se
+    não confere."""
+    try:
+        gitdir = os.path.realpath(ler_sem_link(os.path.join(real, ".git")).removeprefix("gitdir: "))
+        if os.path.dirname(gitdir) != os.path.join(comum, "worktrees"):
+            return None
+        pasta = os.open(os.path.join(comum, "worktrees"), SEM_LINK)
+        try:
+            dela = os.open(os.path.basename(gitdir), SEM_LINK, dir_fd=pasta)
+        finally:
+            os.close(pasta)
+        try:
+            aponta = ler_sem_link("gitdir", dela)
+        finally:
+            os.close(dela)
+    except (OSError, ValueError):
+        return None
+    return os.path.basename(gitdir) if os.path.realpath(aponta) == os.path.join(real, ".git") else None
+
+
+def tirar_administracao(comum, ident):
+    """WORKTREE-REMOVE-SEGUE-LINK (A13): apaga <comum>/worktrees/<ident> pelo fd da pasta aberta sem seguir link; o rmtree por fd
+    não segue link. OSError sobe."""
+    pasta = os.open(os.path.join(comum, "worktrees"), SEM_LINK)
+    try:
+        shutil.rmtree(ident, dir_fd=pasta)
+    finally:
+        os.close(pasta)
+
+
 def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):
     """COPIA-VARRER-APAGAR: tira a cópia que sairia; None se saiu, senão o motivo para ela ficar. OSError ao renomear ou apagar sobe.
-    Nenhum git daqui abre a config da cópia: a sujeira roda pela sombra, a rede no principal e o worktree remove com o comum dele."""
+    Nenhum git daqui abre a config da cópia: a sujeira roda pela sombra e a rede no principal. A worktree sai como o clone, por troca
+    de nome e rmtree pelo fd, e a administração dela depois, pelo fd; nunca `git worktree remove` nem `prune` (A13)."""
     _, real, worktree, branch, _ = copia
     rede = ["/usr/bin/env", "GIT_CONFIG_NOSYSTEM=1", "git", *BLINDADO, "-C", topo]  # o global fica: a credencial do dono
     motivo, head = conferida(real, worktree, comum, branch, rede, env)  # de novo, depois do gh (A1)
@@ -969,19 +1013,16 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):
         return f"{motivo} (mudou durante a conferência)"
     if worktree and not wt_ok:
         return "config do principal com include ou worktreeConfig"
-    # o status filho do worktree remove lê o comum do ambiente, nunca o commondir da worktree (gravável pelo sandbox)
-    g = ["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", f"GIT_DIR={comum}", f"GIT_COMMON_DIR={comum}", "git", *BLINDADO, "-C", topo]
-    if worktree and env and not registrar(real, head):
-        return "não gravei o limpeza.jsonl (registro do --enviadas)"
-    if worktree:
-        return "git worktree remove recusou" if ler([*g, "worktree", "remove", real])[0] else None
+    ident = administracao(real, comum) if worktree else None
+    if worktree and ident is None:
+        return "a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)"
     novo = f"{nome}-{int(time.time())}"
     os.rename(nome, novo, src_dir_fd=casa, dst_dir_fd=lixo)  # pelos fds: a pasta trocada por link no meio não move nada de fora
     dentro = os.path.join(os.path.dirname(real), LIXO, novo)
     if not mesma(dentro, novo, lixo):  # o git confere por caminho: ele tem de dar na pasta que o fd moveu
         sujou = "a pasta das cópias mudou durante a varredura"
     else:
-        sujou, head = conferida(dentro, False, comum, branch, rede, env)  # a escrita entre a conferência e o rename (A5)
+        sujou, head = conferida(dentro, worktree, comum, branch, rede, env)  # a escrita entre a conferência e o rename (A5)
     if not sujou and env and not registrar(real, head):
         sujou = "não gravei o limpeza.jsonl (registro do --enviadas)"
     if sujou:
@@ -992,6 +1033,8 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):
         os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
         return f"{sujou}; mudou no rename e não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
     shutil.rmtree(novo, dir_fd=lixo)
+    if worktree:
+        tirar_administracao(comum, ident)
     return None
 
 

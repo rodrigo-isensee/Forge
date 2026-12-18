@@ -395,17 +395,6 @@ class Apagar(BaseVarrer):
         self.assertTrue((d / "escrito-no-meio").is_file())
         self.assertEqual(self.lixo(), [])
 
-    def test_nunca_force_no_worktree_remove(self):
-        """A worktree suja que a conferência deixasse passar: o `git worktree remove` sem --force recusa e ela fica."""
-        w = self.wt / "w1"
-        self.copia("worktree", str(w), "--branch", "melhoria/w")
-        (w / "nao-enviado").write_text("x\n")
-        self.envelhecer(w)
-        rc, saida, _ = self.no_processo(sujeira=lambda *_: None)
-        self.assertEqual(rc, 0, saida)
-        self.assertIn("fica 'w1': git worktree remove recusou", saida)
-        self.assertTrue((w / "nao-enviado").is_file())
-
     def test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia(self):
         sobra = self.wt / ".lixo" / "c9-123"
         (sobra / "sub").mkdir(parents=True)
@@ -520,8 +509,8 @@ class Apagar(BaseVarrer):
         self.assertIn("mudança ou arquivo novo", saida)
 
     def test_j11_commondir_da_worktree_na_janela(self):
-        """O commondir de <principal>/.git/worktrees/<id> (gravável pelo sandbox) apontado para um comum com filtro: nem a sombra
-        nem o status filho do `git worktree remove` o leem."""
+        """O commondir de <principal>/.git/worktrees/<id> (gravável pelo sandbox) apontado para um comum com filtro: a sombra nunca
+        o lê, e a releitura da lista no .lixo vê o filtro e a worktree volta ao nome (WORKTREE-REMOVE-SEGUE-LINK: sem git worktree remove)."""
         hostil = self.fora / "hostil"
 
         def grava(w):
@@ -533,7 +522,7 @@ class Apagar(BaseVarrer):
             os.utime(w / "a", None)
         saida = self.janelas(grava, nomes=("w1", "w2"), worktree=True)
         self.assertIn("fica 'w1': ", saida)
-        self.assertIn("apagada 'w2': ", saida)
+        self.assertIn("mudou no rename e voltou ao nome 'w2'", saida)
 
     def submodulo(self, d):
         """S2 da segurança (34fa493): `sub/` com .git próprio e filtro na config dele, `* filter=x` no .gitattributes dele, o
