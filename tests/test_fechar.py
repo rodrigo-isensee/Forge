@@ -69,6 +69,7 @@ case "$1 $2" in
       *headRefOid*) cat "$ESTADO/head" 2>/dev/null; exit 0 ;;
       *labels*|*title,body*) [ -f "$ESTADO/falha_leitura" ] && exit 1 ;;&
       *labels*)
+        [ -f "$ESTADO/falha_rotulos" ] && exit 1  # só a leitura dos rótulos (RB3, v049 E1.2717), sem derrubar a do título e do corpo
         # rotulo_na_leitura N: o rótulo do dono só aparece a partir da N-ésima leitura (e a catraca passa a verde junto)
         if [ -f "$ESTADO/rotulo_na_leitura" ]; then
           n="$(( $(cat "$ESTADO/leituras_rotulo" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$ESTADO/leituras_rotulo"
@@ -79,7 +80,7 @@ case "$1 $2" in
         fi
         [ -f "$ESTADO/rotulos_$3" ] && { cat "$ESTADO/rotulos_$3"; exit 0; }  # os rótulos de um PR só (pr view <n>), quando a lista traz vários
         cat "$ESTADO/rotulos" 2>/dev/null; exit 0 ;;
-      *title,body*) cat "$ESTADO/texto" 2>/dev/null; exit 0 ;;
+      *title,body*) [ -f "$ESTADO/falha_corpo" ] && exit 1; cat "$ESTADO/texto" 2>/dev/null; exit 0 ;;
       *state*) falha_n falha_estado && exit 1; cat "$ESTADO/estado" 2>/dev/null || echo OPEN; exit 0 ;;
     esac ;;
   "pr create")
@@ -143,6 +144,12 @@ case "$1 $2" in
     [ -f "$ESTADO/rodadas.json" ] && { [ "$3" = --jq ] && jq -r "$4" "$ESTADO/rodadas.json"; exit $?; }
     cat "$ESTADO/suites" 2>/dev/null || echo 77
     exit 0 ;;
+  "api repos/{owner}/{repo}/commits/"*"/statuses?"*)
+    # RB3 (v049 E1.2717): os statuses do head, o mais novo primeiro (statuses.json; o --jq do script roda de verdade); sem o arquivo, dois pareceres em success
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/statuses\?per_page=100$ ]] && [ "$3" = --jq ] || exit 64
+    falha_n falha_statuses && { echo "HTTP 502" >&2; exit 1; }
+    if [ -f "$ESTADO/statuses.json" ]; then jq -r "$4" "$ESTADO/statuses.json"; else echo '[{"context":"parecer-review","state":"success"},{"context":"parecer-qa","state":"success"}]' | jq -r "$4"; fi
+    exit $? ;;
   "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
     # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR (o número do PR servido pelo falso varia por teste; os casos com PRs escrevem pulls.json)
     # volta 2 (A2 do QA de c8f9e0d): como a plataforma, commits/<sha>/pulls NÃO devolve PR fechado sem merge (sonda: PR 1546, fechado, devolve 0);
@@ -166,6 +173,9 @@ case "$1 $2" in
     # filter=latest devolve uma linha por suíte: a catraca do rótulo traz a execução velha cancelled (id menor) ao lado da nova verde (E75.6)
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/([0-9a-f]{40})/check-runs\?filter=latest\&per_page=100$ ]] || exit 64
     [[ "${*:3}" == '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-")'*'] | @tsv' ]] || exit 64
+    # RB3 (v049 E1.2717): a partir da 2ª leitura (a do instante do merge), cada arquivo apos_checks_<nome> vira <nome> (o estado muda depois da elegibilidade)
+    n="$(( $(cat "$ESTADO/leituras_check_runs" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$ESTADO/leituras_check_runs"
+    if [ "$n" -ge 2 ]; then for f in "$ESTADO"/apos_checks_*; do [ -f "$f" ] && cp "$f" "$ESTADO/${f##*apos_checks_}"; done; fi
     falha_n falha_check_runs && { echo "HTTP 502" >&2; exit 1; }
     # pre_apos_checks (E114.5, A2 da segurança): a base e o rascunho do PR mudam durante a leitura dos check-runs (vale para as leituras seguintes)
     [ -f "$ESTADO/pre_apos_checks" ] && cp "$ESTADO/pre_apos_checks" "$ESTADO/pre"

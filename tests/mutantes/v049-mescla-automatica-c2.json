@@ -1,0 +1,147 @@
+{
+  "pedido": "v049-mescla-automatica-c2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "rodada do head em fila no instante do merge para (CA6)",
+      "arquivo": "bin/forge-fechar",
+      "de": "$3 != \"completed\" {print $1}",
+      "para": "$3 == \"in_progress\" {print $1}",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rodada_em_fila_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "rodada do head em andamento no instante do merge para",
+      "arquivo": "bin/forge-fechar",
+      "de": "$3 != \"completed\" {print $1}",
+      "para": "$3 == \"queued\" {print $1}",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rodada_em_andamento_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a rodada em andamento impede o merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"$rodando\" ] || die",
+      "para": "[ -z \"$rodando\" ] || echo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rodada_em_fila_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "título editado para citar afrouxa-regra depois da elegibilidade para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$cita\" = false ] && !",
+      "para": "true && !",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_titulo_editado_para_citar_afrouxa_regra_depois_da_elegibilidade_para"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "rótulo aplicado depois da elegibilidade para",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& ! printf '%s\\n' \"$rots\" | grep -qx",
+      "para": "&& ! printf '%s\\n' \"\" | grep -qx",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rotulo_aplicado_depois_da_elegibilidade_para"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o item marcado do corpo que pede o rótulo (pedido e depois tirado) para (CA6)",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& ! printf '%s\\n' \"$texto\" | tail -n +2",
+      "para": "&& ! printf '%s\\n' \"\" | tail -n +2",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rotulo_pedido_no_corpo_e_tirado_para"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o item não marcado ou a menção solta no corpo não para",
+      "arquivo": "bin/forge-fechar",
+      "de": "\\[x\\].*afrouxa-regra'; }; then",
+      "para": "\\[.\\].*afrouxa-regra'; }; then",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_corpo_que_so_menciona_o_rotulo_segue"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o status mais novo de cada parecer-* mudado para (CA5)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$agora\" = \"$snap_pareceres\" ] || die",
+      "para": "[ \"$agora\" = \"$snap_pareceres\" ] || echo",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_que_virou_failure_depois_da_elegibilidade_para"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "vale o status mais novo (o primeiro), não o mais velho",
+      "arquivo": "bin/forge-fechar",
+      "de": ".[] | first |",
+      "para": ".[] | last |",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_status_velho_atras_do_novo_nao_conta",
+        "tests.test_fechar_automatico.Automatico.test_parecer_que_virou_failure_depois_da_elegibilidade_para"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o disparo relê no instante do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "then reler_no_merge; fi",
+      "para": "then :; fi",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_rodada_em_fila_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "pareceres que não se leem no 3c param (falha fechada)",
+      "arquivo": "bin/forge-fechar",
+      "de": "snap_pareceres=\"$(pareceres_do_head)\" || die",
+      "para": "snap_pareceres=\"$(pareceres_do_head)\" || true; : die",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_dos_pareceres_que_falha_na_elegibilidade_para"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "rodadas que não se releem no instante do merge param",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 6: não reli as rodadas",
+      "para": "|| echo \"parou no passo 6: não reli as rodadas",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_das_rodadas_que_falha_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "rótulos que não se releem no instante do merge param",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 6: não reli os rótulos",
+      "para": "|| echo \"parou no passo 6: não reli os rótulos",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_dos_rotulos_que_falha_no_instante_do_merge_para"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "pareceres que não se releem no instante do merge param",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 6: não reli os pareceres",
+      "para": "|| echo \"parou no passo 6: não reli os pareceres",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_dos_pareceres_que_falha_no_instante_do_merge_para"
+      ]
+    }
+  ]
+}
