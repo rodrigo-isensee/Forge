@@ -55,7 +55,7 @@ class Dentro(Mundo):
     def commit_da_tag(self, tag):
         """O commit da tag no remoto do mundo (o que o `claude` falso instala e lista); None se a tag não existe."""
         r = subprocess.run(["git", "-C", str(self.fake / "origem.git"), "rev-parse", f"refs/tags/{tag}^{{commit}}"],
-                           capture_output=True, text=True)
+                           env=sem_manutencao(os.environ), capture_output=True, text=True)
         return r.stdout.strip() or None
 
     def claude_vivo(self, pasta):
