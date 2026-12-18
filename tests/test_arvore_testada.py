@@ -292,11 +292,11 @@ class ProvaDoPr(unittest.TestCase):
             "3 run de outro repositório": dict(runs=[self.rodada(repository={"full_name": "fork/forge"})]),
             "3 run em andamento": dict(runs=[self.rodada(status="in_progress")]),
             "3 run de outro head": dict(runs=[self.rodada(head_sha="8" * 40)]),
-            "4 tentativa mais recente vermelha": dict(jobs=[self.job(conclusion="failure")]),
-            "4 job de tentativa anterior": dict(runs=[self.rodada(run_attempt=2)], jobs=[self.job(run_attempt=1)]),
+            "4 tentativa mais recente vermelha": dict(jobs=[self.job(conclusion="failure"), self.selo()]),
+            "4 job de tentativa anterior": dict(runs=[self.rodada(run_attempt=2)], jobs=[self.job(run_attempt=1), self.selo(run_attempt=1)]),
             "4 run mais recente vermelho, o anterior verde": dict(
                 runs=[self.rodada(), self.rodada(id=recente)],
-                jobs={self.RUN: [self.job()], recente: [self.job(run_id=recente, conclusion="failure")]})}
+                jobs={self.RUN: [self.job(), self.selo()], recente: [self.job(run_id=recente, conclusion="failure"), self.selo(run_id=recente)]})}
         for nome, mudanca in casos.items():
             with self.subTest(nome):
                 self.assertFalse(self.prova(**mudanca)[0], nome)
