@@ -3,47 +3,35 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mescla-automatica-c3
-commit: 91fb3d84ee0e7373cc253e63680f98ad0b0f6adb
-parecer: reprovado
+commit: 3bece30f28e49284e6676ef7c22849b6c97119c8
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-18
 ---
-# Review: v049 (E1.2740, PR 1586, 3º corte da mescla automática, RB5), revalidação
+# Review: v049 (E1.2758, PR 1586, 3º corte da mescla automática, RB5), revalidação da volta 3
 
-Esta é a revalidação no head `91fb3d84`. Li só o delta do `forge-check parecer delta docs/reviews/v049-mescla-automatica-c3.md`, intervalo `c4339081..91fb3d84`. No domínio entram `bin/forge-fechar`, `tests/test_fechar_automatico.py` e as duas specs `tests/mutantes/v049-mescla-automatica-c3*.json`.
+Revalidação no head `3bece30f`. Li só o delta do `forge-check parecer delta docs/reviews/v049-mescla-automatica-c3.md`, intervalo `91fb3d84..3bece30f`. No domínio entram `bin/forge-fechar`, `tests/test_fechar_automatico.py` e as duas specs `tests/mutantes/v049-mescla-automatica-c3*.json`.
 
-afrouxamento real: não. O `--disparo` só ganhou paradas. O recuo ao `<pedido>.md` sem conferência saiu, e com ele a guarda que o declarava nas specs. O caminho manual não mudou.
-
-## Achados
-- A1 (bloqueante) bin/forge-fechar:2641 · O git grep desce às subpastas de docs/<pasta>/, e o forge-check pr só lê a raiz, sem README nem _*. Um aprovado mais novo numa subpasta vence o riscos-aceitos vigente e o merge sai (S1). Sugestão: só a raiz, fora README e _*, com teste e guarda.
-- A2 (recomendado) bin/forge-fechar:2655 · Os dois `die` da releitura do blob escolhido (linhas 2655 e 2656) não têm guarda declarada em tests/mutantes/ nem teste do ramo de falha. Pela leitura, o ramo é inalcançável. Sugestão: ler o texto uma vez no laço e guardá-lo, o que apaga as duas linhas.
-
-## Sondas
-- S1 · x.md riscos-aceitos (2026-12-18) e sub/z.md aprovado da mesma branch e pedido (2026-12-19) nas três pastas, forge-fechar p1 --ref melhoria/x --disparo · espera: rc=1, passo 3c, sem merge · obtido: rc=0, 1 merge
+afrouxamento real: não. O `--disparo` continua só com paradas, e a escolha do parecer agora é a do `forge-check pr`. O caminho manual não mudou.
 
 ## Parecer
-Reprovado pelo A1.
+Aprovado. Os dois achados da rodada anterior estão resolvidos.
 
-**O que a volta fechou.** Os achados da 1.ª rodada estão resolvidos, com teste e guarda declarada:
-- A1 e A3: o parecer só vale com `branch:` igual a `$ref` e `pedido:` igual a `$pedido`.
-- A2: entre os candidatos, vale o mais novo por (data, caminho). Conferi a ordenação: `LC_ALL=C sort` sobre `data<TAB>caminho` dá a mesma ordem que o `sorted(key=a[:2])` de `bin/forge-check`.
+**A1 (subpasta).** O `parecer_aprovado_puro` carrega o `forge-check` ao lado do script e usa as funções dele: `documentos(raiz, tipo, sha)` para a lista e `ler_frontmatter` para os campos. Com isso, a lista é a mesma do `forge-check pr`:
+- só a raiz de `docs/<pasta>/`, por `rev-parse` e `ls-tree`;
+- sem `README.md` nem `_*`;
+- o texto chega com CRLF normalizado e as pontas aparadas (`textos_da_arvore`);
+- o fecho `--- ` com espaço vale, pelo `strip`.
 
-O resto do delta está correto:
-- O arquivo vazio da branch não entra no `git grep`, cai em "não li" e para.
-- `campo_fm` lê como o `ler_frontmatter`: o espaço depois dos dois-pontos é opcional, o valor é aparado, a chave repetida vira `#n` e a ausente, `#0`.
-- `fm_do_texto` exige `---` exato. Se o forge-check aceitar uma linha que ele recusa, a falha é fechada.
-- A linha que o SC2015 apontava agora usa `if ! { ...; }; then continue; fi`.
-- As guardas novas da escolha têm mutantes declarados: branch, pedido, ordem, grep e espaço opcional.
-- O teste de "aprovado " deixou de esperar parada. Isso está correto, porque o forge-check apara o valor.
+Conferi a regra de escolha contra `nao_exigidos_que_nao_aprovam` em `bin/forge-check:2660`. As duas usam o mesmo filtro (`campos` não nulo, `pedido` e `branch` iguais) e a mesma ordem, `sorted(key=a[:2])[-1]`. O caso da S1 anterior está coberto pelo teste da subpasta nas três pastas. Os testes de `bugs/` e `ameacas/`, de `_modelo.md` e `README.md` e os de CRLF e fecho com espaço cobrem as variantes. O teste da subpasta chama `self.setUp()` dentro do laço: cada volta parte de uma base nova, sem efeito no resultado.
 
-**A1.** A escolha diverge do `forge-check pr` no conjunto de candidatos. `documentos()` lê só a raiz de `docs/<pasta>/`, por `ls-tree` da pasta, e pula `README.md` e `_*`. O `git grep ... -- "docs/$pasta/"` é recursivo. Com isso, o arquivo de `docs/qa/bugs/` ou `docs/security/ameacas/` entra na disputa, e a conferência de autoria do `forge-check pr` não o vê.
+**A2 (releitura).** O texto é lido uma vez, e os dois `die` da releitura saíram com o `campo_fm` e o `fm_do_texto`. A guarda do espaço opcional saiu da spec junto com a função que ela mutava, o que está correto: o espaço agora é lido pelo `ler_frontmatter`.
 
-A S1 prova o gatilho: com o riscos-aceitos vigente na raiz, o merge automático sai. Esse é o desvio que o RB5 fecha (CA8), e é requisito com gatilho provado. Corrigir:
-- filtrar `rel` para um só nível abaixo de `docs/$pasta/`, fora `README.md` e `_*`;
-- escrever o teste da S1, com parada esperada;
-- declarar a guarda nova nas specs.
+**Falha fechada.** Exceção no Python (pasta fora de `CONTRATOS`, import quebrado, `git` morto) dá rc diferente de 0, e o `|| die` para no passo 3c. Um frontmatter escolhido com erro que não seja chave repetida (sem fechamento, linha malformada, lista malformada) vira `erro` e para. A chave repetida em `parecer`, `aceite_usuario` e `bugs_*` vira `#2` e para. O `semfm` mantém a regra antiga: o `<nome>.md` da branch sem frontmatter só para quando não há outro candidato.
 
-Ferramentas (citadas, sem refazer): os jobs `mutação (specs do diff)` das duas specs passaram no head, e o shellcheck faz parte da bateria verde. À mão, só a sonda S1, com o harness `test_fechar_automatico.Automatico`, fora do clone, com ambiente limpo (`python3 -I`). A mesma sonda com o aprovado na raiz (`z.md`) mescla, como o forge-check pr, o que confirma que a causa é a subpasta.
+**Specs.** As guardas que mudaram de forma (leitura no head, `semfm`, fechamento, branch, pedido, ordem, todos os nomes, chave repetida) foram redeclaradas sobre o código novo. A guarda nova, a de que `_*` e `README` não vencem o vigente, tem mutante e teste do ramo de falha.
 
-- ci: 91fb3d84ee0e7373cc253e63680f98ad0b0f6adb verde
+Ferramentas (citadas, sem refazer): os jobs `mutação (specs do diff)` das duas specs passaram no head, e o shellcheck faz parte da bateria verde. À mão, só os 5 testes novos de `test_fechar_automatico.Automatico`, em ambiente limpo: 5 OK em 9,98 s.
+
+- ci: 3bece30f28e49284e6676ef7c22849b6c97119c8 verde
 gh pr checks 1586 no head: todos concluídos e verdes, com mutação, instalação, catraca e suíte de 1 a 10; pendente só `bateria (espera parecer)`.
