@@ -14,8 +14,11 @@
 #   --limpar             roda só a limpeza das cópias sem uso (forge-copia varrer --apagar da vigente) e sai com o código dela
 #   --dev                teste manual do dono: usa a cópia de trabalho (--plugin-dir . e ./dev), sem a proteção da cópia vigente
 #   -h, --help           mostra esta ajuda
+# O GH_TOKEN do terminal é descartado: o claude recebe sempre o token do login do gh (use 'gh auth switch' para trocar de conta).
 set -euo pipefail
 # GH-TOKEN-NO-TMUX (A4, A7): nenhum filho recebe token herdado do terminal ou do servidor tmux; só o claude recebe o lido abaixo
+token_herdado=0  # só o sinal de presença, nunca o valor (A1 da segurança)
+for v in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN; do [ -z "${!v:-}" ] || token_herdado=1; done
 unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
 sem_tmux=0
 dev=0
@@ -27,7 +30,7 @@ for a in "$@"; do
     --dev) dev=1 ;;
     --atualizar-vigente) atualizar=1 ;;
     --limpar) limpar=1 ;;
-    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "jarvis-forge: argumento desconhecido: $a (veja jarvis-forge --help)" >&2; exit 2 ;;
   esac
 done
@@ -386,24 +389,34 @@ fi
 # GH-TOKEN-NO-TMUX: lido do login do gh (nunca do ambiente herdado) só numa abertura nova; fica em variável local, sem export, e
 # só o claude o recebe, por prefixo de ambiente: nunca em argv, no ambiente do tmux, em arquivo nem em mensagem (A1-A3, A5, A9, A10).
 gh_token=""
+avisou_token=0
+if [ "$token_herdado" = 1 ]; then
+  avisou_token=1
+  echo "jarvis-forge: AVISO: ignorei o GH_TOKEN do ambiente; uso o token do login do gh ('gh auth switch' troca a conta)." >&2
+fi
 if command -v gh >/dev/null 2>&1; then
   gh_token="$(timeout 20 gh auth token 2>/dev/null)" || gh_token=""
 fi
 if ! [[ "$gh_token" =~ ^[^[:space:][:cntrl:]]{1,255}$ ]]; then
   gh_token=""
+  avisou_token=1
   echo "jarvis-forge: AVISO: não consegui ler um token válido do gh; abro sem GH_TOKEN. Faça 'gh auth login' (ou 'gh auth switch' na conta do bot) e rode 'jarvis-forge' de novo." >&2
 else
   # A6: avisa, sem barrar (decisão do dono de 04/12), se a conta do token tem Admin no repositório do origin
   repo="$(git -C "$HOME/Forge" remote get-url origin 2>/dev/null | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##' || true)"
-  if admin="$(GH_TOKEN="$gh_token" timeout 20 gh api "repos/$repo" --jq .permissions.admin 2>/dev/null)" && [ -n "$repo" ]; then
+  if [ -n "$repo" ] && admin="$(GH_TOKEN="$gh_token" timeout 20 gh api "repos/$repo" --jq .permissions.admin 2>/dev/null)"; then
     if [ "$admin" = true ]; then
+      avisou_token=1
       conta="$(GH_TOKEN="$gh_token" timeout 20 gh api user --jq .login 2>/dev/null | tr -cd 'A-Za-z0-9_-' || true)"
       echo "jarvis-forge: AVISO: a conta ${conta:-do gh} tem Admin em $repo; o certo é o gh logado na conta do bot (papel Write). Troque com 'gh auth switch' e reabra." >&2
     fi
   else
+    avisou_token=1
     echo "jarvis-forge: AVISO: não conferi as permissões da conta do gh em ${repo:-o repositório}." >&2
   fi
 fi
+# o claude toma a tela logo em seguida (tmux): com terminal, dá tempo de ler os avisos acima (A2 da segurança)
+if [ "$avisou_token" = 1 ] && [ -t 2 ]; then sleep 3; fi
 # Sem exec: quando o claude sai, limpa uma vez (só este processo abre o claude; o do tmux saiu pelo exec acima) e sai com o código dele.
 rc=0
 if [ -n "$gh_token" ]; then GH_TOKEN="$gh_token" claude "${args[@]}" || rc=$?; else claude "${args[@]}" || rc=$?; fi

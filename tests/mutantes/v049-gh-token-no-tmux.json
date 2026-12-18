@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-gh-token-no-tmux",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "saída do gh com rc diferente de zero não vira token",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "timeout 20 gh auth token 2>/dev/null)\" || gh_token=\"\"",
+      "para": "timeout 20 gh auth token 2>/dev/null)\" || true",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_gh_com_saida_e_rc_diferente_de_zero_abre_sem_token"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "origin sem URL não chama o gh api (repo testado antes da chamada)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ -n \"$repo\" ] && admin=\"$(GH_TOKEN=\"$gh_token\" timeout 20 gh api \"repos/$repo\" --jq .permissions.admin 2>/dev/null)\"; then",
+      "para": "if admin=\"$(GH_TOKEN=\"$gh_token\" timeout 20 gh api \"repos/$repo\" --jq .permissions.admin 2>/dev/null)\"; then",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_origin_sem_url_nao_chama_o_gh_api_e_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "token só com uma linha sem espaço nem controle, até 255",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "{1,255}$",
+      "para": "{1,256}$",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_saida_ruim_do_gh_abre_sem_token_com_aviso_sem_o_valor"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "login da conta saneado antes de ir ao terminal",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "tr -cd 'A-Za-z0-9_-'",
+      "para": "cat",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_login_com_escape_sai_saneado_no_aviso_de_admin"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "aviso do descarte do GH_TOKEN herdado",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$token_herdado\" = 1 ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_gh_token_herdado_descartado_avisa_sem_o_valor"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "pausa depois do aviso, só com terminal",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$avisou_token\" = 1 ] && [ -t 2 ]; then sleep 3; fi",
+      "para": "if false; then sleep 3; fi",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_aviso_de_admin_pausa_so_com_terminal"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "só Admin verdadeiro avisa",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$admin\" = true ]; then",
+      "para": "if [ -n \"$admin\" ]; then",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_admin_avisa_com_a_conta_e_nunca_barra"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o token herdado é descartado do ambiente dos filhos",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN\n",
+      "para": "true\n",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_filhos_da_primeira_passada_nao_herdam_o_token_do_terminal"
+      ]
+    }
+  ]
+}

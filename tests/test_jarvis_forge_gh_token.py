@@ -6,6 +6,7 @@ Rodar: python3 -m unittest tests.test_jarvis_forge_gh_token
 """
 import hashlib
 import os
+import pty
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,10 @@ from ambiente_git import sem_git_herdado  # noqa: E402
 from test_jarvis_forge_limpeza import COPIA_FALSA, GIT_FALSO  # noqa: E402
 
 SENTINELA = "SENTINELA-GH-7f3a9c"
+# origin sem URL: depois da leitura do token, o git falso responde vazio ao remote get-url quando STUB_SEM_ORIGEM está definido
+GIT_SEM_ORIGEM = '[ -z "${STUB_SEM_ORIGEM:-}" ] || ! grep -q "^gh auth token" "$REGISTRO_GH" 2>/dev/null || case "$*" in *"$HOME/Forge remote get-url"*) echo; exit 0 ;; esac\n' + GIT_FALSO
+# o sleep falso só registra (o teste da pausa não espera 3 s de verdade)
+SLEEP_FALSO = 'echo "sleep $*" >> "$REGISTRO_GH"\nexit 0'
 HASH = hashlib.sha256(SENTINELA.encode()).hexdigest()
 # registra o argv (um por linha, com marca de fim) e, na sessão nova, reentra como o tmux real: ambiente só do servidor
 TMUX_FALSO = """printf '%s\\n' "$*" >> "$REGISTRO_TMUX"
@@ -42,10 +47,11 @@ GH_FALSO = """echo "gh $1 $2|GH_TOKEN=${GH_TOKEN:+presente}" >> "$REGISTRO_GH"
 case "$1" in
   auth) [ -z "${GH_TOKEN:-}" ] || { printf '%s\\n' "velho"; exit 0; }
         [ -z "${STUB_GH_FALHA:-}" ] || { echo "falhou $STUB_TOKEN" >&2; exit 1; }
+        [ -z "${STUB_GH_SAIDA_E_FALHA:-}" ] || { echo "$STUB_TOKEN"; exit 1; }
         printf '%b' "${STUB_GH_SAIDA-$STUB_TOKEN\\n}" ;;
   api) case "$2" in
-         user) echo conta-dono ;;
-         *) [ -z "${STUB_ADMIN_FALHA:-}" ] || exit 1; echo "${STUB_ADMIN:-false}" ;;
+         user) printf '%b\\n' "${STUB_LOGIN:-conta-dono}" ;;
+         *) echo "gh api $2" >> "$REGISTRO_GH"; [ -z "${STUB_ADMIN_FALHA:-}" ] || exit 1; echo "${STUB_ADMIN:-false}" ;;
        esac ;;
 esac
 exit 0"""
@@ -74,7 +80,7 @@ class GhTokenNoTmux(unittest.TestCase):
             caminho.chmod(0o755)
         bin_falso = tmp / "bin"
         bin_falso.mkdir()
-        for nome, corpo in (("git", GIT_FALSO), ("claude", CLAUDE_FALSO), ("tmux", TMUX_FALSO), ("gh", GH_FALSO)):
+        for nome, corpo in (("git", GIT_SEM_ORIGEM), ("claude", CLAUDE_FALSO), ("tmux", TMUX_FALSO), ("gh", GH_FALSO), ("sleep", SLEEP_FALSO)):
             (bin_falso / nome).write_text(f"#!/usr/bin/env bash\n{corpo}\n", encoding="utf-8")
             (bin_falso / nome).chmod(0o755)
         self.reg = {n: tmp / f"{n}.log" for n in ("tmux", "claude", "gh", "filhos", "copia")}
@@ -160,6 +166,56 @@ class GhTokenNoTmux(unittest.TestCase):
                     self.assertNotIn("Admin", r.stderr)
                     self.assertNotIn("não conferi", r.stderr)
                 self.confere_sem_vazar(r)
+
+    # recomendado A1 do review: gh com saída no stdout e rc diferente de zero não vale como token
+    def test_gh_com_saida_e_rc_diferente_de_zero_abre_sem_token(self):
+        r = self.rodar("--sem-tmux", STUB_GH_SAIDA_E_FALHA="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.ler("claude"), ["ausente"])
+        self.assertIn("não consegui ler um token válido do gh", r.stderr)
+        self.confere_sem_vazar(r)
+
+    # recomendado A2 do review: origin sem URL não chama o gh api com o token
+    def test_origin_sem_url_nao_chama_o_gh_api_e_avisa(self):
+        r = self.rodar("--sem-tmux", STUB_SEM_ORIGEM="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([l for l in self.ler("gh") if l.startswith("gh api")], [])
+        self.assertIn("não conferi as permissões", r.stderr)
+        self.assertEqual(self.ler("claude"), [HASH])
+        self.confere_sem_vazar(r)
+
+    # recomendado A1 da QA: o login com caractere de controle chega ao aviso só alfanumérico
+    def test_login_com_escape_sai_saneado_no_aviso_de_admin(self):
+        r = self.rodar("--sem-tmux", STUB_ADMIN="true", STUB_LOGIN="mal\\033[31mva\\007")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("a conta mal31mva tem Admin", r.stderr)
+        self.assertNotIn("\033", r.stderr)
+        self.assertNotIn("\007", r.stderr)
+
+    # recomendado A1 da segurança: o descarte do GH_TOKEN herdado é avisado, sem o valor
+    def test_gh_token_herdado_descartado_avisa_sem_o_valor(self):
+        r = self.rodar("--sem-tmux", GH_TOKEN="VALOR-DO-TERMINAL-1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("ignorei o GH_TOKEN do ambiente", r.stderr)
+        self.assertNotIn("VALOR-DO-TERMINAL-1", r.stdout + r.stderr)
+        self.assertEqual(self.ler("claude"), [HASH])
+        limpo = self.rodar("--sem-tmux")
+        self.assertNotIn("ignorei o GH_TOKEN", limpo.stderr)
+
+    # recomendado A2 da segurança: pausa de 3 s depois de um aviso, só com terminal em stderr
+    def test_aviso_de_admin_pausa_so_com_terminal(self):
+        sem_tty = self.rodar("--sem-tmux", STUB_ADMIN="true")
+        self.assertNotIn("sleep 3", self.ler("gh"))
+        self.reg["gh"].unlink(missing_ok=True)
+        mestre, escravo = pty.openpty()
+        try:
+            r = subprocess.run(["bash", str(self.script), "--sem-tmux"], env={**self.env, "STUB_ADMIN": "true"},
+                               stdout=subprocess.DEVNULL, stderr=escravo, stdin=subprocess.DEVNULL, timeout=60, cwd=self.tmp)
+        finally:
+            os.close(escravo)
+            os.close(mestre)
+        self.assertEqual((sem_tty.returncode, r.returncode), (0, 0))
+        self.assertIn("sleep 3", self.ler("gh"))
 
     # CA8
     def test_reanexar_a_sessao_aberta_nao_le_o_token(self):
