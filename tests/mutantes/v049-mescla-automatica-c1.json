@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "o título que cita afrouxa-regra vai ao manual, com ou sem o rótulo",
       "arquivo": "bin/forge-fechar",
-      "de": "grep -qi 'afrouxa-regra'; then die \"parou no passo 3c: o título",
-      "para": "grep -qi 'xafrouxa-regra'; then die \"parou no passo 3c: o título",
+      "de": "if [ \"$cita_afrouxa\" != false ]; then die \"parou no passo 3c: o título",
+      "para": "if [ \"$cita_afrouxa\" = x ]; then die \"parou no passo 3c: o título",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_titulo_com_afrouxa_regra_para_mesmo_com_o_rotulo"
       ]
