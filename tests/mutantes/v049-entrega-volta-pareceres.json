@@ -78,7 +78,7 @@
       "id": "EV8",
       "guarda": "o papel autor da volta vale com o parecer trazido (E50.6)",
       "arquivo": "bin/forge-check",
-      "de": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "de": "    if not trazido and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
       "para": "    if True and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1462_autor_qa_volta_desde_a_conferida"
