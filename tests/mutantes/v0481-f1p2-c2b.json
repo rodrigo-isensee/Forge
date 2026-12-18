@@ -35,10 +35,10 @@
     },
     {
       "id": "C2B-M4",
-      "guarda": "sem o arquivo da lista, dormente (None)",
+      "guarda": "sem o arquivo da lista, pelo ls-tree, dormente (None)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    if cod:\n        return None\n    try:",
-      "para": "    if False:\n        return None\n    try:",
+      "de": "    if cod == 0 and not entrada:\n        return None",
+      "para": "    if False:\n        return None",
       "testes": [
         "tests.test_forge_pareceres.ListaFechada.test_sem_o_arquivo_dormente",
         "tests.test_forge_pareceres.PrPeloStatus.test_sem_a_lista_nada_muda"
@@ -79,8 +79,8 @@
       "id": "C2B-M8",
       "guarda": "a lista se lê no commit da develop remota; o ref local só sem rede",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "{remoto[0] if remoto else 'refs/remotes/origin/develop'}:{LISTA_FECHADA}",
-      "para": "{remoto[0] if False else 'refs/remotes/origin/develop'}:{LISTA_FECHADA}",
+      "de": "    alvo = remoto[0] if remoto else \"refs/remotes/origin/develop\"",
+      "para": "    alvo = remoto[0] if False else \"refs/remotes/origin/develop\"",
       "testes": [
         "tests.test_forge_pareceres.ListaFechada.test_ref_local_forjado_perde_para_o_remoto"
       ]

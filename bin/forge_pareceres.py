@@ -21,7 +21,8 @@ URL_DO_COMENTARIO = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)#i
 DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]{64}) · [0-9]+ bloqueantes · [0-9]+ recomendados")
 REGISTRO = "pareceres-publicados.jsonl"  # M4.1, na pasta de controle
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"  # M20.1, gravada no C5a; o mesmo nome do hook `conformidade` (C1b-2)
-SEM_CONFIG_DA_COPIA = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never")  # A3 do #947
+SEM_CONFIG_DA_COPIA = ("--no-replace-objects",  # RQ1 da M10.2: o git replace da cópia não troca o commit nem o blob lidos
+                       "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never")  # A3 do #947
 FILTROS_DA_COPIA = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv)$"  # E1.801, como o GIT_FILTRO do forge-check
 
 
@@ -389,7 +390,8 @@ def tem_commit(raiz, sha):
 def lista_fechada(raiz):
     """C2b (M20.1, transição por lista fechada): os números dos PRs que ainda valem pelo parecer em arquivo, lidos de
     `LISTA_FECHADA` (uma lista JSON de inteiros) na develop do `origin`, no commit que o `git ls-remote` lê (M10.1), nunca no head;
-    sem rede, no ref local. Sem o arquivo: None (dormente, o caminho de arquivo segue). Commit remoto fora da cópia: um
+    sem rede, no ref local; os objetos de `git replace` não valem (RQ1 da M10.2). Sem o arquivo, pelo `ls-tree`: None (dormente,
+    o caminho de arquivo segue); entrada que não é arquivo comum ou que não se lê: Recusa (RQ3). Commit remoto fora da cópia: um
     `git fetch origin develop`; se segue fora, Recusa (falha fechada, M10.1). Conteúdo fora da forma: Recusa."""
     saida = git_lido(raiz, "ls-remote", "origin", "refs/heads/develop")[1]  # sem rede, vazia; o padrão casa o fim do nome
     remoto = [x.split("\t")[0] for x in saida.splitlines() if x.endswith("\trefs/heads/develop")]
@@ -398,9 +400,18 @@ def lista_fechada(raiz):
         if not tem_commit(raiz, remoto[0]):
             raise Recusa(f"o commit {remoto[0][:7]} da develop remota falta na cópia mesmo depois do git fetch origin develop; "
                          "a lista fechada não se lê (M10.1)")
-    cod, texto = git_lido(raiz, "cat-file", "blob", f"{remoto[0] if remoto else 'refs/remotes/origin/develop'}:{LISTA_FECHADA}")
-    if cod:
+    alvo = remoto[0] if remoto else "refs/remotes/origin/develop"
+    if not tem_commit(raiz, alvo):  # com rede, o commit remoto já está na cópia (acima)
+        return None  # sem rede e sem o ref local: dormente, como antes (o RQ2 da M10.2 espera a D-2 do dono)
+    cod, entrada = git_lido(raiz, "ls-tree", "--full-tree", alvo, "--", LISTA_FECHADA)
+    if cod == 0 and not entrada:
         return None
+    if not re.fullmatch(rf"100644 blob (?:[0-9a-f]{{40}}|[0-9a-f]{{64}})\t{re.escape(LISTA_FECHADA)}\n", entrada):
+        raise Recusa(f"{LISTA_FECHADA} na develop não é um arquivo comum ou o git ls-tree falhou; a lista fechada não se lê "
+                     "(RQ3 da M10.2)")
+    cod, texto = git_lido(raiz, "cat-file", "blob", f"{alvo}:{LISTA_FECHADA}")
+    if cod:
+        raise Recusa(f"{LISTA_FECHADA} existe na develop, mas o git cat-file não a lê; a lista fechada não se lê (RQ3 da M10.2)")
     try:
         numeros = json.loads(texto)
     except ValueError:

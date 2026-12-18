@@ -1,0 +1,67 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PSR1",
+      "guarda": "RQ1 da M10.2: o git da lista não segue os objetos de git replace da cópia",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "SEM_CONFIG_DA_COPIA = (\"--no-replace-objects\",  #",
+      "para": "SEM_CONFIG_DA_COPIA = (  #",
+      "testes": [
+        "tests.test_forge_pareceres.ListaFechada.test_replace_do_commit_remoto_nao_vale",
+        "tests.test_forge_pareceres.ListaFechada.test_replace_do_blob_da_lista_nao_vale"
+      ]
+    },
+    {
+      "id": "PSR2",
+      "guarda": "sem rede e sem o ref local da develop: dormente (None), não Recusa (o RQ2 espera a D-2)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if not tem_commit(raiz, alvo):  #",
+      "para": "    if False:  #",
+      "testes": [
+        "tests.test_forge_pareceres.ListaFechada.test_sem_rede_e_sem_ref_local_dormente"
+      ]
+    },
+    {
+      "id": "PSR3",
+      "guarda": "RQ3 da M10.2: entrada da lista que não é blob 100644 é Recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if not re.fullmatch(rf\"100644 blob",
+      "para": "    if False and re.fullmatch(rf\"100644 blob",
+      "testes": [
+        "tests.test_forge_pareceres.ListaFechada.test_lista_que_nao_e_arquivo_recusa"
+      ]
+    },
+    {
+      "id": "PSR4",
+      "guarda": "RQ3 da M10.2: a lista que existe e o cat-file não lê é Recusa, com qualquer ambiente (RQ4)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod:\n        raise Recusa(f\"{LISTA_FECHADA} existe na develop, mas o git cat-file",
+      "para": "    if False:\n        raise Recusa(f\"{LISTA_FECHADA} existe na develop, mas o git cat-file",
+      "testes": [
+        "tests.test_forge_pareceres.ListaFechada.test_lista_que_nao_se_le_recusa_com_qualquer_ambiente"
+      ]
+    },
+    {
+      "id": "PSR5",
+      "guarda": "RQ3 da M10.2: None só com o ls-tree de rc 0; o ls-tree que falha é Recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod == 0 and not entrada:",
+      "para": "    if not entrada:",
+      "testes": [
+        "tests.test_forge_pareceres.ListaFechada.test_lista_que_nao_se_le_recusa_com_qualquer_ambiente"
+      ]
+    },
+    {
+      "id": "PSR6",
+      "guarda": "RQ3 da M10.2: None só com a saída vazia do ls-tree",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod == 0 and not entrada:",
+      "para": "    if cod == 0:",
+      "testes": [
+        "tests.test_forge_pareceres.ListaFechada.test_lista_da_develop_remota"
+      ]
+    }
+  ]
+}
