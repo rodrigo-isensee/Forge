@@ -21,7 +21,7 @@ class SemAutoMerge(unittest.TestCase):
     chamadas, merges = base.Fechar.chamadas, base.Fechar.merges
 
     def leituras_dos_check_runs(self):
-        return [c for c in self.chamadas() if c.startswith("gh api repos/{owner}/{repo}/commits/")]
+        return [c for c in self.chamadas() if c.startswith("gh api repos/{owner}/{repo}/commits/") and "/check-runs?" in c]
 
     def assert_sem_auto(self):
         self.assertFalse([c for c in self.chamadas() if " --auto" in c or c == "merge automático recusado"], self.chamadas())

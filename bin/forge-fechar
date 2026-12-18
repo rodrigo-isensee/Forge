@@ -377,6 +377,18 @@ pausa="$faixa_valor"
 # FECHAR-DA-RAIZ: teto de cada tentativa do `git push --delete` da limpeza (o pre-push roda nele); o pior caso (3 tentativas no teto, 2 pausas de 30 s no máximo e a conferência da remota, 10 s) fica em até 300 s com o teto de 75 s.
 faixa FORGE_FECHAR_TETO_DELETE "${FORGE_FECHAR_TETO_DELETE:-75}" 1 75 3
 teto_delete="$faixa_valor"
+# uri_enc <texto>: percent-encoding byte a byte (só A-Za-z0-9._~- ficam), como o @uri do jq; o nome de branch entra no jq e na URL só assim (sem injeção)
+uri_enc() {
+  local LC_ALL=C s="$1" i c out=""
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [A-Za-z0-9._~-]) out+="$c" ;;
+      *) out+="$(printf '%%%02X' "'$c")" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
 # ler <comando...>: leitura idempotente; imprime a saída da primeira tentativa que passa (até 3, com pausa); falha se as 3 falham.
 ler() {
   local n=0 saida_ler
@@ -1264,11 +1276,29 @@ mover_cartoes() {
 # a develop andou, o run não prova nada e decide o CI do PR, como no P3). Caso real: o push cancelado da 0.48.4 (run 46491875052) deixou jobs
 # cancelled e a checagem rápida em failure; o PR de promoção trouxe os mesmos nomes em skipped. Falha ou cancelado sem execução mais nova do
 # mesmo nome em success ou skipped segue parando.
+# AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2): com o 3º argumento `prova` (passo 6), cada exigido só conta se o check-run é de uma suíte cuja
+# rodada é do evento pull_request deste PR (pr_n) com a base $alvo, de ci.yml ou catraca.yml, deste repositório e deste head (actions/runs,
+# só leitura). Check de dispatch, de push ou de outro PR (outra base, PR já fechado) no mesmo sha fica sem rodada: espera e depois para.
+# Os demais check-runs (FECHAR-NUNCA-AUTO) seguem lidos sem esse filtro: ele só estreita o exigido, nunca afrouxa.
 checks_do_head_verdes() {
-  local runs par nome ultima falta falta_q falta_e ini="$2"
+  local runs par nome ultima falta falta_q falta_e ini="$2" prova="${3:-}" suites="" exig outros
   while :; do
-    runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
+    runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv')" \
       || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado"
+    if [ -n "$prova" ]; then
+      [[ "$pr_n" =~ ^[0-9]{1,9}$ && "$alvo" =~ ^[A-Za-z0-9._-]+$ ]] || die "parou no passo $1: sem o número do PR ou a base para provar a rodada dos checks; nada foi mesclado"
+      ref_enc="$(uri_enc "$ref")"
+      suites="$(ler "$gh" api "repos/{owner}/{repo}/actions/runs?head_sha=$remoto_sha&event=pull_request&per_page=100" --jq ".workflow_runs[] | select(.event == \"pull_request\" and .head_sha == \"$remoto_sha\" and (.head_branch | @uri) == \"$ref_enc\" and (.path | test(\"^[.]github/workflows/(ci|catraca)[.]yml(@|\$)\")) and .head_repository.id == .repository.id and any(.pull_requests[]?; .number == $pr_n and .base.ref == \"$alvo\")) | .check_suite_id")" \
+        || die "parou no passo $1: não consegui ler as rodadas do head $remoto_sha; nada foi mesclado"
+      # A1 da volta 1 (review, QA e segurança de 250f707): o pull_requests[] da rodada lista os PRs ABERTOS do mesmo head na hora da leitura, não só
+      # o que a disparou; a rodada de um 2º PR (outra base, já fechado) lista também este e passaria no filtro acima. Outro PR com este sha, no
+      # estado, recusa: a prova da rodada só vale com um único PR dono do head. Volta 2 (A1 de QA e segurança de c8f9e0d): commits/<sha>/pulls
+      # não devolve PR fechado sem merge (sonda: o PR 1546, fechado, head 7771d4e6, devolve 0); a lista por branch (pulls?head=<dono>:<ref>&state=all)
+      # devolve-o, e o sha do head do PR é conferido no --jq.
+      outros="$(ler "$gh" api "repos/{owner}/{repo}/pulls?head={owner}:${ref_enc//%2F//}&state=all&per_page=100" --jq ".[] | select(.number != $pr_n and .head.sha == \"$remoto_sha\") | \"#\\(.number) (\\(.base.ref), \\(.state))\"")" \
+        || die "parou no passo $1: não consegui ler os PRs do head $remoto_sha; nada foi mesclado"
+      [ -z "$outros" ] || die "parou no passo $1: o head ${remoto_sha:0:12} é também de outro PR ($(printf '%s' "$outros" | tr '\n' ' ')); a rodada de um não prova o outro (AT2-CATRACA-OUTRA-BASE); nada foi mesclado"
+    fi
     runs="$(printf '%s\n' "$runs" | awk -F'\t' -v p3="$p3_cancelado" 'NF >= 4 {k++; l[k] = $0; n[k] = $1; id[k] = $2 + 0; c[k] = $4
       if (($4 == "success" || $4 == "skipped") && (!($1 in novo) || $2 + 0 > novo[$1])) novo[$1] = $2 + 0}
       END {for (i = 1; i <= k; i++) {
@@ -1276,9 +1306,12 @@ checks_do_head_verdes() {
         if (superada && c[i] != "success" && (c[i] == "cancelled" || p3 == 1)) continue
         print l[i]}}')"
     falta=""
+    exig="$runs"
+    [ -z "$prova" ] || exig="$(printf '%s\n' "$runs" | awk -F'\t' -v s="$suites" 'BEGIN {n = split(s, v, "\n"); for (i = 1; i <= n; i++) if (v[i] != "") ok[v[i]] = 1} $5 in ok')"
     for par in "${exigidos[@]}"; do
       nome="${par#*/}"
-      ultima="$(printf '%s\n' "$runs" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {print e}')"
+      ultima="$(printf '%s\n' "$exig" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {print e}')"
+      if [ -z "$ultima" ] && [ -n "$prova" ] && printf '%s\n' "$runs" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" {f = 1} END {exit !f}'; then ultima="check sem rodada de PR (#$pr_n, base $alvo)"; fi
       case "$ultima" in
         completed/success) ;;
         completed/*) die "parou no passo $1: o check obrigatório $nome do head ${remoto_sha:0:12} terminou em ${ultima#completed/} na execução mais recente; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar)" ;;
@@ -2740,7 +2773,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
   if [ "${pre_estado:-OPEN}" = MERGED ]; then
     echo "o PR já consta como MERGED; o merge não se repete."
   else
-    checks_do_head_verdes 6 "$inicio"  # o prazo é o do passo 4: o --espera vale para as duas esperas juntas
+    checks_do_head_verdes 6 "$inicio" prova  # o prazo é o do passo 4: o --espera vale para as duas esperas juntas
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge
