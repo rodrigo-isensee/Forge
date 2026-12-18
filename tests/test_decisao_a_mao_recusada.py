@@ -320,6 +320,14 @@ class MesmoPredicadoDoLeitor(unittest.TestCase):
         self.assertFalse(self.hook.decisao_do_registro("DECISÃO DO DONO pendente"))
         self.assertFalse(self.hook.decisao_do_registro("- 2026-12-17 10:00: PERGUNTA AO DONO: vale a DECISÃO DO DONO?"))
 
+    def test_write_sem_texto_nao_passa_pelas_aspas(self):
+        """S2: o Write sem texto (`content` nulo) não é Edit; fica com a trava de remoção, não com a recusa na dúvida."""
+        pasta = Path(tempfile.mkdtemp(prefix="forge-decisao-s2-"))
+        self.addCleanup(shutil.rmtree, pasta, True)
+        (pasta / "docs/pedidos").mkdir(parents=True)
+        (pasta / "docs/pedidos/p5.md").write_text(PEDIDO_CURVO, encoding="utf-8")
+        self.assertFalse(self.hook.acrescenta_decisao(str(pasta / "docs/pedidos/p5.md"), {"content": None}))
+
     def test_forge_dono_que_nao_carrega_vale_none(self):
         """S1: a falha ao carregar o `forge_dono` não derruba o hook; vira None (e a falha fechada acima)."""
         with mock.patch.object(self.hook.importlib.util, "spec_from_file_location", side_effect=OSError("sumiu")):

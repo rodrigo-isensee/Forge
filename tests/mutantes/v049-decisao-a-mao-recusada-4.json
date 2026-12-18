@@ -56,8 +56,8 @@
       "id": "DM-M29",
       "guarda": "S1: a linha que o forge_dono conta entra na união",
       "arquivo": "hooks/conformidade.py",
-      "de": "|\n            collections.Counter(linha for linha in texto.split(\"\\n\") if decisao_do_registro(linha)))",
-      "para": ")",
+      "de": "if decisao_do_registro(linha)))",
+      "para": "if False))",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes",
         "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_gerador_s1_o_que_o_forge_dono_conta_o_hook_recusa"
@@ -78,7 +78,7 @@
       "guarda": "S1: sem o forge_dono carregado, a linha com a frase conta (falha fechada)",
       "arquivo": "hooks/conformidade.py",
       "de": "    return registro is None or bool(m and m.group(\"frase\") == FRASE_DO_DONO)",
-      "para": "    return bool(m and m.group(\"frase\") == FRASE_DO_DONO)",
+      "para": "    return False or bool(m and m.group(\"frase\") == FRASE_DO_DONO)",
       "testes": [
         "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_sem_o_forge_dono_toda_linha_com_a_frase_conta"
       ]

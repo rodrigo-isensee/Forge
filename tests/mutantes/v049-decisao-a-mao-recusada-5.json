@@ -26,8 +26,8 @@
       "id": "DM-M34",
       "guarda": "S2: o Edit que não casa literal passa pelas aspas retas",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if antes and depois is None and \"content\" not in entrada:",
-      "para": "    if False:",
+      "de": "    if depois is None and \"content\" not in entrada:",
+      "para": "    if False and \"content\" not in entrada:",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
       ]
@@ -37,9 +37,9 @@
       "guarda": "S2: nem normalizado e o pedido cita a frase: recusa",
       "arquivo": "hooks/conformidade.py",
       "de": "        if depois is None and FRASE_DO_DONO in antes:",
-      "para": "        if False:",
+      "para": "        if True and FRASE_DO_DONO in antes:",
       "testes": [
-        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
       ]
     },
     {
@@ -57,7 +57,7 @@
       "guarda": "S2: o texto tem as aspas curvas trocadas pelas retas",
       "arquivo": "hooks/conformidade.py",
       "de": "    return valor.translate(ASPAS_RETAS) if isinstance(valor, str) else valor",
-      "para": "    return valor",
+      "para": "    return valor.translate(ASPAS_RETAS) if False else valor",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
       ]

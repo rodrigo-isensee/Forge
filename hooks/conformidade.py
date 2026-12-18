@@ -1914,7 +1914,7 @@ def acrescenta_decisao(alvo, entrada, raizes=()):
         return True
     antes = texto_regular(alvo)
     depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada, literal=True)
-    if antes and depois is None and "content" not in entrada:  # S2: o Edit casa aspas curvas com retas, nos dois lados
+    if depois is None and "content" not in entrada:  # S2: o Edit casa aspas curvas com retas, nos dois lados
         antes = aspas_retas(antes)
         depois = edicoes_em_ordem(antes, aspas_retas(entrada), literal=True)
         if depois is None and FRASE_DO_DONO in antes:

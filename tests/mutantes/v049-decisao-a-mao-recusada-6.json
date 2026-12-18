@@ -31,6 +31,26 @@
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
       ]
+    },
+    {
+      "id": "DM-M43",
+      "guarda": "S1: sem o forge_dono carregado, não há match a ler (falha fechada, sem erro)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    m = registro.match(linha) if registro else None",
+      "para": "    m = registro.match(linha) if True else None",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_sem_o_forge_dono_toda_linha_com_a_frase_conta"
+      ]
+    },
+    {
+      "id": "DM-M44",
+      "guarda": "S2: só o Edit e o MultiEdit passam pelas aspas retas, não o Write",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if depois is None and \"content\" not in entrada:",
+      "para": "    if depois is None and True:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_write_sem_texto_nao_passa_pelas_aspas"
+      ]
     }
   ]
 }
