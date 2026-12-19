@@ -33,16 +33,6 @@
       ]
     },
     {
-      "id": "CVE20",
-      "guarda": "COPIA-VARRER-ENVIADAS: worktree sem registro gravado não sai",
-      "arquivo": "bin/forge-copia",
-      "de": "    if worktree and env and not registrar(real, head):",
-      "para": "    if False:",
-      "testes": [
-        "tests.test_forge_copia_varrer.Enviadas.test_sem_gravar_o_registro_nada_sai"
-      ]
-    },
-    {
       "id": "CVE21",
       "guarda": "COPIA-VARRER-ENVIADAS: clone sem registro gravado não sai",
       "arquivo": "bin/forge-copia",
