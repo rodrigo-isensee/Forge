@@ -3,36 +3,35 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selo-paralelo-sem-quebra
-commit: 0ecd1b596ef287fcb62844a8d7a91a064d5a5afc
+commit: c158e0f1dcabc3ebd159a2ace0bc32af484d30a2
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-18
+data: 2026-12-19
 ---
-# Review: v049 (selo em paralelo sem quebra, E1.2801)
+# Review: v049 (selo em paralelo sem quebra, revalidação, E1.2910)
 
-Escopo: PR 1581, primeira rodada, diff inteiro `develop` (1e30b979)...0ecd1b59 (3 commits: ataques E1.2676, código e medida E1.2678), lido contra os ataques A0 a A12 e os fluxos L1 a L7 de `docs/security/ameacas/v049-selo-paralelo-sem-quebra.md`.
+Escopo: PR 1581, segunda rodada (H3), só o delta desde o parecer anterior (19751a22, que revisou 0ecd1b59). Delta lido: `forge-check parecer delta docs/reviews/v049-selo-paralelo-sem-quebra.md`, intervalo 0ecd1b59..41bd2856 sem o que veio da base; no domínio, `bin/forge-check`, `bin/forge-testes`, `tests/test_selo_paralelo.py` e as specs de `tests/mutantes/` (v048-proximo-etapa-4-digitos, v049-selo-paralelo-sem-quebra-2, -5 e -6). O código novo é só o commit c158e0f1; o merge da develop 643a5232 fica fora do escopo, e 662b377a e 41bd2856 só mexem no parecer da segurança (`git diff --stat c158e0f1 41bd2856`: 1 arquivo, `docs/security/`).
 
-- ci: 0ecd1b596ef287fcb62844a8d7a91a064d5a5afc verde
-- run 50187416901 (headSha conferido, pull_request, success): suíte 10/10, instalação, passos, verificações longas, python 3.14, teto de pulados, mutação das cinco specs do diff e a lista das specs verdes; `catraca` e `catraca (conferência)` (run 50289348559) vermelhos só por R-CONFORMIDADE com os pareceres pendentes, e `bateria (espera parecer)` pendente: os três esperam parecer ou rótulo
-- à mão: `python3 -m unittest tests.test_selo_paralelo` rc 0, 31 testes; mutação não rerrodada (a do CI cobre as cinco specs)
+- ci: c158e0f1dcabc3ebd159a2ace0bc32af484d30a2 verde
+- run 50424092358 (CI, pull_request, headSha c158e0f1, success): suíte 10/10, instalação, passos, verificações longas, python 3.14, teto de pulados e a mutação das sete specs do diff; o head 41bd2856 (run 50480687569) também verde. A `catraca` falha só por R-CONFORMIDADE (rótulo `afrouxa-regra` depois do último push), como na 1.ª rodada
+- à mão: `python3 -m unittest tests.test_selo_paralelo` no c158e0f1, rc 0, 36 testes (31 da 1.ª rodada mais os 5 novos); mutação não rerrodada (a do CI cobre as specs -5 e -6 novas)
 
-afrouxamento real: sim (R-BRIEF, corte M16: a etapa de outro papel acrescentada depois do `gerar` deixa de reprovar e entra no Fora; DECISÃO DO DONO de 16/12 10:17, opção D; rótulo `afrouxa-regra` no PR e destaque no título)
+afrouxamento real: sim (o mesmo da 1.ª rodada: R-BRIEF, corte M16, DECISÃO DO DONO de 16/12 10:17, opção D; o delta não afrouxa nada a mais: o id com dígito não ASCII segue reprovando no corte, como na base)
 
-tamanho: código 132 linhas (`bin/forge-check` +106/-25, `bin/forge-testes` +1), abaixo do teto de 150 (H1); o diff passa de 600 linhas por teste (448), specs de mutante (365) e a lista de ataques (58). Não peço corte: o código é um comportamento só (selar sem quebra) e as três partes dele (completar, trava, releitura) dependem uma da outra para o A12.
+tamanho: código 209 linhas (`bin/forge-check` +159/-49, `bin/forge-testes` +1), acima do teto de 150 (H1). O PR traz `teto: excedido, 209 linhas, ...` e o `pr-texto` da catraca aceitou a exceção. Aceito o motivo: os dois consertos de bloqueante da segurança sozinhos já passam do teto com as 132 linhas da entrega, e tirá-los deixa o parecer de segurança reprovado.
 
 ## Achados
-- A1 (recomendado) bin/forge-check:9139 · o A5 parou no `ETAPA_DO_PEDIDO` e no `ID_INTEIRO`: o item de Escopo ainda usa `\d` e `int()`, e o item com dígito árabe-índico (U+0663) sobrescreve o item real `E3.` no dicionário (sonda); o mesmo `\d` segue em :9169, :9639, :9777 e :9779. Levar a paridade ASCII a essas formas. Já existia na base.
-- A2 (recomendado) bin/forge-check:12597 · `regravar_brief` agora grava o pedido e não apaga o `.selar-*.tmp` se a escrita falha (disco cheio): o temporário fica em `docs/pedidos/`. Apagar no erro como o `_gravar_seguro` do `forge_dono`, e um nome que não diga brief.
-- A3 (recomendado) docs/regras/R-BRIEF.md:16 · o texto da regra não diz que o selo completa o Fora gerado com a etapa nova de outro papel; a exceção decidida pelo dono precisa entrar na fonte da regra (fora do `arquivos:` do brief; cabe ao Jarvis, como o PR aponta).
+- A3 (recomendado) docs/regras/R-BRIEF.md:16 · segue da 1.ª rodada sem mudança: o texto da regra não diz que o selo completa o Fora gerado com a etapa nova de outro papel; a exceção decidida pelo dono deve entrar na fonte da regra (fora do `arquivos:` do autor; cabe ao Jarvis, vira cartão).
 
 ## Sondas
 
 ## Parecer
-Aprovado. O diff faz o que o cartão pede e só isso, e cada ataque tem guarda e teste com o nome da lista:
-- A0 a A6 (`completar_fora`, `bin/forge-check:12612`): título exato numa fonte só (`TITULO_DO_FORA`, usado pelo `gerar` e pelo selo); ids procurados no texto inteiro do brief; só etapas vivas (`["etapas"]`); o filtro do destino é o mesmo predicado do corte (`nome_do_papel` dos dois lados, `bin/forge-check:9423`); só acrescenta linhas no fim do bloco, sem mudar nem tirar linha; teto de ids e `TETO_DO_BRIEF` conferidos de novo; chamada só no `cmd_brief_selar`, fora do `corrigir_derivados`.
-- A8: `ultimo_selo` no `selo_do_brief`; o hook barra o conteúdo antigo do mesmo nome.
-- A9 e A12(b): o `conferir` roda sob a trava da gravação, relê o brief (sha) e o pedido sem o `## Histórico` e decide o "já gravado" ali dentro; dois selos do mesmo brief gravam uma linha.
-- A11 e A12(a): `pedido_travado` trava a pasta (alvo estável diante do `os.replace`) e grava por temporário e troca. Conferi os escritores do pedido no repositório (`grep` de `flock`, `write_text`, `os.replace` em `bin/` e `hooks/`): os quatro da ferramenta usam a trava nova e não sobra escritor com `flock` no inode do arquivo. Não há trava aninhada no caminho do `anotar` (o `propagar_decisao` grava em `docs/briefs/`).
-- Medida do corpus dos hooks: 7176267 + 1659 = 7177926, +0,388% sobre 7150166, dentro da alçada de +0,5%; a parte 7/10 do CI verde confirma.
+Aprovado. Os itens do delta, conferidos contra o c158e0f1:
+- A1 (review): a paridade ASCII chegou ao item de Escopo (`ler_pedido_brief`, `bin/forge-check:9197`), ao `ordem_do_id`, ao `ETAPA_APONTADA`, ao `ID_DE_ETAPA_ARQUIVADA`, ao `ETAPA_DE_UMA_LINHA`, ao `ITEM_DO_PROXIMO` e ao `ETAPA_DO_BRIEF`. O `\d` que sobra em `ETAPA_QUALQUER_DIGITO` e `ITEM_QUALQUER_DIGITO` é de propósito: só acha o id não ASCII para reprovar. O `int()` só recebe 0-9. O teste `test_item_de_escopo_com_digito_unicode_nao_sobrescreve` trava o caso da sonda da 1.ª rodada (`E٣.` contra `E3.`).
+- A2 (review): `regravar_arquivo` (`bin/forge-check:12660`) apaga o temporário quando a escrita, o `chmod` ou a troca falham, e propaga o erro. O prefixo agora é `.regravar-`, sem resto de `.selar-` em `bin/`, `hooks/` nem `tests/`. `test_regravar_que_falha_nao_deixa_temporario` cobre o caso. O `flush` explícito antes do `fstat` evita que o `close` do `with` escreva depois do `try`.
+- A1 (segurança): `o_que_o_selo_le` (`bin/forge-check:12715`) compara sob a trava o pedido sem o Histórico, a presença do `## Histórico`, as decisões do dono e as menções da frase do texto inteiro. Com isso, a decisão gravada no Histórico durante o selo reprova (`test_decisao_no_historico_durante_o_selo_reprova`). É o mesmo leitor dos dois lados da comparação.
+- A2 (segurança): o id com dígito não ASCII fica fora de etapas e escopo, mas não some. `nao_ascii` (`bin/forge-check:9209`) o leva ao `conferir_corte` (`:9409`), que reprova, também no pedido sem ids válidos (`test_etapa_com_digito_unicode_do_destino_reprova`).
+- A3 (segurança): `briefs_selados` (`:12810`) pula o selo antigo do mesmo nome pelo `ultimo_selo`, como o hook (`test_selo_antigo_nao_conta_na_entrega`).
+- As guardas novas e mudadas têm mutante declarado nas specs -5 e -6, e a spec v048 foi ajustada ao `[0-9]`. Todas verdes no CI.
 
-Os três achados são recomendados e viram cartão depois do merge; o A1 vale também para o parecer da segurança (ataque A5). Commits limpos, Conventional Commits em português, fragmento em `changelog.d/`. A regra de que o selo pode reprovar com `sele de novo` numa corrida curta está declarada nos riscos do PR e é o comportamento que o A12 pede.
+O commit é um só, Conventional Commits em português, e a mensagem lista cada achado consertado. O A3 da 1.ª rodada é o único recomendado aberto e vira cartão depois do merge.
