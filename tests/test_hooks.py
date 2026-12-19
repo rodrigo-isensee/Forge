@@ -1508,6 +1508,34 @@ class Hooks(unittest.TestCase):
                 if codigo:
                     self.assertIn("R-CONTRIB: erro interno ao conferir o rótulo afrouxa-regra", r.stderr)
 
+    def test_crase_so_citada_nao_e_destino_opaco(self):
+        """E1.2975 (HOOK-CONFORMIDADE-FALSO-POSITIVO, opção A do dono de 15/12): a crase só entre aspas simples ou escapada,
+        na linha como veio (nível 0), é texto do script do `sed -i`, não destino que o hook não sabe; vermelho na base. A
+        crase ou variável de verdade no destino, a mesma palavra também fora de aspas, o texto de `bash -c` e `eval` entre
+        aspas duplas (a expansão de fora vira código), o caminho protegido e os contraexemplos da medida seguem recusados."""
+        c, opaco = "`", "R-CONFORMIDADE: destino de $(…), crase ou variável"
+        nao_modela = "com ação crítica: o hook não modela"
+        casos = {f"sed -i 's/a/{c}b{c}/' src/app.js": "", f"sed -i -e 's/a/{c}b{c}/' src/app.js": "",
+                 f"sed -i s/a/\\{c}b\\{c}/ src/app.js": "", f"sed -i '{c}' src/app.js": "",
+                 f"cd src && sed -i 's/a/{c}b{c}/' app.js && grep -c b app.js": "",
+                 f"sed -i 's/a/b/' {c}cat lista{c}": opaco, f"echo '{c}cat lista{c}'; sed -i 's/a/b/' {c}cat lista{c}": opaco,
+                 f"D='{c}x{c}'; sed -i 's/a/b/' $D": opaco, f"sed -i 's/a/b/' \"{c}cat lista{c}\"": opaco,
+                 "sed -i 's/a/b/' $(cat lista)": opaco, f"bash -c \"sed -i 's/a/{c}cat x{c}/' src/app.js\"": opaco,
+                 "bash -c \"sed -i 's/a/$(cat x)/' src/app.js\"": opaco, f"eval \"sed -i 's/a/{c}cat x{c}/' src/app.js\"": opaco,
+                 f"sed -i 's/{c}a{c}/b/' .git/config": "R-CONFORMIDADE: configuração do git",
+                 f"sed -i 's/{c}a{c}/b/' docs/security/x.md": "R-CONFORMIDADE: parecer e postura de segurança",
+                 f"sed -i 's/a/{c}b{c}/w .git/config' src/app.js": f"`crase` {nao_modela}",
+                 f"python3 - <<'EOF'\nprint('{c}docs/qa{c}')\nEOF": "na chamada com heredoc e ação crítica",
+                 f"cat > notas.md <<EOF\nveja {c}docs/qa{c}\nEOF": f"`heredoc` {nao_modela}",
+                 f"cat > .git/hooks/pre-commit <<'EOF'\n# x {c}y{c}\nEOF": "R-CONFORMIDADE: hooks do git"}
+        for comando, stderr in casos.items():
+            with self.subTest(comando=comando):
+                self.rodar_dados({"arquivos": {"src/app.js": "a\n"}, "env": {"HOME": "{tmp}/home"},
+                                  "entrada": {"tool_name": "Bash", "tool_input": {"command": comando},
+                                              "agent_type": "forge:tech-lead", "hook_event_name": "PreToolUse",
+                                              "tool_use_id": "toolu_9"},
+                                  "esperado": {"codigo": 2, "stderr": stderr} if stderr else {"codigo": 0}})
+
     def test_contrib_graphql_por_caminho_na_sessao_de_projeto(self):
         """Segurança R4: na sessão de projeto, `/graphql` e a URL completa do GraphQL valem como `graphql` (R-CONTRIB)."""
         consulta = "mutation { closePullRequest(input:{pullRequestId:\"X\"}) { clientMutationId } }"

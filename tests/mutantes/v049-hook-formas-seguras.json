@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-hook-formas-seguras",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2975: a palavra só citada não passa pelo destino opaco (sem a guarda, o script do sed -i com crase entre aspas simples volta a recusar)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.so_citado(caminho):  # E1.2975",
+      "para": "        if False:  # E1.2975",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.2975: só o nível 0 é o texto como veio (sem o operando, a expansão de fora em bash -c \"…\" e eval passa como texto)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.nivel_da_linha or self.texto_da_linha is None or not (",
+      "para": "        if self.texto_da_linha is None or not (",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.2975: só o nível 0 (literal) libera; a crase entre aspas duplas roda e segue opaca",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return expansao_por_palavra(self.texto_da_linha).get(caminho, 2) == 0",
+      "para": "return expansao_por_palavra(self.texto_da_linha).get(caminho, 2) <= 1",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.2975: a palavra que a leitura não reproduz ($(…) opaco) segue opaca",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return expansao_por_palavra(self.texto_da_linha).get(caminho, 2) == 0",
+      "para": "return expansao_por_palavra(self.texto_da_linha).get(caminho, 0) == 0",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.2975: o nível do texto em conferência acompanha o texto (fixo em 0, o texto de bash -c e eval passaria como o da linha)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "self.texto_da_linha, self.nivel_da_linha = comando, nivel",
+      "para": "self.texto_da_linha, self.nivel_da_linha = comando, 0",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
+    }
+  ]
+}
