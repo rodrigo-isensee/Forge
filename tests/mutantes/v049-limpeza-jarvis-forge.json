@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "sem exec no fim: o claude sai e a limpeza roda, com o rc dele preservado",
       "arquivo": "scripts/jarvis-forge",
-      "de": "rc=0; claude \"${args[@]}\" || rc=$?",
+      "de": "if [ -n \"$gh_token\" ]; then GH_TOKEN=\"$gh_token\" claude \"${args[@]}\" || rc=$?; else claude \"${args[@]}\" || rc=$?; fi",
       "para": "exec claude \"${args[@]}\"",
       "testes": [
         "tests.test_jarvis_forge_limpeza.Limpeza.test_fechar_a_sessao_limpa_uma_vez_e_preserva_o_rc_do_claude"

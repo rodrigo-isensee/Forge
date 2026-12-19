@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HPS1",
+      "guarda": "o diff do conferido deixa de ser lido (o cache responde sempre)",
+      "arquivo": "bin/forge-check",
+      "de": "    if chave not in NOMES_DO_CONFERIDO:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_corpus_a_correcao_real_tira_o_blob_e_poe_o_commit"
+      ]
+    },
+    {
+      "id": "HPS2",
+      "guarda": "o sha que o git não lê deixa de ser ilegível na leitura única",
+      "arquivo": "bin/forge-check",
+      "de": "        if cod:\n            return None\n        NOMES_DO_CONFERIDO[chave]",
+      "para": "        if False:\n            return None\n        NOMES_DO_CONFERIDO[chave]",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_sem_correcao_segue_ilegivel_e_diz_que_nao_e_commit"
+      ]
+    },
+    {
+      "id": "HPS3",
+      "guarda": "os blobs de C deixam de ser lidos quando o git lê C",
+      "arquivo": "bin/forge-check",
+      "de": "    campos = [] if cod else saida.decode(",
+      "para": "    campos = [] if not cod else saida.decode(",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_corpus_a_correcao_real_tira_o_blob_e_poe_o_commit"
+      ]
+    },
+    {
+      "id": "HPS4",
+      "guarda": "o sha do submódulo e o do apagado contam como blob de C (A1)",
+      "arquivo": "bin/forge-check",
+      "de": "if m[1] in (\"100644\", \"100755\", \"120000\")}",
+      "para": "if m[1] in (\"100644\", \"100755\", \"120000\", \"160000\", \"000000\")}",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a1_gitlink_ou_apagado_com_o_sha_nao_vinculam"
+      ]
+    },
+    {
+      "id": "HPS5",
+      "guarda": "a linha com duas marcas `no lugar do blob` vale como correção (A8)",
+      "arquivo": "bin/forge-check",
+      "de": "        if linha.count(\"no lugar do blob\") != 1 or not h or",
+      "para": "        if linha.count(\"no lugar do blob\") < 1 or not h or",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a8_dois_shas_ou_duas_marcas_na_linha_nao_corrigem"
+      ]
+    },
+    {
+      "id": "HPS6",
+      "guarda": "a marca com o <h> fora da forma (curto, maiúsculo) segue para a correção (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "!= 1 or not h or shas_na_linha != 1:",
+      "para": "!= 1 or False or shas_na_linha != 1:",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a5_prefixo_curto_maiusculo_ou_de_outro_sha_nao_tira"
+      ]
+    },
+    {
+      "id": "HPS7",
+      "guarda": "a linha com dois `parecer conferido` vale como correção (A8)",
+      "arquivo": "bin/forge-check",
+      "de": "or not h or shas_na_linha != 1:",
+      "para": "or not h or shas_na_linha < 1:",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a8_dois_shas_ou_duas_marcas_na_linha_nao_corrigem"
+      ]
+    },
+    {
+      "id": "HPS8",
+      "guarda": "a linha legível pode sair pela correção (A2)",
+      "arquivo": "bin/forge-check",
+      "de": "if nomes[i] is None and x.startswith(h[0]) and x in blobs]",
+      "para": "if x.startswith(h[0]) and x in blobs]",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a2_commit_legivel_nunca_sai_nem_posto_como_blob"
+      ]
+    }
+  ]
+}

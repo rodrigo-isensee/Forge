@@ -9,7 +9,7 @@
       "de": "        if self._regras is None:\n            self._regras =",
       "para": "        if self._regras is not None:\n            self._regras =",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "self._regras = self.externo is None and tem_manifesto_do_forge(self.h.raiz)",
       "para": "self._regras = False",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "self._regras = self.externo is None and tem_manifesto_do_forge(self.h.raiz)",
       "para": "self._regras = self.externo is None or tem_manifesto_do_forge(self.h.raiz)",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": "self._regras = self.externo is None and tem_manifesto_do_forge(self.h.raiz)",
       "para": "self._regras = tem_manifesto_do_forge(self.h.raiz)",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "        if self._raiz_home is None:\n            self._raiz_home =",
       "para": "        if self._raiz_home is not None:\n            self._raiz_home =",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "        raiz, home = self._raiz_home",
       "para": "        home, raiz = self._raiz_home",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -89,7 +89,7 @@
       "de": "Path(os.path.realpath(self.h.raiz)), Path(os.path.realpath(Path.home()))",
       "para": "Path(os.path.realpath(self.h.raiz)), Path(Path.home())",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_3"
       ]
     },
     {

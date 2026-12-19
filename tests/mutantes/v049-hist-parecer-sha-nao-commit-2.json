@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HPS9",
+      "guarda": "o <h> deixa de ser prefixo de X (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "if nomes[i] is None and x.startswith(h[0]) and x in blobs]",
+      "para": "if nomes[i] is None and x in blobs]",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a5_prefixo_curto_maiusculo_ou_de_outro_sha_nao_tira"
+      ]
+    },
+    {
+      "id": "HPS10",
+      "guarda": "o pulo deixa de exigir o vínculo X blob de C (A1)",
+      "arquivo": "bin/forge-check",
+      "de": "if nomes[i] is None and x.startswith(h[0]) and x in blobs]",
+      "para": "if nomes[i] is None and x.startswith(h[0])]",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a1_commit_ausente_nunca_sai_pela_correcao"
+      ]
+    },
+    {
+      "id": "HPS11",
+      "guarda": "a correção sem efeito some do Histórico (deveria contar como linha comum, A3)",
+      "arquivo": "bin/forge-check",
+      "de": "        if alvos:\n            no_lugar.update(",
+      "para": "        if True:\n            no_lugar.update(",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a3_blob_de_outro_arquivo_ou_de_outra_rodada_nao_vincula"
+      ]
+    },
+    {
+      "id": "HPS12",
+      "guarda": "a linha da correção volta a contar na posição dela e reordena o vigente (A7)",
+      "arquivo": "bin/forge-check",
+      "de": "for i, (p, linha) in enumerate(linhas) if i not in correcoes]",
+      "para": "for i, (p, linha) in enumerate(linhas) if True]",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a7_a_correcao_vale_na_posicao_da_linha_corrigida"
+      ]
+    },
+    {
+      "id": "HPS13",
+      "guarda": "o objeto que não é commit sai com o texto do ausente (manda buscar)",
+      "arquivo": "bin/forge-check",
+      "de": "    if tipo not in (\"\", \"commit\"):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_sem_correcao_segue_ilegivel_e_diz_que_nao_e_commit",
+        "tests.test_hist_parecer_sha_nao_commit.PrEVolta.test_pr_honra_a_correcao_e_sem_ela_diz_que_nao_e_commit"
+      ]
+    },
+    {
+      "id": "HPS14",
+      "guarda": "a dica da linha de correção some do blob",
+      "arquivo": "bin/forge-check",
+      "de": "(no lugar do blob {p[:8]})`\" if tipo == \"blob\" else \"\"",
+      "para": "(no lugar do blob {p[:8]})`\" if False else \"\"",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_sem_correcao_segue_ilegivel_e_diz_que_nao_e_commit"
+      ]
+    },
+    {
+      "id": "HPS15",
+      "guarda": "o ilegível de outra branch volta a reprovar (K-156 na leitura única)",
+      "arquivo": "bin/forge-check",
+      "de": "        if nomes is None and de_outra_branch(raiz, linha, branch, ref):  # K-156",
+      "para": "        if nomes is None and False:  # K-156",
+      "testes": [
+        "tests.test_revisor_wt.PrLeParecerConferido.test_sha_ilegivel_de_outra_branch_nao_conta_e_o_da_branch_sim"
+      ]
+    },
+    {
+      "id": "HPS16",
+      "guarda": "o ilegível deixa de reprovar e cai no mapa",
+      "arquivo": "bin/forge-check",
+      "de": "        if nomes is None:\n            ilegiveis.append(p)",
+      "para": "        if False:\n            ilegiveis.append(p)",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_sem_correcao_segue_ilegivel_e_diz_que_nao_e_commit"
+      ]
+    }
+  ]
+}
