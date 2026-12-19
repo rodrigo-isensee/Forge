@@ -296,9 +296,13 @@ class Valvula(Base):
         self.valvula(self.rodar(self.transcript([lancado()] + recusas(3))))
 
     def test_duas_recusas_ainda_recusam(self):
-        """Duas recusas não abrem; a linha de `message` texto, ou de `content` texto, não tem bloco e não derruba a leitura."""
+        """Duas recusas não abrem; linha sem bloco (`message` texto, `content` texto ou ausente, item da lista que não é objeto)
+        ou chamada de id que não é texto não derruba a leitura (a exceção viraria dúvida `interno`, que libera)."""
         estranhas = [{"type": "user", "isSidechain": True, "message": "texto"},
-                     {"type": "assistant", "isSidechain": True, "message": {"content": "SubagentHandback"}}]
+                     {"type": "assistant", "isSidechain": True, "message": {"content": "SubagentHandback"}},
+                     {"type": "assistant", "isSidechain": True, "message": {}},
+                     {"type": "user", "isSidechain": True, "message": {"content": ["texto solto"]}},
+                     entrega(["toolu_lista"])]
         self.recusa(self.rodar(self.transcript([lancado()] + estranhas + recusas(2))))
 
     def test_envoltorio_qualquer(self):
