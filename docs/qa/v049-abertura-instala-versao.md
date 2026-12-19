@@ -3,19 +3,19 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-abertura-instala-versao
-commit: 414fe0849d2d92527264cc0ec16c82a3ca9705d7
+commit: a834783c0edda4ef01d451d1c8785ab0127eeed0
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-18
+data: 2026-12-19
 ---
 # QA: v049 abertura instala a versão (PR 1587, PR-2 do cartão FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO)
 
-- ci: 414fe0849d2d92527264cc0ec16c82a3ca9705d7 verde
-`gh pr checks 1587` no head: tudo verde (suíte 10/10, mutação das duas specs do diff, teto de pulados, instalação, catraca); só `bateria (espera parecer)` pendente, que espera este parecer.
+- ci: a834783c0edda4ef01d451d1c8785ab0127eeed0 verde
+`gh pr checks 1587` (head atual 9f643592, só pareceres de docs sobre o a834783c): tudo verde (suíte 10/10, mutação das specs do diff incluindo -3 e -31, instalação, catraca, bateria).
 
 afrouxamento real: não. Nenhuma guarda perdeu rigor: o `rev-parse` falho ou fora de 40 hex reprova, o sha divergente vira `falhou:sha`, e o `add` recusado por `extraKnownMarketplaces` adia sem mexer nos settings. Nenhuma frase de bloqueio, ocupação ou verificação de origem mudou.
 
@@ -41,3 +41,17 @@ Tamanho: 16 linhas de produção em `bin/forge_sempre_atual.py` (diff contra a b
 - Mutantes: `bin/forge-mutante tests/mutantes/v049-abertura-instala-versao.json`: M1 a M16 morreram, nenhum sobrevivente. `tests/mutantes/v047-sempre-atual-21.json` (S86 reescrito ao trecho novo): todos morreram.
 - Oráculo `tests/test_oraculo_sempre_atual.py`: a edição (o claude falso grava e lista `gitCommitSha`, 7 linhas) foi assumida por mim, QA (E1.2767, commit 414fe084). Nenhuma asserção do oráculo mudou, só o falso que simula a CLI real.
 - Janela de carga: não se aplica (sem E2E de navegador); a suíte roda no check-run do mesmo sha.
+
+## Revalidação (volta E1.2918, head a834783c, escopo incremental)
+`forge-check parecer delta` desde 552d890e: código `bin/forge_sempre_atual.py` (volta à última boa do escopo recusado e `barrados`), specs `v047-sempre-atual-31` (duas specs realinhadas), `-2` e `-3`, e `tests/test_sempre_atual.py` (+29 linhas). Afrouxamento real: não. A guarda do sha ficou mais rígida (sem sha conferido também falha) e nada foi removido.
+
+| Obrigação | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| V2.4c barrado só vale com versão E sha iguais (comparação de versão, `forge_sempre_atual.py:621`) | `AberturaInstalaATag.test_barrado_de_outra_versao_e_mesmo_sha_nao_barra_sem_versao_nova` | só a versão difere, sha igual, sem versão nova | passou; o mutante da versão morreu |
+| V2.4c barrado só vale com o mesmo sha (`forge_sempre_atual.py:621`) | `AberturaInstalaATag.test_barrado_da_mesma_versao_e_outro_sha_nao_barra_sem_versao_nova` | só o sha difere, versão igual | passou; o mutante do sha morreu |
+| Specs alinhadas à fonte (guardas `forge_sempre_atual.py:933`, `:938` e `:928`) | mutantes existentes | trecho `de` ancorado no contexto | todos morreram |
+
+- PQ-2: `python3 -m unittest tests.test_sempre_atual` em a834783c: `Ran 177 tests in 112.793s`, `OK` (rc 0).
+- Mutantes do delta: `bin/forge-mutante --base 552d890e tests/mutantes/v049-abertura-instala-versao-3.json tests/mutantes/v049-abertura-instala-versao-2.json tests/mutantes/v047-sempre-atual-31.json`, linha `base=552d890e4d22f01a881e7d62e6dcf28d45e808e4 mb=552d890e4d22f01a881e7d62e6dcf28d45e808e4 rev=a834783c0edd`: os 16 mutantes das duas specs do pedido e os 8 da spec da v047 morreram, nenhum sobrevivente (os dois de `forge_sempre_atual.py:621`, mortos pelos dois testes novos).
+- Vermelho: `bin/forge-testes --vermelho 552d890e --modulos tests.test_sempre_atual.AberturaInstalaATag`, saída `vermelho: base=552d890e4d22 head=a834783c0edd`; os dois testes novos saem "não prova (passa na base)" porque o código de `barrar_recusados` já existia na base: eram lacuna de teste, e a prova de que falham sem a guarda é a morte dos dois mutantes de `:621`, que removem a comparação de versão e a de sha.
+- Janela de carga: não se aplica (sem E2E de navegador).
