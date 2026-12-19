@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-atualizar-fonte-marketplace-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M39",
+      "guarda": "S5/A5: link pendente no arquivo final do modelo conta como existente (sem --forcar é mantido, não gravado pelo link)",
+      "arquivo": "bin/forge-init",
+      "de": "if { [ -e \"$alvo\" ] || [ -L \"$alvo\" ]; } && [ \"$forcar\" -eq 0 ]; then",
+      "para": "if [ -e \"$alvo\" ] && [ \"$forcar\" -eq 0 ]; then",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_link_pendente_em_arquivo_do_modelo_nao_cria_nada_fora_do_projeto"
+      ]
+    }
+  ]
+}
