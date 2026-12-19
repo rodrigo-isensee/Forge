@@ -76,6 +76,14 @@ def gravar_com_troca(arq, texto, conferir=None):
         pedido.write_text(atual.replace("## Histórico", 'DECISÃO DO DONO (2026-01-02 10:00): "nova".\n\n## Histórico'), encoding="utf-8")
     elif acao == "historico":
         gravar(arq, "acionada outra etapa")
+    elif acao == "dec_hist":  # S1 da segurança (v049): a decisão gravada no Histórico durante o selo
+        gravar(arq, "DECISÃO DO DONO: nova regra sem conferência")
+    elif acao == "nota":  # só o texto fora do Histórico muda: nem decisão nem menção da frase
+        atual = pedido.read_text(encoding="utf-8")
+        pedido.write_text(atual.replace("## Histórico", "Nota nova do escopo.\n\n## Histórico", 1), encoding="utf-8")
+    elif acao == "sem_hist":
+        atual = pedido.read_text(encoding="utf-8")
+        pedido.write_text(atual[:atual.index("## Histórico")], encoding="utf-8")
     return gravar(arq, texto, conferir)
 
 def ler_cortado(caminho):
@@ -155,6 +163,29 @@ class Completar(unittest.TestCase):
                 self.assertIsNone(forma(unicode))
                 self.assertIsNotNone(forma(ascii_))
 
+    # S2: `conferir_corte` do brief (Fora E1.2, E1.3) contra o pedido com `- E1.٤ (<papel do destino>): x`, com o destino nesse papel
+    def test_etapa_com_digito_unicode_do_destino_reprova(self):
+        """S2 da segurança (v049): `- E1.٤ (node-backend): x` não é etapa (S5), mas o corte reprova como na base, que a lia como
+        etapa do destino fora do Entregar; com o id ASCII, o pedido não reprova por isso."""
+        pedido = PEDIDO.replace("- E1.4 (node-backend): outra do destino.\n", "- E1.\u0664 (node-backend): x\n")
+        brief = BRIEF.replace("- E1.2 · outras delegações", "- E1.2, E1.3 · outras delegações")
+        self.assertNotIn("E1.\u0664", fc.ler_pedido_brief(pedido)["etapas"])
+        self.assertTrue(any("E1.\u0664" in linha and "dígito não ASCII" in linha for linha in corte(brief, pedido)))
+        self.assertFalse(any("dígito não ASCII" in linha for linha in corte(brief)))
+        so_unicode = "# Pedido P\n\n## Etapas\n- E1.\u0664 (node-backend): x\n"  # nenhum id ASCII: não vira "não verificável"
+        self.assertEqual(corte(brief, so_unicode), ['corte: "E1.\u0664" (id de etapa com dígito não ASCII; escreva o id com 0-9) (R-BRIEF)'])
+        sem_ids = fc.ler_pedido_brief("# Pedido P\n\n## Etapas\n- nada\n")
+        self.assertEqual(fc.conferir_corte(fc.secoes_por(brief, fc.CABECALHO_BRIEF), sem_ids, DESTINO, "E1.1"),
+                         [("corte: não verificável (pedido sem IDs)", False)])
+
+    def test_item_de_escopo_com_digito_unicode_nao_sobrescreve(self):
+        """A1 do review (v049): o item `E٣.` não sobrescreve o item real `E3.` do `## Escopo` e reprova no corte."""
+        pedido = PEDIDO.replace("- E1. Fazer o recurso X\n", "- E1. Fazer o recurso X\n- E3. Real\n- E\u0663. Falso\n")
+        lido = fc.ler_pedido_brief(pedido)
+        self.assertEqual(lido["escopo"][3], "E3. Real")
+        self.assertEqual(lido["nao_ascii"], ["E\u0663."])
+        self.assertTrue(any("E\u0663." in linha and "dígito não ASCII" in linha for linha in corte(BRIEF, pedido)))
+
     def test_completar_respeita_teto(self):
         """A6: acima de `IDS_POR_LINHA_DO_FORA` × 15 ids, ou do `TETO_DO_BRIEF` no texto completado, reprova sem completar; 5 mil
         etapas em menos de 2 s."""
@@ -232,6 +263,16 @@ class SeloDoHook(Pasta):
         self.brief.write_bytes(antigo)
         self.assertIn("mudou depois do selo", fc.selo_do_brief(self.brief))
 
+    def test_selo_antigo_nao_conta_na_entrega(self):
+        """A3 da segurança (v049): o conteúdo do selo antigo, posto de volta, não conta como selado para a entrega."""
+        antigo, novo = BRIEF.encode(), (BRIEF + "novo\n").encode()
+        self.selar_com(self.brief, antigo)
+        self.selar_com(self.brief, novo)
+        selados = lambda: [sha for _, _, sha in fc.briefs_selados(self.raiz, self.pedido, self.pedido.read_text(encoding="utf-8"))]
+        self.assertEqual(selados(), [hashlib.sha256(novo).hexdigest()])
+        self.brief.write_bytes(antigo)
+        self.assertEqual(selados(), [])
+
 
 ESCRITOR = r"""
 import sys
@@ -259,6 +300,16 @@ class EscritaDoPedido(Pasta):
         self.assertIn(": uma linha", texto)
         self.assertIn(": outra linha", texto)
 
+    def test_regravar_que_falha_nao_deixa_temporario(self):
+        """A2 do review (v049): a escrita ou a troca que falha (disco cheio) propaga o erro, não muda o pedido e apaga o temporário."""
+        falhas = {"escrita": ("\ud800", mock.patch.object(fc.os, "fstat", wraps=os.fstat)),
+                  "troca": ("novo", mock.patch.object(fc.os, "replace", side_effect=OSError(28, "No space left on device")))}
+        for falha, (texto, trava) in falhas.items():
+            with self.subTest(falha=falha), trava, self.assertRaises((OSError, UnicodeEncodeError)):
+                fc.regravar_arquivo(self.pedido, texto)
+            self.assertEqual(self.pedido.read_text(encoding="utf-8"), PEDIDO)
+            self.assertEqual(sorted(p.name for p in self.pedido.parent.iterdir()), ["selopar.md"])
+
     def test_anotar_de_pedido_ausente_recusa(self):
         """O `anotar` de pedido que não existe recusa com rc 2, sem trava e sem gravar nada."""
         linhas, rc = fc.cmd_anotar(self.raiz, "nao-existe", "historico", "linha")
@@ -268,14 +319,14 @@ class EscritaDoPedido(Pasta):
     def test_anotar_nao_perde_selo_concorrente(self):
         """A11 (S2): um selo gravado entre a leitura e a escrita do `anotar` fica no Histórico, ao lado da linha do anotar."""
         selo = f"brief selado docs/briefs/{self.brief.name} {'a' * 64}"
-        regravar, outro = fc.regravar_brief, threading.Thread(target=fc.gravar_no_historico, args=(self.pedido, selo))
+        regravar, outro = fc.regravar_arquivo, threading.Thread(target=fc.gravar_no_historico, args=(self.pedido, selo))
 
         def regravar_com_selo_no_meio(arq, texto):
             if not outro.is_alive() and outro.ident is None:
                 outro.start()
                 outro.join(1.5)  # sem a trava, o selo é gravado aqui, antes da escrita do anotar
             return regravar(arq, texto)
-        with mock.patch.object(fc, "regravar_brief", regravar_com_selo_no_meio):
+        with mock.patch.object(fc, "regravar_arquivo", regravar_com_selo_no_meio):
             linhas, rc = fc.cmd_anotar(self.raiz, "selopar", "historico", "linha do anotar")
         outro.join(10)
         self.assertEqual(rc, 0, linhas)
@@ -427,6 +478,19 @@ class Selo(cobre.Base):
         rc, saida = self.selar_injetado("historico", arq)
         self.assertEqual(rc, 0, saida)
         self.assertEqual(len(self.selos_de(arq)), 1, saida)
+
+    # S1: `brief selar` com `gravar_no_historico(arq, "DECISÃO DO DONO: nova regra sem conferência")` injetado antes da gravação (INJETOR do teste)
+    def test_decisao_no_historico_durante_o_selo_reprova(self):
+        """S1 da segurança (v049): uma DECISÃO DO DONO gravada no `## Histórico` entre a avaliação e a gravação reprova; sem o
+        `## Histórico` na releitura também, e a nota nova fora do Histórico, sem decisão."""
+        arq, pedido = self.brief_da(), self.pedido()
+        for acao in ("dec_hist", "sem_hist", "nota"):
+            with self.subTest(acao=acao):
+                self.gravar("docs/pedidos/exemplo.md", pedido)
+                rc, saida = self.selar_injetado(acao, arq)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("o pedido mudou durante o selo", saida)
+                self.assertEqual(self.selos_de(arq), [])
 
     def test_dois_briefs_em_paralelo_com_etapa_entre_os_gerar(self):
         """L1: dois briefs de etapas diferentes, com uma etapa acrescentada entre os dois `gerar`, selados em processos paralelos:

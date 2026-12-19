@@ -26,18 +26,19 @@
       "id": "SPQ11",
       "guarda": "A12 (b): a decisão tomada sobre a primeira leitura do pedido sela sobre um pedido cortado ou mudado",
       "arquivo": "bin/forge-check",
-      "de": "        if sem_o_historico(ler_pedido_do_selo(caminho_pedido)) != sem_o_historico(pedido_txt):",
+      "de": "        if o_que_o_selo_le(ler_pedido_do_selo(caminho_pedido)) != o_que_o_selo_le(pedido_txt):",
       "para": "        if False:",
       "testes": [
         "tests.test_selo_paralelo.Selo.test_pedido_truncado_nao_sela",
-        "tests.test_selo_paralelo.Selo.test_pedido_mudou_entre_as_leituras_reprova"
+        "tests.test_selo_paralelo.Selo.test_pedido_mudou_entre_as_leituras_reprova",
+        "tests.test_selo_paralelo.Selo.test_decisao_no_historico_durante_o_selo_reprova"
       ]
     },
     {
       "id": "SPQ12",
       "guarda": "A12 (a): o pedido_travado que trunca e reescreve no lugar expõe a leitura cortada",
       "arquivo": "bin/forge-check",
-      "de": "            regravar_brief(arq, f.getvalue())\n",
+      "de": "            regravar_arquivo(arq, f.getvalue())\n",
       "para": "            Path(arq).write_text(f.getvalue(), encoding=\"utf-8\")\n",
       "testes": [
         "tests.test_selo_paralelo.EscritaDoPedido.test_escrita_do_pedido_troca_o_arquivo"
@@ -47,7 +48,7 @@
       "id": "SPQ13",
       "guarda": "A12 (a): o anotar que trunca e reescreve no lugar expõe a leitura cortada",
       "arquivo": "bin/forge-check",
-      "de": "    regravar_brief(arq, \"\\n\".join(linhas))  # S6",
+      "de": "    regravar_arquivo(arq, \"\\n\".join(linhas))  # S6",
       "para": "    arq.write_text(\"\\n\".join(linhas), encoding=\"utf-8\")  # S6",
       "testes": [
         "tests.test_selo_paralelo.EscritaDoPedido.test_escrita_do_pedido_troca_o_arquivo",

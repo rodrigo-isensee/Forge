@@ -11,6 +11,76 @@
       "testes": [
         "tests.test_selo_paralelo.Selo.test_reselar_em_dia_nao_regrava"
       ]
+    },
+    {
+      "id": "SPQ34",
+      "guarda": "A1 da segurança: a releitura que compara só o pedido sem o Histórico sela com a decisão gravada no Histórico durante o selo",
+      "arquivo": "bin/forge-check",
+      "de": "            [linha for _, linha in linhas_de_decisao(texto)], [linha for _, linha in mencoes_da_frase(texto)])",
+      "para": "            [], [linha for _, linha in mencoes_da_frase(texto)])",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_decisao_no_historico_durante_o_selo_reprova"
+      ]
+    },
+    {
+      "id": "SPQ35",
+      "guarda": "A12 (b): a releitura sem o `## Histórico` sela como se o pedido não tivesse mudado",
+      "arquivo": "bin/forge-check",
+      "de": "\"Histórico\" in secoes_por(texto, CABECALHO_PEDIDO),",
+      "para": "True,",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_decisao_no_historico_durante_o_selo_reprova"
+      ]
+    },
+    {
+      "id": "SPQ36",
+      "guarda": "A12 (b): a releitura que não compara o pedido sem o Histórico sela sobre um pedido cortado",
+      "arquivo": "bin/forge-check",
+      "de": "    return (sem_o_historico(texto), \"Histórico\" in",
+      "para": "    return (\"\", \"Histórico\" in",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_decisao_no_historico_durante_o_selo_reprova"
+      ]
+    },
+    {
+      "id": "SPQ37",
+      "guarda": "A3 da segurança: o selo antigo do mesmo nome, posto de volta, conta como selado para a entrega",
+      "arquivo": "bin/forge-check",
+      "de": "        if sha != ultimo_selo(selos, rel):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_selo_paralelo.SeloDoHook.test_selo_antigo_nao_conta_na_entrega"
+      ]
+    },
+    {
+      "id": "SPQ38",
+      "guarda": "A2 da segurança: a etapa com dígito não ASCII some do corte sem reprovar",
+      "arquivo": "bin/forge-check",
+      "de": "    nao_ascii = [m.group(0) for m in re.finditer(ETAPA_QUALQUER_DIGITO, corpo) if not m.group(0).isascii()]",
+      "para": "    nao_ascii = [m.group(0) for m in re.finditer(ETAPA_QUALQUER_DIGITO, corpo) if False]",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_etapa_com_digito_unicode_do_destino_reprova"
+      ]
+    },
+    {
+      "id": "SPQ39",
+      "guarda": "A2 da segurança: o corte que não leva a reprovação do id não ASCII passa o brief",
+      "arquivo": "bin/forge-check",
+      "de": "    saida = list(nao_ascii)\n",
+      "para": "    saida = []\n",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_etapa_com_digito_unicode_do_destino_reprova"
+      ]
+    },
+    {
+      "id": "SPQ40",
+      "guarda": "A1 do review: o item de escopo com dígito não ASCII some sem reprovar",
+      "arquivo": "bin/forge-check",
+      "de": "(m := re.match(ITEM_QUALQUER_DIGITO, item)) and not m.group(1).isascii()]",
+      "para": "(m := re.match(ITEM_QUALQUER_DIGITO, item)) and False]",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_item_de_escopo_com_digito_unicode_nao_sobrescreve"
+      ]
     }
   ]
 }
