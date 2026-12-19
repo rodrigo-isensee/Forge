@@ -10,7 +10,7 @@
       "para": "marcada.append(f\"{marca(ini)}\" if troca else \"\")",
       "testes": [
         "tests.test_hooks.Hooks.test_marca_do_heredoc_e_palavra_comum_entre_espacos",
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -21,7 +21,7 @@
       "para": "MARCA = \"X=__fh\"",
       "testes": [
         "tests.test_hooks.Hooks.test_marca_do_heredoc_e_palavra_comum_entre_espacos",
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -31,7 +31,7 @@
       "de": "palavras_do_texto(comando if sem_marcas is None else sem_marcas)",
       "para": "palavras_do_texto(comando if sem_marcas is not None else sem_marcas)",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "para": "leituras(marcada, com_sinal=True, sem_marcas=\"\")",
       "testes": [
         "tests.test_hooks.Hooks.test_aspa_escapada_e_lida_na_linha_sem_marcas",
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -60,7 +60,7 @@
       "de": "donos.dono(no_resto[operador], marca(operador))",
       "para": "donos.dono(no_resto[operador], marca(operador + 1))",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
       ]
     },
     {
@@ -70,7 +70,7 @@
       "de": "MARCAS = re.compile(MARCA + r\"\\d+__\")",
       "para": "MARCAS = re.compile(MARCA + r\"\\d+\")",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures",
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1",
         "tests.test_hooks.Hooks.test_marca_do_heredoc_e_palavra_comum_entre_espacos"
       ]
     }

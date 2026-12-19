@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-pesos-conferir-rede-doc",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "PESOS-CONFERIR-REDE-DOC (E1.2845): os motivos de chave saem antes da leitura da API, que pode cair",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "            acusar(motivos)  # antes da API: se ela cair, os motivos de chave já saíram\n",
+      "para": "",
+      "testes": [
+        "tests.test_pesos_do_ci.DepoisDoF6.test_conferir_com_a_api_fora_mostra_a_chave_fantasma_antes_do_erro"
+      ]
+    }
+  ]
+}
