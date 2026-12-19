@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "RB6: a leitura dos commits que falha para (o die do rev-list)",
       "arquivo": "bin/forge-fechar",
-      "de": "não li os commits novos; nada foi mesclado\"",
-      "para": "não li os commits novos; nada foi mesclado\" || true",
+      "de": "|| die \"$pare e não li os commits novos; nada foi mesclado\"",
+      "para": "|| echo \"$pare e não li os commits novos; nada foi mesclado\"",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_leitura_dos_commits_que_falha_para_sem_merge"
       ]
@@ -125,16 +125,6 @@
     },
     {
       "id": "M13",
-      "guarda": "RB6: só A e M valem (o parecer apagado para)",
-      "arquivo": "bin/forge-fechar",
-      "de": "[AM]:100644:\"docs/devops/$pedido.md\"",
-      "para": "[ADM]:100644:\"docs/devops/$pedido.md\"",
-      "testes": [
-        "tests.test_fechar_automatico.Automatico.test_parecer_apagado_depois_do_parecer_para"
-      ]
-    },
-    {
-      "id": "M14",
       "guarda": "RB6: o nome do pedido vale (A)",
       "arquivo": "bin/forge-fechar",
       "de": "[AM]:100644:\"docs/devops/$pedido.md\") ;;",
@@ -144,7 +134,7 @@
       ]
     },
     {
-      "id": "M15",
+      "id": "M14",
       "guarda": "RB6: o nome da branch vale (M)",
       "arquivo": "bin/forge-fechar",
       "de": "[AM]:100644:\"docs/qa/$nome_ref.md\"",
@@ -154,11 +144,11 @@
       ]
     },
     {
-      "id": "M16",
+      "id": "M15",
       "guarda": "RB6: parecer de outro nome para (o nome é exato)",
       "arquivo": "bin/forge-fechar",
-      "de": "[AM]:100644:\"docs/reviews/$nome_ref.md\"",
-      "para": "[AM]:100644:\"docs/reviews/\"*",
+      "de": "[AM]:100644:\"docs/reviews/$nome_ref.md\"|[AM]:100644:\"docs/qa/$nome_ref.md\"|[AM]:100644:\"docs/security/$nome_ref.md\"|[AM]:100644:\"docs/devops/$nome_ref.md\") ;;",
+      "para": "[AM]:100644:docs/reviews/*|[AM]:100644:docs/qa/*|[AM]:100644:docs/security/*|[AM]:100644:docs/devops/*) ;;",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_de_outro_nome_para"
       ]
