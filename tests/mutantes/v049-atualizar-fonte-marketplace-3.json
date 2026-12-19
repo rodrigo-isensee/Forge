@@ -122,6 +122,16 @@
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_entrada_sem_source_ou_que_nao_e_objeto_nao_decide"
       ]
+    },
+    {
+      "id": "M38",
+      "guarda": "S4: a entrada que é lista (ou texto) com `source` dentro não decide a fonte",
+      "arquivo": "bin/forge-atualizar",
+      "de": "isinstance(entrada, dict) and \"source\" in entrada",
+      "para": "True and \"source\" in entrada",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_entrada_sem_source_ou_que_nao_e_objeto_nao_decide"
+      ]
     }
   ]
 }
