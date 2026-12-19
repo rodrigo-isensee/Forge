@@ -466,7 +466,8 @@ class Teste(unittest.TestCase):
 
     # ---- LOTE-0307-A, E1: index.lock na pasta git da worktree da branch ----
     def worktree_de_x(self):
-        arvore = self.tmp / "wt-x"
+        arvore = self.tmp / ".forge-contrib" / "wt" / "wt-x"  # a pasta das cópias: o passo 7 a tira pelo forge-copia limpar
+        arvore.parent.mkdir(parents=True)
         self.git("worktree", "add", "-q", str(arvore), "melhoria/x")
         return Path(self.git("-C", str(arvore), "rev-parse", "--absolute-git-dir"))
 
@@ -506,7 +507,7 @@ class Teste(unittest.TestCase):
     def test_worktree_da_branch_com_a_pasta_apagada_nao_para_no_lock(self):
         arvore = self.tmp / "wt-x"
         self.git("worktree", "add", "-q", str(arvore), "melhoria/x")
-        shutil.rmtree(arvore)  # registro órfão: o passo 7 trata com prune
+        shutil.rmtree(arvore)  # registro órfão: o passo 7 o deixa pendente
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertNotIn("pasta git", r.stderr)
         self.assertNotIn("lock do git", r.stderr)
