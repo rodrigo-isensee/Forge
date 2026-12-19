@@ -1,6 +1,6 @@
 """AGENTE-PRESO-ESPERANDO-SHELL (v049 E1.1491, P1a do desenho 79): o hook `segundo_plano` no PreToolUse do `SubagentHandback`
 recusa (saída 2, `R-TETO: segundo plano vivo (`) o subagente que tem no próprio transcript um `backgroundTaskId` de shell
-lançado e sem notificação de término no transcript (P1b, E1.2491, classe `Terminado`). Ainda não há válvula (P1c). Obrigações
+lançado e sem notificação de término no transcript (P1b, E1.2491, classe `Terminado`), até a válvula (P1c, classe `Valvula`). Obrigações
 (desenho 79, linha P1a e tabelas A5, A6, A16 e D2): o caminho do transcript (as duas formas, `fullmatch` do `agent_id`, sem
 link, só arquivo regular), a leitura inteira até o teto com prazo, a dúvida que libera e grava `segundo_plano: duvida <motivo>`
 (motivo do conjunto fechado) e o "lançado" lido só do campo do Claude Code.
@@ -74,6 +74,34 @@ def terminado_anexo(id_=SHELL, status="completed", **mudar):
 
 def fala(texto="ok", tipo="assistant"):
     return {"type": tipo, "isSidechain": True, "message": {"role": tipo, "content": [{"type": "text", "text": texto}]}}
+
+
+RECUSADA = (f"PreToolUse:SubagentHandback hook error: [command hook 4]: R-TETO: segundo plano vivo ({SHELL}). Não encerre o turno "
+            "sem entregar.\n\nThis hook comes from the plugin forge")
+ACEITA = '{"success":true,"message":"Report delivered to your caller."}'
+
+
+def entrega(uid, papel="assistant", nome="SubagentHandback"):
+    """P1c: a chamada do `SubagentHandback` como o Claude Code a grava (bloco `tool_use` na linha `assistant` de sidechain)."""
+    return {"type": papel, "isSidechain": True,
+            "message": {"role": papel, "content": [{"type": "tool_use", "id": uid, "name": nome, "input": {"message": "pronto"}}]}}
+
+
+def resultado(uid, erro=True, papel="user", tipo="tool_result", texto=RECUSADA, **mudar):
+    """P1c: o resultado da chamada (bloco `tool_result` na linha `user` de sidechain); `erro=None` é a entrega aceita, sem
+    `is_error`, como o Claude Code a grava."""
+    bloco_ = {"type": tipo, "tool_use_id": uid, "content": texto}
+    if erro is not None:
+        bloco_["is_error"] = erro
+    linha = {"type": papel, "isSidechain": True, "message": {"role": papel, "content": [bloco_]}}
+    linha.update(mudar)
+    return linha
+
+
+def recusas(n, inicio=0, de=None, res=None):
+    """`n` entregas recusadas seguidas (chamada e resultado com `is_error`); `de` e `res` mudam a chamada e o resultado."""
+    return [linha for i in range(inicio, inicio + n)
+            for linha in (entrega(f"toolu_entrega{i}", **(de or {})), resultado(f"toolu_entrega{i}", **(res or {})))]
 
 
 class Base(unittest.TestCase):
@@ -251,6 +279,57 @@ class Terminado(Base):
             with self.subTest(nome):
                 self.limpar_log()
                 self.recusa(self.rodar(self.transcript([lancado(), linha])))
+
+
+class Valvula(Base):
+    """P1c (A3, A4, A13, A14 dos desenhos 78 e 79): com o shell vivo, a entrega recusada VALVULA (3) vezes na rodada passa na
+    seguinte chamada e grava `segundo_plano: valvula <n> <ids>` no erros.log. Conta só o erro do resultado de uma chamada
+    `SubagentHandback` do próprio agente (campos do Claude Code, nunca texto); a entrega aceita zera a rodada. O envoltório
+    do erro não importa: o shell sem notificação de término, ou de pid que o agente não tem, não prende o agente para sempre."""
+
+    def valvula(self, r, n=3):
+        self.assertEqual(r.returncode, 0, f"a válvula libera (saída 0); stderr={r.stderr[-300:]!r}")
+        self.assertRegex(self.log(), rf"segundo_plano: valvula {n} {SHELL}\b")
+        self.assertEqual(self.motivos(), [], "a válvula não é dúvida")
+
+    def test_tres_recusas_passam_e_marcam(self):
+        self.valvula(self.rodar(self.transcript([lancado()] + recusas(3))))
+
+    def test_duas_recusas_ainda_recusam(self):
+        self.recusa(self.rodar(self.transcript([lancado()] + recusas(2))))
+
+    def test_envoltorio_qualquer(self):
+        """A13: o texto do erro não decide; outro envoltório (ou outro hook que recusou) conta igual."""
+        self.valvula(self.rodar(self.transcript([lancado()] + recusas(3, res={"texto": "Error: outro formato"}))))
+
+    def test_rodada_zera_na_entrega_aceita(self):
+        """A14: a entrega aceita (resultado sem `is_error`, ou falso) zera a rodada; as recusas antes dela não contam."""
+        for erro in (None, False):
+            with self.subTest(is_error=erro):
+                self.limpar_log()
+                aceita = [entrega("toolu_aceita"), resultado("toolu_aceita", erro=erro, texto=ACEITA)]
+                self.recusa(self.rodar(self.transcript([lancado()] + recusas(3) + aceita + recusas(2, inicio=3))))
+
+    def test_so_o_erro_da_entrega_conta(self):
+        """A3: lista positiva sobre campos. Erro de outra ferramenta, chamada fora da linha `assistant`, resultado fora da
+        linha `user` ou de outro tipo de bloco, `is_error` que não é `true`, fora de sidechain: nada disso conta."""
+        casos = {
+            "erro do Bash": {"de": {"nome": "Bash"}},
+            "chamada na linha user": {"de": {"papel": "user"}},
+            "resultado na linha assistant": {"res": {"papel": "assistant"}},
+            "bloco que não é tool_result": {"res": {"tipo": "text"}},
+            "is_error texto": {"res": {"erro": "true"}},
+            "resultado fora de sidechain": {"res": {"isSidechain": False}},
+        }
+        for nome, mudar in casos.items():
+            with self.subTest(nome):
+                self.limpar_log()
+                self.recusa(self.rodar(self.transcript([lancado()] + recusas(3, **mudar))))
+
+    def test_sem_shell_vivo_nao_marca(self):
+        """A válvula só age sobre o shell vivo: com o shell terminado, a entrega passa calada, sem a marca."""
+        r = self.rodar(self.transcript([lancado(), terminado()] + recusas(3)))
+        self.assertEqual((r.returncode, r.stderr, self.log()), (0, "", ""))
 
 
 class Caminho(Base):
