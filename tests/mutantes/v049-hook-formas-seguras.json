@@ -51,6 +51,27 @@
       "testes": [
         "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
       ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.2975: sem texto da linha (Write e Edit), o caminho é literal e não se lê como linha do shell",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.nivel_da_linha or self.texto_da_linha is None or not (",
+      "para": "        if self.nivel_da_linha or not (",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.2975: só a palavra com cifrão ou crase lê a linha de novo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "self.texto_da_linha is None or not (\"$\" in caminho or \"`\" in caminho):",
+      "para": "self.texto_da_linha is None:",
+      "equivalente": "só custo: a palavra sem cifrão nem crase não é opaca, e o destino_opaco dela não recusa nada (o resto_colado acha fim_do_opaco None); a guarda poupa a releitura da linha a cada destino",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
     }
   ]
 }

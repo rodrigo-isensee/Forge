@@ -1528,11 +1528,12 @@ class Hooks(unittest.TestCase):
                  f"python3 - <<'EOF'\nprint('{c}docs/qa{c}')\nEOF": "na chamada com heredoc e ação crítica",
                  f"cat > notas.md <<EOF\nveja {c}docs/qa{c}\nEOF": f"`heredoc` {nao_modela}",
                  f"cat > .git/hooks/pre-commit <<'EOF'\n# x {c}y{c}\nEOF": "R-CONFORMIDADE: hooks do git"}
-        for comando, stderr in casos.items():
-            with self.subTest(comando=comando):
+        entradas = [({"tool_name": "Bash", "tool_input": {"command": comando}}, stderr) for comando, stderr in casos.items()]
+        entradas.append(({"tool_name": "Write", "tool_input": {"file_path": "{raiz}/src/a$b.js", "content": "x"}}, ""))  # sem linha
+        for entrada, stderr in entradas:
+            with self.subTest(entrada=entrada["tool_input"]):
                 self.rodar_dados({"arquivos": {"src/app.js": "a\n"}, "env": {"HOME": "{tmp}/home"},
-                                  "entrada": {"tool_name": "Bash", "tool_input": {"command": comando},
-                                              "agent_type": "forge:tech-lead", "hook_event_name": "PreToolUse",
+                                  "entrada": {**entrada, "agent_type": "forge:tech-lead", "hook_event_name": "PreToolUse",
                                               "tool_use_id": "toolu_9"},
                                   "esperado": {"codigo": 2, "stderr": stderr} if stderr else {"codigo": 0}})
 
