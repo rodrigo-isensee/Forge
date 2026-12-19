@@ -3,10 +3,10 @@ tipo: revisao-devops
 contrato: 1
 pedido: v049
 branch: melhoria/v049-c1-selo-suite-inteira
-commit: 5d75e5b711c33c16f00a104b88debc7303d241de
+commit: 1aa9ec6d8eb13dd8854fe86b9b1e017f4af7ce2b
 parecer: aprovado
 revisor: forge:devops-engineer
-data: 2026-12-18
+data: 2026-12-19
 ---
 # Review de devops: v049-c1-selo-suite-inteira
 
@@ -14,19 +14,14 @@ data: 2026-12-18
 - A1 (recomendado) .github/workflows/ci.yml:1 · `actionlint` e `zizmor` ausentes nesta estação; o workflow não foi validado por eles (ferramenta ausente é achado; `scripts/preparar-estacao.sh` as instala).
 
 ## Detalhes
-Aprovado. PR 1583, head 5d75e5b7, diff inteiro contra a develop. Afrouxamento real: não. Aperta o controle.
+Aprovado. Revalidação do PR 1583 no head 1aa9ec6d, delta desde 5d75e5b7 (`forge-check parecer delta`). Afrouxamento real: não. Aperta o controle.
 
-- ci: 5d75e5b711c33c16f00a104b88debc7303d241de verde
+- ci: 1aa9ec6d8eb13dd8854fe86b9b1e017f4af7ce2b verde
 
-`.github/workflows/ci.yml` (job `arvore`): novo passo `modo` (constante `inteira`; `case` rejeita valor fora de `inteira|afetados`; saída `modo` do job). O passo-selo passa a se chamar `suíte inteira, árvore testada <árvore>` e ganha `steps.modo.outputs.modo == 'inteira'` no `if`. Sem entrada não confiável em `run:`, sem permissão, ação, cache ou artefato novos; um passo a mais dentro de job existente (teto de jobs intacto).
+Delta no domínio: só `scripts/arvore-testada.py` (E1.2919). Em `bateria_do_run_do_pr`, duas guardas fechadas (`type(selo) is not str` e `not SHA.fullmatch(selo)`) vêm antes de qualquer uso do selo. Mudança de comportamento: selo `None`, vazio ou fora de 40 hex agora reprova com motivo (antes, o selo vazio casaria o passo de nome só com o prefixo e `None` lançaria). O único chamador (linha 175) passa a árvore do head, que tem o formato; o caminho legítimo segue provando (controle do teste). Falha fechada, sem custo, permissão, ação, cache ou artefato novos. O `.github/` não mudou no delta.
 
-`scripts/arvore-testada.py`: `bateria_do_run_do_pr` exige o selo sempre (antes só com a árvore do head diferente da do commit), por igualdade exata do nome. `ancestral` é falso só com a árvore selada diferente, e a conferência da base segue no resto (comportamento anterior preservado). Falha fechada: run antigo com o nome velho do selo não prova; o push na develop roda as 10 partes (custo único de transição, sem risco). Em `prova_do_pr` o `continue` guarda a ancestralidade como antes.
+Fora do domínio, só lido: o teste `test_c1_4_selo_sem_arvore_no_formato_nao_prova` cobre `None`, vazio e 39 dígitos, com o controle positivo; os mutantes das duas guardas estão em `tests/mutantes/v049-c1-selo-suite-inteira.json` (job de mutação verde).
 
-Catraca: a guarda `if selo:` apagada é lida como afrouxamento, mas o ramo sem selo agora reprova mais; é falso positivo coberto pelos mutantes C1-M3 e C1-M4 e pelo rótulo `afrouxa-regra` já posto no PR. O `catraca` e o `catraca (conferência)` vermelhos esperam isso (checks fora desta conferência pelo brief).
+CI: `gh pr checks 1583` no head: bateria (passos, pareceres, verificações longas, python 3.14, suíte verde), as 10 partes da suíte 3.12, teto de pulados, instalação 3.14, mutação (lista e as três specs do diff) e `árvore já provada na develop` verdes. Pendentes ou vermelhos só `bateria (espera parecer)` (espera este parecer), `catraca` e `catraca (conferência)` (rótulo do dono, `R-CONFORMIDADE`, não é achado por brief).
 
-CI: `gh pr checks 1583` no head, run 50209471987 (success): bateria (passos, verificações longas, python 3.14, suíte verde), as 10 partes da suíte 3.12, teto de pulados, instalação 3.14, mutação (lista e as três specs do diff) e `árvore já provada na develop` verdes. Pendentes ou vermelhos só `bateria (espera parecer)`, `catraca` e `catraca (conferência)`, os que esperam o parecer ou o rótulo. Não rodei a suíte.
-
-Ferramentas: `shellcheck` presente; o passo novo é um `case` simples. `actionlint` e `zizmor` ausentes (A1). Sintaxe Python de `arvore-testada.py` lida no diff; o CI cobre o resto.
-
-## Custo e rollback
-Custo zero (`R-CUSTO`): um passo de segundos, sem serviço, cache ou artefato. Uma rodada completa de 10 partes na develop no primeiro push após o merge, por causa do nome novo do selo. Rollback: reverter o commit do PR (critério já escrito no corpo: push de PR legítimo rodando as 10 partes sempre), sem migração.
+Prova local: `python3 -m unittest tests.test_arvore_testada` rc=0, 39 testes OK. `shellcheck` presente; `actionlint` e `zizmor` ausentes (A1).
