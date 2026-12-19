@@ -296,7 +296,10 @@ class Valvula(Base):
         self.valvula(self.rodar(self.transcript([lancado()] + recusas(3))))
 
     def test_duas_recusas_ainda_recusam(self):
-        self.recusa(self.rodar(self.transcript([lancado()] + recusas(2))))
+        """Duas recusas não abrem; a linha de `message` texto, ou de `content` texto, não tem bloco e não derruba a leitura."""
+        estranhas = [{"type": "user", "isSidechain": True, "message": "texto"},
+                     {"type": "assistant", "isSidechain": True, "message": {"content": "SubagentHandback"}}]
+        self.recusa(self.rodar(self.transcript([lancado()] + estranhas + recusas(2))))
 
     def test_envoltorio_qualquer(self):
         """A13: o texto do erro não decide; outro envoltório (ou outro hook que recusou) conta igual."""

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPC1",
+      "guarda": "só o message objeto tem content",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "conteudo = mensagem.get(\"content\") if isinstance(mensagem, dict) else None",
+      "para": "conteudo = mensagem.get(\"content\") if True else None",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_duas_recusas_ainda_recusam"
+      ]
+    },
+    {
+      "id": "SPC2",
+      "guarda": "o bloco só vem da linha do papel certo (chamada em assistant, resultado em user)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if entrada.get(\"type\") != papel or not isinstance(conteudo, list):",
+      "para": "if not isinstance(conteudo, list):",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_so_o_erro_da_entrega_conta"
+      ]
+    },
+    {
+      "id": "SPC3",
+      "guarda": "só o bloco do tipo pedido (tool_use ou tool_result) conta",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "return [bloco for bloco in conteudo if isinstance(bloco, dict) and bloco.get(\"type\") == tipo]",
+      "para": "return [bloco for bloco in conteudo if isinstance(bloco, dict)]",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_so_o_erro_da_entrega_conta"
+      ]
+    },
+    {
+      "id": "SPC4",
+      "guarda": "só a chamada SubagentHandback abre a contagem",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if uso.get(\"name\") == \"SubagentHandback\" and isinstance(uso.get(\"id\"), str):",
+      "para": "if isinstance(uso.get(\"id\"), str):",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_so_o_erro_da_entrega_conta"
+      ]
+    },
+    {
+      "id": "SPC5",
+      "guarda": "só o resultado de uma chamada de entrega conta",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if resultado.get(\"tool_use_id\") not in entregas:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_so_o_erro_da_entrega_conta"
+      ]
+    },
+    {
+      "id": "SPC6",
+      "guarda": "só is_error verdadeiro (booleano) é recusa",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if resultado.get(\"is_error\") is True:",
+      "para": "if resultado.get(\"is_error\"):",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_so_o_erro_da_entrega_conta"
+      ]
+    },
+    {
+      "id": "SPC7",
+      "guarda": "a entrega aceita zera a rodada (A14)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "            rodada.clear()",
+      "para": "            pass",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_rodada_zera_na_entrega_aceita"
+      ]
+    },
+    {
+      "id": "SPC8",
+      "guarda": "a válvula abre só na 3.ª recusa e só com shell vivo",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if vivos and recusas >= VALVULA:",
+      "para": "if vivos and recusas > VALVULA:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_tres_recusas_passam_e_marcam"
+      ]
+    }
+  ]
+}

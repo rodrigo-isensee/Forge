@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPC9",
+      "guarda": "a válvula não marca nada sem shell vivo",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if vivos and recusas >= VALVULA:",
+      "para": "if recusas >= VALVULA:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Valvula.test_sem_shell_vivo_nao_marca"
+      ]
+    }
+  ]
+}
