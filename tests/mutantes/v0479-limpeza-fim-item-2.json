@@ -34,20 +34,20 @@
     },
     {
       "id": "M12",
-      "guarda": "LIMPEZA-AO-FIM-DO-ITEM: worktree sai por git worktree remove",
+      "guarda": "LIMPEZA-AO-FIM-DO-ITEM: a worktree sai pelo caminho dela (tirar_worktree, v049 E1.2949), não pelo rmtree do clone",
       "arquivo": "bin/forge-copia",
-      "de": "    if worktree:\n        if subprocess",
-      "para": "    if False:\n        if subprocess",
+      "de": "    if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)",
+      "para": "    if False:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)",
       "testes": [
         "tests.test_forge_copia.Limpar.test_worktree_de_pr_fechado_sai_e_a_branch_fica"
       ]
     },
     {
       "id": "M13",
-      "guarda": "LIMPEZA-AO-FIM-DO-ITEM: worktree remove que falha sai 1",
+      "guarda": "LIMPEZA-AO-FIM-DO-ITEM: a worktree que não sai (travada) sai 1 (v049 E1.2949: o motivo do tirar_worktree)",
       "arquivo": "bin/forge-copia",
-      "de": "        if subprocess.run([*g, \"worktree\", \"remove\", real]).returncode:",
-      "para": "        if False:",
+      "de": "        if fica:\n            print(f\"forge-copia: a worktree {real} fica",
+      "para": "        if False:\n            print(f\"forge-copia: a worktree {real} fica",
       "testes": [
         "tests.test_forge_copia.Limpar.test_worktree_travada_fica_com_codigo_1"
       ]

@@ -37,7 +37,9 @@ Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
 novo), sem commit fora das refs do origin e, no clone, sem stash nem worktree ligada (o stash da worktree é do repositório e fica). Nunca
-apaga branch (local ou remota) nem força: a worktree sai por `git worktree remove`.
+apaga branch (local ou remota) nem força: a worktree sai como no varrer --apagar (WORKTREE-REMOVE-SEGUE-LINK, v049 E1.2949),
+por troca de nome para o .lixo/ e rmtree pelo fd, só se a pasta movida é a conferida (mesmo inode; senão volta ao nome e
+sai 1), e a administração dela depois, pelo fd; travada (git worktree lock) fica com 1; nunca `git worktree remove` nem `prune`.
 COPIA-LIMPAR-PR-MESCLADO: com a branch remota apagada, o commit contido no refs/pull/<n>/head de um PR MERGED da branch (do próprio
 repositório, pelo gh com --state merged) conta como na origem; o resto da conferência fica igual.
 FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pode ser link), conferido pelo caminho real; o limpar
@@ -663,11 +665,21 @@ def avaliar(destino, base, env=None):
 
 def apagar(g, real, worktree, branch, solto):
     """Apaga a cópia que o avaliar soltou, depois de conferir a sujeira de novo. Devolve 0, 1 ou 2."""
+    try:
+        conferida_em = os.lstat(real)  # a pasta que a sujeira confere; a worktree só sai se a movida for ela (E1.2949)
+    except OSError:
+        return recusa(f"a cópia {real} sumiu durante a consulta ao gh")
     depois = sujeira(g, real, worktree, branch)  # de novo, logo antes de apagar: a escrita feita durante a consulta ao gh não se perde (A2)
     if depois:
         return recusa(f"{depois} (mudou durante a consulta ao gh)")
-    if worktree:
-        if subprocess.run([*g, "worktree", "remove", real]).returncode:
+    if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)
+        try:
+            fica = tirar_worktree(g, real, (conferida_em.st_dev, conferida_em.st_ino))
+        except OSError as e:
+            print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
+            return 1
+        if fica:
+            print(f"forge-copia: a worktree {real} fica: {fica}", file=sys.stderr)
             return 1
     else:
         try:
@@ -678,6 +690,40 @@ def apagar(g, real, worktree, branch, solto):
     de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
     print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)")
     return 0
+
+
+def tirar_worktree(g, real, marca):
+    """WORKTREE-REMOVE-SEGUE-LINK no limpar (v049 E1.2949): a worktree sai como no remover do varrer --apagar, por troca de nome
+    para o .lixo/ e rmtree pelos fds abertos sem seguir link, e a administração <comum>/worktrees/<id> dela depois, pelo fd; nunca
+    `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. A pasta movida tem de ser a conferida
+    (`marca`: dispositivo e inode); senão volta ao nome. None se saiu, senão o motivo para ela ficar; OSError ao apagar sobe."""
+    comum = os.path.realpath(ler([*g, "rev-parse", "--path-format=absolute", "--git-common-dir"])[1].strip())
+    ident = administracao(real, comum)  # confere que <comum>/worktrees/<id> aponta para ela: o comum lido errado não passa
+    if ident is None:
+        return "a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)"
+    if os.path.lexists(os.path.join(comum, "worktrees", ident, "locked")):
+        return "worktree travada (git worktree lock)"
+    casa, lixo = abrir_pasta(os.path.dirname(real))
+    if lixo is None:
+        return f"não abri a pasta dela nem o {LIXO} sem seguir link (é link ou não é pasta)"
+    try:
+        nome = os.path.basename(real)
+        novo = f"{nome}-{int(time.time())}"
+        os.rename(nome, novo, dst_dir_fd=lixo, src_dir_fd=casa)  # pelos fds: o link trocado no meio é o que se move, não o alvo
+        movida = os.stat(novo, dir_fd=lixo, follow_symlinks=False)
+        if (movida.st_dev, movida.st_ino) != marca:
+            try:
+                os.rename(novo, nome, src_dir_fd=lixo, dst_dir_fd=casa)
+                return f"a pasta {nome!r} mudou (link ou outra pasta) entre a conferência e a remoção; voltou ao nome"
+            except OSError:
+                os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
+                return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
+        shutil.rmtree(novo, dir_fd=lixo)
+    finally:
+        os.close(casa)
+        os.close(lixo)
+    tirar_administracao(comum, ident)
+    return None
 
 
 def limpar(destino, base, seco=False):
