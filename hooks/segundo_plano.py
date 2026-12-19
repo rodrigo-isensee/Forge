@@ -86,8 +86,8 @@ def texto_de_notificacao(entrada):
 
 def blocos(entrada, tipo, papel):
     """Os blocos `tipo` do `message.content` (lista) de uma linha `papel`; outra forma não tem bloco."""
-    mensagem = entrada.get("message")
-    conteudo = mensagem.get("content") if isinstance(mensagem, dict) else None
+    corpo = entrada.get("message")
+    conteudo = corpo.get("content") if isinstance(corpo, dict) else None
     if entrada.get("type") != papel or not isinstance(conteudo, list):
         return []
     return [bloco for bloco in conteudo if isinstance(bloco, dict) and bloco.get("type") == tipo]
