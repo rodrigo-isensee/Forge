@@ -4,6 +4,7 @@ falso no PATH que guarda o estado num JSON e registra cada chamada; nenhum statu
 import contextlib
 import functools
 import hashlib
+import inspect
 import io
 import json
 import os
@@ -1530,6 +1531,69 @@ class ListaFechada(unittest.TestCase):
         self.git(self.tmp, "init", "-q", "-b", "develop", str(limpo))
         with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git")}):
             self.assertIsNone(fp().lista_fechada(str(limpo)))
+
+    def test_replace_do_commit_remoto_nao_vale(self):
+        """RQ1 da M10.2 (A1): `git replace` do commit da develop remota por um sem a lista não deixa a lista dormente."""
+        # S1: sonda.sh (security-engineer, v049-g2-m10-2): `git replace <commit remoto> <commit sem a lista>`, com rede · espera: frozenset({947})
+        com = self.commitar("[947]")
+        self.git(self.repo, "replace", com, self.vazio)
+        self.assertEqual(self.lista(), frozenset({947}))
+
+    def test_replace_do_blob_da_lista_nao_vale(self):
+        """RQ1 da M10.2 (A2): `git replace` do blob da lista não põe outro PR nela."""
+        # S2: sonda.sh (security-engineer, v049-g2-m10-2): `git replace <blob da lista> <blob [947, 1, 2]>`, com rede · espera: frozenset({947})
+        com = self.commitar("[947]")
+        blob = self.git(self.repo, "rev-parse", f"{com}:{fp().LISTA_FECHADA}")
+        troca = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo, env=self.env, input="[947, 1, 2]\n",
+                               check=True, capture_output=True, text=True).stdout.strip()
+        self.git(self.repo, "replace", blob, troca)
+        self.assertEqual(self.lista(), frozenset({947}))
+
+    def test_sem_rede_e_sem_ref_local_dormente(self):
+        """Sem rede e sem `refs/remotes/origin/develop`: None, como antes (o RQ2 da M10.2 espera a D-2 do dono)."""
+        self.git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        self.git(self.repo, "update-ref", "-d", "refs/remotes/origin/develop")
+        self.assertIsNone(self.lista())
+
+    def test_lista_que_nao_e_arquivo_recusa(self):
+        """RQ3 da M10.2 (A4): o caminho da lista como pasta, ligação simbólica (alvo `[947]`, que o `cat-file` leria) ou
+        executável é Recusa, não None nem a lista."""
+        arq = self.repo / fp().LISTA_FECHADA
+        for caso in ("pasta", "ligacao", "executavel"):
+            with self.subTest(caso):
+                subprocess.run(["rm", "-rf", str(arq)], check=True)
+                arq.parent.mkdir(exist_ok=True)
+                if caso == "pasta":
+                    arq.mkdir()
+                    (arq / "x").write_text("[947]\n", encoding="utf-8")
+                elif caso == "ligacao":
+                    arq.symlink_to("[947]")
+                else:
+                    arq.write_text("[947]\n", encoding="utf-8")
+                    arq.chmod(0o755)
+                self.git(self.repo, "add", "-A")
+                self.git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", caso)
+                self.git(self.repo, "push", "-q", "origin", "develop")
+                with self.assertRaisesRegex(fp().Recusa, "não é um arquivo comum"):
+                    self.lista()
+
+    def test_lista_que_nao_se_le_recusa_com_qualquer_ambiente(self):
+        """RQ3 e RQ4 da M10.2 (A4, A5): a lista existe e o `ls-tree` ou o `cat-file` falha: Recusa, com qualquer variável no ambiente; a
+        assinatura segue `lista_fechada(raiz)`, sem opção que devolva o ref local nem None."""
+        self.commitar("[947]")
+        modulo = fp()
+        original = modulo.git_lido
+
+        def falha(comando):
+            return lambda raiz, *args: (128, "") if args[:2] == comando else original(raiz, *args)
+
+        self.assertEqual(list(inspect.signature(modulo.lista_fechada).parameters), ["raiz"])
+        for comando, motivo in ((("cat-file", "blob"), "o git cat-file não a lê"), (("ls-tree", "--full-tree"), "o git ls-tree falhou")):
+            for env in ({}, {"FORGE_LISTA_LOCAL": "1", "FORGE_SEM_REDE": "1", "GIT_NO_REPLACE_OBJECTS": "0"}):
+                with self.subTest(comando=comando, env=env), mock.patch.dict(os.environ, env), \
+                        mock.patch.object(modulo, "git_lido", falha(comando)):
+                    with self.assertRaisesRegex(modulo.Recusa, motivo):
+                        modulo.lista_fechada(str(self.repo))
 
     def test_fora_da_forma_recusa(self):
         for texto in ('{"prs": [7]}', '[7, "8"]', "[true]", "[7,", ""):
