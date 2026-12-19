@@ -3,44 +3,26 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-abertura-instala-versao
-commit: 414fe0849d2d92527264cc0ec16c82a3ca9705d7
-parecer: reprovado
+commit: a834783c0edda4ef01d451d1c8785ab0127eeed0
+parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-18
+data: 2026-12-19
 ---
-# Review de segurança: v049, PR 1587 (PR-2 do cartão FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO), E1.2777
+# Review de segurança: v049, PR 1587 (PR-2 do cartão FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO), revalidação E1.2923
 
-Gatilhos: codigo-executado-fora-do-sandbox (bin/forge_sempre_atual.py, chamado pelo atalho e pelo postStart), dependencia-externa (CLI `claude plugin`, tags do remoto), segredos-e-configuracao (`extraKnownMarketplaces`).
+Gatilhos: codigo-executado-fora-do-sandbox (bin/forge_sempre_atual.py), dependencia-externa (CLI `claude plugin`, tags do remoto), segredos-e-configuracao (`extraKnownMarketplaces`).
 
-Escopo lido: o diff `549cf8cf..414fe084` inteiro (16 linhas de produção em `bin/forge_sempre_atual.py`, conferido pelo `--stat`; tamanho compatível com o PR-2), os testes novos, as duas specs de mutante e a edição do oráculo. Contra a lista de ataques E1.2746 (`staging/seg-versao-nao-trava/ataques.md`, PR-2).
+**afrouxamento real: não.** O delta acrescenta contenção à falha de sha e fecha a guarda que abria sem sha conferido; o oráculo `tests/test_oraculo_sempre_atual.py` está intocado desde 414fe084 e as 59 asserções passam.
 
-**afrouxamento real: não.** O PR só acrescenta caminhos de falha (`falhou:sha`, `adiado:fonte-divergente`). A edição do oráculo (`tests/test_oraculo_sempre_atual.py`, assumida pelo QA em E1.2767) só faz o `claude` falso gravar e listar o `gitCommitSha` da tag, como a CLI real; nenhuma asserção mudou e as 59 do oráculo passam.
+## Delta lido
+`forge-check parecer delta` desde o parecer anterior (414fe084, reprovado), não só desde 552d890e: as voltas E1.2782 e E1.2912 mexeram em produção e nenhum parecer de segurança as cobriu. No domínio, só `bin/forge_sempre_atual.py`: `recusar_sha`, `barrar_recusados`, `fechar_barrados`, `voltar_recusados`, a chave `barrados` no estado e a comparação de sha em `:708`. Fora do domínio: testes, specs de mutante e o fragmento do changelog. De 552d890e a a834783c só há testes e specs (âncoras `de` alinhadas à fonte e dois testes novos que matam os mutantes da guarda `:621`), sem produção.
 
-## Achados
-- A1 (bloqueante) bin/forge_sempre_atual.py:658 · V2.4c pede `falhou:` com contenção, mas o commit divergente fica instalado (installPath trocado), a linha diz "segue na" versão velha, e a rodada seguinte dá `em_dia` e grava esse sha como última boa (S1, S2). A detecção some numa abertura.
-- A2 (recomendado) bin/forge_sempre_atual.py:658 · não explorável: hoje `sha_da_tag` é sempre gravado antes deste ponto. Ainda assim `self.sha_da_tag and` abre a guarda quando falta o sha, e `test_sha_conferido_vazio_nao_barra_o_que_foi_instalado` (tests/test_sempre_atual.py:1491) fixa esse comportamento. O certo é falhar fechado.
+## Achados anteriores
+- A1 (bloqueante): fechado. `recusar_sha` (`:604`) grava o commit em `barrados` e põe o escopo em `falhou:sha`; `voltar_recusados` (`:635`) volta à última boa ou, sem ela, grava aviso persistente. Na abertura seguinte, `barrar_recusados` (`:614`) e `fechar_barrados` (`:627`) mantêm o mesmo commit fora de `em_dia` e de `registrar_boa` (o `checar` pula o escopo com resultado em `self.res`). A linha do terminal diz a versão que está no disco. Provas: `test_sha_recusado_sem_ultima_boa_fica_barrado_na_2a_abertura`, `test_sha_recusado_com_ultima_boa_volta_a_ela`, `test_sha_recusado_com_ultima_boa_segue_na_boa_na_2a_abertura`, `test_sha_recusado_sem_boa_diz_a_versao_que_esta_no_disco`. As sondas S1 e S2 do parecer anterior estão cobertas por esses testes.
+- A2 (recomendado): fechado. `:708` compara sem `self.sha_da_tag and`; sem sha conferido, recusa (`test_sha_conferido_vazio_falha_fechado`).
+- Cartão fora do delta (sem mudança): `voltar` (`:807`) reinstala a última boa sem comparar o sha instalado com o conferido, e agora também serve a `voltar_recusados`. Explorar exige mover também a tag antiga no remoto; segue como cartão.
 
-## Sondas
-- S1 · Dentro.cenario_atualiza (projeto em 0.47.0, tag 0.47.2); tag_na_main grava sha a*40; listar devolve sha b*40 para 0.47.2; rodada atalho · espera: falhou:sha e o escopo contido (não ativo, ou de volta) · obtido: falhou:sha; installed_plugins em 0.47.2 no cache; linha "segue na 0.47.0"
-- S2 · segunda rodada atalho logo depois de S1, sem dublê de origem · espera: o sha recusado continua barrado · obtido: resultado em_dia e estado.bom do escopo = (0.47.2, b*40), o commit recusado vira a última boa
-
-## Conferência contra a lista E1.2746 (PR-2)
-- V2.1: o PR não toca hook nem o SessionStart. A recusa dentro do Claude é provada por `AberturaInstalaATag.test_dentro_do_claude_nao_instala` e pelo mutante na spec `tests/mutantes/v049-abertura-instala-versao.json` (guarda V2.1). Cumpre.
-- V2.2: o código novo fica dentro de `atualizar`, depois da `ocupacao`. Prova: `test_ocupado_nao_instala_nada` e o mutante da guarda `agentes`. Cumpre.
-- V2.3: a URL continua sendo a de `url_do_catalogo`. `test_cache_atras_poststart_deixa_a_maior_tag_no_cache` roda com `FORGE_REPO_URL` e `FORGE_PERMITE_LOCAL` sujos, e o mutante que lê `FORGE_REPO_URL` morre. Cumpre.
-- V2.4a: a chamada a `origem_conferida` continua em `bin/forge_sempre_atual.py:637`, e o mutante que a pula morre. V2.4b (`maior_tag`) e V2.4d (fixação) não mudam. Cumpre.
-- V2.4c: a leitura do commit da tag está em `:567`, local, sem rede, e reprova quando o resultado não é exatamente 40 hex. A comparação está em `:658`. A detecção cumpre, a contenção não (A1).
-- V2.5: o PR não usa a pasta do cache como prova (a prova é a entrada lida por `listar`). Não há mutante porque não há código novo a mutar. Cumpre.
-- V2.6: o único comando novo é um `rev-parse` local no repositório vazio de `tag_na_main`, sem `gh`, sem token e sem custo. Cumpre.
-- V2.7: em `:583`, só um `add` recusado com `extraKnownMarketplaces` na saída adia. Settings ficam byte a byte iguais e não há `marketplace remove` (`test_fonte_declarada_divergente_adia_sem_mexer_nos_settings`, com mutantes dos dois operandos). Se a CLI disser outra coisa, o resultado cai em `falhou:add`, que a lista também aceita. Cumpre.
-- V2.8: fora do PR-2 (não bloqueia).
-
-## Detalhe dos achados
-**A1.** Evidência: `bin/forge_sempre_atual.py:658-660` marca `falhou:sha` e faz `continue`, mas o `plugin update` já rodou. Em `checar`, a linha 734 pula o escopo, então não há C-INI e não há volta. Na abertura seguinte, a versão listada já é o alvo: o escopo não fica pendente, `checar` roda e `registrar_boa` (`:742`) grava o sha recusado. Caminho de ataque: Q3 da lista (a tag é movida no remoto entre a busca de `tag_na_main` e a nova busca da CLI no `plugin update`), ou a CLI resolve o ref num clone de catálogo diferente. O resultado é código fora da `main` rodando como o dono, fora do sandbox, a partir da sessão seguinte, e ainda registrado como a versão para onde voltar. Severidade: média (exige controle da tag no remoto; impacto é execução de código como o dono), bloqueante por ser requisito V2.4 com gatilho. Correção mínima: (1) o escopo com `falhou:sha` não pode ficar ativo nem virar boa. Com última boa, ele entra na lista de `voltar` como reprovado. Sem ela, grava aviso persistente em `estado["aviso"]` e o sha recusado no estado. (2) `checar` não chama `registrar_boa` para um sha igual a um sha recusado. (3) A linha do terminal não diz "segue na <velha>" quando o `installPath` já mudou. (4) Teste com as duas rodadas de S1 e S2, e o mutante de cada parte. Esforço: P/M. Dono: o autor do PR 1587 (dono de `bin/forge_sempre_atual.py`).
-
-**A2.** Correção mínima: trocar `self.sha_da_tag and` por uma falha (`falhou:sha` com "sem sha conferido") quando o sha falta, e inverter o teste de `tests/test_sempre_atual.py:1491`. Esforço: P. Dono: o mesmo autor.
-
-Fora do delta (vira cartão, não bloqueia este PR): `voltar` (`bin/forge_sempre_atual.py:766`) reinstala a última boa pelo mesmo `origem_conferida` + `plugin update`, mas sem comparar o sha instalado com o conferido. É a mesma classe de V2.4c no caminho de volta.
+Conferi os desvios do barrado: fixação do dono, instalada mais nova, falha de `update` e de `origem_conferida` deixam o escopo com resultado em `self.res` e a marca em `barrados`, sem virar boa. Só versão ou sha outros soltam a marca, e soltar não promove o commit recusado. O estado em `~/` só é gravável por quem já é o dono: sem caminho de ataque novo.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Suíte: CI do head 414fe084 verde em todos os checks concluídos (suíte 10/10, instalação, mutação das duas specs, teto de pulados). Só `bateria (espera parecer)` está pendente, porque aguarda este parecer. Rodei localmente `AberturaInstalaATag` e `OrigemDaTag` (20 testes, ok), o oráculo (59, ok) e as sondas S1 e S2 numa pasta de rascunho, pelo próprio arcabouço `Dentro`, com HOME temporário e CLI fingida, sem rede. Não rodei varredura de segredos nem SAST: o diff não traz credencial nem dependência nova.
+Nenhum risco aceito. Suíte: CI do head a834783c verde em todos os checks concluídos (suíte 10/10, instalação, mutação das sete specs do diff, teto de pulados); só `bateria (espera parecer)` aguarda este parecer. Rodei localmente `tests.test_sempre_atual` (177, ok) e o oráculo (59, ok). Sem varredura de segredos nem SAST: o delta não traz credencial nem dependência nova.
