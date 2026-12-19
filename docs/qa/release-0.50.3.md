@@ -45,4 +45,4 @@ Vermelho antes do verde: não se aplica (a marca não traz teste novo).
 Janela de carga: `cpu.pressure` ausente no cgroup; `cpu.stat` lido só no início (usage_usec 67428973525, nr_periods 263299); a carga do nó impediu os mutantes.
 
 ## Cenários e resultado real
-CT-03 e CT-04, log do job 155920632463: `FAIL: test_nenhum_modulo_passa_de_25_por_cento_do_teto_do_job (modulo='test_conferencia_dois_pedidos')`, `Ran 1502 tests in 304.065s`, `FAILED (failures=1, guarda=1)`. Bug: `docs/qa/bugs/release-0.50.3-pesos-d4-modulo-acima-do-teto.md`. Sem a linha `ci: verde`, de propósito: o CI do head não está verde.
+CT-03 e CT-04, log do job 155920632463: `FAIL: test_nenhum_modulo_passa_de_25_por_cento_do_teto_do_job (modulo='test_conferencia_dois_pedidos')`, `Ran 1502 tests in 304.065s`, `FAILED (failures=1, guarda=1)`. Bug médio (contorno simples: regravar os pesos), descrito aqui. Sem a linha `ci: verde`, de propósito: o CI do head não está verde.
