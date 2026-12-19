@@ -149,13 +149,13 @@ def explicar_declarada(achadas, alvo, nova, nota=""):
             f"{fv.MARKETPLACE} e claude plugin update {fv.PLUGIN} --scope user; feche e abra a sessão; depois, no projeto: "
             f"{comando_forge('upgrade --simular')} e {comando_forge('upgrade')}.\n"
             f"  2. Seguir pelo forge atualizar, com ponto de retorno: no arquivo acima, troque a fonte por "
-            f"{json.dumps(alvo, ensure_ascii=False)} (ou apague a entrada) e rode de novo; o comando único com essa fonte fixada é: {comando}. "
+            f"{json.dumps(alvo, ensure_ascii=False)} (ou apague a entrada) e rode de novo; depois de trocar a fonte (sem trocar ou apagar a entrada, o add volta ao mesmo erro), o comando único com essa fonte fixada é: {comando}. "
             "Na configuração gerenciada, peça a quem a administra.")
 
 
-def _partes_da_fonte(fonte):
+def _partes_da_fonte(fonte, auto_update=False):
     """(host, caminho, ref, autoUpdate) de uma fonte `github` ou `git` https do settings, por campos; None se não dá para decidir.
-    Host exato, dono/repositório exatos (caixa conta; sem `.git` nem barra no fim); `ref` ausente vale `main`. O tipo `url`
+    O `autoUpdate` é irmão de `source` na entrada (`extraKnownMarketplaces.forge.autoUpdate`), por isso vem de fora (V4.2). Host exato, dono/repositório exatos (caixa conta; sem `.git` nem barra no fim); `ref` ausente vale `main`. O tipo `url`
     (download direto de marketplace.json) e qualquer outro nunca igualam nada (V4.2)."""
     if not isinstance(fonte, dict):
         return None
@@ -171,30 +171,40 @@ def _partes_da_fonte(fonte):
     ref = fonte.get("ref") or "main"
     if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", caminho) or not isinstance(ref, str):
         return None
-    return host, caminho, ref, fonte.get("autoUpdate") is True
+    return host, caminho, ref, auto_update is True
 
 
-def mesma_fonte(a, b):
-    """V4.2: `github repo X` e `git https://github.com/X.git` são a mesma fonte; ref, autoUpdate, caixa, host e prefixo diferentes, não."""
-    pa = _partes_da_fonte(a)
-    return pa is not None and pa == _partes_da_fonte(b)
+def mesma_fonte(a, b, auto_a=False, auto_b=False):
+    """V4.2: `github repo X` e `git https://github.com/X.git` são a mesma fonte; ref, autoUpdate (irmão de `source`: `auto_a`/`auto_b`),
+    caixa, host e prefixo diferentes, não."""
+    pa = _partes_da_fonte(a, auto_a)
+    return pa is not None and pa == _partes_da_fonte(b, auto_b)
 
 
-def _fonte_no_settings(arquivo):
-    try:
-        return json.loads(arquivo.read_text(encoding="utf-8"))["extraKnownMarketplaces"][fv.MARKETPLACE]["source"]
-    except (OSError, ValueError, KeyError, TypeError):
+LIMITE_SETTINGS = 1024 * 1024  # teto de leitura do settings do projeto (ele entra por PR): arquivo regular, sem link, até 1 MiB
+
+
+def _entrada_no_settings(arquivo):
+    """A entrada `extraKnownMarketplaces.forge` (com `source`) do settings, ou None. Leitura limitada: `fv._ler_limitado` não segue
+    link nem lê o que não é arquivo regular (S4: link para /dev/zero)."""
+    texto = fv._ler_limitado(arquivo, LIMITE_SETTINGS)
+    if texto is None:
         return None
+    try:
+        entrada = json.loads(texto)["extraKnownMarketplaces"][fv.MARKETPLACE]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return entrada if isinstance(entrada, dict) and "source" in entrada else None
 
 
 def nota_do_projeto(projeto):
     """Só leitura: diz se o settings do projeto declara a mesma fonte do usuário. Ela entra por PR e nunca é a de confiança: a ferramenta
     não a copia para o settings do usuário nem faz o `add` com ela (V4.1)."""
-    do_projeto = _fonte_no_settings(projeto / ".claude" / "settings.json")
-    do_usuario = _fonte_no_settings(fv.casa() / ".claude" / "settings.json")
+    do_projeto = _entrada_no_settings(projeto / ".claude" / "settings.json")
+    do_usuario = _entrada_no_settings(fv.casa() / ".claude" / "settings.json")
     if do_projeto is None or do_usuario is None:
         return ""
-    if mesma_fonte(do_projeto, do_usuario):
+    if mesma_fonte(do_projeto["source"], do_usuario["source"], do_projeto.get("autoUpdate") is True, do_usuario.get("autoUpdate") is True):
         return "\nO settings do projeto declara a mesma fonte, só escrita de outro jeito: não é ele que barra a troca."
     return ("\nO settings do projeto declara outra fonte: ela entra por pull request e não é a de confiança; não a copie para o seu "
             "settings do usuário (a ferramenta também não copia).")

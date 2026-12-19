@@ -1,0 +1,97 @@
+{
+  "pedido": "v049-atualizar-fonte-marketplace-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M26",
+      "guarda": "V4.3: o Python do mesclar recusa a pasta .claude que é link (o O_NOFOLLOW não vale para diretório)",
+      "arquivo": "bin/forge-init",
+      "de": "for no in (destino, destino.parent):",
+      "para": "for no in (destino,):",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_sonda_seguranca_s1_python_do_mesclar_recusa_pasta_claude_link"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "V4.3: a gravação do settings abre com O_NOFOLLOW (defesa se o arquivo vira link depois da checagem)",
+      "arquivo": "bin/forge-init",
+      "de": "os.O_TRUNC | os.O_NOFOLLOW, 0o666)",
+      "para": "os.O_TRUNC, 0o666)",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_o_nofollow_barra_a_troca_por_link_depois_da_checagem"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "V4.3: link em pasta do caminho é recusado antes do laço, com ou sem --forcar",
+      "arquivo": "bin/forge-init",
+      "de": "[ -n \"$resto\" ] || [ \"$estrito\" -eq 1 ]",
+      "para": "[ \"$estrito\" -eq 1 ]",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_pasta_claude_que_e_link_para_o_do_home_e_recusada"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "V4.3: o settings do projeto que é link é recusado antes do laço mesmo sem --forcar",
+      "arquivo": "bin/forge-init",
+      "de": "if [ \"$rel\" = \".claude/settings.json\" ]; then estrito=1; fi",
+      "para": "if false; then estrito=1; fi",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_sonda_s1_link_pendente_nao_cria_nada_fora_do_projeto"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "V4.3: o settings.local.json que é link é recusado antes do laço",
+      "arquivo": "bin/forge-init",
+      "de": "recusar_link \".claude/settings.local.json\" 1",
+      "para": "true",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_settings_local_que_e_link_e_recusado"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "V4.3: com --forcar, link no arquivo final de qualquer item do modelo é recusado",
+      "arquivo": "bin/forge-init",
+      "de": "estrito=\"$forcar\"",
+      "para": "estrito=0",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_forcar_recusa_link_em_qualquer_arquivo_do_modelo",
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_sonda_s2_forcar_com_link_deixa_o_alvo_igual"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "V4.2: a nota do projeto lê o autoUpdate no nível da entrada, dos dois lados",
+      "arquivo": "bin/forge-atualizar",
+      "de": "do_projeto.get(\"autoUpdate\") is True, do_usuario.get(\"autoUpdate\") is True",
+      "para": "False, False",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_nota_do_projeto_le_o_auto_update_no_nivel_da_entrada"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "S4: o settings do projeto é lido com teto de tamanho",
+      "arquivo": "bin/forge-atualizar",
+      "de": "texto = fv._ler_limitado(arquivo, LIMITE_SETTINGS)",
+      "para": "texto = fv._ler_limitado(arquivo, 10 ** 12)",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_settings_do_projeto_link_ou_grande_nao_e_lido"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "A3: o comando único só vale depois de trocar a fonte",
+      "arquivo": "bin/forge-atualizar",
+      "de": "depois de trocar a fonte (sem trocar ou apagar a entrada, o add volta ao mesmo erro), ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_mensagem_traz_o_comando_unico_com_a_fonte_fixada_e_nao_escreve_o_settings"
+      ]
+    }
+  ]
+}

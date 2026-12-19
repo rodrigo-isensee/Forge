@@ -117,10 +117,10 @@ class ConciliacaoDeFonte(Base):
             (git("https://github.com/dono/forge.git"), False),
             (git("https://github.com.exemplo.invalid/dono/Forge.git"), False),
             (git("https://github.com/dono/Forge.git", ref="v0.49.0"), False),
-            (git("https://github.com/dono/Forge.git", autoUpdate=True), False),
+            (git("https://github.com/dono/Forge.git", autoUpdate=True), True),   # autoUpdate dentro de `source` não existe no settings: ignorado
             ({"source": "url", "url": "https://github.com/dono/Forge.git"}, False),
             ({"source": "github", "repo": "dono/Forge", "ref": "v0.49.0"}, False),
-            ({"source": "github", "repo": "dono/Forge", "autoUpdate": True}, False),
+            ({"source": "github", "repo": "dono/Forge", "autoUpdate": True}, True),
             ("dono/Forge", False),
         ]
         for fonte, igual in casos:
@@ -233,6 +233,7 @@ class ConciliacaoDeFonte(Base):
         self.assertEqual(codigo, 1, saida)
         self.assertIn(f"claude plugin marketplace add {self.publicado}#v9.9.0 --scope user", saida)
         self.assertIn("não é a de confiança", saida)
+        self.assertIn("depois de trocar a fonte", saida)  # review A3: o comando único não é alternativa à troca
         self.assertEqual((self.home / ".claude" / "settings.json").read_bytes(), antes)
         self.assertEqual([c for c in self.chamadas_do_claude() if " marketplace " in c and (" add " in c or " remove " in c)], [])
 
@@ -247,6 +248,188 @@ class ConciliacaoDeFonte(Base):
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("link simbólico", r.stderr)
         self.assertEqual(alvo.read_text(encoding="utf-8"), '{"hooks": {}}\n')
+
+    def test_auto_update_irmao_de_source_decide_a_igualdade(self):
+        """Segurança A3: `autoUpdate` fica na entrada, ao lado de `source`; usuário true e projeto false não são a mesma fonte."""
+        mesma, base = self.modulo.mesma_fonte, {"source": "github", "repo": "dono/Forge"}
+        self.assertTrue(mesma(base, base))
+        self.assertTrue(mesma(base, base, True, True))
+        self.assertFalse(mesma(base, base, True, False))
+        self.assertFalse(mesma(base, base, False, True))
+        self.assertTrue(mesma(base, base, auto_a=1))  # só `True` liga: 1 vale desligado
+
+    def entrada_com(self, caminho, fonte, **irmaos):
+        arq = caminho / ".claude" / "settings.json"
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(json.dumps({"extraKnownMarketplaces": {"forge": {"source": fonte, **irmaos}}}), encoding="utf-8")
+
+    def test_nota_do_projeto_le_o_auto_update_no_nivel_da_entrada(self):
+        nota = self.modulo.nota_do_projeto
+        with mock.patch.object(self.modulo.fv, "casa", lambda: self.home):
+            self.entrada_com(self.home, GIT_MAIN, autoUpdate=True)
+            self.entrada_com(self.proj, GITHUB, autoUpdate=False)
+            self.assertIn("outra fonte", nota(self.proj))
+            self.entrada_com(self.proj, GITHUB, autoUpdate=True)
+            self.assertIn("mesma fonte, só escrita de outro jeito", nota(self.proj))
+            self.entrada_com(self.home, GIT_MAIN)  # só o projeto liga
+            self.assertIn("outra fonte", nota(self.proj))
+
+    def test_settings_do_projeto_link_ou_grande_nao_e_lido(self):
+        """Segurança A4: o settings do projeto entra por PR; link (para /dev/zero) e arquivo acima do teto viram 'sem entrada', sem MemoryError."""
+        nota = self.modulo.nota_do_projeto
+        with mock.patch.object(self.modulo.fv, "casa", lambda: self.home):
+            self.entrada_com(self.home, GIT_MAIN)
+            arq = self.proj / ".claude" / "settings.json"
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            arq.unlink(missing_ok=True)
+            os.symlink("/dev/zero", arq)
+            self.assertEqual(nota(self.proj), "")
+            arq.unlink()
+            alvo = self.tmp / "fonte-no-alvo.json"
+            alvo.write_text(json.dumps({"extraKnownMarketplaces": {"forge": {"source": GITHUB}}}), encoding="utf-8")
+            os.symlink(alvo, arq)  # link para um settings legível: também não se segue
+            self.assertEqual(nota(self.proj), "")
+            arq.unlink()
+            self.entrada_com(self.proj, GITHUB)
+            self.assertIn("mesma fonte", nota(self.proj))
+            arq.write_text(json.dumps({"extraKnownMarketplaces": {"forge": {"source": GITHUB}}, "x": "a" * (self.modulo.LIMITE_SETTINGS + 1)}), encoding="utf-8")
+            self.assertEqual(nota(self.proj), "")
+
+    def test_entrada_sem_source_ou_que_nao_e_objeto_nao_decide(self):
+        entrada = self.modulo._entrada_no_settings
+        arq = self.tmp / "s.json"
+        for conteudo in ('{"extraKnownMarketplaces": {"forge": "dono/Forge"}}', '{"extraKnownMarketplaces": {"forge": {"autoUpdate": true}}}',
+                         '{"extraKnownMarketplaces": []}', "não é json", "[]"):
+            arq.write_text(conteudo, encoding="utf-8")
+            with self.subTest(conteudo=conteudo):
+                self.assertIsNone(entrada(arq))
+        self.assertIsNone(entrada(self.tmp / "nao-existe.json"))
+
+
+class ForgeInitRecusaLink(Base):
+    """V4.3 (review e680e4e A1, segurança A1/A2) e as quatro sondas da volta: o forge-init nunca grava por link, nem fora do projeto."""
+
+    def init(self, *args):
+        return subprocess.run(["bash", str(RAIZ / "bin/forge-init"), "--nome", "Demo", "--sem-sandbox", *args],
+                              env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+
+    def projeto_novo(self):
+        proj = self.tmp / "alvo-do-init"
+        shutil.rmtree(proj, ignore_errors=True)
+        proj.mkdir()
+        return proj
+
+    def test_sonda_s1_link_pendente_nao_cria_nada_fora_do_projeto(self):
+        proj = self.projeto_novo()
+        (proj / ".claude").mkdir()
+        os.symlink(self.home / "criado-pelo-init.json", proj / ".claude" / "settings.json")
+        r = self.init(str(proj))
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((self.home / "criado-pelo-init.json").exists(), "o init criou o alvo do link pendente")
+        self.assertIn("Nada foi mudado", r.stderr)  # a recusa é a de antes do laço, não a do Python
+        self.assertEqual(sorted(p.name for p in proj.iterdir()), [".claude"], "recusa antes do laço: nada mais foi criado")
+
+    def test_sonda_s2_forcar_com_link_deixa_o_alvo_igual(self):
+        proj = self.projeto_novo()
+        (proj / ".claude").mkdir()
+        alvo = self.home / "alvo.json"
+        alvo.write_text('{"hooks": {}}', encoding="utf-8")
+        os.symlink(alvo, proj / ".claude" / "settings.json")
+        r = self.init("--forcar", str(proj))
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(alvo.read_bytes(), b'{"hooks": {}}')
+
+    def test_forcar_recusa_link_em_qualquer_arquivo_do_modelo(self):
+        proj = self.projeto_novo()
+        alvo = self.tmp / "claude-md-de-fora.md"
+        alvo.write_text("do usuario\n", encoding="utf-8")
+        os.symlink(alvo, proj / "CLAUDE.md")
+        sem = self.init(str(proj))  # sem --forcar o arquivo existente é só mantido
+        self.assertEqual(sem.returncode, 0, sem.stdout + sem.stderr)
+        com = self.init("--forcar", str(proj))
+        self.assertNotEqual(com.returncode, 0, com.stdout + com.stderr)
+        self.assertEqual(alvo.read_text(encoding="utf-8"), "do usuario\n")
+
+    def test_settings_local_que_e_link_e_recusado(self):
+        proj = self.projeto_novo()
+        subprocess.run(["git", "init", "-q", str(proj)], check=True)
+        (proj / ".claude").mkdir()
+        alvo = self.home / "local-do-usuario.json"
+        alvo.write_text("{}", encoding="utf-8")
+        os.symlink(alvo, proj / ".claude" / "settings.local.json")
+        r = self.init("--sem-versionar", str(proj))
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Nada foi mudado", r.stderr)
+        self.assertEqual(alvo.read_text(encoding="utf-8"), "{}")
+
+    def test_sonda_seguranca_s2_settings_link_para_o_do_home_com_forcar(self):
+        proj = self.projeto_novo()
+        (proj / ".claude").mkdir()
+        home_settings = self.home / ".claude" / "settings.json"
+        home_settings.parent.mkdir(parents=True, exist_ok=True)
+        home_settings.write_text('{"hooks": {"Stop": []}, "permissions": {"allow": ["x"]}}', encoding="utf-8")
+        antes = home_settings.read_bytes()
+        os.symlink(home_settings, proj / ".claude" / "settings.json")
+        r = self.init("--forcar", str(proj))
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(home_settings.read_bytes(), antes)
+
+    def test_pasta_claude_que_e_link_para_o_do_home_e_recusada(self):
+        """Segurança A1: `.claude` do projeto link para `~/.claude`; o último componente não é link, a pasta é."""
+        proj = self.projeto_novo()
+        home_claude = self.home / ".claude"
+        home_claude.mkdir(parents=True, exist_ok=True)
+        (home_claude / "settings.json").write_text('{"hooks": {"Stop": []}}', encoding="utf-8")
+        antes = (home_claude / "settings.json").read_bytes()
+        os.symlink(home_claude, proj / ".claude")
+        for args in ((), ("--forcar",)):
+            with self.subTest(args=args):
+                r = self.init(*args, str(proj))
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual((home_claude / "settings.json").read_bytes(), antes)
+
+    def mesclar(self, destino, prelude=""):
+        """Roda o Python de `mesclar_settings` como está no script (sonda de segurança S1): `modelo destino tudo 0`."""
+        fonte = (RAIZ / "bin/forge-init").read_text(encoding="utf-8")
+        ini = fonte.index("<<'PY'", fonte.index("mesclar_settings() {")) + len("<<'PY'\n")
+        codigo = fonte[ini:fonte.index("\nPY\n", ini)]
+        modelo = RAIZ / "templates/projeto/.claude/settings.json"
+        return subprocess.run([sys.executable, "-c", prelude + "\nimport sys\nexec(compile(sys.stdin.read(), 'mesclar', 'exec'))", str(modelo), str(destino), "tudo", "0"],
+                              input=codigo, capture_output=True, text=True, timeout=60)
+
+    def test_sonda_seguranca_s1_python_do_mesclar_recusa_pasta_claude_link(self):
+        proj = self.projeto_novo()
+        home_claude = self.home / ".claude"
+        home_claude.mkdir(parents=True, exist_ok=True)
+        (home_claude / "settings.json").write_text('{"hooks": {"Stop": []}}', encoding="utf-8")
+        antes = (home_claude / "settings.json").read_bytes()
+        os.symlink(home_claude, proj / ".claude")
+        r = self.mesclar(proj / ".claude" / "settings.json")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("link simbólico", r.stderr)
+        self.assertEqual((home_claude / "settings.json").read_bytes(), antes)
+
+    def test_o_python_do_mesclar_recusa_o_arquivo_link(self):
+        proj = self.projeto_novo()
+        (proj / ".claude").mkdir()
+        alvo = self.home / "mesclar-alvo.json"
+        alvo.write_text('{"hooks": {}}', encoding="utf-8")
+        os.symlink(alvo, proj / ".claude" / "settings.json")
+        r = self.mesclar(proj / ".claude" / "settings.json")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("link simbólico", r.stderr)  # a guarda do Python, não só o O_NOFOLLOW do open
+        self.assertEqual(alvo.read_bytes(), b'{"hooks": {}}')
+
+    def test_o_nofollow_barra_a_troca_por_link_depois_da_checagem(self):
+        """Defesa em profundidade da gravação (qa A1): com a checagem de link enganada (o arquivo vira link depois dela), o open recusa."""
+        proj = self.projeto_novo()
+        (proj / ".claude").mkdir()
+        alvo = self.home / "troca-tardia.json"
+        alvo.write_text('{"hooks": {}}', encoding="utf-8")
+        os.symlink(alvo, proj / ".claude" / "settings.json")
+        r = self.mesclar(proj / ".claude" / "settings.json", prelude="import pathlib; pathlib.Path.is_symlink = lambda self: False")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(alvo.read_bytes(), b'{"hooks": {}}')
 
 
 class DeclaradaNaConfiguracaoGerenciada(unittest.TestCase):

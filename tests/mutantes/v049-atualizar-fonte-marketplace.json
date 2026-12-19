@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "V4.2: a fonte do projeto só é igual à do usuário por dono/repositório exatos, nunca por prefixo (Forge contra Forge-x)",
       "arquivo": "bin/forge-atualizar",
-      "de": "return pa is not None and pa == _partes_da_fonte(b)",
-      "para": "return pa is not None and _partes_da_fonte(b) is not None and pa[1].startswith(_partes_da_fonte(b)[1])",
+      "de": "return pa is not None and pa == _partes_da_fonte(b, auto_b)",
+      "para": "return pa is not None and _partes_da_fonte(b, auto_b) is not None and pa[1].startswith(_partes_da_fonte(b, auto_b)[1])",
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_tabela_de_pares_so_o_equivalente_e_igual"
       ]
@@ -25,22 +25,22 @@
     },
     {
       "id": "M3",
-      "guarda": "V4.2: autoUpdate ligado de um lado só não é a mesma fonte",
+      "guarda": "V4.2: autoUpdate (irmão de source na entrada) ligado de um lado só não é a mesma fonte",
       "arquivo": "bin/forge-atualizar",
-      "de": "fonte.get(\"autoUpdate\") is True",
-      "para": "False",
+      "de": "return host, caminho, ref, auto_update is True",
+      "para": "return host, caminho, ref, False",
       "testes": [
-        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_tabela_de_pares_so_o_equivalente_e_igual"
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_auto_update_irmao_de_source_decide_a_igualdade"
       ]
     },
     {
       "id": "M4",
-      "guarda": "V4.3: o forge-init recusa gravar o settings do projeto quando ele é link simbólico",
+      "guarda": "V4.3: o Python do mesclar recusa o settings que é link simbólico (a guarda, além do O_NOFOLLOW)",
       "arquivo": "bin/forge-init",
-      "de": "if destino.is_symlink():",
-      "para": "if False:",
+      "de": "for no in (destino, destino.parent):",
+      "para": "for no in (destino.parent,):",
       "testes": [
-        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_forge_init_recusa_settings_que_e_link_simbolico"
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_o_python_do_mesclar_recusa_o_arquivo_link"
       ]
     },
     {
@@ -87,7 +87,7 @@
       "id": "M21",
       "guarda": "V4.2: a igualdade das partes (host, caminho, ref, autoUpdate) decide, não só a decidibilidade",
       "arquivo": "bin/forge-atualizar",
-      "de": "and pa == _partes_da_fonte(b)",
+      "de": "and pa == _partes_da_fonte(b, auto_b)",
       "para": "and True",
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_tabela_de_pares_so_o_equivalente_e_igual"

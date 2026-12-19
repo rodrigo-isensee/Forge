@@ -97,8 +97,9 @@ from pathlib import Path
 DECLARACAO = {"extraKnownMarketplaces", "enabledPlugins"}
 modelo = json.load(open(sys.argv[1], encoding="utf-8"))
 destino, parte = Path(sys.argv[2]), sys.argv[3]
-if destino.is_symlink():  # V4.3: o arquivo pode ter virado link para o settings do usuário (o git guarda link); não lê nem grava
-    sys.exit(f"forge-init: {destino} é um link simbólico; não gravo por ele. Troque-o por um arquivo comum e rode de novo.")
+for no in (destino, destino.parent):  # V4.3: o arquivo ou a pasta `.claude` pode ter virado link para o settings do usuário (o git guarda link); não lê nem grava
+    if no.is_symlink():
+        sys.exit(f"forge-init: {no} é um link simbólico; não gravo por ele. Troque-o por um arquivo ou pasta comum e rode de novo.")
 alvo = json.load(open(destino, encoding="utf-8")) if destino.exists() else {}
 def unir(base, chave, valor):
     if chave not in base:
@@ -158,6 +159,30 @@ if [ "$sem_sandbox" -eq 0 ] && sandbox_pronto; then sandbox_ok=1; fi
 if [ "$novo_no_forge" -eq 1 ]; then
   if [ "$sandbox_ok" -eq 1 ]; then sandbox_novo=1; else sandbox_oferta=1; fi
 fi
+
+# V4.3 (review e680e4e A1, segurança A1/A2): link no caminho de gravação leva o forge-init (mesclar, preencher e o pop do sandbox)
+# para fora do projeto, até o settings do usuário. Recusa antes do laço, sem mudar nada: link em qualquer pasta do caminho;
+# link no arquivo final se for o settings (de projeto ou local) ou com --forcar (sem ele, o arquivo existente só é mantido).
+recusar_link() {
+  local rel="$1" estrito="$2" parte="$destino" resto seg
+  resto="$rel"
+  while [ -n "$resto" ]; do
+    seg="${resto%%/*}"
+    if [ "$seg" = "$resto" ]; then resto=""; else resto="${resto#*/}"; fi
+    parte="$parte/$seg"
+    if [ -L "$parte" ] && { [ -n "$resto" ] || [ "$estrito" -eq 1 ]; }; then
+      echo "forge-init: $parte é um link simbólico; não gravo por ele. Troque-o por um arquivo ou pasta comum e rode de novo. Nada foi mudado." >&2
+      exit 2
+    fi
+  done
+}
+while IFS= read -r -d '' arq; do
+  rel="${arq#"$modelo"/}"
+  estrito="$forcar"
+  if [ "$rel" = ".claude/settings.json" ]; then estrito=1; fi
+  recusar_link "$rel" "$estrito"
+done < <(find "$modelo" -type f -print0 | sort -z)
+recusar_link ".claude/settings.local.json" 1
 
 criados=0; mantidos=0; config_nova=0; fora_do_git=()
 while IFS= read -r -d '' arq; do

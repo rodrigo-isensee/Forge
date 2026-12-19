@@ -96,7 +96,7 @@
       "id": "M18",
       "guarda": "V4.1: a nota separa mesma fonte de outra",
       "arquivo": "bin/forge-atualizar",
-      "de": "if mesma_fonte(do_projeto, do_usuario):",
+      "de": "if mesma_fonte(do_projeto[\"source\"], do_usuario[\"source\"], do_projeto.get(\"autoUpdate\") is True, do_usuario.get(\"autoUpdate\") is True):",
       "para": "if True:",
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_nota_do_projeto_distingue_mesma_fonte_de_outra"
