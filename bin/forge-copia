@@ -994,12 +994,16 @@ def administracao(real, comum):
 
 def tirar_administracao(comum, ident):
     """WORKTREE-REMOVE-SEGUE-LINK (A13): apaga <comum>/worktrees/<ident> pelo fd da pasta aberta sem seguir link; o rmtree por fd
-    não segue link. OSError sobe."""
-    pasta = os.open(os.path.join(comum, "worktrees"), SEM_LINK)
+    não segue link. Chamada com a worktree já apagada: o OSError sobe dizendo que só a administração ficou (review A2)."""
     try:
-        shutil.rmtree(ident, dir_fd=pasta)
-    finally:
-        os.close(pasta)
+        pasta = os.open(os.path.join(comum, "worktrees"), SEM_LINK)
+        try:
+            shutil.rmtree(ident, dir_fd=pasta)
+        finally:
+            os.close(pasta)
+    except OSError as erro:  # a worktree já saiu
+        raise OSError(erro.errno, f"a worktree já saiu, mas a administração <comum>/worktrees/{ident} ficou órfã até o prune do"
+                      f" forge-fechar: {erro.strerror}") from erro
 
 
 def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):

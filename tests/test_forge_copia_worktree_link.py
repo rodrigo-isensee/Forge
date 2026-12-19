@@ -126,6 +126,8 @@ class WorktreeSemSeguirLink(varrer.BaseVarrer):
         rc, saida, _ = self.no_processo(antes={"tirar_administracao": troca})
         self.assertEqual(rc, 1, saida)
         self.assertIn("fica 'w1': não consegui apagar", saida)
+        self.assertIn("a worktree já saiu, mas a administração <comum>/worktrees/w1 ficou órfã até o prune do forge-fechar", saida)
+        self.assertFalse((self.wt / "w1").exists())
         self.assertTrue((copia / "w1" / "gitdir").is_file())
 
     def test_git_da_worktree_fora_de_worktrees_fica(self):
