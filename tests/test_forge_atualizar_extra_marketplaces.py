@@ -299,7 +299,7 @@ class ConciliacaoDeFonte(Base):
         entrada = self.modulo._entrada_no_settings
         arq = self.tmp / "s.json"
         for conteudo in ('{"extraKnownMarketplaces": {"forge": "dono/Forge"}}', '{"extraKnownMarketplaces": {"forge": {"autoUpdate": true}}}',
-                         '{"extraKnownMarketplaces": []}', "não é json", "[]"):
+                         '{"extraKnownMarketplaces": {"forge": ["source"]}}', '{"extraKnownMarketplaces": []}', "não é json", "[]"):
             arq.write_text(conteudo, encoding="utf-8")
             with self.subTest(conteudo=conteudo):
                 self.assertIsNone(entrada(arq))
@@ -352,7 +352,7 @@ class ForgeInitRecusaLink(Base):
 
     def test_settings_local_que_e_link_e_recusado(self):
         proj = self.projeto_novo()
-        subprocess.run(["git", "init", "-q", str(proj)], check=True)
+        self.git("init", "-q", cwd=proj)
         (proj / ".claude").mkdir()
         alvo = self.home / "local-do-usuario.json"
         alvo.write_text("{}", encoding="utf-8")
@@ -393,7 +393,8 @@ class ForgeInitRecusaLink(Base):
         fonte = (RAIZ / "bin/forge-init").read_text(encoding="utf-8")
         ini = fonte.index("<<'PY'", fonte.index("mesclar_settings() {")) + len("<<'PY'\n")
         codigo = fonte[ini:fonte.index("\nPY\n", ini)]
-        modelo = RAIZ / "templates/projeto/.claude/settings.json"
+        modelo = self.tmp / "modelo-de-settings.json"  # um modelo mínimo: o teste não depende do template real
+        modelo.write_text('{"permissions": {"allow": ["Bash(ls)"]}, "extraKnownMarketplaces": {}}', encoding="utf-8")
         return subprocess.run([sys.executable, "-c", prelude + "\nimport sys\nexec(compile(sys.stdin.read(), 'mesclar', 'exec'))", str(modelo), str(destino), "tudo", "0"],
                               input=codigo, capture_output=True, text=True, timeout=60)
 

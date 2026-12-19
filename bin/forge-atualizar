@@ -188,9 +188,7 @@ def _entrada_no_settings(arquivo):
     """A entrada `extraKnownMarketplaces.forge` (com `source`) do settings, ou None. Leitura limitada: `fv._ler_limitado` não segue
     link nem lê o que não é arquivo regular (S4: link para /dev/zero)."""
     texto = fv._ler_limitado(arquivo, LIMITE_SETTINGS)
-    if texto is None:
-        return None
-    try:
+    try:  # texto None (link, não regular, grande, ilegível) cai no TypeError do json.loads
         entrada = json.loads(texto)["extraKnownMarketplaces"][fv.MARKETPLACE]
     except (ValueError, KeyError, TypeError):
         return None

@@ -92,6 +92,36 @@
       "testes": [
         "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_mensagem_traz_o_comando_unico_com_a_fonte_fixada_e_nao_escreve_o_settings"
       ]
+    },
+    {
+      "id": "M35",
+      "guarda": "V4.3: o Python do mesclar usa os (O_NOFOLLOW na gravação)",
+      "arquivo": "bin/forge-init",
+      "de": "import copy, json, os, sys",
+      "para": "import copy, json, sys",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_o_nofollow_barra_a_troca_por_link_depois_da_checagem"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "S4: entrada sem `source` não decide a fonte",
+      "arquivo": "bin/forge-atualizar",
+      "de": "isinstance(entrada, dict) and \"source\" in entrada",
+      "para": "isinstance(entrada, dict)",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_entrada_sem_source_ou_que_nao_e_objeto_nao_decide"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "S4: a entrada tem de ser objeto E ter `source`",
+      "arquivo": "bin/forge-atualizar",
+      "de": "isinstance(entrada, dict) and \"source\" in entrada",
+      "para": "isinstance(entrada, dict) or \"source\" in entrada",
+      "testes": [
+        "tests.test_forge_atualizar_extra_marketplaces.ConciliacaoDeFonte.test_entrada_sem_source_ou_que_nao_e_objeto_nao_decide"
+      ]
     }
   ]
 }
