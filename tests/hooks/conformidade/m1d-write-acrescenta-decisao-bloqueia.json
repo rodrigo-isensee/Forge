@@ -1,0 +1,22 @@
+{
+  "descricao": "DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): a linha da decisão do dono nova no pedido é da ferramenta; Write, Edit ou MultiEdit que a acrescenta é recusado na hora.",
+  "arquivos": {
+    "src/app.js": "v1\n",
+    "docs/pedidos/p1.md": "# Pedido p1\n\n## Escopo\nmanter o pedido curto\n\n## Etapas\n- E1: fazer\nnota: DECISÃO DO DONO (2026-11-10 09:00): \"citada no meio\"\nDECISÃO TÉCNICA (2026-11-10 10:00): \"usar fila\"\n\n## Decisões do usuário (registro literal)\nDECISÃO DO DONO (2026-11-09 09:00): \"manter o selo\"\n1. DECISÃO DO DONO (2026-11-09 09:30): \"numerada\"\n\n## Histórico\n- 2026-10-30: aberto\n",
+    "docs/briefs/x.md": "x\n",
+    "docs/pedidos/p4.md": "# Pedido p4\n\n_DECISÃO DO DONO_ (2026-11-09): sim\n"
+  },
+  "entrada": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{raiz}/docs/pedidos/p1.md",
+      "content": "# Pedido p1\n\n## Escopo\nmanter o pedido curto\n\n## Etapas\n- E1: fazer\nnota: DECISÃO DO DONO (2026-11-10 09:00): \"citada no meio\"\nDECISÃO TÉCNICA (2026-11-10 10:00): \"usar fila\"\n\n## Decisões do usuário (registro literal)\nDECISÃO DO DONO (2026-11-09 09:00): \"manter o selo\"\n1. DECISÃO DO DONO (2026-11-09 09:30): \"numerada\"\n\n## Histórico\n- 2026-10-30: aberto\nDECISÃO DO DONO (2026-12-17 10:00): \"forjada\" · atributos: confere=seguro; forge=0.50.2\n"
+    },
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "`DECISÃO DO DONO` escrita à mão no pedido"
+  }
+}
