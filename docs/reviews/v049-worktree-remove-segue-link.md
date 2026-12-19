@@ -3,19 +3,14 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-worktree-remove-segue-link
-commit: 7dc23113179e4c6cfb07193f69c7b98d5a8376bd
+commit: 6ae944c1fdc23eac0a42743e588a433eca28264f
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-18
 ---
-# Review: v049, WORKTREE-REMOVE-SEGUE-LINK (PR 1591, E1.2840, primeira rodada)
+# Review: v049, WORKTREE-REMOVE-SEGUE-LINK (PR 1591, E1.2900, revalidação)
 
-Diff inteiro contra a `develop` (base 573b5309), 5 commits, 12 arquivos. Conferido contra o A13 da seção 7 de `docs/security/ameacas/v049-copia-apaga-ao-enviar.md`.
-
-## Achados
-
-- A1 (recomendado) bin/forge-copia:1026 · Com o git fora, esta releitura no .lixo é a única segunda barreira da worktree, e nenhum teste do PR escreve na worktree entre a conferência e a troca de nome (o teste a5 só cobre clone). A sonda S2 mostra que ela segura hoje; vale fixá-la num teste de worktree.
-- A2 (recomendado) bin/forge-copia:1038 · Se o rmtree da worktree passa e a remoção da administração falha, o laço imprime "fica 'w1': não consegui apagar", mas a worktree já saiu e a administração fica órfã até o prune do forge-fechar. Diga isso na mensagem.
+Parecer anterior: aprovado sobre `7dc2311` (commit do parecer `ae275f4`), com A1 e A2 recomendados. Esta rodada lê só o delta.
 
 ## Sondas
 
@@ -23,39 +18,34 @@ Diff inteiro contra a `develop` (base 573b5309), 5 commits, 12 arquivos. Conferi
 
 **Aprovado.**
 
-**A13.** A mitigação pedida está implementada em `remover` (`bin/forge-copia:1006-1040`):
-- a worktree vai ao `.lixo` por troca de nome pelos fds, é conferida de novo lá e sai por `shutil.rmtree(novo, dir_fd=lixo)`;
-- o `<id>` da administração é lido do `.git` da cópia antes da troca de nome e conferido: o `dirname` é `<comum>/worktrees`, e o `gitdir` dela, aberto sem seguir link, aponta para `<real>/.git`;
-- a administração sai depois, por rmtree pelo fd de `<comum>/worktrees`, aberto com `O_NOFOLLOW`;
-- não sobra `git worktree remove` nem `prune` no caminho do `varrer --apagar`.
+**O delta lido** (`forge-check parecer delta docs/reviews/v049-worktree-remove-segue-link.md`, intervalo `7dc2311..6ae944c`, sem o que veio da develop):
+- `bin/forge-copia` 997-1006 (`tirar_administracao`);
+- `bin/forge-testes` 182-184 (resolução do conflito do merge `f41f7bb`);
+- `tests/mutantes/v049-worktree-remove-segue-link-2.json` (novo);
+- `tests/test_forge_copia_worktree_link.py` 129-130 e 142-205.
 
-Os três testes que o A13 pede (T15a, b e c) estão em `tests/test_forge_copia_worktree_link.py`, com mais quatro trocas por link na janela. Rodei o módulo novo e o `test_j11` no head: 8 testes, OK. Com o `bin/forge-copia` da base 573b5309, os 7 testes novos caem (7 failures).
+O resto da branch ficou como lido na rodada anterior. O critério é o mesmo, sem `critério mudou:`.
 
-O `git worktree remove` do modo `limpar` (`bin/forge-copia:670`) e os do `forge-fechar` ficaram de fora. O A13 os põe fora do corte: o do fechar vira cartão. O comentário do módulo na linha 40 fala do `limpar` e segue correto.
+**A1 do review anterior, resolvido.** O teste `test_escrita_na_worktree_entre_a_conferencia_e_o_rename_volta_ao_nome` (`tests/test_forge_copia_worktree_link.py:191`) fixa o que a sonda S2 da rodada anterior provava. Ele escreve na worktree no `os.rename` para o `.lixo` e exige `voltou ao nome 'w1'`, com o arquivo e a administração presentes. Um mutante em `tests/mutantes/v049-worktree-remove-segue-link-2.json` cega a releitura no `.lixo` (`bin/forge-copia:1030`) e aponta para esse teste.
 
-**Afrouxamento real: sim.** A retirada de `test_nunca_force_no_worktree_remove` é afrouxamento real, além da troca de teste. Antes, o `git worktree remove` sem `--force` fazia o próprio status e recusava a worktree suja. Era uma barreira independente da `conferida`. Agora a worktree só tem a `conferida`, duas vezes: antes da troca de nome e no `.lixo`. Um defeito nela vale para as duas.
+**A2 do review anterior, resolvido.** `tirar_administracao` (`bin/forge-copia:997-1006`) envolve a abertura e o rmtree da administração e sobe o `OSError` com o texto "a worktree já saiu, mas a administração `<comum>/worktrees/<id>` ficou órfã até o prune do forge-fechar". O errno original se mantém e a causa segue encadeada. A linha `fica 'w1': não consegui apagar (...)` do `varrer` passa a trazer esse texto. O teste da linha 117 confere a frase e confere também que a worktree sumiu. O mutante que troca o `except OSError` da linha 1004 por outra classe está declarado no mesmo arquivo de specs. O comportamento não muda: só a mensagem.
 
-- A sonda S1 reproduz o teste retirado no head: worktree com arquivo novo e a `sujeira` trocada por uma que nada acha. A saída foi `apagada 'w1'`, rc 0, e o arquivo sumiu. Na base, o git recusava.
-- O clone sempre teve só essa proteção. Ela segura a escrita na janela também na worktree (sonda S2: `mudou no rename e voltou ao nome 'w1'`, arquivo intacto).
+**Achados do QA no delta**, lidos para conferir o código, sem tomar o lugar do aceite do QA:
+- `test_worktrees_trocada_por_link_depois_de_aberta_nao_apaga_o_alvo` (linha 158) cobre o rmtree da administração pelo fd (`bin/forge-copia:1001`);
+- `test_lixo_trocado_por_link_depois_de_conferido_nao_apaga_o_alvo` (linha 172) cobre o rmtree da worktree pelo fd do `.lixo` (`bin/forge-copia:1040`);
+- nos dois, a troca por link acontece dentro do `shutil.rmtree` falso, antes de chamar o original, com a pasta já aberta pelo fd. O mutante "pelo caminho" de cada um está declarado na spec `-2`.
 
-O afrouxamento é o que o A13 manda: a barreira antiga era a própria superfície que cruza o sandbox. Ele está declarado no título (`[afrouxa-regra: ...]`), com o motivo no corpo, e o rótulo foi pedido ao dono. A decisão do rótulo é do dono, pela catraca, e não bloqueia este review.
+**Conflito resolvido em `bin/forge-testes`.** O `--remerge-diff` do `f41f7bb` mostra a união dos dois lados na tupla `FORGE_CHECK`:
+- `test_hist_parecer_sha_nao_commit` e `test_pareceres_status_replay`, da develop;
+- `test_forge_copia_worktree_link`, da branch.
 
-Sondas executadas (scripts em `v049-review` no scratchpad da sessão, `python3 -I`, ambiente limpo). Nenhuma prova bloqueante, por isso ficam fora do bloco `## Sondas`:
-- S1: worktree `w1` com arquivo `nao-enviado`, `--apagar` com `sujeira` cega. Espera: fica (base). Obtido no head: `apagada 'w1'`, arquivo ausente. O clone no mesmo cenário dá o mesmo `apagada`.
-- S2: worktree limpa, escrita `escrito-no-meio` no `os.rename` para o `.lixo`. Espera: volta ao nome. Obtido: `fica 'w1': ... mudou no rename e voltou ao nome 'w1'`, arquivo presente.
+Nada se perdeu e nada entrou além disso. O mapa de `bin/forge-copia` (linha 242) segue com o módulo novo.
 
-**Mutantes.**
-- `tests/mutantes/v049-worktree-remove-segue-link.json` tem uma linha por guarda nova (o `if` do dirname, o `except`, a comparação do gitdir, o `if ident is None`, o `if worktree` antes e depois e os dois `O_NOFOLLOW`).
-- Os aposentados guardavam linhas que não existem mais: os do worktree remove, do comum no ambiente e do registro da worktree. As duas isenções dizem para onde a guarda foi.
-- O realinhamento da guarda "o .lixo abre sem seguir link" em `v049-copia-varrer-apagar.json` corrige um mutante que sobrevivia já na base, porque mutava a pasta das cópias.
-- A mutação das seis specs do diff está verde no CI do head.
+**Afrouxamento real: sim.** O PR continua com o mesmo afrouxamento da rodada anterior: sai o `git worktree remove` sem `--force` como barreira independente da `conferida`. O motivo e o título `[afrouxa-regra: ...]` seguem iguais, e o rótulo continua sendo decisão do dono pela catraca. O delta não afrouxa nada: só soma testes, mutantes e uma mensagem.
 
-**Demais pontos.**
-- Tamanho: `bin/forge-copia` +55 −12 com docstrings, um comportamento, dentro do H1.
-- Commits em Conventional Commits, em português.
-- Mapas de `bin/forge-testes` e `tests/test_testes_tocados.py` atualizados, e há fragmento em `changelog.d/`.
-- O `docs/engineering/praticas.md` não tem regra "decidida por" que alcance o diff.
-- O `gitdir` relativo (`worktree.useRelativePaths`) não passa na conferência e a worktree fica. É o lado seguro.
-- `docs/qa/v049-copia-varrer-apagar.md:30` cita o teste retirado, mas é parecer histórico e fica.
+**Verificação.**
+- `bin/forge-testes tests/test_forge_copia_worktree_link.py` no head: 10 testes, OK.
+- A mutação local não rodou porque o semáforo da máquina recusou: load acima do teto, nada executado. Cito o CI do head: `mutação (specs do diff)` verde para `v049-worktree-remove-segue-link.json` e `v049-worktree-remove-segue-link-2.json`.
+- Tamanho do delta em `bin/forge-copia`: +9 −5. Commits em Conventional Commits, em português.
 
-- ci: 7dc23113179e4c6cfb07193f69c7b98d5a8376bd verde
+- ci: 6ae944c1fdc23eac0a42743e588a433eca28264f verde
