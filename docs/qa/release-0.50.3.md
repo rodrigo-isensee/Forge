@@ -3,22 +3,22 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.3
 branch: melhoria/marca-0.50.3
-commit: fdcf3b71645bc9ca03dbbccb9eb256709b4c846c
-parecer: reprovado
-escopo: completo
+commit: 1fb0dbb527740ccac1ffe22fe1202374664fbed6
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
+bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-19
 ---
-# QA: release-0.50.3 (PR 1605, marca da 0.50.3, E2.2, leva contra a main)
+# QA: release-0.50.3 (PR 1605, marca da 0.50.3, E2.7, volta 1)
 
-Leva: origin/main..commit da marca (24 PRs desde a marca da 0.50.2, #1573 a #1600). A marca não tem código novo; o QA conferiu a marca em si e a leva pelos pareceres próprios de cada PR e pelo CI do head.
+Leva: origin/main..marca (24 PRs, #1573 a #1600), sem código novo na marca. Volta 1: o delta de `b407ffccf` a `1fb0dbb52` toca só `tests/pesos-d4.json` (módulo `test_conferencia_dois_pedidos` dividido em 97.4 s, `.AnexoDoBriefDoPortao` 53.5 s e `.ReprovadoEscondido` 104.8 s, no lugar de 255.7 s) e a linha AR-16 de `docs/engineering/achados-recorrentes.md`. O A1 do parecer anterior (pesos acima do teto de 225 s) está resolvido: o maior peso do arquivo agora é 224.1 s, sob o teto.
 
-## Achados
+- ci: 1fb0dbb527740ccac1ffe22fe1202374664fbed6 verde via dfa1b96e81362c7ea3acc1ca8c0385c339c3aa4e
 
-- A1 (bloqueante) tests/pesos-d4.json:86 · pesos regerados na marca dão test_conferencia_dois_pedidos = 255.7 s (era 219.9 na develop), acima de 225 s (25% do teto); CI do head vermelho em `bateria` e parte 5/10. Regravar os pesos ou dividir o módulo.
+O run do `1fb0dbb5` foi cancelado pelos envios dos pareceres dos outros portões (o diff do descendente `dfa1b96e` é só de pareceres, três arquivos novos, G3.7). `gh pr checks 1605` no head `dfa1b96e`: verdes `suíte (python 3.12, partes 1 a 10)`, `teto de pulados`, `bateria (passos)`, `bateria (python 3.14)`, `bateria (verificações longas)`, `bateria (suíte verde, falta parecer)`, `catraca`, `catraca (conferência)`, `instalação (python 3.14)`, `mutação (lista das specs)`, `mutação (specs do diff)`, `árvore já provada na develop`; `bateria (espera parecer)` pendente, como previsto (espera os pareceres).
 
 ## Afrouxamento
 afrouxamento real: sim
@@ -30,19 +30,17 @@ afrouxamento real: sim
 | #1583 | R-CONFORMIDADE, R-QA | sim | sim (guarda `if` do selo, ramo provado por mutante) |
 | #1578, #1582, #1589, #1591, #1593, #1597 | rótulo sem afrouxamento real declarado | sim | não declarado; não reavaliei (cada PR tem parecer próprio) |
 
-Rótulos conferidos no GitHub: os 9 PRs carregam `afrouxa-regra`; a tabela do corpo do PR 1605 bate com os rótulos.
+A tabela do corpo do PR 1605 foi corrigida na volta; os 9 PRs carregam `afrouxa-regra` e a tabela bate com os rótulos (conferido no parecer anterior; o delta não os mexe).
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Versão 0.50.3 em plugin.json e dev/plugin.json, main em 0.50.2 | CT-01 leitura dos dois manifestos | n/a | passou |
-| CHANGELOG com `## [0.50.3]`, `## [Não publicado]` vazio, sem fragmento (só README em changelog.d) | CT-02 leitura | vazio | passou |
-| Pesos do CI dentro do teto por módulo (R-TETO) | CT-03 `test_pesos_teto` no CI do head | máximo 225 s por módulo | FALHOU (255.7 s) |
-| CI do head verde | CT-04 `gh pr checks 1605` | n/a | FALHOU: `bateria` e parte 5/10; demais verdes (catraca, mutação das specs, instalação 3.14, partes 1-4 e 6-10) |
-| Mutantes da leva | CT-05 `bin/forge-mutante` em 4 specs (c1-selo, copia-limpar-worktree, worktree-remove-segue-link, mescla-automatica-c4) | guardas mudadas | NÃO RODOU: máquina acima do teto (load1/nproc 1.00 > 0.75), "Nada foi executado"; não vale como aprovado. A cobertura por mutação fica nos pareceres e no CI `mutação (specs do diff)` dos PRs de origem. |
+| Versão 0.50.3 em plugin.json e dev/plugin.json, main em 0.50.2 | CT-01 leitura dos manifestos | n/a | passou (plugin.json em 0.50.3; o delta não toca manifestos) |
+| CHANGELOG com `## [0.50.3]`, `## [Não publicado]` vazio, sem fragmento | CT-02 leitura | vazio | passou (só README em changelog.d) |
+| Pesos do CI dentro do teto por módulo (R-TETO) | CT-03 `test_pesos_teto` no CI do head (via `dfa1b96e`) | máximo 225 s por módulo | passou (maior peso 224.1 s; partes 1 a 10 verdes) |
+| CI do head verde | CT-04 `gh pr checks 1605` | n/a | passou, salvo `bateria (espera parecer)`, que depende dos pareceres |
+| AR-16 gravado no formato de `achados-recorrentes.md` | CT-05 leitura do delta | n/a | passou (linha `AR-16 · review · ... · vezes: 2`) |
+| Mutantes da leva | CT-06 CI `mutação (specs do diff)` e `(lista das specs)` | guardas mudadas | passou no CI; sem `bin/forge-mutante` à mão (o delta não muda guarda) |
 
-Vermelho antes do verde: não se aplica (a marca não traz teste novo).
-Janela de carga: `cpu.pressure` ausente no cgroup; `cpu.stat` lido só no início (usage_usec 67428973525, nr_periods 263299); a carga do nó impediu os mutantes.
-
-## Cenários e resultado real
-CT-03 e CT-04, log do job 155920632463: `FAIL: test_nenhum_modulo_passa_de_25_por_cento_do_teto_do_job (modulo='test_conferencia_dois_pedidos')`, `Ran 1502 tests in 304.065s`, `FAILED (failures=1, guarda=1)`. Bug médio (contorno simples: regravar os pesos), descrito aqui. Sem a linha `ci: verde`, de propósito: o CI do head não está verde.
+Vermelho antes do verde: não se aplica (o delta é de pesos e de documento, sem teste novo).
+Janela de carga: sem rodada local; a verificação foi só pelo CI.
