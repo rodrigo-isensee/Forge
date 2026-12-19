@@ -4,7 +4,7 @@ contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-base-atual
 commit: fc43e68e74c4c7f3f1e6b1e3ecc256ee897a5217
-parecer: reprovado
+parecer: aprovado
 escopo: completo
 bugs_criticos: 0
 bugs_altos: 0
@@ -14,7 +14,11 @@ data: 2026-12-19
 ---
 # QA: v049-brief-base-atual (E1.2982, BRIEF-BASE-ATUAL-CONFERIDO)
 
-O código e os testes da entrega passam na minha conferência; o parecer sai reprovado só porque o CI do head não está verde (A1), sem defeito do diff. Na volta basta o CI verde.
+O código e os testes da entrega passam na minha conferência. Revalidação (E1.2990): o parecer anterior reprovou só porque a parte 3/10 do CI caiu num teste de orçamento do hook fora do diff; o CI rodou de novo e a suíte está verde. Sem teste novo do código nesta volta.
+
+- ci: fc43e68e74c4c7f3f1e6b1e3ecc256ee897a5217 verde via 3594fc16d6445b91cf4f639828bf7eb08f61eaac
+
+O diff entre fc43e68e e 3594fc16 lista só pareceres (pastas de QA, review e segurança). O run 50533684396 é do descendente 3594fc16: as 10 partes da suíte, passos, verificações longas, python 3.14, teto de pulados, mutação (lista e as duas specs), instalação e árvore já provada passam. `bateria` e `bateria (pareceres)` ficaram vermelhos só por lerem o parecer anterior reprovado (fora do que PARECER-LE-O-CI exige).
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -33,8 +37,7 @@ O código e os testes da entrega passam na minha conferência; o parecer sai rep
 - Afrouxamento real: não. O diff só acrescenta (158 inserções, 0 remoções); nenhuma regra, invariante ou teste removido.
 - Janela de carga: o cgroup não expõe `cpu.pressure`; `cpu.stat` lido; loadavg do nó entre 3 e 9 em 4 CPUs (máquina carregada); nenhuma medição de velocidade neste parecer.
 
-## CI do head (`gh pr checks 1602`, run 50532108868)
-Falhou `suíte (python 3.12, parte 3/10)`: `test_hooks.Hooks.test_muitos_heredocs_recusam_dentro_do_orcamento`, `AssertionError: 3.000082 not less than 3.0 (3.35 s de parede, 3.00 s de CPU)`. É teste de orçamento de CPU do hook, fora do diff (o diff não toca hooks): falha de infraestrutura (runner carregado, 0,00008 s acima do teto). O check `bateria` falhou por consequência. Os demais passam, mutação inclusa.
+## CI do head (`gh pr checks 1602`, run 50533684396)
+A falha anterior (suíte 3/10, teste de orçamento de CPU do hook, 3,000082 s contra 3,0 s, fora do diff) não se repetiu: `suíte (python 3.12, parte 3/10)` pass (4m11s).
 
-## Achados
-- A1 (bloqueante) tests/test_hooks.py:1 · o CI do head fc43e68e não está verde (suíte 3/10, orçamento de CPU de 3,00 s estourado por 0,00008 s, fora do diff); sem `ci: verde` o aprovado é recusado. Rerun do job falho com este motivo; o código da entrega não tem defeito achado.
+Sem achados abertos: o A1 anterior (CI não verde) está resolvido.
