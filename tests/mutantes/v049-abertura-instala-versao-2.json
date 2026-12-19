@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-abertura-instala-versao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "N1",
+      "guarda": "V2.4c: sem sha conferido a falha é fechada",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            if novo[\"sha\"] != self.sha_da_tag:",
+      "para": "            if self.sha_da_tag and novo[\"sha\"] != self.sha_da_tag:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_conferido_vazio_falha_fechado"
+      ]
+    },
+    {
+      "id": "N2",
+      "guarda": "V2.4c: texto da falha sem sha conferido",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "or 'nenhum'}\"",
+      "para": "or ''}\"",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_conferido_vazio_falha_fechado"
+      ]
+    },
+    {
+      "id": "N3",
+      "guarda": "V2.4c: o texto próprio do barrado vale (não o do instalado)",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        texto = texto or f\"instalado",
+      "para": "        texto = False or f\"instalado",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_sha_segue_barrado"
+      ]
+    },
+    {
+      "id": "N4",
+      "guarda": "V2.4c: o resultado diz a versão que ficou no disco",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        self.res[e[\"chave\"]][\"depois\"] = novo[\"versao\"]\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_sem_boa_diz_a_versao_que_esta_no_disco"
+      ]
+    },
+    {
+      "id": "N5",
+      "guarda": "V2.4c: o escopo passa a ser o que está no disco",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        e.update(versao=novo[\"versao\"], install=novo[\"install\"], sha=novo[\"sha\"])\n        self.estado[\"barrados\"]",
+      "para": "        self.estado[\"barrados\"]",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_sem_boa_diz_a_versao_que_esta_no_disco"
+      ]
+    },
+    {
+      "id": "N6",
+      "guarda": "V2.4c: o sha recusado é gravado em barrados",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        self.estado[\"barrados\"][e[\"chave\"]] = {\"versao\": novo[\"versao\"], \"sha\": novo[\"sha\"]}",
+      "para": "        pass",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_sem_ultima_boa_fica_barrado_na_2a_abertura"
+      ]
+    },
+    {
+      "id": "N7",
+      "guarda": "V2.4c: o escopo recusado entra na fila da volta",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        self.sha_recusados.append(e)\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_com_ultima_boa_volta_a_ela"
+      ]
+    },
+    {
+      "id": "N8",
+      "guarda": "V2.4c: barrado vale para a mesma versão",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "b.get(\"versao\") == e[\"versao\"] and",
+      "para": "True and",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_de_outra_versao_nao_barra"
+      ]
+    }
+  ]
+}

@@ -54,8 +54,9 @@ UTILITARIOS = ("bash", "sh", "env", "sleep", "cat", "ls", "mkdir", "rm", "cp", "
                "awk", "head", "tail", "sort", "find", "timeout", "readlink", "realpath", "dirname", "basename", "tr", "wc", "id",
                "stat", "install", "flock", "mktemp", "ps", "pgrep", "uname", "touch", "tee", "true", "false", "test", "printf", "xargs",
                "cut", "uniq", "diff", "cmp", "rmdir", "whoami", "hostname", "tty", "nproc")
+# QA (E1.2767): o claude falso grava e lista o gitCommitSha da tag, como o real; nenhuma asserção mudou.
 CLAUDE_FALSO = r'''#!@PY@
-import hashlib, json, os, shutil, sys, time
+import hashlib, json, os, shutil, subprocess, sys, time
 from pathlib import Path
 FAKE, HOME = Path("@FAKE@"), Path("@HOME@")
 PLUG = HOME / ".claude" / "plugins"
@@ -95,6 +96,8 @@ if args[:3] == ["plugin", "list", "--json"]:
                 "installedAt": e["installedAt"], "lastUpdated": e["lastUpdated"]}
         if e.get("projectPath"):
             item["projectPath"] = e["projectPath"]
+        if e.get("gitCommitSha"):
+            item["gitCommitSha"] = e["gitCommitSha"]
         saida.append(item)
     print(json.dumps(saida, indent=2))
     sys.exit(0)
@@ -146,6 +149,8 @@ if args[:2] == ["plugin", "update"]:
             sys.exit(1)
         shutil.copytree(origem, dest)
     alvo["version"], alvo["installPath"], alvo["lastUpdated"] = versao, str(dest), "2026-11-15T13:00:00.000Z"
+    alvo["gitCommitSha"] = subprocess.run(["@GIT@", "-C", str(FAKE / "origem.git"), "rev-parse", f"refs/tags/v{versao}^{{commit}}"],
+                                          capture_output=True, text=True).stdout.strip()
     gravar(PLUG / "installed_plugins.json", inst)
     print(f"Plugin forge updated to {versao} for scope {escopo}")
     sys.exit(0)
