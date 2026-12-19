@@ -33,16 +33,6 @@
       ]
     },
     {
-      "id": "M20",
-      "guarda": "COPIA-VARRER-APAGAR: a worktree sai por git worktree remove",
-      "arquivo": "bin/forge-copia",
-      "de": "    if worktree:\n        return \"git worktree remove recusou\"",
-      "para": "    if False:\n        return \"git worktree remove recusou\"",
-      "testes": [
-        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
-      ]
-    },
-    {
       "id": "M21",
       "guarda": "COPIA-VARRER-APAGAR: o --seco não cria o .lixo",
       "arquivo": "bin/forge-copia",

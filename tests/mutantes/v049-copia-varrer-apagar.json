@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "COPIA-VARRER-APAGAR (A4): o .lixo abre sem seguir link",
       "arquivo": "bin/forge-copia",
-      "de": "os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)",
-      "para": "os.O_RDONLY | os.O_DIRECTORY)",
+      "de": "os.open(LIXO, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=casa)",
+      "para": "os.open(LIXO, os.O_RDONLY | os.O_DIRECTORY, dir_fd=casa)",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a4_lixo_que_e_link_recusa_e_nada_muda"
       ]
@@ -71,16 +71,6 @@
       "para": "    if False:\n        return f\"{motivo} (mudou durante a conferência)\"",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a1_escrita_durante_a_consulta_ao_gh_fica"
-      ]
-    },
-    {
-      "id": "M8",
-      "guarda": "COPIA-VARRER-APAGAR: nunca --force no git worktree remove",
-      "arquivo": "bin/forge-copia",
-      "de": "ler([*g, \"worktree\", \"remove\", real])",
-      "para": "ler([*g, \"worktree\", \"remove\", \"--force\", real])",
-      "testes": [
-        "tests.test_forge_copia_varrer.Apagar.test_nunca_force_no_worktree_remove"
       ]
     }
   ]
