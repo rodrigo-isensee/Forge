@@ -81,6 +81,16 @@
       "testes": [
         "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_filhos_da_primeira_passada_nao_herdam_o_token_do_terminal"
       ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o sinal do token herdado atravessa o exec do tmux",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "FORGE_TOKEN_HERDADO=\"$token_herdado\" FORGE_LIMPEZA=",
+      "para": "FORGE_LIMPEZA=",
+      "testes": [
+        "tests.test_jarvis_forge_gh_token.GhTokenNoTmux.test_gh_token_herdado_descartado_avisa_no_modo_padrao_com_tmux"
+      ]
     }
   ]
 }

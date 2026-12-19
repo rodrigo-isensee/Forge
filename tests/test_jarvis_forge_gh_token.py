@@ -202,6 +202,17 @@ class GhTokenNoTmux(unittest.TestCase):
         limpo = self.rodar("--sem-tmux")
         self.assertNotIn("ignorei o GH_TOKEN", limpo.stderr)
 
+    # S1 (review A4, segurança A1): no modo padrão (tmux) o aviso também sai, vindo do sinal levado no env da reentrada
+    def test_gh_token_herdado_descartado_avisa_no_modo_padrao_com_tmux(self):
+        r = self.rodar(GH_TOKEN="VALOR-DO-TERMINAL-1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("ignorei o GH_TOKEN do ambiente", r.stderr)
+        self.assertNotIn("VALOR-DO-TERMINAL-1", r.stdout + r.stderr)
+        self.assertNotIn("VALOR-DO-TERMINAL-1", "\n".join(self.ler("tmux")))
+        self.assertEqual(self.ler("claude"), [HASH])
+        self.assertNotIn("ignorei o GH_TOKEN", self.rodar().stderr)
+        self.assertNotIn("ignorei o GH_TOKEN", self.rodar(FORGE_TOKEN_HERDADO="1").stderr, "o sinal solto, sem reentrada, não vale")
+
     # recomendado A2 da segurança: pausa de 3 s depois de um aviso, só com terminal em stderr
     def test_aviso_de_admin_pausa_so_com_terminal(self):
         sem_tty = self.rodar("--sem-tmux", STUB_ADMIN="true")

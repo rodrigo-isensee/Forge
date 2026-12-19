@@ -20,6 +20,9 @@ set -euo pipefail
 token_herdado=0  # só o sinal de presença, nunca o valor (A1 da segurança)
 for v in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN; do [ -z "${!v:-}" ] || token_herdado=1; done
 unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
+# a reentrada pelo tmux traz o sinal da 1.ª passada (0/1, nunca o valor): só vale com FORGE_ABERTURA_FEITA; fora disso é descartado
+[ -n "${FORGE_ABERTURA_FEITA:-}" ] && [ "${FORGE_TOKEN_HERDADO:-}" = 1 ] && token_herdado=1
+unset FORGE_TOKEN_HERDADO
 sem_tmux=0
 dev=0
 atualizar=0
@@ -367,7 +370,7 @@ if [ "$sem_tmux" = 0 ] && [ -z "${TMUX:-}" ] && command -v tmux >/dev/null 2>&1;
   sessao=jarvis-Forge; [ "$dev" = 1 ] && sessao=jarvis-Forge-dev  # um nome por modo: -A não reaproveita a sessão do outro modo
   eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
   # a sessão nova recebe o ambiente do servidor tmux, não o deste terminal: o opt-out e o teto (já validados) vão pelo env
-  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" "$eu" ${repasse[@]+"${repasse[@]}"})"
+  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_TOKEN_HERDADO="$token_herdado" FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" "$eu" ${repasse[@]+"${repasse[@]}"})"
 fi
 plugin_dir="$vigente"; [ "$dev" = 1 ] && plugin_dir=.
 nome_remoto="Jarvis - Forge"; [ "$dev" = 1 ] && nome_remoto="Jarvis - Forge (dev)"
