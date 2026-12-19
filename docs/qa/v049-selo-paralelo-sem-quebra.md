@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selo-paralelo-sem-quebra
-commit: c158e0f1dcabc3ebd159a2ace0bc32af484d30a2
+commit: 6e35ef406ef7169e304394faa7556d63490a67fb
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,33 +12,28 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-19
 ---
-# QA: v049 selo em paralelo sem quebra (revalidação, E1.2911)
+# QA: v049 selo em paralelo sem quebra (revalidação, E1.2965)
 
-- ci: c158e0f1dcabc3ebd159a2ace0bc32af484d30a2 verde
+- ci: 6e35ef406ef7169e304394faa7556d63490a67fb verde
 
-Revalidação do parecer anterior (head 0ecd1b59, aprovado), que ficou desatualizado porque `bin/forge-check` mudou depois dele. Escopo: só o delta de código e teste do commit c158e0f1 (consertos A1 e A2 do review e A1 a A3 da segurança), sobre o merge da develop 643a5232, que fica fora. Os commits depois dele (pareceres de segurança e review) só trazem documento. O `forge-check parecer delta` listou ainda `bin/forge-testes` (sem mudança neste commit) e `tests/mutantes/v048-proximo-etapa-4-digitos.json` (troca de `\d` por `[0-9]`, coberta abaixo).
+Revalidação do parecer anterior (head c158e0f1, aprovado), que ficou desatualizado porque o merge da develop (E1.2963) mexeu em `tests/apoio_volta_unica.py`. Escopo: só o delta do merge 6e35ef40 que cai no domínio do QA, lido com `forge-check parecer delta docs/qa/v049-selo-paralelo-sem-quebra.md --base develop`: `tests/apoio_volta_unica.py` (o teto `interpretador` do corpus dos hooks, 7180061 para 7181720) e `tests/provas/v0479-corpus-custo.md` (as duas seções somadas). Sem mudança de comportamento; o que mais veio no merge é de outros PRs da develop e fica fora.
 
-afrouxamento real: sim. É o da entrega inteira, já declarado no parecer anterior (o selo completa o Fora com etapa nova de outro papel; decisão do dono de 16/12, opção D, rótulo `afrouxa-regra`). O delta em si só aperta: id com dígito não ASCII passa a reprovar no corte, a releitura do selo confere mais, o selo antigo do mesmo nome deixa de valer na entrega.
+afrouxamento real: sim. É o da entrega inteira, já declarado nos pareceres anteriores (o selo completa o Fora com etapa nova de outro papel; decisão do dono de 16/12, opção D, rótulo `afrouxa-regra`). O delta deste merge não afrouxa nada: só soma o custo medido do selo ao teto do corpus.
 
 ## Critério → teste → resultado (delta)
 
-| Critério | Teste (`tests/test_selo_paralelo.py`) | Fronteira protegida | Resultado |
+| Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| S1 (segurança A1): decisão do dono gravada no Histórico durante o selo reprova | `Selo.test_decisao_no_historico_durante_o_selo_reprova` (3 casos: decisão no Histórico, Histórico sumido, nota fora do Histórico) | decisão e menção da frase do pedido inteiro; presença do `## Histórico` | passou; falha na base (asserção) |
-| S2 (segurança A2): etapa com dígito não ASCII reprova no corte, sem virar etapa; só ela no pedido não vira "não verificável" | `Completar.test_etapa_com_digito_unicode_do_destino_reprova` | `E1.٤` fora de 0-9; pedido sem id ASCII; pedido sem ids segue "não verificável" | passou; falha na base (asserção) |
-| A1 (review): item `E٣.` não sobrescreve o `E3.` real e reprova | `Completar.test_item_de_escopo_com_digito_unicode_nao_sobrescreve` | item de escopo com dígito Unicode | passou; falha na base (asserção) |
-| A2 (review): escrita ou troca que falha apaga o temporário e não muda o pedido | `EscritaDoPedido.test_regravar_que_falha_nao_deixa_temporario` (falha na escrita e na troca) | pasta sem sobra além do pedido | passou; falha na base (API ausente) |
-| A3 (segurança): selo antigo do mesmo nome não conta na entrega | `SeloDoHook.test_selo_antigo_nao_conta_na_entrega` | conteúdo do selo antigo posto de volta | passou; falha na base (asserção) |
-| `Cobre:` e `--item` só com 0-9 | spec `tests/mutantes/v048-proximo-etapa-4-digitos.json` (2 mutantes) | dígito ASCII em `ETAPA_DO_BRIEF` e `ITEM_DO_PROXIMO` | morreram |
+| Teto do corpus dos hooks soma os dois lados do merge (alçada de custo dos hooks até +0,5%) | `tests.test_hooks_volta_corpus` (teto `interpretador` de `MEDIDA_DO_CORPUS`) | 7180061 + 1659 = 7181720 (+31554, +0,441% sobre 7150166, dentro de +0,5%) | passou |
+| Lançador dos hooks segue medido pelo mesmo corpus | `tests.test_hooks_volta_lancador` | subprocessos iguais (6816) e 557 execuções | passou |
+| Conta da prova bate com o teto | conferência à mão: 7180061 + 1659 = 7181720; 31554 / 7150166 = 0,441% | soma das duas seções de `v0479-corpus-custo.md` | confere |
 
 ## Cenários e resultado real
 
-- CI: no `commit:` c158e0f1, os check-runs estão verdes: `bateria (passos)`, `(pareceres)`, `(python 3.14)`, `(suíte verde, falta parecer)`, `(verificações longas)`, instalação, as 10 partes da suíte, teto de pulados e árvore já provada. Falham `catraca` e `catraca (conferência)` só por falta do rótulo `afrouxa-regra` do dono (mudança em `bin/forge-check`, R-CONFORMIDADE): pendente do dono, não é defeito. Suíte não rerrodada (PARECER-LE-O-CI).
-- Módulo à mão, no head 6af0bfda (só pareceres sobre c158e0f1): `python3 -m unittest tests.test_selo_paralelo`: `Ran 36 tests in 18.782s`, `OK` (eram 31).
-- Vermelho antes do verde: `bin/forge-testes --vermelho 643a5232 --modulos test_selo_paralelo`, rc=0, abre com `vermelho: base=643a52320145 head=6af0bfda61d2 módulos=test_selo_paralelo (restrito por --modulos)` e fecha com `contagem: não prova (passa na base)=30; prova (API ausente)=2; prova (asserção)=4`. Provam os 5 testes novos da tabela (4 por asserção, 1 por API ausente: `regravar_arquivo`) e `test_anotar_nao_perde_selo_concorrente`, adaptado ao novo nome (API ausente). Os 30 que passam na base são de guarda anterior e só confirmam que ela não afrouxou.
-- Mutantes: `bin/forge-mutante --cobertura --base 643a5232` não lista linha de guarda mudada sem mutante (só `coberta · … declarado, não provado` e `spec editada`). Rodei as 4 specs do delta (`v049-selo-paralelo-sem-quebra-2`, `-5`, `-6` e `v048-proximo-etapa-4-digitos`) com `--processos 2`: 24 mutantes, todos `morreu`, rc=0, nenhum sobrevivente nem sem veredito. Guardas provadas: releitura do selo (`bin/forge-check:12793`, `12718`, `12719`), temporário apagado na falha (`12671`, `12677`), `ultimo_selo` na entrega (`12815`), id não ASCII no leitor e no corte (`9209`, `9210`, `9412`, `9420`), `[0-9]` no `proximo` (`10028`).
-- Carga (sem PSI no cgroup, `cpu.stat`): antes do bloco de mutantes `usage_usec 1958835082`, `nr_throttled 351`; depois `usage_usec 2376440849`, `nr_throttled 1381`. A 1.ª tentativa saiu sem veredito por carga do nó (`load1/nproc 1.00`, teto 0.75); a 2.ª rodou com folga lida pelo `forge-mutante`.
+- CI: no `commit:` 6e35ef40, `gh pr checks 1581` mostra tudo verde (29 pass: as 10 partes da suíte do 3.12, `bateria (passos)`, `(pareceres)`, `(python 3.14)`, `(suíte verde, falta parecer)`, `(verificações longas)`, `catraca`, `catraca (conferência)`, as 6 specs de mutação do diff). Único pendente: `bateria (espera parecer)`, que espera os pareceres.
+- À mão, os dois módulos que o delta alcança: `python3 -m unittest tests.test_hooks_volta_corpus tests.test_hooks_volta_lancador`, rc=0, `OK` (9 min, no 6e35ef40).
+- Vermelho antes do verde e mutantes: não se aplicam ao delta (só teto numérico e prova em documento, sem teste novo nem linha de guarda mudada).
 
 ## Riscos e pendências
 
-- O catraca segue vermelho até o rótulo `afrouxa-regra` do dono, aplicado depois do último push.
+- O rótulo `afrouxa-regra` é reaplicado depois do último envio dos três pareceres.
