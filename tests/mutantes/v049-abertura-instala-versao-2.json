@@ -79,7 +79,7 @@
       "de": "b.get(\"versao\") == e[\"versao\"] and",
       "para": "True and",
       "testes": [
-        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_de_outra_versao_nao_barra"
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_de_outra_versao_e_mesmo_sha_nao_barra_sem_versao_nova"
       ]
     }
   ]

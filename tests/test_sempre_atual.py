@@ -1609,6 +1609,35 @@ class AberturaInstalaATag(Dentro):
         self.assertIn("atualizado", r)
         self.assertNotIn("project|" + str(p), self.estado()["barrados"])
 
+    def barrado_sem_versao_nova(self, barrado):
+        """Escopo em 0.47.2 (sha b*40 na lista), nada novo publicado, `barrados` semeado; devolve os resultados da abertura."""
+        p = self.projeto("p")
+        self.instalar("0.47.2", "project", p)
+        self.publicar("0.47.2")
+        self.definir_ref("v0.47.2")
+        self.semear_estado(barrados={"project|" + str(p): barrado})
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = "b" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p)
+        return self.resultados("project")
+
+    def test_barrado_de_outra_versao_e_mesmo_sha_nao_barra_sem_versao_nova(self):
+        """V2.4c · N8: só a versão difere (sha igual) e não há versão nova: a marca solta e o escopo fica em_dia, não falhou:sha"""
+        r = self.barrado_sem_versao_nova({"versao": "0.47.1", "sha": "b" * 40})
+        self.assertFalse(any(x.startswith("falhou") for x in r), r)
+
+    def test_barrado_da_mesma_versao_e_outro_sha_nao_barra_sem_versao_nova(self):
+        """V2.4c · N9: só o sha difere (versão igual) e não há versão nova: a marca solta e o escopo fica em_dia, não falhou:sha"""
+        r = self.barrado_sem_versao_nova({"versao": "0.47.2", "sha": "c" * 40})
+        self.assertFalse(any(x.startswith("falhou") for x in r), r)
+
     def test_barrado_da_mesma_versao_e_sha_segue_barrado(self):
         """V2.4c · mesma versão e sha recusados, sem versão nova publicada: falhou:sha, sem atualizar e sem `plugin update`"""
         p = self.projeto("p")

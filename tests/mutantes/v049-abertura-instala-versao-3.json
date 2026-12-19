@@ -9,7 +9,7 @@
       "de": "and b.get(\"sha\") == e[\"sha\"]:",
       "para": "and True:",
       "testes": [
-        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_de_outro_sha_nao_barra"
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_outro_sha_nao_barra_sem_versao_nova"
       ]
     },
     {
@@ -36,8 +36,8 @@
       "id": "N12",
       "guarda": "V2.4c: o barrado é aplicado antes de atualizar",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "        self.barrar_recusados(livres)\n",
-      "para": "        pass\n",
+      "de": "        barrados = self.barrar_recusados(livres)\n",
+      "para": "        barrados = []\n",
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_sha_segue_barrado"
       ]

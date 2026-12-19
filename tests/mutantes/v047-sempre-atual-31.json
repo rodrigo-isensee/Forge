@@ -36,8 +36,8 @@
       "id": "S164",
       "guarda": "forge_sempre_atual.py:857 decide por `e[\"chave\"] in mudaram`",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if e[\"chave\"] in mudaram:",
-      "para": "if not (e[\"chave\"] in mudaram):",
+      "de": "        for e in livres:\n            if e[\"chave\"] in mudaram:",
+      "para": "        for e in livres:\n            if not (e[\"chave\"] in mudaram):",
       "testes": [
         "tests.test_sempre_atual.Estado.test_registro_tem_sete_colunas_e_guarda_so_as_ultimas_500"
       ]
@@ -56,8 +56,8 @@
       "id": "S166",
       "guarda": "forge_sempre_atual.py:862 decide por `e[\"chave\"] not in self.res`",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "elif e[\"chave\"] not in self.res:",
-      "para": "elif not (e[\"chave\"] not in self.res):",
+      "de": "mudaram[e[\"chave\"]], e[\"versao\"], e))\n            elif e[\"chave\"] not in self.res:",
+      "para": "mudaram[e[\"chave\"]], e[\"versao\"], e))\n            elif not (e[\"chave\"] not in self.res):",
       "testes": [
         "tests.test_sempre_atual.Alvo.test_instalada_mais_nova_que_a_publicada_nao_desce_sem_fixacao"
       ]
