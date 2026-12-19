@@ -2358,8 +2358,7 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
     if ilegiveis:  # VOLTAS-REVISOR-WT-RUIDO: uma linha só (o 1.º sha e a contagem), não uma por sha; sem eles, nenhum passo a mais
         ilegiveis = list(dict.fromkeys(ilegiveis))
         mais = f" e mais {len(ilegiveis) - 1}" if len(ilegiveis) > 1 else ""
-        saida.append(f"docs/pedidos: parecer conferido {ilegiveis[0][:7]}{mais}: o git não lê o commit nem o pai dele; "
-                     "rode git fetch (VOLTAS-REVISOR-WT)")
+        saida.append(f"docs/pedidos: parecer conferido {ilegiveis[0][:7]}{mais}: {motivo_do_ilegivel(raiz, ilegiveis[0])}")
     for tipo in exigidos:
         pasta, rid = PASTA_E_REGRA[tipo]
         if publicados is not None and (not publicados[0] or tipo in publicados[1]):  # o status vale; fora da lista, só ele
@@ -2968,20 +2967,76 @@ def de_outra_branch(raiz, linha, branch, ref):
     return True
 
 
+NOMES_DO_CONFERIDO = {}  # (raiz, P): os nomes de `git diff P^1 P`; o commit não muda, e só o lido entra (o ausente chega por fetch)
+
+
+def nomes_do_conferido(raiz, p):
+    """Os arquivos que o commit P muda (`git diff --name-only P^1 P`), ou None se o git não lê P ou o pai dele."""
+    chave = (str(raiz), p)
+    if chave not in NOMES_DO_CONFERIDO:
+        cod, saida = git(raiz, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", f"{p}^1", p, "--", bruto=True)
+        if cod:
+            return None
+        NOMES_DO_CONFERIDO[chave] = nomes_z(saida)
+    return NOMES_DO_CONFERIDO[chave]
+
+
+def blobs_gravados(raiz, c):
+    """HIST-PARECER-SHA-NAO-COMMIT (A3): os blobs que o commit C grava nos arquivos de `git diff C^1 C` (o diff do leitor); o
+    submódulo (160000) e o apagado ficam de fora (o sha deles não é blob). O git que falha: nenhum."""
+    cod, saida = git(raiz, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", f"{c}^1", c, "--", bruto=True)
+    campos = [] if cod else saida.decode("ascii", "replace").split("\0")
+    return {m[3] for m in (campos[i].split() for i in range(0, len(campos) - 1, 2))
+            if m[1] in ("100644", "100755", "120000")}
+
+
+def conferidos_do_historico(raiz, texto):
+    """HIST-PARECER-SHA-NAO-COMMIT (A14): a leitura única das linhas `parecer conferido` do `## Histórico`, em ordem, como
+    [(P, linha, nomes de `nomes_do_conferido` ou None)]. A linha X sai só por uma linha posterior com um só `parecer conferido C` e
+    um só `no lugar do blob <h>` (A5, A8), C lido, X ilegível, começando por <h> e entre os `blobs_gravados` de C (A1, A3: o
+    vínculo, não o texto). C fica na posição de X, e a linha da correção não conta de novo (A7). Sem correção válida, X segue
+    ilegível."""
+    linhas = [(m.group(1), linha) for linha in secoes_por(texto, CABECALHO_PEDIDO).get("Histórico", [])
+              if (m := PARECER_CONFERIDO.match(linha))]
+    nomes = [nomes_do_conferido(raiz, p) for p, _ in linhas]
+    no_lugar, correcoes = {}, set()  # índice de X: índice da correção (a mais nova vale, sempre na posição de X)
+    for j, (c, linha) in enumerate(linhas):
+        # as regex aqui, e não no nível do módulo: os hooks carregam o forge-check, e o corpus conta cada passo (CORPUS-CUSTO-CONTADOR)
+        h = re.findall(r"\bno lugar do blob ([0-9a-f]{7,40})\b", linha)  # A5: <h> de 7 a 40, minúsculo, nunca truncado
+        shas_na_linha = len(re.findall(r"\bparecer conferido [0-9a-f]{40}\b", linha))  # A8: a correção tem um só
+        if linha.count("no lugar do blob") != 1 or not h or shas_na_linha != 1:
+            continue
+        blobs = blobs_gravados(raiz, c)  # C que o git não lê: nenhum
+        alvos = [i for i, (x, _) in enumerate(linhas[:j]) if nomes[i] is None and x.startswith(h[0]) and x in blobs]
+        if alvos:
+            no_lugar.update(dict.fromkeys(alvos, j))
+            correcoes.add(j)
+    return [(linhas[no_lugar[i]][0], linha, nomes[no_lugar[i]]) if i in no_lugar else (p, linha, nomes[i])
+            for i, (p, linha) in enumerate(linhas) if i not in correcoes]
+
+
+def motivo_do_ilegivel(raiz, p):
+    """HIST-PARECER-SHA-NAO-COMMIT: por que o git não lê o `parecer conferido` P. O objeto que não é commit não se resolve com git
+    fetch (o blob pede a linha de correção); o ausente e o commit sem pai seguem com o texto de antes."""
+    tipo = git(raiz, "cat-file", "-t", p)[1]  # o ausente: vazio
+    if tipo not in ("", "commit"):
+        dica = f": grave depois dele `parecer conferido <commit do parecer> (no lugar do blob {p[:8]})`" if tipo == "blob" else ""
+        return f"não é commit ({tipo}){dica} (HIST-PARECER-SHA-NAO-COMMIT)"
+    return "o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
+
+
 def ultimos_do_historico(raiz, texto, branch=None, ref="HEAD"):
-    """O par de `pareceres_conferidos` lido do texto de um pedido já resolvido (a volta tem o dela, E6b-1). Com `branch`, o P que o
-    git não lê só é ilegível se a linha é da branch (`de_outra_branch` lido na `ref`, K-156: o squash de outro item apaga o P dele)."""
+    """O par de `pareceres_conferidos` lido do texto de um pedido já resolvido (a volta tem o dela, E6b-1), pela leitura única
+    (`conferidos_do_historico`). Com `branch`, o P que o git não lê só é ilegível se a linha é da branch (`de_outra_branch` lido
+    na `ref`, K-156: o squash de outro item apaga o P dele)."""
     ultimos, ilegiveis = {}, []
-    for linha in secoes_por(texto, CABECALHO_PEDIDO).get("Histórico", []):
-        if m := PARECER_CONFERIDO.match(linha):
-            p = m.group(1)
-            cod, saida = git(raiz, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", f"{p}^1", p, "--", bruto=True)
-            if cod and de_outra_branch(raiz, linha, branch, ref):  # K-156
-                continue
-            if cod:
-                ilegiveis.append(p)
-                continue
-            ultimos.update(dict.fromkeys(nomes_z(saida), p))
+    for p, linha, nomes in conferidos_do_historico(raiz, texto):
+        if nomes is None and de_outra_branch(raiz, linha, branch, ref):  # K-156
+            continue
+        if nomes is None:
+            ilegiveis.append(p)
+            continue
+        ultimos.update(dict.fromkeys(nomes, p))
     return ultimos, ilegiveis
 
 
@@ -2990,7 +3045,7 @@ def conferidos_fora_da_ref(raiz, pedido_txt, ref, branch):
     parecer é da `branch` da volta, como no `pr` (E11), erro). P que o git não lê é erro (falha fechada)."""
     ultimos, ilegiveis = ultimos_do_historico(raiz, pedido_txt, branch, ref)
     if ilegiveis:
-        return None, f"parecer conferido {ilegiveis[0][:7]}: o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
+        return None, f"parecer conferido {ilegiveis[0][:7]}: {motivo_do_ilegivel(raiz, ilegiveis[0])}"
     return {n: p for n, p in ultimos.items()
             if not e_ancestral(raiz, p, ref) and (frontmatter_do_parecer(raiz, p, n) or {}).get("branch") == branch}, None
 
@@ -3066,7 +3121,7 @@ def merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho=None, branch=
     conferido` do `## Histórico`). Com linha, todo outro pai é um P dela ou o item de `juncao_de_item_selado`, e o merge de P só traz
     arquivos desses P, com os blobs deles; sem nenhuma, merge de `parecer/*` reprova (C-11); merge que traz aceite reprova. Só recusa;
     falha do git reprova."""
-    shas = {m.group(1) for linha in secoes_por(texto, CABECALHO_PEDIDO).get("Histórico", []) if (m := PARECER_CONFERIDO.match(linha))}
+    shas = {p for p, _, _ in conferidos_do_historico(raiz, texto)}  # a leitura única (HIST-PARECER-SHA-NAO-COMMIT, A14)
     cod, saida = git(raiz, "rev-list", "--merges", "--parents", f"{de}..{head}")  # o merge da base sai no filtro de `outros`
     recusas = [("escopo: o git falhou (rev-list dos merges); o escopo não foi lido", True)] if cod else []
     for merge, _, *outros in map(str.split, saida.splitlines()):

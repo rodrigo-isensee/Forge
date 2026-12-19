@@ -1,0 +1,127 @@
+{
+  "pedido": "v049-mescla-automatica-c3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M11",
+      "guarda": "bug baixo aberto para",
+      "arquivo": "bin/forge-fechar",
+      "de": "for b in bugs_medios bugs_baixos; do",
+      "para": "for b in bugs_medios; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bug_baixo_aberto_de_qa_para"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o die do bug aberto",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto",
+      "para": "*) echo \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bug_baixo_aberto_de_qa_para"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "contagem que não é zero para",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"#0\"|0) ;; *) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem",
+      "para": "\"#0\"|0|00|zero|-1|\"\") ;; *) die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_contagem_que_nao_e_zero_para"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "chave repetida no frontmatter não vale",
+      "arquivo": "bin/forge-fechar",
+      "de": "(\"#2\" if k in repetidas else campos.get(k, \"#0\"))",
+      "para": "campos.get(k, \"#0\")",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_veredito_repetido_no_frontmatter_para",
+        "tests.test_fechar_automatico.Automatico.test_aceite_repetido_no_frontmatter_para"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o parecer de review é conferido",
+      "arquivo": "bin/forge-fechar",
+      "de": "for pasta in reviews qa security; do",
+      "para": "for pasta in qa security; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o parecer de QA é conferido",
+      "arquivo": "bin/forge-fechar",
+      "de": "for pasta in reviews qa security; do",
+      "para": "for pasta in reviews security; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_bug_medio_aberto_de_qa_para"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "o parecer de segurança é conferido",
+      "arquivo": "bin/forge-fechar",
+      "de": "for pasta in reviews qa security; do",
+      "para": "for pasta in reviews qa; do",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "a conferência roda no 3c",
+      "arquivo": "bin/forge-fechar",
+      "de": "parecer_aprovado_puro \"$pasta\"; done",
+      "para": "true; done",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "o parecer em subpasta ou _*/README fora do forge-check pr não vence o vigente (só o documentos lê)",
+      "arquivo": "bin/forge-fechar",
+      "de": "for rel, texto in fc.documentos(raiz, tipo, sha):",
+      "para": "for rel, texto in [(r, t) for r, t in fc.documentos(raiz, tipo, sha)] + [(f\"{pasta}/sub/{n}\", t) for n, t in fc.textos_da_arvore(str(raiz), fc.git(raiz, \"rev-parse\", \"--verify\", \"--quiet\", f\"{sha}:docs/{pasta}\")[1]).items() if n.startswith(\"_\") or n == \"README.md\"]:",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_modelo_e_readme_da_pasta_nao_valem_como_parecer"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a escolha do parecer pelo validar_documento (contrato 0 e sem frontmatter não contam)",
+      "arquivo": "bin/forge-fechar",
+      "de": "campos, _ = fc.validar_documento(rel, texto)",
+      "para": "campos, _ = fc.ler_frontmatter(texto)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_aprovado_contrato_zero_mais_novo_nao_vence_o_vigente_com_aceite_do_dono"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "o if dos pareceres divergentes",
+      "arquivo": "bin/forge-fechar",
+      "de": "if (div := fc.pareceres_divergentes(achados, campos)):",
+      "para": "if False and (div := fc.pareceres_divergentes(achados, campos)):",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_pareceres_divergentes_da_mesma_branch_param_como_o_forge_check_pr"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "o die da divergência",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"$v\" ] || die \"parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5)",
+      "para": "[ -z \"$v\" ] || echo \"parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_pareceres_divergentes_da_mesma_branch_param_como_o_forge_check_pr"
+      ]
+    }
+  ]
+}

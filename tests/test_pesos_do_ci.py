@@ -395,6 +395,20 @@ class DepoisDoF6(unittest.TestCase):
                     self.assertEqual(p.main(["--repo", REPO, "--conferir"], env={}, ler=FalsaApi([], {}, {}),
                                             conhecidas=CONHECIDAS), rc)
 
+    def test_conferir_com_a_api_fora_mostra_a_chave_fantasma_antes_do_erro(self):  # PESOS-CONFERIR-REDE-DOC
+        p = carregar()
+
+        def ler(caminho):
+            raise OSError("rede fora")
+        with tempfile.TemporaryDirectory() as d:
+            p.PESOS = Path(d) / "pesos.json"
+            p.PESOS.write_text(json.dumps({"test_a": 1.0, "test_b": 1.0, "test_fantasma": 1.0}), encoding="utf-8")
+            with unittest.mock.patch("sys.stderr", new_callable=__import__("io").StringIO) as erro:
+                rc = p.main(["--repo", REPO, "--conferir"], env={}, ler=ler, conhecidas=CONHECIDAS)
+        self.assertEqual(rc, 1, erro.getvalue())
+        self.assertIn("test_fantasma", erro.getvalue())
+        self.assertIn("erro ao ler a API (OSError)", erro.getvalue())
+
     def conferir(self, pesos):
         """(rc, stderr) do --conferir com os pesos dados e a API completa: medidos test_a 12 s, test_b 5 s e test_b.K 0.3 s."""
         p = carregar()

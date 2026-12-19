@@ -76,8 +76,8 @@
       "id": "CI-M8",
       "guarda": "--ids só aparece quando há pendente da spec",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "if fora else \"\"",
-      "para": "if not fora else \"\"",
+      "de": "if filtrada else \"\"",
+      "para": "if not filtrada else \"\"",
       "testes": [
         "tests.test_suite_partes.FiacaoDoCI.test_f6_diario_roda_uma_spec_por_chamada_sem_os_pendentes_conhecidos"
       ]
