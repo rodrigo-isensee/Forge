@@ -3,6 +3,7 @@ docs/security/ameacas/v049-copia-apaga-ao-enviar.md): a worktree sai como o clon
 administração <comum>/worktrees/<id> dela depois, pelo fd; nunca `git worktree remove` nem `prune`, que apagam pelo caminho e
 seguem a subpasta trocada por link no meio da remoção. O gh é o falso de test_forge_copia (sem rede, R-CUSTO)."""
 import os
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -137,6 +138,72 @@ class WorktreeSemSeguirLink(varrer.BaseVarrer):
             (self.wt / "w1" / ".git").write_text(f"gitdir: {falsa}\n")
         self.na_administracao(troca)
         self.assertTrue(self.admin("w1").is_dir())
+
+    def troca_no_rmtree(self, quando, pasta, alvo):
+        """Troca `pasta` por link para `alvo` na primeira chamada de shutil.rmtree em que `quando(nome)` vale, já aberta a pasta pelo
+        fd e antes da remoção; devolve a lista que marca a troca."""
+        original, feito = shutil.rmtree, []
+
+        def rm(caminho, *a, **k):
+            if not feito and quando(os.path.basename(str(caminho))):
+                feito.append(caminho)
+                os.rename(pasta, self.fora / "movida")
+                os.symlink(alvo, pasta)
+            return original(caminho, *a, **k)
+        self.enterContext(mock.patch.object(shutil, "rmtree", side_effect=rm))
+        return feito
+
+    def test_worktrees_trocada_por_link_depois_de_aberta_nao_apaga_o_alvo(self):
+        """QA A1: <comum>/worktrees trocada por link para outra pasta com um <id> igual DEPOIS de aberta pelo fd e antes do rmtree
+        da administração: o rmtree pelo fd apaga a de verdade, e o <id> do alvo fica."""
+        self.worktree("w1", "melhoria/w")
+        alvo = self.fora / "alvo"
+        (alvo / "w1").mkdir(parents=True)
+        (alvo / "w1" / "segredo").write_text("fica\n")
+        feito = self.troca_no_rmtree(lambda n: n == "w1", self.origem / ".git" / "worktrees", alvo)
+        rc, saida, _ = self.no_processo()
+        self.assertTrue(feito, saida)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual((alvo / "w1" / "segredo").read_text(), "fica\n")
+        self.assertFalse((self.fora / "movida" / "w1").exists())
+
+    def test_lixo_trocado_por_link_depois_de_conferido_nao_apaga_o_alvo(self):
+        """QA A2: o .lixo trocado por link para outra pasta com o mesmo nome da worktree DEPOIS do mesma() e antes do rmtree dela:
+        o rmtree pelo fd do .lixo apaga a de verdade, e a pasta do alvo fica."""
+        self.worktree("w1", "melhoria/w")
+        alvo = self.fora / "alvo"
+
+        def quando(nome):
+            if not nome.startswith("w1-"):
+                return False
+            (alvo / nome).mkdir(parents=True)
+            (alvo / nome / "segredo").write_text("fica\n")
+            return True
+        feito = self.troca_no_rmtree(quando, self.wt / ".lixo", alvo)
+        rc, saida, _ = self.no_processo()
+        self.assertTrue(feito, saida)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual((alvo / feito[0] / "segredo").read_text(), "fica\n")
+        self.assertFalse((self.fora / "movida" / feito[0]).exists())
+
+    def test_escrita_na_worktree_entre_a_conferencia_e_o_rename_volta_ao_nome(self):
+        """Review A1: com o git fora, a releitura no .lixo é a segunda barreira da worktree; um arquivo escrito nela logo antes da
+        troca de nome a faz voltar ao nome, com o arquivo."""
+        w = self.worktree("w1", "melhoria/w")
+        original = os.rename
+
+        def rename(src, dst, **kw):
+            if os.path.basename(src) == "w1":
+                (w / "escrito-no-meio").write_text("x\n")
+            return original(src, dst, **kw)
+        with mock.patch.object(os, "rename", side_effect=rename):
+            rc, saida, _ = self.no_processo()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("fica 'w1': ", saida)
+        self.assertIn("voltou ao nome 'w1'", saida)
+        self.assertTrue((w / "escrito-no-meio").is_file())
+        self.assertTrue(self.admin("w1").is_dir())
+
 
 if __name__ == "__main__":
     unittest.main()
