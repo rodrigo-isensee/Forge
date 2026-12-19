@@ -11,6 +11,7 @@ aparecer problema NOVO oferece voltar (`forge voltar-versao`). Nunca envia nada 
 Saída: 0 atualizou ou nada a fazer; 1 não atualizou ou algo falhou; 2 sem terminal."""
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -137,17 +138,80 @@ def marketplace_declarada(url, nova):
     return achadas, alvo
 
 
-def explicar_declarada(achadas, alvo, nova):
+def explicar_declarada(achadas, alvo, nova, nota=""):
     linhas = "\n".join(f"  - {arquivo}: {fonte}" + (" (configuração gerenciada: só quem administra esta máquina a muda)" if gerenciado else "")
                        for arquivo, fonte, gerenciado in achadas)
+    comando = f"claude plugin marketplace add {alvo['url']}#{alvo['ref']} --scope user"  # a fonte fixada, forma git com .git (V4.6)
     return (f"O Claude Code não deixa o forge atualizar trocar a fonte do Forge para a {nova}: extraKnownMarketplaces.{fv.MARKETPLACE} está "
             f"declarada com outra fonte, e ele recusa a troca (\"its source doesn't match its extraKnownMarketplaces entry\"). Não edito esse "
-            f"arquivo. Não mudei nada.\n{linhas}\nO que fazer, à sua escolha:\n"
+            f"arquivo. Não mudei nada.\n{linhas}{nota}\nO que fazer, à sua escolha:\n"
             f"  1. Atualizar pela fonte declarada (serve se ela segue a main do Forge, sem versão fixa): claude plugin marketplace update "
             f"{fv.MARKETPLACE} e claude plugin update {fv.PLUGIN} --scope user; feche e abra a sessão; depois, no projeto: "
             f"{comando_forge('upgrade --simular')} e {comando_forge('upgrade')}.\n"
             f"  2. Seguir pelo forge atualizar, com ponto de retorno: no arquivo acima, troque a fonte por "
-            f"{json.dumps(alvo, ensure_ascii=False)} (ou apague a entrada) e rode de novo; na configuração gerenciada, peça a quem a administra.")
+            f"{json.dumps(alvo, ensure_ascii=False)} (ou apague a entrada) e rode de novo; depois de trocar a fonte (sem trocar ou apagar a entrada, o add volta ao mesmo erro), o comando único com essa fonte fixada é: {comando}. "
+            "Na configuração gerenciada, peça a quem a administra.")
+
+
+def _partes_da_fonte(fonte, auto_update=False):
+    """(host, caminho, ref, autoUpdate) de uma fonte `github` ou `git` https do settings, por campos; None se não dá para decidir.
+    O `autoUpdate` é irmão de `source` na entrada (`extraKnownMarketplaces.forge.autoUpdate`), por isso vem de fora (V4.2). Host exato, dono/repositório exatos (caixa conta; sem `.git` nem barra no fim); `ref` ausente vale `main`. O tipo `url`
+    (download direto de marketplace.json) e qualquer outro nunca igualam nada (V4.2)."""
+    if not isinstance(fonte, dict):
+        return None
+    if fonte.get("source") == "github" and isinstance(fonte.get("repo"), str):
+        host, caminho = "github.com", fonte["repo"]
+    elif fonte.get("source") == "git" and isinstance(fonte.get("url"), str):
+        achou = re.fullmatch(r"https://([a-z0-9.-]+)/(.+?)(?:\.git)?", fonte["url"])
+        if not achou:
+            return None
+        host, caminho = achou.groups()
+    else:
+        return None
+    ref = fonte.get("ref") or "main"
+    if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", caminho) or not isinstance(ref, str):
+        return None
+    return host, caminho, ref, auto_update is True
+
+
+def mesma_fonte(a, b, auto_a=False, auto_b=False):
+    """V4.2: `github repo X` e `git https://github.com/X.git` são a mesma fonte; ref, autoUpdate (irmão de `source`: `auto_a`/`auto_b`),
+    caixa, host e prefixo diferentes, não."""
+    pa = _partes_da_fonte(a, auto_a)
+    return pa is not None and pa == _partes_da_fonte(b, auto_b)
+
+
+LIMITE_SETTINGS = 1024 * 1024  # teto de leitura do settings do projeto (ele entra por PR): arquivo regular, sem link, até 1 MiB
+
+
+def _entrada_no_settings(arquivo):
+    """A entrada `extraKnownMarketplaces.forge` (com `source`) do settings, ou None. Leitura limitada: `fv._ler_limitado` não segue
+    link nem lê o que não é arquivo regular (S4: link para /dev/zero)."""
+    texto = fv._ler_limitado(arquivo, LIMITE_SETTINGS)
+    try:  # texto None (link, não regular, grande, ilegível) cai no TypeError do json.loads
+        entrada = json.loads(texto)["extraKnownMarketplaces"][fv.MARKETPLACE]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return entrada if isinstance(entrada, dict) and "source" in entrada else None
+
+
+def nota_do_projeto(projeto):
+    """Só leitura: diz se o settings do projeto declara a mesma fonte do usuário. Ela entra por PR e nunca é a de confiança: a ferramenta
+    não a copia para o settings do usuário nem faz o `add` com ela (V4.1)."""
+    do_projeto = _entrada_no_settings(projeto / ".claude" / "settings.json")
+    do_usuario = _entrada_no_settings(fv.casa() / ".claude" / "settings.json")
+    if do_projeto is None or do_usuario is None:
+        return ""
+    if mesma_fonte(do_projeto["source"], do_usuario["source"], do_projeto.get("autoUpdate") is True, do_usuario.get("autoUpdate") is True):
+        return "\nO settings do projeto declara a mesma fonte, só escrita de outro jeito: não é ele que barra a troca."
+    return ("\nO settings do projeto declara outra fonte: ela entra por pull request e não é a de confiança; não a copie para o seu "
+            "settings do usuário (a ferramenta também não copia).")
+
+
+def plugin_do_usuario_na_versao(nova):
+    """V4.4: o plugin do escopo do USUÁRIO (installed_plugins.json) já está na versão `nova` ou acima. Nunca o `.forge/versao` do projeto."""
+    instalada = fv.versao_instalada(fv.casa(), "\0")  # um projeto que nunca casa: só o escopo do usuário conta
+    return bool(instalada) and fv.versao_de(instalada) >= fv.versao_de(nova)
 
 
 def raiz_do_projeto():
@@ -379,9 +443,10 @@ def main():
     if presos:
         print(explicar_preso(presos, nova))
         return 1
-    declaradas, alvo = marketplace_declarada(url, nova)
+    no_usuario = plugin_do_usuario_na_versao(nova)  # V4.4: já na versão certa, não há `add` para a CLI recusar
+    declaradas, alvo = ([], None) if no_usuario else marketplace_declarada(url, nova)
     if declaradas:  # antes da develop e do plugin: a troca seria recusada e só a cópia da develop avançaria
-        print(explicar_declarada(declaradas, alvo, nova))
+        print(explicar_declarada(declaradas, alvo, nova, nota_do_projeto(projeto)))
         return 1
 
     with tempfile.TemporaryDirectory(prefix="forge-nova-") as tmp:
@@ -400,10 +465,10 @@ def main():
         if not confirmar(f"Atualizar o Forge da versão {atual} para a {nova}?", principal=True):
             print("Tudo bem, não mudei nada.")
             return 0
-        return atualizar(projeto, url, atual, nova, forge_novo)
+        return atualizar(projeto, url, atual, nova, forge_novo, no_usuario)
 
 
-def atualizar(projeto, url, atual, nova, forge_novo):
+def atualizar(projeto, url, atual, nova, forge_novo, no_usuario=False):
     avancou = adiantar_develop_local(projeto)
     problemas_antes, _ = fv.problemas_do_doutor(RAIZ / "bin", projeto)
     _, ramo_antes = git(projeto, "branch", "--show-current")
@@ -430,7 +495,8 @@ def atualizar(projeto, url, atual, nova, forge_novo):
             print(("Só a cópia local da develop avançou (nada foi enviado); o resto do projeto e o plugin não mudaram." if avancou
                    else "Não mudei nada no projeto nem no plugin.") + " Se o problema persistir, peça ao Jarvis para registrar como sugestão ao Forge.")
             return 1
-        deu, msg = fv.fixar_plugin(url, nova, voltar_para=atual, projeto=projeto)
+        deu, msg = ((True, f"o plugin do escopo do usuário já está na {nova}; não readicionei a marketplace") if no_usuario
+                    else fv.fixar_plugin(url, nova, voltar_para=atual, projeto=projeto))
     except KeyboardInterrupt:  # Ctrl-C antes de o plugin trocar: o ponto e a marca não valem, a versão nova nunca foi instalada
         descartar()
         print(f"\nInterrompido. Nada foi atualizado: o Forge continua na versão {atual}.", file=sys.stderr)

@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-abertura-instala-versao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M14",
+      "guarda": "V2.4c: sha igual não falha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if novo[\"sha\"] != self.sha_da_tag:",
+      "para": "if self.sha_da_tag and True:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_igual_ao_conferido_atualiza"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "V2.4c: o texto diz sem sha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "novo['sha'][:12] or 'sem sha'",
+      "para": "novo['sha'][:12] or ''",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_vazio_diz_sem_sha_na_falha"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "V2.4c: a falha mostra o sha instalado",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "instalado {novo['sha'][:12] or",
+      "para": "instalado {'' or",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_mostra_os_dois_encurtados"
+      ]
+    },
+    {
+      "id": "P1",
+      "guarda": "V2.4c: o barrado que avançou solta a marca",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            if e[\"chave\"] in mudaram:\n                self.estado[\"barrados\"].pop(e[\"chave\"], None)\n            elif",
+      "para": "            if False:\n                self.estado[\"barrados\"].pop(e[\"chave\"], None)\n            elif",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_sem_ultima_boa_recebe_a_versao_nova_conferida"
+      ]
+    },
+    {
+      "id": "P2",
+      "guarda": "V2.4c: o barrado que ficou no mesmo commit segue recusado",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            elif e[\"chave\"] not in self.res:\n                self.recusar_sha(e, e,",
+      "para": "            elif False:\n                self.recusar_sha(e, e,",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_sha_segue_barrado"
+      ]
+    },
+    {
+      "id": "P3",
+      "guarda": "V2.4c: o fechamento dos barrados roda depois do avanço",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        self.fechar_barrados(barrados, mudaram)\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_sha_segue_barrado"
+      ]
+    },
+    {
+      "id": "P4",
+      "guarda": "V2.4c: o barrado entra na lista dos que seguem recusados",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "                barrados.append(e)\n",
+      "para": "                pass\n",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_sha_segue_barrado"
+      ]
+    }
+  ]
+}
