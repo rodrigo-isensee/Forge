@@ -7,7 +7,7 @@ name: CI
 # decisão do dono de 2026-11-08: a suíte inteira roda uma vez, no CI; a suíte no 3.14 e os mutantes rodam por dia, no diario.yml).
 # Push na develop: o job "arvore-envio" (F6) pergunta a scripts/arvore-testada.py --do-pr se o PR mesclado já provou a árvore
 # (run do ci.yml do PR com o job "bateria" verde, A1 da segurança do #929; E14.839: a árvore do commit é a do head ou a que o job
-# "árvore testada <árvore>" do run do PR selou, a do merge de teste, quando a develop andou depois do último envio); sem prova, a mesma suíte inteira em 10 partes no 3.12
+# "suíte inteira, árvore testada <árvore>" do run do PR selou, a do merge de teste, quando a develop andou depois do último envio); sem prova, a mesma suíte inteira em 10 partes no 3.12
 # (jobs "suíte (push na develop, python 3.12, parte K/10)", um teto de pulados em job próprio e o agregador "rapida", de nome
 # fixo, que só passa com a prova do PR (partes e teto pulados) ou com as 10 partes e o teto verdes; o mecanismo é o do
 # scripts/suite-paralela.py, com o mesmo preparo do PR) e é a prova da develop. Cada parte verde grava o
@@ -246,11 +246,19 @@ jobs:
     timeout-minutes: 5
     outputs:
       provada: ${{ steps.arvore.outputs.provada }}
+      modo: ${{ steps.modo.outputs.modo }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Modo da suíte (C1.2, a saída única que o selo lê por igualdade)
+        id: modo
+        # Hoje só existe `inteira`; valor fora de {inteira, afetados} reprova o job, para não sobrar selo sobre suíte filtrada.
+        run: |
+          modo=inteira
+          case "$modo" in inteira|afetados) ;; *) echo "modo fora de inteira|afetados" >&2; exit 1 ;; esac
+          echo "modo=$modo" >> "$GITHUB_OUTPUT"
       - name: Árvore do merge de teste que este run testa (E14.839; o passo final a publica no nome dele)
         id: testada
         if: github.event_name == 'pull_request'
@@ -311,12 +319,12 @@ jobs:
           name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/base/base
           retention-days: 7
-      - name: árvore testada ${{ steps.testada.outputs.testada }}
-        # E14.839: o selo é o nome deste último passo (a API de jobs lista o nome já resolvido). O push na develop o lê em
+      - name: suíte inteira, árvore testada ${{ steps.testada.outputs.testada }}
+        # E14.839 e C1: o selo só sai com o modo `inteira` e o --do-pr o exige sempre. É o nome deste último passo (a API de jobs lista o nome já resolvido). O push na develop o lê em
         # scripts/arvore-testada.py --do-pr: árvore do merge igual à selada aqui e job `bateria` verde no mesmo run, a suíte não roda de
         # novo; outra árvore (a develop andou depois do último envio), roda inteira. Passo de um job que já existe (teto de jobs); o
         # job fica fora do `needs` do agregador de nome do check exigido; selo ausente só desliga o reaproveitamento (falha fechada).
-        if: github.event_name == 'pull_request' && github.base_ref == 'develop'
+        if: github.event_name == 'pull_request' && github.base_ref == 'develop' && steps.modo.outputs.modo == 'inteira'
         env:
           TESTADA: ${{ steps.testada.outputs.testada }}
         run: echo "árvore testada por este run (merge de teste) $TESTADA" >> "$GITHUB_STEP_SUMMARY"
