@@ -33,7 +33,7 @@ from pathlib import Path
 WORKFLOW_DE_PROVA = ".github/workflows/ci.yml"
 PUSHES = {WORKFLOW_DE_PROVA: {"refs/heads/homolog", "refs/heads/main"}, ".github/workflows/release.yml": {"refs/heads/main"}}
 NOME_DA_BATERIA = "bateria"  # o check exigido do PR (agregador do ci.yml)
-NOME_DO_SELO = "árvore testada "  # último passo do job `arvore` do PR (ci.yml): o nome leva a árvore do merge de teste que o run testou
+NOME_DO_SELO = "suíte inteira, árvore testada "  # último passo do job `arvore` do PR (ci.yml): o nome leva a árvore do merge de teste que o run testou com a suíte inteira (C1)
 JOB_DO_SELO = "árvore já provada na develop"  # o job que carrega o passo do selo
 JOBS_DE_PROVA = {"3.12": "checagem rápida (push na develop)"}
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -169,10 +169,10 @@ def prova_do_pr(env, ler):
         # <árvore>` do mesmo run diz qual árvore foi essa. Igual à do commit: o mesmo conteúdo, já testado. Diferente: roda tudo.
         selada = campo(ler(f"repos/{repo}/git/commits/{cabeca}"), "tree.sha", str) != arvore
         if not selada and campo(ler(f"repos/{repo}/compare/{anterior}...{cabeca}"), "status", str) not in ("ahead", "identical"):
-            continue
+            continue  # C1.5: o selo é exigido sempre, mas a ancestralidade segue valendo quando a árvore do head é a do commit
         if not prs_do_ramo_so_para_develop(repo, ramo, ler):
             continue
-        achou, motivo = bateria_do_run_do_pr(repo, cabeca, ramo, base, numero, ler, arvore if selada else None)
+        achou, motivo = bateria_do_run_do_pr(repo, cabeca, ramo, base, numero, ler, arvore, not selada)
         if achou:
             return True, f"árvore {arvore[:7]} igual à do head {cabeca[:7]} do PR #{numero}, {motivo}"
     return False, f"nenhum PR mesclado em {sha[:7]} tem head de mesma árvore, descendente da develop e com a bateria verde no run do PR"
@@ -193,14 +193,16 @@ def prs_do_ramo_so_para_develop(repo, ramo, ler):
     return False
 
 
-def bateria_do_run_do_pr(repo, cabeca, ramo, base, numero, ler, selo=None):
+def bateria_do_run_do_pr(repo, cabeca, ramo, base, numero, ler, selo, ancestral=True):
     """(True, 'run <id>, job bateria') só com o run mais recente do ci.yml do evento pull_request, do próprio repositório, concluído,
     no head e no ramo do PR (head_sha e head_branch: a lista `pull_requests` do run some depois do merge, então não liga), com a
     base do PR (`base`, contra a develop) ancestral do head, e com um único job `bateria` em success na tentativa mais recente
     do run; senão (False, motivo). Run cuja lista `pull_requests` (vazia só depois do merge) traga PR que não seja o `numero`
     contra a develop é de outro PR do mesmo ramo e head (outra base): não liga, nem pode ser o mais recente que reprova ou prova (A4 do
-    review e A1 da segurança da volta 1 do #932). `selo` (E14.839) é a árvore do commit quando a do head difere: a base não precisa ser
-    ancestral do head (o run testou o merge de teste) e o mesmo run precisa ter o job `árvore já provada na develop` em success com um único passo `árvore testada <selo>` em success."""
+    review e A1 da segurança da volta 1 do #932). `selo` (E14.839, C1) é sempre a árvore do commit: o mesmo run precisa ter o job `árvore já provada na develop` em success com um único
+    passo `suíte inteira, árvore testada <selo>` em success (igualdade exata do nome; o passo só existe com a suíte inteira, S1). `ancestral`
+    é falso só quando a árvore do head difere (o run testou o merge de teste, a base não precisa ser ancestral do head); com a do head igual
+    a conferência da base segue (C1.5)."""
     consulta = urllib.parse.urlencode({"head_sha": cabeca, "event": "pull_request", "per_page": 100})
     execucoes = campo(ler(f"repos/{repo}/actions/runs?{consulta}"), "workflow_runs", list) or []
     da_execucao = {"event": "pull_request", "head_sha": cabeca, "path": WORKFLOW_DE_PROVA, "repository.full_name": repo,
@@ -217,21 +219,20 @@ def bateria_do_run_do_pr(repo, cabeca, ramo, base, numero, ler, selo=None):
     if not validas:
         return False, "nenhum run do ci.yml do PR no head"
     run_id, tentativa = max(validas)  # o mais recente decide: um run vermelho depois de um verde reprova
-    if not selo and campo(ler(f"repos/{repo}/compare/{base}...{cabeca}"), "status", str) not in ("ahead", "identical"):
+    if ancestral and campo(ler(f"repos/{repo}/compare/{base}...{cabeca}"), "status", str) not in ("ahead", "identical"):
         return False, "base do PR fora do head"
     lista = campo(ler(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"), "jobs", list) or []
     com_nome = [j for j in lista if campo(j, "name", str) == NOME_DA_BATERIA]
     do_job = {"conclusion": "success", "head_sha": cabeca, "run_id": run_id, "run_attempt": tentativa}
-    if selo:
-        donos = [j for j in lista if campo(j, "name", str) == JOB_DO_SELO]
-        passos = (campo(donos[0], "steps", list) or []) if donos else []
-        selos = [p for p in passos if (campo(p, "name", str) or "").startswith(NOME_DO_SELO)]
-        if not (len(donos) == 1 and all(campo(donos[0], k, type(v)) == v for k, v in do_job.items())
-                and len(selos) == 1 and campo(selos[0], "name", str) == NOME_DO_SELO + selo
-                and campo(selos[0], "conclusion", str) == "success"):
-            return False, f"o run {run_id} não selou a árvore {selo[:7]}"
+    donos = [j for j in lista if campo(j, "name", str) == JOB_DO_SELO]
+    passos = (campo(donos[0], "steps", list) or []) if donos else []
+    selos = [p for p in passos if (campo(p, "name", str) or "").startswith(NOME_DO_SELO)]
+    if not (len(donos) == 1 and all(campo(donos[0], k, type(v)) == v for k, v in do_job.items())
+            and len(selos) == 1 and campo(selos[0], "name", str) == NOME_DO_SELO + selo
+            and campo(selos[0], "conclusion", str) == "success"):
+        return False, f"o run {run_id} não selou a suíte inteira da árvore {selo[:7]}"
     if len(com_nome) == 1 and all(campo(com_nome[0], k, type(v)) == v for k, v in do_job.items()):
-        return True, f"run {run_id}, job {NOME_DA_BATERIA}{', árvore selada' if selo else ''}"
+        return True, f"run {run_id}, job {NOME_DA_BATERIA}, suíte inteira selada"
     return False, f"o job {NOME_DA_BATERIA} do run {run_id} não está em success na tentativa mais recente"
 
 
