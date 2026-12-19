@@ -99,6 +99,13 @@ class Mapa(unittest.TestCase):
             with self.subTest(caminho):
                 self.assertEqual(self.plano(caminho), com_oraculos(self.f, esperado))
 
+    def test_forge_dono_roda_quem_roda_os_hooks(self):  # v049 E1.2757 (S1): o hook conformidade carrega o forge_dono
+        modo, modulos = self.plano("bin/forge_dono.py")
+        self.assertEqual(modo, "dirigido")
+        for modulo in sorted(set(self.f.RODAM_OS_HOOKS) | {"test_forge_dono", "test_decisao_a_mao_recusada", "test_forge"}):
+            with self.subTest(modulo):
+                self.assertIn(modulo, modulos)
+
     def test_forge_check_roda_os_modulos_dele(self):
         modo, modulos = self.plano("bin/forge-check")
         self.assertEqual(modo, "dirigido")

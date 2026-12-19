@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M32",
+      "guarda": "S1: só a frase da decisão conta, não a pergunta que a cita",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return registro is None or bool(m and m.group(\"frase\") == FRASE_DO_DONO)",
+      "para": "    return registro is None or bool(m)",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_sem_o_forge_dono_toda_linha_com_a_frase_conta"
+      ]
+    },
+    {
+      "id": "DM-M33",
+      "guarda": "S1: a falha ao carregar o forge_dono vira None, sem derrubar o hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        return modulo.LINHA_DO_REGISTRO\n    except Exception:",
+      "para": "        return modulo.LINHA_DO_REGISTRO\n    except ValueError:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_forge_dono_que_nao_carrega_vale_none"
+      ]
+    },
+    {
+      "id": "DM-M34",
+      "guarda": "S2: o Edit que não casa literal passa pelas aspas retas",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if depois is None and \"content\" not in entrada:",
+      "para": "    if False and \"content\" not in entrada:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M35",
+      "guarda": "S2: nem normalizado e o pedido cita a frase: recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if depois is None and FRASE_DO_DONO in antes:",
+      "para": "        if True and FRASE_DO_DONO in antes:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M36",
+      "guarda": "S2: a recusa na dúvida só quando o pedido cita a frase",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if depois is None and FRASE_DO_DONO in antes:",
+      "para": "        if depois is None:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M37",
+      "guarda": "S2: o texto tem as aspas curvas trocadas pelas retas",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return valor.translate(ASPAS_RETAS) if isinstance(valor, str) else valor",
+      "para": "    return valor.translate(ASPAS_RETAS) if False else valor",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M38",
+      "guarda": "S2: o Edit também tem as aspas normalizadas",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if isinstance(valor, dict):\n        return {chave",
+      "para": "    if False:\n        return {chave",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M39",
+      "guarda": "S2: o MultiEdit também tem as aspas normalizadas",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if isinstance(valor, list):\n        return [aspas_retas",
+      "para": "    if False:\n        return [aspas_retas",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    }
+  ]
+}
