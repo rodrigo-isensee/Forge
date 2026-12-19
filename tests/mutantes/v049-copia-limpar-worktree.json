@@ -1,0 +1,83 @@
+{
+  "pedido": "v049-copia-limpar-worktree",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): a cópia que some antes de apagar é recusada",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        return recusa(f\"a cópia {real} sumiu",
+      "para": "    except ValueError:\n        return recusa(f\"a cópia {real} sumiu",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_copia_que_some_antes_de_apagar_e_recusada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): a falha do rmtree pelo fd sai 1 e diz",
+      "arquivo": "bin/forge-copia",
+      "de": "        except OSError as e:\n            print(f\"forge-copia: não consegui apagar {real}: {e}\"",
+      "para": "        except ValueError as e:\n            print(f\"forge-copia: não consegui apagar {real}: {e}\"",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_link_trocado_durante_o_rmtree_nao_apaga_o_alvo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): a administração que não aponta para a worktree a segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ident is None:\n        return \"a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)\"\n    if os.path.lexists",
+      "para": "    if False:\n        return \"a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)\"\n    if os.path.lexists",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_administracao_que_nao_aponta_para_ela_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): a worktree travada fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.lexists(os.path.join(comum, \"worktrees\", ident, \"locked\")):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_travada_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): o .lixo que não abre sem seguir link segura a worktree",
+      "arquivo": "bin/forge-copia",
+      "de": "    casa, lixo = abrir_pasta(os.path.dirname(real))\n    if lixo is None:",
+      "para": "    casa, lixo = abrir_pasta(os.path.dirname(real))\n    if False:",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_lixo_que_e_link_fica_e_o_alvo_tambem"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): só a pasta conferida (mesmo inode) sai; a trocada volta ao nome",
+      "arquivo": "bin/forge-copia",
+      "de": "        if (movida.st_dev, movida.st_ino) != marca:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_copia_trocada_por_link_entre_a_conferencia_e_a_remocao_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): a trocada que não volta ao nome fica no .lixo como fica-",
+      "arquivo": "bin/forge-copia",
+      "de": "            except OSError:\n                os.rename(novo, f\"fica-{novo}\", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)\n                return f\"a pasta",
+      "para": "            except ValueError:\n                os.rename(novo, f\"fica-{novo}\", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)\n                return f\"a pasta",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_copia_trocada_que_nao_volta_ao_nome_fica_no_lixo_como_fica"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "subprocess.run([*g, \"worktree\", \"remove\", real]).returncode",
+      "motivo": "guarda substituída: o git worktree remove saiu e a remoção passou a ser pelo descritor (renomear para o .lixo e rmtree pelo fd), cujas guardas têm os mutantes M1, M2 e M4 a M8 desta spec"
+    }
+  ]
+}
