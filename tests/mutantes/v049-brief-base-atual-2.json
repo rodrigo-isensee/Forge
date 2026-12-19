@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-brief-base-atual",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "B8",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: a base apagada no remoto diz nenhum",
+      "arquivo": "bin/forge-check",
+      "de": "(remoto or 'nenhum')[:7]",
+      "para": "(remoto or '')[:7]",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_base_apagada_no_remoto_recusa"
+      ]
+    }
+  ]
+}

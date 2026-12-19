@@ -7303,6 +7303,41 @@ class BaseShaDoBrief(RepoComOrigem):
         git("update-ref", "-d", "refs/remotes/origin/develop", cwd=self.repo)
         self.assertIn("Base-sha: PREENCHER", self.gerar("melhoria/nova")[1])
 
+    def gerar_bruto(self, branch="melhoria/nova"):
+        return rodar_fc("brief", "gerar", "--pedido", str(self.pedido), "--destino", "forge:dev-exemplo", "--cobre", "E1.1", "--branch", branch,
+                        "--base", "develop", raiz=self.repo, home=self.home, env_extra={"PATH": com_gh_falso()["PATH"]})
+
+    def test_origin_local_sem_fetch_recusa_e_com_fetch_grava_a_ponta(self):  # BRIEF-BASE-ATUAL-CONFERIDO (medição v049 E1.2883)
+        local = git("rev-parse", "refs/remotes/origin/develop", cwd=self.repo).stdout.strip()
+        git("pull", "-q", "--ff-only", "origin", "develop", cwd=self.semente)
+        ponta = self.commitar(self.semente, {"src/y.txt": "y1 de outro\ny2\ny3\ny4\ny5\ny6\ny7\ny8\n"}, "outro PR")
+        git("push", "-q", "origin", "develop", cwd=self.semente)  # o remoto andou; o `repo` não buscou
+        r = self.gerar_bruto()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"recusado: origin/develop local em {local[:7]} e o remoto em {ponta[:7]}", r.stdout + r.stderr)
+        self.assertNotIn("Base-sha:", r.stdout)
+        git("fetch", "-q", "origin", cwd=self.repo)
+        r = self.gerar_bruto()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"Base-sha: {ponta}", r.stdout)
+
+    def test_base_apagada_no_remoto_recusa(self):
+        git("update-ref", "-d", "refs/heads/develop", cwd=self.origem)
+        r = self.gerar_bruto()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("e o remoto em nenhum: rode `git fetch origin develop`", r.stdout + r.stderr)
+
+    def test_sem_rede_avisa_e_grava_o_do_ultimo_fetch(self):
+        git("remote", "set-url", "origin", str(self.tmp / "nao-existe.git"), cwd=self.repo)
+        r = self.gerar_bruto()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("origin/develop não conferido com o remoto (sem rede)", r.stderr)
+        self.assertIn("Base-sha: " + git("rev-parse", "refs/remotes/origin/develop", cwd=self.repo).stdout.strip(), r.stdout)
+
+    def test_base_por_refs_heads_nao_compara_com_o_remoto(self):  # o repositório do código sem remoto lê `refs/heads/<base>`
+        git("update-ref", "refs/heads/develop", self.c1, cwd=self.repo)  # a develop local difere da do remoto
+        self.assertIsNone(carregar_forge_check().base_local_atrasada(str(self.repo), "develop", "refs/heads/"))
+
     def brief_com_base(self, sha, branch="melhoria/x"):
         cabecalho = f"Agente destino: forge:dev-exemplo\nBranch: {branch}   Base: develop   Base-sha: {sha}\n"
         texto = BRIEF.replace("Agente destino: forge:dev-exemplo\n", cabecalho, 1)
