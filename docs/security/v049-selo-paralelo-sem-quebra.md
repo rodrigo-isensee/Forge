@@ -28,7 +28,7 @@ Gatilhos: controles-do-forge
 
 ## Sondas da revalidação
 - S1 (no head): o `test_decisao_no_historico_durante_o_selo_reprova` passa com `o pedido mudou durante o selo`. No `o_que_o_selo_le` direto: decisão no Histórico reprova, menção da frase no Histórico reprova, Histórico removido reprova e outro selo no Histórico passa.
-- S2 (no head): `conferir_corte` (destino node-backend, Cobre E1.3) reprova `id de etapa com dígito não ASCII` com etapa em arábico-índico, em largura total, mista (`E1.5` seguido de dígito arábico), em devanágari de outro papel e com item de escopo `E` seguido de dígito arábico. O pedido só ASCII não reprova.
+- S2 (no head): `conferir_corte` (destino o agente de back-end do pacote de stack, Cobre E1.3) reprova `id de etapa com dígito não ASCII` com etapa em arábico-índico, em largura total, mista (`E1.5` seguido de dígito arábico), em devanágari de outro papel e com item de escopo `E` seguido de dígito arábico. O pedido só ASCII não reprova.
 
 Rodei o `tests/test_selo_paralelo.py` (36 testes, OK). A suíte inteira fica com o CI do head. A troca de `regravar_brief` para `regravar_arquivo`, que agora apaga o temporário na falha, não abre caminho novo.
 
