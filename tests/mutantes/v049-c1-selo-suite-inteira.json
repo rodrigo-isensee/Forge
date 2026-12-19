@@ -115,6 +115,26 @@
         "tests.test_arvore_testada.ProvaDoPr.test_c1_6_o_nome_do_passo_do_selo_no_ci_yml_e_o_da_constante_byte_a_byte",
         "tests.test_ci_workflow.SeloDaSuiteInteira.test_o_nome_antigo_do_selo_nao_sobrevive_no_workflow"
       ]
+    },
+    {
+      "id": "C1-M12",
+      "guarda": "C1.4: o selo sem árvore (era `if selo:`) reprova, sem lançar",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if type(selo) is not str:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_4_selo_sem_arvore_no_formato_nao_prova"
+      ]
+    },
+    {
+      "id": "C1-M13",
+      "guarda": "C1.4: a árvore do selo fora do formato (vazia: o passo só com o prefixo) reprova",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if not SHA.fullmatch(selo):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_c1_4_selo_sem_arvore_no_formato_nao_prova"
+      ]
     }
   ],
   "isentas": []

@@ -224,6 +224,10 @@ def bateria_do_run_do_pr(repo, cabeca, ramo, base, numero, ler, selo, ancestral=
     lista = campo(ler(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"), "jobs", list) or []
     com_nome = [j for j in lista if campo(j, "name", str) == NOME_DA_BATERIA]
     do_job = {"conclusion": "success", "head_sha": cabeca, "run_id": run_id, "run_attempt": tentativa}
+    if type(selo) is not str:  # C1.4: o selo é exigido sempre (era `if selo:`); sem árvore, nada prova
+        return False, "selo sem árvore"
+    if not SHA.fullmatch(selo):  # a árvore vazia deixaria o passo `suíte inteira, árvore testada ` sem árvore provar
+        return False, "árvore do selo fora do formato"
     donos = [j for j in lista if campo(j, "name", str) == JOB_DO_SELO]
     passos = (campo(donos[0], "steps", list) or []) if donos else []
     selos = [p for p in passos if (campo(p, "name", str) or "").startswith(NOME_DO_SELO)]
@@ -231,7 +235,7 @@ def bateria_do_run_do_pr(repo, cabeca, ramo, base, numero, ler, selo, ancestral=
             and len(selos) == 1 and campo(selos[0], "name", str) == NOME_DO_SELO + selo
             and campo(selos[0], "conclusion", str) == "success"):
         return False, f"o run {run_id} não selou a suíte inteira da árvore {selo[:7]}"
-    if len(com_nome) == 1 and all(campo(com_nome[0], k, type(v)) == v for k, v in do_job.items()):
+    if len(com_nome) == 1 and all(campo(com_nome[0], k, type(v)) == v for k, v in do_job.items()):  # a bateria do mesmo run
         return True, f"run {run_id}, job {NOME_DA_BATERIA}, suíte inteira selada"
     return False, f"o job {NOME_DA_BATERIA} do run {run_id} não está em success na tentativa mais recente"
 

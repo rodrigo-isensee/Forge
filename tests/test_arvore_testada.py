@@ -394,6 +394,18 @@ class ProvaDoPr(unittest.TestCase):
         self.assertFalse(self.prova(status_da_base="diverged", jobs=[self.job(), self.selo()])[0])
         self.assertFalse(self.prova(status="diverged", jobs=[self.job(), self.selo()])[0])
 
+    def test_c1_4_selo_sem_arvore_no_formato_nao_prova(self):
+        """C1.4 (a guarda `if selo:` saiu): o selo é exigido sempre; sem árvore, ou fora do formato, nada prova, nem o passo de nome
+        só com o prefixo (selo vazio) nem a árvore sem tipo, que sem a guarda lançaria em vez de reprovar."""
+        for selo, passo, motivo in ((None, at.NOME_DO_SELO, "selo sem árvore"), ("", at.NOME_DO_SELO, "árvore do selo fora do formato"),
+                                    ("1" * 39, at.NOME_DO_SELO + "1" * 39, "árvore do selo fora do formato")):
+            with self.subTest(selo=selo):
+                ler = self.api(jobs=[self.job(), self.selo(passos=[{"name": passo, "conclusion": "success"}])])
+                self.assertEqual(chamar(at.bateria_do_run_do_pr, REPO, self.CAB, self.RAMO, self.BASE, self.PR, ler, selo),
+                                 (False, motivo))
+        ler = self.api(jobs=[self.job(), self.selo()])  # o controle: a árvore no formato, com o passo dela, prova
+        self.assertTrue(at.bateria_do_run_do_pr(REPO, self.CAB, self.RAMO, self.BASE, self.PR, ler, self.ARV)[0])
+
     def test_c1_6_o_nome_do_passo_do_selo_no_ci_yml_e_o_da_constante_byte_a_byte(self):
         """C1.6: o `suíte` e o `í` do ci.yml (NFC) e a vírgula e os espaços são os da constante; sem cópia do nome (AR-14)."""
         ci = (Path(at.__file__).resolve().parent.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
