@@ -2455,19 +2455,17 @@ head_atual() {
   if [ "$so_remota" = 1 ]; then remoto_exato "$ref"; else git rev-parse --verify -q "refs/heads/$ref^{commit}" 2>/dev/null; fi
 }
 
-# avancar_so_de_parecer <novo> (VEL-MERGE-AUTOMATICO, A1 e A2 do desenho E1.1887): o head do servidor mudou na espera dos pareceres. Aceita
-# só se o novo descende do conferido e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md ou
-# /<branch sem o prefixo>.md, o nome real do parecer (A ou M, 100644); senão para, sem merge. Aceito, o conferido avança como no 2b: só
-# remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
-avancar_so_de_parecer() {
-  local alvo="$1" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
+# so_commits_de_parecer <de> <ate> <pare> [<nome do de>]: a regra comum do avancar_so_de_parecer (A1 e A2) e do RB6 do --disparo (v049 E1.2937): <ate>
+# descende de <de> e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md ou /<branch sem o prefixo>.md, o nome
+# real do parecer (A ou M, 100644); senão morre com o prefixo <pare>, sem merge. Leitura que falha também morre (falha fechada).
+so_commits_de_parecer() {
+  local de="$1" alvo="$2" pare="$3" nome_de="${4:-conferido}" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
   # Só na forma do pedido (a do --lote) e fora do que o `documentos` do forge-check pula (o README e os _*): com barra o nome cairia numa
   # subpasta (a dos riscos aceitos), e _modelo ou README levariam o modelo de parecer sem review (A3 da segurança); senão, o do pedido.
   { [[ "$nome_ref" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [ "$nome_ref" != README ]; } || nome_ref="$pedido"
-  local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
   git cat-file -e "$alvo^{commit}" 2>/dev/null || buscar_de origin "$alvo"
-  git merge-base --is-ancestor "$sha_conferido" "$alvo" 2>/dev/null || die "$pare e não descende do conferido; nada foi mesclado; rode de novo"
-  lista="$(git rev-list --parents "$sha_conferido..$alvo")" || die "$pare e não li os commits novos; nada foi mesclado"
+  git merge-base --is-ancestor "$de" "$alvo" 2>/dev/null || die "$pare e não descende do $nome_de; nada foi mesclado; rode de novo"
+  lista="$(git rev-list --parents "$de..$alvo")" || die "$pare e não li os commits novos; nada foi mesclado"
   while read -r c pais; do
     [ "${pais// /}" = "$pais" ] || die "$pare com o commit de merge $c; nada foi mesclado; rode de novo"
     arquivos="$(git diff-tree --no-commit-id --no-renames -r "$c")" || die "$pare e não li o commit $c; nada foi mesclado"
@@ -2480,6 +2478,15 @@ avancar_so_de_parecer() {
       esac
     done <<<"$arquivos"
   done <<<"$lista"
+}
+
+# avancar_so_de_parecer <novo> (VEL-MERGE-AUTOMATICO, A1 e A2 do desenho E1.1887): o head do servidor mudou na espera dos pareceres. Aceita
+# só se o novo passa na so_commits_de_parecer; senão para, sem merge. Aceito, o conferido avança como no 2b: só remota, update-ref com o valor
+# antigo ou worktree limpa (--ff-only).
+avancar_so_de_parecer() {
+  local alvo="$1"
+  local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
+  so_commits_de_parecer "$sha_conferido" "$alvo" "$pare"
   if [ "$so_remota" = 1 ]; then
     ref_check="$alvo"
   elif [ -z "$arvore_lock" ] || ! test -d "$arvore_lock"; then
@@ -2678,7 +2685,7 @@ if outros:
 print("escolhido\t" + rel)
 if (div := fc.pareceres_divergentes(achados, campos)):  # FC-PR-PARECER-FORJADO, como o pr: o aprovado forjado não esconde o reprovado
     print("divergente\t" + div.replace("\t", " "))
-for k in ("parecer", "aceite_usuario", "bugs_medios", "bugs_baixos"):
+for k in ("parecer", "aceite_usuario", "bugs_medios", "bugs_baixos", "commit"):
     print(f"campo\t{k}\t" + ("#2" if k in repetidas else campos.get(k, "#0")).replace("\t", " "))
 PY
 )" || die "parou no passo 3c: não consegui ler o parecer docs/$pasta/ do PR #$pr_n com o forge-check (RB5); nada foi mesclado (vai ao merge manual)"
@@ -2697,6 +2704,20 @@ PY
   done
   v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "divergente" {print $2}')"
   [ -z "$v" ] || die "parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5); nada foi mesclado"
+  # RB6: guarda o commit: (40 hex único) deste parecer para o parecer_herda_so_parecer, que roda depois do RB5 dos três
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "campo" && $2 == "commit" {print $3}')"
+  [[ "$v" =~ ^[0-9a-f]{40}$ ]] || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não traz commit: de 40 hex único (RB6); nada foi mesclado (vai ao merge manual)"
+  commits_pareceres+="$pasta $v"$'\n'
+}
+# parecer_herda_so_parecer <pasta> (--disparo, RB6, v049 E1.2937): do commit: do parecer da pasta (guardado pelo parecer_aprovado_puro) ao head do PR só entrou
+# parecer do pedido, pela regra do avancar_so_de_parecer; commit: que não é ancestral, merge no meio, outro arquivo (docs/security/aceites/ inclusive) ou
+# leitura que falha param sem merge.
+parecer_herda_so_parecer() {
+  local pasta="$1" v
+  v="$(printf '%s' "$commits_pareceres" | awk -v p="$pasta" '$1 == p {print $2}')"
+  [[ "$v" =~ ^[0-9a-f]{40}$ ]] || die "parou no passo 3c: não tenho o commit: do parecer docs/$pasta/ do PR #$pr_n (RB6); nada foi mesclado (vai ao merge manual)"
+  git cat-file -e "$v^{commit}" 2>/dev/null || buscar_de origin "$v"
+  so_commits_de_parecer "$v" "$remoto_sha" "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n (commit: ${v:0:12}) (RB6)" "commit: do parecer"
 }
 elegivel_automatico() {
   local linha rascunho fork autor bot cita_afrouxa arqs rots pasta
@@ -2724,7 +2745,9 @@ for a in (x for x in saida.split("\0") if x):
         print(a)' "$(dirname "$catraca")" "$PWD" "$base" "$remoto_sha" "$blob_catraca" "${MANUAIS_AUTOMATICO[@]}")" || die "parou no passo 3c: não li os arquivos do PR #$pr_n; nada foi mesclado"
   [ -z "$arqs" ] || die "parou no passo 3c: o PR #$pr_n muda arquivo do portão ou do disparo, que vai ao merge manual (RB4): $(printf '%s' "$arqs" | tr '\n' ' ')"
   snap_pareceres="$(pareceres_do_head)" || die "parou no passo 3c: não li os pareceres do head; nada foi mesclado (vai ao merge manual)"
+  commits_pareceres=""
   for pasta in reviews qa security; do parecer_aprovado_puro "$pasta"; done
+  for pasta in reviews qa security; do parecer_herda_so_parecer "$pasta"; done
   echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
 }
 
