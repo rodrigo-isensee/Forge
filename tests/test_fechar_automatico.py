@@ -462,7 +462,7 @@ class Automatico(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
-    def test_commit_em_aceites_depois_do_parecer_para(self):  # CA10 (AT8): o RB4 já o pega como arquivo do portão; o RB6 o pega pela regra do parecer
+    def test_commit_em_aceites_depois_do_parecer_para(self):  # CA10 (AT8): quem para é o RB4 (arquivo do portão), antes do RB6; a guarda do RB6 é provada pelos outros arquivos
         self.apos(("docs/security/aceites/z.md", "aceite\n"))
         r = self.rodar()
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
@@ -470,7 +470,7 @@ class Automatico(unittest.TestCase):
         self.assertEqual(self.merges(), [])
 
     def test_commit_em_outro_arquivo_depois_do_parecer_para(self):
-        for rel in ("bin/x.py", "docs/qa/outro.md", "docs/riscos/x.md", "docs/qa/sub/x.md", "README.md"):
+        for rel in ("bin/x.py", "docs/qa/outro.md", "docs/riscos/x.md", "docs/qa/sub/x.md", "docs/x.md"):
             with self.subTest(rel=rel):
                 self.setUp()
                 self.apos((rel, "x\n"))

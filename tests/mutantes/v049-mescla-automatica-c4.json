@@ -152,6 +152,14 @@
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_parecer_de_outro_nome_para"
       ]
+    },
+    {
+      "id": "M17",
+      "guarda": "RB6: o die de parecer_herda_so_parecer sem commit: guardado",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 3c: não tenho o commit: do parecer",
+      "para": "|| echo \"parou no passo 3c: não tenho o commit: do parecer",
+      "equivalente": "defesa em profundidade inalcançável pelo CLI: o parecer_aprovado_puro de cada pasta já guardou o commit: de 40 hex (ou parou antes, RB6) e o laço do herda usa as mesmas três pastas"
     }
   ]
 }
