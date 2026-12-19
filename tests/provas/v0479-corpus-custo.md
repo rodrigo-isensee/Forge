@@ -668,3 +668,15 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   o CI do PR confere a conta no 3.12
 - medida nova: 7177351 + 2710 = 7180061 (+0,038%; +29895 e +0,418% sobre 7150166)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## SELO-PARALELO-SEM-QUEBRA (v049 E1.2678, PR 1581)
+- o `bin/forge-check`, que os hooks carregam, ganha definições de nível de módulo: `pedido_travado` (com o decorador),
+  `SeloRecusado`, `ultimo_selo`, `completar_fora`, `sem_o_historico`, o `cmd_anotar` em duas funções, duas constantes e os
+  imports de `contextlib` e `io`
+- CI (run 50185583704, parte 7/10, Python 3.12, tmp a 3 níveis, head d3e16c7e): mede `interpretador` 7178386, 1659
+  passos acima do teto de 7176727 (7176267 + 460 do nível a mais); subprocessos iguais (6816)
+- medida nova: 7176267 + 1659 = 7177926 (+0,023%; +27760 e +0,388% sobre 7150166), na base do PR
+- merge da develop (E1.2963), que já traz DECISAO-A-MAO-RECUSADA-NA-HORA: 7180061 + 1659 = 7181720 (+0,023%; +31554 e
+  +0,441% sobre 7150166); delta do mesmo corpus no Python 3.14 local (tmp a 2 níveis): 7207950 na develop 9808fb46,
+  7209609 no merge (+1659, o mesmo do CI); o CI do PR confere a conta no 3.12
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
