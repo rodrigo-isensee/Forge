@@ -329,8 +329,13 @@ if _pasta:
 # das aspas de fora no hook `conformidade`): 7175053 -> 7176267 (+1214; +26101 e +0,365% sobre 7150166), medido no CI
 # (run 49159242212, parte 3/10, head 4fc60e0a, tmp a 3 níveis: 7176727 - 460), subprocessos iguais. Na alçada de custo
 # dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-RELEITURA-ASPA-DUPLA".
+# SELO-PARALELO-SEM-QUEBRA (v049 E1.2678, PR 1581: as definições de nível de módulo do `bin/forge-check` que os hooks
+# carregam, `pedido_travado`, `SeloRecusado`, `completar_fora` e os dois imports): 7176267 -> 7177926 (+1659; +27760 e
+# +0,388% sobre 7150166), medido no CI (run 50185583704, parte 7/10, head d3e16c7e, tmp a 3 níveis: 7178386 - 460),
+# subprocessos iguais. Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em
+# tests/provas/v0479-corpus-custo.md, "SELO-PARALELO-SEM-QUEBRA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7176267}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7177926}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

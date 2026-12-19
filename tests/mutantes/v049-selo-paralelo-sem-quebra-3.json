@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPQ17",
+      "guarda": "A6: sem o teto de bytes no texto completado, o brief completado passa do TETO_DO_BRIEF",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(novo.encode()) > TETO_DO_BRIEF:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_completar_respeita_teto"
+      ]
+    },
+    {
+      "id": "SPQ18",
+      "guarda": "A6: o selo que descarta a reprova da completação esconde o motivo do teto",
+      "arquivo": "bin/forge-check",
+      "de": "    reprovas += [reprova] if reprova else []\n",
+      "para": "    reprovas += []\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_selo_acima_do_teto_reprova_sem_regravar"
+      ]
+    },
+    {
+      "id": "SPQ19",
+      "guarda": "L2: o selo que completa sem imprimir a linha corrigido esconde a mudança do brief",
+      "arquivo": "bin/forge-check",
+      "de": "    if acrescentadas:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_etapa_nova_de_outro_papel_completa_e_sela"
+      ]
+    },
+    {
+      "id": "SPQ20",
+      "guarda": "o pedido_travado que regrava sempre devolve o texto lido por cima da escrita do anotar",
+      "arquivo": "bin/forge-check",
+      "de": "        if f.getvalue() != original:\n",
+      "para": "        if True:\n",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_escrita_do_pedido_troca_o_arquivo"
+      ]
+    },
+    {
+      "id": "SPQ21",
+      "guarda": "A5: o ID_INTEIRO com \\d aceita dígito que não é ASCII",
+      "arquivo": "bin/forge-check",
+      "de": "ID_INTEIRO = r\"(?<![\\w-])E[0-9]+(?:\\.[0-9]+[a-z]?)?",
+      "para": "ID_INTEIRO = r\"(?<![\\w-])E\\d+(?:\\.\\d+[a-z]?)?",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_id_com_digito_unicode_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ22",
+      "guarda": "A5: o ID_CITADO com \\d aceita dígito que não é ASCII",
+      "arquivo": "bin/forge-check",
+      "de": "ID_CITADO = re.compile(r\"\\bE([0-9]+)(?:\\.([0-9]+)([a-z]?))?\\b\")",
+      "para": "ID_CITADO = re.compile(r\"\\bE(\\d+)(?:\\.(\\d+)([a-z]?))?\\b\")",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_id_com_digito_unicode_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ23",
+      "guarda": "A5: a CITACAO com \\d aceita dígito que não é ASCII",
+      "arquivo": "bin/forge-check",
+      "de": "CITACAO = re.compile(r\"\\(\\s*(E[0-9]+(?:\\.[0-9]+[a-z]?)?",
+      "para": "CITACAO = re.compile(r\"\\(\\s*(E\\d+(?:\\.\\d+[a-z]?)?",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_id_com_digito_unicode_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ24",
+      "guarda": "o anotar de pedido ausente que tenta travar None quebra em vez de recusar",
+      "arquivo": "bin/forge-check",
+      "de": "    with pedido_travado(arq) if arq else contextlib.nullcontext():",
+      "para": "    with pedido_travado(arq) if True else contextlib.nullcontext():",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_anotar_de_pedido_ausente_recusa"
+      ]
+    }
+  ]
+}
