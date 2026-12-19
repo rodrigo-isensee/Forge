@@ -24,12 +24,12 @@
     },
     {
       "id": "M28",
-      "guarda": "V4.3: link em pasta do caminho é recusado antes do laço, com ou sem --forcar",
+      "guarda": "V4.3: link em pasta do caminho é recusado antes do laço mesmo sem --forcar (o arquivo novo iria para fora)",
       "arquivo": "bin/forge-init",
       "de": "[ -n \"$resto\" ] || [ \"$estrito\" -eq 1 ]",
       "para": "[ \"$estrito\" -eq 1 ]",
       "testes": [
-        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_pasta_claude_que_e_link_para_o_do_home_e_recusada"
+        "tests.test_forge_atualizar_extra_marketplaces.ForgeInitRecusaLink.test_pasta_do_modelo_que_e_link_e_recusada_mesmo_sem_forcar"
       ]
     },
     {

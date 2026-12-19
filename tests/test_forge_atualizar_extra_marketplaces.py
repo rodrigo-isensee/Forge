@@ -388,6 +388,17 @@ class ForgeInitRecusaLink(Base):
                 self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertEqual((home_claude / "settings.json").read_bytes(), antes)
 
+    def test_pasta_do_modelo_que_e_link_e_recusada_mesmo_sem_forcar(self):
+        """Link em pasta do caminho (aqui `.githooks`, sem --forcar): o arquivo novo iria para fora do projeto; recusa antes do laço."""
+        proj = self.projeto_novo()
+        fora = self.tmp / "pasta-de-fora"
+        fora.mkdir()
+        os.symlink(fora, proj / ".githooks")
+        r = self.init(str(proj))
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Nada foi mudado", r.stderr)
+        self.assertEqual(list(fora.iterdir()), [])
+
     def mesclar(self, destino, prelude=""):
         """Roda o Python de `mesclar_settings` como está no script (sonda de segurança S1): `modelo destino tudo 0`."""
         fonte = (RAIZ / "bin/forge-init").read_text(encoding="utf-8")
@@ -430,6 +441,7 @@ class ForgeInitRecusaLink(Base):
         os.symlink(alvo, proj / ".claude" / "settings.json")
         r = self.mesclar(proj / ".claude" / "settings.json", prelude="import pathlib; pathlib.Path.is_symlink = lambda self: False")
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Errno 40", r.stderr)  # ELOOP do open com O_NOFOLLOW, não outro erro do Python
         self.assertEqual(alvo.read_bytes(), b'{"hooks": {}}')
 
 
