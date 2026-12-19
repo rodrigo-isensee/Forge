@@ -43,16 +43,6 @@
       ]
     },
     {
-      "id": "M30",
-      "guarda": "COPIA-VARRER-APAGAR (A7, J11): o worktree remove lê o comum do ambiente",
-      "arquivo": "bin/forge-copia",
-      "de": "f\"GIT_DIR={comum}\", f\"GIT_COMMON_DIR={comum}\", \"git\"",
-      "para": "f\"GIT_DIR={comum}\", \"git\"",
-      "testes": [
-        "tests.test_forge_copia_varrer.Apagar.test_j11_commondir_da_worktree_na_janela"
-      ]
-    },
-    {
       "id": "M31",
       "guarda": "COPIA-VARRER-APAGAR (A3, J9): a sobra fica-* nunca sai do .lixo",
       "arquivo": "bin/forge-copia",
@@ -66,8 +56,8 @@
       "id": "M32",
       "guarda": "COPIA-VARRER-APAGAR (A7): o .git da worktree aponta para o principal",
       "arquivo": "bin/forge-copia",
-      "de": "        if os.path.dirname(gitdir) != os.path.join(comum, \"worktrees\"):\n",
-      "para": "        if False:\n",
+      "de": "        if os.path.dirname(gitdir) != os.path.join(comum, \"worktrees\"):\n            yield None\n",
+      "para": "        if False:\n            yield None\n",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_worktree_com_git_para_fora_do_principal_fica"
       ]

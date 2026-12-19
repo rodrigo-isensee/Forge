@@ -37,13 +37,26 @@ class Dentro(Mundo):
         conferência de verdade."""
         saida = io.StringIO()
         procs = procs if procs is not None else LIVRE
-        dubla_origem = mock.patch.object(fsa.Rodada, "tag_na_main", lambda self, tag: origem) if origem else contextlib.nullcontext()
+        def conferida(rodada, tag):
+            """A conferência dublada vale o que `origem` diz e, valendo, guarda o commit da tag no remoto do mundo (o que o `claude`
+            falso instala e lista): a comparação do sha (V2.4c) fecha sem sha conferido."""
+            if origem[0]:
+                rodada.sha_da_tag = self.commit_da_tag(tag)
+            return origem
+
+        dubla_origem = mock.patch.object(fsa.Rodada, "tag_na_main", conferida) if origem else contextlib.nullcontext()
         with mock.patch.dict(os.environ, self.env(), clear=True), mock.patch.object(fsa, "processos_de_interesse", lambda: procs), \
                 dubla_origem, contextlib.redirect_stdout(saida), contextlib.redirect_stderr(io.StringIO()):
             rodada = fsa.Rodada(gatilho, str(projeto) if projeto else None, orcamento)
             rc = rodada.executar() if executar else 0
         self.rodada, self.saida = rodada, saida.getvalue()
         return rc
+
+    def commit_da_tag(self, tag):
+        """O commit da tag no remoto do mundo (o que o `claude` falso instala e lista); None se a tag não existe."""
+        r = subprocess.run(["git", "-C", str(self.fake / "origem.git"), "rev-parse", f"refs/tags/{tag}^{{commit}}"],
+                           env=sem_manutencao(os.environ), capture_output=True, text=True)
+        return r.stdout.strip() or None
 
     def claude_vivo(self, pasta):
         return {"claude": [str(pasta)], "fechar": [], "duvida": False}
@@ -580,6 +593,24 @@ class OrigemDaTag(Dentro):
         with mock.patch.object(fsa.Rodada, "rodar", rodar):
             self.assertEqual(self.conferir("v0.47.2", "file://" + str(self.remoto())), (False, "init: sem disco"))
 
+    def rev_parse_responde(self, rc, saida):
+        original = fsa.Rodada.rodar
+
+        def rodar(r, argv, cwd, cap, extra=None):
+            return (rc, saida) if "rev-parse" in argv else original(r, argv, cwd, cap, extra)
+
+        return mock.patch.object(fsa.Rodada, "rodar", rodar)
+
+    def test_rev_parse_da_tag_que_falha_reprova(self):
+        """V2.4c · o commit da tag não lido (rc != 0, ainda que a saída pareça um sha) reprova, sem guardar sha"""
+        with self.rev_parse_responde(128, "a" * 40):
+            self.assertEqual(self.conferir("v0.47.2", "file://" + str(self.remoto())), (False, "não deu para ler o commit da tag"))
+
+    def test_rev_parse_da_tag_com_saida_que_nao_e_sha_reprova(self):
+        """V2.4c · rc 0 com saída que não é 40 hex reprova (o sha guardado é sempre um commit de verdade)"""
+        with self.rev_parse_responde(0, "abc123"):
+            self.assertEqual(self.conferir("v0.47.2", "file://" + str(self.remoto())), (False, "não deu para ler o commit da tag"))
+
     def test_busca_no_prazo_esgotado_reprova(self):
         with mock.patch.object(fsa.Rodada, "git_rede", lambda r, args: (None, "prazo do passo")):
             rodada = fsa.Rodada("atalho")
@@ -602,7 +633,11 @@ class OrigemDaTag(Dentro):
         self.publicar("0.47.2", py_quebrado=True)
         self.definir_ref("v0.47.1")
         self.semear_estado(bom=self.bom("0.47.1"))
-        with mock.patch.object(fsa.Rodada, "tag_na_main", lambda r, tag: (tag != "v0.47.1", "fora da main")):
+        def origem(r, tag):
+            r.sha_da_tag = self.commit_da_tag(tag)
+            return tag != "v0.47.1", "fora da main"
+
+        with mock.patch.object(fsa.Rodada, "tag_na_main", origem):
             self.rodar_dentro(p, origem=None)
         self.assertEqual([c["args"][3] for c in self.adds()], [f"{URL}#v0.47.2"])
         self.assertIn("volta-falhou", self.resultados("user"))
@@ -1413,6 +1448,350 @@ class ProcessoDeOutraParteDaSuite(unittest.TestCase):
         with mock.patch.object(fsa, "pids_do_proc", lambda: [str(os.getpid()), claude]):
             achados = fsa.processos_de_interesse()
         self.assertEqual((achados["claude"], achados["fechar"], achados["duvida"]), (["/p/a"], [], False))
+
+
+class AberturaInstalaATag(Dentro):
+    """v049 E1.2756 (PR-2 do cartão FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO) · a abertura deixa a maior tag da main no cache do plugin."""
+
+    def test_cache_atras_poststart_deixa_a_maior_tag_no_cache(self):
+        """V2.3/V2.4 · cache em 0.47.0: o poststart instala a 0.47.2 pela URL do plugin.json, sem variável FORGE_* mudando a origem"""
+        p = self.cenario_atualiza()
+        self.assertFalse((self.cache / "0.47.2").exists())
+        sujo = self.env(FORGE_REPO_URL="https://example.invalid/x.git", FORGE_PERMITE_LOCAL="1")
+        with mock.patch.object(self, "env", lambda **extra: sujo):
+            self.rodar_dentro(p, gatilho="poststart")
+        self.assertTrue((self.cache / "0.47.2" / ".claude-plugin" / "plugin.json").is_file())
+        self.assertEqual([c["args"][3] for c in self.adds()], [f"{URL}#v0.47.2"])
+
+    def test_dentro_do_claude_nao_instala(self):
+        """V2.1 · com CLAUDECODE=1 a ferramenta recusa (rc 2) e nenhuma chamada ao claude acontece"""
+        p = self.cenario_atualiza()
+        with mock.patch.dict(os.environ, self.env(CLAUDECODE="1"), clear=True), contextlib.redirect_stderr(io.StringIO()):
+            rc = fsa.main(["--gatilho", "poststart", "--projeto", str(p)])
+        self.assertEqual((rc, self.chamadas()), (2, []))
+        self.assertFalse((self.cache / "0.47.2").exists())
+
+    def test_ocupado_nao_instala_nada(self):
+        """V2.2 · claude vivo com agente vigente no projeto: nem `add` nem `update`, o cache fica onde está"""
+        p = self.cenario_atualiza()
+        self.agentes(p, 2)
+        self.rodar_dentro(p, gatilho="poststart", procs=self.claude_vivo(p))
+        self.assertEqual(self.mutacoes(), [])
+        self.assertFalse((self.cache / "0.47.2").exists())
+
+    def instalar_com_sha(self, instalado, conferido):
+        p = self.cenario_atualiza()
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = instalado if e["versao"] == "0.47.2" else "0" * 40
+            return escopos
+
+        def origem(r, tag):
+            r.sha_da_tag = conferido
+            return True, ""
+
+        with mock.patch.object(fsa.Rodada, "listar", listar), mock.patch.object(fsa.Rodada, "tag_na_main", origem):
+            self.rodar_dentro(p, origem=None)
+        return self.resultados("project")
+
+    def test_sha_instalado_igual_ao_conferido_atualiza(self):
+        """V2.4c · o commit que a CLI instalou é o que a conferência viu na main: atualizado"""
+        self.assertIn("atualizado", self.instalar_com_sha("a" * 40, "a" * 40))
+
+    def test_sha_instalado_diferente_do_conferido_falha(self):
+        """V2.4c · a tag foi movida entre a conferência e o `plugin update`: falhou:sha, sem registro de versão nova"""
+        self.assertTrue(any(r.startswith("falhou:sha") for r in self.instalar_com_sha("b" * 40, "a" * 40)))
+
+    def test_sha_conferido_vazio_falha_fechado(self):
+        """V2.4c · sem sha conferido (None) não há prova do commit instalado: falhou:sha, nunca atualizado"""
+        r = self.instalar_com_sha("b" * 40, None)
+        self.assertTrue(any(x.startswith("falhou:sha") and "conferido nenhum" in x for x in r), r)
+        self.assertNotIn("atualizado", r)
+
+    def instalar_com_sha_em(self, p, instalado, conferido):
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = instalado if e["versao"] == "0.47.2" else "0" * 40
+            return escopos
+
+        def origem(r, tag):
+            r.sha_da_tag = conferido
+            return True, ""
+
+        with mock.patch.object(fsa.Rodada, "listar", listar), mock.patch.object(fsa.Rodada, "tag_na_main", origem):
+            self.rodar_dentro(p, origem=None)
+        return self.resultados("project")
+
+    def test_sha_recusado_sem_ultima_boa_fica_barrado_na_2a_abertura(self):
+        """V2.4c · S2: sem última boa, a 2.ª abertura (sem dublê) não dá em_dia nem grava o commit recusado como boa"""
+        p = self.cenario_atualiza()
+        self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.assertEqual(self.estado()["barrados"]["project|" + str(p)], {"versao": "0.47.2", "sha": "b" * 40})
+        antes = len(self.resultados("project"))
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = "b" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p, origem=None)
+        novos = self.resultados("project")[antes:]
+        self.assertTrue(novos and all(x.startswith("falhou:sha") for x in novos), novos)
+        self.assertNotIn("em_dia", novos)
+        self.assertEqual(self.estado()["bom"], {})
+        self.assertIn("barrado", self.estado()["aviso"]["texto"])
+
+    def test_sha_recusado_com_ultima_boa_volta_a_ela(self):
+        """V2.4c · S1: com última boa, o commit recusado sai do escopo (volta à 0.47.0) e o resultado segue falhou:sha"""
+        p = self.cenario_atualiza()
+        self.semear_estado(bom=self.bom("0.47.0", "project", str(p)))
+        r = self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.assertTrue(any(x.startswith("falhou:sha") for x in r), r)
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.0")
+        self.assertEqual(self.estado()["bom"]["project|" + str(p)]["versao"], "0.47.0")
+        self.assertEqual(self.estado()["fixacao"]["para"], "0.47.0")
+
+    def test_sha_recusado_com_ultima_boa_segue_na_boa_na_2a_abertura(self):
+        """V2.4c · duas aberturas: a 2.ª fica em 0.47.0 (fixada na volta) e a boa continua a 0.47.0, nunca o commit recusado"""
+        p = self.cenario_atualiza()
+        self.semear_estado(bom=self.bom("0.47.0", "project", str(p)))
+        self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.rodar_dentro(p, origem=None)
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.0")
+        self.assertEqual(self.estado()["bom"]["project|" + str(p)]["gitCommitSha"], "0" * 40)
+
+    def com_barrado(self, p, barrado, bom=None):
+        """Escopo em 0.47.0 (sha 0*40 na lista) com `barrados` semeado; devolve o que a abertura fez."""
+        partes = {"barrados": {"project|" + str(p): barrado}}
+        if bom is not None:
+            partes["bom"] = bom
+        self.semear_estado(**partes)
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                if e["versao"] == "0.47.0":
+                    e["sha"] = "0" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p)
+        return self.resultados("project")
+
+    def test_barrado_de_outra_versao_nao_barra(self):
+        """V2.4c · o commit recusado vale só para a versão em que foi recusado: outra versão, mesmo sha, atualiza e solta a marca"""
+        p = self.cenario_atualiza()
+        r = self.com_barrado(p, {"versao": "0.47.1", "sha": "0" * 40})
+        self.assertIn("atualizado", r)
+        self.assertNotIn("project|" + str(p), self.estado()["barrados"])
+
+    def test_barrado_de_outro_sha_nao_barra(self):
+        """V2.4c · o commit recusado vale só para aquele sha: a mesma versão com outro sha atualiza e solta a marca"""
+        p = self.cenario_atualiza()
+        r = self.com_barrado(p, {"versao": "0.47.0", "sha": "c" * 40})
+        self.assertIn("atualizado", r)
+        self.assertNotIn("project|" + str(p), self.estado()["barrados"])
+
+    def test_barrado_que_nao_e_objeto_solta_sem_quebrar(self):
+        """V2.4c · `barrados` adulterado (valor que não é objeto) não derruba a abertura: solta a marca e segue"""
+        p = self.cenario_atualiza()
+        r = self.com_barrado(p, "lixo")
+        self.assertIn("atualizado", r)
+        self.assertNotIn("project|" + str(p), self.estado()["barrados"])
+
+    def barrado_sem_versao_nova(self, barrado):
+        """Escopo em 0.47.2 (sha b*40 na lista), nada novo publicado, `barrados` semeado; devolve os resultados da abertura."""
+        p = self.projeto("p")
+        self.instalar("0.47.2", "project", p)
+        self.publicar("0.47.2")
+        self.definir_ref("v0.47.2")
+        self.semear_estado(barrados={"project|" + str(p): barrado})
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = "b" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p)
+        return self.resultados("project")
+
+    def test_barrado_de_outra_versao_e_mesmo_sha_nao_barra_sem_versao_nova(self):
+        """V2.4c · N8: só a versão difere (sha igual) e não há versão nova: a marca solta e o escopo fica em_dia, não falhou:sha"""
+        r = self.barrado_sem_versao_nova({"versao": "0.47.1", "sha": "b" * 40})
+        self.assertFalse(any(x.startswith("falhou") for x in r), r)
+
+    def test_barrado_da_mesma_versao_e_outro_sha_nao_barra_sem_versao_nova(self):
+        """V2.4c · N9: só o sha difere (versão igual) e não há versão nova: a marca solta e o escopo fica em_dia, não falhou:sha"""
+        r = self.barrado_sem_versao_nova({"versao": "0.47.2", "sha": "c" * 40})
+        self.assertFalse(any(x.startswith("falhou") for x in r), r)
+
+    def test_barrado_da_mesma_versao_e_sha_segue_barrado(self):
+        """V2.4c · mesma versão e sha recusados, sem versão nova publicada: falhou:sha, sem atualizar e sem `plugin update`"""
+        p = self.projeto("p")
+        self.instalar("0.47.2", "project", p)
+        self.publicar("0.47.2")
+        self.definir_ref("v0.47.2")
+        self.semear_estado(barrados={"project|" + str(p): {"versao": "0.47.2", "sha": "b" * 40}})
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = "b" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p)
+        r = self.resultados("project")
+        self.assertTrue(r and all(x.startswith("falhou:sha") and "recusado antes" in x for x in r), r)
+        self.assertEqual(self.atualizacoes(), [])
+
+    def test_barrado_sem_ultima_boa_recebe_a_versao_nova_conferida(self):
+        """V2.4c · S3 (review A5): o commit barrado sem última boa não trava o avanço; a 0.47.3 conferida chega e solta a marca"""
+        p = self.cenario_atualiza()
+        self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.2")
+        self.publicar("0.47.3")
+        antes = len(self.resultados("project"))
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                if e["versao"] == "0.47.2":
+                    e["sha"] = "b" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p)
+        self.assertIn("atualizado", self.resultados("project")[antes:])
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.3")
+        self.assertNotIn("project|" + str(p), self.estado()["barrados"])
+
+    def sha_recusado_com_boa_invalida(self, bom):
+        p = self.cenario_atualiza()
+        self.semear_estado(bom={"project|" + str(p): bom})
+        self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.assertIn("barrado", self.estado()["aviso"]["texto"])
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.2")
+
+    def test_sha_recusado_com_ultima_boa_sem_versao_valida_nao_volta_e_avisa(self):
+        """V2.4c · última boa sem versão válida não serve de destino: sem volta, com o aviso do barrado"""
+        self.sha_recusado_com_boa_invalida({"versao": "lixo"})
+
+    def test_sha_recusado_com_ultima_boa_que_nao_e_objeto_nao_volta_e_avisa(self):
+        """V2.4c · última boa que nem é objeto não serve de destino: sem volta, com o aviso do barrado"""
+        self.sha_recusado_com_boa_invalida("lixo")
+
+    def test_sha_recusado_sem_boa_diz_a_versao_que_esta_no_disco(self):
+        """V2.4c · a linha do terminal e o registro dizem a versão que ficou instalada (0.47.2), não a de antes da falha"""
+        p = self.cenario_atualiza()
+        self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.assertIn("segue na 0.47.2", self.saida)
+        self.assertEqual(self.registro()[-1][5], "0.47.2")
+
+    def test_sha_recusado_com_boa_nao_deixa_o_aviso_de_barrado(self):
+        """V2.4c · com a volta feita o aviso é o da volta, não o de commit barrado sem destino"""
+        p = self.cenario_atualiza()
+        self.semear_estado(bom=self.bom("0.47.0", "project", str(p)))
+        self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.assertNotIn("barrado", self.estado()["aviso"]["texto"])
+        self.assertEqual(self.registro()[-1][5], "0.47.0")
+
+    def test_pasta_do_cache_sem_entrada_instalada_nao_e_prova(self):
+        """V2.5 · a pasta cache/forge/forge/0.47.2 existe, mas o `plugin update` não mudou a entrada instalada: falhou:update, nunca atualizado"""
+        p = self.cenario_atualiza()
+        (self.cache / "0.47.2").mkdir(parents=True, exist_ok=True)
+        (self.cache / "0.47.2" / ".claude-plugin").mkdir(exist_ok=True)
+        (self.cache / "0.47.2" / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "forge", "version": "0.47.2"}))
+        with mock.patch.object(fsa.Rodada, "atualizar_escopo", lambda r, e: (0, "")):
+            self.rodar_dentro(p)
+        r = self.resultados("project")
+        self.assertNotIn("atualizado", r)
+        self.assertTrue(any(x.startswith("falhou:update") and "achou 0.47.0" in x for x in r), r)
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.0")
+
+    def test_sha_instalado_diferente_mostra_os_dois_encurtados(self):
+        """V2.4c · a falha diz o sha instalado e o conferido, 12 caracteres de cada"""
+        r = self.instalar_com_sha("b" * 40, "a" * 40)
+        self.assertTrue(any("instalado " + "b" * 12 + ", conferido " + "a" * 12 in x for x in r), r)
+
+    def test_sha_instalado_vazio_diz_sem_sha_na_falha(self):
+        """V2.4c · o `plugin update` não traz sha: falhou:sha com o texto "sem sha" e o conferido encurtado"""
+        r = self.instalar_com_sha("", "a" * 40)
+        self.assertTrue(any(x.startswith("falhou:sha") and "sem sha" in x and "a" * 12 in x for x in r), r)
+
+    def test_add_que_funciona_com_extra_known_na_saida_atualiza(self):
+        """V2.7 · só o `add` recusado (rc != 0) adia; rc 0 com a palavra na saída segue e atualiza"""
+        p = self.cenario_atualiza()
+        original = fsa.Rodada.claude
+
+        def claude(r, args, cwd=None, cap=60):
+            rc, saida = original(r, args, cwd, cap)
+            return (rc, saida + " extraKnownMarketplaces") if args[:3] == ["plugin", "marketplace", "add"] else (rc, saida)
+
+        with mock.patch.object(fsa.Rodada, "claude", claude):
+            self.rodar_dentro(p)
+        r = self.resultados("project")
+        self.assertIn("atualizado", r)
+        self.assertNotIn("adiado:fonte-divergente", r)
+
+    def test_add_recusado_por_outro_motivo_falha_add(self):
+        """V2.7 · `add` recusado sem extraKnownMarketplaces na saída: falhou:add, não adiado:fonte-divergente"""
+        original = fsa.Rodada.claude
+        p = self.cenario_atualiza()
+
+        def claude(r, args, cwd=None, cap=60):
+            if args[:3] == ["plugin", "marketplace", "add"]:
+                return 1, "rede caiu"
+            return original(r, args, cwd, cap)
+
+        with mock.patch.object(fsa.Rodada, "claude", claude):
+            self.rodar_dentro(p)
+        r = self.resultados("project")
+        self.assertTrue(any(x.startswith("falhou:add") for x in r), r)
+        self.assertNotIn("adiado:fonte-divergente", r)
+
+    def test_conferencia_real_guarda_o_sha_da_tag(self):
+        """V2.4c · `tag_na_main` de verdade grava o commit de 40 hex da tag em `sha_da_tag`"""
+        self.publicar("0.47.2")
+        with mock.patch.dict(os.environ, self.env(), clear=True):
+            rodada = fsa.Rodada("atalho")
+            rodada.neutro, rodada.url = tempfile.mkdtemp(dir=self.tmp), URL
+            self.assertEqual(rodada.tag_na_main("v0.47.2"), (True, ""))
+        self.assertRegex(rodada.sha_da_tag or "", "^[0-9a-f]{40}$")
+
+    def test_fonte_declarada_divergente_adia_sem_mexer_nos_settings(self):
+        """V2.7 · `add` recusado por extraKnownMarketplaces: adiado:fonte-divergente, aviso, settings iguais e sem `marketplace remove`"""
+        p = self.cenario_atualiza()
+        settings = self.home / ".claude" / "settings.json"
+        antes = settings.read_bytes()
+        original = fsa.Rodada.claude
+
+        def claude(r, args, cwd=None, cap=60):
+            if args[:3] == ["plugin", "marketplace", "add"]:
+                return 1, "Cannot add marketplace: its source doesn't match its extraKnownMarketplaces entry"
+            return original(r, args, cwd, cap)
+
+        with mock.patch.object(fsa.Rodada, "claude", claude):
+            self.rodar_dentro(p)
+        self.assertIn("adiado:fonte-divergente", self.resultados("project"))
+        self.assertEqual((settings.read_bytes(), self.selos_alterados()), (antes, []))
+        self.assertEqual([c for c in self.mutacoes() if "remove" in c["args"]], [])
+        self.assertIn("settings.json", self.rodada.estado["aviso"]["texto"])
 
 
 if __name__ == "__main__":

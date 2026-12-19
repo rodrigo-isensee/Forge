@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M9",
+      "guarda": "L6: a regra vale só no pedido (ou no link duro dele)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not (re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) or link_duro_protegido(alvo) or",
+      "para": "    if False and (re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", alvo) or link_duro_protegido(alvo) or",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M10",
+      "guarda": "A10: NotebookEdit no pedido recusa (falha fechada)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if \"notebook_path\" in entrada:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M11",
+      "guarda": "A4: com o arquivo legível, a regra vale sobre o arquivo inteiro, não só sobre as strings do Edit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if \"content\" in entrada or (antes and depois is not None):",
+      "para": "    if \"content\" in entrada:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes",
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M12",
+      "guarda": "A4: o arquivo vazio ou ilegível não abre a porta (vale a comparação das strings)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if \"content\" in entrada or (antes and depois is not None):",
+      "para": "    if \"content\" in entrada or depois is not None:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M13",
+      "guarda": "A4: a comparação das strings recusa a decisão nova no arquivo ilegível",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(sum((linhas_de_decisao(e.get(\"new_string\"))",
+      "para": "    return False and bool(sum((linhas_de_decisao(e.get(\"new_string\"))",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M14",
+      "guarda": "A1-A6: o Write, Edit ou MultiEdit com decisão nova recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if acrescenta_decisao(",
+      "para": "            if False and acrescenta_decisao(",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M15",
+      "guarda": "A7: a recusa vale como trava na sessão do Forge",
+      "arquivo": "hooks/conformidade.py",
+      "de": "CORRIGIR_DECISAO,\n                            trava=TRAVA, alvo=caminho)",
+      "para": "CORRIGIR_DECISAO,\n                            alvo=caminho)",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M16",
+      "guarda": "A6 no Bash: o pedido com só a forma que o leitor aceita também tem linha protegida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if linhas_protegidas(texto_do_pedido(pedido)):",
+      "para": "            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_remocao_e_bash_usam_o_mesmo_predicado"
+      ]
+    }
+  ]
+}

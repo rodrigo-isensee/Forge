@@ -47,8 +47,8 @@
       "id": "M15",
       "guarda": "o parecer de review é conferido",
       "arquivo": "bin/forge-fechar",
-      "de": "for pasta in reviews qa security; do",
-      "para": "for pasta in qa security; do",
+      "de": "for pasta in reviews qa security; do parecer_aprovado_puro",
+      "para": "for pasta in qa security; do parecer_aprovado_puro",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
       ]
@@ -57,8 +57,8 @@
       "id": "M16",
       "guarda": "o parecer de QA é conferido",
       "arquivo": "bin/forge-fechar",
-      "de": "for pasta in reviews qa security; do",
-      "para": "for pasta in reviews security; do",
+      "de": "for pasta in reviews qa security; do parecer_aprovado_puro",
+      "para": "for pasta in reviews security; do parecer_aprovado_puro",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_bug_medio_aberto_de_qa_para"
       ]
@@ -67,8 +67,8 @@
       "id": "M17",
       "guarda": "o parecer de segurança é conferido",
       "arquivo": "bin/forge-fechar",
-      "de": "for pasta in reviews qa security; do",
-      "para": "for pasta in reviews qa; do",
+      "de": "for pasta in reviews qa security; do parecer_aprovado_puro",
+      "para": "for pasta in reviews qa; do parecer_aprovado_puro",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_em_qualquer_dos_tres_pareceres_para"
       ]

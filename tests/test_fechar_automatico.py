@@ -6,7 +6,8 @@ afrouxa-regra no título e sem mudar arquivo do portão (RB4: o `.github/`, os h
 Cada recusa sai com código 1, sem merge, e vai ao caminho manual (sem a opção). Leitura que falha também para (falha fechada).
 RB3 (v049 E1.2717, 2º corte): no instante do merge o disparo relê o título, os rótulos, as rodadas em fila e o status mais novo de cada parecer-*.
 RB5 (v049 E1.2731, 3º corte): no 3c o disparo lê, no head, o parecer de review, de QA e de segurança e só segue com `parecer: aprovado` puro.
-Casos de abuso cobertos: CA5 (RB3), CA6 (RB3), CA8 (RB5), CA9 (RB5), CA11 (RB4), CA12 (RB4) e CA15 (RB8).
+RB6 (v049 E1.2937, 4º corte): do `commit:` de cada um desses pareceres ao head só entrou parecer do pedido (a regra do avancar_so_de_parecer); senão vai ao manual.
+Casos de abuso cobertos: CA5 (RB3), CA6 (RB3), CA8 (RB5), CA9 (RB5), CA10 (RB6), CA11 (RB4), CA12 (RB4) e CA15 (RB8).
 """
 import json
 import sys
@@ -29,7 +30,7 @@ PASTAS = {"reviews": "review", "qa": "qa", "security": "revisao-seguranca"}
 
 def parecer_texto(tipo, **campos):
     """O parecer aprovado puro de um tipo, com os campos trocados (valor None tira a chave)."""
-    f = {"tipo": tipo, "contrato": "1", "pedido": "p1", "branch": "melhoria/x", "parecer": "aprovado", "data": "2026-12-18"}
+    f = {"tipo": tipo, "contrato": "1", "pedido": "p1", "branch": "melhoria/x", "parecer": "aprovado", "data": "2026-12-18", "commit": "@BASE@"}
     if tipo == "qa":
         f.update(aceite_usuario="nao", bugs_medios="0", bugs_baixos="0")
     f.update(campos)
@@ -48,6 +49,7 @@ class Automatico(unittest.TestCase):
     def pareceres(self, nome="x", **por_tipo):
         """Grava (e envia) os pareceres de docs/<pasta>/<nome>.md na melhoria/x; por_tipo: pasta -> texto, ou None para não ter o arquivo."""
         self.git("switch", "-q", "melhoria/x")
+        base_sha = self.git("rev-parse", "HEAD")  # o commit: do parecer (RB6): o head de antes do commit dos pareceres
         for pasta, tipo in PASTAS.items():
             alvo = self.proj / "docs" / pasta / f"{nome}.md"
             alvo.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +58,7 @@ class Automatico(unittest.TestCase):
                 alvo.unlink(missing_ok=True)
                 self.git("add", "-A", "--", f"docs/{pasta}")
                 continue
-            alvo.write_text(texto, encoding="utf-8")
+            alvo.write_text(texto.replace("@BASE@", base_sha), encoding="utf-8")
             self.git("add", "-f", f"docs/{pasta}/{nome}.md")
         self.git("commit", "-q", "--allow-empty", "-m", "docs: pareceres")
         self.git("push", "-q", "origin", "melhoria/x")
@@ -361,13 +363,6 @@ class Automatico(unittest.TestCase):
         self.pareceres(**{p: "" for p in PASTAS})
         self.parou(self.rodar(), "não li o parecer")
 
-    def test_parecer_da_branch_noutro_nome_vale_como_no_forge_check_pr(self):  # review A2: qualquer nome, o mais novo
-        self.pareceres(**{p: None for p in PASTAS})
-        self.pareceres(nome="outro-nome")
-        r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertEqual(len(self.merges()), 1)
-
     def test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo(self):  # review A2 (S2)
         self.pareceres(nome="vigente", **{p: parecer_texto(t, parecer="riscos-aceitos", data="2026-12-19") for p, t in PASTAS.items()})
         r = self.rodar()
@@ -377,7 +372,7 @@ class Automatico(unittest.TestCase):
 
     def test_qa_mais_novo_com_aceite_do_dono_noutro_nome_para(self):  # segurança S1
         self.pareceres(nome="p1", **{p: parecer_texto(t, branch="melhoria/outro-corte", commit="0" * 40) for p, t in PASTAS.items()})
-        self.pareceres(nome="x-volta", qa=parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1"))
+        self.pareceres(nome="x-volta", reviews=None, security=None, qa=parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1"))
         self.parou(self.rodar(), "aceite do dono")
 
     def test_campos_sem_espaco_depois_dos_dois_pontos_valem_como_no_forge_check(self):  # segurança A2 (S2)
@@ -448,6 +443,143 @@ class Automatico(unittest.TestCase):
     def test_pareceres_divergentes_da_mesma_branch_param_como_o_forge_check_pr(self):  # FC-PR-PARECER-FORJADO
         self.grava("docs/" "qa/y.md", parecer_texto("qa", parecer="reprovado", data="2026-12-17"))
         self.parou(self.rodar(), "divergentes")
+
+    # RB6 (v049 E1.2937): do commit: de cada parecer ao head só entrou parecer do pedido
+    def apos(self, *mudancas):
+        """Depois dos pareceres, um commit por mudança (rel, texto) na melhoria/x, enviado."""
+        for rel, texto in mudancas:
+            self.grava(rel, texto)
+
+    def rb6_para(self, frase="RB6"):
+        r = self.rodar()
+        self.parou(r, frase)
+        self.assertIn("RB6", r.stderr)
+
+    def test_commit_so_de_parecer_do_pedido_depois_do_parecer_segue(self):  # o nome do pedido e o da branch valem, A e M
+        antes = self.git("rev-parse", "melhoria/x~1")  # o commit: dos pareceres
+        self.apos(("docs/devops/p1.md", "A: o nome do pedido\n"), ("docs/qa/x.md", parecer_texto("qa", commit=antes) + "M: o da branch\n"))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_commit_em_aceites_depois_do_parecer_para(self):  # CA10 (AT8): quem para é o RB4 (arquivo do portão), antes do RB6; a guarda do RB6 é provada pelos outros arquivos
+        self.apos(("docs/security/aceites/z.md", "aceite\n"))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("docs/security/aceites/z.md", r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_commit_em_outro_arquivo_depois_do_parecer_para(self):
+        for rel in ("bin/x.py", "docs/qa/outro.md", "docs/riscos/x.md", "docs/qa/sub/x.md", "docs/x.md"):
+            with self.subTest(rel=rel):
+                self.setUp()
+                self.apos((rel, "x\n"))
+                self.rb6_para("fora de parecer do pedido")
+
+    def test_commit_em_um_parecer_e_noutro_arquivo_no_mesmo_commit_para(self):
+        self.git("switch", "-q", "melhoria/x")
+        for rel in ("docs/qa/p1.md", "bin/y.py"):
+            (self.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.proj / rel).write_text("x\n")
+            self.git("add", "-f", rel)
+        self.git("commit", "-q", "-m", "docs: misto")
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
+        self.rb6_para("fora de parecer do pedido")
+
+    def test_cada_parecer_tem_o_seu_commit_e_o_de_qa_e_o_de_seguranca_tambem_contam(self):
+        for pasta, tipo in PASTAS.items():
+            with self.subTest(pasta=pasta):
+                self.setUp()
+                antigo = self.git("rev-parse", "melhoria/x")
+                self.apos(("docs/qa/outro.md", "x\n"))
+                novo = self.git("rev-parse", "melhoria/x")
+                self.pareceres(**{p: parecer_texto(t, commit=(antigo if p == pasta else novo)) for p, t in PASTAS.items()})
+                self.rb6_para("fora de parecer do pedido")
+
+    def test_commit_fora_de_parecer_no_meio_de_commits_de_parecer_para(self):  # todos os commits do intervalo contam, não só o último
+        self.apos(("docs/qa/p1.md", "x\n"), ("bin/x.py", "y\n"), ("docs/devops/p1.md", "z\n"))
+        self.rb6_para("fora de parecer do pedido")
+
+    def test_parecer_apagado_depois_do_parecer_para(self):  # só A e M valem
+        self.apos(("docs/devops/p1.md", "x\n"))
+        self.git("switch", "-q", "melhoria/x")
+        self.git("rm", "-q", "docs/devops/p1.md")
+        self.git("commit", "-q", "-m", "docs: apaga")
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
+        self.rb6_para("fora de parecer do pedido")
+
+    def test_parecer_de_outro_nome_para(self):  # o nome exato: o do pedido ou o da branch
+        self.pareceres(**{p: None for p in PASTAS})
+        self.pareceres(nome="outro-nome")
+        self.rb6_para("fora de parecer do pedido")
+
+    def test_commit_que_nao_e_ancestral_do_head_para(self):
+        self.git("switch", "-q", "--no-track", "-c", "lado", "develop")
+        self.git("commit", "-q", "--allow-empty", "-m", "chore: lado")
+        lado = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "develop")
+        self.pareceres(**{p: parecer_texto(t, commit=lado) for p, t in PASTAS.items()})
+        self.rb6_para("não descende do commit: do parecer")
+
+    def test_commit_inexistente_ou_que_nao_e_commit_para(self):
+        for valor in ("0" * 40, self.git("rev-parse", "develop^{tree}")):
+            with self.subTest(valor=valor):
+                self.setUp()
+                self.pareceres(**{p: parecer_texto(t, commit=valor) for p, t in PASTAS.items()})
+                self.rb6_para("não descende do commit: do parecer")
+
+    def test_commit_ausente_malformado_ou_repetido_para(self):
+        for texto in (parecer_texto("review", commit=None), parecer_texto("review", commit="abc123"), parecer_texto("review", commit="A" * 40),
+                      parecer_texto("review", commit=("a" * 40) + " x"),
+                      parecer_texto("review").replace("commit: @BASE@\n", "commit: @BASE@\ncommit: @BASE@\n")):
+            with self.subTest(texto=texto):
+                self.setUp()
+                self.pareceres(reviews=texto)
+                self.rb6_para("não traz commit: de 40 hex único")
+
+    def test_commit_de_merge_no_meio_para(self):
+        self.git("switch", "-q", "--no-track", "-c", "lado", "melhoria/x")
+        self.git("commit", "-q", "--allow-empty", "-m", "chore: lado")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("commit", "-q", "--allow-empty", "-m", "chore: x")
+        self.git("merge", "-q", "--no-ff", "-m", "merge: lado", "lado")
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
+        self.rb6_para("commit de merge")
+
+    def test_modo_do_arquivo_do_parecer_diferente_de_100644_para(self):
+        self.git("switch", "-q", "melhoria/x")
+        (self.proj / "docs/qa/p1.md").write_text("x\n")
+        (self.proj / "docs/qa/p1.md").chmod(0o755)
+        self.git("add", "-f", "docs/qa/p1.md")
+        self.git("commit", "-q", "-m", "docs: exec")
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
+        self.rb6_para("fora de parecer do pedido")
+
+    def git_que_falha(self, marca):
+        """Um git à frente no PATH que falha quando a chamada traz `marca` (as demais seguem para o git real)."""
+        pasta = self.tmp / "falha"
+        pasta.mkdir(exist_ok=True)
+        falso = pasta / "git"
+        falso.write_text(f'#!/usr/bin/env bash\ncase "$*" in *"{marca}"*) echo "fatal: bad object" >&2; exit 128 ;; esac\nexec "$REAL_GIT_FALSO" "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+        self.env["PATH"] = f"{pasta}:{self.env['PATH']}"
+
+    def test_leitura_dos_commits_que_falha_para_sem_merge(self):  # falha fechada
+        self.apos(("docs/qa/p1.md", "x\n"))
+        for marca, frase in (("--parents", "não li os commits novos"), ("--no-commit-id", "não li o commit")):
+            with self.subTest(marca=marca):
+                self.git_que_falha(marca)
+                self.rb6_para(frase)
+
+    def test_sem_o_disparo_o_commit_fora_de_parecer_segue_o_caminho_manual(self):
+        self.apos(("docs/qa/outro.md", "x\n"))
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
 
 
 if __name__ == "__main__":

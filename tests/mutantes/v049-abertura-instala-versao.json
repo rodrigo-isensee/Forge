@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-abertura-instala-versao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "V2.1: a ferramenta recusa dentro do Claude",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "    if fv.dentro_do_claude():\n        print(\"forge-sempre-atual: roda só",
+      "para": "    if False:\n        print(\"forge-sempre-atual: roda só",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_dentro_do_claude_nao_instala"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "V2.2: agente vigente com claude vivo mantém a ocupação",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        if lido[0] > 0:\n            return \"agentes\"",
+      "para": "        if False:\n            return \"agentes\"",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_ocupado_nao_instala_nada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "V2.3: nenhuma FORGE_* muda a origem (a URL é a do plugin.json)",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            url = json.loads(texto).get(\"repository\")",
+      "para": "            url = os.environ.get(\"FORGE_REPO_URL\") or json.loads(texto).get(\"repository\")",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_cache_atras_poststart_deixa_a_maior_tag_no_cache"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "V2.4a: a tag só vale com o commit na main",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        if not self.origem_conferida(tag, pendentes):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_sempre_atual.OrigemDaTag.test_tag_fora_da_main_nada_muda"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "V2.4c: o sha instalado é o conferido",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            if novo[\"sha\"] != self.sha_da_tag:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_do_conferido_falha"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "V2.4c: a conferência guarda o commit da tag",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        self.sha_da_tag = sha\n        return True, \"\"",
+      "para": "        return True, \"\"",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_conferencia_real_guarda_o_sha_da_tag"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "V2.7: fonte declarada divergente adia sem reescrever settings",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        if rc != 0 and \"extraKnownMarketplaces\" in saida:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_fonte_declarada_divergente_adia_sem_mexer_nos_settings"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "V2.4c: rev-parse com rc != 0 reprova",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 or not re.fullmatch(r\"[0-9a-f]{40}\", sha):",
+      "para": "if False or not re.fullmatch(r\"[0-9a-f]{40}\", sha):",
+      "testes": [
+        "tests.test_sempre_atual.OrigemDaTag.test_rev_parse_da_tag_que_falha_reprova"
+      ]
+    }
+  ]
+}

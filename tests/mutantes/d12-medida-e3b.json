@@ -35,7 +35,7 @@
     {
       "id": "M4",
       "guarda": "medida/release: a release atual é o merge que nenhuma tag v* contém",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_medidas.py",
       "de": "if not dentro:",
       "para": "if False:",
       "testes": [

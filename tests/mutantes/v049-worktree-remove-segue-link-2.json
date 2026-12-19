@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-worktree-remove-segue-link",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2893, QA A1): a administração sai pelo fd de <comum>/worktrees, não pelo caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "shutil.rmtree(ident, dir_fd=pasta)",
+      "para": "shutil.rmtree(os.path.join(comum, \"worktrees\", ident))",
+      "testes": [
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_worktrees_trocada_por_link_depois_de_aberta_nao_apaga_o_alvo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2893, QA A2): a worktree sai pelo fd do .lixo, não pelo caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "    shutil.rmtree(novo, dir_fd=lixo)\n    if worktree:\n        tirar_administracao",
+      "para": "    shutil.rmtree(dentro)\n    if worktree:\n        tirar_administracao",
+      "testes": [
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_lixo_trocado_por_link_depois_de_conferido_nao_apaga_o_alvo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2893, review A2): a falha da administração diz que a worktree já saiu",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as erro:  # a worktree já saiu",
+      "para": "    except ValueError as erro:  # a worktree já saiu",
+      "testes": [
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_worktrees_trocada_por_link_na_remocao_nao_apaga_o_alvo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2893, review A1): a releitura no .lixo segura a worktree escrita antes da troca de nome",
+      "arquivo": "bin/forge-copia",
+      "de": "        sujou, head = conferida(dentro, worktree, comum, branch, rede, env)",
+      "para": "        sujou, head = None, conferida(dentro, worktree, comum, branch, rede, env)[1]",
+      "testes": [
+        "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_escrita_na_worktree_entre_a_conferencia_e_o_rename_volta_ao_nome"
+      ]
+    }
+  ]
+}
