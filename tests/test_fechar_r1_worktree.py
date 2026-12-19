@@ -138,7 +138,7 @@ class SemMerge(unittest.TestCase):
         self.assertIn("git log --oneline origin/develop..refs/heads/melhoria/a\\$b", self.pendentes(r))
         self.sem_comando_que_apaga(r.stdout + r.stderr)
 
-    def test_sha_mesclado_com_worktree_que_fica_continua_imprimindo_o_comando(self):  # AB-C1-6 (regressão)
+    def test_sha_mesclado_com_worktree_ocupada_continua_imprimindo_o_comando(self):  # AB-C1-6 (regressão)
         sha = self.git("rev-parse", "melhoria/x")
         (self.estado / "lista_extra").write_text(f"234 MERGED develop {sha}\n")
         wt = self.com_worktree()
