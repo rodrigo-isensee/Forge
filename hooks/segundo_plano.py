@@ -6,7 +6,8 @@ segundo plano (`toolUseResult.backgroundTaskId` de uma linha `user` de sidechain
 O transcript sai do `transcript_path` do evento, em duas formas só: o da sessão (`<projeto>/<session_id>.jsonl`, e o do
 agente fica em `<session_id>/subagents/agent-<agent_id>.jsonl`) ou o do próprio agente; sem link no caminho, só arquivo
 regular, lido inteiro do começo até TETO_DO_TRANSCRIPT, com PRAZO_DA_LEITURA_S. O shell com a notificação de término no
-mesmo transcript não conta (P1b, `texto_de_notificacao`). Ainda não há válvula (P1c); o hook fica fora do hooks.json até o P1d.
+mesmo transcript não conta (P1b, `texto_de_notificacao`). Válvula (P1c, `contar_rodada`): com VALVULA recusas da entrega na
+rodada, a chamada seguinte passa e grava `segundo_plano: valvula <n> <ids>`. O hook fica fora do hooks.json até o P1d.
 Falha aberta de propósito: lê dado externo do Claude Code, não o registro da fábrica (diferente do
 HOOK-ESTADO-ILEGIVEL-LIBERA do agentes.py); a falha fechada prenderia todo agente quando a forma mudar. Toda dúvida libera e
 grava `segundo_plano: duvida <motivo>` no erros.log, com o motivo de MOTIVOS (`interno` leva o tipo da exceção); a entrega
@@ -23,6 +24,7 @@ from agentes import ID_DE_AGENTE, SESSAO_UUID
 
 TETO_DO_TRANSCRIPT = 16 * 1024 * 1024  # A5: 6,6x o maior visto; acima dele, dúvida `tamanho` sem ler
 PRAZO_DA_LEITURA_S = 2.0  # A5: monotônico, conferido a cada linha; bem abaixo do `timeout` do hook
+VALVULA = 3  # P1c: recusas da entrega na rodada; na chamada seguinte, o shell vivo não prende mais
 ID_DE_SHELL = re.compile(r"b[0-9a-z]{8}")
 # P1b: o bloco que o Claude Code escreve no fim do shell, linha a linha (o `<summary>` vem com `<` escapado, não forja bloco);
 # só status de fim termina.
@@ -82,10 +84,35 @@ def texto_de_notificacao(entrada):
     return texto if isinstance(texto, str) else ""
 
 
+def blocos(entrada, tipo, papel):
+    """Os blocos `tipo` do `message.content` (lista) de uma linha `papel`; outra forma não tem bloco."""
+    mensagem = entrada.get("message")
+    conteudo = mensagem.get("content") if isinstance(mensagem, dict) else None
+    if entrada.get("type") != papel or not isinstance(conteudo, list):
+        return []
+    return [bloco for bloco in conteudo if isinstance(bloco, dict) and bloco.get("type") == tipo]
+
+
+def contar_rodada(entrada, entregas, rodada):
+    """P1c (A3, A4, A13, A14): guarda os ids das chamadas `SubagentHandback` e soma à rodada o resultado delas com
+    `is_error`; o resultado aceito a zera. Só campos do Claude Code, nunca o texto do erro (o envoltório não decide)."""
+    for uso in blocos(entrada, "tool_use", "assistant"):
+        if uso.get("name") == "SubagentHandback" and isinstance(uso.get("id"), str):
+            entregas.add(uso["id"])
+    for resultado in blocos(entrada, "tool_result", "user"):
+        if resultado.get("tool_use_id") not in entregas:
+            continue
+        if resultado.get("is_error") is True:
+            rodada.append(resultado["tool_use_id"])
+        else:
+            rodada.clear()
+
+
 def lancados(dados, prazo):
-    """Os `backgroundTaskId` lançados e sem notificação de término, em ordem (lista positiva sobre campos, AR-15). Linha que
-    não abre como objeto JSON, ou aninhada demais (A16), é pulada. Id fora de ID_DE_SHELL é `forma` (AR-14)."""
-    ids, terminados = [], set()
+    """Os `backgroundTaskId` lançados e sem notificação de término, em ordem (lista positiva sobre campos, AR-15), e as
+    recusas da entrega na rodada (P1c). Linha que não abre como objeto JSON, ou aninhada demais (A16), é pulada. Id fora
+    de ID_DE_SHELL é `forma` (AR-14)."""
+    ids, terminados, entregas, rodada = [], set(), set(), []
     for linha in dados.split(b"\n"):
         if time.monotonic() > prazo:
             raise Duvida("prazo")
@@ -96,6 +123,7 @@ def lancados(dados, prazo):
         if not (isinstance(entrada, dict) and entrada.get("isSidechain") is True):
             continue
         terminados.update(TERMINO.findall(texto_de_notificacao(entrada)))
+        contar_rodada(entrada, entregas, rodada)
         if entrada.get("type") != "user":
             continue
         resultado = entrada.get("toolUseResult")
@@ -105,11 +133,11 @@ def lancados(dados, prazo):
         if not ID_DE_SHELL.fullmatch(tid):
             raise Duvida("forma")
         ids.append(tid)
-    return [tid for tid in ids if tid not in terminados]
+    return [tid for tid in ids if tid not in terminados], len(rodada)
 
 
 def decidir(hook):
-    """Os shells lançados do agente do evento; Duvida quando não sabe."""
+    """Os shells lançados do agente do evento e as recusas da rodada; Duvida quando não sabe."""
     aid = hook.campo("agent_id")
     if aid is None:
         raise Duvida("sem-agente")
@@ -122,12 +150,15 @@ def principal(hook):
     if hook.projeto(hook.cwd(), clone_do_forge=True) is None:
         return
     try:
-        vivos = decidir(hook)
+        vivos, recusas = decidir(hook)
     except Duvida as duvida:
         hook.registrar_erro(Aviso(f"segundo_plano: duvida {duvida}"))
         return
     except Exception as erro:  # noqa: BLE001 - D2: o imprevisto libera com a marca própria (o `executar` não a leva)
         hook.registrar_erro(Aviso(f"segundo_plano: duvida interno {type(erro).__name__}"))
+        return
+    if vivos and recusas >= VALVULA:
+        hook.registrar_erro(Aviso(f"segundo_plano: valvula {recusas} {' '.join(vivos[:5])}"))
         return
     if vivos:
         bloquear("R-TETO", f"segundo plano vivo ({', '.join(vivos[:5])}). Não encerre o turno sem entregar: espere o rc= do "
