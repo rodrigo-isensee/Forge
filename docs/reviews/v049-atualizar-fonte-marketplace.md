@@ -3,37 +3,37 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-atualizar-fonte-marketplace
-commit: 5cc1a74ff3f0cc72fb4b9f6f849b8fc8fad76cba
-parecer: reprovado
+commit: 84a3cad484d3f67d917f35e2c2a899c689870556
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-18
 ---
-# Review: v049 (E1.2796), PR 1588, primeira rodada (PR-4 do cartão FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO)
+# Review: v049 (E1.2903), PR 1588, revalidação no head 84a3cad4
 
-Primeira rodada, diff inteiro `549cf8cf..5cc1a74f` contra a `develop`: `bin/forge-atualizar`, `bin/forge-init`, `bin/forge-testes` (1 linha do MAPA), `changelog.d/v049-atualizar-fonte-marketplace.md`, `tests/test_forge_atualizar_extra_marketplaces.py` e quatro specs em `tests/mutantes/`. Requisitos: E1.2779 (V4.1 a V4.4, V4.6 e V4.7; V4.5 fora) e a seção PR-4 de `staging/seg-versao-nao-trava/ataques.md`.
+Revalidação. Li só o delta `forge-check parecer delta docs/reviews/v049-atualizar-fonte-marketplace.md` (revalida: sim), de `e680e4ec` a `84a3cad4`, em cinco commits. O delta toca `bin/forge-atualizar` (+38/-), `bin/forge-init` (+29), a linha do MAPA de `bin/forge-testes`, o fragmento em `changelog.d/` e as specs `tests/mutantes/v049-atualizar-fonte-marketplace{,-2,-3}.json`, além de `tests/test_forge_atualizar_extra_marketplaces.py` (+200). O que estava aprovado na 1.ª rodada (V4.1, V4.2, V4.4, V4.6) fora do delta não foi relido.
 
 afrouxamento real: não
 
 ## Parecer
-Reprovado por um bloqueante: o V4.3 vale só num dos caminhos em que o `forge-init` grava o settings do projeto.
+Aprovado. O A1 está corrigido e provado de novo pelas sondas. A2 e A3 também foram atendidos. O A4 (negocio) segue com o dono e não barra este parecer. Achei um caso novo, vizinho do A1 e anterior ao PR, que fica registrado como recomendado (A5).
 
-- **V4.4 (versão do escopo do usuário).** `plugin_do_usuario_na_versao` (`bin/forge-atualizar:203`) lê `installed_plugins.json` por `fv.versao_instalada` com um projeto que nunca casa, então só a entrada `scope: user` conta e o `.forge/versao` do projeto não prova nada. Com o plugin em dia, `atualizar` pula `fixar_plugin` e não faz `marketplace add` nem `remove`. Os testes cobrem o par do incidente (rc 0, sem `add`) e o `.forge/versao` forjado (rc 1, caminho de hoje).
-- **V4.2 (comparação por campos).** `_partes_da_fonte` (`bin/forge-atualizar:156`) monta (host, dono/repositório, ref, autoUpdate) por campos. O host é exato, a caixa conta, `.git` só no fim e a barra final recusa. `ref` ausente vale `main`. O tipo `url` nunca iguala, e duas fontes indecidíveis não são iguais. A tabela de pares do ataque está inteira no teste, nos dois sentidos.
-- **V4.1 (fonte de confiança).** `nota_do_projeto` só lê os dois settings e devolve uma frase. Nada grava o settings do usuário nem faz `add` com a fonte do projeto. O teste confere o settings do usuário byte a byte e que não há `add` nem `remove`.
-- **V4.6.** O comando sai de `alvo` (URL com `.git` e `#v<nova>`), nunca da fonte do projeto.
-- **V4.3, falha.** O guarda `is_symlink` e o `O_NOFOLLOW` ficaram só em `mesclar_settings` (`bin/forge-init:100`, `:117`). O laço de cópia decide por `[ -e "$alvo" ]` (`:172`, `:179`). Um link pendente ou o `--forcar` caem em `preencher` (`:183`, que grava em `:84` seguindo o link) e no `pop` do sandbox (`:191`). Provado nas sondas S1 e S2: rc 0, arquivo fora do projeto criado ou reescrito. É requisito do item e ataque marcado como bloqueante do PR-4. Sugestão: recusar link em `.claude/settings.json` e `.claude/settings.local.json` antes do laço (`[ -L ]`), com teste do link pendente e do `--forcar` e um mutante por guarda.
-- **Mutantes.** As duas specs novas cobrem cada guarda nova de `bin/forge-atualizar` e o guarda do `forge-init`. O CI rodou as quatro specs do diff, todas verdes. As trocas de `de` em `v0475-ci-custo-2.json` e `varredura-divida-3.json` seguem a linha nova do MAPA e mutam o mesmo nome; não enfraquecem nada. No local rodei `ConciliacaoDeFonte`: 12 testes, OK.
-- **Tamanho e forma.** São cerca de 70 linhas de produção, abaixo do teto do H1, num comportamento só. O fragmento em `changelog.d/` está presente, e versão e `CHANGELOG.md` ficaram intocados. `R-NEUTRO`: os testes usam `dono/Forge`. Os commits seguem Conventional Commits em português.
+- **A1 (V4.3), corrigido.** `recusar_link` (`bin/forge-init:166`) roda antes do laço de cópia e sai com rc 2 sem mudar nada. Recusa um link em qualquer pasta do caminho, e também no arquivo final quando ele é `.claude/settings.json`, `.claude/settings.local.json` (`:185`) ou qualquer arquivo com `--forcar` (`:181-184`). O Python do mesclar agora olha também `destino.parent` (`:100`), e o `O_NOFOLLOW` continua como defesa em profundidade. Sondas S1, S2, S4 e S5 refeitas no head: todas com rc 2 e nada criado ou mudado fora do projeto.
+- **A2, atendido.** A linha do MAPA de `bin/forge-atualizar` (`bin/forge-testes:233`) inclui `test_forge_atualizar_extra_marketplaces`.
+- **A3, atendido.** A mensagem diz "depois de trocar a fonte (sem trocar ou apagar a entrada, o add volta ao mesmo erro)" antes do comando único (`bin/forge-atualizar:152`). Um mutante de `tests/mutantes/v049-atualizar-fonte-marketplace-3.json` apaga esse trecho e morre.
+- **Resto do delta (achados da segurança).** O `autoUpdate` passou a ser lido no nível da entrada, como irmão de `source`, dos dois lados (`mesma_fonte` com `auto_a` e `auto_b`). A leitura do settings agora passa por `fv._ler_limitado` com teto de 1 MiB, sem seguir link e só em arquivo regular, e uma entrada sem `source` ou que não é objeto não decide nada. O código é simples e a interface ficou coerente: os chamadores de `mesma_fonte` passam os dois `autoUpdate`.
+- **Mutantes.** `tests/mutantes/v049-atualizar-fonte-marketplace-3.json` declara 13 mutantes, um por guarda nova de `bin/forge-init` e `bin/forge-atualizar`. Os mutantes das outras duas specs do pedido que apontavam linhas mudadas seguiram as linhas novas sem enfraquecer o que mutam. No CI, `mutação (specs do diff)` passou nas três specs do pedido. No local rodei `tests.test_forge_atualizar_extra_marketplaces` (ambiente limpo): 34 testes, OK.
+- **Tamanho e forma.** O delta de produção tem cerca de 60 linhas e continua num comportamento só. O fragmento do changelog foi atualizado. Os commits seguem Conventional Commits em português.
 
-- ci: 5cc1a74ff3f0cc72fb4b9f6f849b8fc8fad76cba verde
-`gh pr checks 1588` no head: todos `pass` (suíte 10/10, mutação das 4 specs, catraca, instalação); só os jobs de push na develop e a cobertura informativa vêm `skipping`.
+- ci: 84a3cad484d3f67d917f35e2c2a899c689870556 verde
+`gh pr checks 1588` no head: suíte 10/10, as cinco specs de mutação, instalação, catraca e bateria, todos `pass`. Só `bateria (espera parecer)` está pendente, e os jobs de push na develop e a cobertura informativa vêm `skipping`.
 
 ## Achados
-- A1 (bloqueante) bin/forge-init:179 · V4.3: link simbólico pendente em .claude/settings.json (ou qualquer link com --forcar) passa pelo [ -e ] e cai em preencher (:183, :84) e no pop do sandbox (:191), que gravam seguindo o link fora do projeto (S1, S2). Recuse link antes do laço, com teste e mutante
-- A2 (recomendado) bin/forge-testes:233 · o MAPA de bin/forge-atualizar não lista test_forge_atualizar_extra_marketplaces, que testa o grosso deste diff; o teste dirigido do autor não o roda (só entrou na linha do forge-init). Acrescente-o à linha do forge-atualizar
-- A3 (recomendado) bin/forge-atualizar:152 · o comando único vem logo depois de "e rode de novo" e pode ser lido como alternativa à troca da fonte; sem trocar ou apagar a entrada, o add volta ao mesmo erro da CLI. Diga "depois de trocar a fonte" antes do comando
-- A4 (recomendado) bin/forge-atualizar:438 · (negocio) com o plugin do usuário abaixo da versão nova, o par do incidente (git ref main × github repo) segue parando com rc 1; o aceite 5 virou só a nota. Dúvida ao dono: isso fecha o aceite 5?
+- A4 (recomendado) bin/forge-atualizar:438 · (negocio) com o plugin do usuário abaixo da versão nova, o par do incidente (git ref main × github repo) segue parando com rc 1; o aceite 5 virou só a nota. Dúvida ao dono: isso fecha o aceite 5? (aberto, à espera do dono)
+- A5 (recomendado) bin/forge-init:181 · sem --forcar, um link pendente num arquivo do modelo que não é settings (.githooks/pre-push, CLAUDE.md, .forge/config.json) passa por estrito=0 e [ -e ] falso; preencher grava fora do projeto (S3). Anterior ao PR e fora do V4.3; cartão: estrito=1 também quando [ -L ] e [ ! -e ]
 
 ## Sondas
-- S1 · forge-init --nome Demo --sem-sandbox <proj> com <proj>/.claude/settings.json link pendente para HOME/criado-pelo-init.json · espera: rc!=0 e nada criado fora do projeto · obtido: rc=0, "criado .claude/settings.json" e HOME/criado-pelo-init.json com 706 bytes
-- S2 · forge-init --nome Demo --sem-sandbox --forcar <proj> com <proj>/.claude/settings.json link para HOME/alvo.json ({"hooks": {}}) · espera: rc!=0 e HOME/alvo.json byte a byte igual · obtido: rc=0, HOME/alvo.json reescrito com o modelo do projeto
+- S1 · forge-init --nome Demo --sem-sandbox <proj> com <proj>/.claude/settings.json link pendente para HOME/criado-pelo-init.json · espera: rc!=0 e nada criado fora do projeto · obtido: rc=2, "é um link simbólico; não gravo por ele", HOME vazio
+- S2 · forge-init --nome Demo --sem-sandbox --forcar <proj> com <proj>/.claude/settings.json link para HOME/alvo.json ({"hooks": {}}) · espera: rc!=0 e HOME/alvo.json igual · obtido: rc=2, HOME/alvo.json igual
+- S3 · forge-init --nome Demo --sem-sandbox <proj> com <proj>/.githooks/pre-push (e CLAUDE.md, .forge/config.json) link pendente para HOME/fora · espera: rc!=0 e nada fora do projeto · obtido: rc=0, "criado .githooks/pre-push" e HOME/fora com 19366 bytes e +x (A5, recomendado)
+- S4 · forge-init --nome Demo --sem-sandbox <proj> com <proj>/.claude/settings.local.json link pendente para HOME · espera: rc!=0 · obtido: rc=2, HOME vazio
+- S5 · forge-init --nome Demo --sem-sandbox <proj> com <proj>/.claude link para HOME · espera: rc!=0 · obtido: rc=2, HOME vazio
