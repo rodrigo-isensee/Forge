@@ -3,41 +3,32 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-c1-selo-suite-inteira
-commit: 5d75e5b711c33c16f00a104b88debc7303d241de
+commit: 1aa9ec6d8eb13dd8854fe86b9b1e017f4af7ce2b
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-18
+data: 2026-12-19
 ---
-# QA: v049 · selo da suíte inteira (PR 1583, E1.2813, 1.ª rodada)
+# QA: v049 · selo da suíte inteira (PR 1583, E1.2928, revalidação do delta 5d75e5b7..1aa9ec6d)
 
-- ci: 5d75e5b711c33c16f00a104b88debc7303d241de verde
-Run do ci.yml no head, todo verde (suíte 10 partes, mutação das 3 specs do diff, árvore já provada, teto de pulados, instalação 3.14), fora `bateria (pareceres)` já verde, `bateria` e `catraca`. `catraca` e `catraca (conferência)` estão vermelhos por causa do achado A1 (falso positivo da guarda apagada, abaixo).
+- ci: 1aa9ec6d8eb13dd8854fe86b9b1e017f4af7ce2b verde
+`gh pr checks` do head: tudo verde (suíte 10 partes, mutação das 3 specs do diff, árvore já provada, teto de pulados, instalação 3.14), fora `bateria (pareceres)` já verde, `bateria` (pendente, espera este parecer) e `catraca`/`catraca (conferência)`, vermelhos só por `R-CONFORMIDADE` (mudança em `ci.yml` e `scripts/arvore-testada.py` pede o rótulo `afrouxa-regra` do dono): bloqueio do dono, não é achado. O A1 da rodada anterior (guarda `if selo:` lida como apagada) sumiu: a guarda agora é `type(selo) is not str`, com mutante.
 
-**afrouxamento real: não.** O diff endurece: o selo `suíte inteira, árvore testada <árvore>` passa a ser exigido também com a árvore do head igual à do commit (antes, a bateria verde sozinha provava), por igualdade exata de nome, sem o nome antigo, e as duas conferências de ancestralidade seguem valendo. Nada afrouxa o que o hook decide; o rótulo `afrouxa-regra` já está no PR e vem da leitura de arquivo de controle (`R-CONFORMIDADE`), não de perda de rigor.
+**afrouxamento real: não.** O delta troca o `if selo:` por duas guardas que endurecem: `selo` que não é `str` (None) reprova com "selo sem árvore" e `selo` fora de 40 hex (vazio, 39) reprova com "árvore do selo fora do formato". Mudança de comportamento olhada: antes, selo vazio fazia o passo `suíte inteira, árvore testada ` (só o prefixo) provar; agora reprova. O único chamador passa a árvore do commit, e o controle (árvore no formato, com o passo) segue provando. Nada afrouxa o que o hook decide.
 
-## Achados
-- A1 (recomendado) scripts/arvore-testada.py:225 · catraca vermelha: a guarda `if selo:` saiu (agora o selo é exigido sempre) e a ferramenta a lê como apagada sem mutante, sem isenta possível (o nó tem 4 caracteres, mínimo 8). Falso positivo: o mutante que desliga a conferência do selo morre. Decisão do dono (`R-CONFORMIDADE`).
-
-## Critério → teste → resultado
-Cortes do pedido (C1.2 a C1.6, S1) na falta de `docs/ux` e de contrato de API; sem UI.
-
+## Critério → teste → resultado (delta)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| S1-a bateria verde sozinha não prova, nem com árvore igual | `test_arvore_testada` · `test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual` | selo ausente | passou |
-| C1.2 selo só com modo inteira, saída única, valor fora reprova o job | `test_ci_workflow` · `SeloDaSuiteInteira` (2 testes) | modo fora de `inteira|afetados` | passou |
-| C1.3 nome antigo ou grafia diversa não prova | `test_c1_3_nome_antigo_do_selo_nao_prova` (6 grafias × 2 árvores) | espaço, caixa, acento decomposto, sufixo | passou |
-| C1.4 abusos do selo valem com árvore igual e diferente | `test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira` | duplicado, outro run, outro job, bateria vermelha | passou |
-| C1.5 ancestralidade segue com árvore igual | `..._selo_nao_afrouxa...` e `test_qualquer_falta_da_prova...` | base e develop anterior fora do head | passou |
-| C1.6 nome do passo no ci.yml igual à constante byte a byte | `test_c1_6_o_nome_do_passo_do_selo_no_ci_yml_e_o_da_constante_byte_a_byte`; `test_suite_partes` · selo no PR | NFC, vírgula, espaços | passou |
+| C1.4 selo sem árvore ou fora do formato não prova | `test_arvore_testada` · `test_c1_4_selo_sem_arvore_no_formato_nao_prova` (None, vazio, 39 hex, controle válido) | selo None, vazio, 39 caracteres | passou |
+| C1.4 guardas de tipo e de formato provadas por mutação | mutantes de `scripts/arvore-testada.py:228` e `:230` (spec `v049-c1-selo-suite-inteira.json`) | `if False` em cada guarda | morreram |
+| Demais CA da 1.ª rodada (S1-a, C1.2, C1.3, C1.5, C1.6) | sem mudança no domínio fora das guardas; aprovados em 5d75e5b7 | n/a | mantidos |
 
-## Execução (head 5d75e5b7)
-- Afetados à mão: `python3 -m unittest tests.test_arvore_testada tests.test_ci_workflow tests.test_suite_partes` · `Ran 157 tests ... OK`.
-- Vermelho antes do verde: `bin/forge-testes --vermelho 39dd2bda296ef12019ed41a835e1775ae2b59781 --modulos test_arvore_testada,test_ci_workflow,test_suite_partes` · `contagem: não prova (passa na base)=149; prova (asserção)=6; prova (exceção)=2`; nenhum teste cai no head. Os 149 que passam na base são anteriores ao pedido.
-- Mutantes: `bin/forge-mutante` das três specs, 11 + 16 + 8 = 35 linhas, todas `morreu`, nenhuma sobrevivente (nenhum com sem veredito).
-- Cobertura: `bin/forge-mutante --cobertura --base 39dd2bda...` lista só `apagada · scripts/arvore-testada.py:225(base) · selo` (A1) e `texto sem mutante · ci.yml:255`, que é o nome de passo do job de modo, coberto por mutante de nó vizinho. As specs v048 e v0481 foram editadas e os mutantes editados morrem.
-- Valor esperado trocado (3 testes, aviso da catraca): mudança de contrato proposital, a bateria sozinha deixou de provar; conferido e justificado.
-- Janela de carga: n/a (sem E2E nem velocidade).
+## Execução (head 1aa9ec6d; delta: `scripts/arvore-testada.py`, `tests/test_arvore_testada.py`, spec de mutantes)
+- Afetados à mão: `python3 -m unittest tests.test_arvore_testada` · `Ran 39 tests ... OK` (rc=0).
+- Vermelho antes do verde: `bin/forge-testes --vermelho 5d75e5b711c33c16f00a104b88debc7303d241de --modulos test_arvore_testada` · rc=0 · `vermelho: base=5d75e5b711c3 head=1aa9ec6d8eb1 módulos=test_arvore_testada` · `test_c1_4_selo_sem_arvore_no_formato_nao_prova · H=ok · B=falha · prova (asserção)`; `contagem: não prova (passa na base)=38; prova (asserção)=1`; nenhum cai no head.
+- Mutantes: `bin/forge-mutante tests/mutantes/v049-c1-selo-suite-inteira.json --base 5d75e5b711c33c16f00a104b88debc7303d241de` · `base=5d75e5b711c33c16f00a104b88debc7303d241de mb=5d75e5b711c33c16f00a104b88debc7303d241de rev=1aa9ec6d8eb13dd8854fe86b9b1e017f4af7ce2b` · as guardas de `scripts/arvore-testada.py:228` e `:230` saíram `morreu`; a rodada trouxe 13 linhas `morreu`, nenhum sobrevivente, nenhum sem veredito.
+- Cobertura: `bin/forge-mutante --cobertura --base 39dd2bda296ef12019ed41a835e1775ae2b59781` · linhas 228 e 230 `coberta` pelos dois mutantes novos; nenhuma linha de guarda mudada sem mutante (a `apagada` do A1 sumiu).
+- Janela de carga: n/a (sem E2E nem velocidade); `forge-mutante` registrou load1/nproc 0.00 (teto 0.75) no início da rodada.
