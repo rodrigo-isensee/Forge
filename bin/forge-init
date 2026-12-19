@@ -201,7 +201,7 @@ while IFS= read -r -d '' arq; do
   if [ "$rel" = ".githooks/pre-push.local" ] && [ -z "$rapido" ]; then
     echo "  pulado   $rel (stacks/$stack/pronto.md sem 'Pronto rápido')"; continue
   fi
-  if [ -e "$alvo" ] && [ "$forcar" -eq 0 ]; then
+  if { [ -e "$alvo" ] || [ -L "$alvo" ]; } && [ "$forcar" -eq 0 ]; then  # link pendente também é "existente": preencher gravaria pelo link (S5)
     echo "  mantido  $rel"; mantidos=$((mantidos + 1)); continue
   fi
   mkdir -p "$(dirname "$alvo")"

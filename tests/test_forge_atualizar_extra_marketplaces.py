@@ -350,6 +350,21 @@ class ForgeInitRecusaLink(Base):
         self.assertNotEqual(com.returncode, 0, com.stdout + com.stderr)
         self.assertEqual(alvo.read_text(encoding="utf-8"), "do usuario\n")
 
+    def test_link_pendente_em_arquivo_do_modelo_nao_cria_nada_fora_do_projeto(self):
+        """Segurança A5 (E1.2907): sem --forcar, link pendente em CLAUDE.md e em .githooks/pre-push é mantido, não seguido."""
+        for rel in ("CLAUDE.md", ".githooks/pre-push"):
+            with self.subTest(rel=rel):
+                proj = self.projeto_novo()
+                fora = self.tmp / ("fora-" + rel.replace("/", "-"))
+                fora.unlink(missing_ok=True)
+                (proj / rel).parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(fora, proj / rel)
+                r = self.init(str(proj))
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertFalse(fora.exists(), "o init criou o alvo do link pendente fora do projeto")
+                self.assertTrue((proj / rel).is_symlink())
+                self.assertIn("mantido  " + rel, r.stdout)
+
     def test_settings_local_que_e_link_e_recusado(self):
         proj = self.projeto_novo()
         self.git("init", "-q", cwd=proj)
