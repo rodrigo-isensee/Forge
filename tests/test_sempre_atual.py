@@ -1610,11 +1610,47 @@ class AberturaInstalaATag(Dentro):
         self.assertNotIn("project|" + str(p), self.estado()["barrados"])
 
     def test_barrado_da_mesma_versao_e_sha_segue_barrado(self):
-        """V2.4c · mesma versão e sha recusados: falhou:sha, sem atualizar e sem `plugin update`"""
-        p = self.cenario_atualiza()
-        r = self.com_barrado(p, {"versao": "0.47.0", "sha": "0" * 40})
+        """V2.4c · mesma versão e sha recusados, sem versão nova publicada: falhou:sha, sem atualizar e sem `plugin update`"""
+        p = self.projeto("p")
+        self.instalar("0.47.2", "project", p)
+        self.publicar("0.47.2")
+        self.definir_ref("v0.47.2")
+        self.semear_estado(barrados={"project|" + str(p): {"versao": "0.47.2", "sha": "b" * 40}})
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                e["sha"] = "b" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p)
+        r = self.resultados("project")
         self.assertTrue(r and all(x.startswith("falhou:sha") and "recusado antes" in x for x in r), r)
         self.assertEqual(self.atualizacoes(), [])
+
+    def test_barrado_sem_ultima_boa_recebe_a_versao_nova_conferida(self):
+        """V2.4c · S3 (review A5): o commit barrado sem última boa não trava o avanço; a 0.47.3 conferida chega e solta a marca"""
+        p = self.cenario_atualiza()
+        self.instalar_com_sha_em(p, "b" * 40, "a" * 40)
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.2")
+        self.publicar("0.47.3")
+        antes = len(self.resultados("project"))
+        original = fsa.Rodada.listar
+
+        def listar(r):
+            escopos = original(r)
+            for e in escopos or []:
+                if e["versao"] == "0.47.2":
+                    e["sha"] = "b" * 40
+            return escopos
+
+        with mock.patch.object(fsa.Rodada, "listar", listar):
+            self.rodar_dentro(p)
+        self.assertIn("atualizado", self.resultados("project")[antes:])
+        self.assertEqual(self.versoes()[("project", str(p))], "0.47.3")
+        self.assertNotIn("project|" + str(p), self.estado()["barrados"])
 
     def sha_recusado_com_boa_invalida(self, bom):
         p = self.cenario_atualiza()

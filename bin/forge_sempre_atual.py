@@ -612,13 +612,25 @@ class Rodada:
         self.sha_recusados.append(e)
 
     def barrar_recusados(self, livres):
-        """O commit recusado antes continua recusado (mesma versão e sha): nunca em_dia nem última boa. Versão ou sha outros soltam."""
+        """O commit recusado antes continua recusado (mesma versão e sha): nunca em_dia nem última boa, mas o avanço segue livre (o
+        escopo barrado entra em `atualizar`, senão a versão nova conferida nunca o alcança). Devolve os escopos ainda barrados;
+        versão ou sha outros soltam."""
+        barrados = []
         for e in livres:
             b = self.estado["barrados"].get(e["chave"])
             if isinstance(b, dict) and b.get("versao") == e["versao"] and b.get("sha") == e["sha"]:
-                self.recusar_sha(e, e, "commit recusado antes, não conferido na main")
+                barrados.append(e)
             else:
                 self.estado["barrados"].pop(e["chave"], None)
+        return barrados
+
+    def fechar_barrados(self, barrados, mudaram):
+        """Depois do avanço: o barrado que avançou sai da lista; o que ficou no mesmo commit (sem resultado) segue recusado."""
+        for e in barrados:
+            if e["chave"] in mudaram:
+                self.estado["barrados"].pop(e["chave"], None)
+            elif e["chave"] not in self.res:
+                self.recusar_sha(e, e, "commit recusado antes, não conferido na main")
 
     def voltar_recusados(self):
         """Escopo com commit recusado e última boa registrada volta a ela (`voltar`); o resultado segue `falhou:sha`."""
@@ -913,8 +925,9 @@ class Rodada:
         livres = [e for e in ativos if e["chave"] not in adiados]
         if not livres:
             return
-        self.barrar_recusados(livres)
+        barrados = self.barrar_recusados(livres)
         mudaram = self.atualizar(livres)
+        self.fechar_barrados(barrados, mudaram)
         com_boa = self.checar([e for e in livres if e["chave"] not in self.res or e["chave"] in mudaram or
                                self.res[e["chave"]]["resultado"] == "em_dia"], mudaram)
         for e in livres:

@@ -41,6 +41,46 @@
       "testes": [
         "tests.test_sempre_atual.AberturaInstalaATag.test_pasta_do_cache_sem_entrada_instalada_nao_e_prova"
       ]
+    },
+    {
+      "id": "M9",
+      "guarda": "V2.4c: saída que não é 40 hex reprova",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 or not re.fullmatch(r\"[0-9a-f]{40}\", sha):",
+      "para": "if rc != 0 or False:",
+      "testes": [
+        "tests.test_sempre_atual.OrigemDaTag.test_rev_parse_da_tag_com_saida_que_nao_e_sha_reprova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "V2.7: só o add recusado adia",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 and \"extraKnownMarketplaces\" in saida:",
+      "para": "if True and \"extraKnownMarketplaces\" in saida:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_add_que_funciona_com_extra_known_na_saida_atualiza"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "V2.7: só a recusa por extraKnownMarketplaces adia",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc != 0 and \"extraKnownMarketplaces\" in saida:",
+      "para": "if rc != 0 and True:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_add_recusado_por_outro_motivo_falha_add"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "V2.4c: sha diferente falha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if novo[\"sha\"] != self.sha_da_tag:",
+      "para": "if self.sha_da_tag and False:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_instalado_diferente_do_conferido_falha"
+      ]
     }
   ]
 }
