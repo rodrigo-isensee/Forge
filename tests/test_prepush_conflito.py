@@ -100,16 +100,10 @@ class AvisoDeConflito(Base):
         rc, err = self.envia(self.remendado)
         self.assertEqual(rc, 0, err)
         self.assertEqual(err.splitlines().count(AVISO), 1, err)
-
-    def test_o_hook_de_hoje_fica_calado_no_conflito(self):
-        """O vermelho na base: sem o patch, o mesmo envio não avisa."""
-        if self.original is None:
-            self.skipTest("o dono já aplicou o patch")
-        self.develop_muda_f()
-        self.escreve_e_commita("f.txt", "branch\n")
-        rc, err = self.envia(self.original)
-        self.assertEqual(rc, 0, err)
-        self.assertNotIn(AVISO, err)
+        if self.original is not None:  # o vermelho na base: sem o patch, o mesmo envio não avisa
+            rc_o, err_o = self.envia(self.original)
+            self.assertEqual(rc_o, 0, err_o)
+            self.assertNotIn(AVISO, err_o)
 
     def test_sem_conflito_nenhuma_linha_nova(self):
         self.develop_muda_f()
