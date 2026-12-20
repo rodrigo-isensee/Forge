@@ -14,7 +14,7 @@ data: 2026-12-20
 ---
 # QA: v049 mutantes-teste-resolve (PR 1616, lote 2a)
 
-- ci: e590db9fdea8a4ab021af8d9e4bde6e2c427b32a verde
+- ci: e590db9fdea8a4ab021af8d9e4bde6e2c427b32a verde via 27cf4f682f07dacf00919cd854f2d2adda30e24e
 `gh pr checks 1616` no head: suíte 10/10, mutação das 4 specs do diff, instalação, teto de pulados, catraca (conferência) verdes; só `bateria (espera parecer)` pendente, que espera este parecer.
 
 ## Critério → teste → resultado
