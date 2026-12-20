@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-hook-formas-seguras",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.2989: a palavra com crase só citada passa pela releitura (sem o operando, o script do sed -i com crase entre aspas simples volta a recusar)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if (\"$\" in caminho or \"`\" in caminho) and self.so_citado(caminho):",
+      "para": "        if \"$\" in caminho and self.so_citado(caminho):",
+      "testes": [
+        "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
+      ]
+    }
+  ]
+}
