@@ -3,32 +3,27 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-papel-sem-bash
-commit: 4c2269f3c6358acfe16ca776c72231f62e5f399c
+commit: fc52ed2f40a409b2351f5f308fe27fdce75f01cb
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-20
 ---
-# Review de segurança: v049 (brief a papel sem Bash, PR 1623)
+# Review de segurança: v049 (brief a papel sem Bash, PR 1623), revalidação
 
 Gatilhos: controle do Forge (bin/forge-check, gerador de brief)
 
-Escopo lido: `git diff 81c7175c..4c2269f3` inteiro (bin/forge-check, bin/forge-testes, changelog.d, tests/test_brief_gerar_sem_bash.py, tests/test_selo_desenho_existente.py, spec de mutantes). CI do head 4c2269f3 verde, fora `bateria (espera parecer)` e `catraca (espera rótulo)`.
+Delta lido (`forge-check parecer delta`, 4c2269f3..fc52ed2f, sem o que veio da develop): no domínio, `bin/forge-check` (`destino_sem_bash`, bin/forge-check:7432-7449) e `bin/forge-testes` (só a lista de testes do mapa, linha 184, que repete a entrada já presente na develop); fora do domínio, o teste e a spec de mutantes da volta. O código da volta é 42831693; depois vieram só o merge da develop e o parecer de QA. CI do head fc52ed2f verde (run 50681552798, as 10 partes da suíte, mutação e instalação), fora `bateria (espera parecer)` e `catraca (espera rótulo)`.
 
-**Afrouxamento real: não.** `destino_sem_bash` (bin/forge-check:7432) só é chamada em `montar_brief` (bin/forge-check:12306): muda o modelo de brief, não o portão. A forma do selo (`forma: sem PQ`, bin/forge-check:9414) e o conferente (bin/forge-check:10704, `tools:` lido do mesmo `agente_no_plugin`) ficam iguais; o brief preenchido segue conferido como antes.
+**Afrouxamento real: não.** A volta só aperta: `destino_sem_bash` passa a devolver False (mantém as provas de comando) para toda grafia de `tools:` que não seja lista de nomes nus por vírgula (bin/forge-check:7446-7448). O portão (forma do selo e conferente) segue sem mudança desde a 1ª rodada.
 
-Pontos pedidos:
-- **Sem Bash não escapa da prova de arquivo:** o filtro (bin/forge-check:12306-12308) mantém `- PQ-N (arquivo)` e toda linha fora de `- PQ-N (`; a linha de arquivo sai sempre (bin/forge-check:12280), e o selo segue exigindo ao menos um PQ. Teste `test_destino_sem_bash_so_leva_prova_de_arquivo` rodado: verde.
-- **Quem finge não ter Bash:** o `tools:` vem só do plugin em uso (`PLUGIN`, bin/forge-check:206), por `agente_no_plugin` (nome `[a-z0-9-]+`, arquivo regular, sem link, dentro do plugin, achado único). Sondas: `forge:../agents/tech-lead`, `forge:Tech-Lead`, `tech-lead`, vazio, `None` e agente ausente dão False (mantém todas as provas). Mudar `tools:` exige PR em `agents/`, que já é gatilho deste portão.
-- **Papel com Bash perdendo as provas de comando:** só com cabeçalho fora da forma em vírgula (A1). Hoje todos os agentes do plugin e das stacks usam `tools: A, B, C` e só software-architect e ux-designer ficam sem Bash.
-- **Cabeçalho malformado:** ilegível (bytes inválidos) dá False; mas `tools:` vazio, lista YAML (em linha ou em bloco), valor entre aspas, separação por espaço e frontmatter sem fechamento com `tools:` no corpo dão True (A1).
+Achados anteriores:
+- A1 (recomendado, bin/forge-check:7445): **atendido**. Sonda local da função com `agente_no_plugin` trocado por arquivo de teste: vazio, lista YAML em linha e em bloco, aspas, separação por espaço, `*`, vírgula final e comentário dão False; vírgula com Bash, `Bash(git:*)` e CRLF com Bash dão False; vírgula sem Bash, CRLF sem Bash e nome de ferramenta de servidor dão True. `tests/test_brief_gerar_sem_bash.py` rodado: 5 testes, verdes; a spec de mutantes do diff passou no CI.
+
+Resíduo fora do delta (vira cartão, não achado; G1.2): `tools:` repetido no cabeçalho é lido pela primeira ocorrência (bin/forge-check:7443, linha sem mudança), e frontmatter sem fechamento é lido inteiro (bin/forge-check:7441). Não explorável: só com edição revisada de `agents/`, e cabeçalho assim já é agente malformado. Correção proposta no cartão: falhar fechado com mais de um `tools:` ou sem o `---` de fechamento.
 
 ## Achados
-- A1 (recomendado) bin/forge-check:7445 · não explorável: só com edição revisada de agents/. Forma de tools: não reconhecida (vazio, lista YAML, aspas, espaço, sem fechamento) vira "sem Bash" e o brief de papel com Bash perde cmd, push e pr. Falhe fechado: True só para lista em vírgula de nomes simples sem Bash.
 
 ## Sondas
 
-## Detalhe dos achados
-**A1** · evidência: bin/forge-check:7442-7445 (`^tools:(.*)$` e `split(",")`), sonda local com `agente_no_plugin` trocado por arquivo de teste: `tools: [Read, Bash]`, `tools:\n  - Read\n  - Bash`, `tools: "Read, Bash"`, `tools: Read Bash`, `tools:` vazio e frontmatter sem `---` de fechamento → `destino_sem_bash` True; `tools: Read, Bash`, `Bash(git:*)` e CRLF → False. · caminho de ataque: nenhum realista; exige mudar o cabeçalho de um agente do plugin por PR revisado, e o selo continua aceitando o brief que o Jarvis completar à mão. O risco é de robustez: um agente com Bash escrito noutra forma recebe brief sem as provas de comando, push e PR. · severidade: baixa · correção mínima: em `destino_sem_bash`, exigir frontmatter fechado e valor de `tools:` casando `[A-Za-z_][\w()*:, -]*` não vazio; fora disso, False; e um caso de teste por forma acima. · esforço: P · dono: tech-lead (autor do PR).
-
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, teste novo e `test_selo_desenho_existente` rodados (22 testes, verdes), sonda local da função; suíte inteira pelo CI do head. Sem varredura de segredos ou de dependências: o diff não toca dependência nem configuração com credencial.
+Nenhum risco aceito. Ferramentas: `forge-check parecer delta`, leitura do diff, teste novo rodado, sonda local da função; suíte inteira pelo CI do head. Sem varredura de segredos ou de dependências: o delta não toca dependência nem configuração com credencial.
