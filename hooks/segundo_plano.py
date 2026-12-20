@@ -7,7 +7,7 @@ O transcript sai do `transcript_path` do evento, em duas formas só: o da sessã
 agente fica em `<session_id>/subagents/agent-<agent_id>.jsonl`) ou o do próprio agente; sem link no caminho, só arquivo
 regular, lido inteiro do começo até TETO_DO_TRANSCRIPT, com PRAZO_DA_LEITURA_S. O shell com a notificação de término no
 mesmo transcript não conta (P1b, `texto_de_notificacao`). Válvula (P1c, `contar_rodada`): com VALVULA recusas da entrega na
-rodada, a chamada seguinte passa e grava `segundo_plano: valvula <n> <ids>`. O hook fica fora do hooks.json até o P1d.
+rodada, a chamada seguinte passa e grava `segundo_plano: valvula <n> <ids>`. Ligado no hooks.json pelo P1d (E1.3027).
 Falha aberta de propósito: lê dado externo do Claude Code, não o registro da fábrica (diferente do
 HOOK-ESTADO-ILEGIVEL-LIBERA do agentes.py); a falha fechada prenderia todo agente quando a forma mudar. Toda dúvida libera e
 grava `segundo_plano: duvida <motivo>` no erros.log, com o motivo de MOTIVOS (`interno` leva o tipo da exceção); a entrega
