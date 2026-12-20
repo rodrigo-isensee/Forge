@@ -45,6 +45,7 @@
       "de": "if achado is not None and arquivo_existe(achado):",
       "para": "if achado is not None:",
       "testes": [
+        "tests.test_pedido_fora.Fora.test_pedido_e_brief_na_raiz_de_brief_sao_lidos_com_origem",
         "tests.test_forge.CaminhoDoPedido.test_til_e_relativo_de_outro_diretorio_acham_o_pedido_sem_caminho_duplo",
         "tests.test_forge.CaminhoDoPedido.test_caminho_dentro_das_raizes_que_nao_existe_volta_resolvido_e_o_de_fora_levanta",
         "tests.test_forge.CaminhoDoPedido.test_a_raiz_so_vale_em_docs_pedidos_e_til_de_usuario_nao_expande",

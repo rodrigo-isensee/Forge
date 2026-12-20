@@ -19,6 +19,7 @@
       "de": "planejar([c for c in caminhos if not TESTE_DO_DIFF.fullmatch(c) or c in ALTERA_O_MAPA], raiz)",
       "para": "planejar(caminhos, raiz)",
       "testes": [
+        "tests.test_testes_tocados.Vermelho.test_vermelho_com_spec_e_fixture_no_diff_roda_so_o_plano_do_mapa",
         "tests.test_testes_tocados.Vermelho.test_vermelho_usa_o_modulo_de_teste_do_diff_mais_o_plano_dos_outros_caminhos"
       ]
     },
