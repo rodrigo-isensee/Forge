@@ -142,7 +142,7 @@
       "de": "for rel, texto in fc.documentos(raiz, tipo, sha):",
       "para": "for rel, texto in [(r, t) for r, t in fc.documentos(raiz, tipo, sha) if r.endswith(\"/\" + nome + \".md\")]:",
       "testes": [
-        "tests.test_fechar_automatico.Automatico.test_parecer_da_branch_noutro_nome_vale_como_no_forge_check_pr"
+        "tests.test_fechar_automatico.Automatico.test_riscos_aceitos_vigente_noutro_nome_vence_o_aprovado_antigo"
       ]
     }
   ]

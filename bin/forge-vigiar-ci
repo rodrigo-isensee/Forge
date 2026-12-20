@@ -51,6 +51,7 @@ def nomes_de_espera():
 ESPERA, SINAIS = nomes_de_espera()
 ALVO = re.compile(r"[0-9]+|[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
 DESTINO = re.compile(r"[A-Za-z0-9._/-]{1,200}")
+ESPACOS = re.compile(r"\s*")  # entre as páginas do `gh api --paginate`
 BATIMENTO = "vigia-ci.json"
 VERDE = ("fim=verde", 0)
 TETO_MERGEABLE = 10  # leituras com o CI verde e o mergeable ainda não calculado pelo GitHub
@@ -72,16 +73,32 @@ def ler_pr(alvo):
     return pr if isinstance(pr, dict) else None
 
 
-def gh_api(caminho):
-    """(código, JSON da saída ou None) do `gh api <caminho>` (leitura REST grátis, R-CUSTO), ou None se o gh não roda."""
+def gh_api(caminho, paginar=False):
+    """(código, JSON da saída ou None) do `gh api <caminho>` (leitura REST grátis, R-CUSTO), ou None se o gh não roda; com
+    `paginar`, todas as páginas (`--paginate`) juntas numa lista só (`juntar_paginas`)."""
+    comando = ["gh", "api", *(["--paginate"] if paginar else []), caminho]
     try:
-        r = subprocess.run(["gh", "api", caminho], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        r = subprocess.run(comando, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
     except (subprocess.TimeoutExpired, OSError):  # sem gh ou sem resposta: não lido
         return None
     try:
-        return r.returncode, json.loads(r.stdout)
+        return r.returncode, (juntar_paginas(r.stdout) if paginar else json.loads(r.stdout))
     except ValueError:
         return r.returncode, None
+
+
+def juntar_paginas(saida):
+    """As listas JSON seguidas que o `gh api --paginate` imprime, uma por página, numa lista só; None se uma página não é
+    lista; ValueError se o fluxo vem vazio ou quebra no meio (o decodificador sempre avança: o laço termina)."""
+    paginas, i = [], 0
+    while (i := ESPACOS.match(saida, i).end()) < len(saida):
+        pagina, i = json.JSONDecoder().raw_decode(saida, i)
+        paginas.append(pagina)
+    if not paginas:
+        raise ValueError("sem página")
+    if not all(isinstance(p, list) for p in paginas):
+        return None
+    return [item for p in paginas for item in p]
 
 
 def contextos_da_regra(regra):
@@ -103,7 +120,7 @@ def exigidos_do_destino(destino):
     o 403 ou outro 404 da proteção, o token sem admin, só avisa)."""
     if not isinstance(destino, str) or not DESTINO.fullmatch(destino):
         return None
-    ruleset = gh_api(f"repos/{{owner}}/{{repo}}/rules/branches/{destino}?per_page=100")
+    ruleset = gh_api(f"repos/{{owner}}/{{repo}}/rules/branches/{destino}?per_page=100", paginar=True)
     if ruleset is None or ruleset[0] != 0 or not isinstance(ruleset[1], list):
         return None
     por_regra = [contextos_da_regra(r) for r in ruleset[1]]

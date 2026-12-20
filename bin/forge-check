@@ -12172,7 +12172,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     saida = [f"<!-- forge-check brief gerar: blocos fixos de {caminho_impresso(caminho_pedido.name)}; complete e apague toda linha com {PREENCHER} -->"]
     if destino:
         saida.append(f"Agente destino: {destino}")
-    saida.append(f"Pedido: {pedido}")
+    saida.append(f"Pedido: {id_impresso}")  # BRIEF-PEDIDO-UMA-FONTE: o `id:` do arquivo, não o argumento
     tipo = tipo_da_etapa(etapa)
     saida.append(f"Tipo: {tipo}")
     lembrar_do_jarvis(raiz, tipo)

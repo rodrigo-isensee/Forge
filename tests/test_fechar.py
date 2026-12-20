@@ -205,8 +205,8 @@ esac
 exit 64
 '''
 # git falso: o `push --delete` falha as primeiras N vezes (N em $ESTADO/falha_delete) e depois chama o git real; registra as
-# chamadas de limpeza (worktree remove/prune, branch -D, push --delete) para provar a ordem; `worktree remove` pode simular o
-# "Device or resource busy" ($ESTADO/wt_busy: "apaga" = o diretório some e o registro administrativo fica; "persiste" = nada some)
+# chamadas de limpeza (worktree remove/prune, branch -D, push --delete) para provar a ordem e a ausência (o passo 7 tira a worktree pelo
+# `forge-copia limpar`, nunca por `worktree remove` nem `prune`: WORKTREE-REMOVE-LIMPAR-E-FECHAR)
 GIT_FALSO = r'''#!/usr/bin/env bash
 if [ "$1 $2" = "push origin" ] && [ "$3" = "--delete" ]; then
   echo "git $*" >> "$REGISTRO"
@@ -229,12 +229,7 @@ fi
 # $ESTADO/falha_fetch (FECHAR-CRIA-BRANCH): toda busca falha, como o servidor fora do ar
 [ "$1" = fetch ] && [ -f "$ESTADO/falha_fetch" ] && { echo "fatal: unable to access" >&2; exit 128; }
 case "$1 $2" in
-  "worktree remove")
-    echo "git $*" >> "$REGISTRO"
-    modo="$(cat "$ESTADO/wt_busy" 2>/dev/null || true)"
-    [ "$modo" = apaga ] && rm -rf "${@: -1}"
-    if [ -n "$modo" ]; then echo "error: failed to delete '${@: -1}': Device or resource busy" >&2; exit 1; fi ;;
-  "worktree prune"|"branch -D") echo "git $*" >> "$REGISTRO" ;;
+  "worktree remove"|"worktree prune"|"branch -D") echo "git $*" >> "$REGISTRO" ;;
 esac
 exec "$REAL_GIT_FALSO" "$@"
 '''
@@ -277,6 +272,10 @@ class AmbienteFechar:
         (self.tmp / "bin").mkdir()
         (self.tmp / "bin" / "git").write_text(GIT_FALSO, encoding="utf-8")
         (self.tmp / "bin" / "git").chmod(0o755)
+        # WORKTREE-REMOVE-LIMPAR-E-FECHAR: o `forge-copia limpar` do passo 7 relê o fim do item pelo `gh` do PATH; o falso diz MERGED e
+        # anota a chamada (sem rede, R-CUSTO). Quem testa outro estado o troca.
+        (self.tmp / "bin" / "gh").write_text('#!/bin/sh\necho "forge-copia gh $*" >> "$REGISTRO"\necho "MERGED false"\n', encoding="utf-8")
+        (self.tmp / "bin" / "gh").chmod(0o755)
         self.env.update(REAL_GIT_FALSO=shutil.which("git"), FORGE_FECHAR_PAUSA="0", PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}")
         self.env = sem_manutencao(self.env)
         self.remoto, self.proj = self.tmp / "remoto.git", self.tmp / "proj"
@@ -1358,7 +1357,9 @@ class Fechar(AmbienteFechar, unittest.TestCase):
 
     # ---- C3: limpeza como função única e modo --limpar ----
     def com_worktree(self):
-        wt = self.tmp / "wt-x"
+        # WORKTREE-REMOVE-LIMPAR-E-FECHAR: a worktree sai pelo `forge-copia limpar`, que só apaga na pasta das cópias (HOME/.forge-contrib)
+        wt = self.tmp / ".forge-contrib" / "wt" / "wt-x"
+        wt.parent.mkdir(parents=True, exist_ok=True)
         self.git("worktree", "add", "-q", str(wt), "melhoria/x")
         return wt
 
@@ -1371,25 +1372,14 @@ class Fechar(AmbienteFechar, unittest.TestCase):
     def arvores(self):
         return [l for l in self.git("worktree", "list", "--porcelain").splitlines() if l.startswith("worktree ")]
 
-    def test_c3_ebusy_com_o_diretorio_ja_apagado_roda_prune_e_termina_ok(self):
+    def test_c3_worktree_travada_fica_pendente_com_o_comando_do_forge_copia_e_codigo_3(self):
         wt = self.com_worktree()
-        (self.estado / "wt_busy").write_text("apaga")
-        r = self.fechar("p1", "--ref", "melhoria/x")
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=ok branch=ok clone=nenhum"])
-        self.assertEqual(len(self.marcas("git worktree prune")), 1)
-        self.assertEqual(len(self.arvores()), 1)
-        self.assertFalse(wt.exists())
-        self.assertEqual(self.git("branch", "--list", "melhoria/x"), "")
-        self.assertTrue(self.log_de(r).read_text().splitlines()[-1].endswith(" fim: código 0"))
-
-    def test_c3_ebusy_com_o_diretorio_de_pe_deixa_pendente_com_o_comando_e_codigo_3(self):
-        wt = self.com_worktree()
-        (self.estado / "wt_busy").write_text("persiste")
+        self.git("worktree", "lock", str(wt))
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=pendente branch=pendente clone=nenhum"])
-        self.assertIn(f"git worktree remove {wt}", r.stdout)
+        self.assertIn("worktree travada", r.stderr)
+        self.assertIn(f"forge-copia limpar {wt}", r.stdout)
         self.assertIn("git branch -D melhoria/x", r.stdout)
         self.assertEqual(self.marcas("git worktree prune"), [])
         self.assertTrue(wt.exists())
@@ -1412,7 +1402,7 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         self.com_worktree()
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        (w,), (b,), (d,) = (self.marcas("git worktree remove"), self.marcas("git branch -D"),
+        (w,), (b,), (d,) = (self.marcas("forge-copia gh"), self.marcas("git branch -D"),
                             self.marcas("git push origin --delete"))
         self.assertLess(w, b)
         self.assertLess(b, d)

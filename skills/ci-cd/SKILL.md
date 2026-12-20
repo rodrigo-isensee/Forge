@@ -31,6 +31,10 @@ Checklist de workflow:
 
 Checks exigidos, proteção de branch, rulesets, segredos e `environments` são do dono (`R-CONFORMIDADE`): proponha, não altere por `gh api`. Ler a proteção inclui os rulesets (`gh api repos/<dono>/<repo>/rulesets` e `rules/branches/<b>`), além de `branches/<b>/protection`. O token do bot não tem o escopo `workflow`: a mudança de workflow é preparada em branch local e enviada pelo dono.
 
+## Falha de CI
+Leia a falha pelas anotações: `gh api repos/<dono>/<repo>/check-runs/<id>/annotations`.
+O `<id>` fecha o `link` de `gh pr checks <n> --json link`; o log vem de host fora da allowlist.
+
 ## Containers
 `Dockerfile`: base fixada por digest, multi-stage, usuário não root, `HEALTHCHECK`, `.dockerignore`, segredo nunca na imagem nem em `ARG`/`ENV`. Compose: portas publicadas em `127.0.0.1`, segredos fora da imagem, volumes só do necessário.
 
@@ -51,12 +55,7 @@ Ensaie roteiro só em alvo provado descartável: confira a conexão antes do
 primeiro comando e recuse o valor padrão.
 
 ## Simulação de merge (a base certa)
-Simule o merge na base fora da árvore de trabalho:
-1. Use um clone ou uma worktree **com as refs remotas** e rode `git fetch origin <base>`.
-2. Faça `git merge --no-ff refs/remotes/origin/<base>` na cópia descartável.
-3. Rode a checagem **contra essa base** (a mesma da validação), nunca contra a base local.
-
-Nunca use um clone sem as refs remotas: a checagem compara com a base errada e sai com rc 0. Confira que `git rev-parse refs/remotes/origin/<base>` responde.
+Simule o merge na base fora da árvore de trabalho, com as refs remotas: passos em `skills/qa-testing/comandos.md` ('Simulação de merge').
 
 ## Tempo e dependências
 - CI privado: `ci-de-projeto-privado.md`.

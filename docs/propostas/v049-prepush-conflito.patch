@@ -1,0 +1,29 @@
+diff --git a/.githooks/pre-push b/.githooks/pre-push
+index e5b97f8..76d45d7 100755
+--- a/.githooks/pre-push
++++ b/.githooks/pre-push
+@@ -397,6 +397,24 @@ if [ "$modo_suite" -eq 0 ]; then
+   checagens_baratas || { echo "pre-push: checagens baratas reprovadas em $(( $(date +%s) - inicio_baratas ))s; a suíte nem entrou na fila. Nunca --no-verify." >&2; linha_de_duracao baratas 1; exit 1; }
+   [ "$n_baratas" -eq 0 ] || echo "pre-push: checagens baratas ok em $(( $(date +%s) - inicio_baratas ))s (${n_baratas} arquivos)" >&2
+ fi
++# PREPUSH-CONFLITO-AVISO (v049 E1.3066, corte 1 "avisar"): a branch cuja mescla com origin/develop tem conflito
++# (git merge-tree, saída 1) não dispara o CI do PR; o envio avisa uma vez e segue (recusar fica para outro corte).
++# Sem a base, ref que não é branch ou erro do merge-tree (saída diferente de 0 e 1): silêncio, o aviso é só ajuda
++# (o merge-tree com a base vazia sai 1, como no conflito). No --suite a lista de envios é vazia.
++conflito_com_develop() {
++  local envio ponta ref rc
++  [ -n "$base_dev" ] || return 0
++  for envio in "${envios[@]}"; do
++    read -r ponta _ ref <<< "$envio"
++    case "$ref" in refs/heads/?*) ;; *) continue ;; esac
++    rc=0; git merge-tree --write-tree --no-messages "$base_dev" "$ponta" >/dev/null 2>&1 || rc=$?
++    if [ "$rc" -eq 1 ]; then
++      echo "pre-push: aviso: conflito com develop; o CI não dispara" >&2
++      return 0
++    fi
++  done
++}
++conflito_com_develop
+ # ENVIO-LEVE: sem opt-in, o envio termina aqui: nenhum teste, nem trava nem fila (nada pesado a esperar). O CI do PR roda a bateria.
+ if [ "$modo_suite" -eq 0 ] && [ "$suite_local" = 0 ]; then
+   echo "pre-push: envio leve: sem testes locais; a bateria completa roda no CI do PR (opt-in: FORGE_PREPUSH_SUITE=afetados ou 1)." >&2
