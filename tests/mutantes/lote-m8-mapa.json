@@ -9,7 +9,7 @@
       "de": "MAPA = [\n",
       "para": "MAPA = [\n    (r\"tests/(test_[a-z0-9_]+)\\.py\", (\"test_sugerir\",)),\n",
       "testes": [
-        "tests.test_testes_tocados.Mapa.test_modulo_de_teste_no_diff_cai_na_completa_com_o_motivo_sem_mapa"
+        "tests.test_testes_tocados.Mapa.test_modulo_de_teste_no_diff_roda_o_plano_dele_e_o_apagado_cai_na_completa"
       ]
     },
     {
