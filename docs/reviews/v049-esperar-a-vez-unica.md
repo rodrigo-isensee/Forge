@@ -3,28 +3,26 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-esperar-a-vez-unica
-commit: b4344bc9b4a7d8618b54e24917ee1f23e02a2741
+commit: 766d74fdd1904149b3ca375e85bfa5f2b63d90ff
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-20
 ---
-# Review: v049 (E1.3103, PR 1622, item E1.3080)
+# Review: v049 (E1.3103, PR 1622, item E1.3080), revalidação da volta
 
-- ci: b4344bc9b4a7d8618b54e24917ee1f23e02a2741 verde
-
-## Achados
-- A1 (recomendado) .githooks/pre-push:585 · a função afetados recusa o plano dirigido com bin/forge-testes ou bin/forge_apoio_testes.py como link, mas o forge-testes agora também executa bin/forge_semaforo.py na carga (inclusive no --listar); para manter a mesma regra, incluir [ ! -L bin/forge_semaforo.py ] (parecer da segurança decide).
+- ci: 766d74fdd1904149b3ca375e85bfa5f2b63d90ff verde
 
 ## Parecer
-Aprovado no head b4344bc9. Sem afrouxamento real: nenhuma guarda some, a do forge-testes passa a viver uma vez só em bin/forge_semaforo.py, com os mesmos testes de comportamento.
+Aprovado no head 766d74fd. Sem afrouxamento real: o delta só aperta a guarda do plano dirigido do pre-push (um arquivo a mais recusado como link) e soma testes; nenhuma guarda sai, nenhum teste perde asserção.
 
-O que muda: o `bin/forge-testes` apaga a cópia de `esperar_a_vez` e passa a chamar `forge_semaforo.esperar_a_vez(raiz, raiz)` por `pedir_a_vez`, que só decide a política (avisar ou não). Faz o que o E1.3080 pede, nem mais.
+Delta lido (`forge-check parecer delta`, rc=0): intervalo `b4344bc9..766d74fd`; no domínio, só o commit 766d74fd (o resto do intervalo são os pareceres de review, QA e segurança). Arquivos: `.githooks/pre-push:585`, `bin/forge-testes:267` (MAPA), `tests/mutantes/v0456-e13.json:9-10`, `tests/mutantes/v049-esperar-a-vez-unica.json:35-43`, `tests/test_pre_push_link_apoio.py:5-70`, `tests/test_testes_tocados.py:115`. O resto da branch ficou como lido na rodada de b4344bc9; o veredito dela não muda.
 
-Conferido:
-- Espera e aviso iguais: hook lido de `raiz/hooks/pesado.py`, cwd em `raiz`, `-s -E`, stdout descartado, teto `FORGE_SEMAFORO_ESPERA_S` com o mesmo padrão de 300 s (`ESPERA_PADRAO_S`), dispensa sob `FORGE_ENTRADA=push`, link ou hook ausente. O aviso, com o mesmo texto, sai só na causa `CAUSA_PRAZO` (OSError, ValueError ou TimeoutExpired); o rc diferente do hook vira `saiu <n>` e segue sem aviso, como antes; dispensada e pega, calados.
-- Specs reapontadas em tests/mutantes/v048-semaforo-agentes.json (a guarda do pedido da vez no forge-testes, a do envio, a do teto e a do link) e tests/mutantes/v049-mutante-teto-sem-vez.json (o retorno do prazo vencido): só `arquivo` e `de` mudam, a guarda e a lista de testes ficam as mesmas; os testes de tests/test_semaforo_rodada.py seguem rodando o forge-testes de verdade, agora com o módulo real.
-- Spec nova tests/mutantes/v049-esperar-a-vez-unica.json: um mutante por guarda mudada em bin/forge-testes (a chamada da função única e os dois ramos do `if` do aviso), cada um com teste de comportamento num repositório descartável com espião do módulo; a isenção da cópia apagada aponta as guardas que a cobrem no módulo. O teste que lê a fonte (uma só definição) é a medida do cartão, não prova de guarda.
-- Carga do módulo pelo arquivo (`spec_from_file_location` com a pasta do script), igual ao apoio e ao forge-mutante, funciona sob `python -I`. Todas as árvores de brinquedo que copiam o forge-testes e o executam passaram a copiar o forge_semaforo.py (busca por `forge_apoio_testes.py` em tests/); o mapa de bin/forge_semaforo.py ganhou os módulos que agora o carregam, com a expectativa em tests/test_testes_tocados.py.
-- tests.test_esperar_a_vez_unica rodado à mão no head: 4 testes OK. Mutação das três specs do diff verde no CI do mesmo sha (ordem do dono: vale como prova, sem rerrodar).
-- Tamanho: cerca de 30 linhas de código em bin/, dentro do teto H1. Fragmento em changelog.d/ presente; CHANGELOG.md intocado. Commits em Conventional Commits, mensagens claras.
-- CI do head b4344bc9 (run 50642211981): todos os checks concluídos verdes, inclusive suíte 10/10, instalação e mutação; pendente só `bateria (espera parecer)`, que espera os pareceres.
+Conferido no delta:
+- A1 e S1 da segurança (e o A1 recomendado da rodada anterior deste parecer): a condição da função `afetados` (`.githooks/pre-push:585`) passa a recusar também `bin/forge_semaforo.py` como link, ao lado de `bin/forge-testes` e `bin/forge_apoio_testes.py`; recusado, cai na suíte inteira (falha fechada), como os outros dois.
+- Teste de comportamento do ramo de falha: `test_semaforo_que_e_link_para_fora_do_clone_recusa_o_plano_sem_rodar_o_codigo` reproduz a sonda S1 (link comitado para arquivo de fora do clone que grava uma marca) e exige suíte inteira, sem a frase do plano dirigido e sem a marca. Mutante novo em `tests/mutantes/v049-esperar-a-vez-unica.json` tira só o trecho do semáforo e aponta esse teste.
+- A spec antiga da guarda do apoio (`tests/mutantes/v0456-e13.json`) foi reapontada para a linha nova: o `para` tira só o trecho do apoio e mantém o do semáforo, então segue provando a guarda do apoio sozinha, com o mesmo teste. `forge-mutante --cobertura --base b4344bc9` local: `.githooks/pre-push:585` coberta pelas duas specs.
+- A2 da segurança: `GuardaCobreOsModulosCarregados` lê os `spec_from_file_location(... Path(__file__).resolve().parent / "<módulo>")` do `bin/forge-testes` (acha os dois de hoje, linhas 108 e 113) e exige cada um na linha da guarda; o mínimo de 2 avisa se o padrão de carga mudar (checklist 11). É teste de classe, que lê a fonte; a prova da guarda é o teste de comportamento acima.
+- MAPA: `test_pre_push_link_apoio` entra nos módulos de `bin/forge_semaforo.py`, com a expectativa em `tests/test_testes_tocados.py`.
+- Local, na minha cópia, com TMPDIR do sandbox: `tests.test_pre_push_link_apoio` 4 OK. A mutação local não rodou (o semáforo da máquina recusou, carga acima do teto); vale a do CI no mesmo sha: `mutação (specs do diff)` verde para `v0456-e13.json` e `v049-esperar-a-vez-unica.json`.
+- Tamanho: 2 linhas de código (`.githooks/pre-push` e o MAPA), dentro do teto H1. Commit em Conventional Commits, mensagem clara.
+- CI do head 766d74fd (run 50679242215): todos os checks concluídos verdes, inclusive suíte 10/10, instalação e mutação; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`. Depois dele, a branch tem só os pareceres de segurança e QA (087aa169, dbd63167), ambos aprovados no mesmo head.
