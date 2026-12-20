@@ -68,6 +68,14 @@ class ContornoComOBinarioDoPlugin(unittest.TestCase):
         linha = self.recusa(self.outro_head(), {"CLAUDE_PLUGIN_ROOT": "/opt/forge"}, LANCADOR_DOIS_PEDIDOS)
         self.assertIn("Corrigir: rode antes /opt/forge/bin/forge-check pr PEDIDO --ref feature/x --base develop (em `", linha)
 
+    def test_merge_sem_resultado_gravado_nao_monta_contorno(self):
+        """O `git merge` não lê o resultado gravado (sem o motivo do prazo): com um pedido só e os pareceres aprovados, libera."""
+        raiz = self.montar("ready")
+        git("switch", "-q", "develop", cwd=raiz)
+        entrada = dict(self.entrada, tool_input={"command": "git merge feature/x"})
+        r = rodar("parecer", entrada, raiz, montar_proc(self._pasta_temporaria(), None), {})
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
     def test_comando_colado_numa_pasta_com_arquivo_pedido_nao_redireciona(self):
         """A1 da segurança e do review (E1.3110): o comando da recusa, colado no shell numa pasta com um arquivo `pedido`, roda o
         forge-check com os argumentos certos; com o marcador `<pedido>`, o shell lia o arquivo e gravava a saída em `--ref`."""

@@ -39,7 +39,7 @@
       "de": "if motivo and len(pedidos) == 1:",
       "para": "if len(pedidos) == 1:",
       "testes": [
-        "tests.test_pr_hook_prazo.PrHookPrazo.test_merge_segue_a_conferencia_de_sempre"
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_merge_sem_resultado_gravado_nao_monta_contorno"
       ]
     }
   ]
