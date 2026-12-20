@@ -21,6 +21,36 @@
       "testes": [
         "tests.test_forge_semaforo.EsperarAVez.test_espera_invalida_e_sem_vez_sem_rodar_o_hook"
       ]
+    },
+    {
+      "id": "SU-M3",
+      "guarda": "sob o envio (FORGE_ENTRADA=push) a vez é dispensada sem rodar o hook",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "    if hook.is_symlink() or not hook.is_file():",
+      "testes": [
+        "tests.test_forge_semaforo.EsperarAVez.test_sob_o_envio_e_dispensada_sem_rodar_o_hook"
+      ]
+    },
+    {
+      "id": "SU-M4",
+      "guarda": "hook link simbólico é dispensado sem rodar",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or not hook.is_file():",
+      "testes": [
+        "tests.test_forge_semaforo.EsperarAVez.test_hook_link_simbolico_e_dispensada_sem_rodar"
+      ]
+    },
+    {
+      "id": "SU-M5",
+      "guarda": "hook ausente é dispensado",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink():",
+      "testes": [
+        "tests.test_forge_semaforo.EsperarAVez.test_hook_ausente_e_dispensada"
+      ]
     }
   ]
 }
