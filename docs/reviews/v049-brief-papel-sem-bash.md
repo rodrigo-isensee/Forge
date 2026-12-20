@@ -3,31 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-papel-sem-bash
-commit: 4c2269f3c6358acfe16ca776c72231f62e5f399c
-parecer: reprovado
+commit: fc52ed2f40a409b2351f5f308fe27fdce75f01cb
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-20
 ---
 # Review: v049 (BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH, PR 1623)
 
-Escopo lido: E1.3096 e o ajuste E1.3112 (6 arquivos, 21 linhas de código em `bin/`, dentro do teto de 120 do cartão). 1.ª rodada.
+Escopo: E1.3096, revalidação da volta (E1.3113). 2.ª rodada, só o delta.
 
-## Achados
-- A1 (bloqueante) bin/forge-check:7445 · tools: lido em falha aberta: vazio, lista YAML ou entre aspas com Bash dão destino_sem_bash True e o brief tira cmd, push e pr de quem tem Bash (S1, S2). True só com nomes nus por vírgula sem Bash; o resto False, com teste por grafia.
-
-## Sondas
-- S1 · agente com `tools:` vazio no cabeçalho, `destino_sem_bash("forge:x")` · espera: False (sem lista, herda as ferramentas; mantém as provas) · obtido: True
-- S2 · agente com `tools:` em lista YAML (`- Read`, `- Bash`), em `[Read, Bash]` e em `"Read, Bash"` · espera: False (tem Bash) · obtido: True nas três
+Delta lido: `forge-check parecer delta docs/reviews/v049-brief-papel-sem-bash.md`, intervalo 4c2269f3c6358acfe16ca776c72231f62e5f399c..fc52ed2f40a409b2351f5f308fe27fdce75f01cb, sem o que veio da base; no domínio `bin/forge-check` (`destino_sem_bash`), `bin/forge-testes` (só a linha que já veio da `develop`, sem diferença contra ela) e `tests/test_brief_gerar_sem_bash.py`; o arquivo de mutantes, dispensado (teste do QA aprovado em 42831693). O código da volta é o 42831693; depois, só o merge da `develop` e o parecer de QA.
 
 ## Parecer
-Reprovado por A1. O resto está certo e simples:
+Aprovado. O A1 da 1.ª rodada está resolvido:
 
-- Comportamento pedido: o filtro em `montar_brief` corta só as linhas `- PQ-N (` que não são `(arquivo)`, depois de todos os geradores do bloco (cmd, push, pr do autor, pré-envio, docs, pr --previo, merge), e deixa as outras linhas (G3, formas de commit, relatório). Destino com Bash não passa pelo filtro: o bloco sai igual ao de hoje (teste `test_destino_com_bash_mantem_as_provas_de_comando`).
-- Agente ausente ou nome fora de `forge:[a-z0-9-]+`, vazio ou `None`: False, com o `agente_no_plugin` existente (sondas locais em `forge:nao-existe`, `""`, `None`, nome sem `forge:`). `Bash(git:*)`, CRLF e `tools:` fora do cabeçalho: corretos. Os agentes de hoje (`agents/` e `stacks/*/agents/`) usam só a forma de vírgula: só arquiteto e ux dão True.
-- Afrouxamento real: no caminho pretendido, não. As provas retiradas são as que o destino sem Bash não roda (o pedido mediu 202 de 385 briefs com PQ de comando a esses papéis); a conferência da entrega continua do lado de quem tem Bash. O afrouxamento é latente e é o A1: um agente com Bash escrito noutra grafia perderia as provas de comando sem aviso, o que a E1.2873 veda (prova de papel sem Bash não pode virar prova mais fraca).
-- Mutantes: os 7 de `tests/mutantes/v049-brief-papel-sem-bash.json` cobrem as guardas novas; a mutação do CI no head passou (ordem do dono: vale como prova). Na volta, a correção do A1 pede um mutante para a guarda nova da grafia e um teste do ramo de falha por forma (vazio, lista em bloco, lista em colchetes, aspas).
-- Teste novo rodado à mão: `python3 -m unittest test_brief_gerar_sem_bash` em `tests/`, 4 testes OK.
-- Commits: Conventional Commits em português, um por mudança, com a etapa; changelog em fragmento.
+- `destino_sem_bash` agora só dá True quando todos os itens de `tools:` são nomes nus por vírgula (`[A-Za-z][\w-]*` com `(...)` opcional); qualquer outra grafia volta False e o brief mantém as provas de comando (falha fechada). O conserto é de 4 linhas, na mesma função, sem mecanismo novo.
+- Sondas da 1.ª rodada refeitas no head: `tools:` vazio, lista YAML, `[Read, Bash]` e `"Read, Bash"` dão False. Sondas novas: vírgula sobrando no fim, nomes separados por espaço e `Bash(git:*)` dão False; `Read,Grep` sem espaço e espaço no fim dão True. Os agentes reais: arquiteto e ux True; tech-lead e qa False.
+- Teste do ramo de falha por grafia (`test_grafia_fora_de_nomes_nus_mantem_as_provas`, com subTest por forma e o caso positivo com nome `mcp__`); a guarda nova tem mutante em `tests/mutantes/v049-brief-papel-sem-bash.json` (a linha `if not all(...)` de `bin/forge-check`). Rodado à mão: `python3 -m unittest test_brief_gerar_sem_bash` em `tests/`, 5 testes OK. O mutante local não rodou (semáforo da máquina acima do teto); vale a mutação das specs do diff, verde no CI do head.
+- Afrouxamento real: não. As provas saem só do brief ao destino que declara `tools:` sem Bash na grafia de vírgula; grafia ambígua, agente ausente ou sem `tools:` mantêm o bloco inteiro, e a conferência da entrega segue com quem tem Bash.
+- Commits da volta: Conventional Commits em português, com a etapa.
 
-- ci: 4c2269f3c6358acfe16ca776c72231f62e5f399c verde
-Fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo do dono; mutação das specs do diff verde.
+- ci: fc52ed2f40a409b2351f5f308fe27fdce75f01cb verde
+Run 50681552798, as 10 partes da suíte, instalação, bateria e mutação das specs do diff verdes; fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo.
