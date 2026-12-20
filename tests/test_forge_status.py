@@ -51,6 +51,15 @@ class Status(unittest.TestCase):
         self.assertEqual(cod, 0)
         self.assertEqual(linhas, ["p2 · Em andamento · PR #15 · 12:30 PR #15 31m vermelho falso", "+1"])
 
+    def test_marca_bidirecional_vira_espaco(self):
+        """R1081-RTL-NO-STATUS: U+200B a U+200F, U+202A a U+202E e U+2066 a U+2069 saem como espaço; medida: 0 impressas."""
+        marcas = [chr(c) for faixa in ((0x200B, 0x200F), (0x202A, 0x202E), (0x2066, 0x2069)) for c in range(faixa[0], faixa[1] + 1)]
+        self.pedido("p2", "- 2026-11-09 12:30: PR #15" + "".join(marcas) + "fim\n")
+        cod, linhas = self.rodar("--raiz", str(self.tmp), "--max", "1")
+        self.assertEqual(cod, 0)
+        self.assertEqual(sum(m in linha for linha in linhas for m in marcas), 0, "marcas bidirecionais impressas")
+        self.assertEqual(linhas, ["p2 · Em andamento · PR #15 · 12:30 PR #15" + " " * len(marcas) + "fim", "+1"])
+
     def test_raiz_pela_opcao_ou_pelo_cwd_do_json_e_o_maximo(self):
         self.pedido("p4", "sem histórico datado\n")
         cod, linhas = self.rodar("--raiz", str(self.tmp), "--max", "1")

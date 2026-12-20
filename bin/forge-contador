@@ -4,7 +4,7 @@ REF: sem --ref, a develop do origin agora (ls-remote; fetch só se o commit falt
 velha, e a linha diz de onde leu; sem remoto origin, a develop local. N: fragmentos changelog.d/*.md da REF sem o
 README; sem changelog.d/, PRs mesclados (merge ou squash #n) e junções do GitLab ("Merge branch 'x' into 'develop'", com dois pais)
 na primeira linha desde a última marca vX.Y.Z, ou "sem contagem" se não der para saber. Com --ref, o stderr diz a ref e o sha contados e avisa se a ref local está atrás da do origin
-que o repositório já conhece (sem rede; o stdout não muda). Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
+que o repositório já conhece (sem rede; o stdout não muda); ref que não é nome de ramo (develop~0, develop^0) diz que não foi comparada. Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
 Teto: teto_versao no config.json do .forge (padrão 20).
 --por-dia (M2-REGISTRO-RITMO-DIA): itens que entraram na REF por dia (data do committer no fuso da máquina),
 com os PRs e as junções do GitLab (o ramo entre aspas), desde a última marca ou --desde; o resto sai em "fora:" e não conta.
@@ -73,6 +73,11 @@ def conferir_ref(raiz, ref):
     sha = git(raiz, "rev-parse", "--verify", ref + "^{commit}").strip()
     linhas = [f"forge-contador: contou --ref {ref} em {sha[:12]}"]
     nome = git(raiz, "rev-parse", "--symbolic-full-name", ref).strip()
+    if not nome and not sha.startswith(ref.lower()):  # CONTADOR-REF-EXPRESSAO-SEM-AVISO (v049 E1.3121): develop~0,
+        # develop^0, develop@{0} ou nome ambíguo não dão ramo; o sha (curto ou não) segue sem linha, como antes
+        linhas.append(f"forge-contador: aviso: --ref {ref} é expressão, não nome de ramo; não a comparei com a do "
+                      f"origin: conte por --ref <ramo> ou sem --ref (a develop do origin agora)")
+        return linhas
     remota = "refs/remotes/origin/" + nome.removeprefix("refs/heads/")  # só um ramo local dá um nome que exista
     if existe(raiz, "rev-parse", "-q", "--verify", remota + "^{commit}"):
         atras = int(git(raiz, "rev-list", "--count", f"{sha}..{remota}"))
