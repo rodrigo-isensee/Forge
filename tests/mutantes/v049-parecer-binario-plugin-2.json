@@ -1,5 +1,5 @@
 {
-  "pedido": "v049-parecer-binario-plugin",
+  "pedido": "v049-parecer-binario-plugin-2",
   "executor": "unittest",
   "mutantes": [
     {
