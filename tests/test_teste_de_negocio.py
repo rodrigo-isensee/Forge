@@ -49,6 +49,13 @@ class TesteDeNegocio(unittest.TestCase):
                 self.assertIn("sim ou dúvida, `(negocio)`", frase)
                 self.assertIn("sem cartão", frase)
 
+    def test_o_devops_responde_ao_teste_por_achado(self):
+        """E1.3012 (qa aa416b6 A1): o parecer de devops traz a mesma frase do teste de negócio por achado, com o
+        Jarvis levando o `(negocio)` ao dono; cai se a frase sumir do agents/devops-engineer.md."""
+        frase = linha("agents/devops-engineer.md", "teste de negócio (`kanban-scrum`) por achado")
+        self.assertIn("sim ou dúvida, `(negocio)` ao dono pelo Jarvis", frase)
+        self.assertIn("sem cartão", frase)
+
     def test_achado_de_seguranca_com_ataque_nao_vira_negocio(self):
         """E1.2510 A1 (R-SEGURANCA): o "sim" em (b) ou (c) não tira do portão o achado com caminho de ataque; ele segue
         bloqueante ou com aceite em docs/security/aceites/, e a DECISÃO DO DONO não substitui esse aceite."""
