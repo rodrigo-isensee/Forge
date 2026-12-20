@@ -1,0 +1,95 @@
+{
+  "pedido": "v049-conformidade-echo-rc",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "F-rc (R1): a linha toda é conferida de novo sem o $?, não zerada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            achado = construcao_nao_modelada(comando.replace(\"$?\", \"0\"))",
+      "para": "            achado = None",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConstrucaoDepoisDoRcRecusa.test_a1_construcao_seguinte_recusa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "F-rc: o achado do $? só sai com a forma provada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if achado == \"$?\" and nivel == 0 and rc_so_impresso(comando):  # F-rc (E1.3070): a linha toda de novo, sem o `$?` (R1)",
+      "para": "        if achado == \"$?\" and nivel == 0:  # F-rc (E1.3070): a linha toda de novo, sem o `$?` (R1)",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_rc_em_condicao_saida_ou_argumento_de_acao_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "trechos_do_rc: trecho que nenhum pedaço lê tira a linha da forma",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if sum(len(m.group()) for m in pedacos) != len(linha):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "trechos_do_rc: o separador abre outro comando",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if m[\"sep\"]:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "trechos_do_rc: espaço e comentário não são palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif m[\"pal\"]:",
+      "para": "        elif True:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "trechos_do_rc: comando vazio (separador no fim) sai da lista",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return [t for t in trechos if t]",
+      "para": "    return [t for t in trechos if True]",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "argumento_do_rc (R3): opção com v (printf -v) recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if re.match(r\"-\\S*v\", re.sub(\"['\\\"]\", \"\", palavra)):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_destino_do_redirecionamento_e_printf_v_recusam",
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "argumento_do_rc (R3): o $? no destino de redirecionamento recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    destino = anterior[-1:] in (\"<\", \">\", \"&\", \"|\")",
+      "para": "    destino = False",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_destino_do_redirecionamento_e_printf_v_recusam",
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "achado == \"$?\" and nivel == 0",
+      "motivo": "tirar achado == \"$?\" ou nivel == 0 não muda o veredito: a reconferência sem o $? devolve o mesmo achado de antes, e o $? num nível de dentro (substituição, sh -c, heredoc dado ao shell) é recusado no nível 0 (o $? da substituição é o achado de fora, e a reavaliação e a gramática do heredoc recusam o resto); sondas com o mutante: recusa por bash -c e por bash na chamada com heredoc"
+    }
+  ]
+}
