@@ -110,6 +110,7 @@ class PeloComando(Brinquedo):
     def test_afetados_acima_do_limite_lista_o_barato(self):
         shutil.copy2(FERRAMENTA, self.raiz / "bin" / "forge-testes")
         shutil.copy2(RAIZ / "bin" / "forge_apoio_testes.py", self.raiz / "bin" / "forge_apoio_testes.py")
+        shutil.copy2(RAIZ / "bin" / "forge_semaforo.py", self.raiz / "bin" / "forge_semaforo.py")
         self.escrever({"tests/test_grande.py": modulo_com(1200).replace("import unittest",
                                                                        'import unittest\nX = "bin/forge-fechar"')})
         env = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "FORGE_"))},
