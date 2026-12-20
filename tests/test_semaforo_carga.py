@@ -4,8 +4,10 @@
 Cada cliente é um processo `python -I` que carrega o módulo pelo arquivo e pede a vez numa pasta de brinquedo (clone do
 Forge, `.claude-plugin/plugin.json`); com "pega", grava `inicio`, dorme 1 s, grava `fim` e sai (a vez solta com a morte do
 dono). C1 exclusão: nenhum par de intervalos se sobrepõe. C2 vivacidade: os 4 pegam a vez e o total fica abaixo do teto.
-C3 e C4 (fila cheia sabida e mutante sob carga) entram com o PR-2. Ambiente montado do zero (AR-4). Pula com o motivo
-quando o `/proc` é de outro namespace de pid (sandbox do Bash, ADR 0009) ou quando o hook sai SAIDA_SANDBOX.
+C3 e C4 (fila cheia sabida e mutante sob carga) entram com o PR-2. Ambiente montado do zero (AR-4). Não pula: com o
+`/proc` de outro namespace de pid (sandbox do Bash, ADR 0009) o hook lê o dono pelo `kill -0` (`pid_vivo`) e os filhos são
+colhidos ao sair, e a pasta da máquina (FORGE_MAQUINA) é uma pasta temporária do teste, que grava; o SAIDA_SANDBOX ali é
+defeito e reprova com a causa.
 """
 import importlib.util
 import os
@@ -39,17 +41,8 @@ CLIENTE = ("import importlib.util, os, sys, time\n"
            "if vez.estado == 'pega':\n    grava('inicio')\n    time.sleep(%r)\n    grava('fim')\n") % SEGURA_S
 
 
-def proc_do_mesmo_namespace():
-    try:
-        return int(Path("/proc/self/stat").read_text(encoding="utf-8").split(" ", 1)[0]) == os.getpid()
-    except (OSError, ValueError):
-        return False
-
-
 class SemaforoSobCarga(unittest.TestCase):
     def setUp(self):
-        if not proc_do_mesmo_namespace():
-            self.skipTest("o /proc é de outro namespace de pid (sandbox do Bash, ADR 0009): o dono da vez não se lê")
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = Path(tmp.name)
@@ -82,8 +75,8 @@ class SemaforoSobCarga(unittest.TestCase):
         for colhedor in colhedores:
             colhedor.join()
         total = time.monotonic() - inicio
-        if any(causa == f"saiu {semaforo.SAIDA_SANDBOX}" for _, _, causa, _ in saidas):
-            self.skipTest("o hook saiu SAIDA_SANDBOX: a pasta da máquina não grava (sandbox do Bash, ADR 0009)")
+        self.assertNotIn(f"saiu {semaforo.SAIDA_SANDBOX}", [causa for _, _, causa, _ in saidas],
+                         f"o hook saiu SAIDA_SANDBOX com FORGE_MAQUINA numa pasta temporária do teste: {saidas}")
         return saidas, total
 
     def intervalos(self):

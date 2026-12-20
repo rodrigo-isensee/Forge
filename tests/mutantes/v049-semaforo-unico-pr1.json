@@ -52,5 +52,12 @@
         "tests.test_forge_semaforo.EsperarAVez.test_hook_ausente_e_dispensada"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-mutante",
+      "trecho": "r.returncode == 0",
+      "motivo": "movida para bin/forge_semaforo.py como `r.returncode == SAIDA_VEZ` (a constante do contrato do --rodada, não o 0 literal); a nova é coberta pelo M1 de tests/mutantes/v049-mutante-teto-sem-vez.json com o teste test_rc3_e_carga_alta_recusa"
+    }
   ]
 }
