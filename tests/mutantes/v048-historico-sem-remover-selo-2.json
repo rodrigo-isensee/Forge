@@ -26,7 +26,7 @@
       "id": "HS-M11",
       "guarda": "o Bash recusa só o pedido com linha protegida",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):",
+      "de": "            if linhas_protegidas(texto_do_pedido(pedido)):",
       "para": "            if True:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
@@ -56,8 +56,8 @@
       "id": "HS-M13",
       "guarda": "conteúdo que não é texto não tem linha protegida (falha fechada)",
       "arquivo": "hooks/conformidade.py",
-      "de": "return collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else",
-      "para": "return collections.Counter(LINHA_PROTEGIDA.findall(texto)) if True else",
+      "de": "collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter())",
+      "para": "collections.Counter(LINHA_PROTEGIDA.findall(texto)) if True else collections.Counter())",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
       ]

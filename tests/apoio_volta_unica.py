@@ -329,8 +329,20 @@ if _pasta:
 # das aspas de fora no hook `conformidade`): 7175053 -> 7176267 (+1214; +26101 e +0,365% sobre 7150166), medido no CI
 # (run 49159242212, parte 3/10, head 4fc60e0a, tmp a 3 níveis: 7176727 - 460), subprocessos iguais. Na alçada de custo
 # dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-RELEITURA-ASPA-DUPLA".
+# DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657, PR 1579: o `acrescenta_decisao` em todo Write, Edit e MultiEdit e a
+# decisão pelo predicado do leitor no `linhas_protegidas`): 7176267 -> 7177351 (+1084; +27185 e +0,380% sobre 7150166),
+# medido no CI (run 50159816985, parte 7/10, head 30a59ebd, tmp a 3 níveis: 7177811 - 460), subprocessos iguais. Na
+# alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md,
+# "DECISAO-A-MAO-RECUSADA-NA-HORA". A volta E1.2757 (ataques S1-S4: o `forge_dono` na decisão, as aspas retas no Edit, o
+# pedido por outro nome): 7177351 -> 7180061 (+2710; +29895 e +0,418% sobre 7150166), o delta do mesmo corpus medido no
+# Python 3.14 (7205240 -> 7207950, heads 1e660985 e o da volta), que o CI confere no 3.12; prova no mesmo registro.
+# SELO-PARALELO-SEM-QUEBRA (v049 E1.2678, PR 1581: as definições de nível de módulo do `bin/forge-check` que os hooks
+# carregam, `pedido_travado`, `SeloRecusado`, `completar_fora` e os dois imports): +1659 medido no CI (run 50185583704,
+# parte 7/10, head d3e16c7e, tmp a 3 níveis: 7178386 - 460, sobre 7176267), subprocessos iguais. No merge da develop
+# (E1.2963): 7180061 -> 7181720 (+1659; +31554 e +0,441% sobre 7150166). Na alçada de custo dos hooks até +0,5% (ordens
+# em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "SELO-PARALELO-SEM-QUEBRA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7176267}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7181720}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

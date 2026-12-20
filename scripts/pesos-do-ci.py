@@ -244,6 +244,12 @@ def unidades_do_plano():
     return set(partes.dividir_por_unidade(sp, partes.todos_os_modulos(sp), 1)[1])
 
 
+def acusar(motivos):
+    """Uma linha no stderr por motivo de pesos velhos."""
+    for m in motivos:
+        print(f"pesos-do-ci: pesos velhos: {m}; regere com --saida tests/pesos-d4.json", file=sys.stderr)
+
+
 def main(argv=None, env=None, ler=None, conhecidas=None):
     env = dict(os.environ if env is None else env)
     p = argparse.ArgumentParser(prog="pesos-do-ci", description="refaz tests/pesos-d4.json com os tempos do CI")
@@ -261,13 +267,14 @@ def main(argv=None, env=None, ler=None, conhecidas=None):
         if a.conferir:
             atuais = json.loads(PESOS.read_text(encoding="utf-8"))
             motivos = pesos_velhos(atuais, conhecidas) if isinstance(atuais, dict) else ["arquivo não é um objeto"]
+            acusar(motivos)  # antes da API: se ela cair, os motivos de chave já saíram
             if isinstance(atuais, dict):
                 amostras, resumo = coletar(a.repo, ler, conhecidas, a.execucoes)
                 if not (medidos := juntar(amostras)):
                     print(f"pesos-do-ci: sem amostra para conferir o tempo ({resumo}); só as chaves", file=sys.stderr)
-                motivos += [f"peso fora do tempo medido: {m}" for m in pesos_fora_do_medido(atuais, medidos)]
-            for m in motivos:
-                print(f"pesos-do-ci: pesos velhos: {m}; regere com --saida tests/pesos-d4.json", file=sys.stderr)
+                fora = [f"peso fora do tempo medido: {m}" for m in pesos_fora_do_medido(atuais, medidos)]
+                acusar(fora)
+                motivos += fora
             return 1 if motivos else 0
         amostras, resumo = coletar(a.repo, ler, conhecidas, a.execucoes)
     except Exception as erro:  # rede, HTTP, JSON, plano: sem detalhe que possa trazer o token

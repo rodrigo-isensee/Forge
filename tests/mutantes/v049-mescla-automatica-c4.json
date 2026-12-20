@@ -1,0 +1,165 @@
+{
+  "pedido": "v049-mescla-automatica-c4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "RB6: commit: ausente ou malformado para sem merge (o die)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[[ \"$v\" =~ ^[0-9a-f]{40}$ ]] || die \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não traz",
+      "para": "[[ \"$v\" =~ ^[0-9a-f]{40}$ ]] || echo \"parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não traz",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_ausente_malformado_ou_repetido_para"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "RB6: o commit: lido vem do campo commit do frontmatter",
+      "arquivo": "bin/forge-fechar",
+      "de": "for k in (\"parecer\", \"aceite_usuario\", \"bugs_medios\", \"bugs_baixos\", \"commit\"):",
+      "para": "for k in (\"parecer\", \"aceite_usuario\", \"bugs_medios\", \"bugs_baixos\"):",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_em_outro_arquivo_depois_do_parecer_para"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "RB6: o RB6 roda para cada um dos três pareceres (a chamada no elegivel_automatico)",
+      "arquivo": "bin/forge-fechar",
+      "de": "for pasta in reviews qa security; do parecer_herda_so_parecer \"$pasta\"; done",
+      "para": "for pasta in reviews; do parecer_herda_so_parecer \"$pasta\"; done",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_cada_parecer_tem_o_seu_commit_e_o_de_qa_e_o_de_seguranca_tambem_contam"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "RB6: cada parecer usa o seu commit: e não o de outra pasta",
+      "arquivo": "bin/forge-fechar",
+      "de": "awk -v p=\"$pasta\" '$1 == p {print $2}'",
+      "para": "awk -v p=\"$pasta\" '$1 == \"reviews\" {print $2}'",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_cada_parecer_tem_o_seu_commit_e_o_de_qa_e_o_de_seguranca_tambem_contam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "RB6: o intervalo vai até o head do PR (remoto_sha), não até a base",
+      "arquivo": "bin/forge-fechar",
+      "de": "so_commits_de_parecer \"$v\" \"$remoto_sha\" \"parou no passo 3c",
+      "para": "so_commits_de_parecer \"$v\" \"$v\" \"parou no passo 3c",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_em_outro_arquivo_depois_do_parecer_para"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "RB6: o commit: tem de ser ancestral do head (o die)",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$de\" \"$alvo\" 2>/dev/null || die \"$pare e não descende do $nome_de;",
+      "para": "\"$de\" \"$alvo\" 2>/dev/null || echo \"$pare e não descende do $nome_de;",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_que_nao_e_ancestral_do_head_para",
+        "tests.test_fechar_automatico.Automatico.test_commit_inexistente_ou_que_nao_e_commit_para"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "RB6: todos os commits do intervalo contam (não só o último)",
+      "arquivo": "bin/forge-fechar",
+      "de": "git rev-list --parents \"$de..$alvo\")\"",
+      "para": "git rev-list --parents \"$alvo^..$alvo\")\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_fora_de_parecer_no_meio_de_commits_de_parecer_para"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "RB6: a leitura dos commits que falha para (o die do rev-list)",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare e não li os commits novos; nada foi mesclado\"",
+      "para": "|| echo \"$pare e não li os commits novos; nada foi mesclado\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_dos_commits_que_falha_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "RB6: a leitura do commit que falha para (o die do diff-tree)",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$c\")\" || die \"$pare e não li o commit $c; nada foi mesclado\"",
+      "para": "\"$c\")\" || echo \"$pare e não li o commit $c; nada foi mesclado\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_leitura_dos_commits_que_falha_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "RB6: o commit de merge no meio para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"${pais// /}\" = \"$pais\" ] || die \"$pare com o commit de merge",
+      "para": "[ \"${pais// /}\" = \"$pais\" ] || echo \"$pare com o commit de merge",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_de_merge_no_meio_para"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "RB6: só o nome exato do pedido ou da branch, em A ou M, 100644 (o die do caso final)",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) die \"$pare com o commit $c fora de parecer do pedido",
+      "para": "*) echo \"$pare com o commit $c fora de parecer do pedido",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_em_outro_arquivo_depois_do_parecer_para"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "RB6: o modo do arquivo do parecer é 100644",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/qa/$pedido.md\"",
+      "para": "[AM]:*:\"docs/qa/$pedido.md\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_modo_do_arquivo_do_parecer_diferente_de_100644_para"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "RB6: o nome do pedido vale (A)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/devops/$pedido.md\") ;;",
+      "para": "[AM]:100644:\"docs/devops/$pedido.mdx\") ;;",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_so_de_parecer_do_pedido_depois_do_parecer_segue"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "RB6: o nome da branch vale (M)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/qa/$nome_ref.md\"",
+      "para": "[AM]:100644:\"docs/qa/$nome_ref.mdx\"",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_commit_so_de_parecer_do_pedido_depois_do_parecer_segue"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "RB6: parecer de outro nome para (o nome é exato)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/reviews/$nome_ref.md\"|[AM]:100644:\"docs/qa/$nome_ref.md\"|[AM]:100644:\"docs/security/$nome_ref.md\"|[AM]:100644:\"docs/devops/$nome_ref.md\") ;;",
+      "para": "[AM]:100644:docs/reviews/*|[AM]:100644:docs/qa/*|[AM]:100644:docs/security/*|[AM]:100644:docs/devops/*) ;;",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_parecer_de_outro_nome_para"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "RB6: o die de parecer_herda_so_parecer sem commit: guardado",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 3c: não tenho o commit: do parecer",
+      "para": "|| echo \"parou no passo 3c: não tenho o commit: do parecer",
+      "equivalente": "defesa em profundidade inalcançável pelo CLI: o parecer_aprovado_puro de cada pasta já guardou o commit: de 40 hex (ou parou antes, RB6) e o laço do herda usa as mesmas três pastas"
+    }
+  ]
+}

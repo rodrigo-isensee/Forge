@@ -54,6 +54,14 @@ case "$1 $2" in
         merge_oid="$(cat "$ESTADO/merge_commit" 2>/dev/null || echo 0123456789abcdef0123456789abcdef01234567)"
         [ -f "$ESTADO/merge_commit_vazio" ] && merge_oid=-
         echo "$(cat "$ESTADO/estado" 2>/dev/null || echo OPEN) $(head_do_pr head_final) $(cat "$ESTADO/base_final" 2>/dev/null || echo "$pre_base") $merge_oid"; exit 0 ;;
+      # AUTOMATICO-ELEGIVEL (v049 E1.2694): a leitura do 3c (rascunho, fork, autor, bot e título); o arquivo "automatico" a muda (rascunho fork autor bot cita_afrouxa título), "falha_automatico" a derruba
+      *title,isDraft,isCrossRepository,author*)
+        [ -f "$ESTADO/falha_automatico" ] && exit 1
+        # o arquivo "automatico_json" passa o --jq do script pelo jq de verdade (título de várias linhas, citação no título inteiro)
+        if [ -f "$ESTADO/automatico_json" ]; then
+          while [ "$1" != "--jq" ]; do shift; done; jq -r "$2" "$ESTADO/automatico_json"; exit $?
+        fi
+        cat "$ESTADO/automatico" 2>/dev/null || echo "false false autor false false feat: b"; exit 0 ;;
       *baseRefName,isDraft*isCrossRepository*)
         echo "$(cat "$ESTADO/pre" 2>/dev/null || echo "develop false") $(cat "$ESTADO/estado" 2>/dev/null || echo OPEN) $(head_do_pr) $(cat "$ESTADO/cross" 2>/dev/null || echo false)"; exit 0 ;;
       *baseRefName,isDraft*) echo "$(cat "$ESTADO/pre" 2>/dev/null || echo "develop false") $(cat "$ESTADO/estado" 2>/dev/null || echo OPEN)"; exit 0 ;;
@@ -61,6 +69,7 @@ case "$1 $2" in
       *headRefOid*) cat "$ESTADO/head" 2>/dev/null; exit 0 ;;
       *labels*|*title,body*) [ -f "$ESTADO/falha_leitura" ] && exit 1 ;;&
       *labels*)
+        [ -f "$ESTADO/falha_rotulos" ] && exit 1  # só a leitura dos rótulos (RB3, v049 E1.2717), sem derrubar a do título e do corpo
         # rotulo_na_leitura N: o rótulo do dono só aparece a partir da N-ésima leitura (e a catraca passa a verde junto)
         if [ -f "$ESTADO/rotulo_na_leitura" ]; then
           n="$(( $(cat "$ESTADO/leituras_rotulo" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$ESTADO/leituras_rotulo"
@@ -71,7 +80,7 @@ case "$1 $2" in
         fi
         [ -f "$ESTADO/rotulos_$3" ] && { cat "$ESTADO/rotulos_$3"; exit 0; }  # os rótulos de um PR só (pr view <n>), quando a lista traz vários
         cat "$ESTADO/rotulos" 2>/dev/null; exit 0 ;;
-      *title,body*) cat "$ESTADO/texto" 2>/dev/null; exit 0 ;;
+      *title,body*) [ -f "$ESTADO/falha_corpo" ] && exit 1; cat "$ESTADO/texto" 2>/dev/null; exit 0 ;;
       *state*) falha_n falha_estado && exit 1; cat "$ESTADO/estado" 2>/dev/null || echo OPEN; exit 0 ;;
     esac ;;
   "pr create")
@@ -124,21 +133,62 @@ case "$1 $2" in
     [ "${*:3}" = "--jq .status" ] || exit 64
     cat "$ESTADO/compare_${BASH_REMATCH[1]}_${BASH_REMATCH[2]}" 2>/dev/null || exit 1
     exit 0 ;;
+  "api repos/{owner}/{repo}/actions/runs?"*)
+    # AT2-CATRACA-OUTRA-BASE (v049 E1.2615): as suítes das rodadas de PR provadas (a saída do --jq); `suites` (uma por linha), senão a 77. O --jq tem de
+    # trazer o evento, o head, o repositório, o PR do passo 6 (pr_n, base develop) e só ci.yml ou catraca.yml: o registro guarda a chamada para os testes.
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/actions/runs\?head_sha=([0-9a-f]{40})\&event=pull_request\&per_page=100$ ]] || exit 64
+    [[ "$*" == *'.event == "pull_request"'*'.head_sha == "'"${BASH_REMATCH[1]}"'"'*'(ci|catraca)'*'.head_repository.id == .repository.id'*'.number == '*' and .base.ref == "develop"'* ]] || exit 64
+    falha_n falha_rodadas && { echo "HTTP 502" >&2; exit 1; }
+    # rodadas.json (volta 1, A2 do QA): rodadas fictícias com o campo pull_requests[] como o GitHub o devolve (os PRs ABERTOS do head); o --jq do script
+    # roda de verdade sobre elas, e o efeito do filtro (não a forma da chamada) decide as suítes. Sem o arquivo, vale o `suites` pronto.
+    [ -f "$ESTADO/rodadas.json" ] && { [ "$3" = --jq ] && jq -r "$4" "$ESTADO/rodadas.json"; exit $?; }
+    cat "$ESTADO/suites" 2>/dev/null || echo 77
+    exit 0 ;;
+  "api repos/{owner}/{repo}/commits/"*"/statuses?"*)
+    # RB3 (v049 E1.2717): os statuses do head, o mais novo primeiro (statuses.json; o --jq do script roda de verdade); sem o arquivo, dois pareceres em success
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/statuses\?per_page=100$ ]] && [ "$3" = --jq ] || exit 64
+    falha_n falha_statuses && { echo "HTTP 502" >&2; exit 1; }
+    if [ -f "$ESTADO/statuses.json" ]; then jq -r "$4" "$ESTADO/statuses.json"; else echo '[{"context":"parecer-review","state":"success"},{"context":"parecer-qa","state":"success"}]' | jq -r "$4"; fi
+    exit $? ;;
+  "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
+    # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR (o número do PR servido pelo falso varia por teste; os casos com PRs escrevem pulls.json)
+    # volta 2 (A2 do QA de c8f9e0d): como a plataforma, commits/<sha>/pulls NÃO devolve PR fechado sem merge (sonda: PR 1546, fechado, devolve 0);
+    # só o aberto e o mesclado (merged_at). O script não o usa mais; o falso fica para o mutante que o troca de volta.
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/pulls\?per_page=100$ ]] || exit 64
+    [ "$3" = --jq ] || exit 64
+    falha_n falha_pulls && { echo "HTTP 502" >&2; exit 1; }
+    if [ -f "$ESTADO/pulls.json" ]; then jq 'map(select(.state == "open" or .merged_at != null))' "$ESTADO/pulls.json" | jq -r "$4"; else echo '[]' | jq -r "$4"; fi
+    exit $? ;;
+  "api repos/{owner}/{repo}/pulls?"*)
+    # volta 2 (A1/A2): a lista por branch, como pulls?head=<dono>:<ref>&state=all a devolve: todo PR da branch, inclusive o fechado sem merge
+    # (pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR. O head.sha de cada PR vem do arquivo.
+    [[ "$2" =~ ^repos/\{owner\}/\{repo\}/pulls\?head=\{owner\}:[A-Za-z0-9._~%/-]+\&state=all\&per_page=100$ ]] || exit 64
+    [ "$3" = --jq ] || exit 64
+    falha_n falha_pulls && { echo "HTTP 502" >&2; exit 1; }
+    if [ -f "$ESTADO/pulls.json" ]; then jq -r "$4" "$ESTADO/pulls.json"; else echo '[]' | jq -r "$4"; fi
+    exit $? ;;
   "api repos/{owner}/{repo}/commits/"*)
     # FECHAR-CHECKS-ANTES-DO-MERGE: só a forma que o script pede (sha de 40 hex, os mais recentes, 100 por página, o --jq dele); a saída é a do
     # --jq (nome, id, status, conclusão): check_runs_<sha>, senão check_runs, senão os três exigidos verdes. Como o GitHub real (PR 745), o
     # filter=latest devolve uma linha por suíte: a catraca do rótulo traz a execução velha cancelled (id menor) ao lado da nova verde (E75.6)
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/([0-9a-f]{40})/check-runs\?filter=latest\&per_page=100$ ]] || exit 64
-    [ "${*:3}" = '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv' ] || exit 64
+    [[ "${*:3}" == '--jq .check_runs[] | [.name, .id, .status, (.conclusion // "-")'*'] | @tsv' ]] || exit 64
+    # RB3 (v049 E1.2717): a partir da 2ª leitura (a do instante do merge), cada arquivo apos_checks_<nome> vira <nome> (o estado muda depois da elegibilidade)
+    n="$(( $(cat "$ESTADO/leituras_check_runs" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$ESTADO/leituras_check_runs"
+    if [ "$n" -ge 2 ]; then for f in "$ESTADO"/apos_checks_*; do [ -f "$f" ] && cp "$f" "$ESTADO/${f##*apos_checks_}"; done; fi
     falha_n falha_check_runs && { echo "HTTP 502" >&2; exit 1; }
     # pre_apos_checks (E114.5, A2 da segurança): a base e o rascunho do PR mudam durante a leitura dos check-runs (vale para as leituras seguintes)
     [ -f "$ESTADO/pre_apos_checks" ] && cp "$ESTADO/pre_apos_checks" "$ESTADO/pre"
     # check_runs_pendentes N (FECHAR-SEM-AUTO-MERGE): as N primeiras leituras trazem a catraca ainda rodando; depois, as de sempre
-    falha_n check_runs_pendentes && { printf 'bateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\ncatraca\t903\tin_progress\t-\n'; exit 0; }
+    # a 5ª coluna é a suíte do check-run (RB2, v049 E1.2615): linha de 4 colunas dos testes antigos ganha a suíte 77, a da rodada de PR de pr_n e base develop
+    suite() { awk -F'\t' 'BEGIN {OFS = "\t"} NF == 4 {$5 = 77} {print}'; }
+    falha_n check_runs_pendentes && { printf 'bateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\ncatraca\t903\tin_progress\t-\n' | suite; exit 0; }
+    set -o pipefail
+    {
     cat "$ESTADO/check_runs_${BASH_REMATCH[1]}" 2>/dev/null || cat "$ESTADO/check_runs" 2>/dev/null \
       || printf 'catraca\t900\tcompleted\tcancelled\nbateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\ncatraca\t903\tcompleted\tsuccess\n'
     # FECHAR-READY-ANTES-DA-CATRACA (v049 E1.347): como no GitHub, o `pr ready` dispara a rodada nova da Catraca; depois dele, ela já verde
-    ! grep -q '^gh pr ready' "$REGISTRO" || printf 'catraca\t9999\tcompleted\tsuccess\n'
+    ! grep -q '^gh pr ready' "$REGISTRO" || printf 'catraca\t9999\tcompleted\tsuccess\n'; } | suite || exit 1
     exit 0 ;;
   "run list")
     # FECHAR-ESPERA-CI-DEVELOP: só a forma que o script pede (evento push, commit e o --jq dele); a saída é a do --jq: id, status e conclusão.

@@ -33,7 +33,7 @@ n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state -
 | `fim=erro` | 0 | O `gh` não leu o estado (rede, credencial, número): relate. |
 | `fim=teto` | 1 | Teto com o PR aberto e checks pendentes: repita. |
 
-Cache do `gh` só de leitura: `XDG_CACHE_HOME` em pasta gravável (por exemplo, `${TMPDIR:-/tmp}`).
+Cache do `gh` só de leitura: `XDG_CACHE_HOME=/tmp/claude-<uid>/s/<sessão>/scratchpad`, sem variável.
 
 ## O envio longo
 Lance com o `run_in_background`, trocando `<envio>` pelo comando e `<log>` pelo caminho absoluto de um log próprio (sem `$TMPDIR` nem `$?` sem aspas, que a `conformidade` recusa ao lado do envio):

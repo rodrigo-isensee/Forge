@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-abertura-instala-versao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "N9",
+      "guarda": "V2.4c: barrado vale para o mesmo sha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "and b.get(\"sha\") == e[\"sha\"]:",
+      "para": "and True:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_outro_sha_nao_barra_sem_versao_nova"
+      ]
+    },
+    {
+      "id": "N10",
+      "guarda": "V2.4c: barrado que não é objeto não vale",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if isinstance(b, dict) and b.get(\"versao\")",
+      "para": "if True and b.get(\"versao\")",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_que_nao_e_objeto_solta_sem_quebrar"
+      ]
+    },
+    {
+      "id": "N11",
+      "guarda": "V2.4c: marca que não vale mais é solta",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            else:\n                self.estado[\"barrados\"].pop(e[\"chave\"], None)",
+      "para": "            else:\n                pass",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_de_outra_versao_nao_barra"
+      ]
+    },
+    {
+      "id": "N12",
+      "guarda": "V2.4c: o barrado é aplicado antes de atualizar",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        barrados = self.barrar_recusados(livres)\n",
+      "para": "        barrados = []\n",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_barrado_da_mesma_versao_e_sha_segue_barrado"
+      ]
+    },
+    {
+      "id": "N13",
+      "guarda": "V2.4c: só a última boa com objeto serve de destino",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if isinstance(bom, dict) and versao_tupla(bom.get(\"versao\")) is not None:",
+      "para": "if True and versao_tupla(bom.get(\"versao\")) is not None:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_com_ultima_boa_que_nao_e_objeto_nao_volta_e_avisa"
+      ]
+    },
+    {
+      "id": "N14",
+      "guarda": "V2.4c: só a última boa com versão válida serve de destino",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if isinstance(bom, dict) and versao_tupla(bom.get(\"versao\")) is not None:",
+      "para": "if isinstance(bom, dict) and True:",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_com_ultima_boa_sem_versao_valida_nao_volta_e_avisa"
+      ]
+    },
+    {
+      "id": "N15",
+      "guarda": "V2.4c: sem fila não há volta",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        if fila:\n            self.voltar(fila)",
+      "para": "        if True:\n            self.voltar(fila)",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_sem_ultima_boa_fica_barrado_na_2a_abertura"
+      ]
+    },
+    {
+      "id": "N16",
+      "guarda": "V2.4c: o resultado segue falhou:sha depois da volta",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            for e, _, _ in fila:\n                self.res[e[\"chave\"]][\"resultado\"] = textos[e[\"chave\"]]",
+      "para": "            for e, _, _ in fila:\n                pass",
+      "testes": [
+        "tests.test_sempre_atual.AberturaInstalaATag.test_sha_recusado_com_ultima_boa_volta_a_ela"
+      ]
+    }
+  ]
+}

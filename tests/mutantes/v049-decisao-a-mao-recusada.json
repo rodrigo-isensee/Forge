@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M1",
+      "guarda": "só texto que não é str vale vazio (o texto é lido)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return (collections.Counter(linha for",
+      "para": "    if True:\n        return collections.Counter()\n    return (collections.Counter(linha for",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M2",
+      "guarda": "A6: as linhas partidas pelo splitlines(), como o leitor, não pelo split do fim de linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha))",
+      "para": "for linha in texto.split(\"\\n\") if LINHA_DE_DECISAO.match(linha))",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M3",
+      "guarda": "L2 e L3: a frase só conta no início da linha (citação no meio segue livre)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if LINHA_DE_DECISAO.match(linha))",
+      "para": "if FRASE_DO_DONO in linha)",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_fluxos_legitimos_seguem_livres_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M4",
+      "guarda": "A8: multiconjunto, não conjunto (a cópia excedente é linha nova)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |\n            collections.Counter(linha for linha in LINHA_COM_A_FRASE.findall(texto) if decisao_do_registro(linha)))",
+      "para": "    return (collections.Counter({linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)}) |\n            collections.Counter({linha for linha in LINHA_COM_A_FRASE.findall(texto) if decisao_do_registro(linha)}))",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M5",
+      "guarda": "A6: a abertura da linha é a do leitor (marcador numerado e sublinhado), não a regex própria do hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "ABRE_A_DECISAO = r\"^\\s*(?:(?:[-*+>_]|\\d+[.)])\\s*)*",
+      "para": "ABRE_A_DECISAO = r\"^\\s*(?:(?:[-*+>])\\s*)*",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_a_abertura_e_a_frase_sao_as_do_leitor",
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_decisao_nova_a_mao_recusa_nas_duas_sessoes"
+      ]
+    },
+    {
+      "id": "DM-M6",
+      "guarda": "A6 na remoção: a linha protegida inclui a de decisão pelo predicado do leitor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return linhas_de_decisao(texto) | (",
+      "para": "    return collections.Counter() | (",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_remocao_e_bash_usam_o_mesmo_predicado"
+      ]
+    },
+    {
+      "id": "DM-M7",
+      "guarda": "texto que não é str vale vazio, sem erro (falha fechada pela comparação)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return (collections.Counter(linha for",
+      "para": "    if False:\n        return collections.Counter()\n    return (collections.Counter(linha for",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_texto_que_nao_e_str_vale_vazio"
+      ]
+    },
+    {
+      "id": "DM-M8",
+      "guarda": "A9: só o arquivo com mais de um nome passa pela regra do link duro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if os.stat(alvo).st_nlink < 2:",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_link_duro_para_o_pedido_bloqueia"
+      ]
+    }
+  ]
+}

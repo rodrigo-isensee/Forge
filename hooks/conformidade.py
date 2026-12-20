@@ -16,6 +16,7 @@ import contextlib
 import functools
 import glob
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -66,6 +67,16 @@ LINHA_DE_PORTAO = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief 
 LINHA_PROTEGIDA = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega "
                              r"conferida [0-9a-f]{40}|.*\bparecer conferido [0-9a-f]{40}\b).*$|^\s*(?:[-*+>]\s*)*"
                              r"(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?DECISÃO DO DONO\b.*$")
+# DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657, A6 da segurança): a linha de decisão do dono pelo mesmo predicado do leitor
+# (`ABRE_A_DECISAO` e `e_linha_de_decisao` do forge-check; paridade em tests/test_decisao_a_mao_recusada.py), linha a
+# linha pelo `splitlines()`, como o `ler_pedido_brief`.
+FRASE_DO_DONO = "DECISÃO DO DONO"
+ABRE_A_DECISAO = r"^\s*(?:(?:[-*+>_]|\d+[.)])\s*)*(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?"
+LINHA_DE_DECISAO = re.compile(rf"{ABRE_A_DECISAO}{re.escape(FRASE_DO_DONO)}(?![^\W_])")
+ASPAS_RETAS = str.maketrans("\u201c\u201d\u2018\u2019", "\"\"''")  # S2: o Edit do Claude Code casa as curvas com as retas
+LINHA_COM_A_FRASE = re.compile(rf"(?m)^.*{re.escape(FRASE_DO_DONO)}.*$")  # S1: as linhas do `split("\\n")` com a frase
+CORRIGIR_DECISAO = ("quem grava é a ferramenta: `forge-check anotar <pedido> --tipo decisao --confere <critério> --literal "
+                    "\"<fala do dono>\"` (R-DECISAO)")
 PEDIDO_NO_TEXTO = r"[^\s'\"()=,;]*docs/pedidos/[^/\s'\"()=,;]+\.md"  # texto: compila no uso (custo do corpus)
 LINHA_QUE_NAO_SAI = "linha `brief selado`, `entrega conferida`, `parecer conferido` ou `DECISÃO DO DONO`"
 HISTORICO_SO_CRESCE = ("essas linhas não saem nem mudam; acrescente pelo `forge-check anotar` ou pelo Edit que só "
@@ -1757,15 +1768,53 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
     return bool(novas - antigas)
 
 
+@functools.lru_cache(maxsize=1)
+def registro_do_dono():
+    """S1 da segurança (E1.2748): o `LINHA_DO_REGISTRO` do `bin/forge_dono.py` (segundos, fuso, `~`, `h` no carimbo), lido
+    da mesma cópia do plugin; None se não carrega (quem usa recusa toda linha com a frase: falha fechada)."""
+    try:
+        spec = importlib.util.spec_from_file_location("forge_dono_do_hook", Path(__file__).resolve().parent.parent / "bin" / "forge_dono.py")
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.LINHA_DO_REGISTRO
+    except Exception:  # noqa: BLE001 — qualquer falha ao carregar vale como "não sei ler": falha fechada
+        return None
+
+
+def decisao_do_registro(linha):
+    """S1: a linha que o `forge_dono` conta como decisão (`frase == DECISÃO DO DONO`); sem ele, toda linha com a frase."""
+    if FRASE_DO_DONO not in linha:
+        return False
+    registro = registro_do_dono()
+    m = registro.match(linha) if registro else None
+    return registro is None or bool(m and m.group("frase") == FRASE_DO_DONO)
+
+
+def linhas_de_decisao(texto):
+    """O multiconjunto das linhas de decisão do dono: as do leitor (`LINHA_DE_DECISAO`, pelo `splitlines()`) unidas às que o
+    `forge_dono` conta (`decisao_do_registro`, nas linhas do `split("\\n")` dele que têm a frase; S1); não str vale vazio."""
+    if not isinstance(texto, str):
+        return collections.Counter()
+    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |
+            collections.Counter(linha for linha in LINHA_COM_A_FRASE.findall(texto) if decisao_do_registro(linha)))
+
+
 def linhas_protegidas(texto):
-    """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA`; texto que não é str vale vazio (falha fechada)."""
-    return collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter()
+    """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA` unido ao das de decisão pelo predicado do leitor (o maior
+    dos dois por linha); texto que não é str vale vazio (falha fechada)."""
+    return linhas_de_decisao(texto) | (
+        collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter())
 
 
 def texto_do_pedido(alvo):
     """O texto de `alvo` (caminho real) se é `docs/pedidos/<nome>.md` regular; senão, ou ilegível, ''. Sem esperar FIFO."""
     if not re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", str(alvo)):
         return ""
+    return texto_regular(alvo)
+
+
+def texto_regular(alvo):
+    """O texto de `alvo` se é arquivo regular; senão, ou ilegível, ''. Sem esperar FIFO."""
     try:
         fd = os.open(alvo, os.O_RDONLY | os.O_NONBLOCK)
     except OSError:
@@ -1798,14 +1847,81 @@ def remove_linha_protegida(caminho, entrada, pasta):
     if not protegidas:
         return False
     if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
-        depois = antes
-        for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
-            velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
-            if not (isinstance(velho, str) and isinstance(novo, str)):
-                return True  # edição que o hook não lê: falha fechada
-            depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
-        return bool(protegidas - linhas_protegidas(depois))
+        # a edição que o hook não lê dá None, sem linha protegida: as de hoje faltam, e recusa (falha fechada)
+        return bool(protegidas - linhas_protegidas(edicoes_em_ordem(antes, entrada)))
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
+
+
+def edicoes_em_ordem(depois, entrada, literal=False):
+    """O texto depois das edições do Edit ou do MultiEdit, aplicadas em ordem; None se o hook não lê uma delas ou, com
+    `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings)."""
+    for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
+        velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
+        if not (isinstance(velho, str) and isinstance(novo, str)):
+            return None
+        if literal and velho not in depois:
+            return None
+        depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
+    return depois
+
+
+def link_duro_protegido(alvo):
+    """A9: o arquivo com outro nome (`st_nlink > 1`) que tem linha protegida vale como pedido, seja qual for o nome."""
+    try:
+        if os.stat(alvo).st_nlink < 2:
+            return False
+    except OSError:
+        return False
+    return bool(linhas_protegidas(texto_regular(alvo)))
+
+
+def aspas_retas(valor):
+    """S2 da segurança: `valor` (texto, ou dict e lista do Edit e do MultiEdit) com as aspas curvas trocadas pelas retas."""
+    if isinstance(valor, dict):
+        return {chave: aspas_retas(v) for chave, v in valor.items()}
+    if isinstance(valor, list):
+        return [aspas_retas(v) for v in valor]
+    return valor.translate(ASPAS_RETAS) if isinstance(valor, str) else valor
+
+
+def pedido_por_outro_nome(alvo, raizes):
+    """S3 e S4 em toda escrita (A1 do review): `alvo` (caminho real) é um `docs/pedidos/*.md` de `raizes` por outro nome."""
+    meu = None  # o destino que ainda não existe (A1 da segurança): só pelo realpath do link simbólico
+    with contextlib.suppress(OSError):
+        meu = os.stat(alvo)
+    for pasta in dict.fromkeys(os.path.join(str(raiz), "docs", "pedidos") for raiz in raizes):
+        if alvo.endswith(".md") and os.path.dirname(alvo) == os.path.realpath(pasta):  # a pasta por link
+            return True
+        for nome in glob.glob(os.path.join(glob.escape(pasta), "*.md")):  # um nome ilegível não encerra a busca
+            if os.path.islink(nome) and os.path.realpath(nome) == alvo:
+                return True
+            with contextlib.suppress(OSError):
+                if meu is not None and meu.st_nlink > 1 and os.path.samestat(os.stat(nome), meu):
+                    return True
+    return False
+
+
+def acrescenta_decisao(alvo, entrada, raizes=tuple):
+    """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
+    real; o link duro com linha protegida e o que um pedido das `raizes()` alcança também) deixa uma decisão do dono que não
+    havia, pelo multiconjunto do arquivo antes e depois das edições em ordem (sem casar literal, com as aspas retas; nem
+    assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada."""
+    if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or pedido_por_outro_nome(alvo, raizes())):
+        return False
+    if "notebook_path" in entrada:
+        return True
+    antes = texto_regular(alvo)
+    depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada, literal=True)
+    if depois is None and "content" not in entrada:  # S2: o Edit casa aspas curvas com retas, nos dois lados
+        antes = aspas_retas(antes)
+        depois = edicoes_em_ordem(antes, aspas_retas(entrada), literal=True)
+        if depois is None and FRASE_DO_DONO in antes:
+            return True  # não casou nem assim e o pedido cita a frase: na dúvida, recusa
+    if "content" in entrada or (antes and depois is not None):
+        return bool(linhas_de_decisao(depois) - linhas_de_decisao(antes))
+    edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
+    return bool(sum((linhas_de_decisao(e.get("new_string")) for e in edicoes), collections.Counter()) -
+                sum((linhas_de_decisao(e.get("old_string")) for e in edicoes), collections.Counter()))
 
 
 def emenda(args):
@@ -2578,9 +2694,14 @@ class Guarda:
             self.checar_escrita(caminho, self.h.cwd())
             if acrescenta_linha_de_portao(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita à mão no pedido",
-                            "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`")
+                            "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`",
+                            trava=TRAVA, alvo=caminho)
             if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
+                            trava=TRAVA, alvo=caminho)
+            if acrescenta_decisao(realpath_pela_pasta(os.path.join(str(self.h.cwd()), os.path.expanduser(caminho))), entrada,
+                                  lambda: (self.h.cwd(), self.h.raiz, Path.home() / ".forge-contrib")):
+                self.barrar("R-CONFORMIDADE", "linha `DECISÃO DO DONO` escrita à mão no pedido", CORRIGIR_DECISAO,
                             trava=TRAVA, alvo=caminho)
 
     def historico_pelo_bash(self, alvo, remocao=False):
@@ -2588,7 +2709,7 @@ class Guarda:
         o contém) recusa: o hook não sabe o que o `sed`, a redireção ou o interpretador deixam no arquivo. Trava: vale
         também na sessão do Forge, onde o pedido da pasta de controle é do jarvis."""
         for pedido in pedidos_no_alvo(alvo, remocao):
-            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):
+            if linhas_protegidas(texto_do_pedido(pedido)):
                 self.barrar("R-CONFORMIDADE", f"escrita pelo Bash em {pedido.name}, que tem {LINHA_QUE_NAO_SAI}",
                             HISTORICO_SO_CRESCE, trava=TRAVA, alvo=pedido)
 

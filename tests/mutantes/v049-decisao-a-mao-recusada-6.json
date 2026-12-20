@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DM-M40",
+      "guarda": "S3 e S4: o arquivo que um pedido alcança passa pela regra, em toda escrita (A1 do review)",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or pedido_por_outro_nome(alvo, raizes())):",
+      "para": " or False):",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M41",
+      "guarda": "S3 e S4: o link duro pelo stat (com ou sem linha protegida; X2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if meu is not None and meu.st_nlink > 1 and os.path.samestat(os.stat(nome), meu):",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M42",
+      "guarda": "A1 da segurança: o destino que ainda não existe não derruba a busca (segue para o realpath do link)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    with contextlib.suppress(OSError):\n        meu = os.stat(alvo)",
+      "para": "    with contextlib.suppress(ValueError):\n        meu = os.stat(alvo)",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_pedido_por_outro_nome_sem_a_frase_na_escrita_bloqueia"
+      ]
+    },
+    {
+      "id": "DM-M43",
+      "guarda": "S1: sem o forge_dono carregado, não há match a ler (falha fechada, sem erro)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    m = registro.match(linha) if registro else None",
+      "para": "    m = registro.match(linha) if True else None",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_sem_o_forge_dono_toda_linha_com_a_frase_conta"
+      ]
+    },
+    {
+      "id": "DM-M44",
+      "guarda": "S2: só o Edit e o MultiEdit passam pelas aspas retas, não o Write",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if depois is None and \"content\" not in entrada:",
+      "para": "    if depois is None and True:",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_write_sem_texto_nao_passa_pelas_aspas"
+      ]
+    }
+  ]
+}

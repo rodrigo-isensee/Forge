@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-mescla-automatica-c1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M30",
+      "guarda": "o diff do 3c que não se lê para sem merge (falha fechada)",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 3c: não li os arquivos",
+      "para": "|| : \"parou no passo 3c: não li os arquivos",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_diff_que_nao_le_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o código de saída do git do diff do 3c é conferido",
+      "arquivo": "bin/forge-fechar",
+      "de": "if cod:\n    sys.exit(1)",
+      "para": "if False:\n    sys.exit(1)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_diff_que_nao_le_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "o título inteiro, e não só a 1ª linha, é testado no --jq",
+      "arquivo": "bin/forge-fechar",
+      "de": "\\(.title | ascii_downcase | contains(\"afrouxa-regra\")) \\(.title)",
+      "para": "\\(false) \\(.title)",
+      "testes": [
+        "tests.test_fechar_automatico.Automatico.test_citacao_na_2a_linha_do_titulo_tambem_para"
+      ]
+    }
+  ]
+}

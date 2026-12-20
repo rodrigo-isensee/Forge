@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPQ41",
+      "guarda": "A1 do review: o item de escopo com `\\d` deixa o `E٣.` sobrescrever o item real `E3.`",
+      "arquivo": "bin/forge-check",
+      "de": "m = re.match(r\"\\*{0,2}E([0-9]+)\\.\\*{0,2}\\s+\\S\", item)",
+      "para": "m = re.match(r\"\\*{0,2}E(\\d+)\\.\\*{0,2}\\s+\\S\", item)",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_item_de_escopo_com_digito_unicode_nao_sobrescreve"
+      ]
+    },
+    {
+      "id": "SPQ42",
+      "guarda": "A2 do review: a escrita que falha deixa o temporário na pasta do pedido",
+      "arquivo": "bin/forge-check",
+      "de": "        except BaseException:\n            f.close()\n            Path(temporario).unlink(missing_ok=True)\n",
+      "para": "        except BaseException:\n            f.close()\n",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_regravar_que_falha_nao_deixa_temporario"
+      ]
+    },
+    {
+      "id": "SPQ43",
+      "guarda": "A2 do review: a troca que falha deixa o temporário na pasta do pedido",
+      "arquivo": "bin/forge-check",
+      "de": "        os.replace(temporario, arquivo)\n    except BaseException:\n        Path(temporario).unlink(missing_ok=True)\n",
+      "para": "        os.replace(temporario, arquivo)\n    except BaseException:\n        pass\n",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_regravar_que_falha_nao_deixa_temporario"
+      ]
+    },
+    {
+      "id": "SPQ44",
+      "guarda": "A1 do review: o item de escopo que não é lido com a forma Unicode some sem reprovar",
+      "arquivo": "bin/forge-check",
+      "de": "(m := re.match(ITEM_QUALQUER_DIGITO, item)) and",
+      "para": "(m := None) and",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_item_de_escopo_com_digito_unicode_nao_sobrescreve"
+      ]
+    },
+    {
+      "id": "SPQ45",
+      "guarda": "A2 da segurança: o pedido só com id não ASCII vira `não verificável` e passa (operando nao_ascii)",
+      "arquivo": "bin/forge-check",
+      "de": "        return nao_ascii or [(\"corte: não verificável",
+      "para": "        return [] or [(\"corte: não verificável",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_etapa_com_digito_unicode_do_destino_reprova"
+      ]
+    },
+    {
+      "id": "SPQ46",
+      "guarda": "o pedido sem nenhum id perde o aviso `não verificável` (segundo operando)",
+      "arquivo": "bin/forge-check",
+      "de": "nao_ascii or [(\"corte: não verificável (pedido sem IDs)\", False)]",
+      "para": "nao_ascii or []",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_etapa_com_digito_unicode_do_destino_reprova"
+      ]
+    }
+  ]
+}

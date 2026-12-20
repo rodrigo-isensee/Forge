@@ -520,6 +520,92 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
         self.volta("qa")
         self.assert_qa_fora()
 
+    def qa_trocado_e_conferido(self, publicar=True, contexto=None):
+        """PR 1561 (ENTREGA-PARECER-QA-DO-AUTOR-DA-VOLTA): o qa-engineer autor da volta; o QA reprova X2 e depois aprova o mesmo X2,
+        os dois publicados; o Jarvis confere o aprovado (`parecer conferido` do commit dele). Devolve (reprovado, aprovado)."""
+        self.autor("qa-engineer")
+        reprovado = self.volta("qa", veredito="reprovado")
+        aprovado = self.volta("qa", publicar=publicar and not contexto)
+        if contexto:  # o registro de outro papel: o mesmo texto e X2, com o contexto do outro portão
+            self.publicar(contexto, (self.proj / "docs/qa/x.md").read_text(encoding="utf-8"), self.x2)
+        return reprovado, aprovado
+
+    def test_pr_1561_autor_qa_reprova_e_aprova_o_mesmo_commit_conferido(self):
+        _, aprovado = self.qa_trocado_e_conferido()
+        self.historico(f"parecer conferido {aprovado}")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(ANEXO["qa"], saida)
+
+    def test_pr_1561_sem_a_linha_conferida_segue_fora(self):
+        self.qa_trocado_e_conferido()
+        self.assert_qa_fora()
+
+    def test_pr_1561_conferido_do_reprovado_segue_fora(self):
+        """O `parecer conferido` de outra versão (o reprovado): o blob do head não é o do P, nada é trazido."""
+        reprovado, _ = self.qa_trocado_e_conferido()
+        self.historico(f"parecer conferido {reprovado}")
+        self.assert_qa_fora()
+
+    def test_pr_1561_sem_registro_do_aprovado_segue_fora(self):
+        _, aprovado = self.qa_trocado_e_conferido(publicar=False)
+        self.historico(f"parecer conferido {aprovado}")
+        self.assert_qa_fora()
+
+    def test_pr_1561_registro_de_outro_papel_segue_fora(self):
+        _, aprovado = self.qa_trocado_e_conferido(contexto="review")
+        self.historico(f"parecer conferido {aprovado}")
+        self.assert_qa_fora()
+
+    def test_pr_1561_texto_mudado_depois_da_publicacao_segue_fora(self):
+        """O sha256 do texto do head não é o publicado, ainda que o Jarvis confira o commit do texto mudado."""
+        self.qa_trocado_e_conferido()
+        self.gravar("docs/qa/x.md", (self.proj / "docs/qa/x.md").read_text(encoding="utf-8") + "linha depois de publicar\n")
+        self.git("add", "docs/qa/x.md")
+        self.historico(f"parecer conferido {self.commit('docs(qa): depois')}")
+        self.assert_qa_fora()
+
+    def test_pr_1561_troca_depois_da_conferida_segue_fora(self):
+        """A troca de veredito depois do P (outro arquivo da pasta reprova o mesmo X2) conta: a conferência de P não a leu."""
+        _, aprovado = self.qa_trocado_e_conferido()
+        self.historico(f"parecer conferido {aprovado}")
+        self.outro_arquivo("docs/qa/y.md", f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x2}\n"
+                                           "parecer: reprovado\n---\n# troca depois\n")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertNotIn(ANEXO["qa"], saida)
+
+    def reprovado_em_y_e_aprovado_conferido(self, apagar_antes_de_p):
+        """PR 1578 (QA A1, segurança A1): o qa-engineer autor da volta; docs/qa/y.md reprova X2 e sai da pasta antes ou depois do
+        `parecer conferido` P do aprovado de X2 em docs/qa/x.md. O diff de P não mostra o y.md: a troca conta desde o Base-sha."""
+        self.autor("qa-engineer")
+        self.outro_arquivo("docs/qa/y.md", f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x2}\n"
+                                           "parecer: reprovado\n---\n# reprovado em outro arquivo\n")
+        apagar = lambda: (self.git("rm", "-q", "docs/qa/y.md"), self.commit("docs(qa): tira o y.md"))
+        if apagar_antes_de_p:
+            apagar()
+        aprovado = self.volta("qa")
+        self.historico(f"parecer conferido {aprovado}")
+        if not apagar_antes_de_p:
+            apagar()
+
+    def test_pr_1578_reprovado_em_outro_arquivo_presente_em_p_segue_fora(self):
+        self.reprovado_em_y_e_aprovado_conferido(apagar_antes_de_p=False)
+        self.assert_qa_fora()
+
+    def test_pr_1578_reprovado_em_outro_arquivo_apagado_antes_de_p_segue_fora(self):
+        self.reprovado_em_y_e_aprovado_conferido(apagar_antes_de_p=True)
+        self.assert_qa_fora()
+
+    def test_pr_1578_troca_no_proprio_arquivo_depois_de_p_segue_fora(self):
+        """Depois de P, o x.md reprova X2 e volta ao texto aprovado (o mesmo blob: P segue trazido); a troca no próprio arquivo de P
+        em diante conta."""
+        _, aprovado = self.qa_trocado_e_conferido()
+        self.historico(f"parecer conferido {aprovado}")
+        self.volta("qa", publicar=False, veredito="reprovado")
+        self.volta("qa", publicar=False)
+        self.assert_qa_fora()
+
     def rodada_x3(self):
         self.gravar("bin/app", "x\ny\nz\nw\n")
         self.git("add", "bin/app")

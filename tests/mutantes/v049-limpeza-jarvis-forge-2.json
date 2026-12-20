@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "a reentrada no tmux repassa FORGE_LIMPEZA (o servidor tmux não traz o do terminal)",
       "arquivo": "scripts/jarvis-forge",
-      "de": "env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA=\"$limpeza\" ",
-      "para": "env FORGE_ABERTURA_FEITA=1 ",
+      "de": "env FORGE_ABERTURA_FEITA=1 FORGE_TOKEN_HERDADO=\"$token_herdado\" FORGE_LIMPEZA=\"$limpeza\" ",
+      "para": "env FORGE_ABERTURA_FEITA=1 FORGE_TOKEN_HERDADO=\"$token_herdado\" ",
       "testes": [
         "tests.test_jarvis_forge_limpeza.Limpeza.test_dentro_do_tmux_o_opt_out_e_o_teto_chegam_a_sessao"
       ]
