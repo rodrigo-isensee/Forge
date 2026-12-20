@@ -9,7 +9,7 @@
       "de": "fc.cmd_pr(raiz, pedido, ref, base)",
       "para": "fc.cmd_pr(raiz, pedido, ref)",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
+        "tests.test_hooks.Hooks.test_fixtures"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "base, _ = fc.base_do_delta(raiz, base, ref) if base else (None, None)",
       "para": "base = None",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
+        "tests.test_hooks.Hooks.test_fixtures"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "    return resolvida, None\n",
       "para": "    return None, None\n",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
+        "tests.test_hooks.Hooks.test_fixtures"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "    if nome not in BASES_DO_FLUXO:\n        return None, None\n    remota",
       "para": "    if False:\n        return None, None\n    remota",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_fatia_1"
+        "tests.test_hooks.Hooks.test_fixtures"
       ]
     }
   ]
