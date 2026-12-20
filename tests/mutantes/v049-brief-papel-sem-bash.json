@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): a prova de arquivo fica no brief ao destino sem Bash",
       "arquivo": "bin/forge-check",
-      "de": "PQ_FORA_DE_ARQUIVO = re.compile(r\"- PQ-N \\((?!arquivo\\))\")",
-      "para": "PQ_FORA_DE_ARQUIVO = re.compile(r\"- PQ-N \\(\")",
+      "de": "if linha.startswith(\"- PQ-N (arquivo)\") or not linha.startswith(\"- PQ-N (\")]",
+      "para": "if not linha.startswith(\"- PQ-N (\")]",
       "testes": [
         "tests.test_brief_gerar_sem_bash.BriefSemBash.test_destino_sem_bash_so_leva_prova_de_arquivo"
       ]
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): só a prova de arquivo fica, as de comando saem",
       "arquivo": "bin/forge-check",
-      "de": "if not PQ_FORA_DE_ARQUIVO.match(linha)]",
-      "para": "if PQ_FORA_DE_ARQUIVO.match(linha)]",
+      "de": "if linha.startswith(\"- PQ-N (arquivo)\") or not linha.startswith(\"- PQ-N (\")]",
+      "para": "if linha.startswith(\"- PQ-N (arquivo)\") or linha.startswith(\"- PQ-N (\")]",
       "testes": [
         "tests.test_brief_gerar_sem_bash.BriefSemBash.test_destino_sem_bash_so_leva_prova_de_arquivo"
       ]

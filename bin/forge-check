@@ -7429,9 +7429,6 @@ def agente_no_plugin(destino):
     return achados[0] if len(achados) == 1 else None
 
 
-PQ_FORA_DE_ARQUIVO = re.compile(r"- PQ-N \((?!arquivo\))")  # cmd, push e pr: todas pedem o Bash
-
-
 def destino_sem_bash(destino):
     """BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): True quando o agente de `forge:<nome>` no plugin declara `tools:` no
     cabeçalho sem `Bash` (software-architect, ux-designer); agente não achado, ilegível ou sem `tools:` (herda todas): False."""
@@ -12307,7 +12304,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     if etapa in ETAPAS_DE_MERGE:
         saida.append(pq_de_merge(base))
     if destino_sem_bash(destino):  # BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH: sem Bash, só a prova de leitura de arquivo
-        saida[inicio_das_provas:] = [linha for linha in saida[inicio_das_provas:] if not PQ_FORA_DE_ARQUIVO.match(linha)]
+        saida[inicio_das_provas:] = [linha for linha in saida[inicio_das_provas:]  # cmd, push e pr pedem o Bash
+                                     if linha.startswith("- PQ-N (arquivo)") or not linha.startswith("- PQ-N (")]
     if tipo == "codigo" or etapa in ETAPAS_DE_MERGE:
         saida += ["", f"## {SECAO_DAS_FORMAS} (copie, não reescreva)"]  # o merge sai só do `pq_de_merge` (A2)
         saida += [f"- {rotulo}: `{cmd}`" if "\n" not in cmd else f"- {rotulo} ({forma_do_heredoc()}):\n```\n{cmd}\n```"
