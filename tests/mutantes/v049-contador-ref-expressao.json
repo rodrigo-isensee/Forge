@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-contador-ref-expressao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CONTADOR-REF-EXPRESSAO-SEM-AVISO: a ref que não dá ramo (develop~0, develop^0) diz que não foi comparada (a linha antiga: silêncio)",
+      "arquivo": "bin/forge-contador",
+      "de": "    if not nome and not sha.startswith(ref.lower()):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_contador_ref_expressao.RefExpressao.test_expressao_com_a_develop_atras_diz_que_nao_comparou"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CONTADOR-REF-EXPRESSAO-SEM-AVISO: --ref <sha> segue sem aviso, como antes",
+      "arquivo": "bin/forge-contador",
+      "de": "    if not nome and not sha.startswith(ref.lower()):",
+      "para": "    if not nome:",
+      "testes": [
+        "tests.test_forge_contador_ref_expressao.RefExpressao.test_sha_inteiro_curto_ou_maiusculo_segue_sem_aviso"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CONTADOR-REF-EXPRESSAO-SEM-AVISO: o sha em maiúsculas também é sha",
+      "arquivo": "bin/forge-contador",
+      "de": "    if not nome and not sha.startswith(ref.lower()):",
+      "para": "    if not nome and not sha.startswith(ref):",
+      "testes": [
+        "tests.test_forge_contador_ref_expressao.RefExpressao.test_sha_inteiro_curto_ou_maiusculo_segue_sem_aviso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CONTADOR-REF-EXPRESSAO-SEM-AVISO: o nome de ramo segue para a comparação com a origin",
+      "arquivo": "bin/forge-contador",
+      "de": "    if not nome and not sha.startswith(ref.lower()):",
+      "para": "    if not sha.startswith(ref.lower()):",
+      "testes": [
+        "tests.test_forge_contador_ref_expressao.RefExpressao.test_ramo_segue_com_o_aviso_de_atrasada"
+      ]
+    }
+  ]
+}
