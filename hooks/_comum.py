@@ -3041,12 +3041,16 @@ def prazo_vencido(hook, critico, bruto, clone_do_forge, regra, armar=getattr(sig
     registrar_sob_vigia(hook, Aviso(f"prazo de {prazo:g} s da decisão vencido"), armar, prazo_da_etapa(resta))
     if not recusa:
         return
-    quem, como = ((f"{hook.corpos_pendentes} corpo(s) de heredoc", "separe o comando em chamadas menores")
-                  if hook.marcado is False and hook.corpos_pendentes else
-                  ("a chamada com ação crítica", hook.contorno_do_prazo or CONTORNO_DO_TETO))
+    heredoc = hook.marcado is False and hook.corpos_pendentes
+    # HOOK-PARECER-SEM-BINARIO-DO-PLUGIN (v049): o contorno próprio do passo vai na cauda, antes da citação, depois do
+    # corte de `mensagem`, e chega inteiro (um comando cortado não roda); sem controle nem formato, como a citação
+    contorno = "" if heredoc else "".join(ch for ch in " ".join((hook.contorno_do_prazo or "").split())
+                                          if unicodedata.category(ch) not in INVISIVEIS)
+    quem, como = ((f"{hook.corpos_pendentes} corpo(s) de heredoc", "separe o comando em chamadas menores") if heredoc else
+                  ("a chamada com ação crítica", "" if contorno else CONTORNO_DO_TETO))
     bloquear(regra, f"o hook não decidiu em {prazo:g} s {quem} (texto longo ou lento demais, ou um `git` "
                     f"lento): recusa, em vez de deixar o timeout liberá-la. Corrigir: {como}",
-             citacao(palavras_da_entrada(hook.entrada)))
+             (f" {contorno}" if contorno else "") + citacao(palavras_da_entrada(hook.entrada)))
 
 
 def estender_prazo(hook, prazo_longo, inicio, relogio, armar):

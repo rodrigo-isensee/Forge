@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-vigiar-ci-paginar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3122: o ruleset junta todas as paginas (o desenho: ler so a 1a pagina)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "return [item for p in paginas for item in p]",
+      "para": "return paginas[0]",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exigido_so_na_2a_pagina_do_ruleset_segura_a_espera"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.3122: o ruleset e lido com --paginate (o desenho: a leitura de 1 pagina)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "per_page=100\", paginar=True)",
+      "para": "per_page=100\")",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exigido_so_na_2a_pagina_do_ruleset_segura_a_espera"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.3122: fluxo de paginas vazio nao e lido",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    if not paginas:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pagina_do_ruleset_quebrada_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.3122: pagina que nao e lista torna o ruleset nao lido",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    if not all(isinstance(p, list) for p in paginas):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pagina_do_ruleset_quebrada_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.3122: o laco para no fim do fluxo (o desenho: decodificar alem do fim)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "end()) < len(saida):",
+      "para": "end()) <= len(saida):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exigido_so_na_2a_pagina_do_ruleset_segura_a_espera"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.3122: so a leitura paginada leva --paginate (o desenho: nunca paginar)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "*([\"--paginate\"] if paginar else [])",
+      "para": "*([\"--paginate\"] if False else [])",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exigido_so_na_2a_pagina_do_ruleset_segura_a_espera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.3122: a protecao classica (objeto) nao passa pela juncao de paginas",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "(juntar_paginas(r.stdout) if paginar else json.loads(r.stdout))",
+      "para": "(juntar_paginas(r.stdout) if True else json.loads(r.stdout))",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exige_soma_aos_do_ruleset"
+      ]
+    }
+  ]
+}

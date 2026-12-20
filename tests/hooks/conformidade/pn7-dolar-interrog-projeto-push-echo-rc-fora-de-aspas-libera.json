@@ -1,5 +1,5 @@
 {
-  "descricao": "PN7-DOLAR-INTERROG (H1-1, ADR 0011): o $? fora de aspas segue barrado (projeto).",
+  "descricao": "PN7-DOLAR-INTERROG (H1-1, ADR 0011), com a forma F-rc (v049 E1.3070, afrouxa R-CONFORMIDADE): o $? fora de aspas só impresso por echo depois da ação passa (projeto); antes, bloqueava.",
   "arquivos": {
     "src/app.js": "v1\n",
     "docs/pedidos/p1.md": "# p1\n"
@@ -30,7 +30,6 @@
     "tool_use_id": "toolu_9"
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "não modela"
+    "codigo": 0
   }
 }
