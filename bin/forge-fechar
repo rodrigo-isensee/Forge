@@ -2057,7 +2057,7 @@ copia_da_marca() {
   done
   for chave in user.name user.email core.hooksPath; do
     if valor="$(git config --local --includes --get "$chave")"; then git -C "$1" config "$chave" "$valor" || return 1
-    elif [ "$chave" = core.hooksPath ] && [ -n "$ganchos" ]; then git -C "$1" config core.hooksPath "$ganchos" || return 1; fi
+    elif [[ $chave == core.hooksPath && -n $ganchos ]]; then git -C "$1" config core.hooksPath "$ganchos" || return 1; fi
   done
   git -C "$1" checkout -q --detach "$2"
 }
