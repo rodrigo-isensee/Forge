@@ -11,6 +11,26 @@
       "testes": [
         "tests.test_vigia_parado.Gargalo.test_um_pr_por_papel_nao_tem_gargalo"
       ]
+    },
+    {
+      "id": "VPG2",
+      "guarda": "o empate fica com o papel do PR de menor número (contagem em ordem de número)",
+      "arquivo": "hooks/vigia.py",
+      "de": "    for item in parados:  # `#<n> <papel>`, de `prs_parados`, em ordem de número",
+      "para": "    for item in reversed(parados):  # `#<n> <papel>`, de `prs_parados`, em ordem de número",
+      "testes": [
+        "tests.test_vigia_parado.Gargalo.test_empate_fica_com_o_papel_do_pr_de_menor_numero"
+      ]
+    },
+    {
+      "id": "VPG3",
+      "guarda": "o papel composto (`review/QA`) conta em cada um dos seus papéis",
+      "arquivo": "hooks/vigia.py",
+      "de": "        for papel in item.split(\" \", 1)[1].split(\"/\"):",
+      "para": "        for papel in [item.split(\" \", 1)[1]]:",
+      "testes": [
+        "tests.test_vigia_parado.Gargalo.test_papel_com_dois_prs_vira_o_gargalo_no_aviso"
+      ]
     }
   ]
 }

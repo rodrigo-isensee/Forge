@@ -250,7 +250,12 @@ class Gargalo(unittest.TestCase):
         self.assertTrue(self.aviso_com_prs(parados).endswith("e mais 4; gargalo segurança: 4 PRs; retome sem esperar o dono"))
 
     def test_empate_fica_com_o_papel_do_pr_de_menor_numero(self):
-        self.assertEqual(vigia.gargalo(["#1 review", "#2 QA", "#3 QA", "#4 review"]), ["gargalo review: 2 PRs"])
+        # entrada assimétrica: contada de trás para frente, o empate ficaria com o QA (qa eb7d5cf A1)
+        self.assertEqual(vigia.gargalo(["#1 review", "#2 review", "#3 QA", "#4 QA"]), ["gargalo review: 2 PRs"])
+        self.assertEqual(vigia.gargalo(["#1 QA", "#2 QA", "#3 review", "#4 review"]), ["gargalo QA: 2 PRs"])
+
+    def test_empate_no_mesmo_pr_composto_segue_a_ordem_do_composto(self):
+        self.assertEqual(vigia.gargalo(["#1 review/QA", "#2 review/QA"]), ["gargalo review: 2 PRs"])
 
     def test_um_pr_por_papel_nao_tem_gargalo(self):
         self.assertEqual(self.aviso_com_prs(["#7 review", "#8 QA"]),
