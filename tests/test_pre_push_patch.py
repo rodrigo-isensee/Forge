@@ -171,7 +171,7 @@ class CoberturaDaCatraca(Base):
         (repo / "bin").mkdir(parents=True)
         (repo / "hooks").mkdir()
         (repo / "tests").mkdir()
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge-check"):  # o forge-mutante carrega o apoio; o filtro, o forge-check
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):  # o forge-mutante carrega o apoio e o semáforo; o filtro, o forge-check
             shutil.copy(RAIZ / "bin" / nome, repo / "bin" / nome)
         for nome in ("catraca.py", "neutralidade.py"):  # o filtro importa a catraca (a lista da classe C)
             shutil.copy(RAIZ / "tests" / nome, repo / "tests" / nome)
