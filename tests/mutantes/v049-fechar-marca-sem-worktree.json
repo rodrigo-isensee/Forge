@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-marca-sem-worktree",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia le o origin desta copia",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& url=\"$(git remote get-url origin)\" && git init -q \"$1\"",
+      "para": "&& url=\"\" && git init -q \"$1\"",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_marca_gravada_sem_worktree_e_a_copia_some"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia envia ao mesmo origin",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& git -C \"$1\" remote add origin \"$url\" \\",
+      "para": "&& true \\",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_marca_gravada_sem_worktree_e_a_copia_some"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o init que falha para antes do config e do checkout (que cairiam no repositorio de quem roda)",
+      "arquivo": "bin/forge-fechar",
+      "de": "'+refs/remotes/origin/*:refs/remotes/origin/*' || return 1",
+      "para": "'+refs/remotes/origin/*:refs/remotes/origin/*' || :",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_init_que_falha_nao_mexe_no_repositorio"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a identidade e o core.hooksPath da config local vao para a copia",
+      "arquivo": "bin/forge-fechar",
+      "de": "if valor=\"$(git config --local --get \"$chave\")\"; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_marca_gravada_sem_worktree_e_a_copia_some"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o config que falha na copia para sem enviar",
+      "arquivo": "bin/forge-fechar",
+      "de": "git -C \"$1\" config \"$chave\" \"$valor\" || return 1; fi",
+      "para": "git -C \"$1\" config \"$chave\" \"$valor\" || :; fi",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_config_que_falha_nao_envia"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): sem pasta temporaria o anexar para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo V5: sem pasta temporária para a cópia da marca (nada foi anexado)\"",
+      "para": "|| return 0",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_sem_pasta_temporaria_para"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): sem pasta temporaria a marca para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo V5: sem pasta temporária para a cópia da marca (nada foi gravado)\"",
+      "para": "|| return 0",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_sem_pasta_temporaria_para"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia do anexar sai pelo rm da pasta",
+      "arquivo": "bin/forge-fechar",
+      "de": "rm -rf -- \"$tmp/marca\" || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
+      "para": ": || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_anexar_sem_worktree_e_a_copia_some"
+      ]
+    }
+  ]
+}

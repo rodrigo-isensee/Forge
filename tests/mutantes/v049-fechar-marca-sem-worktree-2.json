@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-fechar-marca-sem-worktree",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia da marca sai pelo rm da pasta",
+      "arquivo": "bin/forge-fechar",
+      "de": "rm -rf -- \"$tmp/marca\" || echo \"aviso: não removi a cópia $tmp/marca; rode:",
+      "para": ": || echo \"aviso: não removi a cópia $tmp/marca; rode:",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_marca_gravada_sem_worktree_e_a_copia_some"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia que nao se faz para a marca sem enviar",
+      "arquivo": "bin/forge-fechar",
+      "de": "if ! { copia_da_marca \"$tmp/marca\" refs/remotes/origin/develop",
+      "para": "if false && ! { copia_da_marca \"$tmp/marca\" refs/remotes/origin/develop",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_config_que_falha_nao_envia"
+      ]
+    }
+  ]
+}

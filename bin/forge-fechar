@@ -123,7 +123,7 @@
 # e main e lê a versão do plugin.json de cada uma e o PR homolog -> main aberto. Develop à frente da homolog (a marca mesclada): sem PR da
 # main aberto, V2 roda o --promover no commit que mudou a versão na develop (com o PR aberto, espera o dono). Homolog à frente da main sem
 # PR aberto: V3 abre o PR homolog -> main (o merge é só do dono), com o corpo citando os itens da versão com o rótulo afrouxa-regra. V4 lê o bin/forge-contador da origin/develop; com N de teto ou mais, V5
-# grava a marca (forge-changelog release <versão> numa worktree sobre a origin/develop), envia melhoria/marca-<versão> e abre o PR em
+# grava a marca (forge-changelog release <versão> numa cópia sem worktree sobre a origin/develop, FECHAR-ANEXAR-SEM-WORKTREE-REMOVE), envia melhoria/marca-<versão> e abre o PR em
 # rascunho para a develop, que segue o fluxo de sempre (pareceres e --laco). Ramo da marca já no origin, nada faz. Rodar de novo retoma.
 # CORTE-MARCA-PRONTA (v0481 E13.15): a seção sai com o dia local; o corpo do PR da marca traz a linha de teto que o 1c cobra e os pareceres
 # release-<versão>, e a tela, a classe; com o ramo já no origin, o fragmento novo da develop entra na seção (--anexar) antes do merge da
@@ -2038,6 +2038,20 @@ $teto
 Tempo do 20º item na develop até o PR da main aberto."
 }
 fragmentos_em() { git ls-tree --name-only "$1" changelog.d/ | grep -v -i '/readme\.md$' | grep '\.md$' | LC_ALL=C sort; }
+# copia_da_marca <pasta> <ref> (FECHAR-ANEXAR-SEM-WORKTREE-REMOVE, v049 E1.3107): a cópia da marca é um repositório novo em <pasta>, com os
+# objetos deste por alternates e as refs origin/* dele, sem worktree ligada: nada entra no .git/worktrees (que o sandbox protege) e a limpeza é
+# o rm da pasta temporária; o envio vai ao mesmo origin, com a identidade e o core.hooksPath da config local desta cópia (a global vale
+# para as duas; a leitura é --local porque o caminho neutro do `git` daqui troca o core.hooksPath por /dev/null), e o hook de envio roda.
+copia_da_marca() {
+  local comum url chave valor
+  comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" && url="$(git remote get-url origin)" && git init -q "$1" \
+    && printf '%s\n' "$comum/objects" > "$1/.git/objects/info/alternates" && git -C "$1" remote add origin "$url" \
+    && git -C "$1" fetch -q --no-tags "$comum" '+refs/remotes/origin/*:refs/remotes/origin/*' || return 1
+  for chave in user.name user.email core.hooksPath; do
+    if valor="$(git config --local --get "$chave")"; then git -C "$1" config "$chave" "$valor" || return 1; fi
+  done
+  git -C "$1" checkout -q --detach "$2"
+}
 # anexar_na_marca <versão> <ramo> <linha do contador> (CORTE-ANEXAR, v0481 E13.15): o fragmento que a develop recebeu depois do corte
 # (ausente da base comum dela com o ramo da marca) entra na seção da versão antes do merge da marca: merge da origin/develop no ramo,
 # forge-changelog release --anexar, envio (só avanço) e o corpo do PR com o teto medido de novo; o head novo pede revalidar os pareceres.
@@ -2049,15 +2063,15 @@ anexar_na_marca() {
   [ -n "$novos" ] || return 0
   echo "aviso: a develop recebeu fragmento depois do corte da $v, que ficaria fora da seção: ${novos% }; junto com forge-changelog release --anexar $v." >&2
   if [ "$seco" = 1 ]; then echo "  rodaria: merge da origin/develop em $ramo, forge-changelog release --anexar $v, commit, git push origin HEAD:refs/heads/$ramo e $gh pr edit $ramo --body"; return 0; fi
-  tmp="$(mktemp -d)"
-  if ! { git worktree add -q --detach "$tmp/marca" "refs/remotes/origin/$ramo" && (cd "$tmp/marca" \
+  tmp="$(mktemp -d)" || die "parou no passo V5: sem pasta temporária para a cópia da marca (nada foi anexado)"
+  if ! { copia_da_marca "$tmp/marca" "refs/remotes/origin/$ramo" && (cd "$tmp/marca" \
       && git merge -q --no-edit -m "chore(release): develop na marca da $v" refs/remotes/origin/develop \
       && python3 -I "$(dirname "$eu")/forge-changelog" release --anexar "$v" \
       && git commit -q -a -m "chore(release): fragmento novo na seção da $v" -m "Depois do corte: ${novos% } (forge-fechar --corte)." \
       && medir_a_marca > "$tmp/nova-medida" && git push -q origin "HEAD:refs/heads/$ramo"); }; then
     die "parou no passo V5: o fragmento novo não entrou na marca da $v; a cópia fica em $tmp/marca para conferir"
   fi
-  git worktree remove "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca do anexar; rode: git worktree remove $tmp/marca" >&2
+  rm -rf -- "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca do anexar; rode: rm -rf $tmp/marca" >&2
   "$gh" pr edit "$ramo" --body "$(corpo_da_marca "$v" "$3" "$tmp/nova-medida")" >/dev/null \
     || die "parou no passo V5: o fragmento entrou em $ramo, mas o corpo do PR não foi refeito (o mesmo comando não o refaz); ajuste o corpo à mão com a medida em $tmp/nova-medida"
   echo "corte: fragmento novo anexado à marca da $v em $ramo; os pareceres revalidam o head novo (forge-check parecer delta)."
@@ -2180,15 +2194,15 @@ $(itens_com_rotulo "$v_hom")")" \
   fi
   if [ "$seco" = 1 ]; then abrir_pedido_da_marca "$v"; fi
   if [ "$seco" = 1 ]; then echo "  rodaria: forge-changelog release $v <hoje> sobre a origin/develop, commit, git push origin HEAD:refs/heads/$ramo e $gh pr create --draft"; return 0; fi
-  tmp="$(mktemp -d)"
+  tmp="$(mktemp -d)" || die "parou no passo V5: sem pasta temporária para a cópia da marca (nada foi gravado)"
   # A data da seção é o dia local (TZ do ambiente), não o UTC: o corte da noite não sai com o dia seguinte (v0481 E13.15).
-  if ! { git worktree add -q --detach "$tmp/marca" refs/remotes/origin/develop && (cd "$tmp/marca" \
+  if ! { copia_da_marca "$tmp/marca" refs/remotes/origin/develop && (cd "$tmp/marca" \
       && python3 -I "$(dirname "$eu")/forge-changelog" release "$v" "$(date +%F)" \
       && git commit -q -a -m "chore(release): marca da $v na develop" -m "Corte pelo contador ($linha), forge-fechar --corte (D4)." \
       && medir_a_marca > "$tmp/medida" && git push -q origin "HEAD:refs/heads/$ramo"); }; then
     die "parou no passo V5: a marca da $v não foi gravada nem enviada (ou não foi medida); a cópia fica em $tmp/marca para conferir (nenhum PR aberto)"
   fi
-  git worktree remove "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca; rode: git worktree remove $tmp/marca" >&2
+  rm -rf -- "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca; rode: rm -rf $tmp/marca" >&2
   echo "classe do PR da marca: $(head -n 1 "$tmp/medida"); a promoção exige os pareceres release-$v (review, QA e segurança)."
   url="$(criar_pr --draft --base develop --head "$ramo" --title "chore(release): marca da $v na develop" --body "$(corpo_da_marca "$v" "$linha" "$tmp/medida")")" \
     || die "parou no passo V5: $ramo foi enviado, mas o PR não foi aberto; abra-o com $gh pr create --draft --base develop --head $ramo"
