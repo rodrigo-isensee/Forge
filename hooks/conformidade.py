@@ -1090,6 +1090,66 @@ def forma_aceita(achado):
     return "branch literal, um comando por linha, sem # entre linhas, $, crase, chaves nem case"
 
 
+# HOOK-CONFORMIDADE-FALSO-POSITIVO, forma F-rc (v049 E1.3070): o `$?` só impresso por `echo`/`printf` depois da ação.
+# Os pedaços da linha: separador, espaço e palavra (aspas simples, duplas sem `$`/crase/`\`, redirecionamento, com `>|`,
+# e o literal sem `\`, parênteses, crase nem chaves). O que nenhum lê (quebra de linha, aspa sem par, `#` no começo de
+# palavra...) tira a forma: esta leitura só prova a forma, e as regras da linha seguem pela `leituras` (ADR 0013).
+PEDACO_DO_RC = re.compile(r"""(?P<sep>\|\||&&|\|&|[;|&](?!>))|[ \t]+|(?P<pal>(?!#)(?:'[^'\n]*'|"[^"$`\\\n]*"|&?[<>]+[&|]?"""
+                          r"""|[^\s'"|&;<>\\()`{}])+)""")
+SHELL_MUDADO = re.compile(r"(?<![\w-])(alias|unalias|shopt|enable|IFS)(?![\w-])|\bset\s+[-+]o|\w\s*\(\s*\)")  # R5
+INERTE_DO_RC = re.compile(r"[A-Za-z0-9_=:.,/@%+-]*")  # R3: os vizinhos do `$?` na palavra
+OPCAO_DO_LEITOR = re.compile(r"-?[A-Za-z0-9]+")
+LEITORES_DO_RC = frozenset({"tail", "head", "cat"})
+
+
+def trechos_do_rc(linha):
+    """F-rc: os comandos simples do nível 0 da linha, cada um com as palavras como escritas; se algum trecho fica
+    fora dos pedaços de `PEDACO_DO_RC`, lista vazia."""
+    pedacos = list(PEDACO_DO_RC.finditer(linha))
+    if sum(len(m.group()) for m in pedacos) != len(linha):
+        return []
+    trechos = [[]]
+    for m in pedacos:
+        if m["sep"]:
+            trechos.append([])
+        elif m["pal"]:
+            trechos[-1].append(m["pal"])
+    return [t for t in trechos if t]
+
+
+def fora_de_aspas(palavra):
+    return re.sub(r"'[^']*'|\"[^\"]*\"", "", palavra)
+
+
+def argumento_do_rc(anterior, palavra):
+    """R3: a palavra não é opção com `v` (o `printf -v` atribui variável, também entre aspas); com o `$?` fora de aspas,
+    ela não é destino de redirecionamento e só tem vizinhos inertes (sem outra expansão, curinga nem chave colada)."""
+    texto = fora_de_aspas(palavra)
+    if re.match(r"-\S*v", re.sub("['\"]", "", palavra)):
+        return False
+    destino = anterior[-1:] in ("<", ">", "&", "|")
+    return "$?" not in texto or (not destino and bool(INERTE_DO_RC.fullmatch(texto.replace("$?", ""))))
+
+
+def eco_do_rc(trecho):
+    """R2: `echo` ou `printf` por extenso no lugar do programa (sem aspas, `\\`, caminho, atribuição nem lançador)."""
+    return trecho[0] in ("echo", "printf") and all(argumento_do_rc(a, p) for a, p in zip(trecho, trecho[1:]))
+
+
+def leitura_do_rc(trecho):
+    """R4: depois do `$?`, só a leitura pura (`tail`, `head`, `cat`) com opções e números literais."""
+    return trecho[0] in LEITORES_DO_RC and all(OPCAO_DO_LEITOR.fullmatch(p) for p in trecho[1:])
+
+
+def rc_so_impresso(linha):
+    """F-rc (v049 E1.3070): todo `$?` de fora de aspas está em `echo`/`printf` (R2, R3) depois de um comando da linha, e
+    depois dele só há outro `echo`/`printf` ou leitura pura (R4), numa linha sem alias, função, `IFS` nem opção do shell
+    (R5). Não decide a linha: quem a usa reconfere a linha inteira sem o `$?` (R1)."""
+    trechos = [] if SHELL_MUDADO.search(linha) else trechos_do_rc(linha)
+    com_rc = [n for n, t in enumerate(trechos) if "$?" in fora_de_aspas(" ".join(t))]
+    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])
+
+
 def so_leitura(linha):
     """F6: a linha só lê (todo segmento da leitura fiel de `leituras()`, ADR 0013, é leitor sem execução ou
     `git log|show|diff`), sem `$`, crase, `#` (sem comentário, a leitura é uma só e não há o que provar), várias linhas, substituição, redirecionamento de saída nem opção que execute programa: `forge` e `sugerir` ali são dado.
@@ -2801,6 +2861,8 @@ class Guarda:
         achado = None if self.leitura or not self.critico(comando) else construcao_nao_modelada(comando)
         if achado and achado[0] == "$" and leitura_com_variavel(comando):  # HOOK-LEITURA-COM-VARIAVEL (E14.511)
             achado = None
+        if achado == "$?" and nivel == 0 and rc_so_impresso(comando):  # F-rc (E1.3070): a linha toda de novo, sem o `$?` (R1)
+            achado = construcao_nao_modelada(comando.replace("$?", "0"))
         original = comando
         if nivel == 0 and self.h.raiz and self.raiz_e_projeto() and CITA_A_MARCA.search(comando):
             self.barrar("R-CONFORMIDADE", "a linha cita a marca da sessão (.git/forge) ou a função que grava nela: só o usuário mexe nela",

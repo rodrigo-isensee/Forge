@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-conformidade-echo-rc",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "rc_so_impresso: só o $? fora de aspas marca o comando",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    com_rc = [n for n, t in enumerate(trechos) if \"$?\" in fora_de_aspas(\" \".join(t))]",
+      "para": "    com_rc = [n for n, t in enumerate(trechos) if True]",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "rc_so_impresso: linha sem $? fora de aspas fica fora da forma",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "para": "    return com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "rc_so_impresso (R4): o $? vem depois de um comando da linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "para": "    return bool(com_rc) and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "rc_so_impresso (R4): depois do 1.º $? só echo, printf ou leitura pura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "para": "    return bool(com_rc) and com_rc[0] > 0",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "rc_so_impresso (R4): echo ou printf depois do $?",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "para": "    return bool(com_rc) and com_rc[0] > 0 and all(leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "rc_so_impresso (R4): leitura pura depois do $?",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])",
+      "para": "    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) for t in trechos[com_rc[0]:])",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "trechos_do_rc: o & do redirecionamento (>&2, &>) não separa comandos",
+      "arquivo": "hooks/conformidade.py",
+      "de": "PEDACO_DO_RC = re.compile(r\"\"\"(?P<sep>\\|\\||&&|\\|&|[;|&](?!>))",
+      "para": "PEDACO_DO_RC = re.compile(r\"\"\"(?P<sep>\\|\\||&&|\\|&|[;|&])",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita",
+        "tests.test_hooks_conformidade_formas.FormaImpressaPassa.test_forma_do_cartao_e_variantes_passam"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "trechos_do_rc: o >| é redirecionamento, não pipe",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"[^\"$`\\\\\\n]*\"|&?[<>]+[&|]?\"\"\"",
+      "para": "\"[^\"$`\\\\\\n]*\"|&?[<>]+&?\"\"\"",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_rc_em_condicao_saida_ou_argumento_de_acao_recusa",
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    }
+  ]
+}
