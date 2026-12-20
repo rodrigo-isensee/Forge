@@ -139,7 +139,7 @@ CITACOES_CONHECIDAS = {**{(a, "README.md"): (n, "nome") for a, n in _NOME.items(
                        ("tests/test_forge.py", "docs/propostas/"): (2, "teste-le"),
                        # v0478 E81.1 (K152): o teste aplica o diff da proposta do modelo travado numa cópia temporária; o mapa
                        # do forge-testes só compara o caminho do diff com a regra
-                       ("tests/test_prepush_k152.py", "docs/propostas/"): (1, "teste-le"), ("bin/forge-testes", "docs/propostas/"): (1, "nome"),
+                       ("tests/test_prepush_k152.py", "docs/propostas/"): (1, "teste-le"), ("bin/forge-testes", "docs/propostas/"): (2, "nome"),  # v049 E1.3066: o patch da proposta de conflito no mapa
                        ("tests/test_retro_pendentes.py", "docs/retrospectivas/"): (1, "teste-le"),  # v0478 AE5.1: confere que os dois modelos da retro são iguais
                        # v048 E14.856 (P1 de erros-pela-ferramenta): o nome da retro de erros na mensagem e na docstring; o módulo
                        # lê erros-<versão>.md da pasta de controle, sem chamador até o P4/P6, que tiram `erros-*` do TEXTO

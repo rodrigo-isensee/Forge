@@ -308,6 +308,7 @@ MAPA = [
     (r"docs/devops/pp1-pre-push\.patch", CONTEUDO + ("test_pre_push_patch",)),  # v047 E2.567: o teste aplica o patch
     (r"docs/engineering/v0479-sandbox-controle\.patch", CONTEUDO + ("test_sandbox_controle",)),  # v0478 E29.1: o teste aplica o patch
     (r"docs/propostas/k152-pre-push\.md", CONTEUDO + ("test_prepush_k152",)),  # v0478 E81.1: o teste aplica o diff da proposta
+    (r"docs/propostas/v049-prepush-conflito\.patch", CONTEUDO + ("test_prepush_conflito",)),  # v049 E1.3066: o teste aplica o patch
     (r"docs/regras/R-QA\.md", CONTEUDO + ("test_constituicao_mock_contrato",)),  # v049 E1.942: o portão não copia a regra
     (r"(agents|skills|docs)/.*", CONTEUDO),
     (r"README\.md", ("test_forge", "test_doutor", "test_guia_varios_projetos", "test_readme_sandbox_sed")),  # PY-MINIMO: test_doutor confere o Python mínimo no README; SED-AVISO-SANDBOX
