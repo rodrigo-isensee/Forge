@@ -14,7 +14,7 @@ Inventário das flags vivas do projeto e a regra que o review lê (`docs/enginee
 - `release`: esconde trabalho incompleto já integrado; vida curta.
 - `ops`: desliga uma parte cara ou instável em incidente.
 - `experimento`: compara duas variantes por um período fechado.
-- `permissão`: libera o comportamento só para um grupo.
+- `permissão`: libera o comportamento só para um grupo; é avaliada no servidor e não substitui a autorização, que segue conferida em toda requisição.
 
 ## Inventário
 | Chave | Tipo | Dono | Padrão | Criada em | Remover até | Cartão de remoção |
