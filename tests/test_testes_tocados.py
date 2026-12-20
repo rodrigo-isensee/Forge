@@ -111,7 +111,8 @@ class Mapa(unittest.TestCase):
         self.assertEqual(modo, "dirigido")
         for modulo in ("test_forge_semaforo", "test_semaforo_carga", "test_semaforo_rodada", "test_mutante_vez_na_pasta",
                        "test_forge_mutante_teto", "test_pre_push_patch", "test_indice_forge", "test_esperar_a_vez_unica",
-                       "test_forge_testes", "test_forge_testes_corte_barato", "test_pre_push_afetados", "test_pre_push_parecer_curto"):
+                       "test_forge_testes", "test_forge_testes_corte_barato", "test_pre_push_afetados", "test_pre_push_parecer_curto",
+                       "test_pre_push_link_apoio"):
             with self.subTest(modulo):
                 self.assertIn(modulo, modulos)
 
