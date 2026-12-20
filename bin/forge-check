@@ -7429,6 +7429,26 @@ def agente_no_plugin(destino):
     return achados[0] if len(achados) == 1 else None
 
 
+def destino_sem_bash(destino):
+    """BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): True quando o agente de `forge:<nome>` no plugin declara `tools:` no
+    cabeçalho sem `Bash` (software-architect, ux-designer), só na forma de nomes nus por vírgula; agente não achado, ilegível, sem `tools:`
+    (herda todas) ou com outra grafia (vazio, lista YAML, colchetes, aspas): False, e o brief mantém as provas de comando."""
+    arquivo = agente_no_plugin(destino)
+    if arquivo is None:
+        return False
+    try:
+        cabecalho = arquivo.read_text(encoding="utf-8").split("\n---", 1)[0]
+    except (OSError, UnicodeDecodeError):
+        return False
+    tools = re.search(r"^tools:(.*)$", cabecalho, re.M)
+    if tools is None:
+        return False
+    nomes = [t.strip() for t in tools.group(1).split(",")]
+    if not all(re.fullmatch(r"[A-Za-z][\w-]*(\(.*\))?", n) for n in nomes):
+        return False  # grafia que não é nome nu por vírgula: falha fechada, o Bash pode estar lá
+    return not any(re.fullmatch(r"Bash(\(.*\))?", n) for n in nomes)
+
+
 def agente_do_brief(pedido, brief):
     """O agente de destino de `<pedido>-<agente>-<n>`, com o pedido da própria linha como prefixo exato e conferido contra os agentes
     conhecidos (um pedido com hífen não desloca o nome); None se não casa."""
@@ -12258,6 +12278,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         saida += [linha.rstrip("\n") for linha in linhas_de_ids_do_fora(etapas)] or ["- (o pedido não tem outra etapa)"]
     saida += ["", f"## Marca de corte (só item de `## Escopo` retirado, `R-DECISAO`; copie uma linha por item)",
               f"- {MARCA_DE_CORTE}: \"{PREENCHER}: trecho literal do pedido\" · justificativa: {PREENCHER} · consequência: {PREENCHER} · decisão: {PREENCHER}"]
+    inicio_das_provas = len(saida)
     saida += ["", "## Pronto quando: formato das provas (`R-PROVA`; numere PQ-1, PQ-2… e apague o que não usar)",
               f"- PQ-N (cmd): `<comando>` · espera: rc=0 | contém '<t>' | igual '<t>' | linhas=N | linhas>=N · {PREENCHER}",
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
@@ -12286,6 +12307,9 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          "· espera: rc=0, rodado depois do commit do parecer")
     if etapa in ETAPAS_DE_MERGE:
         saida.append(pq_de_merge(base))
+    if destino_sem_bash(destino):  # BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH: sem Bash, só a prova de leitura de arquivo
+        saida[inicio_das_provas:] = [linha for linha in saida[inicio_das_provas:]  # cmd, push e pr pedem o Bash
+                                     if linha.startswith("- PQ-N (arquivo)") or not linha.startswith("- PQ-N (")]
     if tipo == "codigo" or etapa in ETAPAS_DE_MERGE:
         saida += ["", f"## {SECAO_DAS_FORMAS} (copie, não reescreva)"]  # o merge sai só do `pq_de_merge` (A2)
         saida += [f"- {rotulo}: `{cmd}`" if "\n" not in cmd else f"- {rotulo} ({forma_do_heredoc()}):\n```\n{cmd}\n```"
