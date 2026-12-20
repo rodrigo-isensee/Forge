@@ -557,7 +557,7 @@ class Apagar(BaseVarrer):
         d = self.novo("c1")
         feito = []
 
-        def grava(g, real, worktree, branch, rede=None, _pr_mesclado=True):
+        def grava(g, real, worktree, branch, rede=None, _pr_mesclado=True, _sombra=False):
             if rede and real == str(d) and not feito:
                 feito.append(real)
                 self.submodulo(d)
@@ -1304,6 +1304,40 @@ class Entregues(Base):
         saida = self.soltar().stdout
         self.assertIn("fica 'c1': a cópia", saida)
         self.assertNotIn("mudou durante", saida)  # segura já no avaliar, antes do remover
+        self.assertFalse(marca.exists(), "o filtro do submódulo rodou fora do sandbox")
+        self.assertTrue(d.exists())
+
+    def test_gitlink_entre_ls_files_e_status_nao_roda_o_filtro(self):
+        """S5 da segurança (A6, bug docs/qa/bugs/v049-copia-entregues-gitlink-entre-ls-files-e-status.md): o gitlink do repo
+        embutido com filter.x.clean entra no índice logo depois do ls-files --stage do conferida do avaliar (rede=None); o status
+        da sombra não desce ao submódulo e a cópia fica pelo gitlink."""
+        d, marca = self.nova("c1"), self.fora / "MARCA"
+        sub = d / "sub"
+        sub.mkdir()
+        self.git(sub, "init", "-q")
+        (sub / "a.txt").write_text("a\n")
+        self.git(sub, "add", "a.txt")
+        self.git(sub, *QUEM, "commit", "-q", "-m", "a")
+        script = self.fora / "limpo"
+        script.write_text(f'#!/bin/sh\ntouch "{marca}"\ncat\n')
+        script.chmod(0o755)
+        self.git(sub, "config", "filter.x.clean", str(script))
+        (sub / ".git" / "info").mkdir(exist_ok=True)
+        (sub / ".git" / "info" / "attributes").write_text("* filter=x\n")
+        os.utime(sub / "a.txt", (time.time() + 5,) * 2)
+        self.na_fila(self.linha(d))
+        mod = self.modulo()
+        original, posto = mod.ler, []
+
+        def ler(cmd, cwd=None):
+            r = original(cmd, cwd)
+            if not posto and "ls-files" in cmd and "--stage" in cmd:  # o 1.º é o do conferida do avaliar
+                posto.append(1)
+                self.git(d, "add", "sub")
+            return r
+        rc, saida = self.no_processo(mod, ler=ler)
+        self.assertEqual(posto, [1])
+        self.assertIn("fica 'c1': a cópia", saida)
         self.assertFalse(marca.exists(), "o filtro do submódulo rodou fora do sandbox")
         self.assertTrue(d.exists())
 
