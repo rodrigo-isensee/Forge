@@ -6,8 +6,8 @@
       "id": "M13",
       "guarda": "K-156: o P ilegível de linha de outra branch não entra na conta",
       "arquivo": "bin/forge-check",
-      "de": "            if cod and de_outra_branch(raiz, linha, branch, ref):  # K-156",
-      "para": "            if cod and False:  # K-156",
+      "de": "        if nomes is None and de_outra_branch(raiz, linha, branch, ref):  # K-156",
+      "para": "        if nomes is None and False:  # K-156",
       "testes": [
         "tests.test_revisor_wt.PrLeParecerConferido.test_sha_ilegivel_de_outra_branch_nao_conta_e_o_da_branch_sim"
       ]

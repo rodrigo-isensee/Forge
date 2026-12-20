@@ -1,0 +1,35 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HPS17",
+      "guarda": "a linha corrigida deixa de receber o C na posição dela (segue o blob ilegível)",
+      "arquivo": "bin/forge-check",
+      "de": "nomes[no_lugar[i]]) if i in no_lugar else (p, linha, nomes[i])",
+      "para": "nomes[no_lugar[i]]) if False else (p, linha, nomes[i])",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_corpus_a_correcao_real_tira_o_blob_e_poe_o_commit",
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a7_a_correcao_vale_na_posicao_da_linha_corrigida"
+      ]
+    },
+    {
+      "id": "HPS18",
+      "guarda": "a leitura única deixa de ler as linhas `parecer conferido` do Histórico",
+      "arquivo": "bin/forge-check",
+      "de": "if (m := PARECER_CONFERIDO.match(linha))]",
+      "para": "if (m := PARECER_CONFERIDO.match(linha)) and False]",
+      "testes": [
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_corpus_a_correcao_real_tira_o_blob_e_poe_o_commit",
+        "tests.test_hist_parecer_sha_nao_commit.Leitura.test_a14_um_so_leitor_e_os_dois_dao_os_mesmos_shas"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "PARECER_CONFERIDO.match(linha)",
+      "motivo": "a condição apagada de ultimos_do_historico e a de merges_nao_conferidos viraram uma só, a da leitura única conferidos_do_historico, coberta pelo HPS18 (A14 do modelo de ameaças)"
+    }
+  ]
+}

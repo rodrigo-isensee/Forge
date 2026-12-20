@@ -754,10 +754,10 @@ class FiacaoDoCI(unittest.TestCase):
         com a do commit). É um passo, não um job (teto de jobs do ci.yml): só no PR para a develop, sem job novo nem `needs`: o check
         exigido não muda nem some, e o selo ausente só desliga o reaproveitamento."""
         arvore = self.job("arvore")
-        self.assertIn("      - name: árvore testada ${{ steps.testada.outputs.testada }}\n", arvore)
+        self.assertIn("      - name: suíte inteira, árvore testada ${{ steps.testada.outputs.testada }}\n", arvore)
         self.assertIn("git rev-parse 'HEAD^{tree}'", arvore)
-        passo = arvore[arvore.index("      - name: árvore testada ${{"):]
-        self.assertIn("if: github.event_name == 'pull_request' && github.base_ref == 'develop'", passo)
+        passo = arvore[arvore.index("      - name: suíte inteira, árvore testada ${{"):]
+        self.assertIn("if: github.event_name == 'pull_request' && github.base_ref == 'develop' && steps.modo.outputs.modo == 'inteira'", passo)
         self.assertNotIn("uses:", passo)  # só um echo: sem ação de terceiro
         self.assertNotIn("secrets.", passo)
         self.assertEqual(passo.count("\n      - name:"), 0, "o selo é o último passo: só passa se os anteriores passaram")
@@ -955,7 +955,7 @@ class FiacaoDoCI(unittest.TestCase):
             (tmp / "py" / "python3").symlink_to(sys.executable)
             r = self.rodar_passo(self.passo_do_diario("Mutantes da fatia"), tmp, {}, str(tmp / "py"))
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertIn("PARTE deve ser 1, 2 ou 3", r.stderr)
+            self.assertIn("PARTE deve ser 1, 2, 3 ou 4", r.stderr)
 
     def test_f6_diario_cada_job_le_a_develop_e_a_suite_tem_cinco_partes(self):
         """A1 do QA: `ref: develop` em cada checkout (sem ele o diário testaria a branch padrão), matriz de 5 partes casando com o

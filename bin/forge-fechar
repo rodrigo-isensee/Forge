@@ -45,6 +45,11 @@
 # (a cada FORGE_FECHAR_INTERVALO, até --espera); qualquer outra violação para na hora. O head do servidor só avança por commits de um pai
 # que mudam só docs/{reviews,qa,security,devops}/<pedido>.md ou /<branch sem o prefixo>.md, o nome real (A ou M, 100644), qualquer outra
 # mudança para; completos, segue o merge de sempre. Só na develop; não combina com --promover, --corte, --laco, --lote nem --limpar.
+# --disparo (AUTOMATICO-ELEGIVEL, v049 E1.2694, RB4 e RB8 do E1.2575): o disparo da mescla automática na develop. Quem mescla é este mesmo script, a
+# cadeia inteira e o merge preso ao head; a opção só acrescenta, depois do passo 3, a conferência de que o PR é elegível: melhoria/* da develop, aberto
+# (não rascunho), do próprio repositório, de autor que não é bot, sem o rótulo nem a citação afrouxa-regra no título e sem mudar arquivo do portão
+# (MANUAIS_AUTOMATICO). Qualquer outro caso (ou leitura que falha) para com código 1 e nada mesclado: vai ao merge manual, sem a opção. Não combina com
+# --promover, --corte, --laco, --lote, --limpar nem --esperar-rotulo. A opção não afrouxa nada: sem ela o caminho é o de sempre.
 # --sem-limpar: faz o merge e pula o passo 7: imprime os comandos da limpeza pendente (o `--limpar` primeiro, que confere o sha; worktree, branch local se existe e branch remota) e sai com
 # código 3 (fechado, limpeza pendente). Incompatível com --limpar (erro de uso). Serve a quem prefere limpar depois (ou fora do sandbox).
 # --esperar-rotulo: em vez de parar quando o PR pede o rótulo do dono e ele não está aplicado, repete a leitura dos checks e do rótulo
@@ -217,6 +222,7 @@ cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0 para
 copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
 raiz_pedidos="" raiz_check=()  # FECHAR-RAIZ-PEDIDOS: nascem vazias (nada herdado do ambiente)
 esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
+automatico=0  # AUTOMATICO-ELEGIVEL: nasce 0, só a linha de comando o liga
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -230,6 +236,7 @@ while [ $# -gt 0 ]; do
     --espera) espera="${2-}"; shift 2 || die "--espera pede os segundos" ;;
     --esperar-rotulo) esperar=1; shift ;;
     --esperar-pareceres) esperar_pareceres=1; shift ;;
+    --disparo) automatico=1; shift ;;
     --armar) die "--armar recusado: o merge automático é proibido pelo dono (FECHAR-SEM-AUTO-MERGE, decisão de 21/11); o forge-fechar espera os checks obrigatórios verdes e mescla direto, preso ao head. Rode sem ele: forge-fechar <pedido> --ref <branch>" ;;
     --cartao) cartoes+=("${2-}"); shift 2 || die "--cartao pede o ID do cartão" ;;
     --cartao-para) para_cartao="${2-}"; shift 2 || die "--cartao-para pede a coluna de destino do cartão" ;;
@@ -290,6 +297,9 @@ fi
 if [ "$esperar_pareceres" = 1 ] && { [ "$lote$laco$corte$limpar" != 0000 ] || [ -n "$promover_sha" ]; }; then
   die "--esperar-pareceres é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote nem --limpar"
 fi
+if [ "$automatico" = 1 ] && { [ "$lote$laco$corte$limpar$esperar" != 00000 ] || [ -n "$promover_sha" ]; }; then
+  die "--disparo é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote, --limpar nem --esperar-rotulo (AUTOMATICO-ELEGIVEL)"
+fi
 [ -n "$pedido" ] || die "informe o pedido (forge-fechar <pedido> --ref <branch>)"
 if [ -n "$promover_sha" ]; then
   if [ -n "$copia_principal" ] || [ -n "$ref$titulo$origem$muda$medir$raiz_pedidos" ] || [ "$limpar$sem_limpar$esperar$item_de_lote" != 0000 ] || [ "${#cartoes[@]}" != 0 ]; then
@@ -319,6 +329,9 @@ case "$base" in
   origin/main|main) die "base main recusada: a main é só do dono (R-MAIN)" ;;
   *) die "base fora do fluxo: $base (use origin/develop; a promoção à homolog é manual)" ;;
 esac
+if [ "$automatico" = 1 ]; then
+  case "$ref" in melhoria/*) ;; *) die "--disparo só vale para branch melhoria/* (AUTOMATICO-ELEGIVEL, RB8): $ref vai ao merge manual" ;; esac
+fi
 # faixa <nome> <valor> <mínimo> <máximo> <dígitos>: só inteiro decimal, no máximo <dígitos> dígitos (o tamanho vem antes do valor, para
 # número enorme não passar na comparação) e dentro da faixa; compara em base 10 (`08` vale 8). Devolve o valor normalizado em `faixa_valor`.
 faixa() {
@@ -377,6 +390,18 @@ pausa="$faixa_valor"
 # FECHAR-DA-RAIZ: teto de cada tentativa do `git push --delete` da limpeza (o pre-push roda nele); o pior caso (3 tentativas no teto, 2 pausas de 30 s no máximo e a conferência da remota, 10 s) fica em até 300 s com o teto de 75 s.
 faixa FORGE_FECHAR_TETO_DELETE "${FORGE_FECHAR_TETO_DELETE:-75}" 1 75 3
 teto_delete="$faixa_valor"
+# uri_enc <texto>: percent-encoding byte a byte (só A-Za-z0-9._~- ficam), como o @uri do jq; o nome de branch entra no jq e na URL só assim (sem injeção)
+uri_enc() {
+  local LC_ALL=C s="$1" i c out=""
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [A-Za-z0-9._~-]) out+="$c" ;;
+      *) out+="$(printf '%%%02X' "'$c")" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
 # ler <comando...>: leitura idempotente; imprime a saída da primeira tentativa que passa (até 3, com pausa); falha se as 3 falham.
 ler() {
   local n=0 saida_ler
@@ -648,10 +673,11 @@ dormir() {
 # roda em segundo plano e o script espera nele, como o dormir: em primeiro plano, TERM ou INT mandado só ao pid do script ficava pendente até
 # o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho. Com `saida_em_fundo`
 # (um arquivo) na chamada, só o stdout do filho vai para ele: a redireção na chamada da função valeria também para o trap, e o `fim` fecharia
-# o arquivo em vez do log e esperaria o log para sempre.
+# o arquivo em vez do log e esperaria o log para sempre. Com `erro_em_fundo` (outro arquivo, junto do `saida_em_fundo`), o stderr vai para ele.
 em_fundo() {
   local rc=0
-  if [ -n "${saida_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" & else "$@" & fi
+  if [ -n "${erro_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" 2>"$erro_em_fundo" &
+  elif [ -n "${saida_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" & else "$@" & fi
   dorme_pid=$!
   wait "$dorme_pid" || rc=$?
   dorme_pid=""
@@ -1264,11 +1290,29 @@ mover_cartoes() {
 # a develop andou, o run não prova nada e decide o CI do PR, como no P3). Caso real: o push cancelado da 0.48.4 (run 46491875052) deixou jobs
 # cancelled e a checagem rápida em failure; o PR de promoção trouxe os mesmos nomes em skipped. Falha ou cancelado sem execução mais nova do
 # mesmo nome em success ou skipped segue parando.
+# AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2): com o 3º argumento `prova` (passo 6), cada exigido só conta se o check-run é de uma suíte cuja
+# rodada é do evento pull_request deste PR (pr_n) com a base $alvo, de ci.yml ou catraca.yml, deste repositório e deste head (actions/runs,
+# só leitura). Check de dispatch, de push ou de outro PR (outra base, PR já fechado) no mesmo sha fica sem rodada: espera e depois para.
+# Os demais check-runs (FECHAR-NUNCA-AUTO) seguem lidos sem esse filtro: ele só estreita o exigido, nunca afrouxa.
 checks_do_head_verdes() {
-  local runs par nome ultima falta falta_q falta_e ini="$2"
+  local runs par nome ultima falta falta_q falta_e ini="$2" prova="${3:-}" suites="" exig outros
   while :; do
-    runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
+    runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv')" \
       || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado"
+    if [ -n "$prova" ]; then
+      [[ "$pr_n" =~ ^[0-9]{1,9}$ && "$alvo" =~ ^[A-Za-z0-9._-]+$ ]] || die "parou no passo $1: sem o número do PR ou a base para provar a rodada dos checks; nada foi mesclado"
+      ref_enc="$(uri_enc "$ref")"
+      suites="$(ler "$gh" api "repos/{owner}/{repo}/actions/runs?head_sha=$remoto_sha&event=pull_request&per_page=100" --jq ".workflow_runs[] | select(.event == \"pull_request\" and .head_sha == \"$remoto_sha\" and (.head_branch | @uri) == \"$ref_enc\" and (.path | test(\"^[.]github/workflows/(ci|catraca)[.]yml(@|\$)\")) and .head_repository.id == .repository.id and any(.pull_requests[]?; .number == $pr_n and .base.ref == \"$alvo\")) | .check_suite_id")" \
+        || die "parou no passo $1: não consegui ler as rodadas do head $remoto_sha; nada foi mesclado"
+      # A1 da volta 1 (review, QA e segurança de 250f707): o pull_requests[] da rodada lista os PRs ABERTOS do mesmo head na hora da leitura, não só
+      # o que a disparou; a rodada de um 2º PR (outra base, já fechado) lista também este e passaria no filtro acima. Outro PR com este sha, no
+      # estado, recusa: a prova da rodada só vale com um único PR dono do head. Volta 2 (A1 de QA e segurança de c8f9e0d): commits/<sha>/pulls
+      # não devolve PR fechado sem merge (sonda: o PR 1546, fechado, head 7771d4e6, devolve 0); a lista por branch (pulls?head=<dono>:<ref>&state=all)
+      # devolve-o, e o sha do head do PR é conferido no --jq.
+      outros="$(ler "$gh" api "repos/{owner}/{repo}/pulls?head={owner}:${ref_enc//%2F//}&state=all&per_page=100" --jq ".[] | select(.number != $pr_n and .head.sha == \"$remoto_sha\") | \"#\\(.number) (\\(.base.ref), \\(.state))\"")" \
+        || die "parou no passo $1: não consegui ler os PRs do head $remoto_sha; nada foi mesclado"
+      [ -z "$outros" ] || die "parou no passo $1: o head ${remoto_sha:0:12} é também de outro PR ($(printf '%s' "$outros" | tr '\n' ' ')); a rodada de um não prova o outro (AT2-CATRACA-OUTRA-BASE); nada foi mesclado"
+    fi
     runs="$(printf '%s\n' "$runs" | awk -F'\t' -v p3="$p3_cancelado" 'NF >= 4 {k++; l[k] = $0; n[k] = $1; id[k] = $2 + 0; c[k] = $4
       if (($4 == "success" || $4 == "skipped") && (!($1 in novo) || $2 + 0 > novo[$1])) novo[$1] = $2 + 0}
       END {for (i = 1; i <= k; i++) {
@@ -1276,9 +1320,12 @@ checks_do_head_verdes() {
         if (superada && c[i] != "success" && (c[i] == "cancelled" || p3 == 1)) continue
         print l[i]}}')"
     falta=""
+    exig="$runs"
+    [ -z "$prova" ] || exig="$(printf '%s\n' "$runs" | awk -F'\t' -v s="$suites" 'BEGIN {n = split(s, v, "\n"); for (i = 1; i <= n; i++) if (v[i] != "") ok[v[i]] = 1} $5 in ok')"
     for par in "${exigidos[@]}"; do
       nome="${par#*/}"
-      ultima="$(printf '%s\n' "$runs" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {print e}')"
+      ultima="$(printf '%s\n' "$exig" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {print e}')"
+      if [ -z "$ultima" ] && [ -n "$prova" ] && printf '%s\n' "$runs" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" {f = 1} END {exit !f}'; then ultima="check sem rodada de PR (#$pr_n, base $alvo)"; fi
       case "$ultima" in
         completed/success) ;;
         completed/*) die "parou no passo $1: o check obrigatório $nome do head ${remoto_sha:0:12} terminou em ${ultima#completed/} na execução mais recente; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar)" ;;
@@ -2408,19 +2455,17 @@ head_atual() {
   if [ "$so_remota" = 1 ]; then remoto_exato "$ref"; else git rev-parse --verify -q "refs/heads/$ref^{commit}" 2>/dev/null; fi
 }
 
-# avancar_so_de_parecer <novo> (VEL-MERGE-AUTOMATICO, A1 e A2 do desenho E1.1887): o head do servidor mudou na espera dos pareceres. Aceita
-# só se o novo descende do conferido e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md ou
-# /<branch sem o prefixo>.md, o nome real do parecer (A ou M, 100644); senão para, sem merge. Aceito, o conferido avança como no 2b: só
-# remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
-avancar_so_de_parecer() {
-  local alvo="$1" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
+# so_commits_de_parecer <de> <ate> <pare> [<nome do de>]: a regra comum do avancar_so_de_parecer (A1 e A2) e do RB6 do --disparo (v049 E1.2937): <ate>
+# descende de <de> e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md ou /<branch sem o prefixo>.md, o nome
+# real do parecer (A ou M, 100644); senão morre com o prefixo <pare>, sem merge. Leitura que falha também morre (falha fechada).
+so_commits_de_parecer() {
+  local de="$1" alvo="$2" pare="$3" nome_de="${4:-conferido}" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
   # Só na forma do pedido (a do --lote) e fora do que o `documentos` do forge-check pula (o README e os _*): com barra o nome cairia numa
   # subpasta (a dos riscos aceitos), e _modelo ou README levariam o modelo de parecer sem review (A3 da segurança); senão, o do pedido.
   { [[ "$nome_ref" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [ "$nome_ref" != README ]; } || nome_ref="$pedido"
-  local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
   git cat-file -e "$alvo^{commit}" 2>/dev/null || buscar_de origin "$alvo"
-  git merge-base --is-ancestor "$sha_conferido" "$alvo" 2>/dev/null || die "$pare e não descende do conferido; nada foi mesclado; rode de novo"
-  lista="$(git rev-list --parents "$sha_conferido..$alvo")" || die "$pare e não li os commits novos; nada foi mesclado"
+  git merge-base --is-ancestor "$de" "$alvo" 2>/dev/null || die "$pare e não descende do $nome_de; nada foi mesclado; rode de novo"
+  lista="$(git rev-list --parents "$de..$alvo")" || die "$pare e não li os commits novos; nada foi mesclado"
   while read -r c pais; do
     [ "${pais// /}" = "$pais" ] || die "$pare com o commit de merge $c; nada foi mesclado; rode de novo"
     arquivos="$(git diff-tree --no-commit-id --no-renames -r "$c")" || die "$pare e não li o commit $c; nada foi mesclado"
@@ -2433,6 +2478,15 @@ avancar_so_de_parecer() {
       esac
     done <<<"$arquivos"
   done <<<"$lista"
+}
+
+# avancar_so_de_parecer <novo> (VEL-MERGE-AUTOMATICO, A1 e A2 do desenho E1.1887): o head do servidor mudou na espera dos pareceres. Aceita
+# só se o novo passa na so_commits_de_parecer; senão para, sem merge. Aceito, o conferido avança como no 2b: só remota, update-ref com o valor
+# antigo ou worktree limpa (--ff-only).
+avancar_so_de_parecer() {
+  local alvo="$1"
+  local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
+  so_commits_de_parecer "$sha_conferido" "$alvo" "$pare"
   if [ "$so_remota" = 1 ]; then
     ref_check="$alvo"
   elif [ -z "$arvore_lock" ] || ! test -d "$arvore_lock"; then
@@ -2515,6 +2569,15 @@ fi
 # E3.80 (A1 do review): os checks do head ficam para os passos 4 e 6 (a espera e o merge direto preso ao head); o pr não grava o resultado para o hook.
 # Passo 1: com --esperar-pareceres (VEL-MERGE-AUTOMATICO), o head do servidor só avança por parecer do pedido e a saída que só acusa
 # parecer ausente espera até --espera; sem ele, ou com outra violação, uma conferência só, como sempre.
+# avisos_do_recomeco <arquivo> (I-090): no recomeço --trazida, repassa o stderr do forge-check pr sem o aviso `suíte:` (o da 1ª rodada,
+# do head antigo, já saiu) e, se ele veio, diz numa linha que o head agora é o novo. As violações (stdout) e o código não mudam.
+readonly AVISO_SUITE_P1=": suíte: o parecer aprovado só conta com o CI verde no head"
+avisos_do_recomeco() {
+  grep -v -F -e "$AVISO_SUITE_P1" -- "$1" >&2 || true
+  if grep -q -F -e "$AVISO_SUITE_P1" -- "$1"; then
+    echo "aviso: suíte: o head agora é o novo, ${sha_conferido:0:12} (merge da base no 2b); o aviso da suíte do head antigo não se repete, e o CI deste head fica para os passos 4 e 6" >&2
+  fi
+}
 inicio_p=$SECONDS
 while :; do
   if [ "$esperar_pareceres" = 1 ]; then
@@ -2523,10 +2586,13 @@ while :; do
     [ "$srv" = "$sha_conferido" ] || avancar_so_de_parecer "$srv"
   fi
   saida_p1="$(mktemp)" || die "parou no passo 1: não criei o arquivo da saída do forge-check pr; nada foi aberto nem mesclado"
+  erro_p1=""  # I-090: no recomeço --trazida, o stderr do pr passa por avisos_do_recomeco
+  [ "$trazida" = 0 ] || erro_p1="$(mktemp)" || die "parou no passo 1: sem arquivo para os avisos do forge-check pr; nada foi aberto nem mesclado"
   rc_p1=0
-  saida_em_fundo="$saida_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" "${raiz_check[@]}" || rc_p1=$?
+  saida_em_fundo="$saida_p1" erro_em_fundo="$erro_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" "${raiz_check[@]}" || rc_p1=$?
   violacoes_p1="$(cat "$saida_p1")"
   rm -f "$saida_p1"
+  [ -z "$erro_p1" ] || { avisos_do_recomeco "$erro_p1"; rm -f "$erro_p1"; }
   [ -z "$violacoes_p1" ] || printf '%s\n' "$violacoes_p1"
   [ "$rc_p1" != 0 ] || break
   if [ "$esperar_pareceres" != 1 ] || ! so_parecer_ausente "$violacoes_p1"; then
@@ -2555,6 +2621,136 @@ fi
 [ "$remoto_sha" = "$sha_conferido" ] || die "parou no passo 2: o head local ($sha_conferido) difere do remoto ($remoto_sha); envie a branch"
 
 branch_criada=""  # passou do passo 2: a branch criada fica (o merge e a limpeza a usam)
+# AUTOMATICO-ELEGIVEL (v049 E1.2694, RB4 e RB8): além da PROTEGIDOS da catraca (lida de tests/catraca.py, sem cópia aqui), os caminhos do portão que ela não lista.
+readonly MANUAIS_AUTOMATICO=(.github/ hooks/ .claude-plugin/ bin/forge-fechar scripts/promover-homolog.py tests/config.json docs/regras/ docs/security/aceites/)
+# pareceres_do_head: o status mais novo de cada parecer-* do head (a API devolve o mais novo primeiro), uma linha "contexto estado" por contexto.
+pareceres_do_head() {
+  ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/statuses?per_page=100" --jq '[.[] | select(.context | startswith("parecer-"))] | group_by(.context) | .[] | first | "\(.context) \(.state)"'
+}
+# reler_no_merge (--disparo, RB3, v049 E1.2717): logo antes do merge do passo 6, relê o que decidiu a elegibilidade e para sem merge se algo mudou:
+# rodada do head em qualquer status diferente de completed (CA6: um unlabeled enfileirado; waiting, pending e requested também), PR que voltou a rascunho, citação afrouxa-regra no título, no rótulo ou em item marcado do corpo (o
+# rótulo pedido e depois tirado) e o status mais novo de cada parecer-* diferente do lido no 3c. Leitura que falha também para (falha fechada).
+reler_no_merge() {
+  local rodando cita rasc rots texto agora
+  rodando="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
+    || die "parou no passo 6: não reli as rodadas do head no instante do merge (RB3); nada foi mesclado"
+  rodando="$(printf '%s\n' "$rodando" | awk -F'\t' '$3 != "completed" {print $1}')"
+  [ -z "$rodando" ] || die "parou no passo 6: há rodada do head em andamento no instante do merge (RB3): $(printf '%s' "$rodando" | tr '\n' ' '); nada foi mesclado"
+  cita="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) fim"')" \
+    || die "parou no passo 6: não reli o título do PR no instante do merge (RB3); nada foi mesclado"
+  read -r rasc _ _ _ cita _ <<<"$cita"
+  [ "$rasc" = false ] || die "parou no passo 6: o PR #$pr_n voltou a rascunho depois da elegibilidade (RB3); o --disparo não o põe em pronto; nada foi mesclado"
+  rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 6: não reli os rótulos do PR no instante do merge (RB3); nada foi mesclado"
+  texto="$(ler "$gh" pr view "$pr_n" --json title,body --jq '.title, .body')" || die "parou no passo 6: não reli o corpo do PR no instante do merge (RB3); nada foi mesclado"
+  if ! { [ "$cita" = false ] && ! printf '%s\n' "$rots" | grep -qx 'afrouxa-regra' \
+    && ! printf '%s\n' "$texto" | tail -n +2 | grep -qiE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra'; }; then
+    die "parou no passo 6: no instante do merge o PR #$pr_n cita ou pede afrouxa-regra (título, rótulo ou item marcado); vai ao merge manual do dono (RB3); nada foi mesclado"
+  fi
+  agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
+  [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
+}
+# parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta lido NO HEAD do PR, escolhido e lido pelo próprio forge-check ao lado (o `documentos`, o `validar_documento` e o `pareceres_divergentes`: só a raiz de
+# docs/<pasta>/, sem README nem _*, CRLF e brancos como ele, o mais novo por data e nome entre os de `branch:` igual a $ref e `pedido:` igual a $pedido). Só segue com `parecer: aprovado` único no frontmatter, sem aceite do dono
+# (aceite_usuario ausente ou nao) e sem bug médio ou baixo aberto; riscos-aceitos, outro veredito, parecer da branch que não se acha ou frontmatter que não se lê param sem merge (falha fechada).
+parecer_aprovado_puro() {
+  local pasta="$1" nome="${ref#*/}" lido melhor v b
+  lido="$(python3 -I - "$(dirname "$eu")/forge-check" "$remoto_sha" "$pasta" "$ref" "$pedido" "$nome" <<'PY'
+import importlib.machinery, importlib.util, pathlib, re, sys
+caminho, sha, pasta, ref, pedido, nome = sys.argv[1:7]
+carregador = importlib.machinery.SourceFileLoader("forge_check", caminho)
+fc = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check", carregador))
+carregador.exec_module(fc)
+raiz = pathlib.Path.cwd()
+tipo = next(t for t, (p, _, _) in fc.CONTRATOS.items() if p == f"docs/{pasta}")
+achados = []
+for rel, texto in fc.documentos(raiz, tipo, sha):
+    campos, _ = fc.validar_documento(rel, texto)  # a mesma escolha do `forge-check pr`: sem frontmatter ou `contrato: 0` não conta
+    if campos is None or campos.get("pedido") != pedido or campos.get("branch") != ref:
+        continue
+    achados.append((campos.get("data", ""), rel, campos, fc.ler_frontmatter(texto)[1]))
+if not achados:
+    cod, arvore = fc.git(raiz, "rev-parse", "--verify", "--quiet", f"{sha}:docs/{pasta}")
+    t = (fc.textos_da_arvore(str(raiz), arvore) if not cod else {}).get(nome + ".md")
+    if t is not None and ref in t:
+        campos, erros = fc.ler_frontmatter(t)
+        if campos is None or any("sem fechamento" in e for e in erros):
+            print("semfm\t1")
+    sys.exit(0)
+_, rel, campos, erros = sorted(achados, key=lambda a: a[:2])[-1]
+repetidas = {m.group(1) for e in erros if (m := re.search(r"chave repetida `(\w+)`", e))}
+outros = [e for e in erros if "chave repetida" not in e]
+if outros:
+    print("erro\t" + outros[0].replace("\t", " "))
+    sys.exit(0)
+print("escolhido\t" + rel)
+if (div := fc.pareceres_divergentes(achados, campos)):  # FC-PR-PARECER-FORJADO, como o pr: o aprovado forjado não esconde o reprovado
+    print("divergente\t" + div.replace("\t", " "))
+for k in ("parecer", "aceite_usuario", "bugs_medios", "bugs_baixos", "commit"):
+    print(f"campo\t{k}\t" + ("#2" if k in repetidas else campos.get(k, "#0")).replace("\t", " "))
+PY
+)" || die "parou no passo 3c: não consegui ler o parecer docs/$pasta/ do PR #$pr_n com o forge-check (RB5); nada foi mesclado (vai ao merge manual)"
+  melhor="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "escolhido" {print $2}')"
+  if printf '%s\n' "$lido" | grep -q '^semfm'; then die "parou no passo 3c: o parecer $nome.md da branch em docs/$pasta/ não tem frontmatter (RB5); nada foi mesclado (vai ao merge manual)"; fi
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "erro" {print $2}')"
+  [ -z "$v" ] || die "parou no passo 3c: o parecer escolhido em docs/$pasta/ não tem frontmatter legível: $v (RB5); nada foi mesclado"
+  [ -n "$melhor" ] || die "parou no passo 3c: não li o parecer docs/$pasta/ do PR #$pr_n com branch $ref e pedido $pedido no head (RB5); nada foi mesclado (vai ao merge manual)"
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "campo" && $2 == "parecer" {print $3}')"
+  [ "$v" = aprovado ] || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não é aprovado puro ($v) (RB5); vai ao merge manual do dono"
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "campo" && $2 == "aceite_usuario" {print $3}')"
+  case "$v" in "#0"|nao) ;; *) die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n traz aceite do dono (aceite_usuario: $v) (RB5); vai ao merge manual do dono" ;; esac
+  for b in bugs_medios bugs_baixos; do
+    v="$(printf '%s\n' "$lido" | awk -F'\t' -v k="$b" '$1 == "campo" && $2 == k {print $3}')"
+    case "$v" in "#0"|0) ;; *) die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n tem $b aberto ($v) (RB5); vai ao merge manual do dono" ;; esac
+  done
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "divergente" {print $2}')"
+  [ -z "$v" ] || die "parou no passo 3c: docs/$pasta/ do PR #$pr_n: $v (RB5); nada foi mesclado"
+  # RB6: guarda o commit: (40 hex único) deste parecer para o parecer_herda_so_parecer, que roda depois do RB5 dos três
+  v="$(printf '%s\n' "$lido" | awk -F'\t' '$1 == "campo" && $2 == "commit" {print $3}')"
+  [[ "$v" =~ ^[0-9a-f]{40}$ ]] || die "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n não traz commit: de 40 hex único (RB6); nada foi mesclado (vai ao merge manual)"
+  commits_pareceres+="$pasta $v"$'\n'
+}
+# parecer_herda_so_parecer <pasta> (--disparo, RB6, v049 E1.2937): do commit: do parecer da pasta (guardado pelo parecer_aprovado_puro) ao head do PR só entrou
+# parecer do pedido, pela regra do avancar_so_de_parecer; commit: que não é ancestral, merge no meio, outro arquivo (docs/security/aceites/ inclusive) ou
+# leitura que falha param sem merge.
+parecer_herda_so_parecer() {
+  local pasta="$1" v
+  v="$(printf '%s' "$commits_pareceres" | awk -v p="$pasta" '$1 == p {print $2}')"
+  [[ "$v" =~ ^[0-9a-f]{40}$ ]] || die "parou no passo 3c: não tenho o commit: do parecer docs/$pasta/ do PR #$pr_n (RB6); nada foi mesclado (vai ao merge manual)"
+  git cat-file -e "$v^{commit}" 2>/dev/null || buscar_de origin "$v"
+  so_commits_de_parecer "$v" "$remoto_sha" "parou no passo 3c: o parecer docs/$pasta/ do PR #$pr_n (commit: ${v:0:12}) (RB6)" "commit: do parecer"
+}
+elegivel_automatico() {
+  local linha rascunho fork autor bot cita_afrouxa arqs rots pasta
+  linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
+    || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
+  read -r rascunho fork autor bot cita_afrouxa _ <<<"$linha"
+  [ "$rascunho" = false ] || die "parou no passo 3c: o PR #$pr_n é rascunho; o --disparo não o mescla (RB8)"
+  [ "$fork" = false ] || die "parou no passo 3c: o PR #$pr_n vem de fork; o --disparo não o mescla (RB8)"
+  case "$autor" in *"[bot]"|app/*|"") die "parou no passo 3c: o autor do PR #$pr_n é bot ou desconhecido; o --disparo não o mescla (RB8)" ;; esac
+  [ "$bot" = false ] || die "parou no passo 3c: o autor do PR #$pr_n é bot; o --disparo não o mescla (RB8)"
+  # o título inteiro é testado no próprio --jq (o read só lê a 1ª linha): título de várias linhas não esconde a citação; valor que não seja false também para
+  if [ "$cita_afrouxa" != false ]; then die "parou no passo 3c: o título do PR #$pr_n cita afrouxa-regra; vai ao merge manual do dono (RB4)"; fi
+  rots="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 3c: não li os rótulos do PR #$pr_n; nada foi mesclado"
+  if printf '%s\n' "$rots" | grep -qx 'afrouxa-regra'; then die "parou no passo 3c: o PR #$pr_n tem o rótulo afrouxa-regra; vai ao merge manual do dono (RB4)"; fi
+  arqs="$(python3 -I -c "$CARREGAR_CONFERIDO"'
+pasta, raiz, base, ref, blob = sys.argv[1:6]
+extras = tuple(sys.argv[6:])
+sys.path.insert(0, pasta)
+c = carregar(pasta + "/catraca.py", blob, "catraca")
+cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
+if cod:
+    sys.exit(1)
+for a in (x for x in saida.split("\0") if x):
+    if a.startswith(c.PROTEGIDOS + extras):
+        print(a)' "$(dirname "$catraca")" "$PWD" "$base" "$remoto_sha" "$blob_catraca" "${MANUAIS_AUTOMATICO[@]}")" || die "parou no passo 3c: não li os arquivos do PR #$pr_n; nada foi mesclado"
+  [ -z "$arqs" ] || die "parou no passo 3c: o PR #$pr_n muda arquivo do portão ou do disparo, que vai ao merge manual (RB4): $(printf '%s' "$arqs" | tr '\n' ' ')"
+  snap_pareceres="$(pareceres_do_head)" || die "parou no passo 3c: não li os pareceres do head; nada foi mesclado (vai ao merge manual)"
+  commits_pareceres=""
+  for pasta in reviews qa security; do parecer_aprovado_puro "$pasta"; done
+  for pasta in reviews qa security; do parecer_herda_so_parecer "$pasta"; done
+  echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
+}
+
 passo 3 "PR para $alvo"
 ja_mesclado=0
 if git merge-base --is-ancestor "$remoto_sha" "$base" 2>/dev/null; then
@@ -2592,6 +2788,7 @@ else
 fi
 
 if [ "$ja_mesclado" = 0 ]; then
+  if [ "$automatico" = 1 ]; then passo "3c" "elegível para a mescla automática"; elegivel_automatico; fi
   # C3 (F1 parte 2, M13.1, M15.1): com a lista fechada na develop do servidor (base_2b, lida no 2b pelo ls-remote), o agregado
   # `pareceres` sai só do status vigente de cada exigido deste forge-check, e as linhas `Parecer:` dele fecham a mensagem do merge.
   # Sem a lista o passo nem roda: um forge-check sem o `parecer agregar` (o do plugin antes da versão) não para o fechamento dormente.
@@ -2740,11 +2937,15 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
   if [ "${pre_estado:-OPEN}" = MERGED ]; then
     echo "o PR já consta como MERGED; o merge não se repete."
   else
-    checks_do_head_verdes 6 "$inicio"  # o prazo é o do passo 4: o --espera vale para as duas esperas juntas
+    checks_do_head_verdes 6 "$inicio" prova  # o prazo é o do passo 4: o --espera vale para as duas esperas juntas
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge
     mesclado_por=""
+    # RB3 (v049 E1.2717): o PR que volta a rascunho depois do 3c não é posto em pronto pelo --disparo (o gh pr ready vem antes da releitura)
+    if [ "$automatico" = 1 ] && [ "$pre_rascunho" = true ]; then
+      die "parou no passo 6: o PR #$pr_n voltou a rascunho depois da elegibilidade (RB3); o --disparo não o põe em pronto; nada foi mesclado"
+    fi
     if [ "$pre_rascunho" = true ]; then
       catraca_do_head 0
       catraca_antes="${catraca_lida%% *}"
@@ -2759,6 +2960,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       ler_pr_antes_do_merge
       conferir_base_no_merge
     fi
+    if [ -z "$mesclado_por" ] && [ "$automatico" = 1 ]; then reler_no_merge; fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
     if [ -n "$mesclado_por" ]; then :

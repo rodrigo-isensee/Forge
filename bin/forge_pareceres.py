@@ -21,7 +21,8 @@ URL_DO_COMENTARIO = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)#i
 DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]{64}) · [0-9]+ bloqueantes · [0-9]+ recomendados")
 REGISTRO = "pareceres-publicados.jsonl"  # M4.1, na pasta de controle
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"  # M20.1, gravada no C5a; o mesmo nome do hook `conformidade` (C1b-2)
-SEM_CONFIG_DA_COPIA = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never")  # A3 do #947
+SEM_CONFIG_DA_COPIA = ("--no-replace-objects",  # RQ1 da M10.2: o git replace da cópia não troca o commit nem o blob lidos
+                       "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never")  # A3 do #947
 FILTROS_DA_COPIA = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv)$"  # E1.801, como o GIT_FILTRO do forge-check
 
 
@@ -294,7 +295,8 @@ def vigentes(raiz, pr, head, pedido):
     M15.1), das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. `corpo` é o texto do comentário do sha256
     conferido (M5.1, nunca o do `target_url`) e `anterior`, o da rodada anterior (`rodada_anterior`): o `pr` os confere com a mesma
     `pendencias_do_texto` do arquivo (D-A). C0-1: o índice é o status;
-    o `failure` mais novo barra; comentário sumido ou que não confere não volta a um anterior. C0-2: a origem é ancestral do
+    o `failure` mais novo barra; comentário sumido ou que não confere não volta a um anterior; comentário apontado por mais de
+    um status do contexto não vale (A1, `repetido`). C0-2: a origem é ancestral do
     head e está entre os commits do PR; o domínio da origem ao head fica com quem lê (C2b). Linha do registro (M4.1) de um
     commit do PR sem o status correspondente: Recusa (CONTROLE-RUN-GRAFIA). Erro ou resposta fora do contrato: Recusa."""
     contas, registro, repo = contas_aceitas(raiz), publicados(raiz), repositorio_do_remoto(raiz)
@@ -318,11 +320,22 @@ def vigentes(raiz, pr, head, pedido):
                 _, origem, s = dela[0]
                 lido = (conferido(raiz, repo, aberto | {"headRefOid": origem}, pedido, tipo, s, contas, registro)
                         if ancestral(raiz, origem, head) else (None, "origem do status fora da história do head (C0-2)", None))
+                if repetido(s, dela):  # A1 (v049 E1.2682): o status antigo regravado não vale, nem com o registro dele
+                    lido = (None, "comentário apontado por mais de um status do contexto (A1, v049 E1.2682)", None)
                 lidos[tipo] = (*lido[:2], origem, DESCRICAO.fullmatch(s["description"])[2] if lido[0] else None, lido[2],  # M15.1
                                rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro) if lido[0] else None)
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         raise Recusa(f"leitura do PR: resposta do gh fora do contrato ({type(e).__name__}) (M19.1)") from None
     return lidos
+
+
+def repetido(status, dela):
+    """A1 (v049 E1.2682): o comentário do `status` é apontado por mais de um status de `dela` (os do contexto, das contas aceitas,
+    entre os commits do PR). O `publicar` cria um comentário por status, então cada comentário vale para um status só: o status
+    antigo regravado igual depois de um `failure` não esconde o reprovado. Mesma regra da `conferir_publicacao` da catraca."""
+    u = URL_DO_COMENTARIO.fullmatch(str(status.get("target_url")))  # sem target_url, "None" não casa
+    alvos = {s.get("id"): int(v[5]) for _, _, s in dela if (v := URL_DO_COMENTARIO.fullmatch(str(s.get("target_url"))))}
+    return bool(u) and list(alvos.values()).count(int(u[5])) > 1  # por id do status: o mesmo status lido duas vezes é um só
 
 
 def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
@@ -377,7 +390,8 @@ def tem_commit(raiz, sha):
 def lista_fechada(raiz):
     """C2b (M20.1, transição por lista fechada): os números dos PRs que ainda valem pelo parecer em arquivo, lidos de
     `LISTA_FECHADA` (uma lista JSON de inteiros) na develop do `origin`, no commit que o `git ls-remote` lê (M10.1), nunca no head;
-    sem rede, no ref local. Sem o arquivo: None (dormente, o caminho de arquivo segue). Commit remoto fora da cópia: um
+    sem rede, no ref local; os objetos de `git replace` não valem (RQ1 da M10.2). Sem o arquivo, pelo `ls-tree`: None (dormente,
+    o caminho de arquivo segue); entrada que não é arquivo comum ou que não se lê: Recusa (RQ3). Commit remoto fora da cópia: um
     `git fetch origin develop`; se segue fora, Recusa (falha fechada, M10.1). Conteúdo fora da forma: Recusa."""
     saida = git_lido(raiz, "ls-remote", "origin", "refs/heads/develop")[1]  # sem rede, vazia; o padrão casa o fim do nome
     remoto = [x.split("\t")[0] for x in saida.splitlines() if x.endswith("\trefs/heads/develop")]
@@ -386,9 +400,18 @@ def lista_fechada(raiz):
         if not tem_commit(raiz, remoto[0]):
             raise Recusa(f"o commit {remoto[0][:7]} da develop remota falta na cópia mesmo depois do git fetch origin develop; "
                          "a lista fechada não se lê (M10.1)")
-    cod, texto = git_lido(raiz, "cat-file", "blob", f"{remoto[0] if remoto else 'refs/remotes/origin/develop'}:{LISTA_FECHADA}")
-    if cod:
+    alvo = remoto[0] if remoto else "refs/remotes/origin/develop"
+    if not tem_commit(raiz, alvo):  # com rede, o commit remoto já está na cópia (acima)
+        return None  # sem rede e sem o ref local: dormente, como antes (o RQ2 da M10.2 espera a D-2 do dono)
+    cod, entrada = git_lido(raiz, "ls-tree", "--full-tree", alvo, "--", LISTA_FECHADA)
+    if cod == 0 and not entrada:
         return None
+    if not re.fullmatch(rf"100644 blob (?:[0-9a-f]{{40}}|[0-9a-f]{{64}})\t{re.escape(LISTA_FECHADA)}\n", entrada):
+        raise Recusa(f"{LISTA_FECHADA} na develop não é um arquivo comum ou o git ls-tree falhou; a lista fechada não se lê "
+                     "(RQ3 da M10.2)")
+    cod, texto = git_lido(raiz, "cat-file", "blob", f"{alvo}:{LISTA_FECHADA}")
+    if cod:
+        raise Recusa(f"{LISTA_FECHADA} existe na develop, mas o git cat-file não a lê; a lista fechada não se lê (RQ3 da M10.2)")
     try:
         numeros = json.loads(texto)
     except ValueError:

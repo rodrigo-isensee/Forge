@@ -1,4 +1,4 @@
-"""v049 E1.1769 (C2 da sonda 1371): o job `mutantes` do diario.yml é uma matriz de 3 partes da fatia do dia."""
+"""v049 E1.1769 (C2 da sonda 1371): o job `mutantes` do diario.yml é uma matriz de partes da fatia do dia (v049 E1.2846: 4 partes equilibradas por peso)."""
 import json
 import os
 import subprocess
@@ -13,7 +13,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 DIARIO = (RAIZ / ".github" / "workflows" / "diario.yml").read_text(encoding="utf-8")
 
 
-class DiarioMutantesEmTresPartes(unittest.TestCase):
+class DiarioMutantesEmTresPartes(unittest.TestCase):  # o nome fica (R-CONFORMIDADE); a matriz hoje tem 4 partes
     """v049 E1.1769 (C2 da sonda 1371): o job `mutantes` do diario.yml é uma matriz de 3 partes da fatia do dia (cada uma dentro dos
     60 min), mantém o exit 1 com mutante vivo e o ciclo de 30 dias. O Python do passo é extraído e executado de verdade."""
 
@@ -22,8 +22,8 @@ class DiarioMutantesEmTresPartes(unittest.TestCase):
 
     def test_matriz_de_tres_partes_dentro_do_timeout(self):
         job = self.job()
-        self.assertIn("      matrix:\n        parte: [1, 2, 3]\n", job)
-        self.assertIn("parte ${{ matrix.parte }}/3", job)
+        self.assertIn("      matrix:\n        parte: [1, 2, 3, 4]\n", job)
+        self.assertIn("parte ${{ matrix.parte }}/4", job)
         self.assertIn("timeout-minutes: 60", job)
         self.assertIn("PARTE: ${{ matrix.parte }}", job)
 
@@ -78,23 +78,39 @@ class DiarioMutantesEmTresPartes(unittest.TestCase):
             tmp = Path(tmp)
             self.arvore(tmp)
             for dia in range(1, 31):
-                partes = [self.fatia(n, dia, tmp) for n in (1, 2, 3)]
+                partes = [self.fatia(n, dia, tmp) for n in (1, 2, 3, 4)]
                 todas = sum(partes, [])
                 self.assertEqual(len(todas), len(set(todas)), (dia, partes))
-                self.assertEqual(sorted(todas), self.esperada(dia), (dia, partes))  # a união das 3 é a fatia do dia
-            # dia 6 do ciclo: as specs 6, 36 e 66, uma por parte (nenhuma parte fica vazia)
-            partes = [self.fatia(n, 6, tmp) for n in (1, 2, 3)]
-            self.assertEqual([len(x) for x in partes], [1, 1, 1], partes)
+                self.assertEqual(sorted(todas), self.esperada(dia), (dia, partes))  # a união das 4 é a fatia do dia
+            # dia 6 do ciclo: as specs 6, 36 e 66, de pesos iguais: uma por parte, a quarta fica vazia
+            partes = [self.fatia(n, 6, tmp) for n in (1, 2, 3, 4)]
+            self.assertEqual(sorted(len(x) for x in partes), [0, 1, 1, 1], partes)
 
-    def test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1(self):
-        """A sonda do CI 1371: PARTE 4, 0, -1 ou ausente deixava a fatia vazia (ou só a parte 1) e o job verde."""
-        for ruim in (None, "", "0", "4", "-1", "1.0", " 1", "um"):
+    def test_pesos_desiguais_nao_juntam_as_specs_pesadas_numa_parte(self):
+        """v049 E1.2846: a divisão por índice deixava as specs pesadas juntas (a parte 3 estourava os 60 min); por peso, 8 specs de
+        40, 20, 20, 20, 10, 10, 10 e 10 mutantes ficam em cargas 40, 40, 30 e 30 (a maior possível é 40)."""
+        pesos = [40, 20, 20, 20, 10, 10, 10, 10]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "tests" / "mutantes").mkdir(parents=True)
+            for n in range(30 * len(pesos)):  # a fatia do dia 1 são os índices 1, 31, 61...: ali ficam as specs com peso
+                peso = pesos[n // 30] if n % 30 == 1 else 1
+                (tmp / "tests" / "mutantes" / f"s{n:03d}.json").write_text(json.dumps(
+                    {"pedido": "x", "mutantes": [{"id": f"M{k}"} for k in range(peso)]}), encoding="utf-8")
+            partes = [self.fatia(n, 1, tmp) for n in (1, 2, 3, 4)]
+            self.assertEqual(len(sum(partes, [])), len(pesos), partes)
+            cargas = sorted(sum(pesos[int(s[-8:-5]) // 30] for s in parte) for parte in partes)
+            self.assertEqual(cargas, [30, 30, 40, 40], partes)
+
+    def test_parte_ausente_ou_fora_de_1_a_4_e_recusada_com_saida_1(self):
+        """A sonda do CI 1371: PARTE 5, 0, -1 ou ausente deixava a fatia vazia (ou só a parte 1) e o job verde."""
+        for ruim in (None, "", "0", "5", "-1", "1.0", " 1", "um"):
             with self.subTest(parte=ruim):
                 r = self.roda(ruim)
                 self.assertEqual(r.returncode, 1, r.stdout)
                 self.assertEqual(r.stdout, "")
                 self.assertIn("PARTE", r.stderr)
-        for boa in ("1", "2", "3"):
+        for boa in ("1", "2", "3", "4"):
             with self.subTest(parte=boa):
                 self.assertEqual(self.roda(boa).returncode, 0)  # na árvore real, só a PARTE importa aqui
 

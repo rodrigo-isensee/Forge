@@ -54,10 +54,10 @@
     },
     {
       "id": "S86",
-      "guarda": "forge_sempre_atual.py:569 decide por `rc != 0`",
+      "guarda": "forge_sempre_atual.py:585 decide por `rc != 0`",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "rc, saida = self.claude([\"plugin\", \"marketplace\", \"add\", f\"{self.url}#{tag}\", \"--scope\", \"user\"], cap=120)\n        if rc != 0:\n            self.falhar(escopos, \"prazo\" if rc is None else \"add\", saida)",
-      "para": "rc, saida = self.claude([\"plugin\", \"marketplace\", \"add\", f\"{self.url}#{tag}\", \"--scope\", \"user\"], cap=120)\n        if not (rc != 0):\n            self.falhar(escopos, \"prazo\" if rc is None else \"add\", saida)",
+      "de": "        if rc != 0:\n            self.falhar(escopos, \"prazo\" if rc is None else \"add\", saida)",
+      "para": "        if not (rc != 0):\n            self.falhar(escopos, \"prazo\" if rc is None else \"add\", saida)",
       "testes": [
         "tests.test_sempre_atual.Alvo.test_fixacao_automatica_solta_com_versao_maior_que_a_quebrada"
       ]

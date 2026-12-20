@@ -29,7 +29,7 @@
       "de": "fora = [] if cod else [n for n in nomes_z(saida) if not livre(n, livres)]",
       "para": "fora = [] if cod else [n for n in nomes_z(saida)]",
       "testes": [
-        "tests.test_forge.TesteEParecerSeparados.test_commits_separados_valem_e_o_review_revalida_o_delta_do_teste"
+        "tests.test_qa_lote_l08.QaE16TesteEParecer.test_parecer_citando_o_commit_anterior_ao_teste_e_recusado_mesmo_em_commit_separado"
       ]
     }
   ]

@@ -96,7 +96,7 @@ class DiarioMutantesPrazoPorSpec(unittest.TestCase):
     def test_timeout_do_job_e_matriz_ficam(self):
         job = self.job()
         self.assertIn("    timeout-minutes: 60\n", job)
-        self.assertIn("        parte: [1, 2, 3]\n", job)
+        self.assertIn("        parte: [1, 2, 3, 4]\n", job)
 
 
 if __name__ == "__main__":

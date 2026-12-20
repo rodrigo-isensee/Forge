@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPQ25",
+      "guarda": "o gravar_no_historico que chama o conferir sem conferir passado quebra a gravação da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "        if conferir and conferir(\"\\n\".join(linhas)):\n",
+      "para": "        if conferir(\"\\n\".join(linhas)):\n",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_escrita_do_pedido_troca_o_arquivo"
+      ]
+    },
+    {
+      "id": "SPQ26",
+      "guarda": "o gravar_no_historico que ignora a resposta do conferir nunca grava o selo",
+      "arquivo": "bin/forge-check",
+      "de": "        if conferir and conferir(\"\\n\".join(linhas)):\n",
+      "para": "        if conferir and True:\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_etapa_nova_de_outro_papel_completa_e_sela"
+      ]
+    },
+    {
+      "id": "SPQ27",
+      "guarda": "A8: o ultimo_selo de qualquer nome aceita o conteúdo de outro brief selado",
+      "arquivo": "bin/forge-check",
+      "de": "if r == rel), None)",
+      "para": "if True), None)",
+      "testes": [
+        "tests.test_selo_paralelo.SeloDoHook.test_conteudo_de_outro_brief_selado_barra"
+      ]
+    },
+    {
+      "id": "SPQ28",
+      "guarda": "A2: a completação sem olhar o que o brief cita repete o id citado",
+      "arquivo": "bin/forge-check",
+      "de": "if e not in citados and dono != papel]",
+      "para": "if dono != papel]",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_id_citado_fora_do_entregar_nao_completa"
+      ]
+    },
+    {
+      "id": "SPQ29",
+      "guarda": "A3: o bloco do Fora que não acaba no próximo cabeçalho põe a linha nova fora dele",
+      "arquivo": "bin/forge-check",
+      "de": "if linhas[n].startswith(\"#\")), len(linhas))",
+      "para": "if linhas[n].startswith(\"#!\")), len(linhas))",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_completar_so_acrescenta"
+      ]
+    },
+    {
+      "id": "SPQ30",
+      "guarda": "A3: sem recuar as linhas em branco, a linha nova fica separada do bloco do Fora",
+      "arquivo": "bin/forge-check",
+      "de": "    while not linhas[fim - 1].strip():",
+      "para": "    while False:",
+      "testes": [
+        "tests.test_selo_paralelo.Completar.test_completar_so_acrescenta"
+      ]
+    },
+    {
+      "id": "SPQ31",
+      "guarda": "o selo que acrescenta a reprova vazia reprova todo brief",
+      "arquivo": "bin/forge-check",
+      "de": "    reprovas += [reprova] if reprova else []\n",
+      "para": "    reprovas += [reprova] if True else []\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_etapa_nova_de_outro_papel_completa_e_sela"
+      ]
+    },
+    {
+      "id": "SPQ32",
+      "guarda": "L2: a linha corrigido com reticências sem passar de 10 ids mente sobre a lista",
+      "arquivo": "bin/forge-check",
+      "de": "{'…' if len(acrescentadas) > 10 else ''}",
+      "para": "{'…' if True else ''}",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_etapa_nova_de_outro_papel_completa_e_sela"
+      ]
+    }
+  ]
+}

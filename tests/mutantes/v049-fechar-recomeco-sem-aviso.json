@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-fechar-recomeco-sem-aviso",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "I-090: com erro_em_fundo, o stderr do filho vai para o arquivo",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ -n \"${erro_em_fundo:-}\" ]; then",
+      "para": "if false; then",
+      "testes": ["tests.test_fechar_recomeco_aviso.RecomecoSemAviso.test_recomeco_nao_repete_o_aviso_e_diz_que_o_head_e_o_novo"]
+    },
+    {
+      "id": "M2",
+      "guarda": "I-090: só o recomeço --trazida filtra o stderr do passo 1",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$trazida\" = 0 ] || erro_p1=",
+      "para": "[ \"$trazida\" = 9 ] || erro_p1=",
+      "testes": ["tests.test_fechar_recomeco_aviso.RecomecoSemAviso.test_sem_recomeco_o_aviso_passa_como_sempre"]
+    },
+    {
+      "id": "M3",
+      "guarda": "I-090: o stderr capturado volta filtrado (sem ele, os outros avisos somem)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"$erro_p1\" ] || { avisos_do_recomeco",
+      "para": "[ -n \"x\" ] || { avisos_do_recomeco",
+      "testes": ["tests.test_fechar_recomeco_aviso.RecomecoSemAviso.test_recomeco_nao_repete_o_aviso_e_diz_que_o_head_e_o_novo"]
+    },
+    {
+      "id": "M4",
+      "guarda": "I-090: a linha do head novo só sai se o aviso veio",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if grep -q -F -e \"$AVISO_SUITE_P1\" -- \"$1\"; then",
+      "para": "  if true; then",
+      "testes": ["tests.test_fechar_recomeco_aviso.RecomecoSemAviso.test_recomeco_sem_o_aviso_nao_diz_nada_do_head"]
+    },
+    {
+      "id": "M5",
+      "guarda": "I-090: o filtro tira só o aviso suite e repassa o resto",
+      "arquivo": "bin/forge-fechar",
+      "de": "  grep -v -F -e \"$AVISO_SUITE_P1\" -- \"$1\" >&2 || true",
+      "para": "  true",
+      "testes": ["tests.test_fechar_recomeco_aviso.RecomecoSemAviso.test_recomeco_nao_repete_o_aviso_e_diz_que_o_head_e_o_novo"]
+    }
+  ]
+}

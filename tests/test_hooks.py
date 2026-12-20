@@ -4185,10 +4185,12 @@ class EscritaPublica(unittest.TestCase):
     def de_escrita(d):
         """Fixture de escrita decidida só pelo caminho: fora os que dependem da sessão (`CLAUDE_PROJECT_DIR`), da config
         ou do perfil do projeto (a função vê o perfil experiente, C-3) ou de projeto sem o Forge; nem os que o M1 (0.43.2) barra
-        pelo conteúdo (a linha `brief selado` ou `entrega conferida` escrita à mão), que o brief não conhece de antemão."""
+        pelo conteúdo (a linha `brief selado` ou `entrega conferida` escrita à mão), que o brief não conhece de antemão, nem
+        os da `DECISÃO DO DONO` nova (v049 E1.2657), que se lê também no arquivo de hoje do fixture."""
         e = d["entrada"]
         conteudo = json.dumps(e.get("tool_input", {}), ensure_ascii=False)
         return ("brief selado" not in conteudo and "entrega conferida" not in conteudo
+                and "DECISÃO DO DONO" not in json.dumps(d, ensure_ascii=False)
                 and e.get("tool_name") in {"Write", "Edit", "MultiEdit", "NotebookEdit"}
                 and e.get("hook_event_name") == "PreToolUse" and d.get("forge", True) and "config" not in d
                 and "config_bruta" not in d and "CLAUDE_PROJECT_DIR" not in d.get("env", {})

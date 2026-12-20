@@ -16,8 +16,8 @@
       "id": "E2",
       "guarda": "A1 (iv): head novo que não descende do conferido para",
       "arquivo": "bin/forge-fechar",
-      "de": "|| die \"$pare e não descende do conferido",
-      "para": "|| true \"$pare e não descende do conferido",
+      "de": "|| die \"$pare e não descende do $nome_de",
+      "para": "|| true \"$pare e não descende do $nome_de",
       "testes": [
         "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_iv_head_nao_descendente_para"
       ]
