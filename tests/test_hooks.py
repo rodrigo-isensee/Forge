@@ -444,7 +444,6 @@ MODELOS_EM_G = (
 )
 _CORPUS = []
 FIXTURE_DE_ORCAMENTO = "crase-aninhada-em-60-pastas-no-verify-bloqueia"  # só o teste de orçamento de tempo a usa
-FORA_DO_HOOKS_JSON = {"segundo_plano"}  # v049 E1.1535: com fixtures, mas registrado só no P1d (AGENTE-PRESO-ESPERANDO-SHELL)
 
 
 def bash_aceita(linha):
@@ -1637,8 +1636,8 @@ class Hooks(unittest.TestCase):
                         self.assertTrue((RAIZ / rel).is_file(), rel)
                         usados.add(Path(rel).stem)
         minimo(usados, 5, "hooks registrados em hooks.json")
-        self.assertEqual(usados - {"_maquina"}, {f.hook for f in self.fixtures} - FORA_DO_HOOKS_JSON)  # MP2: o registro se testa em test_maquina
-        self.assertFalse(usados & FORA_DO_HOOKS_JSON, "hook ainda fora do hooks.json: ao registrá-lo, tire-o de FORA_DO_HOOKS_JSON")
+        self.assertEqual(usados - {"_maquina"}, {f.hook for f in self.fixtures})  # MP2: o registro se testa em test_maquina
+        self.assertIn("segundo_plano", usados, "v049 P1d: o segundo_plano fica no hooks.json")
         matchers = {g.get("matcher") for g in d["hooks"]["PreToolUse"]}
         self.assertIn("Agent|Task", matchers)
 
