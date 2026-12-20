@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M55",
+      "guarda": "a remocao falha grava o desfecho fica (A2 do QA)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA)",
+      "para": "        if False:  # COPIA-APAGA-AO-ENVIAR (A2 do QA)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_rmtree_falho_grava_o_desfecho_fica"
+      ]
+    }
+  ]
+}

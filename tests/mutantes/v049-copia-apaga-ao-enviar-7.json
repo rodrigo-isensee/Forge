@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M47",
+      "guarda": "sem pr_mesclado, nem gh nem git com rede na copia (A1 da seguranca)",
+      "arquivo": "bin/forge-copia",
+      "de": "rede or g) if branch and pr_mesclado else None",
+      "para": "rede or g) if branch else None",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_sem_pr_mesclado_nem_gh_na_copia"
+      ]
+    },
+    {
+      "id": "M48",
+      "guarda": "o --entregues avalia sem o PR mesclado (S1 e S2)",
+      "arquivo": "bin/forge-copia",
+      "de": "avaliar(real, base, env, pr_mesclado=not entregues)",
+      "para": "avaliar(real, base, env, pr_mesclado=True)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_config_trocada_depois_da_conferencia_nao_roda_na_copia"
+      ]
+    },
+    {
+      "id": "M49",
+      "guarda": "a 1.a conferida do remover sem o PR mesclado",
+      "arquivo": "bin/forge-copia",
+      "de": "conferida(real, worktree, comum, branch, rede, env, not pedido)",
+      "para": "conferida(real, worktree, comum, branch, rede, env, True)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_commit_durante_a_conferencia_fica_sem_gh"
+      ]
+    },
+    {
+      "id": "M50",
+      "guarda": "a conferida depois da troca de nome sem o PR mesclado",
+      "arquivo": "bin/forge-copia",
+      "de": "conferida(dentro, worktree, comum, branch, rede, env, not pedido)",
+      "para": "conferida(dentro, worktree, comum, branch, rede, env, True)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_commit_durante_a_conferencia_fica_sem_gh"
+      ]
+    },
+    {
+      "id": "M51",
+      "guarda": "head da fila sha40 minusculo (A4)",
+      "arquivo": "bin/forge-copia",
+      "de": "and SHA40.fullmatch(d[\"head\"]) and type(d[\"dev\"])",
+      "para": "and True and type(d[\"dev\"])",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_head_fora_de_sha40_ou_marca_sem_int_nao_solta"
+      ]
+    },
+    {
+      "id": "M52",
+      "guarda": "dev da fila inteiro (A4)",
+      "arquivo": "bin/forge-copia",
+      "de": "and type(d[\"dev\"]) is int and type(d[\"ino\"])",
+      "para": "and True and type(d[\"ino\"])",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_head_fora_de_sha40_ou_marca_sem_int_nao_solta"
+      ]
+    },
+    {
+      "id": "M53",
+      "guarda": "ino da fila inteiro (A4)",
+      "arquivo": "bin/forge-copia",
+      "de": "and type(d[\"ino\"]) is int\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_head_fora_de_sha40_ou_marca_sem_int_nao_solta"
+      ]
+    },
+    {
+      "id": "M54",
+      "guarda": "o ls-remote so por https e ssh (A5)",
+      "arquivo": "bin/forge-copia",
+      "de": "PROTOCOLOS, SHA40 = \"https:ssh\",",
+      "para": "PROTOCOLOS, SHA40 = \"https:ssh:file\",",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_ls_remote_so_por_https_ou_ssh"
+      ]
+    }
+  ]
+}

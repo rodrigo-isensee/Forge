@@ -130,6 +130,7 @@ URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za
 FILA, FILA_MAX, FILA_IDADE_S, TETO_REDE_S = ".soltar.jsonl", 64 * 1024, 7 * 86400, 60  # COPIA-APAGA-AO-ENVIAR (A4, A6, T13)
 CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "etapa"}, re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
+PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
@@ -590,10 +591,10 @@ def gerado(entrada):
     return partes[-1].endswith(".pyc")
 
 
-def sujeira(g, real, worktree, branch, rede=None):
+def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
-    como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
+    como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam."""
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if rede else [])]  # a sombra não desce (S2)
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
@@ -605,7 +606,7 @@ def sujeira(g, real, worktree, branch, rede=None):
         if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o bytecode gerado sai da conta (COPIA-LIMPAR-PYCACHE)
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
-            pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch else None  # o clone em --detach não tem PR: vale só a origem
+            pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
             rc, saida = ler([*g, *cmd, pr]) if pr else (rc, saida)  # depois do --not, o sha do PR também sai da conta
         if rc or saida.strip():
             return f"a cópia {real} tem {motivo}; ela fica"
@@ -643,7 +644,7 @@ def fora_do_fechamento(g, real, worktree, base):
     return None
 
 
-def avaliar(destino, base, env=None):
+def avaliar(destino, base, env=None, pr_mesclado=True):
     """A conferência do limpar, sem apagar nada (LIMPEZA-AO-FIM-DO-ITEM): (motivo para a cópia ficar, None) ou (None, a cópia que
     sairia, como (g, real, worktree, branch, solto))."""
     real, b = str(Path(destino).expanduser().resolve()), raiz()
@@ -659,7 +660,7 @@ def avaliar(destino, base, env=None):
     if motivo:
         return motivo, None
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
-    antes = sujeira(g, real, worktree, branch)
+    antes = sujeira(g, real, worktree, branch, None, pr_mesclado)
     if antes:
         return antes, None
     if env:  # COPIA-VARRER-ENVIADAS: o ramo vivo do origin no lugar do fim do item
@@ -812,6 +813,7 @@ def fila(casa):
             d = json.loads(linha)
             quando = datetime.datetime.fromisoformat(d["quando"])
             if (set(d) == CHAVES_DA_FILA and type(d["v"]) is int and d["v"] == 1 and NOME_DA_FILA.fullmatch(d["nome"])
+                    and SHA40.fullmatch(d["head"]) and type(d["dev"]) is int and type(d["ino"]) is int
                     and quando.tzinfo and max(agora - FILA_IDADE_S, pedidos.get(d["nome"], (0,))[0]) <= quando.timestamp() <= agora + 60):
                 pedidos[d["nome"]] = (quando.timestamp(), d["head"], (d["dev"], d["ino"]))
     return {nome: p[1:] for nome, p in pedidos.items()}  # o HEAD e a marca (dispositivo, inode) da pasta
@@ -820,7 +822,7 @@ def fila(casa):
 def ramos_vivos(topo):
     """COPIA-APAGA-AO-ENVIAR (A2, A5, A6): os shas do ls-remote de agora, sem gh, ambiente positivo e teto com o grupo morto; ou None."""
     cmd = ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", f"HOME={os.path.expanduser('~')}", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1",
-           "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=https:ssh:file", "GIT_SSH_COMMAND=ssh -o BatchMode=yes", "git", *BLINDADO,
+           "GIT_TERMINAL_PROMPT=0", f"GIT_ALLOW_PROTOCOL={PROTOCOLOS}", "GIT_SSH_COMMAND=ssh -o BatchMode=yes", "git", *BLINDADO,
            "-C", topo, "ls-remote", "--heads", "origin"]  # o HOME do dono: a credencial do global
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
@@ -937,7 +939,7 @@ def config_da_copia(g):
     return None, dela
 
 
-def conferir_entrada(caminho, dados, base, env=None, recente=True):
+def conferir_entrada(caminho, dados, base, env=None, entregues=False):
     """COPIA-VARRER-SECO: (motivo para a entrada ficar, None) ou o que o avaliar devolve. Nada roda nela antes das condições 2 e 3."""
     topo, comum, url, travadas, vigentes = dados
     nome = os.path.basename(caminho)
@@ -966,9 +968,9 @@ def conferir_entrada(caminho, dados, base, env=None, recente=True):
             return "worktree de outro repositório (commondir de outro projeto)", None
         if real in travadas:
             return "worktree travada (git worktree lock)", None
-    if recente and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
+    if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
         return f"uso recente (menos de {RECENTE_S // 60} min)", None
-    motivo, copia = avaliar(real, base, env)
+    motivo, copia = avaliar(real, base, env, pr_mesclado=not entregues)  # COPIA-APAGA-AO-ENVIAR (A1 da segurança): sem gh nem rede na cópia
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None
     return motivo, copia
@@ -1069,7 +1071,7 @@ def principal_confiavel(comum):
                                for c in saida.lower().splitlines())
 
 
-def conferida(real, worktree, comum, branch, rede, env=None):
+def conferida(real, worktree, comum, branch, rede, env=None, pr_mesclado=True):
     """A releitura da lista positiva (o sinal: a config hostil faz a cópia ficar) e a sujeira pelo git da sombra (a barreira); com
     `env`, também o enviada(). Dá (motivo para ficar, None) ou (None, sha do HEAD com `env`)."""
     motivo = config_da_copia(["git", *BLINDADO, "-C", real])[0]
@@ -1081,7 +1083,7 @@ def conferida(real, worktree, comum, branch, rede, env=None):
         rc, indice = ler([*g, "ls-files", "--stage", "-z"])  # o status de um submódulo lê a config dele, fora da sombra (S2)
         if rc or any(e.startswith("160000 ") for e in indice.split("\0")):
             return f"a cópia {real} tem submódulo (gitlink 160000) no índice (ou o índice não abre); ela fica", None
-        motivo = sujeira(g, real, worktree, branch, rede)
+        motivo = sujeira(g, real, worktree, branch, rede, pr_mesclado)
         return (motivo, None) if motivo or not env else enviada(g, real, worktree, branch, env)
 
 
@@ -1157,7 +1159,7 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     de nome e rmtree pelo fd, e a administração dela depois, pelo fd; nunca `git worktree remove` nem `prune` (A13)."""
     _, real, worktree, branch, _ = copia
     rede = ["/usr/bin/env", "GIT_CONFIG_NOSYSTEM=1", "git", *BLINDADO, "-C", topo]  # o global fica: a credencial do dono
-    motivo, head = conferida(real, worktree, comum, branch, rede, env)  # de novo, depois do gh (A1)
+    motivo, head = conferida(real, worktree, comum, branch, rede, env, not pedido)  # de novo, depois do gh (A1)
     if motivo:
         return f"{motivo} (mudou durante a conferência)"
     motivo = antes_do_rename(topo, real, branch, head, pedido[0]) if pedido else None
@@ -1175,7 +1177,7 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     if not mesma(dentro, novo, lixo):  # o git confere por caminho: ele tem de dar na pasta que o fd moveu
         sujou = "a pasta das cópias mudou durante a varredura"
     else:
-        sujou, head = conferida(dentro, worktree, comum, branch, rede, env)  # a escrita entre a conferência e o rename (A5)
+        sujou, head = conferida(dentro, worktree, comum, branch, rede, env, not pedido)  # a escrita entre a conferência e o rename (A5)
     if pedido and not sujou and (head, marca_de(novo, lixo)) != pedido:
         sujou = "o HEAD ou o inode não é o da entrega na fila"
     entregue = {"head": pedido[0], "motivo": "entregue", "relido": head} if pedido else {"head": head}
@@ -1188,7 +1190,12 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
                 return f"{sujou}; mudou no rename e voltou ao nome {volta!r}"
         os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
         return f"{sujou}; mudou no rename e não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
-    shutil.rmtree(novo, dir_fd=lixo)
+    try:
+        shutil.rmtree(novo, dir_fd=lixo)
+    except OSError as erro:
+        if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA): a tentativa ganha o par `fica: <motivo>`
+            registrar(real, **entregue, desfecho=f"fica: não consegui apagar ({erro.strerror})")
+        raise
     if pedido and not registrar(real, **entregue, desfecho="apagada"):
         print(f"forge-copia: aviso: apaguei {real!r}, mas não gravei a linha `apagada` no limpeza.jsonl", file=sys.stderr)
     if worktree:
@@ -1236,7 +1243,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
         if pedido and marca_de(caminho) != pedido[1]:
             motivo, copia = "ausente ou outra pasta (o inode não é o da linha da fila)", None
         else:
-            motivo, copia = conferir_entrada(caminho, dados, base, env, recente=not entregues)
+            motivo, copia = conferir_entrada(caminho, dados, base, env, entregues)
         veredito = "fica" if motivo else "sairia"
         if copia:
             branch, solto = copia[3], copia[4]

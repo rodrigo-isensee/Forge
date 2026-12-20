@@ -36,7 +36,7 @@
       "id": "M20",
       "guarda": "o --entregues troca so o uso recente",
       "arquivo": "bin/forge-copia",
-      "de": "    if recente and uso_recente(g, real):",
+      "de": "    if not entregues and uso_recente(g, real):",
       "para": "    if uso_recente(g, real):",
       "testes": [
         "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra"
@@ -46,8 +46,8 @@
       "id": "M21",
       "guarda": "so o --entregues dispensa o uso recente",
       "arquivo": "bin/forge-copia",
-      "de": "recente=not entregues)",
-      "para": "recente=entregues)",
+      "de": "conferir_entrada(caminho, dados, base, env, entregues)",
+      "para": "conferir_entrada(caminho, dados, base, env, not entregues)",
       "testes": [
         "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra",
         "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam"

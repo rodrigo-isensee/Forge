@@ -556,7 +556,7 @@ class Apagar(BaseVarrer):
         d = self.novo("c1")
         feito = []
 
-        def grava(g, real, worktree, branch, rede=None):
+        def grava(g, real, worktree, branch, rede=None, _pr_mesclado=True):
             if rede and real == str(d) and not feito:
                 feito.append(real)
                 self.submodulo(d)
@@ -1201,8 +1201,106 @@ class Entregues(Base):
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn("--entregues é só do varrer", r.stderr)
 
+    def test_sem_pr_mesclado_nem_gh_na_copia(self):
+        """S1 da segurança (A1): a worktree com commit só local, a branch fora do origin, fica sem que o gh rode."""
+        w = self.wt / "w2"
+        self.git(self.principal, "worktree", "add", "-q", "--no-track", "-b", "melhoria/so-local", str(w), "origin/develop")
+        self.git(w, *QUEM, "commit", "-q", "--allow-empty", "-m", "local")
+        self.na_fila(self.linha(w))
+        self.assertIn("fica 'w2': a cópia", self.soltar().stdout)
+        self.assertTrue(w.exists())
+
+    def test_config_trocada_depois_da_conferencia_nao_roda_na_copia(self):
+        """S2 da segurança (A1): a config da cópia ganha um uploadpack logo depois do config_da_copia; nenhum git com rede roda nela."""
+        d, marca = self.nova("c1", "melhoria/so-local", enviar=False), self.fora / "MARCA"
+        script = self.fora / "upload"
+        script.write_text(f'#!/bin/sh\ntouch "{marca}"\nexec git-upload-pack "$@"\n')
+        script.chmod(0o755)
+        self.na_fila(self.linha(d))
+        mod = self.modulo()
+        original = mod.config_da_copia
+
+        def config_da_copia(g):
+            r = original(g)
+            self.git(d, "config", "remote.origin.url", str(self.remoto))
+            self.git(d, "config", "remote.origin.uploadpack", str(script))
+            return r
+        rc, saida = self.no_processo(mod, config_da_copia=config_da_copia)
+        self.assertIn("fica 'c1': a cópia", saida)
+        self.assertFalse(marca.exists(), "um git com rede rodou com a config da cópia")
+        self.assertFalse(self.gh_rodou.exists(), "o --entregues rodou o gh")
+        self.assertTrue(d.exists())
+
+    def test_commit_durante_a_conferencia_fica_sem_gh(self):
+        """A1 da segurança nas duas conferidas do remover: o commit só local feito depois do avaliar (antes da 1.ª, pelo
+        config_da_copia, ou antes da troca de nome, pelo agentes.json) segura a cópia sem o gh; a branch dela não está no origin."""
+        for gancho in ("config_da_copia", "branches_vigentes"):
+            d = self.wt / f"c-{gancho}"
+            r = self.copia("clone", str(d), "--branch", f"melhoria/{gancho}", "--origem", str(self.principal), cwd=self.principal)
+            self.assertEqual(r.returncode, 0, r.stderr)  # o HEAD é o da develop: limpa e num ramo vivo
+            self.na_fila(self.linha(d))
+            mod = self.modulo()
+            original, chamadas = getattr(mod, gancho), []
+
+            def no_meio(*a, _o=original, _c=chamadas, _d=d):
+                _c.append(1)
+                if len(_c) == 2:
+                    self.git(_d, *QUEM, "commit", "-q", "--allow-empty", "-m", "no meio")
+                return _o(*a)
+            rc, saida = self.no_processo(mod, **{gancho: no_meio})
+            self.assertIn(f"fica 'c-{gancho}': a cópia", saida)
+            self.assertFalse(self.gh_rodou.exists(), f"o --entregues rodou o gh ({gancho})")
+            self.assertTrue(d.exists())
+
+    def test_ls_remote_so_por_https_ou_ssh(self):
+        """A5: o código deixa só https e ssh; o remoto nu local (file) dos testes entra pelo copia desta classe."""
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        r = Base.copia(self, "varrer", "--apagar", "--entregues", cwd=self.principal)
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertIn("ls-remote do origin falhou", r.stderr)
+        self.assertTrue(d.exists())
+
+    def test_head_fora_de_sha40_ou_marca_sem_int_nao_solta(self):
+        """A4: head sha40 minúsculo e dev e ino inteiros; cada linha só tem esse defeito."""
+        d = self.nova("c1")
+        base = self.linha(d)
+        self.na_fila({**base, "head": base["head"].upper()}, {**base, "dev": float(base["dev"])},
+                     {**base, "ino": float(base["ino"])}, {**base, "head": [base["head"]]})
+        r = self.soltar()
+        self.assertEqual(r.stdout.splitlines(), [f"forge-copia: --apagar: 0 apagadas e 0 ficam em {str(self.wt)!r}"])
+        self.assertTrue(d.exists())
+
+    def test_rmtree_falho_grava_o_desfecho_fica(self):
+        """A2 do QA: a tentativa sem a remoção ganha o par `fica: <motivo>` no limpeza.jsonl."""
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        mod = self.modulo()
+        rmtree = mod.shutil.rmtree
+
+        def falha_no_lixo(caminho, **kw):  # só o rmtree da cópia, pelo fd do .lixo; o da sombra segue
+            if kw.get("dir_fd") is not None:
+                raise PermissionError(13, "sem permissão")
+            return rmtree(caminho, **kw)
+        with mock.patch.object(mod.shutil, "rmtree", side_effect=falha_no_lixo):
+            rc, saida = self.no_processo(mod)
+        self.assertEqual(rc, 1)
+        self.assertIn("fica 'c1': não consegui apagar", saida)
+        desfechos = [json.loads(x)["desfecho"] for x in self.registro.read_text().splitlines()]
+        self.assertEqual(desfechos, ["tentativa", "fica: não consegui apagar (sem permissão)"])
+
+    def copia(self, *a, cwd=None):
+        """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
+        carga = ("import sys\nfrom importlib.machinery import SourceFileLoader\n"
+                 f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
+                 "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
+        return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=cwd or self.origem, env=self.env,
+                              capture_output=True, text=True)
+
     def modulo(self):
-        return SourceFileLoader("forge_copia_entregues", str(BIN)).load_module()
+        mod = SourceFileLoader("forge_copia_entregues", str(BIN)).load_module()
+        mod.PROTOCOLOS += ":file"  # A5: o file só no teste
+        return mod
 
     def no_processo(self, mod, **trocas):
         self.addCleanup(os.chdir, os.getcwd())
