@@ -3,10 +3,10 @@ tipo: review
 contrato: 1
 pedido: release-0.50.3
 branch: melhoria/marca-0.50.3
-commit: 1fb0dbb527740ccac1ffe22fe1202374664fbed6
+commit: 6272b104dfdb51a0a9412362be5771dafe85a410
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-19
+data: 2026-12-20
 ---
 # Review: release-0.50.3, leva da 0.50.3 contra a main (E2.1, revalidação E2.6)
 
@@ -59,15 +59,23 @@ Delta lido: `git diff fdcf3b71 1fb0dbb5` fora de `docs/qa/` (o parecer do QA) to
 - Tabela das regras afrouxadas no corpo do PR 1605 corrigida: afrouxamento real em #1578, #1581, #1589, #1591 e #1600 (sem rótulo, pedido ao dono); #1579 e #1583 listados como apertos. Bate com a tabela acima.
 - A2 e A3 seguem recomendados, fora do delta, para cartão.
 
+## Volta 2 (E1.2976, head 6272b104, marca em dia com a develop)
+Delta lido: `forge-check parecer delta docs/reviews/release-0.50.3.md`, intervalo 1fb0dbb5..6272b104 sem o que veio da base: só `CHANGELOG.md` (+1 linha) e a saída de `changelog.d/v049-agente-preso-shell.md`.
+- A develop andou de 02bf98c0 para 5c7addc9 com um merge só, o #1601 (`hooks/segundo_plano.py`, válvula do agente preso, ainda fora do `hooks.json`), que passou pelos próprios portões. O 3b6f7ada traz a develop; o 6272b104 leva a linha única do fragmento dele para o fim de `### Corrigido` da seção `[0.50.3]`, idêntica ao fragmento, e apaga o fragmento. `bin/forge-changelog conferir-release`: ok, `changelog.d/` só com o `README.md`. Versão 0.50.3 nas duas `plugin.json`, sem mudança.
+- Pesos não regerados: o #1601 só soma testes a `test_hook_segundo_plano` (12.6 s no `tests/pesos-d4.json`, longe dos 225 s); `python3 -m unittest tests.test_pesos_teto tests.test_hook_segundo_plano`: OK (38 testes).
+- O #1601 não toca controle afrouxado: a válvula nova fica inerte até o P1d; a tabela das regras afrouxadas segue a mesma.
+- Por que a `bateria` não fechava no 672d45e8: o `parecer-qa` foi publicado às 21:01:40, 5 s depois de o job `bateria (pareceres)` ler as publicações (21:01:35); o `pareceres recalcula` (run 50539241514) achou o run ainda na fila e só avisou o rerun à mão. Não é defeito da marca.
+- Run 50575784584: a parte 7/10 caiu em `test_hist_parecer_sha_nao_commit` (tests/test_hist_parecer_sha_nao_commit.py:99), teste instável: o `.upper()` do prefixo de 8 do blob não muda nada quando os 8 caracteres são dígitos (o blob guarda o sha de um commit criado na hora; cerca de 2% das rodadas). Fora do delta; rerun só das falhas, verde. Vira cartão.
+
 ## Achados
 - A2 (recomendado) bin/forge-copia:721 · o limpar da worktree perdeu a recusa do git worktree remove para a cópia suja e, ao contrário do varrer (bin/forge-copia:1076), não confere a sujeira de novo depois da troca de nome: a escrita na janela se perde. Confira a sujeira no .lixo antes do rmtree.
 - A3 (recomendado) README.md:38 · manda `export GH_TOKEN` antes do jarvis-forge, que agora descarta o GH_TOKEN herdado e avisa (README.md:37); o mesmo em skills/falar-com-o-dono/nao-trava.md:16. Tire o export do caminho do Forge.
 
 ## CI
-- ci: 1fb0dbb527740ccac1ffe22fe1202374664fbed6 verde
-  `gh pr checks 1605`, run 50537077949 (pull_request, headSha 1fb0dbb5, conclusion success): as 10 partes da suíte, instalação, mutação (lista e specs do diff), catraca e catraca (conferência), árvore já provada e as baterias em pass; `bateria (espera parecer)` aguarda os pareceres. Na 1.ª rodada (fdcf3b71, run 50532026182) a parte 5/10 falhava pelo A1.
+- ci: 6272b104dfdb51a0a9412362be5771dafe85a410 verde
+  `gh pr checks 1605`, run 50575784584 (pull_request, headSha 6272b104, conclusion success depois do rerun das falhas da parte 7/10, o teste instável da volta 2): as 10 partes da suíte, instalação, mutação, catraca e catraca (conferência), árvore já provada e as baterias em pass; `bateria (espera parecer)` aguarda os pareceres. Na volta 1, run 50537077949 verde no 1fb0dbb5.
 
 ## Parecer
-Aprovado no head 1fb0dbb5. Na 1.ª rodada (fdcf3b71, não publicada) o parecer era reprovado pelo A1 (pesos regerados acima do teto de 225 s); a volta dividiu a unidade, o CI ficou verde e o AR-16 foi gravado. O resto da marca está correto: fragmentos, seção e versões conferidos, e os 24 PRs da leva passaram pelos próprios portões. A tabela acima é a das regras afrouxadas para o PR `homolog` → `main`, e o corpo do PR 1605 já a reflete. A2 e A3 são recomendados e viram cartão.
+Aprovado no head 6272b104 (volta 2: a develop trazida e o fragmento do #1601 na seção 0.50.3); na volta 1, aprovado no 1fb0dbb5. Na 1.ª rodada (fdcf3b71, não publicada) o parecer era reprovado pelo A1 (pesos regerados acima do teto de 225 s); a volta dividiu a unidade, o CI ficou verde e o AR-16 foi gravado. O resto da marca está correto: fragmentos, seção e versões conferidos, e os 24 PRs da leva passaram pelos próprios portões. A tabela acima é a das regras afrouxadas para o PR `homolog` → `main`, e o corpo do PR 1605 já a reflete. A2 e A3 são recomendados e viram cartão.
 
 afrouxamento real: sim (#1578, #1581, #1589, #1591 e #1600, este sem rótulo)
