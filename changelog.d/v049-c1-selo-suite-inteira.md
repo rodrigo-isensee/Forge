@@ -1,2 +1,0 @@
-### Alterado
-- CI: o job arvore só publica o selo 'suíte inteira, árvore testada <árvore>' com a saída modo igual a inteira, e o --do-pr de scripts/arvore-testada.py só prova o push na develop com esse selo no run do PR (nome exato, sem o antigo; ancestralidade mantida), não mais com a bateria verde sozinha; a promoção para homolog e main não muda (v049 E1.2700, corte C1; fica o C1.1, o reaproveitamento de run só de parecer sem olhar o selo)

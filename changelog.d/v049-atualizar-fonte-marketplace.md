@@ -1,2 +1,0 @@
-### Corrigido
-- forge atualizar não readiciona a marketplace quando o plugin do escopo do usuário já está na versão alvo, compara a fonte do usuário e a do projeto por campos (github repo X igual a git https://github.com/X.git, sem igualar ref, autoUpdate, prefixo ou host parecido), traz um comando único com a fonte fixada e o forge-init recusa link no caminho de gravação (o settings, a pasta .claude ou qualquer arquivo com --forcar) (V4.1 a V4.4 e V4.6; V4.5 fica de fora) (E1.2779)
