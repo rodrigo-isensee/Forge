@@ -32,6 +32,7 @@ import functools
 import json
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -151,8 +152,9 @@ SEM_AMBIENTE = Ambiente(frozenset(), bool(DESVIOS & set(os.environ)))
 GRAVE_E_RODE_NOUTRA = "grave pelo Write ou Edit e rode o programa noutra chamada"
 BASES = ("develop", "origin/develop", "main", "origin/main", "master", "origin/master")
 # PR-HOOK-PRAZO: o prazo vencido do `gh pr create`, `gh pr ready` ou `gh pr merge` sem o resultado gravado diz o comando que o
-# grava (cabe nos 200 caracteres)
-CONTORNO_DO_PRAZO = "rode antes forge-check pr"
+# grava. HOOK-PARECER-SEM-BINARIO-DO-PLUGIN (v049): o forge-check do bin da raiz do plugin (CLAUDE_PLUGIN_ROOT), não o do PATH,
+# com a branch e a base citadas para o shell; vai na cauda da recusa (`prazo_vencido`), depois do corte de 200 caracteres, inteiro
+CONTORNO_DO_PRAZO = "rode antes {} pr <pedido> --ref {} --base {}"
 # `gravado` do `verificar`: o `gh pr create` exige o resultado gravado; `gh pr ready` e `gh pr merge` o usam como atalho (E2.117)
 EXIGE, ATALHO = "exige", "atalho"
 
@@ -916,7 +918,9 @@ def verificar(hook, raiz, branch, ref, base, dica="", gravado=None):
     if estado == "reprovado":
         bloquear("R-REVIEW", f"{dica}{motivo}")
     if motivo:  # sem o resultado gravado, o prazo vencido da conferência de hoje diz o comando que o grava (o resto: CONTORNO_DO_TETO)
-        hook.contorno_do_prazo = CONTORNO_DO_PRAZO
+        forge_check_do_plugin = Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or PLUGIN) / "bin" / "forge-check"
+        hook.contorno_do_prazo = CONTORNO_DO_PRAZO.format(shlex.quote(str(forge_check_do_plugin)), shlex.quote(branch),
+                                                          shlex.quote(pedida) if pedida else "<base>")
     pedidos = fc.pedidos_da_branch(raiz, branch, ref)
     if not pedidos:
         exigidos, classe = exigidos_sem_pedido(fc, raiz, ref, base)

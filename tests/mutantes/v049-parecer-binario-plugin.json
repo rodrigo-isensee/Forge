@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-parecer-binario-plugin",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: o heredoc pendente fica com o próprio contorno",
+      "arquivo": "hooks/_comum.py",
+      "de": "    heredoc = hook.marcado is False and hook.corpos_pendentes\n",
+      "para": "    heredoc = False\n",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoNaCauda.test_heredoc_pendente_ignora_o_contorno"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: no heredoc pendente, nada de contorno na cauda",
+      "arquivo": "hooks/_comum.py",
+      "de": "    contorno = \"\" if heredoc else",
+      "para": "    contorno = \"\" if False else",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoNaCauda.test_heredoc_pendente_ignora_o_contorno"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: sem contorno próprio, texto vazio (não None)",
+      "arquivo": "hooks/_comum.py",
+      "de": "(hook.contorno_do_prazo or \"\").split()",
+      "para": "(hook.contorno_do_prazo).split()",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoNaCauda.test_sem_contorno_segue_o_do_teto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: a cauda sai sem controle nem formato",
+      "arquivo": "hooks/_comum.py",
+      "de": "if unicodedata.category(ch) not in INVISIVEIS)",
+      "para": "if True)",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_cita_o_forge_check_do_plugin_inteiro_depois_do_corte"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: com contorno próprio, o do teto sai do texto",
+      "arquivo": "hooks/_comum.py",
+      "de": "\"\" if contorno else CONTORNO_DO_TETO",
+      "para": "CONTORNO_DO_TETO",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoNaCauda.test_contorno_longo_inteiro_com_o_espaco_normalizado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: o contorno vai na cauda, depois do corte",
+      "arquivo": "hooks/_comum.py",
+      "de": "(f\" {contorno}\" if contorno else \"\")",
+      "para": "\"\"",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoNaCauda.test_contorno_longo_inteiro_com_o_espaco_normalizado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: a raiz do plugin vem de CLAUDE_PLUGIN_ROOT",
+      "arquivo": "hooks/parecer.py",
+      "de": "Path(os.environ.get(\"CLAUDE_PLUGIN_ROOT\") or PLUGIN)",
+      "para": "Path(PLUGIN)",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_cita_o_forge_check_do_plugin_inteiro_depois_do_corte"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: sem a base local, o marcador <base>",
+      "arquivo": "hooks/parecer.py",
+      "de": "if pedida else \"<base>\")",
+      "para": "if pedida else \"\")",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_sem_a_base_local_diz_o_marcador_da_base"
+      ]
+    }
+  ]
+}

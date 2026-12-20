@@ -66,8 +66,8 @@
       "id": "M40",
       "guarda": "E20.11 (A1 do review): o prazo vencido usa o contorno do passo em curso, senão o de sempre",
       "arquivo": "hooks/_comum.py",
-      "de": "hook.contorno_do_prazo or CONTORNO_DO_TETO",
-      "para": "CONTORNO_DO_TETO or hook.contorno_do_prazo",
+      "de": "\"\" if contorno else CONTORNO_DO_TETO",
+      "para": "CONTORNO_DO_TETO",
       "testes": [
         "tests.test_pr_hook_prazo.PrHookPrazo.test_prazo_vencido_diz_rode_antes_so_no_pr_create_sem_resultado"
       ]
