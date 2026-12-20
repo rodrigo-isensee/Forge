@@ -3,32 +3,29 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-apaga-ao-enviar
-commit: 3c442e34af6a06a0c73db481e8816592b82bf234
-parecer: aprovado
+commit: b7217afc24a664f6ca744a600c53af38d3a02efd
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-20
 ---
-# Review: v049 (E1.3051, PR 1615, corte A1 de COPIA-APAGA-AO-ENVIAR), revalidação da volta 1
+# Review: v049 (E1.3051, PR 1615, corte A1 de COPIA-APAGA-AO-ENVIAR), revalidação da volta 2
 
-Rodada 2, só o delta: `forge-check parecer delta docs/reviews/v049-copia-apaga-ao-enviar.md`, intervalo `f24be112..3c442e34` (commit `3c442e34`, volta E1.3050), no domínio `bin/forge-copia`, `tests/test_forge_copia_varrer.py` e as specs `tests/mutantes/v049-copia-apaga-ao-enviar-3.json`, `-7.json`, `-8.json`, `v049-copia-caminho-real.json`, `v049-copia-varrer-apagar.json` e `v049-worktree-remove-segue-link-2.json`; `revalida: sim`. Os pareceres de QA e de segurança da rodada 1 (commits `c3d3af5a` e `0994403e`) ficam fora do domínio.
+Rodada 3, só o delta: `forge-check parecer delta docs/reviews/v049-copia-apaga-ao-enviar.md`, intervalo `3c442e34..b7217afc` (volta 2: o A6 da segurança e o A4 deste review), no domínio `bin/forge-copia`, `tests/test_forge_copia_varrer.py` e as specs `tests/mutantes/v049-copia-apaga-ao-enviar-7.json` e `-8.json`; `revalida: sim`. Os pareceres de QA e de segurança ficam fora do domínio. Revisão numa cópia própria (`forge-copia --papel tech-lead`, sufixo `-3`).
 
 ## Achados
-- A4 (recomendado) bin/forge-copia:1197 · o rmtree que falha grava `fica: não consegui apagar`, mas a sobra segue em .lixo sem o prefixo fica- e o terminar_lixo a termina na próxima passada; a linha diz que fica a cópia que já está meio apagada e vai sair. Sugestão: desfecho `falhou: <motivo>`, só para a medida
+- A5 (bloqueante) bin/forge-copia:661 · a chamada nova passa rede=None ao conferida pela sombra, e o status da sujeira (:598) só leva --ignore-submodules=all com `rede`; o gitlink posto entre o ls-files (:1092) e o status desce ao submódulo (S5 da segurança, A6 dela). Ligue a flag à sombra, não à rede
 
 ## Sondas
 
 ## Parecer
-Aprovado. Os recomendados da rodada 1 fecharam: A1 (o `ls-remote` só por `https:ssh`, `PROTOCOLOS` em `bin/forge-copia:133`, e o `file` injetado só pelo teste) e A3 (a fila confere `head` sha40 minúsculo e `dev` e `ino` inteiros, `bin/forge-copia:816`); o A2 (a `.soltar.jsonl` fora da listagem do varrer comum) segue para o corte A2, como o parecer anterior disse.
+Reprovado, por um defeito provado do delta: a guarda do `--ignore-submodules=all` (`bin/forge-copia:598`) usa `rede` como sinal de "git pela sombra". Até a volta 1 os dois andavam juntos (só o `remover` chamava o `conferida`, sempre com `rede`); a volta 2 abriu o primeiro chamador da sombra sem rede (`:661`), e a guarda ficou presa à variável errada. A sonda é da segurança (S5 do parecer dela, `docs/security/v049-copia-apaga-ao-enviar.md`, A6): cito, sem refazer. A correção é a mesma do A6 dela, e um teste só (a S5 na classe `Entregues`, com o gancho em `ler`) fecha os dois achados. Sugestão de forma: a flag sempre que o `g` é a sombra (o `conferida` é o único que passa a sombra à `sujeira`), sem depender de `rede`; o `apagar` do `limpar` segue sem ela.
 
-O bloqueante A1 da segurança fecha sem abrir caminho: no `--entregues`, o `avaliar` (`bin/forge-copia:973`) e as duas `conferida` do `remover` (`:1162` e `:1180`) passam `pr_mesclado` falso, e a `sujeira` (`:609`) não chama o `head_do_pr_mesclado`. Li os outros chamadores (`grep` de `sujeira(`, `avaliar(`, `conferida(`, `"gh"`): o `apagar` do `limpar` (`:681`) e o `--enviadas` seguem com o padrão verdadeiro, sem mudança de comportamento, e o `enviada()` não roda rede. O A2 do QA fecha: depois da `tentativa`, o único ramo sem par era o `rmtree` que falha, e ele agora grava o desfecho antes de relançar (o A4 acima é só a palavra).
+O resto do delta está certo. O A4 deste review fecha: o `rmtree` falho grava `falhou: não consegui apagar (...)` (`:1206`), e nenhum código lê o campo (`grep desfecho` em `bin/`). O `avaliar` com `comum` (`:654-662`) lê o HEAD e decide pela sombra, com o gitlink antes do status, e devolve a mesma tupla: o `varrer` só usa a branch e o solto, e o `remover` descarta o `g`. O `pr_mesclado` saiu do `avaliar` sem mudar o `limpar` nem o `--enviadas` (o padrão verdadeiro segue na `sujeira` e no `conferida`). O mutante reapontado e as guardas novas têm teste do ramo de falha: `bin/forge-mutante --cobertura --base 3c442e34` deu rc=0, com `bin/forge-copia:654`, `:657`, `:662` e `:982` cobertas e a isenção do `not branch` com motivo que confere (o `--entregues` troca o texto do motivo).
 
-**Corte do A2 da segurança (EACCES do `/proc`): concordo.** Medi aqui, no sandbox, como uid 0: de 205 pids, 203 dão EACCES no `readlink /proc/<pid>/cwd`. Ao pé da letra, a mudança seguraria toda cópia, sempre, e o modo não soltaria nada. A forma que cabe ao `software-architect`, junto do A3 da segurança: EACCES num pid do mesmo uid da varredura (`os.stat('/proc/<pid>').st_uid`) segura; de outro uid, segue.
+**Afrouxamento real além do declarado: não.** O delta só aperta (o `--entregues` deixa de rodar git com a config da cópia no `avaliar`); o afrouxamento real segue o da rodada 1, pela ordem do dono de 18/12 14:00, com o título destacado; o rótulo `afrouxa-regra` segue fora do PR (lista vazia) e é do dono (`R-DECISAO`).
 
-**Afrouxamento além do declarado: não.** O delta só aperta: tira o PR mesclado (que contava commit como na origem) do `--entregues`, tira o `file` do `ls-remote` e estreita a forma da linha da fila. O afrouxamento real segue o mesmo da rodada 1 (as travas "sem PR aberto" e "uso há menos de 60 min" fora do `--entregues`), coberto pela ordem do dono de 18/12 14:00 e destacado no título; o rótulo `afrouxa-regra` ainda falta no PR (lista vazia) e é do dono (`R-DECISAO`).
+**Teto (H1):** `bin/forge-copia` 166+22 = 188 linhas contra `c59d4c9b` (`git diff --numstat`), declarado no PR (`teto: excedido, 188 linhas, ...`). Aceito pelo mesmo motivo da rodada 2: a correção dos bloqueantes da segurança tem de entrar neste item.
 
-**Teto (H1):** `bin/forge-copia` 157+22 = 179 linhas contra `c59d4c9b` (`git diff --numstat`), declarado no PR com `teto: excedido, 179 linhas, ...`. Aceito: a correção do bloqueante tem de entrar neste item e, somada ao corte, já passa das 150; as 13 linhas dos recomendados entraram pela regra da volta, num comportamento só.
+Checklist do delta: `R-REVIEW`, `R-NEUTRO`, `R-CUSTO` sem violação; dois commits em Conventional Commits, em português. PA-7: AR-12 (specs 7 e 8 realinhadas; a mutação das 15 specs do diff verde no run do `b7217afc`); AR-1 e AR-2 (a cobertura acima); AR-4 e AR-5 (os testes novos rodam pelo `no_processo` e pelo `soltar` da classe, sem rede). Teste rodado na cópia: `python3 -m unittest tests.test_forge_copia_varrer.Entregues`, 31 testes, OK. A mutação local dos três mutantes novos não rodou (máquina acima do teto de carga); vale a do CI.
 
-Checklist do delta: `R-REVIEW`, `R-NEUTRO`, `R-CUSTO` sem violação. PA-7: AR-12 (specs realinhadas às linhas trocadas; CI de mutação verde nas 15 specs do diff); AR-1 e AR-2 (`bin/forge-mutante --cobertura --base c59d4c9b`: rc=0, nenhuma linha `sem mutante`; cada guarda nova com teste do ramo de falha: as sondas S1 e S2 da segurança viraram teste, mais o commit entre as conferências, a forma da fila, o protocolo e o rmtree que falha); AR-4 e AR-5 (o `copia` do teste roda com `-I` e o `self.env` da classe). Teste rodado na cópia de revisão: `python3 -m unittest tests.test_forge_copia_varrer.Entregues`, 28 testes, OK. Commit único em Conventional Commits, em português.
-
-- ci: 3c442e34af6a06a0c73db481e8816592b82bf234 verde
-gh pr checks 1615 no head: suíte 10/10, mutação das 15 specs do diff, catraca, instalação e teto de pulados verdes; só `bateria (espera parecer)` pendente.
+CI do `b7217afc` (run 50686335314): mutação, catraca e instalação verdes; partes 3 e 4 da suíte vermelhas fora do diff (`test_forge.ConferirBrief`: a develop andou de `e9e80ee` para `d19cf74` no meio do run; `test_volta_por_delta.PqDeMerge`: gh sem rede). Pedi o rerun só dos jobs falhos por esse motivo de infraestrutura; o envio do parecer da segurança (`699018ce`) abriu run novo no head.
