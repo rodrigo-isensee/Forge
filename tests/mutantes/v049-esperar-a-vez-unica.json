@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-esperar-a-vez-unica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EU-M1",
+      "guarda": "o forge-testes pede a vez pela função única de bin/forge_semaforo.py",
+      "arquivo": "bin/forge-testes",
+      "de": "    vez = semaforo.esperar_a_vez(Path(raiz), Path(raiz))",
+      "para": "    vez = semaforo.Vez(\"pega\", \"\")",
+      "testes": [
+        "tests.test_esperar_a_vez_unica.EsperarAVezUnica.test_pede_a_vez_pela_funcao_unica_com_o_cwd_no_clone"
+      ]
+    },
+    {
+      "id": "EU-M2",
+      "guarda": "sem a vez, o rc do hook segue calado: só o prazo vencido ou a falha avisam",
+      "arquivo": "bin/forge-testes",
+      "de": "    if vez.causa == semaforo.CAUSA_PRAZO:",
+      "para": "    if vez.estado == \"sem_vez\":",
+      "testes": [
+        "tests.test_esperar_a_vez_unica.EsperarAVezUnica.test_rc_do_hook_sem_a_vez_segue_calado"
+      ]
+    },
+    {
+      "id": "EU-M3",
+      "guarda": "o prazo vencido ou a falha ao chamar o hook avisam",
+      "arquivo": "bin/forge-testes",
+      "de": "    if vez.causa == semaforo.CAUSA_PRAZO:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_esperar_a_vez_unica.EsperarAVezUnica.test_prazo_vencido_avisa_e_a_rodada_segue"
+      ]
+    }
+  ]
+}

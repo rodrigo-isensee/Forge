@@ -18,6 +18,7 @@ SAIDA_SANDBOX = 3
 SAIDA_SEM_VEZ = 4
 
 ESPERA_PADRAO_S = 300
+CAUSA_PRAZO = "passou do prazo ou falhou"  # o forge-testes só avisa nesta causa (E1.3080)
 
 Vez = namedtuple("Vez", "estado causa")
 Vez.__doc__ = """`estado` em "pega", "dispensada" ou "sem_vez"; `causa`, texto curto para a mensagem, vazio sem "sem_vez"."""
@@ -38,5 +39,5 @@ def esperar_a_vez(plugin, pasta):
                            stdout=subprocess.DEVNULL,
                            timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", ESPERA_PADRAO_S)))
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        return Vez("sem_vez", "passou do prazo ou falhou")
+        return Vez("sem_vez", CAUSA_PRAZO)
     return Vez("pega", "") if r.returncode == SAIDA_VEZ else Vez("sem_vez", f"saiu {r.returncode}")
