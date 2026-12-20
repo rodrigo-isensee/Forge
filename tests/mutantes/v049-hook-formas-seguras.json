@@ -64,13 +64,12 @@
     },
     {
       "id": "M7",
-      "guarda": "E1.2989 (volta 1, CORPUS-CUSTO-CONTADOR): só o destino com cifrão ou crase relê a linha pelo so_citado (sem o operando, cada destino literal relê a linha e o corpus dos hooks passa da medida)",
+      "guarda": "E1.2989 (volta 1, CORPUS-CUSTO-CONTADOR): só o destino com cifrão ou crase relê a linha pelo so_citado (sem o operando, cada destino literal relê a linha; o corpus dos hooks, que mede esse custo na suíte, não roda aqui: na cópia do forge-mutante o controle dele sai vermelho pelo ambiente)",
       "arquivo": "hooks/conformidade.py",
       "de": "        if (\"$\" in caminho or \"`\" in caminho) and self.so_citado(caminho):",
       "para": "        if self.so_citado(caminho):",
       "testes": [
-        "tests.test_hooks.Hooks.test_destino_sem_cifrao_nem_crase_nao_rele_a_linha",
-        "tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks"
+        "tests.test_hooks.Hooks.test_destino_sem_cifrao_nem_crase_nao_rele_a_linha"
       ]
     },
     {
