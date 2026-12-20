@@ -341,8 +341,13 @@ if _pasta:
 # parte 7/10, head d3e16c7e, tmp a 3 níveis: 7178386 - 460, sobre 7176267), subprocessos iguais. No merge da develop
 # (E1.2963): 7180061 -> 7181720 (+1659; +31554 e +0,441% sobre 7150166). Na alçada de custo dos hooks até +0,5% (ordens
 # em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "SELO-PARALELO-SEM-QUEBRA".
+# HOOK-PARECER-SEM-BINARIO-DO-PLUGIN (v049 E1.3078, PR 1620: o contorno do prazo com o forge-check do plugin, montado no
+# `verificar` do hook `parecer` sem o resultado gravado): 7181720 -> 7182392 (+672; +32226 e +0,451% sobre 7150166),
+# medido no CI (run 50638332768, parte 4/10, head 50ddae4c, tmp a 3 níveis: 7182852 - 460) e igual no Python 3.14 local
+# (7209609 na base 465c8929, 7210281 no head), subprocessos iguais. Na alçada de custo dos hooks até +0,5% (ordens em
+# vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7181720}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7182392}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
