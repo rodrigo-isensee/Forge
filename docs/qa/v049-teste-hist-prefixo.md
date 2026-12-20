@@ -1,7 +1,7 @@
 ---
 tipo: qa
 contrato: 1
-pedido: v049-teste-hist-prefixo
+pedido: v049
 branch: melhoria/v049-teste-hist-prefixo
 commit: 09fa208332515b0b9201d01772de6d11230ccace
 parecer: aprovado
