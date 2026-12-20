@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_brief_gerar_sem_bash.BriefSemBash.test_destino_sem_bash_so_leva_prova_de_arquivo"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096, review ea53623 A1): grafia de `tools:` fora de nomes nus por vírgula não é destino sem Bash",
+      "arquivo": "bin/forge-check",
+      "de": "    if not all(re.fullmatch(r\"[A-Za-z][\\w-]*(\\(.*\\))?\", n) for n in nomes):\n        return False",
+      "para": "    if False:\n        return False",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_grafia_fora_de_nomes_nus_mantem_as_provas"
+      ]
     }
   ]
 }
