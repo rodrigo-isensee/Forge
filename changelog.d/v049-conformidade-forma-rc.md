@@ -1,0 +1,2 @@
+### Corrigido
+- Hook de conformidade: o `$?` só impresso por `echo` ou `printf` depois da ação (`git push origin <branch> 2>&1 | tail -2; echo rc=$?`) deixa de ser recusado; a linha sem o `$?` é conferida de novo inteira, e o `$?` em condição, `exit`, `return`, argumento de ação, redirecionamento, `printf -v` ou linha com alias, `enable`, `shopt` ou função segue recusado [afrouxa-regra: R-CONFORMIDADE] (HOOK-CONFORMIDADE-FALSO-POSITIVO, forma F-rc).
