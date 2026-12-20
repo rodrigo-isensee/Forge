@@ -9,7 +9,7 @@
       "de": "rede or g) if branch and pr_mesclado else None",
       "para": "rede or g) if branch else None",
       "testes": [
-        "tests.test_forge_copia_varrer.Entregues.test_sem_pr_mesclado_nem_gh_na_copia"
+        "tests.test_forge_copia_varrer.Entregues.test_commit_durante_a_conferencia_fica_sem_gh"
       ]
     },
     {
