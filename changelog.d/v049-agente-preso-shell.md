@@ -1,2 +1,0 @@
-### Corrigido
-- hooks/segundo_plano.py (AGENTE-PRESO-ESPERANDO-SHELL, P1c): válvula; com o shell vivo, a entrega do subagente recusada 3 vezes na rodada (resultado com is_error de uma chamada SubagentHandback do próprio agente; a entrega aceita zera a rodada) passa na chamada seguinte e grava segundo_plano: valvula <n> <ids> no erros.log, para o shell sem notificação de término, ou sem pid conhecido, não prender o agente; ainda fora do hooks.json, inerte até o P1d (v049 E1.2973)

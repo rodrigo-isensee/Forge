@@ -289,7 +289,8 @@ class AvisoComPrsEPresos(Pasta):
     def test_cinquenta_prs_cabem_no_teto(self):  # S1 do review (1744c8e): 1353 caracteres com 50 PRs
         self.gravar([item(n, f"melhoria/p{n}", "review/QA/segurança") for n in range(1000001, 1000051)])
         self.assertEqual(self.aviso(), "time parado: PR sem agente: #1000001 review/QA/segurança, #1000002 review/QA/segurança, "
-                                       "#1000003 review/QA/segurança e mais 47; retome sem esperar o dono")
+                                       "#1000003 review/QA/segurança e mais 47; gargalo review: 50 PRs; "
+                                       "retome sem esperar o dono")
 
     def test_preso_aparece_no_aviso_ate_um(self):
         with mock.patch.object(vigia, "instancias_presas", lambda *_a: [f"forge:dev {AID} há 30 min"] * 2):

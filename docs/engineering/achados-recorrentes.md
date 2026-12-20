@@ -27,3 +27,4 @@ O `forge-check brief gerar` avisa em stderr a linha que não segue o formato. Qu
 - AR-13 · review · hook-interpreta-o-curinga-diferente-do-bash · R-REVIEW · vezes: 2 · última: hooks/conformidade.py:1095
 - AR-14 · review · catraca-le-o-hook-diferente-do-claude-code · R-CONFORMIDADE · vezes: 6 · última: tests/catraca.py:344
 - AR-15 · review · guarda-de-hook-por-lista-negativa-sobre-texto-cru · R-CONFORMIDADE · vezes: 4 · última: hooks/conformidade.py:496
+- AR-16 · review · pesos-regerados-na-marca-sem-conferir-o-teto-da-unidade · R-REVIEW · vezes: 2 · última: tests/pesos-d4.json:86

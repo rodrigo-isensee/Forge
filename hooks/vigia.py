@@ -785,6 +785,19 @@ def ate(nome, itens, quantos):
     return [f"{nome}: {', '.join(itens[:quantos])}{resto}"] if itens else []
 
 
+def gargalo(parados):
+    """`gargalo <papel>: <n> PRs` do papel que mais PRs sem agente esperam (o composto `review/QA` conta em cada um), com 2
+    ou mais; o empate fica com o do PR de menor número. Escalar no gargalo (PARADO-CONTA-PEDIDOS-ABERTOS, v049 E1.2987)."""
+    conta = {}
+    for item in parados:  # `#<n> <papel>`, de `prs_parados`, em ordem de número
+        for papel in item.split(" ", 1)[1].split("/"):
+            conta[papel] = conta.get(papel, 0) + 1
+    papel, n = max(conta.items(), key=lambda par: par[1], default=("", 0))
+    if n < 2:
+        return []
+    return [f"gargalo {papel}: {n} PRs"]
+
+
 def instancias_presas(hook, vivos, agora):
     """`<tipo> <id> há <n> min` de cada agente da sessão cujo transcript não muda há mais de PRESO_S."""
     import agentes
@@ -835,7 +848,8 @@ def aviso_time_parado(hook, raiz):
         primeiro = f", primeiro {livres[0]}" if _ID_DO_CARTAO.fullmatch(livres[0]) else ""
         partes.append(f"{len(livres)} cartões disponíveis{primeiro}")
     agora = time.time()
-    partes += ate("PR sem agente", calado(hook, prs_parados, hook, raiz, vivos, agora, quadro), 3)
+    parados = calado(hook, prs_parados, hook, raiz, vivos, agora, quadro)
+    partes += ate("PR sem agente", parados, 3) + gargalo(parados)
     partes += ate("preso há mais de 10 min", calado(hook, instancias_presas, hook, vivos, agora), 1)
     while len(partes) > 1 and len(f"time parado: {'; '.join(partes)}; retome sem esperar o dono") > TETO_DO_AVISO:
         partes.pop()  # o teto corta a última parte inteira; o sufixo fixo fica

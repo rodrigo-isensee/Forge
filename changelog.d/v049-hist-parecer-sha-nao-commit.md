@@ -1,2 +1,0 @@
-### Corrigido
-- forge-check: a linha `parecer conferido` gravada com o sha do blob do parecer sai do Histórico só por uma correção posterior `parecer conferido <commit> (no lugar do blob <h>)` em que o blob é o que o commit grava num arquivo do diff dele; a correção vale na posição da linha corrigida, e sem ela a falha fechada segue, com a mensagem que separa o objeto que não é commit do ausente (HIST-PARECER-SHA-NAO-COMMIT, PR-1)

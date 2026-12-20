@@ -1,2 +1,0 @@
-### Adicionado
-- forge-fechar --disparo (v049 E1.2731, 3º corte da mescla automática, RB5): no 3c lê, no head do PR, o parecer de review, de QA e de segurança e só segue com `parecer: aprovado` único no frontmatter; riscos-aceitos ou outro veredito, aceite do dono no parecer (`aceite_usuario` diferente de nao), bug médio ou baixo aberto de QA, parecer que não se lê ou sem frontmatter param sem merge, com a frase do passo 3c e vão ao merge manual (falha fechada). Sem a opção nada muda.

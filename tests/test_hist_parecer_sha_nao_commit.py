@@ -4,6 +4,8 @@ um arquivo do `git diff C^1 C`; C vale na posição de X. Sem correção válida
 objeto que não é commit do ausente. Casos do modelo de ameaças docs/security/ameacas/v049-hist-parecer-sha-nao-commit.md (A1 a A8,
 A13, A14 e o corpus legítimo). Repositório temporário."""
 import ast
+import hashlib
+import itertools
 import sys
 import unittest
 from pathlib import Path
@@ -12,7 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge import RAIZ, git  # noqa: E402
 from test_pre_envio_brief import fc  # noqa: E402  (o bin/forge-check carregado como módulo)
-from test_revisor_wt import ComParecer, MARCAS  # noqa: E402
+from test_revisor_wt import ComParecer, MARCAS, PARECER  # noqa: E402
 from test_volta_por_delta import SHA_FALSO  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
@@ -28,6 +30,12 @@ def correcao(c, h, pr="1579"):
     """A forma real da linha de 10:24 do v049."""
     return (f"- 2026-12-18 10:24: ERRO-JARVIS: a linha de 10:14 gravou o sha do blob do parecer, não o commit; correção, mesmo "
             f"veredito: PR {pr} parecer conferido {c} (segurança E1.2792, no lugar do blob {h}).\n")
+
+
+def maiusculo(sha):
+    """O menor prefixo de 8 ou mais de sha com letra, em maiúscula: `sha[:8].upper()` só de dígitos é o próprio prefixo válido
+    (TESTE-HIST-PARECER-INSTAVEL, cerca de 2,3% dos blobs; h='08657484' no CI do PR 1604)."""
+    return next(sha[:k] for k in range(8, len(sha) + 1) if not sha[:k].isdigit()).upper()
 
 
 def texto(*linhas, antes=""):
@@ -96,11 +104,26 @@ class Leitura(Base):
                          self.ler(linha(self.x), correcao(self.p1, self.x[:8])))
 
     def test_a5_prefixo_curto_maiusculo_ou_de_outro_sha_nao_tira(self):
-        for h in (self.x[:6], self.x[:8].upper(), "deadbee"):
+        for h in (self.x[:6], maiusculo(self.x), "deadbee"):
             with self.subTest(h=h):
                 self.assertEqual(self.ler(linha(self.x), correcao(self.p1, h)), ({REVIEW: self.p1}, [self.x]))
         x2 = self.x[:8] + ("1" if self.x[8] != "1" else "2") * 32  # o mesmo prefixo de 8, que C não grava
         self.assertEqual(self.ler(linha(x2), linha(self.x), correcao(self.p1, self.x[:8])), ({REVIEW: self.p1}, [x2]))
+
+    def test_a5_prefixo_so_de_digitos_o_maiusculo_tem_letra(self):  # TESTE-HIST-PARECER-INSTAVEL: o vermelho de antes, fixo
+        datas = (f"{a}-{m:02d}-{d:02d}" for a, m, d in itertools.product(range(2026, 2031), range(1, 13), range(1, 29)))
+        data = next(d for d in datas if self.sha_do_blob(d)[:8].isdigit())  # um parecer cujo blob começa por 8 dígitos
+        p = self.parecer("digitos", data=data)
+        x = self.blob(p)
+        self.assertTrue(x[:8].isdigit(), x)
+        self.assertEqual(self.ler(linha(x), correcao(p, x[:8].upper())), ({REVIEW: p}, []))  # o de antes: a correção válida tira
+        h = maiusculo(x)
+        self.assertEqual((len(h) > 8, h.lower() == x[:len(h)], h != h.lower()), (True, True, True))
+        self.assertEqual(self.ler(linha(x), correcao(p, h)), ({REVIEW: p}, [x]))
+
+    def sha_do_blob(self, data):
+        conteudo = PARECER.format(branch="melhoria/x", commit=self.c1, parecer="aprovado", data=data).encode()
+        return hashlib.sha1(b"blob %d\0" % len(conteudo) + conteudo).hexdigest()
 
     def test_a6_correcao_antes_da_linha_ou_fora_do_historico_nao_tira(self):
         self.assertEqual(self.ler(correcao(self.p1, self.x[:8]), linha(self.x)), ({REVIEW: self.p1}, [self.x]))
