@@ -1,2 +1,0 @@
-### Corrigido
-- forge-fechar, passo 7: a worktree da branch sai só pelo forge-copia limpar (troca de nome e remoção pelo descritor), nunca por git worktree remove nem git worktree prune, que seguiam um link trocado no meio; a pendência e o --sem-limpar mandam forge-copia limpar <worktree>; o registro órfão fica pendente com git worktree prune para o dono, e o fechamento não poda mais os registros de outras sessões (v049 E1.2958, cartão WORKTREE-REMOVE-LIMPAR-E-FECHAR corte 2)
