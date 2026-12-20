@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-pronto-espera-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CI-PRONTO-ESPERA-ROTULO: só o passo testes que sai 3 espera o rótulo; outro passo que sai 3 reprova",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "espera = rc == ESPERA_DO_ROTULO and nome == PASSO_DOS_TESTES",
+      "para": "espera = rc == ESPERA_DO_ROTULO",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_outro_passo_que_sai_3_segue_reprovando"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CI-PRONTO-ESPERA-ROTULO: a linha do passo diz espera, não reprovado",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "else \"espera: falta o rótulo afrouxa-regra do dono\" if espera else",
+      "para": "else \"espera: falta o rótulo afrouxa-regra do dono\" if False else",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_3_esperam_o_rotulo_e_o_pronto_sai_3"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "I-158: na espera, o fim da saída mostra o arquivo protegido do diff",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "        if rc:  # na espera,",
+      "para": "        if rc and not espera:  # na espera,",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_3_esperam_o_rotulo_e_o_pronto_sai_3"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CI-PRONTO-ESPERA-ROTULO: a espera não entra nas reprovadas",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "(esperas if espera else nao_verificaveis if rc == 2 else reprovadas).append(nome)",
+      "para": "(esperas if False else nao_verificaveis if rc == 2 else reprovadas).append(nome)",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_3_esperam_o_rotulo_e_o_pronto_sai_3"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "CI-PRONTO-ESPERA-ROTULO: a espera nunca vira 0",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "else ESPERA_DO_ROTULO if esperas else 0",
+      "para": "else ESPERA_DO_ROTULO if False else 0",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_3_esperam_o_rotulo_e_o_pronto_sai_3"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "CI-PRONTO-ESPERA-ROTULO: reprovada e não verificável vencem a espera",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "return 1 if reprovadas else 2 if nao_verificaveis else ESPERA_DO_ROTULO if esperas else 0",
+      "para": "return ESPERA_DO_ROTULO if esperas else 1 if reprovadas else 2 if nao_verificaveis else 0",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_reprovada_e_nao_verificavel_vencem_a_espera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "CI-PRONTO-ESPERA-ROTULO: a linha final da espera não diz tudo passou",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "if esperas else \"pronto: tudo passou; a entrega pode ir às revisões\")",
+      "para": "if False else \"pronto: tudo passou; a entrega pode ir às revisões\")",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_3_esperam_o_rotulo_e_o_pronto_sai_3"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "CI-PRONTO-ESPERA-ROTULO: só a saída 3 espera; a saída 1 dos testes segue reprovando",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "espera = rc == ESPERA_DO_ROTULO and",
+      "para": "espera = True and",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_1_seguem_reprovando"
+      ]
+    }
+  ]
+}

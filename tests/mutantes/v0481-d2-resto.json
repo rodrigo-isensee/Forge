@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "forge_pronto: checagem reprovada entra na lista",
       "arquivo": "bin/forge_pronto.py",
-      "de": "        if rc:\n            print(\"\\n\".join",
-      "para": "        if False:\n            print(\"\\n\".join",
+      "de": "        if rc:  # na espera,",
+      "para": "        if False:  # na espera,",
       "testes": [
         "tests.test_forge_pronto.Agregador.test_uma_checagem_reprovada_sai_1_e_mostra_a_saida"
       ]
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "forge_pronto: o passo que sai 2 fica não verificável, não reprovado",
       "arquivo": "bin/forge_pronto.py",
-      "de": "(nao_verificaveis if rc == 2 else reprovadas).append(nome)",
-      "para": "(nao_verificaveis if rc == 3 else reprovadas).append(nome)",
+      "de": "else nao_verificaveis if rc == 2 else reprovadas).append(nome)",
+      "para": "else nao_verificaveis if rc == 3 else reprovadas).append(nome)",
       "testes": [
         "tests.test_forge_pronto.Agregador.test_passo_que_sai_2_fica_nao_verificavel_e_sai_2"
       ]
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "forge_pronto: não verificável sai 2, não 0",
       "arquivo": "bin/forge_pronto.py",
-      "de": "else 2 if nao_verificaveis else 0",
-      "para": "else 2 if False else 0",
+      "de": "else 2 if nao_verificaveis else ESPERA_DO_ROTULO",
+      "para": "else 2 if False else ESPERA_DO_ROTULO",
       "testes": [
         "tests.test_forge_pronto.Agregador.test_passo_que_sai_2_fica_nao_verificavel_e_sai_2"
       ]

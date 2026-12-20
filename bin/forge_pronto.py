@@ -5,8 +5,9 @@ existem soltas, sem regra nova: os registros (`forge-testes --registros`: índic
 pesos), a neutralidade com os dois detectores (as classes Neutralidade e NeutralidadeDoNucleo de tests/test_forge.py), os tetos de
 texto (`forge-testes --texto`), os testes afetados (`forge-testes --afetados`), o teto H1 (forge_tamanho) e as seções do corpo do PR
 (o passo pr-texto da catraca, o mesmo do CI). Saída 0: tudo passou; 1: alguma checagem reprovou; 2: nenhuma reprovou, mas alguma
-ficou não verificável (o passo que saiu 2 ou o corpo que o gh não leu), nunca passa. Só biblioteca padrão; não usa nada do forge-check
-(quem chama passa a base comum, o tamanho e o corpo).
+ficou não verificável (o passo que saiu 2 ou o corpo que o gh não leu), nunca passa; 3: o resto passou e o passo `testes` só espera o
+rótulo do dono (CI-PRONTO-ESPERA-ROTULO), nunca passa. Só biblioteca padrão; não usa nada do forge-check (quem chama passa a base
+comum, o tamanho e o corpo).
 """
 import os
 import re
@@ -21,6 +22,10 @@ TITULO_DO_BRIEF = re.compile(r"^\s*E\d+(?:\.\d+)*\s*\([^)]*\)\s*:|\[branch\s")
 VERSAO = re.compile(r'"version"\s*:\s*"([^"]+)"')
 RAMO_BUSCAVEL = re.compile(r"[A-Za-z0-9._/-]+")  # o ramo da `origin/<ramo>` que vai ao `git fetch` (como o forge-testes --registros)
 PRAZO_DA_BUSCA_S = 60
+# CI-PRONTO-ESPERA-ROTULO (v049 E1.3026): o `forge-testes --afetados` sai 3 com os testes verdes e a catraca só pedindo o rótulo
+# `afrouxa-regra` do dono (`desfecho` em bin/forge-testes); o pronto mostra a espera e sai 3, como o pre-push, em vez de "reprovado"
+ESPERA_DO_ROTULO = 3
+PASSO_DOS_TESTES = "testes"
 
 
 def passos(base):
@@ -83,16 +88,19 @@ def tamanho_e_corpo(raiz, ancora, total, corpo, titulo=None):
 
 
 def conferir(raiz, base, ancora, total, corpo, lista=None, sem_corpo=None, titulo=None):
-    """Roda os `passos` (ou a `lista` dada) e o teto com o corpo; uma linha `pronto:` por checagem. Devolve 0, 1 ou 2: o passo que sai 2
-    e o corpo ausente com `sem_corpo` (o motivo do gh em erro) ficam não verificáveis; reprovada vence, e nenhum dos dois vira 0."""
-    reprovadas, nao_verificaveis = [], []
+    """Roda os `passos` (ou a `lista` dada) e o teto com o corpo; uma linha `pronto:` por checagem. Devolve 0, 1, 2 ou 3: o passo que sai 2
+    e o corpo ausente com `sem_corpo` (o motivo do gh em erro) ficam não verificáveis; o `testes` que sai 3 espera o rótulo do dono;
+    reprovada vence, depois a não verificável, depois a espera, e nenhuma delas vira 0."""
+    reprovadas, nao_verificaveis, esperas = [], [], []
     for nome, argv in passos(base) if lista is None else lista:
         rc, saida = rodar(raiz, argv)
-        estado = "ok" if rc == 0 else "não verificável (saída 2)" if rc == 2 else f"reprovado (saída {rc})"
+        espera = rc == ESPERA_DO_ROTULO and nome == PASSO_DOS_TESTES
+        estado = ("ok" if rc == 0 else "não verificável (saída 2)" if rc == 2
+                  else "espera: falta o rótulo afrouxa-regra do dono" if espera else f"reprovado (saída {rc})")
         print(f"pronto: {nome}: {estado}", flush=True)
-        if rc:
+        if rc:  # na espera, o fim da saída traz as violações da catraca, com o arquivo protegido do diff (I-158)
             print("\n".join(saida.rstrip().splitlines()[-LINHAS_DA_SAIDA:]), file=sys.stderr)
-            (nao_verificaveis if rc == 2 else reprovadas).append(nome)
+            (esperas if espera else nao_verificaveis if rc == 2 else reprovadas).append(nome)
     falhas = None if corpo is None and sem_corpo else tamanho_e_corpo(raiz, ancora, total, corpo, titulo)
     if falhas is None:  # o gh em erro sem --corpo: o corpo fica não verificável, nunca passa
         print(f"pronto: tamanho e corpo do PR: não verificável ({sem_corpo}); passe --corpo <o arquivo do --body-file>")
@@ -105,5 +113,6 @@ def conferir(raiz, base, ancora, total, corpo, lista=None, sem_corpo=None, titul
         reprovadas.append("tamanho e corpo do PR")
     print(f"pronto: reprovado em {', '.join(reprovadas)}; corrija antes de pedir as revisões" if reprovadas
           else f"pronto: não verificável em {', '.join(nao_verificaveis)}; nada passou por isso" if nao_verificaveis
-          else "pronto: tudo passou; a entrega pode ir às revisões")
-    return 1 if reprovadas else 2 if nao_verificaveis else 0
+          else f"pronto: espera em {', '.join(esperas)}: o resto passou e falta o rótulo afrouxa-regra do dono no PR; não é verde"
+          if esperas else "pronto: tudo passou; a entrega pode ir às revisões")
+    return 1 if reprovadas else 2 if nao_verificaveis else ESPERA_DO_ROTULO if esperas else 0

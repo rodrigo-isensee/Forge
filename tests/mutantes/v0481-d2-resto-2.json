@@ -76,8 +76,8 @@
       "id": "M16",
       "guarda": "forge_pronto: checagem verde sai ok",
       "arquivo": "bin/forge_pronto.py",
-      "de": "estado = \"ok\" if rc == 0 else \"não verificável",
-      "para": "estado = \"ok\" if rc != 0 else \"não verificável",
+      "de": "estado = (\"ok\" if rc == 0 else \"não verificável",
+      "para": "estado = (\"ok\" if rc != 0 else \"não verificável",
       "testes": [
         "tests.test_forge_pronto.Agregador.test_tudo_passa_sai_0"
       ]
