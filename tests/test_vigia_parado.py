@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -14,8 +15,10 @@ from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "hooks"))
+sys.path.insert(0, str(RAIZ / "tests"))
 import agentes  # noqa: E402
 import vigia  # noqa: E402
+from apoio_time_parado import REASON_DO_TIME_PARADO  # noqa: E402
 
 CABECALHO = "| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n"
 
@@ -220,6 +223,40 @@ class TimeParado(unittest.TestCase):
         esperado = {"decision": "block",
                     "reason": "time parado: 1 cartões disponíveis, primeiro LIVRE-1; retome sem esperar o dono"}
         self.assertEqual(saida.getvalue().strip(), json.dumps(esperado, ensure_ascii=False))
+
+
+class Gargalo(unittest.TestCase):
+    """PARADO-CONTA-PEDIDOS-ABERTOS (v049 E1.2987; escalar no gargalo, ordem do dono de 26/11): o aviso diz o papel que
+    mais PRs sem agente esperam, com 2 ou mais; o papel composto (`review/QA`) conta em cada um dos seus."""
+    setUp, gravar, aviso = TimeParado.setUp, TimeParado.gravar, TimeParado.aviso  # a pasta, sem repetir os testes de lá
+
+    def aviso_com_prs(self, parados):
+        self.gravar("")
+        with mock.patch.object(vigia, "prs_parados", lambda *_a: list(parados)), \
+                mock.patch.object(vigia, "instancias_presas", lambda *_a: []):
+            texto = self.aviso()
+        if texto is not None:
+            self.assertIsNotNone(re.fullmatch(REASON_DO_TIME_PARADO, texto), texto)
+            self.assertLessEqual(len(texto), vigia.TETO_DO_AVISO)
+        return texto
+
+    def test_papel_com_dois_prs_vira_o_gargalo_no_aviso(self):
+        self.assertEqual(self.aviso_com_prs(["#7 review/QA", "#8 QA", "#9 autor"]),
+                         "time parado: PR sem agente: #7 review/QA, #8 QA, #9 autor; gargalo QA: 2 PRs; "
+                         "retome sem esperar o dono")
+
+    def test_conta_tambem_os_prs_alem_dos_tres_mostrados(self):
+        parados = ["#1 autor", "#2 integração", "#3 autor"] + [f"#{n} segurança" for n in range(4, 8)]
+        self.assertTrue(self.aviso_com_prs(parados).endswith("e mais 4; gargalo segurança: 4 PRs; retome sem esperar o dono"))
+
+    def test_empate_fica_com_o_papel_do_pr_de_menor_numero(self):
+        self.assertEqual(vigia.gargalo(["#1 review", "#2 QA", "#3 QA", "#4 review"]), ["gargalo review: 2 PRs"])
+
+    def test_um_pr_por_papel_nao_tem_gargalo(self):
+        self.assertEqual(self.aviso_com_prs(["#7 review", "#8 QA"]),
+                         "time parado: PR sem agente: #7 review, #8 QA; retome sem esperar o dono")
+        self.assertEqual(vigia.gargalo(["#7 review/QA/segurança"]), [])
+        self.assertEqual(vigia.gargalo([]), [])
 
 
 if __name__ == "__main__":

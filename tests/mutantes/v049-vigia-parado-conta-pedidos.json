@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VPG1",
+      "guarda": "só com 2 ou mais PRs no mesmo papel o aviso diz o gargalo",
+      "arquivo": "hooks/vigia.py",
+      "de": "    if n < 2:\n        return []\n    return [f\"gargalo {papel}: {n} PRs\"]",
+      "para": "    if n < 1:\n        return []\n    return [f\"gargalo {papel}: {n} PRs\"]",
+      "testes": [
+        "tests.test_vigia_parado.Gargalo.test_um_pr_por_papel_nao_tem_gargalo"
+      ]
+    }
+  ]
+}
