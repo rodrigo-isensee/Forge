@@ -1,6 +1,7 @@
 """bin/forge-copia varrer --seco (COPIA-VARRER-SECO, v049 E1.800): lista cada entrada de wt/ com `sairia` ou `fica` e o motivo,
 sem apagar nem renomear nada; barra A3, A4, A7, A8 e A10 do desenho docs/arquitetura/limpeza-clones-velhos.md antes de rodar
 qualquer git que leia a árvore ou o remoto da cópia. O gh é o falso de test_forge_copia (sem rede, R-CUSTO)."""
+import contextlib
 import datetime
 import fcntl
 import io
@@ -1244,13 +1245,83 @@ class Entregues(Base):
 
             def no_meio(*a, _o=original, _c=chamadas, _d=d):
                 _c.append(1)
-                if len(_c) == 2:
+                if len(_c) == (3 if gancho == "config_da_copia" else 2):  # o 2.º config_da_copia é o do avaliar (A6)
                     self.git(_d, *QUEM, "commit", "-q", "--allow-empty", "-m", "no meio")
                 return _o(*a)
             rc, saida = self.no_processo(mod, **{gancho: no_meio})
             self.assertIn(f"fica 'c-{gancho}': a cópia", saida)
             self.assertFalse(self.gh_rodou.exists(), f"o --entregues rodou o gh ({gancho})")
             self.assertTrue(d.exists())
+
+    def test_filtro_posto_depois_da_conferencia_nao_roda(self):
+        """S3 da segurança (A6): o filter.x.clean e o info/attributes da cópia, postos logo depois de cada leitura da config,
+        com o arq.txt de mtime adiantado; o status roda pela sombra, que não lê nenhum dos dois."""
+        d, marca = self.nova("c1"), self.fora / "MARCA"
+        (d / "arq.txt").write_text("x\n")
+        self.git(d, "add", "arq.txt")
+        self.git(d, *QUEM, "commit", "-q", "-m", "arq")
+        self.git(d, "push", "-q", "origin", "HEAD:refs/heads/melhoria/x")
+        self.na_fila(self.linha(d))
+        script = self.fora / "limpo"
+        script.write_text(f'#!/bin/sh\ntouch "{marca}"\ncat\n')
+        script.chmod(0o755)
+        mod = self.modulo()
+        original, lida = mod.config_da_copia, []
+
+        def config_da_copia(g):  # a troca logo depois de cada leitura: toda leitura vê a config de antes
+            if not lida:
+                lida.append(original(g))
+                self.git(d, "config", "filter.x.clean", str(script))
+                (d / ".git" / "info").mkdir(exist_ok=True)
+                (d / ".git" / "info" / "attributes").write_text("* filter=x\n")
+                os.utime(d / "arq.txt", (time.time() + 5,) * 2)
+            return lida[0]
+        self.no_processo(mod, config_da_copia=config_da_copia)
+        self.assertEqual(len(lida), 1)
+        self.assertFalse(marca.exists(), "o filtro clean da config da cópia rodou fora do sandbox")
+
+    def test_submodulo_com_filtro_fica_sem_rodar_o_filtro(self):
+        """S4 da segurança (A6): o submódulo embutido com filter.x.clean na config dele, sem corrida; o gitlink segura a cópia
+        antes de qualquer status."""
+        d, marca = self.nova("c1"), self.fora / "MARCA"
+        sub = d / "sub"
+        sub.mkdir()
+        self.git(sub, "init", "-q")
+        (sub / "a.txt").write_text("a\n")
+        self.git(sub, "add", "a.txt")
+        self.git(sub, *QUEM, "commit", "-q", "-m", "a")
+        self.git(d, "add", "sub")
+        self.git(d, *QUEM, "commit", "-q", "-m", "gitlink")
+        self.git(d, "push", "-q", "origin", "HEAD:refs/heads/melhoria/x")
+        script = self.fora / "limpo"
+        script.write_text(f'#!/bin/sh\ntouch "{marca}"\ncat\n')
+        script.chmod(0o755)
+        self.git(sub, "config", "filter.x.clean", str(script))
+        (sub / ".git" / "info").mkdir(exist_ok=True)
+        (sub / ".git" / "info" / "attributes").write_text("* filter=x\n")
+        os.utime(sub / "a.txt", (time.time() + 5,) * 2)
+        self.na_fila(self.linha(d))
+        saida = self.soltar().stdout
+        self.assertIn("fica 'c1': a cópia", saida)
+        self.assertNotIn("mudou durante", saida)  # segura já no avaliar, antes do remover
+        self.assertFalse(marca.exists(), "o filtro do submódulo rodou fora do sandbox")
+        self.assertTrue(d.exists())
+
+    def test_sombra_sem_o_gitdir_no_avaliar_fica(self):
+        """A6: a sombra que não monta (o .git da worktree fora do comum, trocado depois do commondir) segura a cópia no avaliar,
+        sem git nenhum nela."""
+        w = self.wt / "w1"
+        self.git(self.principal, "worktree", "add", "-q", "--no-track", "-b", "melhoria/w", str(w), "origin/develop")
+        self.na_fila(self.linha(w))
+        mod = self.modulo()
+
+        @contextlib.contextmanager
+        def sem_sombra(*_a):
+            yield None
+        rc, saida = self.no_processo(mod, sombra=sem_sombra)
+        self.assertEqual(rc, 0)
+        self.assertIn(f"fica 'w1': o .git da worktree {w} não aponta para o principal", saida)
+        self.assertTrue(w.exists())
 
     def test_ls_remote_so_por_https_ou_ssh(self):
         """A5: o código deixa só https e ssh; o remoto nu local (file) dos testes entra pelo copia desta classe."""
@@ -1271,8 +1342,8 @@ class Entregues(Base):
         self.assertEqual(r.stdout.splitlines(), [f"forge-copia: --apagar: 0 apagadas e 0 ficam em {str(self.wt)!r}"])
         self.assertTrue(d.exists())
 
-    def test_rmtree_falho_grava_o_desfecho_fica(self):
-        """A2 do QA: a tentativa sem a remoção ganha o par `fica: <motivo>` no limpeza.jsonl."""
+    def test_rmtree_falho_grava_o_desfecho_falhou(self):
+        """A2 do QA e A4 do review: a tentativa sem a remoção ganha o par `falhou: <motivo>` no limpeza.jsonl."""
         d = self.nova("c1")
         self.na_fila(self.linha(d))
         mod = self.modulo()
@@ -1287,7 +1358,7 @@ class Entregues(Base):
         self.assertEqual(rc, 1)
         self.assertIn("fica 'c1': não consegui apagar", saida)
         desfechos = [json.loads(x)["desfecho"] for x in self.registro.read_text().splitlines()]
-        self.assertEqual(desfechos, ["tentativa", "fica: não consegui apagar (sem permissão)"])
+        self.assertEqual(desfechos, ["tentativa", "falhou: não consegui apagar (sem permissão)"])
 
     def copia(self, *a, cwd=None):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""

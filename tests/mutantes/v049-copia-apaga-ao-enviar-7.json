@@ -16,8 +16,8 @@
       "id": "M48",
       "guarda": "o --entregues avalia sem o PR mesclado (S1 e S2)",
       "arquivo": "bin/forge-copia",
-      "de": "avaliar(real, base, env, pr_mesclado=not entregues)",
-      "para": "avaliar(real, base, env, pr_mesclado=True)",
+      "de": "avaliar(real, base, env, comum if entregues else None)",
+      "para": "avaliar(real, base, env, comum if False else None)",
       "testes": [
         "tests.test_forge_copia_varrer.Entregues.test_config_trocada_depois_da_conferencia_nao_roda_na_copia"
       ]

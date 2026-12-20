@@ -644,13 +644,22 @@ def fora_do_fechamento(g, real, worktree, base):
     return None
 
 
-def avaliar(destino, base, env=None, pr_mesclado=True):
+def avaliar(destino, base, env=None, comum=None):
     """A conferência do limpar, sem apagar nada (LIMPEZA-AO-FIM-DO-ITEM): (motivo para a cópia ficar, None) ou (None, a cópia que
-    sairia, como (g, real, worktree, branch, solto))."""
+    sairia, como (g, real, worktree, branch, solto)). Com `comum` (o --entregues), todo git na cópia vai pela sombra do conferida."""
     real, b = str(Path(destino).expanduser().resolve()), raiz()
     if real == b or os.path.commonpath([b, real]) != b:
         return f"a cópia fica fora de {b} ou é a própria pasta", None
     g = ["git", *BLINDADO, "-C", real]  # o fetch do PR mesclado roda na cópia: hook dela nunca (A7)
+    if comum:  # COPIA-APAGA-AO-ENVIAR (A6 da segurança): sem gh, sem rede e sem a config da cópia; o gitlink antes do status
+        worktree = os.path.isfile(os.path.join(real, ".git"))
+        with sombra(real, worktree, comum) as s:
+            if not s:
+                return f"o .git da worktree {real} não aponta para o principal; ela fica", None
+            ref = ler([*s, "symbolic-ref", "-q", "HEAD"])[1]
+        branch = ref.strip().removeprefix("refs/heads/")  # em --detach, vazia; a branch só dá o texto e o promocao do enviada
+        motivo = conferida(real, worktree, comum, branch, None, env, False)[0]
+        return (motivo, None) if motivo else (None, (g, real, worktree, branch, not branch))
     rc, topo = ler([*g, "rev-parse", "--show-toplevel"])
     if rc or os.path.realpath(topo.strip()) != real:
         return "o destino não é a raiz de uma cópia git", None
@@ -660,7 +669,7 @@ def avaliar(destino, base, env=None, pr_mesclado=True):
     if motivo:
         return motivo, None
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
-    antes = sujeira(g, real, worktree, branch, None, pr_mesclado)
+    antes = sujeira(g, real, worktree, branch)
     if antes:
         return antes, None
     if env:  # COPIA-VARRER-ENVIADAS: o ramo vivo do origin no lugar do fim do item
@@ -970,7 +979,7 @@ def conferir_entrada(caminho, dados, base, env=None, entregues=False):
             return "worktree travada (git worktree lock)", None
     if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
         return f"uso recente (menos de {RECENTE_S // 60} min)", None
-    motivo, copia = avaliar(real, base, env, pr_mesclado=not entregues)  # COPIA-APAGA-AO-ENVIAR (A1 da segurança): sem gh nem rede na cópia
+    motivo, copia = avaliar(real, base, env, comum if entregues else None)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None
     return motivo, copia
@@ -1193,8 +1202,8 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     try:
         shutil.rmtree(novo, dir_fd=lixo)
     except OSError as erro:
-        if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA): a tentativa ganha o par `fica: <motivo>`
-            registrar(real, **entregue, desfecho=f"fica: não consegui apagar ({erro.strerror})")
+        if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA): a tentativa ganha o par `falhou: <motivo>`; a sobra no .lixo sai depois (A4)
+            registrar(real, **entregue, desfecho=f"falhou: não consegui apagar ({erro.strerror})")
         raise
     if pedido and not registrar(real, **entregue, desfecho="apagada"):
         print(f"forge-copia: aviso: apaguei {real!r}, mas não gravei a linha `apagada` no limpeza.jsonl", file=sys.stderr)

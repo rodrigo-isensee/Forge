@@ -9,8 +9,46 @@
       "de": "        if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA)",
       "para": "        if False:  # COPIA-APAGA-AO-ENVIAR (A2 do QA)",
       "testes": [
-        "tests.test_forge_copia_varrer.Entregues.test_rmtree_falho_grava_o_desfecho_fica"
+        "tests.test_forge_copia_varrer.Entregues.test_rmtree_falho_grava_o_desfecho_falhou"
       ]
+    },
+    {
+      "id": "M56",
+      "guarda": "no --entregues, todo git na copia pela sombra, com o gitlink antes (A6 da seguranca, S3 e S4)",
+      "arquivo": "bin/forge-copia",
+      "de": "    if comum:  # COPIA-APAGA-AO-ENVIAR (A6 da segurança)",
+      "para": "    if False:  # COPIA-APAGA-AO-ENVIAR (A6 da segurança)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_filtro_posto_depois_da_conferencia_nao_roda",
+        "tests.test_forge_copia_varrer.Entregues.test_submodulo_com_filtro_fica_sem_rodar_o_filtro"
+      ]
+    },
+    {
+      "id": "M57",
+      "guarda": "o motivo da conferida pela sombra segura a copia no avaliar do --entregues (A6)",
+      "arquivo": "bin/forge-copia",
+      "de": "        return (motivo, None) if motivo else (None, (g, real, worktree, branch, not branch))",
+      "para": "        return (motivo, None) if False else (None, (g, real, worktree, branch, not branch))",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_submodulo_com_filtro_fica_sem_rodar_o_filtro"
+      ]
+    },
+    {
+      "id": "M58",
+      "guarda": "a sombra sem o gitdir no comum segura a copia no avaliar do --entregues (A6)",
+      "arquivo": "bin/forge-copia",
+      "de": "            if not s:\n                return f\"o .git da worktree {real} não aponta para o principal; ela fica\", None\n            ref = ",
+      "para": "            if False:\n                return f\"o .git da worktree {real} não aponta para o principal; ela fica\", None\n            ref = ",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_sombra_sem_o_gitdir_no_avaliar_fica"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "not branch",
+      "motivo": "o solto só escolhe o texto do motivo, que o varrer troca pelo da entrega no --entregues: o resultado não muda"
     }
   ]
 }
