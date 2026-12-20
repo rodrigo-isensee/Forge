@@ -3,22 +3,22 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.3
 branch: melhoria/marca-0.50.3
-commit: 1fb0dbb527740ccac1ffe22fe1202374664fbed6
+commit: b90bde03bd99f622a641e60d07f6cb03892c8ead
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-19
+data: 2026-12-20
 ---
-# QA: release-0.50.3 (PR 1605, marca da 0.50.3, E2.7, volta 1)
+# QA: release-0.50.3 (PR 1605, marca da 0.50.3, E2.7, volta 2)
 
-Leva: origin/main..marca (24 PRs, #1573 a #1600), sem código novo na marca. Volta 1: o delta de `b407ffccf` a `1fb0dbb52` toca só `tests/pesos-d4.json` (módulo `test_conferencia_dois_pedidos` dividido em 97.4 s, `.AnexoDoBriefDoPortao` 53.5 s e `.ReprovadoEscondido` 104.8 s, no lugar de 255.7 s) e a linha AR-16 de `docs/engineering/achados-recorrentes.md`. O A1 do parecer anterior (pesos acima do teto de 225 s) está resolvido: o maior peso do arquivo agora é 224.1 s, sob o teto.
+Leva: origin/main..marca (24 PRs, #1573 a #1600), sem código novo na marca. Volta 1 (já aprovada): pesos do CI divididos em `tests/pesos-d4.json` (maior peso 224.1 s, sob o teto de 225 s) e a linha AR-16. Volta 2: o delta desde `1fb0dbb5` (`forge-check parecer delta`) no domínio do QA é só a linha do #1601 (válvula de `hooks/segundo_plano.py`, P1c) em `CHANGELOG.md`, na seção `### Corrigido` da 0.50.3, e a remoção do fragmento `changelog.d/v049-agente-preso-shell.md` (6272b104). O código e os testes do #1601 vieram da develop pelo merge `3b6f7ada` e têm parecer próprio; não os reavaliei. Em `changelog.d` fica só o README (CT-02 segue valendo).
 
-- ci: 1fb0dbb527740ccac1ffe22fe1202374664fbed6 verde via dfa1b96e81362c7ea3acc1ca8c0385c339c3aa4e
+- ci: b90bde03bd99f622a641e60d07f6cb03892c8ead verde
 
-O run do `1fb0dbb5` foi cancelado pelos envios dos pareceres dos outros portões (o diff do descendente `dfa1b96e` é só de pareceres, três arquivos novos, G3.7). `gh pr checks 1605` no head `dfa1b96e`: verdes `suíte (python 3.12, partes 1 a 10)`, `teto de pulados`, `bateria (passos)`, `bateria (python 3.14)`, `bateria (verificações longas)`, `bateria (suíte verde, falta parecer)`, `catraca`, `catraca (conferência)`, `instalação (python 3.14)`, `mutação (lista das specs)`, `mutação (specs do diff)`, `árvore já provada na develop`; `bateria (espera parecer)` pendente, como previsto (espera os pareceres).
+`gh pr checks 1605` no head `b90bde03` (run 50577405590, `headSha` conferido): todos verdes (suíte partes 1 a 10, teto de pulados, bateria passos, python 3.14 e verificações longas, catraca e conferência, instalação, mutação nas duas formas, árvore já provada); só `bateria (espera parecer)` pendente, como previsto: espera os pareceres.
 
 ## Afrouxamento
 afrouxamento real: sim
@@ -30,17 +30,17 @@ afrouxamento real: sim
 | #1583 | R-CONFORMIDADE, R-QA | sim | sim (guarda `if` do selo, ramo provado por mutante) |
 | #1578, #1582, #1589, #1591, #1593, #1597 | rótulo sem afrouxamento real declarado | sim | não declarado; não reavaliei (cada PR tem parecer próprio) |
 
-A tabela do corpo do PR 1605 foi corrigida na volta; os 9 PRs carregam `afrouxa-regra` e a tabela bate com os rótulos (conferido no parecer anterior; o delta não os mexe).
+A tabela do corpo do PR 1605 foi corrigida na volta 1; os 9 PRs carregam `afrouxa-regra` e a tabela bate com os rótulos (o delta da volta 2 não os mexe).
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Versão 0.50.3 em plugin.json e dev/plugin.json, main em 0.50.2 | CT-01 leitura dos manifestos | n/a | passou (plugin.json em 0.50.3; o delta não toca manifestos) |
-| CHANGELOG com `## [0.50.3]`, `## [Não publicado]` vazio, sem fragmento | CT-02 leitura | vazio | passou (só README em changelog.d) |
-| Pesos do CI dentro do teto por módulo (R-TETO) | CT-03 `test_pesos_teto` no CI do head (via `dfa1b96e`) | máximo 225 s por módulo | passou (maior peso 224.1 s; partes 1 a 10 verdes) |
-| CI do head verde | CT-04 `gh pr checks 1605` | n/a | passou, salvo `bateria (espera parecer)`, que depende dos pareceres |
-| AR-16 gravado no formato de `achados-recorrentes.md` | CT-05 leitura do delta | n/a | passou (linha `AR-16 · review · ... · vezes: 2`) |
-| Mutantes da leva | CT-06 CI `mutação (specs do diff)` e `(lista das specs)` | guardas mudadas | passou no CI; sem `bin/forge-mutante` à mão (o delta não muda guarda) |
+| Versão 0.50.3 em plugin.json e dev/plugin.json, main em 0.50.2 | CT-01 leitura dos manifestos | n/a | passou (plugin.json em 0.50.3; o delta da volta 2 não toca manifestos) |
+| CHANGELOG com `## [0.50.3]`, `## [Não publicado]` vazio, sem fragmento | CT-02 leitura | vazio | passou (só README em changelog.d; a linha do #1601 está em `### Corrigido` da 0.50.3) |
+| Pesos do CI dentro do teto por módulo (R-TETO) | CT-03 `test_pesos_teto` no CI do head `b90bde03` | máximo 225 s por módulo | passou (maior peso 224.1 s; partes 1 a 10 verdes) |
+| CI do head verde | CT-04 `gh pr checks 1605` | n/a | passou no head `b90bde03`, salvo `bateria (espera parecer)`, que depende dos pareceres |
+| AR-16 gravado no formato de `achados-recorrentes.md` | CT-05 leitura do delta | n/a | passou (linha `AR-16 · review · ... · vezes: 2`; fora do delta da volta 2) |
+| Mutantes da leva | CT-06 CI `mutação (specs do diff)` e `(lista das specs)` | guardas mudadas | passou no CI; sem `bin/forge-mutante` à mão (o delta de QA não muda guarda) |
 
-Vermelho antes do verde: não se aplica (o delta é de pesos e de documento, sem teste novo).
+Vermelho antes do verde: não se aplica (o delta de QA é uma linha de documento; os testes do #1601 trazem o vermelho no parecer dele).
 Janela de carga: sem rodada local; a verificação foi só pelo CI.
