@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o init que falha para antes do config e do checkout (que cairiam no repositorio de quem roda)",
       "arquivo": "bin/forge-fechar",
-      "de": "'+refs/remotes/origin/*:refs/remotes/origin/*' || return 1",
-      "para": "'+refs/remotes/origin/*:refs/remotes/origin/*' || :",
+      "de": "    return 1  # a cópia que não se fez para aqui",
+      "para": "    :  # a cópia que não se fez para aqui",
       "testes": [
         "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_init_que_falha_nao_mexe_no_repositorio"
       ]

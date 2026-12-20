@@ -2044,9 +2044,11 @@ fragmentos_em() { git ls-tree --name-only "$1" changelog.d/ | grep -v -i '/readm
 # para as duas; a leitura é --local porque o caminho neutro do `git` daqui troca o core.hooksPath por /dev/null), e o hook de envio roda.
 copia_da_marca() {
   local comum url chave valor
-  comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" && url="$(git remote get-url origin)" && git init -q "$1" \
-    && printf '%s\n' "$comum/objects" > "$1/.git/objects/info/alternates" && git -C "$1" remote add origin "$url" \
-    && git -C "$1" fetch -q --no-tags "$comum" '+refs/remotes/origin/*:refs/remotes/origin/*' || return 1
+  if ! { comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" && url="$(git remote get-url origin)" && git init -q "$1" \
+      && printf '%s\n' "$comum/objects" > "$1/.git/objects/info/alternates" && git -C "$1" remote add origin "$url" \
+      && git -C "$1" fetch -q --no-tags "$comum" '+refs/remotes/origin/*:refs/remotes/origin/*'; }; then
+    return 1  # a cópia que não se fez para aqui: o config e o checkout abaixo cairiam no repositório que contém a pasta
+  fi
   for chave in user.name user.email core.hooksPath; do
     if valor="$(git config --local --get "$chave")"; then git -C "$1" config "$chave" "$valor" || return 1; fi
   done
