@@ -110,7 +110,9 @@ class Mapa(unittest.TestCase):
         modo, modulos = self.plano("bin/forge_semaforo.py")
         self.assertEqual(modo, "dirigido")
         for modulo in ("test_forge_semaforo", "test_semaforo_carga", "test_semaforo_rodada", "test_mutante_vez_na_pasta",
-                       "test_forge_mutante_teto", "test_pre_push_patch", "test_indice_forge"):
+                       "test_forge_mutante_teto", "test_pre_push_patch", "test_indice_forge", "test_esperar_a_vez_unica",
+                       "test_forge_testes", "test_forge_testes_corte_barato", "test_pre_push_afetados", "test_pre_push_parecer_curto",
+                       "test_pre_push_link_apoio"):
             with self.subTest(modulo):
                 self.assertIn(modulo, modulos)
 
@@ -2282,7 +2284,7 @@ class TravaDoForgeTestes(unittest.TestCase):
         (self.dir / "tests" / "test_x.py").write_text(
             "import pathlib, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n"
             "        pathlib.Path('rodou').write_text('x')\n", encoding="utf-8")
-        for nome in ("forge-testes", "forge_apoio_testes.py"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(FERRAMENTA.parent / nome, self.dir / "bin" / nome)
         self.hook = self.dir / ".githooks" / "pre-push"
         self.hook.write_text(PRE_PUSH_FALSO, encoding="utf-8")

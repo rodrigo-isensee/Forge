@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "semáforo com erro ou prazo vencido mede a máquina",
       "arquivo": "bin/forge_semaforo.py",
-      "de": "return Vez(\"sem_vez\", \"passou do prazo ou falhou\")",
+      "de": "return Vez(\"sem_vez\", CAUSA_PRAZO)",
       "para": "return Vez(\"pega\", \"\")",
       "testes": [
         "tests.test_forge_mutante_teto.TetoSemAVez.test_semaforo_com_erro_mede_e_recusa"

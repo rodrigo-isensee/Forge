@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-parecer-binario-plugin-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: sem CLAUDE_PLUGIN_ROOT, a raiz dos hooks (não um caminho relativo)",
+      "arquivo": "hooks/parecer.py",
+      "de": "os.environ.get(\"CLAUDE_PLUGIN_ROOT\") or PLUGIN",
+      "para": "os.environ.get(\"CLAUDE_PLUGIN_ROOT\") or \"\"",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_sem_a_variavel_usa_a_raiz_dos_hooks"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.3110: o pedido real só quando a branch tem um pedido só; com mais, o marcador PEDIDO",
+      "arquivo": "hooks/parecer.py",
+      "de": "if motivo and len(pedidos) == 1:",
+      "para": "if motivo and len(pedidos) >= 1:",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_dois_pedidos_na_branch_diz_o_marcador_do_pedido"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.3110: o comando com o pedido real, citado, quando a branch tem um pedido só",
+      "arquivo": "hooks/parecer.py",
+      "de": "if motivo and len(pedidos) == 1:",
+      "para": "if motivo and False:",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_comando_colado_numa_pasta_com_arquivo_pedido_nao_redireciona"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.3110: sem o motivo do prazo (o merge, sem resultado gravado), nada de contorno",
+      "arquivo": "hooks/parecer.py",
+      "de": "if motivo and len(pedidos) == 1:",
+      "para": "if len(pedidos) == 1:",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_merge_sem_resultado_gravado_nao_monta_contorno"
+      ]
+    }
+  ]
+}

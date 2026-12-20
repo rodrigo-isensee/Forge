@@ -47,8 +47,8 @@
       "id": "M5",
       "guarda": "VIGIA-PRAZO-TRAVA: sem corpo pendente o texto é o da ação crítica, não o dos corpos",
       "arquivo": "hooks/_comum.py",
-      "de": "                  if hook.marcado is False and hook.corpos_pendentes else",
-      "para": "                  if hook.marcado is False else",
+      "de": "    heredoc = hook.marcado is False and hook.corpos_pendentes\n",
+      "para": "    heredoc = hook.marcado is False\n",
       "testes": [
         "tests.test_hooks.Hooks.test_vigia_prazo_trava_sem_marcador_recusa_e_fora_da_sessao_vigiada_libera",
         "tests.test_hooks.Hooks.test_prazo_vencido_com_corpo_de_heredoc_pendente_recusa"

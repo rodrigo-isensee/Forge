@@ -116,8 +116,8 @@
       "id": "D12",
       "guarda": "C-4: a mensagem do prazo diz os corpos pendentes e pede para separar o comando",
       "arquivo": "hooks/_comum.py",
-      "de": "if hook.marcado is False and hook.corpos_pendentes else",
-      "para": "if False else",
+      "de": "if heredoc else\n                  (\"a chamada com ação crítica\"",
+      "para": "if False else\n                  (\"a chamada com ação crítica\"",
       "testes": [
         "tests.test_hooks.Hooks.test_prazo_vencido_com_corpo_de_heredoc_pendente_recusa"
       ]
