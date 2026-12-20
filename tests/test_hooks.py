@@ -1596,6 +1596,7 @@ class Hooks(unittest.TestCase):
                         usados.add(Path(rel).stem)
         minimo(usados, 5, "hooks registrados em hooks.json")
         self.assertEqual(usados - {"_maquina"}, {f.hook for f in self.fixtures})  # MP2: o registro se testa em test_maquina
+        self.assertIn("segundo_plano", usados, "v049 P1d: o segundo_plano fica no hooks.json")
         matchers = {g.get("matcher") for g in d["hooks"]["PreToolUse"]}
         self.assertIn("Agent|Task", matchers)
 
