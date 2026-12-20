@@ -36,7 +36,7 @@
       "id": "M4",
       "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a identidade e o core.hooksPath da config local vao para a copia",
       "arquivo": "bin/forge-fechar",
-      "de": "if valor=\"$(git config --local --get \"$chave\")\"; then",
+      "de": "if valor=\"$(git config --local --includes --get \"$chave\")\"; then",
       "para": "if false; then",
       "testes": [
         "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_marca_gravada_sem_worktree_e_a_copia_some"
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o config que falha na copia para sem enviar",
       "arquivo": "bin/forge-fechar",
-      "de": "git -C \"$1\" config \"$chave\" \"$valor\" || return 1; fi",
-      "para": "git -C \"$1\" config \"$chave\" \"$valor\" || :; fi",
+      "de": "config \"$chave\" \"$valor\" || return 1",
+      "para": "config \"$chave\" \"$valor\" || :",
       "testes": [
         "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_config_que_falha_nao_envia"
       ]
@@ -74,12 +74,12 @@
     },
     {
       "id": "M8",
-      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia do anexar sai pelo rm da pasta",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o core.hooksPath por include.path da config local vai para a copia (R-VERIFY)",
       "arquivo": "bin/forge-fechar",
-      "de": "rm -rf -- \"$tmp/marca\" || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
-      "para": ": || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
+      "de": "valor=\"$(git config --local --includes --get \"$chave\")\"",
+      "para": "valor=\"$(git config --local --get \"$chave\")\"",
       "testes": [
-        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_anexar_sem_worktree_e_a_copia_some"
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_hooks_path_por_include_roda_na_marca"
       ]
     }
   ]

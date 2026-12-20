@@ -38,13 +38,23 @@ class MarcaSemWorktree(unittest.TestCase):
         self.env.update(FALSO_GIT_DO_CORTE=str(self.tmp / "bin2" / "git"), TMPDIR=str(self.pasta_tmp),
                         PATH=f"{self.tmp / 'bin3'}:{self.env['PATH']}")
 
-    def com_gancho(self):
-        ganchos = self.tmp / "ganchos"
-        ganchos.mkdir()
+    def gancho_em(self, ganchos):
+        ganchos.mkdir(exist_ok=True)
         (ganchos / "pre-push").write_text(GANCHO, encoding="utf-8")
         (ganchos / "pre-push").chmod(0o755)
-        self.git("config", "core.hooksPath", str(ganchos))
+        return ganchos
+
+    def com_gancho(self):
+        self.git("config", "core.hooksPath", str(self.gancho_em(self.tmp / "ganchos")))
         self.git("config", "user.name", "Autor Local")  # só na config local: a cópia da marca precisa levá-la
+
+    def gancho_roda_na_marca(self):
+        self.fragmentos(2)
+        self.registro.write_text("")
+        r = self.fechar("--corte")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn(f"gancho refs/heads/{corte.MARCA}", self.chamadas())
+        self.assertEqual(self.sobras(), [])
 
     def sobras(self):
         return sorted(str(p) for p in self.pasta_tmp.glob("*/marca"))
@@ -63,6 +73,25 @@ class MarcaSemWorktree(unittest.TestCase):
         self.assertEqual(self.git("log", "-1", "--format=%an", "FETCH_HEAD"), "Autor Local")
         self.assertEqual(self.sobras(), [])
         self.assertEqual(self.git("symbolic-ref", "HEAD"), "refs/heads/develop")
+
+    # R-VERIFY (QA A1, segurança A1, S1 e S2): o hook vale na marca também quando não vem do core.hooksPath literal da config local.
+    # Sondas da segurança (58c7d0d), espera HOOK-RODOU no push da cópia; aqui o gancho registra `gancho <ref>`:
+    # S1: sonda.sh caso-githooks githooks (pre-push em .git/hooks, sem core.hooksPath; copia_da_marca do head e git push na cópia)
+    # S2: sonda.sh caso-include include (core.hooksPath vindo de include.path da config local)
+    def test_gancho_em_git_hooks_sem_hooks_path_roda_na_marca(self):  # S1: só o .git/hooks, que a worktree dividia
+        self.gancho_em(self.proj / ".git" / "hooks")
+        self.gancho_roda_na_marca()
+
+    def test_hooks_path_por_include_roda_na_marca(self):  # S2: o core.hooksPath vem do include.path da config local
+        incluido = self.tmp / "incluido.cfg"
+        incluido.write_text(f"[core]\n\thooksPath = {self.gancho_em(self.tmp / 'ganchos-inc')}\n", encoding="utf-8")
+        self.git("config", "include.path", str(incluido))
+        self.gancho_roda_na_marca()
+
+    def test_hooks_path_global_vale_na_marca(self):  # o global não é trocado pelo hooks/ do diretório comum
+        with open(self.tmp / "gitconfig", "a", encoding="utf-8") as cfg:
+            cfg.write(f"[core]\n\thooksPath = {self.gancho_em(self.tmp / 'ganchos-glob')}\n")
+        self.gancho_roda_na_marca()
 
     def test_anexar_sem_worktree_e_a_copia_some(self):
         self.fragmentos(2)
@@ -91,6 +120,14 @@ class MarcaSemWorktree(unittest.TestCase):
     def test_config_que_falha_nao_envia(self):
         self.fragmentos(2)
         self.com_gancho()
+        (self.estado / "falha_config").write_text("")
+        r = self.fechar("--corte")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo V5: a marca da 0.9.1 não foi gravada nem enviada", r.stderr)
+        self.assertEqual(self.no_origin(corte.MARCA), "")
+
+    def test_hooks_path_do_diretorio_comum_que_falha_nao_envia(self):  # sem config local: falha o core.hooksPath do hooks/ comum
+        self.fragmentos(2)
         (self.estado / "falha_config").write_text("")
         r = self.fechar("--corte")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)

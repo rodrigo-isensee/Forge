@@ -4,22 +4,42 @@
   "mutantes": [
     {
       "id": "M9",
-      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia da marca sai pelo rm da pasta",
-      "arquivo": "bin/forge-fechar",
-      "de": "rm -rf -- \"$tmp/marca\" || echo \"aviso: não removi a cópia $tmp/marca; rode:",
-      "para": ": || echo \"aviso: não removi a cópia $tmp/marca; rode:",
-      "testes": [
-        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_marca_gravada_sem_worktree_e_a_copia_some"
-      ]
-    },
-    {
-      "id": "M10",
       "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): a copia que nao se faz para a marca sem enviar",
       "arquivo": "bin/forge-fechar",
       "de": "if ! { copia_da_marca \"$tmp/marca\" refs/remotes/origin/develop",
       "para": "if false && ! { copia_da_marca \"$tmp/marca\" refs/remotes/origin/develop",
       "testes": [
         "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_config_que_falha_nao_envia"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o core.hooksPath global ou do sistema vale na copia, sem o hooks/ comum por cima (R-VERIFY)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if git config \"$escopo\" --includes --get core.hooksPath >/dev/null; then ganchos=\"\"; fi",
+      "para": "if false; then ganchos=\"\"; fi",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_hooks_path_global_vale_na_marca"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): sem core.hooksPath, a copia usa o hooks/ do diretorio comum (R-VERIFY)",
+      "arquivo": "bin/forge-fechar",
+      "de": "elif [ \"$chave\" = core.hooksPath ] && [ -n \"$ganchos\" ]; then",
+      "para": "elif false; then",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_gancho_em_git_hooks_sem_hooks_path_roda_na_marca"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o core.hooksPath do hooks/ comum que falha na copia para sem enviar",
+      "arquivo": "bin/forge-fechar",
+      "de": "config core.hooksPath \"$ganchos\" || return 1; fi",
+      "para": "config core.hooksPath \"$ganchos\" || :; fi",
+      "testes": [
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_hooks_path_do_diretorio_comum_que_falha_nao_envia"
       ]
     }
   ]

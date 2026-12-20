@@ -2040,17 +2040,24 @@ Tempo do 20º item na develop até o PR da main aberto."
 fragmentos_em() { git ls-tree --name-only "$1" changelog.d/ | grep -v -i '/readme\.md$' | grep '\.md$' | LC_ALL=C sort; }
 # copia_da_marca <pasta> <ref> (FECHAR-ANEXAR-SEM-WORKTREE-REMOVE, v049 E1.3107): a cópia da marca é um repositório novo em <pasta>, com os
 # objetos deste por alternates e as refs origin/* dele, sem worktree ligada: nada entra no .git/worktrees (que o sandbox protege) e a limpeza é
-# o rm da pasta temporária; o envio vai ao mesmo origin, com a identidade e o core.hooksPath da config local desta cópia (a global vale
-# para as duas; a leitura é --local porque o caminho neutro do `git` daqui troca o core.hooksPath por /dev/null), e o hook de envio roda.
+# o rm da pasta temporária; o envio vai ao mesmo origin, com a identidade e o core.hooksPath da config local desta cópia, includes
+# contados (a global vale para as duas; a leitura é por escopo porque o caminho neutro do `git` daqui troca o core.hooksPath por
+# /dev/null). Sem core.hooksPath local, global nem do sistema, a cópia aponta ao hooks/ do diretório comum, o que a worktree dividia:
+# o hook de envio roda nos três casos (R-VERIFY).
 copia_da_marca() {
-  local comum url chave valor
+  local comum url chave valor escopo ganchos
   if ! { comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" && url="$(git remote get-url origin)" && git init -q "$1" \
       && printf '%s\n' "$comum/objects" > "$1/.git/objects/info/alternates" && git -C "$1" remote add origin "$url" \
       && git -C "$1" fetch -q --no-tags "$comum" '+refs/remotes/origin/*:refs/remotes/origin/*'; }; then
     return 1  # a cópia que não se fez para aqui: o config e o checkout abaixo cairiam no repositório que contém a pasta
   fi
+  ganchos="$comum/hooks"
+  for escopo in --global --system; do
+    if git config "$escopo" --includes --get core.hooksPath >/dev/null; then ganchos=""; fi  # esse já vale na cópia
+  done
   for chave in user.name user.email core.hooksPath; do
-    if valor="$(git config --local --get "$chave")"; then git -C "$1" config "$chave" "$valor" || return 1; fi
+    if valor="$(git config --local --includes --get "$chave")"; then git -C "$1" config "$chave" "$valor" || return 1
+    elif [ "$chave" = core.hooksPath ] && [ -n "$ganchos" ]; then git -C "$1" config core.hooksPath "$ganchos" || return 1; fi
   done
   git -C "$1" checkout -q --detach "$2"
 }

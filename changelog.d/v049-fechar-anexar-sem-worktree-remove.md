@@ -1,2 +1,2 @@
 ### Corrigido
-- forge-fechar --corte: a marca é gravada e anexada numa cópia sem worktree ligada (repositório novo na pasta temporária, objetos por alternates), limpa pelo rm da pasta; sai o git worktree remove, que falhava no sandbox (o .git/worktrees é protegido) e deixava sobra (v049 E1.3107).
+- forge-fechar --corte: a marca é gravada e anexada numa cópia sem worktree ligada (repositório novo na pasta temporária, objetos por alternates), limpa pelo rm da pasta, com a identidade e o hook de envio de quem roda (o caminho dos hooks local, por include, global ou do sistema, senão o hooks/ do diretório comum, como a worktree; R-VERIFY); sai o git worktree remove, que falhava no sandbox (o .git/worktrees é protegido) e deixava sobra (v049 E1.3107).
