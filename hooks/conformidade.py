@@ -1094,18 +1094,19 @@ def forma_aceita(achado):
 # Os pedaços da linha: separador, espaço e palavra (aspas simples, duplas sem `$`/crase/`\`, redirecionamento, com `>|`,
 # e o literal sem `\`, parênteses, crase nem chaves). O que nenhum lê (quebra de linha, aspa sem par, `#` no começo de
 # palavra...) tira a forma: esta leitura só prova a forma, e as regras da linha seguem pela `leituras` (ADR 0013).
-PEDACO_DO_RC = re.compile(r"""(?P<sep>\|\||&&|\|&|[;|&](?!>))|[ \t]+|(?P<pal>(?!#)(?:'[^'\n]*'|"[^"$`\\\n]*"|&?[<>]+[&|]?"""
-                          r"""|[^\s'"|&;<>\\()`{}])+)""")
-SHELL_MUDADO = re.compile(r"(?<![\w-])(alias|unalias|shopt|enable|IFS)(?![\w-])|\bset\s+[-+]o|\w\s*\(\s*\)")  # R5
-INERTE_DO_RC = re.compile(r"[A-Za-z0-9_=:.,/@%+-]*")  # R3: os vizinhos do `$?` na palavra
-OPCAO_DO_LEITOR = re.compile(r"-?[A-Za-z0-9]+")
-LEITORES_DO_RC = frozenset({"tail", "head", "cat"})
+# As regex ficam em texto e compilam no uso (o cache do `re`): o hook roda sem chamada a mais no import (E1.3101).
+PEDACO_DO_RC = (r"""(?P<sep>\|\||&&|\|&|[;|&](?!>))|[ \t]+|(?P<pal>(?!#)(?:'[^'\n]*'|"[^"$`\\\n]*"|&?[<>]+[&|]?"""
+                r"""|[^\s'"|&;<>\\()`{}])+)""")
+SHELL_MUDADO = r"(?<![\w-])(alias|unalias|shopt|enable|IFS)(?![\w-])|\bset\s+[-+]o|\w\s*\(\s*\)"  # R5
+INERTE_DO_RC = r"[A-Za-z0-9_=:.,/@%+-]*"  # R3: os vizinhos do `$?` na palavra
+OPCAO_DO_LEITOR = r"-?[A-Za-z0-9]+"
+LEITORES_DO_RC = ("tail", "head", "cat")
 
 
 def trechos_do_rc(linha):
     """F-rc: os comandos simples do nível 0 da linha, cada um com as palavras como escritas; se algum trecho fica
     fora dos pedaços de `PEDACO_DO_RC`, lista vazia."""
-    pedacos = list(PEDACO_DO_RC.finditer(linha))
+    pedacos = list(re.finditer(PEDACO_DO_RC, linha))
     if sum(len(m.group()) for m in pedacos) != len(linha):
         return []
     trechos = [[]]
@@ -1128,7 +1129,7 @@ def argumento_do_rc(anterior, palavra):
     if re.match(r"-\S*v", re.sub("['\"]", "", palavra)):
         return False
     destino = anterior[-1:] in ("<", ">", "&", "|")
-    return "$?" not in texto or (not destino and bool(INERTE_DO_RC.fullmatch(texto.replace("$?", ""))))
+    return "$?" not in texto or (not destino and bool(re.fullmatch(INERTE_DO_RC, texto.replace("$?", ""))))
 
 
 def eco_do_rc(trecho):
@@ -1138,14 +1139,14 @@ def eco_do_rc(trecho):
 
 def leitura_do_rc(trecho):
     """R4: depois do `$?`, só a leitura pura (`tail`, `head`, `cat`) com opções e números literais."""
-    return trecho[0] in LEITORES_DO_RC and all(OPCAO_DO_LEITOR.fullmatch(p) for p in trecho[1:])
+    return trecho[0] in LEITORES_DO_RC and all(re.fullmatch(OPCAO_DO_LEITOR, p) for p in trecho[1:])
 
 
 def rc_so_impresso(linha):
     """F-rc (v049 E1.3070): todo `$?` de fora de aspas está em `echo`/`printf` (R2, R3) depois de um comando da linha, e
     depois dele só há outro `echo`/`printf` ou leitura pura (R4), numa linha sem alias, função, `IFS` nem opção do shell
     (R5). Não decide a linha: quem a usa reconfere a linha inteira sem o `$?` (R1)."""
-    trechos = [] if SHELL_MUDADO.search(linha) else trechos_do_rc(linha)
+    trechos = [] if re.search(SHELL_MUDADO, linha) else trechos_do_rc(linha)
     com_rc = [n for n, t in enumerate(trechos) if "$?" in fora_de_aspas(" ".join(t))]
     return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])
 

@@ -66,8 +66,8 @@
       "id": "M23",
       "guarda": "trechos_do_rc: o & do redirecionamento (>&2, &>) não separa comandos",
       "arquivo": "hooks/conformidade.py",
-      "de": "PEDACO_DO_RC = re.compile(r\"\"\"(?P<sep>\\|\\||&&|\\|&|[;|&](?!>))",
-      "para": "PEDACO_DO_RC = re.compile(r\"\"\"(?P<sep>\\|\\||&&|\\|&|[;|&])",
+      "de": "PEDACO_DO_RC = (r\"\"\"(?P<sep>\\|\\||&&|\\|&|[;|&](?!>))",
+      "para": "PEDACO_DO_RC = (r\"\"\"(?P<sep>\\|\\||&&|\\|&|[;|&])",
       "testes": [
         "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita",
         "tests.test_hooks_conformidade_formas.FormaImpressaPassa.test_forma_do_cartao_e_variantes_passam"

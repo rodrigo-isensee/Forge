@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "argumento_do_rc: só a palavra com $? passa pela conferência de vizinhos",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return \"$?\" not in texto or (not destino and bool(INERTE_DO_RC.fullmatch(texto.replace(\"$?\", \"\"))))",
-      "para": "    return False or (not destino and bool(INERTE_DO_RC.fullmatch(texto.replace(\"$?\", \"\"))))",
+      "de": "    return \"$?\" not in texto or (not destino and bool(re.fullmatch(INERTE_DO_RC, texto.replace(\"$?\", \"\"))))",
+      "para": "    return False or (not destino and bool(re.fullmatch(INERTE_DO_RC, texto.replace(\"$?\", \"\"))))",
       "testes": [
         "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_forma_aceita"
       ]
@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "argumento_do_rc (R3): destino com $? recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return \"$?\" not in texto or (not destino and bool(INERTE_DO_RC.fullmatch(texto.replace(\"$?\", \"\"))))",
-      "para": "    return \"$?\" not in texto or (bool(INERTE_DO_RC.fullmatch(texto.replace(\"$?\", \"\"))))",
+      "de": "    return \"$?\" not in texto or (not destino and bool(re.fullmatch(INERTE_DO_RC, texto.replace(\"$?\", \"\"))))",
+      "para": "    return \"$?\" not in texto or (bool(re.fullmatch(INERTE_DO_RC, texto.replace(\"$?\", \"\"))))",
       "testes": [
         "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_destino_do_redirecionamento_e_printf_v_recusam",
         "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
@@ -27,7 +27,7 @@
       "id": "M11",
       "guarda": "argumento_do_rc (R3): vizinhos do $? inertes",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return \"$?\" not in texto or (not destino and bool(INERTE_DO_RC.fullmatch(texto.replace(\"$?\", \"\"))))",
+      "de": "    return \"$?\" not in texto or (not destino and bool(re.fullmatch(INERTE_DO_RC, texto.replace(\"$?\", \"\"))))",
       "para": "    return \"$?\" not in texto or (not destino)",
       "testes": [
         "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_curinga_colado_recusa",
@@ -59,8 +59,8 @@
       "id": "M14",
       "guarda": "leitura_do_rc (R4): só tail, head ou cat",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return trecho[0] in LEITORES_DO_RC and all(OPCAO_DO_LEITOR.fullmatch(p) for p in trecho[1:])",
-      "para": "    return True and all(OPCAO_DO_LEITOR.fullmatch(p) for p in trecho[1:])",
+      "de": "    return trecho[0] in LEITORES_DO_RC and all(re.fullmatch(OPCAO_DO_LEITOR, p) for p in trecho[1:])",
+      "para": "    return True and all(re.fullmatch(OPCAO_DO_LEITOR, p) for p in trecho[1:])",
       "testes": [
         "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
       ]
@@ -69,7 +69,7 @@
       "id": "M15",
       "guarda": "leitura_do_rc (R4): só opções e números literais",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return trecho[0] in LEITORES_DO_RC and all(OPCAO_DO_LEITOR.fullmatch(p) for p in trecho[1:])",
+      "de": "    return trecho[0] in LEITORES_DO_RC and all(re.fullmatch(OPCAO_DO_LEITOR, p) for p in trecho[1:])",
       "para": "    return trecho[0] in LEITORES_DO_RC",
       "testes": [
         "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
@@ -79,7 +79,7 @@
       "id": "M16",
       "guarda": "rc_so_impresso (R5): alias, enable, shopt ou função tiram a linha da forma",
       "arquivo": "hooks/conformidade.py",
-      "de": "    trechos = [] if SHELL_MUDADO.search(linha) else trechos_do_rc(linha)",
+      "de": "    trechos = [] if re.search(SHELL_MUDADO, linha) else trechos_do_rc(linha)",
       "para": "    trechos = [] if False else trechos_do_rc(linha)",
       "testes": [
         "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_alias_enable_e_funcao_recusam",
