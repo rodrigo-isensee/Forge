@@ -32,5 +32,12 @@
         "tests.test_esperar_a_vez_unica.EsperarAVezUnica.test_prazo_vencido_avisa_e_a_rodada_segue"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file()",
+      "motivo": "a cópia saiu: a mesma guarda vive em bin/forge_semaforo.py, coberta por SR-M3 e SR-M6 (tests/mutantes/v048-semaforo-agentes.json, reapontados para lá com os testes do forge-testes) e por SU-M3 a SU-M5 (tests/mutantes/v049-semaforo-unico-pr1.json)"
+    }
   ]
 }
