@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E1.2975: a palavra só citada não passa pelo destino opaco (sem a guarda, o script do sed -i com crase entre aspas simples volta a recusar)",
+      "guarda": "E1.2975: a palavra com cifrão ou crase passa pelo destino opaco salvo se só citada (sem o so_citado, toda palavra com eles passa, também a crase de verdade no destino)",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if self.so_citado(caminho):  # E1.2975",
-      "para": "        if False:  # E1.2975",
+      "de": "        if (\"$\" in caminho or \"`\" in caminho) and self.so_citado(caminho):",
+      "para": "        if (\"$\" in caminho or \"`\" in caminho) and True:",
       "testes": [
         "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "E1.2975: só o nível 0 é o texto como veio (sem o operando, a expansão de fora em bash -c \"…\" e eval passa como texto)",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if self.nivel_da_linha or self.texto_da_linha is None or not (",
-      "para": "        if self.texto_da_linha is None or not (",
+      "de": "        if self.nivel_da_linha or self.texto_da_linha is None:",
+      "para": "        if self.texto_da_linha is None:",
       "testes": [
         "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
       ]
@@ -56,19 +56,29 @@
       "id": "M6",
       "guarda": "E1.2975: sem texto da linha (Write e Edit), o caminho é literal e não se lê como linha do shell",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if self.nivel_da_linha or self.texto_da_linha is None or not (",
-      "para": "        if self.nivel_da_linha or not (",
+      "de": "        if self.nivel_da_linha or self.texto_da_linha is None:",
+      "para": "        if self.nivel_da_linha:",
       "testes": [
         "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
       ]
     },
     {
       "id": "M7",
-      "guarda": "E1.2975: só a palavra com cifrão ou crase lê a linha de novo",
+      "guarda": "E1.2989 (volta 1, CORPUS-CUSTO-CONTADOR): só o destino com cifrão ou crase relê a linha pelo so_citado (sem o operando, cada destino literal relê a linha e o corpus dos hooks passa da medida)",
       "arquivo": "hooks/conformidade.py",
-      "de": "self.texto_da_linha is None or not (\"$\" in caminho or \"`\" in caminho):",
-      "para": "self.texto_da_linha is None:",
-      "equivalente": "só custo: a palavra sem cifrão nem crase não é opaca, e o destino_opaco dela não recusa nada (o resto_colado acha fim_do_opaco None); a guarda poupa a releitura da linha a cada destino",
+      "de": "        if (\"$\" in caminho or \"`\" in caminho) and self.so_citado(caminho):",
+      "para": "        if self.so_citado(caminho):",
+      "testes": [
+        "tests.test_hooks.Hooks.test_destino_sem_cifrao_nem_crase_nao_rele_a_linha",
+        "tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.2989: a palavra com cifrão só citado passa pela releitura (sem o operando, o destino 'src/a$b' entre aspas simples volta a recusar)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if (\"$\" in caminho or \"`\" in caminho) and self.so_citado(caminho):",
+      "para": "        if \"`\" in caminho and self.so_citado(caminho):",
       "testes": [
         "tests.test_hooks.Hooks.test_crase_so_citada_nao_e_destino_opaco"
       ]

@@ -1516,7 +1516,7 @@ class Hooks(unittest.TestCase):
         c, opaco = "`", "R-CONFORMIDADE: destino de $(…), crase ou variável"
         nao_modela = "com ação crítica: o hook não modela"
         casos = {f"sed -i 's/a/{c}b{c}/' src/app.js": "", f"sed -i -e 's/a/{c}b{c}/' src/app.js": "",
-                 f"sed -i s/a/\\{c}b\\{c}/ src/app.js": "", f"sed -i '{c}' src/app.js": "",
+                 f"sed -i s/a/\\{c}b\\{c}/ src/app.js": "", f"sed -i '{c}' src/app.js": "", "sed -i 's/a/b/' 'src/a$b'": "",
                  f"cd src && sed -i 's/a/{c}b{c}/' app.js && grep -c b app.js": "",
                  f"sed -i 's/a/b/' {c}cat lista{c}": opaco, f"echo '{c}cat lista{c}'; sed -i 's/a/b/' {c}cat lista{c}": opaco,
                  f"D='{c}x{c}'; sed -i 's/a/b/' $D": opaco, f"sed -i 's/a/b/' \"{c}cat lista{c}\"": opaco,
@@ -1536,6 +1536,18 @@ class Hooks(unittest.TestCase):
                                   "entrada": {**entrada, "agent_type": "forge:tech-lead", "hook_event_name": "PreToolUse",
                                               "tool_use_id": "toolu_9"},
                                   "esperado": {"codigo": 2, "stderr": stderr} if stderr else {"codigo": 0}})
+
+    def test_destino_sem_cifrao_nem_crase_nao_rele_a_linha(self):  # E1.2989 (CORPUS-CUSTO-CONTADOR)
+        """E1.2975, volta 1: o destino sem `$` nem crase (quase todos) não relê a linha pelo `so_citado` (a releitura
+        custava 214 passos no corpus dos hooks); o destino com eles, no nível 0, a relê uma vez e, só citado, passa."""
+        _, conformidade, _ = modulos_dos_hooks()
+        guarda = conformidade.Guarda(mock.Mock(raiz=RAIZ), conformidade.politica(), "dev")
+        guarda.texto_da_linha = "sed -i 's/a/`b`/' src/app.js"
+        with mock.patch.object(conformidade, "expansao_por_palavra", wraps=conformidade.expansao_por_palavra) as lida:
+            self.assertIsNone(guarda.destino_opaco("src/app.js", RAIZ))
+            self.assertEqual(lida.call_count, 0, "o destino literal não relê a linha")
+            self.assertIsNone(guarda.destino_opaco("s/a/`b`/", RAIZ))
+            self.assertEqual(lida.call_count, 1, "a palavra com crase relê a linha uma vez")
 
     def test_contrib_graphql_por_caminho_na_sessao_de_projeto(self):
         """Segurança R4: na sessão de projeto, `/graphql` e a URL completa do GraphQL valem como `graphql` (R-CONTRIB)."""

@@ -2379,8 +2379,9 @@ class Guarda:
         """E1.2975 (HOOK-CONFORMIDADE-FALSO-POSITIVO, decisão do dono de 15/12, opção A): a palavra com `$` ou crase só
         entre aspas simples ou escapados (`sed -i 's/`a`/b/' arq`) é texto, não valor que o hook não sabe. A palavra que
         a leitura não reproduz, ou que aparece na linha também fora de aspas, segue opaca (`expansao_por_palavra`). Só no
-        nível 0: o texto de `bash -c "…"`, `eval` ou corpo pode ter vindo de uma expansão de fora."""
-        if self.nivel_da_linha or self.texto_da_linha is None or not ("$" in caminho or "`" in caminho):
+        nível 0: o texto de `bash -c "…"`, `eval` ou corpo pode ter vindo de uma expansão de fora. Quem chama confere antes
+        o `$` ou a crase na palavra (`destino_opaco`), sem a chamada: a palavra sem eles não é opaca."""
+        if self.nivel_da_linha or self.texto_da_linha is None:
             return False
         return expansao_por_palavra(self.texto_da_linha).get(caminho, 2) == 0
 
@@ -2388,7 +2389,9 @@ class Guarda:
         """A9 (E1.139, v047): o destino opaco sem resto recusa quando o texto que produz o valor cita o diretório do git
         (U1) ou quando o hook não o lê (U2: aninhado, `eval`, `sh -c`, `$'…'`, barra invertida). Acima de
         `TETO_DE_OPACOS` por linha, recusa como ilegível (C21)."""
-        if self.so_citado(caminho):  # E1.2975: o valor é o texto literal; as regras do caminho já o conferiram
+        # E1.2975: o valor só citado é o texto literal; as regras do caminho já o conferiram. O `$` e a crase se conferem
+        # aqui, antes da chamada: o destino sem eles (quase todos) não paga o `so_citado` (CORPUS-CUSTO-CONTADOR)
+        if ("$" in caminho or "`" in caminho) and self.so_citado(caminho):
             return
         if not self.opaco_sem_resto(caminho, pasta):
             self.resto_colado(caminho, pasta)
