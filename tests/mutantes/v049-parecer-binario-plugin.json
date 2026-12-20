@@ -47,7 +47,7 @@
       "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: com contorno próprio, o do teto sai do texto",
       "arquivo": "hooks/_comum.py",
       "de": "\"\" if contorno else CONTORNO_DO_TETO",
-      "para": "CONTORNO_DO_TETO",
+      "para": "\"\" if False else CONTORNO_DO_TETO",
       "testes": [
         "tests.test_hook_parecer_binario.ContornoNaCauda.test_contorno_longo_inteiro_com_o_espaco_normalizado"
       ]
@@ -57,7 +57,7 @@
       "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: o contorno vai na cauda, depois do corte",
       "arquivo": "hooks/_comum.py",
       "de": "(f\" {contorno}\" if contorno else \"\")",
-      "para": "\"\"",
+      "para": "(f\" {contorno}\" if False else \"\")",
       "testes": [
         "tests.test_hook_parecer_binario.ContornoNaCauda.test_contorno_longo_inteiro_com_o_espaco_normalizado"
       ]
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: a raiz do plugin vem de CLAUDE_PLUGIN_ROOT",
       "arquivo": "hooks/parecer.py",
-      "de": "Path(os.environ.get(\"CLAUDE_PLUGIN_ROOT\") or PLUGIN)",
-      "para": "Path(PLUGIN)",
+      "de": "os.environ.get(\"CLAUDE_PLUGIN_ROOT\") or PLUGIN",
+      "para": "None or PLUGIN",
       "testes": [
         "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_cita_o_forge_check_do_plugin_inteiro_depois_do_corte"
       ]
@@ -76,10 +76,10 @@
       "id": "M8",
       "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: sem a base local, o marcador <base>",
       "arquivo": "hooks/parecer.py",
-      "de": "if pedida else \"<base>\")",
-      "para": "if pedida else \"\")",
+      "de": "shlex.quote(pedida) if pedida else \"<base>\"",
+      "para": "shlex.quote(pedida) if False else \"<base>\"",
       "testes": [
-        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_sem_a_base_local_diz_o_marcador_da_base"
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_cita_o_forge_check_do_plugin_inteiro_depois_do_corte"
       ]
     }
   ]

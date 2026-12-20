@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-parecer-binario-plugin",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: sem CLAUDE_PLUGIN_ROOT, a raiz dos hooks (não um caminho relativo)",
+      "arquivo": "hooks/parecer.py",
+      "de": "os.environ.get(\"CLAUDE_PLUGIN_ROOT\") or PLUGIN",
+      "para": "os.environ.get(\"CLAUDE_PLUGIN_ROOT\") or \"\"",
+      "testes": [
+        "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_sem_a_variavel_usa_a_raiz_dos_hooks"
+      ]
+    }
+  ]
+}
