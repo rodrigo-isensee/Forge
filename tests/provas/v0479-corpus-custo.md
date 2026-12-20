@@ -680,3 +680,18 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   +0,441% sobre 7150166); delta do mesmo corpus no Python 3.14 local (tmp a 2 níveis): 7207950 na develop 9808fb46,
   7209609 no merge (+1659, o mesmo do CI); o CI do PR confere a conta no 3.12
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## HOOK-PARECER-SEM-BINARIO-DO-PLUGIN (v049 E1.3078, PR 1620)
+- o `verificar` de `hooks/parecer.py`, sem o resultado gravado, monta o contorno do prazo com o `forge-check` do bin da
+  raiz do plugin (`CLAUDE_PLUGIN_ROOT`, `Path`, `shlex.quote` da branch e da base); o `prazo_vencido` de `hooks/_comum.py`
+  só muda no prazo vencido, que o corpus não alcança
+- CI (run 50638332768, parte 4/10, Python 3.12, tmp a 3 níveis, head 50ddae4c): mede `interpretador` 7182852, 672
+  passos acima do teto de 7182180 (7181720 + 460 do nível a mais); subprocessos iguais (6816), 557 execuções
+- delta do mesmo corpus no Python 3.14 local (tmp a 2 níveis): 7209609 na base 465c8929, 7210281 no head (+672, o mesmo do CI)
+- medida nova: 7181720 + 672 = 7182392 (+0,009%; +32226 e +0,451% sobre 7150166)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+- volta (E1.3110, A1 da segurança e do review): o `verificar` lê o tamanho de `pedidos_da_branch` para pôr o pedido único
+  no contorno; delta do mesmo corpus no Python 3.14 local (tmp a 2 níveis): 7210281 no head 39fc7d2c, 7210761 com a
+  volta (+480); subprocessos iguais (6816), 557 execuções
+- medida nova: 7182392 + 480 = 7182872 (+32706 e +0,457% sobre 7150166); somado ao PR 1621, que voltou ao teto de
+  7181720 sem subi-lo (head 20afb4ca, -2710 passos), o total segue em +0,457%, dentro dos +0,5%; o CI do PR confere no 3.12
