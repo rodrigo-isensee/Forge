@@ -30,7 +30,7 @@
       "de": "len(m[\"equivalente\"].strip()) < 20",
       "para": "len(m[\"equivalente\"].strip()) < 2",
       "testes": [
-        "tests.test_forge_mutante.ValidacaoDaSpec.test_equivalente_sem_justificativa_ou_com_testes_e_invalido"
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_equivalente_sem_justificativa_ou_com_testes_mal_formados_e_invalido"
       ]
     },
     {
