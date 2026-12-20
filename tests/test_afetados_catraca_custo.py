@@ -143,7 +143,7 @@ class PeloComando(Brinquedo):
     def setUp(self):
         super().setUp()
         (self.raiz / "bin").mkdir()
-        for nome in ("forge-testes", "forge_apoio_testes.py"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy2(RAIZ / "bin" / nome, self.raiz / "bin" / nome)
         subprocess.run(["git", "init", "-q"], cwd=self.raiz, env=AMBIENTE, check=True)
 

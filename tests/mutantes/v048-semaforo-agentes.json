@@ -6,8 +6,8 @@
       "id": "SR-M1",
       "guarda": "o forge-testes dirigido pede a vez ao semáforo antes de rodar",
       "arquivo": "bin/forge-testes",
-      "de": "    if modulos or modo == \"completo\":\n        esperar_a_vez(",
-      "para": "    if False:\n        esperar_a_vez(",
+      "de": "    if modulos or modo == \"completo\":\n        pedir_a_vez(",
+      "para": "    if False:\n        pedir_a_vez(",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_testes_pede_a_vez_antes_do_teste"
       ]
@@ -25,7 +25,7 @@
     {
       "id": "SR-M3",
       "guarda": "sob o envio a rodada não pede a vez de novo",
-      "arquivo": "bin/forge-testes",
+      "arquivo": "bin/forge_semaforo.py",
       "de": "os.environ.get(\"FORGE_ENTRADA\") == \"push\" or ",
       "para": "",
       "testes": [
@@ -35,8 +35,8 @@
     {
       "id": "SR-M4",
       "guarda": "o semáforo que passa do teto é encerrado",
-      "arquivo": "bin/forge-testes",
-      "de": "timeout=float(os.environ.get(\"FORGE_SEMAFORO_ESPERA_S\", 300))",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "timeout=float(os.environ.get(\"FORGE_SEMAFORO_ESPERA_S\", ESPERA_PADRAO_S))",
       "para": "timeout=None",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_semaforo_que_passa_do_teto_e_encerrado_e_a_rodada_segue"
@@ -55,7 +55,7 @@
     {
       "id": "SR-M6",
       "guarda": "hook ausente ou symlink não roda (forge-testes)",
-      "arquivo": "bin/forge-testes",
+      "arquivo": "bin/forge_semaforo.py",
       "de": "if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
       "para": "if False:",
       "testes": [

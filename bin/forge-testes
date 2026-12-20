@@ -109,6 +109,10 @@ _APOIO = importlib.util.spec_from_file_location("forge_apoio_testes", Path(__fil
 apoio = importlib.util.module_from_spec(_APOIO)
 _APOIO.loader.exec_module(apoio)
 ENTRADA, PESADA, contexto, outras = apoio.ENTRADA, apoio.PESADA, apoio.contexto, apoio.outras
+# SEMAFORO-UNICO (E1.3080): o pedido da vez é o do módulo irmão, carregado pelo arquivo como o apoio (o mesmo do forge-mutante).
+_SEMAFORO = importlib.util.spec_from_file_location("forge_semaforo", Path(__file__).resolve().parent / "forge_semaforo.py")
+semaforo = importlib.util.module_from_spec(_SEMAFORO)
+_SEMAFORO.loader.exec_module(semaforo)
 
 BASE_PADRAO = "origin/develop"
 LOG = Path(".forge/run/testes.log")
@@ -174,14 +178,14 @@ FORGE_CHECK = ("test_anotar", "test_jarvis_forge_gh_token", "test_arquivar_histo
                "test_isencoes", "test_medida_cpu", "test_medidas_m14b", "test_forge_medidas", "test_mensagem_conferente", "test_pedido_fora", "test_portao_diff_proprio", "test_sobreposicao_quadro",
                "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_forge_abrir_pr", "test_volta_por_delta", "test_brief_sonda_escrita", "test_brief_ej34_sonda", "test_volta_alinhada", "test_voltas", "test_voltas_historico", "test_voltas_entrega_ligacao", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
                "test_decisoes", "test_ordens", "test_fila_ocupacao", "test_proximo", "test_comportamento", "test_conferente_estavel", "test_historico_hora", "test_reval_delta", "test_revisor_wt", "test_governanca", "test_selo_e_entrega", "test_selo_confere_cobre",
-               "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_ci_item_recusa_nenhum", "test_brief_gerar_custo", "test_brief_volta_selada", "test_volta_conta_pelo_historico", "test_git_rede_config", "test_git_neutro", "test_criterios",
+               "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_ci_item_recusa_nenhum", "test_brief_gerar_custo", "test_brief_gerar_sem_bash", "test_brief_volta_selada", "test_volta_conta_pelo_historico", "test_git_rede_config", "test_git_neutro", "test_criterios",
                "test_forge_estado_briefs",  # v049 E1.1508: o AR-14 do selo carrega o forge-check
                "test_pq_sem_variavel_skills",  # v049 E1.1821: importa o test_hooks
                "test_repo_codigo_brief",  # v049 E1.2453: o brief gerar lê a linha do repositório de código
                "test_selo_repositorio",  # v049 E1.2479: o brief selar calcula os shas no repositório do brief
                "test_selo_paralelo",  # v049 E1.2678: o selo completa o Fora e o pedido é gravado sob trava
                "test_hist_parecer_sha_nao_commit",  # v049 E1.2808: a leitura única do `parecer conferido`
-               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_pesado", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_limpar_worktree", "test_forge_copia_deps", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch", "test_fixtures_libera_velhas", "test_historico_sem_remover_selo", "test_decisao_a_mao_recusada", "test_rascunho_por_agente", "test_classe_tres_pareceres", "test_hook_conformidade_trecho", "test_entrega_ancestral_pareceres", "test_entrega_mandado_autores", "test_abrir_pr_create_sem_dica", "test_pq_entrega_do_head", "test_teto_maquina_memoria", "test_selo_desenho_existente", "test_mutante_vez_na_pasta",
+               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_pesado", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_hook_parecer_binario", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_limpar_worktree", "test_forge_copia_deps", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch", "test_fixtures_libera_velhas", "test_historico_sem_remover_selo", "test_decisao_a_mao_recusada", "test_rascunho_por_agente", "test_classe_tres_pareceres", "test_hook_conformidade_trecho", "test_entrega_ancestral_pareceres", "test_entrega_mandado_autores", "test_abrir_pr_create_sem_dica", "test_pq_entrega_do_head", "test_teto_maquina_memoria", "test_selo_desenho_existente", "test_mutante_vez_na_pasta",
                "test_publicar_ancestral", "test_entrega_declarado_selado", "test_entrega_brief_nao_selado", "test_publicar_sonda_s1", "test_brief_sobre", "test_pareceres_status_replay") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
 # E1.120 (v047): quem reaproveita `Hooks.executar_em_lote` sem herdar de `Hooks` (git grep; os VOLTA_UNICA pela base de
 # `tests/apoio_volta_unica.py`) quebra quando o test_hooks muda o lote; pedir tests/test_hooks.py pelo caminho os roda junto.
@@ -257,7 +261,10 @@ MAPA = [
                                      "test_forge_testes_corte_barato", "test_mutante_uso_da_cota")),  # v049 E1.983: o PeloComando copia o apoio
     # v049 E1.3011: o pedido da vez do forge-mutante; a convenção levaria só ao test_forge_semaforo, e os que o copiam ou o rodam ficariam fora
     (r"bin/forge_semaforo\.py", ("test_forge_semaforo", "test_semaforo_carga", "test_semaforo_rodada", "test_mutante_vez_na_pasta",
-                                 "test_forge_mutante_teto", "test_pre_push_patch", "test_forge")),
+                                 "test_forge_mutante_teto", "test_pre_push_patch", "test_forge",
+                                 # E1.3080: o forge-testes também o carrega; os que copiam o forge-testes copiam o módulo
+                                 "test_esperar_a_vez_unica", "test_forge_testes", "test_forge_testes_corte_barato",
+                                 "test_pre_push_afetados", "test_pre_push_parecer_curto", "test_pre_push_link_apoio")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
     (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
     # v049 E1.2757 (S1): o hook conformidade carrega o `LINHA_DO_REGISTRO` deste módulo; roda também quem roda os hooks
@@ -1517,18 +1524,12 @@ def versoes(base):
     return codigo
 
 
-def esperar_a_vez(raiz):
-    """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
-    antes da rodada pesada; a vez fica com este processo. Passou de FORGE_SEMAFORO_ESPERA_S (300 s), o semáforo é encerrado e a
-    rodada segue; hook ausente ou symlink, a rodada segue. Sob o envio (FORGE_ENTRADA=push)
-    o pre-push já tem a vez e a rodada não pede de novo."""
-    hook = Path(raiz) / "hooks" / "pesado.py"
-    if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
-        return
-    try:
-        subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
-    except (OSError, ValueError, subprocess.TimeoutExpired):
+def pedir_a_vez(raiz):
+    """O7-SEMAFORO-PESADO (E14.1425): pede a vez pela função única `forge_semaforo.esperar_a_vez` (hook, espera e teto: lá),
+    com o cwd em `raiz`, o clone do Forge. A política sem a vez é daqui: a rodada segue sempre; só o prazo vencido ou a falha
+    ao chamar o hook avisam (o rc do hook diferente da vez segue calado, como antes do E1.3080)."""
+    vez = semaforo.esperar_a_vez(Path(raiz), Path(raiz))
+    if vez.causa == semaforo.CAUSA_PRAZO:
         print("semáforo da máquina passou do teto ou falhou; a rodada segue sem a vez.", file=sys.stderr)
 
 
@@ -1708,7 +1709,7 @@ def main(argv=None):
     if modo == "completo" and not args.filtros:
         return suite_na_trava(raiz, args.completa)
     if modulos or modo == "completo":
-        esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
+        pedir_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     inicio = time.monotonic()
     sys.stdout.flush()
     codigos = [subprocess.run(comando).returncode for comando in comandos]  # nenhum no dirigido só com a catraca

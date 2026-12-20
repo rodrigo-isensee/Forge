@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_forge import git  # noqa: E402
+from test_forge import RAIZ, git  # noqa: E402
 import test_hooks  # noqa: E402
 from test_hooks import FIXTURES, Fixture, modulos_dos_hooks, montar_proc, rodar  # noqa: E402
 import test_pr_hook_prazo  # noqa: E402 - o módulo, não a classe: a classe importada rodaria de novo aqui
@@ -92,7 +92,9 @@ class AtalhoDoReadyEDoMerge(unittest.TestCase):
                 r = self.hook_lento(raiz)
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn("R-REVIEW: o hook não decidiu", r.stderr)
-                self.assertIn("Corrigir: rode antes forge-check pr", r.stderr)
+                # HOOK-PARECER-SEM-BINARIO-DO-PLUGIN (v049): o comando inteiro, com o forge-check do plugin, depois do corte
+                self.assertIn(f"Corrigir: rode antes {RAIZ}/bin/forge-check pr p1 --ref feature/x --base develop (em `",
+                              r.stderr)
 
     def test_sem_resultado_e_sem_violacao_a_conferencia_de_hoje_libera(self):
         """O atalho não exige o resultado gravado (só o `gh pr create` o exige): sem ele, decide a conferência de hoje, como antes."""
