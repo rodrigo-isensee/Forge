@@ -1,0 +1,2 @@
+### Alterado
+- brief selar: no brief com o Fora gerado, as etapas acrescentadas ao pedido depois do brief gerar, de outro papel e ausentes do brief inteiro, entram no Fora (linha corrigido:) em vez de reprovar por corte (DECISÃO DO DONO de 16/12, afrouxa R-BRIEF); o pedido passa a ser gravado sob a trava da pasta e por temporário e troca (anotar, selo, entrega e arquivamentos), o selo relê brief e pedido sob a trava antes de gravar, o hook aceita só o último selo do nome e o id de etapa só tem dígito ASCII (v049 E1.2678)

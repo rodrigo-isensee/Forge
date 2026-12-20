@@ -1,0 +1,91 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPQ9",
+      "guarda": "A9: o selo sem reler o brief sob a trava grava o sha de um conteúdo que não existe mais",
+      "arquivo": "bin/forge-check",
+      "de": "        if hashlib.sha256(arquivo.read_bytes()).hexdigest() != sha:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_brief_mudado_durante_o_selo_nao_sela"
+      ]
+    },
+    {
+      "id": "SPQ10",
+      "guarda": "A11: o anotar sem trava perde o selo gravado entre a leitura e a escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    with pedido_travado(arq) if arq else contextlib.nullcontext():",
+      "para": "    with contextlib.nullcontext():",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_anotar_nao_perde_selo_concorrente"
+      ]
+    },
+    {
+      "id": "SPQ11",
+      "guarda": "A12 (b): a decisão tomada sobre a primeira leitura do pedido sela sobre um pedido cortado ou mudado",
+      "arquivo": "bin/forge-check",
+      "de": "        if o_que_o_selo_le(ler_pedido_do_selo(caminho_pedido)) != o_que_o_selo_le(pedido_txt):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_pedido_truncado_nao_sela",
+        "tests.test_selo_paralelo.Selo.test_pedido_mudou_entre_as_leituras_reprova",
+        "tests.test_selo_paralelo.Selo.test_decisao_no_historico_durante_o_selo_reprova"
+      ]
+    },
+    {
+      "id": "SPQ12",
+      "guarda": "A12 (a): o pedido_travado que trunca e reescreve no lugar expõe a leitura cortada",
+      "arquivo": "bin/forge-check",
+      "de": "            regravar_arquivo(arq, f.getvalue())\n",
+      "para": "            Path(arq).write_text(f.getvalue(), encoding=\"utf-8\")\n",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_escrita_do_pedido_troca_o_arquivo"
+      ]
+    },
+    {
+      "id": "SPQ13",
+      "guarda": "A12 (a): o anotar que trunca e reescreve no lugar expõe a leitura cortada",
+      "arquivo": "bin/forge-check",
+      "de": "    regravar_arquivo(arq, \"\\n\".join(linhas))  # S6",
+      "para": "    arq.write_text(\"\\n\".join(linhas), encoding=\"utf-8\")  # S6",
+      "testes": [
+        "tests.test_selo_paralelo.EscritaDoPedido.test_escrita_do_pedido_troca_o_arquivo",
+        "tests.test_selo_paralelo.EscritaDoPedido.test_hook_durante_anotar_nao_barra"
+      ]
+    },
+    {
+      "id": "SPQ14",
+      "guarda": "o selo que não confere o próprio selo sob a trava grava duas linhas para o mesmo brief",
+      "arquivo": "bin/forge-check",
+      "de": "        return ultimo_selo(selos_do_pedido(atual), nome) == sha\n",
+      "para": "        return False\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_dois_selos_do_mesmo_brief_um_so_grava",
+        "tests.test_selo_paralelo.Selo.test_reselar_em_dia_nao_regrava"
+      ]
+    },
+    {
+      "id": "SPQ15",
+      "guarda": "o gravar_no_historico sem chamar o conferir grava o selo sem reler brief e pedido",
+      "arquivo": "bin/forge-check",
+      "de": "        if conferir and conferir(\"\\n\".join(linhas)):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_brief_mudado_durante_o_selo_nao_sela",
+        "tests.test_selo_paralelo.Selo.test_reselar_em_dia_nao_regrava"
+      ]
+    },
+    {
+      "id": "SPQ16",
+      "guarda": "o selo recusado sob a trava que sai com rc 0 passa por selado para quem lê o código de saída",
+      "arquivo": "bin/forge-check",
+      "de": "        print(f\"selo: {sem_controle(str(e))}\\nresultado: reprovado (sem selo)\")\n        return 1\n",
+      "para": "        print(f\"selo: {sem_controle(str(e))}\\nresultado: reprovado (sem selo)\")\n        return 0\n",
+      "testes": [
+        "tests.test_selo_paralelo.Selo.test_brief_mudado_durante_o_selo_nao_sela"
+      ]
+    }
+  ]
+}
