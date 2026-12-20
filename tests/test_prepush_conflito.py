@@ -1,6 +1,6 @@
 """Aviso de conflito com a develop no envio (v049 E1.3066, cartão ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI, corte 1 "avisar").
 
-O hook é do dono: o trecho mora em `docs/propostas/v049-prepush-conflito.patch`. Cada teste aplica o patch numa cópia
+O hook é do dono: o trecho mora no patch da proposta (`PATCH`, abaixo). Cada teste aplica o patch numa cópia
 temporária do hook e roda a cópia num repositório descartável, com o ambiente limpo; o hook de hoje é o vermelho (fica
 calado no conflito). Com o patch já aplicado pelo dono, o hook em vigor é o remendado e o teste confere só ele.
 """
