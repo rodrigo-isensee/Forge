@@ -20,11 +20,12 @@ RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-vigiar-ci"
 # gh falso, casado pelo comando inteiro (sem rede, R-CUSTO): o `pr view` n devolve resp/<n>.json (o último se repete; com
 # resp/rc, sai com esse código depois); o ruleset e a proteção da develop devolvem resp/regras.json e resp/protecao.json, com o
-# código de resp/regras.rc e resp/protecao.rc; outro comando sai 99. Com resp/apagar, o `pr view` apaga o gh falso.
+# código de resp/regras.rc e resp/protecao.rc (o ruleset pela `--paginate`: as páginas seguidas no regras.json, como o gh as
+# imprime); outro comando sai 99. Com resp/apagar, o `pr view` apaga o gh falso.
 GH_FALSO = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_DIR/log"
 case "$*" in
-  "api repos/{owner}/{repo}/rules/branches/develop?per_page=100") f=regras ;;
+  "api --paginate repos/{owner}/{repo}/rules/branches/develop?per_page=100") f=regras ;;
   "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks") f=protecao ;;
   "pr view "*" --json state,statusCheckRollup,baseRefName"*)
     n=$(( $(cat "$GH_DIR/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$GH_DIR/n"
@@ -38,7 +39,7 @@ cat "$GH_DIR/$f.json"
 exit "$(cat "$GH_DIR/$f.rc" 2>/dev/null || echo 0)"
 """
 LEITURA_DO_PR = "pr view 123 --json state,statusCheckRollup,baseRefName,mergeable"
-REGRAS = "api repos/{owner}/{repo}/rules/branches/develop?per_page=100"
+REGRAS = "api --paginate repos/{owner}/{repo}/rules/branches/develop?per_page=100"
 PROTECAO = "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks"
 NAO_PROTEGIDA = {"message": "Branch not protected", "status": "404"}
 ERRO_DAS_REGRAS = "fim=erro: regras de develop não lidas; exigidos não conferidos\n"
@@ -100,9 +101,10 @@ class ComGhFalso(unittest.TestCase):
         self.regras(ruleset("bateria", "catraca"))  # o ruleset da develop do Forge exige os dois agregadores
 
     def regras(self, corpo_do_ruleset, rc_do_ruleset=0, protecao=NAO_PROTEGIDA, rc_da_protecao=1):
-        """As respostas do gh falso ao ruleset e à proteção clássica (texto cru se `str`)."""
+        """As respostas do gh falso ao ruleset e à proteção clássica (texto cru se `str`; uma página por item se `tuple`)."""
         for nome, corpo, rc in (("regras", corpo_do_ruleset, rc_do_ruleset), ("protecao", protecao, rc_da_protecao)):
-            (self.resp / f"{nome}.json").write_text(corpo if isinstance(corpo, str) else json.dumps(corpo), encoding="utf-8")
+            texto = corpo if isinstance(corpo, str) else "\n".join(map(json.dumps, corpo if isinstance(corpo, tuple) else [corpo]))
+            (self.resp / f"{nome}.json").write_text(texto, encoding="utf-8")
             (self.resp / f"{nome}.rc").write_text(str(rc), encoding="utf-8")
 
     def respostas(self, *prs):
@@ -302,6 +304,29 @@ class VigiarCi(ComGhFalso):
             with self.subTest(caso=caso):
                 (self.resp / "n").unlink(missing_ok=True)
                 self.regras(regras, rc_regras, protecao, rc_protecao)
+                self.respostas(pr())
+                r = self.vigiar(timeout=15)
+                self.assertEqual((r.returncode, r.stdout), (2, ERRO_DAS_REGRAS), r.stderr)
+
+    def test_exigido_so_na_2a_pagina_do_ruleset_segura_a_espera(self):
+        """E1.3122: o contexto exigido que só vem na 2ª página do ruleset (com uma página vazia no meio) entra nos exigidos."""
+        self.regras((ruleset("bateria", "catraca"), [], ruleset("lint")))
+        sem_lint = pr(run("testes"))
+        self.respostas(sem_lint, sem_lint, pr(run("testes"), run("lint")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 3)
+
+    def test_pagina_do_ruleset_quebrada_ou_fora_da_forma_sai_erro_2(self):
+        """E1.3122 (ataques): o fluxo de páginas vazio, quebrado no meio ou com uma página que não é lista não é lido."""
+        lista = json.dumps(ruleset("bateria", "catraca"))
+        casos = {"vazio": "", "só espaços": " \n", "quebrado no meio": lista + "\n[{", "lixo depois": lista + " x",
+                 "página que não é lista": lista + '\n{"message": "x"}', "página objeto vazio": lista + "\n{}",
+                 "só um objeto": '{"message": "x"}'}
+        for caso, texto in casos.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                self.regras(texto)
                 self.respostas(pr())
                 r = self.vigiar(timeout=15)
                 self.assertEqual((r.returncode, r.stdout), (2, ERRO_DAS_REGRAS), r.stderr)
