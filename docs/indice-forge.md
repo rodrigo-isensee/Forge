@@ -62,6 +62,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge_quarentena.py` | a quarentena de teste instável (BP1 Q1, pedido v0478). Só biblioteca padrão; só leitura. |
 | `forge_repo_codigo.py` | qual é o repositório de código de um pedido (E1.1727, v049, SUG-REPO-NO-PARECER-DELTA, F-2 parte 1). |
 | `forge_run.py` | execução capturada como prova (S5, 0.44.2). Só biblioteca padrão. |
+| `forge_semaforo.py` | o pedido da vez ao semáforo de carga e memória e o contrato de saída do `hooks/pesado.py --rodada` (E1.3011). |
 | `forge_sempre_atual.py` | FORGE-SEMPRE-ATUAL (v047, diretriz 30, ADR 0017): o núcleo que mantém o plugin do Forge na última versão publicada. |
 | `forge_tamanho.py` | os avisos de tamanho do `forge-check pr` e do `brief gerar` (H1-TETO-DE-TAMANHO-POR-ITEM e PEDIDO-TETO-BRIEF, v0474 E2.13). |
 | `forge_transcricao.py` | `forge-check transcricao lastro\|vereditos\|decisoes\|avisos` (FILA-31 F6, 0.45.7 E5.2): a linha de base da proteção contra |

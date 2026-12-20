@@ -5,9 +5,9 @@
     {
       "id": "SP-M3",
       "guarda": "o hook do semáforo roda com o cwd no repositório da rodada, não na raiz do plugin",
-      "arquivo": "bin/forge-mutante",
+      "arquivo": "bin/forge_semaforo.py",
       "de": "cwd=pasta",
-      "para": "cwd=raiz",
+      "para": "cwd=plugin",
       "testes": [
         "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_forge_mutante_de_fora_pede_a_vez_na_pasta_do_projeto",
         "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_forge_mutante_de_subpasta_manda_o_toplevel"
