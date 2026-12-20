@@ -2,10 +2,12 @@
 `gh pr create`) sem o resultado gravado diz o comando que o grava com o `forge-check` do diretório `bin` da raiz do plugin
 (`CLAUDE_PLUGIN_ROOT`; sem ela, a raiz dos hooks), não o do PATH, que o agente não acha. O comando vai na cauda da recusa,
 depois do corte de 200 caracteres de `mensagem`, e chega inteiro; antes, o texto fixo de 194 caracteres o cortava. A recusa
-em si não muda (saída 2, o mesmo motivo)."""
+em si não muda (saída 2, o mesmo motivo). E1.3110: com um pedido só na branch, o comando o traz citado; sem ele, e sem a base,
+os marcadores `PEDIDO` e `BASE`, sem `<>`, que o shell leria como redirecionamento."""
 import contextlib
 import io
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -19,16 +21,19 @@ import test_pr_hook_prazo  # noqa: E402 - o módulo, não a classe: a classe imp
 import test_pr_hook_rapido  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
-FIM = " pr <pedido> --ref feature/x --base "
+FIM = " pr p1 --ref feature/x --base "
+# o `cmd_pr` lento e dois pedidos na branch: o contorno fica com o marcador do pedido
+LANCADOR_DOIS_PEDIDOS = test_pr_hook_prazo.LANCADOR_LENTO.replace(
+    "sys.argv = [", "_comum.forge_check().pedidos_da_branch = lambda *a: ['p1', 'p2']\nsys.argv = [")
 
 
 class ContornoComOBinarioDoPlugin(unittest.TestCase):
     _pasta_temporaria = test_hooks.Hooks._pasta_temporaria
     montar = test_pr_hook_rapido.AtalhoDoReadyEDoMerge.montar
 
-    def recusa(self, raiz, extra):
+    def recusa(self, raiz, extra, codigo=test_pr_hook_prazo.LANCADOR_LENTO):
         """A linha da recusa do `gh pr ready` com o vigia de produção e o `cmd_pr` lento, com `extra` no ambiente do hook."""
-        lancador = [sys.executable, "-I", "-c", test_pr_hook_prazo.LANCADOR_LENTO, str(HOOKS), str(HOOKS / "parecer.py")]
+        lancador = [sys.executable, "-I", "-c", codigo, str(HOOKS), str(HOOKS / "parecer.py")]
         with mock.patch.object(test_hooks, "lancador", lambda *a: lancador):
             r = rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), extra, producao=True)
         self.assertEqual(r.returncode, 2, r.stderr)
@@ -57,7 +62,28 @@ class ContornoComOBinarioDoPlugin(unittest.TestCase):
         raiz = self.outro_head()
         git("branch", "-q", "-D", "develop", cwd=raiz)
         linha = self.recusa(raiz, {"CLAUDE_PLUGIN_ROOT": "/opt/forge"})
-        self.assertIn(f"Corrigir: rode antes /opt/forge/bin/forge-check{FIM}<base> (em `", linha)
+        self.assertIn("Corrigir: rode antes /opt/forge/bin/forge-check pr p1 --ref feature/x --base BASE (em `", linha)
+
+    def test_dois_pedidos_na_branch_diz_o_marcador_do_pedido(self):
+        linha = self.recusa(self.outro_head(), {"CLAUDE_PLUGIN_ROOT": "/opt/forge"}, LANCADOR_DOIS_PEDIDOS)
+        self.assertIn("Corrigir: rode antes /opt/forge/bin/forge-check pr PEDIDO --ref feature/x --base develop (em `", linha)
+
+    def test_comando_colado_numa_pasta_com_arquivo_pedido_nao_redireciona(self):
+        """A1 da segurança e do review (E1.3110): o comando da recusa, colado no shell numa pasta com um arquivo `pedido`, roda o
+        forge-check com os argumentos certos; com o marcador `<pedido>`, o shell lia o arquivo e gravava a saída em `--ref`."""
+        plugin = self._pasta_temporaria()
+        (plugin / "bin").mkdir()
+        falso = plugin / "bin" / "forge-check"
+        falso.write_text("#!/bin/sh\nprintf '%s|' \"$@\"\n", encoding="utf-8")
+        falso.chmod(0o755)
+        linha = self.recusa(self.outro_head(), {"CLAUDE_PLUGIN_ROOT": str(plugin)})
+        comando = linha.split("Corrigir: rode antes ", 1)[1].split(" (em `", 1)[0]
+        pasta = self._pasta_temporaria()
+        (pasta / "pedido").write_text("x\n", encoding="utf-8")
+        r = subprocess.run(["bash", "-c", comando], cwd=pasta, env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
+                           timeout=30)
+        self.assertEqual((r.returncode, r.stdout), (0, "pr|p1|--ref|feature/x|--base|develop|"), r.stderr)
+        self.assertFalse((pasta / "--ref").exists(), "a saída virou o arquivo --ref")
 
 
 class ContornoNaCauda(unittest.TestCase):

@@ -345,9 +345,11 @@ if _pasta:
 # `verificar` do hook `parecer` sem o resultado gravado): 7181720 -> 7182392 (+672; +32226 e +0,451% sobre 7150166),
 # medido no CI (run 50638332768, parte 4/10, head 50ddae4c, tmp a 3 níveis: 7182852 - 460) e igual no Python 3.14 local
 # (7209609 na base 465c8929, 7210281 no head), subprocessos iguais. Na alçada de custo dos hooks até +0,5% (ordens em
-# vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN".
+# vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN". Na volta (E1.3110, o
+# pedido único da branch no contorno): 7182392 -> 7182872 (+480; +32706 e +0,457% sobre 7150166, o PR 1621 sem subir o
+# teto), medido no Python 3.14 local (7210281 no head 39fc7d2c, 7210761 com a volta); o CI do PR confere no 3.12.
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7182392}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7182872}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

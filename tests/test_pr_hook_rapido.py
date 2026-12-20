@@ -93,7 +93,7 @@ class AtalhoDoReadyEDoMerge(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn("R-REVIEW: o hook não decidiu", r.stderr)
                 # HOOK-PARECER-SEM-BINARIO-DO-PLUGIN (v049): o comando inteiro, com o forge-check do plugin, depois do corte
-                self.assertIn(f"Corrigir: rode antes {RAIZ}/bin/forge-check pr <pedido> --ref feature/x --base develop (em `",
+                self.assertIn(f"Corrigir: rode antes {RAIZ}/bin/forge-check pr p1 --ref feature/x --base develop (em `",
                               r.stderr)
 
     def test_sem_resultado_e_sem_violacao_a_conferencia_de_hoje_libera(self):

@@ -74,10 +74,10 @@
     },
     {
       "id": "M8",
-      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: sem a base local, o marcador <base>",
+      "guarda": "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN: sem a base local, o marcador BASE (E1.3110: sem <>)",
       "arquivo": "hooks/parecer.py",
-      "de": "shlex.quote(pedida) if pedida else \"<base>\"",
-      "para": "shlex.quote(pedida) if False else \"<base>\"",
+      "de": "shlex.quote(pedida) if pedida else \"BASE\"",
+      "para": "shlex.quote(pedida) if False else \"BASE\"",
       "testes": [
         "tests.test_hook_parecer_binario.ContornoComOBinarioDoPlugin.test_cita_o_forge_check_do_plugin_inteiro_depois_do_corte"
       ]
