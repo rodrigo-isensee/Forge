@@ -7431,7 +7431,8 @@ def agente_no_plugin(destino):
 
 def destino_sem_bash(destino):
     """BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): True quando o agente de `forge:<nome>` no plugin declara `tools:` no
-    cabeçalho sem `Bash` (software-architect, ux-designer); agente não achado, ilegível ou sem `tools:` (herda todas): False."""
+    cabeçalho sem `Bash` (software-architect, ux-designer), só na forma de nomes nus por vírgula; agente não achado, ilegível, sem `tools:`
+    (herda todas) ou com outra grafia (vazio, lista YAML, colchetes, aspas): False, e o brief mantém as provas de comando."""
     arquivo = agente_no_plugin(destino)
     if arquivo is None:
         return False
@@ -7442,7 +7443,10 @@ def destino_sem_bash(destino):
     tools = re.search(r"^tools:(.*)$", cabecalho, re.M)
     if tools is None:
         return False
-    return not any(re.fullmatch(r"Bash(\(.*\))?", t.strip()) for t in tools.group(1).split(","))
+    nomes = [t.strip() for t in tools.group(1).split(",")]
+    if not all(re.fullmatch(r"[A-Za-z][\w-]*(\(.*\))?", n) for n in nomes):
+        return False  # grafia que não é nome nu por vírgula: falha fechada, o Bash pode estar lá
+    return not any(re.fullmatch(r"Bash(\(.*\))?", n) for n in nomes)
 
 
 def agente_do_brief(pedido, brief):

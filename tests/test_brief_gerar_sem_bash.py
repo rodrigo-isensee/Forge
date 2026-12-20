@@ -69,6 +69,27 @@ class BriefSemBash(unittest.TestCase):
         with mock.patch.object(fc, "agente_no_plugin", return_value=agente):
             self.assertFalse(fc.destino_sem_bash("forge:x"))
 
+    def test_grafia_fora_de_nomes_nus_mantem_as_provas(self):
+        """Review ea53623 A1: só nomes nus por vírgula dão True; o resto fica com as provas de comando (falha fechada).
+        S1: agente com `tools:` vazio no cabeçalho, `destino_sem_bash("forge:x")` · espera: False.
+        S2: agente com `tools:` em lista YAML (`- Read`, `- Bash`), em `[Read, Bash]` e em `"Read, Bash"` · espera: False."""
+        agente = self.tmp / "agente.md"
+        grafias = {
+            "vazio": "tools:\n",
+            "lista YAML": "tools:\n  - Read\n  - Bash\n",
+            "colchetes": "tools: [Read, Bash]\n",
+            "aspas": 'tools: "Read, Bash"\n',
+            "colchetes sem Bash": "tools: [Read, Grep]\n",
+        }
+        for nome, tools in grafias.items():
+            with self.subTest(grafia=nome):
+                agente.write_text(f"---\nname: x\n{tools}---\n", encoding="utf-8")
+                with mock.patch.object(fc, "agente_no_plugin", return_value=agente):
+                    self.assertFalse(fc.destino_sem_bash("forge:x"))
+        agente.write_text("---\nname: x\ntools: Read, Grep, WebFetch, mcp__srv__ler\n---\n", encoding="utf-8")
+        with mock.patch.object(fc, "agente_no_plugin", return_value=agente):
+            self.assertTrue(fc.destino_sem_bash("forge:x"))
+
 
 if __name__ == "__main__":
     unittest.main()
