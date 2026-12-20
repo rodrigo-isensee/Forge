@@ -35,6 +35,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - pesos-do-ci --conferir mostra os motivos de chave antes do erro da API; a skill ritmo-e-corte diz que ele exige rede e GH_TOKEN (PESOS-CONFERIR-REDE-DOC)
 - Mutantes: as specs heredoc-rapido, heredoc-rapido-p2 e v047-ambiente-sobrevive-1 voltam a citar testes que existem (as fatias de Hooks.test_fixtures e os testes atuais de PrepararEstacao); o forge-mutante --conferir --todas deixa de acusar 16 mutantes sem teste nelas (v049 E1.2862).
 - forge-copia varrer --apagar: a worktree sai como o clone, por troca de nome e rmtree pelo descritor, e a pasta de administração dela depois, pelo descritor, conferida antes; nunca `git worktree remove` nem `prune`, que apagavam pelo caminho e seguiam uma subpasta trocada por link no meio da remoção (WORKTREE-REMOVE-SEGUE-LINK, v049 E1.2830, A13).
+- hooks/segundo_plano.py (AGENTE-PRESO-ESPERANDO-SHELL, P1c): válvula; com o shell vivo, a entrega do subagente recusada 3 vezes na rodada (resultado com is_error de uma chamada SubagentHandback do próprio agente; a entrega aceita zera a rodada) passa na chamada seguinte e grava segundo_plano: valvula <n> <ids> no erros.log, para o shell sem notificação de término, ou sem pid conhecido, não prender o agente; ainda fora do hooks.json, inerte até o P1d (v049 E1.2973)
 
 ## [0.50.2] - 2026-12-17
 ### Adicionado
