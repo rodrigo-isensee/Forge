@@ -1,4 +1,5 @@
-"""N-FECHAR-a, A1: registro órfão com o prune negado e comandos pendentes escapados em `bin/forge-fechar`.
+"""N-FECHAR-a, A1: registro órfão (o fechamento não roda o prune: WORKTREE-REMOVE-LIMPAR-E-FECHAR) e comandos pendentes escapados
+em `bin/forge-fechar`.
 
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
@@ -13,15 +14,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho ta
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 SCRIPT = base.SCRIPT
 GIT_PRUNE = r'''#!/usr/bin/env bash
-if [ "$1 $2" = "worktree prune" ] && [ -f "$ESTADO/prune_nega" ]; then
-  echo "git $*" >> "$REGISTRO"
-  echo "error: cannot prune: operation not permitted" >&2; exit 1
-fi
-if [ "$1 $2" = "worktree prune" ] && [ -f "$ESTADO/prune_muitos" ]; then
-  # centenas de registros órfãos (WORKTREE-ORFAS); o git traduz a mensagem fora do LC_ALL=C
-  msg=Removendo; [ "${LC_ALL:-}" != C ] || msg=Removing
-  for i in $(seq "$(cat "$ESTADO/prune_muitos")"); do echo "$msg worktrees/orfa-$i: gitdir file points to non-existent location" >&2; done
-fi
 if [ "$1 $2 $3" = "push origin --delete" ] && [ -f "$ESTADO/delete_trava" ]; then
   echo "git $*" >> "$REGISTRO"
   exec sleep 30
@@ -53,17 +45,17 @@ class Teste(unittest.TestCase):
 
     def setUp(self):
         base.Fechar.setUp(self)
-        # o `prune` pode ser negado ($ESTADO/prune_nega, como no sandbox); o resto vai para o git falso da suíte
+        # o `push --delete` pode travar ou falhar ($ESTADO/delete_*); o resto vai para o git falso da suíte
         bin_ = self.tmp / "bin"
         (bin_ / "git").rename(bin_ / "git-base")
         (bin_ / "git").write_text(GIT_PRUNE, encoding="utf-8")
         (bin_ / "git").chmod(0o755)
 
-    # ---- N-FECHAR-a, A1: registro órfão com o prune negado; comandos impressos escapados ----
-    def test_c3_prune_negado_com_diretorio_ausente_imprime_prune_e_nao_remove(self):
+    # ---- N-FECHAR-a, A1: registro órfão; comandos impressos escapados ----
+    def test_c3_diretorio_ausente_imprime_prune_sem_rodar_nem_remover(self):
+        # WORKTREE-REMOVE-LIMPAR-E-FECHAR: o registro órfão fica para o dono; o fechamento não roda o prune (do repositório todo)
         wt = self.com_worktree()
-        (self.estado / "wt_busy").write_text("apaga")
-        (self.estado / "prune_nega").write_text("1")
+        shutil.rmtree(wt)
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=pendente branch=pendente clone=nenhum"])
@@ -72,59 +64,41 @@ class Teste(unittest.TestCase):
         self.assertFalse(any(l.startswith("git worktree remove") for l in pendentes), pendentes)
         self.assertIn("registro órfão", r.stderr)
         self.assertIn("repositório todo", r.stderr)
-        self.assertIn("registro: prune tirou 0 registro(s) de worktree órfã", r.stdout)
-        self.assertIn("aviso: o prune saiu com código 1; a saída dele está no log", r.stderr)
-        self.assertNotIn("cannot prune", r.stderr)
+        self.assertEqual(self.marcas("git worktree prune"), [])
+        self.assertEqual(self.marcas("forge-copia gh"), [])  # sem a pasta, o forge-copia nem é chamado
         self.assertFalse(wt.exists())
         self.assertEqual(len(self.marcas("git branch -D")), 0)  # a branch local espera o registro sumir
         self.assertTrue(self.log_de(r).read_text().splitlines()[-1].endswith(" fim: código 3"))
 
-    def test_c3_prune_automatico_lista_no_log_o_que_removeu(self):
+    def test_c3_registro_orfao_de_outra_worktree_fica_sem_prune(self):
         self.com_worktree()
         outra = self.tmp / "wt-outra"
         self.git("worktree", "add", "-q", "-b", "melhoria/outra", str(outra))
-        shutil.rmtree(outra)  # diretório ausente com registro: o prune do repositório tira este também
-        (self.estado / "wt_busy").write_text("apaga")
+        shutil.rmtree(outra)  # diretório ausente com registro: só o prune do repositório o tiraria
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertEqual(len(self.marcas("git worktree prune -v")), 1)
-        self.assertIn("Removing worktrees/wt-outra", self.log_de(r).read_text())
-        self.assertEqual(self.git("branch", "--list", "melhoria/outra"), "melhoria/outra")  # só o registro some
-
-    # ---- WORKTREE-ORFAS: a lista do prune vai só ao log; a tela recebe a contagem e a linha `limpeza:` fecha o passo 7 ----
-    def test_prune_com_centenas_de_orfas_conta_na_tela_e_a_lista_fica_so_no_log(self):
-        self.com_worktree()
-        (self.estado / "wt_busy").write_text("apaga")
-        (self.estado / "prune_muitos").write_text("300")
-        r = self.fechar("p1", "--ref", "melhoria/x", LANG="pt_BR.UTF-8")
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertNotIn("orfa-", r.stdout + r.stderr)
+        self.assertEqual(self.marcas("git worktree prune"), [])
+        self.assertIn(f"worktree {outra}", self.arvores())
         linhas = r.stdout.splitlines()
         i = linhas.index("limpeza: remota=ok worktree=ok branch=ok clone=nenhum")
         fim = [l for l in linhas[i + 1:] if not l.startswith(("[8] ", "CI do push na develop verde"))]  # o passo 8 vem depois da limpeza
         self.assertEqual(fim, ["Entrega p1 fechada em develop.", "fim: código 0"])
-        self.assertIn("registro: prune tirou 301 registro(s) de worktree órfã", linhas[:i])
-        log = self.log_de(r).read_text()
-        self.assertEqual(log.count("[prune] Removing worktrees/orfa-"), 300)
-        self.assertIn("[prune] Removing worktrees/wt-x", log)
 
-    def test_worktree_ocupada_com_o_diretorio_presente_nao_roda_o_prune(self):
-        # QA A1: a guarda `[ ! -d "$arvore" ]` impede o prune do repositório todo quando o remove falhou com o diretório de pé
+    def test_worktree_que_o_forge_copia_deixa_com_o_diretorio_presente_fica_pendente_sem_prune(self):
         wt = self.com_worktree()
-        (self.estado / "wt_busy").write_text("persiste")
-        (self.estado / "prune_muitos").write_text("5")
+        self.git("worktree", "lock", str(wt))
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.marcas("git worktree prune"), [])
-        self.assertNotIn("prune tirou", r.stdout)
-        self.assertNotIn("[prune]", self.log_de(r).read_text())
         self.assertTrue(wt.exists())
         self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=pendente branch=pendente clone=nenhum"])
-        self.assertIn(f"git worktree remove {wt}", r.stdout.split("pendente, rode:\n")[1].splitlines())
+        self.assertIn(f"forge-copia limpar {wt}", r.stdout.split("pendente, rode:\n")[1].splitlines())
+        self.assertIn("o forge-copia limpar a deixou", r.stderr)
 
     def argumentos_da_linha(self, linha):
         """Roda a linha impressa com `git` trocado por um eco dos argumentos, como faria quem a cola no shell."""
-        r = subprocess.run(["bash", "-c", 'git() { printf "%s\\n" "$@"; }\n' + linha], capture_output=True, text=True,
+        r = subprocess.run(["bash", "-c", 'git() { printf "%s\\n" "$@"; }\nforge-copia() { printf "%s\\n" "$@"; }\n' + linha],
+                           capture_output=True, text=True,
                            cwd=self.tmp, env={"PATH": os.environ["PATH"]})
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.splitlines()
@@ -137,15 +111,16 @@ class Teste(unittest.TestCase):
         self.git("commit", "-q", "-m", "feat: c")
         self.git("push", "-q", "origin", ref)
         self.git("switch", "-q", "develop")
-        wt = self.tmp / "wt com espaço;z"
+        wt = self.tmp / ".forge-contrib" / "wt" / "wt com espaço;z"
+        wt.parent.mkdir(parents=True)
         self.git("worktree", "add", "-q", str(wt), ref)
-        (self.estado / "wt_busy").write_text("persiste")
+        self.git("worktree", "lock", str(wt))
         (self.estado / "falha_delete").write_text("3")
         r = self.fechar("p1", "--ref", ref)
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(self.resumo(r), ["limpeza: remota=pendente worktree=pendente branch=pendente clone=nenhum"])
-        linhas = [l for l in r.stdout.split("pendente, rode:\n")[1].splitlines() if l.startswith("git ")]
-        esperado = [["worktree", "remove", str(wt)], ["branch", "-D", ref], ["push", "origin", "--delete", f"refs/heads/{ref}"]]
+        linhas = [l for l in r.stdout.split("pendente, rode:\n")[1].splitlines() if l.startswith(("git ", "forge-copia "))]
+        esperado = [["limpar", str(wt)], ["branch", "-D", ref], ["push", "origin", "--delete", f"refs/heads/{ref}"]]
         self.assertEqual([self.argumentos_da_linha(l) for l in linhas], esperado)
         self.assertTrue(wt.exists())  # o caminho com espaço foi lido inteiro (o awk antigo cortava no espaço)
         final = [l for l in r.stdout.splitlines() if "ou forge-fechar" in l][0]  # o aviso final também é colado: ref escapado
@@ -190,7 +165,7 @@ class Teste(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=ok branch=ok clone=nenhum"])
         log = self.log_de(r)
-        self.assertEqual(log.parent, self.tmp.resolve() / "logrel")  # absoluto e normalizado
+        self.assertEqual(log.parent, wt.parent.resolve() / "logrel")  # absoluto e normalizado
         self.assertTrue(log.read_text().splitlines()[-1].endswith(" fim: código 0"))
         self.assertFalse(wt.exists())
 
@@ -273,7 +248,7 @@ class Teste(unittest.TestCase):
         self.assertIn(f"gh pr merge melhoria/x --merge --match-head-commit {sha}", self.chamadas())
         self.assertEqual(self.resumo(r), ["limpeza: pulada (--sem-limpar)"])
         pendentes = r.stdout.split("pendente, rode:\n")[1].splitlines()
-        self.assertEqual(pendentes[:4], ["forge-fechar p1 --ref melhoria/x --limpar", f"git worktree remove {wt}",
+        self.assertEqual(pendentes[:4], ["forge-fechar p1 --ref melhoria/x --limpar", f"forge-copia limpar {wt}",
                                         "git branch -D melhoria/x", "git push origin --delete refs/heads/melhoria/x"])
         self.assertEqual(len(self.marcas("git branch -D")), 0)
         self.assertEqual(len(self.marcas("git worktree remove")), 0)

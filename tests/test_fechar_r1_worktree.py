@@ -142,10 +142,10 @@ class SemMerge(unittest.TestCase):
         sha = self.git("rev-parse", "melhoria/x")
         (self.estado / "lista_extra").write_text(f"234 MERGED develop {sha}\n")
         wt = self.com_worktree()
-        (self.estado / "wt_busy").write_text("persiste")
+        self.git("worktree", "lock", str(wt))
         r = self.fechar("p1", "--ref", "melhoria/x", "--limpar")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
-        self.assertIn(f"git worktree remove {wt}", self.pendentes(r))
+        self.assertIn(f"forge-copia limpar {wt}", self.pendentes(r))
         self.assertIn("git branch -D melhoria/x", self.pendentes(r))
         self.assertNotIn("git log --oneline", r.stdout)
 

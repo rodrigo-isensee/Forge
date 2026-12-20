@@ -190,7 +190,7 @@ class LimparClones(unittest.TestCase):
         wt = self.tmp / ".forge-contrib" / "wt" / "w1"
         wt.parent.mkdir(parents=True)
         self.git("worktree", "add", "-q", str(wt), "melhoria/x")
-        (self.estado / "wt_busy").write_text("persiste")
+        self.git("worktree", "lock", str(wt))  # o forge-copia limpar a deixa (travada)
         r = self.limpar()
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertTrue(wt.is_dir())
