@@ -51,6 +51,26 @@
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_exigido_so_na_2a_pagina_do_ruleset_segura_a_espera"
       ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.3122: so a leitura paginada leva --paginate (o desenho: nunca paginar)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "*([\"--paginate\"] if paginar else [])",
+      "para": "*([\"--paginate\"] if False else [])",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exigido_so_na_2a_pagina_do_ruleset_segura_a_espera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.3122: a protecao classica (objeto) nao passa pela juncao de paginas",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "(juntar_paginas(r.stdout) if paginar else json.loads(r.stdout))",
+      "para": "(juntar_paginas(r.stdout) if True else json.loads(r.stdout))",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exige_soma_aos_do_ruleset"
+      ]
     }
   ]
 }
