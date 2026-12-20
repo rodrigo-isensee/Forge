@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.3
 branch: melhoria/marca-0.50.3
-commit: b90bde03bd99f622a641e60d07f6cb03892c8ead
+commit: 6272b104dfdb51a0a9412362be5771dafe85a410
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
