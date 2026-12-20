@@ -11589,6 +11589,23 @@ def base_sha_real(raiz, base, branch, da_base="refs/remotes/origin/"):
     return remota
 
 
+def base_local_atrasada(repo, base, da_base):
+    """BRIEF-BASE-ATUAL-CONFERIDO: a recusa do `brief gerar` quando o `origin/<base>` local difere do `<base>` do remoto (`git
+    ls-remote`): o Base-sha sairia de uma cópia sem fetch (medição v049 E1.2883). Sem rede, sem a ref local ou na base por
+    `refs/heads/` (o repositório do código sem remoto), só o aviso ou nada: a conferência é do remoto, não do último fetch."""
+    local = sha_do_commit(repo, f"{da_base}{base}")
+    if da_base != "refs/remotes/origin/" or not local:
+        return None
+    remoto, conferido = remoto_da_branch(repo, base)
+    if not conferido:
+        print(f"brief gerar: aviso: origin/{caminho_impresso(base)} não conferido com o remoto (sem rede): o Base-sha é o do último fetch",
+              file=sys.stderr)
+    elif remoto != local:
+        return (f"brief gerar: recusado: origin/{caminho_impresso(base)} local em {local[:7]} e o remoto em {(remoto or 'nenhum')[:7]}: "
+                f"rode `git fetch origin {caminho_impresso(base)}` e gere de novo (BRIEF-BASE-ATUAL-CONFERIDO)")
+    return None
+
+
 def pasta_fora_do_clone(raiz, caminho_pedido):
     """A pasta do `--raiz-pedidos` quando o pedido está fora do clone (B1, versao-075), senão vazio: o PQ do executor acha o mesmo pedido."""
     pasta = raiz_do_pedido(raiz, caminho_pedido).resolve()
@@ -12160,6 +12177,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     saida.append(f"Tipo: {tipo}")
     lembrar_do_jarvis(raiz, tipo)
     repo, da_base = (codigo_em, prefixo_da_base(codigo_em, base)) if codigo_em else (raiz, "refs/remotes/origin/")  # E1.2648: a do selo
+    if branch and (atrasada := base_local_atrasada(repo, base, da_base)):
+        return None, 1, [atrasada]
     sha_base = base_sha_real(repo, base, branch, da_base) or PREENCHER
     if branch:
         saida.append(f"Branch: {branch}   Base: {base}   Base-sha: {sha_base}")
