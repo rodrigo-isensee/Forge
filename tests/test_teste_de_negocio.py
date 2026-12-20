@@ -11,7 +11,7 @@ MARCA = "**Teste de negócio antes do cartão (`R-DECISAO`):**"
 # As quatro perguntas (seção 5 de docs/kanban/decisao-de-negocio-passo1.md), uma por letra.
 PERGUNTAS = ("(a) o que aparece na tela ou na API", "(b) quem vê o quê", "(c) dado pessoal",
              "(d) regra de cálculo, total, limiar ou supressão")
-PARECERES = ("agents/security-engineer.md", "agents/tech-lead.md", "agents/qa-engineer.md", "agents/ux-designer.md")
+PARECERES = ("agents/security-engineer.md", "agents/tech-lead.md", "agents/qa-engineer.md", "agents/ux-designer.md", "agents/devops-engineer.md")
 
 
 def ler(rel):
@@ -42,7 +42,7 @@ class TesteDeNegocio(unittest.TestCase):
                 self.assertIn(trecho, teste)
 
     def test_cada_agente_de_parecer_responde_ao_teste_por_achado(self):
-        self.assertEqual(len(PARECERES), 4)
+        self.assertEqual(len(PARECERES), 5)
         for rel in PARECERES:
             with self.subTest(agente=rel):
                 frase = linha(rel, "teste de negócio (`kanban-scrum`) por achado")
