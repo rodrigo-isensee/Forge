@@ -11,7 +11,7 @@ MARCA = "**Teste de negócio antes do cartão (`R-DECISAO`):**"
 # As quatro perguntas (seção 5 de docs/kanban/decisao-de-negocio-passo1.md), uma por letra.
 PERGUNTAS = ("(a) o que aparece na tela ou na API", "(b) quem vê o quê", "(c) dado pessoal",
              "(d) regra de cálculo, total, limiar ou supressão")
-PARECERES = ("agents/security-engineer.md", "agents/tech-lead.md", "agents/qa-engineer.md", "agents/ux-designer.md", "agents/devops-engineer.md")
+PARECERES = ("agents/security-engineer.md", "agents/tech-lead.md", "agents/qa-engineer.md", "agents/ux-designer.md")
 
 
 def ler(rel):
@@ -42,12 +42,19 @@ class TesteDeNegocio(unittest.TestCase):
                 self.assertIn(trecho, teste)
 
     def test_cada_agente_de_parecer_responde_ao_teste_por_achado(self):
-        self.assertEqual(len(PARECERES), 5)
+        self.assertEqual(len(PARECERES), 4)
         for rel in PARECERES:
             with self.subTest(agente=rel):
                 frase = linha(rel, "teste de negócio (`kanban-scrum`) por achado")
                 self.assertIn("sim ou dúvida, `(negocio)`", frase)
                 self.assertIn("sem cartão", frase)
+
+    def test_o_devops_responde_ao_teste_por_achado(self):
+        """E1.3012 (qa aa416b6 A1): o parecer de devops traz a mesma frase do teste de negócio por achado, com o
+        Jarvis levando o `(negocio)` ao dono; cai se a frase sumir do agents/devops-engineer.md."""
+        frase = linha("agents/devops-engineer.md", "teste de negócio (`kanban-scrum`) por achado")
+        self.assertIn("sim ou dúvida, `(negocio)` ao dono pelo Jarvis", frase)
+        self.assertIn("sem cartão", frase)
 
     def test_achado_de_seguranca_com_ataque_nao_vira_negocio(self):
         """E1.2510 A1 (R-SEGURANCA): o "sim" em (b) ou (c) não tira do portão o achado com caminho de ataque; ele segue
