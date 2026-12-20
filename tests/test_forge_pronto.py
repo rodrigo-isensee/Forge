@@ -27,6 +27,7 @@ from ambiente_git import sem_manutencao  # noqa: E402
 PY = sys.executable
 OK, FALHA = (PY, "-I", "-c", "pass"), (PY, "-I", "-c", "import sys; print('saida da falha'); sys.exit(3)")
 SAI_2 = (PY, "-I", "-c", "import sys; sys.exit(2)")  # o passo sem veredito (o --afetados que não decide, o comando que não abre)
+ESPERA = (PY, "-I", "-c", "import sys; print('R-CONFORMIDADE: hooks/hooks.json'); sys.exit(3)")  # o desfecho 3 do forge-testes
 CORPO_COM_MOTIVO = "teto: excedido, 151 linhas, cortar mais quebra a suíte\n"
 # gh falso: só o `gh pr view develop --json ...` com o nome exato da branch (checklist 12); outra chamada sai 3.
 GH = '#!/bin/sh\n[ "$1 $2 $3" = "pr view develop" ] || exit 3\n'
@@ -92,6 +93,31 @@ class Agregador(unittest.TestCase):
 
     def test_comando_que_nao_abre_sai_2(self):
         self.assertEqual(forge_pronto.rodar(".", ["/nao/existe/comando"])[0], 2)
+
+    # CI-PRONTO-ESPERA-ROTULO (v049 E1.3026): o `forge-testes --afetados` sai 3 com os testes verdes e só o rótulo do dono por vir
+    def test_testes_que_saem_3_esperam_o_rotulo_e_o_pronto_sai_3(self):
+        rc, saida, erro, _ = conferir([("a", OK), ("testes", ESPERA)])
+        self.assertEqual(rc, 3)
+        self.assertIn("pronto: testes: espera: falta o rótulo afrouxa-regra do dono", saida)
+        self.assertIn("pronto: espera em testes: o resto passou e falta o rótulo afrouxa-regra do dono no PR; não é verde", saida)
+        self.assertNotIn("reprovado", saida)
+        self.assertNotIn("tudo passou", saida)
+        self.assertIn("R-CONFORMIDADE: hooks/hooks.json", erro)  # o arquivo protegido do diff (I-158)
+
+    def test_testes_que_saem_1_seguem_reprovando(self):
+        rc, saida, _, _ = conferir([("testes", (PY, "-I", "-c", "import sys; sys.exit(1)"))])
+        self.assertEqual(rc, 1)
+        self.assertIn("pronto: testes: reprovado (saída 1)", saida)
+        self.assertIn("reprovado em testes;", saida)
+
+    def test_outro_passo_que_sai_3_segue_reprovando(self):
+        rc, saida, _, _ = conferir([("texto", ESPERA)])
+        self.assertEqual(rc, 1)
+        self.assertIn("pronto: texto: reprovado (saída 3)", saida)
+
+    def test_reprovada_e_nao_verificavel_vencem_a_espera(self):
+        self.assertEqual(conferir([("testes", ESPERA)], ["falha do corpo"])[0], 1)
+        self.assertEqual(conferir([("a", SAI_2), ("testes", ESPERA)])[0], 2)
 
     def test_passos_cobrem_as_checagens_do_cartao(self):
         lista = dict(forge_pronto.passos("origin/x"))
