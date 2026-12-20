@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "WORKTREE-REMOVE-SEGUE-LINK (E1.2893, QA A2): a worktree sai pelo fd do .lixo, não pelo caminho",
       "arquivo": "bin/forge-copia",
-      "de": "    shutil.rmtree(novo, dir_fd=lixo)\n    if worktree:\n        tirar_administracao",
-      "para": "    shutil.rmtree(dentro)\n    if worktree:\n        tirar_administracao",
+      "de": "    shutil.rmtree(novo, dir_fd=lixo)\n    if pedido and not registrar(",
+      "para": "    shutil.rmtree(dentro)\n    if pedido and not registrar(",
       "testes": [
         "tests.test_forge_copia_worktree_link.WorktreeSemSeguirLink.test_lixo_trocado_por_link_depois_de_conferido_nao_apaga_o_alvo"
       ]

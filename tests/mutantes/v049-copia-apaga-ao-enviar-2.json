@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "linha velha ou do futuro nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "and max(agora - FILA_IDADE_S, pedidos.get(d[\"nome\"], (0,))[0]) <= quando.timestamp() <= agora + 60):",
+      "para": "):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_linhas_fora_da_forma_nao_soltam_nada"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "vale a linha mais nova de cada nome",
+      "arquivo": "bin/forge-copia",
+      "de": "max(agora - FILA_IDADE_S, pedidos.get(d[\"nome\"], (0,))[0])",
+      "para": "agora - FILA_IDADE_S",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_vale_a_linha_mais_nova_de_cada_nome"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "ls-remote com rc diferente de 0 nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "    if p.returncode or not all(",
+      "para": "    if not all(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_ls_remote_com_rc_diferente_de_0_da_none"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "ls-remote com linha fora da forma nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "    if p.returncode or not all(VIVO.fullmatch(linha) for linha in linhas):",
+      "para": "    if p.returncode:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_ls_remote_acima_do_teto_ou_fora_da_forma_da_none"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "ls-remote com teto",
+      "arquivo": "bin/forge-copia",
+      "de": "p.communicate(timeout=TETO_REDE_S)",
+      "para": "p.communicate()",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_ls_remote_acima_do_teto_ou_fora_da_forma_da_none"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "recusa dentro do sandbox",
+      "arquivo": "bin/forge-copia",
+      "de": "    if \"SANDBOX_RUNTIME\" in os.environ:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_no_sandbox_recusa_e_nada_sai"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "recusa com a pasta de estado por link",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.realpath(estado()) != os.path.abspath(estado()):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_estado_por_link_ou_no_allowwrite_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "recusa com a pasta de estado no allowWrite",
+      "arquivo": "bin/forge-copia",
+      "de": "    livre = cruza_o_sandbox(topo)\n    if livre:",
+      "para": "    livre = cruza_o_sandbox(topo)\n    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_estado_por_link_ou_no_allowwrite_recusa"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """bin/forge-copia varrer --seco (COPIA-VARRER-SECO, v049 E1.800): lista cada entrada de wt/ com `sairia` ou `fica` e o motivo,
 sem apagar nem renomear nada; barra A3, A4, A7, A8 e A10 do desenho docs/arquitetura/limpeza-clones-velhos.md antes de rodar
 qualquer git que leia a árvore ou o remoto da cópia. O gh é o falso de test_forge_copia (sem rede, R-CUSTO)."""
+import datetime
 import fcntl
 import io
 import json
@@ -918,6 +919,303 @@ class Enviadas(BaseVarrer):
             self.assertIn("--enviadas é só do varrer", r.stderr)
         self.assertTrue(d.is_dir())
         self.assertFalse((self.wt / "c2").exists())
+
+
+
+QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
+
+
+class Entregues(Base):
+    """bin/forge-copia varrer --apagar --entregues (COPIA-APAGA-AO-ENVIAR, v049 E1.3035, corte A1 de
+    docs/arquitetura/copia-apaga-ao-enviar.md): a cópia da fila .soltar.jsonl, limpa e com tudo num ramo vivo do origin, sai com o PR
+    ainda aberto e sem o gh (vale com GitLab); a com mudança, commit não enviado, agente vigente, processo nela, outro HEAD ou outro
+    inode fica. O origin é um remoto nu local, o principal fica fora da pasta das cópias, o gh é um falso que só marca que rodou, sem
+    SANDBOX_RUNTIME herdado e com XDG_STATE_HOME temporário (AR-4)."""
+    def setUp(self):
+        super().setUp()
+        for n in ("SANDBOX_RUNTIME", "GH_TOKEN", "GITHUB_TOKEN"):
+            self.env.pop(n, None)
+        fora = self.home.parent
+        falsos = fora / "falsos"
+        falsos.mkdir()
+        self.gh_rodou = fora / "gh-rodou"
+        (falsos / "gh").write_text(f'#!/bin/sh\ntouch "{self.gh_rodou}"\nexit 1\n')  # o GitLab não tem gh: rodar é defeito
+        (falsos / "gh").chmod(0o755)
+        self.env.update(PATH=f"{falsos}:{os.environ['PATH']}", XDG_STATE_HOME=str(fora / "estado"))
+        self.remoto = fora / "remoto.git"
+        self.git(fora, "clone", "-q", "--bare", str(self.origem), str(self.remoto))
+        remoto_sem_manutencao(self.remoto)
+        self.principal = fora / "principal"  # o do atalho: fora da pasta das cópias e do allowWrite (A5b)
+        self.git(fora, "clone", "-q", str(self.remoto), str(self.principal))
+        self.wt = self.pasta / "wt"
+        self.registro = fora / "estado" / "forge" / "limpeza.jsonl"
+
+    def nova(self, nome, branch="melhoria/x", enviar=True):
+        """Uma cópia com um commit novo, enviado à branch dela no origin (o PR seguiria aberto)."""
+        d = self.wt / nome
+        r = self.copia("clone", str(d), "--branch", branch, "--origem", str(self.principal), cwd=self.principal)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.git(d, *QUEM, "commit", "-q", "--allow-empty", "-m", nome)
+        if enviar:
+            self.git(d, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        return d
+
+    def linha(self, d, nome=None, head=None, ino=None, quando=None, **mais):
+        st = os.lstat(d)
+        agora = datetime.datetime.now(datetime.timezone.utc)
+        return {"v": 1, "quando": (quando or agora).isoformat(), "nome": nome or d.name, "etapa": "E1.1",
+                "head": head or self.git(d, "rev-parse", "HEAD").stdout.strip(), "dev": st.st_dev,
+                "ino": st.st_ino if ino is None else ino, **mais}
+
+    def na_fila(self, *linhas):
+        self.wt.mkdir(parents=True, exist_ok=True)
+        with open(self.wt / ".soltar.jsonl", "a", encoding="utf-8") as f:
+            f.write("".join((x if isinstance(x, str) else json.dumps(x)) + "\n" for x in linhas))
+
+    def soltar(self, rc=0, *extra, cwd=None):
+        r = self.copia("varrer", "--apagar", "--entregues", *extra, cwd=cwd or self.principal)
+        self.assertEqual(r.returncode, rc, r.stderr + r.stdout)
+        self.assertFalse(self.gh_rodou.exists(), "o --entregues rodou o gh")
+        return r
+
+    def test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra(self):
+        d, fora_da_fila = self.nova("c1"), self.nova("c2", "melhoria/y")
+        head = self.git(d, "rev-parse", "HEAD").stdout.strip()
+        self.na_fila(self.linha(d))
+        r = self.soltar()
+        self.assertIn("apagada 'c1': entregue", r.stdout)
+        self.assertFalse(d.exists())
+        self.assertTrue(fora_da_fila.exists())  # só a fila decide quem é olhado
+        self.assertTrue((self.wt / ".soltar.jsonl").exists())  # o consumidor nunca escreve na fila
+        linhas = [json.loads(x) for x in self.registro.read_text().splitlines()]
+        self.assertEqual([(x["motivo"], x["caminho"], x["head"], x["relido"], x["desfecho"]) for x in linhas],
+                         [("entregue", str(d), head, head, "tentativa"), ("entregue", str(d), head, head, "apagada")])
+
+    def test_worktree_do_principal_entregue_sai(self):
+        w = self.wt / "w1"
+        self.git(self.principal, "worktree", "add", "-q", "--no-track", "-b", "melhoria/w", str(w), "origin/develop")
+        self.na_fila(self.linha(w))
+        self.assertIn("apagada 'w1': entregue", self.soltar().stdout)
+        self.assertFalse(w.exists())
+
+    def test_mudanca_commit_nao_enviado_e_ignorado_ficam(self):
+        mudou, local, ignorado = self.nova("mudou"), self.nova("local", enviar=False), self.nova("ign", "melhoria/i")
+        (mudou / "novo").write_text("x\n")
+        (ignorado / ".git" / "info" / "exclude").write_text("dep\n")
+        (ignorado / "dep").write_text("x\n")
+        self.na_fila(*(self.linha(d) for d in (mudou, local, ignorado)))
+        r = self.soltar()
+        self.assertIn("fica 'mudou': a cópia", r.stdout)
+        self.assertIn("fica 'local': a cópia", r.stdout)
+        self.assertIn("fica 'ign': a cópia", r.stdout)
+        self.assertTrue(mudou.exists() and local.exists() and ignorado.exists())
+
+    def test_agente_vigente_ou_agentes_ilegivel_fica(self):
+        d = self.nova("vig", "melhoria/vig")
+        self.na_fila(self.linha(d))
+        run = self.principal / ".forge" / "run"
+        run.mkdir(parents=True)
+        (run / "agentes.json").write_text(json.dumps({"agentes": [{"id": "a" + "1" * 16, "desde": time.time(),
+                                                                  "branches": ["melhoria/vig"]}]}))
+        self.assertIn("fica 'vig': agente vigente", self.soltar().stdout)
+        (run / "agentes.json").write_text("{")
+        self.assertIn("fica 'vig': agente vigente", self.soltar().stdout)
+        self.assertTrue(d.exists())
+
+    def test_vigente_registrado_depois_da_primeira_leitura_fica(self):
+        """A9: o agentes.json é relido logo antes do rename, depois do ls-remote."""
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        mod = self.modulo()
+        for relida in ({"melhoria/x"}, None):  # vigente registrado no meio, ou o agentes.json que ficou ilegível
+            leituras = []
+
+            def vigentes(_topo, _relida=relida, _leituras=leituras):
+                _leituras.append(1)
+                return set() if len(_leituras) == 1 else _relida
+            rc, saida = self.no_processo(mod, branches_vigentes=vigentes)
+            self.assertEqual(rc, 0)
+            self.assertIn("fica 'c1': agente vigente", saida)
+            self.assertTrue(d.exists())
+
+    def test_processo_com_cwd_na_copia_fica(self):
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        p = subprocess.Popen(["sleep", "60"], cwd=d / ".git")
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.assertIn("fica 'c1': processo com cwd", self.soltar().stdout)
+        self.assertTrue(d.exists())
+
+    def test_head_ou_inode_diferente_da_linha_fica(self):
+        outro, velho = self.nova("outro"), self.nova("velho", "melhoria/v")
+        self.na_fila(self.linha(outro, ino=os.lstat(outro).st_ino + 1),
+                     self.linha(velho, head=self.git(velho, "rev-parse", "HEAD~").stdout.strip()))
+        r = self.soltar()
+        self.assertIn("fica 'outro': ausente ou outra pasta", r.stdout)
+        self.assertIn("fica 'velho': o HEAD não é o da entrega", r.stdout)
+        self.assertTrue(outro.exists() and velho.exists())
+
+    def test_head_trocado_entre_a_conferencia_e_o_rename_volta_ao_nome(self):
+        """A3: o HEAD vai a um commit também enviado (limpo e num ramo vivo) depois da primeira conferência; a sombra o relê
+        dentro do .lixo/ e a cópia volta ao nome."""
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        mod, leituras = self.modulo(), []
+
+        def vigentes(_topo):  # a releitura do agentes.json fica entre a primeira conferência e o rename
+            leituras.append(1)
+            if len(leituras) == 2:
+                self.git(d, "switch", "-q", "--detach", "HEAD~")
+            return set()
+        rc, saida = self.no_processo(mod, branches_vigentes=vigentes)
+        self.assertIn("fica 'c1': o HEAD ou o inode não é o da entrega na fila; mudou no rename e voltou ao nome 'c1'", saida)
+        self.assertTrue((d / ".git").is_dir())
+
+    def test_escrita_no_rename_diz_o_motivo_dela(self):
+        """A escrita na cópia já dentro do .lixo/ a faz voltar ao nome com o motivo da sujeira, não o do HEAD."""
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        mod = self.modulo()
+        original = mod.mesma
+
+        def mesma(caminho, nome, fd):
+            Path(caminho, "novo").write_text("x\n")
+            return original(caminho, nome, fd)
+        rc, saida = self.no_processo(mod, mesma=mesma)
+        self.assertIn("fica 'c1': a cópia", saida)
+        self.assertIn("tem mudança ou arquivo novo (ou ignorado); ela fica; mudou no rename e voltou ao nome 'c1'", saida)
+        self.assertTrue((d / "novo").exists())
+
+    def test_proc_ilegivel_conta_como_em_uso(self):
+        mod = self.modulo()
+        with mock.patch.object(mod.os, "listdir", side_effect=OSError):
+            self.assertTrue(mod.em_uso(str(self.wt / "c1")))
+        self.assertFalse(mod.em_uso(str(self.fora / "ninguem")))
+
+    def test_commit_so_numa_ref_da_worktree_fica(self):
+        """A1e: o commit que só refs/worktree/* da worktree guarda (fora do HEAD e do reflog dele) segura a cópia."""
+        w = self.wt / "w1"
+        self.git(self.principal, "worktree", "add", "-q", "--no-track", "-b", "melhoria/w", str(w), "origin/develop")
+        sha = self.git(w, *QUEM, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "só na ref").stdout.strip()
+        self.git(w, "update-ref", "refs/worktree/guarda", sha)
+        self.na_fila(self.linha(w))
+        self.assertIn("fica 'w1': commit fora dos ramos vivos", self.soltar().stdout)
+        self.assertTrue(w.exists())
+
+    def test_linhas_fora_da_forma_nao_soltam_nada(self):
+        """Cada linha só tem um defeito; sem a checagem dele, ela soltaria a c1 (T13)."""
+        d = self.nova("c1")
+        agora = datetime.datetime.now(datetime.timezone.utc)
+        self.na_fila("não é json", json.dumps([1]), {**self.linha(d), "extra": 1}, {**self.linha(d), "v": True},
+                     {**self.linha(d), "v": 2}, self.linha(d, quando=agora - datetime.timedelta(days=8)),
+                     self.linha(d, quando=agora + datetime.timedelta(minutes=5)), self.linha(d, quando=datetime.datetime.now()),
+                     self.linha(d, nome="c1/"))
+        r = self.soltar()
+        self.assertEqual(r.stdout.splitlines(), [f"forge-copia: --apagar: 0 apagadas e 0 ficam em {str(self.wt)!r}"])
+        self.assertTrue(d.exists())
+
+    def test_vale_a_linha_mais_nova_de_cada_nome(self):
+        d = self.nova("c1")
+        antes = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=1)
+        self.na_fila(self.linha(d), self.linha(d, head="0" * 40, quando=antes))  # a velha vem depois no arquivo
+        self.assertIn("apagada 'c1': entregue", self.soltar().stdout)
+
+    def test_fila_que_nao_e_arquivo_regular_recusa(self):
+        d = self.nova("c1")
+        os.mkfifo(self.wt / ".soltar.jsonl")
+        self.assertIn("não é arquivo regular", self.soltar(2).stderr)
+        self.assertTrue(d.exists())
+
+    def test_ls_remote_com_rc_diferente_de_0_da_none(self):
+        mod, sha = self.modulo(), "a" * 40
+
+        class Falso:
+            pid, returncode = 0, 1
+
+            def __init__(self, *_a, **_k):
+                pass
+
+            def communicate(self, timeout=None):
+                return f"{sha}\trefs/heads/develop\n".encode(), None
+        with mock.patch.object(mod.subprocess, "Popen", Falso):
+            self.assertIsNone(mod.ramos_vivos(str(self.principal)))
+            Falso.returncode = 0
+            self.assertEqual(mod.ramos_vivos(str(self.principal)), [sha])
+
+    def test_fila_que_e_link_ou_grande_recusa_e_nada_sai(self):
+        d = self.nova("c1")
+        alvo = self.fora / "fila"
+        alvo.write_text(json.dumps(self.linha(d)) + "\n")
+        self.wt.joinpath(".soltar.jsonl").symlink_to(alvo)
+        self.assertIn("é link", self.soltar(2).stderr)
+        self.wt.joinpath(".soltar.jsonl").unlink()
+        self.na_fila(self.linha(d), " " * 70000)
+        self.assertIn("passa de 65536", self.soltar(2).stderr)
+        self.assertTrue(d.exists())
+
+    def test_no_sandbox_recusa_e_nada_sai(self):
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        self.env["SANDBOX_RUNTIME"] = "1"
+        self.assertIn("fora do sandbox", self.soltar(2).stderr)
+        self.assertTrue(d.exists())
+
+    def test_estado_por_link_ou_no_allowwrite_recusa(self):
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        (self.fora / "estado-real").mkdir()
+        (self.fora / "estado-link").symlink_to(self.fora / "estado-real")
+        self.env["XDG_STATE_HOME"] = str(self.fora / "estado-link")
+        self.assertIn("passa por link", self.soltar(2).stderr)
+        self.env["XDG_STATE_HOME"] = str(self.pasta / "estado")  # dentro do ~/.forge-contrib
+        self.assertIn("cruza o que o sandbox escreve", self.soltar(2).stderr)
+        self.assertTrue(d.exists())
+
+    def test_principal_com_config_onde_o_sandbox_escreve_recusa(self):
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        self.assertIn("config do principal", self.soltar(2, cwd=self.origem).stderr)  # o origem fica no ~/.forge-contrib
+        self.assertTrue(d.exists())
+
+    def test_ls_remote_falho_recusa_e_nada_sai(self):
+        d = self.nova("c1")
+        self.na_fila(self.linha(d))
+        self.git(self.principal, "remote", "set-url", "origin", str(self.fora / "nao-existe.git"))
+        self.assertIn("ls-remote do origin falhou", self.soltar(2).stderr)
+        self.assertTrue(d.exists())
+
+    def test_ls_remote_acima_do_teto_ou_fora_da_forma_da_none(self):
+        mod = self.modulo()
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            self.assertTrue(mod.ramos_vivos(str(self.principal)))
+            with mock.patch.object(mod, "TETO_REDE_S", 0.0001):
+                self.assertIsNone(mod.ramos_vivos(str(self.principal)))
+            with mock.patch.object(mod, "VIVO", mod.re.compile("nada")):
+                self.assertIsNone(mod.ramos_vivos(str(self.principal)))
+
+    def test_opcoes_fora_do_varrer_ou_com_enviadas_recusam(self):
+        for argv in (("varrer", "--apagar", "--entregues", "--enviadas"), ("varrer", "--seco", "--entregues"),
+                     ("limpar", str(self.wt / "x"), "--entregues")):
+            r = self.copia(*argv, cwd=self.principal)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("--entregues é só do varrer", r.stderr)
+
+    def modulo(self):
+        return SourceFileLoader("forge_copia_entregues", str(BIN)).load_module()
+
+    def no_processo(self, mod, **trocas):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.principal)
+        saida = []
+        with mock.patch.dict(os.environ, self.env, clear=True), mock.patch("builtins.print", lambda *a, **_: saida.append(" ".join(map(str, a)))):
+            travas, travar = [], mod.travar
+            with mock.patch.multiple(mod, **trocas, travar=lambda: travas.append(travar()) or travas[-1]):
+                rc = mod.main(["varrer", "--apagar", "--entregues"])
+            for fd in travas:  # a trava sai com a varredura, como no processo
+                if fd is not None:
+                    os.close(fd)
+        return rc, "\n".join(saida)
 
 
 if __name__ == "__main__":
