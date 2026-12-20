@@ -29,6 +29,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-check pronto: com os testes verdes e só o rótulo afrouxa-regra do dono por vir (forge-testes --afetados sai 3), o passo testes mostra 'espera: falta o rótulo afrouxa-regra do dono' e o pronto sai 3 em vez de 1 e reprovado; a saída 1 segue reprovando (v049 E1.3026)
 - Teste do prefixo maiúsculo da correção de blob no histórico (tests/test_hist_parecer_sha_nao_commit.py) deixa de falhar ao acaso quando os 8 primeiros hex do blob são só dígitos (cerca de 2,3% das rodadas): o prefixo maiúsculo passa a ter sempre uma letra, com teste do vermelho (TESTE-HIST-PARECER-INSTAVEL, v049 E1.3014).
 - forge-vigiar-ci: o ruleset da branch é lido em todas as páginas (gh api --paginate); o contexto exigido que só vem na 2ª página entra nos exigidos, e página quebrada ou que não é lista deixa as regras não lidas (fim=erro) (I-VIGIAR-CI-RULESET-PAGINAR)
+- forge-contador: --ref que não é nome de ramo (develop~0, develop^0, nome ambíguo) diz no stderr que não foi comparada com a do origin, em vez de sair em silêncio com a develop local atrás; --ref <ramo> e --ref <sha> seguem iguais (CONTADOR-REF-EXPRESSAO-SEM-AVISO).
+- forge-status: as marcas bidirecionais e de largura zero (U+200B a U+200F, U+202A a U+202E, U+2066 a U+2069) de uma linha do Histórico saem como espaço, como o C0 e o C1, e nenhuma linha vira texto invertido no terminal (R1081-RTL-NO-STATUS).
 
 ## [0.50.3] - 2026-12-19
 ### Adicionado
