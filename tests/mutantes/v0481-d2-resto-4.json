@@ -46,8 +46,8 @@
       "id": "M23",
       "guarda": "forge_pronto: o passo que sai 2 diz não verificável",
       "arquivo": "bin/forge_pronto.py",
-      "de": "\"não verificável (saída 2)\" if rc == 2 else",
-      "para": "\"não verificável (saída 2)\" if rc == 3 else",
+      "de": "\"não verificável (saída 2)\" if rc == 2\n",
+      "para": "\"não verificável (saída 2)\" if rc == 3\n",
       "testes": [
         "tests.test_forge_pronto.Agregador.test_passo_que_sai_2_fica_nao_verificavel_e_sai_2"
       ]
