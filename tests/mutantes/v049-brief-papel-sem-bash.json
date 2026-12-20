@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): `Bash(<padrão>)` no tools: conta como Bash",
       "arquivo": "bin/forge-check",
-      "de": "return not any(re.fullmatch(r\"Bash(\\(.*\\))?\", t.strip())",
-      "para": "return not any(re.fullmatch(r\"Bash\", t.strip())",
+      "de": "return not any(re.fullmatch(r\"Bash(\\(.*\\))?\", n)",
+      "para": "return not any(re.fullmatch(r\"Bash\", n)",
       "testes": [
         "tests.test_brief_gerar_sem_bash.BriefSemBash.test_agente_sem_tools_herda_o_bash"
       ]
