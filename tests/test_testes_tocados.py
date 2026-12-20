@@ -106,6 +106,14 @@ class Mapa(unittest.TestCase):
             with self.subTest(modulo):
                 self.assertIn(modulo, modulos)
 
+    def test_forge_semaforo_roda_quem_o_carrega(self):  # v049 E1.3011: o teste sob carga e os que copiam o módulo com o mutante
+        modo, modulos = self.plano("bin/forge_semaforo.py")
+        self.assertEqual(modo, "dirigido")
+        for modulo in ("test_forge_semaforo", "test_semaforo_carga", "test_semaforo_rodada", "test_mutante_vez_na_pasta",
+                       "test_forge_mutante_teto", "test_pre_push_patch", "test_indice_forge"):
+            with self.subTest(modulo):
+                self.assertIn(modulo, modulos)
+
     def test_forge_check_roda_os_modulos_dele(self):
         modo, modulos = self.plano("bin/forge-check")
         self.assertEqual(modo, "dirigido")
