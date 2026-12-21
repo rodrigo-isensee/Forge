@@ -2465,9 +2465,10 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 motivo += f"; o que mudou no domínio: forge-check parecer delta {caminho_impresso(rel)}"
             if motivo:
                 saida.append(f"{caminho_impresso(rel)}: commit: {motivo} ({rid})")
+    if de_trabalho and base:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1): o resto do diff no estrito, como o `docs --base`
+        saida += documentos_do_diff_no_estrito(raiz, ref, base, escolhidos)
     return saida + nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch if de_trabalho else None, exigidos, registros) + (
-        reprovados_escondidos_do_pr(raiz, pedido, ref or "HEAD", base, branch, registros) if de_trabalho and base else []) + (
-        documentos_do_diff_no_estrito(raiz, ref, base, escolhidos) if de_trabalho and base else [])
+        reprovados_escondidos_do_pr(raiz, pedido, ref or "HEAD", base, branch, registros) if de_trabalho and base else [])
 
 
 def reprovados_escondidos_do_pr(raiz, pedido, ref, base, branch, registros):
