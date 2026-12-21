@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-versao-nova-deny-write",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o doutor cria versao-nova que falta antes do primeiro Bash",
+      "arquivo": "hooks/doutor.py",
+      "de": "(\"pesado.json\", None), (\"versao-nova\", {}), (\"abertura\", None)):",
+      "para": "(\"pesado.json\", None), (\"abertura\", None)):",
+      "testes": [
+        "tests.test_sandbox_controle.ControleVazio.test_inicio_de_sessao_cria_os_arquivos_de_controle_que_faltam_e_nao_regrava_os_que_existem"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o doutor cria abertura que falta antes do primeiro Bash",
+      "arquivo": "hooks/doutor.py",
+      "de": "(\"pesado.json\", None), (\"versao-nova\", {}), (\"abertura\", None)):",
+      "para": "(\"pesado.json\", None), (\"versao-nova\", {})):",
+      "testes": [
+        "tests.test_sandbox_controle.ControleVazio.test_inicio_de_sessao_cria_os_arquivos_de_controle_que_faltam_e_nao_regrava_os_que_existem"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o forge-init só cria versao-nova que falta: a prova do doutor fica",
+      "arquivo": "bin/forge-init",
+      "de": "[ -e \"$destino/.forge/run/versao-nova\" ] || [ -L \"$destino/.forge/run/versao-nova\" ] || printf",
+      "para": "printf",
+      "testes": [
+        "tests.test_sandbox_controle.ControleVazio.test_forge_init_nao_regrava_a_prova_da_guarda_de_versao_que_existe"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o forge-init só cria abertura que falta",
+      "arquivo": "bin/forge-init",
+      "de": "[ -e \"$destino/.forge/run/abertura\" ] || [ -L \"$destino/.forge/run/abertura\" ] || printf",
+      "para": "printf",
+      "testes": [
+        "tests.test_sandbox_controle.ControleVazio.test_forge_init_nao_regrava_a_prova_da_guarda_de_versao_que_existe"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o forge-init cria versao-nova que falta",
+      "arquivo": "bin/forge-init",
+      "de": "|| printf '{}\\n' > \"$destino/.forge/run/versao-nova\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_sandbox_controle.ControleVazio.test_forge_init_cria_os_arquivos_de_controle_antes_da_primeira_sessao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o sandbox do modelo nega versao-nova ao Bash (S2)",
+      "arquivo": "templates/projeto/.claude/settings.json",
+      "de": "        \".forge/run/versao-nova\",\n",
+      "para": "",
+      "testes": [
+        "tests.test_sandbox_controle.Estrutura.test_modelo_de_projeto_nega_os_caminhos_de_controle"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o sandbox do modelo nega abertura ao Bash (S4)",
+      "arquivo": "templates/projeto/.claude/settings.json",
+      "de": "        \".forge/run/abertura\",\n",
+      "para": "",
+      "testes": [
+        "tests.test_sandbox_controle.Estrutura.test_modelo_de_projeto_nega_os_caminhos_de_controle"
+      ]
+    }
+  ]
+}

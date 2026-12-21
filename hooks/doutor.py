@@ -336,10 +336,11 @@ def linha(problemas):
 
 
 def preparar_controle(hook):
-    """SANDBOX-TRAVA-CONTROLE (A2 da segurança): `agentes.json` e `pesado.json` negados ao Bash existem antes do primeiro comando
-    da sessão. Ausente, o runtime do sandbox o criaria vazio e 0444 no disco. Só cria o que falta, nunca regrava o que existe."""
+    """SANDBOX-TRAVA-CONTROLE (A2 da segurança): os arquivos negados ao Bash existem antes do primeiro comando da sessão.
+    Ausente, o runtime do sandbox o criaria vazio e 0444 no disco. Só cria o que falta, nunca regrava o que existe.
+    `versao-nova` e `abertura` (VERSAO-NOVA-FORJADA-DERRUBA-VD3, D1 da lista v2): `{}` e `null` valem como ausentes para os leitores."""
     run = hook.run()
-    for nome, conteudo in (("agentes.json", {"agentes": []}), ("pesado.json", None)):
+    for nome, conteudo in (("agentes.json", {"agentes": []}), ("pesado.json", None), ("versao-nova", {}), ("abertura", None)):
         if not os.path.lexists(run / nome):
             gravar_json(run / nome, conteudo)
 
