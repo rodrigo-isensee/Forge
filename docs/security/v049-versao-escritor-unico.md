@@ -3,36 +3,33 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-escritor-unico
-commit: c36abd19e7a3e45fd38957f4a6094301bd0cc920
-parecer: reprovado
+commit: f16b22c6033d8eff6016b93f355f5984300175ce
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-21
 ---
-# Review de segurança: v049, PR 1646 (FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1c1)
+# Review de segurança: v049, PR 1646 (FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1c1), revalidação
 
-Etapa E1.3250. Base `develop` 477548e93, head c36abd19e (3 commits). Lido: `bin/forge-changelog` inteiro no delta (`:33-36`, `:48-57`, `:207-236`, `:238-301`, `:320-345`, `:409-457`, `:474-483`), `tests/test_changelog_guarda.py`, as specs de `tests/mutantes/` do pedido, `bin/forge-testes:225`. Referência: V1.1a da lista `docs/security/ameacas/v049-versao-patch-v2.md` (branch `melhoria/v049-versao-patch-ataques-v2`, eaceb5f88) e o escopo da E1.3219.
+Etapa E1.3250, volta 1 (E1.3241/E1.3252). A rodada anterior (reprovado em c36abd19e, commit 0e1abd2fc) fica no git. Delta lido por `forge-check parecer delta`: c36abd19e..f16b22c60, só `bin/forge-changelog` no domínio (`tem_marca` `:53`, `anexar` `:346`, `marcas_por_secao` `:422-431`, `conferir_marcas_novas` `:434-446`, chamada `:461`). Também lidos: `tests/test_changelog_guarda.py` (25 casos, verdes localmente) e as specs novas de `tests/mutantes/`.
 
 ## Gatilhos
-Gatilhos: controle da fábrica (escritor único da marca de release sem guarda), analisador de entrada (fragmento e CHANGELOG.md), CI do PR (`conferir`).
+Gatilhos: controle da fábrica (escritor único da marca de release), analisador de entrada (fragmento e CHANGELOG.md), CI do PR (`conferir`).
 
 ## Achados
-- A1 (bloqueante) bin/forge-changelog:420 · O conferir só procura Guarda: em [Não publicado] e nos fragmentos novos. Um PR comum que escreve a linha exata logo depois do cabeçalho de uma versão já fechada e ainda não promovida passa com rc 0, mesmo tocando bin/ (S1). A marca deixa de ter escritor único (V1.1a, Q4).
-- A2 (bloqueante) bin/forge-changelog:320 · O release --anexar junta a uma entrada com Guarda: não o fragmento de um PR que tocou caminho de guarda, sem refazer a conferência do --sem-guarda. A marca fica e o sem-guarda-cabe da mesma versão dá rc 1 (S2).
+- A3 (recomendado) bin/forge-changelog:443 · PR que sobe a versão à mão, toca bin/ e escreve a seção nova com a linha exata passa no conferir (rc 0): o PR de release aceita a marca sem medir o diff desde a tag anterior. Correção: nesse ramo, exigir conferir_sem_guarda da versão do PR.
 
 ## Sondas
-- S1 · /tmp/claude-0/s/539871662874/scratchpad/seg-1646/s1.sh (PR muda bin/x, põe a linha exata sob o cabeçalho de 0.2.0 fechada e traz fragmento; conferir --base develop) · espera: rc 1, linha com 'Guarda:' recusada · obtido: rc=0, 'ok: 1 fragmento(s) novo(s)'
-- S2 · /tmp/claude-0/s/539871662874/scratchpad/seg-1646/s2.sh (release 0.1.1 --sem-guarda só com docs/, depois commit em bin/x com fragmento e release --anexar 0.1.1) · espera: anexar rc 1 · obtido: anexar rc=0, entrada com a marca e o item de bin; sem-guarda-cabe v0.1.0 HEAD rc=1
 
 ## Detalhe dos achados
-O que o PR cobre, conferido contra o V1.1a: a forma (a), linha indentada, e a (b), `- Guarda: não`, são recusadas pelo `ler_fragmento` (`bin/forge-changelog:48-57`) e pelo `conferir` sobre o fragmento novo (`:416-417`). As formas (c) a (e) caem na mesma regex, que é case-sensitive e aceita espaço antes dos dois pontos. A linha em `[Não publicado]` é recusada no `release` (`:269`) e no `conferir` (`:418-420`). Sem a flag, a linha não sai (`:285`). O `--sem-guarda` falha fechado sem tag anterior (`:221-227`) e mede o diff com `--no-renames` e `--end-of-options` (`:209`). Testes: `tests/test_changelog_guarda.py`, 17 casos, verdes localmente. Fora daqui, e não é defeito deste PR: o casamento exato na posição fixa é do `release.yml` (PR-1c2), e a tag local forjada é o V1.1h, que depende da regra de tag do dono.
+Estado dos achados anteriores:
+- **A1: corrigido.** S1 (`/tmp/claude-0/s/539871662874/scratchpad/seg-1646/s1.sh`) agora dá rc 1, "linha com 'Guarda:' recusada ... em '## [0.2.0] ...'" (`:443-446`). Teste: `test_s1_linha_sob_versao_fechada_em_pr_comum_reprova`.
+- **A2: corrigido.** S2 (`.../seg-1646/s2.sh`): `release --anexar 0.1.1` dá rc 1, "toca caminho de guarda (bin/x). Nada foi gravado.", e o CHANGELOG.md fica intacto (`:346`). Teste: `test_s2_fragmento_de_pr_que_toca_bin_recusado`.
 
-**A1** (alta; esforço P; dono `forge:tech-lead`). Caminho de ataque: o autor de qualquer PR para a `develop` (Q4) age na janela entre a marca da release na `develop` e a promoção. O PR muda um caminho de guarda, traz um fragmento válido e edita o CHANGELOG.md, pondo `Guarda: não` como primeira linha da seção `## [X.Y.Z]` já fechada. O `conferir` retorna antes de olhar o diff do CHANGELOG.md, no atalho de fragmento novo (`:440-442`). Quando o PR-1c2 passar a ler a marca, essa release com guarda sai como "sem guarda". Correção mínima, só no `conferir`: em PR sem mudança de versão, recusar qualquer linha adicionada ao CHANGELOG.md (diff de `base` a `HEAD`) que case com `MARCA_DE_GUARDA`, em qualquer seção. Em PR de release, aceitar só `LINHA_SEM_GUARDA` exata, logo depois do cabeçalho novo `## [<versão do PR>]`. Teste: o caso de S1 dá rc 1, e a marca legítima do PR de release passa.
+Procura de desvio novo (sondas em `.../seg-1646/s3.sh <caso>`, repositório descartável, sem rede). Recusados com rc 1: a marca posta sob a versão fechada num PR de release legítimo, a marca movida de uma seção marcada para outra, o cabeçalho duplicado com a marca, a marca com CR no fim, com separador de linha U+2028 e com tabulação antes dos dois-pontos. O Counter por (cabeçalho, linha, posição) também pega duplicata da mesma seção. Corpus legítimo: `release --sem-guarda` com diff só em docs e release sem a flag com diff em bin, rc 0 os dois. Passam com rc 0, sem caminho de ataque: a marca no próprio cabeçalho (`## [0.2.0] ... Guarda: não`) e o homóglifo cirílico em "Guarda". Nenhum dos dois é a linha exata na 1ª posição, que é o único casamento previsto pelo V1.1a para o leitor (PR-1c2).
 
-**A2** (alta; esforço P; dono `forge:tech-lead`). Caminho de ataque: a release X é fechada com `--sem-guarda` sobre um diff só em docs. Depois, um PR (Q4) muda `hooks/` ou `bin/`, e o fragmento dele entra em X por `release --anexar X`, o fluxo de reabrir a versão. A entrada continua marcada "sem guarda" e passa a conter mudança de guarda, o que o `--sem-guarda` existe para impedir. Correção mínima em `anexar` (`:320-345`): se a entrada tiver `LINHA_SEM_GUARDA`, rodar `conferir_sem_guarda` para a versão antes de gravar. Falhou, recusa ("nada foi gravado"). Teste: o caso de S2 dá rc 1, com CHANGELOG.md e fragmentos intactos.
+**A3** (média; esforço P; dono `forge:tech-lead`). Evidência: `bin/forge-changelog:443`, `conferir` reconhece PR de release só por `atual != anterior` (`:461`). Caminho de ataque: um autor de PR para a `develop` (Q4) sobe a versão no `plugin.json`, muda `bin/` e escreve à mão `## [X.Y.Z]` com `Guarda: não` na 1ª linha. Resultado: rc 0, "PR de release (versão mudou)" (caso `bump-manual` de s3.sh). A marca deixa de vir só do `release --sem-guarda`, e a trava D2 da promoção ainda não existe. A revisão do PR é a única barreira que resta, por isso o achado é recomendado e não bloqueante. Era permitido pela correção que propus para A1 e aparece agora na dimensão "origem do PR de release". Correção mínima: quando o ramo de `:443` aceita a marca, chamar `conferir_sem_guarda` da versão do PR (falha fechada sem tag; o job do CI faz checkout com `fetch-depth: 0`). Teste: o caso `bump-manual` dá rc 1, e `test_marca_do_release_sem_guarda_passa` continua verde.
 
-A trava final recomendada na D2 do modelo de ameaças (CI da promoção para a `main` com `sem-guarda-cabe`) pegaria A1 e A2. Ela ainda não existe na `develop` (nenhum leitor de `Guarda` em `.github/` nem em `bin/`), então este PR é hoje a única barreira da marca.
-
-CI do head c36abd19e: os últimos runs de todos os checks estão concluídos e verdes, inclusive instalação, baterias, mutação e catraca. O parecer reprova pelos achados, não pelo CI.
+CI do head f16b22c60 (run 50919661318, `headSha` igual ao do PR): checks concluídos e verdes, inclusive instalação, suíte 1-10, mutação das cinco specs e catraca. Pendente só `bateria (espera parecer)`, que espera este parecer.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas: sondas em repositório descartável no scratchpad, sem rede; gitleaks e zizmor fora do PATH (lacuna); o diff não toca workflow nem traz credencial.
+Riscos aceitos: nenhum. Ferramentas: sondas em repositório descartável no scratchpad, sem rede. Lacuna: gitleaks e zizmor fora do PATH. O delta não toca workflow nem traz credencial.
