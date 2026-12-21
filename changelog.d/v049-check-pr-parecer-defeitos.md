@@ -1,0 +1,2 @@
+### Corrigido
+- forge-check pr: na branch de trabalho, cada documento do contrato do diff passa pela mesma conferência estrita do docs --base (o CI do item reprova o parecer com 'Nenhum.' fora do escolhido); o --previo avisa o parecer conferido ilegível de outro PR e não sugere a suíte do módulo sem a linha - ci:; o slug da branch melhoria/<slug> vale como o pedido: dos pareceres dela, e a ajuda diz isso (CI-ITEM-ACEITA-NENHUM-NO-PARECER, PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA, FORGE-CHECK-PR-SLUG-SEM-PARECER)
