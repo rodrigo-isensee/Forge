@@ -261,6 +261,29 @@ class ConferirMarcaNoChangelog(Base):
         r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_bump_manual_com_marca_e_diff_em_bin_reprova(self):
+        """Seg A3: subir a versão à mão, tocar bin/ e escrever a marca exata reprova; a marca pede o diff sem guarda."""
+        self.escrever("bin/x", "malicioso\n")
+        r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("desde v0.1.0 a release toca caminho de guarda (bin/x)", r.stderr)
+
+    def test_bump_manual_sem_marca_e_diff_em_bin_passa(self):
+        self.escrever("bin/x", "b\n")
+        r = self.pr_de_release("### Corrigido\n- **Docs:** x\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_marca_com_versao_do_pr_fora_de_x_y_z_reprova(self):
+        texto = CABECALHO.replace("## [0.1.0] - 2026-01-01\n",
+                                  "## [0.2.0-rc] - 2026-02-01\nGuarda: não\n### Corrigido\n- **Docs:** x\n\n"
+                                  "## [0.1.0] - 2026-01-01\n")
+        self.escrever("CHANGELOG.md", texto)
+        self.escrever(".claude-plugin/plugin.json", '{"version": "0.2.0-rc"}\n')
+        self.commitar()
+        r = self.conferir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("fora de X.Y.Z", r.stderr)
+
     def test_pr_de_release_recusa_marca_fora_do_lugar(self):
         casos = {"longe do cabeçalho": ("### Corrigido\nGuarda: não\n- **Docs:** x\n", ""),
                  "grafia inexata": ("GUARDA: não\n### Corrigido\n- **Docs:** x\n", ""),

@@ -11,6 +11,26 @@
       "testes": [
         "tests.test_changelog_guarda.GrafiasDaMarca.test_grafias_recusadas_no_fragmento"
       ]
+    },
+    {
+      "id": "M42",
+      "guarda": "a marca aceita no PR de release exige o diff sem guarda desde a tag anterior",
+      "arquivo": "bin/forge-changelog",
+      "de": "        conferir_sem_guarda(tuple(int(n) for n in versao_do_pr.split(\".\")), f\"'Guarda: não' da versão {versao_do_pr}\")",
+      "para": "        pass",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_bump_manual_com_marca_e_diff_em_bin_reprova"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "a marca aceita no PR de release pede a versão do PR em X.Y.Z",
+      "arquivo": "bin/forge-changelog",
+      "de": "        if not re.fullmatch(r\"[0-9]+\\.[0-9]+\\.[0-9]+\", versao_do_pr):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_marca_com_versao_do_pr_fora_de_x_y_z_reprova"
+      ]
     }
   ]
 }

@@ -16,7 +16,8 @@ Uso: forge-changelog novo <Adicionado|Alterado|Corrigido> "<texto>"   grava em c
                                                                       Em melhoria/*, fragmento novo tem o nome da branch
                                                                       (B, senão GITHUB_HEAD_REF, senão o HEAD; CHANGELOG-BRANCH)
                                                                       Linha com `Guarda:` nova no CHANGELOG.md: só no PR de
-                                                                      release, exata, logo depois do cabeçalho da versão do PR
+                                                                      release, exata, logo depois do cabeçalho da versão do PR,
+                                                                      e só se o diff desde a tag anterior não toca guarda
 Fragmento: `### <tipo>` seguido de linhas `- texto`. Roda na raiz do repositório (cwd).
 Saída: 0 ok; 1 reprovação (fragmento errado ou ausente); 2 erro (git ilegível, exceção).
 """
@@ -436,7 +437,7 @@ def marcas_por_secao(texto):
 
 def conferir_marcas_novas(base, versao_do_pr, mudou_versao):
     """V1.1a (seg A1): linha com `Guarda:` nova no CHANGELOG.md, em qualquer seção, só no PR de release, e só a exata,
-    logo depois do cabeçalho `## [<versão do PR>]`."""
+    logo depois do cabeçalho `## [<versão do PR>]`, e com o diff desde a tag anterior fora de CAMINHOS_DE_GUARDA."""
     try:
         antes = git("show", f"{base}:CHANGELOG.md")
     except SystemExit:
@@ -447,6 +448,11 @@ def conferir_marcas_novas(base, versao_do_pr, mudou_versao):
                 and cabecalho.startswith(f"## [{versao_do_pr}]")):
             sys.exit(f"CHANGELOG.md: linha com 'Guarda:' recusada ({linha.strip()}, em '{cabecalho}'); "
                      "a marca só sai de `release --sem-guarda`, logo depois do cabeçalho da versão do PR.")
+        # Seg A3 (volta 2): a marca aceita no PR de release vale só se o diff desde a tag anterior não toca guarda,
+        # como no `release --sem-guarda`; sem isso, subir a versão à mão e escrever a linha passaria.
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", versao_do_pr):
+            sys.exit(f"CHANGELOG.md: 'Guarda: não' recusada: versão do PR '{versao_do_pr}' fora de X.Y.Z.")
+        conferir_sem_guarda(tuple(int(n) for n in versao_do_pr.split(".")), f"'Guarda: não' da versão {versao_do_pr}")
 
 
 def conferir(args):
