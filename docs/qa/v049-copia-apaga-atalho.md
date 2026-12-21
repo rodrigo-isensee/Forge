@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-apaga-atalho
-commit: 228758fd95e4c2fadcb532f0e962dd7e4d4d0d3b
+commit: 3f38d1b173eed72206ccf9b22195ababb727c551
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -16,7 +16,7 @@ data: 2026-12-21
 
 1ª rodada, head 228758fd (Base-sha 7c1ae84b). Escopo: o diff contra a base, em `scripts/jarvis`, `scripts/jarvis-forge`, `bin/forge-testes` (mapa), `tests/test_jarvis_soltar.py` (novo, 14 testes), `tests/test_jarvis_limpa_wt.py` e as specs de `tests/mutantes/` (2 novas e 7 realinhadas ao texto novo). Obrigações: o texto do fragmento `changelog.d/v049-copia-apaga-atalho.md` e as guardas do corte A3 do COPIA-APAGA-AO-ENVIAR.
 
-- ci: 228758fd95e4c2fadcb532f0e962dd7e4d4d0d3b verde
+- ci: 228758fd95e4c2fadcb532f0e962dd7e4d4d0d3b verde (1.ª rodada; o do head novo está na seção CI do head)
 
 CI lido em `gh pr checks 1642` (run 50911508358, headSha igual ao `commit:`): as 10 partes da suíte, instalação, passos, pareceres, verificações longas, teto de pulados e os 10 jobs de mutação das specs do diff, todos pass; só pendente o `bateria (espera parecer)`, que espera este parecer.
 
@@ -40,5 +40,22 @@ CI lido em `gh pr checks 1642` (run 50911508358, headSha igual ao `commit:`): as
 - Mutação manual extra: tirar o `trap parar_soltar EXIT` e a chamada `parar_soltar` antes do `limpar_ao_fechar` do `jarvis-forge`, os dois textos que a cobertura lista sem mutante, derruba `test_jarvis_soltar.Forge` (1 falha): morre.
 - Janela de carga (cgroup, sem `cpu.pressure`; `cpu.stat`): início usage_usec 34795404227, nr_throttled 35170, throttled_usec 2069418720; fim usage_usec 36054632144, nr_throttled 35623, throttled_usec 2085509651. Carga alta (453 períodos limitados); por isso o prazo do `--vermelho` estourou e a mutação ficou no CI.
 
-## Achados
-- A1 (recomendado) scripts/jarvis-forge:498 · a cobertura lista `trap parar_soltar EXIT` (461) e a chamada `parar_soltar` (498) sem mutante; só a remoção dos dois juntos derruba o teste. Declare um mutante para cada um e vire cartão depois do merge.
+## Revalidação (volta 1, E1.3258, delta 228758fd..3f38d1b1)
+
+`forge-check parecer delta`: revalida sim; no domínio `scripts/jarvis`, `scripts/jarvis-forge`, `tests/test_jarvis_soltar.py` e as specs `-3` e `-4`.
+
+| Obrigação do delta | Teste / mutante | Resultado |
+|---|---|---|
+| A1 (trap e `parar_soltar` sem mutante) | M25 a M28 (`-4.json`); `test_sinal_no_atalho_o_trap_mata_o_laco`, `test_fim_do_claude_para_o_laco_antes_da_limpeza` | jobs de mutação do CI no sha: pass; A1 resolvido |
+| passada final que come o teto corta o fechar | `test_passada_final_que_come_o_teto_corta_o_fechar` | passou |
+| atalho morto sem trap: laço sai na volta seguinte | `test_atalho_morto_sem_trap_o_laco_sai_na_volta_seguinte` | passou |
+| plugin sem os marcadores da retomada não chama | `test_sem_os_marcadores_da_retomada_nao_chama` (3 casos, Projeto e Forge) | passou |
+| guardas novas `jarvis:207-208`, `jarvis-forge:167-168` | M21 a M24 (`-3.json`; M17 a M20 cobrem os testes novos) | `forge-mutante --cobertura --base 228758fd`: as 4 linhas `coberta`; jobs `-3` e `-4` pass |
+
+- Testes do delta à mão: `python3 -m unittest tests.test_jarvis_soltar`: Ran 24 tests, OK (21 s).
+- Vermelho: `test_jarvis_soltar.py` do head contra `scripts/jarvis` e `scripts/jarvis-forge` de 228758fd, numa cópia em `$TMPDIR`: `test_sem_os_marcadores_da_retomada_nao_chama` falha nos 3 casos nas duas classes (6 falhas); é o único teste novo que a guarda nova distingue. Os de trap, teto e atalho morto já passavam no código anterior: descrevem guardas que existiam sem prova, e quem as prova são os mutantes M17 a M20 e M25 a M28, mortos no CI.
+- Mutação: rodada local dispensada (carga); vale o CI no mesmo sha: jobs `v049-copia-apaga-atalho`, `-2`, `-3` e `-4` pass, mais as 7 specs realinhadas.
+
+## CI do head
+- run 50921948804 (head 3f38d1b1): tudo pass, fora a parte 4/10 da suíte, que caiu no teto fixo de CPU de `test_muitos_heredocs` (3,07 s contra 3,0 s), teste fora do diff e sem relação com ele; `bateria` e `teto de pulados` ficam atrás dela.
+- CI do commit do parecer: ver a linha abaixo, anotada depois do envio.
