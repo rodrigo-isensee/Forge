@@ -1,0 +1,98 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a fila acima de 64 KiB nao solta nada",
+      "arquivo": "bin/forge-copia",
+      "de": "    if len(texto) > FILA_MAX:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_fila_que_e_link_ou_grande_recusa_e_nada_sai"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "fila que e link recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        return None\n    if len(texto) > FILA_MAX:",
+      "para": "    except OSError:\n        return {}\n    if len(texto) > FILA_MAX:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_fila_que_e_link_ou_grande_recusa_e_nada_sai"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "fila que nao e arquivo regular recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if stat.S_ISREG(os.fstat(arq.fileno()).st_mode) else",
+      "para": "if True else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_fila_que_nao_e_arquivo_regular_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "linha com chave fora da lista nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "if (set(d) == CHAVES_DA_FILA and type(d[\"v\"]) is int",
+      "para": "if (type(d[\"v\"]) is int",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_linhas_fora_da_forma_nao_soltam_nada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "linha com v que nao e int nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "and type(d[\"v\"]) is int and d[\"v\"] == 1 and",
+      "para": "and d[\"v\"] == 1 and",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_linhas_fora_da_forma_nao_soltam_nada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "linha com v diferente de 1 nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "type(d[\"v\"]) is int and d[\"v\"] == 1 and NOME_DA_FILA",
+      "para": "type(d[\"v\"]) is int and NOME_DA_FILA",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_linhas_fora_da_forma_nao_soltam_nada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "linha com nome fora da lista positiva nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "d[\"v\"] == 1 and NOME_DA_FILA.fullmatch(d[\"nome\"])\n",
+      "para": "d[\"v\"] == 1\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_linhas_fora_da_forma_nao_soltam_nada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "linha com quando sem fuso nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "and quando.tzinfo and max(",
+      "para": "and max(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_linhas_fora_da_forma_nao_soltam_nada"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "rc or rc_wt",
+      "motivo": "o for-each-ref de refs/worktree só falha com o repositório quebrado, que já falha o log -g e o rev-list ao lado; sem gatilho de teste"
+    },
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "p.isdigit()",
+      "motivo": "sem o filtro entram /proc/self e /proc/thread-self, o próprio processo, sem cwd nem fd na cópia: o resultado não muda"
+    }
+  ]
+}
