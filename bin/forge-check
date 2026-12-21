@@ -2157,11 +2157,29 @@ def uso_do_pr(raiz, pedido, ref=None):
     return f"uso: use o slug da branch (<slug>), não o id do pedido ({pedido})"
 
 
+def pedido_do_slug(raiz, slug, ref=None):
+    """FORGE-CHECK-PR-SLUG-SEM-PARECER (v049 E1.3156): o slug da branch `melhoria/<slug>` da ref, sem parecer que leve `pedido: <slug>`,
+    vira o `pedido:` dos pareceres dela (`branch: melhoria/<slug>`), se for um só; senão o argumento, e a conferência segue como antes."""
+    if slug != branch_da_convencao(raiz, ref):
+        return slug
+    campos = [c for rel, texto in documentos(Path(raiz), None, ref)
+              if (c := validar_documento(rel, texto)[0] or {}).get("tipo") in VALORES_DO_PARECER]
+    if any(c.get("pedido") == slug for c in campos):
+        return slug
+    pedidos = {c.get("pedido") for c in campos if c.get("branch") == f"melhoria/{slug}"} - {None, ""}
+    if len(pedidos) != 1:  # nenhum ou ambíguo: o argumento segue, nunca um pedido escolhido entre dois
+        return slug
+    pedido = pedidos.pop()
+    print(f"pr: slug {nome_seguro(sem_controle(slug))} -> pedido {nome_seguro(sem_controle(pedido))} (o `pedido:` dos pareceres da "
+          "branch)", file=sys.stderr)
+    return pedido
+
+
 def pedido_do_pr(raiz, pedido, ref=None):
     """G2: o id de pedido que o `uso_do_pr` recusa vira o slug da linha `Branch: melhoria/<slug>` dos briefs dele (cabeçalho com
     `Pedido: <id>`), se for um só; senão o argumento, e o `uso:` segue."""
     if uso_do_pr(raiz, pedido, ref) is None:
-        return pedido
+        return pedido_do_slug(raiz, pedido, ref)
     slugs = set()
     for base in (raiz_principal(raiz), Path(raiz), *RAIZES_DE_BRIEF):
         for arq in sorted((Path(base) / "docs" / "briefs").glob(f"{pedido}-*.md")):
@@ -13932,7 +13950,8 @@ def main():
     pt.add_argument("--base", default="origin/develop", help="base da comparação (padrão: origin/develop)")
     pt.add_argument("--corpo", help="o arquivo do corpo do PR (o do --body-file); sem ele, o corpo do PR aberto da branch")
     pr = sub.add_parser("pr", parents=[comum], help="pareceres de review e QA de um pedido; sem --ref, o parecer do disco precisa estar commitado, igual ao do HEAD")
-    pr.add_argument("pedido", help="id do pedido, o `pedido:` do frontmatter dos pareceres (ex.: v049); não o nome do arquivo nem da branch")
+    pr.add_argument("pedido", help="id do pedido, o `pedido:` do frontmatter dos pareceres (ex.: v049); numa branch `melhoria/<slug>`, o "
+                    "<slug> também vale e vira o `pedido:` dos pareceres dela (se for um só)")
     pr.add_argument("--ref", help="lê os pareceres desta ref do git e compara com ela (padrão: disco e HEAD; sem --ref, o parecer do disco precisa estar commitado, igual ao do HEAD)")
     pr.add_argument("--base", help="branch de destino: merge dela depois do parecer não o invalida (diff efetivo); padrão numa branch de trabalho: develop")
     pr.add_argument("--previo", action="store_true", help="só o pré-voo do pre-push (FC-6): parecer ausente vira aviso e não conta para o rc; "

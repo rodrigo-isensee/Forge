@@ -6,7 +6,11 @@
 - PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA: no `--previo`, o `parecer conferido` que o git não lê (o de outro PR do pedido, ausente da
   cópia de uma branch só) vira aviso; o `pr` sem `--previo` segue reprovando. Sem a linha `- ci:` cobrada, o aviso que sugere a suíte
   do módulo some (a inteira roda só no CI do PR, M8): ver também `tests/test_forge_check_pr.py`, `PrevioAceitaOCiDoRevisado`.
+- FORGE-CHECK-PR-SLUG-SEM-PARECER: numa branch `melhoria/<slug>`, o slug sem parecer que leve `pedido: <slug>` vira o `pedido:` dos
+  pareceres da branch, se for um só; a ajuda do `pr` diz isso.
 """
+import contextlib
+import io
 import subprocess
 import sys
 from pathlib import Path
@@ -118,6 +122,56 @@ class PrevioIgnoraConferidoDeOutroPr(ComParecer):
         saida, erro = self.pr()
         self.assertIn(ILEGIVEL, saida)
         self.assertNotIn(f"aviso: {ILEGIVEL}; o pré-voo segue (--previo)", erro)
+
+
+class SlugViraOPedidoDosPareceres(Base):
+    """FORGE-CHECK-PR-SLUG-SEM-PARECER: na branch `melhoria/x`, o slug `x` vale como o `pedido:` dos pareceres dela (`exemplo`)."""
+
+    def parecer(self, rel, pedido, branch="melhoria/x"):
+        texto = PARECER.format(tipo="review", commit=self.git("rev-parse", "HEAD"), extra="revisor: forge:tech-lead\n")
+        self.gravar(rel, texto.replace("pedido: x\n", f"pedido: {pedido}\n").replace("branch: melhoria/x\n", f"branch: {branch}\n"))
+        self.git("add", rel)
+        self.commit("docs(review): parecer")
+
+    def pedido(self, argumento):  # a linha `pr: slug ... -> pedido ...` vai ao stderr; aqui só o valor
+        with contextlib.redirect_stderr(io.StringIO()):
+            return fc.pedido_do_pr(self.proj, argumento)
+
+    def test_slug_da_branch_vira_o_pedido_dos_pareceres(self):
+        self.entregar()
+        self.parecer("docs/reviews/x.md", "exemplo")
+        self.assertEqual(self.pedido("x"), "exemplo")
+        _, saida = self.rodar("pr", "x", "--base", "develop")
+        self.assertIn("pr: slug", saida)
+        self.assertNotIn("review: sem parecer para o pedido `x`", saida)
+        self.assertNotIn("review: sem parecer para o pedido `exemplo`", saida)
+
+    def test_ajuda_diz_que_o_slug_vale(self):
+        rc, saida = self.rodar("pr", "--help")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("o <slug> também vale", " ".join(saida.split()))
+
+    def test_parecer_com_pedido_igual_ao_slug_mantem_o_slug(self):
+        self.entregar()
+        self.parecer("docs/reviews/x.md", "exemplo")
+        self.parecer("docs/reviews/x-2.md", "x")
+        self.assertEqual(self.pedido("x"), "x")
+
+    def test_dois_pedidos_na_branch_mantem_o_slug(self):  # ambíguo: nunca um pedido escolhido entre dois
+        self.entregar()
+        self.parecer("docs/reviews/x.md", "exemplo")
+        self.parecer("docs/reviews/x-2.md", "outro")
+        self.assertEqual(self.pedido("x"), "x")
+
+    def test_parecer_de_outra_branch_nao_conta(self):
+        self.entregar()
+        self.parecer("docs/reviews/x.md", "exemplo", branch="melhoria/outra")
+        self.assertEqual(self.pedido("x"), "x")
+
+    def test_argumento_que_nao_e_o_slug_da_branch_nao_muda(self):
+        self.entregar()
+        self.parecer("docs/reviews/x.md", "exemplo")
+        self.assertEqual(self.pedido("y"), "y")
 
 
 if __name__ == "__main__":

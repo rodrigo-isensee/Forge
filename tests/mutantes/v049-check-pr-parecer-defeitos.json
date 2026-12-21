@@ -75,6 +75,17 @@
         "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_sem_a_linha_cobrada_o_previo_nao_pede_a_suite",
         "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_de_outro_sha_nao_conta_como_leitura"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.3156): só o slug da branch da ref vira o pedido dos pareceres",
+      "arquivo": "bin/forge-check",
+      "de": "    if slug != branch_da_convencao(raiz, ref):\n        return slug\n",
+      "para": "    if slug == branch_da_convencao(raiz, ref):\n        return slug\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_slug_da_branch_vira_o_pedido_dos_pareceres",
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_argumento_que_nao_e_o_slug_da_branch_nao_muda"
+      ]
     }
   ]
 }

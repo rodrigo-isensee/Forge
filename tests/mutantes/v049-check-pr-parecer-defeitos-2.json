@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-check-pr-parecer-defeitos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.3156): parecer que leva pedido: <slug> mantém o slug",
+      "arquivo": "bin/forge-check",
+      "de": "    if any(c.get(\"pedido\") == slug for c in campos):\n        return slug\n",
+      "para": "    if any(c.get(\"pedido\") == slug and False for c in campos):\n        return slug\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_parecer_com_pedido_igual_ao_slug_mantem_o_slug"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.3156): dois pedidos na branch não escolhem um",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(pedidos) != 1:  # nenhum ou ambíguo",
+      "para": "    if len(pedidos) < 1:  # nenhum ou ambíguo",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_dois_pedidos_na_branch_mantem_o_slug"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.3156): só os pareceres da própria branch dão o pedido",
+      "arquivo": "bin/forge-check",
+      "de": "    pedidos = {c.get(\"pedido\") for c in campos if c.get(\"branch\") == f\"melhoria/{slug}\"} - {None, \"\"}\n",
+      "para": "    pedidos = {c.get(\"pedido\") for c in campos} - {None, \"\"}\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_parecer_de_outra_branch_nao_conta"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.3156): só os documentos de tipo parecer contam",
+      "arquivo": "bin/forge-check",
+      "de": "              if (c := validar_documento(rel, texto)[0] or {}).get(\"tipo\") in VALORES_DO_PARECER]\n",
+      "para": "              if (c := validar_documento(rel, texto)[0] or {}).get(\"tipo\") not in VALORES_DO_PARECER]\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_slug_da_branch_vira_o_pedido_dos_pareceres"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.3156): o pr passa o argumento aceito pela resolução do slug",
+      "arquivo": "bin/forge-check",
+      "de": "        return pedido_do_slug(raiz, pedido, ref)\n",
+      "para": "        return pedido\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_slug_da_branch_vira_o_pedido_dos_pareceres"
+      ]
+    }
+  ]
+}
