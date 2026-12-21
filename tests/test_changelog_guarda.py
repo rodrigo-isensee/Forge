@@ -112,12 +112,17 @@ class Conferir(Base):
         self.assertIn("Guarda:", r.stderr)
 
     def test_nao_publicado_com_a_linha_reprova(self):
+        """A linha já na base (não é nova no diff) também reprova: o conferir lê a seção inteira."""
+        git(self.dir, "switch", "-q", "develop")
         self.escrever("CHANGELOG.md", CABECALHO.replace("## [Não publicado]\n", "## [Não publicado]\n- Guarda: não\n"))
+        self.commitar()
+        git(self.dir, "switch", "-q", "melhoria/a")
+        git(self.dir, "merge", "-q", "--ff-only", "develop")
         self.escrever("docs/d.md", "c\n")
         self.commitar()
         r = forge_changelog(self.dir, "conferir", "--base", "develop", "--branch", "melhoria/a")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("[Não publicado]", r.stderr)
+        self.assertIn("CHANGELOG.md [Não publicado]: linha com 'Guarda:' recusada", r.stderr)
 
     def test_fragmento_novo_sem_a_linha_passa(self):
         self.escrever("changelog.d/a.md", FRAGMENTO)
