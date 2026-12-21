@@ -242,6 +242,8 @@ fi
 mkdir -p "$destino/.forge/run"
 [ -e "$destino/.forge/run/agentes.json" ] || [ -L "$destino/.forge/run/agentes.json" ] || printf '{"agentes": []}\n' > "$destino/.forge/run/agentes.json"
 [ -e "$destino/.forge/run/pesado.json" ] || [ -L "$destino/.forge/run/pesado.json" ] || printf 'null\n' > "$destino/.forge/run/pesado.json"
+[ -e "$destino/.forge/run/versao-nova" ] || [ -L "$destino/.forge/run/versao-nova" ] || printf '{}\n' > "$destino/.forge/run/versao-nova"
+[ -e "$destino/.forge/run/abertura" ] || [ -L "$destino/.forge/run/abertura" ] || printf 'null\n' > "$destino/.forge/run/abertura"
 
 # Versão do Forge usada (ADR 0005): só grava se ausente, para não esconder migração pendente de projeto antigo;
 # no projeto antigo grava 0.0.0, e o forge-upgrade aplica as migrações.

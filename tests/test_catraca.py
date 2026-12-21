@@ -6013,5 +6013,210 @@ class ListaFechadaAtaquesDaSeguranca(unittest.TestCase):
         self.assertNotEqual(rc, 0, saida.getvalue())
 
 
+class ListaFechadaSoDiminui(unittest.TestCase):
+    """E1.3161 (R11 do G2, E3 da ADR 0019; ataques L1 a L11 da seção 3 de docs/security/ameacas/v049-g2-parecer-status-v0.md):
+    depois de criada, a lista fechada só diminui; nem o rótulo do dono nem a dispensa do dia a dia calam a regra. Repositório
+    falso e ambiente limpo, sem GITHUB_* nem GH_* (AR-4)."""
+
+    LISTA = ListaFechadaDosPareceresEProtegida.LISTA
+    MARCA = f"a lista fechada dos pareceres {ListaFechadaDosPareceresEProtegida.LISTA}"
+
+    def repo_com_lista(self, texto="[1, 2]\n"):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.git("checkout", "-q", "develop")
+        (repo.dir / self.LISTA).parent.mkdir(parents=True, exist_ok=True)
+        (repo.dir / self.LISTA).write_bytes(texto.encode())
+        repo.git("add", "-A")
+        repo.git("commit", "-q", "-m", "base com a lista")
+        repo.git("tag", "-f", "base")
+        repo.git("checkout", "-q", "pr")
+        repo.git("reset", "-q", "--hard", "develop")
+        return repo
+
+    def regra(self, repo):
+        return catraca.regra_lista_so_diminui(repo.dir, "base", "HEAD")
+
+    def reprova(self, repo):
+        achadas = [v for v in repo.violacoes() if self.MARCA in v]
+        self.assertEqual(len(achadas), 1, repo.violacoes())
+        self.assertIn(catraca.NAO_LIBERAVEL, achadas[0])
+        return achadas[0]
+
+    def test_e3_lista_que_cresce_reprova(self):
+        for base, head in (("[1, 2]\n", "[1, 2, 3]\n"), ("[]\n", "[1]\n")):  # a lista vazia, depois da drenagem, segue criada
+            with self.subTest(base=base, head=head):
+                repo = self.repo_com_lista(base)
+                repo.escreve(self.LISTA, head)
+                repo.commit()
+                self.assertIn("acrescenta número", self.reprova(repo))
+
+    def test_e3_rotulo_nao_cala(self):
+        repo = self.repo_com_lista()
+        repo.escreve(self.LISTA, "[1, 2, 3]\n")
+        repo.commit()
+        eventos = repo.dir.parent / (repo.dir.name + "-eventos.json")
+        eventos.write_text(json.dumps([{"event": "labeled", "label": {"name": catraca.ROTULO}, "actor": {"login": "dona"},
+                                        "created_at": "2026-01-02T10:00:00Z"}]), encoding="utf-8")
+        self.addCleanup(eventos.unlink)
+        limpo = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "GH_", "PR_", "HEAD_SHA"))}
+        limpo["PR_TITULO"] = "feat(x): y [afrouxa-regra: R-CONFORMIDADE]"
+        argv = ["--raiz", str(repo.dir), "--base", "base", "--eventos", str(eventos), "--ultimo-push", "2026-01-02T09:00:00Z"]
+        with mock.patch.dict(os.environ, limpo, clear=True), contextlib.redirect_stdout(io.StringIO()) as saida, \
+                contextlib.redirect_stderr(io.StringIO()):
+            rc = catraca.main(argv)
+        self.assertEqual(rc, 1, saida.getvalue())
+        self.assertIn(self.MARCA, saida.getvalue())
+        self.assertNotIn("liberada", saida.getvalue())
+        r11 = self.reprova(repo)
+        sha = repo.git("rev-parse", "HEAD").strip()
+        viol = [catraca.msg_protegido(catraca.DIA_A_DIA[0]), r11]
+        with mock.patch.object(catraca, "dia_a_dia_sem_afrouxar", return_value=True), \
+                mock.patch.object(catraca, "parecer_publicado_nao_afrouxa", return_value=True), \
+                mock.patch.object(catraca, "forge_pareceres", return_value=None), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(catraca.sem_os_dispensados(repo.dir, "base", "HEAD", "pr", sha, viol), [r11])
+
+    def test_e3_lista_apagada_reprova(self):
+        repo = self.repo_com_lista()
+        repo.git("rm", "-q", self.LISTA)
+        repo.commit()
+        self.reprova(repo)
+
+    def test_e3_apaga_e_recria_maior_reprova(self):
+        repo = self.repo_com_lista()
+        repo.git("rm", "-q", self.LISTA)
+        repo.commit()
+        repo.escreve(self.LISTA, "[1, 2, 3]\n")
+        repo.commit()
+        self.assertEqual(repo.git("diff", "--no-renames", "--name-status", "base", "HEAD", "--", self.LISTA).split()[0], "M")
+        self.reprova(repo)
+
+    def test_e3_lista_renomeada_reprova(self):
+        repo = self.repo_com_lista()
+        repo.git("mv", self.LISTA, ".github/outra.json")
+        repo.commit()
+        self.reprova(repo)
+
+    def test_e3_lista_link_ou_pasta_reprova(self):
+        def link(repo):
+            repo.git("rm", "-q", self.LISTA)
+            os.symlink("../tests/config.json", repo.dir / self.LISTA)
+
+        def pasta(repo):
+            repo.git("rm", "-q", self.LISTA)
+            repo.escreve(self.LISTA + "/x", "[1]\n")
+
+        def submodulo(repo):
+            repo.git("rm", "-q", self.LISTA)
+            sha = repo.git("rev-parse", "HEAD").strip()
+            repo.git("update-index", "--add", "--cacheinfo", f"160000,{sha},{self.LISTA}")
+            repo.git("commit", "-q", "-m", "submódulo")  # sem `add -A`, que tiraria o gitlink sem pasta do índice
+
+        for nome, troca in (("link", link), ("pasta", pasta), ("submódulo", submodulo)):
+            with self.subTest(nome):
+                repo = self.repo_com_lista()
+                troca(repo)
+                if nome != "submódulo":
+                    repo.commit()
+                self.assertTrue(repo.git("ls-tree", "HEAD", "--", self.LISTA).strip(), nome)
+                self.assertIn("fora da forma", self.reprova(repo))
+
+    def test_e3_lista_modo_muda_reprova(self):
+        repo = self.repo_com_lista()
+        repo.git("update-index", "--chmod=+x", self.LISTA)
+        repo.git("commit", "-q", "-m", "modo")
+        self.assertIn("100755", repo.git("ls-tree", "HEAD", "--", self.LISTA))
+        self.assertIn("fora da forma", self.reprova(repo))
+
+    def test_e3_lista_fora_da_forma_reprova(self):
+        ruins = (b"[true]", b"[1.0]", b'["5"]', b"1e3", b"[[1]]", b"\xef\xbb\xbf[1]", b"[1] x", b"[NaN]", b"NaN", b'{"1": 1}')
+        for texto in ruins:
+            with self.subTest(head=texto):
+                repo = self.repo_com_lista("[1, 2]\n")
+                (repo.dir / self.LISTA).write_bytes(texto)
+                repo.commit()
+                self.assertIn("fora da forma", self.reprova(repo))
+        with self.subTest(head="não é UTF-8"):  # direto na regra: as outras regras ainda leem o diff como texto
+            repo = self.repo_com_lista("[1, 2]\n")
+            (repo.dir / self.LISTA).write_bytes(b"[1]\xff")
+            repo.commit()
+            self.assertIn("fora da forma", " ".join(self.regra(repo)))
+        with self.subTest("o git cat-file falha"):  # erro de leitura reprova como falha do git, nunca como lista ausente
+            repo = self.repo_com_lista("[1, 2]\n")
+            repo.escreve(self.LISTA, "[1]\n")
+            repo.commit()
+            git = catraca.git
+            with mock.patch.object(catraca, "git", lambda raiz, *a: (128, "") if a[0] == "cat-file" else git(raiz, *a)):
+                viol = repo.violacoes()
+            self.assertEqual(len(viol), 1, viol)
+            self.assertIn("`git cat-file blob` de", viol[0])
+            self.assertIn(catraca.NAO_LIBERAVEL, viol[0])
+        with self.subTest(base="[1.0]"):
+            repo = self.repo_com_lista("[1.0]\n")
+            repo.escreve(self.LISTA, "[]\n")
+            repo.commit()
+            self.assertIn("fora da forma", self.reprova(repo))
+
+    def test_e3_lista_reordenada_passa(self):
+        for texto in ("[2, 1]\n", "[1, 1, 2, 2]\n", "[\n  2,\n  1\n]\n"):
+            with self.subTest(texto):
+                repo = self.repo_com_lista("[1, 2]\n")
+                repo.escreve(self.LISTA, texto)
+                repo.commit()
+                self.assertEqual(self.regra(repo), [])
+
+    def merge(self, lista_h, lista_m):
+        """Develop: [5, 7] e depois [7] (o #5 saiu). A branch nasceu antes e tem `lista_h`; o commit de merge (pais: develop e
+        branch, como o `refs/pull/<n>/merge` do CI) tem `lista_m`; None apaga a lista."""
+        repo = self.repo_com_lista("[5, 7]\n")
+        repo.escreve("x.txt", "da branch\n")
+        if lista_h is None:
+            (repo.dir / self.LISTA).unlink()
+        else:
+            repo.escreve(self.LISTA, lista_h)
+        repo.commit()
+        h = repo.git("rev-parse", "HEAD").strip()
+        repo.git("checkout", "-q", "develop")
+        repo.escreve(self.LISTA, "[7]\n")
+        repo.git("commit", "-q", "-am", "develop tira o #5")
+        repo.git("tag", "-f", "base")
+        repo.escreve("x.txt", "da branch\n")
+        if lista_m is None:
+            (repo.dir / self.LISTA).unlink()
+        else:
+            repo.escreve(self.LISTA, lista_m)
+        repo.git("add", "-A")
+        arvore = repo.git("write-tree").strip()
+        m = repo.git("commit-tree", arvore, "-p", "base", "-p", h, "-m", "merge").strip()
+        repo.git("checkout", "-q", "--detach", m)
+        return repo
+
+    def test_e3_merge_devolve_numero_reprova(self):
+        for nome, lista_h, lista_m in (("L9: a branch mantém a lista velha", "[5, 7]\n", "[5, 7]\n"),
+                                        ("só o merge devolve o #5", "[7]\n", "[5, 7]\n"),
+                                        ("só o head do PR acrescenta", "[5, 7, 9]\n", "[7]\n"),
+                                        ("só o head do PR apaga", None, "[7]\n"),
+                                        ("só o merge apaga", "[7]\n", None)):
+            with self.subTest(nome):
+                self.assertIn("acrescenta número, apaga", self.reprova(self.merge(lista_h, lista_m)))
+        self.assertEqual(self.regra(self.merge("[7]\n", "[7]\n")), [])
+
+    def test_e3_lista_criada_passa(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.escreve(self.LISTA, "[5, 999999]\n")
+        repo.commit()
+        self.assertEqual(self.regra(repo), [])
+        self.assertEqual(catraca.LISTA_FECHADA, self.LISTA)
+
+    def test_e3_lista_que_diminui_passa(self):
+        for texto in ("[1]\n", "[]\n", "[2, 1]\n"):
+            with self.subTest(texto):
+                repo = self.repo_com_lista("[1, 2]\n")
+                repo.escreve(self.LISTA, texto)
+                repo.commit()
+                self.assertEqual(self.regra(repo), [])
+
+
 if __name__ == "__main__":
     unittest.main()

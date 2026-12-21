@@ -1,0 +1,13 @@
+diff --git a/templates/projeto/.claude/settings.json b/templates/projeto/.claude/settings.json
+index 83507a312..33594be61 100644
+--- a/templates/projeto/.claude/settings.json
++++ b/templates/projeto/.claude/settings.json
+@@ -39,6 +39,8 @@
+         ".forge/config.json",
+         ".forge/run/agentes.json",
+         ".forge/run/pesado.json",
++        ".forge/run/versao-nova",
++        ".forge/run/abertura",
+         "~/.forge/maquina"
+       ]
+     },

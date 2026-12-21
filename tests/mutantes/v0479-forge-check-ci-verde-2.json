@@ -58,8 +58,8 @@
       "id": "M14",
       "guarda": "suite_do_parecer: adiar só avisa, sem ler o gh",
       "arquivo": "bin/forge-check",
-      "de": "    if adiar:\n        if not lido:",
-      "para": "    if False:\n        if not lido:",
+      "de": "    if adiar:\n        # PREVIO-ACEITA-CI-DO-REVISADO",
+      "para": "    if False:\n        # PREVIO-ACEITA-CI-DO-REVISADO",
       "testes": [
         "tests.test_forge_check_pr.SuiteNoCmdPr.test_adiar_so_avisa_sem_ler_o_gh",
         "tests.test_forge_check_pr.SuitePeloPrDaCli.test_previo_so_avisa",

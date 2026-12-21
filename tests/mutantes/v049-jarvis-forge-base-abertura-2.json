@@ -1,0 +1,48 @@
+{
+  "pedido": "v049-jarvis-forge-base-abertura-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "jarvis-forge: a forge-copia roda sob o teto de 120 s (P0.4)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "timeout \"$teto_base\" python3 -I",
+      "para": "python3 -I",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_teto_corta_avisa_e_a_sessao_abre",
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_abertura_roda_so_a_forge_copia_da_vigente_isolada_no_forge"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "jarvis-forge: o registro é só do dono: umask 077 (P0.7)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "umask 077 && mkdir -p \"$estado\" && cd \"$HOME/Forge\"",
+      "para": "mkdir -p \"$estado\" && cd \"$HOME/Forge\"",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_registro_existente_e_reescrito_so_do_dono",
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_abertura_roda_so_a_forge_copia_da_vigente_isolada_no_forge"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "jarvis-forge: a forge-copia roda a partir do ~/Forge, não do cwd do dono (P0.3)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "&& cd \"$HOME/Forge\" && timeout \"$teto_base\"",
+      "para": "&& timeout \"$teto_base\"",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_abertura_roda_so_a_forge_copia_da_vigente_isolada_no_forge"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "jarvis-forge: o rc 124 do teto é dito como corte (P0.4)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "    124) echo \"jarvis-forge: aviso: a base de objetos passou do teto",
+      "para": "    1240) echo \"jarvis-forge: aviso: a base de objetos passou do teto",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_teto_corta_avisa_e_a_sessao_abre"
+      ]
+    }
+  ]
+}

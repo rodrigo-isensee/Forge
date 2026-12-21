@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-g2-r11-lista-so-diminui",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "R11 (L7): a forma deixa de exigir lista (número solto ou objeto)",
+      "arquivo": "tests/catraca.py",
+      "de": "    if not isinstance(numeros, list) or not all(type(n) is int for n in numeros):",
+      "para": "    if False or not all(type(n) is int for n in numeros):",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_fora_da_forma_reprova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "R11 (L2): a árvore do merge sem a lista deixa de reprovar",
+      "arquivo": "tests/catraca.py",
+      "de": "        if lm is not None and lh is not None and",
+      "para": "        if True and lh is not None and",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_merge_devolve_numero_reprova"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "R11: o head do PR sem a lista deixa de reprovar",
+      "arquivo": "tests/catraca.py",
+      "de": "        if lm is not None and lh is not None and",
+      "para": "        if lm is not None and True and",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_merge_devolve_numero_reprova"
+      ]
+    }
+  ]
+}
