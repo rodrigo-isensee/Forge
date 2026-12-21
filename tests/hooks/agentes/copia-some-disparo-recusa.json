@@ -1,0 +1,24 @@
+{
+  "descricao": "COPIA-APAGA-AO-ENVIAR (v049 E1.3218, M10, T10 e T16c, R-BRIEF): o brief selado nomeia a cópia \"já criada\" que não existe; o disparo é recusado citando a cópia e manda gerar o brief de volta.",
+  "arquivos": {
+    "docs/briefs/p1-tech-lead-1.md": "Agente destino: forge:tech-lead\nPedido: p1\nBranch: melhoria/p1   Base: develop\nEtapa: codigo   Cobre: E1.1\n\n## Ler\n- cópia só sua (já criada) (CLONE-NOME-UNICO): `/nao-existe/forge-copia-some/p1-tech-lead`, já na branch melhoria/p1 e limpa; trabalhe nela\n\n## Objetivo\nFazer.\n",
+    "docs/pedidos/p1.md": "# p1\n\n## Histórico\n- 2026-01-01 10:00: brief selado docs/briefs/p1-tech-lead-1.md c0559513437a5952bc8d8b3729f2aec9f077c1343cbda9bcdb6caf6973fc69ed\n"
+  },
+  "entrada": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Agent",
+    "tool_use_id": "toolu_1",
+    "tool_input": {
+      "subagent_type": "forge:tech-lead",
+      "description": "Implementar p1",
+      "prompt": "Execute docs/briefs/p1-tech-lead-1.md"
+    }
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "forge-check brief gerar --volta",
+    "stderr_sem": [
+      "R-TETO"
+    ]
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-copia-apaga-retomada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-APAGA (M14 2): a retomada com a cópia sumida é recusada",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if recusa:\n        bloquear(\"R-BRIEF\", recusa)",
+      "para": "    if False:\n        bloquear(\"R-BRIEF\", recusa)",
+      "testes": [
+        "tests.test_agentes_copia_some.Retomada.test_copia_apagada_recusa_e_nao_reserva",
+        "tests.test_agentes_copia_some.Retomada.test_copia_em_outra_branch_recusa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-APAGA (M10): o disparo confere a cópia do brief selado",
+      "arquivo": "hooks/agentes.py",
+      "de": "    return lidos, recusa_da_copia(hook, [dados.decode(\"utf-8\", \"replace\") for _c, _r, dados in lidos])",
+      "para": "    return lidos, None",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_copia_apagada_recusa_citando_a_copia"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-APAGA: a cópia em outra branch não vale",
+      "arquivo": "hooks/agentes.py",
+      "de": "and fc.git(copia, \"branch\", \"--show-current\") == (0, branch):",
+      "para": "and True:",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_copia_em_outra_branch_recusa",
+        "tests.test_agentes_copia_some.Retomada.test_copia_em_outra_branch_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-APAGA: o brief de parecer não é conferido",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if not (m and branch) or campo_do_brief(cabecalho, \"Etapa\") in ETAPAS_DE_PARECER:",
+      "para": "    if not (m and branch):",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_brief_de_parecer_com_a_copia_apagada_libera"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-APAGA: o brief sem a branch não é conferido",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if not (m and branch) or campo_do_brief(",
+      "para": "    if not m or campo_do_brief(",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_brief_sem_branch_libera"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-APAGA (A10): a pasta recriada fora de uma cópia do repositório não vale",
+      "arquivo": "hooks/agentes.py",
+      "de": "and fc.repositorio_proprio(copia, str(hook.raiz)) \\",
+      "para": "and True \\",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_pasta_recriada_fora_de_copia_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-APAGA: o link nunca é a cópia",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if not os.path.islink(copia) and fc.",
+      "para": "    if fc.",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_link_para_a_copia_recusa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-APAGA (M14 2): vale o brief com o sha256 gravado no autor",
+      "arquivo": "hooks/agentes.py",
+      "de": "                if hashlib.sha256(dados).hexdigest() == b[\"sha256\"]:",
+      "para": "                if dados:",
+      "testes": [
+        "tests.test_agentes_copia_some.Retomada.test_brief_trocado_depois_do_autor_nao_conta"
+      ]
+    }
+  ]
+}

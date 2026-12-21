@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-apaga-retomada-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "COPIA-APAGA (M14 2): o retomado herda só os briefs do próprio id",
+      "arquivo": "hooks/agentes.py",
+      "de": "for a in autores if r.get(\"id\") == a[\"id\"] for b in",
+      "para": "for a in autores if True for b in",
+      "testes": [
+        "tests.test_agentes_copia_some.AutorGuardaOBrief.test_retomada_nao_herda_o_brief_de_outro_autor"
+      ]
+    }
+  ]
+}
