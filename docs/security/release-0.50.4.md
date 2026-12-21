@@ -3,7 +3,7 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: release-0.50.4
 branch: melhoria/release-0.50.4-reval
-commit: 771fbbc3081d12a2f3e942e2c5f725a0d68c2e1a
+commit: 13b57cddff2425c2e34a9bdc5039ae75bff3841e
 parecer: aprovado
 afrouxa: sim
 revisor: forge:security-engineer
@@ -20,6 +20,8 @@ Gatilhos: controles-do-forge (catraca do CI, `tests/catraca.py`), leitura de ár
 No run 50811055165 (push na develop, no Revisar-sha), passaram `árvore do PR já provada` e `checagem rápida`. A árvore é a do merge do PR 1634, provada no CI do head 9f8969f4: suíte 10/10, baterias (passos, pareceres, verificações longas, python 3.14), instalação e mutação das cinco specs do diff, todos verdes. Na catraca, a falha é de uma rodada anterior ao rótulo (run 50808653744), e a rodada seguinte passou.
 
 ## Delta lido
+Republicação: `forge-check parecer delta` em `771fbbc3..d2c9346` dá "nenhum arquivo do domínio mudou" (só `CHANGELOG.md` e `changelog.d/`, do 13b57cdd, e pareceres). O veredito não muda; o `commit:` passa a 13b57cdd para a publicação conferir. No 13b57cdd passaram a suíte 10/10, as baterias de passos, longas e python 3.14, a instalação e a mutação; a de pareceres recusou só por esta publicação.
+
 `git diff --stat 86eba826..771fbbc3`: 26 arquivos. Fora de `docs/`, `tests/` e `changelog.d/`, só `bin/forge-copia` e `bin/forge_erros.py` mudam. Nenhum arquivo de `.github/`, `hooks/`, `.githooks/` nem `docs/regras/` muda, e `tests/config.json` também não. Cada arquivo de código está no Revisar-sha igual ao `commit:` do parecer de segurança do seu PR (`git diff <commit> 771fbbc3 -- <arquivo>` vazio):
 - `tests/catraca.py` = 93ee1073 (`docs/security/v049-g2-r11-lista-so-diminui.md`, aprovado);
 - `bin/forge-copia` = 73680e8e (`docs/security/v049-copia-manifesto-por-fd.md`, aprovado, sem achado);
