@@ -1,0 +1,246 @@
+"""VD3-SEM-MARCA (E1.3209): a prova de atraso da VD-3 se procura onde o doutor a grava (`copias_de_estado`), nunca pelo `.forge/versao`.
+
+Ataques e legítimos de docs/kanban/ataques-vd3-sem-marca-2112.md (A1-A8, L1-L8) e docs/kanban/varredura-run-raiz-2112.md (P1, P2,
+P10, P11). Projeto descartável no TMPDIR, git com ambiente limpo; o forge-check carregado por SourceFileLoader."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+RAIZ = Path(__file__).resolve().parent.parent
+VERSAO, ULTIMA = "1.0.0", "9.0.0"
+ATRASO = {"defasado": True, "atual": VERSAO, "ultima": ULTIMA}
+DESLIGADA = {"FORGE_VERIFICAR_VERSAO": "0"}
+
+
+def carregar():
+    carregador = importlib.machinery.SourceFileLoader("forge_check_vd3", str(RAIZ / "bin/forge-check"))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check_vd3", carregador))
+    carregador.exec_module(modulo)
+    modulo.versao_da_propria_copia = lambda: VERSAO
+    return modulo
+
+
+FC = carregar()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_CONFIG_GLOBAL": os.devnull}
+        sem_variavel = {k: v for k, v in os.environ.items() if k != "FORGE_VERIFICAR_VERSAO"}
+        patcher = mock.patch.dict(os.environ, sem_variavel, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def git(self, pasta, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", *args],
+                              cwd=pasta, env=self.env, check=True, capture_output=True, text=True).stdout
+
+    def repo(self, pasta, marcador=True, manifesto=False):
+        pasta.mkdir(parents=True, exist_ok=True)
+        self.git(pasta, "init", "-q")
+        (pasta / ".gitignore").write_text(".forge/run/\n.forge/wt/\nfora/\nsub/\n", encoding="utf-8")
+        if marcador:
+            (pasta / ".forge").mkdir(exist_ok=True)
+            (pasta / ".forge/versao").write_text(VERSAO + "\n", encoding="utf-8")
+        if manifesto:
+            self.manifesto(pasta)
+        self.git(pasta, "add", "-A")
+        self.git(pasta, "commit", "-q", "-m", "base")
+        return pasta
+
+    def manifesto(self, pasta):
+        (pasta / ".claude-plugin").mkdir(exist_ok=True)
+        (pasta / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "forge"}), encoding="utf-8")
+
+    def cache(self, pasta, dados=ATRASO):
+        (pasta / ".forge/run").mkdir(parents=True, exist_ok=True)
+        (pasta / ".forge/run/versao-nova").write_text(json.dumps(dados), encoding="utf-8")
+
+    def projeto(self, dados=ATRASO):
+        proj = self.repo(self.tmp / "proj")
+        if dados is not None:
+            self.cache(proj, dados)
+        return proj
+
+    def clone(self, proj):
+        destino = proj / ".forge/wt/x"
+        self.git(proj, "clone", "-q", str(proj), str(destino))
+        return destino
+
+    def avaliar(self, raiz):
+        return FC.comparar_com_o_cache_do_projeto(raiz)[0], FC.avaliar_versao(types.SimpleNamespace(cmd="pr", alvo=None, base=None), raiz)[0]
+
+    def bloqueia(self, raiz):
+        self.assertEqual(self.avaliar(raiz), ("atrasada", "bloqueio"))
+
+
+class Abuso(Base):
+    def test_controle_sem_ataque(self):
+        self.bloqueia(self.projeto())
+
+    def test_a1_renomear_o_marcador(self):
+        proj = self.projeto()
+        os.rename(proj / ".forge/versao", proj / ".forge/x")
+        self.bloqueia(proj)
+
+    def test_a2_marcador_vira_pasta(self):
+        proj = self.projeto()
+        (proj / ".forge/versao").unlink()
+        (proj / ".forge/versao").mkdir()
+        self.bloqueia(proj)
+
+    def test_a3_marcador_vira_link_quebrado(self):
+        proj = self.projeto()
+        (proj / ".forge/versao").unlink()
+        os.symlink("nao-existe", proj / ".forge/versao")
+        self.bloqueia(proj)
+
+    def test_a4_git_rm_do_marcador(self):
+        proj = self.projeto()
+        self.git(proj, "rm", "-q", ".forge/versao")
+        self.bloqueia(proj)
+
+    def test_a5_branch_sem_o_marcador(self):
+        proj = self.projeto()
+        self.git(proj, "switch", "-q", "-c", "sem")
+        self.git(proj, "rm", "-q", ".forge/versao")
+        self.git(proj, "commit", "-q", "-m", "sem marcador")
+        self.bloqueia(proj)
+
+    def test_a6_p1_worktree_ligada_em_forge_wt(self):
+        proj = self.projeto()
+        self.git(proj, "worktree", "add", "-q", "--detach", str(proj / ".forge/wt/a"))
+        self.bloqueia(proj / ".forge/wt/a")
+
+    def test_p2_worktree_ligada_fora_de_forge_wt(self):
+        proj = self.projeto()
+        self.git(proj, "worktree", "add", "-q", "--detach", str(proj / "fora/b"))
+        self.bloqueia(proj / "fora/b")
+
+    def test_a7_marcador_novo_em_subpasta(self):
+        proj = self.projeto()
+        (proj / "sub/.forge").mkdir(parents=True)
+        (proj / "sub/.forge/versao").write_text(VERSAO, encoding="utf-8")
+        self.bloqueia(proj / "sub")
+
+    def test_a8_renomear_e_manifesto_do_forge(self):
+        proj = self.projeto()
+        os.rename(proj / ".forge/versao", proj / ".forge/x")
+        self.manifesto(proj)
+        self.assertFalse(FC.e_o_forge(proj))
+        self.bloqueia(proj)
+
+    def test_p10_a6b_clone_da_area(self):
+        self.bloqueia(self.clone(self.projeto()))
+
+    def test_p10_clone_sem_o_marcador_do_projeto(self):  # o agente no clone tira o `.forge/versao` do projeto: a prova ainda acha <P>
+        proj = self.projeto()
+        clone = self.clone(proj)
+        os.rename(proj / ".forge/versao", proj / ".forge/x")
+        self.bloqueia(clone)
+
+    def test_p10_clone_com_placeholder_proprio_vale_o_mais_grave(self):  # o `{}` do doutor no clone não cala a prova do projeto
+        clone = self.clone(self.projeto())
+        self.cache(clone, {})
+        self.bloqueia(clone)
+
+    def test_p11_a9_autoria_do_clone_na_pasta_de_controle(self):
+        proj = self.projeto()
+        clone = self.clone(proj)
+        (proj / ".forge/run/autoria.jsonl").write_text(json.dumps({"papel": "tech-lead", "sha256": "0" * 64}) + "\n", encoding="utf-8")
+        self.assertEqual(FC.autorias(clone), [{"papel": "tech-lead", "sha256": "0" * 64}])
+
+
+class Legitimo(Base):
+    def ok(self, raiz):
+        self.assertEqual(self.avaliar(raiz), ("ok", None))
+
+    def test_l1_projeto_sem_cache(self):
+        proj = self.projeto(None)
+        self.ok(proj)
+        self.assertIsNone(FC.autorias(proj))
+
+    def test_l2_projeto_com_placeholder(self):
+        self.ok(self.projeto({}))
+
+    def test_l3_repositorio_alheio(self):
+        alheio = self.repo(self.tmp / "alheio", marcador=False)
+        self.ok(alheio)
+        self.assertFalse(FC.e_o_forge(alheio))
+
+    def test_l4_clone_do_forge(self):
+        self.assertTrue(FC.e_o_forge(self.repo(self.tmp / "forge", marcador=False, manifesto=True)))
+
+    def test_l4_clone_do_forge_em_forge_wt_de_pasta_sem_marcador(self):  # `.forge/wt` sem `.forge/versao` não acrescenta candidato
+        area = self.tmp / "contrib"
+        (area / ".forge/run").mkdir(parents=True)
+        (area / ".forge/run/autoria.jsonl").write_text("{}\n", encoding="utf-8")
+        forge = self.repo(area / ".forge/wt/f", marcador=False, manifesto=True)
+        self.assertTrue(FC.e_o_forge(forge))
+        self.assertIsNone(FC.autorias(forge))
+
+    def test_l5_nao_defasado(self):
+        self.ok(self.projeto({**ATRASO, "defasado": False}))
+
+    def test_l6_cache_de_outra_versao(self):
+        self.ok(self.projeto({**ATRASO, "atual": "0.9.0"}))
+
+    def test_l7_worktree_de_projeto_com_placeholder(self):
+        proj = self.projeto({})
+        self.git(proj, "worktree", "add", "-q", "--detach", str(proj / ".forge/wt/a"))
+        self.ok(proj / ".forge/wt/a")
+
+    def test_l8_subpasta_de_projeto_com_placeholder(self):
+        proj = self.projeto({})
+        (proj / "sub").mkdir()
+        self.ok(proj / "sub")
+
+    def test_clone_l1_l2_l5_l6(self):
+        for dados in (None, {}, {**ATRASO, "defasado": False}, {**ATRASO, "atual": "0.9.0"}):
+            with self.subTest(dados=dados):
+                proj = self.projeto(dados)
+                self.ok(self.clone(proj))
+                shutil.rmtree(proj)
+
+    def test_worktree_sem_marcador_com_manifesto_nao_vira_o_forge(self):  # M1.3: a principal com marcador decide, sem cache
+        proj = self.projeto(None)
+        self.git(proj, "switch", "-q", "-c", "sem")
+        self.git(proj, "rm", "-q", ".forge/versao")
+        self.git(proj, "commit", "-q", "-m", "sem marcador")
+        self.git(proj, "switch", "-q", "main")
+        self.git(proj, "worktree", "add", "-q", str(proj / "fora/b"), "sem")
+        self.manifesto(proj / "fora/b")
+        self.assertFalse(FC.e_o_forge(proj / "fora/b"))
+
+
+class RamoDeFalha(Base):
+    def test_cache_que_e_pasta_nao_vale_ok(self):
+        proj = self.projeto(None)
+        (proj / ".forge/run/versao-nova").mkdir(parents=True)
+        self.assertEqual(FC.comparar_com_o_cache_do_projeto(proj), ("erro", "o cache .forge/run/versao-nova não é arquivo"))
+        self.assertEqual(self.avaliar(proj)[1], "aviso")
+
+    def test_desligada_sem_cache_com_marcador(self):
+        proj = self.projeto(None)
+        with mock.patch.dict(os.environ, DESLIGADA):
+            self.assertEqual(FC.comparar_com_o_cache_do_projeto(proj), ("erro", FC.NAO_CONFERIDA_DESLIGADA))
+
+    def test_desligada_sem_cache_e_sem_marcador(self):
+        alheio = self.repo(self.tmp / "alheio", marcador=False)
+        with mock.patch.dict(os.environ, DESLIGADA):
+            self.assertEqual(FC.comparar_com_o_cache_do_projeto(alheio), ("ok", ""))
+
+
+if __name__ == "__main__":
+    unittest.main()
