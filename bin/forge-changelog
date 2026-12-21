@@ -39,6 +39,8 @@ CAMINHOS_DA_FABRICA = ("agents", "skills", "templates", "bin", "scripts", "docs"
 CAMINHOS_DE_GUARDA = ("bin/", "hooks/", "tests/config.json", "docs/regras/", ".github/workflows/", "templates/projeto/.claude/")
 LINHA_SEM_GUARDA = "Guarda: não"
 MARCA_DE_GUARDA = re.compile(r"guarda\s*:", re.I)  # casada depois de normalizar_marca (QA A1: GUARDA, guarda, `：`)
+# QA A3 (volta 2): dois-pontos parecidos que o NFKC não leva a `:` (U+2236 RATIO, U+A789 MODIFIER LETTER COLON e afins).
+DOIS_PONTOS_PARECIDOS = str.maketrans(dict.fromkeys("\u2236\ua789\u02d0\u0589\u05c3\u0703\u0704\ufe30", ":"))
 SECAO_NAO_PUBLICADO = re.compile(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 
 
@@ -53,6 +55,7 @@ def git(*args):
 def tem_marca(linha):
     """A linha traz `Guarda:` em qualquer caixa, com dois-pontos de outra largura (NFKC) ou caractere invisível no meio."""
     texto = "".join(c for c in unicodedata.normalize("NFKC", linha) if unicodedata.category(c) != "Cf")
+    texto = texto.translate(DOIS_PONTOS_PARECIDOS)
     return MARCA_DE_GUARDA.search(texto) is not None
 
 

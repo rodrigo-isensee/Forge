@@ -206,7 +206,8 @@ class GrafiasDaMarca(Base):
     """QA A1: a marca é recusada em outra caixa, com dois-pontos de largura total e com caractere invisível no meio."""
 
     def test_grafias_recusadas_no_fragmento(self):
-        for linha in ("GUARDA: não", "guarda: não", "Guarda\uff1a não", "Gua\u200brda: não", "\uff27uarda: não"):
+        for linha in ("GUARDA: não", "guarda: não", "Guarda\uff1a não", "Gua\u200brda: não", "\uff27uarda: não",
+                      "Guarda\u2236 não", "Guarda\ua789 não"):  # QA A3: U+2236 e U+A789 passam pelo NFKC
             with self.subTest(linha=linha):
                 self.escrever("changelog.d/a.md", FRAGMENTO + f"  {linha}\n")
                 self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01"), "Guarda:")
