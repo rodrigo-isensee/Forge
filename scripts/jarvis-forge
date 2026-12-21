@@ -7,7 +7,7 @@
 # `forge-check fontes`, a fonte de harness e mostra uma linha se houver versão nova. Retoma a última conversa, com
 # chat remoto e, se instalado, o canal do Telegram. Carrega também o plugin de desenvolvimento `forge-dev` (a pasta
 # `dev/` da mesma cópia, com o agente AQ), só nesta sessão. Dentro do tmux (criado/anexado automaticamente) a sessão sobrevive ao fechamento do terminal. Recusa abrir (sai 1) com commit fora do remoto ou cópia suja no ~/Forge ou nas cópias das branches do agentes.json das últimas 24 h.
-# Ao fechar a sessão, limpa as cópias sem uso uma vez (forge-copia varrer --apagar da vigente e, se ela tem o modo, o --apagar --enviadas, que solta também a cópia limpa com tudo num ramo vivo do origin; teto FORGE_LIMPEZA_TETO para os dois, 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude.
+# Ao fechar a sessão, limpa as cópias sem uso uma vez (forge-copia varrer --apagar da vigente e, se ela tem o modo, o --apagar --enviadas, que solta também a cópia limpa com tudo num ramo vivo do origin; teto FORGE_LIMPEZA_TETO para os dois, 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude. Ao abrir (fora da sessão tmux já aberta), atualiza a base de objetos do origin pela forge-copia da vigente (até 120 s; FORGE_BASE=0 desliga).
 # Uso: jarvis-forge [--sem-tmux] [--dev] | jarvis-forge --atualizar-vigente | jarvis-forge --limpar
 #   --sem-tmux           abre direto no terminal, sem criar ou anexar a sessão do tmux
 #   --atualizar-vigente  atualiza a cópia vigente para a origin/develop (recusa se tiver mudanças ou commits locais) e sai
@@ -58,6 +58,11 @@ limpeza="${FORGE_LIMPEZA:-1}"
 case "$limpeza" in
   0|1) ;;
   *) echo "jarvis-forge: FORGE_LIMPEZA deve ser 0 (desliga a limpeza ao fechar) ou 1 (recebi '$limpeza'); nada foi feito." >&2; exit 2 ;;
+esac
+base_objetos="${FORGE_BASE:-1}"
+case "$base_objetos" in
+  0|1) ;;
+  *) echo "jarvis-forge: FORGE_BASE deve ser 0 (desliga a base de objetos na abertura) ou 1 (recebi '$base_objetos'); nada foi feito." >&2; exit 2 ;;
 esac
 teto_limpeza="${FORGE_LIMPEZA_TETO:-300}"
 if ! [[ "$teto_limpeza" =~ ^[0-9]{1,3}$ ]] || [ "$teto_limpeza" -lt 1 ] || [ "$teto_limpeza" -gt 300 ]; then
@@ -160,6 +165,34 @@ limpar_ao_fechar() {
   elif [ "$rc" != 0 ]; then
     echo "jarvis-forge: aviso: a limpeza das cópias saiu com $rc: $(tail -n 1 "$registro" 2>/dev/null || true)" >&2
   fi
+}
+# COPIA-LEVE-DISCO P0 (v049 E1.3180): a base de objetos do origin do ~/Forge, que o clone das cópias lê (COPIA-CLONE-BASE), na
+# forma do C4 (scripts/jarvis): só a forge-copia da vigente (nunca a do ~/Forge, nem no --dev sem vigente), num python3 -I, a
+# partir do ~/Forge, com teto e saída no registro só do dono (umask 077; registro que é link não é escrito). Uma vez por
+# abertura, fora da sessão tmux já aberta. Falha, teto ou sandbox (rc 2): uma linha de aviso com os segundos, e a sessão abre.
+teto_base=120
+atualizar_base() {
+  local ferramenta="$vigente/bin/forge-copia" estado registro inicio=$SECONDS rc=0 segundos ultima
+  [ "$base_objetos" = 1 ] || return 0
+  if [ ! -x "$ferramenta" ]; then
+    echo "jarvis-forge: aviso: a cópia vigente não tem a forge-copia ($ferramenta); a base de objetos não foi atualizada." >&2
+    return 0
+  fi
+  estado="${XDG_STATE_HOME:-$HOME/.local/state}/forge"
+  registro="$estado/base-na-abertura-forge.log"
+  if [ -L "$registro" ]; then
+    echo "jarvis-forge: aviso: o registro $registro é um link; não escrevi nele e a base de objetos não foi atualizada." >&2
+    return 0
+  fi
+  ( umask 077 && mkdir -p "$estado" && cd "$HOME/Forge" && timeout "$teto_base" python3 -I "$ferramenta" base --atualizar </dev/null > "$registro" 2>&1 ) || rc=$?
+  segundos=$((SECONDS - inicio))
+  case "$rc" in
+    0) echo "jarvis-forge: base de objetos em dia em $segundos s (forge-copia base --atualizar; FORGE_BASE=0 desliga); saída em $registro" >&2 ;;
+    124) echo "jarvis-forge: aviso: a base de objetos passou do teto de $teto_base s ($segundos s) e foi cortada; a sessão abre e a próxima abertura continua." >&2 ;;
+    *) ultima="$(tail -n 1 "$registro" 2>/dev/null || true)"
+       [ -e "$registro" ] || ultima="sem saída, o registro $registro não foi escrito"
+       echo "jarvis-forge: aviso: a base de objetos não foi atualizada (rc $rc, $segundos s): ${ultima:-sem saída no registro $registro, que ficou vazio}; a sessão abre assim mesmo." >&2 ;;
+  esac
 }
 conferir_vigente
 if [ "$limpar" = 1 ]; then
@@ -361,6 +394,7 @@ if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
   fi
   consultar_fontes
   if ! sessao_aberta; then (cd "$HOME/Forge" && atualizar_plugin); fi
+  if ! sessao_aberta; then atualizar_base; fi
   # o tmux toma a tela logo em seguida: com terminal, dá tempo de ler o aviso de defasagem
   if [ "$avisou_defasagem" = 1 ] && [ -t 2 ]; then sleep 3; fi
 fi
