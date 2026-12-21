@@ -6,7 +6,7 @@
       "id": "M25",
       "guarda": "chave ilegivel instala a propria",
       "arquivo": "bin/forge-copia",
-      "de": "chave, motivo = None, f\"chave ilegível ({e})\"",
+      "de": "dados, motivo = None, f\"chave ilegível ({e})\"",
       "para": "raise",
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_config_da_chave_como_link_nao_e_lida",

@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-copia-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "pasta fora do padrao fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "            and texto(r[\"pasta\"], r\"\\.|[\\w.-]+\") and r[\"pasta\"] != \"..\"",
+      "para": "            and True and r[\"pasta\"] != \"..\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "com motivo nao cria espera",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not motivo:\n            os.mkdir(nome",
+      "para": "        if True:\n            os.mkdir(nome",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_segunda_copia_da_chave_nao_cria_outra_espera"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "sem deps-espera aberta nao fecha fd",
+      "arquivo": "bin/forge-copia",
+      "de": "        if fd is not None:\n            os.close(fd)",
+      "para": "        if True:\n            os.close(fd)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "a falha da espera e avisada",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        print(f\"forge-copia: aviso: sem espera",
+      "para": "    if not motivo:\n        print(f\"forge-copia: aviso: sem espera",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_falha_da_espera_so_avisa_e_nao_deixa_metade"
+      ]
+    }
+  ]
+}
