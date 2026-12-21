@@ -1,0 +1,37 @@
+---
+tipo: revisao-devops
+contrato: 1
+pedido: release-0.50.4
+branch: melhoria/release-0.50.4
+commit: fe8e350867735cd1fb9b931cf467d5a1020c4568
+parecer: aprovado
+revisor: forge:devops-engineer
+data: 2026-12-20
+---
+# Review de devops: release-0.50.4
+
+## Achados
+- A1 (recomendado) .github/workflows/ci.yml:1 · `actionlint` e `zizmor` ausentes no PATH da estacao; sem workflow no diff nao muda o veredito, mas a estacao precisa de `scripts/preparar-estacao.sh` para o proximo parecer com workflow.
+
+## Detalhes
+Aprovado. A leva `origin/main..origin/develop` no commit da marca (195 arquivos) nao toca `.github/`, `Dockerfile*`, `compose*` nem IaC: nenhum workflow, permissao, SHA de acao, `concurrency`, segredo ou cache mudou. Revisei por devops o que toca entrega: `.githooks/pre-push` (uma linha: o plano de `afetados` tambem recusa `bin/forge_semaforo.py` como link, so endurece), `hooks/hooks.json` (liga `segundo_plano.py` no PreToolUse do `SubagentHandback`, timeout 10 s, `python3 -s -E`, falha aberta declarada e com motivo gravado), `skills/ci-cd/SKILL.md` (nova secao "Falha de CI" por anotacoes; simulacao de merge passa a apontar `skills/qa-testing/comandos.md`), `agents/devops-engineer.md` (texto enxuto, sem perda de regra) e `R-REVIEW` (o rotulo `afrouxa-regra` passa a ser lembrado). `tests/config.json` e `tests/catraca.py` sem mudanca. Sem `continue-on-error`, `[skip ci]`, check desligado ou teste pulado (`R-VERIFY`); sem custo novo (`R-CUSTO`); nenhum workflow escreve na `main` (`R-MAIN`).
+
+- ci: fe8e350867735cd1fb9b931cf467d5a1020c4568 verde
+
+CI lido por `gh pr checks 1629` no head: bateria (pareceres, passos, python 3.14, verificacoes longas, suite verde falta parecer), suite 3.12 partes 1 a 10, teto de pulados, mutacao (lista e specs do diff), instalacao python 3.14, arvore ja provada na develop, catraca e catraca (conferencia): todos pass. Os `skipping` sao os jobs de push na develop. Pendente: so `bateria (espera parecer)`, que espera este parecer. Nao ha job com nome e2e na lista; a instalacao de ponta a ponta e o job `instalacao`, verde.
+
+afrouxamento real: sim
+
+| Regra | Item da versao | Natureza | Rotulo/decisao |
+|---|---|---|---|
+| R-CONFORMIDADE | hook conformidade, forma F-rc: `$?` so impresso por `echo`/`printf` depois da acao deixa de ser recusado (HOOK-CONFORMIDADE-FALSO-POSITIVO, v049 E1.3070) | afrouxa a recusa; `$?` em condicao, `exit`, `return`, argumento de acao, redirecionamento, `printf -v`, alias ou funcao segue recusado; a linha sem o `$?` e reconferida inteira | `afrouxa-regra` declarado na entrada do CHANGELOG |
+| R-CONFORMIDADE | hook conformidade, E1.2975: crase ou cifrao so entre aspas simples (ou escapados), no nivel 0, nao conta mais como destino opaco | afrouxa; valor com expansao real, mesma palavra tambem fora de aspas e `bash -c`/`eval` seguem recusados | `afrouxa-regra` declarado, decisao do dono de 15/12 (opcao A) |
+| R-TETO | novo hook `segundo_plano` (falha aberta, valvula de 3 recusas) | nao afrouxa regra existente; so recusa a entrega com shell vivo; toda duvida libera e grava no `erros.log` | sem rotulo necessario |
+| forge-check pronto | testes verdes com so o rotulo do dono por vir sai rc 3 em vez de 1 | muda o codigo de saida de reprovado para espera; a saida 1 segue reprovando | sem rotulo necessario |
+
+Os dois primeiros itens sao os afrouxamentos reais; o tech-lead confere que o rotulo `afrouxa-regra` do dono consta nos PRs de origem e na saida de `tests/catraca.py --modo rotulados` do PR de release. Parecer de seguranca desses hooks e do `security-engineer`.
+
+Ferramentas: `shellcheck` presente (nenhum `.sh` novo no diff); `actionlint` e `zizmor` ausentes (A1).
+
+## Custo e rollback
+Sem minutos de CI novos alem da bateria padrao do PR, sem recurso pago (`R-CUSTO`). Rollback: reverter o PR de promocao ou reimplantar a release anterior (0.50.3) pela `main`; nenhuma migracao nem estado fora do repositorio. O hook novo tem valvula e falha aberta, entao um defeito nele nao prende agentes.
