@@ -2382,7 +2382,11 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
     if ilegiveis:  # VOLTAS-REVISOR-WT-RUIDO: uma linha só (o 1.º sha e a contagem), não uma por sha; sem eles, nenhum passo a mais
         ilegiveis = list(dict.fromkeys(ilegiveis))
         mais = f" e mais {len(ilegiveis) - 1}" if len(ilegiveis) > 1 else ""
-        saida.append(f"docs/pedidos: parecer conferido {ilegiveis[0][:7]}{mais}: {motivo_do_ilegivel(raiz, ilegiveis[0])}")
+        linha = f"docs/pedidos: parecer conferido {ilegiveis[0][:7]}{mais}: {motivo_do_ilegivel(raiz, ilegiveis[0])}"
+        if previo:  # PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA: o de outro PR do pedido falta na cópia de uma branch; o merge e o CI cobram
+            print(f"aviso: {linha}; o pré-voo segue (--previo)", file=sys.stderr)
+        else:
+            saida.append(linha)
     for tipo in exigidos:
         pasta, rid = PASTA_E_REGRA[tipo]
         if publicados is not None and (not publicados[0] or tipo in publicados[1]):  # o status vale; fora da lista, só ele
@@ -2666,7 +2670,9 @@ def suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, rid, adiar, ci
     linha = (f"{caminho_impresso(rel)}: suíte: o parecer aprovado só conta com o CI verde no head ou com a prova da suíte dos "
              f"módulos tocados no `commit:` ({falta}) (PARECER-SO-COM-CI-VERDE, {rid})")
     if adiar:
-        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO: com a linha, o CI do `commit:` já foi lido
+        # PREVIO-ACEITA-CI-DO-REVISADO: com a linha, o CI do `commit:` já foi lido; PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA: sem ela e
+        # cobrada, a violação já manda ler o CI do PR, e o aviso da suíte do módulo (a inteira roda só no CI, M8) não a cala
+        if not lido and not sem_ci:
             print(f"aviso: {linha}; o CI do head fica para os passos seguintes", file=sys.stderr)
         return sem_ci
     if "verde" not in ci:

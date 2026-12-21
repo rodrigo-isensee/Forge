@@ -3,13 +3,20 @@
 - CI-ITEM-ACEITA-NENHUM-NO-PARECER, P1: o `pr` de uma branch de trabalho com base confere no estrito todo documento do contrato do
   diff (o parecer superado, o de tipo não exigido, o de outra branch ou pedido), pela mesma `conferir_documento` do `docs`: o CI do
   item reprova o mesmo parecer que o `docs --base` reprova.
+- PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA: no `--previo`, o `parecer conferido` que o git não lê (o de outro PR do pedido, ausente da
+  cópia de uma branch só) vira aviso; o `pr` sem `--previo` segue reprovando. Sem a linha `- ci:` cobrada, o aviso que sugere a suíte
+  do módulo some (a inteira roda só no CI do PR, M8): ver também `tests/test_forge_check_pr.py`, `PrevioAceitaOCiDoRevisado`.
 """
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_aq5_parecer_novo import PARECER, Base  # noqa: E402
 from test_selo_e_entrega import fc  # noqa: E402
+from test_revisor_wt import ComParecer  # noqa: E402
+import test_volta_por_delta as volta  # noqa: E402 (o módulo: os testes de lá não rodam de novo)
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 NENHUM = "- Nenhum.\n"
 FORA_DO_FORMATO = "achados: linha do bloco ## Achados fora do formato"
@@ -86,6 +93,31 @@ class DocumentoUnicoNoPr(Base):
         dentro = fc.conferir_documento(self.proj, "docs/reviews/x.md", texto, True)[0]
         self.assertEqual([l for l in fora if ": pedido:" in l], [])
         self.assertEqual(len([l for l in dentro if ": pedido:" in l]), 1, dentro)
+
+
+ILEGIVEL = "docs/pedidos: parecer conferido 1111111: o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
+
+
+class PrevioIgnoraConferidoDeOutroPr(ComParecer):
+    """O `parecer conferido` de outro PR do pedido, cujo commit não está na cópia (`forge-copia clone --revisao`, uma branch só)."""
+
+    def pr(self, *extra):
+        r = subprocess.run([sys.executable, "-I", volta.FORGE_CHECK, "--raiz", str(self.repo), "pr", "x", "--ref", "melhoria/x", *extra],
+                           env=dict(volta.ambiente_limpo(), HOME=str(self.home)), capture_output=True, text=True, timeout=300)
+        self.assertNotIn("Traceback", r.stderr)
+        return r.stdout.splitlines(), r.stderr.splitlines()
+
+    def test_previo_avisa_e_nao_reprova(self):
+        self.historico("1" * 40)
+        saida, erro = self.pr("--previo")
+        self.assertNotIn(ILEGIVEL, saida)
+        self.assertIn(f"aviso: {ILEGIVEL}; o pré-voo segue (--previo)", erro)
+
+    def test_sem_previo_segue_reprovando(self):
+        self.historico("1" * 40)
+        saida, erro = self.pr()
+        self.assertIn(ILEGIVEL, saida)
+        self.assertNotIn(f"aviso: {ILEGIVEL}; o pré-voo segue (--previo)", erro)
 
 
 if __name__ == "__main__":
