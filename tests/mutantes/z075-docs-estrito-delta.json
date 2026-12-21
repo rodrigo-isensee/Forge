@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "estrito em todos os documentos (fora do delta também)",
       "arquivo": "bin/forge-check",
-      "de": "estrito = rel in (delta or ())",
-      "para": "estrito = True",
+      "de": "conferir_documento(raiz, rel, texto, rel in (delta or ()))",
+      "para": "conferir_documento(raiz, rel, texto, True)",
       "testes": [
         "tests.test_volta_por_delta.DocsEstritoNoDelta.test_parecer_antigo_fora_do_delta_no_formato_antigo_passa"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "estrito em nenhum documento (o delta não chega ao validar_documento)",
       "arquivo": "bin/forge-check",
-      "de": "estrito = rel in (delta or ())",
-      "para": "estrito = False",
+      "de": "conferir_documento(raiz, rel, texto, rel in (delta or ()))",
+      "para": "conferir_documento(raiz, rel, texto, False)",
       "testes": [
         "tests.test_volta_por_delta.DocsEstritoNoDelta.test_parecer_novo_commitado_ou_nao_reprova_com_achado_acima_do_teto"
       ]

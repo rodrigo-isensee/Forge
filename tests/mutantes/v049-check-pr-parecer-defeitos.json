@@ -1,0 +1,91 @@
+{
+  "pedido": "v049-check-pr-parecer-defeitos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): diff ilegível reprova no pr, como no docs --base (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return [f\"docs: o diff contra {sem_controle(base)} não se lê; nada conferido no estrito (CI-ITEM-ACEITA-NENHUM-NO-PARECER)\"]\n",
+      "para": "    if not cod:\n        return [f\"docs: o diff contra {sem_controle(base)} não se lê; nada conferido no estrito (CI-ITEM-ACEITA-NENHUM-NO-PARECER)\"]\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_diff_ilegivel_reprova",
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_outra_branch_com_nenhum_reprova_como_no_docs"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): só o documento do diff da branch passa pelo estrito no pr",
+      "arquivo": "bin/forge-check",
+      "de": "            if rel in mudados and texto.startswith(\"---\"):\n",
+      "para": "            if rel not in mudados and texto.startswith(\"---\"):\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_tipo_nao_exigido_com_nenhum_reprova_como_no_docs",
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_outra_branch_com_nenhum_reprova_como_no_docs"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o parecer que o laço do pr escolheu não sai de novo pelo diff",
+      "arquivo": "bin/forge-check",
+      "de": "    mudados, saida = set(nomes_z(mudados)) - set(conferidos), []\n",
+      "para": "    mudados, saida = set(nomes_z(mudados)), []\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_escolhido_com_nenhum_sai_uma_vez"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o diff só se confere na branch de trabalho (a promoção segue como antes)",
+      "arquivo": "bin/forge-check",
+      "de": "    if de_trabalho and base and fora_do_hook:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "para": "    if base and fora_do_hook:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_sem_branch_de_trabalho_nao_confere_o_diff"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): na conferir_documento única, o pedido e o G1.2 só no estrito",
+      "arquivo": "bin/forge-check",
+      "de": "    if estrito and (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:",
+      "para": "    if (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_docs_fora_do_estrito_nao_confere_o_pedido"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA (E1.3156): só o --previo rebaixa o conferido ilegível a aviso",
+      "arquivo": "bin/forge-check",
+      "de": "        if previo:  # PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA: o de outro PR do pedido falta na cópia de uma branch; o merge e o CI cobram\n",
+      "para": "        if not previo:  # PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA: o de outro PR do pedido falta na cópia de uma branch; o merge e o CI cobram\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.PrevioIgnoraConferidoDeOutroPr.test_previo_avisa_e_nao_reprova",
+        "tests.test_forge_check_pr_parecer.PrevioIgnoraConferidoDeOutroPr.test_sem_previo_segue_reprovando"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA (E1.3156): sem a linha - ci: cobrada, o previo não sugere a suíte do módulo",
+      "arquivo": "bin/forge-check",
+      "de": "        if not lido and not sem_ci:\n",
+      "para": "        if not lido:\n",
+      "testes": [
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_sem_a_linha_cobrada_o_previo_nao_pede_a_suite",
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_de_outro_sha_nao_conta_como_leitura"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FORGE-CHECK-PR-SLUG-SEM-PARECER (E1.3156): só o slug da branch da ref vira o pedido dos pareceres",
+      "arquivo": "bin/forge-check",
+      "de": "    if slug != branch_da_convencao(raiz, ref):\n        return slug\n",
+      "para": "    if slug == branch_da_convencao(raiz, ref):\n        return slug\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_slug_da_branch_vira_o_pedido_dos_pareceres",
+        "tests.test_forge_check_pr_parecer.SlugViraOPedidoDosPareceres.test_argumento_que_nao_e_o_slug_da_branch_nao_muda"
+      ]
+    }
+  ]
+}

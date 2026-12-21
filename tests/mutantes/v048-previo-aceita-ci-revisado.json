@@ -6,8 +6,8 @@
       "id": "PACR-M1",
       "guarda": "no adiar (o --previo), a linha do CI do commit revisado, direta ou via, cala o aviso do CI do head (PREVIO-ACEITA-CI-DO-REVISADO)",
       "arquivo": "bin/forge-check",
-      "de": "        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO",
-      "para": "        if True:  # PREVIO-ACEITA-CI-DO-REVISADO",
+      "de": "        if not lido and not sem_ci:\n",
+      "para": "        if True:\n",
       "testes": [
         "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_do_ci_do_revisado_passa_sem_pedir_o_ci_do_head"
       ]
@@ -16,11 +16,10 @@
       "id": "PACR-M2",
       "guarda": "sem a linha do CI do commit revisado, o --previo segue avisando o CI do head",
       "arquivo": "bin/forge-check",
-      "de": "        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO",
-      "para": "        if False:  # PREVIO-ACEITA-CI-DO-REVISADO",
+      "de": "        if not lido and not sem_ci:\n",
+      "para": "        if False:\n",
       "testes": [
-        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_sem_a_linha_o_previo_segue_avisando_o_ci_do_head",
-        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_de_outro_sha_nao_conta_como_leitura"
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_sem_a_linha_o_previo_segue_avisando_o_ci_do_head"
       ]
     },
     {
