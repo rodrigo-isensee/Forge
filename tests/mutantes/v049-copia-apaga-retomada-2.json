@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-apaga-retomada-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "COPIA-APAGA (g): o erro na conferência libera e registra",
+      "arquivo": "hooks/agentes.py",
+      "de": "        hook.registrar_erro(erro)\n        return None\n    if sumida is None:",
+      "para": "        raise\n    if sumida is None:",
+      "testes": [
+        "tests.test_agentes_copia_some.ErroLibera.test_erro_na_conferencia_libera_e_registra"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-APAGA (g): o erro ao ler o brief do autor libera a retomada",
+      "arquivo": "hooks/agentes.py",
+      "de": "        hook.registrar_erro(erro)\n        textos_ = []",
+      "para": "        raise",
+      "testes": [
+        "tests.test_agentes_copia_some.ErroLibera.test_erro_ao_ler_o_brief_do_autor_libera_a_retomada"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-APAGA: só a cópia sumida recusa",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if sumida is None:\n        return None",
+      "para": "    if False:\n        return None",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_copia_presente_e_na_branch_libera"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-APAGA: o brief sem selo segue recusado pelo selo",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if sem_selo:\n        return lidos, f\"{sem_selo}; {COMO_SELAR}\"",
+      "para": "    if False:\n        return lidos, f\"{sem_selo}; {COMO_SELAR}\"",
+      "testes": [
+        "tests.test_agentes_copia_some.Disparo.test_sem_selo_segue_a_recusa_do_selo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-APAGA (M14 2): o retomado sem briefs próprios herda os do autor",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if not briefs:\n            briefs = [b for a",
+      "para": "        if False:\n            briefs = [b for a",
+      "testes": [
+        "tests.test_agentes_copia_some.AutorGuardaOBrief.test_retomada_herda_o_brief_do_autor"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-APAGA (M14 2): o autor sem briefs não grava a chave",
+      "arquivo": "hooks/agentes.py",
+      "de": "**({\"briefs\": briefs} if briefs else {}),",
+      "para": "**({\"briefs\": briefs} if True else {}),",
+      "testes": [
+        "tests.test_agentes_copia_some.AutorGuardaOBrief.test_registro_sem_brief_nao_grava_a_chave"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-APAGA (M14 2): só os briefs do autor retomado contam",
+      "arquivo": "hooks/agentes.py",
+      "de": "for a in autores if aid == a[\"id\"] for b in",
+      "para": "for a in autores if True for b in",
+      "testes": [
+        "tests.test_agentes_copia_some.Retomada.test_so_o_brief_do_autor_retomado_conta"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "COPIA-APAGA (M14 2): a entrada que não é objeto não tem alvo",
+      "arquivo": "hooks/agentes.py",
+      "de": "    alvo = (entrada if isinstance(entrada, dict) else {}).get(\"to\")",
+      "para": "    alvo = (entrada if True else {}).get(\"to\")",
+      "testes": [
+        "tests.test_agentes_copia_some.ErroLibera.test_entrada_que_nao_e_objeto_libera_sem_erro"
+      ]
+    }
+  ]
+}

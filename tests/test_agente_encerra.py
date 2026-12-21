@@ -103,7 +103,8 @@ class Encerra(Cenario):
         self.historico(self.selo(), f"- 2026-11-30 21:00: entrega conferida {self.entrega}")
         ativos, autores = self.encerrar()
         self.assertEqual(ativos, [])
-        self.assertEqual(autores, [{"id": A, "desde": 5.0, "escrita": ["melhoria/a"], "conferida": self.entrega, "sessao": "s1"}])
+        self.assertEqual(autores, [{"id": A, "desde": 5.0, "escrita": ["melhoria/a"], "briefs": self.registro["briefs"],
+                                    "conferida": self.entrega, "sessao": "s1"}])  # briefs: o M14 (2) do v049 lê a cópia na retomada
         self.assertIn(f"id={A} status=parado motivo=entrega-conferida-{self.entrega[:12]}",
                       (self.raiz / "run" / "liberacoes.log").read_text(encoding="ascii"))
 
