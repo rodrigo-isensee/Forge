@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_aq5_parecer_novo import PARECER, Base  # noqa: E402
-from test_selo_e_entrega import fc  # noqa: E402
+from test_selo_e_entrega import FORGE_CHECK, fc  # noqa: E402
 from test_revisor_wt import ComParecer  # noqa: E402
 import test_volta_por_delta as volta  # noqa: E402 (o módulo: os testes de lá não rodam de novo)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
@@ -148,6 +148,11 @@ class SlugViraOPedidoDosPareceres(Base):
         self.gravar(rel, texto.replace("pedido: x\n", f"pedido: {pedido}\n").replace("branch: melhoria/x\n", f"branch: {branch}\n"))
         self.git("add", rel)
         self.commit("docs(review): parecer")
+
+    def rodar(self, *args):  # Python com -I e o ambiente limpo do Repositorio (sem GIT_ nem FORGE_ herdados)
+        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.proj), *map(str, args)], capture_output=True,
+                           text=True, env=self.env, timeout=300)
+        return r.returncode, r.stdout + r.stderr
 
     def pedido(self, argumento):  # a linha `pr: slug ... -> pedido ...` vai ao stderr; aqui só o valor
         with contextlib.redirect_stderr(io.StringIO()):
