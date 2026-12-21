@@ -17,6 +17,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-mutante: o pedido da vez ao semáforo (hooks/pesado.py --rodada) mora na função única esperar_a_vez do módulo novo bin/forge_semaforo.py, com o resultado tipado Vez (pega, dispensada, sem_vez) e as constantes de saída do --rodada; sem comportamento novo (v049 E1.3011, cartão SEMAFORO-UNICO-PARA-QUALQUER-SUITE PR-1)
 - R-REVIEW esclarece que o item aprovado segue sozinho sem dispensar o rótulo afrouxa-regra quando o diff afrouxa; a skill ci-cd ensina a ler a falha de CI pelas anotações do check-run (R-REVIEW-SEGUE-SOZINHO-ROTULO, CI-LOG-POR-ANOTACOES).
 - O aviso de time parado do vigia diz o papel gargalo (o que mais PRs sem agente esperam, com 2 ou mais), para escalar cópias desse papel (v049 E1.2987).
+- Catraca: a lista fechada dos pareceres (.github/pareceres-lista-fechada.json) só diminui depois de criada; crescer, apagar, renomear, trocar modo, link ou forma reprova, e o rótulo do dono não cala (G2 R11, v049 E1.3161).
+- Afrouxa R-CONFORMIDADE por decisão do dono (21/12, O1): o teto de leitura de um registro de pedido no forge_erros sobe de 1 MB para 2 MB até 10/01/2027 e volta a 1 MB sozinho no dia 11, pelo relógio do sistema; o teto da retro e o do historico.md não mudam. O arquivamento do registro grande é o cartão ARQUIVAR-REGISTRO-PEDIDO-GRANDE.
 ### Corrigido
 - forge-check brief gerar recusa quando o origin/<base> local difere do remoto (git ls-remote) e manda buscar antes, para o Base-sha não sair de cópia sem fetch; sem rede, só avisa (BRIEF-BASE-ATUAL-CONFERIDO).
 - forge-check brief gerar tira o cabeçalho Pedido: do id: do arquivo do pedido, a mesma fonte do resto do brief, e não do argumento; id fora da forma sai PREENCHER (BRIEF-PEDIDO-UMA-FONTE).
@@ -32,6 +34,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-vigiar-ci: o ruleset da branch é lido em todas as páginas (gh api --paginate); o contexto exigido que só vem na 2ª página entra nos exigidos, e página quebrada ou que não é lista deixa as regras não lidas (fim=erro) (I-VIGIAR-CI-RULESET-PAGINAR)
 - forge-contador: --ref que não é nome de ramo (develop~0, develop^0, nome ambíguo) diz no stderr que não foi comparada com a do origin, em vez de sair em silêncio com a develop local atrás; --ref <ramo> e --ref <sha> seguem iguais (CONTADOR-REF-EXPRESSAO-SEM-AVISO).
 - forge-status: as marcas bidirecionais e de largura zero (U+200B a U+200F, U+202A a U+202E, U+2066 a U+2069) de uma linha do Histórico saem como espaço, como o C0 e o C1, e nenhuma linha vira texto invertido no terminal (R1081-RTL-NO-STATUS).
+- forge-copia: o manifesto do modelo de dependências é lido por fd, sem seguir link em nenhum nível e sem pendurar em FIFO (O_NOFOLLOW, O_NONBLOCK e fstat de arquivo comum), com a mesma lista de saída (COPIA-LEVE-DISCO, P2a).
 
 ## [0.50.3] - 2026-12-19
 ### Adicionado
