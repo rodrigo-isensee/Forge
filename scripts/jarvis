@@ -203,6 +203,9 @@ soltar_entregues() {
   local fila=.forge/wt/.soltar.jsonl registro
   registro="${XDG_STATE_HOME:-$HOME/.local/state}/forge/soltar-${projeto//[^A-Za-z0-9._-]/_}.log"
   [ -f "$fila" ] && [ ! -L "$fila" ] && [ -s "$fila" ] && [ ! -L "$registro" ] || return 1
+  # A14: só o plugin que segura o autor retomável (M14) e recusa a retomada sem cópia (M10)
+  grep -qF 'def retomaveis(' "$ferramenta_copia" 2>/dev/null || return 1
+  grep -qF 'def recusar_retomada_sem_copia(' "${ferramenta_copia%/bin/forge-copia}/hooks/agentes.py" 2>/dev/null || return 1
   ( umask 077 && mkdir -p "$(dirname "$registro")" &&
     timeout --foreground "$1" python3 -I "$ferramenta_copia" varrer --apagar --entregues </dev/null > "$registro" 2>&1 ) || true
 }

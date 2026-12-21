@@ -12,6 +12,7 @@ Rodar: python3 -m unittest tests.test_jarvis_soltar
 """
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -25,8 +26,8 @@ sys.path.insert(0, str(TESTES))
 from ambiente_git import sem_git_herdado  # noqa: E402
 
 DORME = shutil.which("sleep")
-# o sleep falso grava "<intervalo> <pid> <pai>" e dorme pouco; o claude falso sai quando STUB_ARQ tem STUB_N linhas com STUB_ALVO
-SLEEP_FALSO = f'echo "$1 $$ $PPID" >> "$REGISTRO_SONO"\nexec {DORME} 0.05'
+# o sleep falso grava "<intervalo> <pid> <pai>" e dorme pouco (STUB_DORME, padrão 0,05 s); o claude falso sai quando STUB_ARQ tem STUB_N linhas com STUB_ALVO
+SLEEP_FALSO = f'echo "$1 $$ $PPID" >> "$REGISTRO_SONO"\nexec {DORME} "${{STUB_DORME:-0.05}}"'
 CLAUDE_FALSO = f"""[ "${{1:-}}" = plugin ] && exit 0
 echo sessao >> "$REGISTRO_CLAUDE"
 for _ in $(seq "${{STUB_VOLTAS:-300}}"); do
@@ -42,20 +43,39 @@ GIT_FALSO = """case "$*" in
 esac
 exit 0"""
 # a forge-copia falsa: o "--entregues" entre aspas (só no comentário) é o que o jarvis-forge procura na vigente; a 1.ª passada com STUB_SONO_1
-# dorme (a passada em curso no fechar); a saída vai à stdout e à stderr para o teste ver onde ela cai
+# dorme (a passada em curso no fechar); a saída vai à stdout e à stderr para o teste ver onde ela cai. O `def retomaveis(` (M14) é
+# o outro marcador que os atalhos exigem (A14). Com STUB_SONO_VARRER, o varrer do fechar dorme e grava `sonos=<antes>-><depois>`, as
+# linhas do registro do sono no começo e no fim dele: o laço vivo na limpeza faz o número crescer
 COPIA_FALSA = """#!/usr/bin/env python3
-# p.add_argument("modo", choices=("clone", "worktree", "limpar", "varrer")); "--enviadas"; "--entregues"
+# p.add_argument("modo", choices=("clone", "worktree", "limpar", "varrer")); "--enviadas"; "--entregues"; def retomaveis(a, e, ag, p)
 import os, sys, time
 marca = os.environ["REGISTRO_COPIA"] + ".marca"
+def sonos():
+    try:
+        with open(os.environ["REGISTRO_SONO"], encoding="utf-8") as f:
+            return len(f.readlines())
+    except OSError:
+        return 0
+antes = sonos()
+if os.environ.get("STUB_SONO_VARRER") and not sys.argv[-1].endswith("entregues"):
+    time.sleep(float(os.environ["STUB_SONO_VARRER"]))
 with open(os.environ["REGISTRO_COPIA"], "a", encoding="utf-8") as f:
-    f.write(f"{os.getcwd()}|{' '.join(sys.argv[1:])}|isolado={sys.flags.isolated}|ORIGEM|{os.getpid()}\\n")
+    f.write(f"{os.getcwd()}|{' '.join(sys.argv[1:])}|isolado={sys.flags.isolated}|ORIGEM|{os.getpid()}|sonos={antes}->{sonos()}\\n")
 print("SAIDA-DA-COPIA", flush=True)
 print("SAIDA-DA-COPIA-ERRO", file=sys.stderr, flush=True)
 if sys.argv[-1].endswith("entregues") and os.environ.get("STUB_SONO_1") and not os.path.exists(marca):
     open(marca, "w").close()
     time.sleep(float(os.environ["STUB_SONO_1"]))
 """
+AGENTES_FALSO = "def recusar_retomada_sem_copia(hook, autores):\n    return None\n"  # o marcador do M10 no hooks/agentes.py
 ENTREGUES = "varrer --apagar --entregues"
+
+
+def matar_grupo(pgid):
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 class Mundo:
@@ -197,6 +217,85 @@ class Mundo:
         self.assertIn("SAIDA-DA-COPIA\n", texto)
         self.assertIn("SAIDA-DA-COPIA-ERRO", texto)
 
+    def abrir_em_grupo(self, **env):
+        """o atalho numa sessão própria (o grupo dele, com o claude); devolve o processo e o pid do laço, já nascido"""
+        p = subprocess.Popen(["bash", str(self.script), *self.ARGS], env={**self.env, "FORGE_SOLTAR_S": "60", "STUB_VOLTAS": "400",
+                             **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             cwd=self.cwd, start_new_session=True)
+        self.addCleanup(matar_grupo, p.pid)
+        self.addCleanup(p.wait, 10)
+        fim = time.monotonic() + 10
+        while not self.linhas(self.reg_sono):
+            self.assertLess(time.monotonic(), fim, "o laço não nasceu em 10 s")
+            time.sleep(0.05)
+        laco = int(self.linhas(self.reg_sono)[0].split()[2])
+        self.addCleanup(matar_grupo, laco)
+        return p, laco
+
+    # o fim do claude para o laço antes da limpeza do fechar: o sono do laço não cresce enquanto o varrer roda
+    def test_fim_do_claude_para_o_laco_antes_da_limpeza(self):
+        r = self.rodar(FORGE_SOLTAR_S="60", STUB_SONO_VARRER="0.5", STUB_ARQ=str(self.reg_sono), STUB_N="2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        varreres = [c[5] for c in self.chamadas()]
+        self.assertTrue(varreres, "o fechar de sempre rodou")
+        for campo in varreres:
+            antes, depois = campo.removeprefix("sonos=").split("->")
+            self.assertEqual(antes, depois, f"o laço seguia vivo na limpeza do fechar: {varreres}")
+
+    # A1 do review (sondas S1 e S2): a passada final que come o teto não deixa o varrer --apagar rodar com `timeout 0`, sem teto
+    # S1 · scripts/jarvis sem a linha 180, `python3 -m unittest tests.test_jarvis_soltar tests.test_jarvis_limpa_wt tests.test_jarvis_forge_limpeza`
+    # S2 · scripts/jarvis-forge sem a linha 149, os mesmos três módulos
+    def test_passada_final_que_come_o_teto_corta_o_fechar(self):
+        self.com_fila()
+        r = self.rodar(FORGE_LIMPEZA_TETO="1", FORGE_SOLTAR_S="60", STUB_DORME="30", STUB_SONO_1="5", STUB_VOLTAS="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([c[1] for c in self.chamadas()], [ENTREGUES], "o varrer rodou depois do teto")
+        self.assertIn("passou do teto de 1 s", r.stderr)
+
+    # A2 do review (sondas S3 e S4): o atalho morto sem trap (SIGKILL no grupo dele) não deixa o laço órfão
+    # S3 · scripts/jarvis:216 sem ` && kill -0 $$ 2>/dev/null`, os mesmos três módulos
+    # S4 · scripts/jarvis-forge:175 sem ` && kill -0 $$ 2>/dev/null`, os mesmos três módulos
+    def test_atalho_morto_sem_trap_o_laco_sai_na_volta_seguinte(self):
+        p, _ = self.abrir_em_grupo()
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait(10)
+        time.sleep(0.5)  # a volta em curso termina; a seguinte acha o atalho morto
+        antes = len(self.linhas(self.reg_sono))
+        time.sleep(0.5)
+        self.assertEqual(len(self.linhas(self.reg_sono)), antes, "o laço sobreviveu ao atalho morto")
+
+    # o sinal no atalho (terminal fechado) passa pelo trap EXIT, que mata o laço no meio do sono, sem esperar a volta
+    def test_sinal_no_atalho_o_trap_mata_o_laco(self):
+        p, laco = self.abrir_em_grupo(STUB_DORME="30")
+        os.killpg(p.pid, signal.SIGTERM)
+        p.wait(10)
+        with self.assertRaises(ProcessLookupError, msg="o laço seguiu no sono depois do atalho"):
+            os.kill(laco, 0)  # o trap espera o laço (wait): morto e colhido antes de o atalho sair
+
+    # A14 (segurança A1): sem o marcador do M14 na forge-copia ou do M10 no hooks/agentes.py, nem a passada de fundo nem a final
+    def test_sem_os_marcadores_da_retomada_nao_chama(self):
+        copia, agentes = self.raiz_ferramenta / "bin" / "forge-copia", self.raiz_ferramenta / "hooks" / "agentes.py"
+        originais = {copia: copia.read_text(encoding="utf-8"), agentes: AGENTES_FALSO}
+        casos = {"forge-copia sem retomaveis": (copia, "def retomaveis("),
+                 "agentes.py sem recusar_retomada_sem_copia": (agentes, "def recusar_retomada_sem_copia("),
+                 "sem agentes.py": (agentes, None)}
+        self.com_fila()
+        for nome, (arquivo, marcador) in casos.items():
+            with self.subTest(caso=nome):
+                for caminho, texto in originais.items():
+                    caminho.write_text(texto, encoding="utf-8")
+                for p in (self.reg_copia, self.reg_sono):
+                    p.unlink(missing_ok=True)
+                if marcador is None:
+                    arquivo.unlink()
+                else:
+                    arquivo.write_text(originais[arquivo].replace(marcador, "def outra("), encoding="utf-8")
+                r = self.rodar(FORGE_SOLTAR_S="60", STUB_ARQ=str(self.reg_sono), STUB_N="3")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertGreaterEqual(self.sonos().count("60"), 3, "o laço rodou")
+                self.assertEqual(self.entregues(), [])
+                self.assertTrue(self.chamadas(), "o fechar de sempre rodou")
+
 
 class Projeto(Mundo, unittest.TestCase):
     GIT_FALSO = False
@@ -208,6 +307,8 @@ class Projeto(Mundo, unittest.TestCase):
         self.script.parent.mkdir(parents=True)
         shutil.copy(RAIZ / "scripts" / "jarvis", self.script)
         self.escrever(self.plugin / "bin" / "forge-copia", COPIA_FALSA.replace("ORIGEM", "do-plugin"), bash=False)
+        self.escrever(self.plugin / "hooks" / "agentes.py", AGENTES_FALSO, bash=False)
+        self.raiz_ferramenta = self.plugin
         projeto = self.home / "proj"
         (projeto / ".forge" / "wt").mkdir(parents=True)
         (projeto / ".forge" / "config.json").write_text("{}\n", encoding="utf-8")
@@ -239,6 +340,8 @@ class Forge(Mundo, unittest.TestCase):
         vigente = self.home / ".local/share/forge/vigente"
         (vigente / ".git").mkdir(parents=True)
         self.escrever(vigente / "bin" / "forge-copia", COPIA_FALSA.replace("ORIGEM", "do-plugin"), bash=False)
+        self.escrever(vigente / "hooks" / "agentes.py", AGENTES_FALSO, bash=False)
+        self.raiz_ferramenta = vigente
         self.script = RAIZ / "scripts" / "jarvis-forge"
         self.vigente_copia = vigente / "bin" / "forge-copia"
         self.cwd, self.cwd_ferramenta = self.tmp, forge
