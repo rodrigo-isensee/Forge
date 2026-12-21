@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "V1.2d: o SessionStart lê o cache e grava sob a trava",
       "arquivo": "hooks/doutor.py",
-      "de": "    with hook.trava():\n        try:\n            ultima",
-      "para": "    if True:\n        try:\n            ultima",
+      "de": "        with hook.trava():\n            try:\n                ultima",
+      "para": "        if True:\n            try:\n                ultima",
       "testes": [
         "tests.test_doutor.RegistroDeAbertura.test_v1_2d_le_e_grava_dentro_da_trava"
       ]
