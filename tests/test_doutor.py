@@ -1599,6 +1599,16 @@ class RegistroDeAbertura(unittest.TestCase):
             self.d.marcar_atras_desde(self.hook)
         self.assertEqual(self.abertura(), outra)
 
+    def test_v1_2d_stop_nao_recria_a_abertura_apagada_no_meio(self):
+        self.plantar(self.aberta_em("0.50.0"))
+
+        def regravacao_de_b_falha_no_meio(hook):  # V1.2e-b de outra sessão apaga o registro entre a leitura e a gravação
+            (self.run_ / "abertura").unlink()
+            return {"ultima": "0.50.1"}
+        with unittest.mock.patch.object(self.d, "ler_cache_versao", regravacao_de_b_falha_no_meio):
+            self.d.marcar_atras_desde(self.hook)
+        self.assertFalse(os.path.lexists(self.run_ / "abertura"))
+
     def test_v1_2d_le_e_grava_dentro_da_trava(self):
         vistos, gravar = [], self.d.gravar_json
 

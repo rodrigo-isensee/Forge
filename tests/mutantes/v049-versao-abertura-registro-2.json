@@ -18,7 +18,7 @@
       "guarda": "V1.2c: cache ausente ou sem versão grava ultima_vista null",
       "arquivo": "hooks/doutor.py",
       "de": "\"ultima_vista\": ultima if fv.versao_de(ultima) else None",
-      "para": "\"ultima_vista\": ultima",
+      "para": "\"ultima_vista\": ultima if True else None",
       "testes": [
         "tests.test_doutor.RegistroDeAbertura.test_sessao_nova_sem_cache_grava_abertura",
         "tests.test_doutor.RegistroDeAbertura.test_v1_2c_cache_ausente_regrava_inteiro_sem_herdar_o_antigo"
@@ -59,9 +59,29 @@
       "guarda": "registro que não é objeto vale como ausente",
       "arquivo": "hooks/doutor.py",
       "de": "return registro if isinstance(registro, dict) else None",
-      "para": "return registro",
+      "para": "return registro if True else None",
       "testes": [
         "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "abertura ausente ou fora da forma: o Stop não grava",
+      "arquivo": "hooks/doutor.py",
+      "de": "if not lido or lido.get(\"atras_desde\") is not None:",
+      "para": "if False or lido.get(\"atras_desde\") is not None:",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "V1.2d: abertura apagada entre a leitura e a gravação não é recriada pelo Stop",
+      "arquivo": "hooks/doutor.py",
+      "de": "if not agora or (agora.get(\"em\")",
+      "para": "if False or (agora.get(\"em\")",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2d_stop_nao_recria_a_abertura_apagada_no_meio"
       ]
     }
   ]

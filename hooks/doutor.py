@@ -365,7 +365,7 @@ def gravar_abertura(hook):
     with hook.trava():
         try:
             ultima = str(ler_cache_versao(hook).get("ultima", ""))
-            registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin() or None,
+            registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin(),
                         "ultima_vista": ultima if fv.versao_de(ultima) else None, "atras_desde": None}
             gravar_json(hook.run() / "abertura", registro)
         except OSError as erro:
