@@ -284,6 +284,17 @@ class RamoDeFalha(Base):
                 self.assertFalse(FC.e_o_forge(forge))
                 shutil.rmtree(forge)
 
+    def test_cache_fifo_nao_e_lido(self):  # E1.3215: o FIFO no lugar do cache não para o comando e segue como prova (A8)
+        forge = self.repo(self.tmp / "forge", marcador=False, manifesto=True)
+        (forge / ".forge/run").mkdir(parents=True)
+        os.mkfifo(forge / ".forge/run/versao-nova")
+        codigo = ("import importlib.machinery, importlib.util, sys; from pathlib import Path; "
+                  "c = importlib.machinery.SourceFileLoader('fc', sys.argv[1]); m = importlib.util.module_from_spec("
+                  "importlib.util.spec_from_loader('fc', c)); c.exec_module(m); print(m.e_o_forge(Path(sys.argv[2])))")
+        r = subprocess.run([sys.executable, "-I", "-c", codigo, str(RAIZ / "bin/forge-check"), str(forge)], env=self.env,
+                           capture_output=True, text=True, timeout=20)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "False"), r.stderr)
+
     def test_desligada_sem_cache_com_marcador(self):
         proj = self.projeto(None)
         with mock.patch.dict(os.environ, DESLIGADA):

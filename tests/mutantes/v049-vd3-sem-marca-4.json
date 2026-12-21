@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-vd3-sem-marca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "VD3-SEM-MARCA (E1.3215): sem cache não há prova do doutor (operando lexists)",
+      "arquivo": "bin/forge-check",
+      "de": "        if os.path.lexists(cache) and not cache_vazio(cache):",
+      "para": "        if not cache_vazio(cache):",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l4_clone_do_forge"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "VD3-SEM-MARCA (E1.3215): o FIFO não é lido (operando is_file)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cache.is_symlink() or not cache.is_file():",
+      "para": "    if cache.is_symlink():",
+      "testes": [
+        "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_fifo_nao_e_lido"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "VD3-SEM-MARCA (E1.3215): `{}` e `null` valem como ausentes (operando do json)",
+      "arquivo": "bin/forge-check",
+      "de": "        return not texto or json.loads(texto) in ({}, None)",
+      "para": "        return not texto",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l4_clone_do_forge_com_cache_vazio"
+      ]
+    }
+  ]
+}
