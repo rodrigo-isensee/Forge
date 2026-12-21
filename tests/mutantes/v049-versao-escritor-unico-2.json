@@ -7,7 +7,7 @@
       "guarda": "a tag anterior é menor que a versão nova",
       "arquivo": "bin/forge-changelog",
       "de": "    menores = [t for t in tags if t < versao]",
-      "para": "    menores = tags",
+      "para": "    menores = [t for t in tags if True]",
       "testes": [
         "tests.test_changelog_guarda.SemGuarda.test_tag_maior_que_a_versao_nova_nao_e_a_anterior"
       ]

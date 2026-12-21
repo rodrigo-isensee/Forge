@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-versao-escritor-unico-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M21",
+      "guarda": "caminho sob a lista de guarda conta como tocado",
+      "arquivo": "bin/forge-changelog",
+      "de": "    return [c for c in caminhos if c.startswith(CAMINHOS_DE_GUARDA)]",
+      "para": "    return [c for c in caminhos if False]",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuardaCabe.test_rc_1_para_cada_caminho_de_guarda"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "sem tag menor que a versão nova não há anterior",
+      "arquivo": "bin/forge-changelog",
+      "de": "max(menores))) if menores else None",
+      "para": "max(menores))) if True else None",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_sem_tag_anterior_recusa"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "o conferir lê a seção [Não publicado] quando ela existe",
+      "arquivo": "bin/forge-changelog",
+      "de": "m.group(1).splitlines() if m else [], \"CHANGELOG.md [Não publicado]\")",
+      "para": "m.group(1).splitlines() if False else [], \"CHANGELOG.md [Não publicado]\")",
+      "testes": [
+        "tests.test_changelog_guarda.Conferir.test_nao_publicado_com_a_linha_reprova"
+      ]
+    }
+  ]
+}
