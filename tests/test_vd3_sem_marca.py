@@ -220,6 +220,14 @@ class Legitimo(Base):
         self.assertTrue(FC.e_o_forge(forge))
         self.assertIsNone(FC.autorias(forge))
 
+    def test_l4_clone_do_forge_com_cache_vazio(self):  # E1.3215: o placeholder do sandbox e o `{}` do doutor não tiram o Forge
+        forge = self.repo(self.tmp / "forge", marcador=False, manifesto=True)
+        for texto in ("", "{}\n", "null\n", " \n"):
+            with self.subTest(texto=texto):
+                (forge / ".forge/run").mkdir(parents=True, exist_ok=True)
+                (forge / ".forge/run/versao-nova").write_text(texto, encoding="utf-8")
+                self.assertTrue(FC.e_o_forge(forge))
+
     def test_l5_nao_defasado(self):
         self.ok(self.projeto({**ATRASO, "defasado": False}))
 
@@ -261,6 +269,20 @@ class RamoDeFalha(Base):
         (proj / ".forge/run/versao-nova").mkdir(parents=True)
         self.assertEqual(FC.comparar_com_o_cache_do_projeto(proj), ("erro", "o cache .forge/run/versao-nova não é arquivo"))
         self.assertEqual(self.avaliar(proj)[1], "aviso")
+
+    def test_cache_que_nao_e_vazio_tira_o_forge(self):  # E1.3215: pasta, link, ilegível e outro conteúdo seguem como prova (A8)
+        cache = self.tmp / "forge/.forge/run/versao-nova"
+        casos = {"pasta": lambda: cache.mkdir(), "link": lambda: os.symlink("nao-existe", cache),
+                 "link para {}": lambda: (cache.with_name("alvo").write_text("{}", encoding="utf-8"), os.symlink("alvo", cache)),
+                 "ilegível": lambda: cache.write_bytes(b"\xff{"), "json quebrado": lambda: cache.write_text("{", encoding="utf-8"),
+                 "lista": lambda: cache.write_text("[]", encoding="utf-8"), "objeto": lambda: cache.write_text('{"a": 1}', encoding="utf-8")}
+        for nome, criar in casos.items():
+            with self.subTest(nome):
+                forge = self.repo(self.tmp / "forge", marcador=False, manifesto=True)
+                cache.parent.mkdir(parents=True)
+                criar()
+                self.assertFalse(FC.e_o_forge(forge))
+                shutil.rmtree(forge)
 
     def test_desligada_sem_cache_com_marcador(self):
         proj = self.projeto(None)

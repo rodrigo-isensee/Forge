@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "VD3-SEM-MARCA (E1.3209): a linha nova do e_o_forge (A8)",
       "arquivo": "bin/forge-check",
-      "de": "    if any(os.path.lexists(copia / \".forge\" / \"run\" / \"versao-nova\") for copia in copias):",
-      "para": "    if False:",
+      "de": "        if os.path.lexists(cache) and not cache_vazio(cache):\n            return False",
+      "para": "        if False:\n            return False",
       "testes": [
         "tests.test_vd3_sem_marca.Abuso.test_a8_renomear_e_manifesto_do_forge"
       ]

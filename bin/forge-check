@@ -13541,12 +13541,15 @@ def comparar_copia_sem_git(raiz, base):
 
 def e_o_forge(raiz):
     """A raiz é um clone do Forge: tem o manifesto dele e não é projeto (sem `.forge/versao`, como em `e_clone_do_forge` dos hooks);
-    escrever o manifesto num projeto não o faz virar o Forge, onde a guarda só avisa; nem tirar dele o marcador, com a prova do doutor."""
+    escrever o manifesto num projeto não o faz virar o Forge, onde a guarda só avisa; nem tirar dele o marcador, com a prova do doutor
+    (o cache vazio, que o sandbox ou o doutor podem criar também num clone do Forge, não é prova: `cache_vazio`)."""
     copias = copias_de_estado(raiz)
     if any((pasta / ".forge" / "versao").is_file() for pasta in (raiz, *raiz.parents, *copias)):  # a worktree não decide sozinha (M1.3)
         return False
-    if any(os.path.lexists(copia / ".forge" / "run" / "versao-nova") for copia in copias):  # VD3-SEM-MARCA (A8): só o doutor do projeto a grava
-        return False
+    for copia in copias:  # VD3-SEM-MARCA (A8): a prova do doutor do projeto; o cache vazio não prova (laço, não any: teto do corpus)
+        cache = copia / ".forge" / "run" / "versao-nova"
+        if os.path.lexists(cache) and not cache_vazio(cache):
+            return False
     try:
         return json.loads((raiz / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("name") == "forge"
     except (OSError, ValueError, AttributeError):
@@ -13594,6 +13597,18 @@ def comparar_com_o_forge(raiz, a):
 
 
 GRAVIDADE_DO_CACHE = ("ok", "erro", "correcao", "atrasada")
+
+
+def cache_vazio(cache):
+    """O `versao-nova` que vale como ausente (E1.3215): o arquivo vazio (o placeholder do sandbox) e o `{}` ou `null` que o
+    `preparar_controle` do hook doutor grava a cada sessão. Pasta, link, ilegível e qualquer outro conteúdo não são vazios."""
+    if cache.is_symlink() or not cache.is_file():
+        return False
+    try:
+        texto = cache.read_text(encoding="utf-8").strip()
+        return not texto or json.loads(texto) in ({}, None)
+    except (OSError, ValueError):  # UnicodeDecodeError e JSONDecodeError são ValueError
+        return False
 
 
 def comparar_com_o_cache_do_projeto(raiz):
