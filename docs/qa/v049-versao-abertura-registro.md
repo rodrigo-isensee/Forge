@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-abertura-registro
-commit: 68b51bd8d7e3c521269dfb37094b94ec6b7f7cc4
+commit: 710a2f1e0a0dabf337769772b185364554b8c297
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,8 +14,8 @@ data: 2026-12-21
 ---
 # QA: v049 registro de abertura no SessionStart (PR 1640, PR-1a, só aperta)
 
-- ci: 68b51bd8d7e3c521269dfb37094b94ec6b7f7cc4 verde
-`gh pr checks 1640` no head 68b51bd8: suíte 3.12 partes 1 a 10, bateria (pareceres, passos, python 3.14, verificações longas), instalação, teto de pulados, mutação das duas specs do diff, catraca e conferência: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
+- ci: 710a2f1e0a0dabf337769772b185364554b8c297 verde
+`gh pr checks 1640` no run do head 710a2f1e: suíte 3.12 partes 1 a 10, bateria (pareceres, passos, python 3.14, verificações longas), instalação, teto de pulados, mutação das três specs do diff, catraca e conferência: pass; só `bateria (espera parecer)` pendente, que espera este parecer. (Rodada anterior, head 68b51bd8: mesmo quadro verde.)
 
 afrouxamento real: não. O diff só acrescenta a gravação do registro `abertura` pelo doutor (SessionStart e Stop); nenhum leitor muda e nada deixa de bloquear.
 
@@ -46,3 +46,12 @@ Sem especificação de UX. Obrigações: cartão FORGE-VERSAO-NOVA-NAO-TRAVA-SES
 - Carga: o semáforo da máquina não grava no sandbox, e o `forge-mutante` registrou "load1/nproc 0.00 (teto 0.75)" com 13.3 GB livres e seguiu. Só afetados e mutantes rodaram; a suíte vem do CI.
 - Acessibilidade e E2E de navegador: não se aplicam (hook sem tela).
 - Observação sem achado: `ler_abertura` e `marcar_atras_desde` ainda não têm leitor fora do próprio Stop (o leitor é o PR-1e1), como o cartão manda.
+
+## Revalidação do delta 68b51bd8..710a2f1e (incremental)
+O delta de código: `hooks/doutor.py` (a trava que não abre, com a pasta `.trava` no lugar do arquivo, também vai ao `erros.log` e apaga o registro velho, V1.2e-b), `tests/test_doutor.py` (dois testes em `AberturaPeloHook`) e os mutantes (um novo para a trava que não abre, o trecho do M2 ajustado ao novo recuo e testes somados no `-2.json`).
+- CI: no run do head 710a2f1e: suíte 3.12 partes 1 a 10, bateria (pareceres, passos, python 3.14, verificações longas), instalação, teto de pulados, mutação das três specs, catraca e conferência: pass. O run seguinte (commits só de parecer de review e segurança) está em fila, sem mudança de código.
+- Vermelho (`bin/forge-testes --vermelho 68b51bd8d7e3 --modulos test_doutor`, `head=710a2f1e0a0d`): `test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho` prova (asserção: cai na base, passa no head); `contagem: não prova (passa na base)=148; prova (asserção)=1`.
+- `test_stop_com_registro_fora_da_forma_nao_toca_nem_cai` passa na base: reforça guarda já existente, e a prova dele é a morte dos mutantes do `-2.json` que o citam, conferida no CI (`mutação (specs do diff)`, as três specs, pass).
+- Mutantes do delta: `bin/forge-mutante --base 68b51bd8d7e3` recusou rodar aqui (carga da máquina 1.00, acima do teto 0.75; nada executado). Vale a rodada do CI sobre o mesmo código, verde. Lista contra o diff: a única condição nova (o `except OSError` externo) tem mutante; a extração `descartar_abertura` não muda guarda.
+- Afetados no PC: `RegistroDeAbertura` e `AberturaPeloHook`: 14 testes, OK.
+- Sem achado novo; a tabela acima segue válida, e o teste novo da trava soma-se à linha V1.2e-b.
