@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.4
 branch: melhoria/release-0.50.4-reval
-commit: 13b57cddff2425c2e34a9bdc5039ae75bff3841e
+commit: 30d71c7eea88aebf1a891e5593ae8b2d3e18b2d8
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -16,7 +16,7 @@ data: 2026-12-21
 
 Leva: origin/main..origin/develop no commit da marca, 23 PRs (#1602, 1603, 1604, 1606, 1607, 1608, 1610, 1612, 1613, 1614, 1616, 1617, 1618, 1619, 1620, 1621, 1622, 1623, 1624, 1625, 1626, 1627, 1628), mais o #1615 trazido pelo merge da develop (ver a revalidação ao fim). O diff da marca contra a develop (`1d6dff5bb`) é só `.claude-plugin/plugin.json`, `dev/.claude-plugin/plugin.json`, `CHANGELOG.md` e a remoção de 23 fragmentos de `changelog.d/`; não há código novo. Cada PR da leva tem parecer de QA próprio na develop, que não reavaliei; aqui conferi a marca e a leitura do CI da leva.
 
-- ci: 13b57cddff2425c2e34a9bdc5039ae75bff3841e verde via f9699254708ba0acb12212880fa3aacc32d0a48f
+- ci: 30d71c7eea88aebf1a891e5593ae8b2d3e18b2d8 verde via 3643d6980bccaef22a70de2b06dc3b313797b46d
 
 `gh pr checks 1629` no `commit:`: verdes a suíte partes 1 a 10, teto de pulados, bateria passos, pareceres, python 3.14, verificações longas, suíte verde (falta parecer), instalação, mutação (lista das specs e specs do diff), árvore já provada, catraca e catraca (conferência). Pendente só `bateria (espera parecer)`, que espera este parecer, como previsto.
 
@@ -66,4 +66,15 @@ Escopo: só o que o PR muda, sem código. Delta 771fbbc3..13b57cdd: `CHANGELOG.m
 - Vermelho antes do verde e mutação: não se aplicam (nenhum teste ou guarda novo neste PR; os do #1630, #1632 e #1634 têm os deles nos pareceres da develop).
 - Janela de carga: só 102 testes e leituras; a suíte foi lida no CI.
 - `gh pr checks 1636` no f9699254: verde fora `bateria (pareceres)` (espera o parecer); o 13b57cdd foi substituído por esse head, cujo diff é só o parecer de review (G3.7).
+- Bugs: 0.
+
+## Revalidação (head 30d71c7e, E3.20, PR 1636)
+Escopo: só o delta af6e3fd7..30d71c7e (E3.18: merge da develop com o PR 1633 e o fragmento anexado à seção 0.50.4). O código do 1633 (`bin/forge-testes` 2 linhas, `scripts/jarvis-forge`, testes e mutantes) veio da develop com os 3 pareceres dele; não o reavaliei.
+- CT-12 (a linha do 1633 no CHANGELOG igual ao fragmento): a linha `jarvis-forge: a base de objetos do origin ... v049 E1.3180` está em Adicionado, letra a letra igual a `changelog.d/v049-jarvis-forge-base-abertura.md` da develop; 1 ocorrência no CHANGELOG; passou.
+- CT-13: `python3 -I scripts/conferir-release.py --base origin/main`: `ok: changelog.d/ sem fragmentos pendentes`, versão base 0.50.3, release 0.50.4, rc=0; passou.
+- CT-14 (os testes do 1633 no mapa do `bin/forge-testes`): o diff do mapa soma `test_jarvis_forge_base_abertura` à regra de `scripts/jarvis-forge`; o módulo existe em `tests/`; passou.
+- CT-15: `python3 -m unittest tests.test_jarvis_forge_base_abertura tests.test_jarvis_forge_limpeza tests.test_testes_tocados`: 288 testes, OK (1 pulado por sandbox, o /proc de outro namespace, teste de medida de vaga fora do delta; vale como não rodado).
+- Afrouxamento: o 1633 não afrouxa regra; a tabela não muda. Vermelho antes do verde e mutação: não se aplicam (o delta não traz teste nem guarda novos; o 1633 tem os dele no parecer da develop).
+- Janela de carga, lida em `cpu.stat` do cgroup (`cpu.pressure` não existe): no fim da rodada, nr_throttled 50613 e throttled_usec 13985084559; só 288 testes de módulo, a suíte foi lida no CI.
+- CI: o run do 30d71c7e foi substituído pelos pareceres seguintes; o CI de 3643d698 (diff contra o 30d71c7e só em `docs/security/release-0.50.4.md`) terminou `completed success`; `bateria (pareceres)`, `bateria` e `catraca` esperam os pareceres (G3.7).
 - Bugs: 0.
