@@ -1021,7 +1021,7 @@ def copia_sumida(hook, texto):
     if not os.path.islink(copia) and fc.repositorio_proprio(copia, str(hook.raiz)) \
             and fc.git(copia, "branch", "--show-current") == (0, branch):
         return None
-    return f"sumiu ou saiu da branch {sem_controle(branch)[:40]}: `{sem_controle(copia)[:CORTE_DO_NOME]}`"
+    return f"`{sem_controle(copia)[-56:]}` sumiu ou saiu da branch {sem_controle(branch)[:40]}"  # o fim do caminho cabe na mensagem
 
 
 def recusa_da_copia(hook, textos_dos_briefs):
@@ -1033,7 +1033,7 @@ def recusa_da_copia(hook, textos_dos_briefs):
         return None
     if sumida is None:
         return None
-    return f"rode `forge-check brief gerar --volta`, sem retomar: a cópia \"já criada\" do brief {sumida}"
+    return f"rode `forge-check brief gerar --volta`, sem retomar: a cópia {sumida}"
 
 
 def textos_do_autor(hook, autores, aid):

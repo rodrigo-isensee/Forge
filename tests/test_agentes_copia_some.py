@@ -44,7 +44,8 @@ class Cenario(unittest.TestCase):
     """Projeto com a `develop`, a cópia (worktree) na `melhoria/p1` em `.forge/wt/`, o brief selado e o pedido."""
 
     def setUp(self):
-        self.projeto = Path(tempfile.mkdtemp(prefix="forge-copia-some-")).resolve()
+        # caminho longo, como o do CI em partes: a mensagem traz o fim dele
+        self.projeto = Path(tempfile.mkdtemp(prefix="forge-copia-some-" + "p" * 60 + "-")).resolve()
         self.addCleanup(shutil.rmtree, self.projeto, True)
         git(self.projeto, "init", "-q", "-b", "develop")
         git(self.projeto, "commit", "-q", "--allow-empty", "-m", "base")
@@ -102,7 +103,8 @@ class Cenario(unittest.TestCase):
     def recusado(self, r):
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("R-BRIEF", r.stderr)
-        self.assertIn(str(self.copia), r.stderr)
+        self.assertIn(str(self.copia)[-56:], r.stderr)  # o fim do caminho, em qualquer pasta temporária
+        self.assertIn(f"saiu da branch {BRANCH}", r.stderr)
         self.assertIn("forge-check brief gerar --volta", r.stderr)
 
     def liberado(self, r):
