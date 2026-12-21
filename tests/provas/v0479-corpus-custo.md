@@ -704,3 +704,15 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - medida nova: 7182872 + 288 = 7183160 (+32994 e +0,461% sobre 7150166)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review; o CI do PR
   confere no 3.12
+
+## VD3-SEM-MARCA (v049 E1.3209 e E1.3215, PR 1641)
+- o `e_o_forge` e o `comparar_com_o_cache_do_projeto` do `bin/forge-check`, que o hook `parecer` carrega pelo `avaliar_versao`,
+  passam a ler as cópias de `copias_de_estado` (a principal e, no clone da área de um projeto, a principal do projeto)
+- CI (run 50879187793, parte 4/10, Python 3.12, tmp a 3 níveis, head 3c98a08f): mede `interpretador` 7187076, 3456 passos
+  acima do teto de 7183620 (7183160 + 460 do nível a mais); subprocessos iguais (6816), 557 execuções
+- volta (E1.3215): o `any` do cache no `e_o_forge` vira laço (o cache vazio, `cache_vazio`, não prova); delta do mesmo corpus no
+  Python 3.14 local (tmp a 2 níveis): 7211049 na base 7c1ae84b, 7214505 no head 3c98a08f (+3456, o mesmo do CI), 7213641 com
+  a volta (+2592)
+- medida nova: 7183160 + 2592 = 7185752 (+35586 e +0,498% sobre 7150166)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review; o CI do PR
+  confere no 3.12
