@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "COPIA-VARRER-APAGAR (A5): uso recente segura a cópia",
       "arquivo": "bin/forge-copia",
-      "de": "    if uso_recente(g, real):\n",
-      "para": "    if False:\n",
+      "de": "    if not entregues and uso_recente(g, real):",
+      "para": "    if not entregues and False:",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam"
       ]

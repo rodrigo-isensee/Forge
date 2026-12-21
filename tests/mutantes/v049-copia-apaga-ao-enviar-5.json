@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "a linha apagada e so do --entregues",
+      "arquivo": "bin/forge-copia",
+      "de": "    if pedido and not registrar(real, **entregue, desfecho=\"apagada\"):",
+      "para": "    if not registrar(real, **entregue, desfecho=\"apagada\"):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "a linha apagada e gravada depois",
+      "arquivo": "bin/forge-copia",
+      "de": "    if pedido and not registrar(real, **entregue, desfecho=\"apagada\"):",
+      "para": "    if pedido:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "o --entregues confere o sandbox e o origin",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entregues:  # COPIA-APAGA",
+      "para": "    if False:  # COPIA-APAGA",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_no_sandbox_recusa_e_nada_sai"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "fora do sandbox recusa e nada sai",
+      "arquivo": "bin/forge-copia",
+      "de": "        if motivo:\n            return recusa(f\"--entregues",
+      "para": "        if False:\n            return recusa(f\"--entregues",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_no_sandbox_recusa_e_nada_sai"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "ls-remote falho recusa e nada sai",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not env[0]:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_ls_remote_falho_recusa_e_nada_sai"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "o --entregues olha so a fila",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entregues:\n        pedidos = fila(casa)",
+      "para": "    if False:\n        pedidos = fila(casa)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "fila ilegivel recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        if pedidos is None:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_fila_que_e_link_ou_grande_recusa_e_nada_sai"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "o inode e so do --entregues",
+      "arquivo": "bin/forge-copia",
+      "de": "        if pedido and marca_de(caminho) != pedido[1]:",
+      "para": "        if marca_de(caminho) != pedido[1]:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
+    }
+  ]
+}

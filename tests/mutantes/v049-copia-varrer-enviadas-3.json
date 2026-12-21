@@ -36,7 +36,7 @@
       "id": "CVE21",
       "guarda": "COPIA-VARRER-ENVIADAS: clone sem registro gravado não sai",
       "arquivo": "bin/forge-copia",
-      "de": "    if not sujou and env and not registrar(real, head):",
+      "de": "    if not sujou and env and not registrar(real, **entregue, **({\"desfecho\": \"tentativa\"} if pedido else {})):",
       "para": "    if False:",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_sem_gravar_o_registro_nada_sai"
