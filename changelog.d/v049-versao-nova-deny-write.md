@@ -1,0 +1,2 @@
+### Corrigido
+- Sandbox do modelo de projeto: o forge-init e o hook doutor (início de sessão) criam .forge/run/versao-nova e .forge/run/abertura antes do primeiro Bash, prontos para o denyWrite; as entradas no settings do modelo vão ao dono como patch, docs/engineering/v049-trecho-deny-write.patch, que o teste aplica numa cópia temporária (VERSAO-NOVA-FORJADA-DERRUBA-VD3, sondas S2 e S4), e até o patch entrar o agente ainda pode forjar a prova da guarda VD-3. Projetos que já existem recebem as entradas na migração do PR seguinte.
