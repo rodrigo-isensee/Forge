@@ -5,6 +5,9 @@ Uso: forge-changelog novo <Adicionado|Alterado|Corrigido> "<texto>"   grava em c
      forge-changelog release <versão> <data>                          junta os fragmentos em CHANGELOG.md, os apaga e grava a versão
                                                                       nos plugin.json (raiz e dev/, se existirem); no clone
                                                                       do Forge, imprime a medida da versão (placar e bench)
+     forge-changelog release <versão> <data> --sem-guarda             idem, com `Guarda: não` logo depois do cabeçalho; recusa
+                                                                      se o diff desde a maior tag v anterior toca CAMINHOS_DE_GUARDA
+     forge-changelog sem-guarda-cabe <tag-anterior> <sha>             rc 0: o diff não toca CAMINHOS_DE_GUARDA; rc 1: toca
      forge-changelog release --anexar <versão>                        junta os fragmentos à entrada já existente da versão,
                                                                       na seção de cada tipo, e os apaga (reabrir a versão)
      forge-changelog conferir-release                                 gate da main: sobrou fragmento em changelog.d/?
@@ -27,6 +30,10 @@ TIPOS = ("Adicionado", "Alterado", "Corrigido")
 PASTA = "changelog.d"
 PROTEGIDAS = {"main", "homolog", "develop", "HEAD"}
 CAMINHOS_DA_FABRICA = ("agents", "skills", "templates", "bin", "scripts", "docs", ".claude-plugin", "hooks")
+# V1.1a (desenho-versao-patch-2112 §2): a marca só sai de `release --sem-guarda`, e só se a release não toca estes caminhos.
+CAMINHOS_DE_GUARDA = ("bin/", "hooks/", "tests/config.json", "docs/regras/", ".github/workflows/", "templates/projeto/.claude/")
+LINHA_SEM_GUARDA = "Guarda: não"
+MARCA_DE_GUARDA = re.compile(r"Guarda\s*:")
 SECAO_NAO_PUBLICADO = re.compile(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 
 
@@ -38,8 +45,16 @@ def git(*args):
     return r.stdout
 
 
+def recusar_marca_de_guarda(linhas, nome):
+    """V1.1a: linha com `Guarda:` fora de `release --sem-guarda` (fragmento, continuação, `[Não publicado]`) é recusada."""
+    for linha in linhas:
+        if MARCA_DE_GUARDA.search(linha):
+            sys.exit(f"{nome}: linha com 'Guarda:' recusada ({linha.strip()}); a marca só sai de `release --sem-guarda`.")
+
+
 def ler_fragmento(texto, nome):
-    """Devolve {tipo: [linhas]}; sai com erro se o formato não for `### tipo` + linhas `- texto`."""
+    """Devolve {tipo: [linhas]}; sai com erro se o formato não for `### tipo` + linhas `- texto`, ou com `Guarda:`."""
+    recusar_marca_de_guarda(texto.splitlines(), nome)
     secoes, atual = {}, None
     for linha in texto.splitlines():
         if not linha.strip():
@@ -189,9 +204,40 @@ def gravar_versao(manifestos):
         caminho.write_text(novo_texto, encoding="utf-8")
 
 
+def guarda_tocada(anterior, sha):
+    """Caminhos sob CAMINHOS_DE_GUARDA (por prefixo) que o diff de `anterior` a `sha` toca (rename conta pelos dois nomes)."""
+    caminhos = git("diff", "--name-only", "--no-renames", "--end-of-options", anterior, sha, "--").splitlines()
+    return [c for c in caminhos if c.startswith(CAMINHOS_DE_GUARDA)]
+
+
+def tag_anterior(versao):
+    """A maior tag `vX.Y.Z` menor que `versao`; None sem nenhuma."""
+    tags = [tuple(int(n) for n in m.groups()) for t in git("tag", "--list", "v*").split()
+            if (m := re.fullmatch(r"v([0-9]+)\.([0-9]+)\.([0-9]+)", t))]
+    menores = [t for t in tags if t < versao]
+    return "v" + ".".join(map(str, max(menores))) if menores else None
+
+
+def conferir_sem_guarda(versao):
+    """`--sem-guarda` só com tag anterior e sem toque em caminho de guarda desde ela (falha fechada)."""
+    anterior = tag_anterior(versao)
+    if anterior is None:
+        sys.exit("--sem-guarda recusado: sem tag vX.Y.Z anterior para medir o diff. Nada foi gravado.")
+    if tocados := guarda_tocada(anterior, "HEAD"):
+        sys.exit(f"--sem-guarda recusado: desde {anterior} a release toca caminho de guarda ({', '.join(tocados[:5])}). "
+                 "Nada foi gravado.")
+
+
+def sem_guarda_cabe(args):
+    tocados = guarda_tocada(args.anterior, args.sha)
+    for c in tocados:
+        print(c)
+    sys.exit(1 if tocados else 0)
+
+
 def release(args):
     if args.anexar:
-        if args.versao or args.data:
+        if args.versao or args.data or args.sem_guarda:
             sys.exit("Com --anexar, só a versão: forge-changelog release --anexar <versão>.")
         anexar(args.anexar)
         return
@@ -220,6 +266,7 @@ def release(args):
     if not m:
         sys.exit("CHANGELOG.md sem a seção '## [Não publicado]'.")
     antigas = [l for l in m.group(1).splitlines() if l.strip()]
+    recusar_marca_de_guarda(antigas, "CHANGELOG.md [Não publicado]")
     conferir_pasta_de_fragmentos()
     arquivos = fragmentos()
     agrupado = {t: [] for t in TIPOS}
@@ -233,7 +280,10 @@ def release(args):
     if atual is not None and (maior, menor, patch) <= atual:
         sys.exit(f"Versão {args.versao} recusada: não é maior que a atual {'.'.join(map(str, atual))} "
                  f"({MANIFESTOS[0]}). Nada foi gravado.")
-    corpo = list(antigas)
+    if args.sem_guarda:
+        conferir_sem_guarda((maior, menor, patch))
+    corpo = [LINHA_SEM_GUARDA] if args.sem_guarda else []
+    corpo += antigas
     for tipo in TIPOS:
         if agrupado[tipo]:
             corpo += [f"### {tipo}", *agrupado[tipo]]
@@ -363,6 +413,11 @@ def conferir(args):
     atual, anterior = versao("HEAD"), versao(base)
     print(f"arquivos da fábrica alterados: {len(mudou)} | versão base: {anterior} | versão do PR: {atual}")
     novos = fragmentos_alterados("A", base)
+    for p in novos:  # fragmento presente é validado antes de qualquer atalho (regressão achada pelo QA; V1.1a)
+        ler_fragmento(git("show", f"HEAD:{p}"), p)
+    if Path("CHANGELOG.md").is_file():
+        m = SECAO_NAO_PUBLICADO.search(Path("CHANGELOG.md").read_text(encoding="utf-8"))
+        recusar_marca_de_guarda(m.group(1).splitlines() if m else [], "CHANGELOG.md [Não publicado]")
     branch = branch_do_pr(args.branch) if novos else ""
     if branch.startswith("melhoria/") and (
             errados := [n for n in fragmentos_com_outro_nome(branch, novos) if not de_branch_abaixo(n)]):
@@ -379,8 +434,6 @@ def conferir(args):
         return
     if not mudou:
         return
-    for p in novos:  # fragmento presente é validado antes do atalho de parecer (regressão achada pelo QA)
-        ler_fragmento(git("show", f"HEAD:{p}"), p)
     if all(e_parecer(m, Path.cwd()) for m in mudou):
         print(f"ok: PR só de parecer ({len(mudou)} arquivo(s) em docs/), sem fragmento novo (RELEASE-PR-SO-PARECER)")
         return
@@ -418,11 +471,16 @@ def main():
     p.add_argument("versao", nargs="?", default="")
     p.add_argument("data", nargs="?", default="")
     p.add_argument("--anexar", default="", metavar="VERSAO")
+    p.add_argument("--sem-guarda", action="store_true")
     p.set_defaults(f=release)
     p = sub.add_parser("conferir")
     p.add_argument("--base", required=True)
     p.add_argument("--branch", default="")
     p.set_defaults(f=conferir)
+    p = sub.add_parser("sem-guarda-cabe")
+    p.add_argument("anterior")
+    p.add_argument("sha")
+    p.set_defaults(f=sem_guarda_cabe)
     p = sub.add_parser("conferir-release")
     p.set_defaults(f=conferir_release)
     args = ap.parse_args()

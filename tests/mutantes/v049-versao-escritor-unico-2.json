@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-versao-escritor-unico-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M11",
+      "guarda": "a tag anterior é menor que a versão nova",
+      "arquivo": "bin/forge-changelog",
+      "de": "    menores = [t for t in tags if t < versao]",
+      "para": "    menores = tags",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_tag_maior_que_a_versao_nova_nao_e_a_anterior"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a tag anterior é a maior das menores",
+      "arquivo": "bin/forge-changelog",
+      "de": "max(menores)",
+      "para": "min(menores)",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_com_a_flag_e_diff_so_em_docs_grava_a_linha_logo_depois_do_cabecalho"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "--anexar recusa --sem-guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "        if args.versao or args.data or args.sem_guarda:",
+      "para": "        if args.versao or args.data:",
+      "testes": [
+        "tests.test_changelog_guarda.FonteHumanaRecusada.test_anexar_recusa_a_flag"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "--sem-guarda confere o diff antes de gravar",
+      "arquivo": "bin/forge-changelog",
+      "de": "    if args.sem_guarda:\n        conferir_sem_guarda",
+      "para": "    if False:\n        conferir_sem_guarda",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_com_a_flag_e_diff_em_hooks_recusa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o conferir lê o [Não publicado] do HEAD",
+      "arquivo": "bin/forge-changelog",
+      "de": "    if Path(\"CHANGELOG.md\").is_file():",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_changelog_guarda.Conferir.test_nao_publicado_com_a_linha_reprova"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o conferir valida o fragmento novo antes de qualquer atalho",
+      "arquivo": "bin/forge-changelog",
+      "de": "    for p in novos:  # fragmento presente é validado antes de qualquer atalho",
+      "para": "    for p in []:  # fragmento presente é validado antes de qualquer atalho",
+      "testes": [
+        "tests.test_changelog_guarda.Conferir.test_fragmento_novo_com_a_linha_na_continuacao_reprova"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "só tag na forma vX.Y.Z exata conta",
+      "arquivo": "bin/forge-changelog",
+      "de": "if (m := re.fullmatch(r\"v([0-9]+)",
+      "para": "if (m := re.match(r\"v([0-9]+)",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_tag_fora_da_forma_nao_conta"
+      ]
+    }
+  ]
+}

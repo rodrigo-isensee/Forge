@@ -1,0 +1,201 @@
+"""V1.1a: a linha `Guarda: não` só é escrita por `forge-changelog release --sem-guarda`, e só se a release não toca
+caminho de guarda desde a maior tag `v` anterior (desenho-versao-patch-2112 §2, itens 1 a 3)."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parent.parent
+FERRAMENTA = RAIZ / "bin" / "forge-changelog"
+CABECALHO = "# Changelog\n\n## [Não publicado]\n\n## [0.1.0] - 2026-01-01\n### Adicionado\n- **Antigo:** x\n"
+FRAGMENTO = "### Corrigido\n- **Docs:** conserta o texto.\n"
+GUARDAS = ("bin/x", "hooks/h.py", "tests/config.json", "docs/regras/R-X.md", ".github/workflows/ci.yml",
+           "templates/projeto/.claude/settings.json")
+AMBIENTE_GIT = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+
+def ambiente():
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GITHUB_")) and k != "CI"}
+    return sem_manutencao({**base, **AMBIENTE_GIT})
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, env=ambiente(), capture_output=True, text=True, check=True).stdout
+
+
+def forge_changelog(cwd, *args):
+    return subprocess.run([sys.executable, "-I", str(FERRAMENTA), *args], cwd=cwd, env=ambiente(),
+                          capture_output=True, text=True)
+
+
+class Base(unittest.TestCase):
+    """Repositório com `v0.0.1` antes de uma mudança em `hooks/` e `v0.1.0` depois dela."""
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.dir = Path(self._t.name)
+        git(self.dir, "init", "-q", "-b", "develop")
+        self.escrever("CHANGELOG.md", CABECALHO)
+        self.escrever(".claude-plugin/plugin.json", '{"version": "0.1.0"}\n')
+        self.escrever("hooks/h.py", "a\n")
+        self.escrever("docs/d.md", "a\n")
+        self.commitar()
+        git(self.dir, "tag", "v0.0.1")
+        self.escrever("hooks/h.py", "b\n")
+        self.commitar()
+        git(self.dir, "tag", "v0.1.0")
+
+    def escrever(self, caminho, texto):
+        arquivo = self.dir / caminho
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text(texto, encoding="utf-8")
+
+    def commitar(self):
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-qm", "mudanca")
+
+    def changelog(self):
+        return (self.dir / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    def recusa(self, r, trecho):
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(trecho, r.stderr)
+        self.assertEqual(self.changelog(), CABECALHO)
+
+
+class FonteHumanaRecusada(Base):
+    def test_fragmento_com_a_linha_e_recusado(self):
+        self.escrever("changelog.d/a.md", FRAGMENTO + "- Guarda: não\n")
+        self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01"), "Guarda:")
+
+    def test_fragmento_com_a_linha_so_na_continuacao_e_recusado(self):
+        self.escrever("changelog.d/a.md", FRAGMENTO + "  Guarda: não\n")
+        self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01"), "Guarda:")
+
+    def test_nao_publicado_com_a_linha_e_recusado(self):
+        texto = CABECALHO.replace("## [Não publicado]\n", "## [Não publicado]\nGuarda: não\n")
+        self.escrever("CHANGELOG.md", texto)
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        r = forge_changelog(self.dir, "release", "0.2.0", "2026-02-01")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("[Não publicado]", r.stderr)
+        self.assertEqual(self.changelog(), texto)
+
+    def test_anexar_recusa_fragmento_com_a_linha(self):
+        self.escrever("changelog.d/a.md", FRAGMENTO + "  Guarda: não\n")
+        self.recusa(forge_changelog(self.dir, "release", "--anexar", "0.1.0"), "Guarda:")
+
+    def test_anexar_recusa_a_flag(self):
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.recusa(forge_changelog(self.dir, "release", "--anexar", "0.1.0", "--sem-guarda"), "--anexar")
+
+
+class Conferir(Base):
+    """O CI do PR (`conferir --base`) já reprova a linha no fragmento e em `[Não publicado]`."""
+
+    def setUp(self):
+        super().setUp()
+        git(self.dir, "switch", "-q", "-c", "melhoria/a")
+
+    def test_fragmento_novo_com_a_linha_na_continuacao_reprova(self):
+        self.escrever("changelog.d/a.md", FRAGMENTO + "  Guarda: não\n")
+        self.commitar()
+        r = forge_changelog(self.dir, "conferir", "--base", "develop", "--branch", "melhoria/a")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Guarda:", r.stderr)
+
+    def test_nao_publicado_com_a_linha_reprova(self):
+        self.escrever("CHANGELOG.md", CABECALHO.replace("## [Não publicado]\n", "## [Não publicado]\n- Guarda: não\n"))
+        self.escrever("docs/d.md", "c\n")
+        self.commitar()
+        r = forge_changelog(self.dir, "conferir", "--base", "develop", "--branch", "melhoria/a")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("[Não publicado]", r.stderr)
+
+    def test_fragmento_novo_sem_a_linha_passa(self):
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.escrever("docs/d.md", "c\n")
+        self.commitar()
+        r = forge_changelog(self.dir, "conferir", "--base", "develop", "--branch", "melhoria/a")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+class SemGuarda(Base):
+    def test_sem_a_flag_a_linha_nunca_sai(self):
+        self.escrever("docs/d.md", "c\n")
+        self.commitar()
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        r = forge_changelog(self.dir, "release", "0.2.0", "2026-02-01")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("## [0.2.0] - 2026-02-01\n### Corrigido\n", self.changelog())
+        self.assertNotIn("Guarda", self.changelog())
+
+    def test_com_a_flag_e_diff_so_em_docs_grava_a_linha_logo_depois_do_cabecalho(self):
+        self.escrever("docs/d.md", "c\n")
+        self.commitar()
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        r = forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("## [0.2.0] - 2026-02-01\nGuarda: não\n### Corrigido\n", self.changelog())
+        self.assertEqual(self.changelog().count("Guarda"), 1)
+
+    def test_com_a_flag_e_diff_em_hooks_recusa(self):
+        self.escrever("hooks/h.py", "c\n")
+        self.commitar()
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda"), "hooks/h.py")
+        self.assertTrue((self.dir / "changelog.d" / "a.md").exists())
+
+    def test_tag_maior_que_a_versao_nova_nao_e_a_anterior(self):
+        self.escrever("hooks/h.py", "c\n")
+        self.commitar()
+        git(self.dir, "tag", "v0.3.0")
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda"), "desde v0.1.0")
+
+    def test_tag_fora_da_forma_nao_conta(self):
+        self.escrever("hooks/h.py", "c\n")
+        self.commitar()
+        git(self.dir, "tag", "v0.1.5x")
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda"), "desde v0.1.0")
+
+    def test_sem_tag_anterior_recusa(self):
+        git(self.dir, "tag", "-d", "v0.0.1", "v0.1.0")
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda"), "sem tag")
+
+
+class SemGuardaCabe(Base):
+    def test_rc_1_para_cada_caminho_de_guarda(self):
+        for caminho in GUARDAS:
+            with self.subTest(caminho=caminho):
+                git(self.dir, "switch", "-q", "--detach", "v0.1.0")
+                self.escrever(caminho, f"{caminho}\n")
+                self.commitar()
+                r = forge_changelog(self.dir, "sem-guarda-cabe", "v0.1.0", "HEAD")
+                self.assertEqual((r.returncode, r.stdout), (1, f"{caminho}\n"), r.stderr)
+
+    def test_rc_0_fora_dos_caminhos_de_guarda(self):
+        for caminho in ("docs/d.md", "agents/a.md", "skills/s/SKILL.md", "tests/test_x.py", "templates/projeto/x.md"):
+            with self.subTest(caminho=caminho):
+                git(self.dir, "switch", "-q", "--detach", "v0.1.0")
+                self.escrever(caminho, f"{caminho}\n")
+                self.commitar()
+                r = forge_changelog(self.dir, "sem-guarda-cabe", "v0.1.0", "HEAD")
+                self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_diff_desde_tag_antes_de_hooks_da_rc_1(self):
+        r = forge_changelog(self.dir, "sem-guarda-cabe", "v0.0.1", "v0.1.0")
+        self.assertEqual((r.returncode, r.stdout), (1, "hooks/h.py\n"), r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

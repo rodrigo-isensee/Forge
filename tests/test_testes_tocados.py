@@ -79,7 +79,8 @@ class Mapa(unittest.TestCase):
 
     def test_caminhos_conhecidos_rodam_so_os_modulos_do_mapa(self):
         casos = {
-            "bin/forge-changelog": ["evals.test_erros_por_papel", "evals.test_regressao_forma", "test_changelog", "test_conferir_release", "test_forge",
+            "bin/forge-changelog": ["evals.test_erros_por_papel", "evals.test_regressao_forma", "test_changelog", "test_changelog_guarda",
+                                    "test_conferir_release", "test_forge",
                                     "test_indice_forge", "test_pre_push_afetados", "test_predicado_parecer"],
             "bin/forge-placar": ["evals.test_placar", "test_forge", "test_indice_forge", "test_json_raso", "test_placar_prometido"],  # 0.43.1, frente I; v0478 E44.1, E110.5
             ".devcontainer/devcontainer.json": ["test_ambiente_recriacao", "test_forge"],  # 0.43.1, frente A; v0478 E119.1: o teste lê o postStart
