@@ -39,9 +39,10 @@ class Base(unittest.TestCase):
         for pasta in ("docs/pedidos", "docs/retrospectivas", "docs/kanban"):
             (self.raiz / pasta).mkdir(parents=True)
         self._agora, fe.agora = fe.agora, lambda: datetime.datetime(2027, 1, 1, 0, 0)  # relógio fixo: o teste não depende da hora
+        self._hoje, fe.hoje = fe.hoje, lambda: datetime.date(2027, 1, 1)  # o relógio UTC do teto do pedido, fixo também
 
     def tearDown(self):
-        fe.agora = self._agora
+        fe.agora, fe.hoje = self._agora, self._hoje
         self._tmp.cleanup()
 
     def pedido(self, nome, *historico, antes=()):
@@ -199,8 +200,7 @@ class AvisoDeTamanho(Base):
 
     def setUp(self):
         super().setUp()
-        fe.agora = lambda: datetime.datetime(2027, 1, 11, 0, 0)  # depois do teto ampliado (release-0.50.4 E3.4): o teto de 1 MB
-
+        fe.hoje = lambda: datetime.date(2027, 1, 11)  # depois do teto ampliado (release-0.50.4 E3.4): o teto de 1 MB
 
     def tamanho(self, n):
         corpo = "## Histórico\n" + linha_de_erro("2026-11-10 10:00") + "\n"
@@ -298,12 +298,12 @@ class AvisoDeTamanho(Base):
 
 class TetoAmpliado(Base):
     """release-0.50.4 E3.4 (DECISÃO DO DONO 21/12, O1): o pedido lê até 2 MB até 10/01/2027, inclusive; no dia 11 volta a 1 MB.
-    O teto da retro não muda. O relógio de cada teste é o do próprio teste."""
+    O teto da retro não muda. O relógio de cada teste é o do próprio teste: o `hoje` em UTC, não o `agora` local."""
 
     tamanho = AvisoDeTamanho.tamanho
 
     def no_dia(self, *data):
-        fe.agora = lambda: datetime.datetime(*data)
+        fe.hoje = lambda: datetime.datetime(*data).date()
 
     def test_teto_pelas_datas(self):
         for data, teto in (((2026, 12, 21, 8, 36), 2_000_000), ((2027, 1, 10, 23, 59), 2_000_000), ((2027, 1, 11, 0, 0), 1_000_000)):
@@ -311,7 +311,7 @@ class TetoAmpliado(Base):
             self.assertEqual(fe.teto_do_pedido(), teto, data)
 
     def test_v049_de_1_02_mb_e_lido_no_prazo(self):
-        """O registro que travava a promoção da 0.50.4: na base, acima de 1 MB, vira motivo; no prazo, é lido e avisa."""
+        """O registro que travava a promoção da 0.50.4: na base, acima de 1 MB, vira motivo; no prazo, é lido sem aviso (abaixo de 90% de 2 MB)."""
         self.no_dia(2027, 1, 10, 12, 0)
         (erros, motivos), err = self.tamanho(1_020_000)
         self.assertEqual((len(erros), motivos), (1, []))
@@ -332,6 +332,17 @@ class TetoAmpliado(Base):
         (erros, motivos), _ = self.tamanho(2_000_001)
         self.assertEqual(erros, [])
         self.assertIn("acima de 2000000 bytes", motivos[0])
+
+    def test_o_fuso_do_processo_nao_adia_o_vencimento(self):
+        """Sonda S1 da revisão de segurança cf5cc76 (o vencimento lia o `agora` local; a correção o lê pelo `hoje` em UTC):
+        TZ='AAA+24:59' python3 -I -c 'import sys,datetime;sys.path.insert(0,"bin");import forge_erros as fe;print(fe.agora().date(), datetime.datetime.now(datetime.timezone.utc).date())'
+        Aqui, em subprocesso com o fuso deslocado para os dois lados, o vencimento em UTC ontem dá 1 MB e hoje dá 2 MB, como em UTC."""
+        prova = ("import sys,datetime;sys.path.insert(0,'bin');import forge_erros as fe;d=datetime.datetime.now(datetime.timezone.utc).date()\n"
+                 "for fim in (d-datetime.timedelta(days=1),d):fe.FIM_DO_AMPLIADO=fim;print(fe.teto_do_pedido())")
+        for fuso in ("AAA+24:59", "AAA-24:59"):
+            with self.subTest(fuso=fuso):
+                feito = subprocess.run([sys.executable, "-I", "-c", prova], cwd=RAIZ, env={"TZ": fuso}, capture_output=True, text=True)
+                self.assertEqual((feito.returncode, feito.stdout, feito.stderr), (0, "1000000\n2000000\n", ""))
 
     def test_teto_da_retro_nao_muda(self):
         self.no_dia(2027, 1, 1, 0, 0)

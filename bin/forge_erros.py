@@ -20,7 +20,8 @@ AUTOR_DA_RETRO, LIMIAR_DO_REPETIDO = "Autor: forge:agile-coach", 2  # a 2ª anot
 agora = datetime.datetime.now  # o relógio do teto do fim da janela; os testes o fixam
 TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000  # bytes de um pedido ou de uma retro; o historico.md do quadro só cresce
 # DECISÃO DO DONO 21/12 (release-0.50.4 E3.4, O1, afrouxa R-CONFORMIDADE): o pedido lê até 2 MB até 10/01/2027, pelo relógio do
-# sistema e sem variável que adie; no dia 11 volta ao TETO sozinho. O arquivamento do registro é o cartão ARQUIVAR-REGISTRO-PEDIDO-GRANDE.
+# sistema em UTC (`hoje`) e sem variável que adie, nem o fuso; no dia 11 volta ao TETO sozinho. O arquivamento do registro é o
+# cartão ARQUIVAR-REGISTRO-PEDIDO-GRANDE.
 TETO_AMPLIADO, FIM_DO_AMPLIADO = 2_000_000, datetime.date(2027, 1, 10)
 VERSAO = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 DATA_DA_LINHA = re.compile(r"- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}): ")
@@ -63,9 +64,14 @@ def ler_bytes(arq, teto=TETO):
     return dados if len(dados) <= teto else None
 
 
+def hoje():
+    """A data em UTC, o relógio do vencimento do teto ampliado: o fuso do processo (TZ) não o adia (release-0.50.4 E3.4, A1)."""
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
 def teto_do_pedido():
-    """Bytes de um pedido ou de um histórico arquivado: o TETO_AMPLIADO até o FIM_DO_AMPLIADO, inclusive; depois, o TETO."""
-    return TETO_AMPLIADO if agora().date() <= FIM_DO_AMPLIADO else TETO
+    """Bytes de um pedido ou de um histórico arquivado: o TETO_AMPLIADO até o FIM_DO_AMPLIADO (UTC), inclusive; depois, o TETO."""
+    return TETO_AMPLIADO if hoje() <= FIM_DO_AMPLIADO else TETO
 
 
 def _data(texto):
