@@ -3,6 +3,7 @@
 Ataques (docs/arquitetura/copia-leve-disco.md, linhas C6a): modelo sem reflink ou noutra montagem, modelo alterado depois da
 âncora, pacote local mudado sem mudar o lockfile, dependência local fora da cópia, link no modelo ou no `.novo`, interrupção no
 meio, pasta de dependências fora do git da cópia. Sem rede: stack falsa, `cp` falso no PATH (o CI não tem reflink)."""
+import hashlib
 import io
 import json
 import os
@@ -10,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr
 from importlib.machinery import SourceFileLoader
@@ -328,6 +330,95 @@ class Modelo(tfc.Base):
             r = self.roda(self.wt / f"v{i}", "--instalar")
             self.assertEqual(r.returncode, 1, (modelo, r.stderr))
             self.assertIn("inválido", r.stderr)
+
+
+FILHO = """import os, sys
+from importlib.machinery import SourceFileLoader
+m = SourceFileLoader("fc", sys.argv[1]).load_module()
+pasta, modo = sys.argv[2], sys.argv[3]
+fila, real = os.path.join(pasta, "fila"), os.path.join(sys.argv[4], "real")
+if modo == "troca":  # o lstat vê um arquivo comum e o open acha a FIFO: a troca entre os dois (S2)
+    lstat, st = os.lstat, os.stat
+    finge = lambda c: os.path.basename(str(c)) == "fila"
+    os.lstat = lambda c, **k: lstat(real) if finge(c) else lstat(c, **k)
+    os.stat = lambda c, **k: lstat(real) if finge(c) and not k.get("follow_symlinks", True) else st(c, **k)
+for f in ((lambda: m.manifesto(pasta)),) if modo == "troca" else (lambda: m.conteudo(fila), lambda: m.resumo(fila)):
+    try:
+        f()
+    except OSError as e:
+        print("recusou:", e)
+    else:
+        print("leu")
+"""
+
+
+class ManifestoPorFd(unittest.TestCase):
+    """P2.5 e P2a (docs/kanban/desenho-copia-leve-2112.md): o manifesto, o resumo e o conteúdo leem por fd, sem seguir link e sem
+    pendurar em FIFO, com a mesma lista de saída de antes."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.dm, self.fora = Path(t.name).resolve() / "dm", Path(t.name).resolve() / "fora"
+        (self.dm / ".bin").mkdir(parents=True)
+        (self.dm / "sub" / "fundo").mkdir(parents=True)
+        (self.dm / "pacote.js").write_text("modelo\n")
+        (self.dm / "sub" / "fundo" / "b.js").write_bytes(b"b" * ((1 << 20) + 3))
+        (self.dm / "sub" / "x.sh").write_text("x")
+        (self.dm / "sub" / "x.sh").chmod(0o755)
+        os.symlink("../pacote.js", self.dm / ".bin" / "x")
+        os.symlink("/fora/da/arvore", self.dm / "sub" / "solto")
+        self.fora.mkdir()
+        (self.fora / "segredo").write_text("s")
+        (self.fora / "real").write_text("r")
+
+    def filho(self, modo):
+        """Num processo à parte: na base, o open da FIFO pendura, e o teto de 10 s derruba o teste (nunca a suíte)."""
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+        return subprocess.run([sys.executable, "-I", "-c", FILHO, str(tfc.BIN), str(self.dm), modo, str(self.fora)],
+                              env=env, capture_output=True, text=True, timeout=10)
+
+    def test_mesma_lista_de_saida_que_o_os_walk(self):
+        esperado = []
+        for topo, dirs, arqs in os.walk(self.dm):
+            for nome in dirs + arqs:
+                c = os.path.join(topo, nome)
+                s, rel = os.lstat(c), os.path.relpath(c, self.dm)
+                if os.path.islink(c):
+                    esperado.append([rel, "l", 0, 0, 0, os.readlink(c)])
+                elif os.path.isdir(c):
+                    esperado.append([rel, "d", s.st_mode & 0o7777, 0, 0, ""])
+                else:
+                    esperado.append([rel, "f", s.st_mode & 0o7777, s.st_size, s.st_mtime_ns, hashlib.sha256(Path(c).read_bytes()).hexdigest()])
+        self.assertEqual(len(esperado), 8)
+        self.assertEqual(MOD.manifesto(str(self.dm)), sorted(esperado))
+
+    def test_fifo_no_lugar_do_arquivo_e_recusada_sem_pendurar(self):
+        os.mkfifo(self.dm / "fila")
+        r = self.filho("direto")
+        self.assertEqual(r.stdout.count("recusou: tipo de arquivo inesperado"), 2, r.stdout + r.stderr)
+
+    def test_fifo_trocada_entre_o_lstat_e_o_open_e_recusada(self):
+        os.mkfifo(self.dm / "fila")
+        r = self.filho("troca")
+        self.assertEqual(r.stdout.strip(), "recusou: tipo de arquivo inesperado: fila", r.stdout + r.stderr)
+
+    def test_raiz_que_e_link_nao_e_seguida(self):
+        os.symlink(self.dm, self.fora / "link")
+        with self.assertRaises(OSError):
+            MOD.manifesto(str(self.fora / "link"))
+
+    def test_subpasta_trocada_por_link_depois_do_lstat_nao_e_seguida(self):
+        """A pasta `sub` vira link para fora entre o lstat e a descida: o manifesto não lista o que está do outro lado."""
+        shutil.rmtree(self.dm / "sub")
+        os.symlink(self.fora, self.dm / "sub")
+        lstat, st, pasta = os.lstat, os.stat, self.dm / ".bin"
+        finge = lambda c: os.path.basename(str(c)) == "sub"  # noqa: E731
+        with mock.patch("os.lstat", lambda c, **k: lstat(pasta) if finge(c) else lstat(c, **k)), \
+                mock.patch("os.stat", lambda c, **k: lstat(pasta) if finge(c) and not k.get("follow_symlinks", True) else st(c, **k)):
+            itens = MOD.manifesto(str(self.dm))
+        self.assertIn("sub", [i[0] for i in itens])
+        self.assertEqual([i for i in itens if i[0].startswith("sub" + os.sep)], [], "seguiu a pasta trocada por link")
 
 
 if __name__ == "__main__":
