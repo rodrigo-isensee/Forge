@@ -9,7 +9,7 @@
       "de": "        if not (isinstance(a, dict) and isinstance(a.get(\"id\"), str)",
       "para": "        if False and (isinstance(a, dict) and isinstance(a.get(\"id\"), str)",
       "testes": [
-        "tests.test_forge_copia_autores.Autores.test_d_autores_fora_da_forma_segura"
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "    dados = principal(autores=entregues)",
       "para": "    dados = principal(autores=True)",
       "testes": [
-        "tests.test_forge_copia_autores.Autores.test_f_varrer_sem_entregues_nao_le_autores"
+        "tests.test_forge_copia_varrer.Autores.test_f_varrer_sem_entregues_nao_le_autores"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "    vigentes = branches_vigentes(topo, autores=True)",
       "para": "    vigentes = branches_vigentes(topo)",
       "testes": [
-        "tests.test_forge_copia_autores.Autores.test_autor_gravado_depois_da_primeira_leitura_segura"
+        "tests.test_forge_copia_varrer.Autores.test_autor_gravado_depois_da_primeira_leitura_segura"
       ]
     }
   ]

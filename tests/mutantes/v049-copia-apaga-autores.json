@@ -9,7 +9,7 @@
       "de": "        return ramos | (retomaveis(agentes, estado, agora, prazo) if autores else set())",
       "para": "        return ramos | (retomaveis(agentes, estado, agora, prazo) if False else set())",
       "testes": [
-        "tests.test_forge_copia_autores.Autores.test_a_autor_no_prazo_sem_lapide_segura"
+        "tests.test_forge_copia_varrer.Autores.test_a_autor_no_prazo_sem_lapide_segura"
       ]
     },
     {
@@ -19,8 +19,8 @@
       "de": "        if a[\"id\"] not in mortos and agora",
       "para": "        if a[\"id\"] in mortos and agora",
       "testes": [
-        "tests.test_forge_copia_autores.Autores.test_a_autor_no_prazo_sem_lapide_segura",
-        "tests.test_forge_copia_autores.Autores.test_b_autor_com_lapide_sai"
+        "tests.test_forge_copia_varrer.Autores.test_a_autor_no_prazo_sem_lapide_segura",
+        "tests.test_forge_copia_varrer.Autores.test_b_autor_com_lapide_sai"
       ]
     },
     {
@@ -30,7 +30,7 @@
       "de": "        if a[\"id\"] not in mortos and agora - a[\"desde\"] < agentes.prazo_do_registro(a, prazo):",
       "para": "        if a[\"id\"] not in mortos:",
       "testes": [
-        "tests.test_forge_copia_autores.Autores.test_c_autor_fora_do_prazo_sai"
+        "tests.test_forge_copia_varrer.Autores.test_c_autor_fora_do_prazo_sai"
       ]
     },
     {
@@ -40,7 +40,7 @@
       "de": "    if not isinstance(lista, list):\n        raise ValueError(\"`autores` não é lista\")",
       "para": "    if False:\n        raise ValueError(\"`autores` não é lista\")",
       "testes": [
-        "tests.test_forge_copia_autores.Autores.test_d_autores_fora_da_forma_segura"
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
       ]
     }
   ]
