@@ -3,10 +3,10 @@ tipo: revisao-devops
 contrato: 1
 pedido: release-0.50.4
 branch: melhoria/release-0.50.4-reval
-commit: d2c9346646ad84b4693ada1b13bc2faef9ae8d4c
+commit: 30d71c7eea88aebf1a891e5593ae8b2d3e18b2d8
 parecer: aprovado
 revisor: forge:devops-engineer
-data: 2026-12-20
+data: 2026-12-21
 ---
 # Review de devops: release-0.50.4
 
@@ -39,9 +39,16 @@ Aprovado, sem achado novo. `.github/`, `.githooks/`, `hooks/`, `scripts/`, `Dock
 
 Tabela de afrouxamentos acima mantida, acrescida da linha do teto ampliado (`R-CONFORMIDADE`, decisao do dono de 21/12); o tech-lead a confere na saida do modo `rotulados`. Testes afetados no PC: `test_forge_erros` e `test_forge_copia_deps`, 105 testes, OK; a suite inteira vale pelo CI. Ferramentas: `shellcheck` presente; `actionlint` e `zizmor` ausentes (A1 segue valendo, sem workflow no delta).
 
-- ci: 771fbbc3081d12a2f3e942e2c5f725a0d68c2e1a verde
+CI do delta anterior no sha 771fbbc3081d12a2f3e942e2c5f725a0d68c2e1a: verde.
 
 CI lido pelo run `CI` do push na develop nesse sha (`gh run list --commit`: success); o PR de pareceres so acrescenta docs.
+
+## Revalidacao do delta af6e3fd7..30d71c7e (E3.18: PR 1633)
+Aprovado, sem achado novo. O delta e o merge da develop com o PR 1633 (`bin/forge-testes`, 2 linhas, e `scripts/jarvis-forge`) mais o fragmento dele anexado a secao 0.50.4 do `CHANGELOG.md`. O PR 1633 ja entrou na develop com os tres pareceres aprovados; o `forge-check parecer delta` confere: nenhum arquivo do dominio mudou em relacao a base, so o `CHANGELOG.md`, fora do dominio. `.github/`, `Dockerfile*`, `compose*`, IaC e `tests/config.json` intocados: nenhum workflow, permissao, SHA de acao, `concurrency`, segredo ou cache. Sem `continue-on-error`, `[skip ci]` ou teste pulado (`R-VERIFY`); sem custo novo (`R-CUSTO`). O `commit:` antes apontava um commit so de parecer (d2c9346); agora grava o codigo revisado. A tabela de afrouxamentos segue a mesma. `actionlint` e `zizmor` ausentes (A1 segue valendo, sem workflow no delta).
+
+- ci: 30d71c7eea88aebf1a891e5593ae8b2d3e18b2d8 verde via 9f35b1d5ef9cddb49807c500fc84da3ee08f1cdd
+
+CI lido por `gh run list --commit` no descendente 9f35b1d5 (run `CI` success, `Catraca` success; `gh pr checks 1636` sem pendente nem falha); o diff dele sobre 30d71c7e esta so em docs/reviews/, docs/qa/ e docs/security/.
 
 ## Custo e rollback
 Sem minutos de CI novos alem da bateria padrao do PR, sem recurso pago (`R-CUSTO`). Rollback: reverter o PR de promocao ou reimplantar a release anterior (0.50.3) pela `main`; nenhuma migracao nem estado fora do repositorio. O hook novo tem valvula e falha aberta, entao um defeito nele nao prende agentes.
