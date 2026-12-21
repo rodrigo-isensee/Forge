@@ -78,8 +78,8 @@
       "id": "M8",
       "guarda": "COPIA-APAGA (M14 2): vale o brief com o sha256 gravado no autor",
       "arquivo": "hooks/agentes.py",
-      "de": "                if hashlib.sha256(dados).hexdigest() == b[\"sha256\"]:",
-      "para": "                if dados:",
+      "de": "                if dados is not None and hashlib.sha256(dados).hexdigest() == b[\"sha256\"]:",
+      "para": "                if dados is not None:",
       "testes": [
         "tests.test_agentes_copia_some.Retomada.test_brief_trocado_depois_do_autor_nao_conta"
       ]

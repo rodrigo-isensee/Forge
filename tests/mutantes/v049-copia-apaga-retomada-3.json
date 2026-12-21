@@ -11,6 +11,26 @@
       "testes": [
         "tests.test_agentes_copia_some.AutorGuardaOBrief.test_retomada_nao_herda_o_brief_de_outro_autor"
       ]
+    },
+    {
+      "id": "M18",
+      "guarda": "COPIA-APAGA (M14 2): a retomada confere também a cópia do brief \"(novo)\" (A1 da segurança do PR 1647)",
+      "arquivo": "hooks/agentes.py",
+      "de": "    recusa = recusa_da_copia(hook, textos_, COPIA_DO_BRIEF)",
+      "para": "    recusa = recusa_da_copia(hook, textos_, COPIA_JA_CRIADA)",
+      "testes": [
+        "tests.test_agentes_copia_some.Retomada.test_brief_novo_com_a_copia_apagada_recusa"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "COPIA-APAGA (M14 2): o brief que o ler_brief recusa não solta a conferência dos demais (A1 do review do PR 1647)",
+      "arquivo": "hooks/agentes.py",
+      "de": "                if dados is not None and hashlib.sha256(",
+      "para": "                if hashlib.sha256(",
+      "testes": [
+        "tests.test_agentes_copia_some.Retomada.test_brief_recusado_pelo_leitor_nao_solta_os_demais"
+      ]
     }
   ]
 }

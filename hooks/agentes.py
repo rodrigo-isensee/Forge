@@ -1009,12 +1009,13 @@ def copia_do_brief(hook, texto):
     return real if real and real.parent in pastas and real.is_dir() else hook.raiz
 
 
-def copia_sumida(hook, texto):
-    """COPIA-APAGA-AO-ENVIAR (M10 e M14 do v049): a cópia "já criada" que o brief nomeia e que sumiu, ou None. Sumiu: não existe,
+def copia_sumida(hook, texto, forma=COPIA_JA_CRIADA):
+    """COPIA-APAGA-AO-ENVIAR (M10 e M14 do v049): a cópia (na `forma` da linha do brief; no disparo, só a "já criada", que a
+    "(novo)" o autor ainda cria) que o brief nomeia e que sumiu, ou None. Sumiu: não existe,
     é link, não é o topo de uma cópia do repositório da sessão (a pasta recriada pelo Write cai no git do quadro) ou não está
     na `Branch:` do brief. O brief de parecer, sem a frase ou sem a branch passa. Só lê o disco e o git local (ADR 0003)."""
     cabecalho = texto.split("\n## ", 1)[0]
-    m, branch = COPIA_JA_CRIADA.search(texto), campo_do_brief(cabecalho, "Branch")
+    m, branch = forma.search(texto), campo_do_brief(cabecalho, "Branch")
     if not (m and branch) or campo_do_brief(cabecalho, "Etapa") in ETAPAS_DE_PARECER:
         return None
     copia, fc = m.group(1), forge_check()
@@ -1024,10 +1025,10 @@ def copia_sumida(hook, texto):
     return f"`{sem_controle(copia)[-56:]}` sumiu ou saiu da branch {sem_controle(branch)[:40]}"  # o fim do caminho cabe na mensagem
 
 
-def recusa_da_copia(hook, textos_dos_briefs):
+def recusa_da_copia(hook, textos_dos_briefs, forma=COPIA_JA_CRIADA):
     """M10: a recusa (R-BRIEF) da primeira cópia sumida, com a volta pelo brief novo, ou None. O erro libera (registrado)."""
     try:
-        sumida = next(filter(None, (copia_sumida(hook, texto) for texto in textos_dos_briefs)), None)
+        sumida = next(filter(None, (copia_sumida(hook, texto, forma) for texto in textos_dos_briefs)), None)
     except Exception as erro:  # noqa: BLE001 - sem prova da pasta, o disparo segue (o selo já barrou o brief falso)
         hook.registrar_erro(erro)
         return None
@@ -1038,19 +1039,20 @@ def recusa_da_copia(hook, textos_dos_briefs):
 
 def textos_do_autor(hook, autores, aid):
     """M14 (2): os textos dos briefs gravados no autor `aid` (o mesmo sha256 do disparo), lidos de `raizes_de_brief`. O brief que
-    o `ler_brief` recusa (None: fora da forma, mais de 256 KiB) levanta TypeError no hash, e a retomada segue (erro registrado)."""
+    o `ler_brief` recusa (None: fora da forma, mais de 256 KiB) fica de fora, sem soltar a conferência dos demais."""
     saida = []
     for b in (b for a in autores if aid == a["id"] for b in briefs_validos(a)):
         for pasta in raizes_de_brief(hook):
             with contextlib.suppress(FileNotFoundError):  # o brief fica numa das duas raízes
                 dados = ler_brief(hook, str(pasta.parent.parent / b["caminho"]))
-                if hashlib.sha256(dados).hexdigest() == b["sha256"]:
+                if dados is not None and hashlib.sha256(dados).hexdigest() == b["sha256"]:
                     saida.append(dados.decode("utf-8"))
     return saida
 
 
 def recusar_retomada_sem_copia(hook, autores):
-    """M14 (2) do v049: a retomada por `SendMessage` do autor cuja cópia "já criada" sumiu é recusada (R-BRIEF)."""
+    """M14 (2) do v049: a retomada por `SendMessage` do autor cuja cópia sumiu é recusada (R-BRIEF). Vale também a forma
+    "(novo)": o autor retomado já criou a cópia que o brief fixa (A1 da segurança do PR 1647)."""
     entrada = hook.campo("tool_input")
     alvo = (entrada if isinstance(entrada, dict) else {}).get("to")
     try:
@@ -1058,7 +1060,7 @@ def recusar_retomada_sem_copia(hook, autores):
     except Exception as erro:  # noqa: BLE001 - sem ler o brief, a retomada segue
         hook.registrar_erro(erro)
         textos_ = []
-    recusa = recusa_da_copia(hook, textos_)
+    recusa = recusa_da_copia(hook, textos_, COPIA_DO_BRIEF)
     if recusa:
         bloquear("R-BRIEF", recusa)
 

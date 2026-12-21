@@ -173,6 +173,12 @@ class Disparo(Cenario):
         self.selar(branch=None)
         self.liberado(self.disparar())
 
+    def test_brief_novo_sem_a_copia_libera(self):
+        """No disparo, a cópia "(novo)" ainda não existe: o autor a cria."""
+        self.selar(frase="(novo)")
+        self.apagar_a_copia()
+        self.liberado(self.disparar())
+
 
 class Retomada(Cenario):
     """M14 (2) (T16b): a retomada por `SendMessage` do autor gravado em `autores`."""
@@ -208,6 +214,26 @@ class Retomada(Cenario):
         outro = [{"id": "afedcba9876543210", "desde": time.time() - 60, "escrita": ["melhoria/x"],
                   "briefs": [{"caminho": BRIEF, "sha256": sha}]}]
         self.liberado(self.retomar(sha, autores=outro))
+
+    def test_brief_novo_com_a_copia_apagada_recusa(self):
+        """S1 da segurança (PR 1647): o autor de brief "(novo)" criou a cópia; sumida, a retomada é recusada."""
+        sha = self.selar(frase="(novo)")
+        self.apagar_a_copia()
+        self.recusado(self.retomar(sha))
+
+    def test_brief_novo_com_a_copia_presente_libera(self):
+        sha = self.selar(frase="(novo)")
+        self.liberado(self.retomar(sha))
+
+    def test_brief_recusado_pelo_leitor_nao_solta_os_demais(self):
+        """A1 do review (PR 1647): o brief que o `ler_brief` recusa (mais de 256 KiB) fica de fora; o outro segue conferido."""
+        sha = self.selar()
+        self.apagar_a_copia()
+        grande = "docs/briefs/p1-grande.md"
+        (self.projeto / grande).write_bytes(b"x" * (agentes.LIMITE_DO_BRIEF + 1))
+        autores = [{"id": A, "desde": time.time() - 60, "escrita": [BRANCH],
+                    "briefs": [{"caminho": grande, "sha256": "b" * 64}, {"caminho": BRIEF, "sha256": sha}]}]
+        self.recusado(self.retomar(sha, autores=autores))
 
     def test_autores_ilegivel_libera(self):
         self.selar()
