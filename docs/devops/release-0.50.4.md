@@ -2,7 +2,7 @@
 tipo: revisao-devops
 contrato: 1
 pedido: release-0.50.4
-branch: melhoria/release-0.50.4
+branch: melhoria/release-0.50.4-reval
 commit: 771fbbc3081d12a2f3e942e2c5f725a0d68c2e1a
 parecer: aprovado
 revisor: forge:devops-engineer
