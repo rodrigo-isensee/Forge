@@ -219,9 +219,10 @@ class Legitimo(Base):
         self.git(proj, "rm", "-q", ".forge/versao")
         self.git(proj, "commit", "-q", "-m", "sem marcador")
         self.git(proj, "switch", "-q", "main")
-        self.git(proj, "worktree", "add", "-q", str(proj / "fora/b"), "sem")
-        self.manifesto(proj / "fora/b")
-        self.assertFalse(FC.e_o_forge(proj / "fora/b"))
+        fora = self.tmp / "wt-fora"  # fora do projeto: nenhum pai tem o marcador, só a cópia principal
+        self.git(proj, "worktree", "add", "-q", str(fora), "sem")
+        self.manifesto(fora)
+        self.assertFalse(FC.e_o_forge(fora))
 
 
 class RamoDeFalha(Base):

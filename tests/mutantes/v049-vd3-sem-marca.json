@@ -9,7 +9,7 @@
       "de": "    principal = raiz_principal(raiz)\n    pai = Path(os.path.realpath(principal)).parent",
       "para": "    principal = Path(raiz)\n    pai = Path(os.path.realpath(principal)).parent",
       "testes": [
-        "tests.test_vd3_sem_marca.Abuso.test_a6_p1_worktree_ligada_em_forge_wt"
+        "tests.test_vd3_sem_marca.Abuso.test_p2_worktree_ligada_fora_de_forge_wt"
       ]
     },
     {
