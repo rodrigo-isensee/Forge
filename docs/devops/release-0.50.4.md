@@ -31,9 +31,9 @@ Os dois primeiros itens sao os afrouxamentos reais; o tech-lead confere que o ro
 
 Ferramentas: `shellcheck` presente (nenhum `.sh` novo no diff); `actionlint` e `zizmor` ausentes (A1).
 
-## Revalidacao do delta 86eba826..771fbbc3 (PRs 1630 e 1634)
+## Revalidacao do delta 86eba826..771fbbc3 (PRs 1630, 1632 e 1634)
 Aprovado, sem achado novo. `.github/`, `.githooks/`, `hooks/`, `scripts/`, `Dockerfile*`, `compose*`, IaC e `tests/config.json` nao mudaram no delta (nem desde fe8e3508): nenhum workflow, permissao, SHA de acao, `concurrency`, segredo ou cache. No dominio do parecer mudaram `bin/forge-copia`, `bin/forge_erros.py` e `tests/catraca.py`:
-- `bin/forge-copia` (1630, manifesto por fd): `abrir_regular` e o `manifesto` lidos por fd, sem seguir link e sem pendurar em FIFO, tipo estranho recusado; so endurece, sem rede, sem custo, sem efeito em CI.
+- `bin/forge-copia` (1632, manifesto por fd): `abrir_regular` e o `manifesto` lidos por fd, sem seguir link e sem pendurar em FIFO, tipo estranho recusado; so endurece, sem rede, sem custo, sem efeito em CI.
 - `bin/forge_erros.py` (1634): teto do pedido de 2 MB ate 10/01/2027 (UTC), depois volta a 1 MB sozinho; sem variavel que adie. E afrouxamento de `R-CONFORMIDADE` com decisao do dono de 21/12 (E3.4), vencimento por data; nao toca pipeline.
 - `tests/catraca.py`: nova regra da lista fechada dos pareceres, que so diminui (nem rotulo a cala): endurece.
 
