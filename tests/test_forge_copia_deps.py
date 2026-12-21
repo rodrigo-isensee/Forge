@@ -30,6 +30,7 @@ case "$CP_MODO" in
   falha) echo "cp: failed to clone: Operation not supported" >&2; exit 1;;
   corta) mkdir -p "$d/parcial"; kill -9 $$;;
   troca) rm -rf "$d"; mkdir -p "$CP_FORA"; ln -s "$CP_FORA" "$d"; exit 0;;
+  espera) p=$(dirname "$d"); mv "$p" "$p.x"; mkdir -p "$d"; exit 0;;
 esac
 for a; do shift; [ "$a" = --reflink=always ] && a=--reflink=auto; set -- "$@" "$a"; done
 exec {CP_REAL} "$@"
@@ -118,9 +119,9 @@ class Modelo(tfc.Base):
         real = MOD.montagem
         err = io.StringIO()
         with mock.patch.dict(os.environ, self.env), mock.patch.object(MOD, "montagem", side_effect=lambda c: -1 if c == str(dm) else real(c)), redirect_stderr(err):
-            self.assertFalse(MOD.do_modelo(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"]))
+            self.assertFalse(MOD.do_modelo(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"])[0])
         self.assertIn("outra montagem", err.getvalue())
-        self.assertFalse(self.cp_log.exists() and "a1" in self.cp_log.read_text(), "tentou o clone noutra montagem")
+        self.assertFalse(self.cp_log.exists() and f"{d}{os.sep}" in self.cp_log.read_text(), "tentou o clone noutra montagem")
 
     def test_modelo_alterado_depois_da_ancora_instala_a_propria(self):
         chave = self.chave()
@@ -262,7 +263,7 @@ class Modelo(tfc.Base):
             sobra()
             err = io.StringIO()
             with mock.patch.dict(os.environ, self.env), redirect_stderr(err):
-                self.assertEqual(MOD.do_modelo(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"]), usa, err.getvalue())
+                self.assertEqual(MOD.do_modelo(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"])[0], usa, err.getvalue())
             self.assertEqual((d / "dm" / "pacote.js").exists(), usa, err.getvalue())
         self.assertIn("já existe", err.getvalue())
         self.assertTrue((self.fora / "alvo-n" / "f").exists(), "apagou pelo link")
@@ -330,6 +331,130 @@ class Modelo(tfc.Base):
             r = self.roda(self.wt / f"v{i}", "--instalar")
             self.assertEqual(r.returncode, 1, (modelo, r.stderr))
             self.assertIn("inválido", r.stderr)
+
+    # C6b (P1 do docs/kanban/desenho-copia-leve-2112.md; ataques P1.1 a P1.7 e P4.1 de docs/kanban/ataques-copia-leve-l6a-2112.md)
+    def esperas(self):
+        e = self.pasta / "deps-espera"
+        return sorted(e.iterdir()) if e.is_dir() and not e.is_symlink() else []
+
+    def direto(self, d, **muda):
+        """para_espera no processo, com os dados da chave da cópia `d` (já instalada) trocados por `muda`."""
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, self.env), redirect_stderr(err):
+            dados, _ = MOD.componentes(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"])
+            dados.update(muda)
+            MOD.para_espera(str(d), str(d), SPEC["modelo"], MOD.chave_de(dados), dados, SPEC["detecta"])
+        return err.getvalue()
+
+    def test_sem_modelo_a_propria_vai_a_espera_completa_antes_de_voltar(self):
+        """P1.1 e P4.1: o nome tem 16 hex aleatórios; manifesto, lockfile e config ficam ao lado e o registro.json, por último."""
+        chave = self.chave()
+        self.assertEqual(len(self.esperas()), 1)
+        [e] = self.esperas()
+        self.assertRegex(e.name, f"^{chave}-[0-9a-f]{{16}}$")
+        self.assertEqual((e / "dm" / "propria").read_text(), "propria\n")
+        self.assertEqual(json.loads((e / "manifesto.json").read_text()), MOD.manifesto(str(e / "dm")))
+        self.assertEqual((e / "marca.lock").read_text(), "nucleo: link:pacotes/nucleo\n")
+        self.assertEqual((e / ".cfg").read_bytes(), b"")
+        registro = json.loads((e / "registro.json").read_text())
+        self.assertEqual(sorted(registro), ["arvores", "lockfile", "pasta", "versao"])
+        self.assertEqual((registro["versao"], registro["pasta"], registro["lockfile"]), ("20", ".", "marca.lock"))
+        self.assertRegex(registro["arvores"][0], "^[0-9a-f]{40}$")
+        self.assertFalse((e / "registro.json.novo").exists())
+        d = self.wt / "a0"
+        self.assertEqual(MOD.chave_de(MOD.componentes(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"])[0]), chave)
+
+    def test_segunda_copia_da_chave_nao_cria_outra_espera(self):
+        """P1.5: com a espera completa da chave, a cópia seguinte não cria outra."""
+        self.assertEqual(self.chave("a0"), self.chave("a1"))
+        self.assertEqual(len(self.esperas()), 1)
+        self.escreve("pacotes/nucleo/index.js", "2\n")  # outra chave: a espera completa da primeira não a segura
+        self.chave("a2")
+        self.assertEqual(len(self.esperas()), 2)
+
+    def test_espera_sem_registro_nao_conta_e_o_nome_nao_vem_do_pid(self):
+        """P1.2 e P1.3: morte antes do rename do registro deixa a espera incompleta, que não segura a próxima; com o pid igual (o
+        do sandbox), os nomes diferem."""
+        self.chave()
+        shutil.rmtree(self.pasta / "deps-espera")
+        d = self.wt / "a0"
+        with mock.patch("os.getpid", return_value=4):
+            with mock.patch("os.rename", side_effect=SystemExit(9)), self.assertRaises(SystemExit):
+                self.direto(d)
+            self.direto(d)
+        nomes = [e.name for e in self.esperas()]
+        self.assertEqual(len(set(nomes)), 2, nomes)
+        self.assertEqual([(self.pasta / "deps-espera" / n / "registro.json").exists() for n in nomes].count(True), 1)
+
+    def test_deps_espera_como_link_nao_e_seguida(self):
+        """P1.4: a pasta das esperas que é link fica como está e o alvo dela, vazio; a cópia volta com a própria."""
+        (self.fora / "marcador").mkdir()
+        os.symlink(self.fora / "marcador", self.pasta / "deps-espera")
+        self.chave()
+        self.assertEqual(list((self.fora / "marcador").iterdir()), [])
+
+    def test_disco_acima_do_limiar_ou_chave_com_modelo_nao_cria_espera(self):
+        """P1.5 e P1.7: disco acima do limiar e chave que já tem modelo (mesmo sem usá-lo) não criam espera."""
+        self.chave()
+        shutil.rmtree(self.pasta / "deps-espera")
+        with mock.patch.object(MOD, "uso_do_disco", return_value=MOD.LIMIAR_DISCO + 1):
+            self.assertIn("disco acima", self.direto(self.wt / "a0"))
+        self.assertEqual(self.esperas(), [])
+        self.modelo(self.chave("a1"))
+        shutil.rmtree(self.pasta / "deps-espera")
+        self.env["CP_MODO"] = "falha"
+        d = self.wt / "a2"
+        self.instalou_a_propria(d, self.roda(d, "--instalar"), "já tem modelo")
+        self.assertEqual(self.esperas(), [])
+
+    def test_registro_fora_do_esquema_nao_cria_espera(self):
+        """P1.6 (C7-cond-2): um caso por campo; o legítimo (árvore de 64 hex, pasta numa subpasta) passa."""
+        self.chave()
+        shutil.rmtree(self.pasta / "deps-espera")
+        for muda in ({"versao": "12345"}, {"versao": 20}, {"arvores": ["xyz"]}, {"arvores": {"a" * 40: 1}}, {"pasta": ".."},
+                     {"pasta": "a/b"}, {"pasta": "../x"}, {"lockfile": "outro.lock"}):
+            with self.subTest(muda=muda):
+                self.assertIn("sai do esquema", self.direto(self.wt / "a0", **muda))
+                self.assertEqual(self.esperas(), [])
+        self.assertTrue(MOD.registro_valido({"versao": "20", "arvores": ["b" * 64], "pasta": "web", "lockfile": "marca.lock"}, ["marca.lock"]))
+        for fora in ({"versao": "20", "arvores": [], "pasta": ".", "lockfile": "marca.lock", "x": 1}, ["arvores", "lockfile", "pasta", "versao"]):
+            self.assertFalse(MOD.registro_valido(fora, ["marca.lock"]), fora)
+
+    def test_falha_da_espera_so_avisa_e_nao_deixa_metade(self):
+        """P1.7: sem reflink, com o clone morto no meio, com a pasta das dependências ou a da espera trocada no clone, a cópia
+        volta com a própria e rc 0, sem espera completa nem metade; a stack sem `modelo` não cria espera."""
+        (self.fora / "alvo-da-troca").mkdir()
+        for i, modo in enumerate(("falha", "corta", "troca", "espera")):
+            self.env["CP_MODO"] = modo
+            self.assertIn("sem espera", self.roda(self.wt / f"f{i}", "--instalar").stderr)
+            self.assertEqual(list((self.pasta / "deps-espera").glob("*/registro.json")), [], modo)
+            self.assertEqual([list(e.iterdir()) for e in self.esperas() if not e.name.endswith(".x")], [], modo)
+            shutil.rmtree(self.pasta / "deps-espera")
+        self.assertEqual(list((self.fora / "alvo-da-troca").iterdir()), [])
+        self.env.pop("CP_MODO")
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({k: v for k, v in SPEC.items() if k != "modelo"})
+        self.assertEqual(self.roda(self.wt / "f9", "--instalar").returncode, 0)
+        self.assertFalse((self.pasta / "deps-espera").exists())
+
+    def test_pasta_e_nome_do_lockfile_entram_na_chave(self):
+        """C7-cond-1: o mesmo lockfile numa subpasta ou com outro nome de `detecta` dá outra chave."""
+        raiz = self.chave()
+        for c in ("marca.lock", "pacotes/nucleo/index.js"):
+            (self.origem / c).unlink()
+        self.escreve("sub/marca.lock", "nucleo: link:pacotes/nucleo\n")
+        self.escreve("sub/pacotes/nucleo/index.js", "1\n")
+        sub = CHAVE.search(self.roda(self.wt / "a1", "--instalar").stderr).group(1)
+        self.assertNotEqual(sub, raiz)
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({**SPEC, "detecta": ["marca.lock", "outra.lock"]})
+        (self.origem / "sub" / "marca.lock").rename(self.origem / "sub" / "outra.lock")
+        self.arquivos()
+        self.assertNotIn(CHAVE.search(self.roda(self.wt / "a2", "--instalar").stderr).group(1), (raiz, sub))
+
+    def test_locais_no_texto_nao_toca_o_disco(self):
+        """C7-cond-3: a contagem só pelo texto, relativa à pasta do lockfile, sem realpath."""
+        self.assertEqual(MOD.locais_no_texto("a: link:../fora\nb: file:x\n"), ["./../fora", "./x"])
 
 
 FILHO = """import os, sys

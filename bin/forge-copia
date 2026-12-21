@@ -31,8 +31,10 @@ Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.jso
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
 COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
-sem link; chave: lockfile, config, versão maior, plataforma, argv e árvore git das dependências locais) para <pasta>.novo, confere contra a
-âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
+sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
+<pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o
+.novo, avisa e instala a própria. C6b: a chave sem modelo nem âncora leva a instalação própria, por blocos, a ../deps-espera/<chave>-<16
+hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile); falhou: avisa e sai 0.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -101,6 +103,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import stat
@@ -362,9 +365,9 @@ def resumo(caminho, dir_fd=None):
     return h.hexdigest()
 
 
-def locais(copia, pasta, texto):
-    """C6a: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à cópia pelo caminho
-    real; None se alguma leva para fora dela. No bloco `importers:` do lockfile, o `link:` é relativo à pasta do importador."""
+def locais_no_texto(texto):
+    """C6a e C7-cond-3: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à pasta
+    dele, só pelo texto, sem tocar o disco. No bloco `importers:` do lockfile, o `link:` é relativo à pasta do importador."""
     achados, imp = set(), None
     for linha in texto.splitlines():
         importador = re.fullmatch(r"  ['\"]?([^\s'\"]+?)['\"]?:\s*", linha)  # a pasta de um importador
@@ -375,16 +378,22 @@ def locais(copia, pasta, texto):
         achados |= {os.path.join(imp if t == "link" and imp else ".", c) for t, c in re.findall(r"(link|file):([^\s'\",}]+)", linha)}
     with contextlib.suppress(ValueError, AttributeError, TypeError):
         achados |= {str(v.get("resolved")) for v in json.loads(texto).get("packages", {}).values() if isinstance(v, dict) and v.get("link") is True}
+    return sorted(achados)
+
+
+def locais(copia, pasta, texto):
+    """C6a: as dependências locais do lockfile relativas à cópia pelo caminho real; None se alguma leva para fora dela."""
     topo = os.path.realpath(copia)
-    reais = [os.path.realpath(os.path.join(pasta, c)) for c in achados]
+    reais = [os.path.realpath(os.path.join(pasta, c)) for c in locais_no_texto(texto)]
     if any(not r.startswith(topo + os.sep) for r in reais):
         return None
     return sorted(os.path.relpath(r, topo) for r in reais)
 
 
-def chave_do_modelo(copia, pasta, lockfile, modelo, cmds):
-    """C6a: (chave, None) ou (None, motivo). A chave é o sha256 do lockfile, da configuração da pasta, da versão maior do runtime,
-    da plataforma, do id de árvore no git de cada dependência local e do argv do instalar."""
+def componentes(copia, pasta, lockfile, modelo, cmds):
+    """C6a: (dados, None) ou (None, motivo). Os dados da chave: o sha256 do lockfile e da configuração da pasta, a versão maior do
+    runtime, a plataforma, o id de árvore no git de cada dependência local, o argv do instalar e (C7-cond-1) a pasta do lockfile
+    relativa à cópia e o nome dele."""
     lock = conteudo(os.path.join(pasta, lockfile))
     rels = locais(copia, pasta, lock.decode("utf-8", "replace"))
     if rels is None:
@@ -397,9 +406,15 @@ def chave_do_modelo(copia, pasta, lockfile, modelo, cmds):
     if r.returncode or not maior:
         return None, f"versão ilegível ({' '.join(modelo['versao'])})"
     config = [hashlib.sha256(conteudo(os.path.join(pasta, f))).hexdigest() for f in modelo["config"]]
-    dados = [hashlib.sha256(lock).hexdigest(), config, maior.group(), "{0.sysname}-{0.machine}".format(os.uname()),
-             [s.strip() for _, s in arvores], cmds]
-    return hashlib.sha256(json.dumps(dados).encode()).hexdigest(), None
+    return {"lock": hashlib.sha256(lock).hexdigest(), "config": config, "versao": maior.group(),
+            "plataforma": "{0.sysname}-{0.machine}".format(os.uname()), "arvores": [s.strip() for _, s in arvores], "cmds": cmds,
+            "pasta": os.path.relpath(pasta, os.path.realpath(copia)), "lockfile": lockfile}, None
+
+
+def chave_de(dados):
+    """A chave do modelo: o sha256 dos componentes em ordem fixa; o C6a e o `deps --selar` fazem esta mesma conta."""
+    ordem = ("lock", "config", "versao", "plataforma", "arvores", "cmds", "pasta", "lockfile")
+    return hashlib.sha256(json.dumps([dados[k] for k in ordem]).encode()).hexdigest()
 
 
 def manifesto(pasta):
@@ -482,11 +497,12 @@ def sem_sobra(topo, novo):
 
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
     """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
-    True se vieram do modelo; senão avisa e a instalação própria segue."""
+    Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue (C6b: à espera)."""
     try:
-        chave, motivo = chave_do_modelo(copia, pasta, lockfile, modelo, cmds)
+        dados, motivo = componentes(copia, pasta, lockfile, modelo, cmds)
     except OSError as e:
-        chave, motivo = None, f"chave ilegível ({e})"
+        dados, motivo = None, f"chave ilegível ({e})"
+    chave = chave_de(dados) if dados else None
     topo = os.path.realpath(copia)
     deps = os.path.join(os.path.dirname(os.path.dirname(topo)), "deps")
     origem, ancora = os.path.join(deps, str(chave), modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
@@ -508,9 +524,83 @@ def do_modelo(copia, pasta, lockfile, modelo, cmds):
             motivo = f"o modelo da chave {chave} falhou antes do clone ({e})"
     if motivo:
         print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
-        return False
+        return False, chave, dados
     print(f"forge-copia: {os.path.relpath(alvo, topo)} veio do modelo conferido da chave {chave}", file=sys.stderr)
-    return True
+    return True, chave, dados
+
+
+def registro_valido(r, detecta):
+    """C7-cond-2: o registro da espera tem só as 4 chaves, cada uma no seu formato; é dado que só alimenta o hash da chave."""
+    texto = lambda v, padrao: isinstance(v, str) and re.fullmatch(padrao, v, re.ASCII) is not None  # noqa: E731
+    return (isinstance(r, dict) and sorted(r) == ["arvores", "lockfile", "pasta", "versao"] and texto(r["versao"], r"[0-9]{1,4}")
+            and isinstance(r["arvores"], list) and all(texto(a, r"[0-9a-f]{40}([0-9a-f]{24})?") for a in r["arvores"])
+            and texto(r["pasta"], r"\.|[\w.-]+") and r["pasta"] != ".." and r["lockfile"] in detecta)
+
+
+def gravar(nome, dados, dir_fd):
+    """Os bytes num arquivo novo de `dir_fd`, sem seguir link e sem sobrescrever (O_EXCL)."""
+    with os.fdopen(os.open(nome, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd), "wb") as f:
+        f.write(dados)
+
+
+def completa(fd, chave):
+    """C6b: True se `deps-espera` (o fd) já tem uma espera da chave com o registro.json, a marca da espera completa."""
+    def tem(n):
+        try:
+            return stat.S_ISREG(os.stat(f"{n}/registro.json", dir_fd=fd, follow_symlinks=False).st_mode)
+        except OSError:
+            return False
+    return any(re.fullmatch(chave + r"-[0-9a-f]{16}", n) and tem(n) for n in os.listdir(fd))
+
+
+def para_espera(copia, pasta, modelo, chave, dados, detecta):
+    """C6b (P1): sem modelo da chave, clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
+    (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
+    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa."""
+    casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
+    esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
+    registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
+    try:
+        if not registro_valido(registro, detecta):
+            motivo = f"o registro sai do esquema ({json.dumps(registro)})"
+        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(estado(), "deps", f"{chave}.manifesto"))):
+            motivo = "a chave já tem modelo ou âncora"
+        elif uso_do_disco(casa) > LIMIAR_DISCO:
+            motivo = f"disco acima de {LIMIAR_DISCO}%"
+        else:
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(esperas, 0o755)
+            fd = os.open(esperas, SEM_LINK)  # P1.4: deps-espera que é link sobe OSError
+            motivo = "já há uma espera completa da chave" if completa(fd, chave) else None
+        if not motivo:
+            os.mkdir(nome, 0o755, dir_fd=fd)
+            criada, caminho = True, os.path.join(esperas, nome)
+            fe = os.open(nome, SEM_LINK, dir_fd=fd)
+            try:
+                rc = subprocess.run(["cp", "-RT", "--preserve=timestamps,links", "--reflink=always", "--", origem,
+                                     os.path.join(caminho, modelo["pasta"])]).returncode
+                st, ft = os.lstat(caminho), os.fstat(fe)  # a espera trocada durante o clone não é a que criei
+                if rc or (st.st_dev, st.st_ino) != (ft.st_dev, ft.st_ino):
+                    raise OSError(f"o clone de blocos falhou (rc={rc}; outra montagem, sistema sem reflink ou a espera trocada)")
+                gravar("manifesto.json", json.dumps(manifesto(os.path.join(caminho, modelo["pasta"]))).encode(), fe)
+                for f in [dados["lockfile"], *modelo["config"]]:
+                    gravar(f, conteudo(os.path.join(pasta, f)), fe)
+                gravar("registro.json.novo", json.dumps(registro).encode(), fe)
+                os.rename("registro.json.novo", "registro.json", src_dir_fd=fe, dst_dir_fd=fe)
+            finally:
+                os.close(fe)
+    except OSError as e:
+        motivo = f"a espera falhou ({e})"
+        if criada:
+            with contextlib.suppress(OSError):
+                shutil.rmtree(nome, dir_fd=fd)
+    finally:
+        if fd is not None:
+            os.close(fd)
+    if motivo:
+        print(f"forge-copia: aviso: sem espera da chave {chave}: {motivo}", file=sys.stderr)
+    else:
+        print(f"forge-copia: a instalação própria foi à espera {nome}, para o deps --selar promover a modelo", file=sys.stderr)
 
 
 def instalar(copia):
@@ -538,7 +628,8 @@ def instalar(copia):
             continue
         achou = True
         cmds = por_lockfile.get(lockfile, comandos)
-        if "modelo" in spec and do_modelo(copia, pasta, lockfile, spec["modelo"], cmds):
+        usou, chave, dados = do_modelo(copia, pasta, lockfile, spec["modelo"], cmds) if "modelo" in spec else (False, None, None)
+        if usou:
             continue  # C6a: as dependências vieram do modelo conferido
         for cmd in cmds:
             print(f"forge-copia: instalando ({nome}, {lockfile} em {os.path.relpath(pasta, os.path.realpath(copia))}): {' '.join(cmd)}", file=sys.stderr)
@@ -550,6 +641,8 @@ def instalar(copia):
             if rc:
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
+        if chave:
+            para_espera(copia, pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
         print("forge-copia: nenhuma stack detectada na cópia (sem lockfile, `detecta` aponta o lockfile); nada a instalar", file=sys.stderr)
     return 0
