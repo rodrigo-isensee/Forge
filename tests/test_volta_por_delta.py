@@ -840,10 +840,24 @@ class PqDeMerge(unittest.TestCase):
         pasta = self.home / ".forge-contrib" / "docs" / "pedidos"
         pasta.mkdir(parents=True)
         (pasta / "pedido.md").write_bytes((RAIZ / "tests" / "fixtures" / "brief" / "pedido.md").read_bytes())
+        # E1.3263: o `brief gerar` confere o `origin/<base>` local com o remoto (BRIEF-BASE-ATUAL-CONFERIDO); o remoto é um repositório
+        # do teste, com a develop e a main em dia no clone, e não o origin real, que anda durante o CI
+        self.repo, remoto = self.home / "repo", self.home / "remoto.git"
+        git("init", "-q", "--bare", str(remoto), cwd=self.home)
+        remoto_sem_manutencao(remoto)
+        git("init", "-q", "-b", "develop", str(self.repo), cwd=self.home)
+        for chave, valor in (("user.email", "t@example.com"), ("user.name", "Teste")):
+            git("config", chave, valor, cwd=self.repo)
+        git("commit", "-q", "--allow-empty", "-m", "base", cwd=self.repo)
+        git("branch", "main", cwd=self.repo)
+        git("remote", "add", "origin", str(remoto), cwd=self.repo)
+        git("push", "-q", "origin", "develop", "main", cwd=self.repo)
+        git("fetch", "-q", "origin", cwd=self.repo)
 
     def gerar(self, *extra, rc=0):
-        r = subprocess.run([sys.executable, FORGE_CHECK, "brief", "gerar", "--pedido", "pedido", "--destino", "forge:tech-lead",
-                            "--branch", "melhoria/a", *extra], capture_output=True, text=True, env=dict(com_gh_falso(), HOME=str(self.home)))
+        r = subprocess.run([sys.executable, FORGE_CHECK, "--raiz", str(self.repo), "brief", "gerar", "--pedido", "pedido",
+                            "--destino", "forge:tech-lead", "--branch", "melhoria/a", *extra], capture_output=True, text=True,
+                           cwd=self.repo, env=dict(com_gh_falso(ambiente_limpo()), HOME=str(self.home)))
         self.assertEqual(r.returncode, rc, r.stderr)
         return r.stdout
 
