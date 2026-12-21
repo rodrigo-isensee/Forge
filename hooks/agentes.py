@@ -70,6 +70,7 @@ AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, dono 1c de 30/11): no disparo, o agente
 (`encerrar_conferidos`: sai dos ativos e vai a `autores` com o id, a sessão e a conferida); o aviso de retomada pede o mesmo agente
 pelo histórico na volta, e cala com o autor de outra sessão (o histórico se perdeu: agente novo com a mesma tarefa).
 """
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -888,6 +889,9 @@ def guardar_autores(autores, parados, agora, extra=None):
     for r in parados:
         escrita = set(textos(escritas_do_registro(r)))
         escrita |= {b for a in autores if a["id"] == r.get("id") for b in textos(a.get("escrita"))}
+        briefs = briefs_validos(r)  # M14 (2): a retomada, sem briefs próprios, herda os do autor anterior
+        if not briefs:
+            briefs = [b for a in autores if r.get("id") == a["id"] for b in briefs_validos(a)]
         if not (isinstance(r.get("id"), str) and ID_DE_AGENTE.fullmatch(r["id"]) and escrita):
             continue
         restantes = []
@@ -895,7 +899,8 @@ def guardar_autores(autores, parados, agora, extra=None):
             sobra = [b for b in textos(a.get("escrita")) if b not in escrita]
             if sobra:
                 restantes.append({**a, "escrita": sobra})
-        autores = restantes + [{"id": r["id"], "desde": agora, "escrita": sorted(escrita), **(extra or {})}]
+        autores = restantes + [{"id": r["id"], "desde": agora, "escrita": sorted(escrita), **({"briefs": briefs} if briefs else {}),
+                                **(extra or {})}]
     return autores[-AUTORES_MAX:]
 
 
@@ -966,6 +971,7 @@ SELO_NO_HISTORICO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: brief selad
 CONFERIDA_NO_HISTORICO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: entrega conferida ([0-9a-f]{40})\b")
 HORA_DA_LINHA = re.compile(r"^-\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}):")
 COPIA_DO_BRIEF = re.compile(r"cópia só sua[^`\n]*`(/[^`\n]+)`")
+COPIA_JA_CRIADA = re.compile(r"cópia só sua \(já criada\)[^`\n]*`(/[^`\n]+)`")  # a forma do `brief gerar` (BRIEF-COPIA-JA-CRIADA)
 ETAPAS_DE_PARECER = ("review", "seguranca", "qa")  # as do forge-check
 REF_SEGURA = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,150}")
 LIMITE_DO_PEDIDO = 4 * 1024 * 1024  # o TETO_DO_PEDIDO_NO_SELO do forge-check
@@ -1001,6 +1007,62 @@ def copia_do_brief(hook, texto):
     real = Path(os.path.realpath(m.group(1))) if m else None
     pastas = {Path(os.path.realpath(p)) for p in (Path.home() / ".forge-contrib" / "wt", hook.raiz / ".forge" / "wt")}
     return real if real and real.parent in pastas and real.is_dir() else hook.raiz
+
+
+def copia_sumida(hook, texto, forma=COPIA_JA_CRIADA):
+    """COPIA-APAGA-AO-ENVIAR (M10 e M14 do v049): a cópia (na `forma` da linha do brief; no disparo, só a "já criada", que a
+    "(novo)" o autor ainda cria) que o brief nomeia e que sumiu, ou None. Sumiu: não existe,
+    é link, não é o topo de uma cópia do repositório da sessão (a pasta recriada pelo Write cai no git do quadro) ou não está
+    na `Branch:` do brief. O brief de parecer, sem a frase ou sem a branch passa. Só lê o disco e o git local (ADR 0003)."""
+    cabecalho = texto.split("\n## ", 1)[0]
+    m, branch = forma.search(texto), campo_do_brief(cabecalho, "Branch")
+    if not (m and branch) or campo_do_brief(cabecalho, "Etapa") in ETAPAS_DE_PARECER:
+        return None
+    copia, fc = m.group(1), forge_check()
+    if not os.path.islink(copia) and fc.repositorio_proprio(copia, str(hook.raiz)) \
+            and fc.git(copia, "branch", "--show-current") == (0, branch):
+        return None
+    return f"`{sem_controle(copia)[-56:]}` sumiu ou saiu da branch {sem_controle(branch)[:40]}"  # o fim do caminho cabe na mensagem
+
+
+def recusa_da_copia(hook, textos_dos_briefs, forma=COPIA_JA_CRIADA):
+    """M10: a recusa (R-BRIEF) da primeira cópia sumida, com a volta pelo brief novo, ou None. O erro libera (registrado)."""
+    try:
+        sumida = next(filter(None, (copia_sumida(hook, texto, forma) for texto in textos_dos_briefs)), None)
+    except Exception as erro:  # noqa: BLE001 - sem prova da pasta, o disparo segue (o selo já barrou o brief falso)
+        hook.registrar_erro(erro)
+        return None
+    if sumida is None:
+        return None
+    return f"rode `forge-check brief gerar --volta`, sem retomar: a cópia {sumida}"
+
+
+def textos_do_autor(hook, autores, aid):
+    """M14 (2): os textos dos briefs gravados no autor `aid` (o mesmo sha256 do disparo), lidos de `raizes_de_brief`. O brief que
+    o `ler_brief` recusa (None: fora da forma, mais de 256 KiB) fica de fora, sem soltar a conferência dos demais."""
+    saida = []
+    for b in (b for a in autores if aid == a["id"] for b in briefs_validos(a)):
+        for pasta in raizes_de_brief(hook):
+            with contextlib.suppress(FileNotFoundError):  # o brief fica numa das duas raízes
+                dados = ler_brief(hook, str(pasta.parent.parent / b["caminho"]))
+                if dados is not None and hashlib.sha256(dados).hexdigest() == b["sha256"]:
+                    saida.append(dados.decode("utf-8"))
+    return saida
+
+
+def recusar_retomada_sem_copia(hook, autores):
+    """M14 (2) do v049: a retomada por `SendMessage` do autor cuja cópia sumiu é recusada (R-BRIEF). Vale também a forma
+    "(novo)": o autor retomado já criou a cópia que o brief fixa (A1 da segurança do PR 1647)."""
+    entrada = hook.campo("tool_input")
+    alvo = (entrada if isinstance(entrada, dict) else {}).get("to")
+    try:
+        textos_ = textos_do_autor(hook, autores, alvo)
+    except Exception as erro:  # noqa: BLE001 - sem ler o brief, a retomada segue
+        hook.registrar_erro(erro)
+        textos_ = []
+    recusa = recusa_da_copia(hook, textos_, COPIA_DO_BRIEF)
+    if recusa:
+        bloquear("R-BRIEF", recusa)
 
 
 def campo_do_brief(cabecalho, nome):
@@ -1569,7 +1631,9 @@ def conferir_brief(hook):
     except Exception as erro:  # noqa: BLE001 - C7: sem prova da forma ou do hash, o disparo não sai
         hook.registrar_erro(erro)
         sem_selo = "erro ao conferir o brief do disparo (registrado no erros.log)"
-    return lidos, (f"{sem_selo}; {COMO_SELAR}" if sem_selo else None)
+    if sem_selo:
+        return lidos, f"{sem_selo}; {COMO_SELAR}"
+    return lidos, recusa_da_copia(hook, [dados.decode("utf-8", "replace") for _c, _r, dados in lidos])  # M10: o brief selado
 
 
 def recusar_pela_maquina(hook, agentes, agora, medida):
@@ -1770,6 +1834,7 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
             bloquear("R-BRIEF", recusa)
         if evento == "PreToolUse" and ferramenta == RETOMADA:
             recusar_retomada(hook, agentes, lapides)
+            recusar_retomada_sem_copia(hook, autores)  # M14 (2): antes da reserva
             reservar_retomada(hook, agentes, autores, agora)
             entrada = hook.campo("tool_input")
             interrompidos = fechar_por_retomada(interrompidos, entrada.get("to") if isinstance(entrada, dict) else None)

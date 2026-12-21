@@ -78,6 +78,8 @@ gh pr list falho (sem credencial, sem rede): sai 2 antes de tudo, sem apagar nad
 COPIA-APAGA-AO-ENVIAR (varrer --apagar --entregues, v049 E1.3035, corte A1 do desenho): só as cópias da fila .soltar.jsonl (dica da
 entrega, lida pelo fd, até 64 KiB e 7 dias) saem, com PR aberto: inode e HEAD da linha, tudo no ls-remote do principal sem gh (GitLab),
 agente e /proc relidos antes do rename; recusa no sandbox e com estado ou config do principal onde ele escreve; registro `entregue`.
+Só nele (M14 do A14, corte P5a), a branch de um autor retomável (`autores` do agentes.json, H2-AUTOR-FICA-ATE-O-MERGE: no prazo do
+`prazo_do_registro` e sem lápide) segura a cópia como o agente vigente; `autores` fora da forma segura todas.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
@@ -101,6 +103,7 @@ import fcntl
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -1003,8 +1006,9 @@ def marca_de(nome, dir_fd=None):
         return st.st_dev, st.st_ino
 
 
-def principal():
-    """O repositório de onde a varredura roda: (topo, commondir, origin normalizado, worktrees travadas) ou None se não li."""
+def principal(autores=False):
+    """O repositório de onde a varredura roda: (topo, commondir, origin normalizado, worktrees travadas, branches que seguram) ou
+    None se não li; `autores` (só o --entregues) soma as branches dos autores retomáveis."""
     topo, comum = ler(["git", "rev-parse", "--show-toplevel"]), ler(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"])
     url, lista = ler(["git", "config", "--get", "remote.origin.url"]), ler(["git", "worktree", "list", "--porcelain"])
     if topo[0] or comum[0] or url[0] or lista[0] or not url[1].strip():
@@ -1012,12 +1016,12 @@ def principal():
     travadas = {os.path.realpath(b.split("\n")[0].removeprefix("worktree ")) for b in lista[1].split("\n\n")
                 if any(linha == "locked" or linha.startswith("locked ") for linha in b.splitlines())}
     topo = os.path.realpath(topo[1].strip())
-    return topo, os.path.realpath(comum[1].strip()), url_normal(url[1]), travadas, branches_vigentes(topo)
+    return topo, os.path.realpath(comum[1].strip()), url_normal(url[1]), travadas, branches_vigentes(topo, autores=autores)
 
 
-def branches_vigentes(topo):
+def branches_vigentes(topo, autores=False):
     """COPIA-VARRER-APAGAR (A5): as branches dos agentes vigentes do agentes.json do principal (a leitura do `ocupacao()` do
-    jarvis-forge); sem o arquivo, nenhuma; None se não li (aí toda cópia fica)."""
+    jarvis-forge) e, com `autores`, as dos autores retomáveis; sem o arquivo, nenhuma; None se não li (aí toda cópia fica)."""
     try:
         sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "hooks"))
         import agentes
@@ -1027,9 +1031,30 @@ def branches_vigentes(topo):
         hook = agentes.Hook("agentes")
         hook.raiz = Path(topo)
         estado = json.loads(Path(arquivo).read_text(encoding="utf-8"))
-        return {b for a in agentes.vigentes(estado["agentes"], time.time(), hook.expira_s()) for b in a.get("branches") or []}
+        agora, prazo = time.time(), hook.expira_s()
+        ramos = {b for a in agentes.vigentes(estado["agentes"], agora, prazo) for b in a.get("branches") or []}
+        return ramos | (retomaveis(agentes, estado, agora, prazo) if autores else set())
     except Exception:  # noqa: BLE001 - dúvida segura toda cópia
         return None
+
+
+def retomaveis(agentes, estado, agora, prazo):
+    """COPIA-APAGA-AO-ENVIAR (M14 do A14, corte P5a): as branches de `escrita` de cada autor de `autores` (H2-AUTOR-FICA-ATE-O-MERGE)
+    dentro do prazo (`prazo_do_registro`) e sem lápide: a retomada por SendMessage acha a cópia. Fora da forma levanta (segura todas),
+    ao contrário do aviso do hook, em que `autores` ilegível vale vazio."""
+    lista = estado.get("autores", [])
+    if not isinstance(lista, list):
+        raise ValueError("`autores` não é lista")
+    mortos = {l.get("id") for l in agentes.lapides_vigentes(estado, agora, prazo)}
+    ramos = set()
+    for a in lista:
+        if not (isinstance(a, dict) and isinstance(a.get("id"), str) and agentes.ID_DE_AGENTE.fullmatch(a["id"])
+                and type(a.get("desde")) in (int, float) and math.isfinite(a["desde"])
+                and isinstance(a.get("escrita"), list) and all(isinstance(b, str) for b in a["escrita"])):
+            raise ValueError("`autores`: registro fora da forma")
+        if a["id"] not in mortos and agora - a["desde"] < agentes.prazo_do_registro(a, prazo):
+            ramos |= set(a["escrita"])
+    return ramos
 
 
 def uso_recente(g, real):
@@ -1271,8 +1296,9 @@ def tirar_administracao(comum, ident):
 
 
 def antes_do_rename(topo, real, branch, head, esperado):
-    """COPIA-APAGA-AO-ENVIAR (A3, A9): o HEAD da linha, o agentes.json e o /proc, relidos logo antes do rename; o motivo ou None."""
-    vigentes = branches_vigentes(topo)
+    """COPIA-APAGA-AO-ENVIAR (A3, A9): o HEAD da linha, o agentes.json (com os autores, M14) e o /proc, relidos logo antes do
+    rename; o motivo ou None."""
+    vigentes = branches_vigentes(topo, autores=True)
     if head != esperado:
         return "o HEAD não é o da entrega na fila"
     if vigentes is None or branch in vigentes:
@@ -1334,7 +1360,7 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
 def varrer(base, apagar=False, enviadas=False, entregues=False):
     """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Com
     `apagar` (COPIA-VARRER-APAGAR), tira as que sairiam e diz `apagada`. Devolve 0, 1 (falhou ao apagar) ou 2."""
-    dados = principal()
+    dados = principal(autores=entregues)
     if not dados:
         return recusa("rode no repositório principal (git com remoto origin)")
     env = do_origin(dados[0]) if enviadas else None

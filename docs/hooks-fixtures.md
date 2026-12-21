@@ -10,6 +10,7 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `bloqueia-*`
 - `carga-*`
 - `config-*`
+- `copia-*`
 - `desligado-*`
 - `duplicado-*`
 - `erro-*`
