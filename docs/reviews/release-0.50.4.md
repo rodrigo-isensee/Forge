@@ -3,12 +3,20 @@ tipo: review
 contrato: 1
 pedido: release-0.50.4
 branch: melhoria/release-0.50.4
-commit: fe8e350867735cd1fb9b931cf467d5a1020c4568
+commit: 5f3869f6348d825720d777f359123b8a150d1ebc
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-20
 ---
 # Review: release-0.50.4, leva da 0.50.4 contra a main (E2.1)
+
+## Revalidação (head 5f3869f6)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0.50.4.md`, intervalo fe8e3508..5f3869f6 sem o que veio da base; no domínio só `CHANGELOG.md` (+1 linha no `### Adicionado` da 0.50.4) e o fragmento `changelog.d/v049-copia-apaga-ao-enviar.md` apagado; `revalida: sim` por esse fragmento.
+- 70a9f2b0 (merge da `origin/develop` 5ab147a0): traz só o #1615. Os arquivos de `git diff 39b8cbfa 70a9f2b0` são os 23 do PR 1615 (`diff` com `gh pr view 1615 --json files` vazio) e `git diff a867abd7 70a9f2b0 -- bin/forge-copia tests/test_forge_copia_varrer.py` sai vazio: o código é o do head mesclado, aprovado em review, QA e segurança na volta 3 (head 59165572; o a867abd7 só soma os 3 pareceres). A `origin/develop` segue em 5ab147a0, ancestral do head.
+- 5f3869f6 (`forge-changelog release --anexar 0.50.4`): a linha nova é o texto do fragmento, igual letra a letra; `bin/forge-changelog conferir-release`: `ok: changelog.d/ sem fragmentos pendentes`. Versões seguem 0.50.4.
+- Marca `[afrouxa-regra: ...]` no `CHANGELOG.md`: a linha do #1615 não a traz porque o fragmento dele não a trazia; a do #1603 (afrouxamento real) também não. Nenhuma regra a exige no `CHANGELOG.md`: o lugar oficial do sinal é o título do PR (`docs/fechamento-integrador.md`, passo 5), e o #1615 a tem no título. A lista que vale para a main é a tabela abaixo, no PR `homolog` → `main`.
+- Corpo do PR 1629: "10 de 24" confere com os rótulos lidos (`gh pr view 1615`: `afrouxa-regra`, título com `[afrouxa-regra: ordem do dono 18/12 14:00]`), os 9 de antes mais o #1615.
+- A leva passa a 24 PRs; no escopo e no checklist abaixo, onde diz 23, vale 24 com o #1615.
 
 ## Escopo lido
 - Commit revisado: fe8e3508, head do PR 1629 (marca da 0.50.4, base `develop`, Base-sha 1d6dff5b), numa cópia própria (`forge-copia clone --revisao`); o revisor não é o autor da marca.
@@ -43,6 +51,7 @@ Lido no diff de cada merge, não só no rótulo.
 | #1612 | `bin/forge_pronto.py` | não | não | a espera do rótulo sai 3, que nunca passa |
 | #1613 | `hooks/hooks.json`, `hooks/segundo_plano.py` | não | não | aperta: liga o `segundo_plano` no SubagentHandback, com válvula e falha aberta |
 | #1614 | `bin/forge-check` (cabeçalho `Pedido:`) | sim | não | fonte única do id; aperta |
+| #1615 | `bin/forge-copia` (`varrer --apagar --entregues`) | sim | sim | no `--entregues` a cópia da fila `.soltar.jsonl` sai com o PR ainda aberto, sem as travas "sem PR aberto" e "uso há menos de 60 min" do `--enviadas`; ficam mudança, commit não enviado, agente vigente, processo, HEAD e inode da linha, ramo vivo no `ls-remote` e a recusa no sandbox; coberto pela ORDEM DO DONO de 18/12 14:00 (pedido v049 na pasta de estado, linha 467) |
 | #1616, #1617 | specs de mutantes, skill | não | não | specs realinhadas; texto do brief |
 | #1618 | `docs/regras/R-REVIEW.md`, skill `ci-cd` | não | não | reescrita sem perder item; acrescenta o rótulo |
 | #1619 | `docs/propostas/` | sim | não | proposta de patch ao dono; o `pre-push` não muda |
@@ -55,13 +64,13 @@ Lido no diff de cada merge, não só no rótulo.
 | #1626, #1627, #1628 | `bin/forge-contador`, `bin/forge-status`, modelo | não | não | aviso novo; marcas bidi trocadas por espaço; texto do modelo |
 | #1629 (marca) | `CHANGELOG.md`, versões | sim | não | só a release |
 
-Afrouxamento real em #1603, #1606 e #1621, todos rotulados; #1602, #1613, #1614, #1622 e #1625 apertam. O corpo do PR 1629 lista os 9 rotulados e deixa o afrouxamento real a este review: a tabela acima é a do PR `homolog` → `main`.
+Afrouxamento real em #1603, #1606, #1615 e #1621, todos rotulados; #1602, #1613, #1614, #1622 e #1625 apertam. O corpo do PR 1629 lista os 10 rotulados e deixa o afrouxamento real a este review: a tabela acima é a do PR `homolog` → `main`.
 
 ## Achados
 - A1 (recomendado) bin/forge-fechar:1067 · O #1603 leva ao passo 7 a falha do cartão LIMPAR-E-GH-TOKEN-RECOMENDADOS (A2 da 0.50.3): o forge-copia limpar não confere a sujeira de novo no .lixo antes do rmtree (bin/forge-copia:720), e o git worktree remove sem --force, que saiu, a recusava. Ampliar o cartão ao fechar.
 
 ## Parecer
-Aprovado no head fe8e3508. A marca está correta: fragmentos, seção e versões conferidos, e os 23 PRs da leva passaram pelos próprios portões. Os afrouxamentos reais (#1603, #1606 e #1621) estão rotulados, e o #1606 e o #1621 têm decisão do dono ou regra de reconferência. O A1 é recomendado: amplia um cartão que já existe e não bloqueia.
+Aprovado no head 5f3869f6 (revalidação do delta; antes, aprovado em fe8e3508). A marca está correta: fragmentos, seção e versões conferidos, e os 24 PRs da leva passaram pelos próprios portões. Os afrouxamentos reais (#1603, #1606, #1615 e #1621) estão rotulados; o #1606 e o #1621 têm decisão do dono ou regra de reconferência, e o #1615, a ordem do dono de 18/12 14:00. O A1 é recomendado: amplia um cartão que já existe e não bloqueia.
 
-- ci: fe8e350867735cd1fb9b931cf467d5a1020c4568 verde
-  `gh pr checks 1629`, runs 50694503073 e 50696385977 (pull_request, headSha fe8e3508, success): as 10 partes da suíte, instalação, mutação (lista e diff), teto de pulados, árvore já provada, baterias (passos, python 3.14, verificações longas, pareceres), catraca e catraca (conferência) em pass; `bateria (espera parecer)` aguarda os pareceres.
+- ci: 5f3869f6348d825720d777f359123b8a150d1ebc verde
+  `gh pr checks 1629`, runs 50703824799 (CI), 50703824852 e 50703909569 (Catraca), pull_request no head 5f3869f6, success: as 10 partes da suíte, instalação, mutação (lista e diff), árvore já provada, baterias (passos, python 3.14, verificações longas, pareceres), catraca e catraca (conferência) em pass (24); `bateria (espera parecer)` aguarda os pareceres. Na rodada anterior: fe8e3508 verde (runs 50694503073 e 50696385977).
