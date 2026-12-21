@@ -3,7 +3,7 @@
 Arquivos de controle (registro de agentes, teto, fila pesada, registro da máquina) e o `denyWrite` que os cobre:
 - modelo de projeto (`templates/projeto/.claude/settings.json`): `.forge/config.json` (teto), `.forge/run/agentes.json`,
   `.forge/run/pesado.json`, `.forge/run/versao-nova` e `.forge/run/abertura` (a prova da guarda VD-3; VERSAO-NOVA-FORJADA-DERRUBA-VD3,
-  sondas S2 e S4 da lista v049-versao-patch-v2) e `~/.forge/maquina` (o registro da máquina); a fila do projeto (`.forge/run/pesado.fila`) não existe
+  sondas S2 e S4 da lista v049-versao-patch-v2; o trecho vai ao dono como patch, `docs/arquitetura/v049-trecho-deny-write.patch`) e `~/.forge/maquina` (o registro da máquina); a fila do projeto (`.forge/run/pesado.fila`) não existe
   mais desde a MP4 e saiu da lista;
 - Forge (`.claude/settings.json`, arquivo travado para os agentes; vai como patch `docs/engineering/v0479-sandbox-controle.patch`, que o
   dono aplica): `.forge/` (na cópia do dono é pasta, com `config.json` e `run/`), `.git/forge/run` (o estado do clone) e `~/.forge/maquina`.
@@ -34,8 +34,10 @@ FORGE = RAIZ / ".claude" / "settings.json"
 PATCH = RAIZ / "docs" / "engineering" / "v0479-sandbox-controle.patch"
 AMBIENTE = sem_manutencao({k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_"))})
 
-CONTROLE_DO_MODELO = [".forge/config.json", ".forge/run/agentes.json", ".forge/run/pesado.json", ".forge/run/versao-nova",
-                      ".forge/run/abertura", "~/.forge/maquina"]
+CONTROLE_DO_MODELO = [".forge/config.json", ".forge/run/agentes.json", ".forge/run/pesado.json", "~/.forge/maquina"]
+# O trecho do settings do modelo que nega estes dois é do dono (arquivo em vigor para o selo do brief): vai como patch,
+# docs/arquitetura/v049-trecho-deny-write.patch; até ele entrar, a estrutura pula com o motivo e as sondas montam com ele.
+GUARDA_DE_VERSAO = [".forge/run/versao-nova", ".forge/run/abertura"]
 CONTEUDO = {".forge/run/agentes.json": '{"agentes": []}\n', ".forge/run/pesado.json": "null\n", ".forge/run/versao-nova": "{}\n",
             ".forge/run/abertura": "null\n"}
 CONTROLE_DO_FORGE = [".forge/", ".git/forge/run", "~/.forge/maquina"]
@@ -63,6 +65,14 @@ class Estrutura(unittest.TestCase):
         for caminho in CONTROLE_DO_MODELO:
             self.assertIn(caminho, deny)
         self.assertNotIn(".forge/run/pesado.fila", deny, "a fila do projeto morreu na MP4: negá-la só cria arquivo-lixo")
+
+    def test_modelo_de_projeto_nega_a_prova_da_guarda_de_versao(self):
+        deny = deny_write(MODELO)
+        if not any(c in deny for c in GUARDA_DE_VERSAO):
+            self.skipTest("VERSAO-NOVA-FORJADA-DERRUBA-VD3: o trecho do settings do modelo é do dono "
+                          "(docs/arquitetura/v049-trecho-deny-write.patch, v049 E1.3177); pula até o patch entrar")
+        for caminho in GUARDA_DE_VERSAO:
+            self.assertIn(caminho, deny)
 
     def test_forge_com_o_patch_nega_o_clone_e_o_registro_da_maquina(self):
         deny, _ = deny_write_do_forge()
@@ -372,7 +382,8 @@ class SandboxNegaEscrita(unittest.TestCase):
 
     def test_modelo_de_projeto_recusa_find_tar_e_chmod_e_o_hook_grava(self):
         exigir(self, "bwrap")
-        raiz, casa, alvos = self.montar(deny_write(MODELO), clone=False)
+        deny = deny_write(MODELO)
+        raiz, casa, alvos = self.montar(deny + [c for c in GUARDA_DE_VERSAO if c not in deny], clone=False)  # com o patch do dono
         self.ataca(raiz, casa, alvos)
         # O hook roda pelo harness, fora do sandbox: com o sandbox montado, ele grava o registro da máquina.
         maquina = casa / ".forge" / "maquina"

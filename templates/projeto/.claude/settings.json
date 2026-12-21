@@ -39,8 +39,6 @@
         ".forge/config.json",
         ".forge/run/agentes.json",
         ".forge/run/pesado.json",
-        ".forge/run/versao-nova",
-        ".forge/run/abertura",
         "~/.forge/maquina"
       ]
     },

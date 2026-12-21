@@ -51,26 +51,6 @@
       "testes": [
         "tests.test_sandbox_controle.ControleVazio.test_forge_init_cria_os_arquivos_de_controle_antes_da_primeira_sessao"
       ]
-    },
-    {
-      "id": "M6",
-      "guarda": "o sandbox do modelo nega versao-nova ao Bash (S2)",
-      "arquivo": "templates/projeto/.claude/settings.json",
-      "de": "        \".forge/run/versao-nova\",\n",
-      "para": "",
-      "testes": [
-        "tests.test_sandbox_controle.Estrutura.test_modelo_de_projeto_nega_os_caminhos_de_controle"
-      ]
-    },
-    {
-      "id": "M7",
-      "guarda": "o sandbox do modelo nega abertura ao Bash (S4)",
-      "arquivo": "templates/projeto/.claude/settings.json",
-      "de": "        \".forge/run/abertura\",\n",
-      "para": "",
-      "testes": [
-        "tests.test_sandbox_controle.Estrutura.test_modelo_de_projeto_nega_os_caminhos_de_controle"
-      ]
     }
   ]
 }
