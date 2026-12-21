@@ -1531,7 +1531,12 @@ class Autores(unittest.TestCase):
                  "lista no lugar do objeto": estado([[ID, time.time(), ["melhoria/x"]]]),
                  "id inválido": estado([autor(aid="x1", atras=FORA_DO_PRAZO)]),
                  "desde não numérico": estado([{**autor(), "desde": "agora"}]),
-                 "escrita que não é lista": estado([{**autor(), "escrita": "melhoria/x"}])}
+                 "escrita que não é lista": estado([{**autor(), "escrita": "melhoria/x"}]),
+                 # o json do Python aceita NaN e -Infinity; sem o isfinite, `agora - desde < prazo` é falso e a cópia sairia
+                 "desde NaN": estado([{**autor(), "desde": float("nan")}]),
+                 "desde -inf": estado([{**autor(), "desde": float("-inf")}]),
+                 # a parte boa aponta outra branch: sem a guarda sobre cada item, o registro valeria e a cópia sairia
+                 "escrita com item não string": estado([{**autor(), "escrita": ["melhoria/outra", 1]}])}
         for caso, dados in casos.items():
             with self.subTest(caso=caso):
                 self.gravar(dados)

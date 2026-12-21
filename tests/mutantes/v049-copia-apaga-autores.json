@@ -42,6 +42,26 @@
       "testes": [
         "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
       ]
+    },
+    {
+      "id": "M5",
+      "guarda": "desde NaN ou infinito segura toda copia (M14, QA A1)",
+      "arquivo": "bin/forge-copia",
+      "de": "type(a.get(\"desde\")) in (int, float) and math.isfinite(a[\"desde\"])",
+      "para": "type(a.get(\"desde\")) in (int, float)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "escrita com item nao string segura toda copia (M14, QA A2)",
+      "arquivo": "bin/forge-copia",
+      "de": "isinstance(a.get(\"escrita\"), list) and all(isinstance(b, str) for b in a[\"escrita\"])",
+      "para": "isinstance(a.get(\"escrita\"), list)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
+      ]
     }
   ]
 }
