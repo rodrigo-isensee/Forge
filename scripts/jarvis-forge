@@ -7,7 +7,7 @@
 # `forge-check fontes`, a fonte de harness e mostra uma linha se houver versão nova. Retoma a última conversa, com
 # chat remoto e, se instalado, o canal do Telegram. Carrega também o plugin de desenvolvimento `forge-dev` (a pasta
 # `dev/` da mesma cópia, com o agente AQ), só nesta sessão. Dentro do tmux (criado/anexado automaticamente) a sessão sobrevive ao fechamento do terminal. Recusa abrir (sai 1) com commit fora do remoto ou cópia suja no ~/Forge ou nas cópias das branches do agentes.json das últimas 24 h.
-# Ao fechar a sessão, limpa as cópias sem uso uma vez (forge-copia varrer --apagar da vigente e, se ela tem o modo, o --apagar --enviadas, que solta também a cópia limpa com tudo num ramo vivo do origin; teto FORGE_LIMPEZA_TETO para os dois, 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude. Ao abrir (fora da sessão tmux já aberta), atualiza a base de objetos do origin pela forge-copia da vigente (até 120 s; FORGE_BASE=0 desliga).
+# Ao fechar a sessão, limpa as cópias sem uso uma vez (forge-copia varrer --apagar da vigente e, se ela tem o modo, o --apagar --enviadas, que solta também a cópia limpa com tudo num ramo vivo do origin; teto FORGE_LIMPEZA_TETO para os dois, 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude. Ao abrir (fora da sessão tmux já aberta), atualiza a base de objetos do origin pela forge-copia da vigente (até 120 s; FORGE_BASE=0 desliga). Com a sessão aberta, a cada FORGE_SOLTAR_S (60 a 3600 s, padrão 600) e uma vez no fechar, solta as cópias entregues (forge-copia varrer --apagar --entregues da vigente; FORGE_LIMPEZA=0 desliga); saída em soltar-forge.log.
 # Uso: jarvis-forge [--sem-tmux] [--dev] | jarvis-forge --atualizar-vigente | jarvis-forge --limpar
 #   --sem-tmux           abre direto no terminal, sem criar ou anexar a sessão do tmux
 #   --atualizar-vigente  atualiza a cópia vigente para a origin/develop (recusa se tiver mudanças ou commits locais) e sai
@@ -68,6 +68,11 @@ teto_limpeza="${FORGE_LIMPEZA_TETO:-300}"
 if ! [[ "$teto_limpeza" =~ ^[0-9]{1,3}$ ]] || [ "$teto_limpeza" -lt 1 ] || [ "$teto_limpeza" -gt 300 ]; then
   echo "jarvis-forge: FORGE_LIMPEZA_TETO deve ser um inteiro de 1 a 300 segundos (recebi '$teto_limpeza'); nada foi feito." >&2; exit 2
 fi
+# COPIA-APAGA-AO-ENVIAR (corte A3): o intervalo da passada de fundo; fora de 60 a 3600 s volta a 600, sem recusar a abertura
+intervalo_soltar="${FORGE_SOLTAR_S:-600}"
+if [[ "$intervalo_soltar" =~ ^[0-9]{1,4}$ ]] && [ $((10#$intervalo_soltar)) -ge 60 ] && [ $((10#$intervalo_soltar)) -le 3600 ]; then
+  intervalo_soltar=$((10#$intervalo_soltar))
+else intervalo_soltar=600; fi
 criar_vigente() {
   local origem
   origem="$(git -C "$HOME/Forge" remote get-url origin 2>/dev/null)" || {
@@ -134,18 +139,48 @@ print(len(agentes.vigentes(estado["agentes"], time.time(), hook.expira_s())))' "
 # --apagar (o fim do item) roda o varrer --apagar --enviadas no que sobrou do teto: os critérios somam, e sem rede ou sem
 # credencial o fim do item já rodou. O --limpar segue só com o varrer --apagar.
 limpar_copias() {
-  local ferramenta="$vigente/bin/forge-copia" inicio=$SECONDS rc=0 resto
+  local ferramenta="$vigente/bin/forge-copia" inicio=$SECONDS rc=0 resto=$teto_limpeza
   if [ ! -x "$ferramenta" ] || ! grep -qF '"varrer"' "$ferramenta"; then
     echo "jarvis-forge: a cópia vigente não tem 'forge-copia varrer'; não limpei as cópias: atualize a vigente com 'jarvis-forge --atualizar-vigente'." >&2
     return 1
   fi
-  (cd "$HOME/Forge" && timeout "$teto_limpeza" python3 -I "$ferramenta" varrer --apagar) || rc=$?
+  # COPIA-APAGA-AO-ENVIAR (A3): no fechar, a passada final antes do varrer --apagar, dentro do mesmo teto
+  if [ "${1:-}" = --enviadas ] && soltar_entregues "$teto_limpeza"; then resto=$((10#$teto_limpeza - (SECONDS - inicio))); fi
+  [ "$resto" -gt 0 ] || return 124
+  (cd "$HOME/Forge" && timeout "$resto" python3 -I "$ferramenta" varrer --apagar) || rc=$?
   [ "${1:-}" = --enviadas ] || return "$rc"
   [ "$rc" != 124 ] || return 124
   resto=$((10#$teto_limpeza - (SECONDS - inicio)))  # base 10: 080 e 010 não são octais
   [ "$resto" -gt 0 ] || return 124  # o `timeout 0` não corta nada
   (cd "$HOME/Forge" && timeout "$resto" python3 -I "$ferramenta" varrer --apagar --enviadas) || rc=$?
   return "$rc"
+}
+# COPIA-APAGA-AO-ENVIAR (corte A3, docs/arquitetura/copia-apaga-ao-enviar.md): a fila ~/.forge-contrib/wt/.soltar.jsonl que a
+# entrega grava é consumida pela forge-copia da vigente com o modo (nunca a do ~/Forge nem a do PATH), num python3 -I, a partir
+# do ~/Forge e com o teto $1, só com a fila arquivo regular, sem link e não vazia; senão sai 1 sem rodar nada. A saída vai só a
+# soltar-forge.log, nunca à tela do claude; o resultado não decide nada (a ferramenta segura o que tem trabalho ou agente vigente).
+soltar_entregues() {
+  local fila="$HOME/.forge-contrib/wt/.soltar.jsonl" registro="${XDG_STATE_HOME:-$HOME/.local/state}/forge/soltar-forge.log"
+  [ -f "$fila" ] && [ ! -L "$fila" ] && [ -s "$fila" ] && [ ! -L "$registro" ] || return 1
+  grep -qF -- '"--entregues"' "$vigente/bin/forge-copia" 2>/dev/null || return 1
+  ( umask 077 && mkdir -p "$(dirname "$registro")" && cd "$HOME/Forge" &&
+    timeout --foreground "$1" python3 -I "$vigente/bin/forge-copia" varrer --apagar --entregues </dev/null > "$registro" 2>&1 ) || true
+}
+# O laço é um só por atalho, num grupo de processos próprio (set -m; o timeout --foreground não sai dele): o fechar ou o EXIT
+# mandam o sinal ao grupo inteiro e esperam o fim antes da passada final. Sem o atalho vivo, o laço sai na volta seguinte.
+laco_soltar=""
+iniciar_soltar() {
+  [ "$limpeza" = 1 ] || return 0
+  set -m
+  ( while sleep "$intervalo_soltar" && kill -0 $$ 2>/dev/null; do soltar_entregues 300 || :; done ) </dev/null >/dev/null 2>&1 &
+  laco_soltar=$!
+  set +m
+}
+parar_soltar() {
+  [ -n "$laco_soltar" ] || return 0
+  kill -TERM -- -"$laco_soltar" 2>/dev/null || true
+  wait "$laco_soltar" 2>/dev/null || true
+  laco_soltar=""
 }
 # Ao fechar: a saída da ferramenta vai ao registro (arquivo, para o teto não esperar filho que segure a saída) e a tela
 # recebe uma linha, mais uma de aviso se a limpeza falhou; a falha nunca vira o código da sessão.
@@ -404,7 +439,7 @@ if [ "$sem_tmux" = 0 ] && [ -z "${TMUX:-}" ] && command -v tmux >/dev/null 2>&1;
   sessao=jarvis-Forge; [ "$dev" = 1 ] && sessao=jarvis-Forge-dev  # um nome por modo: -A não reaproveita a sessão do outro modo
   eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
   # a sessão nova recebe o ambiente do servidor tmux, não o deste terminal: o opt-out e o teto (já validados) vão pelo env
-  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_TOKEN_HERDADO="$token_herdado" FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" "$eu" ${repasse[@]+"${repasse[@]}"})"
+  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_TOKEN_HERDADO="$token_herdado" FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" FORGE_SOLTAR_S="$intervalo_soltar" "$eu" ${repasse[@]+"${repasse[@]}"})"
 fi
 plugin_dir="$vigente"; [ "$dev" = 1 ] && plugin_dir=.
 nome_remoto="Jarvis - Forge"; [ "$dev" = 1 ] && nome_remoto="Jarvis - Forge (dev)"
@@ -423,6 +458,8 @@ if claude plugin list 2>/dev/null | grep -q 'telegram@claude-plugins-official'; 
     args+=(--channels plugin:telegram@claude-plugins-official)
   fi
 fi
+trap parar_soltar EXIT
+iniciar_soltar  # antes de ler o token: o laço nunca o tem
 # GH-TOKEN-NO-TMUX: lido do login do gh (nunca do ambiente herdado) só numa abertura nova; fica em variável local, sem export, e
 # só o claude o recebe, por prefixo de ambiente: nunca em argv, no ambiente do tmux, em arquivo nem em mensagem (A1-A3, A5, A9, A10).
 gh_token=""
@@ -458,5 +495,6 @@ if [ "$avisou_token" = 1 ] && [ -t 2 ]; then sleep 3; fi
 rc=0
 if [ -n "$gh_token" ]; then GH_TOKEN="$gh_token" claude "${args[@]}" || rc=$?; else claude "${args[@]}" || rc=$?; fi
 unset gh_token
+parar_soltar
 limpar_ao_fechar || true
 exit "$rc"

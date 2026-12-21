@@ -13,13 +13,15 @@
 # FORGE_LIMPEZA=0 desliga) e sai com o código do claude.
 # Na abertura, uma vez, atualiza a base de objetos do origin (forge-copia base --atualizar do plugin, teto de 120 s; a falha só
 # avisa, com os segundos; FORGE_BASE=0 desliga).
+# Com a sessão aberta, a cada FORGE_SOLTAR_S (60 a 3600 s, padrão 600) e uma vez no fechar, solta as cópias entregues
+# (forge-copia varrer --apagar --entregues do plugin; FORGE_LIMPEZA=0 desliga); saída em soltar-<projeto>.log.
 set -euo pipefail
 sem_tmux=0
 posicionais=()
 for a in "$@"; do
   case "$a" in
     --sem-tmux) sem_tmux=1 ;;
-    -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "jarvis: opção desconhecida: $a (veja jarvis --help)" >&2; exit 2 ;;
     *) posicionais+=("$a") ;;
   esac
@@ -39,6 +41,11 @@ teto_limpeza="${FORGE_LIMPEZA_TETO:-300}"
 if ! [[ "$teto_limpeza" =~ ^[0-9]{1,3}$ ]] || [ "$teto_limpeza" -lt 1 ] || [ "$teto_limpeza" -gt 300 ]; then
   echo "jarvis: FORGE_LIMPEZA_TETO deve ser um inteiro de 1 a 300 segundos (recebi '$teto_limpeza'); nada foi feito." >&2; exit 2
 fi
+# COPIA-APAGA-AO-ENVIAR (corte A3): o intervalo da passada de fundo; fora de 60 a 3600 s volta a 600, sem recusar a abertura
+intervalo_soltar="${FORGE_SOLTAR_S:-600}"
+if [[ "$intervalo_soltar" =~ ^[0-9]{1,4}$ ]] && [ $((10#$intervalo_soltar)) -ge 60 ] && [ $((10#$intervalo_soltar)) -le 3600 ]; then
+  intervalo_soltar=$((10#$intervalo_soltar))
+else intervalo_soltar=600; fi
 if [ ${#posicionais[@]} -gt 0 ]; then cd "$HOME/${posicionais[0]}"; fi
 projeto="$(basename "$PWD")"
 sessao="jarvis-${projeto//[.:]/_}"
@@ -96,7 +103,7 @@ if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
 fi
 if [ "$usa_tmux" = 1 ]; then
   eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" "$eu" ${posicionais[@]+"${posicionais[@]}"})"
+  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" FORGE_SOLTAR_S="$intervalo_soltar" "$eu" ${posicionais[@]+"${posicionais[@]}"})"
 fi
 # SESSAO-AUTOMATICA (diretriz 28): a sessão abre sempre em --permission-mode auto; o Jarvis confere o sandbox no primeiro comando.
 args=(--continue --permission-mode auto --remote-control "Jarvis - $projeto")
@@ -167,32 +174,71 @@ fi
 # C10b (D3 = 4b): depois do varrer --apagar (o fim do item), o varrer --apagar --enviadas no que sobrou do teto; os critérios
 # somam, e sem rede ou sem credencial o fim do item já rodou. O modo vem no mesmo plugin que este atalho: não há o que conferir.
 varrer_ao_fechar() {
-  local inicio=$SECONDS rc=0 resto
-  timeout "$teto_limpeza" python3 -I "$1" varrer --apagar || rc=$?
+  local inicio=$SECONDS rc=0 resto=$teto_limpeza
+  # COPIA-APAGA-AO-ENVIAR (A3): a passada final, antes do varrer --apagar e dentro do mesmo teto
+  if soltar_entregues "$teto_limpeza"; then resto=$((10#$teto_limpeza - (SECONDS - inicio))); fi
+  [ "$resto" -gt 0 ] || return 124
+  timeout "$resto" python3 -I "$1" varrer --apagar || rc=$?
   [ "$rc" != 124 ] || return 124
   resto=$((10#$teto_limpeza - (SECONDS - inicio)))  # base 10: 080 e 010 não são octais
   [ "$resto" -gt 0 ] || return 124  # o `timeout 0` não corta nada
   timeout "$resto" python3 -I "$1" varrer --apagar --enviadas || rc=$?
   return "$rc"
 }
-limpar_ao_fechar() {
-  local raiz estado registro rc=0
-  [ "$limpeza" = 1 ] || return 0
+# As guardas do fechar, também da passada de fundo: dão a ferramenta do plugin em $ferramenta_copia ou falham.
+pode_limpar() {
+  local raiz
+  [ "$limpeza" = 1 ] || return 1
   raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  if [ -e "$raiz/.git" ] || [ ! -x "$raiz/bin/forge-copia" ]; then return 0; fi
-  if [ ! -f .forge/config.json ] || [ -e .claude-plugin ] || [ -L .forge ] || [ -L .forge/wt ] || [ ! -d .forge/wt ]; then return 0; fi
-  if [ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$(pwd -P)" ]; then return 0; fi
+  if [ -e "$raiz/.git" ] || [ ! -x "$raiz/bin/forge-copia" ]; then return 1; fi
+  if [ ! -f .forge/config.json ] || [ -e .claude-plugin ] || [ -L .forge ] || [ -L .forge/wt ] || [ ! -d .forge/wt ]; then return 1; fi
+  [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || return 1
+  ferramenta_copia="$raiz/bin/forge-copia"
+}
+# COPIA-APAGA-AO-ENVIAR (corte A3, docs/arquitetura/copia-apaga-ao-enviar.md): a fila .forge/wt/.soltar.jsonl que a entrega
+# grava é consumida pela forge-copia do plugin (a das guardas acima, num python3 -I, com o teto $1), só com a fila arquivo
+# regular, sem link e não vazia; senão sai 1 sem rodar nada. A saída vai só a soltar-<projeto>.log (nunca à tela do claude),
+# e o resultado da ferramenta não decide nada: ela mesma segura cópia com mudança, commit não enviado ou agente vigente.
+soltar_entregues() {
+  local fila=.forge/wt/.soltar.jsonl registro
+  registro="${XDG_STATE_HOME:-$HOME/.local/state}/forge/soltar-${projeto//[^A-Za-z0-9._-]/_}.log"
+  [ -f "$fila" ] && [ ! -L "$fila" ] && [ -s "$fila" ] && [ ! -L "$registro" ] || return 1
+  ( umask 077 && mkdir -p "$(dirname "$registro")" &&
+    timeout --foreground "$1" python3 -I "$ferramenta_copia" varrer --apagar --entregues </dev/null > "$registro" 2>&1 ) || true
+}
+# O laço é um só por atalho: nasce antes do primeiro claude e atravessa as reaberturas do LACO-SUPERVISOR. Fica num grupo de
+# processos próprio (set -m; o timeout --foreground não sai dele), e o fechar ou o EXIT mandam o sinal ao grupo inteiro e
+# esperam o fim antes da passada final. Sem o atalho vivo (morto sem trap), o laço sai na volta seguinte.
+laco_soltar=""
+iniciar_soltar() {
+  pode_limpar || return 0
+  set -m
+  ( while sleep "$intervalo_soltar" && kill -0 $$ 2>/dev/null; do soltar_entregues 300 || :; done ) </dev/null >/dev/null 2>&1 &
+  laco_soltar=$!
+  set +m
+}
+parar_soltar() {
+  [ -n "$laco_soltar" ] || return 0
+  kill -TERM -- -"$laco_soltar" 2>/dev/null || true
+  wait "$laco_soltar" 2>/dev/null || true
+  laco_soltar=""
+}
+limpar_ao_fechar() {
+  local estado registro rc=0
+  pode_limpar || return 0
   estado="${XDG_STATE_HOME:-$HOME/.local/state}/forge"
   registro="$estado/limpeza-ao-fechar-${projeto//[^A-Za-z0-9._-]/_}.log"
   echo "jarvis: limpando as cópias sem uso de .forge/wt (forge-copia varrer --apagar e --apagar --enviadas, até $teto_limpeza s; FORGE_LIMPEZA=0 desliga); saída em $registro" >&2
-  { mkdir -p "$estado" && varrer_ao_fechar "$raiz/bin/forge-copia" > "$registro" 2>&1; } || rc=$?
+  { mkdir -p "$estado" && varrer_ao_fechar "$ferramenta_copia" > "$registro" 2>&1; } || rc=$?
   if [ "$rc" = 124 ]; then
     echo "jarvis: aviso: a limpeza das cópias passou do teto de $teto_limpeza s e foi cortada; a próxima termina o que ficou." >&2
   elif [ "$rc" != 0 ]; then
     echo "jarvis: aviso: a limpeza das cópias saiu com $rc: $(tail -n 1 "$registro" 2>/dev/null || true)" >&2
   fi
 }
-fechar() { limpar_ao_fechar || true; exit "$1"; }
+fechar() { parar_soltar; limpar_ao_fechar || true; exit "$1"; }
+trap parar_soltar EXIT
+iniciar_soltar
 # LACO-SUPERVISOR (BP3 S1, D1 do dono): dentro do tmux (e sem --sem-tmux), o atalho segue vivo sob o claude. Saída por sinal
 # (128 ou mais, fora 129, terminal fechado, e 130, Ctrl+C) reabre com os mesmos argumentos (já com --continue) depois de
 # 10 s, até 3 reaberturas em 30 min; passou disso, para e deixa a janela com o aviso. Qualquer outra saída: fim, como hoje.
