@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "o opt-out e o teto chegam à sessão do tmux",
       "arquivo": "scripts/jarvis",
-      "de": "env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA=\"$limpeza\" FORGE_LIMPEZA_TETO=\"$teto_limpeza\" \"$eu\"",
-      "para": "env FORGE_ABERTURA_FEITA=1 \"$eu\"",
+      "de": "env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA=\"$limpeza\" FORGE_LIMPEZA_TETO=\"$teto_limpeza\" FORGE_SOLTAR_S=\"$intervalo_soltar\" \"$eu\"",
+      "para": "env FORGE_ABERTURA_FEITA=1 FORGE_SOLTAR_S=\"$intervalo_soltar\" \"$eu\"",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_no_tmux_limpa_so_no_fim_e_recebe_o_opt_out_e_o_teto"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "FORGE_LIMPEZA=0 desliga a limpeza ao fechar",
       "arquivo": "scripts/jarvis",
-      "de": "[ \"$limpeza\" = 1 ] || return 0",
-      "para": "[ -n \"$limpeza\" ] || return 0",
+      "de": "[ \"$limpeza\" = 1 ] || return 1",
+      "para": "[ -n \"$limpeza\" ] || return 1",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_forge_limpeza_0_desliga_e_valor_estranho_recusa_antes_de_abrir"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "ferramenta só do plugin instalado: work tree e plugin sem forge-copia não limpam",
       "arquivo": "scripts/jarvis",
-      "de": "if [ -e \"$raiz/.git\" ] || [ ! -x \"$raiz/bin/forge-copia\" ]; then return 0; fi",
-      "para": "if [ -e \"$raiz/.git\" ]; then return 0; fi",
+      "de": "if [ -e \"$raiz/.git\" ] || [ ! -x \"$raiz/bin/forge-copia\" ]; then return 1; fi",
+      "para": "if [ -e \"$raiz/.git\" ]; then return 1; fi",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_ferramenta_so_do_plugin_instalado"
       ]
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "teto da limpeza (timeout)",
       "arquivo": "scripts/jarvis",
-      "de": "timeout \"$teto_limpeza\" python3 -I",
-      "para": "python3 -I",
+      "de": "timeout \"$resto\" python3 -I \"$1\" varrer --apagar ||",
+      "para": "python3 -I \"$1\" varrer --apagar ||",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_limpeza_que_passa_do_teto_e_cortada_e_avisa"
       ]
