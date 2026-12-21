@@ -101,6 +101,24 @@ class DocumentoUnicoNoPr(Base):
         linhas = fc.cmd_pr(self.proj, "x", None, None, "melhoria/x")
         self.assertEqual([l for l in linhas if l.startswith(f"{rel}: ") or l.startswith("docs: o diff contra")], [])
 
+    def test_sem_frontmatter_no_diff_nao_e_parecer(self):  # a nota solta na pasta fica com o `docs`, como na busca do pedido
+        self.review_valido()
+        self.com("docs/reviews/LEIAME.md", "notas\n")
+        self.assertEqual([l for l in fc.cmd_pr(self.proj, "x", None, "develop", "melhoria/x") if "LEIAME" in l], [])
+
+    def test_hook_sem_branch_nem_status_nao_confere_o_diff(self):  # o hook `parecer` decide pelo resultado gravado do `pr`
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
+        self.assertEqual([l for l in fc.cmd_pr(self.proj, "x", None, "develop") if l.startswith(f"{rel}: ")], [])
+
+    def test_pela_cli_confere_o_diff(self):  # o `pr_da_cli` não passa a branch, e passa `pelo_status`
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
+        linhas = fc.cmd_pr(self.proj, "x", None, "develop", pelo_status=True)
+        self.assertEqual(len([l for l in linhas if l.startswith(f"{rel}: {FORA_DO_FORMATO}")]), 1, linhas)
+
     def test_diff_ilegivel_reprova(self):  # falha fechada, como o `docs --base`
         self.review_valido()
         linhas = fc.cmd_pr(self.proj, "x", None, "nao-existe", "melhoria/x")

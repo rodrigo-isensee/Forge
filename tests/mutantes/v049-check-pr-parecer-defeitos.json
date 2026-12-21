@@ -17,8 +17,8 @@
       "id": "M2",
       "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): só o documento do diff da branch passa pelo estrito no pr",
       "arquivo": "bin/forge-check",
-      "de": "        if rel in mudados:\n            violacoes, avisos = conferir_documento(raiz, rel, texto, True, ref)\n",
-      "para": "        if rel not in mudados:\n            violacoes, avisos = conferir_documento(raiz, rel, texto, True, ref)\n",
+      "de": "            if rel in mudados and texto.startswith(\"---\"):\n",
+      "para": "            if rel not in mudados and texto.startswith(\"---\"):\n",
       "testes": [
         "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_tipo_nao_exigido_com_nenhum_reprova_como_no_docs",
         "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_outra_branch_com_nenhum_reprova_como_no_docs"
@@ -38,8 +38,8 @@
       "id": "M4",
       "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o diff só se confere na branch de trabalho (a promoção segue como antes)",
       "arquivo": "bin/forge-check",
-      "de": "    if de_trabalho and base:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
-      "para": "    if base:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "de": "    if de_trabalho and base and fora_do_hook:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "para": "    if base and fora_do_hook:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
       "testes": [
         "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_sem_branch_de_trabalho_nao_confere_o_diff"
       ]

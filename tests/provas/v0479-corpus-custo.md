@@ -695,3 +695,12 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   volta (+480); subprocessos iguais (6816), 557 execuções
 - medida nova: 7182392 + 480 = 7182872 (+32706 e +0,457% sobre 7150166); somado ao PR 1621, que voltou ao teto de
   7181720 sem subi-lo (head 20afb4ca, -2710 passos), o total segue em +0,457%, dentro dos +0,5%; o CI do PR confere no 3.12
+
+## CI-ITEM-ACEITA-NENHUM-NO-PARECER (v049 E1.3156, lote L1 da 0.50.5)
+- o `bin/forge-check`, que os hooks carregam, ganha `conferir_documento`, `documentos_do_diff_no_estrito` e `pedido_do_slug`
+  no nível do módulo; o `cmd_pr` lê `fora_do_hook` e guarda o parecer escolhido; o hook `parecer` (sem branch nem
+  `pelo_status`) não lê o diff no estrito, e os subprocessos seguem iguais (6816), 557 execuções
+- delta do mesmo corpus no Python 3.14 local (tmp a 2 níveis): 7210761 na base 1d6dff5b, 7211049 no head (+288)
+- medida nova: 7182872 + 288 = 7183160 (+32994 e +0,461% sobre 7150166)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review; o CI do PR
+  confere no 3.12
