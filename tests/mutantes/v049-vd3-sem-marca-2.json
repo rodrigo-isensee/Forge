@@ -3,16 +3,6 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M8",
-      "guarda": "VD3-SEM-MARCA (E1.3209): o projeto sem marcador ainda é candidato no clone pela prova do doutor",
-      "arquivo": "bin/forge-check",
-      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent / \"versao\").is_file() or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
-      "para": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file():",
-      "testes": [
-        "tests.test_vd3_sem_marca.Abuso.test_p10_clone_sem_o_marcador_do_projeto"
-      ]
-    },
-    {
       "id": "M9",
       "guarda": "VD3-SEM-MARCA (E1.3209): autorias sem arquivo devolve None",
       "arquivo": "bin/forge-check",
@@ -60,6 +50,36 @@
       "para": "    return min((ler_o_cache(cache, desligada)",
       "testes": [
         "tests.test_vd3_sem_marca.Abuso.test_p10_clone_com_placeholder_proprio_vale_o_mais_grave"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "VD3-SEM-MARCA (E1.3209): sem cache e sem desligar, o marcador não vira aviso",
+      "arquivo": "bin/forge-check",
+      "de": "if desligada and marcado else",
+      "para": "if marcado else",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l1_projeto_sem_cache"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "VD3-SEM-MARCA (E1.3209): o arquivo explícito de autorias é o lido",
+      "arquivo": "bin/forge-check",
+      "de": "candidatos = [arquivo] if arquivo else",
+      "para": "candidatos = [arquivo] if False else",
+      "testes": [
+        "tests.test_vd3_sem_marca.Autorias.test_arquivo_explicito_e_o_lido"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "VD3-SEM-MARCA (E1.3209): autorias pula o candidato sem arquivo",
+      "arquivo": "bin/forge-check",
+      "de": "(candidato for candidato in candidatos if candidato.is_file())",
+      "para": "(candidato for candidato in candidatos if True)",
+      "testes": [
+        "tests.test_vd3_sem_marca.Autorias.test_sem_registro_no_controle_le_o_da_copia"
       ]
     }
   ]

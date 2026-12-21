@@ -9,7 +9,7 @@
       "de": "    principal = raiz_principal(raiz)\n    pai = Path(os.path.realpath(principal)).parent",
       "para": "    principal = Path(raiz)\n    pai = Path(os.path.realpath(principal)).parent",
       "testes": [
-        "tests.test_vd3_sem_marca.Abuso.test_p2_worktree_ligada_fora_de_forge_wt"
+        "tests.test_vd3_sem_marca.Abuso.test_a6_p1_worktree_ligada_em_forge_wt"
       ]
     },
     {
@@ -71,6 +71,16 @@
       "para": "    if pai.parts[-2:] == (\".forge\", \"wt\"):",
       "testes": [
         "tests.test_vd3_sem_marca.Legitimo.test_l4_clone_do_forge_em_forge_wt_de_pasta_sem_marcador"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "VD3-SEM-MARCA (E1.3209): o projeto sem marcador ainda é candidato no clone pela prova do doutor",
+      "arquivo": "bin/forge-check",
+      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent / \"versao\").is_file() or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
+      "para": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file():",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_p10_clone_sem_o_marcador_do_projeto"
       ]
     }
   ]

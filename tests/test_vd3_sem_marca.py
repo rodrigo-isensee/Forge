@@ -161,6 +161,32 @@ class Abuso(Base):
         (proj / ".forge/run/autoria.jsonl").write_text(json.dumps({"papel": "tech-lead", "sha256": "0" * 64}) + "\n", encoding="utf-8")
         self.assertEqual(FC.autorias(clone), [{"papel": "tech-lead", "sha256": "0" * 64}])
 
+    def test_p11_clone_de_projeto_sem_cache_le_o_controle(self):  # o marcador de <P> basta para o candidato, sem a prova do doutor
+        proj = self.projeto(None)
+        clone = self.clone(proj)
+        (proj / ".forge/run").mkdir(parents=True)
+        (proj / ".forge/run/autoria.jsonl").write_text('{"papel": "qa"}\n', encoding="utf-8")
+        self.assertEqual(FC.autorias(clone), [{"papel": "qa"}])
+
+
+class Autorias(Base):
+    def test_arquivo_explicito_e_o_lido(self):
+        proj = self.projeto(None)
+        (self.tmp / "a.jsonl").write_text('{"papel": "qa"}\n', encoding="utf-8")
+        self.assertEqual(FC.autorias(proj, self.tmp / "a.jsonl"), [{"papel": "qa"}])
+
+    def test_sem_registro_no_controle_le_o_da_copia(self):
+        clone = self.clone(self.projeto())
+        (clone / ".forge/run").mkdir(parents=True)
+        (clone / ".forge/run/autoria.jsonl").write_text('{"papel": "qa"}\n', encoding="utf-8")
+        self.assertEqual(FC.autorias(clone), [{"papel": "qa"}])
+
+    def test_pasta_fora_de_forge_wt_nao_acrescenta_candidato(self):  # `<q>/.forge/outra/<r>` não é clone da área de <q>
+        q = self.repo(self.tmp / "q")
+        (q / ".forge/run").mkdir(parents=True)
+        (q / ".forge/run/autoria.jsonl").write_text('{"papel": "qa"}\n', encoding="utf-8")
+        self.assertIsNone(FC.autorias(self.repo(q / ".forge/outra/r", marcador=False)))
+
 
 class Legitimo(Base):
     def ok(self, raiz):
