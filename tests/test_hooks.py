@@ -444,7 +444,6 @@ MODELOS_EM_G = (
 )
 _CORPUS = []
 FIXTURE_DE_ORCAMENTO = "crase-aninhada-em-60-pastas-no-verify-bloqueia"  # só o teste de orçamento de tempo a usa
-FORA_DO_HOOKS_JSON = {"segundo_plano"}  # v049 E1.1535: com fixtures, mas registrado só no P1d (AGENTE-PRESO-ESPERANDO-SHELL)
 
 
 def bash_aceita(linha):
@@ -1508,6 +1507,47 @@ class Hooks(unittest.TestCase):
                 if codigo:
                     self.assertIn("R-CONTRIB: erro interno ao conferir o rótulo afrouxa-regra", r.stderr)
 
+    def test_crase_so_citada_nao_e_destino_opaco(self):
+        """E1.2975 (HOOK-CONFORMIDADE-FALSO-POSITIVO, opção A do dono de 15/12): a crase só entre aspas simples ou escapada,
+        na linha como veio (nível 0), é texto do script do `sed -i`, não destino que o hook não sabe; vermelho na base. A
+        crase ou variável de verdade no destino, a mesma palavra também fora de aspas, o texto de `bash -c` e `eval` entre
+        aspas duplas (a expansão de fora vira código), o caminho protegido e os contraexemplos da medida seguem recusados."""
+        c, opaco = "`", "R-CONFORMIDADE: destino de $(…), crase ou variável"
+        nao_modela = "com ação crítica: o hook não modela"
+        casos = {f"sed -i 's/a/{c}b{c}/' src/app.js": "", f"sed -i -e 's/a/{c}b{c}/' src/app.js": "",
+                 f"sed -i s/a/\\{c}b\\{c}/ src/app.js": "", f"sed -i '{c}' src/app.js": "", "sed -i 's/a/b/' 'src/a$b'": "",
+                 f"cd src && sed -i 's/a/{c}b{c}/' app.js && grep -c b app.js": "",
+                 f"sed -i 's/a/b/' {c}cat lista{c}": opaco, f"echo '{c}cat lista{c}'; sed -i 's/a/b/' {c}cat lista{c}": opaco,
+                 f"D='{c}x{c}'; sed -i 's/a/b/' $D": opaco, f"sed -i 's/a/b/' \"{c}cat lista{c}\"": opaco,
+                 "sed -i 's/a/b/' $(cat lista)": opaco, f"bash -c \"sed -i 's/a/{c}cat x{c}/' src/app.js\"": opaco,
+                 "bash -c \"sed -i 's/a/$(cat x)/' src/app.js\"": opaco, f"eval \"sed -i 's/a/{c}cat x{c}/' src/app.js\"": opaco,
+                 f"sed -i 's/{c}a{c}/b/' .git/config": "R-CONFORMIDADE: configuração do git",
+                 f"sed -i 's/{c}a{c}/b/' docs/security/x.md": "R-CONFORMIDADE: parecer e postura de segurança",
+                 f"sed -i 's/a/{c}b{c}/w .git/config' src/app.js": f"`crase` {nao_modela}",
+                 f"python3 - <<'EOF'\nprint('{c}docs/qa{c}')\nEOF": "na chamada com heredoc e ação crítica",
+                 f"cat > notas.md <<EOF\nveja {c}docs/qa{c}\nEOF": f"`heredoc` {nao_modela}",
+                 f"cat > .git/hooks/pre-commit <<'EOF'\n# x {c}y{c}\nEOF": "R-CONFORMIDADE: hooks do git"}
+        entradas = [({"tool_name": "Bash", "tool_input": {"command": comando}}, stderr) for comando, stderr in casos.items()]
+        entradas.append(({"tool_name": "Write", "tool_input": {"file_path": "{raiz}/src/a$b.js", "content": "x"}}, ""))  # sem linha
+        for entrada, stderr in entradas:
+            with self.subTest(entrada=entrada["tool_input"]):
+                self.rodar_dados({"arquivos": {"src/app.js": "a\n"}, "env": {"HOME": "{tmp}/home"},
+                                  "entrada": {**entrada, "agent_type": "forge:tech-lead", "hook_event_name": "PreToolUse",
+                                              "tool_use_id": "toolu_9"},
+                                  "esperado": {"codigo": 2, "stderr": stderr} if stderr else {"codigo": 0}})
+
+    def test_destino_sem_cifrao_nem_crase_nao_rele_a_linha(self):  # E1.2989 (CORPUS-CUSTO-CONTADOR)
+        """E1.2975, volta 1: o destino sem `$` nem crase (quase todos) não relê a linha pelo `so_citado` (a releitura
+        custava 214 passos no corpus dos hooks); o destino com eles, no nível 0, a relê uma vez e, só citado, passa."""
+        _, conformidade, _ = modulos_dos_hooks()
+        guarda = conformidade.Guarda(mock.Mock(raiz=RAIZ), conformidade.politica(), "dev")
+        guarda.texto_da_linha = "sed -i 's/a/`b`/' src/app.js"
+        with mock.patch.object(conformidade, "expansao_por_palavra", wraps=conformidade.expansao_por_palavra) as lida:
+            self.assertIsNone(guarda.destino_opaco("src/app.js", RAIZ))
+            self.assertEqual(lida.call_count, 0, "o destino literal não relê a linha")
+            self.assertIsNone(guarda.destino_opaco("s/a/`b`/", RAIZ))
+            self.assertEqual(lida.call_count, 1, "a palavra com crase relê a linha uma vez")
+
     def test_contrib_graphql_por_caminho_na_sessao_de_projeto(self):
         """Segurança R4: na sessão de projeto, `/graphql` e a URL completa do GraphQL valem como `graphql` (R-CONTRIB)."""
         consulta = "mutation { closePullRequest(input:{pullRequestId:\"X\"}) { clientMutationId } }"
@@ -1596,8 +1636,8 @@ class Hooks(unittest.TestCase):
                         self.assertTrue((RAIZ / rel).is_file(), rel)
                         usados.add(Path(rel).stem)
         minimo(usados, 5, "hooks registrados em hooks.json")
-        self.assertEqual(usados - {"_maquina"}, {f.hook for f in self.fixtures} - FORA_DO_HOOKS_JSON)  # MP2: o registro se testa em test_maquina
-        self.assertFalse(usados & FORA_DO_HOOKS_JSON, "hook ainda fora do hooks.json: ao registrá-lo, tire-o de FORA_DO_HOOKS_JSON")
+        self.assertEqual(usados - {"_maquina"}, {f.hook for f in self.fixtures})  # MP2: o registro se testa em test_maquina
+        self.assertIn("segundo_plano", usados, "v049 P1d: o segundo_plano fica no hooks.json")
         matchers = {g.get("matcher") for g in d["hooks"]["PreToolUse"]}
         self.assertIn("Agent|Task", matchers)
 

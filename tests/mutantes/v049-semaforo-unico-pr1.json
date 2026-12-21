@@ -1,0 +1,63 @@
+{
+  "pedido": "v049-semaforo-unico-pr1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SU-M1",
+      "guarda": "sem a vez do módulo, o forge-mutante mede a máquina (pega e dispensada seguem)",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if vez.estado != \"sem_vez\":\n        return None",
+      "para": "    if True:\n        return None",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_e_carga_alta_recusa"
+      ]
+    },
+    {
+      "id": "SU-M2",
+      "guarda": "espera inválida no ambiente é sem a vez, não exceção",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "    except (OSError, ValueError, subprocess.TimeoutExpired):",
+      "para": "    except (OSError, subprocess.TimeoutExpired):",
+      "testes": [
+        "tests.test_forge_semaforo.EsperarAVez.test_espera_invalida_e_sem_vez_sem_rodar_o_hook"
+      ]
+    },
+    {
+      "id": "SU-M3",
+      "guarda": "sob o envio (FORGE_ENTRADA=push) a vez é dispensada sem rodar o hook",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "    if hook.is_symlink() or not hook.is_file():",
+      "testes": [
+        "tests.test_forge_semaforo.EsperarAVez.test_sob_o_envio_e_dispensada_sem_rodar_o_hook"
+      ]
+    },
+    {
+      "id": "SU-M4",
+      "guarda": "hook link simbólico é dispensado sem rodar",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or not hook.is_file():",
+      "testes": [
+        "tests.test_forge_semaforo.EsperarAVez.test_hook_link_simbolico_e_dispensada_sem_rodar"
+      ]
+    },
+    {
+      "id": "SU-M5",
+      "guarda": "hook ausente é dispensado",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "    if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink():",
+      "testes": [
+        "tests.test_forge_semaforo.EsperarAVez.test_hook_ausente_e_dispensada"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-mutante",
+      "trecho": "r.returncode == 0",
+      "motivo": "movida para bin/forge_semaforo.py como `r.returncode == SAIDA_VEZ` (a constante do contrato do --rodada, não o 0 literal); a nova é coberta pelo M1 de tests/mutantes/v049-mutante-teto-sem-vez.json com o teste test_rc3_e_carga_alta_recusa"
+    }
+  ]
+}

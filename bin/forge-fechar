@@ -31,7 +31,8 @@
 # FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): toda saída solta a própria trava, também por erro fatal ou por TERM, INT e HUP mandado só ao
 # pid do script com o passo 1 ou o recomeço do 2b em curso (em_fundo); só o KILL a deixa, e a rodada seguinte a libera pelo pid morto.
 # --limpar: roda só o passo 7, sem forge-check nem merge, e só com prova de PR MERGED na develop para a branch; cada parte é "se existe" (repete sem
-# efeito colateral). Rodado de dentro da worktree da própria branch, sai dela para a principal antes de remover. Só apaga a branch (local e remota) se o sha é o do PR mesclado ou já está na base; nunca usa a opção que força.
+# efeito colateral). Rodado de dentro da worktree da própria branch, sai dela para a principal antes de remover. A worktree sai pelo `forge-copia
+# limpar` (pelo descritor), nunca por `git worktree remove` nem `prune` (WORKTREE-REMOVE-LIMPAR-E-FECHAR); registro órfão fica pendente. Só apaga a branch (local e remota) se o sha é o do PR mesclado ou já está na base; nunca usa a opção que força.
 # LIMPEZA-AO-FIM-DO-ITEM: --limpar sem PR MERGED nem aberto passa as cópias de $ref ao `forge-copia limpar` (PR fechado ou `vazio: sim`;
 # só limpas, sem stash e com tudo na origem; branch local e remota ficam); sai com 0 sem pendência, 3 com cópia que ficou.
 # Clones (MP6): o passo 7 também apaga os clones da branch em ~/.forge-contrib/wt (limpos, sem stash, tudo na origem, sha mesclado ou ancestral
@@ -122,7 +123,7 @@
 # e main e lê a versão do plugin.json de cada uma e o PR homolog -> main aberto. Develop à frente da homolog (a marca mesclada): sem PR da
 # main aberto, V2 roda o --promover no commit que mudou a versão na develop (com o PR aberto, espera o dono). Homolog à frente da main sem
 # PR aberto: V3 abre o PR homolog -> main (o merge é só do dono), com o corpo citando os itens da versão com o rótulo afrouxa-regra. V4 lê o bin/forge-contador da origin/develop; com N de teto ou mais, V5
-# grava a marca (forge-changelog release <versão> numa worktree sobre a origin/develop), envia melhoria/marca-<versão> e abre o PR em
+# grava a marca (forge-changelog release <versão> numa cópia sem worktree sobre a origin/develop, FECHAR-ANEXAR-SEM-WORKTREE-REMOVE), envia melhoria/marca-<versão> e abre o PR em
 # rascunho para a develop, que segue o fluxo de sempre (pareceres e --laco). Ramo da marca já no origin, nada faz. Rodar de novo retoma.
 # CORTE-MARCA-PRONTA (v0481 E13.15): a seção sai com o dia local; o corpo do PR da marca traz a linha de teto que o 1c cobra e os pareceres
 # release-<versão>, e a tela, a classe; com o ramo já no origin, o fragmento novo da develop entra na seção (--anexar) antes do merge da
@@ -136,7 +137,7 @@
 # para 0 só com FORGE_FECHAR_TESTE=1); --espera 0 a 7200. Só inteiro decimal, no máximo 3 dígitos (5 em --espera).
 # Log: depois das checagens iniciais, a primeira linha da saída é "log: <caminho>"; todo o resto (stdout e stderr, igual à tela) vai também
 # para esse arquivo (modo 600, criado com mktemp), uma linha por registro, com hora UTC, stderr marcado [err] e segredo mascarado; a última
-# linha é "fim: código <n>". A lista do prune do passo 7 vai só ao log (marca [prune]); a tela recebe a contagem. Pasta por usuário (sem link, do próprio dono; modo diferente de 700 é ajustado para 700, com aviso): FORGE_FECHAR_LOG_DIR, senão
+# linha é "fim: código <n>". Pasta por usuário (sem link, do próprio dono; modo diferente de 700 é ajustado para 700, com aviso): FORGE_FECHAR_LOG_DIR, senão
 # $XDG_RUNTIME_DIR/forge-fechar-logs, senão ${TMPDIR:-/tmp}/forge-fechar-logs-<uid>. Log com mais de 14 dias é apagado. Vale também
 # para --dry-run. Serve para quando o comando é cortado pelo teto de tempo.
 set -euo pipefail
@@ -854,16 +855,6 @@ leitura_sem_merge() {
   printf '# confira; só apague depois de decidir\ngit log --oneline %q..%q' "$base" "$1"
 }
 
-# podar_orfaos: `git worktree prune -v` do repositório todo (só tira registro de diretório ausente); a lista vai só ao log e a tela recebe a
-# contagem, para centenas de registros órfãos não enterrarem a linha `limpeza:` (WORKTREE-ORFAS). LC_ALL=C: a contagem lê o "Removing" sem
-# tradução. No sandbox o prune pode ser negado: avisa com o código e o log, e quem decide a pendência é o registro relido depois.
-podar_orfaos() {
-  local prune_saida prune_rc=0 prune_linha
-  prune_saida="$(LC_ALL=C git worktree prune -v 2>&1)" || prune_rc=$?
-  while IFS= read -r prune_linha; do gravar_linha "[prune] " "$prune_linha"; done <<< "$prune_saida"
-  echo "registro: prune tirou $(grep -c '^Removing ' <<< "$prune_saida") registro(s) de worktree órfã"
-  [ "$prune_rc" = 0 ] || echo "aviso: o prune saiu com código $prune_rc; a saída dele está no log: $log" >&2
-}
 # faltam: dos sha40 da entrada, os que esta cópia não lê. buscar_de <fonte> <sha>...: só por leitura (sem ref nova nem FETCH_HEAD), um fetch
 # com todos; se ele falha (um sha que a fonte não tem traz nada), as metades, e só a que falha se divide de novo (A1 do review E132.2: um sha
 # ausente entre 266 custa uns 16 fetches, não 267).
@@ -1036,8 +1027,7 @@ forge-fechar $(printf '%q' "$pedido") --ref $(printf '%q' "$ref") --limpar"
 limpar_entrega() {
   local arv_st=ok br_st=ok rem_st=ok arvore atual sha_local sha_remoto pend_cmds="" sem_merge=0 leitura_dada=0 rem_leitura=""
   pendencia=0
-  # O sha da branch local é conferido ANTES de mexer na worktree: `git worktree remove` apaga os arquivos ignorados (ambiente local) de uma worktree
-  # limpa, e uma branch com commit novo (nome reaproveitado depois de um PR antigo mesclado) não pode perdê-los.
+  # O sha da branch local é conferido ANTES de mexer na worktree: a remoção leva a pasta inteira, e uma branch com commit novo (nome reaproveitado depois de um PR antigo mesclado) não pode perdê-los.
   sha_local="$(git rev-parse --verify -q "refs/heads/$ref" || true)"
   # sem_merge: a branch local tem commit que não foi mesclado. Então a pendência dela imprime leitura (leitura_sem_merge), nunca comando que apaga.
   if [ -n "$sha_local" ] && ! sha_confere "$sha_local"; then sem_merge=1; fi
@@ -1060,7 +1050,7 @@ limpar_entrega() {
         if [ "$sem_merge" = 1 ]; then
           echo "aviso: você está na worktree de $ref e não achei outra para sair; a branch local $ref ($sha_local) tem commit que não foi mesclado: saia dela e confira (git log) antes de apagar qualquer coisa." >&2
         else
-          echo "aviso: você está na worktree de $ref e não achei outra para sair; saia dela e rode: git worktree remove $(printf '%q' "$arvore") && git branch -D $(printf '%q' "$ref")" >&2
+          echo "aviso: você está na worktree de $ref e não achei outra para sair; saia dela e rode: forge-copia limpar $(printf '%q' "$arvore") && git branch -D $(printf '%q' "$ref")" >&2
         fi
         arv_st=pendente
       fi
@@ -1070,25 +1060,25 @@ limpar_entrega() {
     elif [ -n "$sha_local" ] && ! sha_confere "$sha_local"; then
       echo "aviso: a branch local $ref ($sha_local) tem commit que não foi mesclado; não removi a worktree $(printf '%q' "$arvore") (arquivos ignorados dela se perderiam)." >&2
       arv_st=pendente
-    elif meta="$(git -C "$arvore" rev-parse --absolute-git-dir 2>/dev/null || true)"; ! git worktree remove "$arvore"; then
-      # "Device or resource busy": o diretório pode já ter sumido com o registro administrativo para trás; prune só tira entrada de diretório ausente.
-      if [ ! -d "$arvore" ]; then podar_orfaos; fi
+    else
+      # WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2958): a worktree sai só pelo `forge-copia limpar` conferido, por troca de nome e rmtree pelo
+      # descritor; nunca `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. A decisão vem do registro relido.
+      meta="$(git -C "$arvore" rev-parse --absolute-git-dir 2>/dev/null || true)"
+      [ ! -d "$arvore" ] || python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge-copia" "$blob_copia" limpar "$arvore" --base "$base" || true
       if git worktree list --porcelain | awk -v w="$arvore" '$1=="worktree" && substr($0,10)==w {f=1} END {exit !f}'; then
         if [ -d "$arvore" ]; then
-          echo "aviso: não removi a worktree $arvore (suja ou ocupada); se o diretório persistir com a worktree limpa, rode o comando fora do sandbox." >&2
+          echo "aviso: não removi a worktree $arvore (o forge-copia limpar a deixou; o motivo está acima)." >&2
         else
-          echo "aviso: registro órfão da worktree $arvore: o diretório já não existe e o prune foi negado (sandbox?). O prune é do repositório todo (tira todo registro de worktree com diretório ausente). A branch local fica pendente enquanto o registro existir." >&2
+          echo "aviso: registro órfão da worktree $arvore: o diretório já não existe e o fechamento não roda o prune, que é do repositório todo (tira todo registro de worktree com diretório ausente). A branch local fica pendente enquanto o registro existir." >&2
           orfao=1
         fi
         arv_st=pendente
       fi
-    else
-      podar_orfaos  # WORKTREE-PRUNE-SANDBOX: os registros que outra sessão do sandbox deixou presos saem aqui, sem esperar o dono
     fi
     # O sandbox prende os metadados (.git/worktrees/<id>) da worktree que já existia quando a sessão abriu: o git não lista mais o registro
-    # sem o gitdir, e o prune de um fechamento de outra sessão os tira. Só registro: nada fica para o dono rodar.
+    # sem o gitdir. Só registro: nada fica para o dono rodar.
     if [ "$arv_st" = ok ] && [ -n "${meta:-}" ] && [ -d "$meta" ]; then
-      echo "registro: os metadados da worktree ficaram em $meta (o sandbox os prende nesta sessão); o prune do próximo fechamento os tira"
+      echo "registro: os metadados da worktree ficaram em $meta (o sandbox os prende nesta sessão); o git já não a lista"
     fi
     if [ "$arv_st" != ok ]; then
       if [ "$orfao" = 1 ]; then pend_cmds="$pend_cmds
@@ -1098,7 +1088,7 @@ git worktree prune"
 $(leitura_sem_merge "refs/heads/$ref")"
         leitura_dada=1
       else pend_cmds="$pend_cmds
-git worktree remove $(printf '%q' "$arvore")"
+forge-copia limpar $(printf '%q' "$arvore")"
       fi
     fi
   fi
@@ -2048,6 +2038,29 @@ $teto
 Tempo do 20º item na develop até o PR da main aberto."
 }
 fragmentos_em() { git ls-tree --name-only "$1" changelog.d/ | grep -v -i '/readme\.md$' | grep '\.md$' | LC_ALL=C sort; }
+# copia_da_marca <pasta> <ref> (FECHAR-ANEXAR-SEM-WORKTREE-REMOVE, v049 E1.3107): a cópia da marca é um repositório novo em <pasta>, com os
+# objetos deste por alternates e as refs origin/* dele, sem worktree ligada: nada entra no .git/worktrees (que o sandbox protege) e a limpeza é
+# o rm da pasta temporária; o envio vai ao mesmo origin, com a identidade e o core.hooksPath da config local desta cópia, includes
+# contados (a global vale para as duas; a leitura é por escopo porque o caminho neutro do `git` daqui troca o core.hooksPath por
+# /dev/null). Sem core.hooksPath local, global nem do sistema, a cópia aponta ao hooks/ do diretório comum, o que a worktree dividia:
+# o hook de envio roda nos três casos (R-VERIFY).
+copia_da_marca() {
+  local comum url chave valor escopo ganchos
+  if ! { comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" && url="$(git remote get-url origin)" && git init -q "$1" \
+      && printf '%s\n' "$comum/objects" > "$1/.git/objects/info/alternates" && git -C "$1" remote add origin "$url" \
+      && git -C "$1" fetch -q --no-tags "$comum" '+refs/remotes/origin/*:refs/remotes/origin/*'; }; then
+    return 1  # a cópia que não se fez para aqui: o config e o checkout abaixo cairiam no repositório que contém a pasta
+  fi
+  ganchos="$comum/hooks"
+  for escopo in --global --system; do
+    if git config "$escopo" --includes --get core.hooksPath >/dev/null; then ganchos=""; fi  # esse já vale na cópia
+  done
+  for chave in user.name user.email core.hooksPath; do
+    if valor="$(git config --local --includes --get "$chave")"; then git -C "$1" config "$chave" "$valor" || return 1
+    elif [[ $chave == core.hooksPath && -n $ganchos ]]; then git -C "$1" config core.hooksPath "$ganchos" || return 1; fi
+  done
+  git -C "$1" checkout -q --detach "$2"
+}
 # anexar_na_marca <versão> <ramo> <linha do contador> (CORTE-ANEXAR, v0481 E13.15): o fragmento que a develop recebeu depois do corte
 # (ausente da base comum dela com o ramo da marca) entra na seção da versão antes do merge da marca: merge da origin/develop no ramo,
 # forge-changelog release --anexar, envio (só avanço) e o corpo do PR com o teto medido de novo; o head novo pede revalidar os pareceres.
@@ -2059,15 +2072,15 @@ anexar_na_marca() {
   [ -n "$novos" ] || return 0
   echo "aviso: a develop recebeu fragmento depois do corte da $v, que ficaria fora da seção: ${novos% }; junto com forge-changelog release --anexar $v." >&2
   if [ "$seco" = 1 ]; then echo "  rodaria: merge da origin/develop em $ramo, forge-changelog release --anexar $v, commit, git push origin HEAD:refs/heads/$ramo e $gh pr edit $ramo --body"; return 0; fi
-  tmp="$(mktemp -d)"
-  if ! { git worktree add -q --detach "$tmp/marca" "refs/remotes/origin/$ramo" && (cd "$tmp/marca" \
+  tmp="$(mktemp -d)" || die "parou no passo V5: sem pasta temporária para a cópia da marca (nada foi anexado)"
+  if ! { copia_da_marca "$tmp/marca" "refs/remotes/origin/$ramo" && (cd "$tmp/marca" \
       && git merge -q --no-edit -m "chore(release): develop na marca da $v" refs/remotes/origin/develop \
       && python3 -I "$(dirname "$eu")/forge-changelog" release --anexar "$v" \
       && git commit -q -a -m "chore(release): fragmento novo na seção da $v" -m "Depois do corte: ${novos% } (forge-fechar --corte)." \
       && medir_a_marca > "$tmp/nova-medida" && git push -q origin "HEAD:refs/heads/$ramo"); }; then
     die "parou no passo V5: o fragmento novo não entrou na marca da $v; a cópia fica em $tmp/marca para conferir"
   fi
-  git worktree remove "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca do anexar; rode: git worktree remove $tmp/marca" >&2
+  rm -rf -- "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca do anexar; rode: rm -rf $tmp/marca" >&2
   "$gh" pr edit "$ramo" --body "$(corpo_da_marca "$v" "$3" "$tmp/nova-medida")" >/dev/null \
     || die "parou no passo V5: o fragmento entrou em $ramo, mas o corpo do PR não foi refeito (o mesmo comando não o refaz); ajuste o corpo à mão com a medida em $tmp/nova-medida"
   echo "corte: fragmento novo anexado à marca da $v em $ramo; os pareceres revalidam o head novo (forge-check parecer delta)."
@@ -2190,15 +2203,15 @@ $(itens_com_rotulo "$v_hom")")" \
   fi
   if [ "$seco" = 1 ]; then abrir_pedido_da_marca "$v"; fi
   if [ "$seco" = 1 ]; then echo "  rodaria: forge-changelog release $v <hoje> sobre a origin/develop, commit, git push origin HEAD:refs/heads/$ramo e $gh pr create --draft"; return 0; fi
-  tmp="$(mktemp -d)"
+  tmp="$(mktemp -d)" || die "parou no passo V5: sem pasta temporária para a cópia da marca (nada foi gravado)"
   # A data da seção é o dia local (TZ do ambiente), não o UTC: o corte da noite não sai com o dia seguinte (v0481 E13.15).
-  if ! { git worktree add -q --detach "$tmp/marca" refs/remotes/origin/develop && (cd "$tmp/marca" \
+  if ! { copia_da_marca "$tmp/marca" refs/remotes/origin/develop && (cd "$tmp/marca" \
       && python3 -I "$(dirname "$eu")/forge-changelog" release "$v" "$(date +%F)" \
       && git commit -q -a -m "chore(release): marca da $v na develop" -m "Corte pelo contador ($linha), forge-fechar --corte (D4)." \
       && medir_a_marca > "$tmp/medida" && git push -q origin "HEAD:refs/heads/$ramo"); }; then
     die "parou no passo V5: a marca da $v não foi gravada nem enviada (ou não foi medida); a cópia fica em $tmp/marca para conferir (nenhum PR aberto)"
   fi
-  git worktree remove "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca; rode: git worktree remove $tmp/marca" >&2
+  rm -rf -- "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca; rode: rm -rf $tmp/marca" >&2
   echo "classe do PR da marca: $(head -n 1 "$tmp/medida"); a promoção exige os pareceres release-$v (review, QA e segurança)."
   url="$(criar_pr --draft --base develop --head "$ramo" --title "chore(release): marca da $v na develop" --body "$(corpo_da_marca "$v" "$linha" "$tmp/medida")")" \
     || die "parou no passo V5: $ramo foi enviado, mas o PR não foi aberto; abra-o com $gh pr create --draft --base develop --head $ramo"
@@ -2269,7 +2282,7 @@ fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
   echo "forge-fechar --limpar --dry-run: nada será executado."
   for c in "${cartoes[@]}"; do echo "cartão $c: forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
-  passo 7 "com prova de PR MERGED em $alvo ($gh pr list --head $ref; sem prova, recusa): git worktree remove <worktree de $ref>; git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt; git push origin --delete $ref; sai com código 3 se algo ficar pendente"
+  passo 7 "com prova de PR MERGED em $alvo ($gh pr list --head $ref; sem prova, recusa): forge-copia limpar <worktree de $ref>; git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt; git push origin --delete $ref; sai com código 3 se algo ficar pendente"
   exit 0
 fi
 # parar_na_copia_da_branch <árvore de $ref> (FECHAR-COPIA-CERTA, v0481 E13.1): a árvore de $ref é a cópia principal deste repositório (o clone
@@ -2318,7 +2331,7 @@ if [ "$seco" = 1 ]; then
   passo 6 "check-runs obrigatórios do head verdes (${CHECKS_EXIGIDOS[*]} e os do ruleset ou da proteção de $alvo; e todo outro check-run do head, FECHAR-NUNCA-AUTO; skipped não conta; falha para; pendente espera até o fim do --espera do passo 4); relê o PR e a base de $alvo; $gh pr merge $ref $metodo --match-head-commit <head conferido> (merge direto, nunca automático; base $alvo; recusa base main; PR em rascunho vira pronto; PR já MERGED não repete o merge)"
   for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
-  passo 7 "git worktree remove <worktree de $ref> (prune se o diretório já sumiu); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
+  passo 7 "forge-copia limpar <worktree de $ref> (pelo descritor; nunca git worktree remove nem prune); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"
   avisar_controle "$base" "refs/heads/$ref" "o diff de $ref"
   exit 0
@@ -2515,7 +2528,7 @@ so_parecer_ausente() {
 # Lock órfão (LOTE-0307-A): um `index.lock` na pasta git da worktree da branch (resto de envio que morreu com a tarefa) trava o avanço da branch
 # sem aviso. Só lê e avisa: nunca apaga o lock (quem apaga é o dono ou o Jarvis, depois de conferir que nenhum git está rodando).
 arvore_lock="$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
-if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (registro órfão): o passo 7 trata com prune
+if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (registro órfão): o passo 7 a deixa pendente
   pasta_git="$(git -C "$arvore_lock" rev-parse --git-dir 2>/dev/null)" || die "parou antes do passo 1: não consegui ler a pasta git da worktree $arvore_lock"
   case "$pasta_git" in /*) ;; *) pasta_git="$arvore_lock/$pasta_git" ;; esac
   if [ -e "$pasta_git/index.lock" ]; then
@@ -2998,7 +3011,7 @@ if [ "$sem_limpar" = 1 ]; then
   if [ -n "$sha_sl" ] && ! sha_confere "$sha_sl"; then
     printf '%s\n' "$(leitura_sem_merge "refs/heads/$ref")"
   else
-    [ -z "$arvore_sl" ] || printf 'git worktree remove %q\n' "$arvore_sl"
+    [ -z "$arvore_sl" ] || printf 'forge-copia limpar %q\n' "$arvore_sl"
     ! git rev-parse --verify -q "refs/heads/$ref" >/dev/null || printf 'git branch -D %q\n' "$ref"
   fi
   # A remota também é relida (C1-2): só o sha mesclado (ou a remota já sem a ref) imprime o comando que apaga; commit não mesclado vira leitura e leitura que falha, só um aviso (sem comando).

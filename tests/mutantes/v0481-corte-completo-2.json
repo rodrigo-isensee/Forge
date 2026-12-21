@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "CORTE-ANEXAR: o anexar que falha (merge, --anexar, commit, medida ou envio) para sem enviar nem refazer o corpo",
       "arquivo": "bin/forge-fechar",
-      "de": "if ! { git worktree add -q --detach \"$tmp/marca\" \"refs/remotes/origin/$ramo\"",
-      "para": "if false && ! { git worktree add -q --detach \"$tmp/marca\" \"refs/remotes/origin/$ramo\"",
+      "de": "if ! { copia_da_marca \"$tmp/marca\" \"refs/remotes/origin/$ramo\"",
+      "para": "if false && ! { copia_da_marca \"$tmp/marca\" \"refs/remotes/origin/$ramo\"",
       "testes": [
         "tests.test_fechar_corte.Corte.test_anexar_que_falha_para_sem_enviar"
       ]
@@ -76,10 +76,10 @@
       "id": "M16",
       "guarda": "CORTE-ANEXAR: a worktree do anexar sai (a que nao sai so avisa)",
       "arquivo": "bin/forge-fechar",
-      "de": "git worktree remove \"$tmp/marca\" || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
-      "para": "true || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
+      "de": "rm -rf -- \"$tmp/marca\" || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
+      "para": ": || echo \"aviso: não removi a cópia $tmp/marca do anexar;",
       "testes": [
-        "tests.test_fechar_corte.Corte.test_fragmento_depois_do_corte_entra_na_secao_da_versao"
+        "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_anexar_sem_worktree_e_a_copia_some"
       ]
     }
   ]

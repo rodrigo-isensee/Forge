@@ -1,0 +1,67 @@
+{
+  "pedido": "v049-prepush-conflito-aviso",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "pre-push (patch): sem origin/develop não avisa (o merge-tree com a base vazia sai 1)",
+      "arquivo": "docs/propostas/v049-prepush-conflito.patch",
+      "de": "+  [ -n \"$base_dev\" ] || return 0\n",
+      "para": "+  true || return 0\n",
+      "testes": [
+        "tests.test_prepush_conflito.Silencio.test_sem_origin_develop_nao_avisa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pre-push (patch): só branch (refs/heads/) é conferida; tag não avisa",
+      "arquivo": "docs/propostas/v049-prepush-conflito.patch",
+      "de": "+    case \"$ref\" in refs/heads/?*) ;; *) continue ;; esac\n",
+      "para": "+    case \"$ref\" in refs/heads/?*) ;; *) ;; esac\n",
+      "testes": [
+        "tests.test_prepush_conflito.Silencio.test_tag_com_conflito_nao_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pre-push (patch): a saída do merge-tree é a de verdade (erro não vira conflito)",
+      "arquivo": "docs/propostas/v049-prepush-conflito.patch",
+      "de": "2>&1 || rc=$?\n",
+      "para": "2>&1 || rc=1\n",
+      "testes": [
+        "tests.test_prepush_conflito.Silencio.test_erro_do_merge_tree_nao_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "pre-push (patch): só a saída 1 (conflito) avisa; erro (128) e mescla limpa (0) ficam calados",
+      "arquivo": "docs/propostas/v049-prepush-conflito.patch",
+      "de": "+    if [ \"$rc\" -eq 1 ]; then\n",
+      "para": "+    if [ \"$rc\" -ne 0 ]; then\n",
+      "testes": [
+        "tests.test_prepush_conflito.Silencio.test_erro_do_merge_tree_nao_avisa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "pre-push (patch): o conflito avisa",
+      "arquivo": "docs/propostas/v049-prepush-conflito.patch",
+      "de": "+    if [ \"$rc\" -eq 1 ]; then\n",
+      "para": "+    if [ \"$rc\" -eq 0 ]; then\n",
+      "testes": [
+        "tests.test_prepush_conflito.AvisoDeConflito.test_conflito_com_a_develop_avisa_e_o_envio_segue",
+        "tests.test_prepush_conflito.AvisoDeConflito.test_sem_conflito_nenhuma_linha_nova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "pre-push (patch): o aviso sai no conflito",
+      "arquivo": "docs/propostas/v049-prepush-conflito.patch",
+      "de": "+      echo \"pre-push: aviso: conflito com develop; o CI não dispara\" >&2\n",
+      "para": "+      true\n",
+      "testes": [
+        "tests.test_prepush_conflito.AvisoDeConflito.test_conflito_com_a_develop_avisa_e_o_envio_segue"
+      ]
+    }
+  ]
+}

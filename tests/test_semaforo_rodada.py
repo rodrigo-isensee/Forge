@@ -44,7 +44,7 @@ class SemaforoDaRodada(unittest.TestCase):
         (self.repo / "bin").mkdir(parents=True)
         (self.repo / "hooks").mkdir()
         (self.repo / "tests").mkdir()
-        for nome in ("forge-testes", "forge-mutante", "forge_apoio_testes.py"):
+        for nome in ("forge-testes", "forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
         self.env = dict(AMBIENTE, HOME=str(base / "home"), FORGE_MAQUINA=str(base / "maquina"), XDG_RUNTIME_DIR=str(base))
         self.env.pop("FORGE_ENTRADA", None)

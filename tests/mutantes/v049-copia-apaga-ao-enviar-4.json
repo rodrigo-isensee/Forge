@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "processo na copia segura antes do rename",
+      "arquivo": "bin/forge-copia",
+      "de": "    if em_uso(real):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_processo_com_cwd_na_copia_fica"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a releitura e so do --entregues",
+      "arquivo": "bin/forge-copia",
+      "de": "antes_do_rename(topo, real, branch, head, pedido[0]) if pedido else None",
+      "para": "antes_do_rename(topo, real, branch, head, pedido[0]) if True else None",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "o motivo da releitura segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        return motivo\n",
+      "para": "    if False:\n        return motivo\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_head_ou_inode_diferente_da_linha_fica"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "a conferencia da linha depois do rename e so do --entregues",
+      "arquivo": "bin/forge-copia",
+      "de": "    if pedido and not sujou and (head, marca_de(novo, lixo)) != pedido:",
+      "para": "    if not sujou and (head, marca_de(novo, lixo)) != pedido:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "HEAD relido depois do rename volta ao nome",
+      "arquivo": "bin/forge-copia",
+      "de": "    if pedido and not sujou and (head, marca_de(novo, lixo)) != pedido:",
+      "para": "    if pedido and not sujou:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_head_trocado_entre_a_conferencia_e_o_rename_volta_ao_nome",
+        "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "a falha de antes da linha fica no motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if pedido and not sujou and (head, marca_de(novo, lixo)) != pedido:",
+      "para": "    if pedido and True and (head, marca_de(novo, lixo)) != pedido:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_escrita_no_rename_diz_o_motivo_dela"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o registro entregue e so do --entregues",
+      "arquivo": "bin/forge-copia",
+      "de": "\"relido\": head} if pedido else {\"head\": head}",
+      "para": "\"relido\": head} if True else {\"head\": head}",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "a tentativa e gravada antes de apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not sujou and env and not registrar(real, **entregue,",
+      "para": "    if not sujou and env and False and not registrar(real, **entregue,",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra"
+      ]
+    }
+  ]
+}

@@ -90,7 +90,8 @@ class Limpeza(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "STUB_", "XDG_")) and k not in ("TMUX", "CLAUDE_PROJECT_DIR")}
         self.env = sem_git_herdado(env, HOME=str(self.home), PATH=f"{bin_falso}:{env['PATH']}", XDG_STATE_HOME=str(self.estado),
                                    REGISTRO_COPIA=str(self.reg_copia), REGISTRO_CLAUDE=str(self.reg_claude),
-                                   REGISTRO_TETO=str(self.reg_teto), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+                                   REGISTRO_TETO=str(self.reg_teto), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                                   FORGE_BASE="0")  # a base na abertura é de tests.test_jarvis_forge_base_abertura
 
     @property
     def LIMPEZA(self):

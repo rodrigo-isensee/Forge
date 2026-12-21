@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "E14.856 pedido ilegível vira motivo",
       "arquivo": "bin/forge_erros.py",
-      "de": "        if (dados := ler_bytes(arq)) is None:",
+      "de": "        if (dados := ler_bytes(arq, teto)) is None:",
       "para": "        if False:",
       "testes": [
         "tests.test_forge_erros.LeituraDosErros.test_pedido_como_link_vira_motivo"

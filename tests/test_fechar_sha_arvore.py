@@ -46,7 +46,8 @@ class Teste(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/x", "--limpar")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=ok branch=ok clone=nenhum"])
-        self.assertEqual(len(self.marcas("git worktree remove")), 1)
+        self.assertEqual(len(self.marcas("forge-copia gh")), 1)  # WORKTREE-REMOVE-LIMPAR-E-FECHAR: pelo forge-copia limpar
+        self.assertEqual(self.marcas("git worktree remove"), [])
 
 
 if __name__ == "__main__":

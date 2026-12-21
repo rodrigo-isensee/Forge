@@ -1,0 +1,78 @@
+{
+  "pedido": "v049-copia-manifesto-por-fd",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-LEVE-DISCO P2a (P2.5): o arquivo que não é comum (FIFO) é recusado pelo fstat",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not stat.S_ISREG(os.fstat(fd).st_mode):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_fifo_no_lugar_do_arquivo_e_recusada_sem_pendurar",
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_fifo_trocada_entre_o_lstat_e_o_open_e_recusada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-LEVE-DISCO P2a (P2.5): a recusa do tipo inesperado sobe com o motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "        raise OSError(f\"tipo de arquivo inesperado: {caminho}\")",
+      "para": "        pass",
+      "testes": [
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_fifo_no_lugar_do_arquivo_e_recusada_sem_pendurar"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-LEVE-DISCO P2a (P2.5): o open não pendura na FIFO (O_NONBLOCK)",
+      "arquivo": "bin/forge-copia",
+      "de": "    fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)",
+      "para": "    fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)",
+      "testes": [
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_fifo_trocada_entre_o_lstat_e_o_open_e_recusada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-LEVE-DISCO P2a (P2.5): o arquivo lido não segue link (O_NOFOLLOW)",
+      "arquivo": "bin/forge-copia",
+      "de": "    fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)",
+      "para": "    fd = os.open(caminho, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dir_fd)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_config_da_chave_como_link_nao_e_lida"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-LEVE-DISCO P2a (P2.5): cada pasta do manifesto abre sem seguir link",
+      "arquivo": "bin/forge-copia",
+      "de": "        pilha.append([os.open(nome, SEM_LINK, dir_fd=dir_fd), rel, iter(())])",
+      "para": "        pilha.append([os.open(nome, os.O_RDONLY | os.O_DIRECTORY, dir_fd=dir_fd), rel, iter(())])",
+      "testes": [
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_raiz_que_e_link_nao_e_seguida",
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_subpasta_trocada_por_link_depois_do_lstat_nao_e_seguida"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-LEVE-DISCO P2a (P2.5): a pasta listada até o fim é fechada e sai da pilha",
+      "arquivo": "bin/forge-copia",
+      "de": "            if nome is None:",
+      "para": "            if nome is None and False:",
+      "testes": [
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_mesma_lista_de_saida_que_o_os_walk"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-LEVE-DISCO P2a (P2.5): o manifesto percorre a pilha de pastas até o fim",
+      "arquivo": "bin/forge-copia",
+      "de": "        while pilha:",
+      "para": "        while False:",
+      "testes": [
+        "tests.test_forge_copia_deps.ManifestoPorFd.test_mesma_lista_de_saida_que_o_os_walk"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-brief-pedido-uma-fonte",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "BRIEF-PEDIDO-UMA-FONTE: o Pedido: do cabecalho volta a sair do argumento, nao do id: do arquivo",
+      "arquivo": "bin/forge-check",
+      "de": "saida.append(f\"Pedido: {id_impresso}\")",
+      "para": "saida.append(f\"Pedido: {pedido}\")",
+      "testes": [
+        "tests.test_brief_pedido_uma_fonte.PedidoDeUmaFonte.test_id_diferente_do_argumento_vale_o_id"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "BRIEF-PEDIDO-UMA-FONTE: o id: fora da forma vai cru ao Pedido:, sem o PREENCHER",
+      "arquivo": "bin/forge-check",
+      "de": "saida.append(f\"Pedido: {id_impresso}\")",
+      "para": "saida.append(f\"Pedido: {pedido_id}\")",
+      "testes": [
+        "tests.test_brief_pedido_uma_fonte.PedidoDeUmaFonte.test_id_fora_da_forma_sai_preencher_e_nao_o_argumento"
+      ]
+    }
+  ]
+}

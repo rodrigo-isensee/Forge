@@ -1343,6 +1343,47 @@ def regra_arquivos_de_regras(raiz, b, h, cfg_base):
     return v
 
 
+# --- A lista fechada dos pareceres só diminui (G2 R11, E3 da ADR 0019; ataques L1 a L11 em docs/security/ameacas/v049-g2-parecer-status-v0.md)
+LISTA_FECHADA = ".github/pareceres-lista-fechada.json"  # o mesmo caminho do leitor (bin/forge_pareceres.py) e de PROTEGIDOS
+
+
+def lista_fechada_em(raiz, ref):
+    """O conjunto da lista fechada em `ref`, lido pelo blob da árvore (`ls-tree` e `cat-file`, sem seguir link: L5); None se
+    ausente. Fora de arquivo comum 100644 (link, submódulo, pasta, executável) ou fora da forma (lista JSON de inteiros, sem BOM,
+    NaN nem texto depois): `ValueError`. Falha do git: `ErroDeGit` (falha fechada)."""
+    entrada = blob_e_modo(raiz, ref, LISTA_FECHADA)
+    if entrada is None:
+        return None
+    if entrada[0] != "100644":
+        raise ValueError(f"modo {entrada[0]}")
+    cod, texto = git(raiz, "cat-file", "blob", entrada[1])  # UnicodeDecodeError é ValueError: fora da forma
+    if cod:
+        raise ErroDeGit(msg_falha_git(f"`git cat-file blob` de {LISTA_FECHADA} em {ref} falhou"))
+    numeros = json_raso(texto)  # NaN e Infinity viram float, que a forma recusa abaixo
+    if not isinstance(numeros, list) or not all(type(n) is int for n in numeros):
+        raise ValueError("não é lista de inteiros")
+    return frozenset(numeros)
+
+
+def regra_lista_so_diminui(raiz, b, h):
+    """R11, em lista positiva (AR-3, AR-15): passa com a lista ausente na base `b`, ou com a da base, a de `h` (L_m, a árvore
+    que entra) e a do head do PR (L_h, `ponta_promovida`) presentes e na forma, L_m e L_h contidas na da base. Qualquer outra
+    combinação reprova, e nem o rótulo do dono nem a dispensa do dia a dia a calam (NAO_LIBERAVEL)."""
+    try:
+        base = lista_fechada_em(raiz, b)
+        if base is None:
+            return []
+        lm, lh = lista_fechada_em(raiz, h), lista_fechada_em(raiz, ponta_promovida(raiz, b, h))
+        if lm is not None and lh is not None and lm <= base and lh <= base:
+            return []
+        oque = "acrescenta número, apaga ou renomeia"
+    except ValueError:
+        oque = "fora da forma (lista JSON de inteiros num arquivo comum 100644)"
+    return [msg("R-CONFORMIDADE", f"a lista fechada dos pareceres {LISTA_FECHADA} {oque}",
+                "depois de criada, a lista só diminui: número novo ou lista apagada devolve PR ao caminho do parecer em arquivo (E3)",
+                f"deixe a lista com os mesmos números ou menos, no mesmo caminho e forma; {NAO_LIBERAVEL}", "docs/adr/0019-parecer-como-status.md")]
+
+
 def violacoes_das_regras(raiz, base, head="HEAD"):
     try:
         return _violacoes_das_regras(raiz, base, head)
@@ -1359,7 +1400,8 @@ def _violacoes_das_regras(raiz, base, head):
             + regra_testes_afrouxados(raiz, b, head, commit_aprovado(raiz, b, head))
             + regra_testes_no_ci(raiz, b, head, cb, ch) + regra_teto_pulados(cb, ch) + regra_guardas_dos_hooks(raiz, b, head)
             + regra_politica(raiz, b, head)
-            + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head) + regra_compilados(raiz, b, head))
+            + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head) + regra_compilados(raiz, b, head)
+            + regra_lista_so_diminui(raiz, b, head))
 
 
 # --- Dispensa do dia a dia (CATRACA-ROTULO-SO-AFROUXA, v048 E14.1051; desenho em docs/security/catraca-rotulo-so-afrouxa.md) --

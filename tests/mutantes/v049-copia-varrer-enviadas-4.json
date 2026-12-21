@@ -36,8 +36,8 @@
       "id": "CVE31",
       "guarda": "COPIA-VARRER-ENVIADAS: o clone que sujou no rename não vai ao registro",
       "arquivo": "bin/forge-copia",
-      "de": "    if not sujou and env and not registrar(real, head):",
-      "para": "    if env and not registrar(real, head):",
+      "de": "    if not sujou and env and not registrar(real, **entregue, **({\"desfecho\": \"tentativa\"} if pedido else {})):",
+      "para": "    if env and not registrar(real, **entregue, **({\"desfecho\": \"tentativa\"} if pedido else {})):",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_escrita_na_janela_fica_e_sem_registro"
       ]
@@ -46,8 +46,8 @@
       "id": "CVE32",
       "guarda": "COPIA-VARRER-ENVIADAS: sem --enviadas, o clone não vai ao registro",
       "arquivo": "bin/forge-copia",
-      "de": "    if not sujou and env and not registrar(real, head):",
-      "para": "    if not sujou and not registrar(real, head):",
+      "de": "    if not sujou and env and not registrar(real, **entregue, **({\"desfecho\": \"tentativa\"} if pedido else {})):",
+      "para": "    if not sujou and not registrar(real, **entregue, **({\"desfecho\": \"tentativa\"} if pedido else {})):",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_sem_enviadas_o_varrer_segue_igual_e_sem_registro"
       ]

@@ -1,0 +1,17 @@
+{
+  "pedido": "v049-conformidade-echo-rc",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "rc_so_impresso (R5): linha que muda o IFS fica fora da forma",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?<![\\w-])(alias|unalias|shopt|enable|IFS)(?![\\w-])",
+      "para": "(?<![\\w-])(alias|unalias|shopt|enable)(?![\\w-])",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.RcQueDecideRecusa.test_comentario_e_ifs_recusam",
+        "tests.test_hooks_conformidade_formas.FormaPelaFuncao.test_fora_da_forma"
+      ]
+    }
+  ]
+}

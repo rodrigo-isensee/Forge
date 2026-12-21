@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-fechar-limpar-worktree",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2958): com o diretório de pé, o passo 7 passa a worktree ao forge-copia limpar",
+      "arquivo": "bin/forge-fechar",
+      "de": "      [ ! -d \"$arvore\" ] || python3 -I -c \"$RODAR_CONFERIDO\" \"$raiz_do_script/bin/forge-copia\" \"$blob_copia\" limpar \"$arvore\"",
+      "para": "      true || python3 -I -c \"$RODAR_CONFERIDO\" \"$raiz_do_script/bin/forge-copia\" \"$blob_copia\" limpar \"$arvore\"",
+      "testes": [
+        "tests.test_fechar_limpar_worktree.LimparWorktree.test_worktree_sai_pelo_forge_copia_sem_worktree_remove_nem_prune"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2958): o --sem-limpar imprime o forge-copia limpar da worktree da branch",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ -z \"$arvore_sl\" ] || printf 'forge-copia limpar %q\\n' \"$arvore_sl\"",
+      "para": "    true || printf 'forge-copia limpar %q\\n' \"$arvore_sl\"",
+      "testes": [
+        "tests.test_fechar_limpar_worktree.LimparWorktree.test_sem_limpar_imprime_o_forge_copia_limpar_da_worktree"
+      ]
+    }
+  ]
+}
