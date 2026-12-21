@@ -1674,6 +1674,17 @@ class AberturaPeloHook(Base):
             novo = json.loads((run / "abertura").read_text(encoding="utf-8"))
             self.assertEqual((novo["ultima_vista"], novo["atras_desde"]), (ultima, None), source)
 
+    def test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho(self):  # A1 da segurança no #1640
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        (run / ".trava").mkdir()
+        (run / "abertura").write_text(json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1",
+                                                  "atras_desde": None}), encoding="utf-8")
+        r = self.hook("SessionStart", {"source": "startup"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(os.path.lexists(run / "abertura"))
+        self.assertIn("IsADirectoryError", (run / "erros.log").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
