@@ -12,7 +12,8 @@
 # só quando o merge não muda o patch (patch-id igual), com a linha "pareceres de <head> valem para <head novo>"; senão para (v049 E1.544).
 # (4) espera e lê os checks; (5) recusa rótulo pedido (título que o cita ou item do checklist marcado) e ainda não aplicado; (6) merge preso ao head conferido
 # (logo antes dele, a execução mais recente de cada check-run obrigatório do head, catraca incluída, tem de estar em completed/success:
-# falha terminada para; pendente ou ausente espera até --espera e relê; FECHAR-CHECKS-ANTES-DO-MERGE); (7) limpeza.
+# falha terminada para; pendente ou ausente espera até --espera e relê; FECHAR-CHECKS-ANTES-DO-MERGE); no (6) o PR em rascunho vira pronto,
+# a catraca roda de novo e a espera dela conta do pronto, até outro --espera (o total pode chegar a 2x --espera; FECHAR-DRYRUN-ESPERA-PRONTO); (7) limpeza.
 # FECHAR-SEM-AUTO-MERGE (decisão do dono de 21/11): o merge é sempre direto, pelo script, preso ao head conferido
 # (`gh pr merge <branch> --merge --match-head-commit <sha>`), e só depois da conferência acima; nenhum caminho entrega o merge ao GitHub.
 # FECHAR-MERGE-COMMIT (decisão do dono de 29/11, R-FLUXO e ADR 0012): develop e homolog só por merge commit, nunca por squash.
@@ -2328,7 +2329,9 @@ if [ "$seco" = 1 ]; then
   passo 5 "$gh pr view <número do PR, lido no passo 3> --json labels (recusa se o título cita afrouxa-regra ou o item do rótulo está marcado no corpo, e o rótulo não está aplicado; com --esperar-rotulo, espera o rótulo do dono e a catraca verde até o fim de --espera)"
   passo "6a" "git ls-remote origin refs/heads/$alvo (a base que o passo 2b leu? se andou durante os checks: com conflito no git merge-tree --write-tree para sem mesclar; sem conflito segue, sem trazer a base (E8); base local velha: busca a base uma vez, só leitura, e confere o merge com ela)"
   [ "$item_de_lote" = 1 ] || passo "6b" "$gh run list --branch $alvo --event push --commit <topo da $alvo>: verde antes do merge (pendente espera até ${espera_ci}s; vermelho para)"
-  passo 6 "check-runs obrigatórios do head verdes (${CHECKS_EXIGIDOS[*]} e os do ruleset ou da proteção de $alvo; e todo outro check-run do head, FECHAR-NUNCA-AUTO; skipped não conta; falha para; pendente espera até o fim do --espera do passo 4); relê o PR e a base de $alvo; $gh pr merge $ref $metodo --match-head-commit <head conferido> (merge direto, nunca automático; base $alvo; recusa base main; PR em rascunho vira pronto; PR já MERGED não repete o merge)"
+  passo 6 "check-runs obrigatórios do head verdes (${CHECKS_EXIGIDOS[*]} e os do ruleset ou da proteção de $alvo; e todo outro check-run do head, FECHAR-NUNCA-AUTO; skipped não conta; falha para; pendente espera até o fim do --espera do passo 4); relê o PR e a base de $alvo; $gh pr merge $ref $metodo --match-head-commit <head conferido> (merge direto, nunca automático; base $alvo; recusa base main; PR já MERGED não repete o merge)"
+  # FECHAR-DRYRUN-ESPERA-PRONTO (v049 E1.3222): o plano diz que o pronto dispara a catraca de novo e que a espera dela conta do pronto.
+  echo "    o PR em rascunho vira pronto (gh pr ready), a catraca roda de novo e a espera dela conta do pronto: até ${espera}s a mais (o total pode chegar a 2x --espera, $((2 * espera))s)"
   for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
   passo 7 "forge-copia limpar <worktree de $ref> (pelo descritor; nunca git worktree remove nem prune); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
