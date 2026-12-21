@@ -6167,10 +6167,13 @@ class ListaFechadaSoDiminui(unittest.TestCase):
 
     def merge(self, lista_h, lista_m):
         """Develop: [5, 7] e depois [7] (o #5 saiu). A branch nasceu antes e tem `lista_h`; o commit de merge (pais: develop e
-        branch, como o `refs/pull/<n>/merge` do CI) tem `lista_m`."""
+        branch, como o `refs/pull/<n>/merge` do CI) tem `lista_m`; `lista_h` None apaga a lista na branch."""
         repo = self.repo_com_lista("[5, 7]\n")
         repo.escreve("x.txt", "da branch\n")
-        repo.escreve(self.LISTA, lista_h)
+        if lista_h is None:
+            (repo.dir / self.LISTA).unlink()
+        else:
+            repo.escreve(self.LISTA, lista_h)
         repo.commit()
         h = repo.git("rev-parse", "HEAD").strip()
         repo.git("checkout", "-q", "develop")
@@ -6188,7 +6191,8 @@ class ListaFechadaSoDiminui(unittest.TestCase):
     def test_e3_merge_devolve_numero_reprova(self):
         for nome, lista_h, lista_m in (("L9: a branch mantém a lista velha", "[5, 7]\n", "[5, 7]\n"),
                                         ("só o merge devolve o #5", "[7]\n", "[5, 7]\n"),
-                                        ("só o head do PR acrescenta", "[5, 7, 9]\n", "[7]\n")):
+                                        ("só o head do PR acrescenta", "[5, 7, 9]\n", "[7]\n"),
+                                        ("só o head do PR apaga", None, "[7]\n")):
             with self.subTest(nome):
                 self.assertIn("acrescenta número", self.reprova(self.merge(lista_h, lista_m)))
         self.assertEqual(self.regra(self.merge("[7]\n", "[7]\n")), [])

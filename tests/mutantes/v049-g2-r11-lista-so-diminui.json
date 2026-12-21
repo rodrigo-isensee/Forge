@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "R11: lista ausente vira lista vazia (a criação passaria a reprovar e o apagar a passar)",
+      "guarda": "R11: a condição da lista ausente nunca vale (a criação deixaria de passar)",
       "arquivo": "tests/catraca.py",
-      "de": "    if entrada is None:\n        return None\n    if entrada[0] != \"100644\":",
-      "para": "    if entrada is None:\n        return frozenset()\n    if entrada[0] != \"100644\":",
+      "de": "    if entrada is None:\n        return None\n",
+      "para": "    if entrada is None and False:\n        return None\n",
       "testes": [
         "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_criada_passa"
       ]
