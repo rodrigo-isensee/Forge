@@ -16,7 +16,8 @@ data: 2026-12-21
 
 1ª rodada, head 228758fd (Base-sha 7c1ae84b). Escopo: o diff contra a base, em `scripts/jarvis`, `scripts/jarvis-forge`, `bin/forge-testes` (mapa), `tests/test_jarvis_soltar.py` (novo, 14 testes), `tests/test_jarvis_limpa_wt.py` e as specs de `tests/mutantes/` (2 novas e 7 realinhadas ao texto novo). Obrigações: o texto do fragmento `changelog.d/v049-copia-apaga-atalho.md` e as guardas do corte A3 do COPIA-APAGA-AO-ENVIAR.
 
-- ci: 228758fd95e4c2fadcb532f0e962dd7e4d4d0d3b verde (1.ª rodada; o do head novo está na seção CI do head)
+- ci: 228758fd95e4c2fadcb532f0e962dd7e4d4d0d3b verde (1.ª rodada)
+- ci: 3f38d1b173eed72206ccf9b22195ababb727c551 verde via 4c782e9d8d3db391003f2be4db65da4c6e5bd53f
 
 CI lido em `gh pr checks 1642` (run 50911508358, headSha igual ao `commit:`): as 10 partes da suíte, instalação, passos, pareceres, verificações longas, teto de pulados e os 10 jobs de mutação das specs do diff, todos pass; só pendente o `bateria (espera parecer)`, que espera este parecer.
 
@@ -58,4 +59,4 @@ CI lido em `gh pr checks 1642` (run 50911508358, headSha igual ao `commit:`): as
 
 ## CI do head
 - run 50921948804 (head 3f38d1b1): tudo pass, fora a parte 4/10 da suíte, que caiu no teto fixo de CPU de `test_muitos_heredocs` (3,07 s contra 3,0 s), teste fora do diff e sem relação com ele; `bateria` e `teto de pulados` ficam atrás dela.
-- CI do commit do parecer: ver a linha abaixo, anotada depois do envio.
+- CI do commit do parecer (4c782e9d8, diff só em docs/qa/; run 50924490281): as 10 partes da suíte pass, incluindo a 4/10 (o teto de CPU não se repetiu), teto de pulados, instalação, passos, 3.14, verificações longas e mutação pass. Só `bateria (pareceres)` falhou (17 s, o portão dos pareceres do head, que esperam os três; o push seguinte, f56d3699c, abriu run novo) e `bateria` ficou na fila atrás dele. Por isso o `- ci:` do head 3f38d1b1 vale via 4c782e9d8.
