@@ -13602,7 +13602,7 @@ GRAVIDADE_DO_CACHE = ("ok", "erro", "correcao", "atrasada")
 def cache_vazio(cache):
     """O `versao-nova` que vale como ausente (E1.3215): o arquivo vazio (o placeholder do sandbox) e o `{}` ou `null` que o
     `preparar_controle` do hook doutor grava a cada sessão. Pasta, link, ilegível e qualquer outro conteúdo não são vazios."""
-    if cache.is_symlink() or not cache.is_file():
+    if cache.is_symlink() or not cache.is_file():  # o `is_file` poupa a leitura de um FIFO, que pararia o comando
         return False
     try:
         texto = cache.read_text(encoding="utf-8").strip()

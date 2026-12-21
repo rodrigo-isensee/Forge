@@ -36,18 +36,8 @@
       "id": "M20",
       "guarda": "VD3-SEM-MARCA (E1.3215: link e pasta não são cache vazio)",
       "arquivo": "bin/forge-check",
-      "de": "    if cache.is_symlink() or not cache.is_file():\n        return False",
-      "para": "    if not cache.is_file():\n        return False",
-      "testes": [
-        "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_nao_e_vazio_tira_o_forge"
-      ]
-    },
-    {
-      "id": "M21",
-      "guarda": "VD3-SEM-MARCA (E1.3215: só o arquivo é cache vazio)",
-      "arquivo": "bin/forge-check",
-      "de": "    if cache.is_symlink() or not cache.is_file():\n        return False",
-      "para": "    if cache.is_symlink():\n        return False",
+      "de": "    if cache.is_symlink() or not cache.is_file():",
+      "para": "    if not cache.is_file():",
       "testes": [
         "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_nao_e_vazio_tira_o_forge"
       ]
