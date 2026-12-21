@@ -7,7 +7,7 @@
       "guarda": "VD3-SEM-MARCA (E1.3209): só o pai `.forge/wt` acrescenta o candidato <P>",
       "arquivo": "bin/forge-check",
       "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent",
-      "para": "    if ((pai.parent",
+      "para": "    if True and ((pai.parent",
       "testes": [
         "tests.test_vd3_sem_marca.Autorias.test_pasta_fora_de_forge_wt_nao_acrescenta_candidato"
       ]
@@ -17,7 +17,7 @@
       "guarda": "VD3-SEM-MARCA (E1.3209): o marcador de <P> acrescenta o candidato sem a prova do doutor",
       "arquivo": "bin/forge-check",
       "de": "and ((pai.parent / \"versao\").is_file() or os.path.lexists(",
-      "para": "and ((os.path.lexists(",
+      "para": "and (os.path.lexists(",
       "testes": [
         "tests.test_vd3_sem_marca.Abuso.test_p11_clone_de_projeto_sem_cache_le_o_controle"
       ]
