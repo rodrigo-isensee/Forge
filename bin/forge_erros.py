@@ -19,7 +19,9 @@ AUTORES_DE_FALHA = ("jarvis", "destino", "conferente", "ferramenta")
 AUTOR_DA_RETRO, LIMIAR_DO_REPETIDO = "Autor: forge:agile-coach", 2  # a 2ª anotação da mesma classe desde o último conserto dela já é repetida
 agora = datetime.datetime.now  # o relógio do teto do fim da janela; os testes o fixam
 TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000  # bytes de um pedido ou de uma retro; o historico.md do quadro só cresce
-AVISO_DO_TETO = TETO * 9 // 10  # v049 E1.1975: acima de 90% do teto o pedido avisa, antes de a recusa travar a retro
+# DECISÃO DO DONO 21/12 (release-0.50.4 E3.4, O1, afrouxa R-CONFORMIDADE): o pedido lê até 2 MB até 10/01/2027, pelo relógio do
+# sistema e sem variável que adie; no dia 11 volta ao TETO sozinho. O arquivamento do registro é o cartão ARQUIVAR-REGISTRO-PEDIDO-GRANDE.
+TETO_AMPLIADO, FIM_DO_AMPLIADO = 2_000_000, datetime.date(2027, 1, 10)
 VERSAO = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 DATA_DA_LINHA = re.compile(r"- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}): ")
 # As marcas do v048 (E14.852), só abrindo o texto depois da hora ou uma frase (`. `, `; `, `(`, outra hora), sem `-` nem letra colada,
@@ -61,6 +63,11 @@ def ler_bytes(arq, teto=TETO):
     return dados if len(dados) <= teto else None
 
 
+def teto_do_pedido():
+    """Bytes de um pedido ou de um histórico arquivado: o TETO_AMPLIADO até o FIM_DO_AMPLIADO, inclusive; depois, o TETO."""
+    return TETO_AMPLIADO if agora().date() <= FIM_DO_AMPLIADO else TETO
+
+
 def _data(texto):
     try:
         return datetime.datetime.strptime(texto, "%Y-%m-%d %H:%M")
@@ -72,16 +79,18 @@ def erros_dos_pedidos(raiz):
     """([dict(chave `<pedido>@<data hora>#<sha8>`, quando, classe da linha ou None)], [motivo]) das linhas de erro do `## Histórico`."""
     erros, motivos = [], []
     pasta = Path(raiz, "docs", "pedidos")
+    teto = teto_do_pedido()
+    aviso = teto * 9 // 10  # v049 E1.1975: acima de 90% do teto o pedido avisa, antes de a recusa travar a retro
     for arq in sorted(a for a in [*pasta.glob("*.md"), *pasta.glob("arquivo/*.md")] if not a.name.startswith("_")):
         pedido, onde = arq.stem, FORA_DO_NOME.sub("?", arq.name)
         if arq.parent != pasta:  # o histórico arquivado (v051 E2.1): mesmo teto por arquivo, chave do pedido de origem
             pedido, onde = DO_ARQUIVO.sub("", pedido), f"arquivo/{onde}"
-        if (dados := ler_bytes(arq)) is None:
-            motivos.append(f"pedido {onde}: ilegível (link, pasta ou acima de {TETO} bytes; se for o tamanho, arquive o Histórico)")
+        if (dados := ler_bytes(arq, teto)) is None:
+            motivos.append(f"pedido {onde}: ilegível (link, pasta ou acima de {teto} bytes; se for o tamanho, arquive o Histórico)")
             continue
         texto = dados.decode("utf-8", errors="replace")
-        if (tamanho := len(dados)) > AVISO_DO_TETO:  # os bytes lidos, não o texto recodificado (o U+FFFD dá 3 por byte inválido)
-            print(f"aviso: pedido {onde} perto do teto ({tamanho} de {TETO} bytes); arquive o Histórico", file=sys.stderr)
+        if (tamanho := len(dados)) > aviso:  # os bytes lidos, não o texto recodificado (o U+FFFD dá 3 por byte inválido)
+            print(f"aviso: pedido {onde} perto do teto ({tamanho} de {teto} bytes); arquive o Histórico", file=sys.stderr)
         secao = None
         for linha in texto.splitlines():
             secao = linha.strip() if linha.startswith("## ") else secao

@@ -182,7 +182,7 @@ class PedidosArquivados(Base):
         self.assertEqual(fe.falta_na_retro(self.raiz, "1.0.0"), [f"erro {chave('v049', linha)}: fora da retro (1.0.0)"])
 
     def test_arquivado_acima_do_teto_vira_motivo(self):
-        self.arquivado("v049-historico-1", "## Histórico\n" + linha_de_erro("2026-11-10 10:00") + "\n" + "x" * fe.TETO)
+        self.arquivado("v049-historico-1", "## Histórico\n" + linha_de_erro("2026-11-10 10:00") + "\n" + "x" * fe.teto_do_pedido())
         erros, motivos = fe.erros_dos_pedidos(self.raiz)
         self.assertEqual(erros, [])
         self.assertEqual(len(motivos), 1)
@@ -190,12 +190,17 @@ class PedidosArquivados(Base):
 
     def test_arquivado_no_teto_ainda_e_lido(self):
         corpo = "## Histórico\n" + (linha := linha_de_erro("2026-11-10 10:00")) + "\n"
-        self.arquivado("v049-historico-2", corpo + "x" * (fe.TETO - len(corpo.encode())))
+        self.arquivado("v049-historico-2", corpo + "x" * (fe.teto_do_pedido() - len(corpo.encode())))
         self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("v049", linha)])
 
 
 class AvisoDeTamanho(Base):
     """v049 E1.1975 (C2): o pedido entre 90% e 100% do teto avisa em stderr (sem mudar o retorno); acima do teto recusa e manda arquivar."""
+
+    def setUp(self):
+        super().setUp()
+        fe.agora = lambda: datetime.datetime(2027, 1, 11, 0, 0)  # depois do teto ampliado (release-0.50.4 E3.4): o teto de 1 MB
+
 
     def tamanho(self, n):
         corpo = "## Histórico\n" + linha_de_erro("2026-11-10 10:00") + "\n"
@@ -226,7 +231,7 @@ class AvisoDeTamanho(Base):
 
     def test_bytes_invalidos_avisam_o_tamanho_real_do_arquivo(self):
         """v049 E1.2068 (G2): o aviso diz o tamanho do arquivo, não o do texto recodificado (cada byte inválido vira 3 no U+FFFD)."""
-        n = fe.AVISO_DO_TETO + 1
+        n = fe.TETO * 9 // 10 + 1
         (self.raiz / "docs" / "pedidos" / "v049.md").write_bytes(b"\xff" * n)
         with contextlib.redirect_stderr(io.StringIO()) as err:
             fe.erros_dos_pedidos(self.raiz)
@@ -289,6 +294,49 @@ class AvisoDeTamanho(Base):
         (erros, motivos), err = self.com_leitura(envolver)
         self.assertEqual((erros, err, len(motivos)), ([], "", 1))
         self.assertIn("pedido v049.md: ilegível", motivos[0])
+
+
+class TetoAmpliado(Base):
+    """release-0.50.4 E3.4 (DECISÃO DO DONO 21/12, O1): o pedido lê até 2 MB até 10/01/2027, inclusive; no dia 11 volta a 1 MB.
+    O teto da retro não muda. O relógio de cada teste é o do próprio teste."""
+
+    tamanho = AvisoDeTamanho.tamanho
+
+    def no_dia(self, *data):
+        fe.agora = lambda: datetime.datetime(*data)
+
+    def test_teto_pelas_datas(self):
+        for data, teto in (((2026, 12, 21, 8, 36), 2_000_000), ((2027, 1, 10, 23, 59), 2_000_000), ((2027, 1, 11, 0, 0), 1_000_000)):
+            self.no_dia(*data)
+            self.assertEqual(fe.teto_do_pedido(), teto, data)
+
+    def test_v049_de_1_02_mb_e_lido_no_prazo(self):
+        """O registro que travava a promoção da 0.50.4: na base, acima de 1 MB, vira motivo; no prazo, é lido e avisa."""
+        self.no_dia(2027, 1, 10, 12, 0)
+        (erros, motivos), err = self.tamanho(1_020_000)
+        self.assertEqual((len(erros), motivos), (1, []))
+        self.assertEqual(err, "")
+
+    def test_em_11_de_janeiro_o_v049_volta_a_ser_recusado(self):
+        self.no_dia(2027, 1, 11, 0, 0)
+        (erros, motivos), _ = self.tamanho(1_020_000)
+        self.assertEqual(erros, [])
+        self.assertIn("acima de 1000000 bytes", motivos[0])
+
+    def test_limite_de_2_mb_e_o_aviso_a_90_por_cento(self):
+        self.no_dia(2027, 1, 1, 0, 0)
+        self.assertEqual(self.tamanho(1_800_000)[1], "")
+        (erros, motivos), err = self.tamanho(2_000_000)
+        self.assertEqual((len(erros), motivos), (1, []))
+        self.assertEqual(err, "aviso: pedido v049.md perto do teto (2000000 de 2000000 bytes); arquive o Histórico\n")
+        (erros, motivos), _ = self.tamanho(2_000_001)
+        self.assertEqual(erros, [])
+        self.assertIn("acima de 2000000 bytes", motivos[0])
+
+    def test_teto_da_retro_nao_muda(self):
+        self.no_dia(2027, 1, 1, 0, 0)
+        (self.raiz / "docs" / "retrospectivas" / "erros-1.0.0.md").write_text("x" * (fe.TETO + 1), encoding="utf-8")
+        self.assertIn(f"acima de {fe.TETO} bytes", fe.retro(self.raiz, "1.0.0"))
 
 
 class RetroDaPromocao(Base):
@@ -432,7 +480,7 @@ class LinhaDoPrMain(Base):
         self.assertEqual(fe.linha_do_pr_main(self.raiz, "../x"), (None, ["versão '../x' fora da forma <n>.<n>.<n>"]))
         self.retro("1.1.0", "2026-11-01 00:00 a 2026-11-02 23:59")
         (self.raiz / "docs" / "pedidos" / "p2.md").mkdir()
-        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.1.0")[1], ["pedido p2.md: ilegível (link, pasta ou acima de 1000000 bytes; se for o tamanho, arquive o Histórico)"])
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.1.0")[1], [f"pedido p2.md: ilegível (link, pasta ou acima de {fe.teto_do_pedido()} bytes; se for o tamanho, arquive o Histórico)"])
         os.rmdir(self.raiz / "docs" / "pedidos" / "p2.md")
         self.retro("1.2.0", "2026-11-03 00:00 a 2026-11-30 23:59")
         (self.raiz / "docs" / "retrospectivas" / "erros-1.1.0.md").write_text("sem autor\n", encoding="utf-8")
