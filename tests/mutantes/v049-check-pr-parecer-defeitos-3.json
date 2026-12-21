@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_tipo_nao_exigido_com_nenhum_reprova_como_no_docs"
       ]
+    },
+    {
+      "id": "M23",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): no pr, o pedido: do documento do diff não se confere no registro",
+      "arquivo": "bin/forge-check",
+      "de": "        if com_pedido and (problema := problema_do_pedido(raiz, campos)):\n",
+      "para": "        if True and (problema := problema_do_pedido(raiz, campos)):\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_pr_nao_confere_o_pedido_do_diff_no_registro"
+      ]
     }
   ]
 }

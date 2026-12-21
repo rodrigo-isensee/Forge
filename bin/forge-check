@@ -499,13 +499,15 @@ def cmd_docs(raiz, arquivos=(), base=None):
     return saida
 
 
-def conferir_documento(raiz, rel, texto, estrito, ref=None):
+def conferir_documento(raiz, rel, texto, estrito, ref=None, com_pedido=True):
     """CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1): ([violação], [aviso]) de um documento do contrato, uma fonte só para o `docs` e para os
-    documentos do diff no `pr` (`documentos_do_diff_no_estrito`): o contrato, o critério e, no estrito, o `pedido:` e o G1.2."""
+    documentos do diff no `pr` (`documentos_do_diff_no_estrito`): o contrato, o critério e, no estrito, o `pedido:` e o G1.2. O `pr`
+    passa `com_pedido=False`: nele o `pedido:` é o argumento que escolhe os pareceres (nem o escolhido o confere no registro), e o
+    registro de pedidos não existe no CI (`problema_do_pedido` sem `docs/pedidos/` não acusa nada)."""
     campos, violacoes = validar_documento(rel, texto, estrito=estrito)
     extra, avisos = conferir_criterio(raiz, rel, texto, campos, ref)
     if estrito and (campos or {}).get("tipo") in VALORES_DO_PARECER:
-        if problema := problema_do_pedido(raiz, campos):
+        if com_pedido and (problema := problema_do_pedido(raiz, campos)):
             extra.append(f"{caminho_impresso(rel)}: pedido: {problema} ({CONTRATOS[campos['tipo']][1]})")
         extra += fora_do_delta(raiz, rel, texto, campos, ref)  # G1.2
     return violacoes + extra, avisos
@@ -524,7 +526,7 @@ def documentos_do_diff_no_estrito(raiz, ref, base, conferidos):
     for tipo in [t for t, (pasta, _, _) in CONTRATOS.items() if any(n.startswith(f"{pasta}/") for n in mudados)]:
         for rel, texto in documentos(raiz, tipo, ref):
             if rel in mudados and texto.startswith("---"):
-                violacoes, avisos = conferir_documento(raiz, rel, texto, True, ref)
+                violacoes, avisos = conferir_documento(raiz, rel, texto, True, ref, com_pedido=False)
                 saida += violacoes
                 for aviso in avisos:
                     print(aviso, file=sys.stderr)

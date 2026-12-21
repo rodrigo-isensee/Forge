@@ -56,8 +56,8 @@
       "id": "FD14",
       "guarda": "G1.2: o docs só cobra no modo estrito (o parecer do delta ou dado)",
       "arquivo": "bin/forge-check",
-      "de": "    if estrito and (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:\n        if problema := problema_do_pedido(raiz, campos):",
-      "para": "    if (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:\n        if problema := problema_do_pedido(raiz, campos):",
+      "de": "    if estrito and (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:",
+      "para": "    if (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:",
       "testes": [
         "tests.test_parecer_fora_do_delta.Revalidacao.test_docs_sem_base_nao_e_estrito_e_nao_recusa"
       ]

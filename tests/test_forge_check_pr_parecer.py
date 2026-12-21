@@ -119,6 +119,12 @@ class DocumentoUnicoNoPr(Base):
         linhas = fc.cmd_pr(self.proj, "x", None, "develop", pelo_status=True)
         self.assertEqual(len([l for l in linhas if l.startswith(f"{rel}: {FORA_DO_FORMATO}")]), 1, linhas)
 
+    def test_pr_nao_confere_o_pedido_do_diff_no_registro(self):  # no `pr`, o `pedido:` escolhe; o registro fica com o `docs`
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"  # `pedido: x`, o nome da branch: o `docs` acusa, o `pr` não
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n"))
+        self.assertEqual([l for l in fc.cmd_pr(self.proj, "x", None, "develop", "melhoria/x") if l.startswith(f"{rel}: pedido:")], [])
+
     def test_diff_ilegivel_reprova(self):  # falha fechada, como o `docs --base`
         self.review_valido()
         linhas = fc.cmd_pr(self.proj, "x", None, "nao-existe", "melhoria/x")
@@ -193,7 +199,7 @@ class SlugViraOPedidoDosPareceres(Base):
     def test_parecer_com_pedido_igual_ao_slug_mantem_o_slug(self):
         self.entregar()
         self.parecer("docs/reviews/x.md", "exemplo")
-        self.parecer("docs/reviews/x-2.md", "x")
+        self.parecer("docs/reviews/x-2.md", "x", branch="melhoria/outra")  # o da branch dá um pedido só; o `pedido: x` decide
         self.assertEqual(self.pedido("x"), "x")
 
     def test_dois_pedidos_na_branch_mantem_o_slug(self):  # ambíguo: nunca um pedido escolhido entre dois
