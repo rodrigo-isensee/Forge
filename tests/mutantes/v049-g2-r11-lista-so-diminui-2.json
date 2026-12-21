@@ -19,7 +19,7 @@
       "de": "        if lm is not None and lh is not None and",
       "para": "        if True and lh is not None and",
       "testes": [
-        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_apagada_reprova"
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_merge_devolve_numero_reprova"
       ]
     },
     {
