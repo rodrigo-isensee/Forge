@@ -9,11 +9,14 @@ Uso: forge-changelog novo <Adicionado|Alterado|Corrigido> "<texto>"   grava em c
                                                                       se o diff desde a maior tag v anterior toca CAMINHOS_DE_GUARDA
      forge-changelog sem-guarda-cabe <tag-anterior> <sha>             rc 0: o diff não toca CAMINHOS_DE_GUARDA; rc 1: toca
      forge-changelog release --anexar <versão>                        junta os fragmentos à entrada já existente da versão,
-                                                                      na seção de cada tipo, e os apaga (reabrir a versão)
+                                                                      na seção de cada tipo, e os apaga (reabrir a versão);
+                                                                      entrada com `Guarda:` refaz a conferência do --sem-guarda
      forge-changelog conferir-release                                 gate da main: sobrou fragmento em changelog.d/?
      forge-changelog conferir --base REF [--branch=B]                 checagem do CI: o PR deixou entrada de changelog?
                                                                       Em melhoria/*, fragmento novo tem o nome da branch
                                                                       (B, senão GITHUB_HEAD_REF, senão o HEAD; CHANGELOG-BRANCH)
+                                                                      Linha com `Guarda:` nova no CHANGELOG.md: só no PR de
+                                                                      release, exata, logo depois do cabeçalho da versão do PR
 Fragmento: `### <tipo>` seguido de linhas `- texto`. Roda na raiz do repositório (cwd).
 Saída: 0 ok; 1 reprovação (fragmento errado ou ausente); 2 erro (git ilegível, exceção).
 """
@@ -24,6 +27,8 @@ import re
 import shlex
 import subprocess
 import sys
+import unicodedata
+from collections import Counter
 from pathlib import Path
 
 TIPOS = ("Adicionado", "Alterado", "Corrigido")
@@ -33,7 +38,7 @@ CAMINHOS_DA_FABRICA = ("agents", "skills", "templates", "bin", "scripts", "docs"
 # V1.1a (desenho-versao-patch-2112 §2): a marca só sai de `release --sem-guarda`, e só se a release não toca estes caminhos.
 CAMINHOS_DE_GUARDA = ("bin/", "hooks/", "tests/config.json", "docs/regras/", ".github/workflows/", "templates/projeto/.claude/")
 LINHA_SEM_GUARDA = "Guarda: não"
-MARCA_DE_GUARDA = re.compile(r"Guarda\s*:")
+MARCA_DE_GUARDA = re.compile(r"guarda\s*:", re.I)  # casada depois de normalizar_marca (QA A1: GUARDA, guarda, `：`)
 SECAO_NAO_PUBLICADO = re.compile(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 
 
@@ -45,10 +50,16 @@ def git(*args):
     return r.stdout
 
 
+def tem_marca(linha):
+    """A linha traz `Guarda:` em qualquer caixa, com dois-pontos de outra largura (NFKC) ou caractere invisível no meio."""
+    texto = "".join(c for c in unicodedata.normalize("NFKC", linha) if unicodedata.category(c) != "Cf")
+    return MARCA_DE_GUARDA.search(texto) is not None
+
+
 def recusar_marca_de_guarda(linhas, nome):
     """V1.1a: linha com `Guarda:` fora de `release --sem-guarda` (fragmento, continuação, `[Não publicado]`) é recusada."""
     for linha in linhas:
-        if MARCA_DE_GUARDA.search(linha):
+        if tem_marca(linha):
             sys.exit(f"{nome}: linha com 'Guarda:' recusada ({linha.strip()}); a marca só sai de `release --sem-guarda`.")
 
 
@@ -218,13 +229,13 @@ def tag_anterior(versao):
     return "v" + ".".join(map(str, max(menores))) if menores else None
 
 
-def conferir_sem_guarda(versao):
+def conferir_sem_guarda(versao, quem="--sem-guarda"):
     """`--sem-guarda` só com tag anterior e sem toque em caminho de guarda desde ela (falha fechada)."""
     anterior = tag_anterior(versao)
     if anterior is None:
-        sys.exit("--sem-guarda recusado: sem tag vX.Y.Z anterior para medir o diff. Nada foi gravado.")
+        sys.exit(f"{quem} recusado: sem tag vX.Y.Z anterior para medir o diff. Nada foi gravado.")
     if tocados := guarda_tocada(anterior, "HEAD"):
-        sys.exit(f"--sem-guarda recusado: desde {anterior} a release toca caminho de guarda ({', '.join(tocados[:5])}). "
+        sys.exit(f"{quem} recusado: desde {anterior} a release toca caminho de guarda ({', '.join(tocados[:5])}). "
                  "Nada foi gravado.")
 
 
@@ -332,6 +343,8 @@ def anexar(versao):
     arquivos = fragmentos()
     if not arquivos:
         sys.exit(f"Nada a anexar: sem fragmentos em {PASTA}/.")
+    if any(tem_marca(l) for l in m.group(1).splitlines()):  # entrada sem guarda: o diff anexado também não pode tocá-la
+        conferir_sem_guarda(tuple(int(n) for n in versao.split(".")), f"--anexar a {versao} (entrada com 'Guarda:')")
     agrupado = {t: [] for t in TIPOS}
     for a in arquivos:
         for tipo, linhas in ler_fragmento(a.read_text(encoding="utf-8"), str(a)).items():
@@ -406,6 +419,33 @@ def conferir_fechamento(base, apagados):
     print(f"ok: fechamento de {len(apagados)} fragmento(s), linhas no CHANGELOG")
 
 
+def marcas_por_secao(texto):
+    """Counter de (cabeçalho `## ` da seção, linha, se vem logo depois do cabeçalho) das linhas com `Guarda:`."""
+    marcas, cabecalho, anterior = Counter(), "topo", ""
+    for linha in texto.splitlines():
+        if linha.startswith("## "):
+            cabecalho = linha
+        elif tem_marca(linha):
+            marcas[(cabecalho, linha, anterior == cabecalho)] += 1
+        anterior = linha
+    return marcas
+
+
+def conferir_marcas_novas(base, versao_do_pr, mudou_versao):
+    """V1.1a (seg A1): linha com `Guarda:` nova no CHANGELOG.md, em qualquer seção, só no PR de release, e só a exata,
+    logo depois do cabeçalho `## [<versão do PR>]`."""
+    try:
+        antes = git("show", f"{base}:CHANGELOG.md")
+    except SystemExit:
+        antes = ""
+    depois = Path("CHANGELOG.md").read_text(encoding="utf-8") if Path("CHANGELOG.md").is_file() else ""
+    for cabecalho, linha, logo_depois in marcas_por_secao(depois) - marcas_por_secao(antes):
+        if not (mudou_versao and logo_depois and linha == LINHA_SEM_GUARDA
+                and cabecalho.startswith(f"## [{versao_do_pr}]")):
+            sys.exit(f"CHANGELOG.md: linha com 'Guarda:' recusada ({linha.strip()}, em '{cabecalho}'); "
+                     "a marca só sai de `release --sem-guarda`, logo depois do cabeçalho da versão do PR.")
+
+
 def conferir(args):
     base = args.base
     mudou = git("diff", "--name-only", "--no-renames", base, "HEAD", "--", *CAMINHOS_DA_FABRICA).split()
@@ -418,6 +458,7 @@ def conferir(args):
     if Path("CHANGELOG.md").is_file():
         m = SECAO_NAO_PUBLICADO.search(Path("CHANGELOG.md").read_text(encoding="utf-8"))
         recusar_marca_de_guarda(m.group(1).splitlines() if m else [], "CHANGELOG.md [Não publicado]")
+    conferir_marcas_novas(base, atual, atual != anterior)
     branch = branch_do_pr(args.branch) if novos else ""
     if branch.startswith("melhoria/") and (
             errados := [n for n in fragmentos_com_outro_nome(branch, novos) if not de_branch_abaixo(n)]):

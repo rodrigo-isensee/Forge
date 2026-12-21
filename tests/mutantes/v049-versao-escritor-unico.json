@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "linha com Guarda: em fragmento é recusada",
       "arquivo": "bin/forge-changelog",
-      "de": "        if MARCA_DE_GUARDA.search(linha):",
+      "de": "        if tem_marca(linha):",
       "para": "        if False:",
       "testes": [
         "tests.test_changelog_guarda.FonteHumanaRecusada.test_fragmento_com_a_linha_e_recusado"

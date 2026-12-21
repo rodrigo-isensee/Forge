@@ -31,6 +31,56 @@
       "testes": [
         "tests.test_changelog_guarda.Conferir.test_nao_publicado_com_a_linha_reprova"
       ]
+    },
+    {
+      "id": "M24",
+      "guarda": "a marca casa em qualquer caixa (QA A1)",
+      "arquivo": "bin/forge-changelog",
+      "de": "MARCA_DE_GUARDA = re.compile(r\"guarda\\s*:\", re.I)",
+      "para": "MARCA_DE_GUARDA = re.compile(r\"Guarda\\s*:\")",
+      "testes": [
+        "tests.test_changelog_guarda.GrafiasDaMarca.test_grafias_recusadas_no_fragmento"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "a marca casa com dois-pontos de outra largura (NFKC)",
+      "arquivo": "bin/forge-changelog",
+      "de": "unicodedata.normalize(\"NFKC\", linha)",
+      "para": "linha",
+      "testes": [
+        "tests.test_changelog_guarda.GrafiasDaMarca.test_grafias_recusadas_no_fragmento"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "caractere invisível no meio da marca é descartado",
+      "arquivo": "bin/forge-changelog",
+      "de": "if unicodedata.category(c) != \"Cf\")",
+      "para": "if True)",
+      "testes": [
+        "tests.test_changelog_guarda.GrafiasDaMarca.test_grafias_recusadas_no_fragmento"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "o --anexar a uma entrada com a marca refaz a conferência do --sem-guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "    if any(tem_marca(l) for l in m.group(1).splitlines()):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_changelog_guarda.AnexarEntradaSemGuarda.test_s2_fragmento_de_pr_que_toca_bin_recusado"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "o conferir confere as linhas com a marca novas no CHANGELOG.md",
+      "arquivo": "bin/forge-changelog",
+      "de": "    conferir_marcas_novas(base, atual, atual != anterior)",
+      "para": "    pass",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_s1_linha_sob_versao_fechada_em_pr_comum_reprova"
+      ]
     }
   ]
 }

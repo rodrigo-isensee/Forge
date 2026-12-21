@@ -197,5 +197,104 @@ class SemGuardaCabe(Base):
         self.assertEqual((r.returncode, r.stdout), (1, "hooks/h.py\n"), r.stderr)
 
 
+class GrafiasDaMarca(Base):
+    """QA A1: a marca é recusada em outra caixa, com dois-pontos de largura total e com caractere invisível no meio."""
+
+    def test_grafias_recusadas_no_fragmento(self):
+        for linha in ("GUARDA: não", "guarda: não", "Guarda\uff1a não", "Gua\u200brda: não", "\uff27uarda: não"):
+            with self.subTest(linha=linha):
+                self.escrever("changelog.d/a.md", FRAGMENTO + f"  {linha}\n")
+                self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01"), "Guarda:")
+
+
+class ConferirMarcaNoChangelog(Base):
+    """Seg A1 (S1): no CI do PR, linha com `Guarda:` nova no CHANGELOG.md só vale no PR de release, exata, logo depois
+    do cabeçalho da versão do PR."""
+
+    def setUp(self):
+        super().setUp()
+        git(self.dir, "switch", "-q", "-c", "melhoria/a")
+
+    def conferir(self):
+        return forge_changelog(self.dir, "conferir", "--base", "develop", "--branch", "melhoria/a")
+
+    def pr_de_release(self, secao, sob_a_fechada=""):
+        texto = CABECALHO.replace("## [0.1.0] - 2026-01-01\n", f"## [0.2.0] - 2026-02-01\n{secao}\n"
+                                  f"## [0.1.0] - 2026-01-01\n{sob_a_fechada}")
+        self.escrever("CHANGELOG.md", texto)
+        self.escrever(".claude-plugin/plugin.json", '{"version": "0.2.0"}\n')
+        self.escrever("docs/d.md", "c\n")
+        self.commitar()
+        return self.conferir()
+
+    def test_s1_linha_sob_versao_fechada_em_pr_comum_reprova(self):
+        self.escrever("CHANGELOG.md", CABECALHO.replace("## [0.1.0] - 2026-01-01\n", "## [0.1.0] - 2026-01-01\nGuarda: não\n"))
+        self.escrever("bin/x", "malicioso\n")
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.commitar()
+        r = self.conferir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("linha com 'Guarda:' recusada", r.stderr)
+
+    def test_linha_no_topo_reprova(self):
+        self.escrever("CHANGELOG.md", "Guarda: não\n" + CABECALHO)
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.commitar()
+        r = self.conferir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("em 'topo'", r.stderr)
+
+    def test_sem_changelog_no_pr_passa(self):
+        (self.dir / "CHANGELOG.md").unlink()
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.commitar()
+        r = self.conferir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_marca_do_release_sem_guarda_passa(self):
+        r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_pr_de_release_recusa_marca_fora_do_lugar(self):
+        casos = {"longe do cabeçalho": ("### Corrigido\nGuarda: não\n- **Docs:** x\n", ""),
+                 "grafia inexata": ("GUARDA: não\n### Corrigido\n- **Docs:** x\n", ""),
+                 "versão fechada": ("### Corrigido\n- **Docs:** x\n", "Guarda: não\n")}
+        for nome, (secao, sob_a_fechada) in casos.items():
+            with self.subTest(nome=nome):
+                git(self.dir, "reset", "-q", "--hard", "develop")
+                r = self.pr_de_release(secao, sob_a_fechada)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("linha com 'Guarda:' recusada", r.stderr)
+
+
+class AnexarEntradaSemGuarda(Base):
+    """Seg A2 (S2): `release --anexar` a uma entrada com `Guarda:` refaz a conferência do `--sem-guarda`."""
+
+    def setUp(self):
+        super().setUp()
+        self.entrada = CABECALHO.replace("## [0.1.0]", "## [0.1.1] - 2026-02-01\nGuarda: não\n### Corrigido\n- **Docs:** y\n\n## [0.1.0]")
+        self.escrever("CHANGELOG.md", self.entrada)
+        self.escrever("docs/d.md", "b\n")
+        self.commitar()
+
+    def test_s2_fragmento_de_pr_que_toca_bin_recusado(self):
+        self.escrever("bin/x", "malicioso\n")
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.commitar()
+        r = forge_changelog(self.dir, "release", "--anexar", "0.1.1")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("bin/x", r.stderr)
+        self.assertEqual(self.changelog(), self.entrada)
+        self.assertTrue((self.dir / "changelog.d" / "a.md").exists())
+
+    def test_fragmento_so_de_docs_anexa(self):
+        self.escrever("docs/d.md", "c\n")
+        self.escrever("changelog.d/a.md", FRAGMENTO)
+        self.commitar()
+        r = forge_changelog(self.dir, "release", "--anexar", "0.1.1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("- **Docs:** y\n- **Docs:** conserta o texto.\n", self.changelog())
+
+
 if __name__ == "__main__":
     unittest.main()
