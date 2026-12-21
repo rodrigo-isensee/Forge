@@ -44,7 +44,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "M8",
       "guarda": "desde NaN ou infinito segura toda copia (M14, QA A1)",
       "arquivo": "bin/forge-copia",
       "de": "type(a.get(\"desde\")) in (int, float) and math.isfinite(a[\"desde\"])",
@@ -54,7 +54,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "M9",
       "guarda": "escrita com item nao string segura toda copia (M14, QA A2)",
       "arquivo": "bin/forge-copia",
       "de": "isinstance(a.get(\"escrita\"), list) and all(isinstance(b, str) for b in a[\"escrita\"])",
