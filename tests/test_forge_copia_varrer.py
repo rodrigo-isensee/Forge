@@ -1031,7 +1031,7 @@ class Entregues(Base):
         for relida in ({"melhoria/x"}, None):  # vigente registrado no meio, ou o agentes.json que ficou ilegível
             leituras = []
 
-            def vigentes(_topo, _relida=relida, _leituras=leituras):
+            def vigentes(_topo, autores=False, _relida=relida, _leituras=leituras):
                 _leituras.append(1)
                 return set() if len(_leituras) == 1 else _relida
             rc, saida = self.no_processo(mod, branches_vigentes=vigentes)
@@ -1064,7 +1064,7 @@ class Entregues(Base):
         self.na_fila(self.linha(d))
         mod, leituras = self.modulo(), []
 
-        def vigentes(_topo):  # a releitura do agentes.json fica entre a primeira conferência e o rename
+        def vigentes(_topo, autores=False):  # a releitura do agentes.json fica entre a primeira conferência e o rename
             leituras.append(1)
             if len(leituras) == 2:
                 self.git(d, "switch", "-q", "--detach", "HEAD~")
@@ -1243,11 +1243,11 @@ class Entregues(Base):
             mod = self.modulo()
             original, chamadas = getattr(mod, gancho), []
 
-            def no_meio(*a, _o=original, _c=chamadas, _d=d):
+            def no_meio(*a, _o=original, _c=chamadas, _d=d, **k):
                 _c.append(1)
                 if len(_c) == (3 if gancho == "config_da_copia" else 2):  # o 2.º config_da_copia é o do avaliar (A6)
                     self.git(_d, *QUEM, "commit", "-q", "--allow-empty", "-m", "no meio")
-                return _o(*a)
+                return _o(*a, **k)
             rc, saida = self.no_processo(mod, **{gancho: no_meio})
             self.assertIn(f"fica 'c-{gancho}': a cópia", saida)
             self.assertFalse(self.gh_rodou.exists(), f"o --entregues rodou o gh ({gancho})")
