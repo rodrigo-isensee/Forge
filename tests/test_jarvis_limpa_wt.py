@@ -222,7 +222,6 @@ class LimpaAoFechar(unittest.TestCase):
 
     # AR-6 (E1.3242): a tela que recusa a escrita (terminal fechado; aqui /dev/full) faz a linha da limpeza falhar,
     # e a falha não vira o código da sessão nem corta a limpeza
-    @unittest.skipUnless(os.path.exists("/dev/full"), "sem /dev/full")
     def test_tela_que_recusa_a_escrita_sai_com_o_codigo_do_claude(self):
         self.fila.write_text("4\n", encoding="utf-8")
         (self.home / "proj" / ".claude").mkdir(exist_ok=True)  # sandbox ligado: sem o aviso da abertura na tela

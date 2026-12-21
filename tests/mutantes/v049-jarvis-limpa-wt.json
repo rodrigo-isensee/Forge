@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "FORGE_LIMPEZA fora de 0 e 1 recusa com rc 2 antes de abrir",
       "arquivo": "scripts/jarvis",
-      "de": "nada foi feito.\" >&2; exit 2 ;;\nesac\nteto_limpeza",
-      "para": "nada foi feito.\" >&2 ;;\nesac\nteto_limpeza",
+      "de": "(recebi '$limpeza'); nada foi feito.\" >&2; exit 2 ;;",
+      "para": "(recebi '$limpeza'); nada foi feito.\" >&2 ;;",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_forge_limpeza_0_desliga_e_valor_estranho_recusa_antes_de_abrir"
       ]
