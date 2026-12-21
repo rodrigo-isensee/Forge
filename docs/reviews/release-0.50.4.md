@@ -2,13 +2,37 @@
 tipo: review
 contrato: 1
 pedido: release-0.50.4
-branch: melhoria/release-0.50.4
-commit: 5f3869f6348d825720d777f359123b8a150d1ebc
+branch: melhoria/release-0.50.4-reval
+commit: 30d71c7eea88aebf1a891e5593ae8b2d3e18b2d8
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-20
+data: 2026-12-21
 ---
 # Review: release-0.50.4, leva da 0.50.4 contra a main (E2.1)
+
+## Revalidação (head 30d71c7e, E3.19)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0.50.4.md` na cópia própria (head 30d71c7e): intervalo 13b57cdd..30d71c7e sem o que veio da base; no domínio só `CHANGELOG.md` (+1 linha no `### Adicionado` da 0.50.4) e o fragmento `changelog.d/v049-jarvis-forge-base-abertura.md` apagado; `revalida: sim`. Entre 13b57cdd e af6e3fd7 só pareceres (review, QA, devops, segurança).
+- e9907b75 (merge da `origin/develop` d5126303): traz só o #1633 (`git log --first-parent 771fbbc3..origin/develop`). `git diff 331b6768 d5126303 -- scripts/jarvis-forge bin/forge-testes tests/test_jarvis_forge_base_abertura.py tests/test_jarvis_forge_limpeza.py tests/mutantes/v049-jarvis-forge-base-abertura*.json` sai vazio: o código é o do head aprovado nos 3 pareceres do #1633 (review, QA e segurança no 331b6768). A `origin/develop` segue em d5126303, ancestral do head.
+- #1633 lido no diff: `bin/forge-testes` só acrescenta `test_jarvis_forge_base_abertura` ao mapa de `scripts/jarvis-forge` (aperta: mais teste roda); `scripts/jarvis-forge` ganha `atualizar_base` na abertura, `FORGE_BASE` validado (0 ou 1, senão sai 2), registro simbólico recusado, `umask 077`, `python3 -I`, teto de 120 s, falha aberta só para a abertura da sessão. Nenhuma guarda existente sai nem afrouxa; sem rótulo `afrouxa-regra` (`gh pr view 1633`), coerente.
+- 30d71c7e (`forge-changelog release --anexar 0.50.4`): a linha nova é o texto do fragmento, igual letra a letra (`grep -xF` dentro da seção `## [0.50.4]`: 1); nenhuma linha removida. `bin/forge-changelog conferir-release`: `ok: changelog.d/ sem fragmentos pendentes`, rc=0; `changelog.d/` só com o `README.md`. Versão segue 0.50.4.
+- A leva passa a ter o #1633; a tabela abaixo o recebe (não afrouxa). A1 segue recomendado.
+- Testes afetados: `python3 -m unittest tests.test_changelog tests.test_jarvis_forge_base_abertura`: OK (119 testes). A suíte fica com o CI do PR.
+
+## Revalidação (head 13b57cdd, E3.16)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0.50.4.md` na cópia própria (head 13b57cdd): intervalo 771fbbc3..13b57cdd; no domínio só `CHANGELOG.md` e os fragmentos `changelog.d/v049-copia-manifesto-por-fd.md`, `changelog.d/v049-g2-r11-lista-so-diminui.md` e `changelog.d/v050-retro-le-pedido-grande.md` apagados; `revalida: sim`. O 2ce2cff6..13b57cdd é um commit só (13b57cdd), com esses 4 arquivos (`git diff --stat`).
+- A2 fechado: as 3 linhas novas da seção `## [0.50.4]` são o texto dos fragmentos letra a letra (`grep -xF` de cada linha `- ` do fragmento no 771fbbc3 contra a seção), as do #1630 e do #1634 em `### Alterado` e a do #1632 em `### Corrigido`, como os cabeçalhos dos fragmentos; nenhuma linha removida (`git diff 771fbbc3 13b57cdd -- CHANGELOG.md`). `bin/forge-changelog conferir-release`: `ok: changelog.d/ sem fragmentos pendentes`, rc=0; `changelog.d/` só com o `README.md`. Versão segue 0.50.4.
+- A `origin/develop` segue em 771fbbc3, ancestral do head: o merge deste PR deixa a seção fechada com a leva inteira até o #1634, e a tabela de regras afrouxadas abaixo, com #1630, #1632 e #1634, é a do PR `homolog` → `main`.
+- A1 segue recomendado: pendência a registrar no corpo do PR de promoção; não bloqueia.
+- Testes afetados: `python3 -m unittest tests.test_changelog`: OK (102 testes). A suíte fica com o CI do PR.
+
+## Revalidação (head 771fbbc3, E3.13)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0.50.4.md` na branch melhoria/release-0.50.4-reval (cópia própria, head cdc6748a): intervalo 5f3869f6..cdc6748a, `delta: nenhum arquivo do domínio mudou`, `revalida: não`. A ferramenta tira "o que veio da base"; como esta branch nasce da `develop`, o delta real da leva fica fora dela. Lido à mão: `git log --first-parent 86eba826..771fbbc3` traz #1629 (a marca), #1630, #1632 e #1634, não só #1630 e #1634.
+- Código de controle do delta (`git diff --stat 86eba826 771fbbc3`): `bin/forge-copia`, `bin/forge_erros.py` e `tests/catraca.py` (agora tocado: o escopo abaixo que diz "nenhuma mudança em `tests/catraca.py`" vale só até o 5f3869f6). Cada PR tem os pareceres próprios de review, QA e segurança no delta.
+- #1630: a `regra_lista_so_diminui` entra em `_violacoes_das_regras`; lista ausente na base passa, qualquer outra forma reprova sem rótulo que a cale. Aperta.
+- #1632: `abrir_regular` (O_NOFOLLOW, O_NONBLOCK e fstat de arquivo comum) e o `manifesto` por fd, pasta a pasta sem seguir link simbólico; os fds fecham no `finally`. Aperta.
+- #1634: `teto_do_pedido()` dá 2 MB até 10/01/2027 (UTC, sem variável que adie) e volta a 1 MB sozinho; o aviso de 90% acompanha o teto. Afrouxamento real, rotulado, com a DECISÃO DO DONO 21/12 08:36 (O1) no corpo e vencimento no código (`R-DECISAO`).
+- Marca: os 3 PRs deixam `changelog.d/v049-copia-manifesto-por-fd.md`, `changelog.d/v049-g2-r11-lista-so-diminui.md` e `changelog.d/v050-retro-le-pedido-grande.md` fora da seção `## [0.50.4]`. `bin/forge-changelog conferir-release` no 771fbbc3: rc=1 ("Há fragmentos em changelog.d/"). O `scripts/conferir-release.py --so-se-versao-mudou` do PR para a `homolog` (0.50.3 → 0.50.4) chama esse mesmo comando: promover o 771fbbc3, ou o merge deste PR, reprova no CI (A2). O commit da marca, 86eba826, não tem o #1634.
+- Saída: `bin/forge-changelog release --anexar 0.50.4` sobre a `develop` (o `anexar_na_marca` do `forge-fechar` faz o mesmo), em PR próprio ou nesta branch, e revalidar o delta; depois, promover o commit que fecha a seção.
 
 ## Revalidação (head 5f3869f6)
 - Delta lido: `forge-check parecer delta docs/reviews/release-0.50.4.md`, intervalo fe8e3508..5f3869f6 sem o que veio da base; no domínio só `CHANGELOG.md` (+1 linha no `### Adicionado` da 0.50.4) e o fragmento `changelog.d/v049-copia-apaga-ao-enviar.md` apagado; `revalida: sim` por esse fragmento.
@@ -63,14 +87,18 @@ Lido no diff de cada merge, não só no rótulo.
 | #1625 | `bin/forge-vigiar-ci` | não | não | aperta: lê todas as páginas do ruleset |
 | #1626, #1627, #1628 | `bin/forge-contador`, `bin/forge-status`, modelo | não | não | aviso novo; marcas bidi trocadas por espaço; texto do modelo |
 | #1629 (marca) | `CHANGELOG.md`, versões | sim | não | só a release |
+| #1630 | `tests/catraca.py` (`regra_lista_so_diminui`) | sim | não | aperta: a lista fechada dos pareceres só diminui, sem rótulo que cale |
+| #1632 | `bin/forge-copia` (`manifesto`, `abrir_regular`) | não | não | aperta: leitura por fd, sem seguir link simbólico nem pendurar em FIFO |
+| #1634 | `bin/forge_erros.py` (`teto_do_pedido`) | sim | sim | teto de leitura do pedido de 1 MB para 2 MB até 10/01/2027 (UTC), volta sozinho; DECISÃO DO DONO 21/12 08:36 (O1) |
+| #1633 | `scripts/jarvis-forge` (`atualizar_base`), `bin/forge-testes` (mapa) | não | não | ação nova na abertura com falha aberta só para abrir a sessão; nenhuma guarda sai; o mapa ganha um teste (aperta) |
 
-Afrouxamento real em #1603, #1606, #1615 e #1621, todos rotulados; #1602, #1613, #1614, #1622 e #1625 apertam. O corpo do PR 1629 lista os 10 rotulados e deixa o afrouxamento real a este review: a tabela acima é a do PR `homolog` → `main`.
+Afrouxamento real em #1603, #1606, #1615, #1621 e #1634, todos rotulados; #1602, #1613, #1614, #1622, #1625, #1630 e #1632 apertam; #1633 não afrouxa. O corpo do PR 1629 lista os 10 rotulados e deixa o afrouxamento real a este review: a tabela acima é a do PR `homolog` → `main`.
 
 ## Achados
 - A1 (recomendado) bin/forge-fechar:1067 · O #1603 leva ao passo 7 a falha do cartão LIMPAR-E-GH-TOKEN-RECOMENDADOS (A2 da 0.50.3): o forge-copia limpar não confere a sujeira de novo no .lixo antes do rmtree (bin/forge-copia:720), e o git worktree remove sem --force, que saiu, a recusava. Ampliar o cartão ao fechar.
 
 ## Parecer
-Aprovado no head 5f3869f6 (revalidação do delta; antes, aprovado em fe8e3508). A marca está correta: fragmentos, seção e versões conferidos, e os 24 PRs da leva passaram pelos próprios portões. Os afrouxamentos reais (#1603, #1606, #1615 e #1621) estão rotulados; o #1606 e o #1621 têm decisão do dono ou regra de reconferência, e o #1615, a ordem do dono de 18/12 14:00. O A1 é recomendado: amplia um cartão que já existe e não bloqueia.
+Aprovado no head 30d71c7e (revalidação do delta 13b57cdd..30d71c7e: merge da develop com o #1633 e o fragmento dele na seção da 0.50.4). O código do #1633 é o do head aprovado nos 3 pareceres dele e não afrouxa regra; o `conferir-release` sai rc=0. O A1 segue recomendado, como pendência no corpo do PR de promoção.
 
-- ci: 5f3869f6348d825720d777f359123b8a150d1ebc verde
-  `gh pr checks 1629`, runs 50703824799 (CI), 50703824852 e 50703909569 (Catraca), pull_request no head 5f3869f6, success: as 10 partes da suíte, instalação, mutação (lista e diff), árvore já provada, baterias (passos, python 3.14, verificações longas, pareceres), catraca e catraca (conferência) em pass (24); `bateria (espera parecer)` aguarda os pareceres. Na rodada anterior: fe8e3508 verde (runs 50694503073 e 50696385977).
+- ci: 30d71c7eea88aebf1a891e5593ae8b2d3e18b2d8 verde
+  run 50827338747 (CI, tentativa 2) no 30d71c7e: suíte 10/10, bateria (passos, python 3.14, verificações longas), instalação, mutação e teto de pulados em success; vermelhos só `bateria (pareceres)` e `bateria` (esperam os pareceres) e a `catraca` do run 50827338882 (o run 50827352394 da catraca passou). O head do PR andou para 3643d698, só `docs/security/`.
