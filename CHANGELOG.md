@@ -8,6 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 ### Adicionado
 - Proposta ao dono: o pre-push avisa `pre-push: aviso: conflito com develop; o CI não dispara` quando a branch enviada tem conflito com a origin/develop (git merge-tree) e o envio segue; sem conflito, nada muda (docs/propostas/v049-prepush-conflito.patch, v049 E1.3066).
 - hooks.json liga o hook segundo_plano no PreToolUse do SubagentHandback: o subagente com shell ainda vivo em segundo plano no próprio transcript não entrega o relatório até esperar o shell, com válvula na 4.ª tentativa e falha aberta (AGENTE-PRESO-ESPERANDO-SHELL P1d)
+- forge-copia varrer --apagar --entregues solta a cópia de trabalho da fila .soltar.jsonl (a entrega gravada) com o PR ainda aberto: só limpa, com o HEAD e o inode da linha e tudo num ramo vivo do ls-remote de agora, sem gh (vale com GitLab); fica a cópia com mudança, commit não enviado, agente vigente ou processo nela; recusa dentro do sandbox (COPIA-APAGA-AO-ENVIAR, corte A1).
 ### Alterado
 - checagem-do-brief: o brief que manda abrir PR de código traz no PQ do autor o forge-mutante --cobertura --base <Base-sha> sem pendência (por-tema, neutro) e, no Forge, a catraca --modo regras com rc=0 antes do envio (brief-checklist) (BRIEF-ABERTURA-COBERTURA-ANTES).
 - brief-gerar: o brief a destino sem Bash no tools: do agente (software-architect, ux-designer) leva só a prova de leitura de arquivo, sem PQ de comando, push ou PR; ao destino com Bash o bloco de provas sai igual (BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH).
