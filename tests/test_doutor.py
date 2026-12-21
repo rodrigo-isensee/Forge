@@ -1606,7 +1606,10 @@ class RegistroDeAbertura(unittest.TestCase):
             (self.run_ / "abertura").unlink()
             return {"ultima": "0.50.1"}
         with unittest.mock.patch.object(self.d, "ler_cache_versao", regravacao_de_b_falha_no_meio):
-            self.d.marcar_atras_desde(self.hook)
+            try:  # o principal só segura OSError: outra exceção derrubaria o resto do Stop, e aqui vira falha do teste
+                self.d.marcar_atras_desde(self.hook)
+            except Exception as erro:  # noqa: BLE001
+                self.fail(f"o Stop caiu com o registro apagado no meio: {erro!r}")
         self.assertFalse(os.path.lexists(self.run_ / "abertura"))
 
     def test_v1_2d_le_e_grava_dentro_da_trava(self):
@@ -1684,6 +1687,29 @@ class AberturaPeloHook(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(os.path.lexists(run / "abertura"))
         self.assertIn("IsADirectoryError", (run / "erros.log").read_text(encoding="utf-8"))
+
+    def test_stop_com_registro_fora_da_forma_nao_toca_nem_cai(self):  # A1 do review no #1640: pelo principal
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        (run / "versao-nova").write_text(json.dumps({"ultima": "99.0.1"}), encoding="utf-8")
+        alvo = self.tmp / "forjado.json"
+        alvo.write_text(json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1",
+                                    "atras_desde": None}), encoding="utf-8")
+        for caso in ("link", '["0.0.1"]', "null"):
+            (run / "abertura").unlink(missing_ok=True)
+            (run / "erros.log").unlink(missing_ok=True)
+            if caso == "link":
+                (run / "abertura").symlink_to(alvo)
+            else:
+                (run / "abertura").write_text(caso, encoding="utf-8")
+            r = self.hook("Stop")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            if caso == "link":
+                self.assertTrue((run / "abertura").is_symlink(), caso)
+            else:
+                self.assertEqual((run / "abertura").read_text(encoding="utf-8"), caso)
+            log = run / "erros.log"
+            self.assertEqual(log.read_text(encoding="utf-8") if log.exists() else "", "", caso)
 
 
 if __name__ == "__main__":

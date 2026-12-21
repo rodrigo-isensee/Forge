@@ -51,7 +51,8 @@
       "de": "    except (OSError, ValueError):\n        return None",
       "para": "    except ValueError:\n        return None",
       "testes": [
-        "tests.test_doutor.RegistroDeAbertura.test_v1_2b_nao_segue_link_ao_ler_nem_ao_gravar"
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2b_nao_segue_link_ao_ler_nem_ao_gravar",
+        "tests.test_doutor.AberturaPeloHook.test_stop_com_registro_fora_da_forma_nao_toca_nem_cai"
       ]
     },
     {
@@ -61,7 +62,8 @@
       "de": "return registro if isinstance(registro, dict) else None",
       "para": "return registro if True else None",
       "testes": [
-        "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop"
+        "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop",
+        "tests.test_doutor.AberturaPeloHook.test_stop_com_registro_fora_da_forma_nao_toca_nem_cai"
       ]
     },
     {
@@ -71,7 +73,8 @@
       "de": "if not lido or lido.get(\"atras_desde\") is not None:",
       "para": "if False or lido.get(\"atras_desde\") is not None:",
       "testes": [
-        "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop"
+        "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop",
+        "tests.test_doutor.AberturaPeloHook.test_stop_com_registro_fora_da_forma_nao_toca_nem_cai"
       ]
     },
     {
