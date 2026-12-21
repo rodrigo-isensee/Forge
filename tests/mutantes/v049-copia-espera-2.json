@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "pasta .. fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "and r[\"pasta\"] != \"..\"",
+      "para": "and True",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "lockfile fora do detecta fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "and r[\"lockfile\"] in detecta)",
+      "para": "and True)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "so a espera com registro e completa",
+      "arquivo": "bin/forge-copia",
+      "de": "re.fullmatch(chave + r\"-[0-9a-f]{16}\", n) and tem(n)",
+      "para": "re.fullmatch(chave + r\"-[0-9a-f]{16}\", n) and True",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_espera_sem_registro_nao_conta_e_o_nome_nao_vem_do_pid"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "so a espera da mesma chave conta",
+      "arquivo": "bin/forge-copia",
+      "de": "re.fullmatch(chave + r\"-[0-9a-f]{16}\", n) and tem(n)",
+      "para": "True and tem(n)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_segunda_copia_da_chave_nao_cria_outra_espera"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "deps-espera que e link nao e seguida",
+      "arquivo": "bin/forge-copia",
+      "de": "fd = os.open(esperas, SEM_LINK)",
+      "para": "fd = os.open(esperas, os.O_RDONLY | os.O_DIRECTORY)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_deps_espera_como_link_nao_e_seguida"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o nome da espera e aleatorio",
+      "arquivo": "bin/forge-copia",
+      "de": "f\"{chave}-{secrets.token_hex(8)}\"",
+      "para": "f\"{chave}-{os.getpid():016x}\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_espera_sem_registro_nao_conta_e_o_nome_nao_vem_do_pid"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "modelo usado nao instala a propria",
+      "arquivo": "bin/forge-copia",
+      "de": "        if usou:\n            continue  # C6a",
+      "para": "        if False:\n            continue  # C6a",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "pasta e nome do lockfile entram na chave",
+      "arquivo": "bin/forge-copia",
+      "de": "ordem = (\"lock\", \"config\", \"versao\", \"plataforma\", \"arvores\", \"cmds\", \"pasta\", \"lockfile\")",
+      "para": "ordem = (\"lock\", \"config\", \"versao\", \"plataforma\", \"arvores\", \"cmds\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_pasta_e_nome_do_lockfile_entram_na_chave"
+      ]
+    }
+  ]
+}

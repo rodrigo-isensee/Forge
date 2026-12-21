@@ -236,7 +236,7 @@ class PareceresDaBranch(base.Conferencia):
                        nome="x"):
         rel = f"{pasta}/{nome}.md"
         self.gravar(rel, f"---\ntipo: {tipo}\ncontrato: 1\npedido: {pedido}\nbranch: {branch}\ncommit: {commit or self.base}\n"
-                         f"parecer: {parecer}\n---\n# parecer\n")
+                         f"parecer: {parecer}\nrevisor: forge:{tipo}\ndata: 2026-01-01\n---\n# parecer\n")  # o contrato inteiro: o `pr` confere o diff
         self.git("add", rel)
         self.commit("docs: parecer")
 

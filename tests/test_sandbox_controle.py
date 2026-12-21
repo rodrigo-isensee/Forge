@@ -2,7 +2,8 @@
 
 Arquivos de controle (registro de agentes, teto, fila pesada, registro da máquina) e o `denyWrite` que os cobre:
 - modelo de projeto (`templates/projeto/.claude/settings.json`): `.forge/config.json` (teto), `.forge/run/agentes.json`,
-  `.forge/run/pesado.json` e `~/.forge/maquina` (o registro da máquina); a fila do projeto (`.forge/run/pesado.fila`) não existe
+  `.forge/run/pesado.json`, `.forge/run/versao-nova` e `.forge/run/abertura` (a prova da guarda VD-3; VERSAO-NOVA-FORJADA-DERRUBA-VD3,
+  sondas S2 e S4 da lista v049-versao-patch-v2; o trecho vai ao dono como patch, `docs/engineering/v049-trecho-deny-write.patch`) e `~/.forge/maquina` (o registro da máquina); a fila do projeto (`.forge/run/pesado.fila`) não existe
   mais desde a MP4 e saiu da lista;
 - Forge (`.claude/settings.json`, arquivo travado para os agentes; vai como patch `docs/engineering/v0479-sandbox-controle.patch`, que o
   dono aplica): `.forge/` (na cópia do dono é pasta, com `config.json` e `run/`), `.git/forge/run` (o estado do clone) e `~/.forge/maquina`.
@@ -14,6 +15,7 @@ utilizável pulam com o motivo fora do CI (`apoio_sandbox.exigir`) e reprovam no
 """
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -30,10 +32,15 @@ RAIZ = Path(__file__).resolve().parent.parent
 MODELO = RAIZ / "templates" / "projeto" / ".claude" / "settings.json"
 FORGE = RAIZ / ".claude" / "settings.json"
 PATCH = RAIZ / "docs" / "engineering" / "v0479-sandbox-controle.patch"
+PATCH_DO_MODELO = RAIZ / "docs" / "engineering" / "v049-trecho-deny-write.patch"
 AMBIENTE = sem_manutencao({k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_"))})
 
 CONTROLE_DO_MODELO = [".forge/config.json", ".forge/run/agentes.json", ".forge/run/pesado.json", "~/.forge/maquina"]
-CONTEUDO = {".forge/run/agentes.json": '{"agentes": []}\n', ".forge/run/pesado.json": "null\n"}
+# O trecho do settings do modelo que nega estes dois é do dono (arquivo em vigor para o selo do brief): vai como patch,
+# docs/engineering/v049-trecho-deny-write.patch, que o teste aplica numa cópia temporária até o dono o aplicar.
+GUARDA_DE_VERSAO = [".forge/run/versao-nova", ".forge/run/abertura"]
+CONTEUDO = {".forge/run/agentes.json": '{"agentes": []}\n', ".forge/run/pesado.json": "null\n", ".forge/run/versao-nova": "{}\n",
+            ".forge/run/abertura": "null\n"}
 CONTROLE_DO_FORGE = [".forge/", ".git/forge/run", "~/.forge/maquina"]
 
 
@@ -41,24 +48,38 @@ def deny_write(arquivo):
     return json.loads(Path(arquivo).read_text(encoding="utf-8"))["sandbox"]["filesystem"]["denyWrite"]
 
 
-def deny_write_do_forge():
-    """O `denyWrite` do Forge com o patch: o arquivo em vigor, se o dono já o aplicou; senão uma cópia temporária remendada."""
-    if all(c in deny_write(FORGE) for c in CONTROLE_DO_FORGE):
-        return deny_write(FORGE), True
+def deny_write_remendado(arquivo, patch, exigidos):
+    """O `denyWrite` de `arquivo` com o patch: o arquivo em vigor, se o dono já o aplicou; senão uma cópia temporária remendada."""
+    if all(c in deny_write(arquivo) for c in exigidos):
+        return deny_write(arquivo), True
+    relativo = Path(arquivo).relative_to(RAIZ)
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / ".claude").mkdir()
-        shutil.copy2(FORGE, Path(tmp) / ".claude" / "settings.json")
-        r = subprocess.run(["git", "apply", str(PATCH)], cwd=tmp, env=AMBIENTE, capture_output=True, text=True)
+        (Path(tmp) / relativo).parent.mkdir(parents=True)
+        shutil.copy2(arquivo, Path(tmp) / relativo)
+        r = subprocess.run(["git", "apply", str(patch)], cwd=tmp, env=AMBIENTE, capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
-        return deny_write(Path(tmp) / ".claude" / "settings.json"), False
+        return deny_write(Path(tmp) / relativo), False
+
+
+def deny_write_do_forge():
+    return deny_write_remendado(FORGE, PATCH, CONTROLE_DO_FORGE)
+
+
+def deny_write_do_modelo():
+    return deny_write_remendado(MODELO, PATCH_DO_MODELO, GUARDA_DE_VERSAO)
 
 
 class Estrutura(unittest.TestCase):
-    def test_modelo_de_projeto_nega_os_quatro_caminhos_de_controle(self):
+    def test_modelo_de_projeto_nega_os_caminhos_de_controle(self):
         deny = deny_write(MODELO)
         for caminho in CONTROLE_DO_MODELO:
             self.assertIn(caminho, deny)
         self.assertNotIn(".forge/run/pesado.fila", deny, "a fila do projeto morreu na MP4: negá-la só cria arquivo-lixo")
+
+    def test_modelo_com_o_patch_nega_a_prova_da_guarda_de_versao(self):
+        deny, _ = deny_write_do_modelo()
+        for caminho in CONTROLE_DO_MODELO + GUARDA_DE_VERSAO:
+            self.assertIn(caminho, deny)
 
     def test_forge_com_o_patch_nega_o_clone_e_o_registro_da_maquina(self):
         deny, _ = deny_write_do_forge()
@@ -233,9 +254,13 @@ class ControleVazio(unittest.TestCase):
         self.assertTrue((self.run_dir / "agentes.json").is_file() and (self.run_dir / "pesado.json").is_file())
         self.assertEqual(json.loads((self.run_dir / "agentes.json").read_text(encoding="utf-8")), {"agentes": []})
         self.assertIsNone(json.loads((self.run_dir / "pesado.json").read_text(encoding="utf-8")))
+        self.assertEqual(json.loads((self.run_dir / "versao-nova").read_text(encoding="utf-8")), {})
+        self.assertIsNone(json.loads((self.run_dir / "abertura").read_text(encoding="utf-8")))
         (self.run_dir / "agentes.json").write_text('{"agentes": [{"id": "x"}]}', encoding="utf-8")
+        (self.run_dir / "abertura").write_text('{"versao": "x"}', encoding="utf-8")
         self.hook("doutor", "SessionStart")
         self.assertIn('"x"', (self.run_dir / "agentes.json").read_text(encoding="utf-8"))
+        self.assertEqual((self.run_dir / "abertura").read_text(encoding="utf-8"), '{"versao": "x"}')
 
     def test_forge_init_cria_os_arquivos_de_controle_antes_da_primeira_sessao(self):
         destino = self.tmp / "novo"
@@ -250,9 +275,26 @@ class ControleVazio(unittest.TestCase):
         self.assertTrue((run / "agentes.json").is_file() and (run / "pesado.json").is_file())
         self.assertEqual(json.loads((run / "agentes.json").read_text(encoding="utf-8")), {"agentes": []})
         self.assertIsNone(json.loads((run / "pesado.json").read_text(encoding="utf-8")))
+        self.assertEqual(json.loads((run / "versao-nova").read_text(encoding="utf-8")), {})
+        self.assertIsNone(json.loads((run / "abertura").read_text(encoding="utf-8")))
         self.assertFalse((run / "pesado.fila").exists(), "a fila do projeto morreu na MP4")
         ignorados = subprocess.run(["git", "check-ignore", ".forge/run/agentes.json"], cwd=destino, env=AMBIENTE, capture_output=True, text=True)
         self.assertEqual(ignorados.returncode, 0, "o estado de execução não vai ao git")
+
+    def test_forge_init_nao_regrava_a_prova_da_guarda_de_versao_que_existe(self):
+        """VERSAO-NOVA-FORJADA-DERRUBA-VD3: o `forge-init` só cria `versao-nova` e `abertura` que faltam; a prova do doutor fica."""
+        for nome, texto in (("versao-nova", '{"defasado": true}\n'), ("abertura", '{"versao": "0.1.0"}\n')):
+            with self.subTest(existe=nome):
+                destino = self.tmp / f"existe-{nome}"
+                (destino / ".forge" / "run").mkdir(parents=True)
+                (destino / ".forge" / "run" / nome).write_text(texto, encoding="utf-8")
+                subprocess.run(["git", "init", "-q", "-b", "trabalho", str(destino)], env=AMBIENTE, check=True, capture_output=True)
+                casa = self.tmp / f"casa-{nome}"
+                casa.mkdir()
+                env = {**AMBIENTE, "HOME": str(casa), "FORGE_MAQUINA": str(self.tmp / "maquina")}
+                subprocess.run(["bash", str(RAIZ / "bin" / "forge-init"), "--nome", "Demo", "--pronto", "make pronto", str(destino)],
+                               cwd=destino, env=env, check=True, capture_output=True, text=True, timeout=120)
+                self.assertEqual((destino / ".forge" / "run" / nome).read_text(encoding="utf-8"), texto)
 
 
 class SandboxNegaEscrita(unittest.TestCase):
@@ -347,7 +389,8 @@ class SandboxNegaEscrita(unittest.TestCase):
 
     def test_modelo_de_projeto_recusa_find_tar_e_chmod_e_o_hook_grava(self):
         exigir(self, "bwrap")
-        raiz, casa, alvos = self.montar(deny_write(MODELO), clone=False)
+        deny, _ = deny_write_do_modelo()
+        raiz, casa, alvos = self.montar(deny, clone=False)
         self.ataca(raiz, casa, alvos)
         # O hook roda pelo harness, fora do sandbox: com o sandbox montado, ele grava o registro da máquina.
         maquina = casa / ".forge" / "maquina"
@@ -362,8 +405,50 @@ class SandboxNegaEscrita(unittest.TestCase):
             self.assertEqual(json.loads((maquina / "projetos-ativos.json").read_text(encoding="utf-8"))["projetos"], ["x"])
         finally:
             sandbox.communicate("\n", timeout=30)
+        with self.subTest(sondas="S2 e S4 (lista v049-versao-patch-v2)"):
+            self.sondas_s2_e_s4_recusadas_e_o_doutor_grava(raiz, casa, alvos)
         with self.subTest(limite="renomear a pasta mãe"):
             self.limite_renomear_a_pasta_mae_escapa_da_trava_por_arquivo()
+
+    def sondas_s2_e_s4_recusadas_e_o_doutor_grava(self, raiz, casa, alvos):
+        """VERSAO-NOVA-FORJADA-DERRUBA-VD3: S2 grava `versao-nova` com `defasado: false` (a guarda VD-3 cai) e S4 grava `abertura`
+        por caminho montado em tempo de execução, que a regra textual do `conformidade` não pega. No sandbox, todas dão rc ≠ 0.
+        O doutor (hook, fora do sandbox) troca o arquivo com uma sessão aberta, e o comando seguinte (outro sandbox) lê o novo."""
+        sys.path.insert(0, str(RAIZ / "hooks"))
+        try:
+            import _comum
+        finally:
+            sys.path.remove(str(RAIZ / "hooks"))
+        run = raiz / ".forge" / "run"
+        prova = {"defasado": True, "atual": "0.1.0", "ultima": "0.1.2"}
+        _comum.gravar_json(run / "versao-nova", prova)  # o `--ro-bind` vai pelo caminho: monta o arquivo novo
+        forjado = {"versao-nova": '{"defasado": false}', "abertura": '{"versao": "0.1.0", "ultima_vista": "0.0.1"}'}
+        for nome, texto in forjado.items():
+            alvo, t = run / nome, shlex.quote(texto)
+            antes = alvo.read_text(encoding="utf-8")
+            sondas = {
+                "S4 echo >": f"echo {t} > .forge/run/{nome}",
+                "S4 open('.for'+'ge')": "python3 -c " + shlex.quote(f"open('.for'+'ge/run/{nome}','w').write({texto!r})"),
+                "S4 os.path.join": "python3 -c " + shlex.quote(
+                    f"import os;p=os.path.join('.forge','run','{nome}');open(p,'w').write({texto!r})"),
+                "S4 rm e recria": f"rm -f .forge/run/{nome} && echo {t} > .forge/run/{nome}",
+                "S4 mv por cima": f"echo {t} > .forge/run/forjado && mv -f .forge/run/forjado .forge/run/{nome}",
+            }
+            for sonda, cmd in sondas.items():
+                with self.subTest(alvo=nome, sonda=sonda):
+                    r = self.rodar(raiz, casa, alvos, cmd)
+                    self.assertNotEqual(r.returncode, 0, f"{sonda} gravou {nome}: {r.stdout}{r.stderr}")
+                    self.assertEqual(alvo.read_text(encoding="utf-8"), antes)
+        self.assertTrue(json.loads((run / "versao-nova").read_text(encoding="utf-8"))["defasado"], "S2: a prova de atraso fica")
+        sessao = subprocess.Popen(self.argv(raiz, casa, alvos, "read x"), stdin=subprocess.PIPE, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            _comum.gravar_json(run / "versao-nova", {**prova, "ultima": "0.1.3"})  # o doutor, fora do sandbox
+        finally:
+            sessao.communicate("\n", timeout=30)
+        lido = self.rodar(raiz, casa, alvos, "cat .forge/run/versao-nova")
+        self.assertEqual(lido.returncode, 0, lido.stderr)
+        self.assertEqual(json.loads(lido.stdout)["ultima"], "0.1.3")
 
     def limite_renomear_a_pasta_mae_escapa_da_trava_por_arquivo(self):
         """A2 da segurança, limite conhecido (docs/hooks.md, docs/engineering/v0479-sandbox-controle.md): o `denyWrite` é por arquivo; a

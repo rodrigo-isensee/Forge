@@ -348,8 +348,13 @@ if _pasta:
 # vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-PARECER-SEM-BINARIO-DO-PLUGIN". Na volta (E1.3110, o
 # pedido único da branch no contorno): 7182392 -> 7182872 (+480; +32706 e +0,457% sobre 7150166, o PR 1621 sem subir o
 # teto), medido no Python 3.14 local (7210281 no head 39fc7d2c, 7210761 com a volta); o CI do PR confere no 3.12.
+# CI-ITEM-ACEITA-NENHUM-NO-PARECER (v049 E1.3156, lote L1 da 0.50.5: as três funções de nível de módulo do `bin/forge-check`
+# e o `fora_do_hook` do `cmd_pr`; o hook `parecer` não lê o diff no estrito): 7182872 -> 7183160 (+288; +32994 e +0,461%
+# sobre 7150166), o delta do mesmo corpus no Python 3.14 local (7210761 na base 1d6dff5b, 7211049 no head), subprocessos
+# iguais. Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md,
+# "CI-ITEM-ACEITA-NENHUM-NO-PARECER"; o CI do PR confere no 3.12.
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7182872}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7183160}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

@@ -6,7 +6,7 @@ Uso: forge-copia clone    <destino> --branch <nome> --origem <url|caminho> [--ba
      forge-copia clone    <destino> --origem <url|caminho> --d2 [--base origin/develop]   (clone D2: destacado na base, sem branch)
      forge-copia worktree <destino> --branch <nome> [--base origin/develop] [--papel <papel>]   (rode dentro do clone de origem)
      forge-copia limpar   <destino> [--base origin/develop] [--seco]
-     forge-copia varrer   --seco|--apagar [--base origin/develop] [--enviadas]   (rode no repositório principal)
+     forge-copia varrer   --seco|--apagar [--base origin/develop] [--enviadas|--entregues]   (rode no repositório principal)
      forge-copia base     --atualizar|--desligar   (rode no repositório principal, fora do sandbox: o atalho)
 A branch de trabalho sai da base de integração com --no-track (o .git/config é protegido).
 COPIA-BASE (clone): a base vale como dada ou como origin/<base>; a branch que já existe no remoto parte do head remoto dela; sem
@@ -31,8 +31,10 @@ Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.jso
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
 COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
-sem link; chave: lockfile, config, versão maior, plataforma, argv e árvore git das dependências locais) para <pasta>.novo, confere contra a
-âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
+sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
+<pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o
+.novo, avisa e instala a própria. C6b: a chave sem modelo nem âncora leva a instalação própria, por blocos, a ../deps-espera/<chave>-<16
+hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile); falhou: avisa e sai 0.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -73,6 +75,9 @@ origin pelo ls-remote de agora (a ref remota velha da cópia e a base de objetos
 do nome dela (8 caracteres ou mais) e fora de promocao*; as outras travas do --apagar valem iguais, e a conferência de novo, pela sombra, também. Antes de apagar, grava
 no ${XDG_STATE_HOME}/forge/limpeza.jsonl o motivo `enviadas`, o caminho e o sha do HEAD; sem gravar, a cópia fica. ls-remote ou
 gh pr list falho (sem credencial, sem rede): sai 2 antes de tudo, sem apagar nada.
+COPIA-APAGA-AO-ENVIAR (varrer --apagar --entregues, v049 E1.3035, corte A1 do desenho): só as cópias da fila .soltar.jsonl (dica da
+entrega, lida pelo fd, até 64 KiB e 7 dias) saem, com PR aberto: inode e HEAD da linha, tudo no ls-remote do principal sem gh (GitLab),
+agente e /proc relidos antes do rename; recusa no sandbox e com estado ou config do principal onde ele escreve; registro `entregue`.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
@@ -91,13 +96,16 @@ COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config loca
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import contextlib
+import datetime
 import fcntl
 import fnmatch
 import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -122,6 +130,10 @@ AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
 URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*")  # COPIA-BASE-OBJETOS (AR-3)
+FILA, FILA_MAX, FILA_IDADE_S, TETO_REDE_S = ".soltar.jsonl", 64 * 1024, 7 * 86400, 60  # COPIA-APAGA-AO-ENVIAR (A4, A6, T13)
+CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "etapa"}, re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
+PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
@@ -325,28 +337,37 @@ def modelo_valido(m):
             and isinstance(m["config"], list) and all(nome.fullmatch(f) and f not in (".", "..") for f in m["config"]))
 
 
+def abrir_regular(caminho, dir_fd=None):
+    """P2.5: o fd de leitura do arquivo comum, sem seguir link e sem pendurar em FIFO (O_NONBLOCK); outro tipo sobe OSError."""
+    fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(f"tipo de arquivo inesperado: {caminho}")
+    return fd
+
+
 def conteudo(caminho):
-    """Os bytes do arquivo sem seguir link (b"" se não existe); link ou outro erro sobe OSError."""
+    """Os bytes do arquivo comum sem seguir link (b"" se não existe); link, FIFO ou outro erro sobe OSError."""
     try:
-        fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = abrir_regular(caminho)
     except FileNotFoundError:
         return b""
     with os.fdopen(fd, "rb") as f:
         return f.read()
 
 
-def resumo(caminho):
-    """O sha256 do arquivo lido em blocos de 1 MiB, sem seguir link (o binário grande do modelo não vai inteiro à memória)."""
+def resumo(caminho, dir_fd=None):
+    """O sha256 do arquivo comum lido em blocos de 1 MiB, sem seguir link (o binário grande do modelo não vai inteiro à memória)."""
     h = hashlib.sha256()
-    with os.fdopen(os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+    with os.fdopen(abrir_regular(caminho, dir_fd), "rb") as f:
         for bloco in iter(lambda: f.read(1 << 20), b""):
             h.update(bloco)
     return h.hexdigest()
 
 
-def locais(copia, pasta, texto):
-    """C6a: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à cópia pelo caminho
-    real; None se alguma leva para fora dela. No bloco `importers:` do lockfile, o `link:` é relativo à pasta do importador."""
+def locais_no_texto(texto):
+    """C6a e C7-cond-3: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à pasta
+    dele, só pelo texto, sem tocar o disco. No bloco `importers:` do lockfile, o `link:` é relativo à pasta do importador."""
     achados, imp = set(), None
     for linha in texto.splitlines():
         importador = re.fullmatch(r"  ['\"]?([^\s'\"]+?)['\"]?:\s*", linha)  # a pasta de um importador
@@ -357,16 +378,22 @@ def locais(copia, pasta, texto):
         achados |= {os.path.join(imp if t == "link" and imp else ".", c) for t, c in re.findall(r"(link|file):([^\s'\",}]+)", linha)}
     with contextlib.suppress(ValueError, AttributeError, TypeError):
         achados |= {str(v.get("resolved")) for v in json.loads(texto).get("packages", {}).values() if isinstance(v, dict) and v.get("link") is True}
+    return sorted(achados)
+
+
+def locais(copia, pasta, texto):
+    """C6a: as dependências locais do lockfile relativas à cópia pelo caminho real; None se alguma leva para fora dela."""
     topo = os.path.realpath(copia)
-    reais = [os.path.realpath(os.path.join(pasta, c)) for c in achados]
+    reais = [os.path.realpath(os.path.join(pasta, c)) for c in locais_no_texto(texto)]
     if any(not r.startswith(topo + os.sep) for r in reais):
         return None
     return sorted(os.path.relpath(r, topo) for r in reais)
 
 
-def chave_do_modelo(copia, pasta, lockfile, modelo, cmds):
-    """C6a: (chave, None) ou (None, motivo). A chave é o sha256 do lockfile, da configuração da pasta, da versão maior do runtime,
-    da plataforma, do id de árvore no git de cada dependência local e do argv do instalar."""
+def componentes(copia, pasta, lockfile, modelo, cmds):
+    """C6a: (dados, None) ou (None, motivo). Os dados da chave: o sha256 do lockfile e da configuração da pasta, a versão maior do
+    runtime, a plataforma, o id de árvore no git de cada dependência local, o argv do instalar e (C7-cond-1) a pasta do lockfile
+    relativa à cópia e o nome dele."""
     lock = conteudo(os.path.join(pasta, lockfile))
     rels = locais(copia, pasta, lock.decode("utf-8", "replace"))
     if rels is None:
@@ -379,27 +406,49 @@ def chave_do_modelo(copia, pasta, lockfile, modelo, cmds):
     if r.returncode or not maior:
         return None, f"versão ilegível ({' '.join(modelo['versao'])})"
     config = [hashlib.sha256(conteudo(os.path.join(pasta, f))).hexdigest() for f in modelo["config"]]
-    dados = [hashlib.sha256(lock).hexdigest(), config, maior.group(), "{0.sysname}-{0.machine}".format(os.uname()),
-             [s.strip() for _, s in arvores], cmds]
-    return hashlib.sha256(json.dumps(dados).encode()).hexdigest(), None
+    return {"lock": hashlib.sha256(lock).hexdigest(), "config": config, "versao": maior.group(),
+            "plataforma": "{0.sysname}-{0.machine}".format(os.uname()), "arvores": [s.strip() for _, s in arvores], "cmds": cmds,
+            "pasta": os.path.relpath(pasta, os.path.realpath(copia)), "lockfile": lockfile}, None
+
+
+def chave_de(dados):
+    """A chave do modelo: o sha256 dos componentes em ordem fixa; o C6a e o `deps --selar` fazem esta mesma conta."""
+    ordem = ("lock", "config", "versao", "plataforma", "arvores", "cmds", "pasta", "lockfile")
+    return hashlib.sha256(json.dumps([dados[k] for k in ordem]).encode()).hexdigest()
 
 
 def manifesto(pasta):
     """C6a: a lista ordenada [caminho, tipo, modo, tamanho, mtime_ns, sha256 ou alvo do link] da árvore, sem seguir link; a âncora
-    guarda a mesma lista (o C7 a grava); pasta que não abre fica de fora, e a lista não bate."""
-    itens = []
-    for topo, dirs, arqs in os.walk(pasta):
-        for nome in dirs + arqs:
-            c = os.path.join(topo, nome)
-            s, rel = os.lstat(c), os.path.relpath(c, pasta)
+    guarda a mesma lista (o C7 a grava). P2.5: lida por fd, cada pasta aberta pelo fd da de cima sem seguir link e cada arquivo sem
+    pendurar em FIFO; a raiz que é link ou não abre sobe OSError; a subpasta que não abre fica de fora, e a lista não bate."""
+    itens, pilha = [], []  # pilha de [fd, caminho relativo, nomes que faltam]: um fd por nível, sem recursão
+
+    def abrir_pasta(nome, rel, dir_fd=None):
+        pilha.append([os.open(nome, SEM_LINK, dir_fd=dir_fd), rel, iter(())])
+        pilha[-1][2] = iter(os.listdir(pilha[-1][0]))
+
+    try:
+        abrir_pasta(pasta, "")
+        while pilha:
+            fd, topo, nomes = pilha[-1]
+            nome = next(nomes, None)
+            if nome is None:
+                os.close(pilha.pop()[0])
+                continue
+            s, rel = os.stat(nome, dir_fd=fd, follow_symlinks=False), os.path.join(topo, nome)
             if stat.S_ISLNK(s.st_mode):
-                itens.append([rel, "l", 0, 0, 0, os.readlink(c)])
+                itens.append([rel, "l", 0, 0, 0, os.readlink(nome, dir_fd=fd)])
             elif stat.S_ISDIR(s.st_mode):
                 itens.append([rel, "d", stat.S_IMODE(s.st_mode), 0, 0, ""])
+                with contextlib.suppress(OSError):
+                    abrir_pasta(nome, rel, fd)
             elif stat.S_ISREG(s.st_mode):
-                itens.append([rel, "f", stat.S_IMODE(s.st_mode), s.st_size, s.st_mtime_ns, resumo(c)])
+                itens.append([rel, "f", stat.S_IMODE(s.st_mode), s.st_size, s.st_mtime_ns, resumo(nome, fd)])
             else:
                 raise OSError(f"tipo de arquivo inesperado: {rel}")
+    finally:
+        for fd, _, _ in pilha:
+            os.close(fd)
     return sorted(itens)
 
 
@@ -448,11 +497,12 @@ def sem_sobra(topo, novo):
 
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
     """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
-    True se vieram do modelo; senão avisa e a instalação própria segue."""
+    Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue (C6b: à espera)."""
     try:
-        chave, motivo = chave_do_modelo(copia, pasta, lockfile, modelo, cmds)
+        dados, motivo = componentes(copia, pasta, lockfile, modelo, cmds)
     except OSError as e:
-        chave, motivo = None, f"chave ilegível ({e})"
+        dados, motivo = None, f"chave ilegível ({e})"
+    chave = chave_de(dados) if dados else None
     topo = os.path.realpath(copia)
     deps = os.path.join(os.path.dirname(os.path.dirname(topo)), "deps")
     origem, ancora = os.path.join(deps, str(chave), modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
@@ -474,9 +524,83 @@ def do_modelo(copia, pasta, lockfile, modelo, cmds):
             motivo = f"o modelo da chave {chave} falhou antes do clone ({e})"
     if motivo:
         print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
-        return False
+        return False, chave, dados
     print(f"forge-copia: {os.path.relpath(alvo, topo)} veio do modelo conferido da chave {chave}", file=sys.stderr)
-    return True
+    return True, chave, dados
+
+
+def registro_valido(r, detecta):
+    """C7-cond-2: o registro da espera tem só as 4 chaves, cada uma no seu formato; é dado que só alimenta o hash da chave."""
+    texto = lambda v, padrao: isinstance(v, str) and re.fullmatch(padrao, v, re.ASCII) is not None  # noqa: E731
+    return (isinstance(r, dict) and sorted(r) == ["arvores", "lockfile", "pasta", "versao"] and texto(r["versao"], r"[0-9]{1,4}")
+            and isinstance(r["arvores"], list) and all(texto(a, r"[0-9a-f]{40}([0-9a-f]{24})?") for a in r["arvores"])
+            and texto(r["pasta"], r"\.|[\w.-]+") and r["pasta"] != ".." and r["lockfile"] in detecta)
+
+
+def gravar(nome, dados, dir_fd):
+    """Os bytes num arquivo novo de `dir_fd`, sem seguir link e sem sobrescrever (O_EXCL)."""
+    with os.fdopen(os.open(nome, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd), "wb") as f:
+        f.write(dados)
+
+
+def completa(fd, chave):
+    """C6b: True se `deps-espera` (o fd) já tem uma espera da chave com o registro.json, a marca da espera completa."""
+    def tem(n):
+        try:
+            return stat.S_ISREG(os.stat(f"{n}/registro.json", dir_fd=fd, follow_symlinks=False).st_mode)
+        except OSError:
+            return False
+    return any(re.fullmatch(chave + r"-[0-9a-f]{16}", n) and tem(n) for n in os.listdir(fd))
+
+
+def para_espera(copia, pasta, modelo, chave, dados, detecta):
+    """C6b (P1): sem modelo da chave, clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
+    (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
+    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa."""
+    casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
+    esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
+    registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
+    try:
+        if not registro_valido(registro, detecta):
+            motivo = f"o registro sai do esquema ({json.dumps(registro)})"
+        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(estado(), "deps", f"{chave}.manifesto"))):
+            motivo = "a chave já tem modelo ou âncora"
+        elif uso_do_disco(casa) > LIMIAR_DISCO:
+            motivo = f"disco acima de {LIMIAR_DISCO}%"
+        else:
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(esperas, 0o755)
+            fd = os.open(esperas, SEM_LINK)  # P1.4: deps-espera que é link sobe OSError
+            motivo = "já há uma espera completa da chave" if completa(fd, chave) else None
+        if not motivo:
+            os.mkdir(nome, 0o755, dir_fd=fd)
+            criada, caminho = True, os.path.join(esperas, nome)
+            fe = os.open(nome, SEM_LINK, dir_fd=fd)
+            try:
+                rc = subprocess.run(["cp", "-RT", "--preserve=timestamps,links", "--reflink=always", "--", origem,
+                                     os.path.join(caminho, modelo["pasta"])]).returncode
+                st, ft = os.lstat(caminho), os.fstat(fe)  # a espera trocada durante o clone não é a que criei
+                if rc or (st.st_dev, st.st_ino) != (ft.st_dev, ft.st_ino):
+                    raise OSError(f"o clone de blocos falhou (rc={rc}; outra montagem, sistema sem reflink ou a espera trocada)")
+                gravar("manifesto.json", json.dumps(manifesto(os.path.join(caminho, modelo["pasta"]))).encode(), fe)
+                for f in [dados["lockfile"], *modelo["config"]]:
+                    gravar(f, conteudo(os.path.join(pasta, f)), fe)
+                gravar("registro.json.novo", json.dumps(registro).encode(), fe)
+                os.rename("registro.json.novo", "registro.json", src_dir_fd=fe, dst_dir_fd=fe)
+            finally:
+                os.close(fe)
+    except OSError as e:
+        motivo = f"a espera falhou ({e})"
+        if criada:
+            with contextlib.suppress(OSError):
+                shutil.rmtree(nome, dir_fd=fd)
+    finally:
+        if fd is not None:
+            os.close(fd)
+    if motivo:
+        print(f"forge-copia: aviso: sem espera da chave {chave}: {motivo}", file=sys.stderr)
+    else:
+        print(f"forge-copia: a instalação própria foi à espera {nome}, para o deps --selar promover a modelo", file=sys.stderr)
 
 
 def instalar(copia):
@@ -504,7 +628,8 @@ def instalar(copia):
             continue
         achou = True
         cmds = por_lockfile.get(lockfile, comandos)
-        if "modelo" in spec and do_modelo(copia, pasta, lockfile, spec["modelo"], cmds):
+        usou, chave, dados = do_modelo(copia, pasta, lockfile, spec["modelo"], cmds) if "modelo" in spec else (False, None, None)
+        if usou:
             continue  # C6a: as dependências vieram do modelo conferido
         for cmd in cmds:
             print(f"forge-copia: instalando ({nome}, {lockfile} em {os.path.relpath(pasta, os.path.realpath(copia))}): {' '.join(cmd)}", file=sys.stderr)
@@ -516,6 +641,8 @@ def instalar(copia):
             if rc:
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
+        if chave:
+            para_espera(copia, pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
         print("forge-copia: nenhuma stack detectada na cópia (sem lockfile, `detecta` aponta o lockfile); nada a instalar", file=sys.stderr)
     return 0
@@ -582,11 +709,12 @@ def gerado(entrada):
     return partes[-1].endswith(".pyc")
 
 
-def sujeira(g, real, worktree, branch, rede=None):
+def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
-    como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
-    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if rede else [])]  # a sombra não desce (S2)
+    como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
+    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5)."""
+    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else [])]  # a sombra não desce (S2, S5); o rede só vem dela
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
@@ -597,7 +725,7 @@ def sujeira(g, real, worktree, branch, rede=None):
         if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o bytecode gerado sai da conta (COPIA-LIMPAR-PYCACHE)
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
-            pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch else None  # o clone em --detach não tem PR: vale só a origem
+            pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
             rc, saida = ler([*g, *cmd, pr]) if pr else (rc, saida)  # depois do --not, o sha do PR também sai da conta
         if rc or saida.strip():
             return f"a cópia {real} tem {motivo}; ela fica"
@@ -635,13 +763,22 @@ def fora_do_fechamento(g, real, worktree, base):
     return None
 
 
-def avaliar(destino, base, env=None):
+def avaliar(destino, base, env=None, comum=None):
     """A conferência do limpar, sem apagar nada (LIMPEZA-AO-FIM-DO-ITEM): (motivo para a cópia ficar, None) ou (None, a cópia que
-    sairia, como (g, real, worktree, branch, solto))."""
+    sairia, como (g, real, worktree, branch, solto)). Com `comum` (o --entregues), todo git na cópia vai pela sombra do conferida."""
     real, b = str(Path(destino).expanduser().resolve()), raiz()
     if real == b or os.path.commonpath([b, real]) != b:
         return f"a cópia fica fora de {b} ou é a própria pasta", None
     g = ["git", *BLINDADO, "-C", real]  # o fetch do PR mesclado roda na cópia: hook dela nunca (A7)
+    if comum:  # COPIA-APAGA-AO-ENVIAR (A6 da segurança): sem gh, sem rede e sem a config da cópia; o gitlink antes do status
+        worktree = os.path.isfile(os.path.join(real, ".git"))
+        with sombra(real, worktree, comum) as s:
+            if not s:
+                return f"o .git da worktree {real} não aponta para o principal; ela fica", None
+            ref = ler([*s, "symbolic-ref", "-q", "HEAD"])[1]
+        branch = ref.strip().removeprefix("refs/heads/")  # em --detach, vazia; a branch só dá o texto e o promocao do enviada
+        motivo = conferida(real, worktree, comum, branch, None, env, False)[0]
+        return (motivo, None) if motivo else (None, (g, real, worktree, branch, not branch))
     rc, topo = ler([*g, "rev-parse", "--show-toplevel"])
     if rc or os.path.realpath(topo.strip()) != real:
         return "o destino não é a raiz de uma cópia git", None
@@ -767,15 +904,17 @@ def enviada(g, real, worktree, branch, env):
         return "PR aberto (da branch, do HEAD ou do nome da cópia)", None
     rc, reflog = ler([*g, "log", "-g", "--format=%H", "HEAD"])
     revs = ["HEAD", *([] if worktree else ["--exclude=refs/remotes/*", "--all"]), *reflog.split()]  # no clone, toda ref local (S1)
+    rc_wt, refs = ler([*g, "for-each-ref", "--format=%(objectname)", "refs/worktree/", "refs/bisect/"])  # A1e: as refs só dela
+    rc, revs = rc or rc_wt, revs + refs.split()
     rc_rev, fora = ler([*g, "rev-list", "--ignore-missing", *revs, "--not", *vivos])  # o vivo que a cópia não tem não solta nada
     if rc or rc_rev or fora.strip():
         return "commit fora dos ramos vivos do origin (ls-remote de agora)", None
     return None, head
 
 
-def registrar(caminho, head):
+def registrar(caminho, head, motivo="enviadas", **mais):
     """COPIA-VARRER-ENVIADAS: a linha do limpeza.jsonl (motivo `enviadas`, caminho e sha do HEAD), antes de apagar; False se não gravou."""
-    linha = json.dumps({"quando": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "motivo": "enviadas", "caminho": caminho, "head": head})
+    linha = json.dumps({"quando": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "motivo": motivo, "caminho": caminho, "head": head, **mais})
     try:
         with open(os.path.join(estado(), "limpeza.jsonl"), "a", encoding="utf-8",
                   opener=lambda c, f: os.open(c, f | os.O_NOFOLLOW, 0o600)) as arq:
@@ -783,6 +922,85 @@ def registrar(caminho, head):
     except OSError:
         return False
     return True
+
+
+def fila(casa):
+    """COPIA-APAGA-AO-ENVIAR (A4): {nome: (head, dev, ino)} das linhas válidas, a mais nova de cada nome; None se link, não regular ou grande."""
+    try:
+        with os.fdopen(os.open(FILA, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=casa), "rb") as arq:
+            texto = arq.read(FILA_MAX + 1) if stat.S_ISREG(os.fstat(arq.fileno()).st_mode) else b"x" * (FILA_MAX + 1)
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        return None
+    if len(texto) > FILA_MAX:
+        return None
+    agora, pedidos = time.time(), {}
+    for linha in texto.decode("utf-8", "replace").splitlines():
+        with contextlib.suppress(ValueError, TypeError, AttributeError, KeyError):
+            d = json.loads(linha)
+            quando = datetime.datetime.fromisoformat(d["quando"])
+            if (set(d) == CHAVES_DA_FILA and type(d["v"]) is int and d["v"] == 1 and NOME_DA_FILA.fullmatch(d["nome"])
+                    and SHA40.fullmatch(d["head"]) and type(d["dev"]) is int and type(d["ino"]) is int
+                    and quando.tzinfo and max(agora - FILA_IDADE_S, pedidos.get(d["nome"], (0,))[0]) <= quando.timestamp() <= agora + 60):
+                pedidos[d["nome"]] = (quando.timestamp(), d["head"], (d["dev"], d["ino"]))
+    return {nome: p[1:] for nome, p in pedidos.items()}  # o HEAD e a marca (dispositivo, inode) da pasta
+
+
+def ramos_vivos(topo):
+    """COPIA-APAGA-AO-ENVIAR (A2, A5, A6): os shas do ls-remote de agora, sem gh, ambiente positivo e teto com o grupo morto; ou None."""
+    cmd = ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", f"HOME={os.path.expanduser('~')}", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1",
+           "GIT_TERMINAL_PROMPT=0", f"GIT_ALLOW_PROTOCOL={PROTOCOLOS}", "GIT_SSH_COMMAND=ssh -o BatchMode=yes", "git", *BLINDADO,
+           "-C", topo, "ls-remote", "--heads", "origin"]  # o HOME do dono: a credencial do global
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        linhas = p.communicate(timeout=TETO_REDE_S)[0].decode("utf-8", "replace").splitlines()
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)  # o grupo: o neto ssh que segura o pipe morre junto
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            p.communicate(timeout=5)
+        return None
+    if p.returncode or not all(VIVO.fullmatch(linha) for linha in linhas):  # a saída vazia sai [] e o varrer recusa
+        return None
+    return [linha.split("\t")[0] for linha in linhas]
+
+
+def fora_do_sandbox(topo, comum):
+    """COPIA-APAGA-AO-ENVIAR (P1, A5b, A7): o motivo para o --entregues recusar, ou None."""
+    if "SANDBOX_RUNTIME" in os.environ:
+        return "roda só fora do sandbox (SANDBOX_RUNTIME)"
+    if os.path.realpath(estado()) != os.path.abspath(estado()):
+        return "a pasta de estado passa por link"
+    livre = cruza_o_sandbox(topo)
+    if livre:
+        return f"a pasta de estado cruza o que o sandbox escreve ({livre})"
+    config = os.path.realpath(os.path.join(comum, "config"))
+    if any(os.path.commonpath([config, p]) == p for p in livres_no_sandbox(topo) if p != topo):
+        return "a config do principal fica onde o sandbox escreve"
+
+
+def em_uso(real):
+    """COPIA-APAGA-AO-ENVIAR (A9): algum processo tem cwd, root ou fd na cópia; o /proc ilegível conta como em uso."""
+    try:
+        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+    except OSError:
+        return True
+    for pid in pids:
+        fds = []
+        with contextlib.suppress(OSError):  # o processo saiu ou é de outro usuário
+            fds = [os.path.join("fd", f) for f in os.listdir(f"/proc/{pid}/fd")]
+        for n in ("cwd", "root", *fds):
+            with contextlib.suppress(OSError, ValueError):  # pipe:[n] e socket:[n] não são caminho
+                if os.path.commonpath([real, os.readlink(f"/proc/{pid}/{n}")]) == real:
+                    return True
+    return False
+
+
+def marca_de(nome, dir_fd=None):
+    """COPIA-APAGA-AO-ENVIAR (A4): (dispositivo, inode) de `nome` sem seguir link, ou None."""
+    with contextlib.suppress(OSError):
+        st = os.stat(nome, dir_fd=dir_fd, follow_symlinks=False)
+        return st.st_dev, st.st_ino
 
 
 def principal():
@@ -849,7 +1067,7 @@ def config_da_copia(g):
     return None, dela
 
 
-def conferir_entrada(caminho, dados, base, env=None):
+def conferir_entrada(caminho, dados, base, env=None, entregues=False):
     """COPIA-VARRER-SECO: (motivo para a entrada ficar, None) ou o que o avaliar devolve. Nada roda nela antes das condições 2 e 3."""
     topo, comum, url, travadas, vigentes = dados
     nome = os.path.basename(caminho)
@@ -878,9 +1096,9 @@ def conferir_entrada(caminho, dados, base, env=None):
             return "worktree de outro repositório (commondir de outro projeto)", None
         if real in travadas:
             return "worktree travada (git worktree lock)", None
-    if uso_recente(g, real):
+    if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
         return f"uso recente (menos de {RECENTE_S // 60} min)", None
-    motivo, copia = avaliar(real, base, env)
+    motivo, copia = avaliar(real, base, env, comum if entregues else None)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None
     return motivo, copia
@@ -981,7 +1199,7 @@ def principal_confiavel(comum):
                                for c in saida.lower().splitlines())
 
 
-def conferida(real, worktree, comum, branch, rede, env=None):
+def conferida(real, worktree, comum, branch, rede, env=None, pr_mesclado=True):
     """A releitura da lista positiva (o sinal: a config hostil faz a cópia ficar) e a sujeira pelo git da sombra (a barreira); com
     `env`, também o enviada(). Dá (motivo para ficar, None) ou (None, sha do HEAD com `env`)."""
     motivo = config_da_copia(["git", *BLINDADO, "-C", real])[0]
@@ -993,7 +1211,7 @@ def conferida(real, worktree, comum, branch, rede, env=None):
         rc, indice = ler([*g, "ls-files", "--stage", "-z"])  # o status de um submódulo lê a config dele, fora da sombra (S2)
         if rc or any(e.startswith("160000 ") for e in indice.split("\0")):
             return f"a cópia {real} tem submódulo (gitlink 160000) no índice (ou o índice não abre); ela fica", None
-        motivo = sujeira(g, real, worktree, branch, rede)
+        motivo = sujeira(g, real, worktree, branch, rede, pr_mesclado, True)  # sombra=True: o status não desce, com ou sem rede (S5)
         return (motivo, None) if motivo or not env else enviada(g, real, worktree, branch, env)
 
 
@@ -1052,15 +1270,29 @@ def tirar_administracao(comum, ident):
                       f" forge-fechar: {erro.strerror}") from erro
 
 
-def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):
+def antes_do_rename(topo, real, branch, head, esperado):
+    """COPIA-APAGA-AO-ENVIAR (A3, A9): o HEAD da linha, o agentes.json e o /proc, relidos logo antes do rename; o motivo ou None."""
+    vigentes = branches_vigentes(topo)
+    if head != esperado:
+        return "o HEAD não é o da entrega na fila"
+    if vigentes is None or branch in vigentes:
+        return "agente vigente (ou não li o agentes.json)"
+    if em_uso(real):
+        return "processo com cwd, root ou fd nela (ou não li o /proc)"
+
+
+def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     """COPIA-VARRER-APAGAR: tira a cópia que sairia; None se saiu, senão o motivo para ela ficar. OSError ao renomear ou apagar sobe.
     Nenhum git daqui abre a config da cópia: a sujeira roda pela sombra e a rede no principal. A worktree sai como o clone, por troca
     de nome e rmtree pelo fd, e a administração dela depois, pelo fd; nunca `git worktree remove` nem `prune` (A13)."""
     _, real, worktree, branch, _ = copia
     rede = ["/usr/bin/env", "GIT_CONFIG_NOSYSTEM=1", "git", *BLINDADO, "-C", topo]  # o global fica: a credencial do dono
-    motivo, head = conferida(real, worktree, comum, branch, rede, env)  # de novo, depois do gh (A1)
+    motivo, head = conferida(real, worktree, comum, branch, rede, env, not pedido)  # de novo, depois do gh (A1)
     if motivo:
         return f"{motivo} (mudou durante a conferência)"
+    motivo = antes_do_rename(topo, real, branch, head, pedido[0]) if pedido else None
+    if motivo:
+        return motivo
     if worktree and not wt_ok:
         return "config do principal com include ou worktreeConfig"
     if worktree:
@@ -1073,8 +1305,11 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):
     if not mesma(dentro, novo, lixo):  # o git confere por caminho: ele tem de dar na pasta que o fd moveu
         sujou = "a pasta das cópias mudou durante a varredura"
     else:
-        sujou, head = conferida(dentro, worktree, comum, branch, rede, env)  # a escrita entre a conferência e o rename (A5)
-    if not sujou and env and not registrar(real, head):
+        sujou, head = conferida(dentro, worktree, comum, branch, rede, env, not pedido)  # a escrita entre a conferência e o rename (A5)
+    if pedido and not sujou and (head, marca_de(novo, lixo)) != pedido:
+        sujou = "o HEAD ou o inode não é o da entrega na fila"
+    entregue = {"head": pedido[0], "motivo": "entregue", "relido": head} if pedido else {"head": head}
+    if not sujou and env and not registrar(real, **entregue, **({"desfecho": "tentativa"} if pedido else {})):
         sujou = "não gravei o limpeza.jsonl (registro do --enviadas)"
     if sujou:
         for volta in (nome, novo):
@@ -1083,13 +1318,20 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None):
                 return f"{sujou}; mudou no rename e voltou ao nome {volta!r}"
         os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
         return f"{sujou}; mudou no rename e não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
-    shutil.rmtree(novo, dir_fd=lixo)
+    try:
+        shutil.rmtree(novo, dir_fd=lixo)
+    except OSError as erro:
+        if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA): a tentativa ganha o par `falhou: <motivo>`; a sobra no .lixo sai depois (A4)
+            registrar(real, **entregue, desfecho=f"falhou: não consegui apagar ({erro.strerror})")
+        raise
+    if pedido and not registrar(real, **entregue, desfecho="apagada"):
+        print(f"forge-copia: aviso: apaguei {real!r}, mas não gravei a linha `apagada` no limpeza.jsonl", file=sys.stderr)
     if worktree:
         tirar_administracao(comum, ident)
     return None
 
 
-def varrer(base, apagar=False, enviadas=False):
+def varrer(base, apagar=False, enviadas=False, entregues=False):
     """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Com
     `apagar` (COPIA-VARRER-APAGAR), tira as que sairiam e diz `apagada`. Devolve 0, 1 (falhou ao apagar) ou 2."""
     dados = principal()
@@ -1098,6 +1340,13 @@ def varrer(base, apagar=False, enviadas=False):
     env = do_origin(dados[0]) if enviadas else None
     if enviadas and env is None:
         return recusa("--enviadas: o ls-remote do origin ou o gh pr list falhou (sem credencial ou sem rede?); nada apagado")
+    if entregues:  # COPIA-APAGA-AO-ENVIAR: só fora do sandbox, e sem gh o PR aberto não segura
+        motivo = fora_do_sandbox(dados[0], dados[1])
+        if motivo:
+            return recusa(f"--entregues: {motivo}; nada apagado")
+        env = (ramos_vivos(dados[0]), set(), set())
+        if not env[0]:
+            return recusa("--entregues: o ls-remote do origin falhou, passou do teto ou saiu fora da forma; nada apagado")
     pasta = raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
     if apagar and travar() is None:
         return recusa("outra limpeza em curso (ou não abri a trava)")
@@ -1110,17 +1359,28 @@ def varrer(base, apagar=False, enviadas=False):
         nomes = sorted(n for n in os.listdir(pasta) if n != LIXO)
     except FileNotFoundError:
         nomes = []
+    pedidos = {}
+    if entregues:
+        pedidos = fila(casa)
+        if pedidos is None:
+            return recusa(f"--entregues: a fila {FILA} é link, não é arquivo regular ou passa de {FILA_MAX} bytes; nada apagado")
+        nomes = sorted(pedidos)
     conta = {"sairia": 0, "fica": 0, "apagada": 0}
     for nome in nomes:
-        motivo, copia = conferir_entrada(os.path.join(pasta, nome), dados, base, env)
+        caminho, pedido = os.path.join(pasta, nome), pedidos.get(nome)
+        if pedido and marca_de(caminho) != pedido[1]:
+            motivo, copia = "ausente ou outra pasta (o inode não é o da linha da fila)", None
+        else:
+            motivo, copia = conferir_entrada(caminho, dados, base, env, entregues)
         veredito = "fica" if motivo else "sairia"
         if copia:
             branch, solto = copia[3], copia[4]
             motivo = ("em --detach (clone do fechamento)" if solto else f"o item de {branch!r} acabou") + "; limpa e com tudo na origem"
             motivo = "enviada: limpa, sem PR aberto e com tudo num ramo vivo do origin" if env else motivo
+            motivo = "entregue: limpa, com o HEAD da entrega e tudo num ramo vivo do origin" if pedido else motivo
         if copia and apagar:
             try:
-                fica = remover(casa, lixo, nome, copia, dados[0], dados[1], wt_ok, env)
+                fica = remover(casa, lixo, nome, copia, dados[0], dados[1], wt_ok, env, pedido)
             except OSError as erro:
                 fica, falhas = f"não consegui apagar ({erro})", falhas + 1
             veredito, motivo = ("fica", fica) if fica else ("apagada", motivo)
@@ -1277,6 +1537,7 @@ def main(argv=None):
     p.add_argument("--seco", action="store_true", help="limpar e varrer: só diz se a cópia sairia e por quê, sem apagar nada")
     p.add_argument("--apagar", action="store_true", help="varrer: apaga as cópias que sairiam")
     p.add_argument("--enviadas", action="store_true", help="varrer: solta também a cópia limpa com tudo num ramo vivo do origin")
+    p.add_argument("--entregues", action="store_true", help="varrer: só as cópias da fila de entregues, sem gh (fora do sandbox)")
     p.add_argument("--atualizar", action="store_true", help="base: cria ou atualiza a base de objetos (fora do sandbox)")
     p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox)")
     a = p.parse_args(argv)
@@ -1286,6 +1547,8 @@ def main(argv=None):
         return recusa("--seco é só do limpar e do varrer")
     if a.enviadas and a.modo != "varrer":
         return recusa("--enviadas é só do varrer")
+    if a.entregues and (a.enviadas or not a.apagar):  # o --apagar já é só do varrer, sem --seco
+        return recusa("--entregues é só do varrer --apagar, sem --enviadas")
     if a.apagar and (a.modo != "varrer" or a.seco):
         return recusa("--apagar é só do varrer, sem --seco")
     if a.atualizar + a.desligar != (a.modo == "base"):
@@ -1295,7 +1558,7 @@ def main(argv=None):
     if a.modo == "base":
         return base_de_objetos(a.desligar)
     if a.modo == "varrer":
-        return varrer(a.base, a.apagar, a.enviadas) if a.seco or a.apagar else recusa("o varrer roda com --seco ou --apagar")
+        return varrer(a.base, a.apagar, a.enviadas, a.entregues) if a.seco or a.apagar else recusa("o varrer roda com --seco ou --apagar")
     if a.modo == "limpar":
         return limpar(a.destino, a.base, a.seco)
     if a.d2 and (a.modo != "clone" or a.branch or a.revisao):

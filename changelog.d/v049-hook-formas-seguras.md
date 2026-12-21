@@ -1,2 +1,0 @@
-### Corrigido
-- hook conformidade: crase ou cifrão só entre aspas simples, ou escapados, na linha como veio (o script do sed -i) não conta mais como destino que o hook não sabe; destino com crase, variável ou substituição de verdade, a mesma palavra também fora de aspas e o texto de bash -c ou eval entre aspas duplas seguem recusados [afrouxa-regra: R-CONFORMIDADE] (HOOK-CONFORMIDADE-FALSO-POSITIVO, v049 E1.2975)

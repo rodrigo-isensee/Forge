@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o limiar do aviso é 90% do teto: 900.000 não avisa, 900.001 avisa (E1.1975)",
       "arquivo": "bin/forge_erros.py",
-      "de": "(tamanho := len(dados)) > AVISO_DO_TETO",
-      "para": "(tamanho := len(dados)) >= AVISO_DO_TETO",
+      "de": "(tamanho := len(dados)) > aviso",
+      "para": "(tamanho := len(dados)) >= aviso",
       "testes": [
         "tests.test_forge_erros.AvisoDeTamanho.test_limiar_de_90_por_cento_e_exclusivo"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "o limiar não sobe para o teto inteiro: 950.000 ainda avisa (E1.1975)",
       "arquivo": "bin/forge_erros.py",
-      "de": "AVISO_DO_TETO = TETO * 9 // 10",
-      "para": "AVISO_DO_TETO = TETO",
+      "de": "aviso = teto * 9 // 10",
+      "para": "aviso = teto",
       "testes": [
         "tests.test_forge_erros.AvisoDeTamanho.test_950_mil_bytes_avisa_e_ainda_le"
       ]

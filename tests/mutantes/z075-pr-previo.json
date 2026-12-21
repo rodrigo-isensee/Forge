@@ -27,8 +27,8 @@
       "id": "M3",
       "guarda": "previo nunca vem do ambiente (PP-5/C-1)",
       "arquivo": "bin/forge-check",
-      "de": "    saida, ci = [], {}\n\n    def ausente(linha):",
-      "para": "    saida, ci = [], {}\n    previo = previo or bool(os.environ.get(\"FORGE_PREVIO\"))\n\n    def ausente(linha):",
+      "de": "    saida, ci, escolhidos = [], {}, set()\n\n    def ausente(linha):",
+      "para": "    saida, ci, escolhidos = [], {}, set()\n    previo = previo or bool(os.environ.get(\"FORGE_PREVIO\"))\n\n    def ausente(linha):",
       "testes": [
         "tests.test_revisor_wt.PrPrevio.test_cmd_pr_como_o_hook_parecer_chama_nao_le_ambiente"
       ]
