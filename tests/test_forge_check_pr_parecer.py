@@ -85,6 +85,22 @@ class DocumentoUnicoNoPr(Base):
         self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
         self.assertEqual(self.linhas_do_pr(rel, branch="develop"), [])
 
+    def test_com_ref_confere_o_diff_da_ref(self):  # a catraca passa o sha do head, não o HEAD da cópia
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
+        ref = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "develop")
+        linhas = [l for l in fc.cmd_pr(self.proj, "x", ref, "develop", "melhoria/x") if l.startswith(f"{rel}: {FORA_DO_FORMATO}")]
+        self.assertEqual(len(linhas), 1)
+
+    def test_sem_base_nao_confere_o_diff(self):  # o `pr` sem base (o hook) segue como antes: nada de diff a ler
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
+        linhas = fc.cmd_pr(self.proj, "x", None, None, "melhoria/x")
+        self.assertEqual([l for l in linhas if l.startswith(f"{rel}: ") or l.startswith("docs: o diff contra")], [])
+
     def test_diff_ilegivel_reprova(self):  # falha fechada, como o `docs --base`
         self.review_valido()
         linhas = fc.cmd_pr(self.proj, "x", None, "nao-existe", "melhoria/x")
