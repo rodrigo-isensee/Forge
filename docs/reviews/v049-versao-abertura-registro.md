@@ -3,28 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-abertura-registro
-commit: 68b51bd8d7e3c521269dfb37094b94ec6b7f7cc4
+commit: 710a2f1e0a0dabf337769772b185364554b8c297
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-21
 ---
 # Review: v049 (PR 1640, registro de abertura no doutor)
 
-## Achados
-- A1 (recomendado) tests/mutantes/v049-versao-abertura-registro-2.json:1 · as guardas de hooks/doutor.py:354, 356, 384 e 390 morrem por exceção do teste (a ferramenta marca "erro"), não por asserção; um caso pelo principal que confira o arquivo intacto e o erros.log deixaria a morte pelo comportamento.
-
 ## Sondas
 
 ## Parecer
-Aprovado. O diff faz o que o PR-1a pede e nada além: `gravar_abertura` reescreve `.forge/run/abertura` inteira em todo SessionStart, sob a trava e só por `gravar_json`; `marcar_atras_desde` grava a data UTC uma vez só no Stop, depois do `aviso_de_versao_nova` (que atualiza o cache), e relê `em` e `versao` antes de gravar; `ler_abertura` não segue link, não para em fila e limita o tamanho. As duas chamadas novas em `principal` ficam em `try/except OSError` com registro no `erros.log`, então o registro que falha não derruba o diagnóstico nem os avisos.
+Aprovado na revalidação. Delta lido: `forge-check parecer delta docs/reviews/v049-versao-abertura-registro.md`, intervalo 68b51bd8d7e3c521269dfb37094b94ec6b7f7cc4..710a2f1e0a0dabf337769772b185364554b8c297, no domínio `hooks/doutor.py`, `tests/test_doutor.py` e as três specs de `tests/mutantes/v049-versao-abertura-registro*.json`. Só esse delta foi relido; o resto vale pelo parecer anterior (no 68b51bd8d).
 
-- Escopo e tamanho (H1): 60 linhas de código em `hooks/doutor.py`, um comportamento; `tests/test_sandbox_controle.py` só acompanha a mudança de contrato (a abertura deixa de ficar nula no SessionStart).
-- Commits contra o Entregar do autor: E1.3211 (feat e mutantes) e E1.3214 (volta do CI) presentes; mensagens em Conventional Commits.
-- Guardas do diff: `bin/forge-mutante --cobertura --base 7c1ae84bb` rc=0, toda condição nova com mutante declarado; as duas specs rodadas por mim no `commit:`, 16 de 16 mortos, rc=0 (A1 é sobre a qualidade de 4 dessas mortes, não bloqueia).
-- Testes que o diff toca: `python3 -m unittest tests.test_doutor tests.test_sandbox_controle`, 163 testes, OK (2 pulados sem bubblewrap).
-- Releitura de modelagem do registro: quatro campos fixos, `atras_desde` nulo até a primeira vez, datas em UTC pelo relógio do sistema (D3), sem mesclar o antigo (V1.2c). A releitura dentro da trava no Stop é redundante contra os escritores atuais (todos sob a trava), mas é pedida pela segurança (V1.2d) e é barata.
-- Segurança: parecer próprio da `security-engineer` (docs/security/v049-versao-abertura-registro.md), citado sem refazer.
-- Critério de reversão no PR: presente (reverter os commits do doutor; não há leitor ainda).
+- A1 da segurança (trava que não abre): `gravar_abertura` agora envolve `hook.trava()` num `try/except OSError` externo, e as duas falhas (ao gravar e ao abrir a trava) passam por `descartar_abertura`, que registra no `erros.log` e apaga o registro velho sem deixar a falha do unlink subir (V1.2e-b). Função pequena, sem duplicação. O teste novo pelo principal (`.trava` virou pasta) confere rc 0, registro apagado e `IsADirectoryError` no log; a guarda externa tem mutante próprio em `tests/mutantes/v049-versao-abertura-registro-3.json`, morto. Efeito lateral aceito: se só a liberação da trava falhasse depois de gravar, o registro sairia também; é o lado conservador do V1.2e-b, sem leitor ainda.
+- A1 do review anterior (mortes por exceção): resolvido. O caso novo pelo principal no Stop (link, lista e `null` em `abertura`) confere o arquivo intacto e o `erros.log` vazio, e o teste do registro apagado no meio do Stop troca a exceção por `self.fail`. Rodadas por mim no `commit:`, as três specs dão 17 de 17 `morreu`, nenhum `erro`.
+- O mutante da trava (V1.2d) acompanha a indentação nova (o `de` casa com o código atual e o mutante morre).
+- Testes que o delta toca: `python3 -m unittest tests.test_doutor`, 149 testes, OK. `bin/forge-mutante --cobertura --base 7c1ae84bb`: toda condição nova coberta por mutante declarado.
+- Tamanho (H1): o delta soma 30 linhas em `hooks/doutor.py`; o item segue abaixo do teto e num comportamento só.
+- Commits do delta contra o Entregar: E1.3211 (fix, teste e mutante), mensagens em Conventional Commits.
+- Segurança: parecer próprio da `security-engineer`, revalidado no 8fbcd0247, citado sem refazer.
 
-- ci: 68b51bd8d7e3c521269dfb37094b94ec6b7f7cc4 verde
-run 50882488401 (CI), 50882488402 (Catraca) e 50882488269 (Obsoletas) concluídos com sucesso no `commit:`; o run do descendente 042b8eb92 (só o parecer de segurança) estava na fila.
+- ci: 710a2f1e0a0dabf337769772b185364554b8c297 verde
+runs 50892501238 (CI), 50892501282 (Catraca) e 50892501236 (Obsoletas) concluídos com sucesso no `commit:`; o descendente 8fbcd0247 só traz o parecer de segurança.
