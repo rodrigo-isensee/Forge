@@ -3,37 +3,39 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-abertura-registro
-commit: 68b51bd8d7e3c521269dfb37094b94ec6b7f7cc4
+commit: 710a2f1e0a0dabf337769772b185364554b8c297
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-21
 ---
-# Review de segurança: v049 (PR 1640, PR-1a do registro `abertura`)
+# Review de segurança: v049 (PR 1640, PR-1a do registro `abertura`), revalidação
 
-Etapa E1.3224. Diff lido: `develop` 7c1ae84 até 68b51bd8d (`hooks/doutor.py`, `tests/test_doutor.py`, `tests/test_sandbox_controle.py`, dois arquivos de mutantes, fragmento do changelog). Ataques de referência: V1.2 e V1.3 da lista v2 (`docs/security/ameacas/v049-versao-patch-v2.md`, E1.3168), só as linhas cujo dono é o PR-1a.
+Etapa E1.3224, volta por delta. A rodada anterior (head 68b51bd8d) fica no git. Delta lido por `forge-check parecer delta`: 68b51bd8d..710a2f1e0. No domínio, só `hooks/doutor.py` (`gravar_abertura` e a função nova `descartar_abertura`). Fora do domínio: `tests/test_doutor.py` e os três arquivos de mutantes. Os testes novos foram lidos porque provam o A1.
 
 Gatilhos: hook de controle do Forge, estado em `.forge/run/` que uma guarda futura (PR-1e) vai ler.
 
-CI do head 68b51bd8d (run 50882488401): todos os checks concluídos e verdes, fora `bateria (espera parecer)`, que espera este parecer. Rodados aqui: `RegistroDeAbertura`, `AberturaPeloHook` e `ControleVazio` (19 testes, OK).
+CI do head 710a2f1e0 (run 50892501238): todos os checks concluídos e verdes. Rodados aqui: `RegistroDeAbertura` e `AberturaPeloHook` (14 testes, OK).
 
-Mitigações do PR-1a, com evidência e teste:
-- V1.2b (gravação): só por `gravar_json`, `hooks/doutor.py:369`; leitura do Stop com `O_NOFOLLOW`, `O_NONBLOCK` e teto de 4 KiB, `hooks/doutor.py:347-356`. Teste `tests/test_doutor.py:1625` (link não seguido ao ler nem ao gravar) e `:1638` (fora da forma, maior que 4 KiB, `null`, vazio).
-- V1.2c: registro sempre novo, `ultima_vista` null sem versão no cache, `hooks/doutor.py:365-369`. Teste `tests/test_doutor.py:1558` e `tests/test_sandbox_controle.py:258-267`.
-- V1.2d: ler e gravar sob `hook.trava()` nos dois eventos, e o Stop confere `em` e `versao` antes de gravar, `hooks/doutor.py:382-394`. Testes `tests/test_doutor.py:1591`, `:1602`, `:1612`.
-- V1.2e (b): só em parte, ver A1. Teste `tests/test_doutor.py:1645` cobre a falha dentro da trava.
-- V1.3a e V1.3d (lado do gravador): `agora_utc` lê o relógio do sistema em UTC, sem variável de ambiente, `hooks/doutor.py:49-51`. Teste `tests/test_doutor.py:1572` (`FORGE_HOJE` de pé não muda `em` nem `atras_desde`).
-- V1.3b: `atras_desde` gravado uma vez só, `hooks/doutor.py:384-385`. Teste `tests/test_doutor.py:1564`.
-- V1.3e: todo `source` regrava, pelo hook de verdade em modo isolado. Teste `tests/test_doutor.py:1661`.
+Achados anteriores:
+- A1 (recomendado): corrigido. A entrada em `hook.trava()` agora fica dentro do `try` externo, `hooks/doutor.py:365-375`, e `descartar_abertura` (`:378-382`) registra o erro e apaga o registro velho. Refiz a sonda do A1 pelo teste `tests/test_doutor.py:1680`: `.trava` como pasta, registro de 2026-12-01 no disco, SessionStart pelo hook de verdade. Esperado e obtido: registro apagado, `IsADirectoryError` no erros.log, rc 0.
 
-Fora do PR-1a (continuam com o PR-1e e com o D1): V1.2a, a leitura estrita de V1.2b, V1.2e (a), V1.2f, V1.3a e V1.3c do lado do leitor. Hoje ninguém lê o registro, então o diff não abre caminho de ataque novo.
+O que mais o delta muda: `descartar_abertura` engole só o OSError do `unlink`, e o erro de origem continua indo ao erros.log. Nenhuma exceção nova sobe ao `principal`.
 
 ## Achados
-- A1 (recomendado) hooks/doutor.py:365 · V1.2e-b só vale com a trava aberta: se `hook.trava()` falha (`.trava` virou pasta), sai OSError antes do try interno, o `abertura` velho fica e vale pela sessão nova. Apagar `abertura` também quando a trava falha, com teste.
+- A2 (recomendado) hooks/doutor.py:366 · V1.2e-b: a trava que trava (não falha) deixa o registro velho. Com `.trava` virando FIFO, ou com o flock preso por outro processo, o SessionStart estoura os 10 s do hooks.json e o `abertura` antigo fica. Apagar o registro antes de pedir a trava, com teste.
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1.** Evidência: `hooks/doutor.py:365` (o `with hook.trava()` fica fora do `try` que apaga o registro em `:370-374`) e `hooks/doutor.py:420-423` (quem chama só registra o erro). Sonda executada (interpretador em modo isolado, scratchpad da sessão): `.trava` criada como pasta, `abertura` antigo com `em` de 2026-12-01, `gravar_abertura` sob o `try` de `principal`. Esperado: registro apagado. Obtido: `IsADirectoryError` no erros.log e o `abertura` de 2026-12-01 continua no disco. Caminho de ataque: com o D1 entregue, o agente no sandbox não grava `abertura` nem `versao-nova`, mas `.forge/run/.trava` não está no `denyWrite` (`templates/projeto/.claude/settings.json:39-43` lista `.forge/config.json`, `.forge/run/agentes.json`, `.forge/run/pesado.json` e `~/.forge/maquina`). Trocar `.trava` por uma pasta faz a sessão nova herdar a `ultima_vista` antiga, e o PR-1e daria a tolerância de V1.3 a uma sessão que já abriu atrasada. O ganho tem limite de 2 dias (prazo de V1.3), que a lista aceitou para o registro velho, mas a mitigação V1.2e (b) diz "se a regravação falhar", e a trava faz parte dela. Hoje não há leitor: a exploração depende do PR-1e. Severidade: baixa. Correção mínima: em `gravar_abertura`, tentar o `os.unlink(hook.run() / "abertura")` (com `contextlib.suppress(OSError)`) também quando a entrada em `hook.trava()` falhar, e registrar o erro; teste com uma trava fingida que levanta OSError. Esforço: P. Dono: o autor do PR 1640 (etapa E1.3211).
+**A2.** Evidência: `hooks/doutor.py:366` (`with hook.trava()`), `hooks/_comum.py:2783-2791` (o `open(..., "a")` e o `flock(LOCK_EX)` bloqueiam sem prazo), e o `timeout: 10` do doutor em `hooks/hooks.json:292` e `:353`. O doutor chama `executar` sem vigia de prazo. Sonda executada (interpretador em modo isolado, scratchpad da sessão, mesmo arranjo do teste de `tests/test_doutor.py:1680`, processo morto aos 10 s como faz o harness): (1) `.trava` criada como FIFO: o hook estoura o prazo e o `abertura` de 2026-12-01 continua no disco; (2) `.trava` comum com `flock` exclusivo preso por outro processo: mesmo resultado.
+
+Caminho de ataque: é o mesmo do A1. Com o D1, o agente no sandbox não grava `abertura`, mas pode gravar em `.forge/run/.trava`, e um `flock` preso em segundo plano nem precisa trocar o arquivo. A sessão nova herda a `ultima_vista` antiga, e o PR-1e daria a tolerância de V1.3 a uma sessão que já abriu atrasada. O ganho tem teto de 2 dias, e hoje não há leitor.
+
+Severidade: baixa. É explorável do mesmo jeito que o A1, então não cabe `não explorável:`.
+
+Correção mínima: em `gravar_abertura`, antes do `with hook.trava()`, fazer `os.unlink(hook.run() / "abertura")` sob `contextlib.suppress(FileNotFoundError)` e mandar outro OSError a `descartar_abertura`. Assim, travar, falhar ou morrer por prazo nunca deixa o registro velho. O Stop já trata o registro ausente sem gravar (`tests/test_doutor.py`, caso apagado no meio). Teste: `.trava` como FIFO ou flock preso por um processo filho, SessionStart com prazo curto no teste, e conferir que o `abertura` velho sumiu.
+
+Esforço: P. Dono: o autor do PR 1640 (etapa E1.3211).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito neste parecer. Ferramentas: leitura estática, a sonda acima e os testes novos. O varredor de segredos e o SAST não estão no PATH desta estação: lacuna registrada. O diff não traz credencial nem dado pessoal (busca por palavra-chave, nenhum resultado).
+Nenhum risco aceito. Ferramentas: leitura estática do delta, a sonda acima e os testes do delta. O varredor de segredos e o SAST não estão no PATH desta estação: lacuna registrada. O delta não traz credencial nem dado pessoal.
