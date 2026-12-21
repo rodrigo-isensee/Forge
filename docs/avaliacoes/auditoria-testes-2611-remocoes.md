@@ -19,10 +19,10 @@ re-medi hoje, na `develop` (leitura de arquivo, sem rodar teste).
 
 | Número da auditoria | Marca | Conferência de hoje |
 |---|---|---|
-| 2.770 runs, 38,6% verdes, 22,7% vermelhos, 38,5% cancelados (28/10 a 27/11) | medido, não reproduzível ao número | a própria auditoria já registra 2.500 em 12/12 para a mesma janela; vale como ordem de grandeza. 19 dias, não refeito |
-| mediana 10,2 min, p90 19,5 min, máximo 42,8 min de run verde | medido (27/11) | 19 dias; não refeito |
+| 2.770 runs, 38,6% verdes, 22,7% vermelhos, 38,5% cancelados (28/10 a 27/11) | medido, não reproduzível ao número | a própria auditoria já registra 2.500 em 12/12 para a mesma janela; vale como ordem de grandeza. Janela 21/11 a 21/12 medida em 21/12 (dia a dia, bate com o `total_count`): **6.622 runs, 4.034 verdes (60,9%), 1.499 vermelhos (22,6%), 1.089 cancelados (16,4%)**, medido |
+| mediana 10,2 min, p90 19,5 min, máximo 42,8 min de run verde | medido (27/11) | janela 21/11 a 21/12, run verde: **mediana 7,6 min, p90 14,7 min, máximo 76,7 min**, medido (4.034 runs) |
 | 341 de 624 vermelhos em teste da suíte; 283 não | medido (27/11) | não refeito |
-| 125 testes distintos falharam em 10 dias (de 7.139); 98,2% não falharam | medido para 10 dias; **não medido** para os outros 20 dos 30 | lacuna mantida: antes de 17/11 a anotação não traz o nome do teste |
+| 125 testes distintos falharam em 10 dias (de 7.139); 98,2% não falharam | medido para 10 dias; **não medido** para os outros 20 dos 30 | janela nova 21/11 a 21/12 refeita em 21/12 (`auditoria-testes-2611-medida-30d.md`): 246 testes distintos falharam por nome, 237 deles existentes hoje (2,17% de 10.939), **piso medido**: só 568 dos 1.499 vermelhos trazem o nome; os outros 931 seguem **não medido**. "Não falharam": 10.702 (97,8%), **estimado**, teto. A lacuna dos 20 dias fica aberta nos 931 vermelhos sem nome |
 | 52% dos 222 runs só em guarda de cadastro; 67 runs em `ConferirTodas` | medido (classificação por nome) | não refeito |
 | 258 módulos, 7.139 métodos | medido em 26/11 | **velho: hoje 427 arquivos `tests/test_*.py` e 10.641 métodos de teste** (AST de `tests/`, classes de teste e funções `test*`) |
 | 8.269 mutantes em 1.164 specs | medido em 26/11 | **velho: hoje 12.404 mutantes em 1.857 specs** em `tests/mutantes/*.json` |
