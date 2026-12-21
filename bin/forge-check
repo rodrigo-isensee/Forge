@@ -491,17 +491,41 @@ def cmd_docs(raiz, arquivos=(), base=None):
         if delta is None:
             print("aviso: docs: base ilegível; estrito só no forge-check pr", file=sys.stderr)
     for rel, texto, nome in lidos:
-        estrito = rel in (delta or ())
-        campos, violacoes = validar_documento(rel, texto, estrito=estrito)
-        extra, avisos = conferir_criterio(raiz, rel, texto, campos)
-        if estrito and (campos or {}).get("tipo") in VALORES_DO_PARECER and (problema := problema_do_pedido(raiz, campos)):
-            extra.append(f"{caminho_impresso(rel)}: pedido: {problema} ({CONTRATOS[campos['tipo']][1]})")
-        if estrito and (campos or {}).get("tipo") in VALORES_DO_PARECER:
-            extra += fora_do_delta(raiz, rel, texto, campos, None)  # G1.2
+        violacoes, avisos = conferir_documento(raiz, rel, texto, rel in (delta or ()))
         prefixo = f"{caminho_impresso(rel)}:"
-        saida += [f"{caminho_impresso(nome)}:{v[len(prefixo):]}" if v.startswith(prefixo) else v for v in violacoes + extra]
+        saida += [f"{caminho_impresso(nome)}:{v[len(prefixo):]}" if v.startswith(prefixo) else v for v in violacoes]
         for aviso in avisos:  # o aviso aponta o arquivo dado, não o `rel` virtual da cópia de fora
             print(aviso.replace(caminho_impresso(rel), caminho_impresso(nome), 1), file=sys.stderr)
+    return saida
+
+
+def conferir_documento(raiz, rel, texto, estrito, ref=None):
+    """CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1): ([violação], [aviso]) de um documento do contrato, uma fonte só para o `docs` e para os
+    documentos do diff no `pr` (`documentos_do_diff_no_estrito`): o contrato, o critério e, no estrito, o `pedido:` e o G1.2."""
+    campos, violacoes = validar_documento(rel, texto, estrito=estrito)
+    extra, avisos = conferir_criterio(raiz, rel, texto, campos, ref)
+    if estrito and (campos or {}).get("tipo") in VALORES_DO_PARECER:
+        if problema := problema_do_pedido(raiz, campos):
+            extra.append(f"{caminho_impresso(rel)}: pedido: {problema} ({CONTRATOS[campos['tipo']][1]})")
+        extra += fora_do_delta(raiz, rel, texto, campos, ref)  # G1.2
+    return violacoes + extra, avisos
+
+
+def documentos_do_diff_no_estrito(raiz, ref, base, conferidos):
+    """CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1): no `pr` de uma branch de trabalho com base (o CI do item, pela catraca), cada documento do
+    contrato do diff da branch que o laço do `pr` não escolheu (o parecer superado, o de tipo não exigido, o de outra branch ou pedido)
+    passa pela `conferir_documento` no estrito, como no `docs --base`. Diff ilegível reprova (falha fechada, como o `docs --base`)."""
+    cod, mudados = git(raiz, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "--merge-base", base,
+                       ref or "HEAD", "--", bruto=True)
+    if cod:
+        return [f"docs: o diff contra {sem_controle(base)} não se lê; nada conferido no estrito (CI-ITEM-ACEITA-NENHUM-NO-PARECER)"]
+    mudados, saida = set(nomes_z(mudados)) - set(conferidos), []
+    for rel, texto in documentos(raiz, None, ref):
+        if rel in mudados:
+            violacoes, avisos = conferir_documento(raiz, rel, texto, True, ref)
+            saida += violacoes
+            for aviso in avisos:
+                print(aviso, file=sys.stderr)
     return saida
 
 
@@ -2342,7 +2366,7 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
     `suite` (só do `pr_da_cli`; a catraca é o próprio CI): None, ou o `adiar` do `suite_do_parecer` (PARECER-SO-COM-CI-VERDE).
     `pelo_status` (só do `pr_da_cli`, C2b): o parecer publicado como status (`pareceres_publicados`); o hook `parecer` decide pelo
     resultado gravado do `pr` e a catraca segue o arquivo até o C5a, sem o `git ls-remote` a mais (CORPUS-CUSTO-CONTADOR)."""
-    saida, ci = [], {}
+    saida, ci, escolhidos = [], {}, set()
 
     def ausente(linha):
         if previo:  # FC-6: o pré-voo do pre-push; o merge, o CI e o hook `parecer` nunca passam `previo`
@@ -2389,6 +2413,7 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
             ausente(f"{pasta}: {tipo}: sem parecer da branch {nome_seguro(branch)} para o pedido `{pedido}` ({rid})")
             continue
         _, rel, campos, viol, texto = sorted(da_branch or achados, key=lambda a: a[:2])[-1]  # o mais recente (da branch da ref, se houver)
+        escolhidos.add(rel)
         if divergentes := pareceres_divergentes(da_branch or achados, campos):  # FC-PR-PARECER-FORJADO
             saida.append(f"{pasta}: {tipo}: {divergentes} ({rid})")
         extra, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rel, texto, campos, ref, base, branch, de_trabalho, suite, ci)
@@ -2419,7 +2444,8 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
             if motivo:
                 saida.append(f"{caminho_impresso(rel)}: commit: {motivo} ({rid})")
     return saida + nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch if de_trabalho else None, exigidos, registros) + (
-        reprovados_escondidos_do_pr(raiz, pedido, ref or "HEAD", base, branch, registros) if de_trabalho and base else [])
+        reprovados_escondidos_do_pr(raiz, pedido, ref or "HEAD", base, branch, registros) if de_trabalho and base else []) + (
+        documentos_do_diff_no_estrito(raiz, ref, base, escolhidos) if de_trabalho and base else [])
 
 
 def reprovados_escondidos_do_pr(raiz, pedido, ref, base, branch, registros):

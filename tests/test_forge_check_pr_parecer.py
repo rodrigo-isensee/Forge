@@ -1,0 +1,93 @@
+"""Lote L1 da 0.50.5 (v049 E1.3156): três defeitos do `forge-check pr` e da conferência de parecer. Sem rede.
+
+- CI-ITEM-ACEITA-NENHUM-NO-PARECER, P1: o `pr` de uma branch de trabalho com base confere no estrito todo documento do contrato do
+  diff (o parecer superado, o de tipo não exigido, o de outra branch ou pedido), pela mesma `conferir_documento` do `docs`: o CI do
+  item reprova o mesmo parecer que o `docs --base` reprova.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_aq5_parecer_novo import PARECER, Base  # noqa: E402
+from test_selo_e_entrega import fc  # noqa: E402
+
+NENHUM = "- Nenhum.\n"
+FORA_DO_FORMATO = "achados: linha do bloco ## Achados fora do formato"
+
+
+class DocumentoUnicoNoPr(Base):
+    """P1: o parecer fora do escolhido pelo `pr` (C1 a C3 do desenho 43) passa pelo estrito como no `docs`."""
+
+    def review_valido(self):
+        codigo = self.codigo_e_pareceres()
+        self.gravar("docs/reviews/x.md", PARECER.format(tipo="review", commit=codigo, extra="revisor: forge:tech-lead\n"))
+        self.git("add", "docs/reviews/x.md")
+        self.commit("docs(review): parecer")
+        return codigo
+
+    def com(self, rel, texto):
+        self.gravar(rel, texto)
+        self.git("add", rel)
+        self.commit("docs: outro parecer")
+
+    def linhas_do_pr(self, rel, branch="melhoria/x", base="develop"):
+        return [l for l in fc.cmd_pr(self.proj, "x", None, base, branch) if l.startswith(f"{rel}: {FORA_DO_FORMATO}")]
+
+    def linhas_do_docs(self, rel):  # o `docs` com o caminho dado imprime o caminho dado: volta ao relativo para comparar
+        dado = str(self.proj / rel)
+        linhas = [rel + l[len(dado):] if l.startswith(f"{dado}:") else l for l in fc.cmd_docs(self.proj, (dado,))]
+        return [l for l in linhas if l.startswith(f"{rel}: {FORA_DO_FORMATO}")]
+
+    def test_parecer_de_tipo_nao_exigido_com_nenhum_reprova_como_no_docs(self):  # C2
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
+        self.assertEqual(len(self.linhas_do_docs(rel)), 1)
+        self.assertEqual(self.linhas_do_pr(rel), self.linhas_do_docs(rel))
+
+    def test_parecer_de_outra_branch_com_nenhum_reprova_como_no_docs(self):  # C3
+        codigo = self.review_valido()
+        rel = "docs/reviews/x-outra.md"
+        self.com(rel, PARECER.format(tipo="review", commit=codigo, extra="revisor: forge:tech-lead\n")
+                 .replace("branch: melhoria/x", "branch: melhoria/outra") + NENHUM)
+        self.assertEqual(len(self.linhas_do_pr(rel)), 1)
+        self.assertEqual(self.linhas_do_pr(rel), self.linhas_do_docs(rel))
+
+    def test_parecer_escolhido_com_nenhum_sai_uma_vez(self):  # a mesma linha não se repete pelas duas leituras
+        codigo = self.codigo_e_pareceres()
+        rel = "docs/reviews/x.md"
+        self.com(rel, PARECER.format(tipo="review", commit=codigo, extra="revisor: forge:tech-lead\n") + NENHUM)
+        self.assertEqual(len(self.linhas_do_pr(rel)), 1)
+
+    def test_documento_fora_do_diff_nao_e_conferido_no_estrito(self):
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
+        self.git("switch", "-q", "develop")
+        self.git("merge", "-q", "--ff-only", "melhoria/x")
+        self.git("switch", "-q", "melhoria/x")
+        self.assertEqual(self.linhas_do_pr(rel), [])  # o diff contra a develop não tem o parecer: nada no estrito
+
+    def test_sem_branch_de_trabalho_nao_confere_o_diff(self):  # a promoção segue o modo de hoje
+        codigo = self.review_valido()
+        rel = "docs/devops/x.md"
+        self.com(rel, PARECER.format(tipo="revisao-devops", commit=codigo, extra="revisor: forge:devops-engineer\n") + NENHUM)
+        self.assertEqual(self.linhas_do_pr(rel, branch="develop"), [])
+
+    def test_diff_ilegivel_reprova(self):  # falha fechada, como o `docs --base`
+        self.review_valido()
+        linhas = fc.cmd_pr(self.proj, "x", None, "nao-existe", "melhoria/x")
+        self.assertIn("docs: o diff contra nao-existe não se lê; nada conferido no estrito (CI-ITEM-ACEITA-NENHUM-NO-PARECER)", linhas)
+
+    def test_docs_fora_do_estrito_nao_confere_o_pedido(self):  # a conferência única: o `pedido:` só no estrito, como no `docs` de antes
+        codigo = self.review_valido()
+        texto = PARECER.format(tipo="review", commit=codigo, extra="revisor: forge:tech-lead\n")  # `pedido: x`, o nome da branch
+        fora = fc.conferir_documento(self.proj, "docs/reviews/x.md", texto, False)[0]
+        dentro = fc.conferir_documento(self.proj, "docs/reviews/x.md", texto, True)[0]
+        self.assertEqual([l for l in fora if ": pedido:" in l], [])
+        self.assertEqual(len([l for l in dentro if ": pedido:" in l]), 1, dentro)
+
+
+if __name__ == "__main__":
+    import unittest
+    unittest.main()

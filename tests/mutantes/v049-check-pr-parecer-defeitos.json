@@ -1,0 +1,58 @@
+{
+  "pedido": "v049-check-pr-parecer-defeitos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): diff ilegível reprova no pr, como no docs --base (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return [f\"docs: o diff contra {sem_controle(base)} não se lê; nada conferido no estrito (CI-ITEM-ACEITA-NENHUM-NO-PARECER)\"]\n",
+      "para": "    if not cod:\n        return [f\"docs: o diff contra {sem_controle(base)} não se lê; nada conferido no estrito (CI-ITEM-ACEITA-NENHUM-NO-PARECER)\"]\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_diff_ilegivel_reprova",
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_outra_branch_com_nenhum_reprova_como_no_docs"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): só o documento do diff da branch passa pelo estrito no pr",
+      "arquivo": "bin/forge-check",
+      "de": "        if rel in mudados:\n            violacoes, avisos = conferir_documento(raiz, rel, texto, True, ref)\n",
+      "para": "        if rel not in mudados:\n            violacoes, avisos = conferir_documento(raiz, rel, texto, True, ref)\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_tipo_nao_exigido_com_nenhum_reprova_como_no_docs",
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_outra_branch_com_nenhum_reprova_como_no_docs"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o parecer que o laço do pr escolheu não sai de novo pelo diff",
+      "arquivo": "bin/forge-check",
+      "de": "    mudados, saida = set(nomes_z(mudados)) - set(conferidos), []\n",
+      "para": "    mudados, saida = set(nomes_z(mudados)), []\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_escolhido_com_nenhum_sai_uma_vez"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o diff só se confere na branch de trabalho (a promoção segue como antes)",
+      "arquivo": "bin/forge-check",
+      "de": "        documentos_do_diff_no_estrito(raiz, ref, base, escolhidos) if de_trabalho and base else [])\n",
+      "para": "        documentos_do_diff_no_estrito(raiz, ref, base, escolhidos) if base else [])\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_sem_branch_de_trabalho_nao_confere_o_diff"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): na conferir_documento única, o pedido e o G1.2 só no estrito",
+      "arquivo": "bin/forge-check",
+      "de": "    if estrito and (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:\n        if problema := problema_do_pedido(raiz, campos):\n",
+      "para": "    if (campos or {}).get(\"tipo\") in VALORES_DO_PARECER:\n        if problema := problema_do_pedido(raiz, campos):\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_docs_fora_do_estrito_nao_confere_o_pedido"
+      ]
+    }
+  ]
+}
