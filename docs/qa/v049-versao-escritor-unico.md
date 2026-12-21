@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-escritor-unico
-commit: c36abd19e7a3e45fd38957f4a6094301bd0cc920
+commit: f16b22c6033d8eff6016b93f355f5984300175ce
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,8 +14,8 @@ data: 2026-12-21
 ---
 # QA: v049 guarda do escritor único no `bin/forge-changelog` (PR 1646, PR-1c1, ataque V1.1a)
 
-- ci: c36abd19e7a3e45fd38957f4a6094301bd0cc920 verde
-`gh pr checks 1646` no head c36abd19 (o run 50909781935 é desse sha): suíte 3.12 partes 1 a 10, mutação das specs do diff (as três do pedido, mais as duas editadas), instalação, teto de pulados, catraca e conferência: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
+- ci: f16b22c6033d8eff6016b93f355f5984300175ce verde via 94cc5966dd84515f9a1561a22b89166021fe98b6
+(1.ª rodada) `gh pr checks 1646` no head c36abd19 (o run 50909781935 é desse sha): suíte 3.12 partes 1 a 10, mutação das specs do diff (as três do pedido, mais as duas editadas), instalação, teto de pulados, catraca e conferência: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
 
 afrouxamento real: não. O diff só acrescenta recusas (`Guarda:` em fragmento, em `[Não publicado]`, no `conferir` e no `--anexar`) e a flag `--sem-guarda`, que sem a flag não muda nada.
 
@@ -42,6 +42,18 @@ Sem especificação de UX (controle do Forge). Obrigações do cartão FORGE-VER
 - Janela de carga: `/sys/fs/cgroup/cpu.pressure` não existe (PSI desligado); `cpu.stat` `usage_usec` 34058501351 no início e 34104065909 no fim da rodada local (mutação e vermelho, cerca de 4 min); `load1/nproc` 0.00 pelo `forge-mutante`, que seguiu sem a vez do semáforo. Só afetados e mutantes rodaram; a suíte foi lida do CI.
 - Acessibilidade e E2E de navegador: não se aplicam (sem tela).
 
+## Revalidação (volta 1, delta c36abd19..f16b22c6)
+O run do f16b22c foi cancelado pelo envio dos pareceres de review e segurança (94cc596, diff só nos pareceres de review e de segurança, G3.7). `gh pr checks 1646` no 94cc596: 30 checks verdes, incluindo as 10 partes da suíte 3.12, instalação 3.14 e o job de mutação de cada spec do diff (`-2` a `-5`, a base, `lote-s1-scripts`, `v047-changelog-anexar`); só `bateria (espera parecer)` pendente, que espera este parecer. A mutação foi lida do CI (o `forge-mutante` local recusou: carga 1.00 sobre o teto 0.75, nada executado).
+
+| Item do delta | Prova | Resultado |
+|---|---|---|
+| A1 (marca em qualquer caixa, NFKC, invisível) | `GrafiasDaMarca.test_grafias_recusadas_no_fragmento`; sonda minha de `tem_marca` | `GUARDA:`, `guarda：`, `Gu`+U+200B+`arda:`, largura total, NBSP antes dos dois-pontos, U+00AD e `﹕` (small colon): recusados; `Guardas:` não casa (correto). Resta U+2236 (razão), que NFKC não mapeia: ver A3 |
+| 8 testes novos (17 para 25) | `python3 -I -m unittest discover -s tests -p test_changelog_guarda.py`: `Ran 25 tests ... OK` | passou; `ConferirMarcaNoChangelog` (S1: linha sob versão fechada em PR comum, topo, sem changelog, marca exata do release, marca fora do lugar em PR de release) e `AnexarEntradaSemGuarda` (S2: fragmento de PR que toca `bin/` recusado; só docs anexa) |
+| Mutantes novos (15 nas specs `-3`, `-4`, `-5`; a base editada) | jobs `mutação (specs do diff)` do CI no 94cc596, todos pass | mortos; a numeração das specs pula um id, sem efeito |
+| `Conferir.test_nao_publicado_com_a_linha_reprova` ajustado | roda nos 25 e na suíte do CI | passou; coerente com `conferir_marcas_novas` (a recusa vale em qualquer seção) |
+
+Vermelho antes do verde do delta: não rerrodado por mim; os mutantes do CI provam a queda dos testes novos. Janela de carga: não medida (só o teste de 25 casos, 3 s, e a sonda).
+
 ## Achados
-- A1 (recomendado) bin/forge-changelog:36 · `MARCA_DE_GUARDA = re.compile(r"Guarda\s*:")` não casa `guarda:`, `GUARDA:` nem dois-pontos de largura total: passam na continuação de um item. Fica fora da posição fixa; vale apertar (`re.I`, `[:：]`) antes do PR-1e2, se o leitor casar sem posição.
-- A2 (recomendado) bin/forge-changelog:1 · o cartão pede "até 150 linhas"; o diff do `bin/forge-changelog` mais o teste novo soma 264 linhas inseridas. Os mutantes e o MAPA ficam fora da conta; confirme com o tech-lead se o teto era só do código.
+- A2 (recomendado) bin/forge-changelog:1 · mantido da 1.ª rodada: o teto de 150 linhas do cartão passou (o script cresceu mais 53 linhas na volta); confirmar com o tech-lead que o teto era só do código.
+- A3 (recomendado) bin/forge-changelog:55 · `tem_marca` não casa `Guarda∶` (U+2236, razão) nem `Guarda꞉` (U+A789): NFKC não os mapeia para `:`. Só alcança um leitor sem posição fixa; vale incluir no padrão ou aceitar o risco. O A1 da 1.ª rodada está resolvido.
