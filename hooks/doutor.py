@@ -10,8 +10,11 @@ como avisado. Também no Stop, uma vez por dia (consulta que falha não marca o 
 `.forge/run/versao-nova`) e acrescenta à mesma linha o aviso de versão nova e, também uma vez por dia, o do relógio (desvio de mais de 300 s contra o `Date` do GitHub, só se a consulta de versão deu certo).
 No Stop, também os avisos do FORGE-SEMPRE-ATUAL (ADR 0017), lidos do estado da ferramenta: o pendente (volta, fixação) uma vez, e o
 adiamento repetido uma vez por contagem. E o aviso de versão parada (v0478 E69.3): 2 dias ou mais atrás da última versão vista,
-um por dia, com a causa e o comando que a pessoa roda; medida em `.forge/run/versao-parada.log`. Tudo em ordem: silêncio. Só avisa: o conserto é do comando `forge doutor`, num terminal, com "s".
+um por dia, com a causa e o comando que a pessoa roda; medida em `.forge/run/versao-parada.log`.
+Registro `.forge/run/abertura` (FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1a): todo SessionStart o reescreve inteiro e o Stop marca
+`atras_desde` uma vez só, com o relógio do sistema em UTC; ninguém o lê ainda. Tudo em ordem: silêncio. Só avisa: o conserto é do comando `forge doutor`, num terminal, com "s".
 Erro interno: sai 0 e registra em `erros.log`. Só biblioteca padrão."""
+import contextlib
 import datetime
 import json
 import os
@@ -40,6 +43,12 @@ LIMITE_ESTADO = 1024 * 1024
 ADIADO_AVISA_A_PARTIR_DE = 2  # um adiamento só é a regra funcionando; o repetido não fica mudo (seção 3)
 PARADO_AVISA_A_PARTIR_DE = 2  # dias atrás da versão vista: um dia de sessão viva é normal; constante, o projeto não desliga (E69.3)
 NOME_DO_ESCOPO = {"user": "usuário", "project": "projeto", "local": "local"}
+LIMITE_ABERTURA = 4096  # bytes do registro `abertura` que o Stop aceita ler; maior que isso vale como fora da forma (V1.2b)
+
+
+def agora_utc():
+    """Relógio do sistema em UTC para o registro `abertura` (D3): nunca `hoje()` nem variável de ambiente; os testes trocam esta função."""
+    return time.gmtime()
 
 
 def ler_cache(hook):
@@ -335,6 +344,56 @@ def linha(problemas):
     return texto[: LIMITE_LINHA - len(cauda) - 1] + "…" + cauda if len(texto) + len(cauda) > LIMITE_LINHA else texto + cauda
 
 
+def ler_abertura(hook):
+    """O registro `abertura` sem seguir link (V1.2b) e sem parar numa fila (O_NONBLOCK), até `LIMITE_ABERTURA` bytes; fora da forma: None."""
+    try:
+        fd = os.open(hook.run() / "abertura", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            bruto = f.read(LIMITE_ABERTURA + 1)
+        registro = json.loads(bruto) if len(bruto) <= LIMITE_ABERTURA else None
+    except (OSError, ValueError):
+        return None
+    return registro if isinstance(registro, dict) else None
+
+
+def gravar_abertura(hook):
+    """Todo SessionStart, qualquer `source` (V1.3e): reescreve `abertura` inteira, nunca mesclada com a antiga (V1.2c), lendo o cache e
+    gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. Falha ao ler ou
+    gravar: vai ao erros.log e tenta apagar o registro velho, que não pode valer pela sessão nova (V1.2e-b)."""
+    sys.path.insert(0, str(PLUGIN / "bin"))
+    import forge_versoes as fv
+    with hook.trava():
+        try:
+            ultima = str(ler_cache_versao(hook).get("ultima", ""))
+            registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin() or None,
+                        "ultima_vista": ultima if fv.versao_de(ultima) else None, "atras_desde": None}
+            gravar_json(hook.run() / "abertura", registro)
+        except OSError as erro:
+            hook.registrar_erro(erro)
+            with contextlib.suppress(OSError):
+                os.unlink(hook.run() / "abertura")
+
+
+def marcar_atras_desde(hook):
+    """No Stop, sob a trava (V1.2d): a primeira vez que o cache mostra `ultima` acima da `ultima_vista` da abertura, grava a data UTC
+    (D3) em `atras_desde`, uma vez só (V1.3b). O registro sai dos quatro campos lidos e só se `em` e `versao` seguem os da leitura."""
+    sys.path.insert(0, str(PLUGIN / "bin"))
+    import forge_versoes as fv
+    with hook.trava():
+        lido = ler_abertura(hook)
+        if not lido or lido.get("atras_desde") is not None:
+            return
+        vista, ultima = fv.versao_de(str(lido.get("ultima_vista"))), fv.versao_de(str(ler_cache_versao(hook).get("ultima", "")))
+        if not (vista and ultima and ultima > vista):
+            return
+        agora = ler_abertura(hook)
+        if not agora or (agora.get("em"), agora.get("versao")) != (lido.get("em"), lido.get("versao")):
+            return
+        gravar_json(hook.run() / "abertura", {"em": lido.get("em"), "versao": lido.get("versao"),
+                                              "ultima_vista": lido.get("ultima_vista"),
+                                              "atras_desde": time.strftime("%Y-%m-%d", agora_utc())})
+
+
 def preparar_controle(hook):
     """SANDBOX-TRAVA-CONTROLE (A2 da segurança): os arquivos negados ao Bash existem antes do primeiro comando da sessão.
     Ausente, o runtime do sandbox o criaria vazio e 0444 no disco. Só cria o que falta, nunca regrava o que existe.
@@ -358,6 +417,10 @@ def principal(hook):
             preparar_controle(hook)
         except OSError as erro:  # o aviso do doutor não cai por isso; o erro vai ao erros.log
             hook.registrar_erro(erro)
+        try:
+            gravar_abertura(hook)
+        except OSError as erro:  # a trava que falha não derruba o diagnóstico
+            hook.registrar_erro(erro)
         registrar(hook, diagnosticar(raiz), avisar=False)
         return
     with hook.trava():  # cache de hoje: decide e marca "avisado" na mesma trava
@@ -379,6 +442,10 @@ def principal(hook):
     nova = aviso_de_versao_nova(hook, superficie_de(raiz))
     if nova:
         partes.append(nova)
+    try:
+        marcar_atras_desde(hook)
+    except OSError as erro:  # o registro que falha não come os avisos
+        hook.registrar_erro(erro)
     try:
         parada = aviso_de_versao_parada(hook, raiz, superficie_de(raiz))
     except OSError as erro:  # a falha ao ler ou medir não come o aviso de versão nem o do relógio

@@ -1,0 +1,68 @@
+{
+  "pedido": "v049-versao-abertura-registro-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "D3: em vem do relógio do sistema em UTC, não de hoje()",
+      "arquivo": "hooks/doutor.py",
+      "de": "\"em\": time.strftime(\"%Y-%m-%dT%H:%M:%S\", agora_utc())",
+      "para": "\"em\": hoje() + \"T00:00:00\"",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_d3_forge_hoje_nao_muda_em_nem_atras_desde",
+        "tests.test_doutor.RegistroDeAbertura.test_sessao_nova_sem_cache_grava_abertura"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "V1.2c: cache ausente ou sem versão grava ultima_vista null",
+      "arquivo": "hooks/doutor.py",
+      "de": "\"ultima_vista\": ultima if fv.versao_de(ultima) else None",
+      "para": "\"ultima_vista\": ultima",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_sessao_nova_sem_cache_grava_abertura",
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2c_cache_ausente_regrava_inteiro_sem_herdar_o_antigo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "atras_desde só com versão acima da vista",
+      "arquivo": "hooks/doutor.py",
+      "de": "ultima and ultima > vista",
+      "para": "ultima and ultima >= vista",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_sem_versao_acima_da_vista_nao_marca"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "V1.2b: registro maior que o limite vale como fora da forma",
+      "arquivo": "hooks/doutor.py",
+      "de": "if len(bruto) <= LIMITE_ABERTURA else None",
+      "para": "if len(bruto) <= LIMITE_ABERTURA + 1 else None",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "V1.2b: erro ao abrir (link) vale como ausente, sem derrubar o Stop",
+      "arquivo": "hooks/doutor.py",
+      "de": "    except (OSError, ValueError):\n        return None",
+      "para": "    except ValueError:\n        return None",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2b_nao_segue_link_ao_ler_nem_ao_gravar"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "registro que não é objeto vale como ausente",
+      "arquivo": "hooks/doutor.py",
+      "de": "return registro if isinstance(registro, dict) else None",
+      "para": "return registro",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_fora_da_forma_nao_e_regravado_pelo_stop"
+      ]
+    }
+  ]
+}
