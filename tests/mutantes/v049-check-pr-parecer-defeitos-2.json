@@ -78,7 +78,7 @@
       "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): com --ref (o sha da catraca), o diff é o da ref, não o do HEAD da cópia",
       "arquivo": "bin/forge-check",
       "de": "                       ref or \"HEAD\", \"--\", bruto=True)\n",
-      "para": "                       \"HEAD\", \"--\", bruto=True)\n",
+      "para": "                       None or \"HEAD\", \"--\", bruto=True)\n",
       "testes": [
         "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_com_ref_confere_o_diff_da_ref"
       ]
