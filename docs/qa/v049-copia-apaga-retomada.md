@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-apaga-retomada
-commit: c7fe234870f5487d5ebce97636445db15ee22584
+commit: d0b67f3668cebb213474f014e7005eedf0cd1208
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,8 +14,10 @@ data: 2026-12-21
 ---
 # QA: v049 o hook agentes recusa disparo e retomada quando a cópia do agente sumiu (PR 1647, P5b do COPIA-APAGA-AO-ENVIAR)
 
-- ci: c7fe234870f5487d5ebce97636445db15ee22584 verde
-`gh pr checks 1647` no head c7fe2348 (confere com `gh pr view`): suíte 3.12 partes 1 a 10, instalação, teto de pulados, catraca (conferência), mutação das três specs do diff, mutação (lista das specs) e verificações longas: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
+- ci: d0b67f3668cebb213474f014e7005eedf0cd1208 verde
+`gh pr checks 1647` no head d0b67f36 (run 50908989517, mesmo sha do `gh pr view`): suíte 3.12 partes 1 a 10, instalação, teto de pulados, catraca (conferência), mutação das três specs do diff, mutação (lista das specs) e verificações longas: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
+
+O parecer anterior (head c7fe2348, aprovado) segue abaixo; a seção final revalida o delta c7fe2348..d0b67f36.
 
 Sem especificação de UX (controle de hook). Obrigações: o cartão COPIA-APAGA-AO-ENVIAR, corte P5b (M10 no disparo e M14 na retomada), lidas do texto do pedido e da changelog, sem ler o código do autor para montar a lista.
 
@@ -43,3 +45,10 @@ Sem especificação de UX (controle de hook). Obrigações: o cartão COPIA-APAG
 - Janela de carga: `/sys/fs/cgroup/cpu.pressure` não existe (PSI desligado); `cpu.stat` no início `usage_usec 25921764250`; loadavg do nó (só como contexto, não vale como medida) 4,3 no início e 6,2 no fim. Só testes afetados rodaram; sem rodada longa.
 - Acessibilidade e E2E de navegador: não se aplicam (sem tela).
 - Afrouxamento: não. O diff só acrescenta recusas (R-BRIEF); o erro de leitura libera, como o cartão pede, e fica registrado em `erros.log`.
+
+## Revalidação do delta (c7fe2348..d0b67f36; `forge-check parecer delta`: revalida sim)
+- Diff no domínio: `hooks/agentes.py` (a retomada confere também a cópia do brief "(novo)", por um parâmetro de forma; o disparo segue só com a "já criada"; o brief que o leitor recusa, como o de mais de 256 KiB, fica de fora sem soltar a conferência dos demais), `tests/test_agentes_copia_some.py` e a spec de mutantes `-3`. Só acrescenta recusa (R-BRIEF); nenhum afrouxamento.
+- Testes novos: retomada "(novo)" sem cópia recusa (rc=2); com cópia libera; disparo "(novo)" sem cópia libera; brief acima de 256 KiB não solta o outro brief. `python3 -m unittest tests.test_agentes_copia_some`: 27 testes, OK.
+- Vermelho (`bin/forge-testes --vermelho c7fe234870f5487d5ebce97636445db15ee22584 --modulos test_agentes_copia_some`): nenhum cai no HEAD; `prova (asserção)=2` (retomada "(novo)" com cópia apagada; brief recusado pelo leitor) e `não prova (passa na base)=25` (fronteiras de "libera" e herdadas).
+- Mutação: os mutantes novos do delta estão na spec `-3` (forma da retomada; brief recusado). A máquina ficou acima do teto (o semáforo saiu 3 e `forge-mutante --base c7fe2348` não executou nada), então não rodei à mão; vale o job do CI no mesmo sha d0b67f36: `mutação (specs do diff)` das specs `-3`, `-2` e da base, e `mutação (lista das specs)`, todos pass (saída 0, sem sobrevivente).
+- Janela de carga: sem `cpu.pressure`; `cpu.stat` usage_usec 33286337841 no início e 33305410284 no fim (rodada curta, só afetados).
