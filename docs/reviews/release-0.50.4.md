@@ -3,12 +3,19 @@ tipo: review
 contrato: 1
 pedido: release-0.50.4
 branch: melhoria/release-0.50.4-reval
-commit: 771fbbc3081d12a2f3e942e2c5f725a0d68c2e1a
-parecer: reprovado
+commit: 13b57cddff2425c2e34a9bdc5039ae75bff3841e
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-21
 ---
 # Review: release-0.50.4, leva da 0.50.4 contra a main (E2.1)
+
+## Revalidação (head 13b57cdd, E3.16)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0.50.4.md` na cópia própria (head 13b57cdd): intervalo 771fbbc3..13b57cdd; no domínio só `CHANGELOG.md` e os fragmentos `changelog.d/v049-copia-manifesto-por-fd.md`, `changelog.d/v049-g2-r11-lista-so-diminui.md` e `changelog.d/v050-retro-le-pedido-grande.md` apagados; `revalida: sim`. O 2ce2cff6..13b57cdd é um commit só (13b57cdd), com esses 4 arquivos (`git diff --stat`).
+- A2 fechado: as 3 linhas novas da seção `## [0.50.4]` são o texto dos fragmentos letra a letra (`grep -xF` de cada linha `- ` do fragmento no 771fbbc3 contra a seção), as do #1630 e do #1634 em `### Alterado` e a do #1632 em `### Corrigido`, como os cabeçalhos dos fragmentos; nenhuma linha removida (`git diff 771fbbc3 13b57cdd -- CHANGELOG.md`). `bin/forge-changelog conferir-release`: `ok: changelog.d/ sem fragmentos pendentes`, rc=0; `changelog.d/` só com o `README.md`. Versão segue 0.50.4.
+- A `origin/develop` segue em 771fbbc3, ancestral do head: o merge deste PR deixa a seção fechada com a leva inteira até o #1634, e a tabela de regras afrouxadas abaixo, com #1630, #1632 e #1634, é a do PR `homolog` → `main`.
+- A1 segue recomendado: pendência a registrar no corpo do PR de promoção; não bloqueia.
+- Testes afetados: `python3 -m unittest tests.test_changelog`: OK (102 testes). A suíte fica com o CI do PR.
 
 ## Revalidação (head 771fbbc3, E3.13)
 - Delta lido: `forge-check parecer delta docs/reviews/release-0.50.4.md` na branch melhoria/release-0.50.4-reval (cópia própria, head cdc6748a): intervalo 5f3869f6..cdc6748a, `delta: nenhum arquivo do domínio mudou`, `revalida: não`. A ferramenta tira "o que veio da base"; como esta branch nasce da `develop`, o delta real da leva fica fora dela. Lido à mão: `git log --first-parent 86eba826..771fbbc3` traz #1629 (a marca), #1630, #1632 e #1634, não só #1630 e #1634.
@@ -80,10 +87,9 @@ Afrouxamento real em #1603, #1606, #1615, #1621 e #1634, todos rotulados; #1602,
 
 ## Achados
 - A1 (recomendado) bin/forge-fechar:1067 · O #1603 leva ao passo 7 a falha do cartão LIMPAR-E-GH-TOKEN-RECOMENDADOS (A2 da 0.50.3): o forge-copia limpar não confere a sujeira de novo no .lixo antes do rmtree (bin/forge-copia:720), e o git worktree remove sem --force, que saiu, a recusava. Ampliar o cartão ao fechar.
-- A2 (bloqueante) changelog.d/v050-retro-le-pedido-grande.md:1 · No 771fbbc3 os fragmentos de #1630, #1632 e #1634 estão fora da seção [0.50.4]: forge-changelog conferir-release dá rc=1, e o conferir-release.py do PR para a homolog (0.50.3 → 0.50.4) reprova. Anexar com forge-changelog release --anexar 0.50.4 antes de promover.
 
 ## Parecer
-Reprovado no head 771fbbc3 (revalidação do delta 86eba826..771fbbc3; antes, aprovado em 5f3869f6). O conteúdo do delta está certo: #1630 e #1632 apertam, e o afrouxamento do #1634 está rotulado, com a decisão do dono e o vencimento no código. Bloqueia o A2: a seção da 0.50.4 não fecha com os 3 fragmentos novos, e a promoção desse commit reprova no CI. Com o `--anexar` na `develop`, a revalidação é só do `CHANGELOG.md` e dos fragmentos apagados. O A1 segue recomendado.
+Aprovado no head 13b57cdd (revalidação do delta 771fbbc3..13b57cdd). O A2 fecha: os fragmentos de #1630, #1632 e #1634 estão na seção da 0.50.4 e o `conferir-release` sai rc=0, então a promoção deste commit não reprova por fragmento pendente. O A1 segue recomendado, como pendência no corpo do PR de promoção.
 
-- ci: 771fbbc3081d12a2f3e942e2c5f725a0d68c2e1a verde
-  `gh run list --commit 771fbbc3`: run 50811055165 (CI, push na develop), success; o 771fbbc3 é o topo da `develop` e não é head de PR. O CI do PR 1636 (head cdc6748a, só `docs/devops/`) estava em andamento na leitura. Na rodada anterior: 5f3869f6 verde (runs 50703824799, 50703824852 e 50703909569).
+- ci: 13b57cddff2425c2e34a9bdc5039ae75bff3841e verde
+  `gh pr checks 1636` no 13b57cdd: tudo pass ou skipping fora `bateria (pareceres)` e `bateria`, que esperam os pareceres; run 50813523874. A parte 3/10 caiu em `test_semaforo_rodada` (teste de tempo, fora do diff, que só toca o changelog) e passou no rerun do mesmo SHA.
