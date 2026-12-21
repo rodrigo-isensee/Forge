@@ -185,8 +185,9 @@ class FimAFim(Repositorio):
         texto = texto.replace("- arquivos: PREENCHER: caminhos, pastas/ ou globs que esta etapa toca, tirados do desenho",
                               "- arquivos: docs/arquitetura/x-novo.md")
         texto = texto[:texto.index("## Marca de corte")] + texto[texto.index("## Pronto quando"):]
-        pronto, autor = texto.index("## Pronto quando"), texto.index("- PQ-N (cmd, do autor)")
-        texto = texto[:pronto] + "## Pronto quando\n- PQ-1 (cmd): `git rev-parse HEAD` · espera: rc=0\n" + texto[autor:].replace("PQ-N", "PQ-2", 1)
+        pronto = texto.index("## Pronto quando")  # o arquiteto não tem Bash: só a prova de arquivo (v049 E1.3096)
+        texto = (texto[:pronto] + "## Pronto quando\n- PQ-1 (arquivo): `test -e docs/arquitetura/x-novo.md` · desenho gravado\n\n"
+                 + texto[texto.index("## ", pronto + 1):])
         arq.write_text(texto, encoding="utf-8")
         return self.selar(arq)
 

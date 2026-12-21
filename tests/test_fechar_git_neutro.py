@@ -14,9 +14,12 @@ import test_fechar_corte as corte  # noqa: E402
 import test_forge_fechar as limpeza  # noqa: E402
 
 # Registra cada chamada do script (as do `gh` falso, marcadas por GH_FALSO_RODANDO, ficam fora) com a config que chegou pelo ambiente;
+# as do `forge-copia limpar` (outro programa, com a blindagem própria: WORKTREE-REMOVE-LIMPAR-E-FECHAR), marcadas por GIT_DE_COPIA pelo
+# `python3` falso que o roda, também ficam fora.
 # $ESTADO/filtro_ilegivel: a leitura das chaves de filtro falha (128).
 GIT_REGISTRA = r'''#!/usr/bin/env bash
 [ -n "${GH_FALSO_RODANDO-}" ] && exec "$(dirname "$0")/git-base" "$@"
+[ -n "${GIT_DE_COPIA-}" ] && exec "$(dirname "$0")/git-base" "$@"
 cfg=""; i=0
 while [ "$i" -lt "${GIT_CONFIG_COUNT:-0}" ]; do k="GIT_CONFIG_KEY_$i" v="GIT_CONFIG_VALUE_$i"; cfg="$cfg ${!k}=${!v}"; i=$((i + 1)); done
 printf '%s ::%s\n' "$*" "$cfg" >> "$ESTADO/chamadas_git"
@@ -37,6 +40,9 @@ class Teste(unittest.TestCase):
         (bin_ / "git").rename(bin_ / "git-base")
         (bin_ / "git").write_text(GIT_REGISTRA, encoding="utf-8")
         (bin_ / "git").chmod(0o755)
+        (bin_ / "python3").write_text('#!/usr/bin/env bash\ncase " $* " in *"/bin/forge-copia "*) export GIT_DE_COPIA=1 ;; esac\n'
+                                      f'exec {sys.executable} "$@"\n', encoding="utf-8")
+        (bin_ / "python3").chmod(0o755)
         self.marcas = self.tmp / "marcas"
         self.marcas.mkdir()
         gh = self.tmp / "gh-marcado"
@@ -50,15 +56,15 @@ class Teste(unittest.TestCase):
         caminho.chmod(0o755)
         return caminho
 
-    def chamadas_do_script(self):
-        """(subcomando, config) de cada git que o script rodou (as do teste ficam antes da marca)."""
+    def chamadas_do_script(self, args=False):
+        """(subcomando, config) de cada git que o script rodou (as do teste ficam antes da marca); com `args`, (subcomando, argumentos)."""
         linhas = (self.tmp / "estado" / "chamadas_git").read_text().splitlines()
         saida = []
         for linha in linhas[self.inicio:]:
-            args, cfg = linha.split(" ::", 1)
-            partes = args.split()
+            texto, cfg = linha.split(" ::", 1)
+            partes = texto.split()
             sub = next((p for j, p in enumerate(partes) if not p.startswith("-") and (j == 0 or partes[j - 1] not in ("-C", "-c"))), "")
-            saida.append((sub, cfg.split()))
+            saida.append((sub, partes if args else cfg.split()))
         return saida
 
     def marcar_inicio(self):
@@ -66,8 +72,8 @@ class Teste(unittest.TestCase):
         self.inicio = len(arq.read_text().splitlines()) if arq.exists() else 0
 
     def test_pre_push_roda_no_envio_e_leitura_sem_gancho_nem_fsmonitor(self):
-        """O push --delete da limpeza (com_teto) roda o pre-push da cópia; o branch -D e o worktree remove não rodam gancho
-        nem o fsmonitor da cópia."""
+        """O push --delete da limpeza (com_teto) roda o pre-push da cópia; o branch -D e o forge-copia limpar (que tira a worktree)
+        não rodam gancho nem o fsmonitor da cópia."""
         ganchos = self.tmp / "ganchos"
         ganchos.mkdir()
         m = self.marcas
@@ -75,7 +81,9 @@ class Teste(unittest.TestCase):
         (ganchos / "reference-transaction").write_text(f'#!/bin/sh\ncat >> {m}/refs\n', encoding="utf-8")
         for g in ganchos.iterdir():
             g.chmod(0o755)
-        self.git("worktree", "add", "-q", str(self.tmp / "wt-x"), "melhoria/x")
+        wt = self.tmp / ".forge-contrib" / "wt" / "wt-x"  # WORKTREE-REMOVE-LIMPAR-E-FECHAR: a pasta das cópias do forge-copia
+        wt.parent.mkdir(parents=True)
+        self.git("worktree", "add", "-q", str(wt), "melhoria/x")
         self.git("config", "core.hooksPath", str(ganchos))
         self.git("config", "core.fsmonitor", str(self.script("fsmonitor", f"touch {m}/fsmonitor\nexit 1\n")))
         (m / "refs").unlink(missing_ok=True)
@@ -86,10 +94,11 @@ class Teste(unittest.TestCase):
         self.assertNotIn("refs/heads/melhoria/x", (m / "refs").read_text() if (m / "refs").exists() else "",
                          "o branch -D não roda o reference-transaction da cópia")
         self.assertFalse((m / "fsmonitor").exists(), "nenhum git do script roda o fsmonitor da cópia")
-        self.assertFalse((self.tmp / "wt-x").exists())
+        self.assertFalse(wt.exists())
         chamadas = self.chamadas_do_script()
         subs = {s for s, _ in chamadas}
         self.assertTrue({"push", "ls-remote", "branch", "worktree"} <= subs, subs)
+        self.assertFalse(any(s == "worktree" and "remove" in a for s, a in self.chamadas_do_script(args=True)))
         for sub, cfg in chamadas:
             if sub == "config":
                 continue  # a leitura das chaves de filtro roda com a mesma config, já conferida na chamada que a pediu

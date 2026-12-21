@@ -5,9 +5,9 @@
     {
       "id": "M1",
       "guarda": "sem a vez (rc diferente de 0) mede a máquina",
-      "arquivo": "bin/forge-mutante",
-      "de": "return None if r.returncode == 0 else",
-      "para": "return None if True else",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "return Vez(\"pega\", \"\") if r.returncode == SAIDA_VEZ else",
+      "para": "return Vez(\"pega\", \"\") if True else",
       "testes": [
         "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_e_carga_alta_recusa"
       ]
@@ -15,9 +15,9 @@
     {
       "id": "M2",
       "guarda": "semáforo com erro ou prazo vencido mede a máquina",
-      "arquivo": "bin/forge-mutante",
-      "de": "return teto_sem_vez(raiz, \"o semáforo da máquina passou do prazo ou falhou\")",
-      "para": "return None",
+      "arquivo": "bin/forge_semaforo.py",
+      "de": "return Vez(\"sem_vez\", CAUSA_PRAZO)",
+      "para": "return Vez(\"pega\", \"\")",
       "testes": [
         "tests.test_forge_mutante_teto.TetoSemAVez.test_semaforo_com_erro_mede_e_recusa"
       ]

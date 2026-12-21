@@ -6,7 +6,7 @@
       "id": "CVE33",
       "guarda": "COPIA-VARRER-ENVIADAS: o clone com o registro gravado sai",
       "arquivo": "bin/forge-copia",
-      "de": "    if not sujou and env and not registrar(real, head):",
+      "de": "    if not sujou and env and not registrar(real, **entregue, **({\"desfecho\": \"tentativa\"} if pedido else {})):",
       "para": "    if not sujou and env:",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_apagar_solta_e_registra_motivo_caminho_e_head"

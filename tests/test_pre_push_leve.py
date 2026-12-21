@@ -45,7 +45,7 @@ class EnvioLeve(unittest.TestCase):
         (self.repo / "bin").mkdir()
         (self.repo / "scripts").mkdir()
         (self.repo / "scripts" / "verificar-contribuicao.sh").write_text(VARREDURA)  # o hook lê o script da base
-        for nome in ("forge-testes", "forge_apoio_testes.py"):  # o opt-in `afetados` precisa da ferramenta na árvore
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):  # o opt-in `afetados` precisa da ferramenta na árvore
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
         (self.repo / ".gitignore").write_text("rodou\n__pycache__/\n")
         self.env = dict(AMBIENTE, XDG_RUNTIME_DIR=str(self.run_dir), HOME=str(base / "home"), FORGE_TRAVA_ESPERA="5")

@@ -102,7 +102,7 @@ class AvisoUmaLeitura(ComListaEQuadro):
             self.addCleanup(remendo.stop)
         aviso = vigia.aviso_time_parado(FalsoHook(), self.pasta)
         self.assertEqual(aviso, "time parado: PR sem agente: #1002 integração, #1003 integração, #1011 integração e "
-                                "mais 1; retome sem esperar o dono")
+                                "mais 1; gargalo integração: 4 PRs; retome sem esperar o dono")
         self.assertEqual(leituras.count(kanban), 1)
 
 

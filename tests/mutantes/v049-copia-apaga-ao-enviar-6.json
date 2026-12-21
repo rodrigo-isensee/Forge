@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M41",
+      "guarda": "inode diferente do da linha segura",
+      "arquivo": "bin/forge-copia",
+      "de": "        if pedido and marca_de(caminho) != pedido[1]:",
+      "para": "        if pedido:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_head_ou_inode_diferente_da_linha_fica"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "a saida diz entregue",
+      "arquivo": "bin/forge-copia",
+      "de": "do origin\" if pedido else motivo",
+      "para": "do origin\" if False else motivo",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "--entregues so com ele",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.entregues and (a.enviadas or not a.apagar):",
+      "para": "    if True and (a.enviadas or not a.apagar):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "--entregues sem --enviadas",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.entregues and (a.enviadas or not a.apagar):",
+      "para": "    if a.entregues and (not a.apagar):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_opcoes_fora_do_varrer_ou_com_enviadas_recusam"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "--entregues so com --apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.entregues and (a.enviadas or not a.apagar):",
+      "para": "    if a.entregues and (a.enviadas):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_opcoes_fora_do_varrer_ou_com_enviadas_recusam"
+      ]
+    },
+    {
+      "id": "M46",
+      "guarda": "commit so em refs/worktree segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    rc, revs = rc or rc_wt, revs + refs.split()",
+      "para": "    rc, revs = rc or rc_wt, revs",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_commit_so_numa_ref_da_worktree_fica"
+      ]
+    }
+  ]
+}

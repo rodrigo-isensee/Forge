@@ -1090,6 +1090,67 @@ def forma_aceita(achado):
     return "branch literal, um comando por linha, sem # entre linhas, $, crase, chaves nem case"
 
 
+# HOOK-CONFORMIDADE-FALSO-POSITIVO, forma F-rc (v049 E1.3070): o `$?` só impresso por `echo`/`printf` depois da ação.
+# Os pedaços da linha: separador, espaço e palavra (aspas simples, duplas sem `$`/crase/`\`, redirecionamento, com `>|`,
+# e o literal sem `\`, parênteses, crase nem chaves). O que nenhum lê (quebra de linha, aspa sem par, `#` no começo de
+# palavra...) tira a forma: esta leitura só prova a forma, e as regras da linha seguem pela `leituras` (ADR 0013).
+# As regex ficam em texto e compilam no uso (o cache do `re`): o hook roda sem chamada a mais no import (E1.3101).
+PEDACO_DO_RC = (r"""(?P<sep>\|\||&&|\|&|[;|&](?!>))|[ \t]+|(?P<pal>(?!#)(?:'[^'\n]*'|"[^"$`\\\n]*"|&?[<>]+[&|]?"""
+                r"""|[^\s'"|&;<>\\()`{}])+)""")
+SHELL_MUDADO = r"(?<![\w-])(alias|unalias|shopt|enable|IFS)(?![\w-])|\bset\s+[-+]o|\w\s*\(\s*\)"  # R5
+INERTE_DO_RC = r"[A-Za-z0-9_=:.,/@%+-]*"  # R3: os vizinhos do `$?` na palavra
+OPCAO_DO_LEITOR = r"-?[A-Za-z0-9]+"
+LEITORES_DO_RC = ("tail", "head", "cat")
+
+
+def trechos_do_rc(linha):
+    """F-rc: os comandos simples do nível 0 da linha, cada um com as palavras como escritas; se algum trecho fica
+    fora dos pedaços de `PEDACO_DO_RC`, lista vazia."""
+    pedacos = list(re.finditer(PEDACO_DO_RC, linha))
+    if sum(len(m.group()) for m in pedacos) != len(linha):
+        return []
+    trechos = [[]]
+    for m in pedacos:
+        if m["sep"]:
+            trechos.append([])
+        elif m["pal"]:
+            trechos[-1].append(m["pal"])
+    return [t for t in trechos if t]
+
+
+def fora_de_aspas(palavra):
+    return re.sub(r"'[^']*'|\"[^\"]*\"", "", palavra)
+
+
+def argumento_do_rc(anterior, palavra):
+    """R3: a palavra não é opção com `v` (o `printf -v` atribui variável, também entre aspas); com o `$?` fora de aspas,
+    ela não é destino de redirecionamento e só tem vizinhos inertes (sem outra expansão, curinga nem chave colada)."""
+    texto = fora_de_aspas(palavra)
+    if re.match(r"-\S*v", re.sub("['\"]", "", palavra)):
+        return False
+    destino = anterior[-1:] in ("<", ">", "&", "|")
+    return "$?" not in texto or (not destino and bool(re.fullmatch(INERTE_DO_RC, texto.replace("$?", ""))))
+
+
+def eco_do_rc(trecho):
+    """R2: `echo` ou `printf` por extenso no lugar do programa (sem aspas, `\\`, caminho, atribuição nem lançador)."""
+    return trecho[0] in ("echo", "printf") and all(argumento_do_rc(a, p) for a, p in zip(trecho, trecho[1:]))
+
+
+def leitura_do_rc(trecho):
+    """R4: depois do `$?`, só a leitura pura (`tail`, `head`, `cat`) com opções e números literais."""
+    return trecho[0] in LEITORES_DO_RC and all(re.fullmatch(OPCAO_DO_LEITOR, p) for p in trecho[1:])
+
+
+def rc_so_impresso(linha):
+    """F-rc (v049 E1.3070): todo `$?` de fora de aspas está em `echo`/`printf` (R2, R3) depois de um comando da linha, e
+    depois dele só há outro `echo`/`printf` ou leitura pura (R4), numa linha sem alias, função, `IFS` nem opção do shell
+    (R5). Não decide a linha: quem a usa reconfere a linha inteira sem o `$?` (R1)."""
+    trechos = [] if re.search(SHELL_MUDADO, linha) else trechos_do_rc(linha)
+    com_rc = [n for n, t in enumerate(trechos) if "$?" in fora_de_aspas(" ".join(t))]
+    return bool(com_rc) and com_rc[0] > 0 and all(eco_do_rc(t) or leitura_do_rc(t) for t in trechos[com_rc[0]:])
+
+
 def so_leitura(linha):
     """F6: a linha só lê (todo segmento da leitura fiel de `leituras()`, ADR 0013, é leitor sem execução ou
     `git log|show|diff`), sem `$`, crase, `#` (sem comentário, a leitura é uma só e não há o que provar), várias linhas, substituição, redirecionamento de saída nem opção que execute programa: `forge` e `sugerir` ali são dado.
@@ -2008,6 +2069,7 @@ class Guarda:
         self._raiz_home = None  # (realpath da raiz, realpath do home), uma vez por decisão
         self.linha = ""      # a linha de comando inteira, como veio (nível 0)
         self.texto_da_linha = None  # A9: o texto do nível em conferência, sem heredocs e com o rev-parse lido (só Bash)
+        self.nivel_da_linha = 0  # o nível do `texto_da_linha` (E1.2975: só o 0 é o texto como veio)
         self.corpo_desconhecido = False  # A12 (E1.328): heredoc sem aspas do nível ou de fora com corpo que atribui
         self.opacos = 0  # A9: destinos opacos sem resto da linha (`TETO_DE_OPACOS`)
         self.rev_parse_misto = False  # A10: a linha tem rev-parse do .git em corpo de mais de um comando
@@ -2374,10 +2436,24 @@ class Guarda:
         largo |= any(re.search(rf"(?<![\w.-]){re.escape(f)}(?![\w.-])", t) for f in funcoes for t in precisos)
         return precisos, precisos + [linha] if largo else precisos
 
+    def so_citado(self, caminho):
+        """E1.2975 (HOOK-CONFORMIDADE-FALSO-POSITIVO, decisão do dono de 15/12, opção A): a palavra com `$` ou crase só
+        entre aspas simples ou escapados (`sed -i 's/`a`/b/' arq`) é texto, não valor que o hook não sabe. A palavra que
+        a leitura não reproduz, ou que aparece na linha também fora de aspas, segue opaca (`expansao_por_palavra`). Só no
+        nível 0: o texto de `bash -c "…"`, `eval` ou corpo pode ter vindo de uma expansão de fora. Quem chama confere antes
+        o `$` ou a crase na palavra (`destino_opaco`), sem a chamada: a palavra sem eles não é opaca."""
+        if self.nivel_da_linha or self.texto_da_linha is None:
+            return False
+        return expansao_por_palavra(self.texto_da_linha).get(caminho, 2) == 0
+
     def destino_opaco(self, caminho, pasta):
         """A9 (E1.139, v047): o destino opaco sem resto recusa quando o texto que produz o valor cita o diretório do git
         (U1) ou quando o hook não o lê (U2: aninhado, `eval`, `sh -c`, `$'…'`, barra invertida). Acima de
         `TETO_DE_OPACOS` por linha, recusa como ilegível (C21)."""
+        # E1.2975: o valor só citado é o texto literal; as regras do caminho já o conferiram. O `$` e a crase se conferem
+        # aqui, antes da chamada: o destino sem eles (quase todos) não paga o `so_citado` (CORPUS-CUSTO-CONTADOR)
+        if ("$" in caminho or "`" in caminho) and self.so_citado(caminho):
+            return
         if not self.opaco_sem_resto(caminho, pasta):
             self.resto_colado(caminho, pasta)
             return
@@ -2750,14 +2826,14 @@ class Guarda:
                         "separe em comandos menores, sem crase nem $( aninhados, e grave texto longo num arquivo")
         if nivel:
             self.em_curso.add(releitura)
-        texto_de_fora, corpo_de_fora = self.texto_da_linha, self.corpo_desconhecido
+        texto_de_fora, corpo_de_fora, nivel_de_fora = self.texto_da_linha, self.corpo_desconhecido, self.nivel_da_linha
         try:
             self.conferir_linha(comando, pasta, nivel, so_substituicoes, corpo_de_heredoc)
             for forma in formas_que_o_shell_le(comando, corpo_de_heredoc):  # HOOK-CONTINUACAO-LINHA: a que o bash roda
                 self.conferir_linha(forma, pasta, nivel, so_substituicoes, corpo_de_heredoc)
         finally:
             self.em_curso.discard(releitura)
-            self.texto_da_linha, self.corpo_desconhecido = texto_de_fora, corpo_de_fora
+            self.texto_da_linha, self.corpo_desconhecido, self.nivel_da_linha = texto_de_fora, corpo_de_fora, nivel_de_fora
         self.conferidas[chave] = dict(self.ambiente or {})
 
     def recusar_o_teto(self, comando, original, nivel):
@@ -2786,6 +2862,8 @@ class Guarda:
         achado = None if self.leitura or not self.critico(comando) else construcao_nao_modelada(comando)
         if achado and achado[0] == "$" and leitura_com_variavel(comando):  # HOOK-LEITURA-COM-VARIAVEL (E14.511)
             achado = None
+        if achado == "$?" and nivel == 0 and rc_so_impresso(comando):  # F-rc (E1.3070): a linha toda de novo, sem o `$?` (R1)
+            achado = construcao_nao_modelada(comando.replace("$?", "0"))
         original = comando
         if nivel == 0 and self.h.raiz and self.raiz_e_projeto() and CITA_A_MARCA.search(comando):
             self.barrar("R-CONFORMIDADE", "a linha cita a marca da sessão (.git/forge) ou a função que grava nela: só o usuário mexe nela",
@@ -2801,7 +2879,7 @@ class Guarda:
             if not corpo_da_funcao("pwd", comando)[0] and linha_conhecida(comando):  # A1 (E1.279) e E1.322
                 comando = re.sub(r"\$\(\s*pwd(\s+-[LP])?\s*\)", "$PWD", comando)  # `$(pwd)/x` é um caminho conhecido
             comando = REV_PARSE_DO_GIT.sub(trocar_rev_parse, comando)
-            self.texto_da_linha = comando
+            self.texto_da_linha, self.nivel_da_linha = comando, nivel
             self.recusar_o_teto(comando, original, nivel)
             lidas = leituras(comando)
             # opção B da revalidação 9: sobre a palavra que o bash recebe, em qualquer posição; recusa no fim do nível 0.

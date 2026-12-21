@@ -1,5 +1,5 @@
-"""WORKTREE-PRUNE-SANDBOX: o passo 7 do `bin/forge-fechar` poda os registros órfãos também depois de uma remoção que deu certo, e os
-metadados que o sandbox prende viram registro, sem pendência para o dono.
+"""WORKTREE-PRUNE-SANDBOX, revisto pelo WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2958): o passo 7 do `bin/forge-fechar` não roda o
+`git worktree prune` (nem depois de uma remoção que deu certo), e os metadados que o sandbox prende viram registro, sem pendência.
 
 Reaproveita o ambiente de `test_fechar_orfao.Teste` (repositório temporário, `gh`, `forge-check` e `git` falsos) sem herdar os testes dele.
 """
@@ -11,14 +11,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar_orfao as orfao  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 
-# $ESTADO/meta_presa guarda o caminho dos metadados da worktree: depois do `worktree remove` e do `worktree prune` reais, a pasta volta
-# a existir, como a que o sandbox prende (config.worktree e commondir montados) e que nem o remove nem o prune da mesma sessão tiram.
+# $ESTADO/meta_presa guarda o caminho dos metadados da worktree: depois que o forge-copia os apaga, a pasta volta a existir na próxima
+# leitura do registro, como a que o sandbox prende (config.worktree e commondir montados), sem o gitdir (o git não a lista mais).
 GIT_META_PRESA = r'''#!/usr/bin/env bash
-"$(dirname "$0")/git-orfao" "$@"; rc=$?
-if [ -f "$ESTADO/meta_presa" ] && { [ "$1 $2" = "worktree remove" ] || [ "$1 $2" = "worktree prune" ]; }; then
+if [ -f "$ESTADO/meta_presa" ] && [[ " $* " == *" worktree list "* ]] && [ ! -d "$(cat "$ESTADO/meta_presa")" ]; then
   mkdir -p "$(cat "$ESTADO/meta_presa")" && : > "$(cat "$ESTADO/meta_presa")/config.worktree"
 fi
-exit "$rc"
+exec "$(dirname "$0")/git-orfao" "$@"
 '''
 
 
@@ -40,7 +39,7 @@ class Teste(unittest.TestCase):
         (bin_ / "git").write_text(GIT_META_PRESA, encoding="utf-8")
         (bin_ / "git").chmod(0o755)
 
-    def test_remocao_que_da_certo_poda_o_registro_orfao_de_outra_sessao(self):
+    def test_remocao_que_da_certo_nao_poda_o_registro_orfao_de_outra_sessao(self):
         wt = self.com_worktree()
         outra = self.tmp / "wt-outra"
         self.git("worktree", "add", "-q", "-b", "melhoria/outra", str(outra))
@@ -48,14 +47,11 @@ class Teste(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=ok branch=ok clone=nenhum"])
-        self.assertEqual(len(self.marcas("git worktree prune -v")), 1)
-        self.assertLess(self.marcas("git worktree remove")[0], self.marcas("git worktree prune -v")[0])
-        self.assertIn("registro: prune tirou 1 registro(s) de worktree órfã", r.stdout)
-        self.assertIn("[prune] Removing worktrees/wt-outra", self.log_de(r).read_text())
-        self.assertFalse((self.proj / ".git" / "worktrees" / "wt-outra").exists())
+        self.assertEqual(self.marcas("git worktree prune"), [])
+        self.assertNotIn("prune tirou", r.stdout)
+        self.assertTrue((self.proj / ".git" / "worktrees" / "wt-outra").exists())
         self.assertFalse(wt.exists())
         self.assertNotIn("metadados da worktree ficaram", r.stdout)
-        self.assertEqual(len(self.arvores()), 1)
 
     def test_metadados_presos_pelo_sandbox_viram_registro_sem_pendencia(self):
         self.com_worktree()
@@ -68,9 +64,9 @@ class Teste(unittest.TestCase):
         self.assertNotIn("pendente, rode:", r.stdout)
         self.assertEqual(self.git("branch", "--list", "melhoria/x"), "")
 
-    def test_worktree_suja_que_fica_nao_fala_de_metadados_presos(self):
+    def test_worktree_que_fica_nao_fala_de_metadados_presos(self):
         wt = self.com_worktree()
-        (self.estado / "wt_busy").write_text("persiste")
+        self.git("worktree", "lock", str(wt))
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertTrue(wt.exists())

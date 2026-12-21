@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-g2-r11-lista-so-diminui",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "R11: a condição da lista ausente nunca vale (a criação deixaria de passar)",
+      "arquivo": "tests/catraca.py",
+      "de": "    if entrada is None:\n        return None\n",
+      "para": "    if entrada is None and False:\n        return None\n",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_criada_passa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "R11 (L6): aceitar o modo 100755",
+      "arquivo": "tests/catraca.py",
+      "de": "    if entrada[0] != \"100644\":",
+      "para": "    if entrada[0] not in (\"100644\", \"100755\"):",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_modo_muda_reprova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "R11: o git cat-file que falha deixa de ser falha do git",
+      "arquivo": "tests/catraca.py",
+      "de": "    if cod:\n        raise ErroDeGit(msg_falha_git(f\"`git cat-file blob` de",
+      "para": "    if cod and False:\n        raise ErroDeGit(msg_falha_git(f\"`git cat-file blob` de",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_fora_da_forma_reprova"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "R11 (L7): a forma aceita bool como inteiro",
+      "arquivo": "tests/catraca.py",
+      "de": "    if not isinstance(numeros, list) or not all(type(n) is int for n in numeros):",
+      "para": "    if not isinstance(numeros, list) or not all(isinstance(n, int) for n in numeros):",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_fora_da_forma_reprova"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "R11: a lista vazia da base vale como ausente (cresceria depois da drenagem)",
+      "arquivo": "tests/catraca.py",
+      "de": "        if base is None:\n            return []\n        lm, lh",
+      "para": "        if not base:\n            return []\n        lm, lh",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_que_cresce_reprova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "R11 (L1, L9): trocar a inclusão da árvore do merge na base de subconjunto por superconjunto",
+      "arquivo": "tests/catraca.py",
+      "de": "and lm <= base and lh <= base:",
+      "para": "and lm >= base and lh <= base:",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_merge_devolve_numero_reprova"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "R11: trocar a inclusão do head do PR na base de subconjunto por superconjunto",
+      "arquivo": "tests/catraca.py",
+      "de": "and lm <= base and lh <= base:",
+      "para": "and lm <= base and lh >= base:",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_merge_devolve_numero_reprova"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "R11 (A3): ler a lista da base no HEAD",
+      "arquivo": "tests/catraca.py",
+      "de": "        base = lista_fechada_em(raiz, b)\n",
+      "para": "        base = lista_fechada_em(raiz, h)\n",
+      "testes": [
+        "tests.test_catraca.ListaFechadaSoDiminui.test_e3_lista_que_cresce_reprova"
+      ]
+    }
+  ]
+}

@@ -30,6 +30,9 @@ class ModeloFlags(unittest.TestCase):
         self.assertRegex(texto, r"Teto de 10 flags vivas")
         self.assertIn("cartão de remoção", texto)
 
+    def test_tipo_permissao_avaliada_no_servidor_sem_substituir_a_autorizacao(self):
+        self.assertRegex(ler(MODELO), r"(?m)^- `permissão`: .*avaliada no servidor.*não substitui a autorização")
+
     def test_praticas_tem_a_linha_de_leitura_apontando_para_o_modelo(self):
         linhas = [l for l in ler(PRATICAS).splitlines() if "feature-flags.md" in l]
         self.assertEqual(len(linhas), 1)

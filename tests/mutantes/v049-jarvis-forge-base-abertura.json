@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-jarvis-forge-base-abertura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "jarvis-forge: FORGE_BASE fora de 0 e 1 recusa com rc 2 antes de abrir (P0.5)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "nada foi feito.\" >&2; exit 2 ;;\nesac\nteto_limpeza=",
+      "para": "nada foi feito.\" >&2; : ;;\nesac\nteto_limpeza=",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_forge_base_invalido_recusa_antes_de_abrir"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "jarvis-forge: FORGE_BASE=0 desliga a base na abertura (P0.5)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  [ \"$base_objetos\" = 1 ] || return 0\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_forge_base_0_desliga"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "jarvis-forge: sem a forge-copia executável na vigente (o --dev sem vigente), avisa e nada roda (P0.1)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ ! -x \"$ferramenta\" ]; then\n    echo \"jarvis-forge: aviso: a cópia vigente não tem a forge-copia",
+      "para": "if false; then\n    echo \"jarvis-forge: aviso: a cópia vigente não tem a forge-copia",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_dev_sem_vigente_avisa_e_nao_roda_nada",
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_forge_copia_da_vigente_sem_execucao_nao_roda_e_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "jarvis-forge: registro que é link não é escrito (P0.7)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ -L \"$registro\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_registro_que_e_link_nao_e_escrito"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "jarvis-forge: a falha da forge-copia não derruba a abertura sob set -e (P0.4)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "base --atualizar </dev/null > \"$registro\" 2>&1 ) || rc=$?",
+      "para": "base --atualizar </dev/null > \"$registro\" 2>&1 )",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_falha_da_forge_copia_avisa_e_a_sessao_abre"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "jarvis-forge: registro não escrito é dito, sem linha vazia (P0.4)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "[ -e \"$registro\" ] || ultima=\"sem saída, o registro $registro não foi escrito\"",
+      "para": "true",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_registro_que_nao_se_escreve_avisa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "jarvis-forge: a sessão tmux já aberta não roda a base (P0.6)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  if ! sessao_aberta; then atualizar_base; fi",
+      "para": "  atualizar_base",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_reentrada_e_sessao_aberta_nao_rodam"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "jarvis-forge: a forge-copia roda num python3 -I (P0.2)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "python3 -I \"$ferramenta\" base --atualizar",
+      "para": "python3 \"$ferramenta\" base --atualizar",
+      "testes": [
+        "tests.test_jarvis_forge_base_abertura.BaseNaAberturaDoForge.test_abertura_roda_so_a_forge_copia_da_vigente_isolada_no_forge"
+      ]
+    }
+  ]
+}

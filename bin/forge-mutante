@@ -171,6 +171,10 @@ _APOIO = importlib.util.spec_from_file_location("forge_apoio_testes", Path(__fil
 apoio = importlib.util.module_from_spec(_APOIO)
 _APOIO.loader.exec_module(apoio)
 ENTRADA, PESADA, contexto, outras = apoio.ENTRADA, apoio.PESADA, apoio.contexto, apoio.outras
+# SEMAFORO-UNICO (E1.3011): o pedido da vez mora num módulo irmão, carregado pelo arquivo como o apoio.
+_SEMAFORO = importlib.util.spec_from_file_location("forge_semaforo", Path(__file__).resolve().parent / "forge_semaforo.py")
+semaforo = importlib.util.module_from_spec(_SEMAFORO)
+_SEMAFORO.loader.exec_module(semaforo)
 
 LOG = Path(".forge/run/testes.log")
 PRAZO_PADRAO = 600
@@ -1842,24 +1846,15 @@ def limitar(m, modulos):
     return {**m, "testes": dentro}
 
 
-def esperar_a_vez(raiz, pasta):
-    """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
-    antes da rodada pesada; a vez fica com este processo. Sem a vez (rc diferente de 0, como o 3 do sandbox; passou de
-    FORGE_SEMAFORO_ESPERA_S, 300 s; ou erro ao chamar), mede a máquina (`teto_sem_vez`, E1.358). Hook ausente ou symlink,
-    a rodada segue. Sob o envio (FORGE_ENTRADA=push) o pre-push já tem a vez e a rodada não pede de novo.
-    O hook e a medida sem a vez vêm sempre de `raiz` (o plugin), nunca da pasta da rodada (E1.1457; guardas em
-    tests/test_mutante_vez_na_pasta.py). O hook roda com o cwd em `pasta`, o repositório da rodada (o toplevel do `chdir` do
-    `main`): a vez fica no registro do projeto, não no do plugin (E1.1490). Devolve a causa da recusa (a rodada não começa)
-    ou None (segue)."""
-    hook = Path(raiz) / "hooks" / "pesado.py"
-    if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
+def pedir_a_vez(raiz, pasta):
+    """O7-SEMAFORO-PESADO (E14.1425): pede a vez pela função única `forge_semaforo.esperar_a_vez` (hook e vez: lá). A política
+    sem a vez é daqui: mede a máquina (`teto_sem_vez`, E1.358), com o hook e os módulos sempre de `raiz` (o plugin), nunca
+    da pasta da rodada (E1.1457; guardas em tests/test_mutante_vez_na_pasta.py). Devolve a causa da recusa (a rodada não
+    começa) ou None (segue: vez pega ou dispensada)."""
+    vez = semaforo.esperar_a_vez(Path(raiz), Path(pasta))
+    if vez.estado != "sem_vez":
         return None
-    try:
-        r = subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=pasta, stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return teto_sem_vez(raiz, "o semáforo da máquina passou do prazo ou falhou")
-    return None if r.returncode == 0 else teto_sem_vez(raiz, f"o semáforo da máquina saiu {r.returncode}")
+    return teto_sem_vez(raiz, f"o semáforo da máquina {vez.causa}")
 
 
 def folga_real_do_cgroup(padrao="/sys/fs/cgroup"):
@@ -2015,7 +2010,7 @@ def main(argv=None):
     if isinstance(log, str):  # E1.688: a recusa do log de prova, antes de pedir a vez
         print(f"forge-mutante: {log}. Nada foi executado.", file=sys.stderr)
         return 2
-    recusa = esperar_a_vez(Path(__file__).resolve().parent.parent, Path.cwd())  # O7-SEMAFORO-PESADO (E14.1425)
+    recusa = pedir_a_vez(Path(__file__).resolve().parent.parent, Path.cwd())  # O7-SEMAFORO-PESADO (E14.1425)
     if recusa:  # E1.358: sem a vez e acima do teto, a rodada não começa
         print(f"forge-mutante: {recusa}. Nada foi executado; tente de novo quando a carga baixar.", file=sys.stderr)
         return 2

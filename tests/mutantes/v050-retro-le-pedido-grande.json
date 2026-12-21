@@ -1,0 +1,68 @@
+{
+  "pedido": "v050-retro-le-pedido-grande",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E3.4 o teto ampliado vence em 10/01/2027: no dia 11 o teto é 1 MB (trocar a data)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "FIM_DO_AMPLIADO = 2_000_000, datetime.date(2027, 1, 10)",
+      "para": "FIM_DO_AMPLIADO = 2_000_000, datetime.date(2027, 1, 11)",
+      "testes": [
+        "tests.test_forge_erros.TetoAmpliado.test_teto_pelas_datas",
+        "tests.test_forge_erros.TetoAmpliado.test_em_11_de_janeiro_o_v049_volta_a_ser_recusado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E3.4 o teto ampliado é 2 MB: o v049 de 1,02 MB é lido no prazo (trocar o teto)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "FIM_DO_AMPLIADO = 2_000_000, datetime",
+      "para": "FIM_DO_AMPLIADO = 1_000_000, datetime",
+      "testes": [
+        "tests.test_forge_erros.TetoAmpliado.test_v049_de_1_02_mb_e_lido_no_prazo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E3.4 o teto ampliado vale até o vencimento, não depois (inverter a comparação da data)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if hoje() <= FIM_DO_AMPLIADO else",
+      "para": "if hoje() > FIM_DO_AMPLIADO else",
+      "testes": [
+        "tests.test_forge_erros.TetoAmpliado.test_teto_pelas_datas"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E3.4 o dia do vencimento ainda lê 2 MB (limite inclusivo)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if hoje() <= FIM_DO_AMPLIADO else",
+      "para": "if hoje() < FIM_DO_AMPLIADO else",
+      "testes": [
+        "tests.test_forge_erros.TetoAmpliado.test_teto_pelas_datas",
+        "tests.test_forge_erros.TetoAmpliado.test_v049_de_1_02_mb_e_lido_no_prazo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E3.4 a leitura do pedido usa o teto do dia, não o TETO da retro",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (dados := ler_bytes(arq, teto)) is None:",
+      "para": "        if (dados := ler_bytes(arq)) is None:",
+      "testes": [
+        "tests.test_forge_erros.TetoAmpliado.test_v049_de_1_02_mb_e_lido_no_prazo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E3.4 A1 (revisão de segurança cf5cc76): o vencimento lê o relógio em UTC, não o local, que a TZ adia (trocar o relógio)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "return datetime.datetime.now(datetime.timezone.utc).date()",
+      "para": "return datetime.datetime.now().date()",
+      "testes": [
+        "tests.test_forge_erros.TetoAmpliado.test_o_fuso_do_processo_nao_adia_o_vencimento"
+      ]
+    }
+  ]
+}

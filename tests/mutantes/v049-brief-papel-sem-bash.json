@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-brief-papel-sem-bash",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): agente não achado no plugin não é destino sem Bash",
+      "arquivo": "bin/forge-check",
+      "de": "    if arquivo is None:\n        return False\n    try:",
+      "para": "    if False:\n        return False\n    try:",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_quem_tem_bash_pelo_tools_do_agente"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): cabeçalho ilegível (UTF-8 inválido) não é destino sem Bash",
+      "arquivo": "bin/forge-check",
+      "de": "    except (OSError, UnicodeDecodeError):\n        return False\n    tools",
+      "para": "    except (OSError,):\n        return False\n    tools",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_agente_sem_tools_herda_o_bash"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): sem `tools:` no cabeçalho o agente herda o Bash",
+      "arquivo": "bin/forge-check",
+      "de": "    if tools is None:\n        return False",
+      "para": "    if False:\n        return False",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_agente_sem_tools_herda_o_bash"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): `Bash(<padrão>)` no tools: conta como Bash",
+      "arquivo": "bin/forge-check",
+      "de": "return not any(re.fullmatch(r\"Bash(\\(.*\\))?\", n)",
+      "para": "return not any(re.fullmatch(r\"Bash\", n)",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_agente_sem_tools_herda_o_bash"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): o brief ao destino sem Bash tira as provas de comando",
+      "arquivo": "bin/forge-check",
+      "de": "    if destino_sem_bash(destino):  # BRIEF-PASSOS",
+      "para": "    if False:  # BRIEF-PASSOS",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_destino_sem_bash_so_leva_prova_de_arquivo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): a prova de arquivo fica no brief ao destino sem Bash",
+      "arquivo": "bin/forge-check",
+      "de": "if linha.startswith(\"- PQ-N (arquivo)\") or not linha.startswith(\"- PQ-N (\")]",
+      "para": "if not linha.startswith(\"- PQ-N (\")]",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_destino_sem_bash_so_leva_prova_de_arquivo"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): só a prova de arquivo fica, as de comando saem",
+      "arquivo": "bin/forge-check",
+      "de": "if linha.startswith(\"- PQ-N (arquivo)\") or not linha.startswith(\"- PQ-N (\")]",
+      "para": "if linha.startswith(\"- PQ-N (arquivo)\") or linha.startswith(\"- PQ-N (\")]",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_destino_sem_bash_so_leva_prova_de_arquivo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096, review ea53623 A1): grafia de `tools:` fora de nomes nus por vírgula não é destino sem Bash",
+      "arquivo": "bin/forge-check",
+      "de": "    if not all(re.fullmatch(r\"[A-Za-z][\\w-]*(\\(.*\\))?\", n) for n in nomes):\n        return False",
+      "para": "    if False:\n        return False",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefSemBash.test_grafia_fora_de_nomes_nus_mantem_as_provas"
+      ]
+    }
+  ]
+}

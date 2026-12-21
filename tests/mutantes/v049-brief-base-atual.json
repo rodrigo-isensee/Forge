@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-brief-base-atual",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "B1",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: o gerar recusa com a base local atrasada",
+      "arquivo": "bin/forge-check",
+      "de": "    if branch and (atrasada := base_local_atrasada(repo, base, da_base)):",
+      "para": "    if False and (atrasada := base_local_atrasada(repo, base, da_base)):",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_origin_local_sem_fetch_recusa_e_com_fetch_grava_a_ponta"
+      ]
+    },
+    {
+      "id": "B2",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: a recusa interrompe o gerar",
+      "arquivo": "bin/forge-check",
+      "de": "        return None, 1, [atrasada]\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_origin_local_sem_fetch_recusa_e_com_fetch_grava_a_ponta"
+      ]
+    },
+    {
+      "id": "B3",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: sem ref local ou na base por refs/heads, nada a conferir",
+      "arquivo": "bin/forge-check",
+      "de": "    if da_base != \"refs/remotes/origin/\" or not local:",
+      "para": "    if not local:",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_base_por_refs_heads_nao_compara_com_o_remoto"
+      ]
+    },
+    {
+      "id": "B4",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: sem a ref local, o Base-sha segue PREENCHER sem recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if da_base != \"refs/remotes/origin/\" or not local:",
+      "para": "    if da_base != \"refs/remotes/origin/\":",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_sem_origin_vira_preencher"
+      ]
+    },
+    {
+      "id": "B5",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: sem rede, só o aviso",
+      "arquivo": "bin/forge-check",
+      "de": "    if not conferido:\n        print(f\"brief gerar: aviso: origin/",
+      "para": "    if False:\n        print(f\"brief gerar: aviso: origin/",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_sem_rede_avisa_e_grava_o_do_ultimo_fetch"
+      ]
+    },
+    {
+      "id": "B6",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: remoto diferente do local recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    elif remoto != local:",
+      "para": "    elif False:",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_origin_local_sem_fetch_recusa_e_com_fetch_grava_a_ponta"
+      ]
+    },
+    {
+      "id": "B7",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: a conferência é chamada no gerar com branch",
+      "arquivo": "bin/forge-check",
+      "de": "    if branch and (atrasada := base_local_atrasada(repo, base, da_base)):",
+      "para": "    if branch and (atrasada := None):",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_origin_local_sem_fetch_recusa_e_com_fetch_grava_a_ponta"
+      ]
+    },
+    {
+      "id": "B9",
+      "guarda": "BRIEF-BASE-ATUAL-CONFERIDO: a recusa diz o sha do remoto",
+      "arquivo": "bin/forge-check",
+      "de": "(remoto or 'nenhum')[:7]",
+      "para": "(None or 'nenhum')[:7]",
+      "testes": [
+        "tests.test_forge.BaseShaDoBrief.test_origin_local_sem_fetch_recusa_e_com_fetch_grava_a_ponta"
+      ]
+    }
+  ]
+}

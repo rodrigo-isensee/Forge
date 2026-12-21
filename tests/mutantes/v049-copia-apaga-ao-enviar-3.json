@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-apaga-ao-enviar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "recusa com a config do principal onde o sandbox escreve",
+      "arquivo": "bin/forge-copia",
+      "de": "    if any(os.path.commonpath([config, p]) == p",
+      "para": "    if False and any(os.path.commonpath([config, p]) == p",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_principal_com_config_onde_o_sandbox_escreve_recusa"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "processo com cwd na copia segura",
+      "arquivo": "bin/forge-copia",
+      "de": "                if os.path.commonpath([real, os.readlink(",
+      "para": "                if False and os.path.commonpath([real, os.readlink(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_processo_com_cwd_na_copia_fica"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "/proc ilegivel conta como em uso",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        return True\n    for pid in pids:",
+      "para": "    except OSError:\n        return False\n    for pid in pids:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_proc_ilegivel_conta_como_em_uso"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "o --entregues troca so o uso recente",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not entregues and uso_recente(g, real):",
+      "para": "    if uso_recente(g, real):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "so o --entregues dispensa o uso recente",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir_entrada(caminho, dados, base, env, entregues)",
+      "para": "conferir_entrada(caminho, dados, base, env, not entregues)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_entregue_limpa_e_enviada_sai_com_pr_aberto_e_registra",
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "HEAD diferente do da linha segura antes do rename",
+      "arquivo": "bin/forge-copia",
+      "de": "    if head != esperado:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_head_ou_inode_diferente_da_linha_fica"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "agentes.json ilegivel na releitura segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if vigentes is None or branch in vigentes:",
+      "para": "    if branch in vigentes:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_vigente_registrado_depois_da_primeira_leitura_fica"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "agente vigente na releitura segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if vigentes is None or branch in vigentes:",
+      "para": "    if vigentes is None:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_vigente_registrado_depois_da_primeira_leitura_fica"
+      ]
+    }
+  ]
+}
