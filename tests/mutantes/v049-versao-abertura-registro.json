@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-versao-abertura-registro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "V1.2c: o registro do SessionStart é reescrito inteiro, nunca mesclado com o antigo",
+      "arquivo": "hooks/doutor.py",
+      "de": "registro = {\"em\": time.strftime(",
+      "para": "registro = {**(ler_abertura(hook) or {}), \"em\": time.strftime(",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2c_cache_ausente_regrava_inteiro_sem_herdar_o_antigo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "V1.2d: o SessionStart lê o cache e grava sob a trava",
+      "arquivo": "hooks/doutor.py",
+      "de": "        with hook.trava():\n            try:\n                ultima",
+      "para": "        if True:\n            try:\n                ultima",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2d_le_e_grava_dentro_da_trava"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "V1.2d: o Stop lê e grava sob a trava",
+      "arquivo": "hooks/doutor.py",
+      "de": "    with hook.trava():\n        lido = ler_abertura(hook)",
+      "para": "    if True:\n        lido = ler_abertura(hook)",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2d_le_e_grava_dentro_da_trava"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "V1.3b: atras_desde já gravado não é regravado",
+      "arquivo": "hooks/doutor.py",
+      "de": "if not lido or lido.get(\"atras_desde\") is not None:",
+      "para": "if not lido:",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_3b_atras_desde_gravado_uma_vez_so"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "D3: atras_desde vem do relógio do sistema em UTC, não de hoje()",
+      "arquivo": "hooks/doutor.py",
+      "de": "\"atras_desde\": time.strftime(\"%Y-%m-%d\", agora_utc())",
+      "para": "\"atras_desde\": hoje()",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_d3_forge_hoje_nao_muda_em_nem_atras_desde",
+        "tests.test_doutor.RegistroDeAbertura.test_v1_3b_atras_desde_gravado_uma_vez_so"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "V1.2b: o Stop não segue link ao ler a abertura",
+      "arquivo": "hooks/doutor.py",
+      "de": "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK",
+      "para": "os.O_RDONLY | os.O_NONBLOCK",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2b_nao_segue_link_ao_ler_nem_ao_gravar"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "V1.2d: o Stop não grava se em ou versao mudaram desde a leitura",
+      "arquivo": "hooks/doutor.py",
+      "de": "if not agora or (agora.get(\"em\"), agora.get(\"versao\")) != (lido.get(\"em\"), lido.get(\"versao\")):",
+      "para": "if not agora:",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2d_stop_nao_grava_sobre_a_abertura_de_outra_sessao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "V1.2e-b: falha ao regravar apaga o registro velho",
+      "arquivo": "hooks/doutor.py",
+      "de": "os.unlink(hook.run() / \"abertura\")",
+      "para": "pass",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_v1_2e_b_falha_ao_regravar_apaga_o_registro_velho_e_vai_ao_log"
+      ]
+    }
+  ]
+}
