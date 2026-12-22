@@ -163,6 +163,7 @@ class SemGuarda(Base):
         self.escrever("hooks/h.py", "c\n")
         self.commitar()
         git(self.dir, "tag", "v0.3.0")
+        git(self.dir, "update-ref", "refs/remotes/origin/main", "HEAD")  # alcançável da main: só a forma a exclui
         self.escrever("changelog.d/a.md", FRAGMENTO)
         self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda"), "desde v0.1.0")
 
@@ -170,6 +171,7 @@ class SemGuarda(Base):
         self.escrever("hooks/h.py", "c\n")
         self.commitar()
         git(self.dir, "tag", "v0.1.5x")
+        git(self.dir, "update-ref", "refs/remotes/origin/main", "HEAD")  # alcançável da main: só a forma a exclui
         self.escrever("changelog.d/a.md", FRAGMENTO)
         self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda"), "desde v0.1.0")
 
