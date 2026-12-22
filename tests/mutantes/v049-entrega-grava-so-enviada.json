@@ -17,7 +17,7 @@
       "guarda": "a branch ausente do origin nao grava",
       "arquivo": "bin/forge-check",
       "de": "    if not remota:\n        return f\"gravação: a branch",
-      "para": "    if not remota:\n        return None and f\"gravação: a branch",
+      "para": "    if False:\n        return f\"gravação: a branch",
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_ref_local_igualada_sem_envio_nao_grava"
       ]
@@ -37,13 +37,23 @@
       "guarda": "--sem-gravar e --so-leitura nao consultam o origin para gravar",
       "arquivo": "bin/forge-check",
       "de": "recusa = recusa_da_gravacao(raiz, branch, head) if gravar else None",
-      "para": "recusa = recusa_da_gravacao(raiz, branch, head)",
+      "para": "recusa = recusa_da_gravacao(raiz, branch, head) if True else None",
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_sem_gravar_e_so_leitura_nao_dependem_do_origin"
       ]
     },
     {
       "id": "M5",
+      "guarda": "a recusa da gravacao entra nas linhas da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "linhas += [(recusa, True)] if recusa else []",
+      "para": "linhas += [(recusa, True)] if False else []",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ref_local_igualada_sem_envio_nao_grava"
+      ]
+    },
+    {
+      "id": "M6",
       "guarda": "a recusa da gravacao reprova a entrega",
       "arquivo": "bin/forge-check",
       "de": "linhas += [(recusa, True)] if recusa else []",
