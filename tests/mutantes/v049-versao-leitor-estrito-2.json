@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-leitor-estrito-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "V1.2a: a condição do settings não é dispensada",
+      "arquivo": "bin/forge-check",
+      "de": "return sandbox_guarda_os_registros(raiz) and abriu_antes",
+      "para": "return abriu_antes",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_sem_a_barreira"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "V1.2a: o settings.local.json é lido",
+      "arquivo": "bin/forge-check",
+      "de": "if not os.path.lexists(local):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_local_que_afrouxa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "V1.2a: o settings.local.json que é link quebrado recusa",
+      "arquivo": "bin/forge-check",
+      "de": "if not os.path.lexists(local):",
+      "para": "if not local.exists():",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_local_link_ou_pasta"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "V1.2a: o settings.local.json ausente não derruba a prova",
+      "arquivo": "bin/forge-check",
+      "de": "if not os.path.lexists(local):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Legitimo.test_sessao_em_curso_provada"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "V1.2a: o local não desliga o sandbox",
+      "arquivo": "bin/forge-check",
+      "de": "return acima.get(\"enabled\", True) is True and acima.get(\"allowUnsandboxedCommands\", False) is False",
+      "para": "return True and acima.get(\"allowUnsandboxedCommands\", False) is False",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_local_que_afrouxa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "V1.2a: o local não libera comando sem sandbox",
+      "arquivo": "bin/forge-check",
+      "de": "return acima.get(\"enabled\", True) is True and acima.get(\"allowUnsandboxedCommands\", False) is False",
+      "para": "return acima.get(\"enabled\", True) is True and True",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_local_que_afrouxa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "V1.2b: a worktree não vale",
+      "arquivo": "bin/forge-check",
+      "de": "if not (raiz / \".git\").is_dir() or any((raiz / pasta).is_symlink() for pasta in (\".forge\", \".forge/run\", \".claude\")):",
+      "para": "if False or any((raiz / pasta).is_symlink() for pasta in (\".forge\", \".forge/run\", \".claude\")):",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_so_na_worktree"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "V1.2b: a pasta de controle que é link",
+      "arquivo": "bin/forge-check",
+      "de": "if not (raiz / \".git\").is_dir() or any((raiz / pasta).is_symlink() for pasta in (\".forge\", \".forge/run\", \".claude\")):",
+      "para": "if not (raiz / \".git\").is_dir() or any(False for pasta in (\".forge\", \".forge/run\", \".claude\")):",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_pasta_que_e_link"
+      ]
+    }
+  ]
+}

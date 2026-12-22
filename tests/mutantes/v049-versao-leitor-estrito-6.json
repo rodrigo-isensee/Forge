@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-leitor-estrito-6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M41",
+      "guarda": "V1.3a: o prazo não lê FORGE_HOJE",
+      "arquivo": "bin/forge-check",
+      "de": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "para": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (datetime.date.fromisoformat(os.environ.get(\"FORGE_HOJE\") or agora.date().isoformat()) - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_forge_hoje_no_ambiente_nao_segura_o_prazo"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "V1.3a: o cache do dia não lê FORGE_HOJE",
+      "arquivo": "bin/forge-check",
+      "de": "if cache.get(\"data\") != agora.astimezone().date().isoformat():",
+      "para": "if cache.get(\"data\") != (os.environ.get(\"FORGE_HOJE\") or agora.astimezone().date().isoformat()):",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_forge_hoje_no_ambiente_nao_derruba_a_prova"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "V1.3a: o relógio não lê FORGE_HOJE",
+      "arquivo": "bin/forge-check",
+      "de": "    return datetime.datetime.now(datetime.timezone.utc)\n\n\ndef objeto_estrito",
+      "para": "    return datetime.datetime.fromisoformat(os.environ.get(\"FORGE_HOJE\", \"2026-12-20\")).replace(tzinfo=datetime.timezone.utc)\n\n\ndef objeto_estrito",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_relogio_do_sistema_em_utc"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "V1.3d: o relógio é UTC",
+      "arquivo": "bin/forge-check",
+      "de": "    return datetime.datetime.now(datetime.timezone.utc)\n\n\ndef objeto_estrito",
+      "para": "    return datetime.datetime.now().astimezone()\n\n\ndef objeto_estrito",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_relogio_do_sistema_em_utc"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "V1.3d: o prazo conta em UTC, não no fuso local",
+      "arquivo": "bin/forge-check",
+      "de": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "para": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.astimezone().date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_tz_no_ambiente_nao_segura_o_prazo"
+      ]
+    },
+    {
+      "id": "M46",
+      "guarda": "falha fechada em qualquer erro",
+      "arquivo": "bin/forge-check",
+      "de": "    except Exception:  # noqa: BLE001 - falha fechada: arquivo,",
+      "para": "    except KeyError:  # noqa: BLE001 - falha fechada: arquivo,",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_abertura_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "as versões não são dispensadas",
+      "arquivo": "bin/forge-check",
+      "de": "and abriu_antes_da_versao(*registros) and",
+      "para": "and",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_versoes_da_abertura"
+      ]
+    },
+    {
+      "id": "M48",
+      "guarda": "o prazo não é dispensado",
+      "arquivo": "bin/forge-check",
+      "de": " and dentro_do_prazo(*registros)",
+      "para": "",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_atras_desde_fora_da_forma_ou_do_intervalo"
+      ]
+    }
+  ]
+}

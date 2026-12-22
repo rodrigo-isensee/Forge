@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-leitor-estrito-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "V1.1f: falhou_em ausente",
+      "arquivo": "bin/forge-check",
+      "de": "if cache.get(\"defasado\") is not True or cache.get(\"patch_sem_guarda\") is not True or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "para": "if cache.get(\"defasado\") is not True or cache.get(\"patch_sem_guarda\") is not True or \"consulta\" in cache or False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_cache_forjado_ou_herdado"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "V1.2b: chaves exatas da abertura",
+      "arquivo": "bin/forge-check",
+      "de": "if set(abertura) != CHAVES_DA_ABERTURA or abertura[\"versao\"] != minha or cache.get(\"atual\") != minha:",
+      "para": "if False or abertura[\"versao\"] != minha or cache.get(\"atual\") != minha:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_abertura_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "abertura da versão em uso",
+      "arquivo": "bin/forge-check",
+      "de": "if set(abertura) != CHAVES_DA_ABERTURA or abertura[\"versao\"] != minha or cache.get(\"atual\") != minha:",
+      "para": "if set(abertura) != CHAVES_DA_ABERTURA or False or cache.get(\"atual\") != minha:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_versoes_da_abertura"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "cache da versão em uso",
+      "arquivo": "bin/forge-check",
+      "de": "if set(abertura) != CHAVES_DA_ABERTURA or abertura[\"versao\"] != minha or cache.get(\"atual\") != minha:",
+      "para": "if set(abertura) != CHAVES_DA_ABERTURA or abertura[\"versao\"] != minha or False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_cache_forjado_ou_herdado"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "versões só com dígitos ASCII",
+      "arquivo": "bin/forge-check",
+      "de": "if not all(texto.isascii() for texto in textos):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_versoes_da_abertura"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "a cópia em uso está atrás da última",
+      "arquivo": "bin/forge-check",
+      "de": "return copia < ultima and vista < ultima",
+      "para": "return vista < ultima",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_copia_em_uso_ja_na_ultima"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "a abertura é anterior à versão vista",
+      "arquivo": "bin/forge-check",
+      "de": "return copia < ultima and vista < ultima",
+      "para": "return copia < ultima",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_versoes_da_abertura"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "a versão vista igual à última não prova",
+      "arquivo": "bin/forge-check",
+      "de": "return copia < ultima and vista < ultima",
+      "para": "return copia < ultima and vista <= ultima",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_versoes_da_abertura"
+      ]
+    }
+  ]
+}
