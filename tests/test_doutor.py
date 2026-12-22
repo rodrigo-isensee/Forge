@@ -1653,6 +1653,154 @@ class RegistroDeAbertura(unittest.TestCase):
         self.assertEqual([str(e) for e in self.hook.erros], ["disco cheio"])
 
 
+class PatchSemGuardaNoCache(unittest.TestCase):
+    """FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1b2: `patch_sem_guarda` em `versao-nova` nasce só da consulta do dia (V1.1b a V1.1f).
+    Rede fingida em `forge_versoes.rodar_git`; o dia entra pela troca de `doutor.hoje`, com o `FORGE_HOJE` longe dele (D3)."""
+    ONTEM, DIA, URL = "2026-12-21", "2026-12-22", "https://forge.exemplo.test/f"
+    ATUAL, ULTIMA = "0.50.0", "0.50.2"
+    LIXO = (None, True, "x", (), (True,), (1, None), ("sim", None), (True, "erro"), (False, None), (True, None, None))
+
+    def setUp(self):
+        for pasta in ("hooks", "bin"):
+            sys.path.insert(0, str(RAIZ / pasta))
+        import doutor
+        import forge_versoes
+        self.d, self.fv = doutor, forge_versoes
+        self.tmp = Path(tempfile.mkdtemp(prefix="patch-sem-guarda-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.hook = HookComTravaFingida(self.tmp)
+        self.relogio, self.demora, self.consultas = 100.0, 0.0, []
+        self.rede = self.tags("0.50.1", "0.50.2", marcas=("0.50.1", "0.50.2"))
+        ambiente = {"PATH": os.environ["PATH"], "HOME": str(self.tmp), "FORGE_HOJE": "2000-01-01", "FORGE_REPO_URL": self.URL}
+        self.trocar(unittest.mock.patch.dict(os.environ, ambiente, clear=True))
+        self.trocar(unittest.mock.patch.object(doutor, "hoje", lambda: self.DIA))
+        self.trocar(unittest.mock.patch.object(doutor.time, "monotonic", lambda: self.relogio))
+        self.trocar(unittest.mock.patch.object(forge_versoes, "versao_do_plugin", lambda: self.ATUAL))
+        self.trocar(unittest.mock.patch.object(forge_versoes, "rodar_git", self.rodar_git))
+
+    def trocar(self, alvo):
+        alvo.start()
+        self.addCleanup(alvo.stop)
+
+    @staticmethod
+    def tags(*versoes, marcas=()):
+        """A saída de um `ls-remote`: cada versão num sha, e a marca no mesmo sha da tag."""
+        refs = [(v, f"refs/tags/v{v}") for v in versoes] + [(v, f"refs/tags/sem-guarda/v{v}") for v in marcas]
+        return 0, "\n".join(f"{int(v.replace('.', '')):040x}\t{ref}" for v, ref in refs)
+
+    def rodar_git(self, args, limite):
+        self.assertFalse(self.hook.travado, "rede dentro da trava")
+        self.consultas.append((args[args.index("--") + 1], limite))
+        self.relogio += self.demora
+        return self.rede
+
+    def plantar(self, **campos):
+        registro = {"data": self.ONTEM, "texto": "saiu", "defasado": True, "atual": self.ATUAL, "ultima": "0.50.1",
+                    "avisado": True, "patch_sem_guarda": True, **campos}
+        (self.tmp / "versao-nova").write_text(json.dumps(registro), encoding="utf-8")
+        return registro
+
+    def cache(self):
+        return json.loads((self.tmp / "versao-nova").read_text(encoding="utf-8"))
+
+    def stop(self):
+        texto = self.d.aviso_de_versao_nova(self.hook)
+        return texto, self.cache()
+
+    def test_patch_sem_guarda_true_no_registro_novo_com_a_marca_completa(self):  # legítimo
+        texto, cache = self.stop()
+        self.assertIn(self.ULTIMA, texto)
+        self.assertEqual(cache, {"data": self.DIA, "texto": texto, "defasado": True, "atual": self.ATUAL, "ultima": self.ULTIMA,
+                                 "patch_sem_guarda": True, "avisado": True})
+
+    def test_patch_sem_guarda_consulta_o_mesmo_endereco_da_versao(self):
+        self.stop()
+        self.assertEqual([url for url, _ in self.consultas], [self.URL, self.URL])
+
+    def test_patch_sem_guarda_divide_o_limite_de_rede_com_a_consulta_da_versao(self):  # o Stop inteiro tem 10 s
+        self.demora = 2.0
+        self.stop()
+        self.assertEqual([limite for _, limite in self.consultas], [self.d.LIMITE_REDE, self.d.LIMITE_REDE - 2.0])
+
+    def test_patch_sem_guarda_false_sem_marca_valida_em_todo_o_intervalo(self):  # V1.1b a V1.1e, até o cache
+        duas = ("0.50.1", "0.50.2")
+        _, completa = self.tags(*duas, marcas=duas)
+        casos = {
+            "V1.1b nome com prefixo": completa.replace("refs/tags/sem-guarda/v0.50.2", "refs/tags/x/refs/tags/sem-guarda/v0.50.2"),
+            "V1.1b zero à esquerda": completa.replace("sem-guarda/v0.50.2", "sem-guarda/v0.50.02"),
+            "V1.1c outro sha": completa.replace(f"{502:040x}\trefs/tags/sem", f"{999:040x}\trefs/tags/sem"),
+            "V1.1c anotada": completa + f"\n{777:040x}\trefs/tags/v0.50.2^{{}}",
+            "V1.1d buraco": self.tags(*duas, marcas=duas[1:])[1],
+            "V1.1d sem a ultima": self.tags(*duas, marcas=duas[:1])[1],
+            "V1.1e marca sem tag": self.tags(*duas, marcas=("0.50.1", "9.9.9"))[1],
+        }
+        for caso, saida in casos.items():
+            with self.subTest(caso):
+                self.assertNotEqual(saida, completa)
+                self.plantar()
+                self.rede = (0, saida)
+                cache = self.stop()[1]
+                self.assertEqual((cache["data"], cache["ultima"], cache["patch_sem_guarda"]), (self.DIA, self.ULTIMA, False))
+
+    def test_patch_sem_guarda_de_ontem_nao_passa_pela_consulta_desligada(self):  # V1.1f
+        self.plantar()
+        os.environ["FORGE_VERIFICAR_VERSAO"] = "0"
+        cache = self.stop()[1]
+        self.assertEqual((cache["data"], cache["consulta"], cache["defasado"], cache["ultima"]), (self.DIA, "desligada", True, "0.50.1"))
+        self.assertIs(cache["patch_sem_guarda"], False)
+        self.assertEqual(self.consultas, [])
+
+    def test_patch_sem_guarda_de_ontem_nao_passa_pela_consulta_que_falha(self):  # V1.1f
+        self.plantar()
+        self.rede = (128, "fatal")
+        cache = self.stop()[1]
+        self.assertEqual((cache["data"], cache["defasado"], cache["ultima"]), (self.ONTEM, True, "0.50.1"))
+        self.assertIn("falhou_em", cache)
+        self.assertIs(cache["patch_sem_guarda"], False)
+
+    def test_patch_sem_guarda_false_em_dia_sem_segunda_consulta(self):
+        self.plantar()
+        self.rede = self.tags(self.ATUAL, marcas=(self.ATUAL,))
+        with unittest.mock.patch.object(self.fv, "patch_sem_guarda", return_value=(True, None)):
+            cache = self.stop()[1]
+        self.assertEqual((cache["defasado"], cache["patch_sem_guarda"]), (False, False))
+        self.assertEqual(len(self.consultas), 1)
+
+    def test_patch_sem_guarda_do_dia_nao_muda_na_segunda_sessao(self):
+        primeira = self.stop()[1]
+        self.rede = self.tags("0.50.1", "0.50.2", "0.50.3")
+        self.assertEqual(self.stop(), (None, primeira))
+        self.assertEqual(len(self.consultas), 2)
+
+    def test_patch_sem_guarda_do_dia_segue_igual_ao_marcar_o_aviso(self):
+        for valor in (True, False):
+            registro = self.plantar(data=self.DIA, avisado=False, patch_sem_guarda=valor)
+            self.assertEqual(self.stop(), ("saiu", {**registro, "avisado": True}), valor)
+
+    def test_patch_sem_guarda_e_o_da_sessao_que_gravou_primeiro(self):
+        for valor in (True, False):  # outra sessão grava o registro de hoje enquanto esta espera a rede
+            self.plantar()
+            outra, consultar = [], self.fv.consultar_versao
+
+            def consulta_lenta(limite):
+                outra.append(self.plantar(data=self.DIA, ultima=self.ULTIMA, patch_sem_guarda=valor))
+                return consultar(limite)
+            self.rede = self.tags("0.50.1", "0.50.2", marcas=() if valor else ("0.50.1", "0.50.2"))
+            with unittest.mock.patch.object(self.fv, "consultar_versao", consulta_lenta):
+                self.assertEqual(self.stop(), (None, outra[0]), valor)
+
+    def test_patch_sem_guarda_que_levanta_ou_devolve_lixo_grava_false(self):
+        for caso in (ValueError("ruim"), RuntimeError("pior"), *self.LIXO):
+            with self.subTest(repr(caso)):
+                self.plantar()
+                troca = {"side_effect": caso} if isinstance(caso, Exception) else {"return_value": caso}
+                with unittest.mock.patch.object(self.fv, "patch_sem_guarda", **troca):
+                    texto, cache = self.stop()
+                self.assertIn(self.ULTIMA, texto)  # o aviso da versão nova sai do mesmo jeito
+                self.assertEqual((cache["data"], cache["defasado"]), (self.DIA, True))
+                self.assertIs(cache["patch_sem_guarda"], False)
+
+
 class AberturaPeloHook(Base):
     """V1.3e: todo `source` do SessionStart regrava `abertura` pelo hook de verdade (python -I, ambiente da Base)."""
     def hook(self, evento, extra=None):
