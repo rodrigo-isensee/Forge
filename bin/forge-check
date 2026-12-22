@@ -13672,10 +13672,12 @@ def objeto_estrito(arq, teto=TETO_DO_MANIFESTO):
 
 
 def sandbox_guarda_os_registros(raiz):
-    """Condição 6 (V1.2a): o sandbox do projeto está ligado, sem a saída por fora dele, e nega ao Bash a escrita dos dois registros;
-    o `settings.local.json`, que tem precedência, não pode desfazer isso."""
+    """Condição 6 (V1.2a): o sandbox do projeto está ligado, falha fechado, não deixa comando de fora e nega ao Bash a escrita
+    dos dois registros; o `settings.local.json`, que tem precedência (e soma as listas), não pode desfazer isso."""
     sandbox = objeto_estrito(raiz / ".claude" / "settings.json")["sandbox"]
     if sandbox["enabled"] is not True or sandbox["allowUnsandboxedCommands"] is not False:
+        return False
+    if sandbox["failIfUnavailable"] is not True or sandbox.get("excludedCommands", []) != []:
         return False
     negados = sandbox["filesystem"]["denyWrite"]
     if not isinstance(negados, list) or not set(REGISTROS_DA_SESSAO) <= set(negados):
@@ -13684,6 +13686,8 @@ def sandbox_guarda_os_registros(raiz):
     if not os.path.lexists(local):
         return True
     acima = objeto_estrito(local).get("sandbox", {})
+    if acima.get("failIfUnavailable", True) is not True or acima.get("excludedCommands", []) != []:
+        return False
     return acima.get("enabled", True) is True and acima.get("allowUnsandboxedCommands", False) is False
 
 
@@ -13697,6 +13701,9 @@ def registros_do_doutor(raiz):
     desligados = objeto_estrito(raiz / ".forge" / "config.json").get("hooks_desligados", [])
     if not isinstance(desligados, list) or "doutor" in desligados:
         raise ValueError("doutor desligado")
+    ajustes = [raiz / ".claude" / nome for nome in ("settings.json", "settings.local.json")]
+    if any(objeto_estrito(arq).get("disableAllHooks", False) is not False for arq in ajustes if os.path.lexists(arq)):
+        raise ValueError("todos os hooks desligados")
     return tuple(objeto_estrito(raiz / rel, TETO_DO_REGISTRO) for rel in REGISTROS_DA_SESSAO)
 
 
