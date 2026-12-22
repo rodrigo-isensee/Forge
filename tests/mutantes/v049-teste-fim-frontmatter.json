@@ -1,0 +1,14 @@
+{
+  "pedido": "v049-teste-fim-frontmatter",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3373: o commit: do parecer só vale dentro do frontmatter; a leitura para no segundo ---",
+      "arquivo": "bin/forge-fechar",
+      "de": "$0 == \"---\" { exit } { print }",
+      "para": "{ print }",
+      "testes": ["tests.test_fechar_pareceres_release.FecharPareceresRelease.test_commit_no_corpo_depois_do_frontmatter_nao_e_buscado"]
+    }
+  ]
+}
