@@ -736,5 +736,50 @@ class SeloDaSuiteInteira(unittest.TestCase):
         self.assertNotRegex(CI, r"(?m)^      - name: árvore testada ")
 
 
+class MarcaSemGuardaNaRelease(unittest.TestCase):
+    """PR-1c2 (V1.1a, V1.1g): a ref `sem-guarda/vX.Y.Z` sai do passo "Tag e release", depois do `gh release create`, só com as quatro
+    condições juntas, por `POST` sem força, sem contexto interpolado no `run` e sem permissão nova."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.texto = ler_wf("release.yml")
+        cls.job = cls.texto.split("\n  release:\n", 1)[1]
+        cls.passo = cls.job.split("      - name: Tag e release\n", 1)[1]
+        cls.corpo = cls.passo.split("        run: |\n", 1)[1]
+
+    def test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create(self):
+        marcas = ["gh release create ", "awk 'length {print; exit}' notas.md", '[ "$primeira" = "Guarda: não" ]',
+                  "(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]]", "bin/forge-changelog sem-guarda-cabe", "gh api -X POST "]
+        posicoes = [self.corpo.index(m) for m in marcas]
+        self.assertEqual(posicoes, sorted(posicoes))
+        self.assertEqual(self.corpo.count("gh release create "), 1)
+        self.assertLess(self.corpo.index("exit 0\n          fi"), posicoes[0])  # o `exit 0` de tag existente vem antes de tudo
+        self.assertIn('"$anterior" "$GITHUB_SHA"', self.corpo)
+
+    def test_a_chamada_e_post_com_a_ref_pelo_shell_e_sem_interpolacao_no_run(self):
+        self.assertIn('gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/sem-guarda/$tag" -f "sha=$GITHUB_SHA"', self.corpo)
+        self.assertNotIn("${{", self.corpo)
+        self.assertEqual(self.corpo.count("refs/tags/sem-guarda/"), 1)
+
+    def test_sem_patch_nem_force_no_passo(self):
+        self.assertNotIn("PATCH", self.corpo.upper())
+        self.assertNotIn("--force", self.corpo)
+        self.assertNotRegex(self.corpo, r"force\s*=")
+
+    def test_a_primeira_linha_das_notas_e_comparada_byte_a_byte_sem_strip(self):
+        self.assertIn("primeira=$(awk 'length {print; exit}' notas.md)", self.corpo)
+        self.assertIn('[ "$primeira" = "Guarda: não" ] ||', self.corpo)
+        trecho = self.corpo.split("gh release create", 1)[1].split("anterior=$(", 1)[0]
+        for tira in ("strip", "xargs", "tr -d", "sed ", "grep "):
+            self.assertNotIn(tira, trecho)
+
+    def test_o_job_segue_sem_permissao_nova(self):
+        cabeca = self.job.split("    steps:\n", 1)[0]
+        self.assertIn("    needs: testes\n", cabeca)
+        self.assertEqual(re.findall(r"(?m)^      ([a-z-]+): (?:read|write)", cabeca), ["contents"])
+        self.assertEqual(self.texto.count("write"), 1)
+        self.assertNotIn("permissions", self.passo)
+
+
 if __name__ == "__main__":
     unittest.main()

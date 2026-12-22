@@ -1,0 +1,32 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "N1",
+      "guarda": "a primeira linha das notas é comparada byte a byte: com strip, `  Guarda: não` indentado marcaria a release (V1.1a)",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[ \"$primeira\" = \"Guarda: não\" ] ||",
+      "para": "[ \"$(echo \"$primeira\" | xargs)\" = \"Guarda: não\" ] ||",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_a_primeira_linha_das_notas_e_comparada_byte_a_byte_sem_strip"
+      ]
+    },
+    {
+      "id": "N2",
+      "guarda": "a ref só nasce depois do `gh release create` com rc 0 (criação antes da release)",
+      "arquivo": ".github/workflows/release.yml",
+      "de": [
+        "gh release create \"$tag\" --target \"$GITHUB_SHA\" --title \"Forge $tag\" --notes-file notas.md",
+        "-f \"sha=$GITHUB_SHA\"\n"
+      ],
+      "para": [
+        "true",
+        "-f \"sha=$GITHUB_SHA\"\n          gh release create \"$tag\" --target \"$GITHUB_SHA\" --title \"Forge $tag\" --notes-file notas.md\n"
+      ],
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create"
+      ]
+    }
+  ]
+}
