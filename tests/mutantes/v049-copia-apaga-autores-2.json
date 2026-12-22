@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-copia-apaga-autores",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M5",
+      "guarda": "registro de autores fora da forma segura toda copia, nunca e pulado (M14)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not (isinstance(a, dict) and isinstance(a.get(\"id\"), str)",
+      "para": "        if False and (isinstance(a, dict) and isinstance(a.get(\"id\"), str)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "so o --entregues le autores; o varrer do fechar nao (M14)",
+      "arquivo": "bin/forge-copia",
+      "de": "    dados = principal(autores=entregues)",
+      "para": "    dados = principal(autores=True)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_f_varrer_sem_entregues_nao_le_autores"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a releitura antes do rename tambem le autores (A9 com o M14)",
+      "arquivo": "bin/forge-copia",
+      "de": "    vigentes = branches_vigentes(topo, autores=True)",
+      "para": "    vigentes = branches_vigentes(topo)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_autor_gravado_depois_da_primeira_leitura_segura"
+      ]
+    }
+  ]
+}

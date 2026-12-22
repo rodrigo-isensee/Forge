@@ -255,12 +255,16 @@ class ControleVazio(unittest.TestCase):
         self.assertEqual(json.loads((self.run_dir / "agentes.json").read_text(encoding="utf-8")), {"agentes": []})
         self.assertIsNone(json.loads((self.run_dir / "pesado.json").read_text(encoding="utf-8")))
         self.assertEqual(json.loads((self.run_dir / "versao-nova").read_text(encoding="utf-8")), {})
-        self.assertIsNone(json.loads((self.run_dir / "abertura").read_text(encoding="utf-8")))
+        # FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO (PR-1a): o doutor reescreve `abertura` inteira em todo SessionStart, depois de criá-la
+        self.assertEqual(set(json.loads((self.run_dir / "abertura").read_text(encoding="utf-8"))),
+                         {"em", "versao", "ultima_vista", "atras_desde"})
         (self.run_dir / "agentes.json").write_text('{"agentes": [{"id": "x"}]}', encoding="utf-8")
         (self.run_dir / "abertura").write_text('{"versao": "x"}', encoding="utf-8")
         self.hook("doutor", "SessionStart")
         self.assertIn('"x"', (self.run_dir / "agentes.json").read_text(encoding="utf-8"))
-        self.assertEqual((self.run_dir / "abertura").read_text(encoding="utf-8"), '{"versao": "x"}')
+        aberta = json.loads((self.run_dir / "abertura").read_text(encoding="utf-8"))
+        self.assertNotEqual(aberta.get("versao"), "x", "a abertura antiga não vale pela sessão nova (V1.2c)")
+        self.assertIsNone(aberta["atras_desde"])
 
     def test_forge_init_cria_os_arquivos_de_controle_antes_da_primeira_sessao(self):
         destino = self.tmp / "novo"

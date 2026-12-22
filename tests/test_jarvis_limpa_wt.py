@@ -220,6 +220,17 @@ class LimpaAoFechar(unittest.TestCase):
         r = self.rodar("proj", codigos=(4,), STUB_APAGA=str(self.plugin))
         self.assertEqual((r.returncode, self.chamadas()), (4, []), r.stderr)
 
+    # AR-6 (E1.3242): a tela que recusa a escrita (terminal fechado; aqui /dev/full) faz a linha da limpeza falhar,
+    # e a falha não vira o código da sessão nem corta a limpeza
+    def test_tela_que_recusa_a_escrita_sai_com_o_codigo_do_claude(self):
+        self.fila.write_text("4\n", encoding="utf-8")
+        (self.home / "proj" / ".claude").mkdir(exist_ok=True)  # sandbox ligado: sem o aviso da abertura na tela
+        (self.home / "proj" / ".claude" / "settings.json").write_text('{"sandbox": {"enabled": true}}\n', encoding="utf-8")
+        with open("/dev/full", "w", encoding="utf-8") as cheio:
+            r = subprocess.run(["bash", str(self.plugin / "scripts" / "jarvis"), "--sem-tmux", "proj"], env=self.env,
+                               stdout=subprocess.PIPE, stderr=cheio, stdin=subprocess.DEVNULL, timeout=60, cwd=self.home)
+        self.assertEqual((r.returncode, self.chamadas()), (4, self.limpeza()))
+
     # ataque 7 (A7, AR-5): roda num python3 -I, que ignora PYTHONPATH e o site do usuário
     def test_ferramenta_roda_isolada_mesmo_com_pythonpath(self):
         injetado = self.tmp / "injetado"
