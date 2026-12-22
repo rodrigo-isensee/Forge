@@ -1,0 +1,2 @@
+### Adicionado
+- atalhos jarvis e jarvis-forge: com a sessão aberta, a cada FORGE_SOLTAR_S (60 a 3600 s, padrão 600) e uma vez no fechar, antes do varrer --apagar, rodam a forge-copia varrer --apagar --entregues do plugin (python3 -I, fora do sandbox) quando a fila .soltar.jsonl existe, é arquivo regular e não está vazia; laço único por atalho, morto no fechar; saída em soltar-<projeto>.log; FORGE_LIMPEZA=0 desliga (COPIA-APAGA-AO-ENVIAR, corte A3)

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-apaga-atalho-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "A3 jarvis: a passada final que come o teto corta o fechar (sem timeout 0)",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ \"$resto\" -gt 0 ] || return 124\n  timeout \"$resto\" python3 -I \"$1\" varrer --apagar || rc=$?",
+      "para": "  :\n  timeout \"$resto\" python3 -I \"$1\" varrer --apagar || rc=$?",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_passada_final_que_come_o_teto_corta_o_fechar"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "A3 jarvis-forge: a passada final que come o teto corta o fechar (sem timeout 0)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  [ \"$resto\" -gt 0 ] || return 124\n  (cd \"$HOME/Forge\" && timeout \"$resto\" python3 -I \"$ferramenta\" varrer --apagar) || rc=$?",
+      "para": "  :\n  (cd \"$HOME/Forge\" && timeout \"$resto\" python3 -I \"$ferramenta\" varrer --apagar) || rc=$?",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_passada_final_que_come_o_teto_corta_o_fechar"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "A3 jarvis: o laço sai com o atalho morto sem trap (kill -0)",
+      "arquivo": "scripts/jarvis",
+      "de": "while sleep \"$intervalo_soltar\" && kill -0 $$ 2>/dev/null; do",
+      "para": "while sleep \"$intervalo_soltar\"; do",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_atalho_morto_sem_trap_o_laco_sai_na_volta_seguinte"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "A3 jarvis-forge: o laço sai com o atalho morto sem trap (kill -0)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "while sleep \"$intervalo_soltar\" && kill -0 $$ 2>/dev/null; do",
+      "para": "while sleep \"$intervalo_soltar\"; do",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_atalho_morto_sem_trap_o_laco_sai_na_volta_seguinte"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "A14 jarvis: só o plugin com o def retomaveis (M14)",
+      "arquivo": "scripts/jarvis",
+      "de": "  grep -qF 'def retomaveis(' \"$ferramenta_copia\" 2>/dev/null || return 1",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_sem_os_marcadores_da_retomada_nao_chama"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "A14 jarvis: só o plugin com o def recusar_retomada_sem_copia (M10)",
+      "arquivo": "scripts/jarvis",
+      "de": "  grep -qF 'def recusar_retomada_sem_copia(' \"${ferramenta_copia%/bin/forge-copia}/hooks/agentes.py\" 2>/dev/null || return 1",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_sem_os_marcadores_da_retomada_nao_chama"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "A14 jarvis-forge: só a vigente com o def retomaveis (M14)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  grep -qF 'def retomaveis(' \"$vigente/bin/forge-copia\" 2>/dev/null || return 1",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_sem_os_marcadores_da_retomada_nao_chama"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "A14 jarvis-forge: só a vigente com o def recusar_retomada_sem_copia (M10)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  grep -qF 'def recusar_retomada_sem_copia(' \"$vigente/hooks/agentes.py\" 2>/dev/null || return 1",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_sem_os_marcadores_da_retomada_nao_chama"
+      ]
+    }
+  ]
+}
