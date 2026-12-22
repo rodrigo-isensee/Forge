@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-migra-deny-write-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "settings como link é recusado com saída 1",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "(errno.ELOOP, errno.ENOTDIR)",
+      "para": "(errno.ENOTDIR,)",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_a_settings_como_atalho_e_recusado_e_o_alvo_fica"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": ".claude como link é recusada com saída 1",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "(errno.ELOOP, errno.ENOTDIR)",
+      "para": "(errno.ELOOP,)",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_a_pasta_claude_como_atalho_e_recusada_e_o_alvo_fica"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "ausente sai 0 sem criar",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "except FileNotFoundError:",
+      "para": "except FileExistsError:",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_sem_settings_ou_sem_a_pasta_nao_cria_nada"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "erro de leitura não é tomado por link",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if erro.errno in (errno.ELOOP, errno.ENOTDIR):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_pasta_sem_permissao_de_leitura_avisa_e_nao_altera"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "chave repetida não se perde",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if len(dict(pares)) != len(pares):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_ilegivel_ou_com_tipo_errado_avisa_e_nao_altera"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "tipo inesperado não se adivinha",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if not isinstance(valor, tipo):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_ilegivel_ou_com_tipo_errado_avisa_e_nao_altera"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a raiz precisa ser objeto",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if not isinstance(config, dict):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_ilegivel_ou_com_tipo_errado_avisa_e_nao_altera"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "FIFO não trava a migração",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "os.O_RDONLY | os.O_NONBLOCK",
+      "para": "os.O_RDONLY",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_settings_que_nao_e_arquivo_comum_avisa_sem_travar"
+      ]
+    }
+  ]
+}

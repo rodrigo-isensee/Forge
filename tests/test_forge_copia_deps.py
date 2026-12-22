@@ -48,6 +48,9 @@ class Modelo(tfc.Base):
 
     def setUp(self):
         super().setUp()
+        self.preparar()
+
+    def preparar(self):
         self.env = {k: v for k, v in self.env.items() if "TOKEN" not in k.upper()}  # AR-4: nada de credencial herdada
         fbin = self.fora / "fbin"
         fbin.mkdir()
@@ -544,6 +547,350 @@ class ManifestoPorFd(unittest.TestCase):
             itens = MOD.manifesto(str(self.dm))
         self.assertIn("sub", [i[0] for i in itens])
         self.assertEqual([i for i in itens if i[0].startswith("sub" + os.sep)], [], "seguiu a pasta trocada por link")
+
+
+# C7, P2b (deps --selar --seco): docs/kanban/desenho-copia-leve-2112.md (seção 4, C7-chave e P2.11) e os ataques P2.* de
+# docs/kanban/ataques-copia-leve-l6a-2112.md. A espera nasce do P1 de verdade (a cópia instala a própria); o teste a altera.
+LOCK = json.dumps({"packages": {"": {"name": "r"}, "node_modules/nucleo": {"resolved": "pacotes/nucleo", "link": True}}})
+INSTALA_SELAR = ["sh", "-c", "mkdir -p dm/.bin dm/@x && echo propria > dm/propria && cp marca.lock dm/.marca"
+                 " && ln -s ../propria dm/.bin/x && ln -s ../../pacotes/nucleo dm/@x/y"]
+SPEC_SELAR = {"detecta": ["marca.lock", "outra.lock"], "comandos": [INSTALA_SELAR],
+              "modelo": {**SPEC["modelo"], "conferencia": {"marca.lock": [".marca", "subconjunto-json:packages"]}}}
+
+
+class Selar(tfc.Base):
+    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    escreve, chave, esperas, preparar = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar
+
+    def setUp(self):
+        super().setUp()
+        self.preparar()
+        self.env.pop("SANDBOX_RUNTIME", None)  # o deps --selar roda fora do sandbox; o (h) o põe de volta
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote(SPEC_SELAR)
+        self.escreve("marca.lock", LOCK)
+        self.k = self.chave()
+        [self.e] = self.esperas()
+        self.registro = json.loads((self.e / "registro.json").read_text())
+
+    def selar(self, *extra, cwd=None, **env):
+        return subprocess.run([sys.executable, "-I", str(self.bin), "deps", *(extra or ("--selar", "--seco"))], cwd=cwd or self.origem,
+                              env={**self.env, **env}, capture_output=True, text=True)
+
+    def recusa(self, motivo, r=None, k=None):
+        r = r or self.selar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"recusaria {k or self.k}: {motivo}", r.stdout, r.stderr)
+        self.assertNotIn("promoveria", r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
+        return r
+
+    def promove(self, r=None):
+        r = r or self.selar()
+        self.assertEqual((r.returncode, r.stdout), (0, f"promoveria {self.k} (espera {self.e.name})\n"), r.stderr)
+
+    def grava(self, nome, dados):
+        (self.e / nome).write_bytes(dados if isinstance(dados, bytes) else json.dumps(dados).encode())
+
+    def remanifesta(self):
+        self.grava("manifesto.json", MOD.manifesto(str(self.e / "dm")))
+
+    def fotografia(self):
+        """Cada caminho da pasta das cópias e da de fora (estado incluído): tipo, modo, mtime e os bytes ou o alvo do link."""
+        foto = {}
+        for raiz in (self.pasta, self.fora):
+            for pasta, dirs, arqs in os.walk(raiz):
+                for n in dirs + arqs:
+                    c = os.path.join(pasta, n)
+                    s = os.lstat(c)
+                    corpo = os.readlink(c) if os.path.islink(c) else Path(c).read_bytes() if os.path.isfile(c) else ""
+                    foto[c] = (s.st_mode, s.st_mtime_ns, corpo)
+        return foto
+
+    def test_espera_integra_promoveria_sem_escrever_nada(self):
+        """(a) A espera honesta, com os links legítimos (.bin e o de workspace), promoveria; a árvore fica igual byte a byte."""
+        self.assertEqual(os.readlink(self.e / "dm" / "@x" / "y"), "../../pacotes/nucleo")
+        antes = self.fotografia()
+        self.promove()
+        self.assertEqual(self.fotografia(), antes)
+        self.assertFalse((self.fora / "estado").exists())
+
+    def test_registro_fora_do_esquema_recusa(self):
+        """(b) C7-cond-2: campo a mais, tipo errado, pasta `../x`, lockfile fora de `detecta`."""
+        for muda in ({"x": 1}, {"versao": 20}, {"arvores": "a" * 40}, {"pasta": "../x"}, {"lockfile": "nada.lock"}):
+            with self.subTest(muda=muda):
+                self.grava("registro.json", {**self.registro, **muda})
+                self.recusa("o registro sai do esquema")
+        self.grava("registro.json", [])
+        self.recusa("o registro sai do esquema")
+        self.grava("registro.json", self.registro)
+        self.promove()
+
+    def test_stack_da_espera_e_a_do_lockfile_com_modelo(self):
+        """A espera vai à stack com `modelo` cujo `detecta` tem o lockfile, entre outras: uma sem modelo e outra de outro lockfile."""
+        stacks = self.bin.parent.parent / "stacks"
+        for nome, spec in (("a-sem-modelo", {"detecta": ["marca.lock"], "comandos": [["true"]]}),
+                           ("b-outra", {**SPEC_SELAR, "detecta": ["z.lock"]})):
+            (stacks / nome).mkdir()
+            (stacks / nome / "instalar.json").write_text(json.dumps(spec))
+        self.promove()
+
+    def test_no_projeto_a_espera_fica_em_forge_do_projeto(self):
+        """No projeto (.forge/config.json, sem .claude-plugin), as cópias ficam em <projeto>/.forge/wt e as esperas em
+        <projeto>/.forge/deps-espera, onde o P1 as põe."""
+        (self.origem / ".forge" / "wt").mkdir(parents=True)
+        (self.origem / ".forge" / "config.json").write_text("{}")
+        (self.pasta / "deps-espera").rename(self.origem / ".forge" / "deps-espera")
+        self.e = self.origem / ".forge" / "deps-espera" / self.e.name
+        self.promove()
+
+    def test_registro_e_manifesto_grandes_ou_aninhados_recusam(self):
+        """(b) e P2.10: o registro de 10 MB (JSON válido com brancos no fim) e o aninhado demais; o manifesto acima de 64 MiB e o
+        aninhado demais: recusa, sem RecursionError solto. No registro, o aninhado que cabe em 64 KiB o Python 3.14 lê (e o esquema
+        recusa); no manifesto, o fundo que passa do limite de recursão de toda versão vira `ilegível`."""
+        fundo = b"[" * 200000 + b"]" * 200000
+        for nome, dados, motivo in (("registro.json", json.dumps(self.registro).encode() + b" " * (10 << 20), "ilegível"),
+                                    ("registro.json", b"[" * 30000 + b"]" * 30000, ""), ("manifesto.json", fundo, "ilegível"),
+                                    ("manifesto.json", (self.e / "manifesto.json").read_bytes() + b" " * (64 << 20), "ilegível")):
+            with self.subTest(nome=nome, motivo=motivo):
+                original = (self.e / nome).read_bytes()
+                self.grava(nome, dados)
+                try:
+                    saida = self.recusa(motivo).stdout
+                finally:
+                    self.grava(nome, original)
+                self.assertIn({"ilegível": "RecursionError" if dados is fundo else "acima de"}.get(motivo, "recusaria"), saida)
+        self.promove()
+
+    def renomeia(self, **muda):
+        """A espera renomeada para a chave dos dados da cópia com `muda` (a conta honesta do C6a) e o registro com `muda`."""
+        d = self.wt / "a0"
+        with mock.patch.dict(os.environ, self.env):
+            dados, _ = MOD.componentes(str(d), str(d), "marca.lock", SPEC_SELAR["modelo"], SPEC_SELAR["comandos"])
+        chave = MOD.chave_de({**dados, **muda})
+        self.grava("registro.json", {**self.registro, **muda})
+        novo = self.e.with_name(f"{chave}-{self.e.name[65:]}")
+        self.e.rename(novo)
+        self.e, self.k = novo, chave
+
+    def test_chave_recomposta_diferente_do_nome_recusa(self):
+        """(c) P2.1: a espera com o nome de outra chave e o registro com outra versão (no esquema) não batem com a conta."""
+        self.renomeia()
+        self.promove()
+        self.grava("registro.json", {**self.registro, "versao": "21"})
+        self.recusa("a chave recomposta difere do nome da espera")
+        self.grava("registro.json", self.registro)
+        self.e.rename(self.e.with_name("f" * 64 + self.e.name[64:]))
+        self.recusa("a chave recomposta difere do nome da espera", k="f" * 64)
+
+    def test_arvore_a_mais_e_a_menos_recusa(self):
+        """(d) C7-cond-3: com a chave recomposta certa, o número de árvores tem de ser o de dependências locais do lockfile."""
+        for arvores in ([], [*self.registro["arvores"], "c" * 40]):
+            with self.subTest(arvores=len(arvores)):
+                self.renomeia(arvores=arvores)
+                self.recusa("o número de árvores difere")
+
+    def test_link_de_pasta_ou_para_fora_recusa(self):
+        """(e) P2.6: deps-espera e a espera como link; dentro da espera, link absoluto, para fora e para a pasta de cima da cópia."""
+        for nome, alvo in (("abs", "/etc/passwd"), ("sai", "../../fora"), ("sobe", "../..")):
+            with self.subTest(alvo=alvo):
+                os.symlink(alvo, self.e / "dm" / nome)
+                self.remanifesta()
+                self.recusa(f"link absoluto ou para fora da cópia ({nome!r})")
+                os.unlink(self.e / "dm" / nome)
+        self.remanifesta()
+        self.promove()
+        self.e.rename(self.fora / "esp")
+        os.symlink(self.fora / "esp", self.e)
+        self.recusa("ilegível")
+        esperas = self.pasta / "deps-espera"
+        esperas.rename(self.fora / "esperas")
+        os.symlink(self.fora / "esperas", esperas)
+        r = self.selar()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("recusaria deps-espera: não abre sem seguir link", r.stdout)
+
+    def test_link_que_passa_por_outro_link_e_resolvido(self):
+        """P2.6 (S1 do review, A1 do QA, S3 da segurança): o `..` depois de um link da espera sobe do alvo dele; o laço recusa; o
+        link que passa por outro e fica dentro promove."""
+        for pares in ((("s", ".."), ("l", "s/../fora")), (("s", "."), ("o", "s/../..")),
+                      (("x", "."), ("y", "x/x/x/../../../../fora-alvo")), (("a", "b"), ("b", "a")), (("x", "/etc"), ("y", "x/z"))):
+            with self.subTest(pares=pares):
+                for nome, alvo in pares:
+                    os.symlink(alvo, self.e / "dm" / nome)
+                self.remanifesta()
+                self.assertIn("link absoluto ou para fora da cópia (", self.recusa("").stdout)
+                for nome, _ in pares:
+                    os.unlink(self.e / "dm" / nome)
+        os.symlink(".", self.e / "dm" / "s")
+        os.symlink("s/s/propria", self.e / "dm" / "ok")
+        os.symlink("@x/../..", self.e / "dm" / "topo")  # a pasta do caminho não é link: só sobe um nível
+        self.remanifesta()
+        self.promove()
+        links = {"x": "/etc", "s": "..", "y": "x/z", "q": "../z/s/.."}  # o link absoluto no meio; o `s` de fora do modelo é texto
+        self.assertTrue(MOD.fora_da_copia(".", "dm", "y", links["y"], links))
+        self.assertFalse(MOD.fora_da_copia(".", "dm", "q", links["q"], links))
+
+    def test_nome_com_controle_sai_escapado(self):
+        """A1 da segurança (S1, S2): o nome da espera com quebra de linha, o do link com ESC e o caminho no erro saem com `!r`; nada
+        forja a linha `promoveria` nem chega cru ao terminal."""
+        falso = "lixo\npromoveria " + "a" * 64 + " (espera " + "a" * 64 + "-" + "0" * 16
+        (self.pasta / "deps-espera" / falso).mkdir()
+        os.symlink("/etc", self.e / "dm" / "a\x1b[2K\rpromoveria")
+        self.remanifesta()
+        r = self.selar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([x[:9] for x in r.stdout.splitlines()], ["recusaria"] * 2, r.stdout)
+        self.assertIn(repr(falso), r.stdout)
+        self.assertNotIn("\x1b", r.stdout)
+        os.unlink(self.e / "dm" / "a\x1b[2K\rpromoveria")
+        (self.pasta / "deps-espera" / falso).rmdir()
+        os.mkfifo(self.e / "dm" / "f\x1bla")
+        self.assertIn("f\\x1bla", self.recusa("ilegível").stdout)
+        self.assertNotIn("\x1b", self.selar().stdout)
+
+    def test_livres_no_sandbox_tem_a_pasta_das_copias(self):
+        """A3 da segurança: o `selar` dá a pasta das cópias já lida; os outros modos seguem com a `raiz()`."""
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}), mock.patch.object(MOD, "raiz", return_value=str(self.fora / "r")):
+            self.assertIn(str(self.fora / "r"), MOD.livres_no_sandbox(str(self.fora)))
+            self.assertNotIn(str(self.fora / "r"), MOD.livres_no_sandbox(str(self.fora), str(self.fora / "c")))
+            self.assertIn(str(self.fora / "c"), MOD.livres_no_sandbox(str(self.fora), str(self.fora / "c")))
+
+    def test_nivel_forge_do_projeto_como_link_recusa(self):
+        """P2.6 (A4 e S5 da segurança): no projeto, `.forge` trocado por link para uma pasta de fora não é seguido."""
+        (self.fora / "forge-real" / "wt").mkdir(parents=True)
+        (self.fora / "forge-real" / "config.json").write_text("{}")
+        (self.pasta / "deps-espera").rename(self.fora / "forge-real" / "deps-espera")
+        os.symlink(self.fora / "forge-real", self.origem / ".forge")
+        r = self.selar()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("recusaria deps-espera: não abre sem seguir link", r.stdout)
+        self.assertNotIn("promoveria", r.stdout)
+
+    def test_config_como_link_ou_fifo_recusa(self):
+        """P2.5 e P2.6: a config da espera (vazia, como a da cópia) trocada por link para um vazio de fora ou por FIFO não é lida."""
+        (self.fora / "vazio").write_bytes(b"")
+        (self.e / ".cfg").unlink()
+        os.symlink(self.fora / "vazio", self.e / ".cfg")
+        self.recusa("ilegível")
+        (self.e / ".cfg").unlink()
+        os.mkfifo(self.e / ".cfg")
+        self.recusa("ilegível")
+
+    def test_lockfile_sem_conferencia_recusa(self):
+        """(f) P2.11: a stack sem `conferencia` do lockfile (como o pnpm no node-react) recusa (fecha); o node-react só tem a do npm."""
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], "conferencia": {"outra.lock": [".outra", "igual"]}}})
+        self.recusa("o instalar.json não declara o arquivo de conferência de marca.lock (modelo.conferencia)")
+        node = json.loads((tfc.BIN.parent.parent / "stacks" / "node-react" / "instalar.json").read_text())
+        self.assertTrue(MOD.modelo_valido(node["modelo"]))
+        self.assertEqual(node["modelo"]["conferencia"], {"package-lock.json": [".package-lock.json", "subconjunto-json:packages"]})
+
+    def test_arquivo_de_conferencia_diferente_do_lockfile_recusa(self):
+        """(g) P2.11: `subconjunto-json:packages` com uma entrada mudada ou a mais; `igual` com um byte a mais."""
+        pacotes = json.loads(LOCK)["packages"]
+        for packages in ({**pacotes, "node_modules/nucleo": {"resolved": "outro", "link": True}}, {**pacotes, "node_modules/z": {}}):
+            with self.subTest(packages=sorted(packages)):
+                self.grava("dm/.marca", {"packages": packages})
+                self.remanifesta()
+                self.recusa(".marca difere de marca.lock (subconjunto-json:packages)")
+        self.grava("dm/.marca", {"packages": {"node_modules/nucleo": pacotes["node_modules/nucleo"]}})
+        self.remanifesta()
+        self.promove()
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], "conferencia": {"marca.lock": [".marca", "igual"]}}})
+        self.grava("dm/.marca", LOCK.encode())
+        self.remanifesta()
+        self.promove()
+        self.grava("dm/.marca", LOCK.encode() + b" ")
+        self.remanifesta()
+        self.recusa(".marca difere de marca.lock (igual)")
+
+    def test_manifesto_diferente_da_pasta_recusa(self):
+        (self.e / "dm" / "propria").write_text("trocada\n")
+        self.recusa("o manifesto.json não bate com a pasta da espera")
+
+    def test_dentro_do_sandbox_sai_2_sem_ler(self):
+        """(h) P2.12."""
+        r = self.selar(SANDBOX_RUNTIME="1")
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertIn("fora do sandbox", r.stderr)
+
+    def test_estado_que_cruza_o_sandbox_recusa_antes_de_ler(self):
+        """P2.3: a pasta de estado dentro da pasta das cópias, e o allowWrite do usuário dentro da pasta de estado."""
+        r = self.selar(XDG_STATE_HOME=str(self.pasta / "estado"))
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        (self.home / ".claude").mkdir()
+        (self.home / ".claude" / "settings.json").write_text(json.dumps(
+            {"sandbox": {"filesystem": {"allowWrite": [str(self.fora / "estado" / "forge" / "sub")]}}}))
+        r = self.selar()
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertIn("se cruzam", r.stderr)
+
+    def test_nao_roda_programa_do_path(self):
+        """(i) P2.2 (e A3 da segurança): com PATH vazio, promoveria; com node, npm e git falsos no PATH (o git chama o real), o
+        marcador deles nunca aparece."""
+        self.promove(self.selar(PATH=""))
+        falsos = self.fora / "falsos"
+        falsos.mkdir()
+        real = shutil.which("git", path=self.env["PATH"])
+        for n, resto in (("node", ""), ("npm", ""), ("git", f'exec {real} "$@"\n')):
+            (falsos / n).write_text(f"#!/bin/sh\ntouch {self.fora / 'marcador'}\n{resto}")
+            (falsos / n).chmod(0o755)
+        self.promove(self.selar(PATH=f"{falsos}:{self.env['PATH']}"))
+        self.assertFalse((self.fora / "marcador").exists())
+
+    def test_regra_de_opcoes(self):
+        """Como a do base: o deps só com --selar --seco, o --selar só do deps, sem destino; fora do repositório, recusa."""
+        for argv in (("--seco",), ("--selar",), ("x", "--selar", "--seco")):
+            with self.subTest(argv=argv):
+                r = self.selar(*argv)
+                self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        r = subprocess.run([sys.executable, "-I", str(self.bin), "varrer", "--selar", "--seco"], cwd=self.origem, env=self.env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        r = self.selar(cwd=self.fora)
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertIn("repositório principal", r.stderr)
+
+    def test_nome_fora_do_formato_espera_sem_registro_e_sem_esperas(self):
+        """O nome fora de <chave>-<16 hex> recusa; a espera sem registro.json (em escrita) fica de fora; sem deps-espera, rc 0."""
+        (self.pasta / "deps-espera" / "lixo").mkdir()
+        (self.pasta / "deps-espera" / f"{self.k}-{'0' * 16}").mkdir()
+        r = self.selar()
+        self.assertEqual(r.stdout, f"promoveria {self.k} (espera {self.e.name})\nrecusaria 'lixo': nome fora de <chave>-<16 hex> (espera 'lixo')\n")
+        shutil.rmtree(self.pasta / "deps-espera")
+        r = self.selar()
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_instalar_json_invalido_sai_1(self):
+        (self.bin.parent.parent / "stacks" / "falsa" / "instalar.json").write_text("{")
+        r = self.selar()
+        self.assertEqual((r.returncode, r.stdout), (1, ""), r.stderr)
+        self.assertIn("instalar.json inválido", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        r = self.roda(self.wt / "i1", "--instalar")  # o instalar lê as stacks pela mesma função
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("instalar.json inválido", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_confere_so_com_objetos_dos_dois_lados(self):
+        """P2.11: no `subconjunto-json`, o arquivo ou o lockfile que não é objeto, ou sem o campo, não bate (nem o vazio)."""
+        modo = "subconjunto-json:packages"
+        for conf, lock in ((b"[]", LOCK), (b"{}", LOCK), (b'{"packages": {}}', b"{}"), (b'{"packages": {}}', b"[]")):
+            with self.subTest(conf=conf, lock=lock):
+                self.assertFalse(MOD.confere(conf, lock.encode() if isinstance(lock, str) else lock, modo))
+        self.assertTrue(MOD.confere(b'{"packages": {}}', LOCK.encode(), modo))
+
+    def test_conferencia_fora_do_formato_e_invalida(self):
+        """P2.11: `modelo.conferencia` é objeto de lockfile -> [arquivo da pasta do modelo, `igual` ou `subconjunto-json:<campo>`]."""
+        base = SPEC_SELAR["modelo"]
+        for conf in ([], {"m": "ab"}, {"m": {0: ".x", 1: "igual"}}, {"m": [".x", "igual", "z"]}, {"m": ["a/b", "igual"]},
+                     {"m": ["..", "igual"]}, {"m": [".x", "outro"]}, {"m": [".x", "subconjunto-json:"]}):
+            with self.subTest(conf=conf):
+                self.assertFalse(MOD.modelo_valido({**base, "conferencia": conf}))
+        self.assertTrue(MOD.modelo_valido({**base, "conferencia": {"m": [".x", "igual"]}}))
+        self.assertTrue(MOD.modelo_valido(SPEC["modelo"]), "sem `conferencia`, o modelo segue válido")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-vd3-sem-marca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "VD3-SEM-MARCA (E1.3209): a cópia principal, não a raiz (A6)",
+      "arquivo": "bin/forge-check",
+      "de": "    principal = raiz_principal(raiz)\n    pai = Path(os.path.realpath(principal)).parent",
+      "para": "    principal = Path(raiz)\n    pai = Path(os.path.realpath(principal)).parent",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_p2_worktree_ligada_fora_de_forge_wt"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "VD3-SEM-MARCA (E1.3209): a linha nova do e_o_forge (A8)",
+      "arquivo": "bin/forge-check",
+      "de": "        if os.path.lexists(cache) and not cache_vazio(cache):\n            return False",
+      "para": "        if False:\n            return False",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_a8_renomear_e_manifesto_do_forge"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "VD3-SEM-MARCA (E1.3209): lexists, não is_file, na entrada do cache (cache que não é arquivo)",
+      "arquivo": "bin/forge-check",
+      "de": "    caches = [cache for cache in caches if os.path.lexists(cache)]",
+      "para": "    caches = [cache for cache in caches if cache.is_file()]",
+      "testes": [
+        "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_e_pasta_nao_vale_ok"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "VD3-SEM-MARCA (E1.3209): cache que não é arquivo não vira ok",
+      "arquivo": "bin/forge-check",
+      "de": "        return \"erro\", \"o cache .forge/run/versao-nova não é arquivo\"",
+      "para": "        return \"ok\", \"\"",
+      "testes": [
+        "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_e_pasta_nao_vale_ok"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "VD3-SEM-MARCA (E1.3209): o candidato <P> no clone da área (P10, P11)",
+      "arquivo": "bin/forge-check",
+      "de": "        return [raiz_principal(pai.parent.parent), principal]",
+      "para": "        return [principal]",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_p10_a6b_clone_da_area",
+        "tests.test_vd3_sem_marca.Abuso.test_p11_a9_autoria_do_clone_na_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "VD3-SEM-MARCA (E1.3209): a lista de cópias, não só a raiz (P1)",
+      "arquivo": "bin/forge-check",
+      "de": "        return [raiz_principal(pai.parent.parent), principal]\n    return [principal]",
+      "para": "        return [raiz_principal(pai.parent.parent), principal]\n    return [Path(raiz)]",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_a6_p1_worktree_ligada_em_forge_wt"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "VD3-SEM-MARCA (E1.3209): `.forge/wt` de pasta sem marcador nem prova não acrescenta candidato",
+      "arquivo": "bin/forge-check",
+      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent / \"versao\").is_file() or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
+      "para": "    if pai.parts[-2:] == (\".forge\", \"wt\"):",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l4_clone_do_forge_em_forge_wt_de_pasta_sem_marcador"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "VD3-SEM-MARCA (E1.3209): o projeto sem marcador ainda é candidato no clone pela prova do doutor",
+      "arquivo": "bin/forge-check",
+      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent / \"versao\").is_file() or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
+      "para": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file():",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_p10_clone_sem_o_marcador_do_projeto"
+      ]
+    }
+  ]
+}

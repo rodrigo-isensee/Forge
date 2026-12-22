@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-migra-deny-write-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "sem o que acrescentar, não regrava",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if not faltam:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_casos_antes_e_depois_e_rodar_de_novo_nao_muda"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "falha na gravação apaga o temporário",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "    except OSError:\n        os.unlink(temporario, dir_fd=pasta)\n        raise",
+      "para": "    except OSError:\n        raise",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_d_gravacao_que_falha_deixa_o_settings_inteiro_e_sem_temporario"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "falha na gravação sai 1 com o passo da pessoa",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "ou {A_MAO}\", 1)",
+      "para": "ou {A_MAO}\")",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_d_gravacao_que_falha_deixa_o_settings_inteiro_e_sem_temporario"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "aninhamento fundo não derruba a migração",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "(OSError, ValueError, RecursionError)",
+      "para": "(OSError, ValueError)",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_ilegivel_ou_com_tipo_errado_avisa_e_nao_altera"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "settings que é pasta avisa",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "(OSError, ValueError, RecursionError)",
+      "para": "(ValueError, RecursionError)",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_settings_que_nao_e_arquivo_comum_avisa_sem_travar"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "a permissão do arquivo fica",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "os.fchmod(fd, modo)",
+      "para": "os.fchmod(fd, 0o644)",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_mantem_indentacao_fim_de_linha_escape_e_permissao"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "o fim de linha CRLF fica",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if \"\\r\\n\" in texto",
+      "para": "if False",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_mantem_indentacao_fim_de_linha_escape_e_permissao"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o escape do arquivo fica",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "ensure_ascii=texto.isascii()",
+      "para": "ensure_ascii=False",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_mantem_indentacao_fim_de_linha_escape_e_permissao"
+      ]
+    }
+  ]
+}

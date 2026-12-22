@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-versao-migra-deny-write",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "ataque e: enabled só o booleano true",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "sandbox.get(\"enabled\") is not True",
+      "para": "not sandbox.get(\"enabled\")",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_casos_antes_e_depois_e_rodar_de_novo_nao_muda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "ataque a: abre sem seguir link",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "opcoes | os.O_NOFOLLOW, dir_fd=pasta",
+      "para": "opcoes, dir_fd=pasta",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_a_settings_como_atalho_e_recusado_e_o_alvo_fica",
+        "tests.test_migracao_0_50_5.Migracao0505.test_a_pasta_claude_como_atalho_e_recusada_e_o_alvo_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "ataque d: troca por os.replace, sem escrever por cima",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "os.replace(temporario, \"settings.json\", src_dir_fd=pasta, dst_dir_fd=pasta)",
+      "para": "os.unlink(temporario, dir_fd=pasta); (Path(sys.argv[1]).resolve() / REL).write_bytes(dados)",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_d_troca_o_arquivo_inteiro_em_vez_de_escrever_por_cima"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "não duplica entrada já existente",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "[e for e in ENTRADAS if e not in lista]",
+      "para": "list(ENTRADAS)",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_casos_antes_e_depois_e_rodar_de_novo_nao_muda"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "ataque c: acrescenta, não substitui a lista",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "lista += faltam",
+      "para": "lista[:] = faltam",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_casos_antes_e_depois_e_rodar_de_novo_nao_muda"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "JSON ilegível avisa e não altera",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "except (OSError, ValueError, RecursionError) as erro",
+      "para": "except (OSError, RecursionError) as erro",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_ilegivel_ou_com_tipo_errado_avisa_e_nao_altera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "as duas entradas, não uma",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if e not in lista]",
+      "para": "if e not in lista][:1]",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_casos_antes_e_depois_e_rodar_de_novo_nao_muda"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "ataque f: caminho parecido não conta como presente",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "if e not in lista]",
+      "para": "if not any(str(x).startswith(e) for x in lista)]",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_casos_antes_e_depois_e_rodar_de_novo_nao_muda"
+      ]
+    }
+  ]
+}

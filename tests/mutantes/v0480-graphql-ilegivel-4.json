@@ -6,7 +6,7 @@
       "id": "GQ17",
       "guarda": "E168.5 (A1): só o gh com opção antes do subcomando é reordenado",
       "arquivo": "hooks/parecer.py",
-      "de": "    if not toks or Path(toks[0]).name != \"gh\" or not toks[1:2] or not toks[1].startswith(\"-\"):\n        return toks",
+      "de": "    if not toks or nome_do_caminho(toks[0]) != \"gh\" or not toks[1:2] or not toks[1].startswith(\"-\"):\n        return toks",
       "para": "    if True:\n        return toks",
       "testes": [
         "tests.test_hooks.Hooks.test_ordem_do_gh",

@@ -1,0 +1,25 @@
+{
+  "antes": {
+    "sandbox": {
+      "enabled": null,
+      "filesystem": {
+        "denyWrite": [
+          "x"
+        ]
+      }
+    }
+  },
+  "depois": {
+    "sandbox": {
+      "enabled": null,
+      "filesystem": {
+        "denyWrite": [
+          "x"
+        ]
+      }
+    }
+  },
+  "saida": [
+    "sem mudança"
+  ]
+}

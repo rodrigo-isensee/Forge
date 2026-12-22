@@ -1,0 +1,2 @@
+### Corrigido
+- hook conformidade: a linha com milhares de heredocs custa cerca de 20% menos CPU (o teste do orçamento de 3 s caía por carga no CI com a develop verde): caminho_barrado só percorre as regras quando alguma pode achar o arquivo, raiz_e_projeto e o forge_pareceres.py da cópia são lidos do disco uma vez por decisão, o alvo da escrita não é resolvido duas vezes, e as varreduras repetidas da mesma linha (comentários, heredocs, leitor) ficam guardadas; sem mudar o veredito de nenhum caso nem o teto (E1.3270)

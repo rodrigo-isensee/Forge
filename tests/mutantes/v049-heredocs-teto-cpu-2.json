@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-heredocs-teto-cpu",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.3270 (v049): pastas_do_curinga sem os alvos os resolve",
+      "arquivo": "hooks/conformidade.py",
+      "de": "alvos = self.alvos_da_escrita(caminho, pasta) if alvos is None else alvos",
+      "para": "alvos = self.alvos_da_escrita(caminho, pasta) if alvos is not None else alvos",
+      "testes": [
+        "tests.test_hook_conformidade_custo.LidoUmaVezPorDecisao.test_pastas_do_curinga_sem_os_alvos_resolve_e_com_eles_nao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.3270 (v049): o forge_pareceres.py de uma cópia barra (M10.1)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if self.modulo_de_parecer_da_copia(pasta, alvo):\n",
+      "para": "            if not self.modulo_de_parecer_da_copia(pasta, alvo):\n",
+      "testes": [
+        "tests.test_conformidade_pareceres.ModuloPelaCopia.test_c12_modulo_da_copia_barrado"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.3270 (v049): o forge_pareceres.py da cópia é lido do disco uma vez por (pasta, alvo)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if chave not in self._modulos_de_parecer:\n",
+      "para": "        if chave in self._modulos_de_parecer:\n",
+      "testes": [
+        "tests.test_conformidade_pareceres.ModuloPelaCopia.test_c12_modulo_da_copia_barrado"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.3270 (v049): ordem_do_gh só reordena o gh",
+      "arquivo": "hooks/parecer.py",
+      "de": "if not toks or nome_do_caminho(toks[0]) != \"gh\" or not toks[1:2]",
+      "para": "if not toks or nome_do_caminho(toks[0]) == \"gh\" or not toks[1:2]",
+      "testes": [
+        "tests.test_hooks.Hooks.test_ordem_do_gh"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E1.3270 (v049): analisar lê o gh pelo nome do programa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if nome_do_caminho(toks[0]) == \"gh\":  # `/usr/bin/gh`",
+      "para": "    if nome_do_caminho(toks[0]) != \"gh\":  # `/usr/bin/gh`",
+      "testes": [
+        "tests.test_hooks.Hooks.test_analisar_pula_a_opcao_entre_pr_e_o_subcomando"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E1.3270 (v049): fora da sessão do Forge, as regras que não são so_forge entram no filtro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not e.get(\"so_forge\") or self.regras_do_forge() or",
+      "para": "if e.get(\"so_forge\") or self.regras_do_forge() or",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_so_forge_fora_do_forge_nao_entra_no_filtro"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.3270 (v049): a regra sem quem dá trecho a em_qualquer_lugar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(not e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "para": "(e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.3270 (v049): a regra da cópia principal dá trecho a em_qualquer_lugar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(not e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "para": "(not e[\"quem\"])]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    }
+  ]
+}

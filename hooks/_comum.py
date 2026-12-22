@@ -331,9 +331,11 @@ def fim_das_duplas(linha, i):
     return None
 
 
+@functools.lru_cache(maxsize=64)
 def varrer_comentarios(linha):
     """A varredura da gramática G (ADR 0013): (posições dos `#` que abrem comentário, onde a varredura parou). Pára em
-    `len(linha)` se a linha inteira está em G. O comentário provado é pulado até a quebra de linha."""
+    `len(linha)` se a linha inteira está em G. O comentário provado é pulado até a quebra de linha. Guardada (E1.3270):
+    a mesma linha é varrida por cada leitura dela (`fichas`, `heredocs`, o leitor), e o resultado é imutável."""
     provados, i, n = set(), 0, len(linha)
     inicio, depois_de_redirecionar = True, False
     while i < n:
@@ -791,6 +793,7 @@ def palavra_do_delimitador(comando, j):
 _COMUNS_DO_HEREDOC = re.compile("[^" + re.escape("'\"\\$`#<\n(){}[]") + "]+")
 
 
+@functools.lru_cache(maxsize=64)  # E1.3270: a linha é varrida pela tirada dos corpos e por quem confere os corpos
 def heredocs(comando):
     """HEREDOC-FURO-HOOK: os heredocs cujo operador a varredura prova, e a posição do primeiro `<<` em dúvida (ou None).
     Um `<<` é operador provado fora de aspas, de escape e de comentário provado (`comentarios`), no nível da linha, num
@@ -959,7 +962,7 @@ def heredocs(comando):
                 i += 2
                 continue
             i += 1
-    return achados, duvida
+    return tuple(achados), duvida  # imutável: o resultado é guardado
 
 
 def barra_impar_no_fim(linha):
@@ -1237,7 +1240,9 @@ def _ansi_com_aspa_escapada(texto, inicio):
     return False
 
 
-@functools.lru_cache(maxsize=256)
+# E1.3270: 4096, acima dos donos de heredoc de uma linha no teto de palavras (cada um lido de novo pelo
+# `corpo_so_lido` e pelo `_leitura_do_dono`, que os 256 de antes já tinham descartado)
+@functools.lru_cache(maxsize=4096)
 def palavras_do_texto(texto):
     """Os comandos simples de `texto` (a linha sem os corpos de heredoc), de todos os níveis de substituição, com as
     palavras e as redireções de cada um, e se a leitura ficou em dúvida (aspas ou substituição sem fechar no fim, ou

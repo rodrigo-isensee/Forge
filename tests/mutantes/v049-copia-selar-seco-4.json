@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-seco-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "fstat S_ISREG recusa FIFO",
+      "arquivo": "bin/forge-copia",
+      "de": "if not stat.S_ISREG(os.fstat(fd).st_mode):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_config_como_link_ou_fifo_recusa"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "O_NOFOLLOW nas pastas",
+      "arquivo": "bin/forge-copia",
+      "de": "SEM_LINK = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW",
+      "para": "SEM_LINK = os.O_RDONLY | os.O_DIRECTORY",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "conferencia que nao e objeto e invalida",
+      "arquivo": "bin/forge-copia",
+      "de": "if not isinstance(conf, dict) or not all(",
+      "para": "if not all(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "valor da conferencia que nao e lista e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "all(isinstance(v, list) and len(v) == 2 and ",
+      "para": "all(len(v) == 2 and ",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "valor da conferencia sem dois itens e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "all(isinstance(v, list) and len(v) == 2 and ",
+      "para": "all(isinstance(v, list) and ",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "arquivo da conferencia com barra e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "and nome.fullmatch(v[0]) and v[0] not in",
+      "para": "and v[0] not in",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "arquivo da conferencia .. e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "and nome.fullmatch(v[0]) and v[0] not in (\".\", \"..\")",
+      "para": "and nome.fullmatch(v[0])",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "modo da conferencia fora da lista e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "and re.fullmatch(r\"igual|subconjunto-json:\\w+\", v[1])",
+      "para": "and True",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    }
+  ]
+}
