@@ -16,8 +16,8 @@
       "id": "CLB2",
       "guarda": "COPIA-BASE-OBJETOS: o base não leva destino",
       "arquivo": "bin/forge-copia",
-      "de": "    if (a.modo in (\"varrer\", \"base\")) == bool(a.destino):",
-      "para": "    if (a.modo == \"varrer\") == bool(a.destino):",
+      "de": "    if (a.modo in (\"varrer\", \"base\", \"deps\")) == bool(a.destino):",
+      "para": "    if (a.modo in (\"varrer\", \"deps\")) == bool(a.destino):",
       "testes": [
         "tests.test_forge_copia_base.Opcoes.test_base_pede_um_so_modo_e_nenhum_destino"
       ]

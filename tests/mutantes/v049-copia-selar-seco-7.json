@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-copia-selar-seco-7",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M49",
+      "guarda": "deps sem destino",
+      "arquivo": "bin/forge-copia",
+      "de": "(a.modo in (\"varrer\", \"base\", \"deps\")) == bool(a.destino)",
+      "para": "(a.modo in (\"varrer\", \"base\")) == bool(a.destino)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M50",
+      "guarda": "modo deps chama o selar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.modo == \"deps\":\n        return selar()",
+      "para": "    if False:\n        return selar()",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    }
+  ]
+}

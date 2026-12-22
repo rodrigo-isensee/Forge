@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-seco-5",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "modelo sem conferencia segue valido",
+      "arquivo": "bin/forge-copia",
+      "de": "m[\"conferencia\"] if \"conferencia\" in m else {}",
+      "para": "m[\"conferencia\"] if True else {}",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "instalar com stack invalida sai 1 sem traceback",
+      "arquivo": "bin/forge-copia",
+      "de": "        if spec is None:\n            return 1",
+      "para": "        if False:\n            return 1",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_instalar_json_invalido_sai_1"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "modo igual exige bytes iguais",
+      "arquivo": "bin/forge-copia",
+      "de": "        return conf == lock",
+      "para": "        return True",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_arquivo_de_conferencia_diferente_do_lockfile_recusa"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "json que nao e objeto nao bate",
+      "arquivo": "bin/forge-copia",
+      "de": "x.get(campo) if isinstance(x, dict) else None",
+      "para": "x.get(campo) if True else None",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_confere_so_com_objetos_dos_dois_lados"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "campo do arquivo de conferencia que nao e objeto nao bate",
+      "arquivo": "bin/forge-copia",
+      "de": "return isinstance(a, dict) and isinstance(b, dict) and all(",
+      "para": "return isinstance(b, dict) and all(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_confere_so_com_objetos_dos_dois_lados"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "campo do lockfile que nao e objeto nao bate",
+      "arquivo": "bin/forge-copia",
+      "de": "return isinstance(a, dict) and isinstance(b, dict) and all(",
+      "para": "return isinstance(a, dict) and all(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_confere_so_com_objetos_dos_dois_lados"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "stack sem modelo nao recebe a espera",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in s and isinstance(r, dict) and r.get(\"lockfile\") in s[\"detecta\"]",
+      "para": "if isinstance(r, dict) and r.get(\"lockfile\") in s[\"detecta\"]",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_stack_da_espera_e_a_do_lockfile_com_modelo"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "registro que nao e objeto recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in s and isinstance(r, dict) and r.get(\"lockfile\") in s[\"detecta\"]",
+      "para": "if \"modelo\" in s and r.get(\"lockfile\") in s[\"detecta\"]",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_registro_fora_do_esquema_recusa"
+      ]
+    }
+  ]
+}

@@ -6,8 +6,8 @@
       "id": "C1B2-M17",
       "guarda": "M10.1: o caminho do módulo com expansão barra (na dúvida, recusa)",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if opaco or real.name",
-      "para": "            if real.name",
+      "de": "                opaco or real.name",
+      "para": "                real.name",
       "testes": [
         "tests.test_conformidade_pareceres.ModuloPelaCopia.test_c12_modulo_da_copia_barrado"
       ]
@@ -26,8 +26,8 @@
       "id": "C1B2-M19",
       "guarda": "M10.1: o módulo fora de cópia de trabalho (a extração da base) passa",
       "arquivo": "hooks/conformidade.py",
-      "de": " and real.is_file() and self.raiz_git(real.parent) is not None:",
-      "para": " and real.is_file():",
+      "de": " and real.is_file() and self.raiz_git(real.parent) is not None)",
+      "para": " and real.is_file())",
       "testes": [
         "tests.test_conformidade_pareceres.ModuloPelaCopia.test_c12_modulo_da_copia_barrado"
       ]
