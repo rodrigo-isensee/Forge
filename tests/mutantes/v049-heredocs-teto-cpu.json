@@ -1,0 +1,91 @@
+{
+  "pedido": "v049-heredocs-teto-cpu",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3270 (v049): caminho_barrado percorre as regras quando alguma alcança o arquivo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "self.pol[\"caminhos\"] if self.alguma_regra_alcanca(posix, do_proj, do_home) else ()",
+      "para": "self.pol[\"caminhos\"] if not self.alguma_regra_alcanca(posix, do_proj, do_home) else ()",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.3270 (v049): o filtro das regras se monta na primeira consulta da decisão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self._filtro_das_regras is None:\n",
+      "para": "        if self._filtro_das_regras is not None:\n",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.3270 (v049): as regras so_forge entram no filtro na sessão do Forge",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not e.get(\"so_forge\") or self.regras_do_forge()]",
+      "para": "if not e.get(\"so_forge\")]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.3270 (v049): os trechos de em_qualquer_lugar vêm das regras do projeto sem quem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not c.startswith(\"~/\") and (not e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "para": "if c.startswith(\"~/\") and (not e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.3270 (v049): as âncoras do projeto vêm das regras fora do home",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for _, c in caminhos if not c.startswith(\"~/\")),",
+      "para": "for _, c in caminhos if c.startswith(\"~/\")),",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.3270 (v049): as âncoras do home vêm das regras ~/",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for _, c in caminhos if c.startswith(\"~/\")),\n",
+      "para": "for _, c in caminhos if not c.startswith(\"~/\")),\n",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.3270 (v049): o rel do projeto com a âncora de uma regra passa o filtro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return (any(r.startswith(do_projeto) for r in do_proj) or any(",
+      "para": "return (any(",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.3270 (v049): raiz_e_projeto lê o disco na primeira consulta da decisão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self._projeto is None:\n",
+      "para": "        if self._projeto is not None:\n",
+      "testes": [
+        "tests.test_hook_conformidade_custo.LidoUmaVezPorDecisao.test_raiz_e_projeto_le_o_disco_uma_vez_por_guarda"
+      ]
+    }
+  ]
+}
