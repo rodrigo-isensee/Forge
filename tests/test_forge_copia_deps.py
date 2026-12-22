@@ -555,8 +555,13 @@ class ManifestoPorFd(unittest.TestCase):
 LOCK = json.dumps({"packages": {"": {"name": "r"}, "node_modules/nucleo": {"resolved": "pacotes/nucleo", "link": True}}})
 INSTALA_SELAR = ["sh", "-c", "mkdir -p dm/.bin dm/@x && echo propria > dm/propria && cp marca.lock dm/.marca"
                  " && ln -s ../propria dm/.bin/x && ln -s ../../pacotes/nucleo dm/@x/y"]
+AUSENTES = {"raiz": "", "opcional": "optional", "nome_apos": "node_modules/", "citam": ["dependencies", "peerDependencies"],
+            "plataforma": {"{0.sysname}-{0.machine}".format(os.uname()): {"os": ["linux", "any"], "cpu": ["x64", "any"],
+                                                                          "libc": ["glibc", "any"]}}}
 SPEC_SELAR = {"detecta": ["marca.lock", "outra.lock"], "comandos": [INSTALA_SELAR],
-              "modelo": {**SPEC["modelo"], "conferencia": {"marca.lock": [".marca", "subconjunto-json:packages"]}}}
+              "modelo": {**SPEC["modelo"], "conferencia": {"marca.lock": [".marca", "subconjunto-json:packages"]},
+                         "ausentes": {"marca.lock": AUSENTES}}}
+NODE_REACT = json.loads((tfc.BIN.parent.parent / "stacks" / "node-react" / "instalar.json").read_text())
 
 
 class Selar(tfc.Base):
@@ -786,9 +791,8 @@ class Selar(tfc.Base):
         shutil.rmtree(self.fora / "raiz")
         self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], "conferencia": {"outra.lock": [".outra", "igual"]}}})
         self.recusa("o instalar.json não declara o arquivo de conferência de marca.lock (modelo.conferencia)")
-        node = json.loads((tfc.BIN.parent.parent / "stacks" / "node-react" / "instalar.json").read_text())
-        self.assertTrue(MOD.modelo_valido(node["modelo"]))
-        self.assertEqual(node["modelo"]["conferencia"], {"package-lock.json": [".package-lock.json", "subconjunto-json:packages"]})
+        self.assertTrue(MOD.modelo_valido(NODE_REACT["modelo"]))
+        self.assertEqual(NODE_REACT["modelo"]["conferencia"], {"package-lock.json": [".package-lock.json", "subconjunto-json:packages"]})
 
     def test_arquivo_de_conferencia_diferente_do_lockfile_recusa(self):
         """(g) P2.11: `subconjunto-json:packages` com uma entrada mudada ou a mais; `igual` com um byte a mais."""
@@ -896,6 +900,104 @@ class Selar(tfc.Base):
         self.assertTrue(MOD.modelo_valido({**base, "conferencia": {"m": [".x", "igual"]}}))
         self.assertTrue(MOD.modelo_valido(SPEC["modelo"]), "sem `conferencia`, o modelo segue válido")
 
+    # Os dois sentidos (docs/kanban/desenho-copia-dois-sentidos-2212.md, T1 a T10): o que o lockfile pede e não foi instalado
+    def instalou(self, faltam, presentes=None, raiz=None, sem_raiz=False):
+        """A espera honesta, com a chave recomposta, de um lockfile com a raiz, o nucleo, os `presentes` e os `faltam`; o arquivo de
+        conferência tem só o nucleo e os `presentes` (o npm nunca grava a raiz nele)."""
+        nucleo = {"node_modules/nucleo": json.loads(LOCK)["packages"]["node_modules/nucleo"]}
+        instalados = {**nucleo, **(presentes or {})}
+        lock = json.dumps({"packages": {**({} if sem_raiz else {"": raiz or {"name": "r"}}), **instalados, **faltam}}).encode()
+        d = self.wt / "a0"
+        with mock.patch.dict(os.environ, self.env):
+            dados, _ = MOD.componentes(str(d), str(d), "marca.lock", SPEC_SELAR["modelo"], SPEC_SELAR["comandos"])
+        self.grava("marca.lock", lock)
+        self.grava("dm/.marca", {"packages": instalados})
+        self.remanifesta()
+        self.k = MOD.chave_de({**dados, "lock": hashlib.sha256(lock).hexdigest()})
+        novo = self.e.with_name(f"{self.k}-{self.e.name[65:]}")
+        self.e.rename(novo)
+        self.e = novo
+
+    def falta(self, *nomes):
+        self.recusa(f".marca: falta {len(nomes)} de marca.lock ({nomes[0]!r})")
+
+    def test_t1_dependencia_ausente_que_nao_e_opcional_recusa(self):
+        """Também a de outra plataforma, a que ninguém cita e a com `optional` que não é exatamente `true`."""
+        for x in ({"dev": True}, {"os": ["darwin"]}, {"optional": 1, "os": ["darwin"]}):
+            with self.subTest(x=x):
+                self.instalou({"node_modules/x": x})
+                self.falta("node_modules/x")
+
+    def test_t2_conferencia_vazia_com_pacotes_no_lockfile_recusa(self):
+        self.grava("dm/.marca", {"packages": {}})
+        self.remanifesta()
+        self.falta("node_modules/nucleo")
+
+    def test_t3_so_a_raiz_ausente_promove(self):
+        self.instalou({})
+        self.promove()
+
+    def test_t4_opcional_citado_de_outra_plataforma_promove(self):
+        """Um só por `os`, um só por `cpu` e um só por `libc`, os três citados pela raiz."""
+        aqui = {"optional": True, "os": ["linux"], "cpu": ["x64"], "libc": ["glibc"]}
+        for campo, valor in (("os", "darwin"), ("cpu", "arm64"), ("libc", "musl")):
+            with self.subTest(campo=campo):
+                self.instalou({"node_modules/@s/x": {**aqui, campo: [valor]}}, raiz={"dependencies": {"@s/x": "1"}})
+                self.promove()
+
+    def test_t5_opcional_desta_plataforma_citado_recusa(self):
+        """Citado só por um presente (também de dentro de outro pacote) ou só pela raiz: a instalação dele falhou."""
+        aqui, cita = {"optional": True, "os": ["linux"], "cpu": ["x64"]}, {"peerDependencies": {"@s/x": "1"}}
+        self.instalou({"node_modules/p/node_modules/@s/x": aqui}, presentes={"node_modules/p": cita})
+        self.falta("node_modules/p/node_modules/@s/x")
+        self.instalou({"node_modules/@s/x": aqui}, raiz=cita)
+        self.falta("node_modules/@s/x")
+
+    def test_t6_opcional_citado_so_por_ausente_promove(self):
+        """A sobra de um opcional de outra plataforma; o campo de citação que não é objeto é ignorado."""
+        self.instalou({"node_modules/w": {"optional": True, "cpu": ["wasm32"], "dependencies": {"sobra": "1"}},
+                       "node_modules/sobra": {"optional": True}},
+                      presentes={"node_modules/p": {"dependencies": 7}}, raiz={"dependencies": {"w": "1"}})
+        self.promove()
+
+    def test_t7_campo_que_nao_prova_outra_plataforma_recusa(self):
+        for so in (["!win32"], ["any"], ["darwin", "linux"], [], "darwin", {"darwin": 1}, [["darwin"]], None):
+            with self.subTest(so=so):
+                self.instalou({"node_modules/x": {"optional": True, "os": so}}, raiz={"dependencies": {"x": "1"}})
+                self.falta("node_modules/x")
+
+    def test_t8_lockfile_sem_raiz_ou_com_entrada_que_nao_e_objeto_recusa(self):
+        self.instalou({}, sem_raiz=True)
+        self.recusa("ilegível (ValueError")
+        self.instalou({"node_modules/x": 1})
+        self.recusa("ilegível (ValueError")
+
+    def com_ausentes(self, ausentes):
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], "ausentes": ausentes}})
+
+    def test_t9_sem_ausentes_do_lockfile_ou_plataforma_fora_da_tabela_recusa(self):
+        self.com_ausentes({"outra.lock": AUSENTES})
+        self.recusa("o instalar.json não declara as ausências aceitas de marca.lock (modelo.ausentes)")
+        [tabela] = AUSENTES["plataforma"].values()
+        self.com_ausentes({"marca.lock": {**AUSENTES, "plataforma": {"Outra-x": tabela}}})
+        self.instalou({"node_modules/x": {"optional": True, "os": ["darwin"]}}, raiz={"dependencies": {"x": "1"}})
+        self.falta("node_modules/x")
+
+    def test_t10_ausentes_fora_do_formato_e_invalido(self):
+        valido = lambda a: MOD.modelo_valido({**SPEC_SELAR["modelo"], "ausentes": a})  # noqa: E731
+        sem_citam = {c: v for c, v in AUSENTES.items() if c != "citam"}
+        for a in ([], {"m": []}, {"m": sem_citam}, {"m": {**AUSENTES, "x": 1}},
+                  *({"m": {**AUSENTES, **muda}} for muda in (
+                      {"raiz": None}, {"opcional": ""}, {"opcional": 1}, {"nome_apos": ""}, {"citam": []}, {"citam": "ab"},
+                      {"citam": [1]}, {"citam": [""]}, {"plataforma": []}, {"plataforma": {}}, {"plataforma": {"p": []}},
+                      {"plataforma": {"p": {}}}, {"plataforma": {"p": {"os": []}}}, {"plataforma": {"p": {"os": "linux"}}}))):
+            with self.subTest(a=a):
+                self.assertFalse(valido(a))
+        self.assertTrue(valido({"m": AUSENTES}))
+        self.assertEqual(sorted(NODE_REACT["modelo"]["ausentes"]), ["package-lock.json"])
+        self.assertTrue(MOD.modelo_valido(NODE_REACT["modelo"]))
+
 
 GANCHO = """import errno, os, sys
 from importlib.machinery import SourceFileLoader
@@ -903,6 +1005,17 @@ m = SourceFileLoader("forge_copia_gancho", sys.argv[1]).load_module()
 rename, gravar, conferir = os.rename, m.gravar, m.conferir_espera
 {gancho}
 sys.exit(m.main(["deps", "--selar"]))
+"""
+
+
+NPM_FALSO = f"""#!{sys.executable} -I
+import json, os
+pacotes = json.load(open("package-lock.json"))["packages"]
+so_prod = os.environ.get("NODE_ENV") == "production"
+instala = {{k: v for k, v in pacotes.items() if k and "os" not in v and not (so_prod and v.get("dev"))}}
+for k in instala:
+    os.makedirs(k)
+json.dump({{"packages": instala}}, open("node_modules/.package-lock.json", "w"))
 """
 
 
@@ -966,6 +1079,52 @@ class Promover(tfc.Base):
         self.lista = MOD.manifesto(str(self.e / "dm"))
         self.recusada(self.selar("--selar"), "o manifesto.json não bate")
         self.assertFalse(self.ancora.exists() or self.novo.exists() or (self.deps / self.k).exists())
+
+    def sem_modelo(self):
+        self.assertFalse(self.ancora.exists() or self.novo.exists() or (self.deps / self.k).exists())
+
+    def test_instalacao_incompleta_nao_vira_modelo(self):
+        """Sonda S1 do review de b829e80, com o instalar.json real do node-react e um npm falso, sem rede:
+        stack node-react real, `NODE_ENV=production`, `--instalar`, `deps --selar`, cópia nova sem a variável
+        A incompleta é recusada e a cópia nova instala a própria, com `isarray` (dev); a completa é promovida."""
+        shutil.rmtree(self.e)
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote(NODE_REACT)
+        for nome, corpo in (("node", "#!/bin/sh\necho v20.11.1\n"), ("npm", NPM_FALSO)):
+            (self.fora / "fbin" / nome).write_text(corpo)
+            (self.fora / "fbin" / nome).chmod(0o755)
+        self.escreve("package-lock.json", json.dumps({"packages": {
+            "": {"dependencies": {"is-number": "7"}, "devDependencies": {"isarray": "2"}, "optionalDependencies": {"fsevents": "2"}},
+            "node_modules/is-number": {}, "node_modules/isarray": {"dev": True},
+            "node_modules/fsevents": {"optional": True, "os": ["darwin"]}}}))
+        with mock.patch.dict(self.env, {"NODE_ENV": "production"}):
+            self.assertFalse((self.copia_nova("p1")[0] / "node_modules" / "isarray").exists())
+        self.env.pop("NODE_ENV", None)
+        [e] = self.esperas()
+        self.k = e.name[:64]
+        self.ancora, self.novo = self.ancoras / f"{self.k}.manifesto", self.ancoras / f"{self.k}.manifesto.novo"
+        r = self.selar("--selar")
+        self.assertIn(f"recusada {self.k}: .package-lock.json: falta 1 de package-lock.json ('node_modules/isarray')", r.stdout, r.stderr)
+        self.sem_modelo()
+        self.assertTrue((self.copia_nova("p2")[0] / "node_modules" / "isarray").is_dir())
+        shutil.rmtree(e)
+        self.copia_nova("p3")
+        self.assertIn(f"promovida {self.k} ", self.selar("--selar").stdout)
+        d, r = self.copia_nova("p4")
+        self.assertIn("veio do modelo conferido", r.stderr)
+        self.assertTrue((d / "node_modules" / "isarray").is_dir())
+
+    def test_conferencia_trocada_entre_o_walk_e_a_releitura_recusa(self):
+        """Sonda S1 da segurança em b829e80:
+        espera com a conferência adulterada e manifesto coerente; `ler_teto` dela devolve os bytes do lockfile (troca entre o walk e a releitura); `deps --selar`"""
+        (self.e / "dm" / ".marca").write_text(json.dumps({"packages": {"node_modules/mau": {}}}))
+        self.lista = MOD.manifesto(str(self.e / "dm"))
+        (self.e / "manifesto.json").write_text(json.dumps(self.lista))
+        self.recusada(self.gancho(
+            "ler = m.ler_teto\n"
+            "m.ler_teto = lambda n, *a: open(sys.argv[2] + '/marca.lock', 'rb').read() if n == '.marca' else ler(n, *a)"),
+            ".marca mudou durante a conferência")
+        self.sem_modelo()
 
     def test_p2_4_mudanca_depois_da_conferencia_nao_entra_na_ancora(self):
         """O arquivo muda entre a conferência e o rename: a âncora é a lista que bateu, e a cópia seguinte instala a própria."""
