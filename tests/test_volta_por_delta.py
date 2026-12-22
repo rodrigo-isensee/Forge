@@ -856,8 +856,8 @@ class PqDeMerge(unittest.TestCase):
             with self.subTest(etapa):
                 self.assertIn(f"`git merge-base --is-ancestor <mergeCommit> origin/{base}` · espera: rc=0", modulo.pq_de_merge(base))
                 # sem os pareceres exigidos, o gerar recusa o brief de merge (P2); com eles, o PQ sai (tests/test_etapa_do_brief.py)
+                self.assertIn("brief gerar: recusado:", recusa := self.gerar("--etapa", etapa, "--base", base, rc=1))
                 # review A1 (8f464fa): a recusa é a do P2 (falta o parecer), não a da base atrasada (BRIEF-BASE-ATUAL-CONFERIDO)
-                recusa = self.gerar("--etapa", etapa, "--base", base, rc=1)
                 self.assertIn("brief gerar: recusado: docs/reviews: review: sem parecer para o pedido `pedido-sintetico` (R-REVIEW)", recusa)
                 self.assertNotIn("BRIEF-BASE-ATUAL-CONFERIDO", recusa)
         for etapa in ("codigo", "review"):
