@@ -26,6 +26,7 @@ from neutralidade import termos_achados  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR; teste sem rede, P5)
+from remoto_local import repo_com_remoto  # noqa: E402  (v049 E1.3263: o gerar --branch confere a base com um remoto do teste)
 import apoio_versao_defasada as ap  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
@@ -5548,7 +5549,10 @@ class ConferirBrief(unittest.TestCase):
     def test_gerar_cita_as_decisoes_por_referencia_e_traz_a_marca_e_as_provas(self):
         """P4 (0.43.1): a referência conta todas as linhas do pedido; só as que citam E1.1 (ou E1) vêm copiadas."""
         args = ("gerar", "--pedido", self.PEDIDO, "--destino", "forge:dev-exemplo", "--branch", "melhoria/a", "--cobre", "E1.1")
-        rc, saida = self.rodar(*args)
+        pasta = pasta_temporaria("forge-brief-remoto-")
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        repo = repo_com_remoto(pasta)  # v049 E1.3263: o gerar --branch confere a base com um remoto do teste, não o origin real
+        rc, saida = self.rodar(*args, cwd=repo)
         self.assertEqual(rc, 0, saida)
         mod = carregar_forge_check()
         texto = self.PEDIDO.read_text(encoding="utf-8")
@@ -5563,7 +5567,7 @@ class ConferirBrief(unittest.TestCase):
         self.assertRegex(saida, r"\n- E2\.1, [^\n]*E3\.1[^\n]* · outras delegações\n")  # a outra do mesmo papel, sem marca, só o id (E3.48)
         self.assertIn("git ls-remote origin refs/heads/melhoria/a", saida)
         self.assertRegex(saida, r"Base-sha: (?:[0-9a-f]{40}|PREENCHER)")
-        self.assertEqual(self.rodar(*args)[1], saida)
+        self.assertEqual(self.rodar(*args, cwd=repo)[1], saida)
 
     def test_gerar_sem_destino_pede_o_destino_e_o_brief_gerado_nao_passa_sem_preencher(self):
         rc, saida = self.rodar("gerar", "--pedido", self.PEDIDO)
