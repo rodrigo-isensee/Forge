@@ -834,7 +834,8 @@ class MarcaSemGuardaExecutada(unittest.TestCase):
         return log.read_text(encoding="utf-8") if log.exists() else ""
 
     def anterior(self):
-        return (self.d / "cl.log").read_text(encoding="utf-8").split()[:2]
+        log = self.d / "cl.log"
+        return log.read_text(encoding="utf-8").split()[:2] if log.exists() else []
 
     def test_a_linha_exata_com_tudo_junto_faz_o_post_sem_forca_e_sai_com_rc_0(self):
         r = self.rodar()
