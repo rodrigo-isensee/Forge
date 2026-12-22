@@ -3,37 +3,41 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-marca-cache
-commit: ae9c8b30e9fb57f519a6e3ec3db8ee35a6a5e160
+commit: c9a695d69c7b94a94506b416a7f8b2afc12918a3
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-22
 ---
-# Review de segurança: v049 (PR 1651, PR-1b1, `patch_sem_guarda`)
+# Review de segurança: v049 (PR 1651, PR-1b1, `patch_sem_guarda`), revalidação 1
 
-Etapa E1.3291. Escopo: `bin/forge_versoes.py` (`_maior_tag`, `patch_sem_guarda`, `_marcada`) e o teste `tests/test_versoes_marca_sem_guarda.py` (31 testes, verdes rodados aqui). A função ainda não tem chamador, então nenhum dos achados abaixo pode ser explorado hoje. CI do head conferido: todos os checks verdes, exceto `bateria (espera parecer)`, que espera este parecer.
+Etapa E1.3291, volta 1 (E1.3294). A rodada anterior (aprovada em `ae9c8b30e`, com A1 e A2 recomendados) fica no git. Delta lido (`forge-check parecer delta`, `ae9c8b30e..c9a695d69`): no domínio, só `bin/forge_versoes.py`, com `DIGITOS` (`:30`), `LINHA_DE_TAG` e `_linhas_de_tag` (`:121-130`) e `NUMERO` (`:134`). Fora do domínio, li o teste novo e o mutante `tests/mutantes/v049-versao-marca-cache-4.json`. CI do head `c9a695d69` conferido: está todo verde, exceto `bateria (espera parecer)`. Rodei aqui `tests/test_versoes_marca_sem_guarda.py` (35 testes, verdes).
 
 ## Gatilhos
 Gatilhos: controle de guarda (marca que dispensa a guarda de versão), parse de entrada da rede (`ls-remote`)
 
 ## Mitigações do modelo de ameaças (`docs/security/ameacas/v049-versao-patch-v2.md`)
-- V1.1b: cumprida em parte. O nome da tag `v` passa por `fullmatch` estrito (`bin/forge_versoes.py:166-172`), a versão repetida dá false (`:153-155`) e a cauda `x/refs/tags/sem-guarda/...` dá false (sonda). O "nome idêntico" da marca falha: ver A1. O `\d` aceita dígitos fora do ASCII: ver A2.
-- V1.1c: cumprida. Tag ou marca anotada (linha `^{}`) dá false, o sha40 tem de ser igual e em minúsculas (`:170-172`). Sondas: sha diferente, sha em maiúsculas, tag anotada e marca anotada dão false.
-- V1.1d: cumprida. O intervalo é `(atual, ultima]` (`:138-139`, `:159-160`) e `ultima` sai do mesmo `ls-remote` (`:134-137`). Sondas: buraco, intervalo vazio, atual maior e saída vazia dão false.
-- V1.1e: cumprida. `_maior_tag` ignora as marcas e as linhas `^{}` (`:104-115`), e `ultima_versao` mantém `--refs` com a mesma saída.
-- V1.1f, V1.1g e V1.1h: fora deste PR (PR-1c, PR-1e e o dono).
+- V1.1b: agora cumprida. O nome idêntico vale com `split("\n")` e `fullmatch` da linha (`bin/forge_versoes.py:127-128`), e o dígito só ASCII, com teto (`:30` e `:134`). Provas: os testes das linhas `:247`, `:254`, `:258` e `:265` e os mutantes 4.json.
+- V1.1c, V1.1d e V1.1e: continuam cumpridas. As sondas da rodada anterior deram o mesmo resultado no head novo.
 
 ## Achados
-- A1 (recomendado) bin/forge_versoes.py:142 · splitlines() corta a linha em U+2028/U+0085, que o git aceita em ref: a tag `sem-guarda/v0.50.1<U+2028>x` no sha de v0.50.1 conta como a marca. Ataque: git real, patch_sem_guarda(0.50.0)=(True,None). Correção: split("\n") e fullmatch da linha inteira
-- A2 (recomendado) bin/forge_versoes.py:120 · NUMERO e versao_de (:31) usam \d, que casa dígito não ASCII: as tags `v0.5<U+0661>.0` e `sem-guarda/v0.5<U+0661>.0` dão True, e ultima=0.51.0 não existe como tag. Correção: [0-9] ou re.ASCII nos dois, com um limite de dígitos
+- A1 (recomendado) bin/forge_versoes.py:127 · corrigido em c9a695d69: split("\n") + fullmatch; U+2028, U+0085 e U+2029 dão (False, None), inclusive no git real
+- A2 (recomendado) bin/forge_versoes.py:30 · corrigido em c9a695d69: [0-9]{1,9} em versao_de e NUMERO com o mesmo teto; dígito U+0661 e 5000 dígitos não contam e não levantam exceção
+- A3 (recomendado) bin/forge_versoes.py:129 · não explorável: a linha que não casa é descartada em silêncio, e a v0.50.2 sem marca, com sha maiúsculo ou \r no fim entre v0.50.1 e v0.50.3 marcadas, dá (True, None). O git não emite isso, e quem forja a saída pode omitir a linha. Cartão: linha não vazia que não casa dá (False, None)
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1.** Evidência: `bin/forge_versoes.py:142`. O mesmo vale para `:109`, em `_maior_tag`. `str.splitlines()` também quebra em `\x85`, `\u2028`, `\u2029`, `\x1c`-`\x1e`, `\x0b` e `\x0c`. Os bytes de controle ASCII não entram em nome de ref, mas os caracteres Unicode entram. Caminho de ataque: quem cria tags no repositório do Forge cria `sem-guarda/v0.50.1<U+2028>x` no commit da `v0.50.1`. A primeira metade da linha vira `<sha>\trefs/tags/sem-guarda/v0.50.1`, e a release de guarda passa a ser tratada como sem guarda. A sonda foi feita com repositório git real, `FORGE_PERMITE_LOCAL=1`, `ls-remote` de verdade: `(True, None)`. Com `\xc2\x85` (NEL) o resultado é o mesmo. Isso viola o "nome idêntico" de V1.1b. Severidade baixa: o atacante precisa do mesmo privilégio do residual V1.1h, porque uma regra de tag em `sem-guarda/*` também cobre esse nome. Além disso, não há chamador. Correção mínima: separar por `"\n"` (tirar um `\r` final, se quiser tolerar CRLF) e exigir `fullmatch(r"[0-9a-f]{40}\trefs/tags/[\x21-\x7e]+", linha)` antes de usar a linha. A linha fora disso dá `(False, None)` em `patch_sem_guarda`. Inclua no teste os casos U+2028, U+0085 e U+2029. Esforço P. Dono: autor do PR.
+**Sondas repetidas no head novo.** `sonda.py` (saída fingida): o legítimo dá `(True, None)`. Dão `(False, None)` todos estes casos: U+2028 e U+0085 forjando a marca, tag e marca com dígito U+0661, CRLF em toda a saída, anotada, marca anotada, sha diferente, sha maiúsculo, zero à esquerda, ref ou marca repetida, buraco, intervalo vazio, espaço, tab extra, linha sem tab, lixo e saída vazia. A tag U+0662 sozinha deixou de virar a `ultima`. `real.py`, num repositório git real com tags de dígito não ASCII: `(True, None)` e `ultima 0.50.1` (antes era 0.51.0). Repositório git real com a marca `sem-guarda/v0.50.1<U+2028>x`: `(False, None)`, onde a rodada anterior dava `(True, None)`. `grande.py` (número de 5000 dígitos): `(True, None)` e `0.50.1`, sem exceção.
 
-**A2.** Evidência: `bin/forge_versoes.py:120` (`NUMERO`) e `:31` (`versao_de`). Sem `re.ASCII`, o `\d` casa `٠-٩` e outros dígitos, e o `int()` os converte. Caminho de ataque: com o mesmo privilégio de A1, o par `v0.5١.0` e `sem-guarda/v0.5١.0` no mesmo sha dá `(True, None)`. Nesse caso, `ultima_versao` devolve `0.51.0`, que não existe como tag ASCII, e o chamador futuro dispensaria a guarda para uma versão que não consegue baixar. Num `ls-remote` malicioso, um número com mais de 4300 dígitos faz o `int()` levantar `ValueError` nas duas funções, o que contradiz o "nunca exceção" da docstring. No git real o nome é limitado a 255 bytes por componente, então esse caso não sai de um servidor legítimo. Severidade baixa. Correção mínima: `[0-9]` (ou `re.ASCII`) em `NUMERO` e em `versao_de`, com limite de dígitos, por exemplo `[1-9][0-9]{0,8}`. Inclua no teste os casos com dígito não ASCII. Esforço P. Dono: autor do PR.
+**Desvios novos pedidos.**
+- `\r` solto: no meio da marca, no fim só da marca ou como único separador, dá `(False, None)`. O git real recusa `\r` e espaço em nome de ref.
+- NUL: na marca ou separando linhas, dá `(False, None)`.
+- Linha vazia no meio: é ignorada, e o resultado é igual ao da saída sem ela (legítimo `(True, None)`; com tag sem marca, `(False, None)`).
+- Sha de 40 dígitos hex em maiúsculas: nas duas linhas ou só na marca, dá `(False, None)`. Sha de 64 ou de 7 dígitos também dá `(False, None)` (`:185`).
+- Número de 10 dígitos: `v0.50.1234567890` não é versão para `versao_de`, `_maior_tag` nem `patch_sem_guarda`. A `ultima` continua 0.50.1 e a guarda olha o intervalo até ela. Com 9 dígitos e sem marca, dá `(False, None)`. `atual` com 10 dígitos dá `versão atual ilegível`. Quem chama baixa a `ultima`, então a tag ignorada nunca é instalada.
+- Orçamento: uma linha de 1 MB leva cerca de 8 ms em `_linhas_de_tag`.
 
-Sem achado nas outras dimensões pedidas. CRLF: `splitlines` o absorve e o resultado é igual ao LF, o que é aceitável. Versão repetida, ref repetida e marca repetida dão false. Linha sem tab, com tab extra ou com espaço no fim dá false. `atual` ilegível dá erro. Saída vazia ou com lixo dá false, sem exceção.
+**A3.** Evidência: `bin/forge_versoes.py:129`. Nas mesmas condições, a versão anterior (`splitlines` + `partition`) dava `(False, None)`. A `_linhas_de_tag` descarta a linha e a tag some do intervalo. Por isso o "CRLF dá (False, None)" vale para a saída toda em CRLF, mas não para uma linha só. Não há caminho de ataque: o git só emite sha em minúsculas e recusa `\r` em ref, e um servidor que forje a saída pode simplesmente omitir a linha, com o mesmo efeito. Severidade informativa. Correção (defesa em profundidade, cartão): em `patch_sem_guarda`, uma linha não vazia que não casa `LINHA_DE_TAG` dá `(False, None)`. Isso fica igual ao "saída ilegível" da docstring. Esforço P. Dono: autor do PR.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. O residual V1.1h (marca criada à mão por quem tem escrita) continua com o dono. Ferramentas: sondas locais com a biblioteca padrão e git real (repositório local descartável) e o teste novo rodado. Não se aplicam gitleaks, osv-scanner nem zizmor, porque o diff não tem segredo, dependência nem workflow.
+Nenhum risco aceito. O residual V1.1h continua com o dono. Ferramentas: sondas locais com a biblioteca padrão e git real (repositórios descartáveis no scratchpad), o teste novo rodado e o CI do head. gitleaks, osv-scanner e zizmor não se aplicam, porque o delta não tem segredo, dependência nem workflow.
