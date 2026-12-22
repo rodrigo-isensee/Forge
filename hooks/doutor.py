@@ -96,11 +96,12 @@ def superficie_de(raiz):
 
 
 def patch_sem_guarda_do_dia(hook, forge_versoes, resultado, limite):
-    """True só se a consulta de hoje deu `defasada` e toda tag do intervalo tem a marca de sem guarda; na dúvida, False (V1.1f)."""
+    """True só se a consulta de hoje deu `defasada` e toda tag do intervalo tem a marca de sem guarda, com
+    a mesma `ultima` nas duas consultas (V1.1d (c)); na dúvida, False (V1.1f)."""
     if resultado["estado"] != "defasada":
         return False
     try:
-        marcado, erro = forge_versoes.patch_sem_guarda(forge_versoes.url_do_forge(), resultado["atual"], limite)
+        marcado, erro = forge_versoes.patch_sem_guarda(forge_versoes.url_do_forge(), resultado["atual"], limite, resultado["ultima"])
     except Exception as falha:  # noqa: BLE001 - a prova que quebra não come o aviso de versão nova
         hook.registrar_erro(falha)
         return False

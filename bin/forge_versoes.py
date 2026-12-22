@@ -136,10 +136,11 @@ NOME_ESTRITO = rf"v{NUMERO}\.{NUMERO}\.{NUMERO}"
 PREFIXO_MARCA = "refs/tags/sem-guarda/"
 
 
-def patch_sem_guarda(url, atual, limite=LIMITE_CONSULTA):
+def patch_sem_guarda(url, atual, limite=LIMITE_CONSULTA, ultima_esperada=None):
     """(True, None) só se toda tag vX.Y.Z em (atual, ultima] tem a marca `refs/tags/sem-guarda/vX.Y.Z` de nome idêntico, as duas
     leves e no mesmo sha40, sem versão repetida; senão (False, erro ou None). Um único `ls-remote` dá a `ultima` (a mesma de
-    `ultima_versao`) e as marcas. Intervalo vazio, saída vazia ou ilegível: (False, None); nunca exceção."""
+    `ultima_versao`) e as marcas. Intervalo vazio, saída vazia ou ilegível: (False, None); nunca exceção. Quem já tem a `ultima`
+    de outra consulta a passa em `ultima_esperada`: se a desta saída for outra, (False, None) (V1.1d (c))."""
     if not url_valida(url, permite_local()):
         return False, "endereço do Forge inválido"
     de = versao_de(atual)
@@ -151,6 +152,8 @@ def patch_sem_guarda(url, atual, limite=LIMITE_CONSULTA):
     ultima = _maior_tag(saida)
     ate = versao_de(ultima)  # None sem tag: `versao_de(None)` não casa
     if ate is None or not de < ate:
+        return False, None
+    if ultima_esperada is not None and ultima != ultima_esperada:
         return False, None
     shas, anotadas, vezes = {}, set(), {}
     for sha, ref in _linhas_de_tag(saida):

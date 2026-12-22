@@ -1742,6 +1742,16 @@ class PatchSemGuardaNoCache(unittest.TestCase):
                 cache = self.stop()[1]
                 self.assertEqual((cache["data"], cache["ultima"], cache["patch_sem_guarda"]), (self.DIA, self.ULTIMA, False))
 
+    def test_patch_sem_guarda_false_se_a_ultima_muda_entre_as_duas_consultas(self):
+        """V1.1d (c), a sonda S1 dos pareceres do PR 1656:
+        1.ª saída: v0.50.1 e v0.50.2 com marca, v0.50.3 sem; 2.ª saída: a mesma sem a v0.50.3; atual 0.50.0"""
+        duas = ("0.50.1", "0.50.2")
+        saidas = [self.tags(*duas, "0.50.3", marcas=duas), self.tags(*duas, marcas=duas)]
+        with unittest.mock.patch.object(self.fv, "rodar_git", side_effect=saidas) as rede:
+            cache = self.stop()[1]
+        self.assertEqual(rede.call_count, 2)
+        self.assertEqual((cache["ultima"], cache["defasado"], cache["patch_sem_guarda"]), ("0.50.3", True, False))
+
     def test_patch_sem_guarda_de_ontem_nao_passa_pela_consulta_desligada(self):  # V1.1f
         self.plantar()
         os.environ["FORGE_VERIFICAR_VERSAO"] = "0"
@@ -1793,11 +1803,14 @@ class PatchSemGuardaNoCache(unittest.TestCase):
         for caso in (ValueError("ruim"), RuntimeError("pior"), *self.LIXO):
             with self.subTest(repr(caso)):
                 self.plantar()
+                self.hook.erros.clear()
                 troca = {"side_effect": caso} if isinstance(caso, Exception) else {"return_value": caso}
                 with unittest.mock.patch.object(self.fv, "patch_sem_guarda", **troca):
                     texto, cache = self.stop()
                 self.assertIn(self.ULTIMA, texto)  # o aviso da versão nova sai do mesmo jeito
                 self.assertEqual((cache["data"], cache["defasado"]), (self.DIA, True))
+                if isinstance(caso, Exception):
+                    self.assertEqual(self.hook.erros, [caso])  # vai ao `erros.log`
                 self.assertIs(cache["patch_sem_guarda"], False)
 
 
