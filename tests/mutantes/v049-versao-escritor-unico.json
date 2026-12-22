@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-escritor-unico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "linha com Guarda: em fragmento é recusada",
+      "arquivo": "bin/forge-changelog",
+      "de": "        if tem_marca(linha):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_changelog_guarda.FonteHumanaRecusada.test_fragmento_com_a_linha_e_recusado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a recusa vale também para a linha de continuação",
+      "arquivo": "bin/forge-changelog",
+      "de": "    recusar_marca_de_guarda(texto.splitlines(), nome)",
+      "para": "    recusar_marca_de_guarda([l for l in texto.splitlines() if not l.startswith(\" \")], nome)",
+      "testes": [
+        "tests.test_changelog_guarda.FonteHumanaRecusada.test_fragmento_com_a_linha_so_na_continuacao_e_recusado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a release recusa Guarda: em antigas ([Não publicado])",
+      "arquivo": "bin/forge-changelog",
+      "de": "    recusar_marca_de_guarda(antigas, \"CHANGELOG.md [Não publicado]\")",
+      "para": "    pass",
+      "testes": [
+        "tests.test_changelog_guarda.FonteHumanaRecusada.test_nao_publicado_com_a_linha_e_recusado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "hooks/ está na lista de caminhos de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"bin/\", \"hooks/\", ",
+      "para": "\"bin/\", ",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_com_a_flag_e_diff_em_hooks_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "--sem-guarda sem tag anterior é recusado (falha fechada)",
+      "arquivo": "bin/forge-changelog",
+      "de": "    if anterior is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_sem_tag_anterior_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem a flag, a linha nunca sai",
+      "arquivo": "bin/forge-changelog",
+      "de": "    corpo = [LINHA_SEM_GUARDA] if args.sem_guarda else []",
+      "para": "    corpo = [LINHA_SEM_GUARDA] if True else []",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_sem_a_flag_a_linha_nunca_sai"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "--sem-guarda recusa release que toca caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "    if tocados := guarda_tocada(anterior, \"HEAD\"):",
+      "para": "    if (tocados := guarda_tocada(anterior, \"HEAD\")) and False:",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuarda.test_com_a_flag_e_diff_em_hooks_recusa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem-guarda-cabe sai com 1 quando toca",
+      "arquivo": "bin/forge-changelog",
+      "de": "    sys.exit(1 if tocados else 0)",
+      "para": "    sys.exit(1 if False else 0)",
+      "testes": [
+        "tests.test_changelog_guarda.SemGuardaCabe.test_rc_1_para_cada_caminho_de_guarda"
+      ]
+    }
+  ]
+}

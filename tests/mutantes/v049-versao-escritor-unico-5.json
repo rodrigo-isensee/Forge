@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-versao-escritor-unico-5",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M37",
+      "guarda": "tem_marca diz se a regex casa no texto normalizado",
+      "arquivo": "bin/forge-changelog",
+      "de": "    return MARCA_DE_GUARDA.search(texto) is not None",
+      "para": "    return False",
+      "testes": [
+        "tests.test_changelog_guarda.GrafiasDaMarca.test_grafias_recusadas_no_fragmento"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "PR sem CHANGELOG.md não quebra o conferir",
+      "arquivo": "bin/forge-changelog",
+      "de": "if Path(\"CHANGELOG.md\").is_file() else \"\"",
+      "para": "if True else \"\"",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_sem_changelog_no_pr_passa"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "o conferir só aceita marca nova quando a versão do PR mudou",
+      "arquivo": "bin/forge-changelog",
+      "de": "conferir_marcas_novas(base, atual, atual != anterior)",
+      "para": "conferir_marcas_novas(base, atual, True)",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_s1_linha_sob_versao_fechada_em_pr_comum_reprova"
+      ]
+    }
+  ]
+}
