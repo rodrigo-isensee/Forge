@@ -750,9 +750,10 @@ class Selar(tfc.Base):
         self.assertNotIn("\x1b", self.selar().stdout)
 
     def test_livres_no_sandbox_tem_a_pasta_das_copias(self):
-        """A3 da segurança: o `selar` dá a pasta das cópias já lida; os outros modos seguem com a `raiz()` (a do HOME, no Forge)."""
-        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
-            self.assertIn(os.path.realpath(self.home / MOD.PASTA), MOD.livres_no_sandbox(str(self.fora)))
+        """A3 da segurança: o `selar` dá a pasta das cópias já lida; os outros modos seguem com a `raiz()`."""
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}), mock.patch.object(MOD, "raiz", return_value=str(self.fora / "r")):
+            self.assertIn(str(self.fora / "r"), MOD.livres_no_sandbox(str(self.fora)))
+            self.assertNotIn(str(self.fora / "r"), MOD.livres_no_sandbox(str(self.fora), str(self.fora / "c")))
             self.assertIn(str(self.fora / "c"), MOD.livres_no_sandbox(str(self.fora), str(self.fora / "c")))
 
     def test_nivel_forge_do_projeto_como_link_recusa(self):
