@@ -16,14 +16,8 @@
       "id": "N2",
       "guarda": "a ref só nasce depois do `gh release create` com rc 0 (criação antes da release)",
       "arquivo": ".github/workflows/release.yml",
-      "de": [
-        "gh release create \"$tag\" --target \"$GITHUB_SHA\" --title \"Forge $tag\" --notes-file notas.md",
-        "-f \"sha=$GITHUB_SHA\"\n"
-      ],
-      "para": [
-        "true",
-        "-f \"sha=$GITHUB_SHA\"\n          gh release create \"$tag\" --target \"$GITHUB_SHA\" --title \"Forge $tag\" --notes-file notas.md\n"
-      ],
+      "de": "gh release create \"$tag\" --target \"$GITHUB_SHA\" --title \"Forge $tag\" --notes-file notas.md",
+      "para": "gh api -X POST \"repos/$GITHUB_REPOSITORY/git/refs\" -f \"ref=refs/tags/sem-guarda/$tag\" -f \"sha=$GITHUB_SHA\"\n          gh release create \"$tag\" --target \"$GITHUB_SHA\" --title \"Forge $tag\" --notes-file notas.md",
       "testes": [
         "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create"
       ]

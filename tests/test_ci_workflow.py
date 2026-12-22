@@ -750,6 +750,8 @@ class MarcaSemGuardaNaRelease(unittest.TestCase):
     def test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create(self):
         marcas = ["gh release create ", "awk 'length {print; exit}' notas.md", '[ "$primeira" = "Guarda: não" ]',
                   "(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]]", "bin/forge-changelog sem-guarda-cabe", "gh api -X POST "]
+        for m in marcas:
+            self.assertIn(m, self.corpo)
         posicoes = [self.corpo.index(m) for m in marcas]
         self.assertEqual(posicoes, sorted(posicoes))
         self.assertEqual(self.corpo.count("gh release create "), 1)
