@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-leitor-estrito",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "objeto_estrito: o erro da leitura recusa",
+      "arquivo": "bin/forge-check",
+      "de": "dados = None if erro or len(texto.encode(\"utf-8\")) > teto else json.loads(texto)",
+      "para": "dados = None if len(texto.encode(\"utf-8\")) > teto else json.loads(texto)",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_objeto_estrito_diz_o_que_recusa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "V1.2b: o teto de bytes do registro",
+      "arquivo": "bin/forge-check",
+      "de": "dados = None if erro or len(texto.encode(\"utf-8\")) > teto else json.loads(texto)",
+      "para": "dados = None if erro else json.loads(texto)",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_objeto_estrito_diz_o_que_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "V1.2b: o teto é o do registro, não o do manifesto",
+      "arquivo": "bin/forge-check",
+      "de": "return tuple(objeto_estrito(raiz / rel, TETO_DO_REGISTRO)",
+      "para": "return tuple(objeto_estrito(raiz / rel)",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_abertura_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "V1.2b: só objeto JSON",
+      "arquivo": "bin/forge-check",
+      "de": "    if not isinstance(dados, dict):\n        raise ValueError(f\"{arq.name}",
+      "para": "    if False:\n        raise ValueError(f\"{arq.name}",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_objeto_estrito_diz_o_que_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "V1.2a: sandbox.enabled true",
+      "arquivo": "bin/forge-check",
+      "de": "if sandbox[\"enabled\"] is not True or sandbox[\"allowUnsandboxedCommands\"] is not False:",
+      "para": "if False or sandbox[\"allowUnsandboxedCommands\"] is not False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_sem_a_barreira"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "V1.2a: allowUnsandboxedCommands false",
+      "arquivo": "bin/forge-check",
+      "de": "if sandbox[\"enabled\"] is not True or sandbox[\"allowUnsandboxedCommands\"] is not False:",
+      "para": "if sandbox[\"enabled\"] is not True or False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_sem_a_barreira"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "V1.2a: denyWrite é lista",
+      "arquivo": "bin/forge-check",
+      "de": "if not isinstance(negados, list) or not set(REGISTROS_DA_SESSAO) <= set(negados):",
+      "para": "if False or not set(REGISTROS_DA_SESSAO) <= set(negados):",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_sem_a_barreira"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "V1.2a: as duas entradas no denyWrite",
+      "arquivo": "bin/forge-check",
+      "de": "if not isinstance(negados, list) or not set(REGISTROS_DA_SESSAO) <= set(negados):",
+      "para": "if not isinstance(negados, list) or False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_sem_a_barreira"
+      ]
+    }
+  ]
+}

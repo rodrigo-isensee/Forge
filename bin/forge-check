@@ -13688,15 +13688,15 @@ def sandbox_guarda_os_registros(raiz):
 
 
 def registros_do_doutor(raiz):
-    """(abertura, cache) lidos da cópia principal `raiz`, ou None: pasta que é link, registro versionado (V1.2b) ou doutor desligado
-    (V1.2e) não provam nada. O `ls-files` tem de responder 1 (fora do índice): 0 é versionado e o resto é git que falhou."""
+    """(abertura, cache) lidos da cópia principal `raiz`; ValueError com pasta que é link, registro versionado (V1.2b) ou doutor
+    desligado (V1.2e). O `ls-files` tem de responder 1 (fora do índice): 0 é versionado e o resto é git que falhou."""
     if not (raiz / ".git").is_dir() or any((raiz / pasta).is_symlink() for pasta in (".forge", ".forge/run", ".claude")):
-        return None
+        raise ValueError("não é a cópia principal com as pastas de controle no lugar")
     if any(git(raiz, "ls-files", "--error-unmatch", "--", rel)[0] != 1 for rel in REGISTROS_DA_SESSAO):
-        return None
+        raise ValueError("registro versionado ou git sem resposta")
     desligados = objeto_estrito(raiz / ".forge" / "config.json").get("hooks_desligados", [])
     if not isinstance(desligados, list) or "doutor" in desligados:
-        return None
+        raise ValueError("doutor desligado")
     return tuple(objeto_estrito(raiz / rel, TETO_DO_REGISTRO) for rel in REGISTROS_DA_SESSAO)
 
 
@@ -13708,10 +13708,10 @@ def abriu_antes_da_versao(abertura, cache):
     if set(abertura) != CHAVES_DA_ABERTURA or abertura["versao"] != minha or cache.get("atual") != minha:
         return False
     textos = (minha, abertura["ultima_vista"], cache.get("ultima"))
-    if not all(isinstance(texto, str) and texto.isascii() for texto in textos):  # o `\d` de `versao_estrita` casa outros dígitos
+    if not all(texto.isascii() for texto in textos):  # o `\d` de `versao_estrita` casa outros dígitos
         return False
-    copia, vista, ultima = map(versao_estrita, textos)
-    return None not in (copia, vista, ultima) and copia < ultima and vista < ultima
+    copia, vista, ultima = map(versao_estrita, textos)  # fora da forma é None, e a comparação levanta TypeError
+    return copia < ultima and vista < ultima
 
 
 def dentro_do_prazo(abertura, cache):
@@ -13721,7 +13721,9 @@ def dentro_do_prazo(abertura, cache):
     if cache.get("data") != agora.astimezone().date().isoformat():
         return False
     em, desde = abertura["em"], abertura["atras_desde"]
-    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}", em) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", desde):
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}", em):
+        return False
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", desde):
         return False
     desde = datetime.date.fromisoformat(desde)
     return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO
@@ -13734,8 +13736,7 @@ def prova_de_sessao_em_curso(raiz_principal):
     raiz = Path(raiz_principal)
     try:
         registros = registros_do_doutor(raiz)
-        return (registros is not None and sandbox_guarda_os_registros(raiz) and abriu_antes_da_versao(*registros)
-                and dentro_do_prazo(*registros))
+        return sandbox_guarda_os_registros(raiz) and abriu_antes_da_versao(*registros) and dentro_do_prazo(*registros)
     except Exception:  # noqa: BLE001 - falha fechada: arquivo, JSON (até o aninhado demais), tipo, data ou git que falhe não provam nada
         return False
 

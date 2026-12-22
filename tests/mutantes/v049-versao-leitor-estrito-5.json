@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-leitor-estrito-5",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "V1.4a: cache do dia",
+      "arquivo": "bin/forge-check",
+      "de": "if cache.get(\"data\") != agora.astimezone().date().isoformat():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_cache_forjado_ou_herdado"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "forma estrita de `em`",
+      "arquivo": "bin/forge-check",
+      "de": "[0-9]{2}:[0-9]{2}:[0-9]{2}\", em):",
+      "para": "[0-9]{2}:[0-9]{2}:[0-9]{2}.*\", em):",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_em_fora_da_forma"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "V1.3c: forma estrita de `atras_desde`",
+      "arquivo": "bin/forge-check",
+      "de": "if not re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", desde):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_atras_desde_fora_da_forma_ou_do_intervalo"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "V1.3c: `atras_desde` não é anterior à abertura",
+      "arquivo": "bin/forge-check",
+      "de": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "para": "return True and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_atras_desde_fora_da_forma_ou_do_intervalo"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "V1.3c: diferença negativa (data futura)",
+      "arquivo": "bin/forge-check",
+      "de": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "para": "return datetime.datetime.fromisoformat(em).date() <= desde and (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_atras_desde_fora_da_forma_ou_do_intervalo"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "V1.3: o prazo vence no segundo dia",
+      "arquivo": "bin/forge-check",
+      "de": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "para": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days <= PRAZO_SESSAO_EM_CURSO",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_atras_desde_fora_da_forma_ou_do_intervalo"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "V1.3: o prazo existe",
+      "arquivo": "bin/forge-check",
+      "de": "return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO",
+      "para": "return datetime.datetime.fromisoformat(em).date() <= desde and desde <= agora.date()",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_atras_desde_fora_da_forma_ou_do_intervalo"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "V1.3a: o prazo é 2",
+      "arquivo": "bin/forge-check",
+      "de": "PRAZO_SESSAO_EM_CURSO = 2 ",
+      "para": "PRAZO_SESSAO_EM_CURSO = 3 ",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Prazo.test_atras_desde_fora_da_forma_ou_do_intervalo"
+      ]
+    }
+  ]
+}

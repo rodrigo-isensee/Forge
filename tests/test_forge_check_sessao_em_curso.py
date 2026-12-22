@@ -163,6 +163,7 @@ class Forjado(Base):
             "só abertura": settings(filesystem={"denyWrite": [REGISTROS[0]]}),
             "só versao-nova": settings(filesystem={"denyWrite": [REGISTROS[1]]}),
             "denyWrite texto": settings(filesystem={"denyWrite": " ".join(REGISTROS)}),
+            "denyWrite objeto": settings(filesystem={"denyWrite": dict.fromkeys(REGISTROS, True)}),
             "entradas no allowWrite": settings(filesystem={"allowWrite": REGISTROS})})
 
     def test_settings_local_que_afrouxa(self):
@@ -288,6 +289,16 @@ class EmCurso(Base):
     def test_doutor_desligado(self):
         self.recusa(CONFIG, {"desligado": {"hooks_desligados": ["sugerir", "doutor"]}, "texto": {"hooks_desligados": "nenhum"},
                              "null": {"hooks_desligados": None}, "ausente": AUSENTE, "ilegível": "{", "lista": []})
+
+    def test_objeto_estrito_diz_o_que_recusa(self):
+        arq = self.proj / REGISTROS[0]
+        for nome, dados in {"ausente": AUSENTE, "lista": [], "null": "null", "maior que o teto": "{}" + " " * 9}.items():
+            with self.subTest(forma=nome):
+                self.gravar(REGISTROS[0], dados)
+                with self.assertRaisesRegex(ValueError, "abertura fora da forma"):
+                    FC.objeto_estrito(arq, 10)
+        self.gravar(REGISTROS[0], "{}" + " " * 8)
+        self.assertEqual(FC.objeto_estrito(arq, 10), {})
 
     def test_pasta_que_nao_existe(self):
         self.assertIs(self.prova(self.tmp / "nada"), False)
