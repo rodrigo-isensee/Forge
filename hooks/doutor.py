@@ -95,12 +95,26 @@ def superficie_de(raiz):
     return "forge" if nome == "forge" else "projeto"
 
 
+def patch_sem_guarda_do_dia(hook, forge_versoes, resultado, limite):
+    """True só se a consulta de hoje deu `defasada` e toda tag do intervalo tem a marca de sem guarda, com
+    a mesma `ultima` nas duas consultas (V1.1d (c)); na dúvida, False (V1.1f)."""
+    if resultado["estado"] != "defasada":
+        return False
+    try:
+        marcado, erro = forge_versoes.patch_sem_guarda(forge_versoes.url_do_forge(), resultado["atual"], limite, resultado["ultima"])
+    except Exception as falha:  # noqa: BLE001 - a prova que quebra não come o aviso de versão nova
+        hook.registrar_erro(falha)
+        return False
+    return marcado is True and erro is None
+
+
 def aviso_de_versao_nova(hook, superficie="projeto"):
     """Uma consulta por dia (cache `.forge/run/versao-nova`), FORA da trava; devolve a frase de aviso se saiu versão nova que ainda
     não foi dita (uma vez por versão, não por dia: o mesmo par `atual`/`ultima` já avisado em outro dia fica em silêncio); senão
     None. Consulta desligada ou em dia: silêncio e o dia fica marcado. Consulta que
     FALHA (sem rede) não marca o dia: tenta de novo daqui a `ESPERA_APOS_FALHA` s. O cache também diz, para o `forge-check`, se o
-    plugin está atrás (`defasado`, com `atual` e `ultima`)."""
+    plugin está atrás (`defasado`, com `atual` e `ultima`) e se o atraso é só de correção sem guarda (`patch_sem_guarda`, sempre da
+    consulta do dia, nunca herdado). As duas consultas dividem o mesmo `LIMITE_REDE`: o Stop inteiro tem 10 s."""
     agora = time.time()
     with hook.trava():
         antigo = ler_cache_versao(hook)
@@ -114,12 +128,15 @@ def aviso_de_versao_nova(hook, superficie="projeto"):
             return None
     sys.path.insert(0, str(PLUGIN / "bin"))
     import forge_versoes
+    inicio = time.monotonic()
     resultado = forge_versoes.consultar_versao(LIMITE_REDE)
+    sem_guarda = patch_sem_guarda_do_dia(hook, forge_versoes, resultado, LIMITE_REDE - (time.monotonic() - inicio))
     with hook.trava():  # outra sessão pode ter consultado enquanto esta esperava a rede
         antigo = ler_cache_versao(hook)
         if resultado["estado"] == "falhou":
             if antigo.get("data") != hoje():
-                gravar_json(hook.run() / "versao-nova", {**antigo, "falhou_em": agora})  # sem `data` de hoje: o dia não fica marcado
+                # sem `data` de hoje: o dia não fica marcado; a marca de outro dia não vale para a versão de hoje
+                gravar_json(hook.run() / "versao-nova", {**antigo, "patch_sem_guarda": False, "falhou_em": agora})
             return None
         if antigo.get("data") == hoje():
             texto, avisado = str(antigo.get("texto") or ""), bool(antigo.get("avisado"))
@@ -131,7 +148,7 @@ def aviso_de_versao_nova(hook, superficie="projeto"):
         avisa = bool(texto) and not avisado
         novo = antigo if antigo.get("data") == hoje() else {
             "data": hoje(), "texto": texto, "defasado": resultado["estado"] == "defasada",
-            "atual": resultado["atual"], "ultima": resultado["ultima"]}
+            "atual": resultado["atual"], "ultima": resultado["ultima"], "patch_sem_guarda": sem_guarda}
         if novo is not antigo and resultado["estado"] == "desligada":
             novo["consulta"] = "desligada"  # o `forge-check` diz `versão não conferida`, não fica mudo
             if antigo.get("defasado") is True and antigo.get("atual") == resultado["atual"]:

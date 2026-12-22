@@ -213,6 +213,13 @@ class SaidaFingida(Base):
         self.assertEqual(self.fv.ultima_versao(self.URL), ("0.50.2", None))
         self.assertEqual(self.fv.patch_sem_guarda(self.URL, "0.50.0"), (True, None))
 
+    def test_d_ultima_esperada_diferente_da_saida(self):
+        """V1.1d (c): quem já gravou uma `ultima` a passa; se a desta saída for outra, maior ou menor, a marca não a prova."""
+        self.fingir(f"{SHA_B}\trefs/tags/v0.50.2\n{SHA_B}\trefs/tags/sem-guarda/v0.50.2")
+        for esperada, sem in (("0.50.2", True), (None, True), ("0.50.3", False), ("0.50.1", False), ("", False)):
+            with self.subTest(esperada):
+                self.assertEqual(self.fv.patch_sem_guarda(self.URL, "0.50.0", ultima_esperada=esperada), (sem, None))
+
     def test_tag_sem_v_nao_conta(self):
         """`refs/tags/0.50.1` não é versão publicada (`ultima_versao` a ignora): nem repete a `v0.50.1` nem pede marca."""
         self.fingir(f"{SHA_B}\trefs/tags/v0.50.1\n{SHA_B}\trefs/tags/sem-guarda/v0.50.1\n{SHA_A}\trefs/tags/0.50.1")
