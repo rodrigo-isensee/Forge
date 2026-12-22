@@ -77,12 +77,12 @@
     {
       "arquivo": "bin/forge-check",
       "trecho": "desligada",
-      "motivo": "o ternário do cache ausente saiu de lugar: virou `desligada and marcado` em comparar_com_o_cache_do_projeto, coberto por M12 e M14"
+      "motivo": "o ternário do cache ausente saiu de lugar: virou `desligada and marcada` em comparar_com_o_cache_do_projeto, coberto por M12 e M14"
     },
     {
       "arquivo": "bin/forge-check",
       "trecho": "(pasta / \".forge\" / \"versao\").is_file()",
-      "motivo": "o laço do marcador virou `marcado = any(...)` com o mesmo teste por pasta, coberto por M12, M14 e o ramo desligada com marcador"
+      "motivo": "o laço do marcador virou a lista `marcada`, com o mesmo teste por pasta, coberto por M12, M14 e pela spec v049-vd3-repo-aninhado"
     }
   ]
 }

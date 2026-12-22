@@ -29,7 +29,7 @@ def carregar():
     carregador = importlib.machinery.SourceFileLoader("forge_check_vd3", str(RAIZ / "bin/forge-check"))
     modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check_vd3", carregador))
     carregador.exec_module(modulo)
-    modulo.versao_da_propria_copia = lambda: VERSAO
+    modulo.versao_real, modulo.versao_da_propria_copia = modulo.versao_da_propria_copia, lambda: VERSAO
     return modulo
 
 
@@ -305,6 +305,60 @@ class CacheDeOutraVersao(Base):
             nivel, texto = FC.avaliar_versao(types.SimpleNamespace(cmd="pr", alvo=None, base=None), forge)
         self.assertEqual(nivel, "aviso")
         self.assertIn(FC.BASE_PADRAO_PROCURADA, texto)  # o clone falso não tem origin: o aviso é o da comparação de commits
+
+
+class RepositorioDentroDoProjeto(Base):
+    """E1.3420 (A1 do review da 0.50.5): o repositório git sem marcador próprio, dentro do projeto, responde pelo cache da pasta com o
+    marcador acima dele, como na 0.50.4."""
+
+    def app(self, proj):
+        return self.repo(proj / "app", marcador=False)
+
+    def test_s1_forge_check_pr_no_repositorio_de_dentro(self):
+        versao = FC.versao_real()
+        app = self.app(self.projeto({**ATRASO, "atual": versao, "ultima": "999.0.0"}))
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin/forge-check"), "pr", "v1", "--raiz", str(app)], cwd=app, env=self.env,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"forge-check {versao} atrás do repositório; a conferência não vale", r.stdout + r.stderr)
+
+    def test_s2_marcador_acima_do_repositorio(self):
+        (self.tmp / "acima/.forge").mkdir(parents=True)
+        (self.tmp / "acima/.forge/versao").write_text(VERSAO, encoding="utf-8")
+        self.cache(self.tmp / "acima")
+        self.bloqueia(self.repo(self.tmp / "acima/repo", marcador=False))
+
+    def test_subpasta_e_worktree_do_repositorio_de_dentro(self):
+        proj = self.projeto()
+        app = self.app(proj)
+        (app / "sub").mkdir()
+        self.git(app, "worktree", "add", "-q", "--detach", str(proj / "fora/app-wt"))
+        for raiz in (app / "sub", proj / "fora/app-wt"):
+            with self.subTest(raiz=raiz):
+                self.bloqueia(raiz)
+
+    def test_cache_vazio_do_repositorio_de_dentro_nao_cala_o_projeto(self):
+        app = self.app(self.projeto())
+        self.cache(app, {})
+        self.bloqueia(app)
+
+    def test_marcador_que_nao_e_arquivo_nao_esconde_o_projeto(self):
+        app = self.app(self.projeto())
+        (app / ".forge/versao").mkdir(parents=True)
+        self.bloqueia(app)
+
+    def test_marcador_falso_acima_nao_solta(self):  # o cache em dia da pasta de cima não vence a prova do projeto
+        (self.tmp / ".forge").mkdir()
+        (self.tmp / ".forge/versao").write_text(VERSAO, encoding="utf-8")
+        self.cache(self.tmp, {**ATRASO, "defasado": False})
+        proj = self.projeto()
+        self.bloqueia(proj)
+        self.bloqueia(self.app(proj))
+        os.rename(proj / ".forge/versao", proj / ".forge/x")
+        self.bloqueia(proj)
+
+    def test_projeto_em_dia_segue_calado(self):
+        self.assertEqual(self.avaliar(self.app(self.projeto({**ATRASO, "defasado": False}))), ("ok", None))
 
 
 class RamoDeFalha(Base):

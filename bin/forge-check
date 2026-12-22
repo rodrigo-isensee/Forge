@@ -13614,14 +13614,15 @@ def cache_vazio(cache):
 def comparar_com_o_cache_do_projeto(raiz):
     """O doutor grava `.forge/run/versao-nova` com `defasado`, `atual` (o plugin que ele viu) e `ultima`; só vale como prova se
     `atual` é esta cópia e ela é mesmo menor que `ultima`. VD3-SEM-MARCA (E1.3209): a prova se procura onde o doutor a grava
-    (`copias_de_estado`), nunca pelo `.forge/versao`, que o agente pode tirar; com mais de um cache, vale o mais grave. Sem cache:
-    com `.forge/versao` em `raiz` ou acima, o de sempre; sem ele, nada a provar."""
+    (`copias_de_estado`), nunca só pelo `.forge/versao`, que o agente pode tirar; a primeira pasta com o marcador, de `raiz` para cima,
+    entra a mais (E1.3420: o repositório git dentro do projeto) e, com mais de um cache, vale o mais grave. Sem cache: com o
+    marcador, o de sempre; sem ele, nada a provar."""
     desligada = os.environ.get("FORGE_VERIFICAR_VERSAO") == "0"
-    caches = [copia / ".forge" / "run" / "versao-nova" for copia in copias_de_estado(raiz)]
+    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / ".forge" / "versao").is_file()][:1]
+    caches = [copia / ".forge" / "run" / "versao-nova" for copia in (*copias_de_estado(raiz), *marcada)]
     caches = [cache for cache in caches if os.path.lexists(cache)]
     if not caches:
-        marcado = any((pasta / ".forge" / "versao").is_file() for pasta in (raiz, *raiz.parents))
-        return ("erro", NAO_CONFERIDA_DESLIGADA) if desligada and marcado else ("ok", "")
+        return ("erro", NAO_CONFERIDA_DESLIGADA) if desligada and marcada else ("ok", "")
     return max((ler_o_cache(cache, desligada) for cache in caches), key=lambda r: GRAVIDADE_DO_CACHE.index(r[0]))
 
 
