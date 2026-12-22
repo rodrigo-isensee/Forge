@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-versao-cache-outra-versao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "V1.5 (E1.3319): o cache de outra versão não volta a sair calado",
+      "arquivo": "bin/forge-check",
+      "de": "        return \"erro\", NAO_CONFERIDA_DESLIGADA if desligada else de_outra",
+      "para": "        return (\"erro\", NAO_CONFERIDA_DESLIGADA) if desligada else (\"ok\", \"\")",
+      "testes": [
+        "tests.test_vd3_sem_marca.CacheDeOutraVersao.test_l6_cache_de_outra_versao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "V1.5 (E1.3319): o cache de outra versão avisa, não bloqueia",
+      "arquivo": "bin/forge-check",
+      "de": "        return \"erro\", NAO_CONFERIDA_DESLIGADA if desligada else de_outra",
+      "para": "        return \"atrasada\", NAO_CONFERIDA_DESLIGADA if desligada else de_outra",
+      "testes": [
+        "tests.test_vd3_sem_marca.CacheDeOutraVersao.test_l6_cache_de_outra_versao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "V1.5 (E1.3319): com a verificação desligada, o texto de sempre",
+      "arquivo": "bin/forge-check",
+      "de": "        return \"erro\", NAO_CONFERIDA_DESLIGADA if desligada else de_outra",
+      "para": "        return \"erro\", de_outra",
+      "testes": [
+        "tests.test_vd3_sem_marca.CacheDeOutraVersao.test_desligada_segue_com_o_texto_de_sempre"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "V1.5 (E1.3319): a comparação do `atual` do cache com a versão da cópia",
+      "arquivo": "bin/forge-check",
+      "de": "    if atual != versao_em_tupla(minha):  # V1.5",
+      "para": "    if False:  # V1.5",
+      "testes": [
+        "tests.test_vd3_sem_marca.CacheDeOutraVersao.test_l6_cache_de_outra_versao"
+      ]
+    }
+  ]
+}

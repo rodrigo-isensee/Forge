@@ -13641,8 +13641,9 @@ def ler_o_cache(cache, desligada):
     minha, atual, ultima = versao_da_propria_copia(), versao_em_tupla(dados.get("atual")), versao_em_tupla(dados.get("ultima"))
     if versao_em_tupla(minha) is None or atual is None or ultima is None:
         return "erro", "o cache .forge/run/versao-nova não traz as versões"
-    if atual != versao_em_tupla(minha):
-        return ("erro", NAO_CONFERIDA_DESLIGADA) if desligada else ("ok", "")  # cache de outra versão (já atualizado desde então)
+    if atual != versao_em_tupla(minha):  # V1.5 (E1.3319): não prova nada desta cópia, nem que ela está em dia
+        de_outra = f"o cache .forge/run/versao-nova é de outra versão do plugin ({'.'.join(map(str, atual))}; a em uso é {minha})"
+        return "erro", NAO_CONFERIDA_DESLIGADA if desligada else de_outra
     if versao_em_tupla(minha) >= ultima:
         return "ok", ""
     if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:  # E14.1226: uma correção abaixo da marcada segue com aviso
