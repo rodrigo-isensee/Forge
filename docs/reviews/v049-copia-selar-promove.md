@@ -3,48 +3,49 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-selar-promove
-commit: f3c25206fd846186317c4f7dbef2d4c3d1bb7433
+commit: c3f9efd5c755c8e43cd2f05d3f15ecbd594483db
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-22
 ---
-# Review: v049-copia-selar-promove (PR 1658, E1.3356, revalidação da volta 1)
+# Review: v049-copia-selar-promove (PR 1658, E1.3366, revalidação da volta 2)
 
 ## Achados
-- A2 (recomendado) bin/forge-copia:879 · Aberto desde a 1.ª rodada: com `deps/<chave>` ocupado, `--selar --seco` diz `promoveria` e `--selar` diz `recusada`. Vai ao segundo PR do cartão, como diz o corpo do PR.
-- A3 (recomendado) bin/forge-copia:847 · Aberto desde a 1.ª rodada: se a marca `.uso` falha depois do rename da âncora, a saída diz `recusada` com o modelo já ancorado. Vai ao segundo PR do cartão.
-
-## Sondas
-- S1 · stack node-react real, node e npm reais, `NODE_ENV=production`, `--instalar`, `deps --selar`, cópia nova sem a variável · espera: `recusada`, ou cópia nova com `isarray` (dev) · obtido: `recusada: falta 1 de package-lock.json ('node_modules/isarray')`; a cópia nova instala a própria, com `isarray`
+- A2 (recomendado) bin/forge-copia:884 · Aberto desde a 1.ª rodada: com `deps/<chave>` ocupado, `--selar --seco` diz `promoveria` e `--selar` diz `recusada`. Vai ao segundo PR do cartão, como diz o corpo do PR.
+- A3 (recomendado) bin/forge-copia:852 · Aberto desde a 1.ª rodada: se a marca `.uso` falha depois do rename da âncora, a saída diz `recusada` com o modelo já ancorado. Vai ao segundo PR do cartão, como diz o corpo do PR.
 
 ## Parecer
-Aprovado. O A1 da 1.ª rodada está fechado: a instalação incompleta não vira modelo.
+Aprovado. O delta não traz achado novo.
 
-Li só o delta de `forge-check parecer delta docs/reviews/v049-copia-selar-promove.md`, no intervalo `32fb100f1..f3c25206f`. No domínio: `bin/forge-copia`, `changelog.d/v049-copia-selar-promove.md`, `stacks/node-react/instalar.json`, `tests/mutantes/v049-copia-selar-promove-4.json` a `-9.json` e `tests/test_forge_copia_deps.py`. O resto do parecer anterior segue valendo.
+Li só o delta de `forge-check parecer delta docs/reviews/v049-copia-selar-promove.md`, no intervalo `f3c25206f..c3f9efd5c`. No domínio: `bin/forge-copia`, `changelog.d/v049-copia-selar-promove.md`, `tests/fixtures/copia-deps/sharp-oxide.json`, `tests/mutantes/v049-copia-selar-promove-5.json`, `-7.json` e `-9.json`, e `tests/test_forge_copia_deps.py`. O head difere do `62c752dbd` só no parecer de devops. O resto do parecer anterior (commit `f3c25206f`) segue valendo.
 
-### A1 fechado
-- **Sonda S1 refeita com node 24.23.0 e npm 11.21.3.** A espera parcial é recusada e a cópia seguinte instala a própria. Apagada a espera parcial, a completa é promovida, e a cópia depois dela vem do modelo com `isarray`.
-- **A mesma sonda virou teste** (`Promover.test_instalacao_incompleta_nao_vira_modelo`), com o `instalar.json` real e um npm falso, sem rede.
+### Citação resolvida a partir de quem cita
+- **Correta.** A função `usada` procura, da pasta de quem cita para cima, a primeira entrada que existe no lockfile. A comparação passa a ser pela chave inteira, não pelo nome.
+- **Não abre furo.** A cópia aninhada que é usada e falta segue recusada, mesmo com a do topo presente.
+- **Sem regra de gerenciador em `bin/` (ADR 0001).** O código só conhece "chave que é caminho com `/`" e "a mais próxima vence". O prefixo (`nome_apos`), os campos que citam e a tabela de plataforma vêm do `instalar.json` da stack, que não mudou neste delta. Sem o campo `ausentes`, a função nem é usada.
 
-### Regra dos opcionais ausentes (desenho, seções 2 e 3)
-O código segue a regra exata: recusa lockfile sem a raiz ou com entrada que não é objeto; só `optional` igual a `true` pode faltar; e só por outra plataforma (lista não vazia de palavras simples, sem valor aceito) ou por não ser citado pela raiz nem por um presente. O campo `ausentes` é igual ao do desenho e fica na stack (ADR 0001).
+Sonda minha, chamando `sem_explicacao` com o campo real da stack:
 
-Medido com o npm real num projeto com `sharp`, `vite`, `fsevents` e um workspace (97 entradas no lockfile):
+| Caso (a entrada opcional `x` falta) | Resultado |
+|---|---|
+| a raiz cita `x` e falta a do topo | recusa |
+| `p` cita `x` e tem a aninhada; falta a do topo | aceita |
+| `p` cita `x`; falta a aninhada e a do topo está presente | recusa |
+| `p` cita `x`; só outro pacote tem a aninhada; falta a do topo | recusa |
+| pacote local com a aninhada; falta a do topo | aceita |
+| pacote local que usa a do topo, que falta | recusa |
+| dois citam `x`, um pela aninhada e outro pela do topo, que falta | recusa |
 
-| Instalação | Ausentes | Sem explicação | Resultado |
-|---|---|---|---|
-| completa | 70 | 0 | aceita |
-| `NODE_ENV=production` | 81 | 9 | recusa |
-| `npm_config_omit=optional` | 74 | 4 (os binários linux-x64) | recusa |
-
-Isso confirma o `omit`, que na 1.ª rodada eu só tinha lido, e que o opcional desta plataforma que falta não passa. musl e arm64 não foram medidos; pela leitura, a falta não explicada recusa, que é a falha segura.
+### Conferência tem de ser arquivo
+A comparação inclui o tipo `f` da lista, então o link cujo alvo é o sha256 do lockfile não passa mais. O mérito é do `security-engineer`.
 
 ### Checklist do delta
-- **Conferência trocada no meio.** O sha256 dos bytes lidos tem de estar na lista que vira âncora, e a regra nova usa esses mesmos bytes. O mérito é do `security-engineer`.
-- **Tamanho (H1).** `git diff --numstat` contra a base, em `bin/`: 125 + 20 = 145 linhas, dentro de 150.
-- **Testes.** À mão, só as classes `Selar` e `Promover`: 51 testes, OK. Os mutantes ficaram para o CI, com todos os jobs `mutação (specs do diff)` verdes.
-- **Commits.** Ataques antes do código, depois o conserto e por fim os mutantes que faltavam. O fragmento do changelog cobre a mudança.
-- **Texto do PR.** Ele diz 65 mutantes e as specs somam 66; ajuste na próxima edição do corpo, sem volta.
+- **Tamanho (H1).** `git diff --numstat` contra a base `5a6daa609`, em `bin/`: 130 + 20 = 150 linhas, no teto e sem passar dele. O próximo ajuste em `bin/` não cabe neste PR.
+- **Testes.** À mão, só as classes `Selar` e `Promover`: 55 testes, OK. A instalação real virou fixture sem rede, e os casos t11 a t13 e a sonda do link cobrem as guardas novas.
+- **Mutantes.** As specs do item somam 69, como diz o corpo do PR. Não os rodei à mão: os jobs `mutação (specs do diff)` do CI estão verdes.
+- **Commits.** Os ataques vieram antes do conserto, em commits separados, e o fragmento do changelog cobre a mudança.
+- **Recomendados cortados.** O A2 e o A3 estão no corpo do PR, em Riscos e pendências, com destino ao segundo PR.
+- **Desenho desatualizado, fora deste diff.** `desenho-copia-dois-sentidos-2212.md`, que fica na pasta de controle, ainda descreve a citação pelo nome (seção 2 e o limite que ela aceitava). Quem mantém o desenho deve alinhá-lo à regra da mais próxima.
 
-- ci: f3c25206fd846186317c4f7dbef2d4c3d1bb7433 verde
+- ci: c3f9efd5c755c8e43cd2f05d3f15ecbd594483db verde
 Do `gh pr checks 1658`: tudo concluído e verde; só `bateria (espera parecer)` está pendente, à espera dos pareceres.
