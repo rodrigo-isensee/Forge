@@ -16,7 +16,7 @@
       "id": "M18",
       "guarda": "só limpa na raiz do git: projeto numa subpasta de outro repositório não limpa (security A1, S1)",
       "arquivo": "scripts/jarvis",
-      "de": "  if [ \"$(git rev-parse --show-toplevel 2>/dev/null)\" != \"$(pwd -P)\" ]; then return 0; fi\n",
+      "de": "  [ \"$(git rev-parse --show-toplevel 2>/dev/null)\" = \"$(pwd -P)\" ] || return 1\n",
       "para": "",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_projeto_numa_subpasta_de_outro_git_nao_limpa"

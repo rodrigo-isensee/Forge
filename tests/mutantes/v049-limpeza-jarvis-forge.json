@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "teto da limpeza (timeout)",
       "arquivo": "scripts/jarvis-forge",
-      "de": "timeout \"$teto_limpeza\" python3 -I \"$ferramenta\" varrer --apagar",
-      "para": "python3 -I \"$ferramenta\" varrer --apagar",
+      "de": "timeout \"$resto\" python3 -I \"$ferramenta\" varrer --apagar)",
+      "para": "python3 -I \"$ferramenta\" varrer --apagar)",
       "testes": [
         "tests.test_jarvis_forge_limpeza.Limpeza.test_limpeza_que_passa_do_teto_e_cortada_e_avisa"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "FORGE_LIMPEZA=0 desliga a limpeza ao fechar",
       "arquivo": "scripts/jarvis-forge",
-      "de": "[ \"$limpeza\" = 1 ] || return 0",
-      "para": "[ -n \"$limpeza\" ] || return 0",
+      "de": "modo=--enviadas\n  [ \"$limpeza\" = 1 ] || return 0",
+      "para": "modo=--enviadas\n  [ -n \"$limpeza\" ] || return 0",
       "testes": [
         "tests.test_jarvis_forge_limpeza.Limpeza.test_forge_limpeza_0_desliga_e_valor_estranho_recusa"
       ]
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "FORGE_LIMPEZA fora de 0 e 1 recusa com rc 2 antes de abrir",
       "arquivo": "scripts/jarvis-forge",
-      "de": "nada foi feito.\" >&2; exit 2 ;;\nesac\nteto_limpeza",
-      "para": "nada foi feito.\" >&2 ;;\nesac\nteto_limpeza",
+      "de": "(recebi '$limpeza'); nada foi feito.\" >&2; exit 2 ;;",
+      "para": "(recebi '$limpeza'); nada foi feito.\" >&2 ;;",
       "testes": [
         "tests.test_jarvis_forge_limpeza.Limpeza.test_forge_limpeza_0_desliga_e_valor_estranho_recusa"
       ]
