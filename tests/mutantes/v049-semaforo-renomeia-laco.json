@@ -1,0 +1,27 @@
+{
+  "pedido": "v049-semaforo-renomeia-laco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RL-M1",
+      "guarda": "o principal chama o laço da fila pelo nome novo; o nome antigo não existe mais no hook (NameError)",
+      "arquivo": "hooks/pesado.py",
+      "de": "    esperar_na_fila(hook, arquivo, comando, uso)\n\n\ndef motivo(",
+      "para": "    esperar_a_vez(hook, arquivo, comando, uso)\n\n\ndef motivo(",
+      "testes": [
+        "tests.test_pesado_fila.FilaDeVerdade.test_mutante_na_fila_recusa_no_teto",
+        "tests.test_pesado_fila.FilaDeVerdade.test_outra_tarefa_pesada_segue_com_o_aviso"
+      ]
+    },
+    {
+      "id": "RL-M2",
+      "guarda": "o corpo do laço segue coberto: a sessão que acabou sai da fila sem pegar a vez",
+      "arquivo": "hooks/pesado.py",
+      "de": "            if pid_da_sessao() != dono:  # PROCESSO-ORFAO (v046)",
+      "para": "            if False:  # PROCESSO-ORFAO (v046)",
+      "testes": [
+        "tests.test_pesado_v046.ProcessoOrfao.test_sessao_que_acabou_sai_da_fila_sem_pegar_a_vez"
+      ]
+    }
+  ]
+}
