@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-escritor-unico
-commit: 60a7ac9470eb81405fe48680cee848585cabf69c
+commit: 316da9a2bf9095ccc7e3222d48d15e7914e7d5b7
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-21
 ---
 # QA: v049 guarda do escritor único no `bin/forge-changelog` (PR 1646, PR-1c1, ataque V1.1a)
 
-- ci: 60a7ac9470eb81405fe48680cee848585cabf69c verde
+- ci: 316da9a2bf9095ccc7e3222d48d15e7914e7d5b7 verde
 (1.ª rodada) `gh pr checks 1646` no head c36abd19 (o run 50909781935 é desse sha): suíte 3.12 partes 1 a 10, mutação das specs do diff (as três do pedido, mais as duas editadas), instalação, teto de pulados, catraca e conferência: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
 
 afrouxamento real: não. O diff só acrescenta recusas (`Guarda:` em fragmento, em `[Não publicado]`, no `conferir` e no `--anexar`) e a flag `--sem-guarda`, que sem a flag não muda nada.
@@ -67,6 +67,19 @@ Vermelho antes do verde do delta: não rerrodado por mim; os mutantes do CI prov
 `python3 -I -m unittest discover -s tests -p test_changelog_guarda.py`: `Ran 28 tests ... OK` (4 s). Vermelho antes do verde: não rerrodado por mim; os mutantes da spec `-6` no CI provam a queda dos testes novos. Janela de carga: não medida (só os 28 casos e a sonda). Linhas de guarda novas no diff (tabela `DOIS_PONTOS_PARECIDOS`, `conferir_sem_guarda`, `fullmatch`): uma por mutante da spec `-6`, nenhuma sem mutante.
 
 Sonda minha de `tem_marca` com `Guarda` + um caractere + ` não`: U+2236, U+A789, U+02D0, U+0589, U+05C3, U+0703, U+0704 e `:` recusados; `Guardas:` não casa. U+FE30 passa (A4).
+
+## Revalidação (volta 3, delta 60a7ac94..316da9a2)
+`forge-check parecer delta` lista `bin/forge-changelog`, `tests/test_changelog_guarda.py` e a spec `tests/mutantes/v049-versao-escritor-unico-6.json`. `gh pr checks 1646` no 316da9a (run 50935766512, headSha conferido): tudo verde, incluindo `bateria (pareceres)`, `catraca`, `catraca (conferência)` e os 8 jobs `mutação (specs do diff)` (o da spec `-6` entre eles); só `bateria (espera parecer)` pendente, que espera este parecer. A mutação vale pelo job do CI no mesmo sha (o `forge-mutante` local não foi rodado).
+
+| Item do delta | Prova | Resultado |
+|---|---|---|
+| `tag_anterior` só com tags alcançáveis de origin/main (Seg A4) | `ConferirMarcaNoChangelog.test_tag_forjada_no_commit_do_pr_nao_e_a_anterior`: tag `v0.1.9` num commit do PR que toca `bin/x`; a anterior segue `v0.1.0` e a release reprova (rc 1, "desde v0.1.0 a release toca caminho de guarda (bin/x)") | passou |
+| Falha fechada sem origin/main | `test_sem_origin_main_falha_fechada`: rc 2 e "origin/main" no stderr | passou |
+| Mutante novo da spec `-6` (guarda `--merged origin/main`: trocar por `git tag --list v*`) | declara os dois testes novos como os que devem cair; job do CI no 316da9a | passou; morreu |
+| Ajuste de origin/main nos testes da tag maior que a versão e da tag fora da forma | conferido no diff: só linhas acrescentadas (`update-ref refs/remotes/origin/main HEAD`), nenhuma removida; nenhuma asserção, tag ou mensagem alterada | teste não enfraquecido: a ref deixa a tag alcançável, de modo que só a forma ou a ordem a exclui, que é o que os dois testes provam |
+| Base comum dos testes | `Base.setUp` cria `origin/main` no commit da tag `v0.1.0` | coerente com as tags reais, alcançáveis da main |
+
+`python3 -I -m unittest discover -s tests -p test_changelog_guarda.py`: `Ran 30 tests ... OK` (12 s). O brief fala em 32 testes; o arquivo tem 30 (`grep -c "def test_"` dá 30: os 28 da volta 2 mais os 2 novos); a diferença é de contagem no brief, sem teste perdido (nenhum removido no diff). Vermelho antes do verde: não rerrodado por mim; o mutante da spec `-6` no CI prova a queda dos dois testes novos. Janela de carga: não medida (só os 30 casos). Linha de guarda nova no diff (`--merged origin/main`): um mutante, nenhuma sem mutante.
 
 ## Achados
 - A2 (recomendado) bin/forge-changelog:1 · mantido: o teto de 150 linhas do cartão passou; confirmar com o tech-lead que o teto era só do código.
