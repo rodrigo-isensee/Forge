@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "comando ausente da maquina falha com mensagem",
       "arquivo": "bin/forge-copia",
-      "de": "            except OSError as e:",
-      "para": "            except ZeroDivisionError as e:",
+      "de": "            except OSError as e:\n                print(f\"forge-copia: comando",
+      "para": "            except ZeroDivisionError as e:\n                print(f\"forge-copia: comando",
       "testes": [
         "tests.test_forge_copia.Instalar.test_comando_ausente_sai_1_com_mensagem"
       ]

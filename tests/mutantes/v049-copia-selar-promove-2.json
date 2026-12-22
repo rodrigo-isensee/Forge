@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-promove-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o seco nao pede a trava",
+      "arquivo": "bin/forge-copia",
+      "de": "trava = None if seco else travar()",
+      "para": "trava = None if False else travar()",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "so fecha a trava aberta",
+      "arquivo": "bin/forge-copia",
+      "de": "        if trava is not None:",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a .novo desta rodada sai se o rename falha (P2.9)",
+      "arquivo": "bin/forge-copia",
+      "de": "        os.unlink(ancora + \".novo\", dir_fd=ancoras)\n        raise",
+      "para": "        raise",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_9_outra_montagem_recusa_sem_copiar"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "destino que e link quebrado conta como ocupado",
+      "arquivo": "bin/forge-copia",
+      "de": "os.lstat(nome, dir_fd=dir_fd)",
+      "para": "os.stat(nome, dir_fd=dir_fd)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_7_destino_ocupado_recusa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "destino livre nao recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        os.lstat(nome, dir_fd=dir_fd)\n    except FileNotFoundError:",
+      "para": "        os.lstat(nome, dir_fd=dir_fd)\n    except ZeroDivisionError:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "deps e ancoras abertas sem seguir link",
+      "arquivo": "bin/forge-copia",
+      "de": "os.open(niveis[-1], SEM_LINK, dir_fd=acima)",
+      "para": "os.open(niveis[-1], os.O_RDONLY, dir_fd=acima)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_destino_que_e_link_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a pasta que ja existe serve",
+      "arquivo": "bin/forge-copia",
+      "de": "        with contextlib.suppress(FileExistsError):\n            os.mkdir(niveis[-1]",
+      "para": "        with contextlib.suppress(ZeroDivisionError):\n            os.mkdir(niveis[-1]",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_7_destino_ocupado_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "destino que nao abre sai 1 sem traceback",
+      "arquivo": "bin/forge-copia",
+      "de": "            except OSError as e:\n                print(f\"{recusou} {os.path",
+      "para": "            except ZeroDivisionError as e:\n                print(f\"{recusou} {os.path",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_destino_que_e_link_nao_e_seguido"
+      ]
+    }
+  ]
+}

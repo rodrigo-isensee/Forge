@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "deps-espera que e link recusa",
       "arquivo": "bin/forge-copia",
-      "de": "    except OSError as e:\n        print(f\"recusaria deps-espera",
-      "para": "    except FileNotFoundError as e:\n        print(f\"recusaria deps-espera",
+      "de": "    except OSError as e:\n        print(f\"{recusou} deps-espera",
+      "para": "    except FileNotFoundError as e:\n        print(f\"{recusou} deps-espera",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
       ]
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "modo seco nao escreve nada",
       "arquivo": "bin/forge-copia",
-      "de": "print(f\"promoveria {rotulo}",
-      "para": "os.mkdir(\"x\", dir_fd=fd) or print(f\"promoveria {rotulo}",
+      "de": "print(f\"{promove} {rotulo}",
+      "para": "os.mkdir(\"x\", dir_fd=fd) or print(f\"{promove} {rotulo}",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
       ]
