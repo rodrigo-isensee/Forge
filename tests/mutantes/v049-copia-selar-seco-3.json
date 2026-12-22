@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-seco-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "conferencia diferente do lockfile recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if not confere(conf, lock, modo):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_arquivo_de_conferencia_diferente_do_lockfile_recusa"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "link absoluto recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "return os.path.isabs(alvo) or ",
+      "para": "return ",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "link para a pasta de cima da copia recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "final == os.pardir or ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "link que sai da copia recusa",
+      "arquivo": "bin/forge-copia",
+      "de": " or final.startswith(os.pardir + os.sep)",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "arquivo acima do teto recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "    if len(dados) > teto:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_registro_e_manifesto_grandes_ou_aninhados_recusam"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "entrada do subconjunto diferente recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "k in b and b[k] == v",
+      "para": "k in b and True",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_arquivo_de_conferencia_diferente_do_lockfile_recusa"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "modo igual compara os bytes",
+      "arquivo": "bin/forge-copia",
+      "de": "    if modo == \"igual\":",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_arquivo_de_conferencia_diferente_do_lockfile_recusa"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "O_NOFOLLOW na leitura do arquivo",
+      "arquivo": "bin/forge-copia",
+      "de": "fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)",
+      "para": "fd = os.open(caminho, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dir_fd)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_config_como_link_ou_fifo_recusa"
+      ]
+    }
+  ]
+}

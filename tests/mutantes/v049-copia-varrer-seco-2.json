@@ -78,7 +78,7 @@
       "id": "M16",
       "guarda": "COPIA-VARRER-SECO: o varrer não leva destino e os outros modos pedem",
       "arquivo": "bin/forge-copia",
-      "de": "if (a.modo in (\"varrer\", \"base\")) == bool(a.destino):",
+      "de": "if (a.modo in (\"varrer\", \"base\", \"deps\")) == bool(a.destino):",
       "para": "if False:",
       "testes": [
         "tests.test_forge_copia_varrer.Varrer.test_varrer_sem_seco_ou_com_destino_e_recusado_e_nada_muda"
