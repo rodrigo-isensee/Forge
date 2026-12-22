@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "V1.2b: só objeto JSON",
       "arquivo": "bin/forge-check",
-      "de": "    if not isinstance(dados, dict):\n        raise ValueError(f\"{arq.name}",
-      "para": "    if False:\n        raise ValueError(f\"{arq.name}",
+      "de": "    if not isinstance(dados, dict):\n        raise ValueError(f\"{caminho_impresso(arq.name)}",
+      "para": "    if False:\n        raise ValueError(f\"{caminho_impresso(arq.name)}",
       "testes": [
         "tests.test_forge_check_sessao_em_curso.EmCurso.test_objeto_estrito_diz_o_que_recusa"
       ]

@@ -13667,7 +13667,7 @@ def objeto_estrito(arq, teto=TETO_DO_MANIFESTO):
     texto, erro = _ler_regular(arq, estrito=True)
     dados = None if erro or len(texto.encode("utf-8")) > teto else json.loads(texto)
     if not isinstance(dados, dict):
-        raise ValueError(f"{arq.name} fora da forma")
+        raise ValueError(f"{caminho_impresso(arq.name)} fora da forma")
     return dados
 
 
