@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-marca-cache
-commit: ae9c8b30e9fb57f519a6e3ec3db8ee35a6a5e160
+commit: c9a695d69c7b94a94506b416a7f8b2afc12918a3
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,9 +14,9 @@ data: 2026-12-22
 ---
 # QA: v049 PR-1b1 (patch_sem_guarda)
 
-- ci: ae9c8b30e9fb57f519a6e3ec3db8ee35a6a5e160 verde
+- ci: c9a695d69c7b94a94506b416a7f8b2afc12918a3 verde via c2e7d7099932edd85ca51d3e2529aa40b41905a5
 
-`gh pr checks 1651` no head: todos os checks concluídos e verdes (suíte 10 partes, teto de pulados, instalação, mutação das 3 specs, catraca e conferência), fora `bateria (espera parecer)`, pendente por esperar este parecer.
+Revalidação da volta 1 (E1.3294), delta ae9c8b30e..c9a695d69 em `bin/forge_versoes.py` (`_linhas_de_tag` por `\n` e fullmatch, `DIGITOS` e `NUMERO` com teto de 9 dígitos, CRLF dá `(False, None)`). `gh pr checks 1651` no c2e7d7099 (descendente do c9a695d69, diff só em docs/reviews/ e docs/security/): suíte 10 partes, instalação, mutação das 4 specs (`-4.json` incluída), catraca e conferência verdes, fora `bateria (espera parecer)`.
 
 ## Critério → teste → resultado
 Obrigações V1.1b a V1.1e do pedido (a especificação deste PR); testes em `tests/test_versoes_marca_sem_guarda.py`.
@@ -43,6 +43,15 @@ As recusas pedidas no brief têm caso próprio: nome, sha, anotada, repetida e i
 3. Extração de `_maior_tag`: `python3 -m unittest tests.test_atualizar tests.test_doutor`: Ran 260 tests, OK (skipped=3). Em `ultima_versao` só mudou o retorno de `(None, None)` e do máximo para o helper, com o mesmo resultado; o teste fingido confirma a mesma `ultima` para a mesma saída.
 4. Mutantes: 24 em 3 specs (`tests/mutantes/v049-versao-marca-cache.json`, `-2.json`, `-3.json`), 0 equivalentes. `bin/forge-mutante --cobertura --base b673bde27` lista toda linha de guarda do diff como coberta e nenhuma sem mutante. A rodada local foi recusada (`forge-mutante: o semáforo da máquina saiu 3 e a máquina está acima do teto: load1/nproc 1.00`; sem `cpu.pressure` no cgroup). Pelo brief, valem os jobs do CI no mesmo sha: `mutação (specs do diff)` das 3 specs e `mutação (lista das specs)`, todos `pass` no run do head ae9c8b30 (checado por `gh run view --json headSha`). Não pude ler o log do job (host de logs fora da rede liberada), então o "todos morreram" vem do status verde do job, não da saída colada.
 5. Janela de carga: sem rodada de E2E ou de velocidade neste parecer; `cpu.stat` do cgroup lido no fim com `nr_throttled` crescente, sem efeito no veredito.
+
+## Revalidação da volta 1 (delta)
+1. Vermelho antes do verde dos 4 testes novos: `bin/forge-testes --vermelho ae9c8b30e --modulos test_versoes_marca_sem_guarda`
+   - saída: `vermelho: base=ae9c8b30e9fb head=c2e7d7099932 módulos=test_versoes_marca_sem_guarda`
+   - `test_marca_com_separador_de_linha_unicode_nao_conta`, `test_tag_com_separador_de_linha_unicode_nao_e_a_ultima` e `test_digito_fora_do_ascii_nao_e_versao` falham na base (asserção); `test_numero_longo_demais_nao_lanca_excecao` erra na base (exceção). Os 4 passam no head.
+   - contagem: `não prova (passa na base)=31; prova (asserção)=3; prova (exceção)=1`. Os 31 são os da 1.ª rodada, já provados contra a base anterior.
+2. Não regressão: `python3 -m unittest tests.test_atualizar tests.test_doutor tests.test_versoes_marca_sem_guarda`: OK (skipped=3).
+3. Mutantes M25 a M29 (`tests/mutantes/v049-versao-marca-cache-4.json`): `bin/forge-mutante --cobertura --base ae9c8b30e` lista `bin/forge_versoes.py:129 · M29 · declarado, não provado`: a guarda do fullmatch tem mutante declarado; "não provado" só diz que a rodada local não ocorreu. A rodada local foi recusada (`o semáforo da máquina saiu 3 e a máquina está acima do teto: load1/nproc 1.00`). Pelo brief vale o job do CI no mesmo sha: `mutação (specs do diff)` das 4 specs, inclusive `-4.json`, e `mutação (lista das specs)`, todos `pass`. A saída literal do `forge-mutante` não foi lida (log do CI fora da rede liberada).
+4. CRLF: o caso `(False, None)` não tem teste próprio entre os 4 novos. O fullmatch por linha o cobre pelo mesmo caminho do teste do separador unicode, e M29 mira essa guarda.
 
 ## Limites
 - Sem achado bloqueante. O parecer não declara segurança (`R-SEGURANCA`): é do portão de segurança.
