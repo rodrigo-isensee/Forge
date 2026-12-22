@@ -285,6 +285,26 @@ class ConferirMarcaNoChangelog(Base):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("desde v0.1.0 a release toca caminho de guarda (bin/x)", r.stderr)
 
+    def test_tag_chamada_origin_main_nao_toma_o_lugar_do_remoto(self):
+        """Seg A4 (sonda s5 tag-ambigua): a tag `origin/main` no commit do PR não faz a tag forjada alcançável."""
+        self.escrever("bin/x", "malicioso\n")
+        self.commitar()
+        git(self.dir, "tag", "v0.1.9")
+        git(self.dir, "tag", "origin/main", "HEAD")
+        r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("desde v0.1.0 a release toca caminho de guarda (bin/x)", r.stderr)
+
+    def test_branch_chamada_origin_main_nao_toma_o_lugar_do_remoto(self):
+        """Seg A4 (sonda s5 head-ambigua): a branch local `origin/main` também cede ao nome por extenso."""
+        self.escrever("bin/x", "malicioso\n")
+        self.commitar()
+        git(self.dir, "tag", "v0.1.9")
+        git(self.dir, "branch", "origin/main", "HEAD")
+        r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("desde v0.1.0 a release toca caminho de guarda (bin/x)", r.stderr)
+
     def test_sem_origin_main_falha_fechada(self):
         git(self.dir, "update-ref", "-d", "refs/remotes/origin/main")
         r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
