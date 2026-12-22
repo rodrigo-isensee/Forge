@@ -19,6 +19,7 @@ from test_forge import RAIZ, ambiente_limpo, git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from ambiente_git import remoto_sem_manutencao  # noqa: E402
 from gh_falso import com_gh_falso  # noqa: E402
+from remoto_local import repo_com_remoto  # noqa: E402
 
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
 SHA_FALSO = "0123456789012345678901234567890123456789"
@@ -840,19 +841,7 @@ class PqDeMerge(unittest.TestCase):
         pasta = self.home / ".forge-contrib" / "docs" / "pedidos"
         pasta.mkdir(parents=True)
         (pasta / "pedido.md").write_bytes((RAIZ / "tests" / "fixtures" / "brief" / "pedido.md").read_bytes())
-        # E1.3263: o `brief gerar` confere o `origin/<base>` local com o remoto (BRIEF-BASE-ATUAL-CONFERIDO); o remoto é um repositório
-        # do teste, com a develop e a main em dia no clone, e não o origin real, que anda durante o CI
-        self.repo, remoto = self.home / "repo", self.home / "remoto.git"
-        git("init", "-q", "--bare", str(remoto), cwd=self.home)
-        remoto_sem_manutencao(remoto)
-        git("init", "-q", "-b", "develop", str(self.repo), cwd=self.home)
-        for chave, valor in (("user.email", "t@example.com"), ("user.name", "Teste")):
-            git("config", chave, valor, cwd=self.repo)
-        git("commit", "-q", "--allow-empty", "-m", "base", cwd=self.repo)
-        git("branch", "main", cwd=self.repo)
-        git("remote", "add", "origin", str(remoto), cwd=self.repo)
-        git("push", "-q", "origin", "develop", "main", cwd=self.repo)
-        git("fetch", "-q", "origin", cwd=self.repo)
+        self.repo = repo_com_remoto(self.home)  # E1.3263: o remoto é do teste, não o origin real, que anda durante o CI
 
     def gerar(self, *extra, rc=0):
         r = subprocess.run([sys.executable, FORGE_CHECK, "--raiz", str(self.repo), "brief", "gerar", "--pedido", "pedido",
@@ -867,7 +856,10 @@ class PqDeMerge(unittest.TestCase):
             with self.subTest(etapa):
                 self.assertIn(f"`git merge-base --is-ancestor <mergeCommit> origin/{base}` · espera: rc=0", modulo.pq_de_merge(base))
                 # sem os pareceres exigidos, o gerar recusa o brief de merge (P2); com eles, o PQ sai (tests/test_etapa_do_brief.py)
-                self.assertIn("brief gerar: recusado:", self.gerar("--etapa", etapa, "--base", base, rc=1))
+                # review A1 (8f464fa): a recusa é a do P2 (falta o parecer), não a da base atrasada (BRIEF-BASE-ATUAL-CONFERIDO)
+                recusa = self.gerar("--etapa", etapa, "--base", base, rc=1)
+                self.assertIn("brief gerar: recusado: docs/reviews: review: sem parecer para o pedido `pedido-sintetico` (R-REVIEW)", recusa)
+                self.assertNotIn("BRIEF-BASE-ATUAL-CONFERIDO", recusa)
         for etapa in ("codigo", "review"):
             with self.subTest(etapa):
                 self.assertNotIn("--is-ancestor", self.gerar("--etapa", etapa))
