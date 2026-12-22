@@ -2067,6 +2067,9 @@ class Guarda:
         self._listas = {}    # raiz git -> a lista fechada da transição está na develop (C1b-2)
         self._regras = None  # `regras_do_forge`, lido uma vez por decisão (a raiz e o `externo` não mudam nela)
         self._raiz_home = None  # (realpath da raiz, realpath do home), uma vez por decisão
+        self._projeto = None  # `raiz_e_projeto`, lido uma vez por decisão (E1.3270: custo por comando; a raiz não muda nela)
+        self._filtro_das_regras = None  # `alguma_regra_alcanca`: as âncoras e os trechos das regras, uma vez por decisão
+        self._modulos_de_parecer = {}  # (pasta, alvo) -> `modulo_de_parecer_da_copia`, uma vez por decisão (E1.3270)
         self.linha = ""      # a linha de comando inteira, como veio (nível 0)
         self.texto_da_linha = None  # A9: o texto do nível em conferência, sem heredocs e com o rev-parse lido (só Bash)
         self.nivel_da_linha = 0  # o nível do `texto_da_linha` (E1.2975: só o 0 é o texto como veio)
@@ -2255,7 +2258,7 @@ class Guarda:
         no_claude_do_home = relativo_ao_pai(posix, home / ".claude") is not None
         do_home = [r for t, r in [*formas, *pelo_link] if t == "home"]  # fora do laço das regras (custo por arquivo)
         do_proj = [r for t, r in formas if t == "proj"]
-        for e in self.pol["caminhos"]:
+        for e in self.pol["caminhos"] if self.alguma_regra_alcanca(posix, do_proj, do_home) else ():
             c = e["caminho"]
             if c.startswith("~/"):
                 achou = any(casa(r, c) for r in do_home)
@@ -2289,6 +2292,23 @@ class Guarda:
             return ("R-CONTRIB", f"manifesto de plugin no projeto ({MANIFESTO}): só a sessão do Forge escreve",
                     "proponha a mudança ao usuário (R-DECISAO)")
         return None
+
+    def alguma_regra_alcanca(self, posix, do_proj, do_home):
+        """E1.3270: o filtro de `caminho_barrado`, por arquivo gravado. False só quando nenhuma regra `caminhos` pode achar o
+        arquivo: nenhum `rel` começa pela âncora de uma regra (o texto antes do primeiro `*`, sem a barra do fim, que todo
+        `rel` que `casa` com ela tem no começo) e o `posix` não contém o trecho de nenhuma regra que `em_qualquer_lugar`
+        confere (as sem `quem` e as de `PELA_COPIA_PRINCIPAL`, do projeto). As `so_forge` entram só onde valem
+        (`regras_do_forge`, lido aqui uma vez por decisão). Na dúvida, True: o laço das regras decide."""
+        if self._filtro_das_regras is None:
+            caminhos = [(e, e["caminho"]) for e in self.pol["caminhos"] if not e.get("so_forge") or self.regras_do_forge()]
+            trechos = ["/" + c.rstrip("/") for e, c in caminhos
+                       if not c.startswith("~/") and (not e["quem"] or c in PELA_COPIA_PRINCIPAL)]
+            self._filtro_das_regras = (tuple(c.split("*", 1)[0].rstrip("/") for _, c in caminhos if not c.startswith("~/")),
+                                       tuple(c.split("*", 1)[0].rstrip("/") for _, c in caminhos if c.startswith("~/")),
+                                       re.compile("|".join(map(re.escape, trechos))))
+        do_projeto, do_home_ancoras, trechos = self._filtro_das_regras
+        return (any(r.startswith(do_projeto) for r in do_proj) or any(r.startswith(do_home_ancoras) for r in do_home)
+                or trechos.search(posix) is not None)
 
     def relativos_a_copia_principal(self, posix):
         """[caminho relativo à cópia principal] do `posix` resolvido, ou []: a cópia principal é a pasta comum `.git`
@@ -2330,7 +2350,10 @@ class Guarda:
                 "grave o estudo ou parecer nesses caminhos; o resto é de outro papel (R-DECISAO)")
 
     def raiz_e_projeto(self):
-        return (Path(self.h.raiz) / ".forge" / "versao").is_file()
+        """A raiz tem `.forge/versao`; lido do disco uma vez por decisão (o hook decide antes de o comando rodar)."""
+        if self._projeto is None:
+            self._projeto = (Path(self.h.raiz) / ".forge" / "versao").is_file()
+        return self._projeto
 
     def resolver(self, caminho, pasta):
         p = Path(expandir_home(caminho))
@@ -2354,7 +2377,7 @@ class Guarda:
         if MARCA_DA_SUITE.fullmatch(Path(caminho).name):  # S8 (C-2): o nome literal, antes da expansão
             self.barrar(*PROVA_DA_SUITE)
         alvos = self.alvos_da_escrita(caminho, pasta)
-        self.curinga_na_prova(Path(caminho).name, self.pastas_do_curinga(caminho, pasta))
+        self.curinga_na_prova(Path(caminho).name, self.pastas_do_curinga(caminho, pasta, alvos=alvos))
         for alvo in alvos:
             achado = self.caminho_barrado(alvo)
             if achado and alvo == self.resto_no_git(caminho, pasta) != alvos[0]:  # QA A1: o falso positivo se explica
@@ -2551,11 +2574,13 @@ class Guarda:
         comum = topo and diretorio_comum(topo)
         return NOMES_DO_GIT | set(os.listdir(comum)) if comum else NOMES_DO_GIT
 
-    def pastas_do_curinga(self, caminho, pasta, opaco=False):
+    def pastas_do_curinga(self, caminho, pasta, opaco=False, alvos=None):
         """S8 (E5a/C-2, A1 da segurança g1-r2): onde o bash expande o curinga do nome, igual na escrita, na origem de
-        link e no fallback: as pastas dos alvos e, com `$(…)` ou variável (`opaco`), o diretório comum do git."""
+        link e no fallback: as pastas dos alvos e, com `$(…)` ou variável (`opaco`), o diretório comum do git. `alvos`:
+        os de `alvos_da_escrita(caminho, pasta)` que quem chama já tem (E1.3270: sem resolver de novo, por arquivo)."""
         topo = self.raiz_git(pasta) if opaco or VARIAVEL.search(caminho) else None
-        return [a.parent for a in self.alvos_da_escrita(caminho, pasta)] + [topo and diretorio_comum(topo)]
+        alvos = self.alvos_da_escrita(caminho, pasta) if alvos is None else alvos
+        return [a.parent for a in alvos] + [topo and diretorio_comum(topo)]
 
     def curinga_na_prova(self, nome, pastas):
         """S8 (E5a/C-2, A1 e A2 da segurança g1): com `*`, `?` ou `[` no nome, o hook expande o nome nas pastas onde o
@@ -3146,7 +3171,7 @@ class Guarda:
                     self.bash(literal, pasta, nivel + 1, so_substituicoes=True)
         if not palavras:
             return pasta
-        prog = Path(palavras[0].lstrip("`")).name
+        prog = nome_do_caminho(palavras[0].lstrip("`"))
         args = palavras[1:]
         por_applet = prog in ("busybox", "toybox") and bool(args) and not args[0].startswith("-")
         if por_applet:  # A4 da volta 2, A5: o applet é o programa
@@ -3323,10 +3348,20 @@ class Guarda:
             alvos += [script] if script else []
             alvos += [f"{p or '.'}/{MODULO_DE_PARECER}" for p in pastas]
         for alvo in alvos:
+            if self.modulo_de_parecer_da_copia(pasta, alvo):
+                self.barrar_parecer(f"{MODULO_DE_PARECER} de uma cópia de trabalho roda o código da branch (M10.1)")
+
+    def modulo_de_parecer_da_copia(self, pasta, alvo):
+        """M10.1: o `alvo` (na `pasta`) é o `forge_pareceres.py` de uma cópia de trabalho, ou o nome dele com expansão.
+        Lido do disco uma vez por (pasta, alvo) na decisão (E1.3270: a linha com milhares de `python3 -` resolvia o
+        mesmo `./forge_pareceres.py` a cada comando)."""
+        chave = (pasta, alvo)
+        if chave not in self._modulos_de_parecer:
             real = Path(os.path.realpath(self.caminho(pasta, alvo)))  # o link de outro nome conta pelo arquivo
             opaco = re.search(r"[$`]", os.path.expandvars(alvo)) and nome_do_caminho(alvo) == MODULO_DE_PARECER
-            if opaco or real.name == MODULO_DE_PARECER and real.is_file() and self.raiz_git(real.parent) is not None:
-                self.barrar_parecer(f"{MODULO_DE_PARECER} de uma cópia de trabalho roda o código da branch (M10.1)")
+            self._modulos_de_parecer[chave] = bool(
+                opaco or real.name == MODULO_DE_PARECER and real.is_file() and self.raiz_git(real.parent) is not None)
+        return self._modulos_de_parecer[chave]
 
     def parecer_de_item(self, caminho):
         """C1b-2 (M20.1): o `.md` direto em `docs/<reviews|qa|security|devops>/` da raiz de uma cópia, fora o `_modelo.md`
