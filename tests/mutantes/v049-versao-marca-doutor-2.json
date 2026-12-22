@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-versao-marca-doutor-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "em dia não faz a segunda consulta",
+      "arquivo": "hooks/doutor.py",
+      "de": "if resultado[\"estado\"] != \"defasada\":\n        return False\n    try",
+      "para": "if False:\n        return False\n    try",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_false_em_dia_sem_segunda_consulta"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "as duas consultas dividem o LIMITE_REDE",
+      "arquivo": "hooks/doutor.py",
+      "de": "LIMITE_REDE - (time.monotonic() - inicio))",
+      "para": "LIMITE_REDE)",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_divide_o_limite_de_rede_com_a_consulta_da_versao"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a marca vem do mesmo endereço da versão",
+      "arquivo": "hooks/doutor.py",
+      "de": "patch_sem_guarda(forge_versoes.url_do_forge(),",
+      "para": "patch_sem_guarda(\"https://outro.exemplo.test/f\",",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_consulta_o_mesmo_endereco_da_versao"
+      ]
+    }
+  ]
+}
