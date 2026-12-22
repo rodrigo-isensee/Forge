@@ -3,47 +3,38 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-publica-marca
-commit: 1dbe5d49cd6dbee354dd4caf1b2146703823e964
-parecer: reprovado
+commit: 9d9050ca33da15b6a2b1afa50b6b293bc68b6d7d
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-22
 ---
-# Review de segurança: v049, PR 1652 (marca `sem-guarda/vX.Y.Z` no `release.yml`, ADR 0021)
+# Review de segurança: v049, PR 1652 (marca `sem-guarda/vX.Y.Z` no `release.yml`, ADR 0021), volta 1
 
 Gatilhos: pipeline de release (workflow com `contents: write`), controle que dispensa a guarda de versão nos projetos.
 
-Lido: o diff `b673bde27..1dbe5d49c` (`.github/workflows/release.yml:74-82`, ADR 0021, `tests/test_ci_workflow.py:739-783`, os dois JSON de mutantes) e, fora do diff, `bin/forge-changelog` (`guarda_tocada`, `tag_anterior`, `sem_guarda_cabe`) e o modelo `docs/security/ameacas/v049-versao-patch-v2.md` (V1.1a, V1.1g, V1.1h).
+Delta lido (`forge-check parecer delta`, `1dbe5d49c..9d9050ca3`): no domínio, só `.github/workflows/release.yml:74-77` e `:83-84`; fora, `tests/test_ci_workflow.py` (classe `MarcaSemGuardaExecutada`) e `tests/mutantes/v049-versao-publica-marca-2.json`, lidos por serem o teste dos achados. A rodada anterior fica no git (parecer reprovado em `1dbe5d49c`).
 
-Conferido e sem achado:
-- V1.1a (primeira linha exata): `release.yml:76-77` compara byte a byte a primeira linha não vazia; a sonda S2 rodou o passo extraído com `gh` e `git` fingidos contra as entradas (a) a (e) do modelo, mais CRLF: só a forma exata cria a ref.
-- V1.1g (injeção e força): nenhum `${{ }}` no `run`; a versão fica no shell e é validada (`:78`) antes de virar ref; `anterior` passa pela mesma regex (`:79`) e o `git diff` usa `--no-renames` e `--end-of-options` (`bin/forge-changelog:227`); só `POST`, sem `PATCH` nem força (`:82`); nada roda depois do `exit 0` de tag existente (`:65-66`).
-- `sem-guarda-cabe` falha fechada: rc 1 (toca guarda) e rc 2 (git ilegível) caem no `exit 0` sem marca (S2, casos `toca_guarda` e `erro2`).
-- `permissions`: o job segue só com `contents: write`, que basta para `POST .../git/refs`; o workflow continua `permissions: {}`.
-- A conferência roda com o `bin/forge-changelog` da própria árvore liberada; é a mesma confiança do `release.yml` lido dessa árvore (quem muda um muda o outro, pelo mesmo PR do dono), sem superfície nova.
+## Estado dos achados anteriores
+- A1 (bloqueante): corrigido. `release.yml:75-77` confere `refs/tags/sem-guarda/$tag` logo depois do `gh release create` (`:73`) e antes de todo `exit 0` de "sem marca", e sai com `exit 1`. Sonda: a S1 anterior, rodada de novo (passo `:63-87`), dá rc=1 POST=0 nos dez casos; com git real, ref leve, ref anotada e ref anotada com "Guarda: sim" dão rc=1 POST=0.
+- A2 (recomendado): corrigido. `:84` junta `$tag` à lista, ordena com `sort -V` e o `awk` pega a linha anterior à de `$tag`, como `tag_anterior` do `bin/forge-changelog`. A regex da versão (`:80`) vem antes, então o `awk -v` não recebe barra invertida.
+- A3 (recomendado, não explorável): segue aberto e foi para as ideias, como permite a marca `não explorável:` (`R-SEGURANCA`).
+- A4 (recomendado): corrigido. Os 8 testes de `MarcaSemGuardaExecutada` (`tests/test_ci_workflow.py:786-888`) rodam o `run` extraído com git real e `gh` falso: (a) a (e) e CRLF, cabe rc 1 e rc 2, sem tag anterior, marca já existente, POST recusado e escolha da anterior. Rodados aqui: 13 testes, OK.
+
+## Conferido no delta e sem achado
+Sonda 2 (`sonda2.sh`, git real, 20 casos), pedida no brief:
+- `awk` com a tag atual ausente da lista (o caso normal, porque `:65` já saiu se ela existia): ela entra pelo `echo` e acha a anterior. Com `v0.99.0`, `v0.51.1` e `v1.0.0` acima da atual, a anterior é `v0.50.4`. Sem tag menor, ou sem nenhuma tag, sai pelo `exit 0` de `:85` sem medir.
+- Versões iguais: a regex de `:84` recusa zero à esquerda, então nenhum par de nomes distintos tem o mesmo valor (`v0.051.0`, `v00.50.9` e `v0.50.09` ficam fora). Se a atual aparecer duplicada, `sort -V` junta as cópias e o `awk` para na primeira. `v0.51.0-rc1` e `v0.51.0.1` ficam fora pela regex, e `v0.50.10` vem antes de `v0.50.9`, na ordem numérica.
+- Conferência da ref: nome exato em `refs/tags/`. Os nomes parecidos `sem-guarda/v0.51.0.1`, `sem-guarda/v0.51.00`, `xsem-guarda/v0.51.0`, `sem-guarda-v0.51.0` e `sem-guarda/v0.51.0-rc1` não barram, o que é correto: o leitor exige nome idêntico (ADR 0021 item 1) e o `POST` cria a ref exata. A ref anotada barra igual à leve. O checkout com `fetch-depth: 0` traz `refs/tags/*`.
+- Fail-closed: `exit 1` antes do POST. Nada no delta tem `${{ }}`, e o job segue só com `contents: write`. O verificador de shell no `run` extraído (`:63-87`) deu rc 0.
+
+Fora dos achados: a conferência de `:75` lê as tags do checkout. Uma marca criada à mão entre o checkout e o passo, ou junto com uma tag `vX` forjada (que cai no `exit 0` de `:66`), exige escrita de tag e é a V1.1h, risco aceito na ADR 0021 item 5. O `POST` (`:87`) continua barrando a ref já existente na corrida.
 
 ## Achados
-- A1 (bloqueante) .github/workflows/release.yml:76 · marca sem-guarda/vX.Y.Z já existente (criada antes por quem tem escrita) não deixa o job vermelho: release de guarda sai rc 0 e a marca forjada fica; V1.1g e ADR 0021 item 4 pedem vermelho. Ver S1.
-- A2 (recomendado) .github/workflows/release.yml:79 · a tag anterior é a maior v* mesclada, sem filtro menor que a versão (tag_anterior faz o filtro); uma v* forjada acima da atual, num commit recente, encolhe o diff medido. Ver S3.
-- A3 (recomendado) .github/workflows/release.yml:82 · não explorável: só com escrita de tag na janela entre checkout e gh release create (V1.1h); se a tag vX já existir no remoto, a release fica nela e a marca vai a GITHUB_SHA, noutro sha.
-- A4 (recomendado) tests/test_ci_workflow.py:739 · os testes da marca só leem o texto do passo; o modelo (V1.1a, V1.1g) pede o passo extraído rodando com gh fingido contra (a) a (e) e contra marca já existente, como a sonda S2.
+- A3 (recomendado) .github/workflows/release.yml:87 · não explorável: só com escrita de tag na janela entre o checkout e o gh release create (V1.1h); se a tag vX já existir no remoto, a release fica nela e a marca vai a GITHUB_SHA, noutro sha. Foi para as ideias.
 
 ## Sondas
-- S1 · sonda.sh, git fingido com refs/tags/sem-guarda/v0.51.0 existente, notas com Guarda: não e sem-guarda-cabe rc 1 · espera: rc != 0 (job vermelho) · obtido: rc=0 POST=0 (job verde, marca prévia intacta)
-- S2 · sonda.sh, passo :63-82 com gh e git fingidos contra exata, (a) a (e), CRLF, cabe rc 1 e rc 2 · espera: POST só na exata com rc 0 · obtido: exata POST=1; os outros nove POST=0
-- S3 · printf 'v0.50.4\nv0.99.0\n' pelo pipeline de :79 com tag=v0.51.0 · espera: v0.50.4 · obtido: v0.99.0
-
-## Detalhe dos achados
-**A1 (alta).** Evidência: `release.yml:76-81` só consulta a marca no `POST` final (`:82`); os quatro `exit 0` anteriores (`:77`, `:78`, `:80`, `:81`) saem verdes sem olhar `refs/tags/sem-guarda/$tag`. Caminho: Q3 do modelo (quem tem escrita de tag, inclusive um agente com o token de escrita) cria `sem-guarda/v0.51.0` antes da release; a release v0.51.0 toca `hooks/`; o job sai verde e o projeto lê a marca e dispensa a guarda. A V1.1g separou esse caso da V1.1h justamente para ele ficar visível. Correção mínima: logo depois do `gh release create` (`:73`), antes de `primeira=`, recusar com `exit 1` quando `git rev-parse -q --verify "refs/tags/sem-guarda/$tag"` acha a ref (o checkout tem `fetch-depth: 0` e traz as tags), com mensagem que nomeia a ref; o `POST` segue cobrindo a corrida. Teste: o do A4, caso "marca já existe" com notas sem a linha, com cabe rc 1 e com a forma exata. Esforço P. Dono: `devops-engineer` (workflow; envia o dono, o bot não tem o escopo `workflow`).
-
-**A2 (média).** Evidência: `release.yml:79` usa `sort -V | tail -n 1` sem comparar com `$versao`; `bin/forge-changelog:231-238` (`tag_anterior`) filtra `t < versao`. Caminho: quem tem escrita põe `v0.99.0` num commit da develop posterior ao toque em `bin/`; esse commit entra em `$GITHUB_SHA`; o diff medido começa nele e a release de guarda passa no `sem-guarda-cabe`. Hoje a V1.1h (aceita) já dá o mesmo a esse atacante; quando a regra de tag do dono cobrir só `sem-guarda/*`, este caminho continua aberto. Correção mínima: no pipeline de `:79`, ficar só com as tags de versão menor que `$versao` (por exemplo `printf '%s\n' "$tag"` junto na lista, `sort -V` e pegar a linha anterior à de `$tag`), e uma frase na ADR 0021 item 5: a regra de tag do dono cobre `v*` e `sem-guarda/*`, porque o `v*` limita o diff. Esforço P. Dono: `devops-engineer` (workflow) e o autor da ADR.
-
-**A3 (baixa).** A ADR 0021 item 1 promete a marca no mesmo sha da tag. Correção mínima: depois do `gh release create`, comparar `gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha` com `$GITHUB_SHA` e sair sem marca quando diferem; ou o leitor da marca (`bin/forge_versoes.py`, PR seguinte) exigir o mesmo sha. Esforço P. Dono: `devops-engineer`.
-
-**A4 (baixa).** O caso de abuso V1.1a e o V1.1g listam o teste executável; os testes de `:739-783` e os mutantes provam a forma do texto, não o comportamento. A sonda `sonda.sh` deste parecer serve de base. Esforço P. Dono: `qa-engineer`.
-
-Fora dos achados: a V1.1g pede a regex da versão "antes de tudo"; ela vem depois do `gh release create` (`:78`). Para a marca não muda nada (a ref só se monta depois da regex), e a tag e a release com versão torta são comportamento anterior a este PR.
 
 ## Riscos aceitos e ferramentas
-V1.1h (marca criada à mão por quem tem escrita) segue risco aceito na ADR 0021 item 5 e no modelo, até a regra de tag do dono; o A1 não a reabre, só exige que a marca prévia apareça. O A2 pede que essa regra cubra também `v*`.
+V1.1h segue risco aceito na ADR 0021 item 5 até a regra de tag do dono. Com o `:84` corrigido, uma `v*` forjada acima da atual não encolhe mais o diff. Uma `v*` forjada entre a anterior e a atual, num commit recente, ainda encolhe, e isso exige o mesmo ator da V1.1h. Quando o dono escrever a regra de tag, ela deve cobrir `v*` além de `sem-guarda/*`. Esta frase não entrou na ADR e fica de nota ao dono, sem cartão.
 
-Ferramentas: o verificador de shell sobre o `run` extraído (`:63-82`), rc 0. Faltaram no ambiente `actionlint`, `zizmor` e `gitleaks` (lacuna; não instalados, `R-CUSTO`). CI do head `1dbe5d49c` lido em 2026-12-22: as partes da suíte ainda pendentes, o resto verde; o parecer reprovado não depende disso.
+Ferramentas: o verificador de shell no `run` extraído deu rc 0. Faltaram no ambiente `actionlint`, `zizmor` e `gitleaks` (lacuna; não instalados, `R-CUSTO`). CI do head `9d9050ca3` lido em 2026-12-22: tudo verde (suíte 10/10, bateria, mutação dos dois JSON, instalação), fora `pareceres`, `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer ou o rótulo.
