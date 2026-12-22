@@ -1314,6 +1314,7 @@ class Promover(tfc.Base):
         real = self.selar("--selar")
         self.assertEqual((real.returncode, real.stdout), (rc, seco.stdout.replace("recusaria", "recusada", 1)), real.stderr)
         self.assertTrue(self.e.is_dir())
+        self.assertFalse((self.ancoras / f"{self.k}.uso").exists())  # recusada não marca uso
 
     def test_seco_preve_o_que_ja_existe(self):
         """O modelo, a âncora ou a .novo da chave, de qualquer tipo: a prévia recusa com o motivo da execução."""
@@ -1329,6 +1330,19 @@ class Promover(tfc.Base):
                     alvo.rmdir() if tipo == "pasta vazia" else alvo.unlink()
         Selar.promove(self)
         self.promovida(self.selar("--selar"))
+
+    def test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente(self):
+        """Sem `deps` nem as âncoras, o nome da chave na pasta corrente não conta; com as duas vazias, nada é escrito nelas."""
+        for n in (self.k, self.ancora.name, self.novo.name):
+            (self.origem / n).write_text("x")
+        for existem in (False, True):
+            with self.subTest(existem=existem):
+                if existem:
+                    self.deps.mkdir()
+                    self.ancoras.mkdir(parents=True)
+                antes, corrente = self.fotografia(), sorted(os.listdir(self.origem))
+                Selar.promove(self)
+                self.assertEqual((self.fotografia(), sorted(os.listdir(self.origem))), (antes, corrente))
 
     def test_seco_preve_a_pasta_que_e_link(self):
         """`deps` ou a pasta das âncoras como link: a prévia sai 1 com o motivo da execução, sem ler do outro lado."""
