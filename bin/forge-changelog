@@ -226,8 +226,9 @@ def guarda_tocada(anterior, sha):
 
 
 def tag_anterior(versao):
-    """A maior tag `vX.Y.Z` menor que `versao`; None sem nenhuma."""
-    tags = [tuple(int(n) for n in m.groups()) for t in git("tag", "--list", "v*").split()
+    """A maior tag `vX.Y.Z` menor que `versao`, entre as alcançáveis de origin/main; None sem nenhuma. Seg A4: tag criada
+    num commit do PR não conta (o ruleset de tags não barra a criação); sem origin/main, o `git` sai com 2 (falha fechada)."""
+    tags = [tuple(int(n) for n in m.groups()) for t in git("tag", "--list", "--merged", "origin/main", "v*").split()
             if (m := re.fullmatch(r"v([0-9]+)\.([0-9]+)\.([0-9]+)", t))]
     menores = [t for t in tags if t < versao]
     return "v" + ".".join(map(str, max(menores))) if menores else None

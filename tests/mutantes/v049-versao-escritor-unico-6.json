@@ -31,6 +31,17 @@
       "testes": [
         "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_marca_com_versao_do_pr_fora_de_x_y_z_reprova"
       ]
+    },
+    {
+      "id": "M44",
+      "guarda": "a tag anterior conta só tag alcançável de origin/main (seg A4)",
+      "arquivo": "bin/forge-changelog",
+      "de": "    tags = [tuple(int(n) for n in m.groups()) for t in git(\"tag\", \"--list\", \"--merged\", \"origin/main\", \"v*\").split()",
+      "para": "    tags = [tuple(int(n) for n in m.groups()) for t in git(\"tag\", \"--list\", \"v*\").split()",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_tag_forjada_no_commit_do_pr_nao_e_a_anterior",
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_sem_origin_main_falha_fechada"
+      ]
     }
   ]
 }

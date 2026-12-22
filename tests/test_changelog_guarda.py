@@ -51,6 +51,7 @@ class Base(unittest.TestCase):
         self.escrever("hooks/h.py", "b\n")
         self.commitar()
         git(self.dir, "tag", "v0.1.0")
+        git(self.dir, "update-ref", "refs/remotes/origin/main", "HEAD")  # as tags reais são alcançáveis da main
 
     def escrever(self, caminho, texto):
         arquivo = self.dir / caminho
@@ -272,6 +273,21 @@ class ConferirMarcaNoChangelog(Base):
         self.escrever("bin/x", "b\n")
         r = self.pr_de_release("### Corrigido\n- **Docs:** x\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_tag_forjada_no_commit_do_pr_nao_e_a_anterior(self):
+        """Seg A4 (sonda s4 tag-forjada): tag `v` criada num commit do PR, fora de origin/main, não vira a anterior."""
+        self.escrever("bin/x", "malicioso\n")
+        self.commitar()
+        git(self.dir, "tag", "v0.1.9")
+        r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("desde v0.1.0 a release toca caminho de guarda (bin/x)", r.stderr)
+
+    def test_sem_origin_main_falha_fechada(self):
+        git(self.dir, "update-ref", "-d", "refs/remotes/origin/main")
+        r = self.pr_de_release("Guarda: não\n### Corrigido\n- **Docs:** x\n")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("origin/main", r.stderr)
 
     def test_marca_com_versao_do_pr_fora_de_x_y_z_reprova(self):
         texto = CABECALHO.replace("## [0.1.0] - 2026-01-01\n",
