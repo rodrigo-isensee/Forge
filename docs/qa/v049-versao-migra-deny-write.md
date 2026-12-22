@@ -3,22 +3,36 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-migra-deny-write
-commit: fc9fe278799770690ba50b62411d177604b2e68a
+commit: 497a38908b3f9278c38c54509acdc62c36aef0b2
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 1
 bugs_baixos: 0
 data: 2026-12-22
 ---
-# QA: v049, E1.3336 (PR 1657, migração 0.50.5)
+# QA: v049, E1.3352 (PR 1657, migração 0.50.5, volta 1)
 
-Migração que acrescenta `.forge/run/versao-nova` e `.forge/run/abertura` ao `denyWrite` de projeto com sandbox ligado. Primeira rodada, escopo completo.
+Migração que acrescenta `.forge/run/versao-nova` e `.forge/run/abertura` ao `denyWrite` de projeto com sandbox ligado. Revalidação: o delta desde `fc9fe2787` no domínio do QA são três frases em `migrations/0.50.5/LEIA.md`. O resto do parecer da primeira rodada segue valendo; as seções de execução abaixo, salvo a da volta 1, são daquele head.
 
-- ci: fc9fe278799770690ba50b62411d177604b2e68a verde
+- ci: 497a38908b3f9278c38c54509acdc62c36aef0b2 verde
 
-No `gh pr checks 1657`, tudo passou fora `bateria (espera parecer)`, pendente por este parecer; os jobs de push na `develop` e a cobertura informativa saem como pulados.
+No `gh pr checks 1657`, lido com o head do PR em `497a38908`, tudo passou fora `bateria (espera parecer)`, pendente pelos pareceres; os jobs de push na `develop` e a cobertura informativa saem como pulados.
+
+## Volta 1: o A2 da segurança fechou
+
+| Frase nova do LEIA | Conferência no código | Resultado |
+|---|---|---|
+| Sandbox ligado só no `settings.local.json` | `migrations/0.50.5/migrar` só abre o `settings.json`; sonda: saiu 0 com "sem mudança em .claude/settings.json" e o `settings.local.json` ficou igual | confere |
+| Sem `allowUnsandboxedCommands` igual a `false` | a migração não lê nem grava a chave; o Forge a impõe como `false` no modelo e no `--ligar-sandbox` (`bin/forge-upgrade`, `IMPOSTOS_DO_SANDBOX`). O efeito da chave é do Claude Code e não foi medido aqui | confere com o código do Forge |
+| Apagar a `forge/upgrade-0.50.5` antes de repetir | `bin/forge-upgrade`, `branch_ja_existe`, com o nome vindo da versão-alvo; sonda: repetir sai 2, na branch criada e na `develop`; depois de `git branch -d` e de trocar o atalho por pasta, sai 0 com as duas entradas | confere |
+
+Quando a parada é no primeiro passo, a recusa diz que a branch "já foi mesclada" (ela não tem commit próprio) e sugere o mesmo `git branch -d`; a orientação do LEIA vale. Os três itens do A2 estão ditos.
+
+- Testes do módulo (`python3 -m unittest tests.test_migracao_0_50_5`): `Ran 13 tests`, `OK`.
+- Mutantes (as 4 specs, `--base fc9fe278799770690ba50b62411d177604b2e68a`): `nenhum mutante da spec cai no diff da --base; nada foi executado` · `base=fc9fe278799770690ba50b62411d177604b2e68a mb=fc9fe278799770690ba50b62411d177604b2e68a rev=497a38908b3f9278c38c54509acdc62c36aef0b2`. Os jobs de mutação das 4 specs passaram no CI deste head.
+- Nenhum teste novo: não há vermelho a repetir.
 
 ## Achados
 
