@@ -144,10 +144,10 @@ TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sand
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
-def raiz_do_projeto():
-    """Raiz do projeto da pasta atual, também de dentro de uma cópia dele: tem .forge/config.json e não é o Forge (sem .claude-plugin/).
-    None fora de projeto (MODELO-COPIAS-EM-PASTA-PROPRIA: o projeto não escreve em ~/.forge-contrib, R-LIMITES)."""
-    rc, topo = ler(["git", "rev-parse", "--show-toplevel"])
+def raiz_do_projeto(topo=None):
+    """Raiz do projeto da pasta atual (ou do `topo` já lido, sem rodar git), também de dentro de uma cópia dele: tem .forge/config.json
+    e não é o Forge (sem .claude-plugin/). None fora de projeto (MODELO-COPIAS-EM-PASTA-PROPRIA: o projeto não escreve em ~/.forge-contrib)."""
+    rc, topo = ler(["git", "rev-parse", "--show-toplevel"]) if topo is None else (0, topo)
     if rc:
         return None
     topo = (os.path.realpath(topo.strip()) + os.sep).split(MARCA, 1)[0].rstrip(os.sep)
@@ -156,8 +156,8 @@ def raiz_do_projeto():
     return None
 
 
-def raiz():
-    projeto = raiz_do_projeto()
+def raiz(topo=None):
+    projeto = raiz_do_projeto(topo)
     if projeto:
         return os.path.join(projeto, MARCA.strip(os.sep))
     return os.path.realpath(os.path.join(os.path.expanduser("~"), PASTA))
@@ -679,10 +679,40 @@ def ler_teto(nome, dir_fd, teto):
     return dados
 
 
-def fora_da_copia(pasta, modelo, rel, alvo):
-    """P2.6: o alvo do link `rel`, resolvido só pelo texto a partir de <cópia>/<pasta>/<modelo>, é absoluto ou sai da cópia."""
-    final = os.path.normpath(os.path.join(pasta, modelo, os.path.dirname(rel), alvo))
-    return os.path.isabs(alvo) or final == os.pardir or final.startswith(os.pardir + os.sep)
+def fora_da_copia(pasta, modelo, rel, alvo, links):
+    """P2.6: o alvo do link `rel` é absoluto, em laço ou sai da cópia, resolvido a partir de <cópia>/<pasta>/<modelo> seguindo os links
+    da própria espera (`links`: caminho -> alvo, até 40 saltos, como o kernel); fora da pasta do modelo, o caminho é só texto."""
+    base = [n for n in os.path.normpath(os.path.join(pasta, modelo)).split(os.sep) if n != os.curdir]
+    pos, falta, saltos = base + rel.split(os.sep)[:-1], alvo.split(os.sep), 0
+    if os.path.isabs(alvo):
+        return True
+    while falta:
+        n = falta.pop(0)
+        if n == os.pardir and not pos:
+            return True
+        if n == os.pardir:
+            pos.pop()
+        elif n not in ("", os.curdir):
+            pos.append(n)
+            dentro = os.sep.join(pos[len(base):]) if pos[:len(base)] == base else None
+            if dentro in links:  # A1 do review e A2 da segurança: o `..` depois de um link sobe do alvo dele, não do nome
+                saltos, pos[-1:], falta[:0] = saltos + 1, [], links[dentro].split(os.sep)
+                if saltos > 40 or os.path.isabs(links[dentro]):
+                    return True
+    return False
+
+
+def abrir_sem_link(niveis):
+    """P2.6 (A4 da segurança): o fd da última pasta de `niveis`, cada uma aberta pelo fd da de cima sem seguir link; senão OSError."""
+    fd = os.open(niveis[0], SEM_LINK)
+    try:
+        for nivel in niveis[1:]:
+            fd, acima = os.open(nivel, SEM_LINK, dir_fd=fd), fd
+            os.close(acima)
+    except OSError:
+        os.close(fd)
+        raise
+    return fd
 
 
 def confere(conf, lock, modo):
@@ -725,9 +755,10 @@ def conferir_espera(esperas, nome, specs):
             os.close(fp)
         if lista != json.loads(ler_teto("manifesto.json", fe, TETO_ARQUIVO)):
             return "o manifesto.json não bate com a pasta da espera"
-        sai = [i[0] for i in lista if fora_da_copia(r["pasta"], m["pasta"], i[0], i[5])]  # só o link tem alvo; o sha256 e o "" não saem
+        links = {i[0]: i[5] for i in lista if i[1] == "l"}
+        sai = sorted(c for c, alvo in links.items() if fora_da_copia(r["pasta"], m["pasta"], c, alvo, links))
         if sai:
-            return f"link absoluto ou para fora da cópia ({sai[0]})"
+            return f"link absoluto ou para fora da cópia ({sai[0]!r})"  # A1 da segurança: o nome cru não chega ao terminal
         if not confere(conf, lock, modo):
             return f"{arquivo} difere de {lockfile} ({modo})"
         return None
@@ -743,14 +774,15 @@ def selar():
     topo = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()
     if not topo:
         return recusa("o deps --selar roda no repositório principal")
-    if cruza := cruza_o_sandbox(topo):  # P2.3
+    copias = raiz(topo)  # A3 da segurança: pelo topo já lido, sem o git do PATH (P2.2)
+    if cruza := cruza_o_sandbox(topo, copias=copias):  # P2.3
         return recusa(f"a pasta de estado {os.path.realpath(estado())} e {cruza}, que o sandbox deixa o agente escrever, se cruzam")
     specs = [s for _, s in stacks()]
     if None in specs:
         return 1
-    casa = os.path.dirname(raiz()) if raiz_do_projeto() else raiz()  # a de para_espera: <casa>/wt/<cópia> ou <projeto>/.forge/wt/<cópia>
+    projeto = raiz_do_projeto(topo)  # a casa de para_espera: <casa>/wt/<cópia> ou <projeto>/.forge/wt/<cópia>
     try:
-        fd = os.open(os.path.join(casa, "deps-espera"), SEM_LINK)  # P2.6: deps-espera que é link sobe OSError
+        fd = abrir_sem_link([projeto, ".forge", "deps-espera"] if projeto else [copias, "deps-espera"])  # P2.6: nível que é link
     except FileNotFoundError:
         print("forge-copia: deps --selar --seco: nenhuma espera", file=sys.stderr)
         return 0
@@ -759,12 +791,14 @@ def selar():
         return 1
     try:
         for nome in sorted(os.listdir(fd)):
+            valido = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome)
             try:
-                motivo = conferir_espera(fd, nome, specs) if re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome) else "nome fora de <chave>-<16 hex>"
+                motivo = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
             except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
-                motivo = f"ilegível ({type(e).__name__}: {e})"
+                motivo = f"ilegível ({type(e).__name__}: {str(e)!r})"  # A1 da segurança: o caminho do erro vai escapado
+            rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
             if motivo != EM_ESCRITA:
-                print(f"promoveria {nome[:64]} (espera {nome})" if motivo is None else f"recusaria {nome[:64]}: {motivo} (espera {nome})")
+                print(f"promoveria {rotulo} (espera {nome})" if motivo is None else f"recusaria {rotulo}: {motivo} (espera {nome})")
     finally:
         os.close(fd)
     return 0
@@ -1538,10 +1572,10 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     return 0
 
 
-def livres_no_sandbox(topo):
+def livres_no_sandbox(topo, copias=None):
     """COPIA-BASE-OBJETOS: o que o sandbox deixa o agente escrever: o repositório, a pasta das cópias e o allowWrite do
     settings.json do Forge e do repositório (o caminho relativo vale a partir do repositório), cada um pelo caminho real."""
-    livres, forge = [topo, raiz()], Path(__file__).resolve().parent.parent
+    livres, forge = [topo, copias or raiz()], Path(__file__).resolve().parent.parent
     for arq in (forge / ".claude/settings.json", Path(topo) / ".claude/settings.json", Path(topo) / ".claude/settings.local.json",
                 Path.home() / ".claude/settings.json"):  # E1.2154 (A2): também o local do repositório e o do usuário
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
@@ -1549,11 +1583,11 @@ def livres_no_sandbox(topo):
     return [os.path.realpath(os.path.join(topo, os.path.expanduser(p))) for p in livres if isinstance(p, str)]
 
 
-def cruza_o_sandbox(*topos):
+def cruza_o_sandbox(*topos, copias=None):
     """COPIA-BASE-OBJETOS: a pasta que o sandbox deixa o agente escrever e que cruza a pasta de estado, ou None. A escrita da base
     (C1) e a leitura dela no clone e na sombra (COPIA-CLONE-BASE, A1 da segurança no PR 1488) fazem a mesma conta."""
     casa = os.path.realpath(estado())
-    for livre in (livre for topo in topos for livre in livres_no_sandbox(topo)):
+    for livre in (livre for topo in topos for livre in livres_no_sandbox(topo, copias)):
         if os.path.commonpath([casa, livre]) in (livre, casa):  # E1.2154 (A2): nas duas direções
             return livre
     return None

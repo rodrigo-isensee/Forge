@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "estado que cruza o sandbox recusa",
       "arquivo": "bin/forge-copia",
-      "de": "if cruza := cruza_o_sandbox(topo):  # P2.3",
+      "de": "if cruza := cruza_o_sandbox(topo, copias=copias):  # P2.3",
       "para": "if cruza := None:  # P2.3",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_estado_que_cruza_o_sandbox_recusa_antes_de_ler"
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "nome fora do formato recusa",
       "arquivo": "bin/forge-copia",
-      "de": "if re.fullmatch(r\"[0-9a-f]{64}-[0-9a-f]{16}\", nome) else",
-      "para": "if True else",
+      "de": "if valido else \"nome fora",
+      "para": "if True else \"nome fora",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_nome_fora_do_formato_espera_sem_registro_e_sem_esperas"
       ]
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "modo seco nao escreve nada",
       "arquivo": "bin/forge-copia",
-      "de": "print(f\"promoveria {nome[:64]}",
-      "para": "os.mkdir(\"x\", dir_fd=fd) or print(f\"promoveria {nome[:64]}",
+      "de": "print(f\"promoveria {rotulo}",
+      "para": "os.mkdir(\"x\", dir_fd=fd) or print(f\"promoveria {rotulo}",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
       ]

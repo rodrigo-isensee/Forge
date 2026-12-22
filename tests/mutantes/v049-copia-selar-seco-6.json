@@ -26,8 +26,8 @@
       "id": "M43",
       "guarda": "no projeto a espera fica em .forge",
       "arquivo": "bin/forge-copia",
-      "de": "os.path.dirname(raiz()) if raiz_do_projeto() else raiz()",
-      "para": "os.path.dirname(raiz()) if False else raiz()",
+      "de": "if projeto else [copias, \"deps-espera\"]",
+      "para": "if False else [copias, \"deps-espera\"]",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_no_projeto_a_espera_fica_em_forge_do_projeto"
       ]

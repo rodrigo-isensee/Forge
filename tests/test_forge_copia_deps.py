@@ -696,7 +696,7 @@ class Selar(tfc.Base):
             with self.subTest(alvo=alvo):
                 os.symlink(alvo, self.e / "dm" / nome)
                 self.remanifesta()
-                self.recusa(f"link absoluto ou para fora da cópia ({nome})")
+                self.recusa(f"link absoluto ou para fora da cópia ({nome!r})")
                 os.unlink(self.e / "dm" / nome)
         self.remanifesta()
         self.promove()
@@ -709,6 +709,55 @@ class Selar(tfc.Base):
         r = self.selar()
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertIn("recusaria deps-espera: não abre sem seguir link", r.stdout)
+
+    def test_link_que_passa_por_outro_link_e_resolvido(self):
+        """P2.6 (S1 do review, A1 do QA, S3 da segurança): o `..` depois de um link da espera sobe do alvo dele; o laço recusa; o
+        link que passa por outro e fica dentro promove."""
+        for pares in ((("s", ".."), ("l", "s/../fora")), (("s", "."), ("o", "s/../..")),
+                      (("x", "."), ("y", "x/x/x/../../../../fora-alvo")), (("a", "b"), ("b", "a")), (("x", "/etc"), ("y", "x/z"))):
+            with self.subTest(pares=pares):
+                for nome, alvo in pares:
+                    os.symlink(alvo, self.e / "dm" / nome)
+                self.remanifesta()
+                self.assertIn("link absoluto ou para fora da cópia (", self.recusa("").stdout)
+                for nome, _ in pares:
+                    os.unlink(self.e / "dm" / nome)
+        os.symlink(".", self.e / "dm" / "s")
+        os.symlink("s/s/propria", self.e / "dm" / "ok")
+        self.remanifesta()
+        self.promove()
+        links = {"x": "/etc", "s": "..", "y": "x/z", "q": "../z/s/.."}  # o link absoluto no meio; o `s` de fora do modelo é texto
+        self.assertTrue(MOD.fora_da_copia(".", "dm", "y", links["y"], links))
+        self.assertFalse(MOD.fora_da_copia(".", "dm", "q", links["q"], links))
+
+    def test_nome_com_controle_sai_escapado(self):
+        """A1 da segurança (S1, S2): o nome da espera com quebra de linha, o do link com ESC e o caminho no erro saem com `!r`; nada
+        forja a linha `promoveria` nem chega cru ao terminal."""
+        falso = "lixo\npromoveria " + "a" * 64 + " (espera " + "a" * 64 + "-" + "0" * 16
+        (self.pasta / "deps-espera" / falso).mkdir()
+        os.symlink("/etc", self.e / "dm" / "a\x1b[2K\rpromoveria")
+        self.remanifesta()
+        r = self.selar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([x[:9] for x in r.stdout.splitlines()], ["recusaria"] * 2, r.stdout)
+        self.assertIn(repr(falso), r.stdout)
+        self.assertNotIn("\x1b", r.stdout)
+        os.unlink(self.e / "dm" / "a\x1b[2K\rpromoveria")
+        (self.pasta / "deps-espera" / falso).rmdir()
+        os.mkfifo(self.e / "dm" / "f\x1bla")
+        self.assertIn("f\\x1bla", self.recusa("ilegível").stdout)
+        self.assertNotIn("\x1b", self.selar().stdout)
+
+    def test_nivel_forge_do_projeto_como_link_recusa(self):
+        """P2.6 (A4 e S5 da segurança): no projeto, `.forge` trocado por link para uma pasta de fora não é seguido."""
+        (self.fora / "forge-real" / "wt").mkdir(parents=True)
+        (self.fora / "forge-real" / "config.json").write_text("{}")
+        (self.pasta / "deps-espera").rename(self.fora / "forge-real" / "deps-espera")
+        os.symlink(self.fora / "forge-real", self.origem / ".forge")
+        r = self.selar()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("recusaria deps-espera: não abre sem seguir link", r.stdout)
+        self.assertNotIn("promoveria", r.stdout)
 
     def test_config_como_link_ou_fifo_recusa(self):
         """P2.5 e P2.6: a config da espera (vazia, como a da cópia) trocada por link para um vazio de fora ou por FIFO não é lida."""
@@ -771,12 +820,14 @@ class Selar(tfc.Base):
         self.assertIn("se cruzam", r.stderr)
 
     def test_nao_roda_programa_do_path(self):
-        """(i) P2.2: com PATH vazio, promoveria; com node e npm falsos no PATH, o marcador deles nunca aparece."""
+        """(i) P2.2 (e A3 da segurança): com PATH vazio, promoveria; com node, npm e git falsos no PATH (o git chama o real), o
+        marcador deles nunca aparece."""
         self.promove(self.selar(PATH=""))
         falsos = self.fora / "falsos"
         falsos.mkdir()
-        for n in ("node", "npm"):
-            (falsos / n).write_text(f"#!/bin/sh\ntouch {self.fora / 'marcador'}\n")
+        real = shutil.which("git", path=self.env["PATH"])
+        for n, resto in (("node", ""), ("npm", ""), ("git", f'exec {real} "$@"\n')):
+            (falsos / n).write_text(f"#!/bin/sh\ntouch {self.fora / 'marcador'}\n{resto}")
             (falsos / n).chmod(0o755)
         self.promove(self.selar(PATH=f"{falsos}:{self.env['PATH']}"))
         self.assertFalse((self.fora / "marcador").exists())
@@ -799,7 +850,7 @@ class Selar(tfc.Base):
         (self.pasta / "deps-espera" / "lixo").mkdir()
         (self.pasta / "deps-espera" / f"{self.k}-{'0' * 16}").mkdir()
         r = self.selar()
-        self.assertEqual(r.stdout, f"promoveria {self.k} (espera {self.e.name})\nrecusaria lixo: nome fora de <chave>-<16 hex> (espera lixo)\n")
+        self.assertEqual(r.stdout, f"promoveria {self.k} (espera {self.e.name})\nrecusaria 'lixo': nome fora de <chave>-<16 hex> (espera 'lixo')\n")
         shutil.rmtree(self.pasta / "deps-espera")
         r = self.selar()
         self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)

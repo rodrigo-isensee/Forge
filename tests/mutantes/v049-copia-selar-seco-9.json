@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-copia-selar-seco-9",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M59",
+      "guarda": "cruza o sandbox pelas copias do topo",
+      "arquivo": "bin/forge-copia",
+      "de": "cruza_o_sandbox(topo, copias=copias)",
+      "para": "cruza_o_sandbox(topo)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nao_roda_programa_do_path"
+      ]
+    },
+    {
+      "id": "M60",
+      "guarda": "livres usa as copias dadas",
+      "arquivo": "bin/forge-copia",
+      "de": "copias or raiz()",
+      "para": "raiz()",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nao_roda_programa_do_path"
+      ]
+    },
+    {
+      "id": "M61",
+      "guarda": "nome fora do formato sai escapado",
+      "arquivo": "bin/forge-copia",
+      "de": "if valido else (repr(nome), repr(nome))",
+      "para": "if True else (repr(nome), repr(nome))",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nome_fora_do_formato_espera_sem_registro_e_sem_esperas"
+      ]
+    },
+    {
+      "id": "M62",
+      "guarda": "so o link tem alvo",
+      "arquivo": "bin/forge-copia",
+      "de": "if i[1] == \"l\"}",
+      "para": "if True}",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M63",
+      "guarda": "node-react declara a conferencia do npm",
+      "arquivo": "stacks/node-react/instalar.json",
+      "de": ", \"conferencia\": {\"package-lock.json\": [\".package-lock.json\", \"subconjunto-json:packages\"]}",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_lockfile_sem_conferencia_recusa"
+      ]
+    }
+  ]
+}

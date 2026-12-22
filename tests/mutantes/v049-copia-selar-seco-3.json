@@ -16,28 +16,28 @@
       "id": "M18",
       "guarda": "link absoluto recusa",
       "arquivo": "bin/forge-copia",
-      "de": "return os.path.isabs(alvo) or ",
-      "para": "return ",
+      "de": "    if os.path.isabs(alvo):\n        return True",
+      "para": "    if False:\n        return True",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
       ]
     },
     {
       "id": "M19",
-      "guarda": "link para a pasta de cima da copia recusa",
+      "guarda": "subir acima da copia recusa",
       "arquivo": "bin/forge-copia",
-      "de": "final == os.pardir or ",
-      "para": "",
+      "de": "if n == os.pardir and not pos:",
+      "para": "if False:",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
       ]
     },
     {
       "id": "M20",
-      "guarda": "link que sai da copia recusa",
+      "guarda": "o .. sobe um nivel",
       "arquivo": "bin/forge-copia",
-      "de": " or final.startswith(os.pardir + os.sep)",
-      "para": "",
+      "de": "        if n == os.pardir:\n            pos.pop()",
+      "para": "        if False:\n            pos.pop()",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
       ]
