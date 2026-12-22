@@ -16,8 +16,8 @@
       "id": "M50",
       "guarda": "modo deps chama o selar",
       "arquivo": "bin/forge-copia",
-      "de": "    if a.modo == \"deps\":\n        return selar()",
-      "para": "    if False:\n        return selar()",
+      "de": "    if a.modo == \"deps\":\n        return selar(",
+      "para": "    if False:\n        return selar(",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
       ]

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-promove-8",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M56",
+      "guarda": "citam e lista de textos",
+      "arquivo": "bin/forge-copia",
+      "de": " and textos(a[\"citam\"])",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M57",
+      "guarda": "plataforma e objeto",
+      "arquivo": "bin/forge-copia",
+      "de": " and isinstance(a[\"plataforma\"], dict)\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M58",
+      "guarda": "plataforma nao vazia",
+      "arquivo": "bin/forge-copia",
+      "de": "bool(a[\"plataforma\"]) and all(",
+      "para": "all(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M59",
+      "guarda": "a tabela da plataforma e objeto",
+      "arquivo": "bin/forge-copia",
+      "de": "isinstance(t, dict) and t and all(map",
+      "para": "t and all(map",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M60",
+      "guarda": "a tabela da plataforma nao e vazia",
+      "arquivo": "bin/forge-copia",
+      "de": "isinstance(t, dict) and t and all(map",
+      "para": "isinstance(t, dict) and all(map",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M61",
+      "guarda": "os valores da tabela sao listas de textos",
+      "arquivo": "bin/forge-copia",
+      "de": " and all(map(textos, t.values()))",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M62",
+      "guarda": "ausentes e objeto",
+      "arquivo": "bin/forge-copia",
+      "de": "if not isinstance(aus, dict) or not all(",
+      "para": "if not all(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M63",
+      "guarda": "ausentes fora do formato e invalido",
+      "arquivo": "bin/forge-copia",
+      "de": "or not all(map(ausentes_validos, aus.values())):",
+      "para": "or False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    }
+  ]
+}

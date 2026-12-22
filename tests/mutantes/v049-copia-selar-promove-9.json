@@ -1,0 +1,68 @@
+{
+  "pedido": "v049-copia-selar-promove-9",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M64",
+      "guarda": "modelo sem ausentes segue valido",
+      "arquivo": "bin/forge-copia",
+      "de": "\"ausentes\" in m",
+      "para": "\"ausentes\" not in m",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido",
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M65",
+      "guarda": "node-react declara as ausencias do npm",
+      "arquivo": "stacks/node-react/instalar.json",
+      "de": "\"ausentes\": {\"package-lock.json\"",
+      "para": "\"ausentes\": {\"outro.json\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M66",
+      "guarda": "a lista vazia ou o texto nao prova outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "any(textos(e.get(c)) and all(re.fullmatch",
+      "para": "any(all(re.fullmatch",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
+      ]
+    },
+    {
+      "id": "M67",
+      "guarda": "a conferencia da lista e arquivo, nao link",
+      "arquivo": "bin/forge-copia",
+      "de": "if [arquivo, \"f\", hashlib.sha256(conf).hexdigest()] not in ([i[0], i[1], i[5]] for i in lista):",
+      "para": "if [arquivo, hashlib.sha256(conf).hexdigest()] not in ([i[0], i[5]] for i in lista):",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_conferencia_link_trocado_por_arquivo_na_releitura_recusa"
+      ]
+    },
+    {
+      "id": "M68",
+      "guarda": "a copia aninhada vem antes da do topo",
+      "arquivo": "bin/forge-copia",
+      "de": "range(len(partes), -1, -1)",
+      "para": "range(len(partes) + 1)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t11_presente_que_usa_a_copia_aninhada_nao_cita_a_do_topo",
+        "tests.test_forge_copia_deps.Selar.test_t12_a_copia_aninhada_que_falta_recusa"
+      ]
+    },
+    {
+      "id": "M69",
+      "guarda": "so a entrada que existe no lockfile e usada",
+      "arquivo": "bin/forge-copia",
+      "de": "[apos + n])) in b), None)",
+      "para": "[apos + n]))), None)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t13_sem_copia_aninhada_vale_a_da_pasta_de_cima"
+      ]
+    }
+  ]
+}

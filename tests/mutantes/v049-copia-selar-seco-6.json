@@ -26,8 +26,8 @@
       "id": "M43",
       "guarda": "no projeto a espera fica em .forge",
       "arquivo": "bin/forge-copia",
-      "de": "if projeto else [copias, \"deps-espera\"]",
-      "para": "if False else [copias, \"deps-espera\"]",
+      "de": "[projeto, \".forge\"] if projeto else [copias]",
+      "para": "[projeto, \".forge\"] if False else [copias]",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_no_projeto_a_espera_fica_em_forge_do_projeto"
       ]
@@ -36,8 +36,8 @@
       "id": "M44",
       "guarda": "recusa nao sai como promoveria",
       "arquivo": "bin/forge-copia",
-      "de": "if motivo is None else f\"recusaria",
-      "para": "if True else f\"recusaria",
+      "de": "if motivo is None else f\"{recusou}",
+      "para": "if True else f\"{recusou}",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_registro_fora_do_esquema_recusa"
       ]
@@ -56,30 +56,30 @@
       "id": "M46",
       "guarda": "selar so do deps",
       "arquivo": "bin/forge-copia",
-      "de": "if a.selar != (a.modo == \"deps\") or (a.selar and not a.seco):",
-      "para": "if False or (a.selar and not a.seco):",
+      "de": "if a.selar != (a.modo == \"deps\"):",
+      "para": "if False:",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_regra_de_opcoes"
       ]
     },
     {
       "id": "M47",
-      "guarda": "deps --selar exige --seco",
+      "guarda": "deps sem --selar recusa",
       "arquivo": "bin/forge-copia",
-      "de": "if a.selar != (a.modo == \"deps\") or (a.selar and not a.seco):",
-      "para": "if a.selar != (a.modo == \"deps\") or (a.selar and False):",
+      "de": "if a.selar != (a.modo == \"deps\"):",
+      "para": "if a.selar and a.modo != \"deps\":",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_regra_de_opcoes"
       ]
     },
     {
       "id": "M48",
-      "guarda": "sem --seco so o deps recusa",
+      "guarda": "--selar fora do deps recusa",
       "arquivo": "bin/forge-copia",
-      "de": "if a.selar != (a.modo == \"deps\") or (a.selar and not a.seco):",
-      "para": "if a.selar != (a.modo == \"deps\") or (True and not a.seco):",
+      "de": "if a.selar != (a.modo == \"deps\"):",
+      "para": "if a.modo == \"deps\" and not a.selar:",
       "testes": [
-        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+        "tests.test_forge_copia_deps.Selar.test_regra_de_opcoes"
       ]
     }
   ]

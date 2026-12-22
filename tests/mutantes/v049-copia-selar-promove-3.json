@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-copia-selar-promove-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o seco nao cria deps nem a pasta das ancoras",
+      "arquivo": "bin/forge-copia",
+      "de": "for niveis in () if seco else (",
+      "para": "for niveis in () if False else (",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "a espera que confere no seco nao e promovida",
+      "arquivo": "bin/forge-copia",
+      "de": "None if seco else promover(nome, *fds, bateu)",
+      "para": "None if False else promover(nome, *fds, bateu)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "sem o seco, promove de fato",
+      "arquivo": "bin/forge-copia",
+      "de": "None if seco else promover(nome, *fds, bateu)",
+      "para": "None if True else promover(nome, *fds, bateu)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "a espera recusada nunca e promovida",
+      "arquivo": "bin/forge-copia",
+      "de": "motivo = bateu if isinstance(bateu, str) else ",
+      "para": "motivo = bateu if False else ",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_espera_que_nao_confere_nao_e_promovida"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "a saida diz promoveria so no seco",
+      "arquivo": "bin/forge-copia",
+      "de": "(\"promoveria\", \"recusaria\") if seco else",
+      "para": "(\"promoveria\", \"recusaria\") if True else",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "a .uso velha e renovada",
+      "arquivo": "bin/forge-copia",
+      "de": "        os.unlink(uso, dir_fd=ancoras)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_marca_de_uso_antiga_e_renovada"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "sem .uso velha nao falha",
+      "arquivo": "bin/forge-copia",
+      "de": "    with contextlib.suppress(FileNotFoundError):\n        os.unlink(uso",
+      "para": "    with contextlib.suppress(ZeroDivisionError):\n        os.unlink(uso",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    }
+  ]
+}
