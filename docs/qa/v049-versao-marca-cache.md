@@ -14,9 +14,9 @@ data: 2026-12-22
 ---
 # QA: v049 PR-1b1 (patch_sem_guarda)
 
-- ci: c9a695d69c7b94a94506b416a7f8b2afc12918a3 verde via c2e7d7099932edd85ca51d3e2529aa40b41905a5
+- ci: c9a695d69c7b94a94506b416a7f8b2afc12918a3 verde via cf345aa5427fe4ab946d83dd92f3602b234784e4
 
-Revalidação da volta 1 (E1.3294), delta ae9c8b30e..c9a695d69 em `bin/forge_versoes.py` (`_linhas_de_tag` por `\n` e fullmatch, `DIGITOS` e `NUMERO` com teto de 9 dígitos, CRLF dá `(False, None)`). `gh pr checks 1651` no c2e7d7099 (descendente do c9a695d69, diff só em docs/reviews/ e docs/security/): suíte 10 partes, instalação, mutação das 4 specs (`-4.json` incluída), catraca e conferência verdes, fora `bateria (espera parecer)`.
+Revalidação da volta 1 (E1.3294), delta ae9c8b30e..c9a695d69 em `bin/forge_versoes.py` (`_linhas_de_tag` por `\n` e fullmatch, `DIGITOS` e `NUMERO` com teto de 9 dígitos, CRLF dá `(False, None)`). `gh pr checks 1651` no cf345aa54 (descendente do c9a695d69, diff só em docs/reviews/, docs/qa/ e docs/security/; run 50974223819, `headSha` conferido): suíte 10 partes, instalação, mutação das 4 specs (`-4.json` incluída), catraca e conferência verdes, fora `bateria (espera parecer)`.
 
 ## Critério → teste → resultado
 Obrigações V1.1b a V1.1e do pedido (a especificação deste PR); testes em `tests/test_versoes_marca_sem_guarda.py`.
@@ -45,8 +45,9 @@ As recusas pedidas no brief têm caso próprio: nome, sha, anotada, repetida e i
 5. Janela de carga: sem rodada de E2E ou de velocidade neste parecer; `cpu.stat` do cgroup lido no fim com `nr_throttled` crescente, sem efeito no veredito.
 
 ## Revalidação da volta 1 (delta)
+Reconfirmada na E1.3302 sob brief selado para o `Revisar-sha` c9a695d69: delta ae9c8b30e..c9a695d69 conferido (`bin/forge_versoes.py`, o teste e `-4.json`) e o vermelho rodado de novo, com a mesma contagem abaixo.
 1. Vermelho antes do verde dos 4 testes novos: `bin/forge-testes --vermelho ae9c8b30e --modulos test_versoes_marca_sem_guarda`
-   - saída: `vermelho: base=ae9c8b30e9fb head=c2e7d7099932 módulos=test_versoes_marca_sem_guarda`
+   - saída: `vermelho: base=ae9c8b30e9fb head=c9a695d69c7b módulos=test_versoes_marca_sem_guarda`
    - `test_marca_com_separador_de_linha_unicode_nao_conta`, `test_tag_com_separador_de_linha_unicode_nao_e_a_ultima` e `test_digito_fora_do_ascii_nao_e_versao` falham na base (asserção); `test_numero_longo_demais_nao_lanca_excecao` erra na base (exceção). Os 4 passam no head.
    - contagem: `não prova (passa na base)=31; prova (asserção)=3; prova (exceção)=1`. Os 31 são os da 1.ª rodada, já provados contra a base anterior.
 2. Não regressão: `python3 -m unittest tests.test_atualizar tests.test_doutor tests.test_versoes_marca_sem_guarda`: OK (skipped=3).
