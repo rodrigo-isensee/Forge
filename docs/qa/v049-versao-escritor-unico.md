@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-escritor-unico
-commit: 316da9a2bf9095ccc7e3222d48d15e7914e7d5b7
+commit: 5343647b2ccdf3774dff51b230d6e15bd21baa72
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-21
 ---
 # QA: v049 guarda do escritor único no `bin/forge-changelog` (PR 1646, PR-1c1, ataque V1.1a)
 
-- ci: 316da9a2bf9095ccc7e3222d48d15e7914e7d5b7 verde
+- ci: 5343647b2ccdf3774dff51b230d6e15bd21baa72 verde via 3005fcae76662c8ef4ed2cd2a16d9b1f7b7c147a
 (1.ª rodada) `gh pr checks 1646` no head c36abd19 (o run 50909781935 é desse sha): suíte 3.12 partes 1 a 10, mutação das specs do diff (as três do pedido, mais as duas editadas), instalação, teto de pulados, catraca e conferência: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
 
 afrouxamento real: não. O diff só acrescenta recusas (`Guarda:` em fragmento, em `[Não publicado]`, no `conferir` e no `--anexar`) e a flag `--sem-guarda`, que sem a flag não muda nada.
@@ -80,6 +80,18 @@ Sonda minha de `tem_marca` com `Guarda` + um caractere + ` não`: U+2236, U+A789
 | Base comum dos testes | `Base.setUp` cria `origin/main` no commit da tag `v0.1.0` | coerente com as tags reais, alcançáveis da main |
 
 `python3 -I -m unittest discover -s tests -p test_changelog_guarda.py`: `Ran 30 tests ... OK` (12 s). O brief fala em 32 testes; o arquivo tem 30 (`grep -c "def test_"` dá 30: os 28 da volta 2 mais os 2 novos); a diferença é de contagem no brief, sem teste perdido (nenhum removido no diff). Vermelho antes do verde: não rerrodado por mim; o mutante da spec `-6` no CI prova a queda dos dois testes novos. Janela de carga: não medida (só os 30 casos). Linha de guarda nova no diff (`--merged origin/main`): um mutante, nenhuma sem mutante.
+
+## Revalidação (volta 4, delta 316da9a2..5343647b)
+`forge-check parecer delta` lista `bin/forge-changelog`, `tests/test_changelog_guarda.py` e a spec `tests/mutantes/v049-versao-escritor-unico-6.json`. O run 50943003631 é do 3005fcae7 (descendente do 5343647b, diff só em docs/security/ e docs/reviews/, G3.7): `gh pr checks 1646` com tudo verde, incluindo `bateria (pareceres)`, `catraca` e os 8 jobs `mutação (specs do diff)` (o da spec `-6` entre eles); só `bateria (espera parecer)` pendente, que espera este parecer. A mutação vale pelo job do CI no mesmo sha (o `forge-mutante` local não foi rodado).
+
+| Item do delta | Prova | Resultado |
+|---|---|---|
+| `MAIN_REMOTA = "refs/remotes/origin/main"` usada em `tag_anterior` | diff conferido: só troca o argumento de `--merged`; o resto da função igual | passou |
+| Tag chamada `origin/main` não toma o lugar do remoto | `test_tag_chamada_origin_main_nao_toma_o_lugar_do_remoto` | passou |
+| Branch chamada `origin/main` idem | `test_branch_chamada_origin_main_nao_toma_o_lugar_do_remoto` | passou (rc 1, "desde v0.1.0 a release toca caminho de guarda (bin/x)") |
+| Mutante M45 (constante para `origin/main`) | spec `-6`, alvos os dois testes novos; M44 ajustado ao novo `de` | job do CI no mesmo sha: pass; morreu |
+
+`python3 -I -m unittest discover -s tests -p test_changelog_guarda.py`: `Ran 32 tests ... OK` (17 s). Vermelho antes do verde: não rerrodado por mim; o M45 no CI prova a queda dos dois testes novos. Janela de carga: não medida (só os 32 casos). Linha de guarda nova no diff (`MAIN_REMOTA`): um mutante (M45), nenhuma sem mutante. Sem achado novo; A2 e A4 seguem como acima.
 
 ## Achados
 - A2 (recomendado) bin/forge-changelog:1 · mantido: o teto de 150 linhas do cartão passou; confirmar com o tech-lead que o teto era só do código.
