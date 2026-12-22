@@ -972,6 +972,34 @@ class Selar(tfc.Base):
         self.instalou({"node_modules/x": 1})
         self.recusa("ilegível (ValueError")
 
+    def sharp_oxide(self):
+        """O lockfile e a conferência que o npm 11.21.3 gravou no Linux x64 para `sharp` com `@tailwindcss/oxide` (sem os campos
+        integrity, resolved, license, funding e engines), com as ausências do node-react; a tabela x64 vale em qualquer máquina."""
+        real = NODE_REACT["modelo"]["ausentes"]["package-lock.json"]
+        self.com_ausentes({"marca.lock": {**real, "plataforma": {next(iter(AUSENTES["plataforma"])): real["plataforma"]["Linux-x86_64"]}}})
+        return json.loads((Path(__file__).parent / "fixtures" / "copia-deps" / "sharp-oxide.json").read_text())
+
+    def test_t11_presente_que_usa_a_copia_aninhada_nao_cita_a_do_topo(self):
+        """A1 do QA em e06b4ec: o `@emnapi/runtime` e o `tslib` do topo faltam, e quem os cita tem a cópia aninhada."""
+        f = self.sharp_oxide()
+        self.assertLessEqual({"node_modules/@emnapi/runtime", "node_modules/tslib"}, set(f["faltam"]))
+        self.instalou(**f)
+        self.promove()
+
+    def test_t12_a_copia_aninhada_que_falta_recusa(self):
+        """O mesmo caso com a aninhada ausente: a do topo no lockfile não a substitui."""
+        f, k = self.sharp_oxide(), "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib"
+        f["faltam"][k] = f["presentes"].pop(k)
+        self.instalou(**f)
+        self.falta(k)
+
+    def test_t13_sem_copia_aninhada_vale_a_da_pasta_de_cima(self):
+        """Quem cita de dentro de outro pacote, ou de um pacote local, usa a do topo; se ela falta, recusa."""
+        for quem in ("node_modules/p/node_modules/@s/q", "pacotes/w"):
+            with self.subTest(quem=quem):
+                self.instalou({"node_modules/@s/x": {"optional": True}}, presentes={quem: {"dependencies": {"@s/x": "1"}}})
+                self.falta("node_modules/@s/x")
+
     def com_ausentes(self, ausentes):
         shutil.rmtree(self.fora / "raiz")
         self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], "ausentes": ausentes}})
@@ -1118,6 +1146,20 @@ class Promover(tfc.Base):
         """Sonda S1 da segurança em b829e80:
         espera com a conferência adulterada e manifesto coerente; `ler_teto` dela devolve os bytes do lockfile (troca entre o walk e a releitura); `deps --selar`"""
         (self.e / "dm" / ".marca").write_text(json.dumps({"packages": {"node_modules/mau": {}}}))
+        self.lista = MOD.manifesto(str(self.e / "dm"))
+        (self.e / "manifesto.json").write_text(json.dumps(self.lista))
+        self.recusada(self.gancho(
+            "ler = m.ler_teto\n"
+            "m.ler_teto = lambda n, *a: open(sys.argv[2] + '/marca.lock', 'rb').read() if n == '.marca' else ler(n, *a)"),
+            ".marca mudou durante a conferência")
+        self.sem_modelo()
+
+    def test_conferencia_link_trocado_por_arquivo_na_releitura_recusa(self):
+        """Sonda S2 da segurança em e06b4ec:
+        conferência da espera como link com alvo `<sha256 do lockfile>` e manifesto coerente; `ler_teto` dela devolve os bytes do lockfile; `deps --selar`"""
+        marca = self.e / "dm" / ".marca"
+        marca.unlink()
+        marca.symlink_to(hashlib.sha256((self.e / "marca.lock").read_bytes()).hexdigest())
         self.lista = MOD.manifesto(str(self.e / "dm"))
         (self.e / "manifesto.json").write_text(json.dumps(self.lista))
         self.recusada(self.gancho(
