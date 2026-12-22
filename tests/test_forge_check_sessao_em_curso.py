@@ -193,6 +193,9 @@ class Forjado(Base):
         self.vale()
         (self.proj / LOCAL).symlink_to("nao-existe.json")
         self.assertIs(self.prova(), False)
+        for leitura in (FC.sandbox_guarda_os_registros, FC.registros_do_doutor):  # cada uma sozinha: na prova, uma encobre a outra
+            with self.subTest(leitura=leitura.__name__), self.assertRaises(ValueError):
+                leitura(self.proj)
         self.gravar(LOCAL, AUSENTE)
         (self.proj / LOCAL).mkdir()
         self.assertIs(self.prova(), False)
