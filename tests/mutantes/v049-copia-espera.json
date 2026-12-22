@@ -71,16 +71,6 @@
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_falha_da_espera_so_avisa_e_nao_deixa_metade"
       ]
-    },
-    {
-      "id": "M8",
-      "guarda": "a instalacao propria vai a espera",
-      "arquivo": "bin/forge-copia",
-      "de": "        if chave:\n            para_espera(",
-      "para": "        if False:\n            para_espera(",
-      "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_sem_modelo_a_propria_vai_a_espera_completa_antes_de_voltar"
-      ]
     }
   ]
 }

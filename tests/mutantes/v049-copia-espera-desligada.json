@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-copia-espera-desligada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a instalacao da copia nao cria espera (chamada religada)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if chave and ESPERA_AUTOMATICA:\n",
+      "para": "        if chave:\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_instalar_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a criacao automatica nasce desligada",
+      "arquivo": "bin/forge-copia",
+      "de": "ESPERA_AUTOMATICA = False  #",
+      "para": "ESPERA_AUTOMATICA = True  #",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_instalar_nao_cria_espera"
+      ]
+    }
+  ]
+}
