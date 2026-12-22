@@ -3,6 +3,7 @@
 Ataques (docs/arquitetura/copia-leve-disco.md, linhas C6a): modelo sem reflink ou noutra montagem, modelo alterado depois da
 âncora, pacote local mudado sem mudar o lockfile, dependência local fora da cópia, link no modelo ou no `.novo`, interrupção no
 meio, pasta de dependências fora do git da cópia. Sem rede: stack falsa, `cp` falso no PATH (o CI não tem reflink)."""
+import fcntl
 import hashlib
 import io
 import json
@@ -564,6 +565,9 @@ class Selar(tfc.Base):
 
     def setUp(self):
         super().setUp()
+        self.preparar_espera()
+
+    def preparar_espera(self):
         self.preparar()
         self.env.pop("SANDBOX_RUNTIME", None)  # o deps --selar roda fora do sandbox; o (h) o põe de volta
         shutil.rmtree(self.fora / "raiz")
@@ -841,8 +845,8 @@ class Selar(tfc.Base):
         self.assertFalse((self.fora / "marcador").exists())
 
     def test_regra_de_opcoes(self):
-        """Como a do base: o deps só com --selar --seco, o --selar só do deps, sem destino; fora do repositório, recusa."""
-        for argv in (("--seco",), ("--selar",), ("x", "--selar", "--seco")):
+        """Como a do base: o deps só com --selar, o --selar só do deps, sem destino; fora do repositório, recusa."""
+        for argv in (("--seco",), ("x", "--selar"), ("x", "--selar", "--seco")):
             with self.subTest(argv=argv):
                 r = self.selar(*argv)
                 self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
@@ -891,6 +895,210 @@ class Selar(tfc.Base):
                 self.assertFalse(MOD.modelo_valido({**base, "conferencia": conf}))
         self.assertTrue(MOD.modelo_valido({**base, "conferencia": {"m": [".x", "igual"]}}))
         self.assertTrue(MOD.modelo_valido(SPEC["modelo"]), "sem `conferencia`, o modelo segue válido")
+
+
+GANCHO = """import errno, os, sys
+from importlib.machinery import SourceFileLoader
+m = SourceFileLoader("forge_copia_gancho", sys.argv[1]).load_module()
+rename, gravar, conferir = os.rename, m.gravar, m.conferir_espera
+{gancho}
+sys.exit(m.main(["deps", "--selar"]))
+"""
+
+
+class Promover(tfc.Base):
+    """C7 (P2c): deps --selar sem --seco. Ataques P2.4, P2.7, P2.8 e P2.9 de docs/kanban/ataques-copia-leve-l6a-2112.md."""
+    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    escreve, chave, esperas, preparar = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar
+    selar, preparar_espera = Selar.selar, Selar.preparar_espera
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.deps, self.ancoras = self.pasta / "deps", self.fora / "estado" / "forge" / "deps"
+        self.ancora = self.ancoras / f"{self.k}.manifesto"
+        self.novo = self.ancoras / f"{self.k}.manifesto.novo"
+        self.lista = json.loads((self.e / "manifesto.json").read_text())
+
+    def gancho(self, codigo):
+        """O deps --selar real num filho, com `codigo` trocando os passos dele (a espera e a chave em sys.argv)."""
+        return subprocess.run([sys.executable, "-I", "-c", GANCHO.format(gancho=codigo), str(self.bin), str(self.e), self.k],
+                              cwd=self.origem, env=self.env, capture_output=True, text=True)
+
+    def promovida(self, r):
+        self.assertEqual((r.returncode, r.stdout), (0, f"promovida {self.k} (espera {self.e.name})\n"), r.stderr)
+        self.assertFalse(self.e.exists())
+        self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
+        self.assertFalse(self.novo.exists())
+
+    def recusada(self, r, motivo):
+        """Recusa sem traceback, com a espera no lugar e sem âncora final."""
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"recusada {self.k}: ", r.stdout, r.stderr)
+        self.assertIn(motivo, r.stdout)
+        self.assertNotIn("promovida", r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
+
+    def copia_nova(self, nome="n1"):
+        d = self.wt / nome
+        r = self.roda(d, "--instalar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return d, r
+
+    def test_promove_e_a_copia_nova_usa_o_modelo(self):
+        self.promovida(self.selar("--selar"))
+        self.assertTrue((self.ancoras / f"{self.k}.uso").is_file())
+        self.assertEqual(MOD.manifesto(str(self.deps / self.k / "dm")), self.lista)
+        d, r = self.copia_nova()
+        self.assertEqual((d / "dm" / ".forge-deps").read_text(), self.k, r.stderr)
+
+    def test_no_projeto_o_modelo_fica_em_forge_do_projeto(self):
+        (self.origem / ".forge" / "wt").mkdir(parents=True)
+        (self.origem / ".forge" / "config.json").write_text("{}")
+        (self.pasta / "deps-espera").rename(self.origem / ".forge" / "deps-espera")
+        self.e = self.origem / ".forge" / "deps-espera" / self.e.name
+        self.promovida(self.selar("--selar"))
+        self.assertTrue((self.origem / ".forge" / "deps" / self.k / "dm" / "propria").is_file())
+
+    def test_espera_que_nao_confere_nao_e_promovida(self):
+        (self.e / "dm" / "propria").write_text("trocada\n")
+        self.lista = MOD.manifesto(str(self.e / "dm"))
+        self.recusada(self.selar("--selar"), "o manifesto.json não bate")
+        self.assertFalse(self.ancora.exists() or self.novo.exists() or (self.deps / self.k).exists())
+
+    def test_p2_4_mudanca_depois_da_conferencia_nao_entra_na_ancora(self):
+        """O arquivo muda entre a conferência e o rename: a âncora é a lista que bateu, e a cópia seguinte instala a própria."""
+        self.promovida(self.gancho(
+            "def troca(*a):\n    r = conferir(*a)\n    open(sys.argv[2] + '/dm/propria', 'w').write('do agente')\n    return r\n"
+            "m.conferir_espera = troca"))
+        self.assertEqual((self.deps / self.k / "dm" / "propria").read_text(), "do agente")
+        d, r = self.copia_nova()
+        self.assertIn("não bate com a âncora", r.stderr)
+        self.assertEqual((d / "dm" / "propria").read_text(), "propria\n")
+
+    def test_p2_7_destino_ocupado_recusa(self):
+        """Pasta vazia (o rename passaria por cima), link, link quebrado e arquivo em deps/<chave>: recusa, e o destino fica."""
+        alvo = self.deps / self.k
+        self.deps.mkdir()
+        (self.fora / "alvo").mkdir()
+        for nome, cria in (("pasta vazia", alvo.mkdir), ("link", lambda: alvo.symlink_to(self.fora / "alvo")),
+                           ("link quebrado", lambda: alvo.symlink_to(self.fora / "nada")), ("arquivo", lambda: alvo.write_text("x"))):
+            with self.subTest(nome):
+                cria()
+                antes = os.lstat(alvo)
+                self.recusada(self.selar("--selar"), "já existe")
+                self.assertEqual((os.lstat(alvo).st_ino, os.lstat(alvo).st_mode), (antes.st_ino, antes.st_mode))
+                self.assertFalse(self.ancora.exists() or self.novo.exists())
+                alvo.rmdir() if nome == "pasta vazia" else alvo.unlink()
+        self.assertEqual(list((self.fora / "alvo").iterdir()), [])
+        self.promovida(self.selar("--selar"))
+
+    def test_p2_7_ancora_existente_nao_e_trocada(self):
+        self.ancoras.mkdir(parents=True)
+        self.ancora.write_text("[]")
+        self.recusada(self.selar("--selar"), "já existe")
+        self.assertEqual(self.ancora.read_text(), "[]")
+        self.assertFalse((self.deps / self.k).exists() or self.novo.exists())
+
+    def test_segunda_espera_da_chave_recusa(self):
+        outra = self.e.with_name(f"{self.k}-{'f' * 16}")
+        shutil.copytree(self.e, outra, symlinks=True)
+        self.assertEqual(MOD.manifesto(str(outra / "dm")), self.lista)
+        r = self.selar("--selar")
+        self.assertEqual((r.stdout.count("promovida "), r.stdout.count("recusada ")), (1, 1), r.stdout)
+        self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
+
+    def morre(self, passo):
+        """O filho morre (os._exit) logo depois do passo: 1, a âncora .novo; 2, o rename da espera; 3, o rename da âncora."""
+        if passo == 1:
+            codigo = "def g(*a):\n    gravar(*a)\n    os._exit(9)\nm.gravar = g"
+        else:
+            codigo = (f"feitos = []\ndef r(*a, **k):\n    rename(*a, **k)\n    feitos.append(a)\n"
+                      f"    if len(feitos) == {passo - 1}:\n        os._exit(9)\nos.rename = r")
+        r = self.gancho(codigo)
+        self.assertEqual(r.returncode, 9, r.stderr)
+
+    def test_p2_8_morte_depois_da_ancora_nova(self):
+        self.morre(1)
+        self.assertEqual(json.loads(self.novo.read_text()), self.lista)
+        self.assertTrue(self.e.is_dir())
+        self.assertFalse(self.ancora.exists() or (self.deps / self.k).exists())
+        self.recusada(self.selar("--selar"), "")  # o .novo solto é do P4: nunca é reusado nem sobrescrito
+        self.assertFalse(self.ancora.exists() or (self.deps / self.k).exists())
+
+    def test_p2_8_morte_depois_do_rename_da_espera(self):
+        """O modelo sem âncora final não é usado, e a rodada seguinte nunca o ancora a partir dele."""
+        self.morre(2)
+        self.assertTrue((self.deps / self.k / "dm").is_dir())
+        self.assertFalse(self.ancora.exists() or self.e.exists())
+        r = self.selar("--selar")
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+        self.assertFalse(self.ancora.exists())
+        d, r = self.copia_nova()
+        self.assertIn("falta o modelo ou a âncora", r.stderr)
+        self.assertFalse((d / "dm" / ".forge-deps").exists())
+
+    def test_p2_8_morte_depois_do_rename_da_ancora(self):
+        self.morre(3)
+        self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
+        d, r = self.copia_nova()
+        self.assertEqual((d / "dm" / ".forge-deps").read_text(), self.k, r.stderr)
+
+    def test_p2_9_outra_montagem_recusa_sem_copiar(self):
+        """O rename com EXDEV recusa: nada é copiado, e a âncora .novo desta rodada não fica (a próxima promove)."""
+        self.recusada(self.gancho("def r(*a, **k):\n    raise OSError(errno.EXDEV, 'outra montagem')\nos.rename = r"), "outra montagem")
+        self.assertFalse(self.ancora.exists() or self.novo.exists() or (self.deps / self.k).exists())
+        self.promovida(self.selar("--selar"))
+
+    def test_trava_ocupada_recusa_sem_mudar_nada(self):
+        self.ancoras.parent.mkdir(parents=True)
+        with open(self.ancoras.parent / "limpeza.trava", "w") as t:
+            fcntl.flock(t, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            r = self.selar("--selar")
+            self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+            self.assertIn("em curso", r.stderr)
+            self.assertFalse(self.deps.exists() or self.ancoras.exists())
+            Selar.promove(self)  # o --seco não escreve e não pede a trava
+        self.promovida(self.selar("--selar"))
+
+    def test_duas_execucoes_ao_mesmo_tempo_promovem_uma_vez(self):
+        cmd = [sys.executable, "-I", str(self.bin), "deps", "--selar"]
+        filhos = [subprocess.Popen(cmd, cwd=self.origem, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
+        saidas = [(*f.communicate(), f.returncode) for f in filhos]
+        self.assertEqual(sum(s[0].count("promovida ") for s in saidas), 1, saidas)
+        self.assertTrue(all(s[2] in (0, 2) and "Traceback" not in s[1] for s in saidas), saidas)
+        self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
+
+    def test_destino_que_e_link_nao_e_seguido(self):
+        """`deps` ou a pasta das âncoras como link: sai 1 sem escrever do outro lado; o .novo como link não é seguido."""
+        alvo = self.fora / "alvo"
+        alvo.mkdir()
+        self.ancoras.parent.mkdir(parents=True)
+        for link in (self.deps, self.ancoras):
+            with self.subTest(link=link.name, pai=link.parent.name):
+                if link.is_dir():
+                    link.rmdir()
+                link.symlink_to(alvo)
+                r = self.selar("--selar")
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertNotIn("promovida", r.stdout)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertTrue(self.e.is_dir())
+                link.unlink()
+        self.ancoras.mkdir(exist_ok=True)
+        self.novo.symlink_to(alvo / "x")
+        self.recusada(self.selar("--selar"), "ilegível")
+        self.assertEqual(list(alvo.iterdir()), [])
+
+    def test_marca_de_uso_antiga_e_renovada(self):
+        """A .uso que sobrou de um modelo apagado não envelhece o modelo novo (o P4 lê o mtime dela)."""
+        self.ancoras.mkdir(parents=True)
+        uso = self.ancoras / f"{self.k}.uso"
+        uso.write_text("")
+        os.utime(uso, (1, 1))
+        self.promovida(self.selar("--selar"))
+        self.assertGreater(uso.stat().st_mtime, 1)
 
 
 if __name__ == "__main__":
