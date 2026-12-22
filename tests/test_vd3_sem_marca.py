@@ -21,6 +21,7 @@ from ambiente_git import sem_manutencao  # noqa: E402
 RAIZ = Path(__file__).resolve().parent.parent
 VERSAO, ULTIMA = "1.0.0", "9.0.0"
 ATRASO = {"defasado": True, "atual": VERSAO, "ultima": ULTIMA}
+OUTRA_VERSAO = {**ATRASO, "atual": "0.9.0"}
 DESLIGADA = {"FORGE_VERIFICAR_VERSAO": "0"}
 
 
@@ -231,9 +232,6 @@ class Legitimo(Base):
     def test_l5_nao_defasado(self):
         self.ok(self.projeto({**ATRASO, "defasado": False}))
 
-    def test_l6_cache_de_outra_versao(self):
-        self.ok(self.projeto({**ATRASO, "atual": "0.9.0"}))
-
     def test_l7_worktree_de_projeto_com_placeholder(self):
         proj = self.projeto({})
         self.git(proj, "worktree", "add", "-q", "--detach", str(proj / ".forge/wt/a"))
@@ -244,8 +242,8 @@ class Legitimo(Base):
         (proj / "sub").mkdir()
         self.ok(proj / "sub")
 
-    def test_clone_l1_l2_l5_l6(self):
-        for dados in (None, {}, {**ATRASO, "defasado": False}, {**ATRASO, "atual": "0.9.0"}):
+    def test_clone_l1_l2_l5(self):
+        for dados in (None, {}, {**ATRASO, "defasado": False}):
             with self.subTest(dados=dados):
                 proj = self.projeto(dados)
                 self.ok(self.clone(proj))
@@ -261,6 +259,48 @@ class Legitimo(Base):
         self.git(proj, "worktree", "add", "-q", str(fora), "sem")
         self.manifesto(fora)
         self.assertFalse(FC.e_o_forge(fora))
+
+
+class CacheDeOutraVersao(Base):
+    """V1.5 (E1.3319): o cache com atraso gravado por outra versão do plugin não prova nada desta cópia: avisa, não cala nem bloqueia."""
+
+    def avisa(self, raiz):
+        self.assertEqual(self.avaliar(raiz), ("erro", "aviso"))
+        self.assertIn("é de outra versão do plugin (0.9.0; a em uso é 1.0.0)", FC.comparar_com_o_cache_do_projeto(raiz)[1])
+
+    def test_l6_cache_de_outra_versao(self):
+        self.avisa(self.projeto(OUTRA_VERSAO))
+
+    def test_l6_versao_mais_nova_que_a_copia(self):  # o doutor de outro escopo, já atualizado, gravou o cache
+        self.assertEqual(self.avaliar(self.projeto({**ATRASO, "atual": "8.0.0"})), ("erro", "aviso"))
+
+    def test_l6_no_clone_da_area(self):
+        self.avisa(self.clone(self.projeto(OUTRA_VERSAO)))
+
+    def test_nao_defasado_de_outra_versao_segue_calado(self):
+        self.assertEqual(self.avaliar(self.projeto({**OUTRA_VERSAO, "defasado": False})), ("ok", None))
+
+    def test_atraso_provado_na_outra_copia_bloqueia(self):  # ataque (c), nas duas ordens
+        for do_projeto, do_clone in ((ATRASO, OUTRA_VERSAO), (OUTRA_VERSAO, ATRASO)):
+            with self.subTest(do_projeto=do_projeto):
+                proj = self.projeto(do_projeto)
+                clone = self.clone(proj)
+                self.cache(clone, do_clone)
+                self.bloqueia(clone)
+                shutil.rmtree(proj)
+
+    def test_desligada_segue_com_o_texto_de_sempre(self):
+        proj = self.projeto(OUTRA_VERSAO)
+        with mock.patch.dict(os.environ, DESLIGADA):
+            self.assertEqual(FC.comparar_com_o_cache_do_projeto(proj), ("erro", FC.NAO_CONFERIDA_DESLIGADA))
+
+    def test_no_forge_o_cache_nao_e_lido(self):  # ataque (d): no Forge a guarda compara commits
+        forge = self.repo(self.tmp / "forge", marcador=False, manifesto=True)
+        self.cache(forge, {})
+        with mock.patch.object(FC, "ler_o_cache", side_effect=AssertionError("leu o cache no Forge")):
+            nivel, texto = FC.avaliar_versao(types.SimpleNamespace(cmd="pr", alvo=None, base=None), forge)
+        self.assertEqual(nivel, "aviso")
+        self.assertIn(FC.BASE_PADRAO_PROCURADA, texto)  # o clone falso não tem origin: o aviso é o da comparação de commits
 
 
 class RamoDeFalha(Base):

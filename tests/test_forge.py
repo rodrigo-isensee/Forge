@@ -4639,7 +4639,6 @@ class FerramentaDefasadaNoProjeto(ap.Base):
 
     def test_sem_prova_positiva_nao_bloqueia(self):
         casos = {"em dia": {"defasado": False, "atual": "0.20.0", "ultima": "0.20.0"},
-                 "cache de outra versao do plugin": {"defasado": True, "atual": "0.19.0", "ultima": "0.22.0"},
                  "ultima nao maior": {"defasado": True, "atual": "0.20.0", "ultima": "0.20.0"}}
         for nome, cache in casos.items():
             with self.subTest(nome):
@@ -4651,6 +4650,19 @@ class FerramentaDefasadaNoProjeto(ap.Base):
         r = self.check("pr", "p")
         self.assertNotIn(ap.FRASE, r.stdout + r.stderr)
         self.assertNotIn("versão não conferida", r.stderr)
+
+    def test_cache_de_outra_versao_avisa_e_nao_bloqueia(self):  # V1.5 (E1.3319), ataque (a): rc e saída iguais aos do cache em dia
+        for args in (["pr", "p"], ["brief", "gerar", "--pedido", "p"], ["docs"],
+                     ["entrega", "p", "--branch", "b", "--base", "develop", "--base-sha", "a" * 40, "--etapa", "codigo"]):
+            with self.subTest(args):
+                self.cache({"defasado": False, "atual": "0.20.0", "ultima": "0.20.0"})
+                em_dia = self.check(*args)
+                self.assertNotIn("versão não conferida", em_dia.stderr)  # ataque (b)
+                self.cache({"defasado": True, "atual": "0.19.0", "ultima": "0.22.0"})
+                r = self.check(*args)
+                self.assertIn("forge-check: aviso: versão não conferida (o cache .forge/run/versao-nova é de outra versão do plugin", r.stderr)
+                self.assertNotIn(ap.FRASE, r.stdout + r.stderr)
+                self.assertEqual((r.returncode, r.stdout), (em_dia.returncode, em_dia.stdout))
 
     def test_cache_ilegivel_vira_aviso_e_segue(self):
         for texto in ("{nao e json", "[1, 2]", json.dumps({"defasado": True})):
