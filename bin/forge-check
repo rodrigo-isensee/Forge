@@ -13651,6 +13651,95 @@ def ler_o_cache(cache, desligada):
     return "atrasada", minha
 
 
+PRAZO_SESSAO_EM_CURSO = 2  # dias desde `atras_desde`; constante, nunca da config nem de variável (V1.3a)
+TETO_DO_REGISTRO = 4096  # bytes de cada registro do doutor (V1.2b)
+REGISTROS_DA_SESSAO = (".forge/run/abertura", ".forge/run/versao-nova")
+CHAVES_DA_ABERTURA = {"em", "versao", "ultima_vista", "atras_desde"}
+
+
+def agora_utc():
+    """Relógio do sistema em UTC para o prazo da sessão em curso (D3): nunca `FORGE_HOJE`; os testes trocam esta função."""
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def objeto_estrito(arq, teto=TETO_DO_MANIFESTO):
+    """O objeto JSON de um arquivo regular, sem seguir link, até `teto` bytes; qualquer outra coisa levanta ValueError."""
+    texto, erro = _ler_regular(arq, estrito=True)
+    dados = None if erro or len(texto.encode("utf-8")) > teto else json.loads(texto)
+    if not isinstance(dados, dict):
+        raise ValueError(f"{arq.name} fora da forma")
+    return dados
+
+
+def sandbox_guarda_os_registros(raiz):
+    """Condição 6 (V1.2a): o sandbox do projeto está ligado, sem a saída por fora dele, e nega ao Bash a escrita dos dois registros;
+    o `settings.local.json`, que tem precedência, não pode desfazer isso."""
+    sandbox = objeto_estrito(raiz / ".claude" / "settings.json")["sandbox"]
+    if sandbox["enabled"] is not True or sandbox["allowUnsandboxedCommands"] is not False:
+        return False
+    negados = sandbox["filesystem"]["denyWrite"]
+    if not isinstance(negados, list) or not set(REGISTROS_DA_SESSAO) <= set(negados):
+        return False
+    local = raiz / ".claude" / "settings.local.json"
+    if not os.path.lexists(local):
+        return True
+    acima = objeto_estrito(local).get("sandbox", {})
+    return acima.get("enabled", True) is True and acima.get("allowUnsandboxedCommands", False) is False
+
+
+def registros_do_doutor(raiz):
+    """(abertura, cache) lidos da cópia principal `raiz`, ou None: pasta que é link, registro versionado (V1.2b) ou doutor desligado
+    (V1.2e) não provam nada. O `ls-files` tem de responder 1 (fora do índice): 0 é versionado e o resto é git que falhou."""
+    if not (raiz / ".git").is_dir() or any((raiz / pasta).is_symlink() for pasta in (".forge", ".forge/run", ".claude")):
+        return None
+    if any(git(raiz, "ls-files", "--error-unmatch", "--", rel)[0] != 1 for rel in REGISTROS_DA_SESSAO):
+        return None
+    desligados = objeto_estrito(raiz / ".forge" / "config.json").get("hooks_desligados", [])
+    if not isinstance(desligados, list) or "doutor" in desligados:
+        return None
+    return tuple(objeto_estrito(raiz / rel, TETO_DO_REGISTRO) for rel in REGISTROS_DA_SESSAO)
+
+
+def abriu_antes_da_versao(abertura, cache):
+    """A sessão abriu nesta versão do plugin antes de o doutor ver a `ultima`, e o cache é da consulta que deu certo, com a marca."""
+    minha = versao_da_propria_copia()
+    if cache.get("defasado") is not True or cache.get("patch_sem_guarda") is not True or "consulta" in cache or "falhou_em" in cache:
+        return False
+    if set(abertura) != CHAVES_DA_ABERTURA or abertura["versao"] != minha or cache.get("atual") != minha:
+        return False
+    textos = (minha, abertura["ultima_vista"], cache.get("ultima"))
+    if not all(isinstance(texto, str) and texto.isascii() for texto in textos):  # o `\d` de `versao_estrita` casa outros dígitos
+        return False
+    copia, vista, ultima = map(versao_estrita, textos)
+    return None not in (copia, vista, ultima) and copia < ultima and vista < ultima
+
+
+def dentro_do_prazo(abertura, cache):
+    """§3 do desenho: `atras_desde` na forma estrita, entre o dia da abertura e hoje, há menos de `PRAZO_SESSAO_EM_CURSO` dias, tudo em
+    UTC do sistema. A `data` do cache é local (chave antiga do doutor): um `TZ` ganha até 1 dia nela, nunca no prazo."""
+    agora = agora_utc()
+    if cache.get("data") != agora.astimezone().date().isoformat():
+        return False
+    em, desde = abertura["em"], abertura["atras_desde"]
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}", em) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", desde):
+        return False
+    desde = datetime.date.fromisoformat(desde)
+    return datetime.datetime.fromisoformat(em).date() <= desde and 0 <= (agora.date() - desde).days < PRAZO_SESSAO_EM_CURSO
+
+
+def prova_de_sessao_em_curso(raiz_principal):
+    """FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1e1: True só com tudo provado de que a sessão já estava aberta quando saiu a versão nova;
+    qualquer dúvida ou erro é False. `raiz_principal` é a cópia principal (uma worktree dá False). Ainda sem chamador: quem decide a
+    tolerância, e confere que só mudou a correção (mesmo X.Y), é o PR-1e2."""
+    raiz = Path(raiz_principal)
+    try:
+        registros = registros_do_doutor(raiz)
+        return (registros is not None and sandbox_guarda_os_registros(raiz) and abriu_antes_da_versao(*registros)
+                and dentro_do_prazo(*registros))
+    except Exception:  # noqa: BLE001 - falha fechada: arquivo, JSON (até o aninhado demais), tipo, data ou git que falhe não provam nada
+        return False
+
+
 def avaliar_versao(a, raiz):
     """(nível, texto): nível None (seguir), "aviso" (texto para o stderr) ou "bloqueio" (texto para a saída). Só bloqueia com prova
     positiva de atraso e só nos projetos: no Forge e nos clones de contribuição a guarda só avisa; erro na comparação (e
