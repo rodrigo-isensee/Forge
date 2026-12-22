@@ -1,0 +1,2 @@
+### Corrigido
+- hook agentes: o disparo e a retomada por `SendMessage` cuja cópia "já criada" do brief sumiu (não existe, é atalho, não é o topo de uma cópia do repositório ou está em outra branch) são recusados por R-BRIEF, com a ordem de rodar `forge-check brief gerar --volta`; o autor guarda os briefs dele para a retomada conferir a cópia; erro de leitura libera (COPIA-APAGA-AO-ENVIAR, corte P5b, M10 e M14 do v049)

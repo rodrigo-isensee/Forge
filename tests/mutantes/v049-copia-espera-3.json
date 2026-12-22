@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "sem componentes nao ha chave nem espera",
+      "arquivo": "bin/forge-copia",
+      "de": "chave = chave_de(dados) if dados else None",
+      "para": "chave = chave_de(dados) if True else None",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_dependencia_local_fora_da_copia_recusa_a_chave"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "campo do registro que nao e texto fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "texto = lambda v, padrao: isinstance(v, str) and re.fullmatch(padrao, v, re.ASCII) is not None",
+      "para": "texto = lambda v, padrao: True and re.fullmatch(padrao, v, re.ASCII) is not None",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "campo do registro fora do padrao fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "texto = lambda v, padrao: isinstance(v, str) and re.fullmatch(padrao, v, re.ASCII) is not None",
+      "para": "texto = lambda v, padrao: isinstance(v, str) and True",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "registro que nao e objeto fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "    return (isinstance(r, dict) and sorted(r) == [\"arvores\", \"lockfile\", \"pasta\", \"versao\"] and texto(r[\"versao\"], r\"[0-9]{1,4}\")",
+      "para": "    return (True and sorted(r) == [\"arvores\", \"lockfile\", \"pasta\", \"versao\"] and texto(r[\"versao\"], r\"[0-9]{1,4}\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "registro com chave a mais fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "    return (isinstance(r, dict) and sorted(r) == [\"arvores\", \"lockfile\", \"pasta\", \"versao\"] and texto(r[\"versao\"], r\"[0-9]{1,4}\")",
+      "para": "    return (isinstance(r, dict) and True and texto(r[\"versao\"], r\"[0-9]{1,4}\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "versao fora do padrao fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "    return (isinstance(r, dict) and sorted(r) == [\"arvores\", \"lockfile\", \"pasta\", \"versao\"] and texto(r[\"versao\"], r\"[0-9]{1,4}\")",
+      "para": "    return (isinstance(r, dict) and sorted(r) == [\"arvores\", \"lockfile\", \"pasta\", \"versao\"] and True",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "arvores que nao e lista fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "            and isinstance(r[\"arvores\"], list) and all(texto(a, r\"[0-9a-f]{40}([0-9a-f]{24})?\") for a in r[\"arvores\"])",
+      "para": "            and True and all(texto(a, r\"[0-9a-f]{40}([0-9a-f]{24})?\") for a in r[\"arvores\"])",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "arvore fora do padrao fica fora do esquema",
+      "arquivo": "bin/forge-copia",
+      "de": "            and isinstance(r[\"arvores\"], list) and all(texto(a, r\"[0-9a-f]{40}([0-9a-f]{24})?\") for a in r[\"arvores\"])",
+      "para": "            and isinstance(r[\"arvores\"], list) and True",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    }
+  ]
+}

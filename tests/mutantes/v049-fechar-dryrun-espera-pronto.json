@@ -1,0 +1,3 @@
+{"pedido": "v049-fechar-dryrun-espera-pronto", "executor": "unittest", "mutantes": [
+  {"id": "DEP-M1", "guarda": "a linha do pronto no plano do --dry-run sai só sem --disparo; com ele, a do rascunho que para (A3, RB3)", "arquivo": "bin/forge-fechar", "de": "  if [ \"$automatico\" = 0 ]; then", "para": "  if true; then", "testes": ["tests.test_fechar_dryrun_pronto.FecharDryRunPronto.test_dry_run_com_disparo_diz_que_o_rascunho_para"]}
+]}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "registro fora do esquema nao cria espera",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not registro_valido(registro, detecta):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_registro_fora_do_esquema_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "chave com modelo ou ancora nao cria espera",
+      "arquivo": "bin/forge-copia",
+      "de": "        elif any(os.path.lexists(c) for c in (os.path.join(casa, \"deps\", chave)",
+      "para": "        elif False and any(os.path.lexists(c) for c in (os.path.join(casa, \"deps\", chave)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_disco_acima_do_limiar_ou_chave_com_modelo_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "disco acima do limiar nao cria espera",
+      "arquivo": "bin/forge-copia",
+      "de": "        elif uso_do_disco(casa) > LIMIAR_DISCO:",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_disco_acima_do_limiar_ou_chave_com_modelo_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "espera completa da chave segura a segunda",
+      "arquivo": "bin/forge-copia",
+      "de": "if completa(fd, chave) else None",
+      "para": "if False else None",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_segunda_copia_da_chave_nao_cria_outra_espera"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "clone com rc de falha nao vira espera",
+      "arquivo": "bin/forge-copia",
+      "de": "                if rc or (st.st_dev, st.st_ino) != (ft.st_dev, ft.st_ino):",
+      "para": "                if (st.st_dev, st.st_ino) != (ft.st_dev, ft.st_ino):",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_falha_da_espera_so_avisa_e_nao_deixa_metade"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "espera trocada durante o clone nao vira espera",
+      "arquivo": "bin/forge-copia",
+      "de": "                if rc or (st.st_dev, st.st_ino) != (ft.st_dev, ft.st_ino):",
+      "para": "                if rc:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_falha_da_espera_so_avisa_e_nao_deixa_metade"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "espera que falhou e apagada",
+      "arquivo": "bin/forge-copia",
+      "de": "        if criada:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_falha_da_espera_so_avisa_e_nao_deixa_metade"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a instalacao propria vai a espera",
+      "arquivo": "bin/forge-copia",
+      "de": "        if chave:\n            para_espera(",
+      "para": "        if False:\n            para_espera(",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_sem_modelo_a_propria_vai_a_espera_completa_antes_de_voltar"
+      ]
+    }
+  ]
+}
