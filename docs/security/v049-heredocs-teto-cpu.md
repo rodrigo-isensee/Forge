@@ -3,33 +3,25 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-heredocs-teto-cpu
-commit: ceb333676a7d26db2a6fe5b6891f2c8bc7d26557
+commit: a6a1ee3f123051ff9d503326d5442ed598923cb7
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-21
+data: 2026-12-22
 ---
-# Review de segurança: v049-heredocs-teto-cpu (E1.3277, PR 1650)
+# Review de segurança: v049-heredocs-teto-cpu (E1.3277, PR 1650), volta 1
 
 Gatilhos: controle do Forge (hooks conformidade e parecer), analisador de comando (heredocs, comentários).
 
-Escopo lido: o diff `972c636..ceb3336` em `hooks/_comum.py`, `hooks/conformidade.py`, `hooks/parecer.py` e `tests/test_hook_conformidade_custo.py`. CI do head revisado: todos os checks concluídos e verdes (suíte 1-10/10, bateria, mutação das seis specs do diff, instalação, catraca de conferência); só o rótulo do dono pendente.
-
-## Achados
-- A1 (recomendado) hooks/conformidade.py:2303 · o filtro tira a regra `so_forge` fora do Forge também se ela é de `~/`, que o laço (linha 2263) confere antes do `so_forge`: com uma regra assim, develop barra e branch libera; hoje não há. Corrigir: `or c.startswith("~/")` na condição e um caso no teste.
+Delta lido (`forge-check parecer delta`, `ceb3336..a6a1ee3`): no domínio, só `hooks/conformidade.py:2301-2304` (docstring e a condição do filtro `alguma_regra_alcanca`); fora dele, o teste novo `test_so_forge_do_home_vale_fora_do_forge_como_no_laco` e os mutantes em `tests/mutantes/v049-heredocs-teto-cpu.json`, `-2.json` (de/para ajustados à condição nova) e `-3.json` (o novo, que tira o `or e["caminho"].startswith("~/")` de `hooks/conformidade.py:2304`). A rodada anterior fica no git (`cb07cf58d`). CI do PR verde (28 checks, suíte 1-10/10, mutação das seis specs do diff, instalação); só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam este parecer e o rótulo do dono.
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1.** Evidência: `hooks/conformidade.py:2303` (filtro) contra `hooks/conformidade.py:2263-2266` (laço: o ramo `~/` vem antes do `elif` do `so_forge`). Sonda com a política acrescida de `{"caminho": "~/.sonda/", "quem": [], "so_forge": true}`, raiz sem manifesto do Forge, papel tech-lead, escrita em `~/.sonda/x`: develop devolve `R-CONFORMIDADE ... sonda: ~/.sonda/`; branch devolve `None`. Caminho de ataque: nenhum hoje (a política só vem de `hooks/conformidade.json` do plugin, que é protegido e não tem regra `so_forge` de `~/`); o risco é a próxima regra assim abrir um furo silencioso, que o teste de equivalência da branch não pega. Severidade: baixa. Correção mínima: na lista do filtro, `if not e.get("so_forge") or e["caminho"].startswith("~/") or self.regras_do_forge()` (espelha o laço), e no `test_o_filtro_decide_como_o_laco_inteiro` um caso com regra `so_forge` de `~/` injetada. Esforço: P. Dono: o autor do PR (dev do pedido).
+**A1 (recomendado, rodada anterior): corrigido.** `hooks/conformidade.py:2303-2304` mantém no filtro a regra `so_forge` de `~/` fora do Forge, espelhando o laço (`:2263-2266`). Provas: `latente.py` (política + `~/.sonda/` `so_forge`, raiz sem manifesto, tech-lead) devolve `R-CONFORMIDADE ... sonda: ~/.sonda/` na develop (`972c636`) e no head novo; no head antigo (`ceb3336`), `None`. Teste novo: 6 testes OK local; o mutante novo de `tests/mutantes/v049-heredocs-teto-cpu-3.json` (a guarda de `:2304`) é morto por ele no CI (job de mutação verde).
 
-**O que foi conferido sem achado:**
-- Equivalência do filtro (`alguma_regra_alcanca`): para cada regra de `caminhos` e de `CAMINHOS_DO_CONTROLE`, com o `*` trocado e sufixos (arquivo, pasta, `..`, nome colado), em seis bases (raiz, home, link `~/.forge-contrib` para fora do home, cópia principal, repositório alheio, pasta qualquer), 8 papéis, Forge sim/não e duas branches: 2777 caminhos, 88864 decisões, 34181 barradas pelo laço inteiro, 0 divergências entre o filtro e o laço. A âncora (texto antes do primeiro `*`, sem a barra) é prefixo de todo `rel` que `casa` aceita, e o trecho `/`+regra cobre o `em_qualquer_lugar` e o `PELA_COPIA_PRINCIPAL`.
-- Hook inteiro, develop (`972c636`) contra branch (`ceb3336`), em subprocesso: 612 comandos de ataque e legítimos × 6 papéis = 3672 decisões, 2482 barradas na develop, 0 divergências de rc e de mensagem. O corpus cobre escrita por `>`, `>>`, `tee`, `cp`, `mv`, `sed -i`, `touch`, `ln`, `rm`, heredoc e `python3 -` em 29 caminhos protegidos e 7 livres; 80 heredocs antes da escrita protegida (acima do cache de 64); 70 cópias da mesma linha antes da protegida; curinga no nome; `$HOME`; `gh` por 11 grafias (`/usr/bin/gh`, `./gh`, `gh/`, `env gh`, `\gh`, aspas, `busybox gh`) com `merge --admin`, `-R`, `api -X PUT`, `repo delete`; `forge_pareceres.py` por 8 grafias (M10.1).
-- Caches: `varrer_comentarios` devolve `frozenset` e `int`, e `heredocs` passa a devolver tupla de `Heredoc` (namedtuple com `corpo` em tupla): resultado imutável, função pura do texto (sem ambiente nem disco), chave = a string inteira; nenhum chamador muta o retorno. Não há como dois comandos dividirem a entrada do cache nem envenená-la.
-- Estado por decisão: `_projeto`, `_filtro_das_regras` e `_modulos_de_parecer` ficam na `Guarda`, criada por decisão (`hooks/conformidade.py:5578`, depois de `hook.raiz` fixada em 5577); a chave `(pasta, alvo)` cobre toda a entrada de `modulo_de_parecer_da_copia`; o disco lido é o de antes do comando, como na develop.
-- `nome_do_caminho` é `Path(x).name` guardado: troca sem efeito no veredito do `gh` em `hooks/parecer.py:503` e `:521`, e já está importado ali.
-- `pastas_do_curinga(..., alvos=alvos)`: os alvos passados são os de `alvos_da_escrita(caminho, pasta)` da mesma chamada, sem mudança entre as duas leituras.
-- Teste novo `tests/test_hook_conformidade_custo.py`: 5 testes, OK local.
+**Outras formas de regra (filtro contra laço), sem achado.** Sonda `formas_isolada.py`: a política real mais UMA regra sintética por vez, 34 formas × `quem` vazio/não vazio × `so_forge` sim/não (136 políticas): `*`, `*/`, `*/s/`, `*.md`, `a*/`, `a/*/b/`, `a/*/b.md`, `a/b*`, `a*b/`, `~/*`, `~/*/`, `~/.s*/`, `~/.s/*/d/`, `~/.s/`, `~/.s/f.md`, `~/.s`, `/abs/`, `/abs/f.md`, `/`, `./a/`, `a//`, `a/b/`, `a/b.md`, `a`, `.forge/ordens/`, `~/`, `~`, `~x/`, `a/../b/`, `a/./b/`, `~/.forge-contrib/x/`, `~/.forge-contrib/*/y/`, `q/r/`, `~/.claude/z/`; caminhos gerados de cada uma (troca do `*`, 11 sufixos, `..`) em 7 bases (raiz, home, link `~/.forge-contrib` para fora, cópia principal, repositório alheio, pasta qualquer, `~/.claude`) e no absoluto; Forge sim/não, 3 papéis. Head novo: 144408 decisões, 19611 barradas, 0 divergências. Controle: no head antigo a mesma sonda dá 1068 divergências, todas das formas `~/` com `so_forge` (a família do A1), e nenhuma de outra forma. Por análise: a âncora (texto antes do 1.º `*`, sem a barra) é prefixo de todo `rel` que `casa` aceita, e âncora vazia (`*` no começo) torna o filtro sempre verdadeiro; regra absoluta (`/abs/`) não casa nem pelo laço (`rel` nunca começa por `/`, `posix` normalizado nunca tem `//`), então os dois concordam; trecho com `*` é literal nos dois lados; `rstrip("/")` só alarga o filtro. A 1.ª versão desta sonda (`formas_diff.py`, todas as formas juntas numa política) não acusava o A1 no head antigo, porque a gêmea sem `so_forge` de mesma âncora o mascarava; por isso a sonda isolada.
+
+**Reconferido sem achado:** `filtro_diff.py` no head novo: 2777 caminhos, 88864 decisões, 34181 barradas, 0 divergências. `corpus_diff.py`, hook inteiro em subprocesso, develop (`972c636`) contra o head novo: 3672 decisões, 2482 barradas na develop, 0 divergências de rc e de mensagem. O resto do diff não mudou desde `ceb3336` (caches, estado por decisão, `nome_do_caminho`, `pastas_do_curinga`).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: só leitura do diff e sondas locais na biblioteca padrão (scratchpad da sessão, `v049-seguranca/filtro_diff.py`, `corpus_diff.py`, `latente.py`); varreduras de segredos e de dependências não se aplicam a este diff (sem dependência nem segredo novo).
+Nenhum risco aceito. Ferramentas: leitura do delta e sondas locais na biblioteca padrão (scratchpad da sessão, `v049-seguranca/latente.py`, `filtro_diff.py`, `corpus_diff.py`, `formas_isolada.py`); varreduras de segredos e de dependências não se aplicam (sem dependência nem segredo novo).
