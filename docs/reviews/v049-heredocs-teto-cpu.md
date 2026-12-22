@@ -3,32 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-heredocs-teto-cpu
-commit: ceb333676a7d26db2a6fe5b6891f2c8bc7d26557
+commit: a6a1ee3f123051ff9d503326d5442ed598923cb7
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-21
+data: 2026-12-22
 ---
-# Review: v049 (E1.3276, PR 1650, conserto do teto de CPU do hook conformidade)
-
-## Achados
-- A1 (recomendado) hooks/conformidade.py:2303 · o filtro tira as regras so_forge fora do Forge também nas `~/`, que o laço aplica sempre (o ramo `~/` vem antes do so_forge); sem gatilho hoje (nenhuma regra `~/` é so_forge), mas uma futura some do veredito. Espelhe o laço ou recuse a combinação em politica_valida.
+# Review: v049 (E1.3276, PR 1650, volta 1: E1.3280)
 
 ## Sondas
 
 ## Parecer
-Aprovado. O conserto cabe no item (cerca de 60 linhas de código em `hooks/`, um comportamento: custo do hook) e o teto do teste de heredocs não muda.
+Aprovado. Revalidação só do delta `ceb333676..a6a1ee3f1`, lido em `forge-check parecer delta docs/reviews/v049-heredocs-teto-cpu.md`: `hooks/conformidade.py`, `tests/test_hook_conformidade_custo.py` e as três specs `tests/mutantes/v049-heredocs-teto-cpu*.json`. O parecer anterior (aprovado em `ceb333676`) vale para o resto, que não mudou.
 
-Ponto central, o veredito do filtro `alguma_regra_alcanca` igual ao do laço inteiro de `caminho_barrado`, lido regra a regra contra `casa` e `em_qualquer_lugar`:
-- âncora (texto antes do primeiro `*`, sem a barra do fim): todo `rel` que `casa` com a regra começa por ela, no arquivo, na pasta (`rel + "/" == c` incluso) e no curinga (o `re.match` exige o prefixo literal); tirar a barra só afrouxa o filtro;
-- trecho `"/" + c.rstrip("/")`: se `em_qualquer_lugar` acha `"/" + c` em `posix + "/"`, o trecho está em `posix`; o filtro ignora o `no_claude_do_home`, de novo só mais largo; as de `PELA_COPIA_PRINCIPAL` exigem `em_qualquer_lugar` no laço e entram nos trechos;
-- `so_forge` fora do Forge: o laço faz `continue` nas regras do projeto, e o filtro as tira; a única diferença é a `~/` com `so_forge` (A1), sem caso na política atual (`hooks/conformidade.json`: as nove `so_forge` são do projeto).
-Sonda própria do A1 (política com uma `~/` so_forge injetada, fora do Forge): filtro `None`, laço `R-CONFORMIDADE`; com a política real, nada a barrar a mais.
+A1 da 1.ª rodada (o mesmo da segurança) fechado: o filtro `alguma_regra_alcanca` (`hooks/conformidade.py:2303-2304`) agora mantém a regra `so_forge` de `~/` fora do Forge, como o laço de `caminho_barrado`, que confere o ramo `~/` antes do `continue` do `so_forge`. A regra mantida vai só para as âncoras do home (a tupla do meio), não entra nas âncoras do projeto nem nos trechos, então o filtro fica igual ao laço sem afrouxar nada. Docstring e comentário dizem a exceção.
 
-Caches: `varrer_comentarios` devolve `frozenset` e `heredocs` passa a devolver tupla de `namedtuple`, nenhum chamador muta o resultado (`tirar_heredocs`, `fora_da_gramatica_com_heredoc`, `sem_os_corpos`, o corpo do `--body`); `raiz_e_projeto` e `modulo_de_parecer_da_copia` leem o disco uma vez por decisão, antes de o comando rodar, como já liam; a chave `(pasta, alvo)` cobre o `cd` na linha. `nome_do_caminho` em `hooks/parecer.py` é o `Path(...).name` com `lru_cache`, mesmo valor.
+Teste novo `FiltroDasRegras.test_so_forge_do_home_vale_fora_do_forge_como_no_laco`: injeta uma regra `~/` `so_forge` numa cópia da política, sem manifesto do Forge, e compara o veredito com o filtro e com ele forçado a True, com o controle de que o laço barra. Comportamento, não leitura da fonte. `Base.guarda(pol=)` é só o auxiliar para isso.
 
-Testes e mutantes: `tests/test_hook_conformidade_custo.py` compara o veredito com e sem filtro em nove caminhos, dentro e fora do Forge, com o controle do que o laço barra; rodei os 5 testes (OK) e os mutantes de `tests/mutantes/v049-heredocs-teto-cpu.json` e `-3.json` (10 de 10 morreram, um por erro do teste declarado). As specs antigas realinhadas (`gh-merge-admin.json`, `v0480-graphql-ilegivel-4.json`, `v0481-f1p2-c1b2-3.json`) seguem o mesmo mutante sobre o texto novo; a mutação das seis specs do diff está verde no CI.
+Mutantes: a guarda mudada (`hooks/conformidade.py:2304`) tem um por operando: o do `so_forge` negado e o do `regras_do_forge` nas specs `v049-heredocs-teto-cpu.json` e `-2.json`, realinhados ao texto novo, e o novo do `~/` em `-3.json`. `bin/forge-mutante --cobertura --base ceb333676` diz "coberta" na linha 2304, e `--conferir` diz que o trecho de cada spec está no lugar. Rodei os três mutantes da linha 2304 (1 processo): os três morreram. O módulo `tests.test_hook_conformidade_custo` roda 6 testes, todos OK.
 
-Commits: quatro, Conventional Commits em português, um `perf` e três `test`; fragmento em `changelog.d/`.
+Commit: um `fix(conformidade)` em português, com a etapa citada.
 
-- ci: ceb333676a7d26db2a6fe5b6891f2c8bc7d26557 verde
-`gh pr checks 1650` no head: tudo verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`, pendentes.
+- ci: a6a1ee3f123051ff9d503326d5442ed598923cb7 verde
+Run CI 50960743322 do head: suíte 10/10, teto de pulados, instalação, bateria (passos, verificações longas, python 3.14) e mutação das seis specs do diff e da lista, tudo verde; fica só `bateria (pareceres)`, que espera o parecer. O head do PR já está em `91868b10e`, que só traz o parecer do QA (`docs/qa/`).
