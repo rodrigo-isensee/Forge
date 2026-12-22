@@ -36,8 +36,8 @@
       "id": "3B-M29",
       "guarda": "autorias ignora o arquivo dado (C5)",
       "arquivo": "bin/forge-check",
-      "de": "    arquivo = arquivo or raiz_principal(raiz) / \".forge\" / \"run\" / \"autoria.jsonl\"",
-      "para": "    arquivo = None or raiz_principal(raiz) / \".forge\" / \"run\" / \"autoria.jsonl\"",
+      "de": "    candidatos = [arquivo] if arquivo else",
+      "para": "    candidatos = [arquivo] if False else",
       "testes": [
         "tests.test_autoria_clone.PublicarDeClone.test_publicar_ignora_autoria_do_proprio_clone",
         "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
@@ -47,8 +47,8 @@
       "id": "3B-M30",
       "guarda": "autorias sem arquivo não lê a cópia principal (forge-check pr)",
       "arquivo": "bin/forge-check",
-      "de": "    arquivo = arquivo or raiz_principal(raiz) / \".forge\" / \"run\" / \"autoria.jsonl\"",
-      "para": "    arquivo = arquivo or None",
+      "de": "    candidatos = [arquivo] if arquivo else [copia / \".forge\" / \"run\" / \"autoria.jsonl\" for copia in copias_de_estado(raiz)]",
+      "para": "    candidatos = [arquivo] if arquivo else [None]",
       "testes": [
         "tests.test_forge.ForgeCheck.test_pr_com_autoria_do_papel_certo_vale"
       ]

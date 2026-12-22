@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-vd3-sem-marca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "VD3-SEM-MARCA (E1.3209): autorias sem arquivo devolve None",
+      "arquivo": "bin/forge-check",
+      "de": "    if arquivo is None:\n        return None\n    registros = []",
+      "para": "    if False:\n        return None\n    registros = []",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l1_projeto_sem_cache"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "VD3-SEM-MARCA (E1.3209): o marcador da cópia principal ainda tira o e_o_forge (M1.3)",
+      "arquivo": "bin/forge-check",
+      "de": "for pasta in (raiz, *raiz.parents, *copias)):",
+      "para": "for pasta in (raiz, *raiz.parents)):",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_worktree_sem_marcador_com_manifesto_nao_vira_o_forge"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "VD3-SEM-MARCA (E1.3209): sem cache, o de sempre",
+      "arquivo": "bin/forge-check",
+      "de": "    if not caches:\n        marcado",
+      "para": "    if False:\n        marcado",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l1_projeto_sem_cache"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "VD3-SEM-MARCA (E1.3209): desligada sem marcador segue ok",
+      "arquivo": "bin/forge-check",
+      "de": "if desligada and marcado else",
+      "para": "if desligada else",
+      "testes": [
+        "tests.test_vd3_sem_marca.RamoDeFalha.test_desligada_sem_cache_e_sem_marcador"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "VD3-SEM-MARCA (E1.3209): com mais de um cache, vale o mais grave",
+      "arquivo": "bin/forge-check",
+      "de": "    return max((ler_o_cache(cache, desligada)",
+      "para": "    return min((ler_o_cache(cache, desligada)",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_p10_clone_com_placeholder_proprio_vale_o_mais_grave"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "VD3-SEM-MARCA (E1.3209): sem cache e sem desligar, o marcador não vira aviso",
+      "arquivo": "bin/forge-check",
+      "de": "if desligada and marcado else",
+      "para": "if marcado else",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l1_projeto_sem_cache"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "VD3-SEM-MARCA (E1.3209): o arquivo explícito de autorias é o lido",
+      "arquivo": "bin/forge-check",
+      "de": "candidatos = [arquivo] if arquivo else",
+      "para": "candidatos = [arquivo] if False else",
+      "testes": [
+        "tests.test_vd3_sem_marca.Autorias.test_arquivo_explicito_e_o_lido"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "VD3-SEM-MARCA (E1.3209): autorias pula o candidato sem arquivo",
+      "arquivo": "bin/forge-check",
+      "de": "(candidato for candidato in candidatos if candidato.is_file())",
+      "para": "(candidato for candidato in candidatos if True)",
+      "testes": [
+        "tests.test_vd3_sem_marca.Autorias.test_sem_registro_no_controle_le_o_da_copia"
+      ]
+    }
+  ]
+}

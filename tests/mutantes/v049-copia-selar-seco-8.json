@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-seco-8",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M51",
+      "guarda": "raiz pelo topo lido sem git do PATH",
+      "arquivo": "bin/forge-copia",
+      "de": "if topo is None else (0, topo)",
+      "para": "if True else (0, topo)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nao_roda_programa_do_path"
+      ]
+    },
+    {
+      "id": "M52",
+      "guarda": "o . e o vazio nao viram nome",
+      "arquivo": "bin/forge-copia",
+      "de": "elif n not in (\"\", os.curdir):",
+      "para": "elif True:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_que_passa_por_outro_link_e_resolvido"
+      ]
+    },
+    {
+      "id": "M53",
+      "guarda": "so dentro do modelo segue link da espera",
+      "arquivo": "bin/forge-copia",
+      "de": "if pos[:len(base)] == base else None",
+      "para": "if True else None",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_que_passa_por_outro_link_e_resolvido"
+      ]
+    },
+    {
+      "id": "M54",
+      "guarda": "segue o link da espera",
+      "arquivo": "bin/forge-copia",
+      "de": "if dentro in links:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_que_passa_por_outro_link_e_resolvido"
+      ]
+    },
+    {
+      "id": "M55",
+      "guarda": "teto de saltos",
+      "arquivo": "bin/forge-copia",
+      "de": "if saltos > 40 or",
+      "para": "if saltos > 0 or",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_que_passa_por_outro_link_e_resolvido"
+      ]
+    },
+    {
+      "id": "M56",
+      "guarda": "link absoluto no meio do caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "or os.path.isabs(links[dentro]):",
+      "para": ":",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_que_passa_por_outro_link_e_resolvido"
+      ]
+    },
+    {
+      "id": "M57",
+      "guarda": "nivel que nao abre sobe",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        os.close(fd)\n        raise\n    return fd",
+      "para": "    except OSError:\n        pass\n    return fd",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nivel_forge_do_projeto_como_link_recusa"
+      ]
+    },
+    {
+      "id": "M58",
+      "guarda": "nivel aberto sem seguir link",
+      "arquivo": "bin/forge-copia",
+      "de": "os.open(nivel, SEM_LINK, dir_fd=fd)",
+      "para": "os.open(nivel, os.O_RDONLY, dir_fd=fd)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nivel_forge_do_projeto_como_link_recusa"
+      ]
+    }
+  ]
+}
