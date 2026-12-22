@@ -1051,7 +1051,7 @@ class Promover(tfc.Base):
     """C7 (P2c): deps --selar sem --seco. Ataques P2.4, P2.7, P2.8 e P2.9 de docs/kanban/ataques-copia-leve-l6a-2112.md."""
     pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
     escreve, chave, esperas, preparar = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar
-    selar, preparar_espera = Selar.selar, Selar.preparar_espera
+    selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
 
     def setUp(self):
         super().setUp()
@@ -1300,6 +1300,87 @@ class Promover(tfc.Base):
         os.utime(uso, (1, 1))
         self.promovida(self.selar("--selar"))
         self.assertGreater(uso.stat().st_mtime, 1)
+
+
+    def preve(self, motivo, rc=0):
+        """O --seco recusa sem escrever nada, e a execução diz a mesma coisa (só muda o tempo do verbo)."""
+        antes = self.fotografia()
+        seco = self.selar()
+        self.assertEqual(self.fotografia(), antes)
+        self.assertEqual(seco.returncode, rc, seco.stderr)
+        self.assertRegex(seco.stdout, r"\Arecusaria [^\n]*\n\Z")
+        self.assertIn(motivo, seco.stdout)
+        self.assertNotIn("Traceback", seco.stderr)
+        real = self.selar("--selar")
+        self.assertEqual((real.returncode, real.stdout), (rc, seco.stdout.replace("recusaria", "recusada", 1)), real.stderr)
+        self.assertTrue(self.e.is_dir())
+        self.assertFalse((self.ancoras / f"{self.k}.uso").exists())  # recusada não marca uso
+
+    def test_seco_preve_o_que_ja_existe(self):
+        """O modelo, a âncora ou a .novo da chave, de qualquer tipo: a prévia recusa com o motivo da execução."""
+        self.deps.mkdir()
+        self.ancoras.mkdir(parents=True)
+        (self.fora / "alvo").mkdir()
+        for alvo, motivo in ((self.deps / self.k, "já existe"), (self.ancora, "já existe"), (self.novo, "FileExistsError")):
+            for tipo, cria in (("pasta vazia", alvo.mkdir), ("link", lambda a=alvo: a.symlink_to(self.fora / "alvo")),
+                               ("link quebrado", lambda a=alvo: a.symlink_to(self.fora / "nada")), ("arquivo", lambda a=alvo: a.write_text("x"))):
+                with self.subTest(alvo=alvo.name, tipo=tipo):
+                    cria()
+                    self.preve(motivo)
+                    alvo.rmdir() if tipo == "pasta vazia" else alvo.unlink()
+        Selar.promove(self)
+        self.promovida(self.selar("--selar"))
+
+    def test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente(self):
+        """Sem `deps` nem as âncoras, o nome da chave na pasta corrente não conta; com as duas vazias, nada é escrito nelas."""
+        for n in (self.k, self.ancora.name, self.novo.name):
+            (self.origem / n).write_text("x")
+        for existem in (False, True):
+            with self.subTest(existem=existem):
+                if existem:
+                    self.deps.mkdir()
+                    self.ancoras.mkdir(parents=True)
+                antes, corrente = self.fotografia(), sorted(os.listdir(self.origem))
+                Selar.promove(self)
+                self.assertEqual((self.fotografia(), sorted(os.listdir(self.origem))), (antes, corrente))
+
+    def test_seco_preve_a_pasta_que_e_link(self):
+        """`deps` ou a pasta das âncoras como link: a prévia sai 1 com o motivo da execução, sem ler do outro lado."""
+        self.ancoras.parent.mkdir(parents=True)
+        for link in (self.deps, self.ancoras):
+            with self.subTest(link=link.name, pai=link.parent.name):
+                if link.is_dir():
+                    link.rmdir()
+                link.symlink_to(self.fora)
+                self.preve("não abre sem seguir link", rc=1)
+                link.unlink()
+
+    def sem_a_marca(self, r, erro):
+        """A promoção valeu: diz `promovida`, com o aviso da marca, e a cópia nova usa o modelo."""
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith(f"promovida {self.k} (espera {self.e.name}); aviso: sem a marca {self.k}.uso nova ("), r.stdout)
+        self.assertIn(erro, r.stdout)
+        self.assertEqual(r.stdout.count("\n"), 1)
+        self.assertNotIn("recusada", r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertFalse(self.e.exists() or self.novo.exists())
+        self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
+        d, r = self.copia_nova()
+        self.assertEqual((d / "dm" / ".forge-deps").read_text(), self.k, r.stderr)
+
+    def test_marca_de_uso_que_nao_grava_nao_diz_recusada(self):
+        self.sem_a_marca(self.gancho(
+            "def g(n, *a):\n    if n.endswith('.uso'):\n        raise OSError(errno.ENOSPC, 'disco cheio')\n    gravar(n, *a)\n"
+            "m.gravar = g"), "disco cheio")
+
+    def test_marca_de_uso_antiga_que_nao_sai_nao_diz_recusada(self):
+        (self.ancoras / f"{self.k}.uso").mkdir(parents=True)
+        self.sem_a_marca(self.selar("--selar"), f"{self.k}.uso")
+
+    def test_ancora_que_nao_grava_segue_recusada(self):
+        """Antes da âncora nada muda: sem espaço para a .novo, recusa, e a espera fica."""
+        self.recusada(self.gancho("def g(*a):\n    raise OSError(errno.ENOSPC, 'disco cheio')\nm.gravar = g"), "disco cheio")
+        self.sem_modelo()
 
 
 if __name__ == "__main__":

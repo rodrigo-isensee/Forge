@@ -38,8 +38,9 @@ sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git 
 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile); falhou: avisa e sai 0.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
-âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` ou `recusada <chave>: <motivo>`; com
---seco não escreve nada e diz `promoveria` ou `recusaria`.
+âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
+`<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
+quando o modelo, a âncora ou a .novo dela já existe.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -104,6 +105,7 @@ Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import contextlib
 import datetime
+import errno
 import fcntl
 import fnmatch
 import hashlib
@@ -825,7 +827,9 @@ def criar_e_abrir(niveis):
 
 
 def ha(nome, dir_fd):
-    """P2.7: True se `nome` existe no fd, de qualquer tipo (também link quebrado e pasta vazia)."""
+    """P2.7: True se `nome` existe no fd, de qualquer tipo (também link quebrado e pasta vazia). Sem a pasta (None), não existe."""
+    if dir_fd is None:  # o lstat sem fd olharia a pasta corrente
+        return False
     try:
         os.lstat(nome, dir_fd=dir_fd)
     except FileNotFoundError:
@@ -833,13 +837,51 @@ def ha(nome, dir_fd):
     return True
 
 
+def abrir_se_ha(niveis):
+    """C7, --seco: o fd da última pasta de `niveis`, ou None se falta, sem criar nada; nível que é link sobe OSError."""
+    try:
+        return abrir_sem_link(niveis)
+    except FileNotFoundError:
+        return None
+
+
+def ocupada(chave, deps, ancoras):
+    """P2.7: o motivo da recusa se o modelo ou a âncora da chave já existe, ou None."""
+    ancora = f"{chave}.manifesto"
+    if ha(chave, deps) or ha(ancora, ancoras):  # P2.7: o rename passaria por cima da pasta vazia
+        return "o modelo ou a âncora da chave já existe"
+    return None
+
+
+def prever(chave, deps, ancoras):
+    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`."""
+    novo = f"{chave}.manifesto.novo"
+    if motivo := ocupada(chave, deps, ancoras):
+        return motivo
+    if ha(novo, ancoras):
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), novo)
+    return None
+
+
+def marcar_uso(chave, ancoras):
+    """C7: a marca <chave>.uso nova, com a âncora já valendo; a falha não desfaz a promoção: devolve o aviso para a saída, ou ""."""
+    uso = f"{chave}.uso"
+    try:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(uso, dir_fd=ancoras)  # a de um modelo já apagado: o P4 conta a idade pelo mtime
+        gravar(uso, b"", ancoras)
+    except OSError as e:
+        return f"; aviso: sem a marca {uso} nova ({type(e).__name__}: {str(e)!r})"
+    return ""
+
+
 def promover(nome, esperas, deps, ancoras, lista):
     """C7 (P2c): a espera vira <deps>/<chave>, com a âncora feita da `lista` que a conferência comparou, nunca de outro manifesto()
     (P2.4). Ordem do P2.8: a âncora .novo, o rename da espera, o rename da âncora; morto no meio, sobra modelo sem âncora final, que
     ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). Devolve None ou o motivo da recusa; erro do sistema sobe OSError."""
-    chave, ancora, uso = nome[:64], f"{nome[:64]}.manifesto", f"{nome[:64]}.uso"
-    if ha(chave, deps) or ha(ancora, ancoras):  # P2.7: o rename passaria por cima da pasta vazia
-        return "o modelo ou a âncora da chave já existe"
+    chave, ancora = nome[:64], f"{nome[:64]}.manifesto"
+    if motivo := ocupada(chave, deps, ancoras):
+        return motivo
     gravar(ancora + ".novo", json.dumps(lista).encode(), ancoras)
     try:
         os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)  # P2.9: noutra montagem sobe EXDEV; nunca shutil.move
@@ -847,9 +889,6 @@ def promover(nome, esperas, deps, ancoras, lista):
         os.unlink(ancora + ".novo", dir_fd=ancoras)
         raise
     os.rename(ancora + ".novo", ancora, src_dir_fd=ancoras, dst_dir_fd=ancoras)
-    with contextlib.suppress(FileNotFoundError):
-        os.unlink(uso, dir_fd=ancoras)  # a de um modelo já apagado: o P4 conta a idade pelo mtime
-    gravar(uso, b"", ancoras)
     return None
 
 
@@ -891,9 +930,10 @@ def selar_esperas(casa, specs, seco):
         print(f"{recusou} deps-espera: não abre sem seguir link ({e})")
         return 1
     try:
-        for niveis in () if seco else ([*casa, "deps"], [os.path.realpath(estado()), "deps"]):
+        abrir = abrir_se_ha if seco else criar_e_abrir
+        for niveis in ([*casa, "deps"], [os.path.realpath(estado()), "deps"]):
             try:
-                fds.append(criar_e_abrir(niveis))
+                fds.append(abrir(niveis))
             except OSError as e:
                 print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ({e})")
                 return 1
@@ -902,15 +942,17 @@ def selar_esperas(casa, specs, seco):
             valido = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome)
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
-                motivo = bateu if isinstance(bateu, str) else None if seco else promover(nome, *fds, bateu)
+                motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu)
+                aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
             except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
-                motivo = f"ilegível ({type(e).__name__}: {str(e)!r})"  # A1 da segurança: o caminho do erro vai escapado
+                motivo, aviso = f"ilegível ({type(e).__name__}: {str(e)!r})", ""  # A1 da segurança: o caminho do erro vai escapado
             rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
             if motivo != EM_ESCRITA:
-                print(f"{promove} {rotulo} (espera {nome})" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome})")
+                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome})")
     finally:
         for aberto in fds:
-            os.close(aberto)
+            if aberto is not None:
+                os.close(aberto)
     return 0
 
 
