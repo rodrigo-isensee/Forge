@@ -6,9 +6,10 @@
       "id": "M64",
       "guarda": "modelo sem ausentes segue valido",
       "arquivo": "bin/forge-copia",
-      "de": "m[\"ausentes\"] if \"ausentes\" in m else {}",
-      "para": "m[\"ausentes\"]",
+      "de": "\"ausentes\" in m",
+      "para": "\"ausentes\" not in m",
       "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido",
         "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
       ]
     },
@@ -20,6 +21,16 @@
       "para": "\"ausentes\": {\"outro.json\"",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M66",
+      "guarda": "a lista vazia ou o texto nao prova outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "any(textos(e.get(c)) and all(re.fullmatch",
+      "para": "any(all(re.fullmatch",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
       ]
     }
   ]
