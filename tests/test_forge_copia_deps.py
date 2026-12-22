@@ -724,6 +724,7 @@ class Selar(tfc.Base):
                     os.unlink(self.e / "dm" / nome)
         os.symlink(".", self.e / "dm" / "s")
         os.symlink("s/s/propria", self.e / "dm" / "ok")
+        os.symlink("@x/../..", self.e / "dm" / "topo")  # a pasta do caminho não é link: só sobe um nível
         self.remanifesta()
         self.promove()
         links = {"x": "/etc", "s": "..", "y": "x/z", "q": "../z/s/.."}  # o link absoluto no meio; o `s` de fora do modelo é texto
@@ -747,6 +748,12 @@ class Selar(tfc.Base):
         os.mkfifo(self.e / "dm" / "f\x1bla")
         self.assertIn("f\\x1bla", self.recusa("ilegível").stdout)
         self.assertNotIn("\x1b", self.selar().stdout)
+
+    def test_livres_no_sandbox_tem_a_pasta_das_copias(self):
+        """A3 da segurança: o `selar` dá a pasta das cópias já lida; os outros modos seguem com a `raiz()` (a do HOME, no Forge)."""
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            self.assertIn(os.path.realpath(self.home / MOD.PASTA), MOD.livres_no_sandbox(str(self.fora)))
+            self.assertIn(str(self.fora / "c"), MOD.livres_no_sandbox(str(self.fora), str(self.fora / "c")))
 
     def test_nivel_forge_do_projeto_como_link_recusa(self):
         """P2.6 (A4 e S5 da segurança): no projeto, `.forge` trocado por link para uma pasta de fora não é seguido."""

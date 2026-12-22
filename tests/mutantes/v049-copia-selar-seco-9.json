@@ -39,7 +39,7 @@
       "de": "if i[1] == \"l\"}",
       "para": "if True}",
       "testes": [
-        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+        "tests.test_forge_copia_deps.Selar.test_link_que_passa_por_outro_link_e_resolvido"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "copias or raiz()",
       "para": "copias or False",
       "testes": [
-        "tests.test_forge_copia_base.Ataques.test_estado_dentro_do_allow_write_recusa_com_o_motivo"
+        "tests.test_forge_copia_deps.Selar.test_livres_no_sandbox_tem_a_pasta_das_copias"
       ]
     }
   ]
