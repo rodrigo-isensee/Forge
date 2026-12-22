@@ -3,36 +3,27 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-selar-seco
-commit: 19b456e3802b93054c656bbbd8df793645abf5ab
-parecer: reprovado
+commit: e9326ba0bd0e32afaef3ae08438b03391b6eb5e7
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-22
 ---
-# Review: v049, E1.3295 (PR 1653, P2b da cópia leve: `forge-copia deps --selar --seco`)
+# Review: v049, E1.3306 (PR 1653, P2b da cópia leve: `forge-copia deps --selar --seco`), revalidação após a volta 1
 
-Primeira rodada, no head 19b456e3802b93054c656bbbd8df793645abf5ab sobre a base b673bde27d1ec35d47681dd41ff3fefe81ba82ba.
+Segunda rodada, no head e9326ba0bd0e32afaef3ae08438b03391b6eb5e7. O parecer anterior (2c0320b2c, head 19b456e) foi reprovado pelo A1.
 
 ## Achados
-- A1 (bloqueante) bin/forge-copia:684 · P2.6 furado: o alvo resolvido só pelo texto ignora os links da própria espera. `dm/s -> ..` e `dm/l -> s/../fora` passam, e `l` aponta para fora da espera (S1). Resolva o alvo seguindo os links do manifesto, ou recuse `..` depois de um link, com teste.
-- A2 (recomendado) bin/forge-copia:694 · O `subconjunto-json` aceita o `.package-lock.json` com `packages` vazio (risco registrado pelo autor). Leve ao desenho do P2c a conferência nos dois sentidos (as chaves do lockfile, fora a raiz "", presentes no arquivo instalado), antes de a promoção reusar esta função.
-
-## Sondas
-- S1 · espera do teste Selar com `dm/s -> ..` e `dm/l -> s/../fora`, manifesto regravado, `forge-copia deps --selar --seco` · espera: recusaria (link para fora da cópia) · obtido: rc 0, promoveria; realpath(dm/l) = deps-espera/fora
+- A2 (recomendado) bin/forge-copia:724 · O `subconjunto-json` aceita o `.package-lock.json` com `packages` vazio (risco registrado pelo autor). Leve ao desenho do P2c a conferência nos dois sentidos antes de a promoção reusar esta função. Segue da 1.ª rodada, sem mudança.
 
 ## Parecer
-Reprovado por A1.
+Aprovado. O A1 está fechado, e o A2 continua recomendado.
 
-- **A1** (bin/forge-copia:682-686, usado em :728). A contenção léxica do P2.6 junta `<pasta>/<modelo>/<dirname(rel)>/<alvo>` e normaliza sem saber que um componente do alvo pode ser outro link da mesma árvore. O kernel resolve `s/..` como o pai do alvo de `s`, não como o pai de `s`. Com `dm/s -> ..` (alvo dentro: `<pasta>`) e `dm/l -> s/../fora` (texto: `<pasta>/dm/fora`), o `l` real fica em `<pasta>/../fora`. Na espera isso é `deps-espera/fora`; na cópia que receber o modelo no P2c (pasta `.`), é `<pasta das cópias>/wt/fora`, a pasta das outras cópias. A sonda S1 está no scratchpad do review (`sonda_link.py`, subclasse de `Selar`): sai rc 0 com `promoveria`. O requisito do P2.6 (`ataques-copia-leve-l6a-2112.md:73`) é que o alvo "tem de ficar dentro do topo". O código segue o método do desenho (léxico), mas não a garantia dele. O modo seco não escreve, mas o produto deste item é dizer se a espera promoveria, e o P2c vai reusar a função. Gatilho: o agente no sandbox escreve em `deps-espera`. Sugestão, ainda só pelo texto e sem tocar o disco: resolva o alvo trocando cada prefixo que é link na `lista` pelo alvo dele, com teto de saltos e recusa no ciclo, ou recuse todo alvo com `..` depois de um componente que é link na `lista`. A segunda opção é mais simples e não recusa os dois links legítimos do teste (a). Para o caso, um teste em `test_link_de_pasta_ou_para_fora_recusa` e um mutante por guarda nova. O item já está no teto (150 linhas em `bin/`), então a correção pede `teto: excedido, <n> linhas, <motivo>` no PR ou um enxugamento equivalente.
-- **A2.** Não bloqueia. O manifesto segue conferido, e o conteúdo dos pacotes já não é ligado à integridade do lockfile em nenhum dos modos. Isso é decisão do desenho (C7, D2), e a segurança dá o parecer dela.
+- **Delta lido** (`forge-check parecer delta`, 19b456e..e9326ba): `bin/forge-copia`, `tests/test_forge_copia_deps.py` e as specs `tests/mutantes/v049-copia-selar-seco{,-3,-6,-8,-9}.json`. Nada fora desse domínio foi relido.
+- **A1 fechado.** O `fora_da_copia` (bin/forge-copia:680-699) agora resolve o alvo componente a componente. Quando o caminho cai num link da própria espera, ele troca o nome pelo alvo do link, recusa link absoluto no meio do caminho e corta em 40 saltos, como o kernel, o que também recusa laço. A sonda S1 da 1.ª rodada (`sonda_link.py`, `dm/s -> ..` e `dm/l -> s/../fora`) rodou de novo contra o head e deu `recusaria …: link absoluto ou para fora da cópia ('l')`, com rc 0. Os casos positivos (`s -> .` com `ok -> s/s/propria`) seguem promovendo. As chaves de `links` vêm da listagem do disco (`manifesto(".", fp)`), conferida contra o `manifesto.json`, então a busca por `dentro` não é contornável por uma grafia diferente do caminho. Fora da pasta do modelo, o caminho é só texto, como a docstring declara. Na espera não há link ali, e na cópia do P2c essa conta é do desenho dele.
+- **Resto do delta.** O `!r` nos nomes e no erro (A1 da segurança) não muda o formato da linha `promoveria` para o nome válido, e o teste de ordem foi ajustado para `'lixo'`. Agora `raiz(topo)` e `raiz_do_projeto(topo)` reusam o topo lido com `env -i` e o git blindado, e `livres_no_sandbox(topo, copias)` só usa a `raiz()` quando não recebe a pasta das cópias. O `abrir_sem_link` abre cada nível pelo fd do anterior com `SEM_LINK` e fecha o fd no erro. O mérito desses pontos é da segurança (`R-SEGURANCA`), e aqui eles aparecem só pela forma: funções pequenas, sem duplicação e com nomes claros.
+- **Testes e mutantes.** Há 4 testes novos na `Selar`, cada um sobre um ramo de falha por comportamento, sem leitura de fonte. Cada guarda nova tem um mutante: os de `tests/mutantes/v049-copia-selar-seco-8.json` e `-9.json` cobrem as guardas de bin/forge-copia:150, :683-698, :710-714, :758, :777, :794-800 e :1578, e o `isabs(alvo)` e o `pos.pop()` ficam em specs anteriores. À mão, rodei só a classe do diff: `python3 -m unittest tests.test_forge_copia_deps.Selar` deu 24 testes, OK em 10,3 s. Os mutantes ficam para os jobs do CI, citados abaixo.
+- **Teto (H1).** `git diff --numstat b673bde..e9326ba` dá 181+23 = 204 linhas em `bin/forge-copia`, mais 1+1 em `stacks/`. O PR declara `teto: excedido, 204 linhas, as correções dos bloqueantes dos três portões sobre o mesmo comando; …`. O motivo se sustenta. O item já entrou no teto, com 150 linhas, e as 54 a mais são só as correções dos bloqueantes de review e segurança (A1 e A3/A4 da segurança), cada uma com o teste que a prova. Se essas correções fossem para outro PR, este seguiria com bloqueantes abertos e não poderia ser mesclado. O PR seguinte teria testes vermelhos sem o comando deste, então nenhuma das partes fica verde e aprovada sozinha. A catraca do CI aceitou a linha (`catraca` e `catraca (conferência)` verdes).
+- **Commits.** Um `fix(copia)` com o código e três `test(copia)` com os mutantes e os testes que os matam. As mensagens estão em Conventional Commits, em português.
 
-Checklist (skill `engineering-practices`):
-- Escopo: faz o P2b do desenho (`desenho-copia-leve-2112.md:53`), sem a promoção (P2c) nem a limpeza (P4). As opções seguem a regra do `base`, e `stacks()` foi extraída sem mudar o comportamento do `instalar` (a stack inválida ainda sai 1 na mesma ordem; o `test_instalar_json_invalido_sai_1` cobre). Também confere a chave recomposta com os mesmos 8 componentes do `componentes`/`chave_de`, o lockfile aberto pelo nome da vigente (C7-cond-1) e o número de árvores pelo `locais_no_texto` (mesmo tamanho que o `locais` do C6a).
-- ADR 0001: nenhuma linguagem no `bin/`; o nome `.package-lock.json` vem do `instalar.json` da stack.
-- Erros: `OSError`, `ValueError` (com `JSONDecodeError` e `UnicodeDecodeError`) e `RecursionError` viram `ilegível` por espera, sem traceback. O `instalar.json` inválido sai 1, e `deps-espera` como link sai 1 com a linha `recusaria deps-espera`.
-- Tamanho (H1, `tamanho-por-item.md`): `git diff --numstat` dá 137+13 = 150 em `bin/`, no teto. `stacks/` e `tests/` ficam fora da contagem do Forge.
-- AR-12: as três specs antigas com o `de` na linha mudada (`v049-copia-leve-1.json`, `v049-copia-limpar-seco.json` e `v049-copia-varrer-seco-2.json`) foram alinhadas, e os jobs de mutação delas estão verdes no CI. Nenhuma recorrência nova, e A1 não tem classe em `achados-recorrentes.md`.
-- Ferramentas (citadas, sem refazer): os 10 jobs `mutação (specs do diff)` estão verdes no CI do head (as 7 specs `v049-copia-selar-seco*` e as 3 alinhadas), e o `mutação (lista das specs)` também. Não há shell no diff, então não há shellcheck. À mão, rodei só o teste novo: `python3 -m unittest tests.test_forge_copia_deps.Selar` deu 20 testes, OK em 8,8 s.
-- Riscos do autor: o `git` pelo `PATH` em `raiz()` e `cruza_o_sandbox` é padrão anterior ao diff (o `base` já faz igual) e fica com o parecer da segurança (`R-SEGURANCA`). O `packages` vazio é o A2.
-
-- ci: 19b456e3802b93054c656bbbd8df793645abf5ab verde
-O `gh pr checks 1653` no head: tudo verde fora `bateria (espera parecer)`, que espera o parecer.
+- ci: e9326ba0bd0e32afaef3ae08438b03391b6eb5e7 verde
+O `gh pr checks 1653` no head: tudo verde, inclusive os 12 jobs `mutação (specs do diff)`, `mutação (lista das specs)`, `instalação` e `catraca`. Só `bateria (espera parecer)` está pendente, à espera do parecer.
