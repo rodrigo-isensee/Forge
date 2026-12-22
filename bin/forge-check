@@ -13329,9 +13329,23 @@ def causa_da_recusa(raiz, branch, base, base_sha, head):
     return "; ".join(causas)
 
 
+def recusa_da_gravacao(raiz, branch, head):
+    """Por que o `head` não pode ser gravado como `entrega conferida`, ou None: só vale a ponta da branch lida no `origin` agora. A ref
+    de rastreio local não prova o envio (um `git update-ref` a iguala), então a leitura não conferida recusa."""
+    remota, conferido = remoto_da_branch(raiz, branch)
+    if not conferido:
+        return f"gravação: o origin não respondeu sobre a branch {nome_seguro(branch)} (git ls-remote); nada gravado, confira de novo com o origin ao alcance"
+    if not remota:
+        return f"gravação: a branch {nome_seguro(branch)} não existe no origin (git ls-remote); nada gravado, envie a branch"
+    if remota != head:
+        return f"gravação: a ponta de {nome_seguro(branch)} no origin é {remota[:12]}, não o head {head[:12]}; nada gravado, envie ou traga a branch"
+    return None
+
+
 def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True, so_leitura=False):
     """P2 (0.43.1): a conferência de entrega por ferramenta. Acha o brief selado da branch e da etapa, calcula Base, Base-sha e Desde
-    (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação, grava
+    (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação e com
+    o head na ponta da branch no `origin` (`recusa_da_gravacao`), grava
     `- <data> <hora>: entrega conferida <sha40>` no `## Histórico` (único escritor; o mesmo sha não se grava duas vezes). rc 0 cumpriu,
     1 não cumpriu, 2 entrada ilegível. D4 (0.44.0): `so_leitura` (a forma do conferente) não grava e não roda os PQ `cmd`."""
     if etapa == ATO_GITHUB:
@@ -13400,6 +13414,8 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
         aviso = aviso_de_codigo_sem_teste(raiz, f"{inicio}..{head}", nomes_do_intervalo(raiz, inicio, head),
                                           classe_para_o_t1(raiz, head, base))
         linhas += [(aviso, False)] if aviso else []
+    recusa = recusa_da_gravacao(raiz, branch, head) if gravar else None
+    linhas += [(recusa, True)] if recusa else []
     for linha, _ in linhas:
         print(linha)
     if any(r for _, r in linhas):

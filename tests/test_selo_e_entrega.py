@@ -309,6 +309,67 @@ class Entrega(Repositorio):
         self.assertEqual(rc, 0, saida)
         self.assertEqual(fc.entregas_conferidas(self.pedido()), [])
 
+    def forjar_rastreio(self, head):
+        """A ref local `origin/melhoria/x` igualada ao head sem envio, como um `git update-ref` do autor faria."""
+        self.git("update-ref", "refs/remotes/origin/melhoria/x", head)
+
+    def origin_sem_resposta(self):
+        self.git("remote", "set-url", "origin", str(self.tmp / "sumiu.git"))
+
+    def assert_nao_gravou(self, motivo, gravadas=()):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(motivo, saida)
+        self.assertIn("resultado: não cumpriu", saida)
+        self.assertNotIn("gravado:", saida)
+        self.assertEqual(fc.entregas_conferidas(self.pedido()), list(gravadas))
+
+    def test_ref_local_igualada_sem_envio_nao_grava(self):
+        """v049 E1.3406 (A1): a ref de rastreio não prova o envio; a branch não existe no `origin`."""
+        self.selado()
+        self.forjar_rastreio(self.entregar())
+        self.assert_nao_gravou('gravação: a branch "melhoria/x" não existe no origin')
+
+    def test_origin_sem_resposta_nao_grava(self):
+        """v049 E1.3406 (A2): enviada e com a ref de rastreio no head, mas sem resposta do `ls-remote`, nada se grava."""
+        self.selado()
+        head = self.entregar()
+        self.enviar()
+        self.forjar_rastreio(head)
+        self.origin_sem_resposta()
+        self.assert_nao_gravou('gravação: o origin não respondeu sobre a branch "melhoria/x"')
+
+    def test_ponta_do_origin_diferente_do_head_nao_grava(self):
+        self.selado()
+        enviada = self.entregar()
+        self.enviar()
+        self.assertEqual(self.conferir()[0], 0)
+        head = self.gravar_app_de_novo()
+        self.forjar_rastreio(head)
+        self.assert_nao_gravou(f'gravação: a ponta de "melhoria/x" no origin é {enviada[:12]}, não o head {head[:12]}', [enviada])
+
+    def test_sem_gravar_e_so_leitura_nao_dependem_do_origin(self):
+        self.selado()
+        self.entregar()
+        self.origin_sem_resposta()
+        for forma in ("--sem-gravar", "--so-leitura"):
+            with self.subTest(forma):
+                rc, saida = self.conferir(forma)
+                self.assertEqual(rc, 0, saida)
+                self.assertNotIn("gravação:", saida)
+                self.assertIn(f"gravado: nada ({forma})", saida)
+
+    def test_head_ja_gravado_sai_0_sem_o_origin(self):
+        self.selado()
+        head = self.entregar()
+        self.enviar()
+        self.assertEqual(self.conferir()[0], 0)
+        self.origin_sem_resposta()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"gravado: já existia a linha entrega conferida {head}", saida)
+        self.assertEqual(fc.entregas_conferidas(self.pedido()), [head])
+
     def test_so_leitura_nao_roda_prova_cmd_nem_grava(self):
         """D4 (0.44.0, L2 do review de segurança da 0.43.1): a forma do conferente lê só git e disco; o PQ cmd fica com o autor e o CI."""
         self.selado(pq_extra="- PQ-4 (cmd): `git rev-parse HEAD` · espera: igual 'nada'\n")
