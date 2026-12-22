@@ -1,0 +1,22 @@
+{
+  "antes": {
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "depois": {
+    "sandbox": {
+      "enabled": true,
+      "filesystem": {
+        "denyWrite": [
+          ".forge/run/versao-nova",
+          ".forge/run/abertura"
+        ]
+      }
+    }
+  },
+  "saida": [
+    "acrescentado .forge/run/versao-nova",
+    "acrescentado .forge/run/abertura"
+  ]
+}
