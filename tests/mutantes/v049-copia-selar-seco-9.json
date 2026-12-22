@@ -17,7 +17,7 @@
       "guarda": "livres usa as copias dadas",
       "arquivo": "bin/forge-copia",
       "de": "copias or raiz()",
-      "para": "raiz()",
+      "para": "False or raiz()",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_nao_roda_programa_do_path"
       ]
@@ -50,6 +50,36 @@
       "para": "",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_lockfile_sem_conferencia_recusa"
+      ]
+    },
+    {
+      "id": "M64",
+      "guarda": "percorre o caminho do alvo",
+      "arquivo": "bin/forge-copia",
+      "de": "    while falta:\n",
+      "para": "    while False:\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+      ]
+    },
+    {
+      "id": "M65",
+      "guarda": "so o .. com pos vazio sai",
+      "arquivo": "bin/forge-copia",
+      "de": "if n == os.pardir and not pos:",
+      "para": "if n == os.pardir:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M66",
+      "guarda": "os outros modos usam a raiz",
+      "arquivo": "bin/forge-copia",
+      "de": "copias or raiz()",
+      "para": "copias or False",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_estado_dentro_do_allow_write_recusa_com_o_motivo"
       ]
     }
   ]

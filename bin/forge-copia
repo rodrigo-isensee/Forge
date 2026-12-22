@@ -682,7 +682,7 @@ def ler_teto(nome, dir_fd, teto):
 def fora_da_copia(pasta, modelo, rel, alvo, links):
     """P2.6: o alvo do link `rel` é absoluto, em laço ou sai da cópia, resolvido a partir de <cópia>/<pasta>/<modelo> seguindo os links
     da própria espera (`links`: caminho -> alvo, até 40 saltos, como o kernel); fora da pasta do modelo, o caminho é só texto."""
-    base = [n for n in os.path.normpath(os.path.join(pasta, modelo)).split(os.sep) if n != os.curdir]
+    base = os.path.normpath(os.path.join(pasta, modelo)).split(os.sep)  # o modelo nunca é "." (modelo_valido)
     pos, falta, saltos = base + rel.split(os.sep)[:-1], alvo.split(os.sep), 0
     if os.path.isabs(alvo):
         return True

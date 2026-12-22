@@ -27,9 +27,9 @@
       "guarda": "subir acima da copia recusa",
       "arquivo": "bin/forge-copia",
       "de": "if n == os.pardir and not pos:",
-      "para": "if False:",
+      "para": "if not pos:",
       "testes": [
-        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
       ]
     },
     {
