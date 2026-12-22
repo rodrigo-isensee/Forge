@@ -1,0 +1,28 @@
+{
+  "pedido": "v049-heredocs-teto-cpu",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E1.3270 (v049): o rel do home com a âncora de uma regra ~/ passa o filtro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "or any(r.startswith(do_home_ancoras) for r in do_home)\n",
+      "para": "or False\n",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E1.3270 (v049): o posix com o trecho de uma regra de em_qualquer_lugar passa o filtro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "or trechos.search(posix) is not None)",
+      "para": "or False)",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    }
+  ]
+}

@@ -51,6 +51,38 @@
       "testes": [
         "tests.test_hooks.Hooks.test_analisar_pula_a_opcao_entre_pr_e_o_subcomando"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E1.3270 (v049): fora da sessão do Forge, as regras que não são so_forge entram no filtro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not e.get(\"so_forge\") or self.regras_do_forge()]",
+      "para": "if e.get(\"so_forge\") or self.regras_do_forge()]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.3270 (v049): a regra sem quem dá trecho a em_qualquer_lugar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(not e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "para": "(e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.3270 (v049): a regra da cópia principal dá trecho a em_qualquer_lugar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(not e[\"quem\"] or c in PELA_COPIA_PRINCIPAL)]",
+      "para": "(not e[\"quem\"])]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
+      ]
     }
   ]
 }

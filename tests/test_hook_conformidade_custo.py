@@ -23,8 +23,13 @@ class Base(unittest.TestCase):
         self.tmp = Path(os.path.realpath(tempfile.mkdtemp(prefix="custo-conformidade-")))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.raiz, self.home, self.outro = self.tmp / "projeto", self.tmp / "home", self.tmp / "outro"
-        for pasta in (self.raiz / "src", self.home, self.outro / ".git"):
+        self.principal = self.tmp / "principal"  # a cópia principal; a raiz é uma worktree dela (`diretorio_comum`)
+        vinculo = self.principal / ".git" / "worktrees" / "projeto"
+        for pasta in (self.raiz / "src", self.home, self.outro / ".git", vinculo):
             pasta.mkdir(parents=True)
+        (self.raiz / ".git").write_text(f"gitdir: {vinculo}\n", encoding="utf-8")
+        (vinculo / "gitdir").write_text(f"{self.raiz / '.git'}\n", encoding="utf-8")
+        (vinculo / "commondir").write_text("../..\n", encoding="utf-8")
         home = mock.patch.object(conformidade.Path, "home", staticmethod(lambda: self.home))
         home.start()
         self.addCleanup(home.stop)
@@ -46,6 +51,7 @@ class FiltroDasRegras(Base):
             "git de outro": self.outro / ".git" / "config",  # fora da raiz: só pelo trecho de `em_qualquer_lugar`
             "maquina": self.home / ".forge" / "maquina" / "x",  # regra do home sem trecho do projeto
             "claude do home": self.home / ".claude" / "settings.json",
+            "ordens da principal": self.principal / ".forge" / "ordens" / "x",  # `PELA_COPIA_PRINCIPAL`
         }
 
     def vereditos(self, forge, filtro=True):
@@ -63,7 +69,8 @@ class FiltroDasRegras(Base):
                 com, sem = self.vereditos(forge), self.vereditos(forge, filtro=False)
                 self.assertEqual(com, sem)
                 barrados = {nome for nome, achado in sem.items() if achado}
-                esperados = {"pedido", "githooks", "git de outro", "maquina", "claude do home"} | ({"regras"} if forge else set())
+                esperados = ({"pedido", "githooks", "git de outro", "maquina", "claude do home", "ordens da principal"}
+                             | ({"regras"} if forge else set()))
                 self.assertEqual(barrados, esperados, "o controle: o laço inteiro barra estes")
 
     def test_o_filtro_so_pula_o_que_nenhuma_regra_acha(self):
@@ -73,6 +80,7 @@ class FiltroDasRegras(Base):
             for rel in ("docs/pedidos/x.md", "docs/regras/x.md", ".githooks/pre-push"):
                 self.assertTrue(guarda.alguma_regra_alcanca((self.raiz / rel).as_posix(), [rel], []), rel)
             self.assertTrue(guarda.alguma_regra_alcanca((self.outro / ".git" / "config").as_posix(), [], []))
+            self.assertTrue(guarda.alguma_regra_alcanca((self.principal / ".forge" / "ordens" / "x").as_posix(), [], []))
             self.assertTrue(guarda.alguma_regra_alcanca((self.home / ".forge" / "maquina" / "x").as_posix(), [],
                                                         ["~/.forge/maquina/x"]))
 
