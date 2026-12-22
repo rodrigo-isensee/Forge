@@ -71,12 +71,17 @@ jobs:
             dentro {print}
           ' CHANGELOG.md > notas.md
           gh release create "$tag" --target "$GITHUB_SHA" --title "Forge $tag" --notes-file notas.md
+          # Marca que já existia antes da release (forjada ou resto): job vermelho, antes de qualquer `exit 0` de "sem marca".
+          if git rev-parse -q --verify "refs/tags/sem-guarda/$tag" >/dev/null; then
+            echo "a marca sem-guarda/$tag já existia antes da release; confira quem a criou."; exit 1
+          fi
           # Marca "sem guarda" (ADR 0021): só com as quatro condições juntas, depois do `gh release create` com rc 0. O `exit 0` acima
           # (tag já existe) vem antes e nada daqui roda nele. Nada de interpolação de contexto neste `run`: a versão fica no shell.
           primeira=$(awk 'length {print; exit}' notas.md)
           [ "$primeira" = "Guarda: não" ] || { echo "sem marca: a primeira linha das notas não é 'Guarda: não'."; exit 0; }
           [[ "$versao" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "sem marca: versão fora do formato."; exit 0; }
-          anterior=$(git tag --list --merged "$GITHUB_SHA" 'v*' | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | grep -vxF "$tag" | sort -V | tail -n 1 || true)
+          # A tag anterior é a maior abaixo da versão atual (como `tag_anterior` do forge-changelog): v* forjada acima não encolhe o diff.
+          anterior=$({ git tag --list --merged "$GITHUB_SHA" 'v*' | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; echo "$tag"; } | sort -V | awk -v t="$tag" '$0 == t {print p; exit} {p = $0}')
           [ -n "$anterior" ] || { echo "sem marca: sem tag anterior para medir o diff."; exit 0; }
           python3 bin/forge-changelog sem-guarda-cabe "$anterior" "$GITHUB_SHA" || { echo "sem marca: o diff desde $anterior toca caminho de guarda (ou a conferência falhou)."; exit 0; }
           gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/sem-guarda/$tag" -f "sha=$GITHUB_SHA"

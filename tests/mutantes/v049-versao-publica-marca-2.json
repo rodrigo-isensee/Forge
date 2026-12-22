@@ -21,6 +21,76 @@
       "testes": [
         "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create"
       ]
+    },
+    {
+      "id": "N3",
+      "guarda": "sem tag anterior não há diff a medir: a release sai sem marca",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[ -n \"$anterior\" ] ||",
+      "para": "true ||",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaExecutada.test_sem_tag_anterior_nao_posta_nem_mede"
+      ]
+    },
+    {
+      "id": "N4",
+      "guarda": "a tag anterior se ordena por versão (sort -V), não por texto: v0.9.0 vem antes de v0.10.0",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "sort -V | awk",
+      "para": "sort | awk",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaExecutada.test_a_ordem_numerica_vale_sobre_a_lexica"
+      ]
+    },
+    {
+      "id": "N5",
+      "guarda": "a tag anterior é a maior abaixo da atual: v* forjada acima não vale",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "awk -v t=\"$tag\" '$0 == t {print p; exit} {p = $0}'",
+      "para": "tail -n 1",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaExecutada.test_a_tag_anterior_e_a_maior_abaixo_da_atual"
+      ]
+    },
+    {
+      "id": "N6",
+      "guarda": "marca já existente antes da release deixa o job vermelho (exit 1)",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "confira quem a criou.\"; exit 1",
+      "para": "confira quem a criou.\"; exit 0",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaExecutada.test_marca_ja_existente_deixa_o_job_vermelho_com_ou_sem_guarda"
+      ]
+    },
+    {
+      "id": "N7",
+      "guarda": "a conferência da marca existente roda de fato",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "if git rev-parse -q --verify \"refs/tags/sem-guarda/$tag\" >/dev/null; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaExecutada.test_marca_ja_existente_deixa_o_job_vermelho_com_ou_sem_guarda"
+      ]
+    },
+    {
+      "id": "N8",
+      "guarda": "a primeira linha das notas é condição da marca",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[ \"$primeira\" = \"Guarda: não\" ] ||",
+      "para": "true ||",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaExecutada.test_linha_diferente_da_exata_nao_posta"
+      ]
+    },
+    {
+      "id": "N9",
+      "guarda": "o POST recusado derruba o job: sem `|| true` no POST",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "-f \"sha=$GITHUB_SHA\"",
+      "para": "-f \"sha=$GITHUB_SHA\" || true",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaExecutada.test_post_recusado_deixa_o_job_vermelho"
+      ]
     }
   ]
 }
