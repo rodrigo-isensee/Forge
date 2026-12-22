@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-versao-escritor-unico
-commit: f16b22c6033d8eff6016b93f355f5984300175ce
+commit: 60a7ac9470eb81405fe48680cee848585cabf69c
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-21
 ---
 # QA: v049 guarda do escritor único no `bin/forge-changelog` (PR 1646, PR-1c1, ataque V1.1a)
 
-- ci: f16b22c6033d8eff6016b93f355f5984300175ce verde via 94cc5966dd84515f9a1561a22b89166021fe98b6
+- ci: 60a7ac9470eb81405fe48680cee848585cabf69c verde
 (1.ª rodada) `gh pr checks 1646` no head c36abd19 (o run 50909781935 é desse sha): suíte 3.12 partes 1 a 10, mutação das specs do diff (as três do pedido, mais as duas editadas), instalação, teto de pulados, catraca e conferência: pass; só `bateria (espera parecer)` pendente, que espera este parecer.
 
 afrouxamento real: não. O diff só acrescenta recusas (`Guarda:` em fragmento, em `[Não publicado]`, no `conferir` e no `--anexar`) e a flag `--sem-guarda`, que sem a flag não muda nada.
@@ -54,6 +54,20 @@ O run do f16b22c foi cancelado pelo envio dos pareceres de review e segurança (
 
 Vermelho antes do verde do delta: não rerrodado por mim; os mutantes do CI provam a queda dos testes novos. Janela de carga: não medida (só o teste de 25 casos, 3 s, e a sonda).
 
+## Revalidação (volta 2, delta f16b22c6..60a7ac94)
+`forge-check parecer delta` lista `bin/forge-changelog`, `tests/test_changelog_guarda.py` e a spec nova `tests/mutantes/v049-versao-escritor-unico-6.json`. `gh pr checks 1646` no 60a7ac9: tudo verde, incluindo `bateria (pareceres)`, `catraca` e os 8 jobs `mutação (specs do diff)` (o da spec `-6` entre eles); só `bateria (espera parecer)` pendente, que espera este parecer. O `forge-mutante` local recusou (carga 1.00 sobre o teto 0.75, nada executado); a mutação vale pelo job do CI no mesmo sha.
+
+| Item do delta | Prova | Resultado |
+|---|---|---|
+| A3 da volta 1: U+2236 e U+A789 | `GrafiasDaMarca.test_grafias_recusadas_no_fragmento` (2 grafias novas); mutante da troca de dois-pontos na spec `-6` | passou; o mutante morre no CI |
+| Seg A3: bump manual com `Guarda: não` e diff em `bin/` reprova | `test_bump_manual_com_marca_e_diff_em_bin_reprova`; mutante do `conferir_sem_guarda` na spec `-6` | passou; mensagem "desde v0.1.0 a release toca caminho de guarda (bin/x)"; o mutante morre |
+| Controle: bump manual sem a marca e diff em `bin/` passa | `test_bump_manual_sem_marca_e_diff_em_bin_passa` | passou (a recusa é só da marca) |
+| Versão do PR fora de X.Y.Z (`0.2.0-rc`) com a marca reprova | `test_marca_com_versao_do_pr_fora_de_x_y_z_reprova`; mutante do `fullmatch` na spec `-6` | passou; o mutante morre |
+
+`python3 -I -m unittest discover -s tests -p test_changelog_guarda.py`: `Ran 28 tests ... OK` (4 s). Vermelho antes do verde: não rerrodado por mim; os mutantes da spec `-6` no CI provam a queda dos testes novos. Janela de carga: não medida (só os 28 casos e a sonda). Linhas de guarda novas no diff (tabela `DOIS_PONTOS_PARECIDOS`, `conferir_sem_guarda`, `fullmatch`): uma por mutante da spec `-6`, nenhuma sem mutante.
+
+Sonda minha de `tem_marca` com `Guarda` + um caractere + ` não`: U+2236, U+A789, U+02D0, U+0589, U+05C3, U+0703, U+0704 e `:` recusados; `Guardas:` não casa. U+FE30 passa (A4).
+
 ## Achados
-- A2 (recomendado) bin/forge-changelog:1 · mantido da 1.ª rodada: o teto de 150 linhas do cartão passou (o script cresceu mais 53 linhas na volta); confirmar com o tech-lead que o teto era só do código.
-- A3 (recomendado) bin/forge-changelog:55 · `tem_marca` não casa `Guarda∶` (U+2236, razão) nem `Guarda꞉` (U+A789): NFKC não os mapeia para `:`. Só alcança um leitor sem posição fixa; vale incluir no padrão ou aceitar o risco. O A1 da 1.ª rodada está resolvido.
+- A2 (recomendado) bin/forge-changelog:1 · mantido: o teto de 150 linhas do cartão passou; confirmar com o tech-lead que o teto era só do código.
+- A4 (recomendado) bin/forge-changelog:59 · U+FE30 está na tabela de troca, mas o NFKC da linha 58 já o leva a `..` (U+2025), então a troca não o alcança e `Guarda︰ não` passa; o teste cobre só 2 das 8 grafias novas. Mesmo risco do A3 (só leitor sem posição fixa): tirar da tabela ou tratar `..`.
