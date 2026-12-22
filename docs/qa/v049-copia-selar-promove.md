@@ -3,73 +3,70 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-selar-promove
-commit: 32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff
-parecer: aprovado
-escopo: completo
+commit: f3c25206fd846186317c4f7dbef2d4c3d1bb7433
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 0
+bugs_altos: 1
 bugs_medios: 0
 bugs_baixos: 2
 data: 2026-12-22
 ---
-# QA: v049, `deps --selar` promove a espera conferida a modelo (PR 1658, E1.3340)
+# QA: v049, `deps --selar` promove a espera conferida a modelo (PR 1658, E1.3358, volta 1)
 
-- ci: 32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff verde
+- ci: f3c25206fd846186317c4f7dbef2d4c3d1bb7433 verde
 <!-- gh pr checks 1658: suíte 10/10, mutação, catraca, instalação e verificações longas passaram; só `bateria (espera parecer)` pendente. -->
 
-Aprovado, sem bloqueante. P2.4, P2.7, P2.8 e P2.9 cumpridos, com morte depois de cada um dos três passos e execuções simultâneas. Não afrouxa: a recusa de `--selar` sem `--seco` era a falta da função.
+Reprovado: uma instalação completa do npm real é recusada (A1). O resto do delta `32fb100f1..f3c25206f` passou. Não afrouxa: a falha é para o lado seguro, a cópia nova instala a própria.
 
 ## Achados
-- A1 (recomendado) bin/forge-copia:861 · `--selar --seco` diz `promoveria` quando `deps/<chave>` ou a âncora já existe, e a promoção real recusa. Reproduzido com pasta vazia no destino e com âncora existente. Nada é escrito; só o aviso engana.
-- A2 (recomendado) bin/forge-copia:726 · `.package-lock.json` com `packages` vazio passa no subconjunto e a espera é promovida; a cópia nova recebeu o arquivo intruso. Lógica do P2b, sem mudança aqui. A conferência não olha conteúdo de arquivo: copiar as entradas do lockfile daria o mesmo.
+- A1 (bloqueante) bin/forge-copia:752 · `npm ci` completo com `sharp` e `@tailwindcss/oxide` (Linux x64) é recusado: falta `@emnapi/runtime` e `tslib`. A citação vale pelo nome, mas o presente que cita usa a cópia aninhada. Resolver a citação a partir de quem cita.
+- A2 (recomendado) bin/forge-copia:791 · A guarda compara nome e sha, não o tipo: conferência que é link na lista (alvo igual ao sha do arquivo) e vira arquivo antes da leitura é promovida, e a âncora guarda o link. Exigir tipo arquivo.
+- A3 (recomendado) bin/forge-copia:861 · Segue aberto, cortado para o segundo PR: `--selar --seco` diz `promoveria` quando o destino ou a âncora já existe, e a promoção real recusa.
 
-## Critério → teste → resultado
-Testes em `tests/test_forge_copia_deps.py`, classe `Promover`; "sonda" é roteiro meu, fora da árvore, sobre a mesma classe.
+## A1: passos, esperado, obtido
+`package.json` mínimo: `dependencies` com `sharp@^0.34`, `devDependencies` com `@tailwindcss/oxide@^4`. npm 11.21.3, node 24.23.0, `npm install --package-lock-only` e `npm ci --ignore-scripts`.
 
-| Critério | Teste | Fronteira protegida | Resultado |
+- Esperado: instalação completa promovida (requisito da revalidação e critério de reversão do PR).
+- Obtido: 15 de 50 entradas presentes, `sem_explicacao` devolve `['node_modules/@emnapi/runtime', 'node_modules/tslib']`.
+- Pelo fluxo real (`--instalar`, depois `deps --selar`, com o `instalar.json` do node-react), com mais `vite`, `esbuild`, `lightningcss`, `eslint` e outros: `presentes 122 de 243; recusada <chave>: .package-lock.json: falta 2 de package-lock.json ('node_modules/@emnapi/runtime')`.
+- Causa: `@tailwindcss/oxide-wasm32-wasi` é instalado, tem `@emnapi/runtime` e `tslib` aninhados e os cita pelo nome. A cópia do topo, ausente, fica como "citada".
+- Separados, `sharp`, `@tailwindcss/oxide` e `tailwindcss` com `@tailwindcss/vite` e `vite` não deixam ausência sem explicação.
+- A conferência anterior, de um sentido (`confere`), devolve verdadeiro para este par: a recusa nasceu no delta.
+- Efeito: o projeto com essa combinação nunca ganha modelo, e a espera recusada ocupa a chave até o P4.
+
+## A2: sonda
+`.marca` trocada por link cujo alvo é o sha256 do conteúdo honesto, manifesto coerente; o arquivo volta logo depois do `manifesto` e antes de `ler_teto`. Saída: `promovida <chave>`, com a âncora `['.marca', 'l']`. Sem a troca no meio: `recusaria ... ilegível (OSError ... '.marca')`. Recomendado porque quem escreve na espera já pode declarar no arquivo de conferência o que não instalou.
+
+## O que a rodada anterior não testou
+| Critério | Prova | Fronteira protegida | Resultado |
 |---|---|---|---|
-| promove e a cópia nova usa o modelo | `test_promove_e_a_copia_nova_usa_o_modelo`, `test_no_projeto_o_modelo_fica_em_forge_do_projeto` | Forge e projeto | passou |
-| espera que não bate não é promovida | `test_espera_que_nao_confere_nao_e_promovida` | n/a | passou |
-| P2.4 âncora da lista que bateu | `test_p2_4_mudanca_depois_da_conferencia_nao_entra_na_ancora` | mudança entre conferir e renomear | passou |
-| P2.7 destino ocupado | `test_p2_7_destino_ocupado_recusa`, `test_p2_7_ancora_existente_nao_e_trocada`, `test_segunda_espera_da_chave_recusa` | pasta vazia, link, link quebrado, arquivo, âncora | passou |
-| P2.8 morte depois de cada passo | `test_p2_8_morte_depois_*` (3) e sonda com duas retomadas e cópia nova | 3 passos | passou |
-| P2.9 outra montagem | `test_p2_9_outra_montagem_recusa_sem_copiar` | `EXDEV` | passou |
-| duas execuções ao mesmo tempo | `test_duas_execucoes_ao_mesmo_tempo_promovem_uma_vez`, `test_trava_ocupada_recusa_sem_mudar_nada` e sonda | trava | passou |
-| destino ou `.novo` como link | `test_destino_que_e_link_nao_e_seguido` | link | passou |
-| marca de uso | `test_marca_de_uso_antiga_e_renovada` | `.uso` antiga | passou |
-| `--seco` com destino ocupado | sonda | destino, âncora | A1 |
-| `packages` vazio | sonda | vazio | A2 |
+| instalação sem as dependências de dev | npm real: `NODE_ENV=production`, `npm_config_omit=dev`, `.npmrc` com `omit=dev` | 9 de 243 presentes | recusadas, passou |
+| instalação sem os opcionais | npm real: `npm_config_omit=optional` | binário da plataforma | recusada (`@esbuild/linux-x64`), passou |
+| troca da conferência no meio | `test_conferencia_trocada_entre_o_walk_e_a_releitura_recusa` e sonda de tipo | arquivo trocado, link | conteúdo passou; tipo é o A2 |
+| completa promovida: workspaces, `overrides`, peer opcional | npm real | 9 de 36 presentes | promovida e a cópia nova usou o modelo, passou |
+| completa promovida: `sharp` com `@tailwindcss/oxide` | npm real | dependência aninhada | **falhou (A1)** |
 
-## Cenários e resultado real
-- `python3 -m unittest tests.test_forge_copia_deps`: 77 testes, OK.
-- **Morte depois da âncora `.novo`:** a espera fica, sem modelo nem âncora final. As duas retomadas recusam (`FileExistsError` na `.novo`); a cópia nova instala a própria.
-- **Morte depois do rename da espera:** modelo sem âncora final, `.novo` sobra. As retomadas não imprimem nada e não ancoram; a cópia nova instala a própria.
-- **Morte depois do rename da âncora:** modelo e âncora válidos, sem `.uso`; a cópia nova usa o modelo.
-- **Falha (erro do sistema) no rename da âncora:** sai `recusada`, modelo sem âncora final, nada é usado.
-- **Duas execuções, com a conferência atrasada em 0,4 s para forçar a sobreposição:** 12 rodadas, metade com duas esperas da chave. Em todas: 1 promoção, códigos 0 e 2, sem traceback, âncora igual ao modelo.
-- **Cópia nova entre o rename da espera e o da âncora:** instala a própria ("falta o modelo ou a âncora"); a promoção termina depois.
-- Nos dois primeiros casos de morte a chave fica presa até o P4, que ainda não existe; a falha é segura. O P4 também precisa tratar o modelo sem `.uso` (terceiro caso).
-- A `vista` citada na linha P2c do desenho ficou para o P4 pelo brief do corte (E1.3320); não é achado.
+O A2 da rodada anterior (`packages` vazio) está corrigido: agora recusa. O resto do parecer do `32fb100f1` segue valendo.
 
-## Vermelho antes do verde
-`bin/forge-testes --vermelho 5a6daa60932a9609f83982c5ba31208f1f7e1008 --modulos test_forge_copia_deps`, rc=0:
+## Testes e vermelho antes do verde
+`python3 -m unittest tests.test_forge_copia_deps`: 89 testes, OK.
+
+`bin/forge-testes --vermelho 32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff --modulos test_forge_copia_deps`, rc=0:
 
 ```
-vermelho: base=5a6daa60932a head=32fb100f1fc1 módulos=test_forge_copia_deps (restrito por --modulos)
-revertidos à base: bin/forge-copia, changelog.d/v049-copia-selar-promove.md
-contagem: não prova (passa na base)=62; prova (asserção)=15
+vermelho: base=32fb100f1fc1 head=f3c25206fd84 módulos=test_forge_copia_deps (restrito por --modulos)
+contagem: não prova (passa na base)=80; prova (asserção)=8; prova (exceção)=1
 ```
 
-Os 15 que provam são todos os da classe `Promover` (`H=ok · B=falha · prova (asserção)`). Os 62 que passam na base são testes já existentes. O commit `fbdef42d5` (ataques) vem antes do código.
+O commit `17480286a` (ataques) vem antes do código.
 
 ## Mutantes
-`bin/forge-mutante --processos 3 tests/mutantes/v049-copia-selar-promove.json tests/mutantes/v049-copia-selar-promove-2.json tests/mutantes/v049-copia-selar-promove-3.json`, rc=0:
+`bin/forge-mutante --processos 1 --base 32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff` nas nove specs `tests/mutantes/v049-copia-selar-promove*.json`, rc=0:
 
 ```
-forge-mutante: pedido=v049-copia-selar-promove rev=32fb100f1fc1
-23 mutantes declarados, 23 "morreu", nenhum sobrevivente nem sem veredito
+base=32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff mb=32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff rev=f3c25206fd846186317c4f7dbef2d4c3d1bb7433
+66 linhas "morreu" (4 delas com "(erro)"), nenhum sobrevivente nem sem veredito
 ```
 
-As specs antigas alinhadas no diff (`v049-copia-selar-seco.json`, `-6`, `-7` e `v0476-stack-deps.json`) passaram nos jobs `mutação (specs do diff)` do CI no mesmo head.
-
-`bin/forge-mutante --cobertura --base 5a6daa60932a9609f83982c5ba31208f1f7e1008`, rc=0: toda linha de guarda mudada saiu `coberta`; quatro specs saíram `spec editada`.
+`bin/forge-mutante --cobertura --base 32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff`, rc=0: toda linha de guarda mudada saiu `coberta`. Nenhum teste cobre o A1 nem o A2.
