@@ -9,7 +9,7 @@
       "de": "        return \"erro\", NAO_CONFERIDA_DESLIGADA if desligada else de_outra",
       "para": "        return (\"erro\", NAO_CONFERIDA_DESLIGADA) if desligada else (\"ok\", \"\")",
       "testes": [
-        "tests.test_vd3_sem_marca.CacheDeOutraVersao.test_l6_cache_de_outra_versao"
+        "tests.test_vd3_sem_marca.Legitimo.test_l6_cache_de_outra_versao"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "        return \"erro\", NAO_CONFERIDA_DESLIGADA if desligada else de_outra",
       "para": "        return \"atrasada\", NAO_CONFERIDA_DESLIGADA if desligada else de_outra",
       "testes": [
-        "tests.test_vd3_sem_marca.CacheDeOutraVersao.test_l6_cache_de_outra_versao"
+        "tests.test_vd3_sem_marca.Legitimo.test_l6_cache_de_outra_versao"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "    if atual != versao_em_tupla(minha):  # V1.5",
       "para": "    if False:  # V1.5",
       "testes": [
-        "tests.test_vd3_sem_marca.CacheDeOutraVersao.test_l6_cache_de_outra_versao"
+        "tests.test_vd3_sem_marca.Legitimo.test_l6_cache_de_outra_versao"
       ]
     }
   ]

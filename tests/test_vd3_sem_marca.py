@@ -232,6 +232,9 @@ class Legitimo(Base):
     def test_l5_nao_defasado(self):
         self.ok(self.projeto({**ATRASO, "defasado": False}))
 
+    def test_l6_cache_de_outra_versao(self):  # V1.5 (E1.3319): avisa, não bloqueia
+        self.assertEqual(self.avaliar(self.projeto(OUTRA_VERSAO)), ("erro", "aviso"))
+
     def test_l7_worktree_de_projeto_com_placeholder(self):
         proj = self.projeto({})
         self.git(proj, "worktree", "add", "-q", "--detach", str(proj / ".forge/wt/a"))
@@ -242,11 +245,12 @@ class Legitimo(Base):
         (proj / "sub").mkdir()
         self.ok(proj / "sub")
 
-    def test_clone_l1_l2_l5(self):
-        for dados in (None, {}, {**ATRASO, "defasado": False}):
+    def test_clone_l1_l2_l5_l6(self):
+        for dados, esperado in ((None, ("ok", None)), ({}, ("ok", None)), ({**ATRASO, "defasado": False}, ("ok", None)),
+                                (OUTRA_VERSAO, ("erro", "aviso"))):
             with self.subTest(dados=dados):
                 proj = self.projeto(dados)
-                self.ok(self.clone(proj))
+                self.assertEqual(self.avaliar(self.clone(proj)), esperado)
                 shutil.rmtree(proj)
 
     def test_worktree_sem_marcador_com_manifesto_nao_vira_o_forge(self):  # M1.3: a principal com marcador decide, sem cache
@@ -268,14 +272,14 @@ class CacheDeOutraVersao(Base):
         self.assertEqual(self.avaliar(raiz), ("erro", "aviso"))
         self.assertIn("é de outra versão do plugin (0.9.0; a em uso é 1.0.0)", FC.comparar_com_o_cache_do_projeto(raiz)[1])
 
-    def test_l6_cache_de_outra_versao(self):
-        self.avisa(self.projeto(OUTRA_VERSAO))
-
     def test_l6_versao_mais_nova_que_a_copia(self):  # o doutor de outro escopo, já atualizado, gravou o cache
         self.assertEqual(self.avaliar(self.projeto({**ATRASO, "atual": "8.0.0"})), ("erro", "aviso"))
 
-    def test_l6_no_clone_da_area(self):
-        self.avisa(self.clone(self.projeto(OUTRA_VERSAO)))
+    def test_diz_as_duas_versoes_no_projeto_e_no_clone(self):
+        proj = self.projeto(OUTRA_VERSAO)
+        for raiz in (proj, self.clone(proj)):
+            with self.subTest(raiz=raiz):
+                self.avisa(raiz)
 
     def test_nao_defasado_de_outra_versao_segue_calado(self):
         self.assertEqual(self.avaliar(self.projeto({**OUTRA_VERSAO, "defasado": False})), ("ok", None))
