@@ -159,22 +159,28 @@ class Migracao0505(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(self.settings.stat().st_mode), 0o600)
 
     def no_processo(self, alvo, erro):
-        """Roda o `migrar` neste processo com `os.<alvo>` falhando: (código de saída, stderr)."""
+        """Roda o `migrar` neste processo com `os.<alvo>` falhando: (código de saída, stdout, stderr)."""
         saida, erros = StringIO(), StringIO()
         with mock.patch.object(sys, "argv", [str(MIGRAR), str(self.projeto)]), redirect_stdout(saida), redirect_stderr(erros), \
                 mock.patch.object(os, alvo, side_effect=erro) as falha, self.assertRaises(SystemExit) as fim:
             runpy.run_path(str(MIGRAR), run_name="__main__")
         falha.assert_called_once()
-        self.assertEqual(saida.getvalue(), "")  # não anuncia entrada que não gravou
-        return fim.exception.code, erros.getvalue()
+        return fim.exception.code, saida.getvalue(), erros.getvalue()
+
+    def test_pasta_sem_permissao_de_leitura_avisa_e_nao_altera(self):
+        antes = self.gravar(LIGADO)
+        rc, saida, erros = self.no_processo("open", PermissionError(errno.EACCES, "negado"))
+        self.assertEqual((rc, erros, self.settings.read_bytes()), (0, "", antes))
+        self.assertIn("aviso: .claude ilegível (negado)", saida)
 
     def test_d_gravacao_que_falha_deixa_o_settings_inteiro_e_sem_temporario(self):
         # EBUSY no replace: o settings montado só para leitura pelo sandbox; EPERM no fchmod: falha no meio da gravação
         for alvo, codigo in (("replace", errno.EBUSY), ("fchmod", errno.EPERM)):
             with self.subTest(alvo):
                 antes = self.gravar(LIGADO)
-                rc, erros = self.no_processo(alvo, OSError(codigo, os.strerror(codigo)))
+                rc, saida, erros = self.no_processo(alvo, OSError(codigo, os.strerror(codigo)))
                 self.assertEqual((rc, self.settings.read_bytes(), os.listdir(self.settings.parent)), (1, antes, ["settings.json"]))
+                self.assertEqual(saida, "")  # não anuncia entrada que não gravou
                 self.assertIn("forge atualizar", erros)
                 self.assertIn("fora da sessão", erros)
 
