@@ -182,7 +182,7 @@ class ProcessoOrfao(unittest.TestCase):
         with mock.patch.object(pesado, "pid_da_sessao", side_effect=[4242, 4242] + [1] * 50), \
                 mock.patch.dict(os.environ, {"FORGE_PESADO_ESPERA_S": "0", "FORGE_MAQUINA": str(pasta / "maquina")}), \
                 mock.patch.object(pesado, "processo", return_value=("S", 77)):
-            pesado.esperar_a_vez(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
+            pesado.esperar_na_fila(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
         trava = pesado.ler_json(pasta / "pesado.json", None)
         self.assertEqual((trava["pid"], trava["inicio"]), (4242, 77))
 
@@ -202,7 +202,7 @@ class ProcessoOrfao(unittest.TestCase):
         pasta = pasta_temporaria(self)
         with mock.patch.dict(os.environ, {"FORGE_PESADO_ESPERA_S": "0", "FORGE_MAQUINA": str(pasta / "maquina")}), \
                 mock.patch.object(pesado, "processo", return_value=("S", 123)):
-            pesado.esperar_a_vez(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
+            pesado.esperar_na_fila(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
         self.assertEqual(pesado.ler_json(pasta / "pesado.json", None)["inicio"], 123)
 
     def test_sessao_que_acabou_sai_da_fila_sem_pegar_a_vez(self):
@@ -211,7 +211,7 @@ class ProcessoOrfao(unittest.TestCase):
         with mock.patch.object(pesado, "pid_da_sessao", side_effect=[4242] + [1] * 50), \
                 mock.patch.dict(os.environ, {"FORGE_PESADO_ESPERA_S": "1", "FORGE_MAQUINA": str(pasta / "maquina")}), \
                 contextlib.redirect_stderr(erro), contextlib.redirect_stdout(saida):
-            volta = pesado.esperar_a_vez(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
+            volta = pesado.esperar_na_fila(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
         self.assertIsNone(volta, "E14.588: volta sem sair do processo (sem recusa)")
         self.assertEqual(erro.getvalue(), "", "E14.588: a sessão que acabou só sai da fila, sem recusa nem aviso")
         self.assertEqual(saida.getvalue(), "", "nem o systemMessage do aviso")

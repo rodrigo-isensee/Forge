@@ -494,7 +494,7 @@ def principal(hook):
             dono = pid_da_sessao()
             gravar_a_vez(hook, arquivo, dono, inicio_de(dono), comando, agora, uso)
             return
-    esperar_a_vez(hook, arquivo, comando, uso)
+    esperar_na_fila(hook, arquivo, comando, uso)
 
 
 def motivo(hook, trava, uso, agora):
@@ -515,7 +515,7 @@ def descricao(trava, agora):
         return ""
 
 
-def esperar_a_vez(hook, arquivo, comando, uso):
+def esperar_na_fila(hook, arquivo, comando, uso):
     """Orkastery 5: ocupado, espera na fila até o prazo (relógio, `prazo_s`); vencido, o mutante e a suíte dirigida recusam
     (FILA-DE-VERDADE), o `--rodada` sai SAIDA_SEM_VEZ (E1.3299) e o resto segue sem a vez e avisa (REMOVER-TRAVA-PESADO,
     opção 1b)."""
