@@ -1661,8 +1661,8 @@ class PatchSemGuardaNoCache(unittest.TestCase):
     LIXO = (None, True, "x", (), (True,), (1, None), ("sim", None), (True, "erro"), (False, None), (True, None, None))
 
     def setUp(self):
-        for pasta in ("hooks", "bin"):
-            sys.path.insert(0, str(RAIZ / pasta))
+        sys.path.insert(0, str(RAIZ / "hooks"))
+        sys.path.insert(0, str(RAIZ / "bin"))
         import doutor
         import forge_versoes
         self.d, self.fv = doutor, forge_versoes
