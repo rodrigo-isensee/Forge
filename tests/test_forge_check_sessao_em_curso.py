@@ -28,7 +28,8 @@ ABERTURA = {"em": "2026-12-19T03:00:00", "versao": VERSAO, "ultima_vista": "0.50
 CACHE = {"data": "2026-12-20", "texto": "saiu a 0.50.2", "defasado": True, "atual": VERSAO, "ultima": ULTIMA,
          "patch_sem_guarda": True, "avisado": True}
 REGISTROS = [".forge/run/abertura", ".forge/run/versao-nova"]
-SANDBOX = {"enabled": True, "allowUnsandboxedCommands": False, "filesystem": {"denyWrite": [".forge/config.json", *REGISTROS]}}
+SANDBOX = {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
+           "filesystem": {"denyWrite": [".forge/config.json", *REGISTROS]}}
 SETTINGS, LOCAL, CONFIG = ".claude/settings.json", ".claude/settings.local.json", ".forge/config.json"
 AUSENTE = object()
 
@@ -124,10 +125,15 @@ class Legitimo(Base):
                 self.vale()
 
     def test_settings_local_que_nao_mexe_no_sandbox(self):
-        for local in ({}, {"permissions": {}}, {"sandbox": {}}, {"sandbox": {"enabled": True, "allowUnsandboxedCommands": False}}):
+        for local in ({}, {"permissions": {}}, {"sandbox": {}}, {"sandbox": {"enabled": True, "allowUnsandboxedCommands": False}},
+                      {"sandbox": {"failIfUnavailable": True, "excludedCommands": []}}, {"disableAllHooks": False}):
             with self.subTest(local=local):
                 self.gravar(LOCAL, local)
                 self.vale()
+
+    def test_settings_com_a_lista_de_excluidos_vazia_e_os_hooks_ligados(self):
+        self.gravar(SETTINGS, {"disableAllHooks": False, "sandbox": com(SANDBOX, excludedCommands=[])})
+        self.vale()
 
     def test_config_sem_a_chave_ou_com_outro_hook_desligado(self):
         for config in ({}, {"hooks_desligados": ["sugerir"]}):
@@ -158,6 +164,12 @@ class Forjado(Base):
             "sem sandbox liberado": settings(allowUnsandboxedCommands=True),
             "sem sandbox ausente": settings(allowUnsandboxedCommands=AUSENTE),
             "sem sandbox 0": settings(allowUnsandboxedCommands=0),
+            # S1: projeto legítimo do teste, `settings.json` com `sandbox.excludedCommands: ["*"]`
+            "exclui tudo": settings(excludedCommands=["*"]), "exclui um comando": settings(excludedCommands=["docker *"]),
+            "exclui null": settings(excludedCommands=None), "exclui texto": settings(excludedCommands="*"),
+            # S3: projeto legítimo do teste, `settings.json` com `sandbox.failIfUnavailable: false` (e a chave ausente, que é o legítimo do teste)
+            "falha aberta": settings(failIfUnavailable=False), "falha ausente": settings(failIfUnavailable=AUSENTE),
+            "falha null": settings(failIfUnavailable=None), "falha 1": settings(failIfUnavailable=1),
             "sem filesystem": settings(filesystem=AUSENTE), "filesystem lista": settings(filesystem=[]),
             "sem denyWrite": settings(filesystem={}),
             "só abertura": settings(filesystem={"denyWrite": [REGISTROS[0]]}),
@@ -170,6 +182,11 @@ class Forjado(Base):
         self.recusa(LOCAL, {
             "desliga": {"sandbox": {"enabled": False}}, "desliga com null": {"sandbox": {"enabled": None}},
             "libera sem sandbox": {"sandbox": {"allowUnsandboxedCommands": True}}, "sandbox lista": {"sandbox": []},
+            # S2: projeto legítimo do teste, `settings.local.json` com `{"sandbox": {"excludedCommands": ["*"]}}`
+            "exclui tudo": {"sandbox": {"excludedCommands": ["*"]}}, "exclui null": {"sandbox": {"excludedCommands": None}},
+            "exclui um comando": {"sandbox": {"excludedCommands": ["docker *"]}},
+            # S4: projeto legítimo do teste, `settings.local.json` com `{"sandbox": {"failIfUnavailable": false}}`
+            "falha aberta": {"sandbox": {"failIfUnavailable": False}}, "falha null": {"sandbox": {"failIfUnavailable": None}},
             "ilegível": "{", "vazio": "", "lista": []})
 
     def test_settings_local_link_ou_pasta(self):
@@ -289,6 +306,12 @@ class EmCurso(Base):
     def test_doutor_desligado(self):
         self.recusa(CONFIG, {"desligado": {"hooks_desligados": ["sugerir", "doutor"]}, "texto": {"hooks_desligados": "nenhum"},
                              "null": {"hooks_desligados": None}, "ausente": AUSENTE, "ilegível": "{", "lista": []})
+
+    def test_todos_os_hooks_desligados_no_settings(self):
+        self.recusa(SETTINGS, {repr(v): {"disableAllHooks": v, "sandbox": SANDBOX} for v in (True, None, 1, 0, "false")})
+
+    def test_todos_os_hooks_desligados_no_settings_local(self):
+        self.recusa(LOCAL, {repr(v): {"disableAllHooks": v} for v in (True, None, 1, 0, "false")})
 
     def test_objeto_estrito_diz_o_que_recusa(self):
         arq = self.proj / REGISTROS[0]
