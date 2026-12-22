@@ -1,0 +1,47 @@
+{
+  "pedido": "v049-versao-marca-cache",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "segurança A1: só \\n separa linha (splitlines corta em U+2028 e U+0085)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    for linha in saida.split(\"\\n\"):\n",
+      "para": "    for linha in saida.splitlines():\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_marca_com_separador_de_linha_unicode_nao_conta",
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_tag_com_separador_de_linha_unicode_nao_e_a_ultima"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "segurança A1: a linha casa por inteiro (match aceita o começo)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        achou = LINHA_DE_TAG.fullmatch(linha)\n",
+      "para": "        achou = LINHA_DE_TAG.match(linha)\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_marca_com_separador_de_linha_unicode_nao_conta"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "segurança A2: dígito só ASCII",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "DIGITOS = r\"[0-9]{1,9}\"",
+      "para": "DIGITOS = r\"\\d{1,9}\"",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_digito_fora_do_ascii_nao_e_versao"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "segurança A2: teto de dígitos (int() de 4300+ dígitos lança ValueError)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "DIGITOS = r\"[0-9]{1,9}\"",
+      "para": "DIGITOS = r\"[0-9]+\"",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_numero_longo_demais_nao_lanca_excecao"
+      ]
+    }
+  ]
+}

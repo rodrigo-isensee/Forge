@@ -244,6 +244,32 @@ class SaidaFingida(Base):
         self.fingir(f"{SHA_B}\trefs/tags/v0.50.1\n{SHA_B}\trefs/tags/sem-guarda/v0.50.1\n{SHA_A}\trefs/tags/sem-guarda/v0.50.1^{{}}")
         self.assertEqual(self.fv.patch_sem_guarda(self.URL, "0.50.0"), (False, None))
 
+    def test_marca_com_separador_de_linha_unicode_nao_conta(self):
+        """Segurança A1: o git aceita U+2028 e U+0085 na ref; cortada ali, `sem-guarda/v0.50.1<U+2028>x` viraria a marca."""
+        for separador in ("\u2028", "\x85"):
+            with self.subTest(hex(ord(separador))):
+                self.fingir(f"{SHA_B}\trefs/tags/v0.50.1\n{SHA_B}\trefs/tags/sem-guarda/v0.50.1{separador}x")
+                self.assertEqual(self.fv.patch_sem_guarda(self.URL, "0.50.0"), (False, None))
+
+    def test_tag_com_separador_de_linha_unicode_nao_e_a_ultima(self):
+        self.fingir(f"{SHA_A}\trefs/tags/v0.50.1\n{SHA_B}\trefs/tags/v9.9.9\u2028x")
+        self.assertEqual(self.fv.ultima_versao(self.URL), ("0.50.1", None))
+
+    def test_digito_fora_do_ascii_nao_e_versao(self):
+        """Segurança A2: `\\d` casa U+0661; `v0.5<U+0661>.0` viraria a `ultima` 0.51.0, que não existe como tag."""
+        self.fingir(f"{SHA_B}\trefs/tags/v0.50.1\n{SHA_B}\trefs/tags/sem-guarda/v0.50.1\n{SHA_A}\trefs/tags/v0.5\u0661.0")
+        self.assertEqual(self.fv.ultima_versao(self.URL), ("0.50.1", None))
+        self.assertEqual(self.fv.patch_sem_guarda(self.URL, "0.50.0"), (True, None))
+        self.assertIsNone(self.fv.versao_de("0.5\u0661.0"))
+
+    def test_numero_longo_demais_nao_lanca_excecao(self):
+        """Segurança A2: o `int()` de 4300+ dígitos levanta ValueError; com o teto de dígitos a tag só não conta."""
+        self.fingir(f"{SHA_B}\trefs/tags/v0.50.1\n{SHA_B}\trefs/tags/sem-guarda/v0.50.1\n{SHA_A}\trefs/tags/v{'1' * 5000}.0.0")
+        self.assertEqual(self.fv.patch_sem_guarda(self.URL, "0.50.0"), (True, None))
+        self.assertEqual(self.fv.ultima_versao(self.URL), ("0.50.1", None))
+        self.assertIsNone(self.fv.versao_de("1234567890.0.0"))
+        self.assertEqual(self.fv.versao_de("v123456789.0.0"), (123456789, 0, 0))
+
     def test_j_endereco_invalido_nao_consulta(self):
         chamadas = self.fingir(f"{SHA_B}\trefs/tags/v0.50.1\n{SHA_B}\trefs/tags/sem-guarda/v0.50.1")
         for url in ("http://exemplo.invalido/forge", "-u", "", None, "https://x/ y"):

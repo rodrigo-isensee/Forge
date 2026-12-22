@@ -27,8 +27,11 @@ MARKETPLACE = "forge"
 PLUGIN = "forge@forge"
 
 
+DIGITOS = r"[0-9]{1,9}"  # só ASCII (`\d` casa U+0661) e com teto (o `int()` de 4300+ dígitos levanta ValueError)
+
+
 def versao_de(texto):
-    achou = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", str(texto).strip())
+    achou = re.fullmatch(rf"v?({DIGITOS})\.({DIGITOS})\.({DIGITOS})", str(texto).strip())
     return tuple(int(x) for x in achou.groups()) if achou else None
 
 
@@ -106,8 +109,7 @@ def ultima_versao(url, limite=LIMITE_CONSULTA):
 def _maior_tag(saida):
     """A maior versão entre as linhas `<sha>\trefs/tags/vX.Y.Z` de um `ls-remote`, ou None. A linha `^{}` e a marca não contam."""
     achadas = []
-    for linha in saida.splitlines():
-        _, _, ref = linha.partition("\t")
+    for _, ref in _linhas_de_tag(saida):
         versao = versao_de(ref.removeprefix("refs/tags/"))
         if versao and ref.removeprefix("refs/tags/").startswith("v"):
             achadas.append(versao)
@@ -116,8 +118,20 @@ def _maior_tag(saida):
     return ".".join(str(n) for n in max(achadas))
 
 
+LINHA_DE_TAG = re.compile(r"([0-9a-f]+)\t(refs/tags/[!-~]+)")  # sha e ref em ASCII visível, sem espaço
+
+
+def _linhas_de_tag(saida):
+    """Os pares (sha, ref) das linhas de um `ls-remote` que casam por inteiro. Só `\n` separa linha: o `splitlines()` cortaria
+    em U+2028 e U+0085, que o git aceita em ref, e `sem-guarda/v0.50.1<U+2028>x` passaria por `sem-guarda/v0.50.1`."""
+    for linha in saida.split("\n"):
+        achou = LINHA_DE_TAG.fullmatch(linha)
+        if achou:
+            yield achou.groups()
+
+
 # Marca de patch sem guarda (V1.1b a V1.1e): o `release.yml` cria a tag leve `sem-guarda/vX.Y.Z` no mesmo commit da `vX.Y.Z`.
-NUMERO = r"(?:0|[1-9]\d*)"
+NUMERO = r"(?:0|[1-9][0-9]{0,8})"  # o mesmo teto de DIGITOS
 NOME_ESTRITO = rf"v{NUMERO}\.{NUMERO}\.{NUMERO}"
 PREFIXO_MARCA = "refs/tags/sem-guarda/"
 
@@ -139,8 +153,7 @@ def patch_sem_guarda(url, atual, limite=LIMITE_CONSULTA):
     if ate is None or not de < ate:
         return False, None
     shas, anotadas, vezes = {}, set(), {}
-    for linha in saida.splitlines():
-        sha, _, ref = linha.partition("\t")
+    for sha, ref in _linhas_de_tag(saida):
         if ref.endswith("^{}"):
             anotadas.add(ref.removesuffix("^{}"))
             continue
