@@ -1,0 +1,11 @@
+{
+  "antes": {
+    "model": "opus"
+  },
+  "depois": {
+    "model": "opus"
+  },
+  "saida": [
+    "sem mudança"
+  ]
+}
