@@ -42,6 +42,16 @@
       "testes": [
         "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_numero_longo_demais_nao_lanca_excecao"
       ]
+    },
+    {
+      "id": "M29",
+      "guarda": "segurança A1: linha que não casa por inteiro fica de fora (nunca exceção)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if achou:\n            yield achou.groups()",
+      "para": "        if True:\n            yield achou.groups()",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_j_falha_e_saida_ilegivel_sem_excecao"
+      ]
     }
   ]
 }
