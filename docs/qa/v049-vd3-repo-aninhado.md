@@ -4,12 +4,12 @@ contrato: 1
 pedido: v049
 branch: melhoria/v049-vd3-repo-aninhado
 commit: 3fb28763dabccb51c3c647aef88213263292a150
-parecer: aprovado
+parecer: reprovado
 escopo: completo
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 0
-bugs_baixos: 2
+bugs_medios: 1
+bugs_baixos: 1
 data: 2026-12-22
 ---
 # QA: v049 VD-3 no repositório git dentro do projeto (PR 1668, E1.3420 e E1.3423)
@@ -17,14 +17,14 @@ data: 2026-12-22
 - ci: 3fb28763dabccb51c3c647aef88213263292a150 verde
 `gh pr checks 1668` no head 3fb28763: suíte 3.12 partes 1 a 10, teto de pulados, instalação 3.14, mutação das três specs do diff, passos, pareceres, verificações longas e conferência da catraca: pass; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes.
 
-afrouxamento real: não. Nos arranjos sondados, o head não perde bloqueio que a 0.50.4 ou a develop dão. A ressalva do A2 é teórica (ver Achados).
+afrouxamento real: sim, por um caminho (A2). Nos arranjos de pasta sondados, o head não perde bloqueio; com erro de leitura num `.forge` acima do projeto, perde o que a 0.50.4 e a develop dão.
 
 ## Achados
 - A1 (recomendado) bin/forge-check:13621 · (negocio) só o 1.º marcador entra: repo sem marcador dentro do clone ou worktree em .forge/wt, ou sob subpasta marcada sem cache, segue calado com o projeto atrasado; igual na 0.50.4 e na develop.
-- A2 (recomendado) bin/forge-check:13621 · a lista não para no 1.º marcador: no Python até 3.12, .forge sem permissão acima do projeto levanta e o bloqueio da raiz vira aviso (0.50.4 e develop bloqueiam). Simulado. Corrigir com next() sobre gerador.
+- A2 (bloqueante) bin/forge-check:13621 · critério mudou: defeito provado do diff e há caminho sem ataque. A lista não para no 1.º marcador: até o Python 3.12, erro ao ler .forge acima do projeto vira aviso (0.50.4 e develop bloqueiam). Usar next() sobre gerador.
 
 ## Notas sobre os achados
-Por que o A2 não bloqueia: exige uma pasta `.forge` sem permissão de busca num ancestral do projeto, condição que não achei em uso normal. Teste de negócio: não (volta ao comportamento de antes, sem tela, dado nem cálculo novo). O A1 é limite anterior ao PR; os dois primeiros arranjos dele estão declarados no corpo do PR, o da subpasta marcada não. Teste de negócio: dúvida (mudaria quando o comando bloqueia), vai ao dono.
+Correção desta rodada: publiquei antes o A2 como recomendado, por raridade. A raridade mede a severidade, não se há defeito: é perda de bloqueio trazida pelo diff, e o item é não afrouxar. O parecer de segurança (E1.3422) aponta o mesmo ponto, com o caminho sem ataque de um `.forge` de outro usuário acima do projeto. Na volta: reproduzir com um `is_file` que levanta erro acima do marcador, na raiz e no repo de dentro, e um mutante que volte à lista com `[:1]`. O A1 é limite anterior ao PR; os dois primeiros arranjos dele estão declarados no corpo do PR, o da subpasta marcada não. Teste de negócio do A1: dúvida (mudaria quando o comando bloqueia), vai ao dono.
 
 ## Critério → teste → resultado
 Sem especificação de UX (correção de controle). Obrigações do brief (E1.3423).
