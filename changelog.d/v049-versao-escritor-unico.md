@@ -1,2 +1,0 @@
-### Alterado
-- **forge-changelog (V1.1a):** a marca de release sem guarda só sai de `release <versão> <data> --sem-guarda`, logo depois do cabeçalho, e é recusada em fragmento (inclusive na continuação), em `[Não publicado]`, no `conferir` e no `--anexar`; o `--sem-guarda` recusa a release que toca `bin/`, `hooks/`, `tests/config.json`, `docs/regras/`, `.github/workflows/` ou `templates/projeto/.claude/` desde a maior tag `v` anterior, lista exposta por `forge-changelog sem-guarda-cabe <tag-anterior> <sha>`.
