@@ -66,8 +66,8 @@
       "id": "M23",
       "guarda": "o fim de linha CRLF fica",
       "arquivo": "migrations/0.50.5/migrar",
-      "de": "\"\\r\\n\" if \"\\r\\n\" in texto else \"\\n\"",
-      "para": "\"\\n\"",
+      "de": "if \"\\r\\n\" in texto",
+      "para": "if False",
       "testes": [
         "tests.test_migracao_0_50_5.Migracao0505.test_mantem_indentacao_fim_de_linha_escape_e_permissao"
       ]
