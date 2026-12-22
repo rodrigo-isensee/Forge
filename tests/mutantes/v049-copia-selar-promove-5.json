@@ -24,19 +24,19 @@
     },
     {
       "id": "M34",
-      "guarda": "o nome e o que vem depois do ultimo prefixo",
+      "guarda": "citar de dentro de um pacote vale para as pastas de cima",
       "arquivo": "bin/forge-copia",
-      "de": "k.rsplit(apos, 1)[-1] not in citados",
-      "para": "k not in citados",
+      "de": "range(len(partes), -1, -1)",
+      "para": "range(len(partes), len(partes) - 1, -1)",
       "testes": [
-        "tests.test_forge_copia_deps.Selar.test_t5_opcional_desta_plataforma_citado_recusa"
+        "tests.test_forge_copia_deps.Selar.test_t13_sem_copia_aninhada_vale_a_da_pasta_de_cima"
       ]
     },
     {
       "id": "M35",
       "guarda": "a sobra de ausente pode faltar",
       "arquivo": "bin/forge-copia",
-      "de": "(de_outra(e) or k.rsplit(apos, 1)[-1] not in citados)",
+      "de": "(de_outra(e) or k not in citados)",
       "para": "de_outra(e)",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_t6_opcional_citado_so_por_ausente_promove"

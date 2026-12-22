@@ -1,3 +1,4 @@
 ### Adicionado
 - forge-copia deps --selar: fora do sandbox e com a trava da limpeza, a espera de dependências que confere vira o modelo da chave (`deps/<chave>`), com a âncora feita da mesma lista que bateu e a marca `<chave>.uso`; destino ou âncora que já existe recusa; `--selar --seco` segue sem escrever nada (C7, P2c da cópia leve)
 - forge-copia deps --selar: a instalação incompleta não vira modelo; a conferência recusa a entrada do lockfile que falta no instalado, salvo a raiz e o opcional que o campo novo `modelo.ausentes` do `instalar.json` explica (outra plataforma ou sobra de outro ausente), e recusa o arquivo de conferência trocado no meio; o node-react já declara o campo para o npm
+- forge-copia deps --selar: a citação de um presente vale para a cópia que ele usa (a aninhada antes da do topo), e a instalação completa com dependência aninhada vira modelo; o arquivo de conferência que era link na lista e virou arquivo na releitura recusa

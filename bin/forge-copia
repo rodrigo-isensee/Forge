@@ -744,18 +744,23 @@ def confere(conf, lock, modo):
 
 def sem_explicacao(conf, lock, campo, aceitas, plataforma):
     """C7: as entradas do <campo> do lockfile que faltam no arquivo de conferência sem que `aceitas` (`modelo.ausentes`) explique. Só o
-    opcional pode faltar, e só o de outra plataforma ou o que nem a raiz nem um presente cita pelo nome (a sobra de outro ausente)."""
+    opcional pode faltar, e só o de outra plataforma ou o que nem a raiz nem um presente usa (a sobra de outro ausente)."""
     a, b = json.loads(conf)[campo], json.loads(lock)[campo]
     raiz, apos, tabela = aceitas["raiz"], aceitas["nome_apos"], aceitas["plataforma"].get(plataforma, {})
     if raiz not in b or not all(isinstance(e, dict) for e in b.values()):
         raise ValueError("lockfile sem a raiz ou com entrada que não é objeto")
-    citados = {n for k in (raiz, *a) for c in aceitas["citam"] if isinstance(b[k].get(c), dict) for n in b[k][c]}
+
+    def usada(k, n):  # quem cita usa a entrada mais próxima, da pasta dele para cima: a cópia aninhada antes da do topo
+        partes = k.split("/")
+        return next((e for i in range(len(partes), -1, -1) if (e := "/".join(partes[:i] + [apos + n])) in b), None)
+
+    citados = {usada(k, n) for k in (raiz, *a) for c in aceitas["citam"] if isinstance(b[k].get(c), dict) for n in b[k][c]}
 
     def de_outra(e):  # só a lista de palavras simples prova: a vazia, o texto e a negação (`!x`) não
         return any(textos(e.get(c)) and all(re.fullmatch(r"\w+", x) for x in e[c]) and not set(e[c]) & set(aqui) for c, aqui in tabela.items())
 
     return [k for k, e in b.items() if k not in a and k != raiz
-            and not (e.get(aceitas["opcional"]) is True and (de_outra(e) or k.rsplit(apos, 1)[-1] not in citados))]
+            and not (e.get(aceitas["opcional"]) is True and (de_outra(e) or k not in citados))]
 
 
 def conferir_espera(esperas, nome, specs):
@@ -788,7 +793,7 @@ def conferir_espera(esperas, nome, specs):
             lista, conf = manifesto(".", fp), ler_teto(arquivo, fp, TETO_ARQUIVO)
         finally:
             os.close(fp)
-        if [arquivo, hashlib.sha256(conf).hexdigest()] not in ([i[0], i[5]] for i in lista):  # A1 da segurança: a âncora guarda o que se confere
+        if [arquivo, "f", hashlib.sha256(conf).hexdigest()] not in ([i[0], i[1], i[5]] for i in lista):  # A1 da segurança: a âncora guarda o que se confere
             return f"{arquivo} mudou durante a conferência"
         if lista != json.loads(ler_teto("manifesto.json", fe, TETO_ARQUIVO)):
             return "o manifesto.json não bate com a pasta da espera"
