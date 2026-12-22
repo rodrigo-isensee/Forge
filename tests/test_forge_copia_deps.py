@@ -341,18 +341,30 @@ class Modelo(tfc.Base):
         e = self.pasta / "deps-espera"
         return sorted(e.iterdir()) if e.is_dir() and not e.is_symlink() else []
 
-    def direto(self, d, **muda):
-        """para_espera no processo, com os dados da chave da cópia `d` (já instalada) trocados por `muda`."""
+    def direto(self, d, spec=SPEC, lock="marca.lock", **muda):
+        """para_espera no processo (o --instalar não a chama, E1.3411), com os dados da chave da cópia `d` (já instalada) trocados
+        por `muda`."""
+        cmds = spec.get("por_lockfile", {}).get(lock, spec["comandos"])
         err = io.StringIO()
         with mock.patch.dict(os.environ, self.env), redirect_stderr(err):
-            dados, _ = MOD.componentes(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"])
+            dados, _ = MOD.componentes(str(d), str(d), lock, spec["modelo"], cmds)
             dados.update(muda)
-            MOD.para_espera(str(d), str(d), SPEC["modelo"], MOD.chave_de(dados), dados, SPEC["detecta"])
+            MOD.para_espera(str(d), str(d), spec["modelo"], MOD.chave_de(dados), dados, spec["detecta"])
         return err.getvalue()
+
+    def test_instalar_nao_cria_espera(self):
+        """E1.3411: com lockfile e sem modelo, cada cópia instala a própria, sem espera, sem clone e sem falar dela, como na 0.50.4."""
+        for nome in ("a0", "a1"):
+            r = self.roda(self.wt / nome, "--instalar")
+            self.instalou_a_propria(self.wt / nome, r, "sem modelo de dependências da chave")
+            self.assertNotIn("espera", r.stderr)
+            self.assertFalse(os.path.lexists(self.pasta / "deps-espera"))
+        self.assertFalse(self.cp_log.exists(), "clonou a instalação própria")
 
     def test_sem_modelo_a_propria_vai_a_espera_completa_antes_de_voltar(self):
         """P1.1 e P4.1: o nome tem 16 hex aleatórios; manifesto, lockfile e config ficam ao lado e o registro.json, por último."""
         chave = self.chave()
+        self.direto(self.wt / "a0")
         self.assertEqual(len(self.esperas()), 1)
         [e] = self.esperas()
         self.assertRegex(e.name, f"^{chave}-[0-9a-f]{{16}}$")
@@ -371,16 +383,18 @@ class Modelo(tfc.Base):
     def test_segunda_copia_da_chave_nao_cria_outra_espera(self):
         """P1.5: com a espera completa da chave, a cópia seguinte não cria outra."""
         self.assertEqual(self.chave("a0"), self.chave("a1"))
+        self.direto(self.wt / "a0")
+        self.assertIn("já há uma espera completa", self.direto(self.wt / "a1"))
         self.assertEqual(len(self.esperas()), 1)
         self.escreve("pacotes/nucleo/index.js", "2\n")  # outra chave: a espera completa da primeira não a segura
         self.chave("a2")
+        self.direto(self.wt / "a2")
         self.assertEqual(len(self.esperas()), 2)
 
     def test_espera_sem_registro_nao_conta_e_o_nome_nao_vem_do_pid(self):
         """P1.2 e P1.3: morte antes do rename do registro deixa a espera incompleta, que não segura a próxima; com o pid igual (o
         do sandbox), os nomes diferem."""
         self.chave()
-        shutil.rmtree(self.pasta / "deps-espera")
         d = self.wt / "a0"
         with mock.patch("os.getpid", return_value=4):
             with mock.patch("os.rename", side_effect=SystemExit(9)), self.assertRaises(SystemExit):
@@ -391,30 +405,29 @@ class Modelo(tfc.Base):
         self.assertEqual([(self.pasta / "deps-espera" / n / "registro.json").exists() for n in nomes].count(True), 1)
 
     def test_deps_espera_como_link_nao_e_seguida(self):
-        """P1.4: a pasta das esperas que é link fica como está e o alvo dela, vazio; a cópia volta com a própria."""
+        """P1.4: a pasta das esperas que é link fica como está e o alvo dela, vazio; a espera só avisa."""
         (self.fora / "marcador").mkdir()
         os.symlink(self.fora / "marcador", self.pasta / "deps-espera")
         self.chave()
+        self.assertIn("a espera falhou", self.direto(self.wt / "a0"))
         self.assertEqual(list((self.fora / "marcador").iterdir()), [])
 
     def test_disco_acima_do_limiar_ou_chave_com_modelo_nao_cria_espera(self):
         """P1.5 e P1.7: disco acima do limiar e chave que já tem modelo (mesmo sem usá-lo) não criam espera."""
         self.chave()
-        shutil.rmtree(self.pasta / "deps-espera")
         with mock.patch.object(MOD, "uso_do_disco", return_value=MOD.LIMIAR_DISCO + 1):
             self.assertIn("disco acima", self.direto(self.wt / "a0"))
         self.assertEqual(self.esperas(), [])
         self.modelo(self.chave("a1"))
-        shutil.rmtree(self.pasta / "deps-espera")
         self.env["CP_MODO"] = "falha"
         d = self.wt / "a2"
-        self.instalou_a_propria(d, self.roda(d, "--instalar"), "já tem modelo")
+        self.instalou_a_propria(d, self.roda(d, "--instalar"), "clone de blocos falhou")
+        self.assertIn("já tem modelo", self.direto(d))
         self.assertEqual(self.esperas(), [])
 
     def test_registro_fora_do_esquema_nao_cria_espera(self):
         """P1.6 (C7-cond-2): um caso por campo; o legítimo (árvore de 64 hex, pasta numa subpasta) passa."""
         self.chave()
-        shutil.rmtree(self.pasta / "deps-espera")
         for muda in ({"versao": "12345"}, {"versao": 20}, {"arvores": ["xyz"]}, {"arvores": {"a" * 40: 1}}, {"pasta": ".."},
                      {"pasta": "a/b"}, {"pasta": "../x"}, {"lockfile": "outro.lock"}):
             with self.subTest(muda=muda):
@@ -425,12 +438,13 @@ class Modelo(tfc.Base):
             self.assertFalse(MOD.registro_valido(fora, ["marca.lock"]), fora)
 
     def test_falha_da_espera_so_avisa_e_nao_deixa_metade(self):
-        """P1.7: sem reflink, com o clone morto no meio, com a pasta das dependências ou a da espera trocada no clone, a cópia
-        volta com a própria e rc 0, sem espera completa nem metade; a stack sem `modelo` não cria espera."""
+        """P1.7: sem reflink, com o clone morto no meio, com a pasta das dependências ou a da espera trocada no clone, só
+        avisa, sem espera completa nem metade; a stack sem `modelo` não cria espera."""
         (self.fora / "alvo-da-troca").mkdir()
         for i, modo in enumerate(("falha", "corta", "troca", "espera")):
             self.env["CP_MODO"] = modo
-            self.assertIn("sem espera", self.roda(self.wt / f"f{i}", "--instalar").stderr)
+            self.chave(f"f{i}")
+            self.assertIn("sem espera", self.direto(self.wt / f"f{i}"))
             self.assertEqual(list((self.pasta / "deps-espera").glob("*/registro.json")), [], modo)
             self.assertEqual([list(e.iterdir()) for e in self.esperas() if not e.name.endswith(".x")], [], modo)
             shutil.rmtree(self.pasta / "deps-espera")
@@ -566,7 +580,7 @@ NODE_REACT = json.loads((tfc.BIN.parent.parent / "stacks" / "node-react" / "inst
 
 class Selar(tfc.Base):
     pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
-    escreve, chave, esperas, preparar = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar
+    escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
 
     def setUp(self):
         super().setUp()
@@ -579,6 +593,7 @@ class Selar(tfc.Base):
         self.pacote(SPEC_SELAR)
         self.escreve("marca.lock", LOCK)
         self.k = self.chave()
+        self.direto(self.wt / "a0", SPEC_SELAR)
         [self.e] = self.esperas()
         self.registro = json.loads((self.e / "registro.json").read_text())
 
@@ -1050,7 +1065,7 @@ json.dump({{"packages": instala}}, open("node_modules/.package-lock.json", "w"))
 class Promover(tfc.Base):
     """C7 (P2c): deps --selar sem --seco. Ataques P2.4, P2.7, P2.8 e P2.9 de docs/kanban/ataques-copia-leve-l6a-2112.md."""
     pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
-    escreve, chave, esperas, preparar = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar
+    escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
     selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
 
     def setUp(self):
@@ -1128,6 +1143,7 @@ class Promover(tfc.Base):
         with mock.patch.dict(self.env, {"NODE_ENV": "production"}):
             self.assertFalse((self.copia_nova("p1")[0] / "node_modules" / "isarray").exists())
         self.env.pop("NODE_ENV", None)
+        self.direto(self.wt / "p1", NODE_REACT, "package-lock.json")
         [e] = self.esperas()
         self.k = e.name[:64]
         self.ancora, self.novo = self.ancoras / f"{self.k}.manifesto", self.ancoras / f"{self.k}.manifesto.novo"
@@ -1136,7 +1152,7 @@ class Promover(tfc.Base):
         self.sem_modelo()
         self.assertTrue((self.copia_nova("p2")[0] / "node_modules" / "isarray").is_dir())
         shutil.rmtree(e)
-        self.copia_nova("p3")
+        self.direto(self.copia_nova("p3")[0], NODE_REACT, "package-lock.json")
         self.assertIn(f"promovida {self.k} ", self.selar("--selar").stdout)
         d, r = self.copia_nova("p4")
         self.assertIn("veio do modelo conferido", r.stderr)

@@ -34,8 +34,10 @@ nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o
 COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
 sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
 <pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o
-.novo, avisa e instala a própria. C6b: a chave sem modelo nem âncora leva a instalação própria, por blocos, a ../deps-espera/<chave>-<16
-hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile); falhou: avisa e sai 0.
+.novo, avisa e instala a própria. C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a
+../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existirem a
+limpeza das esperas e a separação por projeto.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
 âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
@@ -527,7 +529,7 @@ def sem_sobra(topo, novo):
 
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
     """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
-    Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue (C6b: à espera)."""
+    Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue."""
     try:
         dados, motivo = componentes(copia, pasta, lockfile, modelo, cmds)
     except OSError as e:
@@ -586,7 +588,8 @@ def completa(fd, chave):
 def para_espera(copia, pasta, modelo, chave, dados, detecta):
     """C6b (P1): sem modelo da chave, clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
     (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
-    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa."""
+    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa.
+    E1.3411: hoje só os testes a chamam; a criação automática no --instalar está desligada."""
     casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
     esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
     registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
@@ -655,6 +658,9 @@ def stacks():
         yield nome, spec
 
 
+ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas e a separação por projeto; só o código a religa
+
+
 def instalar(copia):
     """Roda os comandos de instalação das stacks detectadas na cópia, na pasta do lockfile achado. Devolve 0 ou 1."""
     achou = False
@@ -680,7 +686,7 @@ def instalar(copia):
             if rc:
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
-        if chave:
+        if chave and ESPERA_AUTOMATICA:
             para_espera(copia, pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
         print("forge-copia: nenhuma stack detectada na cópia (sem lockfile, `detecta` aponta o lockfile); nada a instalar", file=sys.stderr)
