@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-marca-cache",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "remoto sem tag dá False",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if ate is None or not de < ate:\n",
+      "para": "    if not de < ate:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_remoto_sem_tag"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "ls-remote falho dá False com erro",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    codigo, saida = rodar_git([\"ls-remote\", \"--tags\", \"--\", url, \"refs/tags/v*\", PREFIXO_MARCA + \"v*\"], limite)\n    if codigo != 0:\n",
+      "para": "    codigo, saida = rodar_git([\"ls-remote\", \"--tags\", \"--\", url, \"refs/tags/v*\", PREFIXO_MARCA + \"v*\"], limite)\n    if False:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_j_falha_e_saida_ilegivel_sem_excecao"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "endereço inválido não consulta",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if not url_valida(url, permite_local()):\n        return False, \"endereço do Forge inválido\"",
+      "para": "    if False:\n        return False, \"endereço do Forge inválido\"",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_j_endereco_invalido_nao_consulta"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "versão atual ilegível",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if de is None:\n        return False, \"versão atual ilegível\"",
+      "para": "    if False:\n        return False, \"versão atual ilegível\"",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_j_versao_atual_ilegivel"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "V1.1b: a marca conta pelo prefixo sem-guarda/",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if ref.startswith(PREFIXO_MARCA) else",
+      "para": "if False else",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_b_versao_repetida_entre_as_marcas"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "só a tag com v conta na repetição",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        versao = versao_de(nome) if nome.startswith(\"v\") else None\n        if versao:\n",
+      "para": "        versao = versao_de(nome) if True else None\n        if versao:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_tag_sem_v_nao_conta"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "só a tag com v pede marca",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        versao = versao_de(nome) if nome.startswith(\"v\") else None\n        if versao is None",
+      "para": "        versao = versao_de(nome) if True else None\n        if versao is None",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_tag_sem_v_nao_conta"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "ref que não é versão fica fora do intervalo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if versao is None or not de < versao <= ate:",
+      "para": "if not de < versao <= ate:",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_a_todas_marcadas_no_mesmo_sha"
+      ]
+    }
+  ]
+}
