@@ -12,10 +12,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_hooks import modulos_dos_hooks  # noqa: E402
-
-_comum, conformidade, _ = modulos_dos_hooks()
+HOOKS = Path(__file__).resolve().parent.parent / "hooks"
+if str(HOOKS) not in sys.path:
+    sys.path.insert(0, str(HOOKS))
+import conformidade  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -89,6 +89,9 @@ class FiltroDasRegras(Base):
             guarda = self.guarda()
             self.assertFalse(guarda.alguma_regra_alcanca((self.raiz / "docs" / "regras" / "x.md").as_posix(),
                                                          ["docs/regras/x.md"], []))
+            self.assertFalse(guarda.alguma_regra_alcanca((self.raiz / "f0").as_posix(), ["f0"], []))
+            self.assertTrue(guarda.alguma_regra_alcanca((self.raiz / "docs" / "pedidos" / "x.md").as_posix(),
+                                                        ["docs/pedidos/x.md"], []))
 
 
 class LidoUmaVezPorDecisao(Base):

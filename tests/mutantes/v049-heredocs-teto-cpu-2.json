@@ -59,7 +59,8 @@
       "de": "if not e.get(\"so_forge\") or self.regras_do_forge()]",
       "para": "if e.get(\"so_forge\") or self.regras_do_forge()]",
       "testes": [
-        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro"
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_so_forge_fora_do_forge_nao_entra_no_filtro"
       ]
     },
     {
