@@ -4,24 +4,28 @@ contrato: 1
 pedido: release-0.50.5
 branch: melhoria/release-0.50.5
 commit: 8e91fd51e247d6f048ca93662f72fda4f8cc83d9
-parecer: aprovado
+parecer: reprovado
 revisor: forge:devops-engineer
 data: 2026-12-22
 ---
 # Review de devops: release-0.50.5
 
 ## Achados
+- A5 (bloqueante) bin/forge-check:13620 · repositório git dentro de projeto marcado, sem .forge/versao próprio: com atraso provado no cache do projeto, a 0.50.4 responde atrasada e a 0.50.5 responde ok sem aviso (#1641). A trava de versão some ao atualizar.
 - A1 (recomendado) templates/projeto/.claude/settings.json:39 · projeto novo na 0.50.5 não recebe as duas entradas do denyWrite e, com .forge/versao 0.50.5, não roda a migração; falta o dono aplicar v049-trecho-deny-write.patch, com nova migração para quem nascer antes.
 - A2 (recomendado) bin/forge-changelog:40 · CAMINHOS_DE_GUARDA não tem migrations/ nem scripts/: release que só endurece por migração ou atalho poderia sair marcada sem guarda. Incluir antes de algum leitor usar a marca.
 - A3 (recomendado) .github/workflows/release.yml:87 · o ruleset de tags cobre só refs/tags/v*; a ref sem-guarda/* pode ser criada, movida ou apagada por quem tem escrita. Propor ao dono estender o ruleset antes de algum leitor usar a marca.
 - A4 (recomendado) .github/workflows/release.yml:1 · actionlint e zizmor ausentes na estação; o workflow mudou e só teve a validação de YAML e a leitura. Instalar por scripts/preparar-estacao.sh.
 
 ## Detalhes
-Aprovado. Julgado o conjunto de `origin/main` (3d635469, igual à tag v0.50.4) até o commit da marca. Nada em `Dockerfile*`, `compose*` ou IaC. Nenhum achado é defeito provado que quebre a publicação, a atualização ou a volta.
+Reprovado por A5. Julgado o conjunto de `origin/main` (3d635469, igual à tag v0.50.4) até o commit da marca. Nada em `Dockerfile*`, `compose*` ou IaC. A5 é defeito provado na atualização dos projetos; a publicação e a volta não têm achado bloqueante.
 
 - ci: 8e91fd51e247d6f048ca93662f72fda4f8cc83d9 verde
 
 Lido por `gh pr checks 1667`: suíte 3.12 partes 1 a 10, teto de pulados, mutação (lista e specs do diff), instalação de ponta a ponta, bateria (pareceres, passos, python 3.14, verificações longas, suíte verde), árvore já provada, catraca e conferência: todos pass. Na primeira leitura só `bateria (espera parecer)` estava pendente. Os `skipping` são jobs de push na develop e a cobertura informativa.
+
+### VD-3 em repositório dentro do projeto (A5)
+A review e o QA apontaram o caso; reproduzi antes de corrigir este parecer, que na primeira publicação dava o #1641 como aperto. Sonda: projeto com `.forge/versao`, cache `versao-nova` defasado (0.50.4 para 0.52.0) e um `git init` numa subpasta. Chamada de `comparar_com_o_cache_do_projeto` na subpasta: v0.50.4 devolve `atrasada`; o commit da marca devolve `ok` com texto vazio. Na raiz do projeto as duas devolvem `atrasada`. A correção e o teste são do autor do #1641; depois vêm nova marca e revalidação.
 
 ### Release (`release.yml`, PR 1652)
 - É o único workflow no diff. O `permissions` não muda (`contents: write` no job `release`), nenhuma ação nova, nenhum contexto interpolado no `run`, nada escreve na `main` (`R-MAIN`), sem custo novo (`R-CUSTO`).
@@ -44,14 +48,14 @@ Lido por `gh pr checks 1667`: suíte 3.12 partes 1 a 10, teto de pulados, mutaç
 - O hook `doutor` faz as duas consultas de rede dentro do mesmo `LIMITE_REDE`.
 - `tests/catraca.py`, `tests/config.json`, `docs/regras/`, `.githooks/`, `hooks/hooks.json` e `templates/` não mudam contra a main.
 
-afrouxamento real: não
+afrouxamento real: sim
 
-Nenhuma regra afrouxada na versão. PRs com o rótulo `afrouxa-regra` posteriores à v0.50.4:
+Um afrouxamento, não declarado no CHANGELOG nem no PR de origem. PRs com o rótulo `afrouxa-regra` posteriores à v0.50.4:
 
 | PR | Item | Natureza | Regra afrouxada |
 |---|---|---|---|
 | 1635 | `forge-check pr`, lote L1: confere cada documento do diff no estrito e aceita o slug da branch como o pedido dos pareceres dela | aperta; o slug só troca o argumento, a conferência dos pareceres é a mesma | nenhuma |
-| 1641 | VD-3 acha a prova onde o doutor a grava | aperta; o arquivo vazio passa a valer como sem cache (some um aviso, nenhum bloqueio) | nenhuma |
+| 1641 | VD-3 acha a prova onde o doutor a grava | aperta na cópia e no clone; solta o bloqueio no repositório dentro do projeto (A5) | VD-3, a trava de versão atrasada do `forge-check` |
 | 1650 | filtro e cache no hook `conformidade` | custo de CPU, sem mudança de veredito declarada | nenhuma |
 | 1652 | marca `sem-guarda` no `release.yml` | passo novo de publicação, sem leitor que libere | nenhuma |
 | 1659 | cache de versão de outra versão do plugin avisa | silêncio vira aviso | nenhuma |
