@@ -81,9 +81,11 @@ class Migracao0505(unittest.TestCase):
     def test_sem_settings_ou_sem_a_pasta_nao_cria_nada(self):
         r = self.migrar()
         self.assertEqual((r.returncode, r.stderr, os.listdir(self.settings.parent)), (0, "", []))
+        self.assertIn("sem mudança", r.stdout)  # ausente é normal, não aviso
         self.settings.parent.rmdir()
         r = self.migrar()
         self.assertEqual((r.returncode, r.stderr, os.listdir(self.projeto)), (0, "", []))
+        self.assertIn("sem mudança", r.stdout)
 
     def test_ilegivel_ou_com_tipo_errado_avisa_e_nao_altera(self):
         ligado = '{"sandbox": {"enabled": true, %s}}'
