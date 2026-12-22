@@ -3,39 +3,31 @@ tipo: revisao-devops
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-selar-promove
-commit: 32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff
+commit: f3c25206fd846186317c4f7dbef2d4c3d1bb7433
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-22
 ---
-# Review de devops: v049 (PR 1658, P2c da cópia leve: `forge-copia deps --selar` promove a espera, E1.3341)
+# Review de devops: v049 (PR 1658, P2c da cópia leve: `forge-copia deps --selar` promove a espera; revalidação da volta 1, E1.3359)
 
-- ci: 32fb100f1fc10c28b2f48b92f2fab80ac2ced9ff verde
+- ci: f3c25206fd846186317c4f7dbef2d4c3d1bb7433 verde
 
 ## Achados
-- A1 (recomendado) bin/forge-copia:799 · morte antes do rename da âncora prende a chave até o P4: após o passo 1 sai "ilegível (FileExistsError)"; após o 2 o selar cala e a cópia diz "já tem modelo ou âncora". Nada diz o que apagar. Retomada manual nos Detalhes; pôr o P4 antes do P3.
-- A2 (recomendado) bin/forge-copia:510 · o "Critério de reversão" do PR 1658 diz que reverter faz as cópias voltarem a instalar a própria; não faz: o C6a já está na base e segue usando o que foi promovido. Corrigir o corpo do PR com a volta em dois passos dos Detalhes.
+- A1 (recomendado) bin/forge-copia:838 · morte antes do rename da âncora prende a chave até o P4: após o passo 1 sai "ilegível (FileExistsError)"; após o 2 o selar cala e a cópia diz "já tem modelo ou âncora". Cortado da volta 1 para um segundo PR (corpo do PR); retomada nos Detalhes.
 
 ## Detalhes
-Aprovado. O diff não toca `.github/`, Dockerfile, compose nem IaC; o parecer é sobre a operação, pedido na E1.3341. A falha no meio é segura nos três passos: nenhuma cópia usa modelo sem âncora final, e nenhuma âncora nasce de um walk de `deps/`.
+Aprovado. Revalidação só do delta `32fb100f1..f3c25206f` fora dos pareceres. O diff não toca `.github/`, Dockerfile, compose nem IaC; não afrouxa: só acrescenta recusa.
 
-- **Onde roda.** Só fora do sandbox (`SANDBOX_RUNTIME` recusa com rc 2), no repositório principal e, até o P3, à mão: `forge-copia deps --selar --seco` e depois `forge-copia deps --selar`, pelo `bin/` da vigente, que só terá a promoção depois de publicada a versão que a traz. No Forge, as pastas são `~/.forge-contrib/deps-espera` e `deps`; num projeto, `.forge/deps-espera` e `.forge/deps`. As âncoras ficam em `${XDG_STATE_HOME:-~/.local/state}/forge/deps/`. Não muda pipeline, container nem deploy.
-- **Saída e concorrência.** rc 0 inclui espera recusada: quem automatizar no P3 lê as linhas, não o rc. A trava é a do `varrer --apagar`; a segunda execução sai 2.
-- **P2.4.** A âncora é a lista que `conferir_espera` comparou; o que mudar depois faz a cópia instalar a própria.
-- **P2.7.** Destino ou âncora existente, de qualquer tipo, recusa sem trocar nada. A espera recusada fica no disco e, por ser completa, impede espera nova da mesma chave até ser apagada (P4).
-- **P2.9.** `EXDEV` recusa sem copiar, e a `.novo` da rodada sai. `deps` e `deps-espera` são irmãs na mesma casa, então só acontece com montagem separada.
-- **P2.8, o que fica em disco e como o dono retoma** (até o P4; `<casa>` é `~/.forge-contrib` ou `.forge` do projeto, `<estado>` é `${XDG_STATE_HOME:-~/.local/state}/forge`). Rodar fora do sandbox, sem outra limpeza em curso, só com a chave que a saída citou:
+- **A2 anterior: fechado.** O "Critério de reversão" do PR agora diz que reverter só para as promoções novas e dá a volta, conferida contra o código:
+  1. âncora `<estado>/deps/<chave>.manifesto`: o `do_modelo` exige modelo e âncora, então sem ela toda cópia nova instala a própria;
+  2. modelo `<casa>/deps/<chave>`: com a âncora já apagada, libera a chave para espera nova (guardar na espera recusa se qualquer dos dois existe);
+  3. marca `<estado>/deps/<chave>.uso`: o uso do modelo não a lê, e o `promover` a recria.
 
-| Morreu depois de | Fica | Retomada | Sondado |
-|---|---|---|---|
-| criar as pastas | pastas vazias e a espera | rodar de novo | por leitura |
-| 1, âncora `.novo` | `.novo` e a espera | apagar `<estado>/deps/<chave>.manifesto.novo` e rodar de novo | sim: promove |
-| 2, rename da espera | `.novo` e `<casa>/deps/<chave>` sem âncora | apagar os dois; a próxima cópia com `--instalar` cria a espera, e o `--selar` a promove | sim: promove |
-| 3, rename da âncora | modelo e âncora válidos, sem `.uso` | nada; o modelo é usado. O P4 tem de tratar a falta da `.uso` | sim: a cópia usa o modelo |
-
-- **Volta (rollback).** Reverter o PR só para promoções novas. Para tirar um modelo de uso: (1) apagar `<estado>/deps/<chave>.manifesto`, que já basta para toda cópia nova instalar a própria; (2) apagar `<casa>/deps/<chave>` e `<estado>/deps/<chave>.uso`, sem o que a chave não ganha espera nova. Cópia já criada tem clone próprio e não é afetada. Ensaiado em pasta temporária: com o modelo, depois só o passo 1, depois os dois; os três resultados como descrito. Não há migração de dado.
-- **Falha no passo 3 ou na `.uso`** (erro do sistema, não morte; visto por leitura, não provocado): sairia `recusada` com a espera já movida. A pasta de âncoras não é gravável pelo sandbox e o efeito é o das linhas 2 ou 3 da tabela; não abro achado.
-- **Ferramentas e provas.** CI do head (run 51055731062, tentativa 1, `headSha` 32fb100f): suíte 1 a 10, instalação, bateria, mutação das specs do diff e catraca verdes; pendente só `bateria (espera parecer)`. Local: `tests.test_forge_copia_deps`, 77 testes, OK; sonda própria das mortes e da volta, 3 testes, OK. Os mutantes ficaram por conta do CI. `actionlint` e `docker build` não se aplicam ao diff.
+  Parar depois de qualquer passo é seguro. `<estado>` confere com `estado()`. Não há migração de dado.
+- **`modelo.ausentes` (`stacks/node-react/instalar.json`).** JSON válido; os testes do diff usam o arquivo real (`tests/test_forge_copia_deps.py:564`). As duas plataformas declaradas seguem o formato `<sysname>-<machine>` da chave. Fora delas a tabela fica vazia e só a sobra não citada é aceita; em musl o opcional glibc ausente recusa. Nos dois casos a falha é segura: não há modelo e a cópia instala a própria. Sem o campo, o `conferir_espera` recusa. Os nomes do npm ficam na stack (ADR 0001).
+- **Operação.** Muda o que o `--selar` recusa, não onde roda, o rc, a trava nem a ordem da promoção. O resto do parecer anterior (commit `5e5204a07`: tabela por passo, rodar fora do sandbox, P4 antes do P3) segue valendo.
+- **Retomada do A1** (fora do sandbox, sem outra limpeza, só a chave citada): morte após o passo 1, apagar `<estado>/deps/<chave>.manifesto.novo`; após o passo 2, apagar a `.novo` e `<casa>/deps/<chave>`. A próxima cópia com `--instalar` recria a espera.
+- **Ferramentas e provas.** CI do head (run 51072537610, tentativa 1, `headSha` f3c25206f): `success`; pendente só `bateria (espera parecer)`. Local: `tests.test_forge_copia_deps`, 89 testes, OK. Os mutantes ficaram por conta do CI. `actionlint` e `docker build` não se aplicam ao diff.
 
 ## Custo e rollback
-Sem job, imagem, dependência ou serviço novo (`R-CUSTO`). Disco: a promoção é um rename, não duplica; modelos e esperas recusadas se acumulam até o P4, por isso o P4 vem antes do P3. A volta está nos Detalhes.
+Sem job, imagem, dependência ou serviço novo (`R-CUSTO`). Disco: a promoção é um rename; esperas recusadas, agora também as incompletas, ocupam disco e a chave até o P4. A volta está nos Detalhes e no corpo do PR.
