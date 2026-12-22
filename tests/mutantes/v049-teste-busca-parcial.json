@@ -1,0 +1,30 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "Q1",
+      "guarda": "quadro que não se lê vira aviso de busca parcial, sem bloquear a pergunta",
+      "arquivo": "bin/forge_dono.py",
+      "de": "avisos.append(\"KANBAN.md ilegível; busca parcial\")",
+      "para": "raise",
+      "testes": ["tests.test_forge_dono.BuscaAntesDePerguntar.test_quadro_ilegivel_so_avisa_busca_parcial"]
+    },
+    {
+      "id": "O1",
+      "guarda": "ordens que não se leem viram aviso de busca parcial, sem bloquear a pergunta",
+      "arquivo": "bin/forge_dono.py",
+      "de": "avisos.append(\"ordens em vigor ilegíveis; busca parcial\")",
+      "para": "raise",
+      "testes": ["tests.test_forge_dono.BuscaAntesDePerguntar.test_ordens_ilegiveis_so_avisam_busca_parcial"]
+    },
+    {
+      "id": "O2",
+      "guarda": "o hook `ordens` que não carrega também vira aviso, não só o erro de leitura",
+      "arquivo": "bin/forge_dono.py",
+      "de": "except (OSError, ImportError):\n        avisos.append(\"ordens",
+      "para": "except OSError:\n        avisos.append(\"ordens",
+      "testes": ["tests.test_forge_dono.BuscaAntesDePerguntar.test_ordens_ilegiveis_so_avisam_busca_parcial"]
+    }
+  ]
+}
