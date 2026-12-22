@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-promove-5",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M32",
+      "guarda": "o presente cita",
+      "arquivo": "bin/forge-copia",
+      "de": "for k in (raiz, *a) for c",
+      "para": "for k in (raiz,) for c",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t5_opcional_desta_plataforma_citado_recusa"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "a raiz cita",
+      "arquivo": "bin/forge-copia",
+      "de": "for k in (raiz, *a) for c",
+      "para": "for k in a for c",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t5_opcional_desta_plataforma_citado_recusa"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "o nome e o que vem depois do ultimo prefixo",
+      "arquivo": "bin/forge-copia",
+      "de": "k.rsplit(apos, 1)[-1] not in citados",
+      "para": "k not in citados",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t5_opcional_desta_plataforma_citado_recusa"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "a sobra de ausente pode faltar",
+      "arquivo": "bin/forge-copia",
+      "de": "(de_outra(e) or k.rsplit(apos, 1)[-1] not in citados)",
+      "para": "de_outra(e)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t6_opcional_citado_so_por_ausente_promove"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "citacao que nao e objeto e ignorada",
+      "arquivo": "bin/forge-copia",
+      "de": "if isinstance(b[k].get(c), dict) for n",
+      "para": "if c in b[k] for n",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t6_opcional_citado_so_por_ausente_promove"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "so palavra simples prova outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "all(re.fullmatch(r\"\\w+\", x) for x in e[c]) and ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "o any vale nesta plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "& set(aqui) for",
+      "para": "& (set(aqui) - {\"any\"}) for",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "valor aceito nao e de outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "and not set(e[c]) & set(aqui) for",
+      "para": "for",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
+      ]
+    }
+  ]
+}

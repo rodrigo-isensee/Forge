@@ -37,7 +37,7 @@ sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git 
 .novo, avisa e instala a própria. C6b: a chave sem modelo nem âncora leva a instalação própria, por blocos, a ../deps-espera/<chave>-<16
 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile); falhou: avisa e sai 0.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
-links e o arquivo de `modelo.conferencia`; sem ele recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
+links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
 âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` ou `recusada <chave>: <motivo>`; com
 --seco não escreve nada e diz `promoveria` ou `recusaria`.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
@@ -338,12 +338,28 @@ def argvs(lista):
     return isinstance(lista, list) and all(isinstance(c, list) and c and all(isinstance(x, str) for x in c) for c in lista)
 
 
+def textos(v):
+    """Lista não vazia só de textos não vazios."""
+    return isinstance(v, list) and bool(v) and all(isinstance(x, str) and x for x in v)
+
+
+def ausentes_validos(a):
+    """C7: as ausências aceitas de um lockfile (`modelo.ausentes`): só as cinco chaves, cada uma no seu formato."""
+    return (isinstance(a, dict) and sorted(a) == ["citam", "nome_apos", "opcional", "plataforma", "raiz"] and isinstance(a["raiz"], str)
+            and textos([a["opcional"], a["nome_apos"]]) and textos(a["citam"]) and isinstance(a["plataforma"], dict)
+            and bool(a["plataforma"]) and all(isinstance(t, dict) and t and all(map(textos, t.values())) for t in a["plataforma"].values()))
+
+
 def modelo_valido(m):
     """C6a: `modelo` do instalar.json: a pasta que os comandos criam, o argv da versão do runtime e os arquivos de config da chave.
-    P2.11: a `conferencia` opcional, lockfile -> [arquivo dentro da pasta do modelo, modo `igual` ou `subconjunto-json:<campo>`]."""
+    P2.11: a `conferencia` opcional, lockfile -> [arquivo dentro da pasta do modelo, modo `igual` ou `subconjunto-json:<campo>`]; e
+    `ausentes`, lockfile -> o que o `subconjunto-json` aceita que falte."""
     nome, conf = re.compile(r"[\w.-]+"), m["conferencia"] if "conferencia" in m else {}  # o `m` que não é objeto sobe TypeError
     if not isinstance(conf, dict) or not all(isinstance(v, list) and len(v) == 2 and nome.fullmatch(v[0]) and v[0] not in (".", "..")
                                              and re.fullmatch(r"igual|subconjunto-json:\w+", v[1]) for v in conf.values()):
+        return False
+    aus = m["ausentes"] if "ausentes" in m else {}
+    if not isinstance(aus, dict) or not all(map(ausentes_validos, aus.values())):
         return False
     return (bool(nome.fullmatch(m["pasta"])) and m["pasta"] not in (".", "..") and argvs([m["versao"]])
             and isinstance(m["config"], list) and all(nome.fullmatch(f) and f not in (".", "..") for f in m["config"]))
@@ -726,6 +742,22 @@ def confere(conf, lock, modo):
     return isinstance(a, dict) and isinstance(b, dict) and all(k in b and b[k] == v for k, v in a.items())
 
 
+def sem_explicacao(conf, lock, campo, aceitas, plataforma):
+    """C7: as entradas do <campo> do lockfile que faltam no arquivo de conferência sem que `aceitas` (`modelo.ausentes`) explique. Só o
+    opcional pode faltar, e só o de outra plataforma ou o que nem a raiz nem um presente cita pelo nome (a sobra de outro ausente)."""
+    a, b = json.loads(conf)[campo], json.loads(lock)[campo]
+    raiz, apos, tabela = aceitas["raiz"], aceitas["nome_apos"], aceitas["plataforma"].get(plataforma, {})
+    if raiz not in b or not all(isinstance(e, dict) for e in b.values()):
+        raise ValueError("lockfile sem a raiz ou com entrada que não é objeto")
+    citados = {n for k in (raiz, *a) for c in aceitas["citam"] if isinstance(b[k].get(c), dict) for n in b[k][c]}
+
+    def de_outra(e):  # só a lista de palavras simples prova: a vazia, o texto e a negação (`!x`) não
+        return any(textos(e.get(c)) and all(re.fullmatch(r"\w+", x) for x in e[c]) and not set(e[c]) & set(aqui) for c, aqui in tabela.items())
+
+    return [k for k, e in b.items() if k not in a and k != raiz
+            and not (e.get(aceitas["opcional"]) is True and (de_outra(e) or k.rsplit(apos, 1)[-1] not in citados))]
+
+
 def conferir_espera(esperas, nome, specs):
     """C7 (P2b): a lista do manifesto que bateu, se a espera `nome` do fd `esperas` pode virar modelo, ou o texto do motivo da recusa.
     Só lstat, open por fd sem seguir link, fstat, sha256 e comparação, nunca subprocesso (P2.2); o registro é só dado e nenhum campo
@@ -756,6 +788,8 @@ def conferir_espera(esperas, nome, specs):
             lista, conf = manifesto(".", fp), ler_teto(arquivo, fp, TETO_ARQUIVO)
         finally:
             os.close(fp)
+        if [arquivo, hashlib.sha256(conf).hexdigest()] not in ([i[0], i[5]] for i in lista):  # A1 da segurança: a âncora guarda o que se confere
+            return f"{arquivo} mudou durante a conferência"
         if lista != json.loads(ler_teto("manifesto.json", fe, TETO_ARQUIVO)):
             return "o manifesto.json não bate com a pasta da espera"
         links = {i[0]: i[5] for i in lista if i[1] == "l"}
@@ -764,6 +798,11 @@ def conferir_espera(esperas, nome, specs):
             return f"link absoluto ou para fora da cópia ({sai[0]!r})"  # A1 da segurança: o nome cru não chega ao terminal
         if not confere(conf, lock, modo):
             return f"{arquivo} difere de {lockfile} ({modo})"
+        if modo != "igual":  # o `igual` já cobre os dois sentidos
+            if lockfile not in m.get("ausentes", {}):
+                return f"o instalar.json não declara as ausências aceitas de {lockfile} (modelo.ausentes)"
+            if faltam := sem_explicacao(conf, lock, modo.split(":", 1)[1], m["ausentes"][lockfile], dados["plataforma"]):
+                return f"{arquivo}: falta {len(faltam)} de {lockfile} ({faltam[0]!r})"
         return lista
     finally:
         os.close(fe)

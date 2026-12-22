@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-copia-selar-promove-9",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M64",
+      "guarda": "modelo sem ausentes segue valido",
+      "arquivo": "bin/forge-copia",
+      "de": "m[\"ausentes\"] if \"ausentes\" in m else {}",
+      "para": "m[\"ausentes\"]",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_conferencia_fora_do_formato_e_invalida"
+      ]
+    },
+    {
+      "id": "M65",
+      "guarda": "node-react declara as ausencias do npm",
+      "arquivo": "stacks/node-react/instalar.json",
+      "de": "\"ausentes\": {\"package-lock.json\"",
+      "para": "\"ausentes\": {\"outro.json\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    }
+  ]
+}

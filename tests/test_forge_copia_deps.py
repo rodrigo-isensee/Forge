@@ -987,10 +987,10 @@ class Selar(tfc.Base):
     def test_t10_ausentes_fora_do_formato_e_invalido(self):
         valido = lambda a: MOD.modelo_valido({**SPEC_SELAR["modelo"], "ausentes": a})  # noqa: E731
         sem_citam = {c: v for c, v in AUSENTES.items() if c != "citam"}
-        for a in ([], {"m": []}, {"m": sem_citam}, {"m": {**AUSENTES, "x": 1}},
+        for a in ([], {"m": []}, {"m": sorted(AUSENTES)}, {"m": sem_citam}, {"m": {**AUSENTES, "x": 1}},
                   *({"m": {**AUSENTES, **muda}} for muda in (
                       {"raiz": None}, {"opcional": ""}, {"opcional": 1}, {"nome_apos": ""}, {"citam": []}, {"citam": "ab"},
-                      {"citam": [1]}, {"citam": [""]}, {"plataforma": []}, {"plataforma": {}}, {"plataforma": {"p": []}},
+                      {"citam": [1]}, {"citam": [""]}, {"plataforma": []}, {"plataforma": {}}, {"plataforma": ["p"]}, {"plataforma": {"p": ["os"]}},
                       {"plataforma": {"p": {}}}, {"plataforma": {"p": {"os": []}}}, {"plataforma": {"p": {"os": "linux"}}}))):
             with self.subTest(a=a):
                 self.assertFalse(valido(a))
