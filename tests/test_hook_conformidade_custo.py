@@ -34,8 +34,8 @@ class Base(unittest.TestCase):
         home.start()
         self.addCleanup(home.stop)
 
-    def guarda(self, papel="dev"):
-        return conformidade.Guarda(mock.Mock(raiz=self.raiz), conformidade.politica(), papel)
+    def guarda(self, papel="dev", pol=None):
+        return conformidade.Guarda(mock.Mock(raiz=self.raiz), pol or conformidade.politica(), papel)
 
 
 class FiltroDasRegras(Base):
@@ -92,6 +92,18 @@ class FiltroDasRegras(Base):
             self.assertFalse(guarda.alguma_regra_alcanca((self.raiz / "f0").as_posix(), ["f0"], []))
             self.assertTrue(guarda.alguma_regra_alcanca((self.raiz / "docs" / "pedidos" / "x.md").as_posix(),
                                                         ["docs/pedidos/x.md"], []))
+
+    def test_so_forge_do_home_vale_fora_do_forge_como_no_laco(self):
+        """A1 do review e da segurança (v049): a regra `so_forge` de `~/` barra fora do Forge com o filtro e sem ele."""
+        pol = conformidade.politica()
+        pol["caminhos"].append({"caminho": "~/.sonda/", "quem": [], "motivo": "sonda", "so_forge": True})
+        alvo = self.home / ".sonda" / "x"
+        with mock.patch.object(conformidade, "tem_manifesto_do_forge", return_value=False):
+            com = self.guarda(pol=pol).caminho_barrado(alvo)
+            with mock.patch.object(conformidade.Guarda, "alguma_regra_alcanca", return_value=True):
+                sem = self.guarda(pol=pol).caminho_barrado(alvo)
+        self.assertIsNotNone(sem, "o controle: o laço inteiro barra a regra do home")
+        self.assertEqual(com, sem)
 
 
 class LidoUmaVezPorDecisao(Base):

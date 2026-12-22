@@ -23,6 +23,16 @@
         "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
         "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
       ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E1.3270 (v049): a regra so_forge de ~/ entra no filtro fora do Forge, como no laço",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or e[\"caminho\"].startswith(\"~/\")]",
+      "para": "]",
+      "testes": [
+        "tests.test_hook_conformidade_custo.FiltroDasRegras.test_so_forge_do_home_vale_fora_do_forge_como_no_laco"
+      ]
     }
   ]
 }

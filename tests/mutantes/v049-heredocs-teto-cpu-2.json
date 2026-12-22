@@ -56,8 +56,8 @@
       "id": "M14",
       "guarda": "E1.3270 (v049): fora da sessão do Forge, as regras que não são so_forge entram no filtro",
       "arquivo": "hooks/conformidade.py",
-      "de": "if not e.get(\"so_forge\") or self.regras_do_forge()]",
-      "para": "if e.get(\"so_forge\") or self.regras_do_forge()]",
+      "de": "if not e.get(\"so_forge\") or self.regras_do_forge() or",
+      "para": "if e.get(\"so_forge\") or self.regras_do_forge() or",
       "testes": [
         "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
         "tests.test_hook_conformidade_custo.FiltroDasRegras.test_so_forge_fora_do_forge_nao_entra_no_filtro"

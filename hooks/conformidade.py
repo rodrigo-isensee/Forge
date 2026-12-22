@@ -2298,9 +2298,10 @@ class Guarda:
         arquivo: nenhum `rel` começa pela âncora de uma regra (o texto antes do primeiro `*`, sem a barra do fim, que todo
         `rel` que `casa` com ela tem no começo) e o `posix` não contém o trecho de nenhuma regra que `em_qualquer_lugar`
         confere (as sem `quem` e as de `PELA_COPIA_PRINCIPAL`, do projeto). As `so_forge` entram só onde valem
-        (`regras_do_forge`, lido aqui uma vez por decisão). Na dúvida, True: o laço das regras decide."""
+        (`regras_do_forge`, lido aqui uma vez por decisão), salvo as de `~/`, que o laço confere antes do `so_forge`. Na dúvida, True: o laço das regras decide."""
         if self._filtro_das_regras is None:
-            caminhos = [(e, e["caminho"]) for e in self.pol["caminhos"] if not e.get("so_forge") or self.regras_do_forge()]
+            caminhos = [(e, e["caminho"]) for e in self.pol["caminhos"]  # a `so_forge` de `~/` vale em todo lugar, como no laço
+                        if not e.get("so_forge") or self.regras_do_forge() or e["caminho"].startswith("~/")]
             trechos = ["/" + c.rstrip("/") for e, c in caminhos
                        if not c.startswith("~/") and (not e["quem"] or c in PELA_COPIA_PRINCIPAL)]
             self._filtro_das_regras = (tuple(c.split("*", 1)[0].rstrip("/") for _, c in caminhos if not c.startswith("~/")),

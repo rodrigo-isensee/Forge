@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "E1.3270 (v049): as regras so_forge entram no filtro na sessão do Forge",
       "arquivo": "hooks/conformidade.py",
-      "de": "if not e.get(\"so_forge\") or self.regras_do_forge()]",
-      "para": "if not e.get(\"so_forge\")]",
+      "de": "if not e.get(\"so_forge\") or self.regras_do_forge() or",
+      "para": "if not e.get(\"so_forge\") or",
       "testes": [
         "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_decide_como_o_laco_inteiro",
         "tests.test_hook_conformidade_custo.FiltroDasRegras.test_o_filtro_so_pula_o_que_nenhuma_regra_acha"
