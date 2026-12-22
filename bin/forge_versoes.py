@@ -100,6 +100,11 @@ def ultima_versao(url, limite=LIMITE_CONSULTA):
     codigo, saida = rodar_git(["ls-remote", "--tags", "--refs", "--", url, "refs/tags/v*"], limite)
     if codigo != 0:
         return None, "sem conexão com o endereço do Forge"
+    return _maior_tag(saida), None
+
+
+def _maior_tag(saida):
+    """A maior versão entre as linhas `<sha>\trefs/tags/vX.Y.Z` de um `ls-remote`, ou None. A linha `^{}` e a marca não contam."""
     achadas = []
     for linha in saida.splitlines():
         _, _, ref = linha.partition("\t")
@@ -107,8 +112,64 @@ def ultima_versao(url, limite=LIMITE_CONSULTA):
         if versao and ref.removeprefix("refs/tags/").startswith("v"):
             achadas.append(versao)
     if not achadas:
-        return None, None
-    return ".".join(str(n) for n in max(achadas)), None
+        return None
+    return ".".join(str(n) for n in max(achadas))
+
+
+# Marca de patch sem guarda (V1.1b a V1.1e): o `release.yml` cria a tag leve `sem-guarda/vX.Y.Z` no mesmo commit da `vX.Y.Z`.
+NUMERO = r"(?:0|[1-9]\d*)"
+NOME_ESTRITO = rf"v{NUMERO}\.{NUMERO}\.{NUMERO}"
+PREFIXO_MARCA = "refs/tags/sem-guarda/"
+
+
+def patch_sem_guarda(url, atual, limite=LIMITE_CONSULTA):
+    """(True, None) só se toda tag vX.Y.Z em (atual, ultima] tem a marca `refs/tags/sem-guarda/vX.Y.Z` de nome idêntico, as duas
+    leves e no mesmo sha40, sem versão repetida; senão (False, erro ou None). Um único `ls-remote` dá a `ultima` (a mesma de
+    `ultima_versao`) e as marcas. Intervalo vazio, saída vazia ou ilegível: (False, None); nunca exceção."""
+    if not url_valida(url, permite_local()):
+        return False, "endereço do Forge inválido"
+    de = versao_de(atual)
+    if de is None:
+        return False, "versão atual ilegível"
+    codigo, saida = rodar_git(["ls-remote", "--tags", "--", url, "refs/tags/v*", PREFIXO_MARCA + "v*"], limite)
+    if codigo != 0:
+        return False, "sem conexão com o endereço do Forge"
+    ultima = _maior_tag(saida)
+    ate = versao_de(ultima)  # None sem tag: `versao_de(None)` não casa
+    if ate is None or not de < ate:
+        return False, None
+    shas, anotadas, vezes = {}, set(), {}
+    for linha in saida.splitlines():
+        sha, _, ref = linha.partition("\t")
+        if ref.endswith("^{}"):
+            anotadas.add(ref.removesuffix("^{}"))
+            continue
+        shas[ref] = sha
+        nome = ref.removeprefix(PREFIXO_MARCA) if ref.startswith(PREFIXO_MARCA) else ref.removeprefix("refs/tags/")
+        versao = versao_de(nome) if nome.startswith("v") else None
+        if versao:
+            chave = (ref.startswith(PREFIXO_MARCA), versao)
+            vezes[chave] = vezes.get(chave, 0) + 1
+    for (_, versao), n in vezes.items():
+        if n > 1 and de < versao <= ate:
+            return False, None  # V1.1b: a mesma versão em dois nomes (v0.50.2 e v0.50.02) ou a mesma ref duas vezes
+    for ref, sha in shas.items():
+        nome = ref.removeprefix("refs/tags/")
+        versao = versao_de(nome) if nome.startswith("v") else None
+        if versao is None or not de < versao <= ate:
+            continue
+        if not _marcada(ref, sha, shas, anotadas):
+            return False, None
+    return True, None
+
+
+def _marcada(ref, sha, shas, anotadas):
+    """A tag `ref` (refs/tags/vX.Y.Z) tem nome estrito, é leve, e a marca de nome idêntico existe, é leve e aponta o mesmo sha40."""
+    nome = ref.removeprefix("refs/tags/")
+    marca = PREFIXO_MARCA + nome
+    if not re.fullmatch(NOME_ESTRITO, nome) or ref in anotadas or marca in anotadas:
+        return False
+    return re.fullmatch(r"[0-9a-f]{40}", sha) is not None and shas.get(marca) == sha
 
 
 def baixar_tag(url, versao, destino):

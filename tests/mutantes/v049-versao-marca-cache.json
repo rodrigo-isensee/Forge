@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-versao-marca-cache",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "V1.1d: a ultima e as marcas saem de um único ls-remote (duas consultas)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    ultima = _maior_tag(saida)\n    ate =",
+      "para": "    ultima, _ = ultima_versao(url, limite)\n    ate =",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_h_um_unico_ls_remote"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "V1.1b: nome estrito por fullmatch (match aceita v0.50.01)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if not re.fullmatch(NOME_ESTRITO, nome)",
+      "para": "if not re.match(NOME_ESTRITO, nome)",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_tag_com_zero_a_esquerda_no_meio"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "V1.1c: mesmo sha nas duas refs",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "and shas.get(marca) == sha\n",
+      "para": "and marca in shas\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_d_marca_em_outro_sha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "V1.1b: marca de nome idêntico à tag",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "and shas.get(marca) == sha\n",
+      "para": "and any(r.startswith(PREFIXO_MARCA) and s == sha for r, s in shas.items())\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_marca_de_nome_diferente_no_mesmo_sha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "V1.1c: tag v anotada recusada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": " or ref in anotadas or marca in anotadas:",
+      "para": " or marca in anotadas:",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_e_tag_anotada_com_marca_no_objeto_tag",
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_so_a_tag_v_anotada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "V1.1c: marca anotada recusada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": " or ref in anotadas or marca in anotadas:",
+      "para": " or ref in anotadas:",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_so_a_marca_anotada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "V1.1c: a linha ^{} marca a ref como anotada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if ref.endswith(\"^{}\"):\n            anotadas",
+      "para": "        if False:\n            anotadas",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_e_tag_anotada_com_marca_no_objeto_tag"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "V1.1d: marca fora do intervalo não conta (ponta de baixo aberta)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if versao is None or not de < versao <= ate:",
+      "para": "if versao is None or not de <= versao <= ate:",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_c_tag_fora_do_intervalo_sem_marca_nao_conta"
+      ]
+    }
+  ]
+}
