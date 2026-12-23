@@ -189,7 +189,7 @@ class ArquivaSozinho(ComRepositorio):
         self.assertIn("E20.2", dados["arquivadas"])
         self.assertEqual(list(dados["etapas"]), ["E20.1", "E20.3"])
         self.assertEqual(self.arquivo().count("# Arquivo do pedido"), 1)
-        self.assertEqual(self.arquivo().count("\n## Etapas\n"), 1)
+        self.assertEqual(self.arquivo().count("## Etapas\n"), 1)
         self.assertTrue(self.arquivo().endswith("- E20.2 (tech-lead): review da etapa aberta\n"))
 
     def test_brief_curto_nao_arquiva(self):
