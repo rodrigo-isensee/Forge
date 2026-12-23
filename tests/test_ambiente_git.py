@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import CONFIGURACAO, remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from ambiente_git import CONFIGURACAO, REPOSITORIO, remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
 from apoio_carga_dirigida import carregar_um_a_um  # noqa: E402
 from modelo_git import copiar_modelo  # noqa: E402
 
@@ -213,6 +213,93 @@ class SemManutencao(unittest.TestCase):
 
     def test_usa_os_environ_por_padrao(self):
         self.assertEqual(sem_manutencao()["PATH"], os.environ["PATH"])
+
+
+CARGA = f"""import os, subprocess, sys
+sys.path.insert(0, {str(AQUI)!r})
+from ambiente_git import sem_manutencao
+"""
+COMMIT = CARGA + """
+for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
+    subprocess.run(["git", *args], cwd=sys.argv[1], env=sem_manutencao(), check=True, timeout=60)
+"""
+
+
+class RepositorioHerdado(unittest.TestCase):
+    """Um hook exporta `GIT_DIR` e afins para a suíte, e o teste não pode gravar no repositório deles. O herdado é lido na
+    carga do módulo, então cada caso roda num processo filho; o repositório herdado é sempre uma isca temporária."""
+
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.tmp = Path(pasta.name)
+
+    def git(self, *args, cwd):
+        return subprocess.run(["git", *args], cwd=cwd, env=sem_git_herdado(), check=True, capture_output=True, text=True,
+                              timeout=60).stdout
+
+    def filho(self, codigo, *args, **herdado):
+        env = sem_git_herdado(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="t",
+                              GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t", **herdado)
+        return subprocess.run([sys.executable, "-I", "-c", codigo, *map(str, args)], env=env, cwd=self.tmp,
+                              capture_output=True, text=True, timeout=120)
+
+    def retrato(self, pasta):
+        return {str(p.relative_to(pasta)): p.read_bytes() if p.is_file() else None for p in pasta.rglob("*")}
+
+    def conferir_commit(self, **alvos):
+        """Com as variáveis de `alvos` (nome=caminho dentro da isca) herdadas, o commit cai no repositório do teste e a
+        isca fica igual, byte a byte."""
+        isca, repo = self.tmp / "isca", self.tmp / "repo"
+        for pasta, arquivo in ((isca, "da-isca.txt"), (repo, "do-teste.txt")):
+            pasta.mkdir()
+            (pasta / arquivo).write_text("x\n", encoding="utf-8")
+        self.git("init", "-q", "-b", "main", cwd=isca)
+        antes = self.retrato(isca)
+        r = self.filho(COMMIT, repo, **{nome: str(isca / alvo) for nome, alvo in alvos.items()})
+        self.assertEqual(self.retrato(isca).keys() - antes.keys(), set(), r.stderr)
+        self.assertEqual(self.retrato(isca), antes)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git("ls-tree", "--name-only", "main", cwd=repo).split(), ["do-teste.txt"])
+
+    def test_git_dir_herdado_termina_sem_commit_na_isca(self):
+        self.conferir_commit(GIT_DIR=".git")
+
+    def test_git_index_file_herdado_nao_grava_o_indice_da_isca(self):
+        self.conferir_commit(GIT_INDEX_FILE=".git/index")
+
+    def test_git_work_tree_herdado_nao_troca_a_arvore(self):
+        self.conferir_commit(GIT_WORK_TREE=".")
+
+    def test_git_dir_e_work_tree_herdados_juntos(self):
+        self.conferir_commit(GIT_DIR=".git", GIT_WORK_TREE=".")
+
+    def test_git_object_directory_herdado_nao_recebe_objeto(self):
+        self.conferir_commit(GIT_OBJECT_DIRECTORY=".git/objects")
+
+    def test_git_common_dir_herdado_nao_recebe_ref(self):
+        self.conferir_commit(GIT_COMMON_DIR=".git")
+
+    def test_toda_variavel_de_repositorio_herdada_sai_e_a_configuracao_fica(self):
+        r = self.filho(CARGA + "print(*[k for k in sem_manutencao(dict(os.environ)) if k in sys.argv])",
+                       *REPOSITORIO, "GIT_CONFIG_GLOBAL", **{nome: "/nao/existe" for nome in REPOSITORIO})
+        self.assertEqual((r.stdout.split(), r.returncode), (["GIT_CONFIG_GLOBAL"], 0), r.stderr)
+
+    def test_lista_cobre_a_do_git_fora_a_configuracao(self):
+        do_git = {n for n in self.git("rev-parse", "--local-env-vars", cwd=self.tmp).split()
+                  if not n.startswith("GIT_CONFIG_")}
+        self.assertIn("GIT_DIR", do_git)
+        self.assertEqual(do_git - set(REPOSITORIO), set())
+        self.assertIn("GIT_NAMESPACE", REPOSITORIO)
+        self.assertEqual([n for n in REPOSITORIO if n.startswith("GIT_CONFIG_")], [])
+
+    def test_valor_definido_pelo_teste_depois_da_carga_continua(self):
+        codigo = CARGA + ("os.environ['GIT_DIR'] = 'do-teste'\n"
+                          "print(sem_manutencao()['GIT_DIR'], sem_manutencao({'GIT_DIR': 'do-env'})['GIT_DIR'])")
+        for caso, herdado in (("com herdado", {"GIT_DIR": "herdado"}), ("sem herdado", {})):
+            with self.subTest(caso):
+                r = self.filho(codigo, **herdado)
+                self.assertEqual((r.stdout.split(), r.returncode), (["do-teste", "do-env"], 0), r.stderr)
 
 
 class LeituraEstatica(unittest.TestCase):

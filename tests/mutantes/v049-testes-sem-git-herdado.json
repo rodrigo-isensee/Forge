@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-testes-sem-git-herdado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TGH1",
+      "guarda": "a variavel de repositorio herdada sai do ambiente do teste",
+      "arquivo": "tests/ambiente_git.py",
+      "de": "        if novo.get(nome) == valor:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_ambiente_git.RepositorioHerdado.test_git_dir_herdado_termina_sem_commit_na_isca"
+      ]
+    },
+    {
+      "id": "TGH2",
+      "guarda": "so sai o valor herdado: o que o teste define depois da carga continua",
+      "arquivo": "tests/ambiente_git.py",
+      "de": "        if novo.get(nome) == valor:\n",
+      "para": "        if nome in novo:\n",
+      "testes": [
+        "tests.test_ambiente_git.RepositorioHerdado.test_valor_definido_pelo_teste_depois_da_carga_continua"
+      ]
+    },
+    {
+      "id": "TGH3",
+      "guarda": "so entra em HERDADAS o que ja estava no os.environ na carga",
+      "arquivo": "tests/ambiente_git.py",
+      "de": "for nome in REPOSITORIO if nome in os.environ}",
+      "para": "for nome in REPOSITORIO if nome not in os.environ}",
+      "testes": [
+        "tests.test_ambiente_git.RepositorioHerdado.test_git_dir_herdado_termina_sem_commit_na_isca"
+      ]
+    },
+    {
+      "id": "TGH4",
+      "guarda": "a lista cobre a do git",
+      "arquivo": "tests/ambiente_git.py",
+      "de": "\"GIT_IMPLICIT_WORK_TREE\", \"GIT_INDEX_FILE\", ",
+      "para": "\"GIT_IMPLICIT_WORK_TREE\", ",
+      "testes": [
+        "tests.test_ambiente_git.RepositorioHerdado.test_lista_cobre_a_do_git_fora_a_configuracao"
+      ]
+    },
+    {
+      "id": "TGH5",
+      "guarda": "GIT_NAMESPACE entra na lista mesmo fora da do git",
+      "arquivo": "tests/ambiente_git.py",
+      "de": "\"GIT_NAMESPACE\", \"GIT_NO_REPLACE_OBJECTS\"",
+      "para": "\"GIT_NO_REPLACE_OBJECTS\"",
+      "testes": [
+        "tests.test_ambiente_git.RepositorioHerdado.test_lista_cobre_a_do_git_fora_a_configuracao"
+      ]
+    }
+  ]
+}
