@@ -40,6 +40,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-check: o cache de versão com atraso gravado por outra versão do plugin vira o aviso "versão não conferida", que diz as duas versões, em vez de silêncio; não bloqueia (V1.5)
 - Sandbox do modelo de projeto: o forge-init e o hook doutor (início de sessão) criam .forge/run/versao-nova e .forge/run/abertura antes do primeiro Bash, prontos para o denyWrite; as entradas no settings do modelo vão ao dono como patch, docs/engineering/v049-trecho-deny-write.patch, que o teste aplica numa cópia temporária (VERSAO-NOVA-FORJADA-DERRUBA-VD3, sondas S2 e S4), e até o patch entrar o agente ainda pode forjar a prova da guarda VD-3. Projetos que já existem recebem as entradas na migração do PR seguinte.
 - VD-3 (E1.3420): o repositório git dentro do projeto, sem .forge/versao próprio, volta a bloquear com atraso provado, como na 0.50.4: o cache da primeira pasta com o marcador, do repositório para cima, soma aos que a guarda lê, e o mais grave decide; um arquivo ilegível acima do projeto, ou num dos caches, não derruba essa prova.
+- forge-check: a entrega --pedido só grava a linha de entrega conferida com o head na ponta da branch lida no origin pelo git ls-remote; sem resposta do origin, sem a branch nele ou com outra ponta, não grava e diz o motivo (A1, A2)
+- VD-3 (E1.3430): um cache de versão com conteúdo que levanta erro (número enorme, JSON aninhado demais, falta de memória), um marcador ilegível ou o git ilegível do projeto não derruba mais a prova de atraso dada por outro cache: a guarda volta a bloquear como na 0.50.4, e o cache inválido sozinho segue com aviso.
 
 ## [0.50.4] - 2026-12-20
 ### Adicionado
