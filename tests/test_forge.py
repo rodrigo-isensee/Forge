@@ -29,6 +29,7 @@ from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR; teste sem rede, P5)
 from remoto_local import repo_com_remoto  # noqa: E402  (v049 E1.3263: o gerar --branch confere a base com um remoto do teste)
 import apoio_versao_defasada as ap  # noqa: E402
+import guarda_git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
@@ -9360,6 +9361,7 @@ class FerramentaSemGitHerdado(unittest.TestCase):
                              "test_anterior_fora_de_docs_briefs_rc_2"],
         "MensagemDestinoDoBrief": ["test_help_diz_quando_o_destino_e_preciso"],
     }
+    MINIMO = 18  # testes e chamadas que o teste da isca tem de alcançar
 
     @staticmethod
     def herdeiras(fonte):
@@ -9419,13 +9421,38 @@ class FerramentaSemGitHerdado(unittest.TestCase):
 
         suite = unittest.TestSuite(globals()[classe](nome) for classe, nomes in self.MUDADOS.items() for nome in nomes)
         resultado = unittest.TestResult()
-        with mock.patch.dict(os.environ, GIT_DIR=str(isca / ".git")), mock.patch.object(subprocess, "run", espia):
+        # a suíte de dentro é do mesmo módulo: sem isto ela repete as duas funções e apaga a foto do guarda_git da de fora
+        sem_guarda = mock.patch.dict(globals(), setUpModule=lambda: None, tearDownModule=lambda: None)
+        with sem_guarda, mock.patch.dict(os.environ, GIT_DIR=str(isca / ".git")), mock.patch.object(subprocess, "run", espia):
             suite.run(resultado)
         self.assertEqual([str(t) + e for t, e in resultado.errors + resultado.failures], [])
-        self.assertGreaterEqual(resultado.testsRun, 18)
-        self.assertGreaterEqual(len(vistas), 18, "a espia deixou de ver as chamadas")
+        self.assertGreaterEqual(resultado.testsRun, self.MINIMO)
+        self.assertGreaterEqual(len(vistas), self.MINIMO, "a espia deixou de ver as chamadas")
         self.assertEqual(herdaram, [])
         self.assertEqual(foto(), antes, "a isca mudou")
+
+    def test_a_suite_de_dentro_nao_cala_a_guarda_do_config(self):
+        """Sondas S1 e S2 do review: a sujeira no config comum, depois ou antes do teste da isca, é acusada no fim do
+        módulo. O config vigiado é um arquivo temporário, nunca o do repositório."""
+        config = pasta_temporaria("forge-config-") / "config"
+        self.addCleanup(shutil.rmtree, config.parent, True)
+
+        class Suja(unittest.TestCase):
+            def runTest(self):
+                config.write_text("[user]\n\tname = x\n", encoding="utf-8")
+
+        isca = type(self)("test_com_git_dir_de_isca_passam_e_a_isca_nao_muda")
+        for nome, ordem, acusados in (("S1", (isca, Suja()), ["tearDownModule"]), ("S2", (Suja(), isca), ["tearDownModule"]),
+                                      ("limpo", (isca,), [])):
+            with self.subTest(nome):
+                config.write_text("[core]\n", encoding="utf-8")
+                resultado = unittest.TestResult()
+                with mock.patch.multiple(type(self), MUDADOS={"PrepararEstacao": ["test_argumento_invalido"]}, MINIMO=1), \
+                        mock.patch.object(guarda_git, "config_comum", lambda: config), mock.patch.dict(guarda_git._estado):
+                    unittest.TestSuite(ordem).run(resultado)
+                self.assertEqual((resultado.testsRun, resultado.failures), (len(ordem), []))
+                self.assertEqual([str(t).split(" ")[0] for t, _ in resultado.errors], acusados, resultado.errors)
+                self.assertTrue(all("+[user]" in e for _, e in resultado.errors), resultado.errors)
 
 
 if __name__ == "__main__":
