@@ -47,7 +47,7 @@
       "guarda": "so a coluna Cartao marca; a Obs. nao",
       "arquivo": "bin/forge-fechar",
       "de": "{ print s \"|\" c[2]; exit }",
-      "para": "{ print s \"|\" c[2] c[7]; exit }",
+      "para": "{ print s \"|\" c[7]; exit }",
       "testes": [
         "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_so_na_obs_nao_segura_o_cartao"
       ]

@@ -318,7 +318,7 @@ class Teste(unittest.TestCase):
         self.assertNotIn("guarda-chuva", r.stderr)
 
     def test_guarda_chuva_so_na_obs_nao_segura_o_cartao(self):
-        self.com_linhas(("K-1", "um cartão", "item do Guarda-chuva K-9"))
+        self.com_linhas(("K-1", "um cartão", "Guarda-chuva dele: K-9"))
         self.anda("Pronto")
 
     def test_guarda_chuva_no_meio_do_titulo_nao_segura_o_cartao(self):  # E1.3576: o cartão comum que só cita a palavra
