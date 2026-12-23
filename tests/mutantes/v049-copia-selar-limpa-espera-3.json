@@ -31,6 +31,16 @@
       "testes": [
         "tests.test_forge_copia_deps.LimpaEspera.test_recusada_pelo_conteudo_sai"
       ]
+    },
+    {
+      "id": "LE27",
+      "guarda": "a espera que fica só sai depois do prazo (E1.3494)",
+      "arquivo": "bin/forge-copia",
+      "de": "idade_de_vista(nome, ancoras, seco) > prazo",
+      "para": "True",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_sem_registro_sai_com_mais_de_1_h_de_vista"
+      ]
     }
   ]
 }

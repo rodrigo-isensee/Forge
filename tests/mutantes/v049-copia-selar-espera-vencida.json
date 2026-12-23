@@ -6,8 +6,8 @@
       "id": "EV1",
       "guarda": "a espera sem registro.json sai com o prazo de 1 h",
       "arquivo": "bin/forge-copia",
-      "de": "PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S",
-      "para": "PRAZO_FICA_S",
+      "de": "motivo == EM_ESCRITA",
+      "para": "False",
       "testes": [
         "tests.test_forge_copia_deps.EsperaVencida.test_sem_registro_sai_com_mais_de_1_h_de_vista"
       ]
@@ -16,8 +16,8 @@
       "id": "EV2",
       "guarda": "os outros casos esperam 7 dias, não 1 h",
       "arquivo": "bin/forge-copia",
-      "de": "PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S",
-      "para": "PRAZO_ESCRITA_S",
+      "de": "motivo == EM_ESCRITA",
+      "para": "True",
       "testes": [
         "tests.test_forge_copia_deps.EsperaVencida.test_so_modelo_so_ancora_e_erro_de_sistema_saem_com_mais_de_7_dias"
       ]
@@ -116,8 +116,8 @@
       "id": "EV12",
       "guarda": "--seco não tira a vista",
       "arquivo": "bin/forge-copia",
-      "de": "if not seco and (motivo is None or aviso == APAGADA):",
-      "para": "if (motivo is None or aviso == APAGADA):",
+      "de": "not seco and (motivo is None or aviso == APAGADA)",
+      "para": "True and (motivo is None or aviso == APAGADA)",
       "testes": [
         "tests.test_forge_copia_deps.EsperaVencida.test_seco_que_promoveria_nao_tira_a_vista"
       ]
