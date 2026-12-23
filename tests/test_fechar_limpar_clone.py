@@ -229,6 +229,13 @@ class LimparCloneNaoListado(unittest.TestCase):
         (d / "__pycache__").mkdir()
         with open(os.fsencode(d / "__pycache__") + b"/a\xff.pyc", "wb") as f:
             f.write(b"\0")
+        self.env["LC_ALL"] = "C"  # no locale C o `[^/]` do bash casa o byte solto: quem recusa é o iconv
+        self.fica(d, self.limpar())
+
+    def test_bytecode_que_o_git_nao_ignora_fica(self):  # a isenção é só do ignorado (`!! `), como no `gerado`
+        d = self.clone()
+        (d / "bin" / "__pycache__").mkdir(parents=True)
+        (d / "bin" / "__pycache__" / "a.pyc").write_bytes(b"\0")
         self.fica(d, self.limpar())
 
     def test_link_ignorado_para_conteudo_enviado_fica(self):  # o hash seguiria o link: o que some é o link
@@ -265,10 +272,9 @@ class LimparCloneNaoListado(unittest.TestCase):
         self.git_que_falha("hash-object")
         self.fica(d, self.limpar())
 
-    def test_filtro_da_config_do_clone_nao_muda_a_comparacao(self):  # com o filtro, o local viraria o enviado
-        d = self.com_ignorado((self.PARECER, b"APROVADO\n"), publicado=b"aprovado\n")
-        (d / ".git" / "info" / "attributes").write_text(".forge/** filter=baixa\n", encoding="utf-8")
-        self.git("config", "filter.baixa.clean", "tr A-Z a-z", cwd=d)
+    def test_atributo_text_do_clone_nao_muda_a_comparacao(self):  # com a conversão de fim de linha, o local viraria o enviado
+        d = self.com_ignorado((self.PARECER, b"aprovado\r\n"), publicado=b"aprovado\n")
+        (d / ".git" / "info" / "attributes").write_text(".forge/** text\n", encoding="utf-8")
         self.fica(d, self.limpar())
 
     def test_faxina_dos_antigos_poupa_o_ignorado_e_apaga_o_enviado(self):  # o limpar_antigos usa a mesma conferência

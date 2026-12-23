@@ -29,7 +29,7 @@
       "de": "if [ \"$nome\" = \"$e\" ] || [",
       "para": "if false || [",
       "testes": [
-        "tests.test_forge_fechar.LimparClones.test_arquivo_novo_fica"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_bytecode_que_o_git_nao_ignora_fica"
       ]
     },
     {

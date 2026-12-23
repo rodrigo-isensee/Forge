@@ -44,12 +44,12 @@
     },
     {
       "id": "M13",
-      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: o filtro da config do clone não entra no hash",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: a conversão de fim de linha não entra no hash",
       "arquivo": "bin/forge-fechar",
       "de": "hash-object --no-filters -- \"$nome\"",
       "para": "hash-object -- \"$nome\"",
       "testes": [
-        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_filtro_da_config_do_clone_nao_muda_a_comparacao"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_atributo_text_do_clone_nao_muda_a_comparacao"
       ]
     },
     {
@@ -57,7 +57,7 @@
       "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: o status que falha não solta a sentinela",
       "arquivo": "bin/forge-fechar",
       "de": "2>/dev/null && printf 'fim\\0')",
-      "para": "2>/dev/null; printf 'fim\\0')",
+      "para": "2>/dev/null || :; printf 'fim\\0')",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_status_que_falha_fica"
       ]

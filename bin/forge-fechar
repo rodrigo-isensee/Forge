@@ -912,8 +912,8 @@ url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
 # mudanca_na_copia (FECHAR-LIMPAR-APAGA-IGNORADO, v049 E1.3464): 0 (fica) se o clone de "${g[@]}" tem mudança, arquivo novo ou arquivo
 # ignorado, que some com a pasta (o parecer em `.forge/pareceres/`, o `.env`). Não seguram: o bytecode que o Python refaz (a regra do
 # `gerado` do forge-copia: `__pycache__/*.pyc` de nome UTF-8), a pasta de estado dos hooks (`.forge/run/`) e o arquivo regular de conteúdo
-# igual ao de um versionado no HEAD, que o preso_na_copia só deixa sair enviado (o parecer publicado, para não prender disco). O hash não usa
-# o filtro da config do clone. A entrada com barra final é repositório aninhado: fica. O `fim` só sai com o status sem erro; sem ele, fica.
+# igual ao de um versionado no HEAD, que o preso_na_copia só deixa sair enviado (o parecer publicado, para não prender disco). O hash é dos
+# bytes do disco, sem conversão de fim de linha. A entrada com barra final é repositório aninhado: fica. O `fim` só sai com o status sem erro; sem ele, fica.
 mudanca_na_copia() {
   local e nome sha enviados
   enviados="$("${g[@]}" ls-tree -r HEAD 2>/dev/null | awk '{print $3}')" || return 0
