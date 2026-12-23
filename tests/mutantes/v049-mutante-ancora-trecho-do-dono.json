@@ -76,7 +76,7 @@
       "id": "M8",
       "guarda": "a spec fora do diff que só o trecho traz confere o de, sem as isentas",
       "arquivo": "bin/forge-mutante",
-      "de": "isentas = [] if todas or spec in do_trecho and spec not in nomes_do_modo else",
+      "de": "isentas = [] if todas or spec not in nomes_do_modo else",
       "para": "isentas = [] if todas else",
       "testes": [
         "tests.test_forge_mutante.ConferirTrechoDoDono.test_isenta_de_spec_fora_do_diff_fica_fora_e_a_do_diff_segue_conferida"

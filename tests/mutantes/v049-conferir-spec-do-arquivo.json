@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-conferir-spec-do-arquivo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CSA1",
+      "guarda": "o arquivo renomeado conta pelo nome velho",
+      "arquivo": "bin/forge-mutante",
+      "de": "\"-z\", \"--no-renames\", mb, *([lido]",
+      "para": "\"-z\", mb, *([lido]",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_ataque_2_arquivo_apagado_ou_renomeado_sai_1"
+      ]
+    },
+    {
+      "id": "CSA2",
+      "guarda": "com --rev o diff vai até o commit, não até a árvore",
+      "arquivo": "bin/forge-mutante",
+      "de": "*([lido] if lido else [])",
+      "para": "*([lido] if False else [])",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_ataque_3_sem_rev_le_a_arvore_e_com_rev_o_commit"
+      ]
+    },
+    {
+      "id": "CSA3",
+      "guarda": "o campo vazio do diff não é arquivo tocado",
+      "arquivo": "bin/forge-mutante",
+      "de": "if n and not SPEC_DO_DIFF.fullmatch(n)}",
+      "para": "if not SPEC_DO_DIFF.fullmatch(n)}",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_spec_fora_do_diff_invalida_so_sai_da_comparacao"
+      ]
+    },
+    {
+      "id": "CSA4",
+      "guarda": "a spec do diff não é arquivo tocado",
+      "arquivo": "bin/forge-mutante",
+      "de": "if n and not SPEC_DO_DIFF.fullmatch(n)}",
+      "para": "if n}",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_spec_fora_do_diff_invalida_so_sai_da_comparacao"
+      ]
+    },
+    {
+      "id": "CSA5",
+      "guarda": "diff só de specs não lê as alheias",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if not tocados:  # só specs no diff",
+      "para": "    if False:  # só specs no diff",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_spec_fora_do_diff_invalida_so_sai_da_comparacao"
+      ]
+    },
+    {
+      "id": "CSA6",
+      "guarda": "com --rev as specs alheias vêm do commit",
+      "arquivo": "bin/forge-mutante",
+      "de": "\"tests/mutantes/\").split(\"\\0\") if lido else specs_na_arvore()\n    saida = []",
+      "para": "\"tests/mutantes/\").split(\"\\0\") if False else specs_na_arvore()\n    saida = []",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_ataque_3_sem_rev_le_a_arvore_e_com_rev_o_commit"
+      ]
+    },
+    {
+      "id": "CSA7",
+      "guarda": "a spec alheia ilegível não vira silêncio",
+      "arquivo": "bin/forge-mutante",
+      "de": "        except ValueError:\n            saida.append(nome)\n",
+      "para": "        except ValueError:\n",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_ataque_4_spec_alheia_invalida_ou_ilegivel_sai_2_com_o_nome"
+      ]
+    },
+    {
+      "id": "CSA8",
+      "guarda": "a spec alheia inválida não vira silêncio",
+      "arquivo": "bin/forge-mutante",
+      "de": "if validar_spec(dados) or any(",
+      "para": "if any(",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_ataque_4_spec_alheia_invalida_ou_ilegivel_sai_2_com_o_nome"
+      ]
+    }
+  ]
+}
