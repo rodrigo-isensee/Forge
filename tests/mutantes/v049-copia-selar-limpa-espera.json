@@ -56,8 +56,8 @@
       "id": "LE6",
       "guarda": "nome fora do padrão nunca sai",
       "arquivo": "bin/forge-copia",
-      "de": "sai = valido and motivo not in",
-      "para": "sai = motivo not in",
+      "de": "sai = valido and motivo is not None",
+      "para": "sai = motivo is not None",
       "testes": [
         "tests.test_forge_copia_deps.LimpaEspera.test_fica_o_que_ainda_nao_se_decide"
       ]
@@ -66,8 +66,8 @@
       "id": "LE7",
       "guarda": "a espera em escrita não sai",
       "arquivo": "bin/forge-copia",
-      "de": "motivo not in (None, EM_ESCRITA)",
-      "para": "motivo not in (None,)",
+      "de": "motivo is not None and not isinstance(motivo, Fica)",
+      "para": "motivo is not None",
       "testes": [
         "tests.test_forge_copia_deps.LimpaEspera.test_fica_o_que_ainda_nao_se_decide"
       ]
@@ -76,8 +76,8 @@
       "id": "LE8",
       "guarda": "a promovida não passa pelo apagar",
       "arquivo": "bin/forge-copia",
-      "de": "motivo not in (None, EM_ESCRITA)",
-      "para": "motivo not in (EM_ESCRITA,)",
+      "de": "motivo is not None and not isinstance(motivo, Fica)",
+      "para": "not isinstance(motivo, Fica)",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
       ]

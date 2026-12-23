@@ -1547,8 +1547,10 @@ class LimpaEspera(tfc.Base):
 
     def test_falha_ao_apagar_uma_nao_para_as_outras(self):
         funda, sem_fd, livre = (self.outra(fim, x=1) for fim in "abc")
-        r = self.gancho("apagar = m.shutil.rmtree\ndef cai(nome, **k):\n    if nome.endswith('a' * 16):\n        raise RecursionError('funda')\n"
-                        "    if nome.endswith('b' * 16):\n        raise OSError(errno.EMFILE, 'sem fd')\n    apagar(nome, **k)\nm.shutil.rmtree = cai")
+        r = self.gancho("apagar = m.shutil.rmtree\ndef cai(nome, dir_fd):\n    espera = os.readlink(f'/proc/self/fd/{dir_fd}')\n"
+                        "    if espera.endswith('a' * 16):\n        raise RecursionError('funda')\n"
+                        "    if espera.endswith('b' * 16):\n        raise OSError(errno.EMFILE, 'sem fd')\n"
+                        "    apagar(nome, dir_fd=dir_fd)\nm.shutil.rmtree = cai")
         for e, erro in ((funda, "RecursionError.*funda"), (sem_fd, "OSError.*sem fd")):
             self.assertRegex(self.linha(r, e), rf"; não consegui apagar \({erro}.*\)\Z")
             self.assertTrue(e.is_dir())
@@ -1569,6 +1571,69 @@ class LimpaEspera(tfc.Base):
         self.assertRegex(self.linha(r, funda), r"; (apagada|não consegui apagar \(.*\))\Z")
         self.assertTrue(self.linha(r, livre).endswith("; apagada"))
         self.assertFalse(livre.exists())
+
+    def com_pasta(self, *partes):
+        """A espera ganha a subpasta `dm/<partes>`, com um arquivo, e a lista dela: continua íntegra."""
+        pasta = self.e.joinpath("dm", *partes)
+        pasta.mkdir(parents=True)
+        (pasta / "f").write_text("f\n")
+        self.lista = MOD.manifesto(str(self.e / "dm"))
+        (self.e / "manifesto.json").write_text(json.dumps(self.lista))
+
+    def fica_e_depois_promove(self, r):
+        """Com o erro de sistema, a espera íntegra fica, sem dizer que sai; a rodada seguinte, sem o erro, a promove."""
+        self.assertRegex(self.linha(r, self.e), rf"\Arecusada {self.k}: ilegível \(OSError: .*\) \(espera {self.e.name}\)\Z")
+        self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
+        self.assertIn("promovida ", self.linha(self.selar("--selar"), self.e))
+
+    def test_erro_de_sistema_na_subpasta_fica(self):
+        """S1 do review: espera íntegra com `dm/n/f`; `os.open` de `n` sobe EIO uma vez; `deps --selar`"""
+        self.com_pasta("n")
+        self.fica_e_depois_promove(self.gancho(
+            "abrir, falta = os.open, ['n']\ndef cai(nome, *a, **k):\n    if nome in falta:\n        falta.remove(nome)\n"
+            "        raise OSError(errno.EIO, 'disco')\n    return abrir(nome, *a, **k)\nos.open = cai"))
+
+    def test_sem_descritor_para_a_subpasta_fica(self):
+        """S2 do review: espera íntegra de 40 níveis (sem limite, promove); `RLIMIT_NOFILE` 30; `deps --selar`"""
+        self.com_pasta(*["n"] * 40)
+        self.fica_e_depois_promove(self.gancho("import resource\nresource.setrlimit(resource.RLIMIT_NOFILE, (30, 30))"))
+
+    def test_manifesto_sem_sobe_omite_a_subpasta(self):
+        """Só a conferência da espera pede o erro da subpasta; nos outros usos, ela segue de fora da lista."""
+        abrir, dm = os.open, str(self.e / "dm")
+
+        def cai(nome, *a, **k):
+            if nome == "@x":
+                raise OSError("disco")
+            return abrir(nome, *a, **k)
+
+        with mock.patch.object(MOD.os, "open", cai):
+            self.assertEqual(MOD.manifesto(dm), [i for i in self.lista if not i[0].startswith("@x/")])
+            with self.assertRaisesRegex(OSError, "disco"):
+                MOD.manifesto(dm, sobe=True)
+
+    def test_sobra_do_apagar_que_caiu_no_meio_e_dita(self):
+        """S3 do review: espera recusada pelo registro; `rmtree` tira o `registro.json` e sobe EIO; duas rodadas"""
+        e = self.outra("a", x=1)
+        r = self.gancho("def cai(nome, dir_fd):\n    if nome.endswith('a' * 16):\n        os.unlink(nome + '/registro.json', dir_fd=dir_fd)\n"
+                        "    raise OSError(errno.EIO, 'disco')\nm.shutil.rmtree = cai")
+        self.assertRegex(self.linha(r, e), r"; não consegui apagar \(OSError: .*disco.*\)\Z")
+        self.assertTrue((e / "registro.json").is_file())
+        self.assertTrue(self.linha(self.selar("--selar"), e).endswith("; apagada"))
+        self.assertFalse(e.exists())
+
+    def test_vigente_sem_declaracao_nao_apaga(self):
+        """O instalar.json sem `conferencia` ou sem `ausentes` do lockfile: o defeito é da vigente; com a declaração, a espera promove."""
+        for campo in ("conferencia", "ausentes"):
+            shutil.rmtree(self.fora / "raiz")
+            self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], campo: {"outra.lock": SPEC_SELAR["modelo"][campo]["marca.lock"]}}})
+            for modo in ("--selar", "--seco"), ("--selar",):
+                with self.subTest(campo=campo, modo=modo):
+                    self.assertRegex(self.linha(self.selar(*modo), self.e), rf"não declara .*\(modelo\.{campo}\) \(espera {self.e.name}\)\Z")
+                    self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote(SPEC_SELAR)
+        self.assertIn("promovida ", self.linha(self.selar("--selar"), self.e))
 
     def test_seco_diz_o_que_apagaria_e_nao_escreve(self):
         """O conteúdo recusado, a repetida do disco e a segunda espera da chave que a própria rodada promoveria."""

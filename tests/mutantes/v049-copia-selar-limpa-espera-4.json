@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-copia-selar-limpa-espera-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LE20",
+      "guarda": "a conferência da espera pede o erro da subpasta",
+      "arquivo": "bin/forge-copia",
+      "de": "manifesto(\".\", fp, sobe=True)",
+      "para": "manifesto(\".\", fp)",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_erro_de_sistema_na_subpasta_fica"
+      ]
+    },
+    {
+      "id": "LE21",
+      "guarda": "com sobe, o erro da subpasta sobe",
+      "arquivo": "bin/forge-copia",
+      "de": "() if sobe else (OSError,)",
+      "para": "() if False else (OSError,)",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_sem_descritor_para_a_subpasta_fica"
+      ]
+    },
+    {
+      "id": "LE22",
+      "guarda": "sem sobe, a subpasta que não abre fica de fora da lista",
+      "arquivo": "bin/forge-copia",
+      "de": "() if sobe else (OSError,)",
+      "para": "() if True else (OSError,)",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_manifesto_sem_sobe_omite_a_subpasta"
+      ]
+    },
+    {
+      "id": "LE23",
+      "guarda": "a vigente sem modelo.conferencia não apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "return Fica(f\"o instalar.json não declara o arquivo",
+      "para": "return str(f\"o instalar.json não declara o arquivo",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_vigente_sem_declaracao_nao_apaga"
+      ]
+    },
+    {
+      "id": "LE24",
+      "guarda": "a vigente sem modelo.ausentes não apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "return Fica(f\"o instalar.json não declara as ausências",
+      "para": "return str(f\"o instalar.json não declara as ausências",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_vigente_sem_declaracao_nao_apaga"
+      ]
+    },
+    {
+      "id": "LE25",
+      "guarda": "o registro.json sai por último",
+      "arquivo": "bin/forge-copia",
+      "de": "key=lambda i: i.name == \"registro.json\"",
+      "para": "key=lambda i: i.name != \"registro.json\"",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_sobra_do_apagar_que_caiu_no_meio_e_dita"
+      ]
+    },
+    {
+      "id": "LE26",
+      "guarda": "o link dentro da espera sai como link, não como pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "item.is_dir(follow_symlinks=False)",
+      "para": "item.is_dir()",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_link_nao_e_seguido"
+      ]
+    }
+  ]
+}

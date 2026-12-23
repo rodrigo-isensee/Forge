@@ -451,10 +451,11 @@ def chave_de(dados):
     return hashlib.sha256(json.dumps([dados[k] for k in ordem]).encode()).hexdigest()
 
 
-def manifesto(pasta, dir_fd=None):
+def manifesto(pasta, dir_fd=None, sobe=False):
     """C6a: a lista ordenada [caminho, tipo, modo, tamanho, mtime_ns, sha256 ou alvo do link] da árvore, sem seguir link; a âncora
     guarda a mesma lista (o C7 a grava). P2.5: lida por fd, cada pasta aberta pelo fd da de cima sem seguir link e cada arquivo sem
-    pendurar em FIFO; a raiz que é link ou não abre sobe OSError; a subpasta que não abre fica de fora, e a lista não bate."""
+    pendurar em FIFO; a raiz que é link ou não abre sobe OSError; a subpasta que não abre fica de fora, e a lista não bate;
+    com `sobe`, ela também sobe OSError (P4.1: o erro de sistema não é conteúdo que difere)."""
     itens, pilha = [], []  # pilha de [fd, caminho relativo, nomes que faltam]: um fd por nível, sem recursão
 
     def abrir_pasta(nome, rel, dir_fd=None):
@@ -474,7 +475,7 @@ def manifesto(pasta, dir_fd=None):
                 itens.append([rel, "l", 0, 0, 0, os.readlink(nome, dir_fd=fd)])
             elif stat.S_ISDIR(s.st_mode):
                 itens.append([rel, "d", stat.S_IMODE(s.st_mode), 0, 0, ""])
-                with contextlib.suppress(OSError):
+                with contextlib.suppress(*(() if sobe else (OSError,))):
                     abrir_pasta(nome, rel, fd)
             elif stat.S_ISREG(s.st_mode):
                 itens.append([rel, "f", stat.S_IMODE(s.st_mode), s.st_size, s.st_mtime_ns, resumo(nome, fd)])
@@ -702,7 +703,14 @@ def instalar(copia):
     return 0
 
 
-TETO_REGISTRO, TETO_ARQUIVO, EM_ESCRITA = 64 << 10, 64 << 20, "sem registro.json"  # C7-cond-2, P2.10; a espera em escrita fica de fora
+TETO_REGISTRO, TETO_ARQUIVO = 64 << 10, 64 << 20  # C7-cond-2, P2.10
+
+
+class Fica(str):
+    """P4.1: o motivo da recusa que não é do conteúdo da espera: ela não promove, e a rodada também não a apaga."""
+
+
+EM_ESCRITA = Fica("sem registro.json")  # a espera em escrita fica de fora, sem linha na saída
 
 
 def ler_teto(nome, dir_fd, teto):
@@ -804,10 +812,10 @@ def conferir_espera(esperas, nome, specs):
         if len(r["arvores"]) != len(locais_no_texto(lock.decode("utf-8", "replace"))):  # C7-cond-3
             return "o número de árvores difere do de dependências locais do lockfile"
         if lockfile not in m.get("conferencia", {}):  # P2.11: sem o arquivo de conferência, fecha
-            return f"o instalar.json não declara o arquivo de conferência de {lockfile} (modelo.conferencia)"
+            return Fica(f"o instalar.json não declara o arquivo de conferência de {lockfile} (modelo.conferencia)")
         (arquivo, modo), fp = m["conferencia"][lockfile], os.open(m["pasta"], SEM_LINK, dir_fd=fe)
         try:
-            lista, conf = manifesto(".", fp), ler_teto(arquivo, fp, TETO_ARQUIVO)
+            lista, conf = manifesto(".", fp, sobe=True), ler_teto(arquivo, fp, TETO_ARQUIVO)
         finally:
             os.close(fp)
         if [arquivo, "f", hashlib.sha256(conf).hexdigest()] not in ([i[0], i[1], i[5]] for i in lista):  # A1 da segurança: a âncora guarda o que se confere
@@ -822,7 +830,7 @@ def conferir_espera(esperas, nome, specs):
             return f"{arquivo} difere de {lockfile} ({modo})"
         if modo != "igual":  # o `igual` já cobre os dois sentidos
             if lockfile not in m.get("ausentes", {}):
-                return f"o instalar.json não declara as ausências aceitas de {lockfile} (modelo.ausentes)"
+                return Fica(f"o instalar.json não declara as ausências aceitas de {lockfile} (modelo.ausentes)")
             if faltam := sem_explicacao(conf, lock, modo.split(":", 1)[1], m["ausentes"][lockfile], dados["plataforma"]):
                 return f"{arquivo}: falta {len(faltam)} de {lockfile} ({faltam[0]!r})"
         return lista
@@ -879,9 +887,17 @@ def repetida(chave, deps, ancoras):
 
 
 def apagar_espera(nome, esperas):
-    """P4.1: apaga a espera pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue."""
+    """P4.1: apaga a espera pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
+    registro.json sai por último: sem ele, a rodada seguinte tomaria a sobra por espera em escrita e não a diria."""
     try:
-        shutil.rmtree(nome, dir_fd=esperas)
+        fe = os.open(nome, SEM_LINK, dir_fd=esperas)
+        try:
+            for item in sorted(os.scandir(fe), key=lambda i: i.name == "registro.json"):
+                apagar = shutil.rmtree if item.is_dir(follow_symlinks=False) else os.unlink
+                apagar(item.name, dir_fd=fe)
+        finally:
+            os.close(fe)
+        os.rmdir(nome, dir_fd=esperas)
     except (OSError, RecursionError) as e:
         return f"; não consegui apagar ({type(e).__name__}: {str(e)!r})"
     return "; apagada"
@@ -981,7 +997,7 @@ def selar_esperas(casa, specs, seco):
                 if motivo is None and nome[:64] in feitas:  # só com `seco`: sem ele, o `promover` já recusou
                     motivo = JA_EXISTE
                 aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
-                sai = valido and motivo not in (None, EM_ESCRITA) and (
+                sai = valido and motivo is not None and not isinstance(motivo, Fica) and (
                     isinstance(bateu, str) or nome[:64] in feitas or repetida(nome[:64], *fds[1:]))
                 if motivo is None:
                     feitas.add(nome[:64])
