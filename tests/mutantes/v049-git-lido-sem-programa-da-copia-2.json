@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GLP-M15",
+      "guarda": "git_lido: o apelido remote-file da cópia não roda (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"ssh\", \"https\", \"none\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_file"
+      ]
+    },
+    {
+      "id": "GLP-M16",
+      "guarda": "git_lido: o apelido remote-ssh da cópia não roda (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"file\", \"https\", \"none\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_ssh"
+      ]
+    },
+    {
+      "id": "GLP-M17",
+      "guarda": "git_lido: o apelido remote-https da cópia não roda num git sem o git-remote-https (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"file\", \"ssh\", \"none\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_https"
+      ]
+    },
+    {
+      "id": "GLP-M18",
+      "guarda": "git_lido: o apelido remote-none da cópia não roda fora da rede (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"file\", \"ssh\", \"https\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_none"
+      ]
+    },
+    {
+      "id": "GLP-M19",
+      "guarda": "git_lido: o valor que zera o apelido não é outro subcomando que a cópia redefine (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "alias.remote-{nome}=!false",
+      "para": "alias.remote-{nome}=false",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_em_cadeia"
+      ]
+    }
+  ]
+}

@@ -25,6 +25,9 @@ SEM_CONFIG_DA_COPIA = ("--no-replace-objects",  # RQ1 da M10.2: o git replace da
                        "-c", "core.sshCommand=ssh", "-c", "core.askPass=",  # E1.3504: programas da config da cópia
                        "-c", "core.alternateRefsCommand=true",  # o vazio seria erro no stderr; o `true` não anuncia nenhum ref
                        "-c", "safe.bareRepository=explicit",  # o repositório nu versionado numa subpasta não é a cópia
+                       # o transporte liberado na `GIT_ALLOW_PROTOCOL` aceita o apelido `remote-<nome>` da cópia; com o `!`, porque
+                       # `false` sozinho seria outro subcomando do git, que a cópia também redefine
+                       *(x for nome in ("file", "ssh", "https", "none") for x in ("-c", f"alias.remote-{nome}=!false")),
                        "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never")  # A3 do #947
 FILTROS_DA_COPIA = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv)$"  # E1.801, como o GIT_FILTRO do forge-check
 # E1.3504: só estes falam com o remoto. O `--upload-pack` vence o da config da cópia (o `-c` não: o git usa o primeiro valor); o

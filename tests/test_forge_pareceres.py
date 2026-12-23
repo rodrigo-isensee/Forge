@@ -638,6 +638,67 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         self.config(("remote.origin.uploadpack", self.isca))
         self.assertEqual((self.lido("remote", "show", "origin")[0] != 0, self.marcas()), (True, []))
 
+    def git_do_path(self, linha):
+        """Um `git` no PATH que muda o ambiente antes do de verdade, para simular outra instalação do git."""
+        falso = self.bin / "git"
+        falso.write_text(f'#!/bin/sh\n{linha}\nexec "{shutil.which("git")}" "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+
+    def apelido(self, nome):
+        """O apelido `remote-<nome>` da cópia, nas duas formas (a com `.command` é a dos git mais novos)."""
+        self.config((f"alias.remote-{nome}", f"!{self.isca}"), (f"alias.remote-{nome}.command", f"!{self.isca}"))
+
+    def isca_rodou(self):
+        """Apaga a marca, para cada leitura valer por si."""
+        marca = self.tmp / "marca-isca"
+        rodou = marca.exists()
+        marca.unlink(missing_ok=True)
+        return rodou
+
+    def rede_sem_isca(self, nome):
+        """O transporte `nome`, pela URL `<nome>::x` e pelo `vcs`, no `ls-remote`, no `fetch` e na `lista_fechada`."""
+        for chave, valor in (("remote.origin.url", f"{nome}::x"), ("remote.origin.vcs", nome)):
+            self.config((chave, valor))
+            for args in (("ls-remote", "origin", "refs/heads/develop"), ("fetch", "-q", "origin", "develop")):
+                with self.subTest(chave=chave, args=args):
+                    self.assertEqual((self.lido(*args)[0] != 0, self.isca_rodou()), (True, False))
+            with self.subTest(chave=chave, leitura="lista_fechada"):
+                self.assertEqual((fp().lista_fechada(str(self.rep)), self.isca_rodou()), (None, False))
+
+    def test_apelido_do_transporte_file(self):
+        self.apelido("file")
+        self.rede_sem_isca("file")
+
+    def test_apelido_do_transporte_ssh(self):
+        self.apelido("ssh")
+        self.rede_sem_isca("ssh")
+
+    def test_apelido_do_transporte_https(self):
+        """Num git instalado sem o `git-remote-https`: com ele, o git o acha antes do apelido."""
+        vazia = self.tmp / "exec-path"
+        vazia.mkdir()
+        self.git_do_path(f'export GIT_EXEC_PATH="{vazia}"')
+        self.apelido("https")
+        self.rede_sem_isca("https")
+
+    def test_apelido_em_cadeia(self):
+        """O valor que zera o apelido não é outro subcomando do git, que a cópia também redefiniria."""
+        self.config(("alias.false", f"!{self.isca}"))
+        self.apelido("file")
+        self.rede_sem_isca("file")
+
+    def test_apelido_do_transporte_none(self):
+        """Fora da rede, `none` é um nome de transporte liberado, não uma lista vazia; no `cat-file` do clone parcial, só o git
+        antigo, que não conhece a `GIT_NO_LAZY_FETCH`, chega a ele."""
+        self.apelido("none")
+        self.config(("remote.origin.vcs", "none"))
+        with self.subTest(leitura="remote show"):
+            self.assertEqual((self.lido("remote", "show", "origin")[0] != 0, self.isca_rodou()), (True, False))
+        self.config(("extensions.partialClone", "origin"), ("remote.origin.promisor", "true"))
+        self.git_do_path("unset GIT_NO_LAZY_FETCH")
+        with self.subTest(leitura="cat-file"):
+            self.assertEqual((self.lido("cat-file", "-e", "1" * 40)[0] != 0, self.isca_rodou()), (True, False))
+
     def test_repositorio_nu_versionado_em_subpasta(self):
         """O repositório nu que viaja na branch não é lido como a cópia, nem por quem roda de dentro dele."""
         nu = self.rep / "x"
