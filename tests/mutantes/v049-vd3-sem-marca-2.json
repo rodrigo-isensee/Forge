@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "VD3-SEM-MARCA (E1.3209): sem cache, o de sempre",
       "arquivo": "bin/forge-check",
-      "de": "    if not caches:\n        marcado",
-      "para": "    if False:\n        marcado",
+      "de": "    if not caches:\n        return (\"erro\", NAO_CONFERIDA_DESLIGADA)",
+      "para": "    if False:\n        return (\"erro\", NAO_CONFERIDA_DESLIGADA)",
       "testes": [
         "tests.test_vd3_sem_marca.Legitimo.test_l1_projeto_sem_cache"
       ]
@@ -36,7 +36,7 @@
       "id": "M12",
       "guarda": "VD3-SEM-MARCA (E1.3209): desligada sem marcador segue ok",
       "arquivo": "bin/forge-check",
-      "de": "if desligada and marcado else",
+      "de": "if desligada and marcada else",
       "para": "if desligada else",
       "testes": [
         "tests.test_vd3_sem_marca.RamoDeFalha.test_desligada_sem_cache_e_sem_marcador"
@@ -56,8 +56,8 @@
       "id": "M14",
       "guarda": "VD3-SEM-MARCA (E1.3209): sem cache e sem desligar, o marcador não vira aviso",
       "arquivo": "bin/forge-check",
-      "de": "if desligada and marcado else",
-      "para": "if marcado else",
+      "de": "if desligada and marcada else",
+      "para": "if marcada else",
       "testes": [
         "tests.test_vd3_sem_marca.Legitimo.test_l1_projeto_sem_cache"
       ]

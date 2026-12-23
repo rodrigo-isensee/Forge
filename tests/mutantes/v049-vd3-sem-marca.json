@@ -67,7 +67,7 @@
       "id": "M7",
       "guarda": "VD3-SEM-MARCA (E1.3209): `.forge/wt` de pasta sem marcador nem prova não acrescenta candidato",
       "arquivo": "bin/forge-check",
-      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent / \"versao\").is_file() or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
+      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (arquivo_existe(pai.parent / \"versao\") or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
       "para": "    if pai.parts[-2:] == (\".forge\", \"wt\"):",
       "testes": [
         "tests.test_vd3_sem_marca.Legitimo.test_l4_clone_do_forge_em_forge_wt_de_pasta_sem_marcador"
@@ -77,7 +77,7 @@
       "id": "M8",
       "guarda": "VD3-SEM-MARCA (E1.3209): o projeto sem marcador ainda é candidato no clone pela prova do doutor",
       "arquivo": "bin/forge-check",
-      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent / \"versao\").is_file() or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
+      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (arquivo_existe(pai.parent / \"versao\") or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
       "para": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file():",
       "testes": [
         "tests.test_vd3_sem_marca.Abuso.test_p10_clone_sem_o_marcador_do_projeto"
