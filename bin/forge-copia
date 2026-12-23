@@ -43,6 +43,8 @@ links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta d
 âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
 quando o modelo, a âncora ou a .novo dela já existe.
+P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
+link (`; apagada`; com --seco, `; apagaria`). Ficam: nome fora do padrão, sem registro.json, erro de sistema e chave só com um dos dois.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -860,12 +862,29 @@ def abrir_se_ha(niveis):
         return None
 
 
+JA_EXISTE = "o modelo ou a âncora da chave já existe"
+
+
 def ocupada(chave, deps, ancoras):
     """P2.7: o motivo da recusa se o modelo ou a âncora da chave já existe, ou None."""
     ancora = f"{chave}.manifesto"
     if ha(chave, deps) or ha(ancora, ancoras):  # P2.7: o rename passaria por cima da pasta vazia
-        return "o modelo ou a âncora da chave já existe"
+        return JA_EXISTE
     return None
+
+
+def repetida(chave, deps, ancoras):
+    """P4.1: o modelo e a âncora da chave estão no lugar; com só um dos dois, o defeito é do modelo, e a espera fica."""
+    return ha(chave, deps) and ha(f"{chave}.manifesto", ancoras)
+
+
+def apagar_espera(nome, esperas):
+    """P4.1: apaga a espera pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue."""
+    try:
+        shutil.rmtree(nome, dir_fd=esperas)
+    except (OSError, RecursionError) as e:
+        return f"; não consegui apagar ({type(e).__name__}: {str(e)!r})"
+    return "; apagada"
 
 
 def prever(chave, deps, ancoras):
@@ -934,7 +953,8 @@ def selar(seco):
 
 
 def selar_esperas(casa, specs, seco):
-    """C7: uma linha por espera completa de <casa>/deps-espera, conferida e, sem `seco`, promovida. 0 se leu todas, 1 se não leu."""
+    """C7: uma linha por espera completa de <casa>/deps-espera, conferida e, sem `seco`, promovida ou, se recusada
+    pelo conteúdo ou repetida, apagada (P4.1). 0 se leu todas, 1 se não leu."""
     promove, recusou = ("promoveria", "recusaria") if seco else ("promovida", "recusada")
     try:
         fds = [abrir_sem_link([*casa, "deps-espera"])]  # P2.6: nível que é link
@@ -952,18 +972,27 @@ def selar_esperas(casa, specs, seco):
             except OSError as e:
                 print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ({e})")
                 return 1
-        fd = fds[0]
+        fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
         for nome in sorted(os.listdir(fd)):
             valido = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome)
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
                 motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu)
+                if motivo is None and nome[:64] in feitas:  # só com `seco`: sem ele, o `promover` já recusou
+                    motivo = JA_EXISTE
                 aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
+                sai = valido and motivo not in (None, EM_ESCRITA) and (
+                    isinstance(bateu, str) or nome[:64] in feitas or repetida(nome[:64], *fds[1:]))
+                if motivo is None:
+                    feitas.add(nome[:64])
             except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
                 motivo, aviso = f"ilegível ({type(e).__name__}: {str(e)!r})", ""  # A1 da segurança: o caminho do erro vai escapado
+                sai = not isinstance(e, OSError)  # P4.1: o erro de sistema pode passar; o conteúdo não muda
+            if sai:
+                aviso = "; apagaria" if seco else apagar_espera(nome, fd)
             rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
             if motivo != EM_ESCRITA:
-                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome})")
+                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome}){aviso}")
     finally:
         for aberto in fds:
             if aberto is not None:

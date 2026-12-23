@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-limpa-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LE1",
+      "guarda": "só o par modelo e âncora faz a espera repetida",
+      "arquivo": "bin/forge-copia",
+      "de": "return ha(chave, deps) and ha(f\"{chave}.manifesto\", ancoras)",
+      "para": "return ha(chave, deps) or ha(f\"{chave}.manifesto\", ancoras)",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_ou_so_com_a_ancora_fica"
+      ]
+    },
+    {
+      "id": "LE2",
+      "guarda": "a árvore funda demais (RecursionError) não para a rodada",
+      "arquivo": "bin/forge-copia",
+      "de": "    except (OSError, RecursionError) as e:\n        return f\"; não consegui",
+      "para": "    except OSError as e:\n        return f\"; não consegui",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_falha_ao_apagar_uma_nao_para_as_outras"
+      ]
+    },
+    {
+      "id": "LE3",
+      "guarda": "o erro de sistema ao apagar não para a rodada",
+      "arquivo": "bin/forge-copia",
+      "de": "    except (OSError, RecursionError) as e:\n        return f\"; não consegui",
+      "para": "    except RecursionError as e:\n        return f\"; não consegui",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_falha_ao_apagar_uma_nao_para_as_outras"
+      ]
+    },
+    {
+      "id": "LE4",
+      "guarda": "apaga pelo fd, não pelo caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "else apagar_espera(nome, fd)",
+      "para": "else apagar_espera(os.path.join(*casa, \"deps-espera\", nome), None)",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_pasta_das_esperas_trocada_por_link_no_meio"
+      ]
+    },
+    {
+      "id": "LE5",
+      "guarda": "--seco não apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "aviso = \"; apagaria\" if seco else",
+      "para": "aviso = \"; apagaria\" if False else",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_seco_diz_o_que_apagaria_e_nao_escreve"
+      ]
+    },
+    {
+      "id": "LE6",
+      "guarda": "nome fora do padrão nunca sai",
+      "arquivo": "bin/forge-copia",
+      "de": "sai = valido and motivo not in",
+      "para": "sai = motivo not in",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_fica_o_que_ainda_nao_se_decide"
+      ]
+    },
+    {
+      "id": "LE7",
+      "guarda": "a espera em escrita não sai",
+      "arquivo": "bin/forge-copia",
+      "de": "motivo not in (None, EM_ESCRITA)",
+      "para": "motivo not in (None,)",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_fica_o_que_ainda_nao_se_decide"
+      ]
+    },
+    {
+      "id": "LE8",
+      "guarda": "a promovida não passa pelo apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "motivo not in (None, EM_ESCRITA)",
+      "para": "motivo not in (EM_ESCRITA,)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    }
+  ]
+}
