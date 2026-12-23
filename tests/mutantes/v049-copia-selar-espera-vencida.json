@@ -1,0 +1,166 @@
+{
+  "pedido": "v049-copia-selar-espera-vencida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EV1",
+      "guarda": "a espera sem registro.json sai com o prazo de 1 h",
+      "arquivo": "bin/forge-copia",
+      "de": "PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S",
+      "para": "PRAZO_FICA_S",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_sem_registro_sai_com_mais_de_1_h_de_vista"
+      ]
+    },
+    {
+      "id": "EV2",
+      "guarda": "os outros casos esperam 7 dias, não 1 h",
+      "arquivo": "bin/forge-copia",
+      "de": "PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S",
+      "para": "PRAZO_ESCRITA_S",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_so_modelo_so_ancora_e_erro_de_sistema_saem_com_mais_de_7_dias"
+      ]
+    },
+    {
+      "id": "EV3",
+      "guarda": "sem a pasta das âncoras, --seco não lê a vista da pasta corrente",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ancoras is None:  # só com `seco`: o open",
+      "para": "    if False:  # só com `seco`: o open",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_seco_nao_cria_vista_nem_apaga"
+      ]
+    },
+    {
+      "id": "EV4",
+      "guarda": "--seco não cria a vista",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not seco:\n            gravar(f\"{nome}.vista\"",
+      "para": "        if True:\n            gravar(f\"{nome}.vista\"",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_seco_nao_cria_vista_nem_apaga"
+      ]
+    },
+    {
+      "id": "EV5",
+      "guarda": "a rodada sem --seco cria a vista",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not seco:\n            gravar(f\"{nome}.vista\"",
+      "para": "        if False:\n            gravar(f\"{nome}.vista\"",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_sem_registro_sai_com_mais_de_1_h_de_vista"
+      ]
+    },
+    {
+      "id": "EV6",
+      "guarda": "sem ler a vista, a espera fica",
+      "arquivo": "bin/forge-copia",
+      "de": "        return False, f\"; aviso: não li",
+      "para": "        return True, f\"; aviso: não li",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_vista_que_nao_e_arquivo_comum_nao_e_seguida_nem_pendura"
+      ]
+    },
+    {
+      "id": "EV7",
+      "guarda": "a vista que não abre ou não grava não para a rodada",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as e:\n        return False, f\"; aviso: não li",
+      "para": "    except FileNotFoundError as e:\n        return False, f\"; aviso: não li",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_vista_que_nao_grava_ou_nao_sai_nao_para_a_rodada"
+      ]
+    },
+    {
+      "id": "EV8",
+      "guarda": "a espera que é link, arquivo ou FIFO sai por unlink",
+      "arquivo": "bin/forge-copia",
+      "de": "if not stat.S_ISDIR(os.lstat(nome, dir_fd=esperas).st_mode):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_espera_que_e_link_arquivo_ou_fifo_sai_por_unlink"
+      ]
+    },
+    {
+      "id": "EV9",
+      "guarda": "o nome fora do padrão nunca vence",
+      "arquivo": "bin/forge-copia",
+      "de": "if valido and motivo is not None and not sai:",
+      "para": "if motivo is not None and not sai:",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_nome_fora_do_padrao_fica_sempre_e_sem_vista"
+      ]
+    },
+    {
+      "id": "EV10",
+      "guarda": "a promovida não passa pelo prazo",
+      "arquivo": "bin/forge-copia",
+      "de": "if valido and motivo is not None and not sai:",
+      "para": "if valido and not sai:",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_vista_que_nao_grava_ou_nao_sai_nao_para_a_rodada"
+      ]
+    },
+    {
+      "id": "EV11",
+      "guarda": "a que já sai na rodada não espera o prazo",
+      "arquivo": "bin/forge-copia",
+      "de": "if valido and motivo is not None and not sai:",
+      "para": "if valido and motivo is not None:",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_a_vista_sai_com_a_promovida_a_recusada_e_a_repetida"
+      ]
+    },
+    {
+      "id": "EV12",
+      "guarda": "--seco não tira a vista",
+      "arquivo": "bin/forge-copia",
+      "de": "if not seco and (motivo is None or aviso == APAGADA):",
+      "para": "if (motivo is None or aviso == APAGADA):",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_seco_que_promoveria_nao_tira_a_vista"
+      ]
+    },
+    {
+      "id": "EV13",
+      "guarda": "a vista da promovida sai",
+      "arquivo": "bin/forge-copia",
+      "de": "if not seco and (motivo is None or aviso == APAGADA):",
+      "para": "if not seco and (aviso == APAGADA):",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_a_vista_sai_com_a_promovida_a_recusada_e_a_repetida"
+      ]
+    },
+    {
+      "id": "EV14",
+      "guarda": "a vista da apagada sai, e a da que não saiu fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if not seco and (motivo is None or aviso == APAGADA):",
+      "para": "if not seco and (motivo is None or sai):",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_vencida_que_nao_sai_guarda_a_vista"
+      ]
+    },
+    {
+      "id": "EV15",
+      "guarda": "a vista que não sai não para a rodada",
+      "arquivo": "bin/forge-copia",
+      "de": "with contextlib.suppress(OSError):  # a vista",
+      "para": "with contextlib.suppress(FileNotFoundError):  # a vista",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_vista_que_nao_grava_ou_nao_sai_nao_para_a_rodada"
+      ]
+    },
+    {
+      "id": "EV16",
+      "guarda": "a espera em escrita que sai é dita",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo != EM_ESCRITA or aviso:",
+      "para": "if motivo != EM_ESCRITA:",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_sem_registro_sai_com_mais_de_1_h_de_vista"
+      ]
+    }
+  ]
+}

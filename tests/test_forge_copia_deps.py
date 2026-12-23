@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr
 from importlib.machinery import SourceFileLoader
@@ -1655,6 +1656,194 @@ class LimpaEspera(tfc.Base):
                     self.assertEqual(self.linha(r, self.e), f"promoveria {self.k} (espera {self.e.name})")
 
 
+HORA, DIA = 3600, 86400
+
+
+class EsperaVencida(tfc.Base):
+    """E1.3494 (P4.1, segunda fatia; docs/kanban/desenho-copia-estado-por-projeto-2212.md, §5): a espera que fica sai pela idade da
+    `<espera>.vista`, na pasta das âncoras da casa: 1 h sem registro.json, 7 dias nos outros casos."""
+    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
+    selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
+    na_casa, gancho = Promover.na_casa, Promover.gancho
+    outra, marcador, linha = LimpaEspera.outra, LimpaEspera.marcador, LimpaEspera.linha
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.deps = self.pasta / "deps"
+        self.na_casa(self.pasta)
+
+    def vista(self, e):
+        return self.ancoras / f"{e.name}.vista"
+
+    def vista_ha(self, e, segundos):
+        """A espera foi vista pela primeira vez há `segundos`."""
+        self.ancoras.mkdir(parents=True, exist_ok=True)
+        self.vista(e).touch()
+        os.utime(self.vista(e), (time.time() - segundos,) * 2)
+
+    def sem(self, e, arquivo):
+        (e / arquivo).unlink()
+        return e
+
+    def fica(self, e, r=None):
+        r = r or self.selar("--selar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("apaga", r.stdout)
+        self.assertTrue(os.path.lexists(e))
+
+    def sai(self, e, motivo):
+        self.assertRegex(self.linha(self.selar("--selar"), e), rf"\Arecusada {self.k}: .*{motivo}.* \(espera {e.name}\); apagada\Z")
+        self.assertFalse(os.path.lexists(e) or os.path.lexists(self.vista(e)))
+
+    def test_sem_registro_sai_com_mais_de_1_h_de_vista(self):
+        self.sem(self.e, "registro.json")
+        self.fica(self.e)
+        self.assertLess(abs(time.time() - self.vista(self.e).stat().st_mtime), 600)
+        self.vista_ha(self.e, HORA - 300)
+        antes = self.vista(self.e).stat().st_mtime_ns
+        self.fica(self.e)
+        self.assertEqual(self.vista(self.e).stat().st_mtime_ns, antes)  # a rodada seguinte não renova a vista
+        self.vista_ha(self.e, HORA + 60)
+        self.sai(self.e, "sem registro.json")
+
+    def test_so_modelo_so_ancora_e_erro_de_sistema_saem_com_mais_de_7_dias(self):
+        sem_lock = self.sem(self.outra("a"), "marca.lock")
+        self.ancoras.mkdir(parents=True)
+        self.deps.mkdir()
+        for nome, sobra in (("so-modelo", self.deps / self.k), ("so-ancora", self.ancora)):
+            e = self.outra("b" if nome == "so-modelo" else "c")
+            sobra.mkdir()
+            for caso, motivo in ((e, "já existe"), *([(sem_lock, "FileNotFoundError")] if nome == "so-ancora" else [])):
+                with self.subTest(nome=nome, motivo=motivo):
+                    self.vista(caso).unlink(missing_ok=True)
+                    self.fica(caso)
+                    self.assertTrue(self.vista(caso).is_file())
+                    for idade in (HORA + 60, 7 * DIA - 300):
+                        self.vista_ha(caso, idade)
+                        self.fica(caso)
+                    self.vista_ha(caso, 7 * DIA + 60)
+                    self.sai(caso, motivo)
+                    self.assertTrue(sobra.is_dir() and self.e.is_dir())
+            sobra.rmdir()
+
+    def test_vigente_sem_declaracao_sai_com_mais_de_7_dias(self):
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], "conferencia": {}}})
+        self.vista_ha(self.e, 7 * DIA - 300)
+        self.fica(self.e)
+        self.vista_ha(self.e, 7 * DIA + 60)
+        self.sai(self.e, "não declara")
+
+    def test_touch_na_espera_nao_muda_a_idade(self):
+        """O mtime da espera é do agente: o antigo não adianta a saída, e o novo não a atrasa."""
+        self.sem(self.e, "registro.json")
+        os.utime(self.e, (1, 1))
+        self.fica(self.e)
+        self.vista_ha(self.e, HORA + 60)
+        for c in (self.e, *self.e.iterdir()):
+            os.utime(c)
+        self.sai(self.e, "sem registro.json")
+
+    def test_a_vista_sai_com_a_promovida_a_recusada_e_a_repetida(self):
+        self.e = self.e.rename(self.e.with_name(f"{self.k}-{'0' * 16}"))
+        esperas = [self.e, self.outra("a", x=1), self.outra("f")]
+        for e in esperas:
+            self.vista_ha(e, 60)
+        r = self.selar("--selar")
+        self.assertIn("promovida ", self.linha(r, self.e))
+        for e in esperas:
+            with self.subTest(e=e.name[-1]):
+                self.assertFalse(e.exists() or self.vista(e).exists(), r.stdout)
+
+    def test_espera_que_e_link_arquivo_ou_fifo_sai_por_unlink(self):
+        alvo = self.marcador()
+        (alvo / "registro.json").write_text("{}")
+        link, arquivo, fifo = (self.e.with_name(f"{self.k}-{f * 16}") for f in "abc")
+        link.symlink_to(alvo)
+        arquivo.write_text("x")
+        os.mkfifo(fifo)
+        for e in (link, arquivo, fifo):
+            with self.subTest(e=e.name[-1]):
+                self.vista_ha(e, 7 * DIA - 300)
+                self.fica(e, self.selar("--selar"))
+                self.vista_ha(e, 7 * DIA + 60)
+                self.sai(e, "ilegível")
+        self.assertEqual(sorted(os.listdir(alvo)), ["fica", "registro.json"])
+
+    def test_seco_nao_cria_vista_nem_apaga(self):
+        """Sem a pasta das âncoras, com ela e com a vista vencida; a vista de mesmo nome na pasta corrente não conta."""
+        self.sem(self.e, "registro.json")
+        corrente = self.origem / self.vista(self.e).name
+        corrente.write_text("")
+        os.utime(corrente, (1, 1))
+        for preparo in ("sem pasta", "sem vista", "vencida"):
+            with self.subTest(preparo):
+                if preparo == "sem vista":
+                    self.ancoras.mkdir(parents=True)
+                elif preparo == "vencida":
+                    self.vista_ha(self.e, HORA + 60)
+                antes = self.fotografia()
+                r = self.selar()
+                self.assertEqual(self.fotografia(), antes)
+                if preparo == "vencida":
+                    self.assertTrue(self.linha(r, self.e).endswith("; apagaria"))
+                else:
+                    self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_seco_que_promoveria_nao_tira_a_vista(self):
+        self.vista_ha(self.e, 60)
+        antes = self.fotografia()
+        Selar.promove(self)
+        self.assertEqual(self.fotografia(), antes)
+
+    def test_vista_que_nao_e_arquivo_comum_nao_e_seguida_nem_pendura(self):
+        self.sem(self.e, "registro.json")
+        velho = self.marcador() / "fica"
+        os.utime(velho, (1, 1))
+        self.ancoras.mkdir(parents=True)
+        v = self.vista(self.e)
+        for tipo, cria in (("link", lambda: v.symlink_to(velho)), ("link quebrado", lambda: v.symlink_to(self.fora / "nada")),
+                           ("fifo", lambda: os.mkfifo(v)), ("pasta", v.mkdir)):
+            with self.subTest(tipo):
+                cria()
+                os.utime(v, (1, 1), follow_symlinks=False)
+                r = subprocess.run([sys.executable, "-I", str(self.bin), "deps", "--selar"], cwd=self.origem, env=self.env,
+                                   capture_output=True, text=True, timeout=60)
+                self.fica(self.e, r)
+                self.assertRegex(self.linha(r, self.e), r"; aviso: não li nem criei a \.vista \(OSError: .*\)\Z")
+                self.assertTrue(os.path.lexists(v))
+                v.rmdir() if tipo == "pasta" else v.unlink()
+        self.assertEqual((velho.read_text(), (self.fora / "nada").exists()), ("fica\n", False))
+
+    def test_vista_que_nao_grava_ou_nao_sai_nao_para_a_rodada(self):
+        presa = self.sem(self.outra("0"), "registro.json")
+        self.e = self.e.rename(self.e.with_name(f"{self.k}-{'f' * 16}"))
+        self.vista(self.e).mkdir(parents=True)
+        r = self.gancho("def g(n, *a):\n    if n.endswith('.vista'):\n        raise OSError(errno.ENOSPC, 'disco cheio')\n    gravar(n, *a)\n"
+                        "m.gravar = g")
+        self.assertRegex(self.linha(r, presa), r"; aviso: .*disco cheio.*\Z")
+        self.assertTrue(presa.is_dir())
+        self.assertEqual(self.linha(r, self.e), f"promovida {self.k} (espera {self.e.name})")
+
+    def test_vencida_que_nao_sai_guarda_a_vista(self):
+        self.sem(self.e, "registro.json")
+        self.vista_ha(self.e, HORA + 60)
+        r = self.gancho("def cai(*a, **k):\n    raise OSError(errno.EIO, 'disco')\nm.shutil.rmtree = cai")
+        self.assertRegex(self.linha(r, self.e), r"; não consegui apagar \(OSError: .*disco.*\)\Z")
+        self.assertTrue(self.e.is_dir() and self.vista(self.e).is_file())
+        self.sai(self.e, "sem registro.json")
+
+    def test_nome_fora_do_padrao_fica_sempre_e_sem_vista(self):
+        fora = self.e.rename(self.e.with_name(f"{self.k}-{'0' * 15}"))
+        self.fica(fora)
+        self.assertFalse(self.vista(fora).exists())
+        self.vista_ha(fora, 30 * DIA)
+        self.fica(fora)
+        self.assertTrue(self.vista(fora).is_file())
+
+
 class PorProjeto(tfc.Base):
     """E1.3429 (docs/kanban/desenho-copia-estado-por-projeto-2212.md, linha 1 da §6): cada casa tem a própria pasta de âncoras."""
     pacote, arquivos = tfc.Instalar.pacote, tfc.Subpasta.arquivos
@@ -1748,6 +1937,25 @@ class PorProjeto(tfc.Base):
         self.assertIn(f"promovida {self.k} (espera {boa.name})\n", r.stdout, r.stderr)
         self.assertIn(f"(espera {ruim.name}); apagada\n", r.stdout)
         self.assertTrue((a / ".forge" / "deps" / self.k).is_dir() and self.ancora(a / ".forge").is_file())
+
+    def test_rodada_num_projeto_nao_toca_a_vista_nem_a_espera_vencida_do_outro(self):
+        """E1.3494: o mesmo nome de espera nos dois projetos, vencida nos dois: a rodada de A só apaga a de A."""
+        a, b = self.projeto("a"), self.projeto("b")
+        pares = []
+        for p in (a, b):
+            e = p / ".forge" / "deps-espera" / self.e.name
+            shutil.copytree(self.e, e, symlinks=True)
+            (e / "registro.json").unlink()
+            vista = self.estado / id_da_casa(p / ".forge") / f"{e.name}.vista"
+            vista.parent.mkdir(parents=True)
+            vista.write_text("")
+            os.utime(vista, (1, 1))
+            pares.append((e, vista))
+        (ea, va), (eb, vb) = pares
+        self.assertIn("; apagada\n", self.selar("--selar", cwd=a).stdout)
+        self.assertFalse(ea.exists() or va.exists())
+        self.assertTrue(eb.is_dir() and vb.is_file())
+        self.assertEqual(vb.stat().st_mtime, 1)
 
     def test_caminho_que_nao_e_utf8(self):
         p = self.projeto(os.fsdecode(b"proj\xe9"))
