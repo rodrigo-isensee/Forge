@@ -4,7 +4,7 @@
   "mutantes": [
     {
       "id": "M9",
-      "guarda": "só entra a spec com mutante num arquivo que o trecho toca",
+      "guarda": "pelo trecho só entra a spec com mutante num arquivo que ele toca: a já velha na base, de arquivo que nem o trecho nem o diff tocam, fica fora",
       "arquivo": "bin/forge-mutante",
       "de": "toca = any(m[\"arquivo\"] in TRECHO for m in dados[\"mutantes\"])",
       "para": "toca = any(m[\"arquivo\"] not in TRECHO for m in dados[\"mutantes\"])",

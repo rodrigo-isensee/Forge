@@ -1369,8 +1369,9 @@ def ids_repetidos(conferidas, nomes, lido):
 def conferir(base, rev, todas=False, arvore=False, trecho=None):
     """`--conferir --base`, em segundos e sem rodar teste: nas specs que o diff `merge-base(base, rev)..rev` adiciona ou
     edita, o `de` de cada mutante uma vez no arquivo do `rev` e a `linha_base` de cada isenta na base (a linha que
-    envelhece depois de um merge da develop); nas specs fora do diff que mutam um arquivo dele, só o `de`. Com `todas` (AR-12), o `de` de todas as specs do `rev`, sem base nem isenta.
-    Saída: 0 = confere ou nenhuma spec no diff, 1 = `<spec>: ...` por desencontro, 2 = entrada inválida (base que não é
+    envelhece depois de um merge da develop); nas specs fora do diff que mutam um arquivo dele, só o `de`. Com `todas`
+    (AR-12), o `de` de todas as specs do `rev`, sem base nem isenta.
+    Saída: 0 = confere ou sem nada a conferir, 1 = `<spec>: ...` por desencontro, 2 = entrada inválida (base que não é
     commit, spec inválida, `--todas` sem spec). Com `arvore` (sem `--rev`), lê a árvore de trabalho (I-074)."""
     try:
         if todas:
@@ -1413,7 +1414,7 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
         print(f"forge-mutante: {erro}", file=sys.stderr)
         return 2
     print("\n".join(saida) or (f"conferidas: {len(specs)} specs, o trecho de cada mutante no lugar" if todas
-                                else "conferidas: o trecho de cada spec do diff está no lugar"))
+                                else "conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar"))
     return 1 if saida else 0
 
 
