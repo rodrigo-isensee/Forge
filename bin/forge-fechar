@@ -84,7 +84,8 @@
 # KANBAN.md só avisam (o PR já foi conferido; o cartão do corpo não para o fechamento).
 # --cartao-para COLUNA (QUADRO-ATUALIZADO-PELO-MERGE): o destino dos cartões (do --cartao e do corpo): `Pronto` (padrão) ou `Aguardando sua
 # validação`; outro valor para antes do passo 1. Cartão já no destino, ou já em Pronto, nada grava (o merge não devolve cartão).
-# Com destino Pronto, o cartão com "Guarda-chuva" na coluna Cartão do KANBAN.md fica onde está: só aviso, sem pendência (v049 E1.3531).
+# Com destino Pronto, o cartão cuja coluna Cartão do KANBAN.md começa com "Guarda-chuva" fica onde está: só aviso, sem pendência, e o --dry-run
+# decide igual (v049 E1.3531 e E1.3576).
 # --raiz-pedidos PASTA (FECHAR-RAIZ-PEDIDOS, v049 E1.2265): repassada, como 1 argumento, ao forge-check pr do passo 1 (e mostrada no do --dry-run),
 # para o item cujo pedido mora fora do clone; quem confere a pasta é o forge-check. Valor vazio ou que começa com - é recusado; --lote, --laco,
 # --corte e --promover a recusam (não a repassam). Sem ela, o passo 1 é o de sempre.
@@ -1261,12 +1262,31 @@ linha_do_cartao() {
       if (n == 7 && c[1] == id && l != "ID|Cartão|Pedido|Responsável|Entrou|Na coluna desde|Obs.") { print s "|" c[2]; exit } }' \
     "$quadro/KANBAN.md" 2>/dev/null || true
 }
-# guarda_chuva <id> (v049 E1.3531): a coluna Cartão do KANBAN.md contém "Guarda-chuva", em qualquer caixa; a Obs. não conta.
+# guarda_chuva <id> (v049 E1.3531 e E1.3576): a coluna Cartão do KANBAN.md, já sem o espaço das pontas, começa com "Guarda-chuva", em qualquer
+# caixa; a palavra no meio do título ou na Obs. não conta.
 guarda_chuva() {
   local titulo
   titulo="$(linha_do_cartao "$1")"
   titulo="${titulo##*|}"
-  [[ "${titulo,,}" == *guarda-chuva* ]]
+  [[ "${titulo,,}" == guarda-chuva* ]]
+}
+# cartao_parado <id> <coluna atual>: 0, com o motivo impresso, se o cartão não anda (já no destino ou em Pronto, ou guarda-chuva com destino
+# Pronto); 1 se anda. Decisão única de mover_cartoes e do --dry-run (ensaiar_cartoes). Só leitura; o aviso não copia a linha do quadro.
+cartao_parado() {
+  local id="$1" de="$2"
+  if [ "$de" = Pronto ] || [ "$de" = "$para_cartao" ]; then echo "cartão $id: já em $de; nada gravado"; return 0; fi
+  if [ "$para_cartao" = Pronto ] && guarda_chuva "$id"; then  # o merge fecha um item, não o guarda-chuva
+    echo "aviso: o cartão $id fica onde está: a coluna Cartão do KANBAN.md o marca como guarda-chuva; não movo para Pronto" >&2; return 0
+  fi
+  return 1
+}
+# ensaiar_cartoes <prefixo>: no --dry-run, o comando de movimento de cada --cartao que a execução moveria; do que fica, só o motivo.
+ensaiar_cartoes() {
+  local id de
+  for id in "${cartoes[@]}"; do
+    de="$(coluna_do_cartao "$id")"
+    cartao_parado "$id" "$de" || echo "cartão $id: ${1}forge-check movimento $id --de $de --para $para_q --raiz $quadro"
+  done
 }
 # mover_cartoes: só depois do merge provado; cada --cartao vai ao destino (--cartao-para, padrão Pronto) pelo `forge-check movimento` (a hora real, o custo e a forma do
 # histórico ficam com ele). Já no destino ou em Pronto não grava de novo (repetir não duplica). Falha não desfaz nada: vira `cartao_pend=1` e o comando.
@@ -1291,10 +1311,7 @@ mover_cartoes() {
   local id de
   for id in "${cartoes[@]}"; do
     de="$(coluna_do_cartao "$id")"
-    if [ "$de" = Pronto ] || [ "$de" = "$para_cartao" ]; then echo "cartão $id: já em $de; nada gravado"; continue; fi
-    if [ "$para_cartao" = Pronto ] && guarda_chuva "$id"; then  # o merge fecha um item, não o guarda-chuva; o aviso não copia a linha do quadro
-      echo "aviso: o cartão $id fica onde está: a coluna Cartão do KANBAN.md o marca como guarda-chuva; não movo para Pronto" >&2; continue
-    fi
+    if cartao_parado "$id" "$de"; then continue; fi
     if "$check" movimento "$id" --de "$de" --para "$para_cartao" --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
       echo "cartão $id: $de -> $para_cartao ($motivo_cartao)"
     else
@@ -2319,7 +2336,7 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
 fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
   echo "forge-fechar --limpar --dry-run: nada será executado."
-  for c in "${cartoes[@]}"; do echo "cartão $c: forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
+  ensaiar_cartoes ""
   passo 7 "com prova de PR MERGED em $alvo ($gh pr list --head $ref; sem prova, recusa): forge-copia limpar <worktree de $ref>; git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt; git push origin --delete $ref; sai com código 3 se algo ficar pendente"
   exit 0
 fi
@@ -2374,7 +2391,7 @@ if [ "$seco" = 1 ]; then
   else
     echo "    --disparo: o PR em rascunho para no passo 6 sem virar pronto (RB3); nada é mesclado"
   fi
-  for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
+  ensaiar_cartoes "depois do merge, "
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
   passo 7 "forge-copia limpar <worktree de $ref> (pelo descritor; nunca git worktree remove nem prune); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"

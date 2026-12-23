@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "o cartao segurado nao encerra os seguintes",
       "arquivo": "bin/forge-fechar",
-      "de": "o marca como guarda-chuva; não movo para Pronto\" >&2; continue",
-      "para": "o marca como guarda-chuva; não movo para Pronto\" >&2; break",
+      "de": "if cartao_parado \"$id\" \"$de\"; then continue; fi",
+      "para": "if cartao_parado \"$id\" \"$de\"; then break; fi",
       "testes": [
         "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_nao_segura_o_cartao_seguinte"
       ]
@@ -36,10 +36,10 @@
       "id": "M4",
       "guarda": "a marca vale em qualquer caixa",
       "arquivo": "bin/forge-fechar",
-      "de": "[[ \"${titulo,,}\" == *guarda-chuva* ]]",
-      "para": "[[ \"$titulo\" == *Guarda-chuva* ]]",
+      "de": "[[ \"${titulo,,}\" == guarda-chuva* ]]",
+      "para": "[[ \"$titulo\" == Guarda-chuva* ]]",
       "testes": [
-        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_em_outra_caixa_e_no_meio_do_titulo_segura"
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_em_outra_caixa_e_com_espaco_antes_segura"
       ]
     },
     {

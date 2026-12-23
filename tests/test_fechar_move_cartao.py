@@ -294,8 +294,8 @@ class Teste(unittest.TestCase):
         (self.estado / "lista_extra").write_text(f"7 MERGED develop {self.git('rev-parse', 'melhoria/x')}\n")
         self.assertIn("Limpeza de melhoria/x concluída.", self.fica("--limpar", "--cartao", "K-1").stdout)
 
-    def test_guarda_chuva_em_outra_caixa_e_no_meio_do_titulo_segura(self):
-        self.com_linhas(("K-1", "Limpeza (GUARDA-CHUVA) dos hooks", "—"))
+    def test_guarda_chuva_em_outra_caixa_e_com_espaco_antes_segura(self):
+        self.com_linhas(("K-1", " \t  GUARDA-CHUVA dos hooks", "—"))
         self.fica("--cartao", "K-1")
 
     def test_guarda_chuva_com_coluna_no_historico_segura(self):  # a coluna vem do histórico; a marca, sempre do KANBAN.md
@@ -320,6 +320,41 @@ class Teste(unittest.TestCase):
     def test_guarda_chuva_so_na_obs_nao_segura_o_cartao(self):
         self.com_linhas(("K-1", "um cartão", "item do Guarda-chuva K-9"))
         self.anda("Pronto")
+
+    def test_guarda_chuva_no_meio_do_titulo_nao_segura_o_cartao(self):  # E1.3576: o cartão comum que só cita a palavra
+        self.com_linhas(("K-1", "forge-fechar move cartão guarda-chuva para Pronto", "—"))
+        self.anda("Pronto")
+
+    def ensaio(self, *args):  # E1.3576: o --dry-run anuncia só o movimento que a execução faria
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", *args)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.movimentos(), [])
+        return r
+
+    def ensaio_fica(self, *args):
+        self.com_linhas(("K-1", "Guarda-chuva de simplificação", "—"), ("K-2", "um item", "—"))
+        r = self.ensaio(*args, "--cartao", "K-1", "--cartao", "K-2")
+        self.assertEqual(r.stderr.count(self.FICA), 1, r.stderr)
+        self.assertNotIn("forge-check movimento K-1", r.stdout)
+        self.assertIn("forge-check movimento K-2 --de Em andamento --para Pronto --raiz", r.stdout)  # o seguinte ainda é anunciado
+
+    def test_dry_run_do_guarda_chuva_avisa_e_nao_anuncia_o_movimento(self):
+        self.ensaio_fica()
+
+    def test_dry_run_do_limpar_com_guarda_chuva_avisa_e_nao_anuncia_o_movimento(self):
+        self.ensaio_fica("--limpar")
+
+    def test_dry_run_do_guarda_chuva_para_aguardando_anuncia_o_movimento(self):
+        self.com_linhas(("K-1", "Guarda-chuva de simplificação", "—"))
+        r = self.ensaio("--cartao", "K-1", "--cartao-para", self.AGUARDANDO)
+        self.assertIn("forge-check movimento K-1 --de Em andamento --para Aguardando\\ sua\\ validação --raiz", r.stdout)
+        self.assertNotIn("guarda-chuva", r.stderr)
+
+    def test_dry_run_do_cartao_ja_em_pronto_nao_anuncia_o_movimento(self):
+        self.com_historico("2026-11-01T10:00:00-03:00 | K-1 | Code review | Pronto | —")
+        r = self.ensaio("--cartao", "K-1")
+        self.assertIn("cartão K-1: já em Pronto; nada gravado", r.stdout)
+        self.assertNotIn("forge-check movimento K-1", r.stdout)
 
     def test_id_que_e_prefixo_de_outro_nao_herda_a_marca(self):
         self.com_linhas(("K-10", "Guarda-chuva de simplificação", "—"), ("K-1", "um cartão", "—"), ("K-1-B", "Guarda-chuva", "—"))
