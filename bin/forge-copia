@@ -44,7 +44,9 @@ links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta d
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
 quando o modelo, a âncora ou a .novo dela já existe.
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
-link (`; apagada`; com --seco, `; apagaria`). Ficam: nome fora do padrão, sem registro.json, erro de sistema e chave só com um dos dois.
+link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
+registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
+pelo mtime da espera, que o agente muda). A vista sai com a espera; a que não é arquivo comum só avisa, e a espera fica.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -707,10 +709,11 @@ TETO_REGISTRO, TETO_ARQUIVO = 64 << 10, 64 << 20  # C7-cond-2, P2.10
 
 
 class Fica(str):
-    """P4.1: o motivo da recusa que não é do conteúdo da espera: ela não promove, e a rodada também não a apaga."""
+    """P4.1: o motivo da recusa que não é do conteúdo da espera: ela não promove, e a rodada só a apaga vencida."""
 
 
-EM_ESCRITA = Fica("sem registro.json")  # a espera em escrita fica de fora, sem linha na saída
+EM_ESCRITA = Fica("sem registro.json")  # a espera em escrita fica de fora, sem linha na saída até vencer
+PRAZO_ESCRITA_S, PRAZO_FICA_S = 3600, 7 * 86400  # P4.1 (E1.3494): a idade de vista acima da qual sai a espera que fica
 
 
 def ler_teto(nome, dir_fd, teto):
@@ -870,6 +873,7 @@ def abrir_se_ha(niveis):
         return None
 
 
+APAGADA = "; apagada"
 JA_EXISTE = "o modelo ou a âncora da chave já existe"
 
 
@@ -886,10 +890,39 @@ def repetida(chave, deps, ancoras):
     return ha(chave, deps) and ha(f"{chave}.manifesto", ancoras)
 
 
+def idade_de_vista(nome, ancoras, seco):
+    """P4.1: há quantos segundos uma rodada viu a espera ficar pela primeira vez: o mtime da <nome>.vista, fora do alcance do agente.
+    Sem ela, 0, e a cria (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError."""
+    if ancoras is None:  # só com `seco`: o open sem fd leria a pasta corrente
+        return 0
+    try:
+        fd = abrir_regular(f"{nome}.vista", ancoras)
+    except FileNotFoundError:
+        if not seco:
+            gravar(f"{nome}.vista", b"", ancoras)
+        return 0
+    try:
+        return time.time() - os.fstat(fd).st_mtime
+    finally:
+        os.close(fd)
+
+
+def venceu(nome, ancoras, motivo, seco):
+    """P4.1: (se a espera que fica por `motivo` já passou do prazo, o aviso). Sem ler a vista, a espera fica."""
+    prazo = PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S
+    try:
+        return idade_de_vista(nome, ancoras, seco) > prazo, ""
+    except OSError as e:
+        return False, f"; aviso: não li nem criei a .vista ({type(e).__name__}: {str(e)!r})"
+
+
 def apagar_espera(nome, esperas):
     """P4.1: apaga a espera pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
     registro.json sai por último: sem ele, a rodada seguinte tomaria a sobra por espera em escrita e não a diria."""
     try:
+        if not stat.S_ISDIR(os.lstat(nome, dir_fd=esperas).st_mode):  # link, arquivo ou FIFO: o unlink tira só o nome
+            os.unlink(nome, dir_fd=esperas)
+            return APAGADA
         fe = os.open(nome, SEM_LINK, dir_fd=esperas)
         try:
             for item in sorted(os.scandir(fe), key=lambda i: i.name == "registro.json"):
@@ -900,7 +933,7 @@ def apagar_espera(nome, esperas):
         os.rmdir(nome, dir_fd=esperas)
     except (OSError, RecursionError) as e:
         return f"; não consegui apagar ({type(e).__name__}: {str(e)!r})"
-    return "; apagada"
+    return APAGADA
 
 
 def prever(chave, deps, ancoras):
@@ -970,7 +1003,7 @@ def selar(seco):
 
 def selar_esperas(casa, specs, seco):
     """C7: uma linha por espera completa de <casa>/deps-espera, conferida e, sem `seco`, promovida ou, se recusada
-    pelo conteúdo ou repetida, apagada (P4.1). 0 se leu todas, 1 se não leu."""
+    pelo conteúdo, repetida ou vencida, apagada (P4.1). 0 se leu todas, 1 se não leu."""
     promove, recusou = ("promoveria", "recusaria") if seco else ("promovida", "recusada")
     try:
         fds = [abrir_sem_link([*casa, "deps-espera"])]  # P2.6: nível que é link
@@ -1004,10 +1037,15 @@ def selar_esperas(casa, specs, seco):
             except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
                 motivo, aviso = f"ilegível ({type(e).__name__}: {str(e)!r})", ""  # A1 da segurança: o caminho do erro vai escapado
                 sai = not isinstance(e, OSError)  # P4.1: o erro de sistema pode passar; o conteúdo não muda
+            if valido and motivo is not None and not sai:
+                sai, aviso = venceu(nome, fds[2], motivo, seco)
             if sai:
                 aviso = "; apagaria" if seco else apagar_espera(nome, fd)
+            if not seco and (motivo is None or aviso == APAGADA):
+                with contextlib.suppress(OSError):  # a vista que não sai é sobra (P4.5): não para a rodada
+                    os.unlink(f"{nome}.vista", dir_fd=fds[2])
             rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
-            if motivo != EM_ESCRITA:
+            if motivo != EM_ESCRITA or aviso:
                 print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome}){aviso}")
     finally:
         for aberto in fds:
