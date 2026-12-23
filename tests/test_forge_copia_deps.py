@@ -366,6 +366,18 @@ class Modelo(tfc.Base):
             self.assertFalse(os.path.lexists(self.pasta / "deps-espera"))
         self.assertFalse(self.cp_log.exists(), "clonou a instalação própria")
 
+    def test_sem_chave_nao_vai_a_espera_mesmo_ligada(self):
+        """Com a criação automática religada, só vai à espera a cópia que tem chave; versão ilegível não dá chave."""
+        d = self.wt / "a0"
+        self.assertEqual(self.roda(d).returncode, 0)
+        for versao, idas in ((SPEC["modelo"]["versao"], 1), (["false"], 0)):
+            spec = {**SPEC, "modelo": {**SPEC["modelo"], "versao": versao}}
+            with self.subTest(versao=versao), mock.patch.dict(os.environ, self.env), redirect_stderr(io.StringIO()), \
+                    mock.patch.object(MOD, "ESPERA_AUTOMATICA", True), mock.patch.object(MOD, "stacks", return_value=[("falsa", spec)]), \
+                    mock.patch.object(MOD, "para_espera") as espera:
+                self.assertEqual(MOD.instalar(str(d)), 0)
+                self.assertEqual(espera.call_count, idas)
+
     def test_sem_modelo_a_propria_vai_a_espera_completa_antes_de_voltar(self):
         """P1.1 e P4.1: o nome tem 16 hex aleatórios; manifesto, lockfile e config ficam ao lado e o registro.json, por último."""
         chave = self.chave()

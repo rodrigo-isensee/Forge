@@ -1,0 +1,36 @@
+{
+  "pedido": "release-0.50.5-mutantes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "VD3-SEM-MARCA (E1.3209): a prova do doutor sozinha ainda faz de <P> candidato (operando lexists)",
+      "arquivo": "bin/forge-check",
+      "de": "(arquivo_existe(pai.parent / \"versao\") or os.path.lexists(pai.parent / \"run\" / \"versao-nova\")):",
+      "para": "(arquivo_existe(pai.parent / \"versao\")):",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_p10_clone_sem_o_marcador_do_projeto"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem chave a cópia não vai à espera, mesmo com a criação automática religada (operando chave)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if chave and ESPERA_AUTOMATICA:\n",
+      "para": "        if ESPERA_AUTOMATICA:\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_sem_chave_nao_vai_a_espera_mesmo_ligada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o seco só abre o que já existe (operando seco, ramo oposto)",
+      "arquivo": "bin/forge-copia",
+      "de": "abrir = abrir_se_ha if seco else criar_e_abrir",
+      "para": "abrir = abrir_se_ha if False else criar_e_abrir",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    }
+  ]
+}
