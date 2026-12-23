@@ -40,9 +40,9 @@ falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a c
 limpeza das esperas.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
-âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
+âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3550): apaga-a antes, e diz. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
-quando o modelo, a âncora ou a .novo dela já existe.
+quando o modelo ou a .novo da âncora já existe.
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
 link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
 registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
@@ -890,6 +890,18 @@ def repetida(chave, deps, ancoras):
     return ha(chave, deps) and ha(f"{chave}.manifesto", ancoras)
 
 
+def apagar_orfa(chave, deps, ancoras, seco):
+    """P4.5: tira pelo fd a âncora da chave que está sem modelo (com `seco`, não) e devolve o que dizer, ou "". O unlink tira só o
+    nome, sem seguir link; o que não sai sobe OSError, e a espera não promove."""
+    ancora = f"{chave}.manifesto"
+    if not re.fullmatch(r"[0-9a-f]{64}\.manifesto", ancora) or ha(chave, deps) or not ha(ancora, ancoras):
+        return ""
+    if seco:
+        return "; apagaria a âncora órfã da chave"
+    os.unlink(ancora, dir_fd=ancoras)
+    return "; apagou a âncora órfã da chave"
+
+
 def idade_de_vista(nome, ancoras, seco):
     """P4.1: há quantos segundos uma rodada viu a espera ficar pela primeira vez: o mtime da <nome>.vista, fora do alcance do agente.
     Sem ela, 0, e a cria (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError."""
@@ -937,10 +949,11 @@ def apagar_espera(nome, esperas):
 
 
 def prever(chave, deps, ancoras):
-    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`."""
+    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`. A
+    âncora sem modelo não recusa: a execução a apaga antes (`apagar_orfa`)."""
     novo = f"{chave}.manifesto.novo"
-    if motivo := ocupada(chave, deps, ancoras):
-        return motivo
+    if ha(chave, deps):
+        return JA_EXISTE
     if ha(novo, ancoras):
         raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), novo)
     return None
@@ -1023,9 +1036,11 @@ def selar_esperas(casa, specs, seco):
                 return 1
         fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
         for nome in sorted(os.listdir(fd)):
-            valido = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome)
+            valido, orfa = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome), ""
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
+                if not isinstance(bateu, str) and nome[:64] not in feitas:  # P4.5: antes de promover; morto aqui, a chave está livre
+                    orfa = apagar_orfa(nome[:64], *fds[1:], seco)
                 motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu)
                 if motivo is None and nome[:64] in feitas:  # só com `seco`: sem ele, o `promover` já recusou
                     motivo = JA_EXISTE
@@ -1046,7 +1061,7 @@ def selar_esperas(casa, specs, seco):
                     os.unlink(f"{nome}.vista", dir_fd=fds[2])
             rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
             if motivo != EM_ESCRITA or aviso:
-                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome}){aviso}")
+                print(f"{promove} {rotulo} (espera {nome}){aviso}{orfa}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome}){aviso}{orfa}")
     finally:
         for aberto in fds:
             if aberto is not None:

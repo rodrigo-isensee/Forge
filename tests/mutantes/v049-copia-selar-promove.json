@@ -29,7 +29,7 @@
       "de": "if ha(chave, deps) or ha(ancora, ancoras):",
       "para": "if ha(chave, deps):",
       "testes": [
-        "tests.test_forge_copia_deps.Promover.test_p2_7_ancora_existente_nao_e_trocada"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_que_some_depois_da_olhada_nao_troca_a_ancora"
       ]
     },
     {

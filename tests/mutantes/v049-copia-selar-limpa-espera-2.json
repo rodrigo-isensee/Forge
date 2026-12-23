@@ -49,7 +49,7 @@
       "de": "                if motivo is None:\n                    feitas.add",
       "para": "                if True:\n                    feitas.add",
       "testes": [
-        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_ou_so_com_a_ancora_fica"
+        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_fica"
       ]
     },
     {
