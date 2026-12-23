@@ -27,7 +27,7 @@
       "id": "M3",
       "guarda": "VD3-SEM-MARCA (E1.3420): só o marcador que é arquivo vale",
       "arquivo": "bin/forge-check",
-      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()), [])",
+      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if os.path.isfile(pasta / \".forge\" / \"versao\")), [])",
       "para": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").exists()), [])",
       "testes": [
         "tests.test_vd3_sem_marca.RepositorioDentroDoProjeto.test_marcador_que_nao_e_arquivo_nao_esconde_o_projeto"
@@ -47,7 +47,7 @@
       "id": "M5",
       "guarda": "VD3-SEM-MARCA (E1.3420): vale a primeira pasta com o marcador, a mais próxima",
       "arquivo": "bin/forge-check",
-      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()), [])",
+      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if os.path.isfile(pasta / \".forge\" / \"versao\")), [])",
       "para": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()][-1:]",
       "testes": [
         "tests.test_vd3_sem_marca.RepositorioDentroDoProjeto.test_marcador_falso_acima_nao_solta"
@@ -57,7 +57,7 @@
       "id": "M6",
       "guarda": "VD3-SEM-MARCA (E1.3420): a procura para no 1.º marcador; o ilegível acima dele não derruba a prova",
       "arquivo": "bin/forge-check",
-      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()), [])",
+      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if os.path.isfile(pasta / \".forge\" / \"versao\")), [])",
       "para": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()][:1]",
       "testes": [
         "tests.test_vd3_sem_marca.ErroDeLeitura.test_forge_ilegivel_acima_do_projeto"

@@ -66,8 +66,8 @@
       "id": "M24",
       "guarda": "VD3-SEM-MARCA (E1.3215: ilegível não é cache vazio)",
       "arquivo": "bin/forge-check",
-      "de": "    except (OSError, ValueError):  # UnicodeDecodeError e JSONDecodeError são ValueError\n        return False",
-      "para": "    except (OSError, ValueError):  # UnicodeDecodeError e JSONDecodeError são ValueError\n        return True",
+      "de": "    except Exception:  # noqa: BLE001 - E1.3430: o que não se lê, por qualquer erro, não é vazio\n        return False",
+      "para": "    except Exception:  # noqa: BLE001 - E1.3430: o que não se lê, por qualquer erro, não é vazio\n        return True",
       "testes": [
         "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_nao_e_vazio_tira_o_forge"
       ]

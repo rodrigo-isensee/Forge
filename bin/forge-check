@@ -2923,7 +2923,10 @@ def copias_de_estado(raiz):
     principal = raiz_principal(raiz)
     pai = Path(os.path.realpath(principal)).parent
     if pai.parts[-2:] == (".forge", "wt") and (arquivo_existe(pai.parent / "versao") or os.path.lexists(pai.parent / "run" / "versao-nova")):
-        return [raiz_principal(pai.parent.parent), principal]
+        try:
+            return [raiz_principal(pai.parent.parent), principal]
+        except (OSError, ValueError, subprocess.SubprocessError):  # E1.3430: o git de `<P>` que não se lê vale como o que falha: a própria `<P>`
+            return [pai.parent.parent, principal]
     return [principal]
 
 
@@ -13544,7 +13547,7 @@ def e_o_forge(raiz):
     escrever o manifesto num projeto não o faz virar o Forge, onde a guarda só avisa; nem tirar dele o marcador, com a prova do doutor
     (o cache vazio, que o sandbox ou o doutor podem criar também num clone do Forge, não é prova: `cache_vazio`)."""
     copias = copias_de_estado(raiz)
-    if any((pasta / ".forge" / "versao").is_file() for pasta in (raiz, *raiz.parents, *copias)):  # a worktree não decide sozinha (M1.3)
+    if any(os.path.isfile(pasta / ".forge" / "versao") for pasta in (raiz, *raiz.parents, *copias)):  # a worktree não decide sozinha (M1.3)
         return False
     for copia in copias:  # VD3-SEM-MARCA (A8): a prova do doutor do projeto; o cache vazio não prova (laço, não any: teto do corpus)
         cache = copia / ".forge" / "run" / "versao-nova"
@@ -13607,7 +13610,7 @@ def cache_vazio(cache):
     try:
         texto = cache.read_text(encoding="utf-8").strip()
         return not texto or json.loads(texto) in ({}, None)
-    except (OSError, ValueError):  # UnicodeDecodeError e JSONDecodeError são ValueError
+    except Exception:  # noqa: BLE001 - E1.3430: o que não se lê, por qualquer erro, não é vazio
         return False
 
 
@@ -13616,20 +13619,26 @@ def comparar_com_o_cache_do_projeto(raiz):
     `atual` é esta cópia e ela é mesmo menor que `ultima`. VD3-SEM-MARCA (E1.3209): a prova se procura onde o doutor a grava
     (`copias_de_estado`), nunca só pelo `.forge/versao`, que o agente pode tirar; a primeira pasta com o marcador, de `raiz` para cima,
     entra a mais (E1.3420: o repositório git dentro do projeto) e, com mais de um cache, vale o mais grave. Sem cache: com o
-    marcador, o de sempre; sem ele, nada a provar. A procura para no 1.º marcador: até o Python 3.12, `is_file` levanta erro no
-    `.forge` ilegível, e o que está acima do projeto não decide."""
+    marcador, o de sempre; sem ele, nada a provar. A procura para no 1.º marcador, e o que está acima do projeto não decide; o
+    marcador ilegível é pulado (`os.path.isfile`: até o Python 3.12, `Path.is_file` levanta erro nele)."""
     desligada = os.environ.get("FORGE_VERIFICAR_VERSAO") == "0"
-    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / ".forge" / "versao").is_file()), [])
+    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if os.path.isfile(pasta / ".forge" / "versao")), [])
     caches = [copia / ".forge" / "run" / "versao-nova" for copia in (*copias_de_estado(raiz), *marcada)]
     caches = [cache for cache in caches if os.path.lexists(cache)]
     if not caches:
         return ("erro", NAO_CONFERIDA_DESLIGADA) if desligada and marcada else ("ok", "")
-    return max((ler_o_cache(cache, desligada) for cache in caches), key=lambda r: GRAVIDADE_DO_CACHE.index(r[0]))
+    lidos = []
+    for cache in caches:
+        try:
+            lidos.append(ler_o_cache(cache, desligada))
+        except Exception:  # noqa: BLE001 - E1.3430: número enorme, JSON aninhado demais, falta de memória: só este cache não prova
+            lidos.append(("erro", "o cache .forge/run/versao-nova está ilegível"))
+    return max(lidos, key=lambda r: GRAVIDADE_DO_CACHE.index(r[0]))
 
 
 def ler_o_cache(cache, desligada):
     """("ok" | "erro" | "correcao" | "atrasada", texto) de um cache do doutor que existe; o que não é arquivo (pasta, link quebrado)
-    ou não se lê não vale como `ok`, nem levanta erro, que derrubaria a prova dos outros caches."""
+    ou não se lê não vale como `ok`. O conteúdo que ainda levanta erro aqui vira `erro` em `comparar_com_o_cache_do_projeto`."""
     if not arquivo_existe(cache):
         return "erro", "o cache .forge/run/versao-nova não é arquivo"
     try:
