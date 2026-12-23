@@ -3,45 +3,56 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-vd3-repo-aninhado
-commit: 3fb28763dabccb51c3c647aef88213263292a150
-parecer: reprovado
+commit: ea38145f60e41e61e61de871b1b49d87c5880f8e
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-22
 ---
 # Review de segurança: v049 (PR 1668, VD-3 no repositório de dentro)
 
-Escopo: `comparar_com_o_cache_do_projeto` em `bin/forge-check`, os testes e as specs de mutantes, de `67aa9d5c` a `3fb28763`.
+Escopo: o delta da volta 1, de `3fb28763` (o último código revisado) a `ea38145f`, em `bin/forge-check`. De `67aa9d5c` a `3fb28763`, vale a 1.ª rodada (resumo no fim).
 
-**Afrouxamento real: sim, neste head**, por um caminho só (A1). O defeito do item (o repositório sem marcador dentro do projeto) está consertado. Corrigido o A1 como descrito abaixo, a resposta passa a ser não.
+**Afrouxamento real: não.** Nas sondas, este head não perde nenhum bloqueio que a 0.50.4 ou a develop (`67aa9d5c`) dão. O afrouxamento da 1.ª entrega (A1) está fechado.
 
 ## Gatilhos
 Gatilhos: guarda de versão VD-3.
 
-## Achados
-- A1 (bloqueante) bin/forge-check:13621 · A lista do marcador testa todas as pastas acima antes do corte `[:1]`. Na versão da stack usada no CI, um `.forge` ilegível acima do projeto levanta erro de sistema e o bloqueio com atraso provado vira aviso. A 0.50.4 e a develop bloqueiam.
-
 ## Sondas
-- S1 · avaliar_versao(cmd=pr) em P, com marcador e atraso provado; `.forge` da pasta acima de P é link para um nome de 300 letras; `is_file` com a regra da versão do CI · espera: bloqueio (0.50.4 e develop) · obtido: aviso, versão não conferida (File name too long)
-- S2 · o mesmo arranjo de S1, rodado no repositório git sem marcador dentro de P · espera: bloqueio (0.50.4) · obtido: aviso, versão não conferida (File name too long)
+- S1 · avaliar_versao(cmd=pr) em P, com marcador e atraso provado; `.forge` da pasta acima de P é link para um nome de 300 letras; `is_file` com a regra da versão do CI · espera: bloqueio (0.50.4 e develop) · obtido: bloqueio (na 1.ª entrega, aviso)
+- S2 · o mesmo arranjo de S1, rodado no repositório git sem marcador dentro de P · espera: bloqueio (0.50.4) · obtido: bloqueio (na 1.ª entrega, aviso)
 
 ## Detalhe dos achados
-**A1.** Severidade: média. Esforço: P. Dono: `forge:tech-lead`.
-- Evidência: em `bin/forge-check:13621` a compreensão percorre `(raiz, *raiz.parents)` inteira e só depois corta. A 0.50.4 parava no primeiro marcador; a develop só olhava o marcador sem cache nenhum. O erro sobe até `avaliar_versao` (`bin/forge-check:13767`), que o transforma em aviso.
-- Limite da prova: a estação só tem versões mais novas da stack, em que `is_file` engole o erro e a sonda bloqueia. S1 e S2 rodaram com `is_file` trocado pela regra da versão 3.12, conferida na fonte oficial dela (só quatro erros são ignorados; permissão negada e nome longo sobem). Não rodei num interpretador 3.12 real. O CI fixa a 3.12.
-- Caminho de ataque: quem escreve numa pasta acima do projeto (sessão aberta na pasta que contém vários projetos, ou outro usuário numa pasta compartilhada) cria ali um `.forge` que é link para nome longo, ou sem permissão de leitura. O `forge-check pr` com ferramenta atrasada volta a passar, sem tocar no projeto. Também ocorre sem ataque, com um `.forge` de outro usuário acima do projeto.
-- Correção mínima: parar no primeiro marcador, `marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / ".forge" / "versao").is_file()), [])`. Testada numa cópia descartável: S1 e S2 voltam a bloquear e os outros 18 casos dirigidos não mudam.
-- Teste pedido: S1 e S2 na classe `RepositorioDentroDoProjeto`, com um `is_file` que levanta erro na pasta acima do marcador (assim o teste morde em qualquer versão da stack), e o mutante que volta à lista com `[:1]`. Os trechos das specs que citam a linha mudam junto.
+**A1 (bloqueante da 1.ª rodada): fechado.** `bin/forge-check:13622` para no primeiro marcador, a correção pedida. Teste: `ErroDeLeitura.test_forge_ilegivel_acima_do_projeto`, com S1 e S2 literais; o mutante que volta à lista com o corte morre no CI.
 
-**Perguntas do brief**, por sonda nas três versões (0.50.4, develop, head):
-- Marcador falso (arquivo, ou link para arquivo) no repositório de dentro ou entre ele e o projeto: esconde o cache do projeto e a guarda se cala. É igual na 0.50.4 e na develop.
-- Marcador que é pasta, link quebrado ou link para pasta: não esconde; bloqueia, como na 0.50.4.
-- Cache em dia plantado no repositório de dentro sem marcador: não muda para `ok`; vale o mais grave. Junto de um marcador falso no meio, cala, como na 0.50.4.
-- Quem planta marcador no repositório de dentro ganha o `pr` sem a guarda, só ali. Não é pior que na 0.50.4. Na raiz do projeto, plantar ou tirar marcador não solta.
-- Grade própria: 46656 combinações de marcador, cache e ponto de execução em quatro níveis de pasta, nos dois comportamentos de `is_file`: nenhuma perda contra a 0.50.4 nem contra a develop. A grade não tem o `.forge` ilegível; ele veio das sondas dirigidas.
+**As duas trocas por `arquivo_existe` fazem parte do conserto.** Elas fecham a mesma família do A1: o erro de leitura num lugar descartava a prova de atraso achada em outro.
+- `ler_o_cache` (`bin/forge-check:13633`): o cache que não se lê vira `erro` só dele, e o mais grave decide. Nunca vira `ok`. Sem a troca, um cache ilegível no repositório de dentro, no clone ou na worktree rebaixava o bloqueio a aviso.
+- `copias_de_estado` (`bin/forge-check:2925`): o marcador ilegível do projeto conta como ausente. Com cache no projeto, ele segue lido, porque a outra metade da condição não mudou.
+- Efeito fora da VD-3: `copias_de_estado` também serve a `autorias` e a `e_o_forge`. Com o marcador do projeto ilegível e sem cache nele, `autorias` levantava erro e passa a ler o registro do próprio clone. É o que a 0.50.4 lê sempre, e o que a develop já faz com o marcador ausente. Quem consegue tornar o marcador ilegível também consegue apagá-lo, então não ganha nada novo. `e_o_forge` levantava o mesmo erro. Agora, com marcador na própria cópia, responde que não é o Forge, e a comparação segue (o lado estrito); na worktree posta fora do projeto, sem marcador e com manifesto do Forge, responde que é, como na 0.50.4, e o `pr` avisa antes e depois da troca.
+
+**Formas vizinhas.** 1372 casos: nome longo, laço de links e permissão negada (no próprio alvo e na pasta dele), em 12 lugares (`.forge` acima do projeto; marcador, cache e `.forge/run` do projeto; pasta do meio; marcador e cache do repositório de dentro, do clone e da worktree), rodando de 5 pontos, com e sem cache próprio e com a verificação ligada e desligada.
+
+| Comparação com este head | bloqueio perdido | bloqueio ganho |
+|---|---|---|
+| 0.50.4 | 0 | 468 |
+| develop `67aa9d5c` | 0 | 216 |
+| 1.ª entrega `3fb28763` | 0 | 102 |
+
+- Seguem em aviso, como na 0.50.4: marcador do projeto ilegível (nome longo ou pasta sem acesso), visto do próprio projeto ou do repositório de dentro; `.forge` ilegível entre o ponto de execução e o projeto; o único cache existente ilegível por nome longo ou leitura negada.
+- Uma diferença sem perda de bloqueio, em 15 casos: com `.forge/run` do projeto inacessível, a 0.50.4 avisava e este head segue calado. Já é assim na develop, desde o PR 1641; não vem deste PR (cartão abaixo).
+- Com a regra nativa de `is_file` da estação, os mesmos 1372 casos não têm perda nenhuma.
+- Limites da prova: a regra da versão do CI foi emulada, como na 1.ª rodada; a permissão negada foi simulada nas chamadas de leitura, porque o processo roda como root. A suíte do CI roda na versão real.
+
+## Medido na 1.ª rodada e ainda válido
+- Marcador falso (arquivo ou link para arquivo) no repositório de dentro, ou entre ele e o projeto, esconde o cache do projeto e cala a guarda. É igual na 0.50.4 e na develop.
+- Marcador que é pasta, link quebrado ou link para pasta não esconde: bloqueia, como na 0.50.4.
+- Cache em dia plantado no repositório de dentro sem marcador não vira `ok`; vale o mais grave. Junto de um marcador falso no meio, cala, como na 0.50.4.
+- Plantar marcador no repositório de dentro solta o `pr` só ali, como na 0.50.4. Na raiz do projeto, plantar ou tirar marcador não solta.
+- Grade de 46656 combinações de marcador, cache e ponto de execução: nenhuma perda contra a 0.50.4 nem contra a develop. Ela rodou na 1.ª entrega e não foi repetida; o delta só muda o resultado quando há erro de leitura.
 
 ## Plano em cartões
-- Marcador falso no repositório de dentro (média, `forge:tech-lead`, esforço P): anterior a este PR e declarado pelo autor fora do item. Somar os caches de todas as pastas marcadas acima, e não só da primeira, o fecharia; tem de tratar o erro de leitura por pasta, para não reabrir o A1.
-- Worktree do repositório de dentro posta fora do projeto (baixa, `forge:tech-lead`, esforço P): segue calada nas três versões; a procura do marcador não parte da cópia principal.
+- Marcador falso no repositório de dentro (média, `forge:tech-lead`, esforço P): anterior a este PR. Somar os caches de todas as pastas marcadas acima, com o erro de leitura tratado por pasta, para não reabrir o A1.
+- Worktree do repositório de dentro posta fora do projeto (baixa, `forge:tech-lead`, esforço P): segue calada nas três versões.
+- `.forge/run` do projeto inacessível (baixa, `forge:tech-lead`, esforço P): `comparar_com_o_cache_do_projeto` usa `lexists`, que trata a falta de acesso como ausência; voltar a avisar, como na 0.50.4.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. CI do head verde, fora dos checks que esperam parecer ou rótulo. Rodados aqui: `tests.test_vd3_sem_marca` (48, OK) e as sondas, em pasta temporária. `gitleaks` não rodou: o diff não toca segredo nem configuração.
+Nenhum risco aceito. CI do head `ea38145f`: suíte (10 partes), instalação e mutação verdes; pendentes só os checks que esperam parecer ou rótulo. Rodados aqui: `tests.test_vd3_sem_marca` (53, OK) e as sondas, em pasta temporária. `gitleaks` não rodou: o diff não toca segredo nem configuração.
