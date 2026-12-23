@@ -150,6 +150,140 @@ class LimparCloneNaoListado(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=ok branch=ok clone=nenhum"])
 
+    # FECHAR-LIMPAR-APAGA-IGNORADO (v049 E1.3464): o arquivo ignorado segura o clone, salvo o bytecode do Python, a pasta de estado dos hooks e
+    # o conteúdo igual ao de um arquivo versionado no HEAD já enviado. O exclude é o do clone (`.git/info/exclude`).
+    PARECER = ".forge/pareceres/p1/review.md"
+
+    def com_ignorado(self, *arquivos, publicado=None):  # publicado: o docs/reviews/p1.md no commit enviado e mesclado da melhoria/x
+        d = self.clone()
+        if publicado is not None:
+            (d / "docs" / "reviews").mkdir(parents=True)
+            (d / "docs" / "reviews" / "p1.md").write_bytes(publicado)
+            self.git("add", "docs/reviews/p1.md", cwd=d)
+            self.git("commit", "-q", "-m", "docs: parecer", cwd=d)
+            self.git("push", "-q", "origin", "melhoria/x", cwd=d)
+            self.git("fetch", "-q", "origin", "melhoria/x:melhoria/x")
+        with (d / ".git" / "info" / "exclude").open("a", encoding="utf-8") as f:
+            f.write("/.forge\n*.pyc\n__pycache__/\n.env\n/ign*\n")
+        for nome, conteudo in arquivos:
+            (d / nome).parent.mkdir(parents=True, exist_ok=True)
+            (d / nome).write_bytes(conteudo)
+        self.assertEqual(self.git("status", "--porcelain", cwd=d), "")  # tudo o que entrou é ignorado: só o --ignored o vê
+        return d
+
+    def sai(self, d):
+        r = self.limpar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.resumo(r), ["limpeza: remota=ok worktree=ok branch=ok clone=ok"])
+        self.assertFalse(d.exists())
+
+    def test_parecer_ignorado_sem_igual_enviado_fica(self):  # o /.forge inteiro é ignorado: o log do run/ não esconde o parecer
+        d = self.com_ignorado((".forge/run/testes.log", b"x\n"), (self.PARECER, b"aprovado\n"))
+        r = self.limpar()
+        self.fica(d, r)
+        self.assertIn("arquivo ignorado", r.stderr)
+        self.assertIn("status --short --branch --ignored", r.stdout)
+
+    def test_parecer_diferente_do_enviado_em_um_byte_fica(self):
+        d = self.com_ignorado((self.PARECER, b"aprovado.\n"), publicado=b"aprovado\n")
+        self.fica(d, self.limpar())
+
+    def test_parecer_igual_ao_enviado_sai(self):
+        self.sai(self.com_ignorado((self.PARECER, b"aprovado\n"), publicado=b"aprovado\n"))
+
+    def test_igual_a_um_commit_so_local_fica(self):
+        d = self.com_ignorado((self.PARECER, b"aprovado\n"))
+        (d / "p1.md").write_bytes(b"aprovado\n")
+        self.git("add", "p1.md", cwd=d)
+        self.git("commit", "-q", "-m", "docs: parecer local", cwd=d)
+        self.fica(d, self.limpar())
+
+    def test_igual_a_um_commit_local_ja_desfeito_fica(self):  # o blob existe no clone, mas nenhum commit enviado o tem
+        d = self.com_ignorado((self.PARECER, b"aprovado\n"))
+        (d / "p1.md").write_bytes(b"aprovado\n")
+        self.git("add", "p1.md", cwd=d)
+        self.git("commit", "-q", "-m", "docs: parecer local", cwd=d)
+        self.git("reset", "-q", "--hard", "HEAD~1", cwd=d)
+        self.fica(d, self.limpar())
+
+    def test_bytecode_e_log_dos_hooks_saem(self):
+        self.sai(self.com_ignorado(("bin/__pycache__/a.cpython-312.pyc", b"\0"), ("__pycache__/com espaço.pyc", b"\0"),
+                                   (".forge/run/testes.log", b"x\n"), (".forge/run/sub/a\nb.json", b"{}\n")))
+
+    def test_ignorado_que_nao_se_regenera_fica(self):
+        clones = []
+        for nome in ("solto.pyc", "__pycache__/sub/a.pyc", "__pycache__/nota.txt", "x__pycache__/a.pyc", ".env", ".forge/running/a", "sub/.forge/run/a",
+                     "ign com espaço", "ign\nquebra", "ign\n!! .forge/run/x"):
+            clones.append((nome, self.clone(f"c{len(clones)}")))
+            d = clones[-1][1]
+            (d / ".git" / "info" / "exclude").write_text("*\n", encoding="utf-8")
+            (d / nome).parent.mkdir(parents=True, exist_ok=True)
+            (d / nome).write_bytes(b"trabalho\n")
+        r = self.limpar()
+        for nome, d in clones:
+            with self.subTest(nome=nome):
+                self.fica(d, r)
+
+    def test_bytecode_de_nome_que_nao_e_utf8_fica(self):  # a mesma regra do `gerado` do forge-copia: o Python não o gera
+        d = self.com_ignorado()
+        (d / "__pycache__").mkdir()
+        with open(os.fsencode(d / "__pycache__") + b"/a\xff.pyc", "wb") as f:
+            f.write(b"\0")
+        self.fica(d, self.limpar())
+
+    def test_link_ignorado_para_conteudo_enviado_fica(self):  # o hash seguiria o link: o que some é o link
+        d = self.com_ignorado(publicado=b"aprovado\n")
+        (d / "ign-link").symlink_to("docs/reviews/p1.md")
+        self.fica(d, self.limpar())
+
+    def test_repositorio_ignorado_na_pasta_dos_hooks_fica(self):  # o status não desce nele: `!! .forge/run/repo/`
+        d = self.com_ignorado()
+        self.git("init", "-q", str(d / ".forge" / "run" / "repo"))
+        self.git("commit", "-q", "--allow-empty", "-m", "só aqui", cwd=d / ".forge" / "run" / "repo")
+        self.fica(d, self.limpar())
+
+    def git_que_falha(self, comando):  # o git do script falha só neste comando, depois de imprimir a saída dele
+        embrulho = self.tmp / "bin2"
+        embrulho.mkdir()
+        (embrulho / "git").write_text(f'#!/usr/bin/env bash\n"$GIT_DE_BAIXO" "$@" || exit\ncase " $* " in *" {comando} "*) exit 1 ;; esac\n',
+                                      encoding="utf-8")
+        (embrulho / "git").chmod(0o755)
+        self.env.update(GIT_DE_BAIXO=str(self.tmp / "bin" / "git"), PATH=f"{embrulho}{os.pathsep}{self.env['PATH']}")
+
+    def test_status_que_falha_fica(self):
+        d = self.com_ignorado()
+        self.git_que_falha("status")
+        self.fica(d, self.limpar())
+
+    def test_arvore_enviada_que_nao_se_le_fica(self):
+        d = self.com_ignorado()
+        self.git_que_falha("ls-tree")
+        self.fica(d, self.limpar())
+
+    def test_ignorado_que_nao_se_le_fica(self):
+        d = self.com_ignorado((self.PARECER, b"aprovado\n"), publicado=b"aprovado\n")
+        self.git_que_falha("hash-object")
+        self.fica(d, self.limpar())
+
+    def test_filtro_da_config_do_clone_nao_muda_a_comparacao(self):  # com o filtro, o local viraria o enviado
+        d = self.com_ignorado((self.PARECER, b"APROVADO\n"), publicado=b"aprovado\n")
+        (d / ".git" / "info" / "attributes").write_text(".forge/** filter=baixa\n", encoding="utf-8")
+        self.git("config", "filter.baixa.clean", "tr A-Z a-z", cwd=d)
+        self.fica(d, self.limpar())
+
+    def test_faxina_dos_antigos_poupa_o_ignorado_e_apaga_o_enviado(self):  # o limpar_antigos usa a mesma conferência
+        d, igual = self.clone("c2", "develop"), self.clone("c3", "develop")
+        for c, conteudo in ((d, b"so aqui\n"), (igual, (igual / "a").read_bytes())):
+            self.git("switch", "-q", "-c", "melhoria/y", cwd=c)
+            (c / ".git" / "info" / "exclude").write_text("/.forge\n", encoding="utf-8")
+            (c / self.PARECER).parent.mkdir(parents=True)
+            (c / self.PARECER).write_bytes(conteudo)
+            ff.envelhecer(c)
+        r = self.limpar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertTrue((d / self.PARECER).is_file(), r.stdout)
+        self.assertFalse(igual.exists(), r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
