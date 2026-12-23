@@ -22,6 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
 from modelo_git import pasta_temporaria  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -227,7 +228,8 @@ class UpgradeParaSemMigrar(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         (self.tmp / "home").mkdir()
         quem = {f"GIT_{papel}_{campo}": "t@example.com" for papel in ("AUTHOR", "COMMITTER") for campo in ("NAME", "EMAIL")}
-        self.ambiente = {**AMBIENTE, **quem, "HOME": str(self.tmp / "home"), "GIT_CONFIG_NOSYSTEM": "1", "FORGE_SEM_DOUTOR": "1"}
+        self.env = sem_manutencao({**AMBIENTE, **quem, "HOME": str(self.tmp / "home"), "GIT_CONFIG_NOSYSTEM": "1",
+                                   "FORGE_SEM_DOUTOR": "1"})
 
     def novo_projeto(self, versao="0.50.4"):
         """Um projeto por caso: a branch que sobra num caso não muda o seguinte."""
@@ -239,7 +241,7 @@ class UpgradeParaSemMigrar(unittest.TestCase):
         self.git("init", "-q", "-b", "develop")
 
     def git(self, *args):
-        return subprocess.run(["git", "-C", str(self.projeto), *args], env=self.ambiente, check=True, capture_output=True,
+        return subprocess.run(["git", "-C", str(self.projeto), *args], env=self.env, check=True, capture_output=True,
                               text=True, timeout=30).stdout.strip()
 
     def commitar(self, conteudo=None):
@@ -250,7 +252,7 @@ class UpgradeParaSemMigrar(unittest.TestCase):
 
     def upgrade(self, *args):
         return subprocess.run([sys.executable, "-I", str(RAIZ / "bin/forge-upgrade"), "--ate", self.ALVO, *args, str(self.projeto)],
-                              cwd=self.tmp, env=self.ambiente, capture_output=True, text=True, timeout=60)
+                              cwd=self.tmp, env=self.env, capture_output=True, text=True, timeout=60)
 
     def gravada(self):
         return (self.projeto / ".forge/versao").read_text(encoding="utf-8").strip()
