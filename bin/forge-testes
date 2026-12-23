@@ -662,10 +662,18 @@ def pedacos_dos_literais(texto):
                      and ("/" in no.value or id(no) in em_caminho) for pedaco in no.value.split("/"))
 
 
+def equivalente_sem_testes(m):
+    """A marca que o `validar` do forge-mutante aceita sem `testes`: `equivalente` em texto de 20+ caracteres."""
+    return (isinstance(m, dict) and "testes" not in m and isinstance(m.get("equivalente"), str)
+            and len(m["equivalente"].strip()) >= 20)
+
+
 def modulos_da_spec(arquivo):
-    """Os módulos citados no campo `testes` de cada mutante da spec, ou None (falha fechada)."""
+    """Os módulos citados no campo `testes` de cada mutante da spec, ou None (falha fechada). O equivalente declarado sem
+    `testes` não roda e não conta; a spec só deles segue None."""
     try:
-        ids = [t for m in json.loads(arquivo.read_text(encoding="utf-8"))["mutantes"] for t in m["testes"]]
+        mutantes = json.loads(arquivo.read_text(encoding="utf-8"))["mutantes"]
+        ids = [t for m in mutantes if not equivalente_sem_testes(m) for t in m["testes"]]
     except (OSError, ValueError, KeyError, TypeError):
         return None
     achados = [TESTE_DA_SPEC.fullmatch(t) if isinstance(t, str) else None for t in ids]
