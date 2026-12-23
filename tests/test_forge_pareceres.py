@@ -747,8 +747,9 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         """A5 da segurança: o ajudante da config global não está instalado, e o git aceitaria o apelido `credential-<nome>`."""
         pedidos = self.origin_que_pede_senha()
         self.apelido("ausente", "credential")
+        endereco = sh_git("config", "remote.origin.url", cwd=self.rep).stdout.strip()  # com a porta: sem ela, o git não casa a URL
         for valor, chave in (("ausente", "credential.helper"), ("ausente --opcao x", "credential.helper"),
-                             ("'ausente'", "credential.helper"), ("ausente", "credential.https://127.0.0.1.helper")):
+                             ("'ausente'", "credential.helper"), ("ausente", f"credential.{endereco.removesuffix('/r.git')}.helper")):
             with self.subTest(valor=valor, chave=chave):
                 self.ajudante(valor, chave)
                 self.senha_sem_isca(pedidos)
