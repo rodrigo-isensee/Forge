@@ -1,0 +1,28 @@
+{
+  "pedido": "v049-ritmo-leitura-sem-fila",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA: o ritmo do projeto se lê só de arquivo regular, sem link nem FIFO, até o teto de bytes",
+      "arquivo": "hooks/agentes.py",
+      "de": "json.loads(_maquina.ler_regular(Path(raiz) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES))",
+      "para": "json.loads((Path(raiz) / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))",
+      "testes": [
+        "tests.test_ritmo.LeituraConferidaDoRitmo.test_trocado_por_fifo_entre_as_leituras_nao_espera",
+        "tests.test_ritmo.LeituraConferidaDoRitmo.test_link_no_lugar_do_arquivo_vale_o_padrao",
+        "tests.test_ritmo.LeituraConferidaDoRitmo.test_so_ate_o_teto_de_bytes"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA: o limite da leitura do ritmo é exatamente o teto de bytes da máquina",
+      "arquivo": "hooks/agentes.py",
+      "de": "_maquina.ler_regular(Path(raiz) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES)",
+      "para": "_maquina.ler_regular(Path(raiz) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES + 1)",
+      "testes": [
+        "tests.test_ritmo.LeituraConferidaDoRitmo.test_so_ate_o_teto_de_bytes"
+      ]
+    }
+  ]
+}

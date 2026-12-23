@@ -31,8 +31,7 @@
       "de": "ritmo = ritmo_valido(config.get(\"ritmo\")) or RITMO_PADRAO",
       "para": "ritmo = ritmo_do_projeto(pasta)",
       "testes": [
-        "tests.test_teto_maquina_memoria.UmaAberturaSo.test_trocado_por_fifo_depois_de_ler_nao_espera",
-        "tests.test_teto_maquina_memoria.UmaAberturaSo.test_trocado_por_link_depois_de_ler_vale_o_config_validado"
+        "tests.test_ritmo.LeituraConferidaDoRitmo.test_o_teto_do_outro_projeto_usa_o_ritmo_da_mesma_leitura"
       ]
     }
   ]

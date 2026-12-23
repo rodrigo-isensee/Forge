@@ -277,9 +277,10 @@ def ler_config(hook):
 
 
 def ritmo_do_projeto(raiz):
-    """`ritmo` do .forge/config.json da raiz; ausente, inválido ou ilegível, o padrão `equilibrado` (o teto de antes)."""
+    """`ritmo` do .forge/config.json da raiz; ausente, inválido ou ilegível, o padrão `equilibrado` (o teto de antes). Link,
+    FIFO e arquivo acima de `_maquina.TETO_DE_BYTES` contam como ilegíveis, sem espera (TETO-RITMO-LEITURA-DUPLA, v049)."""
     try:
-        dados = json.loads((Path(raiz) / ".forge" / "config.json").read_text(encoding="utf-8"))
+        dados = json.loads(_maquina.ler_regular(Path(raiz) / ".forge" / "config.json", _maquina.TETO_DE_BYTES))
     except (OSError, ValueError, TypeError):
         return RITMO_PADRAO
     return (ritmo_valido(dados.get("ritmo")) if isinstance(dados, dict) else None) or RITMO_PADRAO

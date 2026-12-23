@@ -3,6 +3,7 @@ import datetime
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -73,6 +74,70 @@ class RitmoNoHook(unittest.TestCase):
             with self.subTest(texto=texto):
                 self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, self.projeto(texto)), "equilibrado")
         self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, None), "equilibrado")
+
+
+class Esperou(BaseException):
+    """Fora de OSError e ValueError: o alarme não se confunde com a leitura recusada, que vale o padrão."""
+
+
+class LeituraConferidaDoRitmo(unittest.TestCase):
+    """TETO-RITMO-LEITURA-DUPLA (v049 E1.3555): o config.json trocado entre as leituras não prende o hook, e só o arquivo
+    regular até o teto de bytes vale. Cada caso traz `econômico`: ler o conteúdo recusado muda o resultado."""
+
+    ECONOMICO = '{"ritmo": "econômico"}'
+
+    def setUp(self):
+        self.raiz = pasta_temporaria(self)
+        (self.raiz / ".forge").mkdir()
+        self.config = self.raiz / ".forge/config.json"
+        self.config.write_text(self.ECONOMICO, encoding="utf-8")
+
+    def no_prazo(self, funcao, *args):
+        def esperou(*_):
+            raise Esperou
+
+        antes = signal.signal(signal.SIGALRM, esperou)
+        signal.alarm(3)
+        try:
+            return funcao(*args)
+        except Esperou:
+            self.fail("a leitura do ritmo esperou o FIFO")
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, antes)
+
+    def test_trocado_por_fifo_entre_as_leituras_nao_espera(self):
+        self.assertEqual(self.no_prazo(agentes.ritmo_do_projeto, self.raiz), "econômico", "a primeira leitura, do arquivo regular")
+        self.config.unlink()
+        os.mkfifo(self.config)
+        self.assertEqual(self.no_prazo(agentes.ritmo_do_projeto, self.raiz), "equilibrado")
+
+    def test_link_no_lugar_do_arquivo_vale_o_padrao(self):
+        fora = self.raiz / "fora.json"
+        self.config.rename(fora)
+        self.config.symlink_to(fora)
+        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "equilibrado")
+
+    def test_so_ate_o_teto_de_bytes(self):
+        teto = agentes._maquina.TETO_DE_BYTES
+        cheio = self.ECONOMICO + " " * (teto - len(self.ECONOMICO.encode("utf-8")))
+        self.config.write_text(cheio, encoding="utf-8")
+        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "econômico", "no teto exato ainda vale")
+        self.config.write_text(cheio + " ", encoding="utf-8")
+        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "equilibrado", "um byte acima não se lê")
+
+    def test_o_teto_do_outro_projeto_usa_o_ritmo_da_mesma_leitura(self):
+        """Trocado por outro arquivo regular depois de lido: `teto_configurado` não reabre o config pelo ritmo."""
+        self.config.write_text('{"teto_agentes": 6}', encoding="utf-8")
+        ler = agentes._maquina.ler_regular
+
+        def ler_e_trocar(*args):
+            bruto = ler(*args)
+            self.config.write_text(self.ECONOMICO, encoding="utf-8")
+            return bruto
+
+        with mock.patch.object(agentes._maquina, "ler_regular", ler_e_trocar):
+            self.assertEqual(agentes.teto_configurado(str(self.raiz)), 6)
 
 
 class RitmoNoModeloDeProjeto(unittest.TestCase):
