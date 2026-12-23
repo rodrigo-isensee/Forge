@@ -1,2 +1,0 @@
-### Corrigido
-- hooks/pesado.py --rodada: com o prazo da fila vencido sem a vez, o hook sai SAIDA_SEM_VEZ (4, de bin/forge_semaforo.py) em vez de 0 com aviso, e o sandbox sai SAIDA_SANDBOX do mesmo módulo; o forge-mutante, sem a vez e com a carga acima do teto, passa a recusar a rodada (E1.358) no caso comum da fila cheia; o PreToolUse comum segue com o aviso e saída 0 (SEMAFORO-UNICO-PARA-QUALQUER-SUITE, PR-2)

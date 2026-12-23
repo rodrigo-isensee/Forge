@@ -1,2 +1,0 @@
-### Adicionado
-- Migração 0.50.5 (requer migração): o projeto que já tem o sandbox ligado recebe .forge/run/versao-nova e .forge/run/abertura no denyWrite do .claude/settings.json, para o agente não forjar a prova da guarda VD-3; só acrescenta, recusa atalho simbólico e não altera JSON ilegível; se o sandbox negar a escrita no settings dentro da sessão, rode forge atualizar no terminal (VERSAO-NOVA-FORJADA-DERRUBA-VD3, PR-0b)
