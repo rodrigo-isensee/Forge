@@ -3,14 +3,14 @@ tipo: review
 contrato: 1
 pedido: release-0.50.5
 branch: melhoria/release-0.50.5
-commit: 86350dfc397c3246f356402abe9436b1eb6c2a86
+commit: d227937d8ce7f087a0b7b69120702bf0dfa37f36
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-23
 ---
-# Review: release-0.50.5, leva da 0.50.5 contra a main (E2.21, revalidação)
+# Review: release-0.50.5, leva da 0.50.5 contra a main (E2.24, revalidação)
 
-Delta lido: `7658e353..86350dfc`. Fora os quatro pareceres da leva, são 48 linhas novas em `tests/mutantes/release-0.50.5-mutantes.json` e `tests/test_forge_copia_deps.py` (PR 1672, E2.16). O resto vem das rodadas anteriores (E2.1, que leu a leva inteira, E2.7 e E2.12, esta em 7658e353) e não foi refeito.
+Delta lido: `86350dfc..d227937d`. Fora os pareceres, é uma linha de `tests/test_catraca.py` (PR 1676, E2.23). O resto vem das rodadas anteriores (E2.1, que leu a leva inteira, E2.7, E2.12, em 7658e353, e E2.21, em 86350dfc) e não foi refeito.
 
 ## Achados
 - A2 (recomendado) bin/forge-upgrade:122 · Projeto que passa à 0.50.5 com o sandbox desligado e depois roda `--ligar-sandbox` fica sem as duas entradas, e a migração não volta (1.ª rodada). Aplicar docs/engineering/v049-trecho-deny-write.patch no modelo resolve este caso e o do projeto novo. Já está com o dono.
@@ -21,9 +21,13 @@ Delta lido: `7658e353..86350dfc`. Fora os quatro pareceres da leva, são 48 linh
 - S2 · `forge-check entrega --pedido v1 --branch melhoria/x --etapa codigo` no arranjo da S1 · espera: "a conferência não vale", como na 0.50.4 · obtido: "a conferência não vale"
 
 ## Parecer
-Aprovado. O delta não muda a conclusão da leva, a tabela das regras afrouxadas nem os recomendados A2 e A3: nenhuma linha de produção, teste existente, isenção ou configuração muda.
+Aprovado. O delta não muda a conclusão da leva, a tabela das regras afrouxadas nem os recomendados A2 e A3: nenhuma linha de produção, valor esperado, asserção, isenção ou configuração muda.
 
-### Delta dos mutantes (E2.21)
+### Delta da base do CI (E2.24)
+- O teste dos rotulados herdava o `GITHUB_BASE_REF` do CI e reprovava só no PR para a main (1674). A chamada passa a variável vazia.
+- A reprodução da falha e a prova do conserto estão em `docs/reviews/release-0.50.5-base-main.md`, no mesmo commit.
+
+### Delta dos mutantes (E2.21, em 86350dfc)
 - Os três operandos que a catraca da promoção acusou (`bin/forge-check:2925`, `bin/forge-copia:689` e `bin/forge-copia:939`) passam a ter mutante declarado. A R-QA fica atendida, não afrouxada, como o dono decidiu em 2026-12-23.
 - A prova de que os mutantes morrem está em `docs/reviews/release-0.50.5-mutantes.md`, no mesmo commit.
 
@@ -83,8 +87,10 @@ A versão não perde bloqueio que a 0.50.4 dava nos arranjos sondados. Restam av
 A tabela do corpo do PR 1667 bate com o diff nas linhas do #1641, #1666, #1668 e #1670, e os nove PRs dela são os nove com o rótulo. A pendência do `denyWrite` do projeto novo, e a do sandbox ligado depois (A2), segue recomendada e declarada lá.
 
 ### Testes e CI
-- ci: 86350dfc397c3246f356402abe9436b1eb6c2a86 verde
-  Run 51322548151, concluído em success neste commit: suíte 10/10, instalação, mutação das specs do diff, passos, verificações longas e teto de pulados. Nenhum teste nem mutante foi rodado à mão nesta rodada.
+- ci: d227937d8ce7f087a0b7b69120702bf0dfa37f36 verde
+  Run 51348176559, neste commit: suíte 10/10, instalação, mutação das specs do diff, passos, verificações longas e teto de pulados em success. À mão, só a classe do teste mudado (14 testes, OK também com a base main).
+
+Na rodada E2.21, em 86350dfc: run 51322548151, concluído em success.
 
 Na rodada E2.12, em 7658e353:
 - `python3 -m unittest tests.test_vd3_sem_marca tests.test_selo_e_entrega tests.test_changelog tests.test_changelog_guarda`: 436 testes, OK.
