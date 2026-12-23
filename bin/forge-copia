@@ -33,11 +33,11 @@ os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na 
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
 COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
 sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
-<pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o
-.novo, avisa e instala a própria. C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a
-../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
-falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existirem a
-limpeza das esperas e a separação por projeto.
+<pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<id>/<chave>.manifesto (<id>: 16 hex do sha256 do caminho real da
+pasta que tem deps/ e wt/, um por projeto: E1.3429), marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
+C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existir a
+limpeza das esperas.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
 âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
@@ -527,6 +527,12 @@ def sem_sobra(topo, novo):
     return not os.path.lexists(novo)
 
 
+def pasta_das_ancoras(casa):
+    """E1.3429: os níveis da pasta das âncoras da `casa` (o caminho real da pasta que tem deps/ e wt/): dois projetos com a mesma chave
+    não dividem âncora. O id só vem do caminho, nunca de arquivo que o agente escreve; o fsencode aceita o nome que não é UTF-8."""
+    return [os.path.realpath(estado()), "deps", hashlib.sha256(os.fsencode(casa)).hexdigest()[:16]]
+
+
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
     """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
     Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue."""
@@ -536,8 +542,9 @@ def do_modelo(copia, pasta, lockfile, modelo, cmds):
         dados, motivo = None, f"chave ilegível ({e})"
     chave = chave_de(dados) if dados else None
     topo = os.path.realpath(copia)
-    deps = os.path.join(os.path.dirname(os.path.dirname(topo)), "deps")
-    origem, ancora = os.path.join(deps, str(chave), modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
+    casa = os.path.dirname(os.path.dirname(topo))
+    deps, ancora = os.path.join(casa, "deps"), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto")
+    origem = os.path.join(deps, str(chave), modelo["pasta"])
     alvo = os.path.join(pasta, modelo["pasta"])
     if not chave:
         pass  # o motivo veio da chave
@@ -596,7 +603,7 @@ def para_espera(copia, pasta, modelo, chave, dados, detecta):
     try:
         if not registro_valido(registro, detecta):
             motivo = f"o registro sai do esquema ({json.dumps(registro)})"
-        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(estado(), "deps", f"{chave}.manifesto"))):
+        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto"))):
             motivo = "a chave já tem modelo ou âncora"
         elif uso_do_disco(casa) > LIMIAR_DISCO:
             motivo = f"disco acima de {LIMIAR_DISCO}%"
@@ -658,7 +665,7 @@ def stacks():
         yield nome, spec
 
 
-ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas e a separação por projeto; só o código a religa
+ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas; só o código a religa
 
 
 def instalar(copia):
@@ -822,8 +829,10 @@ def conferir_espera(esperas, nome, specs):
 
 
 def criar_e_abrir(niveis):
-    """C7 (P2c): o fd da última pasta de `niveis`, criada se falta, sem seguir link em nenhum nível; senão OSError."""
-    acima = abrir_sem_link(niveis[:-1])
+    """C7 (P2c): o fd da última pasta de `niveis`, cada uma criada se falta (menos a primeira), sem seguir link; senão OSError."""
+    if len(niveis) == 1:
+        return os.open(niveis[0], SEM_LINK)
+    acima = criar_e_abrir(niveis[:-1])
     try:
         with contextlib.suppress(FileExistsError):
             os.mkdir(niveis[-1], 0o755, dir_fd=acima)
@@ -937,7 +946,7 @@ def selar_esperas(casa, specs, seco):
         return 1
     try:
         abrir = abrir_se_ha if seco else criar_e_abrir
-        for niveis in ([*casa, "deps"], [os.path.realpath(estado()), "deps"]):
+        for niveis in ([*casa, "deps"], pasta_das_ancoras(os.path.join(*casa))):
             try:
                 fds.append(abrir(niveis))
             except OSError as e:

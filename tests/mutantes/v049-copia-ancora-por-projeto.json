@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-ancora-por-projeto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CAP1",
+      "guarda": "o id muda com a casa",
+      "arquivo": "bin/forge-copia",
+      "de": "hashlib.sha256(os.fsencode(casa)).hexdigest()[:16]]",
+      "para": "\"0\" * 16]",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio"
+      ]
+    },
+    {
+      "id": "CAP2",
+      "guarda": "o id sai do caminho inteiro, nao do ultimo nome da casa",
+      "arquivo": "bin/forge-copia",
+      "de": "hashlib.sha256(os.fsencode(casa)).hexdigest()[:16]]",
+      "para": "hashlib.sha256(os.fsencode(os.path.basename(casa))).hexdigest()[:16]]",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio"
+      ]
+    },
+    {
+      "id": "CAP3",
+      "guarda": "o id aceita caminho que nao e UTF-8",
+      "arquivo": "bin/forge-copia",
+      "de": "hashlib.sha256(os.fsencode(casa)).hexdigest()[:16]]",
+      "para": "hashlib.sha256(casa.encode()).hexdigest()[:16]]",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_caminho_que_nao_e_utf8"
+      ]
+    },
+    {
+      "id": "CAP4",
+      "guarda": "do_modelo le a ancora da propria casa",
+      "arquivo": "bin/forge-copia",
+      "de": "os.path.join(casa, \"deps\"), os.path.join(*pasta_das_ancoras(casa), f",
+      "para": "os.path.join(casa, \"deps\"), os.path.join(*pasta_das_ancoras(casa)[:2], f",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio"
+      ]
+    },
+    {
+      "id": "CAP5",
+      "guarda": "para_espera so olha a ancora da propria casa",
+      "arquivo": "bin/forge-copia",
+      "de": "os.path.join(casa, \"deps\", chave), os.path.join(*pasta_das_ancoras(casa), f",
+      "para": "os.path.join(casa, \"deps\", chave), os.path.join(*pasta_das_ancoras(casa)[:2], f",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_ancora_sem_modelo_so_segura_a_espera_da_propria_casa"
+      ]
+    },
+    {
+      "id": "CAP6",
+      "guarda": "o deps --selar grava na pasta da propria casa",
+      "arquivo": "bin/forge-copia",
+      "de": "pasta_das_ancoras(os.path.join(*casa))",
+      "para": "pasta_das_ancoras(os.path.join(*casa))[:2]",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio"
+      ]
+    },
+    {
+      "id": "CAP7",
+      "guarda": "<estado>/deps que e link nao e seguido",
+      "arquivo": "bin/forge-copia",
+      "de": "    acima = criar_e_abrir(niveis[:-1])\n",
+      "para": "    os.makedirs(os.path.join(*niveis[:-1]), exist_ok=True)\n    acima = os.open(os.path.join(*niveis[:-1]), os.O_RDONLY | os.O_DIRECTORY)\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_destino_que_e_link_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "CAP8",
+      "guarda": "os niveis que faltam nascem",
+      "arquivo": "bin/forge-copia",
+      "de": "    acima = criar_e_abrir(niveis[:-1])\n",
+      "para": "    acima = abrir_sem_link(niveis[:-1])\n",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio"
+      ]
+    }
+  ]
+}
