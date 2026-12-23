@@ -892,7 +892,7 @@ buscar_pelos_prs() {
     || echo "aviso: não busquei do origin ${refs//$'\n'/ }; busco os pareceres pelo sha40." >&2
 }
 # limpar_clones (MP6): as cópias que são clones (o `.git` delas é pasta, não arquivo de worktree) em ~/.forge-contrib/wt, na branch $ref e com o
-# mesmo origin, saem só limpas (sem mudança, arquivo novo nem stash), sem worktree ligada (o rm levaria o repositório dela), sem commit fora das
+# mesmo origin, saem só limpas (sem mudança, arquivo novo, ignorado que se perderia nem stash), sem worktree ligada (o rm levaria o repositório dela), sem commit fora das
 # refs do origin (`--all` sem `refs/tags/arquivo/*`: branch, tag, stash, nota) e com o sha mesclado ou um ancestral dele; as outras ficam pendentes, com leitura no lugar de
 # comando que apaga. LIMPAR-CLONE-NAO-LISTADO (v0478 E132.6): o commit que as refs remotas do clone não cobrem (elas podem estar velhas, E128.2)
 # vale como "na origem" se as pontas lidas agora da origin (ls-remote) o alcançam; a busca é desta cópia, só por leitura (buscar_de), e o clone
@@ -909,7 +909,27 @@ origem_atual() {  # define `pontas` (vazio se a leitura falha: o commit fora das
 # url_normal <url> (FECHAR-LIMPAR-URL-GIT, v0478 E166.1): a URL sem a barra final e depois sem o `.git` final, para `x`, `x/`, `x.git` e `x.git/`
 # casarem (o clone feito com outro formato da mesma origin não fica de fora da limpeza).
 url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
-# preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo, stash ou
+# mudanca_na_copia (FECHAR-LIMPAR-APAGA-IGNORADO, v049 E1.3464): 0 (fica) se o clone de "${g[@]}" tem mudança, arquivo novo ou arquivo
+# ignorado, que some com a pasta (o parecer em `.forge/pareceres/`, o `.env`). Não seguram: o bytecode que o Python refaz (a regra do
+# `gerado` do forge-copia: `__pycache__/*.pyc` de nome UTF-8), a pasta de estado dos hooks (`.forge/run/`) e o arquivo regular de conteúdo
+# igual ao de um versionado no HEAD, que o preso_na_copia só deixa sair enviado (o parecer publicado, para não prender disco). O hash é dos
+# bytes do disco, sem conversão de fim de linha. A entrada com barra final é repositório aninhado: fica. O `fim` só sai com o status sem erro; sem ele, fica.
+mudanca_na_copia() {
+  local e nome sha enviados
+  enviados="$("${g[@]}" ls-tree -r HEAD 2>/dev/null | awk '{print $3}')" || return 0
+  while IFS= read -r -d '' e; do
+    [ "$e" != fim ] || return 1
+    nome="${e#'!! '}"
+    if [ "$nome" = "$e" ] || [ "${nome%/}" != "$nome" ]; then return 0; fi
+    [ "${nome#.forge/run/}" = "$nome" ] || continue
+    if [[ "$nome" =~ (^|/)__pycache__/[^/]*\.pyc$ ]] && printf '%s' "$nome" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then continue; fi
+    [ ! -L "$d/$nome" ] || return 0
+    sha="$("${g[@]}" hash-object --no-filters -- "$nome" 2>/dev/null)" || return 0
+    grep -qxF -- "$sha" <<<"$enviados" || return 0
+  done < <("${g[@]}" status --porcelain -z --ignored -uall --ignore-submodules=all 2>/dev/null && printf 'fim\0')
+  return 0
+}
+# preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo ou ignorado (mudanca_na_copia), stash ou
 # commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os
 # heads mesclados não alcançam (o commit mesclado por squash é ancestral do head mesclado). As refs remotas do clone podem estar velhas (a
 # branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
@@ -924,7 +944,7 @@ preso_na_copia() {
   # shellcheck disable=SC2086  # uma ponta por palavra
   [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
   [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
-    || [ -n "$("${g[@]}" status --porcelain --ignore-submodules=all 2>/dev/null || echo erro)" ] || [ -n "$fora" ] \
+    || mudanca_na_copia || [ -n "$fora" ] \
     || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
 }
 limpar_clones() {
@@ -954,11 +974,11 @@ git -C $(printf '%q' "$d") remote -v"
     ancestral=1
     for h in $merged_heads; do git merge-base --is-ancestor "$sha_dela" "$h" 2>/dev/null && ancestral=0; done
     if preso_na_copia || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
-      echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, stash, commit não enviado ou não mesclado); não o apaguei." >&2
+      echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, arquivo ignorado, stash, commit não enviado ou não mesclado); não o apaguei." >&2
       copia_st=pendente
       pend_cmds="$pend_cmds
 # confira; só apague depois de decidir
-git -C $(printf '%q' "$d") status --short --branch"
+git -C $(printf '%q' "$d") status --short --branch --ignored"
     elif rm -rf -- "$d"; then
       echo "registro: apaguei o clone $d da branch $ref (limpo, tudo na origem, mesclado)"
       copia_st="${copia_st:-ok}"
