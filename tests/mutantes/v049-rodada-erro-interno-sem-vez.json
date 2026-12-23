@@ -7,7 +7,7 @@
       "guarda": "o --rodada passa pelo principal_da_rodada; sem ele, o erro interno sai 0",
       "arquivo": "hooks/pesado.py",
       "de": "principal_da_rodada if RODADA else principal,",
-      "para": "principal,",
+      "para": "principal_da_rodada if False else principal,",
       "testes": [
         "tests.test_hooks_pesado.ErroInternoNaRodada.test_erro_no_meio_da_rodada_sai_sem_vez",
         "tests.test_hooks_pesado.ErroInternoNaRodada.test_o_cliente_le_o_erro_como_sem_vez"
@@ -18,7 +18,7 @@
       "guarda": "só o --rodada passa pelo principal_da_rodada; o hook comum segue pelo principal",
       "arquivo": "hooks/pesado.py",
       "de": "principal_da_rodada if RODADA else principal,",
-      "para": "principal_da_rodada,",
+      "para": "principal_da_rodada if True else principal,",
       "testes": [
         "tests.test_hooks_pesado.ErroInternoNaRodada.test_o_hook_comum_com_o_mesmo_erro_segue_liberando"
       ]
@@ -50,6 +50,16 @@
       "arquivo": "hooks/pesado.py",
       "de": "    if faltam:",
       "para": "    if False:",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez"
+      ]
+    },
+    {
+      "id": "REI-M7",
+      "guarda": "a saída ausente do módulo conta como falta",
+      "arquivo": "hooks/pesado.py",
+      "de": "if not hasattr(modulo, nome)]",
+      "para": "if False]",
       "testes": [
         "tests.test_hooks_pesado.ErroInternoNaRodada.test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez"
       ]
