@@ -60,6 +60,36 @@ class Status(unittest.TestCase):
         self.assertEqual(sum(m in linha for linha in linhas for m in marcas), 0, "marcas bidirecionais impressas")
         self.assertEqual(linhas, ["p2 · Em andamento · PR #15 · 12:30 PR #15" + " " * len(marcas) + "fim", "+1"])
 
+    def test_nome_do_arquivo_sai_sem_controle(self):
+        """E1.3497: ESC com OSC (troca o título do terminal) e U+202E no nome do arquivo do pedido saem como espaço."""
+        self.pedido("p9\x1b]0;falso\x07\u202efim", "- 2026-11-09 14:00: aberto\n")
+        cod, linhas = self.rodar("--raiz", str(self.tmp), "--max", "1")
+        self.assertEqual(cod, 0)
+        self.assertEqual(linhas, ["p9 ]0;falso  fim · fora do quadro · 14:00 aberto", "+2"])
+
+    def test_titulo_da_secao_sai_sem_controle(self):
+        """E1.3497: o mesmo ataque no título da seção do KANBAN.md."""
+        (self.tmp / "KANBAN.md").write_text(
+            KANBAN.replace("## Em andamento", "## Em\x1b]0;falso\x07\u202eandamento"), encoding="utf-8")
+        cod, linhas = self.rodar("--raiz", str(self.tmp), "--max", "1")
+        self.assertEqual(cod, 0)
+        self.assertEqual(linhas, ["p2 · Em ]0;falso  andamento · PR #15 · 12:30 PR #15 aberto [31m vermelho", "+1"])
+
+    def test_quebra_de_linha_no_nome_nao_vira_segunda_linha(self):
+        """E1.3497: toda quebra que o `splitlines` reconhece, U+2028 e U+2029 inclusive, sai como espaço."""
+        quebras = "\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"
+        self.pedido(f"p9{quebras}falsa", "- 2026-11-09 14:00: aberto\n")
+        cod, linhas = self.rodar("--raiz", str(self.tmp), "--max", "1")
+        self.assertEqual(cod, 0)
+        self.assertEqual(linhas, [f"p9{' ' * len(quebras)}falsa · fora do quadro · 14:00 aberto", "+2"])
+
+    def test_corte_de_60_so_na_frase_do_historico(self):
+        """E1.3497: o nome comprido sai inteiro; só a frase do histórico é cortada em 60."""
+        nome = "p9-" + "n" * 80
+        self.pedido(nome, f"- 2026-11-09 14:00: {'f' * 61}\n")
+        self.assertEqual(self.rodar("--raiz", str(self.tmp), "--max", "1")[1],
+                         [f"{nome} · fora do quadro · 14:00 {'f' * 60}", "+2"])
+
     def test_raiz_pela_opcao_ou_pelo_cwd_do_json_e_o_maximo(self):
         self.pedido("p4", "sem histórico datado\n")
         cod, linhas = self.rodar("--raiz", str(self.tmp), "--max", "1")
