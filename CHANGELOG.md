@@ -39,6 +39,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - VD-3 (E1.3209): a prova de atraso se procura onde o doutor a grava (cópia principal e, no clone da área, a principal do projeto), não pelo .forge/versao: tirar, trocar ou mover o marcador, rodar numa worktree ligada ou no clone da área não dispensa mais o bloqueio; cache que não é arquivo vira versão não conferida; a autoria do clone vem da pasta de controle do projeto.
 - forge-check: o cache de versão com atraso gravado por outra versão do plugin vira o aviso "versão não conferida", que diz as duas versões, em vez de silêncio; não bloqueia (V1.5)
 - Sandbox do modelo de projeto: o forge-init e o hook doutor (início de sessão) criam .forge/run/versao-nova e .forge/run/abertura antes do primeiro Bash, prontos para o denyWrite; as entradas no settings do modelo vão ao dono como patch, docs/engineering/v049-trecho-deny-write.patch, que o teste aplica numa cópia temporária (VERSAO-NOVA-FORJADA-DERRUBA-VD3, sondas S2 e S4), e até o patch entrar o agente ainda pode forjar a prova da guarda VD-3. Projetos que já existem recebem as entradas na migração do PR seguinte.
+- VD-3 (E1.3420): o repositório git dentro do projeto, sem .forge/versao próprio, volta a bloquear com atraso provado, como na 0.50.4: o cache da primeira pasta com o marcador, do repositório para cima, soma aos que a guarda lê, e o mais grave decide; um arquivo ilegível acima do projeto, ou num dos caches, não derruba essa prova.
 
 ## [0.50.4] - 2026-12-20
 ### Adicionado
