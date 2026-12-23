@@ -1992,6 +1992,9 @@ class Conferir(unittest.TestCase):
         self.assertIn("árvore de trabalho suja; conferi a árvore", r.stderr)
         r = self.conferir("--base", self.base, "--rev", "HEAD")  # o commit não tem a spec: nada a conferir
         self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+        r = self.conferir("--base", "HEAD")  # só a spec é nova: nenhum arquivo tocado a traz, só a lista da árvore
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
 
     def test_rev_head_le_a_spec_quebrada_do_commit_mesmo_corrigida_ou_apagada_na_arvore(self):  # sondas S1 a S3, v049
         self.salvar(self.spec(de="if x > 99:"))
@@ -2007,13 +2010,79 @@ class Conferir(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
 
-    def test_spec_da_base_fora_do_diff_fica_fora_tambem_na_arvore(self):  # I-074: a árvore só troca a fonte, não o diff
-        self.salvar(self.spec())
+    def test_spec_da_base_fora_do_diff_fica_fora_tambem_na_arvore(self):  # o arquivo dela o diff não toca: é do --todas
+        self.salvar({**self.spec(de="if x > 99:"), "outro.py": "y = 1\n"})  # já velha na base
         base = git(self.dir, "rev-parse", "HEAD").strip()
-        self.salvar({"lib.py": "x = 1\nif x > 100001:\n    x = 2\n"})  # a spec da base envelhece, fora do diff
+        self.salvar({"outro.py": "y = 2\n"})
+        for modo in ((), ("--rev", "HEAD")):
+            with self.subTest(modo):
+                r = self.conferir("--base", base, *modo)
+                self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+                self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
+
+    def base_com(self, arquivos):
+        """O commit-base com as specs alheias, que nenhum teste abaixo põe no diff (MUTANTE-CONFERIR-SPECS-DO-ARQUIVO)."""
+        self.salvar(arquivos)
+        return git(self.dir, "rev-parse", "HEAD").strip()
+
+    def test_ataque_1_trecho_reescrito_por_commit_sem_spec_no_diff_sai_1(self):
+        base = self.base_com(self.spec())
+        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 3\n"})  # toca o arquivo, não o trecho
+        for texto, rc in (("x = 1\nif x > 100000:\n    x = 3\n# fim\n", 0), ("x = 1\nif x > 100001:\n    x = 2\n", 1)):
+            self.salvar({"lib.py": texto})
+            for modo in ((), ("--rev", "HEAD")):
+                with self.subTest(rc=rc, modo=modo):
+                    r = self.conferir("--base", base, *modo)
+                    self.assertEqual((r.returncode, r.stderr), (rc, ""), r.stdout)
+                    self.assertEqual(r.stdout.splitlines()[1:], [
+                        "tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py (precisa de uma) · 'if x > 100000:'"
+                        if rc else "conferidas: o trecho de cada spec do diff está no lugar"])
+
+    def test_ataque_2_arquivo_apagado_ou_renomeado_sai_1(self):
+        base = self.base_com(self.spec())
+        for args in (("rm", "-q", "lib.py"), ("mv", "lib.py", "nova.py")):
+            git(self.dir, "reset", "-q", "--hard", base)
+            git(self.dir, *args)
+            git(self.dir, "commit", "-qm", "c")
+            for modo in ((), ("--rev", "HEAD")):
+                with self.subTest(args=args, modo=modo):
+                    r = self.conferir("--base", base, *modo)
+                    self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                    self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+
+    def test_ataque_3_sem_rev_le_a_arvore_e_com_rev_o_commit(self):
+        base = self.base_com(self.spec())
+        (self.dir / "lib.py").write_text("x = 1\nif x > 100001:\n    x = 2\n", encoding="utf-8")  # sem commit
         r = self.conferir("--base", base)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+        self.assertEqual(self.conferir("--base", base, "--rev", "HEAD").returncode, 0)
+        (self.dir / "tests/mutantes/x.json").unlink()  # a alheia apagada só na árvore
+        self.assertEqual(self.conferir("--base", base).returncode, 0)
+        git(self.dir, "commit", "-qm", "c", "lib.py")
+        git(self.dir, "checkout", "-q", base, "--", "lib.py")  # o commit reescreveu; a árvore voltou ao texto da base
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+
+    def test_ataque_4_spec_alheia_invalida_ou_ilegivel_sai_2_com_o_nome(self):
+        for texto in ("{nao e json", "[]", json.dumps({"pedido": "x"}), json.dumps({"pedido": "x", "mutantes": []})):
+            git(self.dir, "reset", "-q", "--hard", self.base)
+            base = self.base_com({"tests/mutantes/y.json": texto})
+            self.salvar({"lib.py": "x = 2\n"})
+            for modo in ((), ("--rev", "HEAD")):
+                with self.subTest(texto=texto, modo=modo):
+                    r = self.conferir("--base", base, *modo)
+                    self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                    self.assertIn("tests/mutantes/y.json", r.stderr)
+
+    def test_da_spec_alheia_so_o_de_sem_a_isenta_nem_o_id_repetido(self):
+        isenta = {"arquivo": "lib.py", "trecho": "x > 100000", "motivo": self.MOTIVO, "linha_base": 9}
+        alheia = self.spec([isenta])["tests/mutantes/x.json"]
+        base = self.base_com({"tests/mutantes/x.json": alheia, "tests/mutantes/w.json": alheia})  # o M1 em duas
+        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 3\n"})
+        r = self.conferir("--base", base)
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
 
     def test_conferir_exige_base_e_recusa_spec_e_cobertura(self):
         for args in ((), ("--base", "HEAD", "spec.json"), ("--base", "HEAD", "--cobertura")):
@@ -2838,10 +2907,17 @@ class ConferirTrechoDoDono(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("tests/mutantes/dono.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
 
-    def test_spec_de_arquivo_que_o_trecho_nao_toca_fica_fora_do_base(self):
-        self.salvar({"lib.py": LIB_TRECHO.replace("-5000", "-5001")})  # a `outra`, fora do diff, envelheceu: é do --todas
-        patch = self.trecho({"hooks/travado.py": TRAVADO + "z = 0\n"})
+    def test_spec_que_o_trecho_cria_com_id_repetido_do_pedido_sai_1(self):
+        patch = self.trecho({"tests/mutantes/dono.json": spec_trecho("nova", ("M1", "lib.py", "if x > 100000:"))})
         r = self.conferir("--base", self.base, "--trecho", patch)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests/mutantes/dono.json: id de mutante repetido: M1 (também em tests/mutantes/nova.json)", r.stdout)
+
+    def test_spec_de_arquivo_que_o_trecho_nao_toca_fica_fora_do_base(self):
+        self.salvar({"lib.py": LIB_TRECHO.replace("-5000", "-5001")})  # a `outra` já velha na base: é do --todas
+        base = self.git("rev-parse", "HEAD").strip()
+        patch = self.trecho({"hooks/travado.py": TRAVADO + "z = 0\n"})
+        r = self.conferir("--base", base, "--trecho", patch)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("outra.json", r.stdout)
 

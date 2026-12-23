@@ -94,7 +94,10 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            dá `<spec>: id de mutante repetido: <id> (também em <outra spec>)` (saída 1): a rodada é uma por pedido.
   --conferir --base SHA  em segundos, sem rodar teste nem analisar condição: nas specs que o diff adiciona ou edita, o
            `de` de cada mutante uma vez no arquivo do rev e a `linha_base` de cada isenta numa condição da base com o trecho
-           (saída 1 com `<spec>: <id> · ...` por desencontro; 0 sem spec no diff; 2 entrada inválida).
+           (saída 1 com `<spec>: <id> · ...` por desencontro; 0 sem nada a conferir; 2 entrada inválida). Entram também as
+           specs fora do diff com mutante num arquivo que o diff toca, apagado e renomeado inclusive
+           (MUTANTE-CONFERIR-SPECS-DO-ARQUIVO): delas, só o `de`, sem as isentas nem o id repetido. Com arquivo tocado, a
+           spec fora do diff ilegível ou inválida sai 2, com o nome dela: não dá para saber que arquivo ela vigia.
   --conferir --todas  o `de` de cada mutante uma vez no arquivo do rev, em todas as specs de tests/mutantes/ do rev, com ou
            sem diff (AR-12: a spec envelhece quando outro commit muda a linha que ela muta; o CI roda, em
            tests/test_forge_mutante.py); a `linha_base` das isentas fica com o --base. Também o teste declarado (E1.1953):
@@ -1305,6 +1308,27 @@ def specs_na_arvore(*desde):
     return [n for n in nomes if os.path.lexists(n)]
 
 
+def specs_do_arquivo(mb, lido):
+    """As specs de tests/mutantes/ do commit `lido` (ou da árvore, None) com mutante num arquivo que o diff desde `mb`
+    toca, também o apagado e o nome velho do renomeado (MUTANTE-CONFERIR-SPECS-DO-ARQUIVO). A ilegível ou inválida entra,
+    para o `conferir` acusar: não se sabe que arquivo ela vigia."""
+    mudados = git("diff", "--name-only", "-z", "--no-renames", mb, *([lido] if lido else []), "--").split("\0")
+    tocados = {n for n in mudados if n and not SPEC_DO_DIFF.fullmatch(n)}
+    if not tocados:  # só specs no diff: nenhuma outra envelhece
+        return []
+    nomes = git("ls-tree", "-z", "--name-only", lido, "--", "tests/mutantes/").split("\0") if lido else specs_na_arvore()
+    saida = []
+    for nome in filter(SPEC_DO_DIFF.fullmatch, nomes):
+        try:
+            dados = json.loads(fonte(nome, ler(lido, nome), MAXIMO_DA_SPEC))
+        except ValueError:
+            saida.append(nome)
+            continue
+        if validar_spec(dados) or any(m["arquivo"] in tocados for m in dados["mutantes"]):
+            saida.append(nome)
+    return saida
+
+
 def specs_do_rev(rev, arvore=False):
     """`--todas`: (sha do rev, todas as specs de tests/mutantes/ dele, ou da árvore); ValueError sem commit ou sem spec."""
     os.chdir(git("rev-parse", "--show-toplevel").strip())
@@ -1345,8 +1369,9 @@ def ids_repetidos(conferidas, nomes, lido):
 def conferir(base, rev, todas=False, arvore=False, trecho=None):
     """`--conferir --base`, em segundos e sem rodar teste: nas specs que o diff `merge-base(base, rev)..rev` adiciona ou
     edita, o `de` de cada mutante uma vez no arquivo do `rev` e a `linha_base` de cada isenta na base (a linha que
-    envelhece depois de um merge da develop). Com `todas` (AR-12), o `de` de todas as specs do `rev`, sem base nem isenta.
-    Saída: 0 = confere ou nenhuma spec no diff, 1 = `<spec>: ...` por desencontro, 2 = entrada inválida (base que não é
+    envelhece depois de um merge da develop); nas specs fora do diff que mutam um arquivo dele, só o `de`. Com `todas`
+    (AR-12), o `de` de todas as specs do `rev`, sem base nem isenta.
+    Saída: 0 = confere ou sem nada a conferir, 1 = `<spec>: ...` por desencontro, 2 = entrada inválida (base que não é
     commit, spec inválida, `--todas` sem spec). Com `arvore` (sem `--rev`), lê a árvore de trabalho (I-074)."""
     try:
         if todas:
@@ -1358,6 +1383,7 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
                 "tests/mutantes/").split("\0")
         lido = None if arvore else sha_rev
         do_trecho, nomes_do_modo = [], set(nomes)
+        nomes = nomes if todas else [*nomes, *specs_do_arquivo(mb, lido)]
         if trecho is not None:
             aplicar_trecho(trecho, lido)
             do_trecho = specs_do_trecho((specs_na_arvore() if arvore else git(
@@ -1368,18 +1394,22 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
                   "(--rev HEAD confere o commit).", file=sys.stderr)
         saida, specs, conferidas = [], list(filter(SPEC_DO_DIFF.fullmatch, sorted(set(nomes)))), {}
         for spec in specs:
-            dados = json.loads(fonte(spec, ler(lido, spec), MAXIMO_DA_SPEC))
+            try:
+                dados = json.loads(fonte(spec, ler(lido, spec), MAXIMO_DA_SPEC))
+            except json.JSONDecodeError as erro:  # a mensagem do json não diz de que spec é
+                raise ValueError(f"{spec}: JSON inválido ({erro})") from None
             problemas = validar_spec(dados)
             if problemas:
                 raise ValueError(f"{spec}: spec inválida ({'; '.join(problemas)})")
             conferidas[spec] = dados
-            isentas = [] if todas or spec in do_trecho and spec not in nomes_do_modo else dados.get("isentas", [])
+            isentas = [] if todas or spec not in nomes_do_modo else dados.get("isentas", [])
             saida += [f"{spec}: {x}" for x in desencontros_da_spec({**dados, "isentas": isentas}, mb, lido)]
             if todas:
                 saida += [f"{spec}: {x}" for x in testes_que_nao_resolvem(dados, lido)]
         if conferidas and not todas:  # o --base compara as specs do diff com as do rev (ou da árvore), fora do diff
             nomes = specs_na_arvore() if arvore else git("ls-tree", "-z", "--name-only", sha_rev, "--", "tests/mutantes/").split("\0")
-        saida += ids_repetidos(conferidas, nomes, lido)
+        proprias = {n: d for n, d in conferidas.items() if n in nomes_do_modo or n in do_trecho}  # sem as do arquivo tocado
+        saida += ids_repetidos(proprias, nomes, lido)
     except (RuntimeError, ValueError, OSError) as erro:
         print(f"forge-mutante: {erro}", file=sys.stderr)
         return 2
