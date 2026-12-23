@@ -642,6 +642,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         """O repositório nu que viaja na branch não é lido como a cópia, nem por quem roda de dentro dele."""
         nu = self.rep / "x"
         sh_git("init", "-q", "--bare", str(nu), cwd=self.rep)
+        remoto_sem_manutencao(nu)
         self.config(("remote.origin.url", f"file://{self.remoto}"), ("remote.origin.uploadpack", self.isca), cwd=nu)
         self.assertIsNone(fp().lista_fechada(str(nu)))
         self.assertEqual((self.lido("remote", "get-url", "origin", cwd=nu), self.marcas()), ((128, ""), []))
