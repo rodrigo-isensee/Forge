@@ -4,11 +4,11 @@ contrato: 1
 pedido: v049
 branch: melhoria/v049-test-forge-ambiente-limpo
 commit: 3cf49d6242c5bedb1aaacb1bd41e1dde00257170
-parecer: aprovado
+parecer: reprovado
 escopo: completo
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 0
+bugs_medios: 1
 bugs_baixos: 0
 data: 2026-12-23
 ---
@@ -25,6 +25,29 @@ Run 51439027604 (CI) e 51439027713 (Catraca), no merge do head com a develop `37
 ## Achados
 
 - A1 (recomendado) tests/test_forge.py:9376 · a leitura por ast deixa passar `env=os.environ.copy()`, `os.environ | {...}`, `sem_manutencao()`, `env=com_gh_falso()` e `from subprocess import run`; nenhuma dessas formas herda hoje no arquivo, mas a chamada nova assim não reprova.
+- A2 (bloqueante) tests/test_forge.py:9423 · o `suite.run` aninhado roda de novo `setUpModule`/`tearDownModule`; o de dentro esvazia o `_estado` do `guarda_git`, e o de fora não compara nada: mudança no `.git/config` comum passa calada nesse processo. Reproduzido.
+
+## A2: defeito, passos e evidência
+
+Este parecer substitui o `aprovado` que publiquei em 3cf49d6 (commit `326644589`): a minha primeira passada não olhou o efeito da suíte aninhada sobre as fixtures do módulo. Cheguei ao defeito depois de ler o parecer do review (o A1 dele) e o reproduzi por conta própria.
+
+Severidade média, dono: `tech-lead` (autor da E1.3534). Passos, na raiz do head: trocar `setUpModule` e `tearDownModule` de `tests.test_forge` por invólucros que anunciam a chamada e dizem se `guarda_git._estado` tem conteúdo; rodar o teste por `unittest`.
+
+- Esperado: um `setUpModule` e um `tearDownModule`, que compara o `.git/config` com a foto do começo.
+- Obtido:
+
+```
+== test_a_leitura_acusa_cada_forma_de_herdar
+setUpModule
+tearDownModule; estado guardado: sim
+== test_com_git_dir_de_isca_passam_e_a_isca_nao_muda
+setUpModule
+setUpModule
+tearDownModule; estado guardado: sim
+tearDownModule; estado guardado: NENHUM (guarda muda)
+```
+
+Sem o estado, `tearDownModule` compara vazio com vazio e passa (`tests/guarda_git.py`). Na base esse teste não existe, então a regressão é deste diff. Correção a cargo do autor: rodar os testes de dentro sem as fixtures de módulo, com um teste que caia se a foto de fora sumir.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
