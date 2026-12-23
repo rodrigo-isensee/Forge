@@ -429,6 +429,156 @@ class ErroDeLeitura(Base):
         self.assertEqual(self.avaliar(proj), ("erro", "aviso"))
 
 
+class ConteudoInvalido(Base):
+    """E1.3430 (A4 da segurança da 0.50.5): o cache que se abre e tem conteúdo que levanta erro não derruba a prova de atraso dada por
+    outro cache, em nenhuma posição da lista; sozinho, avisa. As sondas S1 a S4 do parecer vão com a entrada literal."""
+    ENORME = "0.0." + "9" * 5000
+    FUNDO = "[" * 200000
+    INVALIDOS = {"ultima enorme": json.dumps({**ATRASO, "ultima": ENORME}), "atual enorme": json.dumps({**ATRASO, "atual": ENORME}),
+                 "lista funda": FUNDO, "objeto fundo": '{"a":' * 200000, "número JSON enorme": '{"defasado": ' + "9" * 5000 + "}",
+                 "não é objeto": "[]", "não é UTF-8": b"\xff\xfe"}
+    PELA_CLI = (("forge-check pr v1 --raiz P/app; atraso provado em P; P/app é repositório git sem marcador, com cache de `ultima` "
+                 "\"0.0.\" e 5000 noves", "app", ENORME),
+                ("o mesmo de S1 no clone P/.forge/wt/x, sem marcador nele", ".forge/wt/x", ENORME),
+                ("o mesmo de S1, com o cache de P/app igual a 200000 colchetes abertos", "app", FUNDO))
+    NA_WORKTREE = "avaliar_versao(cmd=pr) na worktree com marcador e atraso provado nela; o cache enorme é o do projeto"
+
+    def regras(self):
+        """Cada caso nas duas regras do `is_file`: a do Python que roda e a do 3.12 (o do CI)."""
+        yield "local"
+        with mock.patch.object(Path, "is_file", is_file_do_312):
+            yield "3.12"
+
+    def bruto(self, pasta, conteudo):
+        self.cache(pasta)
+        cache = pasta / ".forge/run/versao-nova"
+        cache.write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode())
+        return cache
+
+    def sem_memoria(self, cache):
+        """A leitura deste cache, e só dela, levanta MemoryError."""
+        ler = Path.read_text
+
+        def read_text(caminho, *args, **kwargs):
+            if caminho == cache:
+                raise MemoryError
+            return ler(caminho, *args, **kwargs)
+        return mock.patch.object(Path, "read_text", read_text)
+
+    def tres_caches(self):
+        """(raiz, pastas) com três caches na ordem de leitura: o projeto, o clone da área e a pasta com marcador próprio no clone."""
+        proj = self.projeto()
+        clone = self.clone(proj)
+        self.cache(clone / "sub")
+        (clone / "sub/.forge/versao").write_text(VERSAO, encoding="utf-8")
+        return clone / "sub", [proj, clone, clone / "sub"]
+
+    def test_s1_s2_s4_pela_cli(self):
+        versao = FC.versao_real()
+        proj = self.projeto({**ATRASO, "atual": versao, "ultima": "999.0.0"})
+        for ponto in ("app", ".forge/wt/x"):
+            self.repo(proj / ponto, marcador=False)
+        for sonda, ponto, conteudo in self.PELA_CLI:
+            with self.subTest(sonda):
+                dentro = proj / ponto
+                invalido = json.dumps({**ATRASO, "atual": versao, "ultima": conteudo})
+                self.bruto(dentro, conteudo if conteudo is self.FUNDO else invalido)
+                r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin/forge-check"), "pr", "v1", "--raiz", str(dentro)], cwd=dentro,
+                                   env=self.env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr[-500:])
+                self.assertIn(f"forge-check {versao} atrás do repositório; a conferência não vale", r.stdout)
+
+    def test_s3_na_worktree_com_o_invalido_no_projeto(self):
+        proj = self.projeto()
+        wt = proj / ".forge/wt/a"
+        self.git(proj, "worktree", "add", "-q", "--detach", str(wt))
+        self.cache(wt)
+        self.bruto(proj, self.INVALIDOS["ultima enorme"])
+        for regra in self.regras():
+            with self.subTest(self.NA_WORKTREE, regra=regra):
+                self.bloqueia(wt)
+
+    def test_invalido_no_topo_no_meio_e_no_fim(self):
+        raiz, pastas = self.tres_caches()
+        self.assertEqual(len(set(pastas)), 3)
+        for regra in self.regras():
+            for nome, conteudo in self.INVALIDOS.items():
+                for ruim, prova in ((0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)):
+                    with self.subTest(nome, regra=regra, ruim=ruim, prova=prova):
+                        for i, pasta in enumerate(pastas):
+                            self.cache(pasta, {**ATRASO, "defasado": i == prova})
+                        self.bruto(pastas[ruim], conteudo)
+                        self.assertEqual(FC.comparar_com_o_cache_do_projeto(raiz)[0], "atrasada")
+
+    def test_sem_memoria_num_cache_nao_derruba_a_prova(self):
+        raiz, pastas = self.tres_caches()
+        for pasta in pastas:
+            with self.subTest(pasta=pasta), self.sem_memoria(pasta / ".forge/run/versao-nova"):
+                self.bloqueia(raiz)
+
+    def test_invalido_sozinho_avisa_nunca_cala(self):
+        proj = self.projeto()
+        app = self.repo(proj / "app", marcador=False)
+        for regra in self.regras():
+            for nome, conteudo in self.INVALIDOS.items():
+                self.bruto(proj, conteudo)
+                for raiz in (proj, app):
+                    with self.subTest(nome, regra=regra, raiz=raiz):
+                        self.assertEqual(self.avaliar(raiz), ("erro", "aviso"))
+
+    def test_invalido_no_clone_do_forge_conta_como_prova(self):  # `cache_vazio`: não é vazio, nem levanta erro
+        forge = self.repo(self.tmp / "forge", marcador=False, manifesto=True)
+        for nome, conteudo in self.INVALIDOS.items():
+            with self.subTest(nome):
+                self.bruto(forge, conteudo)
+                self.assertFalse(FC.e_o_forge(forge))
+                self.assertEqual(self.avaliar(forge), ("erro", "aviso"))
+        with self.sem_memoria(forge / ".forge/run/versao-nova"):
+            self.assertFalse(FC.e_o_forge(forge))
+
+    def test_marcador_ilegivel_na_raiz_nao_derruba_a_prova(self):  # no 3.12, o `is_file` do marcador levantava erro
+        proj = self.projeto()
+        app = self.repo(proj / "app", marcador=False)
+        (app / ".forge").mkdir()
+        os.symlink("x" * 300, app / ".forge/versao")
+        (proj / "sub/.forge").mkdir(parents=True)
+        os.symlink("x" * 300, proj / "sub/.forge/versao")
+        for regra in self.regras():
+            for raiz in (app, proj / "sub"):
+                with self.subTest(regra=regra, raiz=raiz):
+                    self.bloqueia(raiz)
+
+    def test_marcador_ilegivel_do_proprio_projeto_nao_derruba_a_prova(self):
+        proj = self.projeto()
+        (proj / ".forge/versao").unlink()
+        os.symlink("x" * 300, proj / ".forge/versao")
+        for regra in self.regras():
+            with self.subTest(regra=regra):
+                self.bloqueia(proj)
+
+    def test_git_ilegivel_do_projeto_nao_derruba_a_prova_no_clone(self):
+        """A 0.50.4 não rodava o git do projeto a partir do clone da área; o erro dele (saída fora do UTF-8, prazo) não solta a guarda."""
+        proj = self.projeto()
+        clone = self.repo(proj / ".forge/wt/x", marcador=False)
+        principal, prazo = FC.raiz_principal, subprocess.TimeoutExpired("git", 1)
+
+        def sem_prazo(raiz):
+            if raiz == proj:
+                raise prazo
+            return principal(raiz)
+        with self.subTest("prazo"), mock.patch.object(FC, "raiz_principal", sem_prazo):
+            self.bloqueia(clone)
+        fora_do_utf8 = os.fsencode(self.tmp) + b"/g\xff"
+        os.rename(proj / ".git", fora_do_utf8)
+        (proj / ".git").write_bytes(b"gitdir: " + fora_do_utf8 + b"\n")
+        with self.assertRaises(UnicodeDecodeError):
+            principal(proj)
+        for marcador in (True, False):  # sem o marcador, a prova está só no cache
+            with self.subTest("fora do UTF-8", marcador=marcador):
+                self.bloqueia(clone)
+            (proj / ".forge/versao").unlink(missing_ok=True)
+
+
 class RamoDeFalha(Base):
     def test_cache_que_e_pasta_nao_vale_ok(self):
         proj = self.projeto(None)

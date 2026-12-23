@@ -46,8 +46,8 @@
       "id": "M13",
       "guarda": "VD3-SEM-MARCA (E1.3209): com mais de um cache, vale o mais grave",
       "arquivo": "bin/forge-check",
-      "de": "    return max((ler_o_cache(cache, desligada)",
-      "para": "    return min((ler_o_cache(cache, desligada)",
+      "de": "    return max(lidos, key=",
+      "para": "    return min(lidos, key=",
       "testes": [
         "tests.test_vd3_sem_marca.Abuso.test_p10_clone_com_placeholder_proprio_vale_o_mais_grave"
       ]

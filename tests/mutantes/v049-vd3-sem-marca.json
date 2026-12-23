@@ -57,8 +57,8 @@
       "id": "M6",
       "guarda": "VD3-SEM-MARCA (E1.3209): a lista de cópias, não só a raiz (P1)",
       "arquivo": "bin/forge-check",
-      "de": "        return [raiz_principal(pai.parent.parent), principal]\n    return [principal]",
-      "para": "        return [raiz_principal(pai.parent.parent), principal]\n    return [Path(raiz)]",
+      "de": "            return [pai.parent.parent, principal]\n    return [principal]",
+      "para": "            return [pai.parent.parent, principal]\n    return [Path(raiz)]",
       "testes": [
         "tests.test_vd3_sem_marca.Abuso.test_a6_p1_worktree_ligada_em_forge_wt"
       ]
