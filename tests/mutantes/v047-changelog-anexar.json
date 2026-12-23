@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "--anexar recusa versao ou data posicional",
       "arquivo": "bin/forge-changelog",
-      "de": "        if args.versao or args.data:\n",
+      "de": "        if args.versao or args.data or args.sem_guarda:\n",
       "para": "        if False:\n",
       "testes": [
         "tests.test_changelog.ReleaseAnexar.test_anexar_com_versao_ou_data_posicional_e_recusado"

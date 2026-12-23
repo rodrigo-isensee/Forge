@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-promove-7",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M48",
+      "guarda": "o igual nao usa ausentes",
+      "arquivo": "bin/forge-copia",
+      "de": "if modo != \"igual\":",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_arquivo_de_conferencia_diferente_do_lockfile_recusa"
+      ]
+    },
+    {
+      "id": "M49",
+      "guarda": "o subconjunto confere os dois sentidos",
+      "arquivo": "bin/forge-copia",
+      "de": "if modo != \"igual\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_instalacao_incompleta_nao_vira_modelo"
+      ]
+    },
+    {
+      "id": "M50",
+      "guarda": "a conferencia lida e a da lista",
+      "arquivo": "bin/forge-copia",
+      "de": "if [arquivo, \"f\", hashlib.sha256(conf).hexdigest()] not in ([i[0], i[1], i[5]] for i in lista):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_conferencia_trocada_entre_o_walk_e_a_releitura_recusa"
+      ]
+    },
+    {
+      "id": "M51",
+      "guarda": "ausentes de um lockfile e objeto",
+      "arquivo": "bin/forge-copia",
+      "de": "return (isinstance(a, dict) and sorted(a) ==",
+      "para": "return (sorted(a) ==",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M52",
+      "guarda": "so as cinco chaves",
+      "arquivo": "bin/forge-copia",
+      "de": "sorted(a) == [\"citam\", \"nome_apos\", \"opcional\", \"plataforma\", \"raiz\"] and ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M53",
+      "guarda": "raiz e texto",
+      "arquivo": "bin/forge-copia",
+      "de": " and isinstance(a[\"raiz\"], str)\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M54",
+      "guarda": "opcional e texto",
+      "arquivo": "bin/forge-copia",
+      "de": "textos([a[\"opcional\"], a[\"nome_apos\"]])",
+      "para": "textos([a[\"nome_apos\"]])",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M55",
+      "guarda": "nome_apos e texto",
+      "arquivo": "bin/forge-copia",
+      "de": "textos([a[\"opcional\"], a[\"nome_apos\"]])",
+      "para": "textos([a[\"opcional\"]])",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    }
+  ]
+}

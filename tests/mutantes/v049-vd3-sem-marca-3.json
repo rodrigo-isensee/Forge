@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-vd3-sem-marca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "VD3-SEM-MARCA (E1.3209): só o pai `.forge/wt` acrescenta o candidato <P>",
+      "arquivo": "bin/forge-check",
+      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (arquivo_existe(",
+      "para": "    if True and (arquivo_existe(",
+      "testes": [
+        "tests.test_vd3_sem_marca.Autorias.test_pasta_fora_de_forge_wt_nao_acrescenta_candidato"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "VD3-SEM-MARCA (E1.3209): o marcador de <P> acrescenta o candidato sem a prova do doutor",
+      "arquivo": "bin/forge-check",
+      "de": "and (arquivo_existe(pai.parent / \"versao\") or os.path.lexists(",
+      "para": "and (os.path.lexists(",
+      "testes": [
+        "tests.test_vd3_sem_marca.Abuso.test_p11_clone_de_projeto_sem_cache_le_o_controle"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "VD3-SEM-MARCA (E1.3215: o cache vazio não tira o Forge)",
+      "arquivo": "bin/forge-check",
+      "de": "        if os.path.lexists(cache) and not cache_vazio(cache):",
+      "para": "        if os.path.lexists(cache):",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l4_clone_do_forge_com_cache_vazio"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "VD3-SEM-MARCA (E1.3215: link e pasta não são cache vazio)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cache.is_symlink() or not cache.is_file():",
+      "para": "    if not cache.is_file():",
+      "testes": [
+        "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_nao_e_vazio_tira_o_forge"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "VD3-SEM-MARCA (E1.3215: só vazio, {} ou null valem como ausentes)",
+      "arquivo": "bin/forge-check",
+      "de": "        return not texto or json.loads(texto) in ({}, None)",
+      "para": "        return True",
+      "testes": [
+        "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_nao_e_vazio_tira_o_forge"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "VD3-SEM-MARCA (E1.3215: o arquivo vazio vale como ausente)",
+      "arquivo": "bin/forge-check",
+      "de": "        return not texto or json.loads(texto) in ({}, None)",
+      "para": "        return json.loads(texto) in ({}, None)",
+      "testes": [
+        "tests.test_vd3_sem_marca.Legitimo.test_l4_clone_do_forge_com_cache_vazio"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "VD3-SEM-MARCA (E1.3215: ilegível não é cache vazio)",
+      "arquivo": "bin/forge-check",
+      "de": "    except Exception:  # noqa: BLE001 - E1.3430: o que não se lê, por qualquer erro, não é vazio\n        return False",
+      "para": "    except Exception:  # noqa: BLE001 - E1.3430: o que não se lê, por qualquer erro, não é vazio\n        return True",
+      "testes": [
+        "tests.test_vd3_sem_marca.RamoDeFalha.test_cache_que_nao_e_vazio_tira_o_forge"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "desligada",
+      "motivo": "o ternário do cache ausente saiu de lugar: virou `desligada and marcada` em comparar_com_o_cache_do_projeto, coberto por M12 e M14"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "(pasta / \".forge\" / \"versao\").is_file()",
+      "motivo": "o laço do marcador virou o `next()` de `marcada`, com o mesmo teste por pasta, coberto por M12, M14 e pela spec v049-vd3-repo-aninhado"
+    }
+  ]
+}

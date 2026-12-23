@@ -1,0 +1,68 @@
+{
+  "pedido": "v049-semaforo-sem-vez-rodada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SV-M1",
+      "guarda": "o --rodada vencido sem a vez sai SAIDA_SEM_VEZ, não o 0 da vez pega",
+      "arquivo": "hooks/pesado.py",
+      "de": "            sys.exit(CONTRATO.SAIDA_SEM_VEZ)",
+      "para": "            sys.exit(0)",
+      "testes": [
+        "tests.test_semaforo_carga.FilaCheiaSabida.test_fila_cheia_rodada_vencida_sai_sem_vez",
+        "tests.test_semaforo_carga.FilaCheiaSabida.test_fila_cheia_mutante_acima_do_teto_recusa"
+      ]
+    },
+    {
+      "id": "SV-M2",
+      "guarda": "só o --rodada sai SAIDA_SEM_VEZ; o PreToolUse comum segue com o aviso e saída 0",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if RODADA:  # E1.3299",
+      "para": "        if True:  # E1.3299",
+      "testes": [
+        "tests.test_pesado_fila.FilaDeVerdade.test_outra_tarefa_pesada_segue_com_o_aviso"
+      ]
+    },
+    {
+      "id": "SV-M3",
+      "guarda": "o prazo vencido do --rodada sai 4 (SAIDA_SEM_VEZ), não 3 (SAIDA_SANDBOX)",
+      "arquivo": "hooks/pesado.py",
+      "de": "            sys.exit(CONTRATO.SAIDA_SEM_VEZ)",
+      "para": "            sys.exit(CONTRATO.SAIDA_SANDBOX)",
+      "testes": [
+        "tests.test_semaforo_carga.FilaCheiaSabida.test_fila_cheia_rodada_vencida_sai_sem_vez"
+      ]
+    },
+    {
+      "id": "SV-M4",
+      "guarda": "a pasta da máquina que não grava (sandbox) sai SAIDA_SANDBOX, não segue",
+      "arquivo": "hooks/pesado.py",
+      "de": "            sys.exit(CONTRATO.SAIDA_SANDBOX)",
+      "para": "            pass",
+      "testes": [
+        "tests.test_semaforo_carga.ContratoDaRodada.test_sandbox_sai_saida_sandbox_e_nao_sem_vez"
+      ]
+    },
+    {
+      "id": "SV-M5",
+      "guarda": "o --rodada sem a vez diz o motivo no stderr (R-TETO)",
+      "arquivo": "hooks/pesado.py",
+      "de": "            print(mensagem(\"R-TETO\", f\"sem a vez {fila} Saída {CONTRATO.SAIDA_SEM_VEZ}: a rodada decide.\"), file=sys.stderr)",
+      "para": "            pass",
+      "testes": [
+        "tests.test_semaforo_carga.FilaCheiaSabida.test_fila_cheia_rodada_vencida_sai_sem_vez"
+      ]
+    },
+    {
+      "id": "SV-M6",
+      "guarda": "o --rodada carrega o contrato de saída (forge_semaforo); fora dele, nada se carrega",
+      "arquivo": "hooks/pesado.py",
+      "de": "CONTRATO = contrato_da_rodada() if RODADA else None",
+      "para": "CONTRATO = contrato_da_rodada() if False else None",
+      "testes": [
+        "tests.test_semaforo_carga.ContratoDaRodada.test_sandbox_sai_saida_sandbox_e_nao_sem_vez",
+        "tests.test_semaforo_carga.FilaCheiaSabida.test_fila_cheia_rodada_vencida_sai_sem_vez"
+      ]
+    }
+  ]
+}

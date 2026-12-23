@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-vd3-cache-invalido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "VD3-SEM-MARCA (E1.3430): a saída do git do projeto fora do UTF-8 não derruba a prova no clone da área",
+      "arquivo": "bin/forge-check",
+      "de": "        except (OSError, ValueError, subprocess.SubprocessError):  # E1.3430: o git de",
+      "para": "        except (OSError, subprocess.SubprocessError):  # E1.3430: o git de",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_git_ilegivel_do_projeto_nao_derruba_a_prova_no_clone"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "VD3-SEM-MARCA (E1.3430): o prazo do git do projeto não derruba a prova no clone da área",
+      "arquivo": "bin/forge-check",
+      "de": "        except (OSError, ValueError, subprocess.SubprocessError):  # E1.3430: o git de",
+      "para": "        except (OSError, ValueError):  # E1.3430: o git de",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_git_ilegivel_do_projeto_nao_derruba_a_prova_no_clone"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "VD3-SEM-MARCA (E1.3430): com o git do projeto ilegível, o cache dele segue na lista",
+      "arquivo": "bin/forge-check",
+      "de": "            return [pai.parent.parent, principal]",
+      "para": "            return [principal]",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_git_ilegivel_do_projeto_nao_derruba_a_prova_no_clone"
+      ]
+    }
+  ]
+}

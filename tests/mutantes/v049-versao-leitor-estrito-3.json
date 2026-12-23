@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-leitor-estrito-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "V1.2b: registro versionado",
+      "arquivo": "bin/forge-check",
+      "de": "\"--\", rel)[0] != 1 for rel",
+      "para": "\"--\", rel)[0] == 128 for rel",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_registro_versionado"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "V1.2b: git sem resposta não é 'fora do índice'",
+      "arquivo": "bin/forge-check",
+      "de": "\"--\", rel)[0] != 1 for rel",
+      "para": "\"--\", rel)[0] == 0 for rel",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_git_que_nao_responde"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "V1.2e: hooks_desligados é lista",
+      "arquivo": "bin/forge-check",
+      "de": "if not isinstance(desligados, list) or \"doutor\" in desligados:",
+      "para": "if False or \"doutor\" in desligados:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_doutor_desligado"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "V1.2e: doutor desligado",
+      "arquivo": "bin/forge-check",
+      "de": "if not isinstance(desligados, list) or \"doutor\" in desligados:",
+      "para": "if not isinstance(desligados, list) or False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_doutor_desligado"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "cache: defasado true",
+      "arquivo": "bin/forge-check",
+      "de": "if cache.get(\"defasado\") is not True or cache.get(\"patch_sem_guarda\") is not True or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "para": "if False or cache.get(\"patch_sem_guarda\") is not True or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_cache_forjado_ou_herdado"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "V1.1f: patch_sem_guarda true",
+      "arquivo": "bin/forge-check",
+      "de": "if cache.get(\"defasado\") is not True or cache.get(\"patch_sem_guarda\") is not True or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "para": "if cache.get(\"defasado\") is not True or False or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_cache_forjado_ou_herdado"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "V1.1f: patch_sem_guarda é o booleano, não um valor verdadeiro",
+      "arquivo": "bin/forge-check",
+      "de": "if cache.get(\"defasado\") is not True or cache.get(\"patch_sem_guarda\") is not True or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "para": "if cache.get(\"defasado\") is not True or not cache.get(\"patch_sem_guarda\") or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_cache_forjado_ou_herdado"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "V1.1f: consulta ausente",
+      "arquivo": "bin/forge-check",
+      "de": "if cache.get(\"defasado\") is not True or cache.get(\"patch_sem_guarda\") is not True or \"consulta\" in cache or \"falhou_em\" in cache:",
+      "para": "if cache.get(\"defasado\") is not True or cache.get(\"patch_sem_guarda\") is not True or False or \"falhou_em\" in cache:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_cache_forjado_ou_herdado"
+      ]
+    }
+  ]
+}

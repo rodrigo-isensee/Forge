@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-entrega-grava-so-enviada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem resposta do ls-remote, a ref de rastreio local nao vale",
+      "arquivo": "bin/forge-check",
+      "de": "    if not conferido:\n        return f\"gravação: o origin não respondeu",
+      "para": "    if False:\n        return f\"gravação: o origin não respondeu",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_origin_sem_resposta_nao_grava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a branch ausente do origin nao grava",
+      "arquivo": "bin/forge-check",
+      "de": "    if not remota:\n        return f\"gravação: a branch",
+      "para": "    if False:\n        return f\"gravação: a branch",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ref_local_igualada_sem_envio_nao_grava"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a ponta do origin diferente do head nao grava",
+      "arquivo": "bin/forge-check",
+      "de": "    if remota != head:\n        return f\"gravação: a ponta",
+      "para": "    if False:\n        return f\"gravação: a ponta",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ponta_do_origin_diferente_do_head_nao_grava"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "--sem-gravar e --so-leitura nao consultam o origin para gravar",
+      "arquivo": "bin/forge-check",
+      "de": "recusa = recusa_da_gravacao(raiz, branch, head) if gravar else None",
+      "para": "recusa = recusa_da_gravacao(raiz, branch, head) if True else None",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_sem_gravar_e_so_leitura_nao_dependem_do_origin"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a recusa da gravacao entra nas linhas da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "linhas += [(recusa, True)] if recusa else []",
+      "para": "linhas += [(recusa, True)] if False else []",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ref_local_igualada_sem_envio_nao_grava"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a recusa da gravacao reprova a entrega",
+      "arquivo": "bin/forge-check",
+      "de": "linhas += [(recusa, True)] if recusa else []",
+      "para": "linhas += [(recusa, False)] if recusa else []",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ref_local_igualada_sem_envio_nao_grava"
+      ]
+    }
+  ]
+}

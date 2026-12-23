@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-versao-marca-cache",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "V1.1d: a ultima entra no intervalo (ponta de cima fechada)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if versao is None or not de < versao <= ate:",
+      "para": "if versao is None or not de < versao < ate:",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_b_a_ultima_sem_marca"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "toda tag do intervalo sem marca dá False",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if not _marcada(ref, sha, shas, anotadas):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_b_uma_tag_do_intervalo_sem_marca"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "V1.1b: versão repetida dá False",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if n > 1 and de < versao <= ate:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_b_versao_repetida_entre_as_tags",
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_b_versao_repetida_entre_as_marcas",
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_ref_repetida"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "V1.1b: só a repetição conta (n > 1)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if n > 1 and de < versao <= ate:\n",
+      "para": "        if n >= 1 and de < versao <= ate:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_a_todas_marcadas_no_mesmo_sha"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "V1.1b: repetição fora do intervalo não conta",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if n > 1 and de < versao <= ate:\n",
+      "para": "        if n > 1:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_versao_repetida_fora_do_intervalo_nao_conta"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "V1.1b: a contagem de versões lê cada ref",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if versao:\n            chave",
+      "para": "        if False:\n            chave",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_b_versao_repetida_entre_as_marcas",
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_ref_repetida"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "sha de 40 hex",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "return re.fullmatch(r\"[0-9a-f]{40}\", sha) is not None and ",
+      "para": "return ",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_sha_que_nao_e_sha40"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "intervalo vazio dá False",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if ate is None or not de < ate:\n",
+      "para": "    if ate is None:\n",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.Remoto.test_intervalo_vazio_nao_e_sem_guarda"
+      ]
+    }
+  ]
+}

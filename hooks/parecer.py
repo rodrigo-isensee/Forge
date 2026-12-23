@@ -500,7 +500,7 @@ def ordem_do_gh(toks):
     """E168.5 (A1 da segurança do #854): o gh aceita opção antes do subcomando (`gh -X PUT api …`, `gh -R o/r pr merge`),
     e as roda como depois dele. Devolve `toks` com o subcomando logo depois do `gh` (`subcomando_do_gh`) e as opções de
     antes logo atrás dele, na ordem. A leitura incerta (`gh_incerto`) quem chama recusa antes."""
-    if not toks or Path(toks[0]).name != "gh" or not toks[1:2] or not toks[1].startswith("-"):
+    if not toks or nome_do_caminho(toks[0]) != "gh" or not toks[1:2] or not toks[1].startswith("-"):
         return toks
     i = subcomando_do_gh(toks)
     if i >= len(toks) or toks[i] == "--":
@@ -518,7 +518,7 @@ def analisar(toks):
         return None
     if toks[0] == "cd":
         return ("cd", toks[1] if len(toks) > 1 else None)
-    if Path(toks[0]).name == "gh":  # `/usr/bin/gh`, `./gh`: o mesmo programa (GH-MERGE-ADMIN, C-1)
+    if nome_do_caminho(toks[0]) == "gh":  # `/usr/bin/gh`, `./gh`: o mesmo programa (GH-MERGE-ADMIN, C-1)
         if toks[1:2] == ["api"]:
             return ("api", toks[2:])
         if "pr" not in toks:

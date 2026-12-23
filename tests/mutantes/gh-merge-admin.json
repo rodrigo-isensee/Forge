@@ -56,7 +56,7 @@
       "id": "G6",
       "guarda": "o programa com caminho (/usr/bin/gh, ./gh) é o gh",
       "arquivo": "hooks/parecer.py",
-      "de": "if Path(toks[0]).name == \"gh\":",
+      "de": "if nome_do_caminho(toks[0]) == \"gh\":",
       "para": "if toks[0] == \"gh\":",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_gh_merge_admin"

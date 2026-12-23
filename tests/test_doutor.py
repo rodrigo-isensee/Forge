@@ -2,6 +2,7 @@
 
 O projeto de partida está em ordem; cada teste estraga uma coisa e confere o aviso em linguagem simples.
 """
+import contextlib
 import json
 import os
 import pty
@@ -1490,6 +1491,386 @@ class DentroNaLimpezaDoCache(unittest.TestCase):
         linha = self.cache("terminal")
         self.assertTrue(linha.startswith("conserto "), linha)
         self.assertIn("0.40.0", linha)
+
+
+class HookComTravaFingida:
+    """O `hook` do doutor no mesmo processo: `run()` numa pasta temporária, `trava()` que só marca se está dentro (V1.2d)."""
+    def __init__(self, run):
+        self._run, self.travado, self.erros = run, False, []
+
+    def run(self):
+        return self._run
+
+    @contextlib.contextmanager
+    def trava(self):
+        self.travado = True
+        try:
+            yield
+        finally:
+            self.travado = False
+
+    def registrar_erro(self, erro):
+        self.erros.append(erro)
+
+
+class RegistroDeAbertura(unittest.TestCase):
+    """FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1a: o registro `abertura` contra os ataques V1.2 e V1.3 da lista v2 da segurança.
+    O relógio entra pela troca de `doutor.agora_utc`; o `FORGE_HOJE` fica de pé, longe da data esperada, em todos os casos (D3)."""
+    EM = "2026-12-21T05:06:07"
+
+    def setUp(self):
+        sys.path.insert(0, str(RAIZ / "hooks"))
+        import doutor
+        self.d = doutor
+        self.tmp = Path(tempfile.mkdtemp(prefix="abertura-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.run_ = self.tmp / "run"
+        self.run_.mkdir()
+        self.hook = HookComTravaFingida(self.run_)
+        self.relogio(self.EM)
+        for alvo in (unittest.mock.patch.object(doutor, "agora_utc", lambda: self.agora),
+                     unittest.mock.patch.dict(os.environ, {"FORGE_HOJE": "2000-01-01"})):
+            alvo.start()
+            self.addCleanup(alvo.stop)
+
+    def relogio(self, texto):
+        self.agora = time.strptime(texto, "%Y-%m-%dT%H:%M:%S")
+
+    def cache(self, ultima):
+        (self.run_ / "versao-nova").write_text(json.dumps({"ultima": ultima}), encoding="utf-8")
+
+    def plantar(self, dados):
+        (self.run_ / "abertura").write_text(json.dumps(dados), encoding="utf-8")
+
+    def abertura(self):
+        return json.loads((self.run_ / "abertura").read_text(encoding="utf-8"))
+
+    def aberta_em(self, ultima_vista, atras_desde=None):
+        return {"em": self.EM, "versao": VERSAO, "ultima_vista": ultima_vista, "atras_desde": atras_desde}
+
+    def test_sessao_nova_sem_cache_grava_abertura(self):  # legítimo
+        self.d.gravar_abertura(self.hook)
+        self.assertEqual(self.abertura(), self.aberta_em(None))
+        self.cache("0.50.1")
+        self.d.gravar_abertura(self.hook)
+        self.assertEqual(self.abertura(), self.aberta_em("0.50.1"))
+
+    def test_v1_2c_cache_ausente_regrava_inteiro_sem_herdar_o_antigo(self):
+        self.plantar({"em": "2026-12-01T00:00:00", "versao": "0.1.0", "ultima_vista": "0.50.0", "atras_desde": "2026-12-01",
+                      "patch_sem_guarda": True})
+        self.d.gravar_abertura(self.hook)
+        self.assertEqual(self.abertura(), self.aberta_em(None))
+
+    def test_v1_3b_atras_desde_gravado_uma_vez_so(self):
+        self.plantar(self.aberta_em("0.50.0"))
+        for dia, ultima in (("2026-12-21", "0.50.1"), ("2026-12-22", "0.50.2"), ("2026-12-23", "0.50.3")):
+            self.relogio(dia + "T10:00:00")
+            self.cache(ultima)
+            self.d.marcar_atras_desde(self.hook)
+            self.assertEqual(self.abertura(), self.aberta_em("0.50.0", "2026-12-21"), dia)
+
+    def test_d3_forge_hoje_nao_muda_em_nem_atras_desde(self):
+        self.assertEqual(os.environ["FORGE_HOJE"], "2000-01-01")
+        self.relogio("2026-12-24T23:59:59")
+        self.cache("0.50.0")
+        self.d.gravar_abertura(self.hook)
+        self.cache("0.50.1")
+        self.d.marcar_atras_desde(self.hook)
+        self.assertEqual((self.abertura()["em"], self.abertura()["atras_desde"]), ("2026-12-24T23:59:59", "2026-12-24"))
+
+    def test_sem_versao_acima_da_vista_nao_marca(self):
+        for vista, ultima in (("0.50.1", "0.50.1"), (None, "0.50.1"), ("0.50.0", None)):
+            self.plantar(self.aberta_em(vista))
+            if ultima:
+                self.cache(ultima)
+            else:
+                (self.run_ / "versao-nova").unlink()
+            self.d.marcar_atras_desde(self.hook)
+            self.assertEqual(self.abertura(), self.aberta_em(vista), (vista, ultima))
+
+    def test_v1_2d_stop_nao_grava_sobre_a_abertura_de_outra_sessao(self):
+        self.plantar(self.aberta_em("0.50.0"))  # sessão A
+        outra = {"em": "2026-12-21T06:00:00", "versao": VERSAO, "ultima_vista": "0.50.1", "atras_desde": None}
+
+        def sessao_b_abre_no_meio(hook):  # trava fingida: o SessionStart de B grava entre a leitura e a gravação do Stop de A
+            self.plantar(outra)
+            return {"ultima": "0.50.1"}
+        with unittest.mock.patch.object(self.d, "ler_cache_versao", sessao_b_abre_no_meio):
+            self.d.marcar_atras_desde(self.hook)
+        self.assertEqual(self.abertura(), outra)
+
+    def test_v1_2d_stop_nao_recria_a_abertura_apagada_no_meio(self):
+        self.plantar(self.aberta_em("0.50.0"))
+
+        def regravacao_de_b_falha_no_meio(hook):  # V1.2e-b de outra sessão apaga o registro entre a leitura e a gravação
+            (self.run_ / "abertura").unlink()
+            return {"ultima": "0.50.1"}
+        with unittest.mock.patch.object(self.d, "ler_cache_versao", regravacao_de_b_falha_no_meio):
+            try:  # o principal só segura OSError: outra exceção derrubaria o resto do Stop, e aqui vira falha do teste
+                self.d.marcar_atras_desde(self.hook)
+            except Exception as erro:  # noqa: BLE001
+                self.fail(f"o Stop caiu com o registro apagado no meio: {erro!r}")
+        self.assertFalse(os.path.lexists(self.run_ / "abertura"))
+
+    def test_v1_2d_le_e_grava_dentro_da_trava(self):
+        vistos, gravar = [], self.d.gravar_json
+
+        def gravar_vendo_a_trava(caminho, dados):
+            vistos.append((caminho.name, self.hook.travado))
+            gravar(caminho, dados)
+        self.cache("0.50.0")
+        with unittest.mock.patch.object(self.d, "gravar_json", gravar_vendo_a_trava):
+            self.d.gravar_abertura(self.hook)
+            self.cache("0.50.1")
+            self.d.marcar_atras_desde(self.hook)
+        self.assertEqual(vistos, [("abertura", True), ("abertura", True)])
+
+    def test_v1_2b_nao_segue_link_ao_ler_nem_ao_gravar(self):
+        alvo = self.tmp / "docs-x.json"
+        forjado = json.dumps(self.aberta_em("0.0.1"))
+        alvo.write_text(forjado, encoding="utf-8")
+        (self.run_ / "abertura").symlink_to(alvo)
+        self.cache("0.50.1")
+        self.d.marcar_atras_desde(self.hook)  # o Stop não lava o forjado num arquivo comum com `atras_desde`
+        self.assertTrue((self.run_ / "abertura").is_symlink())
+        self.d.gravar_abertura(self.hook)
+        self.assertFalse((self.run_ / "abertura").is_symlink())
+        self.assertEqual(alvo.read_text(encoding="utf-8"), forjado)
+        self.assertEqual(self.abertura(), self.aberta_em("0.50.1"))
+
+    def test_registro_fora_da_forma_nao_e_regravado_pelo_stop(self):
+        self.cache("0.50.1")
+        for texto in ('["0.50.0"]', json.dumps(self.aberta_em("0.50.0")) + " " * 5000, "null", ""):
+            (self.run_ / "abertura").write_text(texto, encoding="utf-8")
+            self.d.marcar_atras_desde(self.hook)
+            self.assertEqual((self.run_ / "abertura").read_text(encoding="utf-8"), texto)
+
+    def test_v1_2e_b_falha_ao_regravar_apaga_o_registro_velho_e_vai_ao_log(self):
+        self.plantar(self.aberta_em("0.50.0"))
+        with unittest.mock.patch.object(self.d, "gravar_json", side_effect=OSError("disco cheio")):
+            self.d.gravar_abertura(self.hook)
+        self.assertFalse(os.path.lexists(self.run_ / "abertura"))
+        self.assertEqual([str(e) for e in self.hook.erros], ["disco cheio"])
+
+
+class PatchSemGuardaNoCache(unittest.TestCase):
+    """FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1b2: `patch_sem_guarda` em `versao-nova` nasce só da consulta do dia (V1.1b a V1.1f).
+    Rede fingida em `forge_versoes.rodar_git`; o dia entra pela troca de `doutor.hoje`, com o `FORGE_HOJE` longe dele (D3)."""
+    ONTEM, DIA, URL = "2026-12-21", "2026-12-22", "https://forge.exemplo.test/f"
+    ATUAL, ULTIMA = "0.50.0", "0.50.2"
+    LIXO = (None, True, "x", (), (True,), (1, None), ("sim", None), (True, "erro"), (False, None), (True, None, None))
+
+    def setUp(self):
+        sys.path.insert(0, str(RAIZ / "hooks"))
+        sys.path.insert(0, str(RAIZ / "bin"))
+        import doutor
+        import forge_versoes
+        self.d, self.fv = doutor, forge_versoes
+        self.tmp = Path(tempfile.mkdtemp(prefix="patch-sem-guarda-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.hook = HookComTravaFingida(self.tmp)
+        self.relogio, self.demora, self.consultas = 100.0, 0.0, []
+        self.rede = self.tags("0.50.1", "0.50.2", marcas=("0.50.1", "0.50.2"))
+        ambiente = {"PATH": os.environ["PATH"], "HOME": str(self.tmp), "FORGE_HOJE": "2000-01-01", "FORGE_REPO_URL": self.URL}
+        self.trocar(unittest.mock.patch.dict(os.environ, ambiente, clear=True))
+        self.trocar(unittest.mock.patch.object(doutor, "hoje", lambda: self.DIA))
+        self.trocar(unittest.mock.patch.object(doutor.time, "monotonic", lambda: self.relogio))
+        self.trocar(unittest.mock.patch.object(forge_versoes, "versao_do_plugin", lambda: self.ATUAL))
+        self.trocar(unittest.mock.patch.object(forge_versoes, "rodar_git", self.rodar_git))
+
+    def trocar(self, alvo):
+        alvo.start()
+        self.addCleanup(alvo.stop)
+
+    @staticmethod
+    def tags(*versoes, marcas=()):
+        """A saída de um `ls-remote`: cada versão num sha, e a marca no mesmo sha da tag."""
+        refs = [(v, f"refs/tags/v{v}") for v in versoes] + [(v, f"refs/tags/sem-guarda/v{v}") for v in marcas]
+        return 0, "\n".join(f"{int(v.replace('.', '')):040x}\t{ref}" for v, ref in refs)
+
+    def rodar_git(self, args, limite):
+        self.assertFalse(self.hook.travado, "rede dentro da trava")
+        self.consultas.append((args[args.index("--") + 1], limite))
+        self.relogio += self.demora
+        return self.rede
+
+    def plantar(self, **campos):
+        registro = {"data": self.ONTEM, "texto": "saiu", "defasado": True, "atual": self.ATUAL, "ultima": "0.50.1",
+                    "avisado": True, "patch_sem_guarda": True, **campos}
+        (self.tmp / "versao-nova").write_text(json.dumps(registro), encoding="utf-8")
+        return registro
+
+    def cache(self):
+        return json.loads((self.tmp / "versao-nova").read_text(encoding="utf-8"))
+
+    def stop(self):
+        texto = self.d.aviso_de_versao_nova(self.hook)
+        return texto, self.cache()
+
+    def test_patch_sem_guarda_true_no_registro_novo_com_a_marca_completa(self):  # legítimo
+        texto, cache = self.stop()
+        self.assertIn(self.ULTIMA, texto)
+        self.assertEqual(cache, {"data": self.DIA, "texto": texto, "defasado": True, "atual": self.ATUAL, "ultima": self.ULTIMA,
+                                 "patch_sem_guarda": True, "avisado": True})
+
+    def test_patch_sem_guarda_consulta_o_mesmo_endereco_da_versao(self):
+        self.stop()
+        self.assertEqual([url for url, _ in self.consultas], [self.URL, self.URL])
+
+    def test_patch_sem_guarda_divide_o_limite_de_rede_com_a_consulta_da_versao(self):  # o Stop inteiro tem 10 s
+        self.demora = 2.0
+        self.stop()
+        self.assertEqual([limite for _, limite in self.consultas], [self.d.LIMITE_REDE, self.d.LIMITE_REDE - 2.0])
+
+    def test_patch_sem_guarda_false_sem_marca_valida_em_todo_o_intervalo(self):  # V1.1b a V1.1e, até o cache
+        duas = ("0.50.1", "0.50.2")
+        _, completa = self.tags(*duas, marcas=duas)
+        casos = {
+            "V1.1b nome com prefixo": completa.replace("refs/tags/sem-guarda/v0.50.2", "refs/tags/x/refs/tags/sem-guarda/v0.50.2"),
+            "V1.1b zero à esquerda": completa.replace("sem-guarda/v0.50.2", "sem-guarda/v0.50.02"),
+            "V1.1c outro sha": completa.replace(f"{502:040x}\trefs/tags/sem", f"{999:040x}\trefs/tags/sem"),
+            "V1.1c anotada": completa + f"\n{777:040x}\trefs/tags/v0.50.2^{{}}",
+            "V1.1d buraco": self.tags(*duas, marcas=duas[1:])[1],
+            "V1.1d sem a ultima": self.tags(*duas, marcas=duas[:1])[1],
+            "V1.1e marca sem tag": self.tags(*duas, marcas=("0.50.1", "9.9.9"))[1],
+        }
+        for caso, saida in casos.items():
+            with self.subTest(caso):
+                self.assertNotEqual(saida, completa)
+                self.plantar()
+                self.rede = (0, saida)
+                cache = self.stop()[1]
+                self.assertEqual((cache["data"], cache["ultima"], cache["patch_sem_guarda"]), (self.DIA, self.ULTIMA, False))
+
+    def test_patch_sem_guarda_false_se_a_ultima_muda_entre_as_duas_consultas(self):
+        """V1.1d (c), a sonda S1 dos pareceres do PR 1656:
+        1.ª saída: v0.50.1 e v0.50.2 com marca, v0.50.3 sem; 2.ª saída: a mesma sem a v0.50.3; atual 0.50.0"""
+        duas = ("0.50.1", "0.50.2")
+        saidas = [self.tags(*duas, "0.50.3", marcas=duas), self.tags(*duas, marcas=duas)]
+        with unittest.mock.patch.object(self.fv, "rodar_git", side_effect=saidas) as rede:
+            cache = self.stop()[1]
+        self.assertEqual(rede.call_count, 2)
+        self.assertEqual((cache["ultima"], cache["defasado"], cache["patch_sem_guarda"]), ("0.50.3", True, False))
+
+    def test_patch_sem_guarda_de_ontem_nao_passa_pela_consulta_desligada(self):  # V1.1f
+        self.plantar()
+        os.environ["FORGE_VERIFICAR_VERSAO"] = "0"
+        cache = self.stop()[1]
+        self.assertEqual((cache["data"], cache["consulta"], cache["defasado"], cache["ultima"]), (self.DIA, "desligada", True, "0.50.1"))
+        self.assertIs(cache["patch_sem_guarda"], False)
+        self.assertEqual(self.consultas, [])
+
+    def test_patch_sem_guarda_de_ontem_nao_passa_pela_consulta_que_falha(self):  # V1.1f
+        self.plantar()
+        self.rede = (128, "fatal")
+        cache = self.stop()[1]
+        self.assertEqual((cache["data"], cache["defasado"], cache["ultima"]), (self.ONTEM, True, "0.50.1"))
+        self.assertIn("falhou_em", cache)
+        self.assertIs(cache["patch_sem_guarda"], False)
+
+    def test_patch_sem_guarda_false_em_dia_sem_segunda_consulta(self):
+        self.plantar()
+        self.rede = self.tags(self.ATUAL, marcas=(self.ATUAL,))
+        with unittest.mock.patch.object(self.fv, "patch_sem_guarda", return_value=(True, None)):
+            cache = self.stop()[1]
+        self.assertEqual((cache["defasado"], cache["patch_sem_guarda"]), (False, False))
+        self.assertEqual(len(self.consultas), 1)
+
+    def test_patch_sem_guarda_do_dia_nao_muda_na_segunda_sessao(self):
+        primeira = self.stop()[1]
+        self.rede = self.tags("0.50.1", "0.50.2", "0.50.3")
+        self.assertEqual(self.stop(), (None, primeira))
+        self.assertEqual(len(self.consultas), 2)
+
+    def test_patch_sem_guarda_do_dia_segue_igual_ao_marcar_o_aviso(self):
+        for valor in (True, False):
+            registro = self.plantar(data=self.DIA, avisado=False, patch_sem_guarda=valor)
+            self.assertEqual(self.stop(), ("saiu", {**registro, "avisado": True}), valor)
+
+    def test_patch_sem_guarda_e_o_da_sessao_que_gravou_primeiro(self):
+        for valor in (True, False):  # outra sessão grava o registro de hoje enquanto esta espera a rede
+            self.plantar()
+            outra, consultar = [], self.fv.consultar_versao
+
+            def consulta_lenta(limite):
+                outra.append(self.plantar(data=self.DIA, ultima=self.ULTIMA, patch_sem_guarda=valor))
+                return consultar(limite)
+            self.rede = self.tags("0.50.1", "0.50.2", marcas=() if valor else ("0.50.1", "0.50.2"))
+            with unittest.mock.patch.object(self.fv, "consultar_versao", consulta_lenta):
+                self.assertEqual(self.stop(), (None, outra[0]), valor)
+
+    def test_patch_sem_guarda_que_levanta_ou_devolve_lixo_grava_false(self):
+        for caso in (ValueError("ruim"), RuntimeError("pior"), *self.LIXO):
+            with self.subTest(repr(caso)):
+                self.plantar()
+                self.hook.erros.clear()
+                troca = {"side_effect": caso} if isinstance(caso, Exception) else {"return_value": caso}
+                with unittest.mock.patch.object(self.fv, "patch_sem_guarda", **troca):
+                    texto, cache = self.stop()
+                self.assertIn(self.ULTIMA, texto)  # o aviso da versão nova sai do mesmo jeito
+                self.assertEqual((cache["data"], cache["defasado"]), (self.DIA, True))
+                if isinstance(caso, Exception):
+                    self.assertEqual(self.hook.erros, [caso])  # vai ao `erros.log`
+                self.assertIs(cache["patch_sem_guarda"], False)
+
+
+class AberturaPeloHook(Base):
+    """V1.3e: todo `source` do SessionStart regrava `abertura` pelo hook de verdade (python -I, ambiente da Base)."""
+    def hook(self, evento, extra=None):
+        entrada = {"hook_event_name": evento, "session_id": "s1", "cwd": str(self.proj), **(extra or {})}
+        codigo = "import sys; sys.path.insert(0, sys.argv[1]); import doutor; doutor.executar('doutor', doutor.principal)"
+        return subprocess.run([sys.executable, "-I", "-c", codigo, str(HOOK.parent)], input=json.dumps(entrada), env=self.env,
+                              cwd=self.proj, capture_output=True, text=True, timeout=30)
+
+    def test_v1_3e_todo_source_regrava_sem_tolerancia(self):
+        run = self.proj / ".forge" / "run"
+        r = self.hook("SessionStart", {"source": "startup"})
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+        abertura = json.loads((run / "abertura").read_text(encoding="utf-8"))
+        self.assertEqual((abertura["versao"], abertura["ultima_vista"], abertura["atras_desde"]), (VERSAO, None, None))
+        self.assertRegex(abertura["em"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
+        for n, source in enumerate(("resume", "compact", "clear"), start=1):
+            ultima = f"99.0.{n}"
+            (run / "versao-nova").write_text(json.dumps({"ultima": ultima}), encoding="utf-8")
+            (run / "abertura").write_text(json.dumps({**abertura, "ultima_vista": "0.0.1", "atras_desde": "2026-12-01"}),
+                                          encoding="utf-8")
+            self.hook("SessionStart", {"source": source})
+            novo = json.loads((run / "abertura").read_text(encoding="utf-8"))
+            self.assertEqual((novo["ultima_vista"], novo["atras_desde"]), (ultima, None), source)
+
+    def test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho(self):  # A1 da segurança no #1640
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        (run / ".trava").mkdir()
+        (run / "abertura").write_text(json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1",
+                                                  "atras_desde": None}), encoding="utf-8")
+        r = self.hook("SessionStart", {"source": "startup"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(os.path.lexists(run / "abertura"))
+        self.assertIn("IsADirectoryError", (run / "erros.log").read_text(encoding="utf-8"))
+
+    def test_stop_com_registro_fora_da_forma_nao_toca_nem_cai(self):  # A1 do review no #1640: pelo principal
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        (run / "versao-nova").write_text(json.dumps({"ultima": "99.0.1"}), encoding="utf-8")
+        alvo = self.tmp / "forjado.json"
+        alvo.write_text(json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1",
+                                    "atras_desde": None}), encoding="utf-8")
+        for caso in ("link", '["0.0.1"]', "null"):
+            (run / "abertura").unlink(missing_ok=True)
+            (run / "erros.log").unlink(missing_ok=True)
+            if caso == "link":
+                (run / "abertura").symlink_to(alvo)
+            else:
+                (run / "abertura").write_text(caso, encoding="utf-8")
+            r = self.hook("Stop")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            if caso == "link":
+                self.assertTrue((run / "abertura").is_symlink(), caso)
+            else:
+                self.assertEqual((run / "abertura").read_text(encoding="utf-8"), caso)
+            log = run / "erros.log"
+            self.assertEqual(log.read_text(encoding="utf-8") if log.exists() else "", "", caso)
 
 
 if __name__ == "__main__":

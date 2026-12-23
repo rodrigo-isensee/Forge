@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-marca-doutor-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "em dia não faz a segunda consulta",
+      "arquivo": "hooks/doutor.py",
+      "de": "if resultado[\"estado\"] != \"defasada\":\n        return False\n    try",
+      "para": "if False:\n        return False\n    try",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_false_em_dia_sem_segunda_consulta"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "as duas consultas dividem o LIMITE_REDE",
+      "arquivo": "hooks/doutor.py",
+      "de": "LIMITE_REDE - (time.monotonic() - inicio))",
+      "para": "LIMITE_REDE)",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_divide_o_limite_de_rede_com_a_consulta_da_versao"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a marca vem do mesmo endereço da versão",
+      "arquivo": "hooks/doutor.py",
+      "de": "patch_sem_guarda(forge_versoes.url_do_forge(),",
+      "para": "patch_sem_guarda(\"https://outro.exemplo.test/f\",",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_consulta_o_mesmo_endereco_da_versao"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "V1.1d (c): a ultima da segunda consulta tem de ser a gravada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if ultima_esperada is not None and ultima != ultima_esperada:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_false_se_a_ultima_muda_entre_as_duas_consultas"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "V1.1d (c): o doutor passa a ultima que vai gravar",
+      "arquivo": "hooks/doutor.py",
+      "de": "resultado[\"atual\"], limite, resultado[\"ultima\"])",
+      "para": "resultado[\"atual\"], limite)",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_false_se_a_ultima_muda_entre_as_duas_consultas"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a exceção da prova vai ao erros.log",
+      "arquivo": "hooks/doutor.py",
+      "de": "hook.registrar_erro(falha)\n        return False\n    return marcado",
+      "para": "pass\n        return False\n    return marcado",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_que_levanta_ou_devolve_lixo_grava_false"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "sem ultima esperada, não há comparação",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if ultima_esperada is not None and ultima != ultima_esperada:",
+      "para": "if ultima != ultima_esperada:",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_d_ultima_esperada_diferente_da_saida"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a ultima igual à esperada segue para as marcas",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if ultima_esperada is not None and ultima != ultima_esperada:",
+      "para": "if ultima_esperada is not None:",
+      "testes": [
+        "tests.test_versoes_marca_sem_guarda.SaidaFingida.test_d_ultima_esperada_diferente_da_saida"
+      ]
+    }
+  ]
+}

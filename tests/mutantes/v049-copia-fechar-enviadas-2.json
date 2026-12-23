@@ -56,8 +56,8 @@
       "id": "M13",
       "guarda": "jarvis: a conta do resto do teto é em base 10 (080 e 010 não viram octal)",
       "arquivo": "scripts/jarvis",
-      "de": "resto=$((10#$teto_limpeza - (SECONDS - inicio)))",
-      "para": "resto=$((teto_limpeza - (SECONDS - inicio)))",
+      "de": "resto=$((10#$teto_limpeza - (SECONDS - inicio)))  # base 10",
+      "para": "resto=$((teto_limpeza - (SECONDS - inicio)))  # base 10",
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_teto_080_fecha_com_o_rc_do_claude_e_as_duas_limpezas",
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_teto_010_e_dez_segundos_no_enviadas"
@@ -67,8 +67,8 @@
       "id": "M14",
       "guarda": "jarvis-forge: a conta do resto do teto é em base 10 (080 e 010 não viram octal)",
       "arquivo": "scripts/jarvis-forge",
-      "de": "resto=$((10#$teto_limpeza - (SECONDS - inicio)))",
-      "para": "resto=$((teto_limpeza - (SECONDS - inicio)))",
+      "de": "resto=$((10#$teto_limpeza - (SECONDS - inicio)))  # base 10",
+      "para": "resto=$((teto_limpeza - (SECONDS - inicio)))  # base 10",
       "testes": [
         "tests.test_jarvis_forge_limpeza.Limpeza.test_teto_080_fecha_com_o_rc_do_claude_e_as_duas_limpezas",
         "tests.test_jarvis_forge_limpeza.Limpeza.test_teto_010_e_dez_segundos_no_enviadas"

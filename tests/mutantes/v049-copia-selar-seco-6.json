@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-seco-6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M41",
+      "guarda": "stack de outro lockfile nao recebe a espera",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"modelo\" in s and isinstance(r, dict) and r.get(\"lockfile\") in s[\"detecta\"]",
+      "para": "if \"modelo\" in s and isinstance(r, dict)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_stack_da_espera_e_a_do_lockfile_com_modelo"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "alvo dentro da copia nao recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if fora_da_copia(r[\"pasta\"]",
+      "para": "if not fora_da_copia(r[\"pasta\"]",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "no projeto a espera fica em .forge",
+      "arquivo": "bin/forge-copia",
+      "de": "[projeto, \".forge\"] if projeto else [copias]",
+      "para": "[projeto, \".forge\"] if False else [copias]",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_no_projeto_a_espera_fica_em_forge_do_projeto"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "recusa nao sai como promoveria",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo is None else f\"{recusou}",
+      "para": "if True else f\"{recusou}",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_registro_fora_do_esquema_recusa"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "seco aceito no deps",
+      "arquivo": "bin/forge-copia",
+      "de": "a.modo not in (\"limpar\", \"varrer\", \"deps\")",
+      "para": "a.modo not in (\"limpar\", \"varrer\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M46",
+      "guarda": "selar so do deps",
+      "arquivo": "bin/forge-copia",
+      "de": "if a.selar != (a.modo == \"deps\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_regra_de_opcoes"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "deps sem --selar recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if a.selar != (a.modo == \"deps\"):",
+      "para": "if a.selar and a.modo != \"deps\":",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_regra_de_opcoes"
+      ]
+    },
+    {
+      "id": "M48",
+      "guarda": "--selar fora do deps recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if a.selar != (a.modo == \"deps\"):",
+      "para": "if a.modo == \"deps\" and not a.selar:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_regra_de_opcoes"
+      ]
+    }
+  ]
+}

@@ -16,8 +16,8 @@
       "id": "M34",
       "guarda": "stack sem modelo nao procura modelo",
       "arquivo": "bin/forge-copia",
-      "de": "if \"modelo\" in spec and do_modelo(",
-      "para": "if do_modelo(",
+      "de": "if \"modelo\" in spec else (False, None, None)",
+      "para": "if True else (False, None, None)",
       "testes": [
         "tests.test_forge_copia.Instalar.test_roda_o_comando_declarado_dentro_da_copia"
       ]
@@ -26,8 +26,8 @@
       "id": "M35",
       "guarda": "com o modelo usado a instalacao propria nao roda",
       "arquivo": "bin/forge-copia",
-      "de": "if \"modelo\" in spec and do_modelo(copia, pasta, lockfile, spec[\"modelo\"], cmds):",
-      "para": "if \"modelo\" in spec:",
+      "de": "        if usou:\n            continue  # C6a",
+      "para": "        if True:\n            continue  # C6a",
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_sem_reflink_instala_a_propria"
       ]

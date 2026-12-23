@@ -1,0 +1,58 @@
+{
+  "pedido": "v049-versao-escritor-unico-6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M41",
+      "guarda": "tem_marca leva os dois-pontos parecidos (U+2236, U+A789) a `:` antes da regex",
+      "arquivo": "bin/forge-changelog",
+      "de": "    texto = texto.translate(DOIS_PONTOS_PARECIDOS)",
+      "para": "    texto = texto",
+      "testes": [
+        "tests.test_changelog_guarda.GrafiasDaMarca.test_grafias_recusadas_no_fragmento"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "a marca aceita no PR de release exige o diff sem guarda desde a tag anterior",
+      "arquivo": "bin/forge-changelog",
+      "de": "        conferir_sem_guarda(tuple(int(n) for n in versao_do_pr.split(\".\")), f\"'Guarda: não' da versão {versao_do_pr}\")",
+      "para": "        pass",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_bump_manual_com_marca_e_diff_em_bin_reprova"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "a marca aceita no PR de release pede a versão do PR em X.Y.Z",
+      "arquivo": "bin/forge-changelog",
+      "de": "        if not re.fullmatch(r\"[0-9]+\\.[0-9]+\\.[0-9]+\", versao_do_pr):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_marca_com_versao_do_pr_fora_de_x_y_z_reprova"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "a tag anterior conta só tag alcançável de origin/main (seg A4)",
+      "arquivo": "bin/forge-changelog",
+      "de": "    tags = [tuple(int(n) for n in m.groups()) for t in git(\"tag\", \"--list\", \"--merged\", MAIN_REMOTA, \"v*\").split()",
+      "para": "    tags = [tuple(int(n) for n in m.groups()) for t in git(\"tag\", \"--list\", \"v*\").split()",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_tag_forjada_no_commit_do_pr_nao_e_a_anterior",
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_sem_origin_main_falha_fechada"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "a main remota vai por extenso: tag ou branch `origin/main` não passa à frente (seg A4)",
+      "arquivo": "bin/forge-changelog",
+      "de": "MAIN_REMOTA = \"refs/remotes/origin/main\"",
+      "para": "MAIN_REMOTA = \"origin/main\"",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_tag_chamada_origin_main_nao_toma_o_lugar_do_remoto",
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_branch_chamada_origin_main_nao_toma_o_lugar_do_remoto"
+      ]
+    }
+  ]
+}

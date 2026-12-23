@@ -26,6 +26,7 @@ from neutralidade import termos_achados  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR; teste sem rede, P5)
+from remoto_local import repo_com_remoto  # noqa: E402  (v049 E1.3263: o gerar --branch confere a base com um remoto do teste)
 import apoio_versao_defasada as ap  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
@@ -4638,7 +4639,6 @@ class FerramentaDefasadaNoProjeto(ap.Base):
 
     def test_sem_prova_positiva_nao_bloqueia(self):
         casos = {"em dia": {"defasado": False, "atual": "0.20.0", "ultima": "0.20.0"},
-                 "cache de outra versao do plugin": {"defasado": True, "atual": "0.19.0", "ultima": "0.22.0"},
                  "ultima nao maior": {"defasado": True, "atual": "0.20.0", "ultima": "0.20.0"}}
         for nome, cache in casos.items():
             with self.subTest(nome):
@@ -4650,6 +4650,19 @@ class FerramentaDefasadaNoProjeto(ap.Base):
         r = self.check("pr", "p")
         self.assertNotIn(ap.FRASE, r.stdout + r.stderr)
         self.assertNotIn("versão não conferida", r.stderr)
+
+    def test_cache_de_outra_versao_avisa_e_nao_bloqueia(self):  # V1.5 (E1.3319), ataque (a): rc e saída iguais aos do cache em dia
+        for args in (["pr", "p"], ["brief", "gerar", "--pedido", "p"], ["docs"],
+                     ["entrega", "p", "--branch", "b", "--base", "develop", "--base-sha", "a" * 40, "--etapa", "codigo"]):
+            with self.subTest(args):
+                self.cache({"defasado": False, "atual": "0.20.0", "ultima": "0.20.0"})
+                em_dia = self.check(*args)
+                self.assertNotIn("versão não conferida", em_dia.stderr)  # ataque (b)
+                self.cache({"defasado": True, "atual": "0.19.0", "ultima": "0.22.0"})
+                r = self.check(*args)
+                self.assertIn("forge-check: aviso: versão não conferida (o cache .forge/run/versao-nova é de outra versão do plugin", r.stderr)
+                self.assertNotIn(ap.FRASE, r.stdout + r.stderr)
+                self.assertEqual((r.returncode, r.stdout), (em_dia.returncode, em_dia.stdout))
 
     def test_cache_ilegivel_vira_aviso_e_segue(self):
         for texto in ("{nao e json", "[1, 2]", json.dumps({"defasado": True})):
@@ -5548,7 +5561,10 @@ class ConferirBrief(unittest.TestCase):
     def test_gerar_cita_as_decisoes_por_referencia_e_traz_a_marca_e_as_provas(self):
         """P4 (0.43.1): a referência conta todas as linhas do pedido; só as que citam E1.1 (ou E1) vêm copiadas."""
         args = ("gerar", "--pedido", self.PEDIDO, "--destino", "forge:dev-exemplo", "--branch", "melhoria/a", "--cobre", "E1.1")
-        rc, saida = self.rodar(*args)
+        pasta = pasta_temporaria("forge-brief-remoto-")
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        repo = repo_com_remoto(pasta)  # v049 E1.3263: o gerar --branch confere a base com um remoto do teste, não o origin real
+        rc, saida = self.rodar(*args, cwd=repo)
         self.assertEqual(rc, 0, saida)
         mod = carregar_forge_check()
         texto = self.PEDIDO.read_text(encoding="utf-8")
@@ -5563,7 +5579,7 @@ class ConferirBrief(unittest.TestCase):
         self.assertRegex(saida, r"\n- E2\.1, [^\n]*E3\.1[^\n]* · outras delegações\n")  # a outra do mesmo papel, sem marca, só o id (E3.48)
         self.assertIn("git ls-remote origin refs/heads/melhoria/a", saida)
         self.assertRegex(saida, r"Base-sha: (?:[0-9a-f]{40}|PREENCHER)")
-        self.assertEqual(self.rodar(*args)[1], saida)
+        self.assertEqual(self.rodar(*args, cwd=repo)[1], saida)
 
     def test_gerar_sem_destino_pede_o_destino_e_o_brief_gerado_nao_passa_sem_preencher(self):
         rc, saida = self.rodar("gerar", "--pedido", self.PEDIDO)

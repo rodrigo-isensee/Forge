@@ -103,6 +103,15 @@ class FecharPareceresRelease(Comum, base.AmbienteFechar, unittest.TestCase):
         self.assertFalse(self.le(s))
         self.assertFalse([c for c in self.buscas() if "refs/pull" in c])
 
+    def test_commit_no_corpo_depois_do_frontmatter_nao_e_buscado(self):
+        s, t = self.so_no_pr(5), self.so_no_pr(6)  # t é filho de s: buscar s não traz t
+        self.na_branch({"docs/qa/p1.md": f"{parecer(s)}\ncommit: {t}\n"})
+        r = self.fechar("p1", "--ref", "melhoria/x", **self.extra)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertTrue(self.le(s), r.stderr)
+        self.assertFalse(self.le(t), self.buscas())
+        self.assertFalse([c for c in self.buscas() if "refs/pull/6/head" in c], self.buscas())
+
     def test_sha_sem_pr_nao_busca_a_refspec_padrao(self):
         self.git("-C", str(self.fora), "switch", "-q", "-c", "parecer/a")
         self.git("-C", str(self.fora), "commit", "-q", "--allow-empty", "-m", "docs: parecer A")

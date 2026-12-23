@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-promove",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "ancora da lista que bateu, nunca de novo walk (P2.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "json.dumps(lista).encode()",
+      "para": "json.dumps(manifesto(nome + \"/dm\", esperas)).encode()",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_4_mudanca_depois_da_conferencia_nao_entra_na_ancora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "destino que ja existe recusa (P2.7)",
+      "arquivo": "bin/forge-copia",
+      "de": "if ha(chave, deps) or ha(ancora, ancoras):",
+      "para": "if ha(ancora, ancoras):",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_7_destino_ocupado_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "ancora que ja existe recusa (P2.7)",
+      "arquivo": "bin/forge-copia",
+      "de": "if ha(chave, deps) or ha(ancora, ancoras):",
+      "para": "if ha(chave, deps):",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_7_ancora_existente_nao_e_trocada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a ancora .novo vem antes do rename da espera (P2.8)",
+      "arquivo": "bin/forge-copia",
+      "de": "    gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)\n    try:\n        os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)",
+      "para": "    try:\n        os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)\n        gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_8_morte_depois_da_ancora_nova"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a ancora final vem depois do rename da espera (P2.8)",
+      "arquivo": "bin/forge-copia",
+      "de": "    gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)\n",
+      "para": "    gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)\n    os.link(ancora + \".novo\", ancora, src_dir_fd=ancoras, dst_dir_fd=ancoras)\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_8_morte_depois_do_rename_da_espera"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem a trava nao promove",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not seco and trava is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_trava_ocupada_recusa_sem_mudar_nada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o seco nao recusa por falta da trava",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not seco and trava is None:",
+      "para": "    if trava is None:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "com a trava, promove",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not seco and trava is None:",
+      "para": "    if not seco:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    }
+  ]
+}

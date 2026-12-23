@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-diz-certo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem a pasta, nao olha a corrente",
+      "arquivo": "bin/forge-copia",
+      "de": "    if dir_fd is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a pasta que falta no seco nao recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        return abrir_sem_link(niveis)\n    except FileNotFoundError:",
+      "para": "        return abrir_sem_link(niveis)\n    except ZeroDivisionError:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o seco so tolera a pasta que falta, nunca o link",
+      "arquivo": "bin/forge-copia",
+      "de": "        return abrir_sem_link(niveis)\n    except FileNotFoundError:",
+      "para": "        return abrir_sem_link(niveis)\n    except OSError:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_preve_a_pasta_que_e_link"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o seco preve o modelo e a ancora que ja existem",
+      "arquivo": "bin/forge-copia",
+      "de": ".manifesto.novo\"\n    if motivo := ocupada(",
+      "para": ".manifesto.novo\"\n    if motivo := False and ocupada(",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_preve_o_que_ja_existe"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o seco preve a .novo que prende a chave",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ha(novo, ancoras):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_preve_o_que_ja_existe"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a execucao recusa o que ja existe",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo := ocupada(chave, deps, ancoras):\n        return motivo\n    gravar(",
+      "para": "    if False:\n        return motivo\n    gravar(",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_7_ancora_existente_nao_e_trocada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a falha na .uso nao vira recusada",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as e:\n        return f\"; aviso",
+      "para": "    except ZeroDivisionError as e:\n        return f\"; aviso",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_marca_de_uso_que_nao_grava_nao_diz_recusada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "so fecha a pasta que abriu",
+      "arquivo": "bin/forge-copia",
+      "de": "            if aberto is not None:",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    }
+  ]
+}

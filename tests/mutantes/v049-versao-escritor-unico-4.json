@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-escritor-unico-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M29",
+      "guarda": "marca nova só em PR de release",
+      "arquivo": "bin/forge-changelog",
+      "de": "        if not (mudou_versao and logo_depois",
+      "para": "        if not (True and logo_depois",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_s1_linha_sob_versao_fechada_em_pr_comum_reprova"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "marca nova só logo depois do cabeçalho",
+      "arquivo": "bin/forge-changelog",
+      "de": "(mudou_versao and logo_depois and linha",
+      "para": "(mudou_versao and True and linha",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_pr_de_release_recusa_marca_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "marca nova só na grafia exata",
+      "arquivo": "bin/forge-changelog",
+      "de": "and linha == LINHA_SEM_GUARDA\n",
+      "para": "and True\n",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_pr_de_release_recusa_marca_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "marca nova só sob o cabeçalho da versão do PR",
+      "arquivo": "bin/forge-changelog",
+      "de": "and cabecalho.startswith(f\"## [{versao_do_pr}]\")):",
+      "para": "and True):",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_pr_de_release_recusa_marca_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "a marca conta pela seção em que está (a legítima fica sob o cabeçalho da versão do PR)",
+      "arquivo": "bin/forge-changelog",
+      "de": "            cabecalho = linha\n",
+      "para": "            pass\n",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_marca_do_release_sem_guarda_passa"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "cabeçalho `## ` abre a seção da marca",
+      "arquivo": "bin/forge-changelog",
+      "de": "        if linha.startswith(\"## \"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_marca_do_release_sem_guarda_passa"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "linha com a marca entra na contagem",
+      "arquivo": "bin/forge-changelog",
+      "de": "        elif tem_marca(linha):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_s1_linha_sob_versao_fechada_em_pr_comum_reprova"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "logo depois é a linha seguinte ao cabeçalho",
+      "arquivo": "bin/forge-changelog",
+      "de": "linha, anterior == cabecalho)] += 1",
+      "para": "linha, True)] += 1",
+      "testes": [
+        "tests.test_changelog_guarda.ConferirMarcaNoChangelog.test_pr_de_release_recusa_marca_fora_do_lugar"
+      ]
+    }
+  ]
+}

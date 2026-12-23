@@ -26,7 +26,7 @@
       "id": "PF-M3",
       "guarda": "a rodada sem a pasta da máquina gravável sai com rc distinto, não 0 mudo (C3)",
       "arquivo": "hooks/pesado.py",
-      "de": "            sys.exit(3)",
+      "de": "            sys.exit(CONTRATO.SAIDA_SANDBOX)",
       "para": "            sys.exit(0)",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_nao_gravavel_pula_sem_erro"

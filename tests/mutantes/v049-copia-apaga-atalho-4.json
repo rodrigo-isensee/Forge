@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-copia-apaga-atalho-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "A3 jarvis-forge: o sinal no atalho passa pelo trap EXIT, que mata o laço",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "trap parar_soltar EXIT\n",
+      "para": ":\n",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_sinal_no_atalho_o_trap_mata_o_laco"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "A3 jarvis-forge: o fim do claude para o laço antes da passada final",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "unset gh_token\nparar_soltar\n",
+      "para": "unset gh_token\n:\n",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_fim_do_claude_para_o_laco_antes_da_limpeza"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "A3 jarvis: o sinal no atalho passa pelo trap EXIT, que mata o laço",
+      "arquivo": "scripts/jarvis",
+      "de": "trap parar_soltar EXIT\n",
+      "para": ":\n",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_sinal_no_atalho_o_trap_mata_o_laco"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "A3 jarvis: o fechar para o laço antes da passada final",
+      "arquivo": "scripts/jarvis",
+      "de": "fechar() { parar_soltar; ",
+      "para": "fechar() { :; ",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_fim_do_claude_para_o_laco_antes_da_limpeza"
+      ]
+    }
+  ]
+}

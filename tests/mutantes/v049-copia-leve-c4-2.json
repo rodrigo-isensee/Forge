@@ -56,7 +56,7 @@
       "id": "M14",
       "guarda": "jarvis: a ajuda mostra a base e o FORGE_BASE",
       "arquivo": "scripts/jarvis",
-      "de": "sed -n '2,15p'",
+      "de": "sed -n '2,17p'",
       "para": "sed -n '2,13p'",
       "testes": [
         "tests.test_jarvis_base_abertura.BaseNaAbertura.test_ajuda_mostra_a_base"
