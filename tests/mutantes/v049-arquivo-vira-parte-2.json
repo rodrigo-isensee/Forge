@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-arquivo-vira-parte",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AVP9",
+      "guarda": "a parte nova que nao abre nao arquiva",
+      "arquivo": "bin/forge-check",
+      "de": "if (fd := abrir_o_arquivo(arquivo)) is None:\n                raise",
+      "para": "if (fd := abrir_o_arquivo(arquivo)) is False:\n                raise",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_falha_na_virada_deixa_o_pedido_igual"
+      ]
+    },
+    {
+      "id": "AVP10",
+      "guarda": "o fsync vem antes de o pedido perder as linhas",
+      "arquivo": "bin/forge-check",
+      "de": "a.write(antes + lote)\n                a.flush()\n                os.fsync(fd)",
+      "para": "a.write(antes + lote)",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_falha_na_virada_deixa_o_pedido_igual"
+      ]
+    },
+    {
+      "id": "AVP11",
+      "guarda": "a falha devolve zero e nao mexe no pedido",
+      "arquivo": "bin/forge-check",
+      "de": "\"nada saiu do pedido\", file=sys.stderr)\n            return 0, arquivo",
+      "para": "\"nada saiu do pedido\", file=sys.stderr)",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_falha_na_virada_deixa_o_pedido_igual"
+      ]
+    },
+    {
+      "id": "AVP12",
+      "guarda": "o motivo da falha nao forja linha",
+      "arquivo": "bin/forge-check",
+      "de": "({nome_seguro(str(e))}); \"\n                  \"nada saiu",
+      "para": "({e}); \"\n                  \"nada saiu",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_falha_na_virada_deixa_o_pedido_igual"
+      ]
+    }
+  ]
+}

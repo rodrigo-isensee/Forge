@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
@@ -188,6 +189,7 @@ class ArquivaSozinho(ComRepositorio):
         self.assertIn("E20.2", dados["arquivadas"])
         self.assertEqual(list(dados["etapas"]), ["E20.1", "E20.3"])
         self.assertEqual(self.arquivo().count("# Arquivo do pedido"), 1)
+        self.assertEqual(self.arquivo().count("\n## Etapas\n"), 1)
         self.assertTrue(self.arquivo().endswith("- E20.2 (tech-lead): review da etapa aberta\n"))
 
     def test_brief_curto_nao_arquiva(self):
@@ -353,6 +355,173 @@ class ArquivaSozinho(ComRepositorio):
         self.addCleanup(os.close, leitor)
         self.arquivar_recusado()
         self.assertEqual(os.read(leitor, 100), b"")
+
+    # E1.3407 (ARQUIVAR-REGISTRO-PEDIDO-GRANDE, PR A): a parte do arquivo vira sozinha antes de passar de PARTE_DO_ARQUIVO. O lote é
+    # sempre a E1.1 (e a E2.1, se pedida); o arquivo de antes traz a E9.9 com enchimento até o tamanho que o caso quer.
+    LOTE = "- E1.1 (node-backend): etapa 1 do item 1\n"
+
+    def pasta_do_arquivo(self):
+        return self.proj / "docs" / "pedidos" / "arquivo"
+
+    def pronto_para_virar(self, total=500_001, titulo="## Etapas", linha="- E9.9 (tech-lead): "):
+        """O pedido com a E1.1 fechada e o arquivo que, com o lote, soma `total` bytes. Devolve o texto do arquivo."""
+        self.gravar("docs/pedidos/exemplo.md", pedido_que_cresce("- 2026-01-01 09:05: E1.1 entregue\n"))
+        inicio = f"# Arquivo do pedido exemplo\n\n{titulo}\n{linha}"
+        texto = inicio + "x" * (total - len((inicio + "\n" + self.LOTE).encode())) + "\n"
+        self.gravar("docs/pedidos/arquivo/exemplo.md", texto)
+        return texto
+
+    def arquivar(self):
+        erro = io.StringIO()
+        with redirect_stderr(erro):
+            quantas, arquivo = fcs.arquivar_etapas_fechadas(self.proj, self.caminho())
+        self.assertEqual(arquivo, self.pasta_do_arquivo() / "exemplo.md")
+        return quantas, erro.getvalue()
+
+    def partes(self):
+        return sorted(p.name for p in self.pasta_do_arquivo().iterdir())
+
+    def linhas_de_etapa(self):
+        """O multiconjunto das linhas `- E<id> (papel)` do pedido e de todas as partes."""
+        return Counter(linha for p in [self.caminho(), *self.pasta_do_arquivo().glob("*.md")]
+                       for linha in p.read_text(encoding="utf-8").split("\n") if fcs.ETAPA_DE_UMA_LINHA.match(linha) and "), E" not in linha)
+
+    def test_virada_usa_o_proximo_numero_livre(self):
+        antes = self.pronto_para_virar()
+        self.gravar("docs/pedidos/arquivo/exemplo-etapas-1.md", "parte 1\n")
+        (self.pasta_do_arquivo() / "exemplo-etapas-2.md").symlink_to("nao-existe.md")  # link quebrado também ocupa o número
+        self.assertEqual(self.arquivar(), (1, ""))
+        self.assertEqual(self.partes(), ["exemplo-etapas-1.md", "exemplo-etapas-2.md", "exemplo-etapas-3.md", "exemplo.md"])
+        self.assertEqual((self.pasta_do_arquivo() / "exemplo-etapas-1.md").read_text(encoding="utf-8"), "parte 1\n")
+        self.assertTrue((self.pasta_do_arquivo() / "exemplo-etapas-2.md").is_symlink())
+        self.assertEqual((self.pasta_do_arquivo() / "exemplo-etapas-3.md").read_text(encoding="utf-8"), antes)
+        self.assertTrue(self.arquivo().startswith("# Arquivo do pedido exemplo\n"))
+        self.assertTrue(self.arquivo().endswith("\n\n## Etapas\n" + self.LOTE))
+
+    def test_virada_recusa_link_e_fifo(self):
+        texto = self.pronto_para_virar()
+        pedido_antes, aberta = self.pedido(), self.pasta_do_arquivo() / "exemplo.md"
+        fora = self.proj / "fora"
+        fora.mkdir()
+        alvo = fora / "exemplo.md"
+        alvo.write_text(texto, encoding="utf-8")
+
+        def recusa(partes):
+            self.assertEqual(self.arquivar()[0], 0)
+            self.assertEqual(self.pedido(), pedido_antes)
+            self.assertEqual(self.partes(), partes)
+            self.assertEqual([p.name for p in fora.iterdir()], ["exemplo.md"])
+            self.assertEqual(alvo.read_text(encoding="utf-8"), texto)
+
+        aberta.unlink()
+        aberta.symlink_to(alvo)
+        with self.subTest("link"):
+            recusa(["exemplo.md"])
+        aberta.unlink()
+        os.mkfifo(aberta)
+        with self.subTest("fifo"):
+            recusa(["exemplo.md"])
+        aberta.unlink()
+        self.pasta_do_arquivo().rmdir()
+        self.pasta_do_arquivo().symlink_to(fora)
+        with self.subTest("pasta que é link"):
+            recusa(["exemplo.md"])
+        self.pasta_do_arquivo().unlink()
+        self.gravar("docs/pedidos/arquivo/exemplo.md", texto)  # o mesmo texto num arquivo regular vira
+        self.assertEqual(self.arquivar()[0], 1)
+        self.assertEqual(self.partes(), ["exemplo-etapas-1.md", "exemplo.md"])
+
+    def test_falha_na_virada_deixa_o_pedido_igual(self):
+        abrir = fcs.abrir_o_arquivo
+        cheio = OSError(28, "disco cheio\n")
+        falhas = {"renomear": (mock.patch.object(fcs.os, "rename", side_effect=cheio), "disco cheio"),
+                  "gravar": (mock.patch.object(fcs.os, "fdopen", side_effect=cheio), "disco cheio"),
+                  "fsync": (mock.patch.object(fcs.os, "fsync", side_effect=cheio), "disco cheio"),
+                  "abrir a parte nova": (mock.patch.object(fcs, "abrir_o_arquivo", side_effect=lambda a, vez=iter((abrir, lambda _: None)):
+                                                           next(vez)(a)), "não abre")}
+        for nome, (falha, motivo) in falhas.items():
+            with self.subTest(nome):
+                shutil.rmtree(self.pasta_do_arquivo(), True)
+                self.pronto_para_virar()
+                pedido_antes, linhas = self.pedido(), self.linhas_de_etapa()
+                with falha:
+                    quantas, erro = self.arquivar()
+                self.assertEqual(quantas, 0)
+                self.assertEqual(self.pedido(), pedido_antes)
+                self.assertIn("nada saiu do pedido", erro)
+                self.assertIn(motivo, erro)
+                self.assertEqual(erro.count("\n"), 1)
+                self.assertFalse(linhas - self.linhas_de_etapa())  # pode repetir, nunca perder
+                self.assertEqual(self.arquivar()[0], 1)
+                self.assertFalse(linhas - self.linhas_de_etapa())
+
+    def test_limite_da_parte(self):
+        self.assertEqual(fcs.PARTE_DO_ARQUIVO, 500_000)
+        for total, partes in ((500_000, ["exemplo.md"]), (500_001, ["exemplo-etapas-1.md", "exemplo.md"])):
+            with self.subTest(total=total):
+                shutil.rmtree(self.pasta_do_arquivo(), True)
+                self.pronto_para_virar(total)
+                self.assertEqual(self.arquivar()[0], 1)
+                self.assertEqual(self.partes(), partes)
+                self.assertLessEqual(max(p.stat().st_size for p in self.pasta_do_arquivo().iterdir()), 500_000)
+        with self.subTest("o título acrescentado e a letra de 2 bytes contam"):
+            for titulo, total, viradas in (("## Outra", 500_000 - len("## Etapas\n"), 1), ("## Outra", 500_001 - len("## Etapas\n"), 2),
+                                           ("## Etapas paradas é", 500_001 - len("## Etapas\n"), 2)):
+                shutil.rmtree(self.pasta_do_arquivo(), True)
+                self.pronto_para_virar(total, titulo)
+                self.assertEqual(self.arquivar()[0], 1)
+                self.assertEqual(len(self.partes()), viradas)
+        with self.subTest("a letra de 2 bytes do lote conta"):
+            shutil.rmtree(self.pasta_do_arquivo())
+            self.pronto_para_virar(500_001 - len("é".encode()))
+            self.caminho().write_text(self.pedido().replace(self.LOTE, self.LOTE[:-1] + "é\n"), encoding="utf-8")
+            self.assertEqual(self.arquivar()[0], 1)
+            self.assertEqual(len(self.partes()), 2)
+        with self.subTest("arquivo sem etapas não vira"):
+            shutil.rmtree(self.pasta_do_arquivo())
+            self.pronto_para_virar(500_001, linha="prosa ")
+            self.assertEqual(self.arquivar()[0], 1)
+            self.assertEqual(self.partes(), ["exemplo.md"])
+        with self.subTest("lote maior que a parte fica numa só"):
+            shutil.rmtree(self.pasta_do_arquivo())
+            self.gravar("docs/pedidos/exemplo.md", pedido_que_cresce("- 2026-01-01 09:05: E1.1 entregue\n").replace(
+                self.LOTE, self.LOTE[:-1] + "x" * 500_001 + "\n"))
+            self.assertEqual(self.arquivar()[0], 1)
+            self.assertEqual(self.partes(), ["exemplo.md"])
+
+    def test_fechada_nao_cai_em_etapas_paradas(self):
+        antes = self.pronto_para_virar(1000, "## Etapas\n- E9.8 (tech-lead): fechada\n\n## Etapas paradas (triagem)")
+        self.assertEqual(self.arquivar()[0], 1)
+        self.assertEqual(self.arquivo(), antes + "## Etapas\n" + self.LOTE)
+        self.gravar("docs/pedidos/exemplo.md", pedido_que_cresce("- 2026-01-01 09:05: E2.1 entregue\n"))
+        self.assertEqual(self.arquivar()[0], 1)  # o último título já é `## Etapas`: não repete
+        self.assertEqual(self.arquivo(), antes + "## Etapas\n" + self.LOTE + "- E2.1 (node-backend): etapa 1 do item 2\n")
+
+    def test_linha_cortada_no_fim_do_arquivo_nao_junta_com_a_fechada(self):
+        antes = self.pronto_para_virar(1000)[:-1]  # gravação interrompida: o arquivo termina sem a quebra de linha
+        self.gravar("docs/pedidos/arquivo/exemplo.md", antes)
+        self.assertEqual(self.arquivar()[0], 1)
+        self.assertEqual(self.arquivo(), antes + "\n" + self.LOTE)
+
+    def test_virada_nao_perde_linha(self):
+        self.pronto_para_virar()
+        self.gravar("docs/pedidos/exemplo.md", pedido_que_cresce(self.fechamentos()[0]))
+        antes = self.linhas_de_etapa()
+        self.assertEqual(self.arquivar()[0], (ITENS - 1) * POR_ITEM)
+        self.assertEqual(self.partes(), ["exemplo-etapas-1.md", "exemplo.md"])
+        self.assertEqual(self.linhas_de_etapa(), antes)
+        self.assertIn("\nFechadas, com o texto em docs/pedidos/arquivo/exemplo.md e nas partes exemplo-etapas-<n>.md.\n", self.pedido())
+
+    def test_partes_nao_mudam_os_erros(self):
+        self.pronto_para_virar()
+        with self.caminho().open("a", encoding="utf-8") as f:
+            f.write("- 2026-01-01 09:07: ERRO-JARVIS: brief: despachou duas vezes. Prevenção: conferir antes\n")
+        forge_erros = fcs.modulo_do_bin("forge_erros")
+        antes = forge_erros.erros_dos_pedidos(self.proj)
+        self.assertEqual((len(antes[0]), antes[1]), (1, []))
+        self.assertEqual(self.arquivar()[0], 1)
+        self.assertEqual(self.partes(), ["exemplo-etapas-1.md", "exemplo.md"])
+        self.assertEqual(forge_erros.erros_dos_pedidos(self.proj), antes)
 
 
 if __name__ == "__main__":
