@@ -1,0 +1,96 @@
+{
+  "pedido": "v049-release-suite-em-partes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "job da árvore que falhou nunca publica",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[ \"$ARVORE\" = success ] || exit 1",
+      "para": "true",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_job_da_arvore_em_falha_nao_publica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem prova, parte que não é success reprova",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[ \"$PARTES\" = success ] && [ \"$PULADOS\" = success ]",
+      "para": "[ \"$PARTES\" != failure ] && [ \"$PULADOS\" = success ]",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_uma_parte_cancelada_nao_publica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem prova, o teto de pulados tem de estar verde",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[ \"$PARTES\" = success ] && [ \"$PULADOS\" = success ]",
+      "para": "[ \"$PARTES\" = success ]",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_teto_de_pulados_vermelho_nao_publica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só a prova por igualdade positiva dispensa as partes",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "if [ \"$PROVADA\" = true ]; then",
+      "para": "if [ \"$PROVADA\" != false ]; then",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_partes_puladas_sem_prova_nao_publicam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "com a prova, parte que rodou e caiu reprova",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[ \"$PARTES\" = skipped ] && [ \"$PULADOS\" = skipped ]",
+      "para": "true",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_prova_com_parte_que_rodou_nao_publica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o agregador roda mesmo com necessário vermelho",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "    if: always()\n",
+      "para": "    if: success()\n",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_o_agregador_le_os_resultados_certos_e_o_release_so_depende_dele"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o release exige o agregador em success",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "needs.testes.result == 'success'",
+      "para": "needs.testes.result != 'failure'",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_o_agregador_le_os_resultados_certos_e_o_release_so_depende_dele"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "as 10 partes, sem sobra",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
+      "para": "parte: [1, 2, 3, 4, 5, 6, 7, 8, 9]",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_partes_e_teto_iguais_aos_da_develop"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a parte vermelha não vira verde pelo pipe",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "          set -o pipefail\n",
+      "para": "",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_partes_e_teto_iguais_aos_da_develop"
+      ]
+    }
+  ]
+}
