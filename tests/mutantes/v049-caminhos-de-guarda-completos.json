@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-caminhos-de-guarda-completos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "scripts/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"scripts/\", ",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": ".githooks/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".githooks/\", ",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "migrations/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"migrations/\", ",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "stacks/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"stacks/\", ",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "templates/projeto/.githooks/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"templates/projeto/.githooks/\", ",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "tests/catraca.py é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": ", \"tests/catraca.py\\n\")",
+      "para": ")",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "tests/catraca.py casa só o arquivo, não todo nome que começa por ele",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"tests/catraca.py\\n\"",
+      "para": "\"tests/catraca.py\"",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_catraca_casa_so_o_arquivo"
+      ]
+    }
+  ]
+}
