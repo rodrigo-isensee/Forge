@@ -1931,7 +1931,7 @@ class Conferir(unittest.TestCase):
         self.salvar(self.spec())
         r = self.conferir("--base", self.base)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar", r.stdout)
+        self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
         self.salvar({"lib.py": "x = 1\nif x > 100001:\n    x = 2\n"})  # a spec não muda; a linha vigiada, sim
         r = self.conferir("--base", self.base)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
@@ -2018,7 +2018,7 @@ class Conferir(unittest.TestCase):
             with self.subTest(modo):
                 r = self.conferir("--base", base, *modo)
                 self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
-                self.assertIn("conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar", r.stdout)
+                self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
 
     def base_com(self, arquivos):
         """O commit-base com as specs alheias, que nenhum teste abaixo põe no diff (MUTANTE-CONFERIR-SPECS-DO-ARQUIVO)."""
@@ -2036,7 +2036,7 @@ class Conferir(unittest.TestCase):
                     self.assertEqual((r.returncode, r.stderr), (rc, ""), r.stdout)
                     self.assertEqual(r.stdout.splitlines()[1:], [
                         "tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py (precisa de uma) · 'if x > 100000:'"
-                        if rc else "conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar"])
+                        if rc else "conferidas: o trecho de cada spec do diff está no lugar"])
 
     def test_ataque_2_arquivo_apagado_ou_renomeado_sai_1(self):
         base = self.base_com(self.spec())
@@ -2356,7 +2356,7 @@ class ConferirIdRepetido(unittest.TestCase):
         self.salvar(self.spec("b"))
         r = self.conferir("--base", base, "--rev", "HEAD")
         self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
-        self.assertIn("conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar", r.stdout)
+        self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
 
     def test_base_compara_com_a_arvore_sem_rev_e_com_o_commit_com_rev(self):
         self.salvar(self.spec("a"))
@@ -2391,8 +2391,7 @@ class ConferirIdRepetido(unittest.TestCase):
         base = self.rodar_git("rev-parse", "HEAD").strip()
         self.salvar(self.spec("c", ident="M3"))
         r = self.conferir("--base", base, "--rev", "HEAD")
-        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
-                         (0, ["conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar"]))
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (0, ["conferidas: o trecho de cada spec do diff está no lugar"]))
 
 
 PLACAR = RAIZ / "scripts" / "placar-mutacao.py"
@@ -2902,7 +2901,7 @@ class ConferirTrechoDoDono(unittest.TestCase):
                              "tests/mutantes/velha.json": spec_trecho("velha", ("M25", "hooks/travado.py", "if y != 88888:"))})
         r = self.conferir("--base", self.base, "--trecho", patch)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(r.stdout, "conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar\n")
+        self.assertEqual(r.stdout, "conferidas: o trecho de cada spec do diff está no lugar\n")
         patch = self.trecho({"tests/mutantes/dono.json": spec_trecho("dono", ("M1", "lib.py", "if x > 99:"))})
         r = self.conferir("--base", self.base, "--trecho", patch)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)

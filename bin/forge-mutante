@@ -1414,7 +1414,7 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
         print(f"forge-mutante: {erro}", file=sys.stderr)
         return 2
     print("\n".join(saida) or (f"conferidas: {len(specs)} specs, o trecho de cada mutante no lugar" if todas
-                                else "conferidas: o trecho de cada spec do diff e do arquivo tocado está no lugar"))
+                                else "conferidas: o trecho de cada spec do diff está no lugar"))
     return 1 if saida else 0
 
 
