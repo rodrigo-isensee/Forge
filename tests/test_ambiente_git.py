@@ -301,6 +301,10 @@ class RepositorioHerdado(unittest.TestCase):
                 r = self.filho(codigo, **herdado)
                 self.assertEqual((r.stdout.split(), r.returncode), (["do-teste", "do-env"], 0), r.stderr)
 
+    def test_valor_vazio_definido_pelo_teste_continua_se_nada_foi_herdado(self):
+        r = self.filho(CARGA + "os.environ['GIT_PREFIX'] = ''\nprint('GIT_PREFIX' in sem_manutencao())")
+        self.assertEqual((r.stdout.split(), r.returncode), (["True"], 0), r.stderr)
+
 
 class LeituraEstatica(unittest.TestCase):
     def test_detecta_git_sem_ambiente(self):

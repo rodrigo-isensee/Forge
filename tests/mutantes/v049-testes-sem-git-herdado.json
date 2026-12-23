@@ -26,10 +26,10 @@
       "id": "TGH3",
       "guarda": "so entra em HERDADAS o que ja estava no os.environ na carga",
       "arquivo": "tests/ambiente_git.py",
-      "de": "for nome in REPOSITORIO if nome in os.environ}",
-      "para": "for nome in REPOSITORIO if nome not in os.environ}",
+      "de": "{nome: os.environ[nome] for nome in REPOSITORIO if nome in os.environ}",
+      "para": "{nome: os.environ.get(nome, \"\") for nome in REPOSITORIO}",
       "testes": [
-        "tests.test_ambiente_git.RepositorioHerdado.test_git_dir_herdado_termina_sem_commit_na_isca"
+        "tests.test_ambiente_git.RepositorioHerdado.test_valor_vazio_definido_pelo_teste_continua_se_nada_foi_herdado"
       ]
     },
     {
