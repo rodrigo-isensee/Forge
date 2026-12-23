@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-mutante-causa-do-cgroup",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "com o cgroup, a causa é o cgroup e não o load",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if carga_do_cgroup(agentes):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_cgroup_estrangulado_recusa_com_a_causa_do_cgroup"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem o cgroup, a causa segue o load1/nproc",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if carga_do_cgroup(agentes):",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_e_carga_alta_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a origem é a memória livre legível, não a pasta do cgroup",
+      "arquivo": "bin/forge-mutante",
+      "de": "limites_do_cgroup(simulado)[0] is not None",
+      "para": "limites_do_cgroup(simulado) is not None",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_cgroup_sem_limite_de_memoria_cita_o_load"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o /proc simulado chega à condição",
+      "arquivo": "bin/forge-mutante",
+      "de": "simulado = Path(os.environ.get(\"FORGE_PROC\") or \"/proc\") != Path(\"/proc\")",
+      "para": "simulado = False",
+      "testes": [
+        "tests.test_forge_mutante_teto.FolgaRealSemCgroupReal.test_origem_da_carga_avisa_o_proc_simulado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "sem aperto, a folga não diz estrangulada",
+      "arquivo": "bin/forge-mutante",
+      "de": "\"CPU estrangulada no cgroup\" if carga else",
+      "para": "\"CPU estrangulada no cgroup\" if True else",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_cgroup_sem_estrangulamento_segue_e_nao_cita_o_load"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "aperto abaixo do teto aparece na folga",
+      "arquivo": "bin/forge-mutante",
+      "de": "\"CPU estrangulada no cgroup\" if carga else",
+      "para": "\"CPU estrangulada no cgroup\" if carga / nproc >= teto else",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_estrangulado_abaixo_do_teto_segue_e_a_folga_diz_o_aperto"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "hook sem limites_do_cgroup não quebra o veredito",
+      "arquivo": "bin/forge-mutante",
+      "de": "    except AttributeError:\n        return False",
+      "para": "    except ZeroDivisionError:\n        return False",
+      "testes": [
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_teto_sem_vez_vem_do_plugin_e_nao_do_projeto"
+      ]
+    }
+  ]
+}
