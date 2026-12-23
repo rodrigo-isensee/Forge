@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o equivalente sem testes não conta no mapa",
       "arquivo": "bin/forge-testes",
-      "de": "for m in mutantes if not equivalente_sem_testes(m) for t",
-      "para": "for m in mutantes for t",
+      "de": "if not equivalente_sem_testes(m) for t",
+      "para": "if True for t",
       "testes": [
         "tests.test_forge_testes.SpecComEquivalente.test_equivalente_sem_testes_mapeia_pelos_demais"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "a justificativa é texto",
       "arquivo": "bin/forge-testes",
-      "de": "and isinstance(m.get(\"equivalente\"), str)\n            and len(m[\"equivalente\"].strip())",
-      "para": "and m.get(\"equivalente\")\n            and len(str(m[\"equivalente\"]).strip())",
+      "de": "and isinstance(m.get(\"equivalente\"), str)",
+      "para": "and m.get(\"equivalente\")",
       "testes": [
         "tests.test_forge_testes.SpecComEquivalente.test_equivalente_falso_nao_escapa"
       ]
