@@ -17,8 +17,8 @@
       "id": "M2",
       "guarda": "VD3-SEM-MARCA (E1.3420): o marcador se procura acima do repositório, não só nele",
       "arquivo": "bin/forge-check",
-      "de": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if",
-      "para": "    marcada = [pasta for pasta in (raiz,) if",
+      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if",
+      "para": "    marcada = next(([pasta] for pasta in (raiz,) if",
       "testes": [
         "tests.test_vd3_sem_marca.RepositorioDentroDoProjeto.test_s2_marcador_acima_do_repositorio"
       ]
@@ -27,8 +27,8 @@
       "id": "M3",
       "guarda": "VD3-SEM-MARCA (E1.3420): só o marcador que é arquivo vale",
       "arquivo": "bin/forge-check",
-      "de": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()][:1]",
-      "para": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").exists()][:1]",
+      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()), [])",
+      "para": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").exists()), [])",
       "testes": [
         "tests.test_vd3_sem_marca.RepositorioDentroDoProjeto.test_marcador_que_nao_e_arquivo_nao_esconde_o_projeto"
       ]
@@ -47,10 +47,41 @@
       "id": "M5",
       "guarda": "VD3-SEM-MARCA (E1.3420): vale a primeira pasta com o marcador, a mais próxima",
       "arquivo": "bin/forge-check",
-      "de": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()][:1]",
+      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()), [])",
       "para": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()][-1:]",
       "testes": [
         "tests.test_vd3_sem_marca.RepositorioDentroDoProjeto.test_marcador_falso_acima_nao_solta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "VD3-SEM-MARCA (E1.3420): a procura para no 1.º marcador; o ilegível acima dele não derruba a prova",
+      "arquivo": "bin/forge-check",
+      "de": "    marcada = next(([pasta] for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()), [])",
+      "para": "    marcada = [pasta for pasta in (raiz, *raiz.parents) if (pasta / \".forge\" / \"versao\").is_file()][:1]",
+      "testes": [
+        "tests.test_vd3_sem_marca.ErroDeLeitura.test_forge_ilegivel_acima_do_projeto"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "VD3-SEM-MARCA (E1.3420): o cache ilegível não derruba a prova dos outros",
+      "arquivo": "bin/forge-check",
+      "de": "    if not arquivo_existe(cache):\n        return \"erro\"",
+      "para": "    if not cache.is_file():\n        return \"erro\"",
+      "testes": [
+        "tests.test_vd3_sem_marca.ErroDeLeitura.test_cache_ilegivel_do_repositorio_de_dentro",
+        "tests.test_vd3_sem_marca.ErroDeLeitura.test_cache_ilegivel_da_worktree"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "VD3-SEM-MARCA (E1.3420): o marcador ilegível de <P> não derruba a prova do clone",
+      "arquivo": "bin/forge-check",
+      "de": "and (arquivo_existe(pai.parent / \"versao\") or",
+      "para": "and ((pai.parent / \"versao\").is_file() or",
+      "testes": [
+        "tests.test_vd3_sem_marca.ErroDeLeitura.test_marcador_ilegivel_do_projeto_no_clone_com_cache_proprio"
       ]
     }
   ]

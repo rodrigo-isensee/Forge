@@ -2,11 +2,13 @@
 
 Ataques e legítimos de docs/kanban/ataques-vd3-sem-marca-2112.md (A1-A8, L1-L8) e docs/kanban/varredura-run-raiz-2112.md (P1, P2,
 P10, P11). Projeto descartável no TMPDIR, git com ambiente limpo; o forge-check carregado por SourceFileLoader."""
+import errno
 import importlib.machinery
 import importlib.util
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -23,6 +25,16 @@ VERSAO, ULTIMA = "1.0.0", "9.0.0"
 ATRASO = {"defasado": True, "atual": VERSAO, "ultima": ULTIMA}
 OUTRA_VERSAO = {**ATRASO, "atual": "0.9.0"}
 DESLIGADA = {"FORGE_VERIFICAR_VERSAO": "0"}
+
+
+def is_file_do_312(caminho, **_):
+    """`Path.is_file` com a regra do Python 3.12 (o do CI): só estes quatro erros viram False; o nome longo e a permissão negada sobem."""
+    try:
+        return stat.S_ISREG(os.stat(caminho).st_mode)
+    except OSError as e:
+        if e.errno in (errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP):
+            return False
+        raise
 
 
 def carregar():
@@ -359,6 +371,62 @@ class RepositorioDentroDoProjeto(Base):
 
     def test_projeto_em_dia_segue_calado(self):
         self.assertEqual(self.avaliar(self.app(self.projeto({**ATRASO, "defasado": False}))), ("ok", None))
+
+
+class ErroDeLeitura(Base):
+    """E1.3420, volta 1: o que não se lê, acima do marcador ou num dos caches, não derruba a prova de atraso do projeto. As sondas dos
+    pareceres do PR 1668 vão com a entrada literal."""
+    NA_RAIZ = ("avaliar_versao(cmd=pr) na raiz do projeto atrasado; `.forge` da pasta acima é link para nome de 300 letras; `is_file` na regra do 3.12",
+               "avaliar_versao(cmd=pr) em P, com marcador e atraso provado; `.forge` da pasta acima de P é link para um nome de 300 letras; `is_file` com a regra da versão do CI")
+    NO_DE_DENTRO = ("o mesmo arranjo, no repositório git sem marcador dentro do projeto",
+                    "o mesmo arranjo de S1, rodado no repositório git sem marcador dentro de P")
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(Path, "is_file", is_file_do_312)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def ilegivel(self, caminho):
+        os.symlink("x" * 300, caminho)
+        with self.assertRaises(OSError):
+            caminho.is_file()
+
+    def test_forge_ilegivel_acima_do_projeto(self):
+        self.ilegivel(self.tmp / ".forge")
+        proj = self.projeto()
+        app = self.repo(proj / "app", marcador=False)
+        for sonda, raiz in (*((s, proj) for s in self.NA_RAIZ), *((s, app) for s in self.NO_DE_DENTRO)):
+            with self.subTest(sonda):
+                self.bloqueia(raiz)
+
+    def test_cache_ilegivel_do_repositorio_de_dentro(self):
+        app = self.repo(self.projeto() / "app", marcador=False)
+        (app / ".forge/run").mkdir(parents=True)
+        self.ilegivel(app / ".forge/run/versao-nova")
+        self.bloqueia(app)
+
+    def test_cache_ilegivel_da_worktree(self):
+        proj = self.projeto()
+        wt = proj / ".forge/wt/a"
+        self.git(proj, "worktree", "add", "-q", "--detach", str(wt))
+        (wt / ".forge/run").mkdir()
+        self.ilegivel(wt / ".forge/run/versao-nova")
+        self.bloqueia(wt)
+
+    def test_marcador_ilegivel_do_projeto_no_clone_com_cache_proprio(self):
+        proj = self.projeto()
+        clone = self.clone(proj)
+        self.cache(clone)
+        (proj / ".forge/versao").unlink()
+        self.ilegivel(proj / ".forge/versao")
+        self.bloqueia(clone)
+
+    def test_so_o_cache_ilegivel_segue_aviso(self):
+        proj = self.projeto(None)
+        (proj / ".forge/run").mkdir()
+        self.ilegivel(proj / ".forge/run/versao-nova")
+        self.assertEqual(self.avaliar(proj), ("erro", "aviso"))
 
 
 class RamoDeFalha(Base):
