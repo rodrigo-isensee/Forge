@@ -3,14 +3,14 @@ tipo: review
 contrato: 1
 pedido: release-0.50.5
 branch: melhoria/release-0.50.5
-commit: 7658e3532c3a11817e356e775a8e8deeb465ffab
+commit: 86350dfc397c3246f356402abe9436b1eb6c2a86
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-23
 ---
-# Review: release-0.50.5, leva da 0.50.5 contra a main (E2.12, revalidação)
+# Review: release-0.50.5, leva da 0.50.5 contra a main (E2.21, revalidação)
 
-Delta lido: `0945e1b5..7658e353`, o merge dos PRs 1666 e 1670 e os dois fragmentos anexados à marca. O resto vem das rodadas anteriores (E2.1, que leu a leva inteira, e E2.7) e não foi refeito.
+Delta lido: `7658e353..86350dfc`. Fora os quatro pareceres da leva, são 48 linhas novas em `tests/mutantes/release-0.50.5-mutantes.json` e `tests/test_forge_copia_deps.py` (PR 1672, E2.16). O resto vem das rodadas anteriores (E2.1, que leu a leva inteira, E2.7 e E2.12, esta em 7658e353) e não foi refeito.
 
 ## Achados
 - A2 (recomendado) bin/forge-upgrade:122 · Projeto que passa à 0.50.5 com o sandbox desligado e depois roda `--ligar-sandbox` fica sem as duas entradas, e a migração não volta (1.ª rodada). Aplicar docs/engineering/v049-trecho-deny-write.patch no modelo resolve este caso e o do projeto novo. Já está com o dono.
@@ -21,14 +21,19 @@ Delta lido: `0945e1b5..7658e353`, o merge dos PRs 1666 e 1670 e os dois fragment
 - S2 · `forge-check entrega --pedido v1 --branch melhoria/x --etapa codigo` no arranjo da S1 · espera: "a conferência não vale", como na 0.50.4 · obtido: "a conferência não vale"
 
 ## Parecer
-Aprovado. O delta não traz bloqueante, e o A4 da segurança (cache com conteúdo que levanta erro) não se reproduz mais. A2 e A3 seguem recomendados.
+Aprovado. O delta não muda a conclusão da leva, a tabela das regras afrouxadas nem os recomendados A2 e A3: nenhuma linha de produção, teste existente, isenção ou configuração muda.
 
-### Os dois PRs juntos em `bin/forge-check`
+### Delta dos mutantes (E2.21)
+- Os três operandos que a catraca da promoção acusou (`bin/forge-check:2925`, `bin/forge-copia:689` e `bin/forge-copia:939`) passam a ter mutante declarado. A R-QA fica atendida, não afrouxada, como o dono decidiu em 2026-12-23.
+- A prova de que os mutantes morrem está em `docs/reviews/release-0.50.5-mutantes.md`, no mesmo commit.
+
+### Os dois PRs juntos em `bin/forge-check` (E2.12, em 7658e353)
+- O A4 da segurança (cache com conteúdo que levanta erro) não se reproduz mais.
 - Não se atrapalham. O #1666 mexe em `cmd_entrega_conferir`, com `recusa_da_gravacao`; o #1670, na leitura dos caches da VD-3. Nenhuma função é mudada pelos dois, e os merges saíram sem conflito.
 - Eles se encontram só na ordem: a VD-3 roda antes do subcomando, então a `entrega` com ferramenta atrasada para antes de ler o origin e de gravar. A S2 prova isso.
 - As sondas rodaram com o mesmo roteiro, pela linha de comando, em três versões:
 
-| Arranjo | 0.50.4 | 2.ª marca (0945e1b5) | este head |
+| Arranjo | 0.50.4 | 2.ª marca (0945e1b5) | 7658e353 |
 |---|---|---|---|
 | `pr` no repositório de dentro | bloqueia | bloqueia | bloqueia |
 | `pr` no clone da área | bloqueia | bloqueia | bloqueia |
@@ -42,8 +47,8 @@ Aprovado. O delta não traz bloqueante, e o A4 da segurança (cache com conteúd
 
 - O #1666 e o #1670 têm review, QA e segurança aprovados, nos commits e6f68abaf3a299c32ebfc805a41ece4bbde690ce e bfd7d9273d463044109eddf3c2406e2e3ac84a6b. Os recomendados deles ficam nos pareceres próprios.
 
-### Marca
-- Contra a develop em 6de478097591f1fe72a0b03e06677ffea6f1d6ab, a ponta dela, o head só muda `CHANGELOG.md`, as duas `plugin.json`, os 32 fragmentos apagados e os quatro pareceres da leva. Nenhuma linha de código fora da develop.
+### Marca (E2.12, em 7658e353)
+- Contra a develop em 6de478097591f1fe72a0b03e06677ffea6f1d6ab, a ponta dela na época, o 7658e353 só muda `CHANGELOG.md`, as duas `plugin.json`, os 32 fragmentos apagados e os quatro pareceres da leva. Nenhuma linha de código fora da develop.
 - As contagens do corpo do PR 1667 batem: 32 PRs em `git log --first-parent origin/main..6de47809`, os mesmos da lista; 34 entradas na seção 0.50.5; 9 PRs com o rótulo `afrouxa-regra`; 1324 linhas no `teto:`.
 - As duas entradas novas do `CHANGELOG.md` descrevem o que o código faz.
 
@@ -78,8 +83,11 @@ A versão não perde bloqueio que a 0.50.4 dava nos arranjos sondados. Restam av
 A tabela do corpo do PR 1667 bate com o diff nas linhas do #1641, #1666, #1668 e #1670, e os nove PRs dela são os nove com o rótulo. A pendência do `denyWrite` do projeto novo, e a do sandbox ligado depois (A2), segue recomendada e declarada lá.
 
 ### Testes e CI
-- `python3 -m unittest tests.test_vd3_sem_marca tests.test_selo_e_entrega tests.test_changelog tests.test_changelog_guarda` no head: 436 testes, OK.
-- `forge-mutante --conferir --base 0945e1b5`: o trecho de cada spec do diff está no lugar. Os mutantes não foram rodados à mão aqui.
+- ci: 86350dfc397c3246f356402abe9436b1eb6c2a86 verde
+  Run 51322548151, concluído em success neste commit: suíte 10/10, instalação, mutação das specs do diff, passos, verificações longas e teto de pulados. Nenhum teste nem mutante foi rodado à mão nesta rodada.
+
+Na rodada E2.12, em 7658e353:
+- `python3 -m unittest tests.test_vd3_sem_marca tests.test_selo_e_entrega tests.test_changelog tests.test_changelog_guarda`: 436 testes, OK.
+- `forge-mutante --conferir --base 0945e1b5`: o trecho de cada spec do diff está no lugar. Os mutantes não foram rodados à mão.
 - `forge-changelog conferir-release` e `conferir --base origin/main --branch=homolog`: rc 0.
-- ci: 7658e3532c3a11817e356e775a8e8deeb465ffab verde
-  `gh pr checks 1667`: suíte 10/10, instalação, mutação, passos, verificações longas e teto de pulados em pass (run 51294149544); catraca em pass (run 51294357291).
+- CI daquele commit, por `gh pr checks 1667`: suíte 10/10, instalação, mutação, passos, verificações longas e teto de pulados em pass (run 51294149544); catraca em pass (run 51294357291).
