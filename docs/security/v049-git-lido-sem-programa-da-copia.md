@@ -3,61 +3,58 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-lido-sem-programa-da-copia
-commit: 53f69a646735fdec0967ff7b32c9f64057ebe050
+commit: d327d4309e61f874cca6ad1d486e01194794d29c
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-23
 ---
-# Review de segurança: `git_lido` sem programa da config da cópia (PR 1689, E1.3581, volta 1)
+# Review de segurança: `git_lido` sem programa da config da cópia (PR 1689, E1.3588, volta 2)
 
-**Reprovado**, por um bloqueante novo. A volta 1 fecha o A1 e o A2: o apelido `remote-<nome>` não executa mais, nem em cadeia. Mas outra forma de apelido, `credential-<nome>`, ainda executa programa da config da cópia no `ls-remote`, no `fetch` e na `lista_fechada`. O autor a relatou; eu a reproduzi contra um servidor.
+**Reprovado**: o A5 fechou só em parte. As formas pedidas na volta anterior não executam mais. Mas um ajudante ausente com ponto no nome, como `manager.exe`, ainda leva ao apelido da cópia nas três leituras. A minha correção anterior tinha a mesma falha: ela também deixava o ponto de fora.
 
 ## Gatilhos
 Gatilhos: controle do Forge (`bin/forge_pareceres.py`, protegido), credenciais do usuário.
 
 ## Achados
-- A5 (bloqueante) bin/forge_pareceres.py:370 · explorável: S1. Se a config global nomeia um ajudante de credencial não instalado, o apelido `credential-<nome>` da cópia executa na rede; já era assim na base. Zere-o com `!false` por ajudante repassado. Até lá, a linha 2 do fragmento do changelog é falsa
+- A5 (bloqueante) bin/forge_pareceres.py:380 · explorável: S1. Ajudante global ausente com ponto no nome: `alias.credential-manager.exe` é chave válida e não é zerada, e a isca da cópia executa na rede. Também com `;` colado (S2), `!git <nome>` (S3) e variável do shell (S4). Zere todo `alias.*` da cópia, em vez de deduzir nomes
 
 ## Sondas
-- S1 · `git_lido(c, "ls-remote", "origin", "refs/heads/develop")`, `origin` https que responde 401, global `credential.helper=ausente`, cópia `alias.credential-ausente=!isca` · espera: a isca não roda · obtido: rc 128 e a isca rodou
-- S2 · `git_lido(c, "fetch", "-q", "origin", "develop")`, com a mesma config da S1 · espera: a isca não roda · obtido: rc 128 e a isca rodou
-- S3 · `lista_fechada(c)`, com a mesma config da S1 · espera: a isca não roda · obtido: None e a isca rodou
-- S4 · as três leituras, com `help.autocorrect=immediate` e só `alias.credential-ausent=!isca` (nome parecido) na cópia · espera: a isca não roda · obtido: a isca rodou nas três
+- S1 · `ls-remote`, `fetch` e `lista_fechada`, `origin` https que responde 401, global `credential.helper=manager.exe`, cópia `alias.credential-manager.exe=!isca` · espera: a isca não roda · obtido: a isca rodou nas três
+- S2 · as três leituras, global `credential.helper=ausente;`, cópia `alias.credential-ausente=!isca` · espera: a isca não roda · obtido: a isca rodou nas três
+- S3 · as três leituras, global `credential.helper=!git credential-ausente`, cópia `alias.credential-ausente=!isca` · espera: a isca não roda · obtido: a isca rodou nas três
+- S4 · as três leituras, global `credential.helper=$NOMEAJ`, ambiente `NOMEAJ=ausente`, cópia `alias.credential-ausente=!isca` · espera: a isca não roda · obtido: a isca rodou nas três
 
 ## Detalhe dos achados
 **A5** · severidade média · esforço P · dono: `tech-lead` (autor).
-- **Causa:** `config_repassada` repassa o `credential.helper` do usuário. Para um valor sem `!` nem caminho absoluto, o git procura o programa `git-credential-<nome>`; se não o acha, aceita o apelido de mesmo nome, que vem da config da cópia.
-- **Caminho de ataque:** quem escreve na cópia grava o apelido e aponta o `origin` para um endereço https que peça senha. Outro processo com mais acesso roda o Forge ali e executa o programa. O atacante é o mesmo do A1.
-- **Precondição:** a config global nomeia um ajudante ausente na máquina. Ela não depende do atacante, mas é plausível: por exemplo, a config pessoal levada de outro sistema para um contêiner, sem o ajudante.
-- **Por que bloqueia:** é defeito provado, em arquivo protegido, contra o próprio requisito do item, pelo critério que já bloqueou o A1. Não é regressão do PR: a base executa igual.
-- **Também executam:** ajudante com argumento, ajudante por URL e apelido em cadeia.
-- **Não executam:** ajudante instalado, `store` embutido, caminho absoluto, forma com `!` e o `credential.helper` só da cópia.
+- **Causa:** a linha 380 só zera `alias.<nome>` quando o nome tem letras, números e hífen. Com ponto, o git lê a chave como seção, subseção e variável; ela é válida e vale como apelido no git 2.53.0. A forma com `.command`, que o conserto acrescenta sempre, não a cobre nessa versão.
+- **Caminho de ataque:** o mesmo da volta anterior. Quem escreve na cópia grava o apelido e aponta o `origin` para um endereço https que peça senha; outro processo com mais acesso roda o Forge ali e executa o programa.
+- **Precondição:** a config global nomeia um ajudante ausente. O nome com ponto é plausível numa config pessoal levada de outro sistema para um contêiner. As formas S2, S3 e S4 são mais raras; o corpo do PR declara a S2 e a S4 como não cobertas e não declara a S1 nem a S3.
+- **Por que bloqueia:** defeito provado, em arquivo protegido, contra o requisito do item, no trecho que este delta escreveu. A base também aceitava o apelido, então não é regressão.
 
-**Correção mínima**, em `config_repassada`, antes do `return` da linha 371. Para cada valor `credential.helper` ou `credential.<url>.helper` repassado, não vazio e que não comece por `!` nem `/`, tome a primeira palavra `<nome>` e acrescente:
-- `alias.credential-<nome>.command` = `!false`, sempre;
-- `alias.credential-<nome>` = `!false`, só se `<nome>` tiver apenas letras, números e hífen. Com sublinhado, essa forma é chave inválida, e toda leitura de rede falha antes de chegar ao servidor (medido).
+**Correção mínima**, em `git_lido`, ao lado de `zerados` (linha 402): leia os nomes com `config -z --name-only --get-regexp "^alias\."`, como já se faz com os filtros; código acima de 1 devolve `(128, "")`; e passe cada nome por `--config-env=<nome>=<variável>`, com a variável valendo `!false`. O nome vem do próprio git, então não gera chave inválida, e nada depende de interpretar o valor do ajudante. O laço de `config_repassada` pode sair, com os mutantes dele; o par `remote-<nome>` e o `help.autocorrect=0` ficam como segunda camada.
 
-Sondei esse conserto numa cópia descartável do módulo. A isca não rodou em nenhum caso, e o ajudante instalado respondeu e enviou a credencial fictícia: o git acha o programa antes do apelido.
+Provei esse conserto numa cópia descartável, somado ao código atual: a isca não rodou em nenhuma das configurações sondadas, S1 a S4 inclusive, e `GitLidoSemProgramaDaCopia` e `GitLidoSemFiltros` seguem verdes (32 testes), com os ajudantes legítimos respondendo. Não testei a retirada do laço.
 
-**Teste:** as três leituras com ajudante ausente, com argumento, por URL, em cadeia e com nome parecido; mais dois legítimos, ajudante instalado e ajudante com sublinhado no nome. Mutantes: um que tire o par e um que troque `!false` por `false`.
+**Teste:** S1 a S4 nas três leituras. Mutantes: um que tire o zeramento e um que troque `!false` por `false`.
 
-**Changelog:** com o conserto, a frase da linha 2 fica verdadeira para as formas sondadas. Sem ele, precisaria da ressalva.
+**Changelog:** a frase sobre o `credential-<nome>` só fica verdadeira com esse conserto.
 
 ## Revalidação
-Delta lido: `0200078bc..53f69a646`, no domínio só `bin/forge_pareceres.py` (três linhas em `SEM_CONFIG_DA_COPIA`).
+Delta lido: `53f69a646..d327d4309`, no domínio só `bin/forge_pareceres.py`.
 
-| Achado anterior | Estado |
+| Ponto | Estado |
 |---|---|
-| A1, apelido de transporte liberado | Fechado: `file`, `ssh` e `https` com `!false`, inclusive em cadeia; um teste e um mutante por nome |
-| A2, transporte `none` | Fechado, com teste e mutante |
-| A3, chaves `http.*` da cópia | Segue aberto, fora deste PR: ideia GIT-LIDO-HTTP-DA-COPIA-LEVA-CREDENCIAL, declarado no corpo |
-| A4, `branch` iniciada por traço | Segue aberto, fora deste PR: ideia PARECER-BRANCH-COM-TRACO, declarado no corpo |
+| A5 com argumento, por URL, em cadeia e por nome parecido | Fechado nas três leituras, com teste |
+| A5 com ponto no nome, com `;` colado, com `!git <nome>` e com variável do shell | Aberto: S1 a S4 |
+| Maiúscula, espaço inicial e caminho relativo | A isca não rodou |
+| A3, chaves `http.*` da cópia | Segue aberto, fora deste PR: ideia GIT-LIDO-HTTP-DA-COPIA-LEVA-CREDENCIAL |
+| A4, `branch` iniciada por traço | Segue aberto, fora deste PR: ideia PARECER-BRANCH-COM-TRACO |
 
-- **Nenhuma forma de apelido executa mais?** Não: resta a do A5, já registrada na ideia GIT-LIDO-APELIDO-CREDENTIAL, que o conserto encerra.
-- **Os legítimos respondem?** Sim: `origin` em arquivo, pela cópia e por worktree, com o commit novo presente; `origin` https até o servidor; ajudante de credencial global instalado.
+- **O `help.autocorrect=0` é preciso e seguro?** Sim. Preciso: com sublinhado no nome, o git 2.53.0 não lê o apelido zerado, e a correção automática da cópia levaria a um parecido; o mutante que tira a opção é barrado no CI. Seguro: o zero é o padrão do git, só sugere nomes e não executa nada.
+- **Sobra outra forma de apelido que execute?** Sim, as quatro das sondas. As duas que o corpo do PR declara como não cobertas (`;` colado e variável do shell) executam de fato. O conserto proposto não depende do valor do ajudante.
 
 **Afrouxamento real: não.** O delta só acrescenta restrição.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. CI do head: suíte (10 partes) e mutação das duas specs verdes. Pendentes só `bateria` e `catraca`, que esperam parecer e rótulo; o `catraca` em falha é de uma rodada substituída, e a mais nova passou na conferência. Rodei `GitLidoSemProgramaDaCopia` e `GitLidoSemFiltros` (25 testes, verdes). As sondas usaram repositórios e HOME temporários, servidor local e isca que só cria um arquivo; só o git 2.53.0 foi exercitado. Sem varredura de segredo: `gitleaks` não está no PATH.
-- ci: 53f69a646735fdec0967ff7b32c9f64057ebe050 verde
+Nenhum risco aceito. CI do head: suíte (10 partes) e mutação das duas specs verdes; pendentes só `bateria` e `catraca`, que esperam parecer e rótulo. As sondas usaram repositórios e HOME temporários, servidor local e isca que só cria um arquivo. Só o git 2.53.0 foi sondado; o comportamento do nome com ponto no git do CI (2.56.1, pelo corpo do PR) não foi verificado. Sem varredura de segredo nesta volta.
+- ci: d327d4309e61f874cca6ad1d486e01194794d29c verde
