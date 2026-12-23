@@ -10,8 +10,11 @@ como avisado. Também no Stop, uma vez por dia (consulta que falha não marca o 
 `.forge/run/versao-nova`) e acrescenta à mesma linha o aviso de versão nova e, também uma vez por dia, o do relógio (desvio de mais de 300 s contra o `Date` do GitHub, só se a consulta de versão deu certo).
 No Stop, também os avisos do FORGE-SEMPRE-ATUAL (ADR 0017), lidos do estado da ferramenta: o pendente (volta, fixação) uma vez, e o
 adiamento repetido uma vez por contagem. E o aviso de versão parada (v0478 E69.3): 2 dias ou mais atrás da última versão vista,
-um por dia, com a causa e o comando que a pessoa roda; medida em `.forge/run/versao-parada.log`. Tudo em ordem: silêncio. Só avisa: o conserto é do comando `forge doutor`, num terminal, com "s".
+um por dia, com a causa e o comando que a pessoa roda; medida em `.forge/run/versao-parada.log`.
+Registro `.forge/run/abertura` (FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1a): todo SessionStart o reescreve inteiro e o Stop marca
+`atras_desde` uma vez só, com o relógio do sistema em UTC; ninguém o lê ainda. Tudo em ordem: silêncio. Só avisa: o conserto é do comando `forge doutor`, num terminal, com "s".
 Erro interno: sai 0 e registra em `erros.log`. Só biblioteca padrão."""
+import contextlib
 import datetime
 import json
 import os
@@ -40,6 +43,12 @@ LIMITE_ESTADO = 1024 * 1024
 ADIADO_AVISA_A_PARTIR_DE = 2  # um adiamento só é a regra funcionando; o repetido não fica mudo (seção 3)
 PARADO_AVISA_A_PARTIR_DE = 2  # dias atrás da versão vista: um dia de sessão viva é normal; constante, o projeto não desliga (E69.3)
 NOME_DO_ESCOPO = {"user": "usuário", "project": "projeto", "local": "local"}
+LIMITE_ABERTURA = 4096  # bytes do registro `abertura` que o Stop aceita ler; maior que isso vale como fora da forma (V1.2b)
+
+
+def agora_utc():
+    """Relógio do sistema em UTC para o registro `abertura` (D3): nunca `hoje()` nem variável de ambiente; os testes trocam esta função."""
+    return time.gmtime()
 
 
 def ler_cache(hook):
@@ -86,12 +95,26 @@ def superficie_de(raiz):
     return "forge" if nome == "forge" else "projeto"
 
 
+def patch_sem_guarda_do_dia(hook, forge_versoes, resultado, limite):
+    """True só se a consulta de hoje deu `defasada` e toda tag do intervalo tem a marca de sem guarda, com
+    a mesma `ultima` nas duas consultas (V1.1d (c)); na dúvida, False (V1.1f)."""
+    if resultado["estado"] != "defasada":
+        return False
+    try:
+        marcado, erro = forge_versoes.patch_sem_guarda(forge_versoes.url_do_forge(), resultado["atual"], limite, resultado["ultima"])
+    except Exception as falha:  # noqa: BLE001 - a prova que quebra não come o aviso de versão nova
+        hook.registrar_erro(falha)
+        return False
+    return marcado is True and erro is None
+
+
 def aviso_de_versao_nova(hook, superficie="projeto"):
     """Uma consulta por dia (cache `.forge/run/versao-nova`), FORA da trava; devolve a frase de aviso se saiu versão nova que ainda
     não foi dita (uma vez por versão, não por dia: o mesmo par `atual`/`ultima` já avisado em outro dia fica em silêncio); senão
     None. Consulta desligada ou em dia: silêncio e o dia fica marcado. Consulta que
     FALHA (sem rede) não marca o dia: tenta de novo daqui a `ESPERA_APOS_FALHA` s. O cache também diz, para o `forge-check`, se o
-    plugin está atrás (`defasado`, com `atual` e `ultima`)."""
+    plugin está atrás (`defasado`, com `atual` e `ultima`) e se o atraso é só de correção sem guarda (`patch_sem_guarda`, sempre da
+    consulta do dia, nunca herdado). As duas consultas dividem o mesmo `LIMITE_REDE`: o Stop inteiro tem 10 s."""
     agora = time.time()
     with hook.trava():
         antigo = ler_cache_versao(hook)
@@ -105,12 +128,15 @@ def aviso_de_versao_nova(hook, superficie="projeto"):
             return None
     sys.path.insert(0, str(PLUGIN / "bin"))
     import forge_versoes
+    inicio = time.monotonic()
     resultado = forge_versoes.consultar_versao(LIMITE_REDE)
+    sem_guarda = patch_sem_guarda_do_dia(hook, forge_versoes, resultado, LIMITE_REDE - (time.monotonic() - inicio))
     with hook.trava():  # outra sessão pode ter consultado enquanto esta esperava a rede
         antigo = ler_cache_versao(hook)
         if resultado["estado"] == "falhou":
             if antigo.get("data") != hoje():
-                gravar_json(hook.run() / "versao-nova", {**antigo, "falhou_em": agora})  # sem `data` de hoje: o dia não fica marcado
+                # sem `data` de hoje: o dia não fica marcado; a marca de outro dia não vale para a versão de hoje
+                gravar_json(hook.run() / "versao-nova", {**antigo, "patch_sem_guarda": False, "falhou_em": agora})
             return None
         if antigo.get("data") == hoje():
             texto, avisado = str(antigo.get("texto") or ""), bool(antigo.get("avisado"))
@@ -122,7 +148,7 @@ def aviso_de_versao_nova(hook, superficie="projeto"):
         avisa = bool(texto) and not avisado
         novo = antigo if antigo.get("data") == hoje() else {
             "data": hoje(), "texto": texto, "defasado": resultado["estado"] == "defasada",
-            "atual": resultado["atual"], "ultima": resultado["ultima"]}
+            "atual": resultado["atual"], "ultima": resultado["ultima"], "patch_sem_guarda": sem_guarda}
         if novo is not antigo and resultado["estado"] == "desligada":
             novo["consulta"] = "desligada"  # o `forge-check` diz `versão não conferida`, não fica mudo
             if antigo.get("defasado") is True and antigo.get("atual") == resultado["atual"]:
@@ -335,11 +361,70 @@ def linha(problemas):
     return texto[: LIMITE_LINHA - len(cauda) - 1] + "…" + cauda if len(texto) + len(cauda) > LIMITE_LINHA else texto + cauda
 
 
+def ler_abertura(hook):
+    """O registro `abertura` sem seguir link (V1.2b) e sem parar numa fila (O_NONBLOCK), até `LIMITE_ABERTURA` bytes; fora da forma: None."""
+    try:
+        fd = os.open(hook.run() / "abertura", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            bruto = f.read(LIMITE_ABERTURA + 1)
+        registro = json.loads(bruto) if len(bruto) <= LIMITE_ABERTURA else None
+    except (OSError, ValueError):
+        return None
+    return registro if isinstance(registro, dict) else None
+
+
+def gravar_abertura(hook):
+    """Todo SessionStart, qualquer `source` (V1.3e): reescreve `abertura` inteira, nunca mesclada com a antiga (V1.2c), lendo o cache e
+    gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. Falha ao ler ou
+    gravar ou ao abrir a trava: vai ao erros.log e tenta apagar o registro velho, que não pode valer pela sessão nova (V1.2e-b)."""
+    sys.path.insert(0, str(PLUGIN / "bin"))
+    import forge_versoes as fv
+    try:
+        with hook.trava():
+            try:
+                ultima = str(ler_cache_versao(hook).get("ultima", ""))
+                registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin(),
+                            "ultima_vista": ultima if fv.versao_de(ultima) else None, "atras_desde": None}
+                gravar_json(hook.run() / "abertura", registro)
+            except OSError as erro:
+                descartar_abertura(hook, erro)
+    except OSError as erro:  # a trava que não abre (`.trava` virou pasta) também tira o registro velho (V1.2e-b)
+        descartar_abertura(hook, erro)
+
+
+def descartar_abertura(hook, erro):
+    """V1.2e-b: o erro vai ao erros.log e o registro velho sai (a falha ao apagar não sobe)."""
+    hook.registrar_erro(erro)
+    with contextlib.suppress(OSError):
+        os.unlink(hook.run() / "abertura")
+
+
+def marcar_atras_desde(hook):
+    """No Stop, sob a trava (V1.2d): a primeira vez que o cache mostra `ultima` acima da `ultima_vista` da abertura, grava a data UTC
+    (D3) em `atras_desde`, uma vez só (V1.3b). O registro sai dos quatro campos lidos e só se `em` e `versao` seguem os da leitura."""
+    sys.path.insert(0, str(PLUGIN / "bin"))
+    import forge_versoes as fv
+    with hook.trava():
+        lido = ler_abertura(hook)
+        if not lido or lido.get("atras_desde") is not None:
+            return
+        vista, ultima = fv.versao_de(str(lido.get("ultima_vista"))), fv.versao_de(str(ler_cache_versao(hook).get("ultima", "")))
+        if not (vista and ultima and ultima > vista):
+            return
+        agora = ler_abertura(hook)
+        if not agora or (agora.get("em"), agora.get("versao")) != (lido.get("em"), lido.get("versao")):
+            return
+        gravar_json(hook.run() / "abertura", {"em": lido.get("em"), "versao": lido.get("versao"),
+                                              "ultima_vista": lido.get("ultima_vista"),
+                                              "atras_desde": time.strftime("%Y-%m-%d", agora_utc())})
+
+
 def preparar_controle(hook):
-    """SANDBOX-TRAVA-CONTROLE (A2 da segurança): `agentes.json` e `pesado.json` negados ao Bash existem antes do primeiro comando
-    da sessão. Ausente, o runtime do sandbox o criaria vazio e 0444 no disco. Só cria o que falta, nunca regrava o que existe."""
+    """SANDBOX-TRAVA-CONTROLE (A2 da segurança): os arquivos negados ao Bash existem antes do primeiro comando da sessão.
+    Ausente, o runtime do sandbox o criaria vazio e 0444 no disco. Só cria o que falta, nunca regrava o que existe.
+    `versao-nova` e `abertura` (VERSAO-NOVA-FORJADA-DERRUBA-VD3, D1 da lista v2): `{}` e `null` valem como ausentes para os leitores."""
     run = hook.run()
-    for nome, conteudo in (("agentes.json", {"agentes": []}), ("pesado.json", None)):
+    for nome, conteudo in (("agentes.json", {"agentes": []}), ("pesado.json", None), ("versao-nova", {}), ("abertura", None)):
         if not os.path.lexists(run / nome):
             gravar_json(run / nome, conteudo)
 
@@ -356,6 +441,10 @@ def principal(hook):
         try:
             preparar_controle(hook)
         except OSError as erro:  # o aviso do doutor não cai por isso; o erro vai ao erros.log
+            hook.registrar_erro(erro)
+        try:
+            gravar_abertura(hook)
+        except OSError as erro:  # a trava que falha não derruba o diagnóstico
             hook.registrar_erro(erro)
         registrar(hook, diagnosticar(raiz), avisar=False)
         return
@@ -378,6 +467,10 @@ def principal(hook):
     nova = aviso_de_versao_nova(hook, superficie_de(raiz))
     if nova:
         partes.append(nova)
+    try:
+        marcar_atras_desde(hook)
+    except OSError as erro:  # o registro que falha não come os avisos
+        hook.registrar_erro(erro)
     try:
         parada = aviso_de_versao_parada(hook, raiz, superficie_de(raiz))
     except OSError as erro:  # a falha ao ler ou medir não come o aviso de versão nem o do relógio

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-apaga-atalho-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "A3 jarvis: FORGE_SOLTAR_S abaixo de 60 volta a 600",
+      "arquivo": "scripts/jarvis",
+      "de": "if [[ \"$intervalo_soltar\" =~ ^[0-9]{1,4}$ ]] && [ $((10#$intervalo_soltar)) -ge 60 ] && [ $((10#$intervalo_soltar)) -le 3600 ]; then",
+      "para": "if [[ \"$intervalo_soltar\" =~ ^[0-9]{1,4}$ ]] && [ $((10#$intervalo_soltar)) -ge 0 ] && [ $((10#$intervalo_soltar)) -le 3600 ]; then",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_forge_soltar_s_invalido_volta_a_600"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "A3 jarvis: sem as guardas do fechar (FORGE_LIMPEZA=0), sem laço",
+      "arquivo": "scripts/jarvis",
+      "de": "iniciar_soltar() {\n  pode_limpar || return 0",
+      "para": "iniciar_soltar() {\n  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_forge_limpeza_0_nao_cria_laco"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "A3 jarvis: FORGE_LIMPEZA=0 nas guardas",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ \"$limpeza\" = 1 ] || return 1",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_forge_limpeza_0_nao_cria_laco"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "A3 jarvis: a passada final antes do varrer --apagar",
+      "arquivo": "scripts/jarvis",
+      "de": "  if soltar_entregues \"$teto_limpeza\"; then resto=",
+      "para": "  if false; then resto=",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_fila_com_linha_chama_uma_vez_por_passada_e_a_final_antes_do_varrer"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "A3 jarvis-forge: FORGE_SOLTAR_S abaixo de 60 volta a 600",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [[ \"$intervalo_soltar\" =~ ^[0-9]{1,4}$ ]] && [ $((10#$intervalo_soltar)) -ge 60 ] && [ $((10#$intervalo_soltar)) -le 3600 ]; then",
+      "para": "if [[ \"$intervalo_soltar\" =~ ^[0-9]{1,4}$ ]] && [ $((10#$intervalo_soltar)) -ge 0 ] && [ $((10#$intervalo_soltar)) -le 3600 ]; then",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_forge_soltar_s_invalido_volta_a_600"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "A3 jarvis-forge: FORGE_LIMPEZA=0, sem laço",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "iniciar_soltar() {\n  [ \"$limpeza\" = 1 ] || return 0",
+      "para": "iniciar_soltar() {\n  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_forge_limpeza_0_nao_cria_laco"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "A3 jarvis-forge: a passada final só no fechar e antes do varrer --apagar",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  if [ \"${1:-}\" = --enviadas ] && soltar_entregues \"$teto_limpeza\"; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_fila_com_linha_chama_uma_vez_por_passada_e_a_final_antes_do_varrer"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "A3 jarvis-forge: só a vigente com o modo --entregues",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  grep -qF -- '\"--entregues\"' \"$vigente/bin/forge-copia\" 2>/dev/null || return 1",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_vigente_sem_o_modo_nao_chama"
+      ]
+    }
+  ]
+}

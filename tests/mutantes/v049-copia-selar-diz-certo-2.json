@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-copia-selar-diz-certo-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o seco nao grava a marca de uso",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo is None and not seco else \"\"",
+      "para": "if motivo is None else \"\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a recusada nao ganha a marca de uso",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo is None and not seco else \"\"",
+      "para": "if not seco else \"\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_preve_o_que_ja_existe"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a promovida ganha a marca de uso",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo is None and not seco else \"\"",
+      "para": "if False else \"\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    }
+  ]
+}

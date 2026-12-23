@@ -1,0 +1,67 @@
+{
+  "pedido": "v049-copia-apaga-autores",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o --entregues soma as branches dos autores retomaveis (M14 do A14)",
+      "arquivo": "bin/forge-copia",
+      "de": "        return ramos | (retomaveis(agentes, estado, agora, prazo) if autores else set())",
+      "para": "        return ramos | (retomaveis(agentes, estado, agora, prazo) if False else set())",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_a_autor_no_prazo_sem_lapide_segura"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a lapide do autor solta a copia (M14)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if a[\"id\"] not in mortos and agora",
+      "para": "        if a[\"id\"] in mortos and agora",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_a_autor_no_prazo_sem_lapide_segura",
+        "tests.test_forge_copia_varrer.Autores.test_b_autor_com_lapide_sai"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o autor fora do prazo (prazo_do_registro) solta a copia (M14)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if a[\"id\"] not in mortos and agora - a[\"desde\"] < agentes.prazo_do_registro(a, prazo):",
+      "para": "        if a[\"id\"] not in mortos:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_c_autor_fora_do_prazo_sai"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "autores que nao e lista (ate o objeto vazio) segura toda copia, nunca vale vazio (M14)",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not isinstance(lista, list):\n        raise ValueError(\"`autores` não é lista\")",
+      "para": "    if False:\n        raise ValueError(\"`autores` não é lista\")",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "desde NaN ou infinito segura toda copia (M14, QA A1)",
+      "arquivo": "bin/forge-copia",
+      "de": "type(a.get(\"desde\")) in (int, float) and math.isfinite(a[\"desde\"])",
+      "para": "type(a.get(\"desde\")) in (int, float)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "escrita com item nao string segura toda copia (M14, QA A2)",
+      "arquivo": "bin/forge-copia",
+      "de": "isinstance(a.get(\"escrita\"), list) and all(isinstance(b, str) for b in a[\"escrita\"])",
+      "para": "isinstance(a.get(\"escrita\"), list)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Autores.test_d_autores_fora_da_forma_segura"
+      ]
+    }
+  ]
+}

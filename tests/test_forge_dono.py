@@ -1172,6 +1172,29 @@ class BuscaAntesDePerguntar(BaseCamadas):  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v
         self.assertEqual(avisos, ["anotar: aviso: r.md ilegível; busca parcial"])
         self.bloqueada("#1046 de novo")  # o que se leu ainda bloqueia
 
+    def test_quadro_ilegivel_so_avisa_busca_parcial(self):
+        (self.tmp / "KANBAN.md").write_text("| CARTAO-UM | algo |\n", encoding="utf-8")
+        ler = dono._ler_com_teto
+
+        def falha_no_quadro(arq, *args):
+            if arq.name == "KANBAN.md":
+                raise OSError("quadro fora do ar")
+            return ler(arq, *args)
+
+        with unittest.mock.patch.object(dono, "_ler_com_teto", falha_no_quadro):  # sem permissão de arquivo: vale como root
+            self.assertEqual(self.passa("#1047 de novo"), ["anotar: aviso: KANBAN.md ilegível; busca parcial"])
+            self.bloqueada("#1046 de novo")  # o que se leu ainda bloqueia
+
+    def test_ordens_ilegiveis_so_avisam_busca_parcial(self):
+        (self.tmp / "KANBAN.md").write_text("| CARTAO-UM | algo |\n", encoding="utf-8")
+        falhas = {"OSError": unittest.mock.patch.object(dono, "_ordens", side_effect=OSError("sem leitura")),
+                  "ImportError": unittest.mock.patch.dict(sys.modules, {"ordens": None})}  # o hook `ordens` não carrega
+        for erro, falha in falhas.items():
+            with self.subTest(erro=erro), falha:
+                self.arq.write_text(PEDIDO_BUSCA, encoding="utf-8")  # a pergunta que passa fica gravada e viraria aviso no outro caso
+                self.assertEqual(self.passa("#1047 de novo"), ["anotar: aviso: ordens em vigor ilegíveis; busca parcial"])
+                self.bloqueada("o CARTAO-UM de novo")  # o quadro lido ainda bloqueia
+
 
 class CaixaDeDecisoes(unittest.TestCase):  # M2-CAIXA-DECISOES (v048 E14.1030): `forge-check decisoes --abertas`, de ponta a ponta
     def setUp(self):

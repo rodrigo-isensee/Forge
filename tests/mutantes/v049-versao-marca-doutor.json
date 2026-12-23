@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-versao-marca-doutor",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "V1.1b a V1.1e: o campo é o resultado da consulta, não sempre true",
+      "arquivo": "hooks/doutor.py",
+      "de": "\"ultima\": resultado[\"ultima\"], \"patch_sem_guarda\": sem_guarda}",
+      "para": "\"ultima\": resultado[\"ultima\"], \"patch_sem_guarda\": True}",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_false_sem_marca_valida_em_todo_o_intervalo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o campo é o resultado da consulta, não sempre false",
+      "arquivo": "hooks/doutor.py",
+      "de": "\"ultima\": resultado[\"ultima\"], \"patch_sem_guarda\": sem_guarda}",
+      "para": "\"ultima\": resultado[\"ultima\"], \"patch_sem_guarda\": False}",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_true_no_registro_novo_com_a_marca_completa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "só a versão defasada consulta a marca",
+      "arquivo": "hooks/doutor.py",
+      "de": "if resultado[\"estado\"] != \"defasada\":\n        return False\n    try",
+      "para": "if resultado[\"estado\"] != \"em_dia\":\n        return False\n    try",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_true_no_registro_novo_com_a_marca_completa",
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_false_em_dia_sem_segunda_consulta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "V1.1f: a gravação de falhou_em não herda o campo",
+      "arquivo": "hooks/doutor.py",
+      "de": "{**antigo, \"patch_sem_guarda\": False, \"falhou_em\": agora}",
+      "para": "{**antigo, \"falhou_em\": agora}",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_de_ontem_nao_passa_pela_consulta_que_falha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "V1.1f: a consulta desligada não herda o campo",
+      "arquivo": "hooks/doutor.py",
+      "de": "novo.update(defasado=True, ultima=antigo.get(\"ultima\", \"\"))",
+      "para": "novo.update(defasado=True, ultima=antigo.get(\"ultima\", \"\"), patch_sem_guarda=antigo.get(\"patch_sem_guarda\"))",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_de_ontem_nao_passa_pela_consulta_desligada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a exceção da prova não derruba o aviso",
+      "arquivo": "hooks/doutor.py",
+      "de": "except Exception as falha:",
+      "para": "except ZeroDivisionError as falha:",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_que_levanta_ou_devolve_lixo_grava_false"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "só True conta: valor que apenas parece verdadeiro dá false",
+      "arquivo": "hooks/doutor.py",
+      "de": "return marcado is True and erro is None",
+      "para": "return bool(marcado) and erro is None",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_que_levanta_ou_devolve_lixo_grava_false"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "resposta com erro dá false",
+      "arquivo": "hooks/doutor.py",
+      "de": "return marcado is True and erro is None",
+      "para": "return marcado is True",
+      "testes": [
+        "tests.test_doutor.PatchSemGuardaNoCache.test_patch_sem_guarda_que_levanta_ou_devolve_lixo_grava_false"
+      ]
+    }
+  ]
+}

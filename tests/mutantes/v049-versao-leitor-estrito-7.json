@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-versao-leitor-estrito-7",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M49",
+      "guarda": "V1.2a: sandbox que não inicia não deixa o Bash rodar sem ele",
+      "arquivo": "bin/forge-check",
+      "de": "if sandbox[\"failIfUnavailable\"] is not True or sandbox.get(\"excludedCommands\", []) != []:",
+      "para": "if False or sandbox.get(\"excludedCommands\", []) != []:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_sem_a_barreira"
+      ]
+    },
+    {
+      "id": "M50",
+      "guarda": "V1.2a: nenhum comando de fora do sandbox",
+      "arquivo": "bin/forge-check",
+      "de": "if sandbox[\"failIfUnavailable\"] is not True or sandbox.get(\"excludedCommands\", []) != []:",
+      "para": "if sandbox[\"failIfUnavailable\"] is not True or False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_sem_a_barreira"
+      ]
+    },
+    {
+      "id": "M51",
+      "guarda": "V1.2a: o local não abre o sandbox que falha",
+      "arquivo": "bin/forge-check",
+      "de": "if acima.get(\"failIfUnavailable\", True) is not True or acima.get(\"excludedCommands\", []) != []:",
+      "para": "if False or acima.get(\"excludedCommands\", []) != []:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_local_que_afrouxa"
+      ]
+    },
+    {
+      "id": "M52",
+      "guarda": "V1.2a: o local não tira comando do sandbox",
+      "arquivo": "bin/forge-check",
+      "de": "if acima.get(\"failIfUnavailable\", True) is not True or acima.get(\"excludedCommands\", []) != []:",
+      "para": "if acima.get(\"failIfUnavailable\", True) is not True or False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Forjado.test_settings_local_que_afrouxa"
+      ]
+    },
+    {
+      "id": "M53",
+      "guarda": "V1.2e: disableAllHooks desliga o doutor",
+      "arquivo": "bin/forge-check",
+      "de": "if any(objeto_estrito(arq).get(\"disableAllHooks\", False) is not False for arq in ajustes if os.path.lexists(arq)):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_todos_os_hooks_desligados_no_settings"
+      ]
+    },
+    {
+      "id": "M54",
+      "guarda": "V1.2e: disableAllHooks no settings.json",
+      "arquivo": "bin/forge-check",
+      "de": "for nome in (\"settings.json\", \"settings.local.json\")]",
+      "para": "for nome in (\"settings.local.json\",)]",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_todos_os_hooks_desligados_no_settings"
+      ]
+    },
+    {
+      "id": "M55",
+      "guarda": "V1.2e: disableAllHooks no settings.local.json",
+      "arquivo": "bin/forge-check",
+      "de": "for nome in (\"settings.json\", \"settings.local.json\")]",
+      "para": "for nome in (\"settings.json\",)]",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.EmCurso.test_todos_os_hooks_desligados_no_settings_local"
+      ]
+    },
+    {
+      "id": "M56",
+      "guarda": "V1.2e: o settings.local.json ausente não derruba a prova",
+      "arquivo": "bin/forge-check",
+      "de": "if any(objeto_estrito(arq).get(\"disableAllHooks\", False) is not False for arq in ajustes if os.path.lexists(arq)):",
+      "para": "if any(objeto_estrito(arq).get(\"disableAllHooks\", False) is not False for arq in ajustes):",
+      "testes": [
+        "tests.test_forge_check_sessao_em_curso.Legitimo.test_sessao_em_curso_provada"
+      ]
+    }
+  ]
+}

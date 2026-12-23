@@ -1,0 +1,77 @@
+{
+  "pedido": "v049-vd3-cache-invalido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "VD3-SEM-MARCA (E1.3430): o JSON aninhado demais num cache não derruba a prova dos outros",
+      "arquivo": "bin/forge-check",
+      "de": "        except Exception:  # noqa: BLE001 - E1.3430: número enorme",
+      "para": "        except (OSError, ValueError, MemoryError):  # noqa: BLE001 - E1.3430: número enorme",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_invalido_no_topo_no_meio_e_no_fim"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "VD3-SEM-MARCA (E1.3430): o número de versão enorme num cache não derruba a prova dos outros",
+      "arquivo": "bin/forge-check",
+      "de": "        except Exception:  # noqa: BLE001 - E1.3430: número enorme",
+      "para": "        except (OSError, RecursionError, MemoryError):  # noqa: BLE001 - E1.3430: número enorme",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_s1_s2_s4_pela_cli",
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_s3_na_worktree_com_o_invalido_no_projeto"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "VD3-SEM-MARCA (E1.3430): a falta de memória num cache não derruba a prova dos outros",
+      "arquivo": "bin/forge-check",
+      "de": "        except Exception:  # noqa: BLE001 - E1.3430: número enorme",
+      "para": "        except (OSError, ValueError, RecursionError):  # noqa: BLE001 - E1.3430: número enorme",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_sem_memoria_num_cache_nao_derruba_a_prova"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "VD3-SEM-MARCA (E1.3430): o cache inválido sozinho avisa, nunca cala",
+      "arquivo": "bin/forge-check",
+      "de": "            lidos.append((\"erro\", \"o cache .forge/run/versao-nova está ilegível\"))",
+      "para": "            lidos.append((\"ok\", \"\"))",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_invalido_sozinho_avisa_nunca_cala"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "VD3-SEM-MARCA (E1.3430): `cache_vazio` não levanta erro com o JSON aninhado demais",
+      "arquivo": "bin/forge-check",
+      "de": "    except Exception:  # noqa: BLE001 - E1.3430: o que não se lê",
+      "para": "    except (OSError, ValueError, MemoryError):  # noqa: BLE001 - E1.3430: o que não se lê",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_invalido_no_clone_do_forge_conta_como_prova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "VD3-SEM-MARCA (E1.3430): o marcador ilegível abaixo do projeto não derruba a prova dele",
+      "arquivo": "bin/forge-check",
+      "de": "if os.path.isfile(pasta / \".forge\" / \"versao\")), [])",
+      "para": "if (pasta / \".forge\" / \"versao\").is_file()), [])",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_marcador_ilegivel_na_raiz_nao_derruba_a_prova"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "VD3-SEM-MARCA (E1.3430): o marcador ilegível não derruba a prova no `e_o_forge`",
+      "arquivo": "bin/forge-check",
+      "de": "    if any(os.path.isfile(pasta / \".forge\" / \"versao\") for pasta in",
+      "para": "    if any((pasta / \".forge\" / \"versao\").is_file() for pasta in",
+      "testes": [
+        "tests.test_vd3_sem_marca.ConteudoInvalido.test_marcador_ilegivel_do_proprio_projeto_nao_derruba_a_prova"
+      ]
+    }
+  ]
+}

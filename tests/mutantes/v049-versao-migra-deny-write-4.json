@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-versao-migra-deny-write-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "o aviso com saída 0 vai ao stdout",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "sys.stderr if codigo else",
+      "para": "sys.stderr if True else",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_sem_settings_ou_sem_a_pasta_nao_cria_nada"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "o settings de uma linha só continua numa linha",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "recuo[1] if recuo else None",
+      "para": "recuo[1] if True else None",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_mantem_indentacao_fim_de_linha_escape_e_permissao"
+      ]
+    }
+  ]
+}

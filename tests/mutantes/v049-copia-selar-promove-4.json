@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-promove-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M24",
+      "guarda": "so o opcional pode faltar",
+      "arquivo": "bin/forge-copia",
+      "de": "e.get(aceitas[\"opcional\"]) is True and (",
+      "para": "True and (",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t1_dependencia_ausente_que_nao_e_opcional_recusa"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "opcional so com true exato",
+      "arquivo": "bin/forge-copia",
+      "de": "e.get(aceitas[\"opcional\"]) is True and (",
+      "para": "e.get(aceitas[\"opcional\"]) and (",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t1_dependencia_ausente_que_nao_e_opcional_recusa"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a regra dos dois sentidos roda",
+      "arquivo": "bin/forge-copia",
+      "de": "if faltam := sem_explicacao(",
+      "para": "if False and sem_explicacao(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t2_conferencia_vazia_com_pacotes_no_lockfile_recusa"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "a raiz pode faltar",
+      "arquivo": "bin/forge-copia",
+      "de": "if k not in a and k != raiz",
+      "para": "if k not in a",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t3_so_a_raiz_ausente_promove"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "o presente nao falta",
+      "arquivo": "bin/forge-copia",
+      "de": "if k not in a and k != raiz",
+      "para": "if k != raiz",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t3_so_a_raiz_ausente_promove"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "o so do os e de outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "for c, aqui in tabela.items())",
+      "para": "for c, aqui in tabela.items() if c != \"os\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t4_opcional_citado_de_outra_plataforma_promove"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "o so da cpu e de outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "for c, aqui in tabela.items())",
+      "para": "for c, aqui in tabela.items() if c != \"cpu\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t4_opcional_citado_de_outra_plataforma_promove"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o so da libc e de outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "for c, aqui in tabela.items())",
+      "para": "for c, aqui in tabela.items() if c != \"libc\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t4_opcional_citado_de_outra_plataforma_promove"
+      ]
+    }
+  ]
+}

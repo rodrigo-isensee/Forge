@@ -1,0 +1,37 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a ref nasce por POST: PATCH regravaria uma marca que já existe (V1.1g)",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "gh api -X POST \"repos/",
+      "para": "gh api -X PATCH \"repos/",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_a_chamada_e_post_com_a_ref_pelo_shell_e_sem_interpolacao_no_run",
+        "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_sem_patch_nem_force_no_passo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a conferência do sem-guarda-cabe é condição da ref: sem ela, release que toca caminho de guarda sai marcada",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "python3 bin/forge-changelog sem-guarda-cabe \"$anterior\" \"$GITHUB_SHA\" ||",
+      "para": "true ||",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a versão casa com o fullmatch antes de virar nome de ref (V1.1g)",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "[[ \"$versao\" =~ ^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]] ||",
+      "para": "true ||",
+      "testes": [
+        "tests.test_ci_workflow.MarcaSemGuardaNaRelease.test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create"
+      ]
+    }
+  ]
+}

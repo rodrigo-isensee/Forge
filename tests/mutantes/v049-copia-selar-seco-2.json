@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-seco-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "espera sem registro nao vira ilegivel",
+      "arquivo": "bin/forge-copia",
+      "de": "        except FileNotFoundError:\n            return EM_ESCRITA",
+      "para": "        except ZeroDivisionError:\n            return EM_ESCRITA",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nome_fora_do_formato_espera_sem_registro_e_sem_esperas"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "registro fora do esquema recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if spec is None or not registro_valido(r, spec[\"detecta\"]):",
+      "para": "if spec is None:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_registro_fora_do_esquema_recusa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "lockfile fora de detecta recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if spec is None or not registro_valido(r, spec[\"detecta\"]):",
+      "para": "if not registro_valido(r, spec[\"detecta\"]):",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_registro_fora_do_esquema_recusa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "chave recomposta diferente do nome recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if chave_de(dados) != nome[:64]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_chave_recomposta_diferente_do_nome_recusa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "arvores a mais ou a menos recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if len(r[\"arvores\"]) != len(locais_no_texto(lock.decode(\"utf-8\", \"replace\"))):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_arvore_a_mais_e_a_menos_recusa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "lockfile sem conferencia recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if lockfile not in m.get(\"conferencia\", {}):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_lockfile_sem_conferencia_recusa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "manifesto diferente da pasta recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if lista != json.loads(",
+      "para": "if False and lista != json.loads(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_manifesto_diferente_da_pasta_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "link para fora da copia recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        if sai:\n            return f\"link absoluto",
+      "para": "        if False:\n            return f\"link absoluto",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+      ]
+    }
+  ]
+}

@@ -27,6 +27,7 @@ recusa sai pelo hook, nunca pelo runtime que o mata e deixa o comando rodar sem 
 (`hook.trava`, `_maquina.trava`) não têm prazo; preso neles além do timeout, o runtime mata o hook e o comando roda.
 """
 import fcntl
+import importlib.util
 import io
 import json
 import os
@@ -493,7 +494,7 @@ def principal(hook):
             dono = pid_da_sessao()
             gravar_a_vez(hook, arquivo, dono, inicio_de(dono), comando, agora, uso)
             return
-    esperar_a_vez(hook, arquivo, comando, uso)
+    esperar_na_fila(hook, arquivo, comando, uso)
 
 
 def motivo(hook, trava, uso, agora):
@@ -514,9 +515,10 @@ def descricao(trava, agora):
         return ""
 
 
-def esperar_a_vez(hook, arquivo, comando, uso):
+def esperar_na_fila(hook, arquivo, comando, uso):
     """Orkastery 5: ocupado, espera na fila até o prazo (relógio, `prazo_s`); vencido, o mutante e a suíte dirigida recusam
-    (FILA-DE-VERDADE) e o resto segue sem a vez e avisa (REMOVER-TRAVA-PESADO, opção 1b)."""
+    (FILA-DE-VERDADE), o `--rodada` sai SAIDA_SEM_VEZ (E1.3299) e o resto segue sem a vez e avisa (REMOVER-TRAVA-PESADO,
+    opção 1b)."""
     branch = branch_de(hook.cwd())
     pasta = pasta_da_fila()
     senha, preso = entrar_na_fila(pasta, prioridade(branch), str(hook.run()))
@@ -541,8 +543,11 @@ def esperar_a_vez(hook, arquivo, comando, uso):
         if pesado(comando, PELOS_ARGUMENTOS):  # FILA-DE-VERDADE: o mutante e a suíte dirigida não passam sem a vez
             bloquear("R-TETO", f"na fila, posição {vivas.index(senha) + 1} de {len(vivas)} após {prazo_s()} s: "
                                f"{motivo(hook, trava, uso, agora)}; tente de novo.")
-        aviso = mensagem("R-TETO", f"aviso: segue sem a vez após {prazo_s()} s, posição {vivas.index(senha) + 1} de "
-                                   f"{len(vivas)} na fila: {motivo(hook, trava, uso, agora)}.")
+        fila = f"após {prazo_s()} s, posição {vivas.index(senha) + 1} de {len(vivas)} na fila: {motivo(hook, trava, uso, agora)}."
+        if RODADA:  # E1.3299: a rodada sabe que ficou sem a vez (não o 0 da vez pega); quem a pediu decide (E1.358)
+            print(mensagem("R-TETO", f"sem a vez {fila} Saída {CONTRATO.SAIDA_SEM_VEZ}: a rodada decide."), file=sys.stderr)
+            sys.exit(CONTRATO.SAIDA_SEM_VEZ)
+        aviso = mensagem("R-TETO", f"aviso: segue sem a vez {fila}")
         print(aviso, file=sys.stderr)
         print(json.dumps({"systemMessage": aviso}, ensure_ascii=False))  # o aviso ao usuário, como o do `agentes`
     finally:
@@ -566,13 +571,23 @@ def evento_da_rodada(cwd):
                        "tool_input": {"command": ".githooks/pre-push --suite"}, "cwd": cwd})
 
 
+def contrato_da_rodada():
+    """E1.3299: as saídas do `--rodada` vêm de `bin/forge_semaforo.py`, o módulo que o cliente lê; o hook e o cliente são do
+    mesmo plugin (R1 do desenho). Sem o módulo, o `--rodada` falha antes de pedir a vez (rc 1: o cliente lê "sem_vez")."""
+    spec = importlib.util.spec_from_file_location("forge_semaforo", Path(__file__).resolve().parent.parent / "bin" / "forge_semaforo.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 RODADA = sys.argv[1:] == ["--rodada"]
+CONTRATO = contrato_da_rodada() if RODADA else None  # o `forge_semaforo` só no `--rodada`; sem ele, rc 1 antes da vez
 
 if __name__ == "__main__":
     if RODADA:
         if (evento := evento_da_rodada(os.getcwd())) is None:  # E14.1511 C3: rc 3 e a causa, não 0 mudo
             print("pesado: semáforo indisponível no sandbox (pasta da máquina não grava): a vez é do PreToolUse da chamada externa; "
                   "confira `forge-pesado status` antes de rodar", file=sys.stderr)
-            sys.exit(3)
+            sys.exit(CONTRATO.SAIDA_SANDBOX)
         sys.stdin = io.StringIO(evento)
     executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: a espera se mede pelo relógio (prazo_s) e recusa ou segue antes do timeout

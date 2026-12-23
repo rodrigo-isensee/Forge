@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-apaga-atalho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "A3 jarvis: fila vazia não chama (o teste -s)",
+      "arquivo": "scripts/jarvis",
+      "de": "[ -f \"$fila\" ] && [ ! -L \"$fila\" ] && [ -s \"$fila\" ] && [ ! -L \"$registro\" ] || return 1",
+      "para": "[ -f \"$fila\" ] && [ ! -L \"$fila\" ] && [ ! -L \"$registro\" ] || return 1",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_sem_fila_vazia_link_ou_pasta_nao_chama"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "A3 jarvis: só a forge-copia do plugin, nunca a do PATH",
+      "arquivo": "scripts/jarvis",
+      "de": "python3 -I \"$ferramenta_copia\" varrer --apagar --entregues",
+      "para": "python3 -I \"$(command -v forge-copia)\" varrer --apagar --entregues",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_fila_com_linha_chama_uma_vez_por_passada_e_a_final_antes_do_varrer"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "A3 jarvis: o fechar mata o grupo do laço",
+      "arquivo": "scripts/jarvis",
+      "de": "  kill -TERM -- -\"$laco_soltar\" 2>/dev/null || true",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_fechar_mata_o_laco_e_a_passada_em_curso_e_roda_a_final"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "A3 jarvis: a passada num python3 -I",
+      "arquivo": "scripts/jarvis",
+      "de": "timeout --foreground \"$1\" python3 -I \"$ferramenta_copia\"",
+      "para": "timeout --foreground \"$1\" python3 \"$ferramenta_copia\"",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_fila_com_linha_chama_uma_vez_por_passada_e_a_final_antes_do_varrer"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "A3 jarvis-forge: fila vazia não chama (o teste -s)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "[ -f \"$fila\" ] && [ ! -L \"$fila\" ] && [ -s \"$fila\" ] && [ ! -L \"$registro\" ] || return 1",
+      "para": "[ -f \"$fila\" ] && [ ! -L \"$fila\" ] && [ ! -L \"$registro\" ] || return 1",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_sem_fila_vazia_link_ou_pasta_nao_chama"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "A3 jarvis-forge: só a forge-copia da vigente, nunca a do PATH",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "python3 -I \"$vigente/bin/forge-copia\" varrer --apagar --entregues",
+      "para": "python3 -I \"$(command -v forge-copia)\" varrer --apagar --entregues",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_fila_com_linha_chama_uma_vez_por_passada_e_a_final_antes_do_varrer"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "A3 jarvis-forge: o fechar mata o grupo do laço",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  kill -TERM -- -\"$laco_soltar\" 2>/dev/null || true",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_fechar_mata_o_laco_e_a_passada_em_curso_e_roda_a_final"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "A3 jarvis-forge: a passada num python3 -I",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "timeout --foreground \"$1\" python3 -I \"$vigente/bin/forge-copia\"",
+      "para": "timeout --foreground \"$1\" python3 \"$vigente/bin/forge-copia\"",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_fila_com_linha_chama_uma_vez_por_passada_e_a_final_antes_do_varrer"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-seco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "dentro do sandbox sai 2 sem ler",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.environ.get(\"SANDBOX_RUNTIME\") is not None:  # P2.12",
+      "para": "if False:  # P2.12",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_dentro_do_sandbox_sai_2_sem_ler"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "fora do repositorio recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not topo:\n        return recusa(\"o deps --selar roda",
+      "para": "    if False:\n        return recusa(\"o deps --selar roda",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_regra_de_opcoes"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "estado que cruza o sandbox recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if cruza := cruza_o_sandbox(topo, copias=copias):  # P2.3",
+      "para": "if cruza := None:  # P2.3",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_estado_que_cruza_o_sandbox_recusa_antes_de_ler"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "instalar.json invalido sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "    if None in specs:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_instalar_json_invalido_sai_1"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "deps-espera que e link recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as e:\n        print(f\"{recusou} deps-espera",
+      "para": "    except FileNotFoundError as e:\n        print(f\"{recusou} deps-espera",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_link_de_pasta_ou_para_fora_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "nome fora do formato recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if valido else \"nome fora",
+      "para": "if True else \"nome fora",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nome_fora_do_formato_espera_sem_registro_e_sem_esperas"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "espera sem registro fica de fora",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo != EM_ESCRITA:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_nome_fora_do_formato_espera_sem_registro_e_sem_esperas"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "modo seco nao escreve nada",
+      "arquivo": "bin/forge-copia",
+      "de": "print(f\"{promove} {rotulo}",
+      "para": "os.mkdir(\"x\", dir_fd=fd) or print(f\"{promove} {rotulo}",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_espera_integra_promoveria_sem_escrever_nada"
+      ]
+    }
+  ]
+}

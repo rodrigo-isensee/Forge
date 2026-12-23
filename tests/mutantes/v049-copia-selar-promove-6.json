@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-promove-6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M40",
+      "guarda": "so lista prova outra plataforma",
+      "arquivo": "bin/forge-copia",
+      "de": "return isinstance(v, list) and bool(v) and",
+      "para": "return bool(v) and",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
+      ]
+    },
+    {
+      "id": "M41",
+      "guarda": "lista vazia nao prova",
+      "arquivo": "bin/forge-copia",
+      "de": "return isinstance(v, list) and bool(v) and",
+      "para": "return isinstance(v, list) and",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "lista so de textos",
+      "arquivo": "bin/forge-copia",
+      "de": "all(isinstance(x, str) and x for x in v)",
+      "para": "all(x for x in v)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t7_campo_que_nao_prova_outra_plataforma_recusa"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "texto vazio nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "all(isinstance(x, str) and x for x in v)",
+      "para": "all(isinstance(x, str) for x in v)",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t10_ausentes_fora_do_formato_e_invalido"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "lockfile sem a raiz recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if raiz not in b or not all(",
+      "para": "if not all(",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t8_lockfile_sem_raiz_ou_com_entrada_que_nao_e_objeto_recusa"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "entrada que nao e objeto recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if raiz not in b or not all(isinstance(e, dict) for e in b.values()):",
+      "para": "if raiz not in b:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t8_lockfile_sem_raiz_ou_com_entrada_que_nao_e_objeto_recusa"
+      ]
+    },
+    {
+      "id": "M46",
+      "guarda": "sem ausentes do lockfile recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if lockfile not in m.get(\"ausentes\", {}):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t9_sem_ausentes_do_lockfile_ou_plataforma_fora_da_tabela_recusa"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "so a plataforma desta maquina",
+      "arquivo": "bin/forge-copia",
+      "de": ".get(plataforma, {})\n",
+      "para": ".get(plataforma, next(iter(aceitas[\"plataforma\"].values())))\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Selar.test_t9_sem_ausentes_do_lockfile_ou_plataforma_fora_da_tabela_recusa"
+      ]
+    }
+  ]
+}

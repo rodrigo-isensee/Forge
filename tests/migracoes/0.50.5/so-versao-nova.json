@@ -1,0 +1,40 @@
+{
+  "antes": {
+    "model": "opus",
+    "sandbox": {
+      "enabled": true,
+      "filesystem": {
+        "denyWrite": [
+          ".forge/run/versao-nova",
+          "x"
+        ]
+      }
+    },
+    "permissions": {
+      "allow": [
+        "Read"
+      ]
+    }
+  },
+  "depois": {
+    "model": "opus",
+    "sandbox": {
+      "enabled": true,
+      "filesystem": {
+        "denyWrite": [
+          ".forge/run/versao-nova",
+          "x",
+          ".forge/run/abertura"
+        ]
+      }
+    },
+    "permissions": {
+      "allow": [
+        "Read"
+      ]
+    }
+  },
+  "saida": [
+    "acrescentado .forge/run/abertura"
+  ]
+}

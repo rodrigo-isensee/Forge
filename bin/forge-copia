@@ -8,6 +8,7 @@ Uso: forge-copia clone    <destino> --branch <nome> --origem <url|caminho> [--ba
      forge-copia limpar   <destino> [--base origin/develop] [--seco]
      forge-copia varrer   --seco|--apagar [--base origin/develop] [--enviadas|--entregues]   (rode no repositório principal)
      forge-copia base     --atualizar|--desligar   (rode no repositório principal, fora do sandbox: o atalho)
+     forge-copia deps     --selar [--seco]   (rode no repositório principal, fora do sandbox: a espera conferida vira modelo)
 A branch de trabalho sai da base de integração com --no-track (o .git/config é protegido).
 COPIA-BASE (clone): a base vale como dada ou como origin/<base>; a branch que já existe no remoto parte do head remoto dela; sem
 ponto de partida, o clone é apagado e sai 1 (nunca fica a cópia na branch padrão), com as refs de fato tentadas na mensagem.
@@ -31,8 +32,17 @@ Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.jso
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
 COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
-sem link; chave: lockfile, config, versão maior, plataforma, argv e árvore git das dependências locais) para <pasta>.novo, confere contra a
-âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
+sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
+<pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o
+.novo, avisa e instala a própria. C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a
+../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existirem a
+limpeza das esperas e a separação por projeto.
+C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
+links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
+âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
+`<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
+quando o modelo, a âncora ou a .novo dela já existe.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -76,6 +86,8 @@ gh pr list falho (sem credencial, sem rede): sai 2 antes de tudo, sem apagar nad
 COPIA-APAGA-AO-ENVIAR (varrer --apagar --entregues, v049 E1.3035, corte A1 do desenho): só as cópias da fila .soltar.jsonl (dica da
 entrega, lida pelo fd, até 64 KiB e 7 dias) saem, com PR aberto: inode e HEAD da linha, tudo no ls-remote do principal sem gh (GitLab),
 agente e /proc relidos antes do rename; recusa no sandbox e com estado ou config do principal onde ele escreve; registro `entregue`.
+Só nele (M14 do A14, corte P5a), a branch de um autor retomável (`autores` do agentes.json, H2-AUTOR-FICA-ATE-O-MERGE: no prazo do
+`prazo_do_registro` e sem lápide) segura a cópia como o agente vigente; `autores` fora da forma segura todas.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
@@ -95,12 +107,15 @@ Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import contextlib
 import datetime
+import errno
 import fcntl
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
+import secrets
 import shutil
 import signal
 import stat
@@ -135,10 +150,10 @@ TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sand
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
-def raiz_do_projeto():
-    """Raiz do projeto da pasta atual, também de dentro de uma cópia dele: tem .forge/config.json e não é o Forge (sem .claude-plugin/).
-    None fora de projeto (MODELO-COPIAS-EM-PASTA-PROPRIA: o projeto não escreve em ~/.forge-contrib, R-LIMITES)."""
-    rc, topo = ler(["git", "rev-parse", "--show-toplevel"])
+def raiz_do_projeto(topo=None):
+    """Raiz do projeto da pasta atual (ou do `topo` já lido, sem rodar git), também de dentro de uma cópia dele: tem .forge/config.json
+    e não é o Forge (sem .claude-plugin/). None fora de projeto (MODELO-COPIAS-EM-PASTA-PROPRIA: o projeto não escreve em ~/.forge-contrib)."""
+    rc, topo = ler(["git", "rev-parse", "--show-toplevel"]) if topo is None else (0, topo)
     if rc:
         return None
     topo = (os.path.realpath(topo.strip()) + os.sep).split(MARCA, 1)[0].rstrip(os.sep)
@@ -147,8 +162,8 @@ def raiz_do_projeto():
     return None
 
 
-def raiz():
-    projeto = raiz_do_projeto()
+def raiz(topo=None):
+    projeto = raiz_do_projeto(topo)
     if projeto:
         return os.path.join(projeto, MARCA.strip(os.sep))
     return os.path.realpath(os.path.join(os.path.expanduser("~"), PASTA))
@@ -327,9 +342,29 @@ def argvs(lista):
     return isinstance(lista, list) and all(isinstance(c, list) and c and all(isinstance(x, str) for x in c) for c in lista)
 
 
+def textos(v):
+    """Lista não vazia só de textos não vazios."""
+    return isinstance(v, list) and bool(v) and all(isinstance(x, str) and x for x in v)
+
+
+def ausentes_validos(a):
+    """C7: as ausências aceitas de um lockfile (`modelo.ausentes`): só as cinco chaves, cada uma no seu formato."""
+    return (isinstance(a, dict) and sorted(a) == ["citam", "nome_apos", "opcional", "plataforma", "raiz"] and isinstance(a["raiz"], str)
+            and textos([a["opcional"], a["nome_apos"]]) and textos(a["citam"]) and isinstance(a["plataforma"], dict)
+            and bool(a["plataforma"]) and all(isinstance(t, dict) and t and all(map(textos, t.values())) for t in a["plataforma"].values()))
+
+
 def modelo_valido(m):
-    """C6a: `modelo` do instalar.json: a pasta que os comandos criam, o argv da versão do runtime e os arquivos de config da chave."""
-    nome = re.compile(r"[\w.-]+")
+    """C6a: `modelo` do instalar.json: a pasta que os comandos criam, o argv da versão do runtime e os arquivos de config da chave.
+    P2.11: a `conferencia` opcional, lockfile -> [arquivo dentro da pasta do modelo, modo `igual` ou `subconjunto-json:<campo>`]; e
+    `ausentes`, lockfile -> o que o `subconjunto-json` aceita que falte."""
+    nome, conf = re.compile(r"[\w.-]+"), m["conferencia"] if "conferencia" in m else {}  # o `m` que não é objeto sobe TypeError
+    if not isinstance(conf, dict) or not all(isinstance(v, list) and len(v) == 2 and nome.fullmatch(v[0]) and v[0] not in (".", "..")
+                                             and re.fullmatch(r"igual|subconjunto-json:\w+", v[1]) for v in conf.values()):
+        return False
+    aus = m["ausentes"] if "ausentes" in m else {}
+    if not isinstance(aus, dict) or not all(map(ausentes_validos, aus.values())):
+        return False
     return (bool(nome.fullmatch(m["pasta"])) and m["pasta"] not in (".", "..") and argvs([m["versao"]])
             and isinstance(m["config"], list) and all(nome.fullmatch(f) and f not in (".", "..") for f in m["config"]))
 
@@ -362,9 +397,9 @@ def resumo(caminho, dir_fd=None):
     return h.hexdigest()
 
 
-def locais(copia, pasta, texto):
-    """C6a: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à cópia pelo caminho
-    real; None se alguma leva para fora dela. No bloco `importers:` do lockfile, o `link:` é relativo à pasta do importador."""
+def locais_no_texto(texto):
+    """C6a e C7-cond-3: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à pasta
+    dele, só pelo texto, sem tocar o disco. No bloco `importers:` do lockfile, o `link:` é relativo à pasta do importador."""
     achados, imp = set(), None
     for linha in texto.splitlines():
         importador = re.fullmatch(r"  ['\"]?([^\s'\"]+?)['\"]?:\s*", linha)  # a pasta de um importador
@@ -375,16 +410,22 @@ def locais(copia, pasta, texto):
         achados |= {os.path.join(imp if t == "link" and imp else ".", c) for t, c in re.findall(r"(link|file):([^\s'\",}]+)", linha)}
     with contextlib.suppress(ValueError, AttributeError, TypeError):
         achados |= {str(v.get("resolved")) for v in json.loads(texto).get("packages", {}).values() if isinstance(v, dict) and v.get("link") is True}
+    return sorted(achados)
+
+
+def locais(copia, pasta, texto):
+    """C6a: as dependências locais do lockfile relativas à cópia pelo caminho real; None se alguma leva para fora dela."""
     topo = os.path.realpath(copia)
-    reais = [os.path.realpath(os.path.join(pasta, c)) for c in achados]
+    reais = [os.path.realpath(os.path.join(pasta, c)) for c in locais_no_texto(texto)]
     if any(not r.startswith(topo + os.sep) for r in reais):
         return None
     return sorted(os.path.relpath(r, topo) for r in reais)
 
 
-def chave_do_modelo(copia, pasta, lockfile, modelo, cmds):
-    """C6a: (chave, None) ou (None, motivo). A chave é o sha256 do lockfile, da configuração da pasta, da versão maior do runtime,
-    da plataforma, do id de árvore no git de cada dependência local e do argv do instalar."""
+def componentes(copia, pasta, lockfile, modelo, cmds):
+    """C6a: (dados, None) ou (None, motivo). Os dados da chave: o sha256 do lockfile e da configuração da pasta, a versão maior do
+    runtime, a plataforma, o id de árvore no git de cada dependência local, o argv do instalar e (C7-cond-1) a pasta do lockfile
+    relativa à cópia e o nome dele."""
     lock = conteudo(os.path.join(pasta, lockfile))
     rels = locais(copia, pasta, lock.decode("utf-8", "replace"))
     if rels is None:
@@ -397,12 +438,18 @@ def chave_do_modelo(copia, pasta, lockfile, modelo, cmds):
     if r.returncode or not maior:
         return None, f"versão ilegível ({' '.join(modelo['versao'])})"
     config = [hashlib.sha256(conteudo(os.path.join(pasta, f))).hexdigest() for f in modelo["config"]]
-    dados = [hashlib.sha256(lock).hexdigest(), config, maior.group(), "{0.sysname}-{0.machine}".format(os.uname()),
-             [s.strip() for _, s in arvores], cmds]
-    return hashlib.sha256(json.dumps(dados).encode()).hexdigest(), None
+    return {"lock": hashlib.sha256(lock).hexdigest(), "config": config, "versao": maior.group(),
+            "plataforma": "{0.sysname}-{0.machine}".format(os.uname()), "arvores": [s.strip() for _, s in arvores], "cmds": cmds,
+            "pasta": os.path.relpath(pasta, os.path.realpath(copia)), "lockfile": lockfile}, None
 
 
-def manifesto(pasta):
+def chave_de(dados):
+    """A chave do modelo: o sha256 dos componentes em ordem fixa; o C6a e o `deps --selar` fazem esta mesma conta."""
+    ordem = ("lock", "config", "versao", "plataforma", "arvores", "cmds", "pasta", "lockfile")
+    return hashlib.sha256(json.dumps([dados[k] for k in ordem]).encode()).hexdigest()
+
+
+def manifesto(pasta, dir_fd=None):
     """C6a: a lista ordenada [caminho, tipo, modo, tamanho, mtime_ns, sha256 ou alvo do link] da árvore, sem seguir link; a âncora
     guarda a mesma lista (o C7 a grava). P2.5: lida por fd, cada pasta aberta pelo fd da de cima sem seguir link e cada arquivo sem
     pendurar em FIFO; a raiz que é link ou não abre sobe OSError; a subpasta que não abre fica de fora, e a lista não bate."""
@@ -413,7 +460,7 @@ def manifesto(pasta):
         pilha[-1][2] = iter(os.listdir(pilha[-1][0]))
 
     try:
-        abrir_pasta(pasta, "")
+        abrir_pasta(pasta, "", dir_fd)
         while pilha:
             fd, topo, nomes = pilha[-1]
             nome = next(nomes, None)
@@ -482,11 +529,12 @@ def sem_sobra(topo, novo):
 
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
     """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
-    True se vieram do modelo; senão avisa e a instalação própria segue."""
+    Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue."""
     try:
-        chave, motivo = chave_do_modelo(copia, pasta, lockfile, modelo, cmds)
+        dados, motivo = componentes(copia, pasta, lockfile, modelo, cmds)
     except OSError as e:
-        chave, motivo = None, f"chave ilegível ({e})"
+        dados, motivo = None, f"chave ilegível ({e})"
+    chave = chave_de(dados) if dados else None
     topo = os.path.realpath(copia)
     deps = os.path.join(os.path.dirname(os.path.dirname(topo)), "deps")
     origem, ancora = os.path.join(deps, str(chave), modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
@@ -508,15 +556,89 @@ def do_modelo(copia, pasta, lockfile, modelo, cmds):
             motivo = f"o modelo da chave {chave} falhou antes do clone ({e})"
     if motivo:
         print(f"forge-copia: aviso: {motivo}; instalo a própria", file=sys.stderr)
-        return False
+        return False, chave, dados
     print(f"forge-copia: {os.path.relpath(alvo, topo)} veio do modelo conferido da chave {chave}", file=sys.stderr)
-    return True
+    return True, chave, dados
 
 
-def instalar(copia):
-    """Roda os comandos de instalação das stacks detectadas na cópia, na pasta do lockfile achado. Devolve 0 ou 1."""
+def registro_valido(r, detecta):
+    """C7-cond-2: o registro da espera tem só as 4 chaves, cada uma no seu formato; é dado que só alimenta o hash da chave."""
+    texto = lambda v, padrao: isinstance(v, str) and re.fullmatch(padrao, v, re.ASCII) is not None  # noqa: E731
+    return (isinstance(r, dict) and sorted(r) == ["arvores", "lockfile", "pasta", "versao"] and texto(r["versao"], r"[0-9]{1,4}")
+            and isinstance(r["arvores"], list) and all(texto(a, r"[0-9a-f]{40}([0-9a-f]{24})?") for a in r["arvores"])
+            and texto(r["pasta"], r"\.|[\w.-]+") and r["pasta"] != ".." and r["lockfile"] in detecta)
+
+
+def gravar(nome, dados, dir_fd):
+    """Os bytes num arquivo novo de `dir_fd`, sem seguir link e sem sobrescrever (O_EXCL)."""
+    with os.fdopen(os.open(nome, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd), "wb") as f:
+        f.write(dados)
+
+
+def completa(fd, chave):
+    """C6b: True se `deps-espera` (o fd) já tem uma espera da chave com o registro.json, a marca da espera completa."""
+    def tem(n):
+        try:
+            return stat.S_ISREG(os.stat(f"{n}/registro.json", dir_fd=fd, follow_symlinks=False).st_mode)
+        except OSError:
+            return False
+    return any(re.fullmatch(chave + r"-[0-9a-f]{16}", n) and tem(n) for n in os.listdir(fd))
+
+
+def para_espera(copia, pasta, modelo, chave, dados, detecta):
+    """C6b (P1): sem modelo da chave, clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
+    (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
+    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa.
+    E1.3411: hoje só os testes a chamam; a criação automática no --instalar está desligada."""
+    casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
+    esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
+    registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
+    try:
+        if not registro_valido(registro, detecta):
+            motivo = f"o registro sai do esquema ({json.dumps(registro)})"
+        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(estado(), "deps", f"{chave}.manifesto"))):
+            motivo = "a chave já tem modelo ou âncora"
+        elif uso_do_disco(casa) > LIMIAR_DISCO:
+            motivo = f"disco acima de {LIMIAR_DISCO}%"
+        else:
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(esperas, 0o755)
+            fd = os.open(esperas, SEM_LINK)  # P1.4: deps-espera que é link sobe OSError
+            motivo = "já há uma espera completa da chave" if completa(fd, chave) else None
+        if not motivo:
+            os.mkdir(nome, 0o755, dir_fd=fd)
+            criada, caminho = True, os.path.join(esperas, nome)
+            fe = os.open(nome, SEM_LINK, dir_fd=fd)
+            try:
+                rc = subprocess.run(["cp", "-RT", "--preserve=timestamps,links", "--reflink=always", "--", origem,
+                                     os.path.join(caminho, modelo["pasta"])]).returncode
+                st, ft = os.lstat(caminho), os.fstat(fe)  # a espera trocada durante o clone não é a que criei
+                if rc or (st.st_dev, st.st_ino) != (ft.st_dev, ft.st_ino):
+                    raise OSError(f"o clone de blocos falhou (rc={rc}; outra montagem, sistema sem reflink ou a espera trocada)")
+                gravar("manifesto.json", json.dumps(manifesto(os.path.join(caminho, modelo["pasta"]))).encode(), fe)
+                for f in [dados["lockfile"], *modelo["config"]]:
+                    gravar(f, conteudo(os.path.join(pasta, f)), fe)
+                gravar("registro.json.novo", json.dumps(registro).encode(), fe)
+                os.rename("registro.json.novo", "registro.json", src_dir_fd=fe, dst_dir_fd=fe)
+            finally:
+                os.close(fe)
+    except OSError as e:
+        motivo = f"a espera falhou ({e})"
+        if criada:
+            with contextlib.suppress(OSError):
+                shutil.rmtree(nome, dir_fd=fd)
+    finally:
+        if fd is not None:
+            os.close(fd)
+    if motivo:
+        print(f"forge-copia: aviso: sem espera da chave {chave}: {motivo}", file=sys.stderr)
+    else:
+        print(f"forge-copia: a instalação própria foi à espera {nome}, para o deps --selar promover a modelo", file=sys.stderr)
+
+
+def stacks():
+    """As stacks da vigente (o instalar.json ao lado deste forge-copia, ADR 0001): pares (nome, spec), spec None se inválido."""
     pacotes = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "stacks")
-    achou = False
     for nome in sorted(os.listdir(pacotes) if os.path.isdir(pacotes) else []):
         arq = os.path.join(pacotes, nome, "instalar.json")
         if not os.path.isfile(arq):
@@ -532,13 +654,27 @@ def instalar(copia):
             ok = False
         if not ok:
             print(f"forge-copia: instalar.json inválido na stack {nome}", file=sys.stderr)
+            spec = None
+        yield nome, spec
+
+
+ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas e a separação por projeto; só o código a religa
+
+
+def instalar(copia):
+    """Roda os comandos de instalação das stacks detectadas na cópia, na pasta do lockfile achado. Devolve 0 ou 1."""
+    achou = False
+    for nome, spec in stacks():
+        if spec is None:
             return 1
+        detecta, comandos, por_lockfile = spec["detecta"], spec["comandos"], spec.get("por_lockfile", {})
         pasta, lockfile = achar_lockfile(copia, detecta)
         if not pasta:
             continue
         achou = True
         cmds = por_lockfile.get(lockfile, comandos)
-        if "modelo" in spec and do_modelo(copia, pasta, lockfile, spec["modelo"], cmds):
+        usou, chave, dados = do_modelo(copia, pasta, lockfile, spec["modelo"], cmds) if "modelo" in spec else (False, None, None)
+        if usou:
             continue  # C6a: as dependências vieram do modelo conferido
         for cmd in cmds:
             print(f"forge-copia: instalando ({nome}, {lockfile} em {os.path.relpath(pasta, os.path.realpath(copia))}): {' '.join(cmd)}", file=sys.stderr)
@@ -550,8 +686,279 @@ def instalar(copia):
             if rc:
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
+        if chave and ESPERA_AUTOMATICA:
+            para_espera(copia, pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
         print("forge-copia: nenhuma stack detectada na cópia (sem lockfile, `detecta` aponta o lockfile); nada a instalar", file=sys.stderr)
+    return 0
+
+
+TETO_REGISTRO, TETO_ARQUIVO, EM_ESCRITA = 64 << 10, 64 << 20, "sem registro.json"  # C7-cond-2, P2.10; a espera em escrita fica de fora
+
+
+def ler_teto(nome, dir_fd, teto):
+    """P2.2 e P2.5: os bytes do arquivo comum `nome` do fd, pelo `abrir_regular` (P2a), até `teto` bytes; acima, ValueError."""
+    with os.fdopen(abrir_regular(nome, dir_fd), "rb") as f:
+        dados = f.read(teto + 1)
+    if len(dados) > teto:
+        raise ValueError(f"{nome} acima de {teto} bytes")
+    return dados
+
+
+def fora_da_copia(pasta, modelo, rel, alvo, links):
+    """P2.6: o alvo do link `rel` é absoluto, em laço ou sai da cópia, resolvido a partir de <cópia>/<pasta>/<modelo> seguindo os links
+    da própria espera (`links`: caminho -> alvo, até 40 saltos, como o kernel); fora da pasta do modelo, o caminho é só texto."""
+    base = os.path.normpath(os.path.join(pasta, modelo)).split(os.sep)  # o modelo nunca é "." (modelo_valido)
+    pos, falta, saltos = base + rel.split(os.sep)[:-1], alvo.split(os.sep), 0
+    if os.path.isabs(alvo):
+        return True
+    while falta:
+        n = falta.pop(0)
+        if n == os.pardir and not pos:
+            return True
+        if n == os.pardir:
+            pos.pop()
+        elif n not in ("", os.curdir):
+            pos.append(n)
+            dentro = os.sep.join(pos[len(base):]) if pos[:len(base)] == base else None
+            if dentro in links:  # A1 do review e A2 da segurança: o `..` depois de um link sobe do alvo dele, não do nome
+                saltos, pos[-1:], falta[:0] = saltos + 1, [], links[dentro].split(os.sep)
+                if saltos > 40 or os.path.isabs(links[dentro]):
+                    return True
+    return False
+
+
+def abrir_sem_link(niveis):
+    """P2.6 (A4 da segurança): o fd da última pasta de `niveis`, cada uma aberta pelo fd da de cima sem seguir link; senão OSError."""
+    fd = os.open(niveis[0], SEM_LINK)
+    try:
+        for nivel in niveis[1:]:
+            fd, acima = os.open(nivel, SEM_LINK, dir_fd=fd), fd
+            os.close(acima)
+    except OSError:
+        os.close(fd)
+        raise
+    return fd
+
+
+def confere(conf, lock, modo):
+    """P2.11: bytes iguais (`igual`) ou cada entrada do <campo> do arquivo de conferência igual no do lockfile (`subconjunto-json`)."""
+    if modo == "igual":
+        return conf == lock
+    campo = modo.split(":", 1)[1]
+    a, b = (x.get(campo) if isinstance(x, dict) else None for x in (json.loads(conf), json.loads(lock)))
+    return isinstance(a, dict) and isinstance(b, dict) and all(k in b and b[k] == v for k, v in a.items())
+
+
+def sem_explicacao(conf, lock, campo, aceitas, plataforma):
+    """C7: as entradas do <campo> do lockfile que faltam no arquivo de conferência sem que `aceitas` (`modelo.ausentes`) explique. Só o
+    opcional pode faltar, e só o de outra plataforma ou o que nem a raiz nem um presente usa (a sobra de outro ausente)."""
+    a, b = json.loads(conf)[campo], json.loads(lock)[campo]
+    raiz, apos, tabela = aceitas["raiz"], aceitas["nome_apos"], aceitas["plataforma"].get(plataforma, {})
+    if raiz not in b or not all(isinstance(e, dict) for e in b.values()):
+        raise ValueError("lockfile sem a raiz ou com entrada que não é objeto")
+
+    def usada(k, n):  # quem cita usa a entrada mais próxima, da pasta dele para cima: a cópia aninhada antes da do topo
+        partes = k.split("/")
+        return next((e for i in range(len(partes), -1, -1) if (e := "/".join(partes[:i] + [apos + n])) in b), None)
+
+    citados = {usada(k, n) for k in (raiz, *a) for c in aceitas["citam"] if isinstance(b[k].get(c), dict) for n in b[k][c]}
+
+    def de_outra(e):  # só a lista de palavras simples prova: a vazia, o texto e a negação (`!x`) não
+        return any(textos(e.get(c)) and all(re.fullmatch(r"\w+", x) for x in e[c]) and not set(e[c]) & set(aqui) for c, aqui in tabela.items())
+
+    return [k for k, e in b.items() if k not in a and k != raiz
+            and not (e.get(aceitas["opcional"]) is True and (de_outra(e) or k not in citados))]
+
+
+def conferir_espera(esperas, nome, specs):
+    """C7 (P2b): a lista do manifesto que bateu, se a espera `nome` do fd `esperas` pode virar modelo, ou o texto do motivo da recusa.
+    Só lstat, open por fd sem seguir link, fstat, sha256 e comparação, nunca subprocesso (P2.2); o registro é só dado e nenhum campo
+    dele vira caminho (C7-cond-1)."""
+    fe = os.open(nome, SEM_LINK, dir_fd=esperas)  # P2.6: a espera que é link sobe OSError
+    try:
+        try:
+            r = json.loads(ler_teto("registro.json", fe, TETO_REGISTRO))
+        except FileNotFoundError:
+            return EM_ESCRITA
+        spec = next((s for s in specs if "modelo" in s and isinstance(r, dict) and r.get("lockfile") in s["detecta"]), None)
+        if spec is None or not registro_valido(r, spec["detecta"]):
+            return "o registro sai do esquema"
+        m, lockfile = spec["modelo"], spec["detecta"][spec["detecta"].index(r["lockfile"])]  # o nome aberto é o da vigente
+        lock = ler_teto(lockfile, fe, TETO_ARQUIVO)
+        dados = {"lock": hashlib.sha256(lock).hexdigest(), "versao": r["versao"], "arvores": r["arvores"], "pasta": r["pasta"],
+                 "config": [hashlib.sha256(ler_teto(f, fe, TETO_ARQUIVO)).hexdigest() for f in m["config"]], "lockfile": lockfile,
+                 "plataforma": "{0.sysname}-{0.machine}".format(os.uname()),
+                 "cmds": spec.get("por_lockfile", {}).get(lockfile, spec["comandos"])}  # C7-cond-4
+        if chave_de(dados) != nome[:64]:  # P2.1: a mesma conta do C6a
+            return "a chave recomposta difere do nome da espera"
+        if len(r["arvores"]) != len(locais_no_texto(lock.decode("utf-8", "replace"))):  # C7-cond-3
+            return "o número de árvores difere do de dependências locais do lockfile"
+        if lockfile not in m.get("conferencia", {}):  # P2.11: sem o arquivo de conferência, fecha
+            return f"o instalar.json não declara o arquivo de conferência de {lockfile} (modelo.conferencia)"
+        (arquivo, modo), fp = m["conferencia"][lockfile], os.open(m["pasta"], SEM_LINK, dir_fd=fe)
+        try:
+            lista, conf = manifesto(".", fp), ler_teto(arquivo, fp, TETO_ARQUIVO)
+        finally:
+            os.close(fp)
+        if [arquivo, "f", hashlib.sha256(conf).hexdigest()] not in ([i[0], i[1], i[5]] for i in lista):  # A1 da segurança: a âncora guarda o que se confere
+            return f"{arquivo} mudou durante a conferência"
+        if lista != json.loads(ler_teto("manifesto.json", fe, TETO_ARQUIVO)):
+            return "o manifesto.json não bate com a pasta da espera"
+        links = {i[0]: i[5] for i in lista if i[1] == "l"}
+        sai = sorted(c for c, alvo in links.items() if fora_da_copia(r["pasta"], m["pasta"], c, alvo, links))
+        if sai:
+            return f"link absoluto ou para fora da cópia ({sai[0]!r})"  # A1 da segurança: o nome cru não chega ao terminal
+        if not confere(conf, lock, modo):
+            return f"{arquivo} difere de {lockfile} ({modo})"
+        if modo != "igual":  # o `igual` já cobre os dois sentidos
+            if lockfile not in m.get("ausentes", {}):
+                return f"o instalar.json não declara as ausências aceitas de {lockfile} (modelo.ausentes)"
+            if faltam := sem_explicacao(conf, lock, modo.split(":", 1)[1], m["ausentes"][lockfile], dados["plataforma"]):
+                return f"{arquivo}: falta {len(faltam)} de {lockfile} ({faltam[0]!r})"
+        return lista
+    finally:
+        os.close(fe)
+
+
+def criar_e_abrir(niveis):
+    """C7 (P2c): o fd da última pasta de `niveis`, criada se falta, sem seguir link em nenhum nível; senão OSError."""
+    acima = abrir_sem_link(niveis[:-1])
+    try:
+        with contextlib.suppress(FileExistsError):
+            os.mkdir(niveis[-1], 0o755, dir_fd=acima)
+        return os.open(niveis[-1], SEM_LINK, dir_fd=acima)
+    finally:
+        os.close(acima)
+
+
+def ha(nome, dir_fd):
+    """P2.7: True se `nome` existe no fd, de qualquer tipo (também link quebrado e pasta vazia). Sem a pasta (None), não existe."""
+    if dir_fd is None:  # o lstat sem fd olharia a pasta corrente
+        return False
+    try:
+        os.lstat(nome, dir_fd=dir_fd)
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def abrir_se_ha(niveis):
+    """C7, --seco: o fd da última pasta de `niveis`, ou None se falta, sem criar nada; nível que é link sobe OSError."""
+    try:
+        return abrir_sem_link(niveis)
+    except FileNotFoundError:
+        return None
+
+
+def ocupada(chave, deps, ancoras):
+    """P2.7: o motivo da recusa se o modelo ou a âncora da chave já existe, ou None."""
+    ancora = f"{chave}.manifesto"
+    if ha(chave, deps) or ha(ancora, ancoras):  # P2.7: o rename passaria por cima da pasta vazia
+        return "o modelo ou a âncora da chave já existe"
+    return None
+
+
+def prever(chave, deps, ancoras):
+    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`."""
+    novo = f"{chave}.manifesto.novo"
+    if motivo := ocupada(chave, deps, ancoras):
+        return motivo
+    if ha(novo, ancoras):
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), novo)
+    return None
+
+
+def marcar_uso(chave, ancoras):
+    """C7: a marca <chave>.uso nova, com a âncora já valendo; a falha não desfaz a promoção: devolve o aviso para a saída, ou ""."""
+    uso = f"{chave}.uso"
+    try:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(uso, dir_fd=ancoras)  # a de um modelo já apagado: o P4 conta a idade pelo mtime
+        gravar(uso, b"", ancoras)
+    except OSError as e:
+        return f"; aviso: sem a marca {uso} nova ({type(e).__name__}: {str(e)!r})"
+    return ""
+
+
+def promover(nome, esperas, deps, ancoras, lista):
+    """C7 (P2c): a espera vira <deps>/<chave>, com a âncora feita da `lista` que a conferência comparou, nunca de outro manifesto()
+    (P2.4). Ordem do P2.8: a âncora .novo, o rename da espera, o rename da âncora; morto no meio, sobra modelo sem âncora final, que
+    ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). Devolve None ou o motivo da recusa; erro do sistema sobe OSError."""
+    chave, ancora = nome[:64], f"{nome[:64]}.manifesto"
+    if motivo := ocupada(chave, deps, ancoras):
+        return motivo
+    gravar(ancora + ".novo", json.dumps(lista).encode(), ancoras)
+    try:
+        os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)  # P2.9: noutra montagem sobe EXDEV; nunca shutil.move
+    except OSError:
+        os.unlink(ancora + ".novo", dir_fd=ancoras)
+        raise
+    os.rename(ancora + ".novo", ancora, src_dir_fd=ancoras, dst_dir_fd=ancoras)
+    return None
+
+
+def selar(seco):
+    """C7, deps --selar: fora do sandbox, confere cada espera completa de <pasta das cópias>/../deps-espera e promove a que bate; com
+    `seco`, só diz, sem escrever nada. 0 se leu todas, 1 se não leu, 2 se recusado (também com outra limpeza em curso)."""
+    if os.environ.get("SANDBOX_RUNTIME") is not None:  # P2.12
+        return recusa("o deps --selar só roda fora do sandbox, pelo atalho")
+    topo = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()
+    if not topo:
+        return recusa("o deps --selar roda no repositório principal")
+    copias = raiz(topo)  # A3 da segurança: pelo topo já lido, sem o git do PATH (P2.2)
+    if cruza := cruza_o_sandbox(topo, copias=copias):  # P2.3
+        return recusa(f"a pasta de estado {os.path.realpath(estado())} e {cruza}, que o sandbox deixa o agente escrever, se cruzam")
+    specs = [s for _, s in stacks()]
+    if None in specs:
+        return 1
+    projeto = raiz_do_projeto(topo)  # a casa de para_espera: <casa>/wt/<cópia> ou <projeto>/.forge/wt/<cópia>
+    casa = [projeto, ".forge"] if projeto else [copias]
+    trava = None if seco else travar()
+    if not seco and trava is None:
+        return recusa("outra limpeza em curso (ou não abri a trava)")
+    try:
+        return selar_esperas(casa, specs, seco)
+    finally:
+        if trava is not None:
+            os.close(trava)
+
+
+def selar_esperas(casa, specs, seco):
+    """C7: uma linha por espera completa de <casa>/deps-espera, conferida e, sem `seco`, promovida. 0 se leu todas, 1 se não leu."""
+    promove, recusou = ("promoveria", "recusaria") if seco else ("promovida", "recusada")
+    try:
+        fds = [abrir_sem_link([*casa, "deps-espera"])]  # P2.6: nível que é link
+    except FileNotFoundError:
+        print("forge-copia: deps --selar: nenhuma espera", file=sys.stderr)
+        return 0
+    except OSError as e:
+        print(f"{recusou} deps-espera: não abre sem seguir link ({e})")
+        return 1
+    try:
+        abrir = abrir_se_ha if seco else criar_e_abrir
+        for niveis in ([*casa, "deps"], [os.path.realpath(estado()), "deps"]):
+            try:
+                fds.append(abrir(niveis))
+            except OSError as e:
+                print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ({e})")
+                return 1
+        fd = fds[0]
+        for nome in sorted(os.listdir(fd)):
+            valido = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome)
+            try:
+                bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
+                motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu)
+                aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
+            except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
+                motivo, aviso = f"ilegível ({type(e).__name__}: {str(e)!r})", ""  # A1 da segurança: o caminho do erro vai escapado
+            rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
+            if motivo != EM_ESCRITA:
+                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome})")
+    finally:
+        for aberto in fds:
+            if aberto is not None:
+                os.close(aberto)
     return 0
 
 
@@ -910,8 +1317,9 @@ def marca_de(nome, dir_fd=None):
         return st.st_dev, st.st_ino
 
 
-def principal():
-    """O repositório de onde a varredura roda: (topo, commondir, origin normalizado, worktrees travadas) ou None se não li."""
+def principal(autores=False):
+    """O repositório de onde a varredura roda: (topo, commondir, origin normalizado, worktrees travadas, branches que seguram) ou
+    None se não li; `autores` (só o --entregues) soma as branches dos autores retomáveis."""
     topo, comum = ler(["git", "rev-parse", "--show-toplevel"]), ler(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"])
     url, lista = ler(["git", "config", "--get", "remote.origin.url"]), ler(["git", "worktree", "list", "--porcelain"])
     if topo[0] or comum[0] or url[0] or lista[0] or not url[1].strip():
@@ -919,12 +1327,12 @@ def principal():
     travadas = {os.path.realpath(b.split("\n")[0].removeprefix("worktree ")) for b in lista[1].split("\n\n")
                 if any(linha == "locked" or linha.startswith("locked ") for linha in b.splitlines())}
     topo = os.path.realpath(topo[1].strip())
-    return topo, os.path.realpath(comum[1].strip()), url_normal(url[1]), travadas, branches_vigentes(topo)
+    return topo, os.path.realpath(comum[1].strip()), url_normal(url[1]), travadas, branches_vigentes(topo, autores=autores)
 
 
-def branches_vigentes(topo):
+def branches_vigentes(topo, autores=False):
     """COPIA-VARRER-APAGAR (A5): as branches dos agentes vigentes do agentes.json do principal (a leitura do `ocupacao()` do
-    jarvis-forge); sem o arquivo, nenhuma; None se não li (aí toda cópia fica)."""
+    jarvis-forge) e, com `autores`, as dos autores retomáveis; sem o arquivo, nenhuma; None se não li (aí toda cópia fica)."""
     try:
         sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "hooks"))
         import agentes
@@ -934,9 +1342,30 @@ def branches_vigentes(topo):
         hook = agentes.Hook("agentes")
         hook.raiz = Path(topo)
         estado = json.loads(Path(arquivo).read_text(encoding="utf-8"))
-        return {b for a in agentes.vigentes(estado["agentes"], time.time(), hook.expira_s()) for b in a.get("branches") or []}
+        agora, prazo = time.time(), hook.expira_s()
+        ramos = {b for a in agentes.vigentes(estado["agentes"], agora, prazo) for b in a.get("branches") or []}
+        return ramos | (retomaveis(agentes, estado, agora, prazo) if autores else set())
     except Exception:  # noqa: BLE001 - dúvida segura toda cópia
         return None
+
+
+def retomaveis(agentes, estado, agora, prazo):
+    """COPIA-APAGA-AO-ENVIAR (M14 do A14, corte P5a): as branches de `escrita` de cada autor de `autores` (H2-AUTOR-FICA-ATE-O-MERGE)
+    dentro do prazo (`prazo_do_registro`) e sem lápide: a retomada por SendMessage acha a cópia. Fora da forma levanta (segura todas),
+    ao contrário do aviso do hook, em que `autores` ilegível vale vazio."""
+    lista = estado.get("autores", [])
+    if not isinstance(lista, list):
+        raise ValueError("`autores` não é lista")
+    mortos = {l.get("id") for l in agentes.lapides_vigentes(estado, agora, prazo)}
+    ramos = set()
+    for a in lista:
+        if not (isinstance(a, dict) and isinstance(a.get("id"), str) and agentes.ID_DE_AGENTE.fullmatch(a["id"])
+                and type(a.get("desde")) in (int, float) and math.isfinite(a["desde"])
+                and isinstance(a.get("escrita"), list) and all(isinstance(b, str) for b in a["escrita"])):
+            raise ValueError("`autores`: registro fora da forma")
+        if a["id"] not in mortos and agora - a["desde"] < agentes.prazo_do_registro(a, prazo):
+            ramos |= set(a["escrita"])
+    return ramos
 
 
 def uso_recente(g, real):
@@ -1178,8 +1607,9 @@ def tirar_administracao(comum, ident):
 
 
 def antes_do_rename(topo, real, branch, head, esperado):
-    """COPIA-APAGA-AO-ENVIAR (A3, A9): o HEAD da linha, o agentes.json e o /proc, relidos logo antes do rename; o motivo ou None."""
-    vigentes = branches_vigentes(topo)
+    """COPIA-APAGA-AO-ENVIAR (A3, A9): o HEAD da linha, o agentes.json (com os autores, M14) e o /proc, relidos logo antes do
+    rename; o motivo ou None."""
+    vigentes = branches_vigentes(topo, autores=True)
     if head != esperado:
         return "o HEAD não é o da entrega na fila"
     if vigentes is None or branch in vigentes:
@@ -1241,7 +1671,7 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
 def varrer(base, apagar=False, enviadas=False, entregues=False):
     """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Com
     `apagar` (COPIA-VARRER-APAGAR), tira as que sairiam e diz `apagada`. Devolve 0, 1 (falhou ao apagar) ou 2."""
-    dados = principal()
+    dados = principal(autores=entregues)
     if not dados:
         return recusa("rode no repositório principal (git com remoto origin)")
     env = do_origin(dados[0]) if enviadas else None
@@ -1300,10 +1730,10 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     return 0
 
 
-def livres_no_sandbox(topo):
+def livres_no_sandbox(topo, copias=None):
     """COPIA-BASE-OBJETOS: o que o sandbox deixa o agente escrever: o repositório, a pasta das cópias e o allowWrite do
     settings.json do Forge e do repositório (o caminho relativo vale a partir do repositório), cada um pelo caminho real."""
-    livres, forge = [topo, raiz()], Path(__file__).resolve().parent.parent
+    livres, forge = [topo, copias or raiz()], Path(__file__).resolve().parent.parent
     for arq in (forge / ".claude/settings.json", Path(topo) / ".claude/settings.json", Path(topo) / ".claude/settings.local.json",
                 Path.home() / ".claude/settings.json"):  # E1.2154 (A2): também o local do repositório e o do usuário
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
@@ -1311,11 +1741,11 @@ def livres_no_sandbox(topo):
     return [os.path.realpath(os.path.join(topo, os.path.expanduser(p))) for p in livres if isinstance(p, str)]
 
 
-def cruza_o_sandbox(*topos):
+def cruza_o_sandbox(*topos, copias=None):
     """COPIA-BASE-OBJETOS: a pasta que o sandbox deixa o agente escrever e que cruza a pasta de estado, ou None. A escrita da base
     (C1) e a leitura dela no clone e na sombra (COPIA-CLONE-BASE, A1 da segurança no PR 1488) fazem a mesma conta."""
     casa = os.path.realpath(estado())
-    for livre in (livre for topo in topos for livre in livres_no_sandbox(topo)):
+    for livre in (livre for topo in topos for livre in livres_no_sandbox(topo, copias)):
         if os.path.commonpath([casa, livre]) in (livre, casa):  # E1.2154 (A2): nas duas direções
             return livre
     return None
@@ -1432,7 +1862,7 @@ def atualizar_base(g, url, comum, base, desligar):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="forge-copia", description=__doc__.split("\n")[0])
-    p.add_argument("modo", choices=("clone", "worktree", "limpar", "varrer", "base"))
+    p.add_argument("modo", choices=("clone", "worktree", "limpar", "varrer", "base", "deps"))
     p.add_argument("destino", nargs="?")
     p.add_argument("--branch")
     p.add_argument("--base", default="origin/develop")
@@ -1441,17 +1871,20 @@ def main(argv=None):
     p.add_argument("--instalar", action="store_true", help="instala as dependências da stack na cópia nova")
     p.add_argument("--revisao", action="store_true", help="clone de revisão: a branch no head remoto, sem cair na base")
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
-    p.add_argument("--seco", action="store_true", help="limpar e varrer: só diz se a cópia sairia e por quê, sem apagar nada")
+    p.add_argument("--seco", action="store_true", help="limpar, varrer e deps --selar: só diz o que faria e por quê, sem mudar nada")
     p.add_argument("--apagar", action="store_true", help="varrer: apaga as cópias que sairiam")
     p.add_argument("--enviadas", action="store_true", help="varrer: solta também a cópia limpa com tudo num ramo vivo do origin")
     p.add_argument("--entregues", action="store_true", help="varrer: só as cópias da fila de entregues, sem gh (fora do sandbox)")
     p.add_argument("--atualizar", action="store_true", help="base: cria ou atualiza a base de objetos (fora do sandbox)")
     p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox)")
+    p.add_argument("--selar", action="store_true", help="deps: promove as esperas de dependências conferidas a modelo (fora do sandbox)")
     a = p.parse_args(argv)
     if a.base.startswith("-"):
         return recusa("base começa com `-`")
-    if a.seco and a.modo not in ("limpar", "varrer"):
-        return recusa("--seco é só do limpar e do varrer")
+    if a.seco and a.modo not in ("limpar", "varrer", "deps"):
+        return recusa("--seco é só do limpar, do varrer e do deps --selar")
+    if a.selar != (a.modo == "deps"):
+        return recusa("o deps roda com --selar (e --seco, para só dizer o que faria), e o --selar é só dele")
     if a.enviadas and a.modo != "varrer":
         return recusa("--enviadas é só do varrer")
     if a.entregues and (a.enviadas or not a.apagar):  # o --apagar já é só do varrer, sem --seco
@@ -1460,8 +1893,10 @@ def main(argv=None):
         return recusa("--apagar é só do varrer, sem --seco")
     if a.atualizar + a.desligar != (a.modo == "base"):
         return recusa("o base roda com --atualizar ou --desligar, um só, e essas opções são só dele")
-    if (a.modo in ("varrer", "base")) == bool(a.destino):
-        return recusa("o varrer não leva destino (nem o base); os outros modos pedem")
+    if (a.modo in ("varrer", "base", "deps")) == bool(a.destino):
+        return recusa("o varrer não leva destino (nem o base nem o deps); os outros modos pedem")
+    if a.modo == "deps":
+        return selar(a.seco)
     if a.modo == "base":
         return base_de_objetos(a.desligar)
     if a.modo == "varrer":

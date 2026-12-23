@@ -1,0 +1,83 @@
+{
+  "pedido": "v049-check-pr-parecer-defeitos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): sem base (o pr do hook), nada de diff a conferir",
+      "arquivo": "bin/forge-check",
+      "de": "    if de_trabalho and base and fora_do_hook:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "para": "    if de_trabalho and fora_do_hook:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_sem_base_nao_confere_o_diff"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o hook parecer (sem branch nem pelo_status) não lê o diff",
+      "arquivo": "bin/forge-check",
+      "de": "    if de_trabalho and base and fora_do_hook:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "para": "    if de_trabalho and base:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (P1)",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_hook_sem_branch_nem_status_nao_confere_o_diff"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): a branch dada (a catraca) confere o diff",
+      "arquivo": "bin/forge-check",
+      "de": "    fora_do_hook = branch is not None or pelo_status\n",
+      "para": "    fora_do_hook = False or pelo_status\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_outra_branch_com_nenhum_reprova_como_no_docs"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o pr da CLI (pelo_status) confere o diff",
+      "arquivo": "bin/forge-check",
+      "de": "    fora_do_hook = branch is not None or pelo_status\n",
+      "para": "    fora_do_hook = branch is not None or False\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_pela_cli_confere_o_diff"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): o arquivo sem frontmatter na pasta não é parecer",
+      "arquivo": "bin/forge-check",
+      "de": "            if rel in mudados and texto.startswith(\"---\"):\n",
+      "para": "            if rel in mudados and True:\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_sem_frontmatter_no_diff_nao_e_parecer"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): só as pastas do contrato que o diff toca se leem",
+      "arquivo": "bin/forge-check",
+      "de": "    for tipo in [t for t, (pasta, _, _) in CONTRATOS.items() if any(n.startswith(f\"{pasta}/\") for n in mudados)]:\n",
+      "para": "    for tipo in [t for t, (pasta, _, _) in CONTRATOS.items() if not any(n.startswith(f\"{pasta}/\") for n in mudados)]:\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_parecer_de_tipo_nao_exigido_com_nenhum_reprova_como_no_docs"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "CI-ITEM-ACEITA-NENHUM-NO-PARECER (E1.3156): no pr, o pedido: do documento do diff não se confere no registro",
+      "arquivo": "bin/forge-check",
+      "de": "        if com_pedido and (problema := problema_do_pedido(raiz, campos)):\n",
+      "para": "        if True and (problema := problema_do_pedido(raiz, campos)):\n",
+      "testes": [
+        "tests.test_forge_check_pr_parecer.DocumentoUnicoNoPr.test_pr_nao_confere_o_pedido_do_diff_no_registro"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "estrito and (campos or {}).get(\"tipo\") in VALORES_DO_PARECER",
+      "motivo": "as duas cópias da base no cmd_docs viraram uma só na conferir_documento (P1, fonte única), coberta por M14 e M23"
+    }
+  ]
+}

@@ -155,7 +155,7 @@ class EsperaPeloRelogio(unittest.TestCase):
                 mock.patch.object(pesado, "ocupada", return_value=True), mock.patch.object(pesado, "fila_viva", fila), \
                 contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
             try:
-                pesado.esperar_a_vez(HookFalso(pasta), pasta / "pesado.json", comando, "toolu_1")
+                pesado.esperar_na_fila(HookFalso(pasta), pasta / "pesado.json", comando, "toolu_1")
             except SystemExit as erro:
                 return erro.code, len(voltas)
         return 0, len(voltas)

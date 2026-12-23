@@ -736,5 +736,157 @@ class SeloDaSuiteInteira(unittest.TestCase):
         self.assertNotRegex(CI, r"(?m)^      - name: árvore testada ")
 
 
+class MarcaSemGuardaNaRelease(unittest.TestCase):
+    """PR-1c2 (V1.1a, V1.1g): a ref `sem-guarda/vX.Y.Z` sai do passo "Tag e release", depois do `gh release create`, só com as quatro
+    condições juntas, por `POST` sem força, sem contexto interpolado no `run` e sem permissão nova."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.texto = ler_wf("release.yml")
+        cls.job = cls.texto.split("\n  release:\n", 1)[1]
+        cls.passo = cls.job.split("      - name: Tag e release\n", 1)[1]
+        cls.corpo = cls.passo.split("        run: |\n", 1)[1]
+
+    def test_as_quatro_condicoes_vem_nesta_ordem_depois_do_release_create(self):
+        marcas = ["gh release create ", "awk 'length {print; exit}' notas.md", '[ "$primeira" = "Guarda: não" ]',
+                  "(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]]", "bin/forge-changelog sem-guarda-cabe", "gh api -X POST "]
+        for m in marcas:
+            self.assertIn(m, self.corpo)
+        posicoes = [self.corpo.index(m) for m in marcas]
+        self.assertEqual(posicoes, sorted(posicoes))
+        self.assertEqual(self.corpo.count("gh release create "), 1)
+        self.assertLess(self.corpo.index("exit 0\n          fi"), posicoes[0])  # o `exit 0` de tag existente vem antes de tudo
+        self.assertIn('"$anterior" "$GITHUB_SHA"', self.corpo)
+
+    def test_a_chamada_e_post_com_a_ref_pelo_shell_e_sem_interpolacao_no_run(self):
+        self.assertIn('gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/sem-guarda/$tag" -f "sha=$GITHUB_SHA"', self.corpo)
+        self.assertNotIn("${{", self.corpo)
+        self.assertEqual(self.corpo.count("refs/tags/sem-guarda/"), 2)  # a conferência da marca existente e o POST
+
+    def test_sem_patch_nem_force_no_passo(self):
+        self.assertNotIn("PATCH", self.corpo.upper())
+        self.assertNotIn("--force", self.corpo)
+        self.assertNotRegex(self.corpo, r"force\s*=")
+
+    def test_a_primeira_linha_das_notas_e_comparada_byte_a_byte_sem_strip(self):
+        self.assertIn("primeira=$(awk 'length {print; exit}' notas.md)", self.corpo)
+        self.assertIn('[ "$primeira" = "Guarda: não" ] ||', self.corpo)
+        trecho = self.corpo.split("gh release create", 1)[1].split("anterior=$(", 1)[0]
+        for tira in ("strip", "xargs", "tr -d", "sed ", "grep "):
+            self.assertNotIn(tira, trecho)
+
+    def test_o_job_segue_sem_permissao_nova(self):
+        cabeca = self.job.split("    steps:\n", 1)[0]
+        self.assertIn("    needs: testes\n", cabeca)
+        self.assertEqual(re.findall(r"(?m)^      ([a-z-]+): (?:read|write)", cabeca), ["contents"])
+        self.assertEqual(self.texto.count("write"), 1)
+        self.assertNotIn("permissions", self.passo)
+
+
+class MarcaSemGuardaExecutada(unittest.TestCase):
+    """PR-1c2 (V1.1a, V1.1g): o `run` do passo "Tag e release" roda em bash, com git real num repositório de teste, `gh` e
+    `forge-changelog` falsos: cada ramo sem marca, a marca já existente e a escolha da tag anterior."""
+
+    NOTAS = "## [{v}] - 2026-12-22\n\n{linha}\n### Corrigido\n- x\n"
+
+    @classmethod
+    def setUpClass(cls):
+        passo = ler_wf("release.yml").split("\n  release:\n", 1)[1].split("      - name: Tag e release\n", 1)[1]
+        linhas = []
+        for linha in passo.split("        run: |\n", 1)[1].splitlines():
+            if linha.strip() and not linha.startswith("          "):
+                break
+            linhas.append(linha[10:])
+        cls.passo_run = "\n".join(linhas) + "\n"
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d, True)
+        (self.d / "bin").mkdir()
+        (self.d / "falsos").mkdir()
+        (self.d / ".claude-plugin").mkdir()
+        fake = self.d / "bin" / "forge-changelog"
+        fake.write_text('#!/usr/bin/env python3\nimport os, sys\nopen(os.environ["LOG_CHANGELOG"], "w").write(" ".join(sys.argv[1:]))\n'
+                        'sys.exit(int(os.environ["CABE"]))\n', encoding="utf-8")
+        fake.chmod(0o755)
+        gh = self.d / "falsos" / "gh"
+        gh.write_text('#!/bin/bash\necho "$*" >> "$LOG_GH"\n[[ "$*" == *git/refs* ]] && exit "${POST_RC:-0}"\nexit 0\n', encoding="utf-8")
+        gh.chmod(0o755)
+        self.env = sem_manutencao({"PATH": f"{self.d / 'falsos'}:{os.environ['PATH']}", "HOME": str(self.d), "GIT_CONFIG_GLOBAL": "/dev/null",
+                                   "GIT_CONFIG_SYSTEM": "/dev/null", "GH_TOKEN": "x", "GITHUB_REPOSITORY": "o/r", "CABE": "0",
+                                   "LOG_GH": str(self.d / "gh.log"), "LOG_CHANGELOG": str(self.d / "cl.log")})
+        self.git("init", "-q")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "c")
+        self.env["GITHUB_SHA"] = self.git("rev-parse", "HEAD").stdout.strip()
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.d, env=self.env, capture_output=True, text=True, timeout=60)
+
+    def rodar(self, linha="Guarda: não", tags=("v0.50.4",), versao="0.51.0", **env):
+        (self.d / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": versao}), encoding="utf-8")
+        (self.d / "CHANGELOG.md").write_text(self.NOTAS.format(v=versao, linha=linha), encoding="utf-8")
+        for t in tags:
+            self.git("tag", t)
+        return subprocess.run(["bash", "-e", "-c", self.passo_run], cwd=self.d, env={**self.env, **env}, capture_output=True, text=True, timeout=60)
+
+    def log_gh(self):
+        log = self.d / "gh.log"
+        return log.read_text(encoding="utf-8") if log.exists() else ""
+
+    def anterior(self):
+        log = self.d / "cl.log"
+        return log.read_text(encoding="utf-8").split()[:2] if log.exists() else []
+
+    def test_a_linha_exata_com_tudo_junto_faz_o_post_sem_forca_e_sai_com_rc_0(self):
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("api -X POST repos/o/r/git/refs -f ref=refs/tags/sem-guarda/v0.51.0", self.log_gh())
+        self.assertEqual(self.anterior(), ["sem-guarda-cabe", "v0.50.4"])
+
+    def test_linha_diferente_da_exata_nao_posta(self):
+        for linha in ("  Guarda: não", "- Guarda: não", "Guarda: não ", "Guarda: nao", "### Corrigido\nGuarda: não", "Guarda: não\r"):
+            with self.subTest(linha=linha):
+                (self.d / "gh.log").unlink(missing_ok=True)
+                r = self.rodar(linha)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn("git/refs", self.log_gh())
+
+    def test_sem_tag_anterior_nao_posta_nem_mede(self):
+        r = self.rodar(tags=())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("git/refs", self.log_gh())
+        self.assertFalse((self.d / "cl.log").exists())
+
+    def test_sem_guarda_cabe_rc_1_ou_2_nao_posta(self):
+        for rc in ("1", "2"):
+            with self.subTest(rc=rc):
+                r = self.rodar(CABE=rc)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn("git/refs", self.log_gh())
+
+    def test_a_tag_anterior_e_a_maior_abaixo_da_atual(self):
+        r = self.rodar(tags=("v0.9.0", "v0.50.4", "v0.99.0", "v0.51.1", "sem-guarda/v0.50.4", "v0.51.0-rc1"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.anterior(), ["sem-guarda-cabe", "v0.50.4"])
+
+    def test_a_ordem_numerica_vale_sobre_a_lexica(self):
+        r = self.rodar(tags=("v0.9.0", "v0.2.0"), versao="0.10.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.anterior(), ["sem-guarda-cabe", "v0.9.0"])
+
+    def test_marca_ja_existente_deixa_o_job_vermelho_com_ou_sem_guarda(self):
+        for linha in ("Guarda: não", "Guarda: sim"):
+            with self.subTest(linha=linha):
+                self.git("tag", "-f", "sem-guarda/v0.51.0")
+                r = self.rodar(linha)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertNotIn("git/refs", self.log_gh())
+
+    def test_post_recusado_deixa_o_job_vermelho(self):
+        r = self.rodar(POST_RC="1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("git/refs", self.log_gh())
+
+
 if __name__ == "__main__":
     unittest.main()
