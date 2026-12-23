@@ -84,6 +84,7 @@
 # KANBAN.md só avisam (o PR já foi conferido; o cartão do corpo não para o fechamento).
 # --cartao-para COLUNA (QUADRO-ATUALIZADO-PELO-MERGE): o destino dos cartões (do --cartao e do corpo): `Pronto` (padrão) ou `Aguardando sua
 # validação`; outro valor para antes do passo 1. Cartão já no destino, ou já em Pronto, nada grava (o merge não devolve cartão).
+# Com destino Pronto, o cartão com "Guarda-chuva" na coluna Cartão do KANBAN.md fica onde está: só aviso, sem pendência (v049 E1.3531).
 # --raiz-pedidos PASTA (FECHAR-RAIZ-PEDIDOS, v049 E1.2265): repassada, como 1 argumento, ao forge-check pr do passo 1 (e mostrada no do --dry-run),
 # para o item cujo pedido mora fora do clone; quem confere a pasta é o forge-check. Valor vazio ou que começa com - é recusado; --lote, --laco,
 # --corte e --promover a recusam (não a repassam). Sem ela, o passo 1 é o de sempre.
@@ -1242,18 +1243,30 @@ git -C $(printf '%q' "$d") status --short --branch"; fi
 }
 
 # coluna_do_cartao <id>: a coluna atual do cartão no quadro: o `Para` da última linha dele no histórico, senão a seção do KANBAN.md
-# (o título `## ` cortado no primeiro ` (`), senão `—` (cartão sem registro). Só leitura. No KANBAN.md, a linha de cartão segue o filtro
-# único `celulas_de_cartao` do forge-check (A5 da segurança): 7 células e não o cabeçalho (COLUNAS); `Cartão: ID` não acha a moldura.
+# (o título `## ` cortado no primeiro ` (`), senão `—` (cartão sem registro). Só leitura.
 coluna_do_cartao() {
   local col
   col="$(awk -F'|' -v id="$1" '{ for (i = 2; i <= 5; i++) gsub(/^[ \t]+|[ \t]+$/, "", $i) } $3 == id && $2 ~ /^[0-9][0-9][0-9][0-9]-/ { p = $5 } END { print p }' \
     "$quadro/docs/kanban/historico.md" 2>/dev/null || true)"
-  [ -n "$col" ] || col="$(awk -v id="$1" '/^## / { s = substr($0, 4); sub(/ +\(.*/, "", s) }
+  [ -n "$col" ] || col="$(linha_do_cartao "$1")"
+  col="${col%|*}"
+  printf '%s' "${col:-—}"
+}
+# linha_do_cartao <id>: `<seção>|<coluna Cartão>` da linha do cartão no KANBAN.md, ou nada. A linha de cartão segue o filtro único
+# `celulas_de_cartao` do forge-check (A5 da segurança): 7 células e não o cabeçalho (COLUNAS); `Cartão: ID` não acha a moldura.
+linha_do_cartao() {
+  awk -v id="$1" '/^## / { s = substr($0, 4); sub(/ +\(.*/, "", s) }
     /^\|/ { t = $0; gsub(/^[ \t]+|[ \t]+$/, "", t); gsub(/^\|+|\|+$/, "", t); n = split(t, c, "|"); l = ""
       for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", c[i]); l = l (i > 1 ? "|" : "") c[i] }
-      if (n == 7 && c[1] == id && l != "ID|Cartão|Pedido|Responsável|Entrou|Na coluna desde|Obs.") { print s; exit } }' \
-    "$quadro/KANBAN.md" 2>/dev/null || true)"
-  printf '%s' "${col:-—}"
+      if (n == 7 && c[1] == id && l != "ID|Cartão|Pedido|Responsável|Entrou|Na coluna desde|Obs.") { print s "|" c[2]; exit } }' \
+    "$quadro/KANBAN.md" 2>/dev/null || true
+}
+# guarda_chuva <id> (v049 E1.3531): a coluna Cartão do KANBAN.md contém "Guarda-chuva", em qualquer caixa; a Obs. não conta.
+guarda_chuva() {
+  local titulo
+  titulo="$(linha_do_cartao "$1")"
+  titulo="${titulo##*|}"
+  [[ "${titulo,,}" == *guarda-chuva* ]]
 }
 # mover_cartoes: só depois do merge provado; cada --cartao vai ao destino (--cartao-para, padrão Pronto) pelo `forge-check movimento` (a hora real, o custo e a forma do
 # histórico ficam com ele). Já no destino ou em Pronto não grava de novo (repetir não duplica). Falha não desfaz nada: vira `cartao_pend=1` e o comando.
@@ -1279,6 +1292,9 @@ mover_cartoes() {
   for id in "${cartoes[@]}"; do
     de="$(coluna_do_cartao "$id")"
     if [ "$de" = Pronto ] || [ "$de" = "$para_cartao" ]; then echo "cartão $id: já em $de; nada gravado"; continue; fi
+    if [ "$para_cartao" = Pronto ] && guarda_chuva "$id"; then  # o merge fecha um item, não o guarda-chuva; o aviso não copia a linha do quadro
+      echo "aviso: o cartão $id fica onde está: a coluna Cartão do KANBAN.md o marca como guarda-chuva; não movo para Pronto" >&2; continue
+    fi
     if "$check" movimento "$id" --de "$de" --para "$para_cartao" --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
       echo "cartão $id: $de -> $para_cartao ($motivo_cartao)"
     else

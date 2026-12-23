@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-guarda-chuva-fica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "guarda-chuva com destino Pronto nao anda",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$para_cartao\" = Pronto ] && guarda_chuva \"$id\"; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_do_argumento_nao_vai_para_pronto_e_avisa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "so o destino Pronto segura; Aguardando sua validacao segue movendo",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$para_cartao\" = Pronto ] && guarda_chuva \"$id\"; then",
+      "para": "if guarda_chuva \"$id\"; then",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_segue_indo_para_aguardando"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o cartao segurado nao encerra os seguintes",
+      "arquivo": "bin/forge-fechar",
+      "de": "o marca como guarda-chuva; não movo para Pronto\" >&2; continue",
+      "para": "o marca como guarda-chuva; não movo para Pronto\" >&2; break",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_nao_segura_o_cartao_seguinte"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a marca vale em qualquer caixa",
+      "arquivo": "bin/forge-fechar",
+      "de": "[[ \"${titulo,,}\" == *guarda-chuva* ]]",
+      "para": "[[ \"$titulo\" == *Guarda-chuva* ]]",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_em_outra_caixa_e_no_meio_do_titulo_segura"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "so a coluna Cartao marca; a Obs. nao",
+      "arquivo": "bin/forge-fechar",
+      "de": "{ print s \"|\" c[2]; exit }",
+      "para": "{ print s \"|\" c[2] c[7]; exit }",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_so_na_obs_nao_segura_o_cartao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o ID e igual, nao prefixo",
+      "arquivo": "bin/forge-fechar",
+      "de": "if (n == 7 && c[1] == id &&",
+      "para": "if (n == 7 && index(c[1], id) == 1 &&",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_id_que_e_prefixo_de_outro_nao_herda_a_marca"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o aviso nao copia a linha do quadro (caractere de controle)",
+      "arquivo": "bin/forge-fechar",
+      "de": "a coluna Cartão do KANBAN.md o marca como guarda-chuva; não movo para Pronto\" >&2",
+      "para": "a coluna Cartão do KANBAN.md o marca como guarda-chuva; não movo para Pronto\" >&2; linha_do_cartao \"$id\" >&2",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_controle_na_linha_do_guarda_chuva_nao_sai_no_aviso"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a coluna do KANBAN.md sai sem o titulo do cartao",
+      "arquivo": "bin/forge-fechar",
+      "de": "col=\"${col%|*}\"",
+      "para": ":",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_sem_linha_no_historico_a_coluna_vem_da_secao_do_quadro"
+      ]
+    }
+  ]
+}
