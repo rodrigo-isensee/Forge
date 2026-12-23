@@ -2,7 +2,8 @@
 """Migração 0.50.5 (VERSAO-NOVA-FORJADA-DERRUBA-VD3): no projeto com `sandbox.enabled: true`, acrescenta os dois arquivos da
 guarda de versão ao `sandbox.filesystem.denyWrite` do .claude/settings.json, para o agente não os forjar. Só acrescenta ao fim
 da lista o que falta (a regra de `unir` do forge-init). Não segue link simbólico: .claude ou o settings como link é recusado
-(saída 1). Settings ausente, ilegível ou com tipo inesperado não é alterado.
+(saída 1). Settings ausente: nada a fazer (saída 0). Ilegível ou fora do formato: não é alterado e sai 1, para o forge-upgrade
+parar sem gravar a versão e a migração rodar de novo depois da correção.
 Uso: migrar DIRETORIO_DO_PROJETO. Idempotente."""
 import errno
 import json
@@ -14,6 +15,8 @@ from pathlib import Path
 
 ENTRADAS = (".forge/run/versao-nova", ".forge/run/abertura")
 A_MAO = f"acrescente {' e '.join(ENTRADAS)} ao sandbox.filesystem.denyWrite à mão, se o sandbox estiver ligado"
+REPETIR = ("a versão não foi gravada: corrija o arquivo, volte à branch de origem com a correção commitada, apague a branch "
+           "forge/upgrade-<versão> e rode de novo")
 
 
 def sair(motivo, codigo=0):
@@ -30,7 +33,7 @@ def abrir(nome, rotulo, opcoes, pasta=None):
     except OSError as erro:
         if erro.errno in (errno.ELOOP, errno.ENOTDIR):  # .claude como link dá ENOTDIR, por causa do O_DIRECTORY
             sair(f"recusado {rotulo}: é link simbólico ou não é do tipo esperado", 1)
-        sair(f"aviso: {rotulo} ilegível ({erro.strerror}); não alterado ({A_MAO})")
+        sair(f"aviso: {rotulo} ilegível ({erro.strerror}); não alterado ({A_MAO}); {REPETIR}", 1)
 
 
 def sem_repetir(pares):
@@ -86,7 +89,7 @@ try:
         novo, faltam = acrescentar(entrada.read().decode("utf-8"))
     dados = novo.encode("utf-8")
 except (OSError, ValueError, RecursionError) as erro:
-    sair(f"aviso: {REL} ilegível ou fora do formato ({erro}); não alterado ({A_MAO})")
+    sair(f"aviso: {REL} ilegível ou fora do formato ({erro}); não alterado ({A_MAO}); {REPETIR}", 1)
 if not faltam:
     sair(f"sem mudança em {REL}")
 try:
