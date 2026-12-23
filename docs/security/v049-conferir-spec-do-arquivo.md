@@ -3,51 +3,46 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-conferir-spec-do-arquivo
-commit: f883757d41d1a44f206074b9e8bb32d1df988709
+commit: cb75327556c36135066cf1e8b475678fbe3ce2e8
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-23
 ---
 # Review de segurança: v049 (PR 1678, conferir as specs do arquivo tocado)
 
-Etapa E1.3454. Lido: `4a1ecb57..f883757d`, em `bin/forge-mutante`, nos testes e nas specs de mutação.
+Revalidação da etapa E1.3490, só o delta das voltas 1 e 2. A rodada anterior (E1.3454, no `f883757d`) está no git.
 
-**Afrouxamento real: não.** Em 120 rodadas comparadas com a ferramenta da base (60 repositórios sorteados, nos dois modos), nenhuma entrada que a base recusava passou a sair 0. As isentas e o id repetido das specs do diff seguem conferidos. T4 e M8 mudaram só o trecho vigiado, com a mesma guarda e o mesmo teste.
+**Há afrouxamento real: não.** O delta não muda o comportamento de `bin/forge-mutante`, só texto, e nenhuma guarda de spec ficou mais frouxa.
 
 ## Gatilhos
 Gatilhos: controles do Forge (`bin/forge-mutante`, que a catraca e o `bin/forge-abrir-pr` usam).
 
+## Revalidação
+Delta lido: `f883757d..cb753275`, por `forge-check parecer delta`, mais os testes e as specs do mesmo intervalo.
+
+| Arquivo | O que mudou | Efeito na guarda |
+|---|---|---|
+| `bin/forge-mutante:1369` | só o texto de documentação da função `conferir` | nenhum: a árvore sintática das duas versões é igual quando se tira esse texto |
+| `tests/mutantes/v049-mutante-ancora-trecho-do-dono-2.json` | só o campo `guarda` de um mutante | nenhum: `de`, `para` e `testes` iguais |
+| `tests/mutantes/v049-mutante-arvore.json` | só o campo `guarda` de um mutante | nenhum: `de`, `para` e `testes` iguais |
+| `tests/test_forge_mutante.py:1995` | duas asserções a mais, nenhuma removida | mais apertado: a spec nova e velha sai 1 mesmo sem arquivo tocado |
+
+A mensagem de sucesso mudou na volta 1 e voltou ao texto aprovado na volta 2: no intervalo, a diferença é zero.
+
 ## Achados
-- A1 (recomendado) bin/forge-mutante:1398 · não explorável: a spec alheia com JSON fundo demais ou inteiro de 60 mil dígitos sai 2 sem o nome dela, ao contrário do que a ajuda promete (reproduzido). Falha fechada. Pegar também RecursionError e ValueError do `json.loads` e pôr o nome.
-- A2 (recomendado) bin/forge-mutante:1308 · não explorável: sem `--rev`, a spec com nome fora do UTF-8 some em silêncio e a saída é 0 (reproduzido); com `--rev HEAD`, o modo do forge-abrir-pr, sai 2. Já era assim nas specs do diff. Recusar o nome que não decodifica.
-- A3 (recomendado) bin/forge-mutante:1405 · não explorável: o nome da spec sai cru na mensagem; quebra de linha ou ESC no nome forja uma linha "conferidas" na tela (reproduzido). O rc segue 1 ou 2. Vale também nas linhas 1398 a 1402. Passar o nome por `sem_controle`.
-- A4 (recomendado) bin/forge-mutante:1321 · não explorável: com `--rev HEAD`, cada spec é lida do commit por um processo e relida em `ids_repetidos`: 24 e 25 s, contra 15 e 13 s na base, com 2055 specs. O PR só cita 1,7 s, da árvore. O forge-abrir-pr corta em 300 s. Guardar a 1.ª leitura.
+- A1 (recomendado) bin/forge-mutante:1399 · não explorável: segue aberto, sem mudança no delta. Spec alheia com JSON fundo demais ou inteiro enorme sai 2 sem o nome dela. Falha fechada.
+- A2 (recomendado) bin/forge-mutante:1308 · não explorável: segue aberto, sem mudança no delta. Sem `--rev`, a spec com nome fora do UTF-8 some em silêncio; com `--rev HEAD`, sai 2.
+- A3 (recomendado) bin/forge-mutante:1406 · não explorável: segue aberto, sem mudança no delta. O nome da spec sai cru na mensagem; o rc segue 1 ou 2.
+- A4 (recomendado) bin/forge-mutante:1321 · não explorável: segue aberto, sem mudança no delta. Com `--rev HEAD`, cada spec é lida do commit duas vezes; é custo de tempo, não ataque.
 
 ## Sondas
 
-## Ataques do brief
-Sondas locais em repositório descartável, com a spec alheia já na base e o diff tocando o arquivo dela. Resultado igual nos dois modos, salvo onde digo.
-
-| Ataque | Resultado |
-|---|---|
-| Spec com mais de 64 KiB e spec de 50 MB | rc 2 com o nome |
-| Fora do UTF-8, `\r` solto, JSON quebrado | rc 2 com o nome |
-| JSON fundo demais, inteiro enorme | rc 2 sem o nome (A1) |
-| `arquivo` com `..`, absoluto, com `./` ou com ESC | rc 2 com o nome; o caminho de fora não é lido e o valor não é ecoado |
-| Link no lugar da spec, para fora, quebrado ou para dispositivo sem fim | rc 2 com o nome; na árvore o link não é seguido, no commit só o texto dele é lido |
-| Arquivo vigiado trocado por link | rc 1 |
-| Só a permissão do arquivo muda, spec já velha | rc 1 |
-| Quebra de linha e ESC no nome da spec | rc 1 ou 2, mensagem crua (A3) |
-| Nome da spec fora do UTF-8 | árvore: rc 0, some (A2); commit: rc 2 |
-| Spec em subpasta, com extensão em maiúsculas ou com `tests/mutantes` virando link | rc 0; fora do formato de spec, igual à base |
-| Legítimos: arquivo não tocado; arquivo tocado com o trecho intacto | rc 0 |
-
 ## Detalhe dos achados
-Os quatro têm severidade baixa ou informativa, esforço P e dono `tech-lead` (autor). Quem os provoca precisa pôr uma spec malformada ou de nome estranho no repositório, e não ganha acesso nem aprovação: a conferência é um aviso antecipado do autor. No A2, o único com saída 0, o `forge-abrir-pr` recusa a mesma spec porque lê o commit. A2 e A3 já existiam para as specs do diff; o PR os estende às alheias. O A4 é custo, não ataque.
+Os quatro são os da rodada anterior, com a mesma severidade (baixa ou informativa), esforço P e dono `tech-lead`. As linhas de A1 e A3 andaram uma posição, porque o texto de documentação ganhou uma linha. A decisão técnica de 23/12 13:37 no pedido os deixou nas ideias, fora deste PR. Nenhum achado novo no delta.
 
 ## Provas
-- CI do PR no head: suíte em 10 partes, mutação das quatro specs, instalação e verificações longas verdes.
-- Local: `Conferir` e `ConferirTrechoDoDono`, 28 testes, OK. A suíte inteira e a mutação não rodaram aqui.
+- CI no `cb753275`: suíte em 10 partes, mutação das seis specs do diff, instalação, verificações longas e catraca verdes. `bateria (pareceres)` e `bateria` vermelhas; o log da primeira cita só parecer desatualizado ou com publicação divergente, e a segunda cai por causa dela.
+- Local: comparação das árvores sintáticas das duas versões de `bin/forge-mutante`. Não rodei teste, suíte nem mutação aqui, nem repeti as sondas da rodada anterior.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Revisão por leitura e sondas locais; nenhuma varredura automática foi rodada, porque o diff não traz dependência, segredo nem workflow.
+Nenhum risco aceito. Revisão por leitura; nenhuma varredura automática foi rodada, porque o delta não traz dependência, segredo nem workflow.
