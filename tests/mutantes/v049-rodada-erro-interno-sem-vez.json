@@ -1,0 +1,68 @@
+{
+  "pedido": "v049-rodada-erro-interno-sem-vez",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "REI-M1",
+      "guarda": "o --rodada passa pelo principal_da_rodada; sem ele, o erro interno sai 0",
+      "arquivo": "hooks/pesado.py",
+      "de": "principal_da_rodada if RODADA else principal,",
+      "para": "principal,",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_erro_no_meio_da_rodada_sai_sem_vez",
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_o_cliente_le_o_erro_como_sem_vez"
+      ]
+    },
+    {
+      "id": "REI-M2",
+      "guarda": "só o --rodada passa pelo principal_da_rodada; o hook comum segue pelo principal",
+      "arquivo": "hooks/pesado.py",
+      "de": "principal_da_rodada if RODADA else principal,",
+      "para": "principal_da_rodada,",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_o_hook_comum_com_o_mesmo_erro_segue_liberando"
+      ]
+    },
+    {
+      "id": "REI-M3",
+      "guarda": "o erro interno do --rodada sai SAIDA_SEM_VEZ, não o 0 da vez pega",
+      "arquivo": "hooks/pesado.py",
+      "de": "        sys.exit(CONTRATO.SAIDA_SEM_VEZ)\n\n\nRODADA",
+      "para": "        sys.exit(0)\n\n\nRODADA",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_erro_no_meio_da_rodada_sai_sem_vez",
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_o_cliente_le_o_erro_como_sem_vez"
+      ]
+    },
+    {
+      "id": "REI-M4",
+      "guarda": "a causa do erro interno do --rodada fica no erros.log",
+      "arquivo": "hooks/pesado.py",
+      "de": "        hook.registrar_erro(erro)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_erro_no_meio_da_rodada_sai_sem_vez"
+      ]
+    },
+    {
+      "id": "REI-M5",
+      "guarda": "o contrato sem uma das saídas falha antes de pedir a vez",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if faltam:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez"
+      ]
+    },
+    {
+      "id": "REI-M6",
+      "guarda": "a saída SAIDA_SEM_VEZ entra na conferência do contrato",
+      "arquivo": "hooks/pesado.py",
+      "de": "(\"SAIDA_VEZ\", \"SAIDA_SANDBOX\", \"SAIDA_SEM_VEZ\")",
+      "para": "(\"SAIDA_VEZ\", \"SAIDA_SANDBOX\")",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez"
+      ]
+    }
+  ]
+}

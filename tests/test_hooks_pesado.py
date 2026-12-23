@@ -23,6 +23,7 @@ sys.path.insert(0, str(RAIZ / "hooks"))
 import pesado  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
 import test_hooks  # noqa: E402
+import test_semaforo_carga  # noqa: E402
 from test_pesado_v046 import HookFalso, pasta_temporaria  # noqa: E402
 
 
@@ -193,6 +194,72 @@ class EsperaPeloRelogio(unittest.TestCase):
                 self.assertNotIn("o hook nunca recusa", texto)
                 self.assertNotIn("pesado nunca recusa", texto)
                 self.assertNotIn("e o pesado (E14.588: espera e segue) avisam, nunca bloqueiam", texto)
+
+
+class ErroInternoNaRodada(test_semaforo_carga.PastaDeBrinquedo):
+    """E1.3553 (PESADO-RODADA-ERRO-INTERNO-LIBERA): o erro interno do `--rodada` saía 0, o código da vez pega, e duas rodadas
+    corriam juntas. O erro é de verdade: a trava do projeto ilegível ou a pasta da máquina aberta ao grupo."""
+
+    def quebrar(self, onde):
+        if onde == "trava":
+            run = self.pasta / ".forge" / "run"
+            run.mkdir(parents=True)
+            (run / "pesado.json").write_text("{")
+        else:
+            Path(self.env["FORGE_MAQUINA"]).mkdir(exist_ok=True)
+            Path(self.env["FORGE_MAQUINA"]).chmod(0o755)
+
+    def hook(self, *args, plugin=RAIZ, entrada=""):
+        return subprocess.run([sys.executable, "-s", "-E", str(plugin / "hooks" / "pesado.py"), *args], cwd=self.pasta,
+                              env=self.env, input=entrada, capture_output=True, text=True, timeout=60)
+
+    def erros(self):
+        log = self.pasta / ".forge" / "run" / "erros.log"
+        return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+    def test_controle_sem_erro_a_rodada_pega_a_vez(self):
+        r = self.hook("--rodada")
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertEqual(self.erros(), [])
+
+    def test_erro_no_meio_da_rodada_sai_sem_vez(self):
+        for vezes, (onde, erro) in enumerate((("trava", "JSONDecodeError"), ("maquina", "não é só do usuário")), 1):
+            with self.subTest(onde=onde):
+                self.quebrar(onde)
+                r = self.hook("--rodada")
+                self.assertEqual(r.returncode, test_semaforo_carga.semaforo.SAIDA_SEM_VEZ, r.stderr)
+                self.assertIn("R-TETO: sem a vez: erro interno", r.stderr)
+                self.assertEqual(len(self.erros()), vezes, "o erro fica no erros.log")
+                self.assertIn(erro, self.erros()[-1])
+
+    def test_o_cliente_le_o_erro_como_sem_vez(self):
+        self.quebrar("trava")
+        saidas, _ = self.rodar(clientes=2)
+        self.assertEqual([(estado, causa) for _, estado, causa, _ in saidas], [("sem_vez", "saiu 4")] * 2, saidas)
+        self.assertEqual(self.intervalos(), [], "rodada começada sem a vez")
+
+    def test_o_hook_comum_com_o_mesmo_erro_segue_liberando(self):
+        self.quebrar("trava")
+        evento = {"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": "toolu_1", "cwd": str(self.pasta),
+                  "tool_input": {"command": "bin/forge-testes --completa"}}
+        r = self.hook(entrada=json.dumps(evento))
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        self.assertEqual(len(self.erros()), 1, "controle: o erro aconteceu, e uma vez só")
+
+    def test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez(self):
+        """O plugin é uma cópia dos hooks com um módulo do contrato de brinquedo, uma pasta por caso (sem `.pyc` do anterior)."""
+        saidas = {"SAIDA_VEZ": 0, "SAIDA_SANDBOX": 3, "SAIDA_SEM_VEZ": 4}
+        for falta in saidas:
+            with self.subTest(falta=falta):
+                self.plugin = self.pasta.parent / falta
+                shutil.copytree(RAIZ / "hooks", self.plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
+                contrato = self.plugin / "bin" / "forge_semaforo.py"
+                contrato.parent.mkdir()
+                contrato.write_text("".join(f"{nome} = {rc}\n" for nome, rc in saidas.items() if nome != falta))
+                r = self.hook("--rodada", plugin=self.plugin)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn(f"contrato do --rodada sem {falta} em", r.stderr)
+                self.assertFalse(Path(self.env["FORGE_MAQUINA"]).exists(), "a vez nem chegou a ser pedida")
 
 
 if __name__ == "__main__":
