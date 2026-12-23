@@ -14,10 +14,10 @@
     },
     {
       "id": "LE10",
-      "guarda": "com --seco, a segunda espera da chave que promoveria é repetida",
+      "guarda": "com --seco, só a que promoveria vira repetida: a recusada mantém o próprio motivo",
       "arquivo": "bin/forge-copia",
       "de": "if motivo is None and nome[:64] in feitas:",
-      "para": "if False:",
+      "para": "if nome[:64] in feitas:",
       "testes": [
         "tests.test_forge_copia_deps.LimpaEspera.test_seco_diz_o_que_apagaria_e_nao_escreve"
       ]
@@ -76,8 +76,8 @@
       "id": "LE16",
       "guarda": "só apaga o que sai",
       "arquivo": "bin/forge-copia",
-      "de": "            if sai:\n",
-      "para": "            if True:\n",
+      "de": "            if sai:\n                aviso =",
+      "para": "            if True:\n                aviso =",
       "testes": [
         "tests.test_forge_copia_deps.LimpaEspera.test_fica_o_que_ainda_nao_se_decide"
       ]

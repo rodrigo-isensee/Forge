@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "LE1",
-      "guarda": "só o par modelo e âncora faz a espera repetida",
+      "guarda": "só com a âncora a espera não é repetida",
       "arquivo": "bin/forge-copia",
       "de": "return ha(chave, deps) and ha(f\"{chave}.manifesto\", ancoras)",
-      "para": "return ha(chave, deps) or ha(f\"{chave}.manifesto\", ancoras)",
+      "para": "return True and ha(f\"{chave}.manifesto\", ancoras)",
       "testes": [
         "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_ou_so_com_a_ancora_fica"
       ]
