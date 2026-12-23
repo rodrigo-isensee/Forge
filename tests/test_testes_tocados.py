@@ -2718,6 +2718,88 @@ class Regerar(unittest.TestCase):
         self.assertIn("forge-testes: regerar sem veredito depois dos geradores (git status", r.stderr)
         self.assertNotIn("regerar rc=", r.stdout)
 
+    def preparar_hooks(self):
+        """Hooks do repositório de brinquedo (nunca o real): um para alterar, um para apagar, um para o bit de execução."""
+        self.escrever("bin/forge-x", "#!/bin/sh\n")
+        self.hooks = self.dir.resolve() / ".git" / "hooks"
+        shutil.rmtree(self.hooks, ignore_errors=True)
+        self.hooks.mkdir()
+        for nome in ("altera", "apaga", "modo"):
+            (self.hooks / nome).write_text("antes\n", encoding="utf-8")
+            (self.hooks / nome).chmod(0o644)
+
+    def rodar_gerador(self, codigo, cwd=None):
+        """O `--regerar` com um gerador que, além do índice, roda `codigo`."""
+        cwd = cwd or self.dir
+        (cwd / "scripts" / "indice-forge.py").write_text(INDICE_FALSO + codigo + "\n", encoding="utf-8")
+        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--regerar", "--base", "develop"], cwd=cwd,
+                              env=self.env, capture_output=True, text=True, timeout=60)
+
+    def acusa(self, r, *caminhos):
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(f"forge-testes: regerar escreveu fora da lista fechada ({', '.join(map(str, caminhos))})", r.stderr)
+        self.assertNotIn("regerar rc=", r.stdout)
+
+    def test_escrita_nos_hooks_ou_no_config_do_git_sai_2(self):
+        """E1.3446 (I-137): o `git status` não vê dentro do `.git`; hook criado (também em subpasta), alterado, apagado ou
+        só com o modo mudado, e o `config` alterado, saem 2 com o caminho."""
+        for caso, codigo, alvos in (
+                ("criado", "pathlib.Path('.git/hooks/novo').write_text('x')", ("hooks/novo",)),
+                ("subpasta", "os.mkdir('.git/hooks/d'); pathlib.Path('.git/hooks/d/n').write_text('x')", ("hooks/d", "hooks/d/n")),
+                ("alterado", "pathlib.Path('.git/hooks/altera').write_text('depois')", ("hooks/altera",)),
+                ("apagado", "os.unlink('.git/hooks/apaga')", ("hooks/apaga",)),
+                ("modo", "os.chmod('.git/hooks/modo', 0o755)", ("hooks/modo",)),
+                ("config", "open('.git/config', 'a').write('[core]\\n\\thooksPath = /x\\n')", ("config",))):
+            with self.subTest(caso=caso):
+                self.preparar_hooks()
+                self.acusa(self.rodar_gerador(codigo), *(self.hooks.parent / a for a in alvos))
+
+    def test_link_nos_hooks_do_git_nao_e_seguido(self):
+        """O link vale pelo destino escrito nele: trocá-lo sai 2 mesmo com conteúdo igual; o que muda do outro lado, em
+        arquivo, em pasta ou com o próprio `hooks` sendo link, não é lido."""
+        fora = Path(self._t.name).resolve() / "fora"
+        fora.mkdir()
+        for nome in ("a", "b"):
+            (fora / nome).write_text("igual\n", encoding="utf-8")
+        self.preparar_hooks()
+        (self.hooks / "arquivo").symlink_to(fora / "a")
+        (self.hooks / "pasta").symlink_to(fora)
+        escreve_fora = f"pathlib.Path({str(fora / 'a')!r}).write_text(str(os.getpid()))"
+        r = self.rodar_gerador(escreve_fora)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.rodar_gerador(f"os.unlink('.git/hooks/arquivo'); os.symlink({str(fora / 'b')!r}, '.git/hooks/arquivo')")
+        self.acusa(r, self.hooks / "arquivo")
+        shutil.rmtree(self.hooks)
+        self.hooks.symlink_to(fora)
+        r = self.rodar_gerador(escreve_fora)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.acusa(self.rodar_gerador("os.unlink('.git/hooks')"), self.hooks)
+
+    def test_fifo_nos_hooks_do_git_nao_trava(self):
+        self.preparar_hooks()
+        os.mkfifo(self.hooks / "fifo")
+        r = self.rodar_gerador("")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_pasta_de_hooks_ilegivel_sai_2(self):
+        """A pasta que não se lista não passa por vazia: OSError, que o `--regerar` devolve como sem veredito."""
+        self.preparar_hooks()
+        with mock.patch.object(self.f.os, "scandir", side_effect=PermissionError("negado")), self.assertRaises(OSError):
+            self.f.fotografia_do_git(self.hooks.parent)
+
+    def test_escrita_no_git_comum_a_partir_de_worktree_sai_2(self):
+        """Na worktree o `.git` é um arquivo: vale o diretório comum, o do repositório principal."""
+        self.preparar_hooks()
+        copia = Path(self._t.name).resolve() / "copia"
+        self.git("worktree", "add", "-q", "--no-track", "-b", "melhoria/w", str(copia), "develop")
+        (copia / "bin").mkdir()
+        (copia / "bin" / "forge-x").write_text("#!/bin/sh\n", encoding="utf-8")
+        r = self.rodar_gerador("", cwd=copia)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for alvo in (self.hooks / "novo", self.hooks.parent / "config"):
+            with self.subTest(alvo=alvo.name):
+                self.acusa(self.rodar_gerador(f"open({str(alvo)!r}, 'a').write('# x\\n')", cwd=copia), alvo)
+
     def test_tests_hooks_tocado_regera_os_dois_indices(self):
         """O índice das fixtures (fonte: tests/hooks/) entra pelo gerador único, na lista fechada."""
         self.escrever("scripts/indice-fixtures.py", "import pathlib\npathlib.Path('docs/hooks-fixtures.md').write_text('f')\n")
