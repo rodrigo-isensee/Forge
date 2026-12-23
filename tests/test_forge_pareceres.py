@@ -578,16 +578,16 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
 
     def test_credential_helper(self):
         """O da cópia não roda; o da config global do usuário segue respondendo."""
-        senha = self.ajudante_global()
+        resposta = self.ajudante_global()
         self.config(("credential.helper", self.isca))
         cod, saida = self.credencial()
-        self.assertEqual((cod, senha in saida.splitlines(), self.marcas()), (0, True, []))
+        self.assertEqual((cod, resposta in saida.splitlines(), self.marcas()), (0, True, []))
 
     def test_credential_helper_por_url(self):
-        senha = self.ajudante_global()
+        resposta = self.ajudante_global()
         self.config(("credential.https://exemplo.invalid.helper", self.isca))
         cod, saida = self.credencial()
-        self.assertEqual((cod, senha in saida.splitlines(), self.marcas()), (0, True, []))
+        self.assertEqual((cod, resposta in saida.splitlines(), self.marcas()), (0, True, []))
 
     def test_ask_pass(self):
         self.config(("core.askPass", self.isca))
@@ -668,7 +668,8 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
 
     def test_manutencao_automatica(self):
         """O `fetch` não dispara a manutenção, que roda o `gc.recentObjectsHook` da cópia. Com `gc.auto=1`, o git a dispara por
-        dois objetos soltos na pasta `17`."""
+        dois objetos soltos na pasta `17`; as tarefas vão ligadas pelo nome, porque o padrão muda com a versão do git, e a do
+        commit-graph (`auto=-1`: sempre) deixa a prova de que a manutenção rodou mesmo onde o programa não roda."""
         soltos = (c for c in (f"blob {len(str(n))}\0{n}".encode() for n in range(10000)) if hashlib.sha1(c).hexdigest()[:2] == "17")
         pasta = self.rep / ".git" / "objects" / "17"
         pasta.mkdir(exist_ok=True)
@@ -677,8 +678,10 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
             solto.write_bytes(zlib.compress(conteudo))
             os.utime(solto, (0, 0))
         self.config(("gc.auto", "1"), ("gc.autoDetach", "false"), ("maintenance.autoDetach", "false"),
-                    ("gc.pruneExpire", "1.hour.ago"), ("gc.recentObjectsHook", self.isca))
+                    ("gc.pruneExpire", "1.hour.ago"), ("gc.recentObjectsHook", self.isca), ("maintenance.gc.enabled", "true"),
+                    ("maintenance.commit-graph.enabled", "true"), ("maintenance.commit-graph.auto", "-1"))
         self.rede_certa()
+        self.assertEqual(sorted((self.rep / ".git" / "objects" / "info").glob("commit-graph*")), [])
 
 
 class Agregado(GhFalso):
