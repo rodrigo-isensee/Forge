@@ -21,11 +21,25 @@ CONFIGURACAO = (
     ("receive.autogc", "false"),
 )
 
+# O que aponta o git para um repositório: a lista de `git rev-parse --local-env-vars` fora as `GIT_CONFIG_*`, mais
+# `GIT_NAMESPACE`, que o git não põe nela. `test_ambiente_git.py` confere a lista contra o git instalado (AR-3).
+REPOSITORIO = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_DIR", "GIT_GRAFT_FILE",
+    "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_NAMESPACE", "GIT_NO_REPLACE_OBJECTS", "GIT_OBJECT_DIRECTORY",
+    "GIT_PREFIX", "GIT_REPLACE_REF_BASE", "GIT_SHALLOW_FILE", "GIT_WORK_TREE",
+)
+# Lidas na carga do módulo: só o valor de quem roda a suíte sai; o que o teste define depois (um ataque com `GIT_DIR`) fica.
+HERDADAS = {nome: os.environ[nome] for nome in REPOSITORIO if nome in os.environ}
+
 
 def sem_manutencao(env=None):
     """Cópia de `env` (padrão: `os.environ`) com as chaves de `CONFIGURACAO` juntadas às que já houver em
-    `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`: nenhuma chave do chamador se perde."""
+    `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`: nenhuma chave do chamador se perde. Sem as `HERDADAS`: um
+    hook exporta `GIT_DIR`, que venceria o `cwd` e gravaria no repositório real."""
     novo = dict(os.environ if env is None else env)
+    for nome, valor in HERDADAS.items():
+        if novo.get(nome) == valor:
+            del novo[nome]
     existentes = []
     for i in range(int(novo.get("GIT_CONFIG_COUNT") or 0)):
         chave = novo.pop(f"GIT_CONFIG_KEY_{i}", None)
