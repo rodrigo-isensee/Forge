@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -56,6 +57,13 @@ class Migracao0505(unittest.TestCase):
         self.assertIn(trecho, r.stdout)
         self.assertEqual(os.listdir(self.settings.parent), ["settings.json"])
 
+    def confere_parada(self, antes, r, trecho="aviso: .claude/settings.json ilegível ou fora do formato ("):
+        """Não aplicou: sai 1, com o motivo e o que fazer no stderr (só o código não basta: um traceback também sai 1)."""
+        self.assertEqual((r.returncode, r.stdout, self.settings.read_bytes()), (1, "", antes), r.stderr)
+        for parte in (trecho, "; não alterado (acrescente ", "a versão não foi gravada: corrija ", "rode de novo"):
+            self.assertIn(parte, r.stderr)
+        self.assertEqual(os.listdir(self.settings.parent), ["settings.json"])
+
     def test_casos_antes_e_depois_e_rodar_de_novo_nao_muda(self):
         casos = sorted(CASOS.glob("*.json"))
         self.assertGreaterEqual(len(casos), 16)
@@ -96,20 +104,20 @@ class Migracao0505(unittest.TestCase):
                       '{"nome": "é\\ud800", "sandbox": {"enabled": true}}',  # não volta a ser UTF-8
                       "[" * 200000):
             with self.subTest(texto=texto[:60]):
-                self.confere_sem_mudanca(self.gravar(texto), self.migrar(), "aviso: ")
+                self.confere_parada(self.gravar(texto), self.migrar())
         self.settings.write_bytes(b'{"nome": "\xff", "sandbox": {"enabled": true}}')
-        self.confere_sem_mudanca(self.settings.read_bytes(), self.migrar(), "aviso: ")
+        self.confere_parada(self.settings.read_bytes(), self.migrar())
 
     def test_settings_que_nao_e_arquivo_comum_avisa_sem_travar(self):
         self.settings.mkdir()
         r = self.migrar()
-        self.assertEqual((r.returncode, r.stderr, os.listdir(self.settings)), (0, "", []))
-        self.assertIn("aviso: ", r.stdout)
+        self.assertEqual((r.returncode, r.stdout, os.listdir(self.settings)), (1, "", []))
+        self.assertIn("aviso: ", r.stderr)
         self.settings.rmdir()
         os.mkfifo(self.settings)  # sem O_NONBLOCK a abertura esperaria um escritor para sempre
         r = self.migrar()
-        self.assertEqual((r.returncode, stat.S_ISFIFO(self.settings.lstat().st_mode)), (0, True), r.stderr)
-        self.assertIn("aviso: ", r.stdout)
+        self.assertEqual((r.returncode, r.stdout, stat.S_ISFIFO(self.settings.lstat().st_mode)), (1, "", True), r.stderr)
+        self.assertIn("aviso: ", r.stderr)
 
     def test_a_settings_como_atalho_e_recusado_e_o_alvo_fica(self):
         fora = self.tmp / "settings-do-usuario.json"
@@ -172,8 +180,9 @@ class Migracao0505(unittest.TestCase):
     def test_pasta_sem_permissao_de_leitura_avisa_e_nao_altera(self):
         antes = self.gravar(LIGADO)
         rc, saida, erros = self.no_processo("open", PermissionError(errno.EACCES, "negado"))
-        self.assertEqual((rc, erros, self.settings.read_bytes()), (0, "", antes))
-        self.assertIn("aviso: .claude ilegível (negado)", saida)
+        self.assertEqual((rc, saida, self.settings.read_bytes()), (1, "", antes))
+        self.assertIn("aviso: .claude ilegível (negado); não alterado (acrescente ", erros)
+        self.assertIn("rode de novo", erros)
 
     def test_d_gravacao_que_falha_deixa_o_settings_inteiro_e_sem_temporario(self):
         # EBUSY no replace: o settings montado só para leitura pelo sandbox; EPERM no fchmod: falha no meio da gravação
@@ -202,9 +211,118 @@ class Migracao0505(unittest.TestCase):
     def test_leia_resume_para_o_forge_upgrade_e_diz_o_passo_da_pessoa(self):
         texto = (MIGRAR.parent / "LEIA.md").read_text(encoding="utf-8")
         self.assertIn("denyWrite", texto.splitlines()[2].split(". ")[0])  # a linha que o forge-upgrade imprime
-        for trecho in ("requer migração", "forge atualizar", "fora da sessão", *ENTRADAS):
+        for trecho in ("requer migração", "forge atualizar", "fora da sessão", "--apagar-mesclada", *ENTRADAS):
             self.assertIn(trecho, texto)
         self.assertTrue(os.access(MIGRAR, os.X_OK))
+
+
+class UpgradeParaSemMigrar(unittest.TestCase):
+    """v049 E1.3465 (UPGRADE-GRAVA-VERSAO-SEM-MIGRAR): pelo `bin/forge-upgrade`, a migração que não aplicou para a atualização sem
+    gravar o `.forge/versao`; corrigido o settings, rodar de novo aplica as entradas. Projeto e HOME temporários."""
+    ALVO = "0.50.5"
+    RAMO = f"forge/upgrade-{ALVO}"
+
+    def setUp(self):
+        self.tmp = Path(pasta_temporaria("forge-upgrade-0505-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        (self.tmp / "home").mkdir()
+        quem = {f"GIT_{papel}_{campo}": "t@example.com" for papel in ("AUTHOR", "COMMITTER") for campo in ("NAME", "EMAIL")}
+        self.ambiente = {**AMBIENTE, **quem, "HOME": str(self.tmp / "home"), "GIT_CONFIG_NOSYSTEM": "1", "FORGE_SEM_DOUTOR": "1"}
+
+    def novo_projeto(self, versao="0.50.4"):
+        """Um projeto por caso: a branch que sobra num caso não muda o seguinte."""
+        self.projeto = Path(tempfile.mkdtemp(prefix="projeto-", dir=self.tmp))
+        self.settings = self.projeto / ".claude/settings.json"
+        self.settings.parent.mkdir()
+        (self.projeto / ".forge").mkdir()
+        (self.projeto / ".forge/versao").write_text(versao + "\n", encoding="utf-8")
+        self.git("init", "-q", "-b", "develop")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.projeto), *args], env=self.ambiente, check=True, capture_output=True,
+                              text=True, timeout=30).stdout.strip()
+
+    def commitar(self, conteudo=None):
+        if conteudo is not None:
+            self.settings.write_text(conteudo if isinstance(conteudo, str) else json.dumps(conteudo, indent=2), encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "projeto")
+
+    def upgrade(self, *args):
+        return subprocess.run([sys.executable, "-I", str(RAIZ / "bin/forge-upgrade"), "--ate", self.ALVO, *args, str(self.projeto)],
+                              cwd=self.tmp, env=self.ambiente, capture_output=True, text=True, timeout=60)
+
+    def gravada(self):
+        return (self.projeto / ".forge/versao").read_text(encoding="utf-8").strip()
+
+    def confere_parou(self, versao="0.50.4"):
+        r = self.upgrade()
+        self.assertEqual((r.returncode, self.gravada(), self.git("show", "HEAD:.forge/versao")), (1, versao, versao), r.stdout)
+        self.assertIn("a migração 0.50.5 parou:", r.stderr)
+        self.assertIn("; não alterado (", r.stderr)
+        self.assertNotIn("Pronto", r.stdout)
+        self.assertEqual(self.git("branch", "--show-current"), self.RAMO)
+
+    def confere_aplicou(self, r):
+        self.assertEqual((r.returncode, self.gravada(), self.git("show", "HEAD:.forge/versao")), (0, self.ALVO, self.ALVO), r.stderr)
+        lista = json.loads(self.git("show", "HEAD:.claude/settings.json"))["sandbox"]["filesystem"]["denyWrite"]
+        self.assertEqual(lista, ["x", *ENTRADAS])
+
+    def test_fora_do_formato_nao_grava_a_versao_e_corrigido_aplica(self):
+        for nome, texto in {"chave repetida": '{"env": {"A": "1"}, "env": {"B": "2"}, "sandbox": {"enabled": true}}',
+                            "tipo inesperado": '{"sandbox": {"enabled": true, "filesystem": {"denyWrite": "x"}}}',
+                            "JSON inválido": "{quebrado"}.items():
+            with self.subTest(nome):
+                self.novo_projeto()
+                self.commitar(texto)
+                self.confere_parou()
+                self.git("switch", "-q", "develop")
+                self.commitar(LIGADO)
+                r = self.upgrade()  # a branch que sobrou: recusa, diz a opção e segue sem gravar
+                self.assertEqual((r.returncode, self.gravada()), (2, "0.50.4"), r.stdout)
+                self.assertIn("--apagar-mesclada", r.stderr)
+                self.confere_aplicou(self.upgrade("--apagar-mesclada"))
+
+    def test_arquivo_que_nao_e_comum_nao_grava_a_versao_e_corrigido_aplica(self):
+        def pasta():
+            self.settings.mkdir()
+            (self.settings / "x").write_text("x", encoding="utf-8")
+
+        for nome, criar in {"FIFO": lambda: os.mkfifo(self.settings), "pasta": pasta}.items():
+            with self.subTest(nome):
+                self.novo_projeto()
+                criar()
+                self.commitar()
+                self.confere_parou()
+                self.git("switch", "-q", "develop")
+                shutil.rmtree(self.settings) if self.settings.is_dir() else self.settings.unlink()
+                self.commitar(LIGADO)
+                self.git("branch", "-D", self.RAMO)  # o caminho do LEIA.md
+                self.confere_aplicou(self.upgrade())
+
+    def test_com_migracao_anterior_ja_commitada_na_branch_que_sobrou(self):
+        self.novo_projeto("0.6.0")
+        self.commitar("{quebrado")
+        self.confere_parou("0.6.0")
+        self.assertNotEqual(self.git("rev-list", "--count", "develop..HEAD"), "0")  # as anteriores já fizeram commit
+        self.git("switch", "-q", "develop")
+        self.commitar(LIGADO)
+        r = self.upgrade("--apagar-mesclada")  # não mesclada: só a pessoa a apaga
+        self.assertEqual((r.returncode, self.gravada()), (2, "0.6.0"))
+        self.git("branch", "-D", self.RAMO)
+        self.confere_aplicou(self.upgrade())
+
+    def test_sem_o_que_migrar_segue_gravando_a_versao(self):
+        presentes = {"sandbox": {"enabled": True, "filesystem": {"denyWrite": ENTRADAS}}}
+        for nome, conteudo in {"sem .claude": None, "sandbox desligado": {"sandbox": {"enabled": False}},
+                               "entradas presentes": presentes}.items():
+            with self.subTest(nome):
+                self.novo_projeto()
+                self.commitar(conteudo)
+                if conteudo is None:
+                    self.settings.parent.rmdir()
+                r = self.upgrade()
+                self.assertEqual((r.returncode, self.gravada()), (0, self.ALVO), r.stderr)
 
 
 if __name__ == "__main__":
