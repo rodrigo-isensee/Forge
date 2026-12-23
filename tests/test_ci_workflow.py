@@ -926,6 +926,9 @@ class SuiteEmPartesNaRelease(unittest.TestCase):
 
     def test_uma_parte_cancelada_nao_publica(self):
         self.assertFalse(self.publica(partes="cancelled", pulados="skipped"))
+        for resultado in ("cancelled", "skipped", ""):  # o teto verde não encobre a parte sem success
+            with self.subTest(partes=resultado):
+                self.assertFalse(self.publica(partes=resultado, pulados="success"))
         self.assertFalse(self.publica(partes="success", pulados="cancelled"))
 
     def test_partes_puladas_sem_prova_nao_publicam(self):
