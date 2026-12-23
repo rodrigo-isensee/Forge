@@ -3,41 +3,33 @@ tipo: revisao-devops
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-selar-limpa-espera
-commit: dced07076f35102fde23e8419351ac94ba36ae53
-parecer: reprovado
+commit: b26da56e388be21e9229ab0eaa64a0ef5129215d
+parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-23
 ---
-# Review de devops: v049-copia-selar-limpa-espera (E1.3459, PR 1679)
+# Review de devops: v049-copia-selar-limpa-espera (E1.3469, PR 1679)
 
-## Achados
-- A1 (bloqueante) bin/forge-copia:477 · apaga demais: erro de sistema numa subpasta é engolido pelo manifesto(), vira "não bate" e a espera íntegra é apagada sem volta; a P4.1 manda o erro de sistema ficar. Reproduzido com EIO em pasta temporária. Correção: subir o OSError na conferência.
+Revalidação da volta 1. Rodada 1 (E1.3459): reprovado em `dced0707`, por A1; o texto dela está no commit `f19be633`.
 
-## Detalhes
-**Reprovado** por A1. É o mesmo defeito do A1 do review (E1.3456). A segurança (E1.3457) o marcou como não explorável; o motivo do bloqueio aqui é o requisito e o critério de reversão do próprio PR (espera íntegra apagada), não a segurança. O dano é só de cache.
+## Revalidação (head b26da56e)
+**Aprovado.** `forge-check parecer delta` deu `dced0707..b26da56e`; no meu domínio, só `bin/forge-copia`. Fora dele, li o teste novo, que prova o A1.
 
-**A1, a sonda.** Espera íntegra com uma subpasta `dm/sub`, `os.open` dela subindo EIO uma vez, `deps --selar` real num filho, com HOME e estado temporários. Saída: `recusada <chave>: o manifesto.json não bate com a pasta da espera (...); apagada`, código 0, espera fora do disco. A raiz do modelo com o mesmo erro fica, porque ali o `OSError` sobe.
+**A1, resolvido.** A conferência da espera chama `manifesto(..., sobe=True)`: o `OSError` de uma subpasta sobe, a rodada diz `ilegível (OSError: ...)` e a espera íntegra fica; sem o erro, a rodada seguinte a promove. Os testes da classe `LimpaEspera` cobrem a minha sonda (EIO no `os.open` da subpasta) e a falta de descritor. Rodei a classe com HOME e TMPDIR próprios: 14 testes, OK. Os outros usos de `manifesto()` não passam `sobe` e não mudam.
 
-**O que muda na rotina.**
-- O `deps --selar` não roda sozinho: nada em `scripts/`, `hooks/` ou nos atalhos o chama. Roda à mão, fora do sandbox, no repositório principal.
-- A criação automática de espera segue desligada (`ESPERA_AUTOMATICA = False`, `bin/forge-copia:670`).
-- Sem `--seco`, roda com a trava da limpeza; com outra limpeza em curso, sai 2 sem tocar nada. Com `--seco`, não pega a trava e não escreve.
+**Resto do delta.** O `registro.json` sai por último, então o apagar que cai no meio continua sendo dito na rodada seguinte. O `instalar.json` vigente sem `modelo.conferencia` ou `modelo.ausentes` recusa a espera sem apagá-la. As duas mudanças só fazem apagar menos ou avisar mais, e atendem as recomendações citadas na rodada 1.
 
-**Disco devolvido hoje: nenhum.** Leitura só: não existem `deps` nem `deps-espera` em `~/.forge-contrib`, `/workspaces/Forge/.forge` e `/root/Forge/.forge`; os outros projetos não foram olhados. O `--seco` sobre o estado real não foi rodado: a sessão está no sandbox, onde a ferramenta recusa o `--selar`, e a guarda não foi contornada. Quando houver espera, o `du` vai superestimar o ganho, porque ela é clone por blocos da instalação da cópia.
+**A sobra dita em toda rodada: aceitável na rotina.** É a espera parcial que perdeu outro arquivo (o lockfile, por exemplo) e passa a ser recusada por `OSError`. Ela não é muda, não vira modelo e custa só disco; o `deps --selar` é manual e a criação automática de espera segue desligada (`ESPERA_AUTOMATICA = False`). O prazo de 7 dias ainda não existe: é o corte P4.5, fora deste PR. Até lá ela fica sem limite de tempo e, se incomodar, a pasta que a linha nomeia em `deps-espera/` se apaga à mão. O mesmo vale para a espera com subpasta que não abre.
 
-**Se apagar demais.** A espera apagada não volta; a perda é refazer a instalação. O modelo já promovido e as cópias não são tocados por este caminho. Para voltar atrás: parar de rodar o `deps --selar` sem `--seco` (ele é manual), reverter o commit por PR na `develop` e, se a versão já estiver na `main`, atualizar a cópia vigente pelo atalho (`jarvis-forge --atualizar-vigente`).
+**Operação e volta.** Sem mudança no que a rodada 1 descreveu: quem apaga é só o `deps --selar` sem `--seco`; a perda é refazer uma instalação; a volta é não rodá-lo e reverter por PR na `develop`. Não rodei o comando sobre o estado real.
 
-**Recomendações já registradas pelos outros portões**, sem linha própria aqui: apagar interrompido que perde o `registro.json` deixa sobra muda; e a falta de `modelo.conferencia` ou `ausentes` na versão vigente apaga a espera por motivo que não é do conteúdo dela.
+**Rótulo.** O PR segue com `afrouxa-regra` sem afrouxamento real. Vale o dono ou o `tech-lead` retirá-lo, para o PR não entrar na lista de rotulados da release.
 
-**Rótulo.** O PR leva `afrouxa-regra`, posto às 15:31 UTC, mas não há afrouxamento. A catraca no modo `regras`, local, da base ao head revisado, sai 0; a falha da catraca no head anterior (`99a2c133a`) era guarda sem mutante declarado, que rótulo não resolve. Vale o dono ou o `tech-lead` retirá-lo, para o PR não entrar na lista de rotulados da release.
+**Afrouxamento real: não.** A catraca no modo `regras`, local, da base `4a1ecb57` ao head revisado, sai 0; nenhuma regra, trava ou teste sai ou enfraquece.
 
-**Afrouxamento real: não.** Nenhuma regra, trava ou teste sai ou enfraquece; o A1 é defeito do comportamento novo.
+**CI e ferramentas.** No head revisado, suíte nas dez partes, mutação nas quatro specs, instalação, verificações longas e a última rodada da catraca estão verdes. O PR não toca `.github/`, `Dockerfile`, `compose` nem IaC: `actionlint`, `zizmor` e `docker build` não se aplicam.
 
-**Ferramentas.** O PR não toca `.github/`, `Dockerfile`, `compose` nem IaC: `actionlint`, `zizmor` e `docker build` não se aplicam. A suíte inteira não foi rodada; vale a do CI.
-
-**CI.** `gh pr checks 1679` no head revisado: suíte, mutação, instalação e catraca verdes; pendente só `bateria (espera parecer)`.
-
-- ci: dced07076f35102fde23e8419351ac94ba36ae53 verde
+- ci: b26da56e388be21e9229ab0eaa64a0ef5129215d verde
 
 ## Custo e rollback
-Sem workflow, runner, serviço, cache ou artefato novo (`R-CUSTO`). A rodada do CI no head usou cerca de 53 minutos nas dez partes da suíte. Volta: a de "Se apagar demais".
+Sem workflow, runner, serviço, cache ou artefato novo (`R-CUSTO`). Volta: a de "Operação e volta".
