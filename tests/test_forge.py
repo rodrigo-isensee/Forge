@@ -1786,14 +1786,19 @@ class CI(unittest.TestCase):
         cabeca, _, jobs = texto.partition("\njobs:\n")
         self.assertIn("\npermissions: {}\n", cabeca)
         blocos = dict(re.findall(r"(?ms)^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", jobs))
-        self.assertEqual(sorted(blocos), ["release", "testes"])
-        self.assertIn("      contents: read\n", blocos["testes"])
-        self.assertNotIn("write", blocos["testes"])
-        self.assertIn("suite-paralela.py", blocos["testes"])
-        self.assertIn("    needs: testes\n", blocos["release"])
+        self.assertEqual(sorted(blocos), ["arvore", "partes", "pulados", "release", "testes"])
+        for nome in ("arvore", "partes", "pulados"):
+            self.assertIn("      contents: read\n", blocos[nome])
+        self.assertIn("    permissions: {}\n", blocos["testes"])
+        for nome, bloco in blocos.items():
+            if nome != "release":
+                self.assertNotIn("write", bloco, nome)
+        self.assertIn("scripts/suite-partes.py --parte", blocos["partes"])
+        self.assertIn("    needs: [testes]\n", blocos["release"])
         self.assertIn("      contents: write", blocos["release"])
         self.assertEqual(texto.count("write"), 1)
         self.assertNotIn("suite-paralela", blocos["release"])
+        self.assertNotIn("suite-partes", blocos["release"])
 
     def test_job_versao_cobre_develop_e_main(self):
         """ADR 0006: develop exige linha em [Não publicado]; main exige versão nova e changelog fechado."""

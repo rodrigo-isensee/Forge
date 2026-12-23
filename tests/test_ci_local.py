@@ -330,7 +330,7 @@ class LeituraDosWorkflowsTest(unittest.TestCase):
         self.assertTrue([p for p in jobs["bateria"]["passos"] if p["nome"].startswith("Testes que leem pareceres")
                          and "python3 -m unittest tests.test_forge.Neutralidade" in p["run"]])
         release = (RAIZ / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        self.assertIn("python3 scripts/suite-paralela.py", release)
+        self.assertIn('python3 scripts/suite-partes.py --parte "$PARTE/10"', release)
         self.assertNotIn("unittest discover", release)
 
     def test_pareceres_e_job_proprio_obrigatorio_e_fora_do_caminho_da_suite(self):

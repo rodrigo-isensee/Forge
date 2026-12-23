@@ -4,6 +4,8 @@ verdade num repositório descartável, com um `gh` falso que confere a consulta 
 scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
 import hashlib
 import importlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -886,6 +888,92 @@ class MarcaSemGuardaExecutada(unittest.TestCase):
         r = self.rodar(POST_RC="1")
         self.assertEqual(r.returncode, 1)
         self.assertIn("git/refs", self.log_gh())
+
+
+class SuiteEmPartesNaRelease(unittest.TestCase):
+    """E1.3462: sem prova da árvore a suíte da release roda em 10 partes; o `release` só publica com a prova, ou com as partes e o teto
+    em success. O `run` do agregador `testes` é extraído do release.yml e executado em bash com cada combinação de resultados."""
+
+    @classmethod
+    def setUpClass(cls):
+        carregador = importlib.machinery.SourceFileLoader("ci_local", str(RAIZ / "scripts" / "ci-local"))
+        leitor = importlib.util.module_from_spec(importlib.util.spec_from_loader("ci_local", carregador))
+        carregador.exec_module(leitor)
+        cls.jobs = {j["id"]: j for j in leitor.ler_jobs(ler_wf("release.yml"))}
+        cls.ci = {j["id"]: j for j in leitor.ler_jobs(CI)}
+
+    def publica(self, arvore="success", provada="false", partes="success", pulados="success"):
+        """O `release` roda? O `if` dele é conferido por igualdade em outro teste e só lê o resultado do agregador."""
+        (passo,) = self.jobs["testes"]["passos"]
+        env = {"PATH": os.environ["PATH"], "ARVORE": arvore, "PROVADA": provada, "PARTES": partes, "PULADOS": pulados}
+        return subprocess.run(["bash", "-e", "-c", passo["run"]], env=env, capture_output=True, text=True, timeout=60).returncode == 0
+
+    def test_controle_publica_com_a_prova_ou_com_partes_e_teto_verdes(self):
+        self.assertTrue(self.publica())
+        self.assertTrue(self.publica(provada="true", partes="skipped", pulados="skipped"))
+
+    def test_uma_parte_que_falha_nao_publica(self):  # o teto fica pulado pelo needs
+        self.assertFalse(self.publica(partes="failure", pulados="skipped"))
+        self.assertFalse(self.publica(partes="failure", pulados="success"))
+
+    def test_uma_parte_cancelada_nao_publica(self):
+        self.assertFalse(self.publica(partes="cancelled", pulados="skipped"))
+        self.assertFalse(self.publica(partes="success", pulados="cancelled"))
+
+    def test_partes_puladas_sem_prova_nao_publicam(self):
+        for provada in ("false", "", "True", "1"):
+            with self.subTest(provada=provada):
+                self.assertFalse(self.publica(provada=provada, partes="skipped", pulados="skipped"))
+
+    def test_job_da_arvore_em_falha_nao_publica(self):
+        for resultado in ("failure", "cancelled", "skipped", ""):
+            with self.subTest(resultado=resultado):
+                self.assertFalse(self.publica(arvore=resultado, provada="true", partes="skipped", pulados="skipped"))
+                self.assertFalse(self.publica(arvore=resultado))
+
+    def test_teto_de_pulados_vermelho_nao_publica(self):
+        for resultado in ("failure", "skipped", ""):
+            with self.subTest(resultado=resultado):
+                self.assertFalse(self.publica(pulados=resultado))
+
+    def test_prova_com_parte_que_rodou_nao_publica(self):
+        self.assertFalse(self.publica(provada="true", partes="failure", pulados="skipped"))
+        self.assertFalse(self.publica(provada="true", partes="skipped", pulados="failure"))
+
+    def test_o_agregador_le_os_resultados_certos_e_o_release_so_depende_dele(self):
+        agregador, release = self.jobs["testes"], self.jobs["release"]
+        self.assertEqual(agregador["se"], "always()")
+        self.assertEqual(agregador["needs"], ["arvore", "partes", "pulados"])
+        self.assertEqual(agregador["passos"][0]["env"], {
+            "ARVORE": "${{ needs.arvore.result }}", "PROVADA": "${{ needs.arvore.outputs.provada }}",
+            "PARTES": "${{ needs.partes.result }}", "PULADOS": "${{ needs.pulados.result }}"})
+        self.assertEqual((agregador["passos"][0]["se"], agregador["passos"][0]["uses"]), ("", ""))
+        self.assertEqual(release["needs"], ["testes"])
+        # sem função de status o GitHub aplica success() à cadeia toda, e as partes puladas (árvore provada) pulariam a publicação
+        self.assertEqual(release["se"], "${{ !cancelled() && needs.testes.result == 'success' }}")
+
+    def test_as_partes_e_o_teto_so_pulam_com_a_arvore_provada(self):
+        for nome, needs in (("partes", ["arvore"]), ("pulados", ["arvore", "partes"])):
+            with self.subTest(nome):
+                self.assertEqual(self.jobs[nome]["se"], "needs.arvore.outputs.provada != 'true'")
+                self.assertEqual(self.jobs[nome]["needs"], needs)
+                self.assertEqual([p["se"] for p in self.jobs[nome]["passos"] if p["nome"].startswith(("env ", "Testes ", "Teto "))],
+                                 [""] * (2 if nome == "partes" else 1))
+
+    def test_partes_e_teto_iguais_aos_da_develop(self):
+        partes, da_develop = self.jobs["partes"], self.ci["rapida-partes-doze"]
+        self.assertEqual(partes["matriz"], {"parte": [str(n) for n in range(1, 11)]})
+        for nome in ("env com -a", "Testes do Forge (parte)"):
+            with self.subTest(nome):
+                (meu,), (dele,) = ([p["run"] for p in j["passos"] if p["nome"].startswith(nome)] for j in (partes, da_develop))
+                self.assertEqual(meu, dele)
+        (teto,) = [p["run"] for p in self.jobs["pulados"]["passos"] if p["run"]]
+        self.assertEqual(teto, 'python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"\n')
+        bloco = ler_wf("release.yml").split("\n  partes:\n", 1)[1].split("\n  testes:\n", 1)[0]
+        self.assertIn("      fail-fast: false\n", bloco)
+        self.assertIn("          if-no-files-found: error\n", bloco)
+        self.assertNotIn("GH_TOKEN", bloco)
+        self.assertNotIn("continue-on-error", ler_wf("release.yml"))
 
 
 if __name__ == "__main__":
