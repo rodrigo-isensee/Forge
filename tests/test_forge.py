@@ -3,6 +3,7 @@
 Garantem a integridade da fábrica a cada mudança: manifestos, agentes, skills, referências,
 neutralidade (nada específico de um projeto), regras invioláveis, inicializador e hook de git.
 """
+import ast
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -189,7 +190,7 @@ class PluginDeDesenvolvimento(unittest.TestCase):
         self.assertLessEqual({"metricas", "regras", "avaliacao"}, citados)
         for sub in sorted(citados):
             with self.subTest(sub=sub):
-                r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-check"), sub, "--help"], capture_output=True, text=True)
+                r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-check"), sub, "--help"], env=ambiente_limpo(), capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotRegex(texto, r"Contribuição \(`R-CONTRIB`\)", "o mérito da contribuição passou ao tech-lead")
         self.assertIn("mérito", (RAIZ / "agents/tech-lead.md").read_text(encoding="utf-8"))
@@ -1070,7 +1071,7 @@ class ForgeUpgrade(unittest.TestCase):
         self.assertEqual(git("rev-parse", "HEAD", cwd=self.tmp).stdout, antes)
         self.assertEqual(git("status", "--porcelain", cwd=self.tmp).stdout, "")
         # a própria migração é idempotente quando rodada direto sobre o resultado
-        subprocess.run([sys.executable, str(RAIZ / "migrations/0.5.0/migrar"), str(self.tmp)], check=True)
+        subprocess.run([sys.executable, str(RAIZ / "migrations/0.5.0/migrar"), str(self.tmp)], env=ambiente_limpo(), check=True)
         self.assertEqual(git("status", "--porcelain", cwd=self.tmp).stdout, "")
 
     def test_ligar_sandbox_impoe_a_seguranca_do_modelo_sem_apagar_listas(self):
@@ -1151,7 +1152,7 @@ class ForgeUpgrade(unittest.TestCase):
             with self.subTest(antes=antes):
                 (self.tmp / ".gitignore").write_bytes(antes.encode())
                 subprocess.run([sys.executable, str(RAIZ / "migrations/0.5.0/migrar"), str(self.tmp)],
-                               check=True, capture_output=True)
+                               env=ambiente_limpo(), check=True, capture_output=True)
                 self.assertEqual((self.tmp / ".gitignore").read_bytes().decode(), depois)
 
     def test_recusa_arvore_suja(self):
@@ -1267,7 +1268,7 @@ class Migracao070(unittest.TestCase):
 
     def migrar(self, projeto):
         return subprocess.run([sys.executable, str(RAIZ / "migrations/0.7.0/migrar"), str(projeto)],
-                              capture_output=True, text=True)
+                              env=ambiente_limpo(), capture_output=True, text=True)
 
     def test_fixtures_antes_e_depois(self):
         casos = sorted((RAIZ / "tests/migracoes/0.7.0").glob("*.json"))
@@ -1373,9 +1374,9 @@ class ModeloDeSegurancaNoProjeto(unittest.TestCase):
     def test_migracao_repetida_nao_muda_nada(self):
         self.projeto_existente()
         migrar = [sys.executable, str(RAIZ / "migrations/0.47.1/migrar"), str(self.tmp)]
-        self.assertEqual(subprocess.run(migrar, capture_output=True, text=True).returncode, 0)
+        self.assertEqual(subprocess.run(migrar, env=ambiente_limpo(), capture_output=True, text=True).returncode, 0)
         antes = (self.tmp / self.MODELO).read_bytes()
-        r = subprocess.run(migrar, capture_output=True, text=True)
+        r = subprocess.run(migrar, env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout, (self.tmp / self.MODELO).read_bytes()), (0, "", antes))
 
     def test_leia_resume_para_o_forge_upgrade(self):
@@ -1920,7 +1921,7 @@ class PrepararEstacao(unittest.TestCase):
 
     def test_argumento_invalido(self):
         r = subprocess.run(["bash", str(RAIZ / "scripts/preparar-estacao.sh"), "--x"],
-                           capture_output=True, text=True)
+                           env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
 
     @staticmethod
@@ -2429,7 +2430,7 @@ class PrepararEstacao(unittest.TestCase):
                     self.assertIn("Nenhum Jarvis aberto", r.stdout)
 
     def test_modelo_de_projeto_recusa_opcao_desconhecida(self):
-        r = subprocess.run(["bash", str(RAIZ / "templates/projeto/.devcontainer/preparar-ambiente.sh"), "--x"], capture_output=True, text=True)
+        r = subprocess.run(["bash", str(RAIZ / "templates/projeto/.devcontainer/preparar-ambiente.sh"), "--x"], env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
 
     FPR_GH = "7F38BBB59D064DBCB3D84D725612B36462313325"
@@ -2479,11 +2480,11 @@ class PrepararEstacao(unittest.TestCase):
         """--help mostra o uso e sai com 0; opção desconhecida sai com 2, sem abrir nada."""
         for script in ("jarvis", "jarvis-forge"):
             with self.subTest(script=script):
-                r = subprocess.run(["bash", str(RAIZ / "scripts" / script), "--help"], capture_output=True, text=True)
+                r = subprocess.run(["bash", str(RAIZ / "scripts" / script), "--help"], env=ambiente_limpo(), capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn(f"Uso: {script} [--sem-tmux]", r.stdout)
                 self.assertNotIn("set -", r.stdout)
-                r = subprocess.run(["bash", str(RAIZ / "scripts" / script), "--xpto"], capture_output=True, text=True)
+                r = subprocess.run(["bash", str(RAIZ / "scripts" / script), "--xpto"], env=ambiente_limpo(), capture_output=True, text=True)
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
                 self.assertIn("--help", r.stderr)
 
@@ -2539,7 +2540,7 @@ class SandboxDoBash(unittest.TestCase):
             (raiz / ".claude").mkdir()
             destino = raiz / ".claude/settings.local.json"
             destino.write_text(json.dumps({"permissions": {"allow": ["Bash(ls)"]}, "env": {"MINHA": "1"}}))
-            ambiente = {**os.environ, "TMPDIR": "/tmp/xyz"}
+            ambiente = {**ambiente_limpo(), "TMPDIR": "/tmp/xyz"}
             for _ in range(2):  # idempotente
                 subprocess.run(["bash", str(script), str(raiz)], check=True, capture_output=True, env=ambiente)
             cfg = json.loads(destino.read_text())
@@ -2612,7 +2613,7 @@ class ValidarPluginAviso(unittest.TestCase):
             falso.write_text(CLAUDE_FALSO)
             falso.chmod(0o755)
             (t / "saida").write_text(saida, encoding="utf-8")
-            env = dict(os.environ, PATH=f"{t / 'bin'}:{os.environ['PATH']}", SAIDA=str(t / "saida"), RC=str(rc), TMPDIR=str(t))
+            env = dict(ambiente_limpo(), PATH=f"{t / 'bin'}:{os.environ['PATH']}", SAIDA=str(t / "saida"), RC=str(rc), TMPDIR=str(t))
             return subprocess.run(["bash", str(VALIDAR_SCRIPT)], cwd=RAIZ, env=env, capture_output=True, text=True, timeout=120)
 
     def test_aviso_do_perfil_directory_com_validacao_passando_nao_sai_como_x(self):
@@ -3830,7 +3831,7 @@ class ForgeCheck(unittest.TestCase):
 
     def test_kanban_modelo_do_forge_e_valido(self):
         self.assertEqual(subprocess.run([sys.executable, str(RAIZ / "bin/forge-check"), "--raiz",
-                                         str(RAIZ / "templates/projeto"), "kanban"], capture_output=True, text=True).returncode, 0)
+                                         str(RAIZ / "templates/projeto"), "kanban"], env=ambiente_limpo(), capture_output=True, text=True).returncode, 0)
 
     def test_kanban_painel_do_dono_no_topo(self):
         modelo = (RAIZ / "templates/projeto/KANBAN.md").read_text(encoding="utf-8")
@@ -4001,7 +4002,7 @@ class ForgeCheck(unittest.TestCase):
 
     def test_ajuda_geral_cita_parecer_commitado_no_pr(self):
         """PA-4 (BUG-1 do QA): `forge-check --help` lista o `pr` e cita a exigência de parecer commitado."""
-        r = subprocess.run([sys.executable, str(RAIZ / "bin/forge-check"), "--help"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(RAIZ / "bin/forge-check"), "--help"], env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertRegex(r.stdout, r"(?s)\bpr\b[^\n]*\n?[^\n]*commitado")
 
@@ -4400,7 +4401,7 @@ class ForgeCheckRapido(unittest.TestCase):
         self.assertEqual(inicio[3], str(RAIZ / "bin" / "forge-check"))
         r = subprocess.run([sys.executable, "-c", inicio[2].replace("carregador.exec_module(modulo)\n", "")
                             + "print(sys.argv, sys.path[0], modulo.__name__)", inicio[3], "a", "b"],
-                           capture_output=True, text=True)
+                           env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.stdout.strip(), f"[{inicio[3]!r}, 'a', 'b'] {RAIZ / 'bin'} __main__")
 
 
@@ -4784,7 +4785,7 @@ class Transcricoes(unittest.TestCase):
 
     def rodar(self, *args):
         r = subprocess.run([*comando_do_forge_check(), "transcricao", *args],
-                           capture_output=True, text=True)
+                           env=ambiente_limpo(), capture_output=True, text=True)
         return r.returncode, r.stdout
 
     def caso(self, nome, *args):
@@ -5053,7 +5054,7 @@ class CustoDeTokens(unittest.TestCase):
 
     def rodar(self, *args):
         r = subprocess.run([*comando_do_forge_check(), "transcricao", "custo", *args],
-                           capture_output=True, text=True)
+                           env=ambiente_limpo(), capture_output=True, text=True)
         return r.returncode, r.stdout, r.stderr
 
     def test_tokens_por_sessao_com_subagentes_e_duplicata_de_streaming(self):
@@ -5172,7 +5173,7 @@ class MedirAlucinacao(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         (tmp / "s.jsonl").write_text("".join(json.dumps(o) + "\n" for o in linhas), encoding="utf-8")
         r = subprocess.run([*comando_do_forge_check(), "transcricao", acao, str(tmp)],
-                           capture_output=True, text=True)
+                           env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout, r.stderr
 
@@ -5318,7 +5319,7 @@ class MedirAlucinacao(unittest.TestCase):
             linhas = [{**o, "sessionId": f"x{i}"} for o in self.subagente("Commit abc1234.", "abc1234" if i == 1 else "z")]
             (tmp / f"s{i}.jsonl").write_text("{quebrada\n" + "".join(json.dumps(o) + "\n" for o in linhas), encoding="utf-8")
         r = subprocess.run([sys.executable, str(RAIZ / "bin/forge-check"), "transcricao", "lastro", str(tmp)],
-                           capture_output=True, text=True)
+                           env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("sessao s1: relatorios=1 afirmacoes=1 sem_lastro=0", r.stdout)
         self.assertIn("sessao s2: relatorios=1 afirmacoes=1 sem_lastro=1", r.stdout)
@@ -5348,7 +5349,7 @@ class MedirAlucinacao(unittest.TestCase):
 
     def test_caminho_inexistente_sai_com_1_e_o_caminho(self):  # F6, E5.2
         nada = Path(tempfile.gettempdir()) / "forge-medida-nao-existe-e52"
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", "lastro", str(nada)], capture_output=True, text=True)
+        r = subprocess.run([*comando_do_forge_check(), "transcricao", "lastro", str(nada)], env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout), (1, f"lastro: caminho inexistente: {nada}\n"))
 
     def test_copia_avulsa_sem_o_modulo_sai_com_2_nos_quatro(self):  # F6, E5.2: a lógica mora em bin/forge_transcricao.py
@@ -5382,7 +5383,7 @@ class ConferirBrief(unittest.TestCase):
             shutil.copyfile(args[args.index("--pedido") + 1], guardado)
             args[args.index("--pedido") + 1] = str(guardado)
         r = subprocess.run([*comando_do_forge_check(), "brief", *args], capture_output=True, text=True, cwd=cwd or RAIZ,
-                           env=dict(com_gh_falso(), HOME=str(casa)))  # o gerar --branch não vai à rede (P5)
+                           env=dict(com_gh_falso(ambiente_limpo()), HOME=str(casa)))  # o gerar --branch não vai à rede (P5)
         return r.returncode, r.stdout
 
     def conferir(self, nome, *extra, pedido=None):
@@ -5737,7 +5738,7 @@ class Cenario(Raiz):
         if etapa is not None:
             args += ["--etapa", etapa]
         r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *args, *extra], capture_output=True,
-                           env=dict(os.environ, HOME=str(self.tmp / "home")))
+                           env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         return r.returncode, r.stdout
 
     def arvore(self):
@@ -5790,7 +5791,7 @@ class MensagemAprovada(Cenario):
         self.assertEqual(self.arvore(), antes)
 
     def test_help_do_alvo(self):
-        r = subprocess.run([sys.executable, FORGE_CHECK_CC, "brief", "mensagem", "--help"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, FORGE_CHECK_CC, "brief", "mensagem", "--help"], env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertIn("mensagem", r.stdout)
 
@@ -5848,13 +5849,13 @@ class MensagemRecusada(Cenario):
     def test_arquivo_relativo_ao_cwd_nao_vale(self):  # o atalho do cwd do `conferir` não existe no `mensagem`
         (self.tmp / "README.md").write_text(self.completo, encoding="utf-8")
         r = subprocess.run([sys.executable, FORGE_CHECK_CC, "--raiz", str(self.tmp), "brief", "mensagem", "--arquivo", "README.md",
-                            "--pedido", ID, "--destino", "forge:dev-exemplo"], capture_output=True, cwd=self.tmp)
+                            "--pedido", ID, "--destino", "forge:dev-exemplo"], env=ambiente_limpo(), capture_output=True, cwd=self.tmp)
         self.assertEqual(r.returncode, 2, r.stdout)
         self.sem_conteudo(r.stdout)
 
     def test_sem_arquivo_rc_2(self):
         r = subprocess.run([sys.executable, FORGE_CHECK_CC, "--raiz", str(self.tmp), "brief", "mensagem", "--pedido", ID,
-                            "--destino", "forge:dev-exemplo"], capture_output=True, env=dict(os.environ, HOME=str(self.tmp / "home")))
+                            "--destino", "forge:dev-exemplo"], capture_output=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         self.assertEqual(r.returncode, 2, r.stdout)
 
     def test_anterior_fora_de_docs_briefs_rc_2(self):
@@ -5884,7 +5885,7 @@ class MensagemRecusada(Cenario):
     def test_pedido_com_quebra_de_linha_nao_forja_cabecalho(self):  # abuso 6
         r = subprocess.run([sys.executable, FORGE_CHECK_CC, "--raiz", str(self.tmp), "brief", "mensagem", "--arquivo", ARQ,
                             "--pedido", f"{ID}\nmodo: brief", "--destino", "forge:dev-exemplo"], capture_output=True,
-                           env=dict(os.environ, HOME=str(self.tmp / "home")))
+                           env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(r.stdout.count(b"modo: brief"), 0)
 
@@ -5899,7 +5900,7 @@ class MensagemRecusada(Cenario):
         for opcoes in invalidos:
             with self.subTest(opcoes):
                 r = subprocess.run([sys.executable, FORGE_CHECK_CC, "--raiz", str(self.tmp), "brief", "mensagem", "--arquivo", ARQ,
-                                    "--pedido", ID, *opcoes], capture_output=True, env=dict(os.environ, HOME=str(self.tmp / "home")))
+                                    "--pedido", ID, *opcoes], capture_output=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
                 self.assertEqual(r.returncode, 2, r.stdout)
                 self.sem_conteudo(r.stdout)
         self.gravar("docs/briefs/pedido-sintetico-dev-exemplo-0.md", BRIEF)
@@ -6580,7 +6581,7 @@ class DecisaoAncora(Raiz):
     def test_gerar_copia_o_mesmo_conjunto_que_o_brief_cobra(self):  # abuso 16
         self.pedido_com(f'\n{self.MENCAO}\n- DECISÃO DO DONO (2026-10-20): "G1".\n')
         r = subprocess.run([sys.executable, FORGE_CHECK_CC, "--raiz", str(self.tmp), "brief", "gerar", "--pedido", ID, "--destino", "forge:dev-exemplo", "--cobre", "E1.1"],
-                           capture_output=True, text=True, env=dict(os.environ, HOME=str(self.tmp / "home")))
+                           capture_output=True, text=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         mod = carregar_forge_check()  # P4 (0.43.1): a referência é o hash do mesmo conjunto que o brief cobra, com G1 e sem a menção
         caminho = self.tmp / "docs" / "pedidos" / f"{ID}.md"
         cobradas = mod.decisoes_cobradas(self.tmp, caminho, caminho.read_text(encoding="utf-8"))
@@ -6826,7 +6827,7 @@ class MensagemRecusaPorCampo(Cenario):
         args.update(troca)
         linha = ["brief", "mensagem"] + [x for par in args.items() for x in par if x is not None and par != ()]
         r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *[a for a in linha if a is not None]],
-                           capture_output=True, text=True, env=dict(os.environ, HOME=str(self.tmp / "home")))
+                           capture_output=True, text=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         return r.returncode, r.stdout
 
     def test_cada_campo_e_nomeado_com_o_caractere_e_sem_o_valor(self):
@@ -6863,7 +6864,7 @@ class MensagemRecusaPorCampo(Cenario):
     def test_parecer_e_nomeado_com_o_indice(self):
         r = subprocess.run([sys.executable, FORGE_CHECK_CC, "--raiz", str(self.tmp), "brief", "mensagem", "--arquivo", ARQ, "--pedido", ID,
                             "--destino", "forge:dev-exemplo", "--parecer", "docs/reviews/a.md", f"docs/reviews/b{chr(0x202e)}{self.SEGREDO}.md"],
-                           capture_output=True, text=True, env=dict(os.environ, HOME=str(self.tmp / "home")))
+                           capture_output=True, text=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("--parecer 2", r.stdout)
         self.assertIn("U+202E", r.stdout)
@@ -6895,7 +6896,7 @@ class MensagemDestinoDoBrief(Cenario):
 
     def rodar_sem_destino(self, *extra, arquivo=ARQ):
         r = subprocess.run([sys.executable, FORGE_CHECK_CC, "--raiz", str(self.tmp), "brief", "mensagem", "--arquivo", arquivo, "--pedido", ID, *extra],
-                           capture_output=True, env=dict(os.environ, HOME=str(self.tmp / "home")))
+                           capture_output=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         return r.returncode, r.stdout
 
     def test_destino_vem_do_cabecalho_do_brief(self):
@@ -6942,7 +6943,7 @@ class MensagemDestinoDoBrief(Cenario):
         self.assertIn("forma: Arquivo fora do padrão", saida.decode())
 
     def test_help_diz_quando_o_destino_e_preciso(self):
-        r = subprocess.run([sys.executable, FORGE_CHECK_CC, "brief", "--help"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, FORGE_CHECK_CC, "brief", "--help"], env=ambiente_limpo(), capture_output=True, text=True)
         texto = " ".join(r.stdout.split())
         self.assertIn("só é preciso se o brief não tem `Agente destino:` no cabeçalho", texto)
         self.assertIn("precisa ser igual ao do brief", texto)
@@ -9335,6 +9336,96 @@ class BugDoQaSemConferida(tse.Conferencia):
         self.codigo("x\ny\nz\n")
         self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "--no-edit", "lado")
         self.assert_aceito()
+
+
+class FerramentaSemGitHerdado(unittest.TestCase):
+    """TESTE-HERDA-GIT-DO-AMBIENTE (v049 E1.3534): um hook do git exporta `GIT_DIR`, que vence o `cwd` e o `--raiz`; a
+    ferramenta chamada por um teste deste arquivo não o recebe."""
+    # os testes das chamadas que não tinham `env=`, por classe; as que copiavam o `os.environ` ficam com a leitura por `ast`
+    MUDADOS = {
+        "PluginDeDesenvolvimento": ["test_aq_faz_a_avaliacao_de_fora_com_comandos_que_existem_e_nao_avalia_contribuicao"],
+        "ForgeUpgrade": ["test_migra_e_segunda_vez_nao_muda_nada", "test_migracao_so_acrescenta_ao_gitignore"],
+        "Migracao070": ["test_fixtures_antes_e_depois"],
+        "ModeloDeSegurancaNoProjeto": ["test_migracao_repetida_nao_muda_nada"],
+        "PrepararEstacao": ["test_argumento_invalido", "test_modelo_de_projeto_recusa_opcao_desconhecida",
+                            "test_atalhos_do_jarvis_com_ajuda"],
+        "ForgeCheck": ["test_kanban_modelo_do_forge_e_valido", "test_ajuda_geral_cita_parecer_commitado_no_pr"],
+        "ForgeCheckRapido": ["test_so_o_script_do_repositorio_e_os_mesmos_argv_e_nome"],
+        "Transcricoes": ["test_sessao_correta_passa"],
+        "CustoDeTokens": ["test_tokens_por_sessao_com_subagentes_e_duplicata_de_streaming"],
+        "MedirAlucinacao": ["test_linha_malformada_e_duas_sessoes", "test_decisao_decidido_encerra_o_grupo",
+                            "test_caminho_inexistente_sai_com_1_e_o_caminho"],
+        "MensagemAprovada": ["test_help_do_alvo"],
+        "MensagemRecusada": ["test_arquivo_relativo_ao_cwd_nao_vale", "test_sem_arquivo_rc_2",
+                             "test_anterior_fora_de_docs_briefs_rc_2"],
+        "MensagemDestinoDoBrief": ["test_help_diz_quando_o_destino_e_preciso"],
+    }
+
+    @staticmethod
+    def herdeiras(fonte):
+        """Linhas que dão a uma ferramenta o ambiente de quem roda a suíte: `subprocess.<x>` sem `env=` (só o `git` literal
+        fica fora: não é ferramenta do Forge) e cópia inteira do `os.environ` fora do `ambiente_limpo`."""
+        arvore = ast.parse(fonte)
+        limpo = {id(n) for f in arvore.body if getattr(f, "name", "") == "ambiente_limpo" for n in ast.walk(f)}
+        achadas, chamadas = set(), 0
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Dict):
+                copias = [v for k, v in zip(no.keys, no.values) if k is None]
+            else:
+                copias = no.args if isinstance(no, ast.Call) and ast.unparse(no.func) == "dict" else []
+            if id(no) not in limpo and any(ast.unparse(c) in ("os.environ", "com_gh_falso()") for c in copias):
+                achadas.add(no.lineno)
+            if not (isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and ast.unparse(no.func.value) == "subprocess"):
+                continue
+            chamadas += 1
+            argv = no.args[0] if no.args else None
+            do_git = isinstance(argv, ast.List) and argv.elts and ast.unparse(argv.elts[0]) == "'git'"
+            env = [ast.unparse(k.value) for k in no.keywords if k.arg == "env"]
+            if not do_git and (not env or env[0] in ("None", "os.environ")):
+                achadas.add(no.lineno)
+        return sorted(achadas), chamadas
+
+    def test_a_leitura_acusa_cada_forma_de_herdar(self):
+        for fonte in ('subprocess.run([sys.executable, "bin/forge-check"])', "subprocess.Popen(argv, cwd=x)",
+                      "subprocess.run(argv, env=None)", "subprocess.run(argv, env=os.environ)",
+                      "subprocess.run(argv, env=dict(os.environ, HOME=h))", "e = {**os.environ, 'A': 'b'}",
+                      "subprocess.run(argv, env=dict(com_gh_falso(), HOME=h))"):
+            with self.subTest(fonte):
+                self.assertEqual(self.herdeiras(fonte)[0], [1])
+        for fonte in ('subprocess.run(["git", "ls-files"])', "subprocess.run(argv, env=ambiente_limpo()).stdout.strip()",
+                      "subprocess.run(argv, env={'PATH': os.environ.get('PATH', '')})",
+                      "def ambiente_limpo():\n    return {**os.environ}"):
+            with self.subTest(fonte):
+                self.assertEqual(self.herdeiras(fonte)[0], [])
+
+    def test_nenhuma_chamada_deste_arquivo_herda_o_ambiente(self):
+        achadas, chamadas = self.herdeiras(Path(__file__).read_text(encoding="utf-8"))
+        self.assertGreaterEqual(chamadas, 80, "a leitura deixou de ver as chamadas")
+        self.assertEqual(achadas, [], "linhas de tests/test_forge.py sem o ambiente_limpo()")
+
+    def test_com_git_dir_de_isca_passam_e_a_isca_nao_muda(self):
+        isca = pasta_temporaria("forge-isca-")
+        self.addCleanup(shutil.rmtree, isca, True)
+        git("init", "-q", cwd=isca)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "isca", cwd=isca)
+        foto = lambda: {p.relative_to(isca).as_posix(): p.read_bytes() for p in sorted(isca.rglob("*")) if p.is_file()}
+        antes, real, vistas, herdaram = foto(), subprocess.run, [], []
+
+        def espia(argv, *a, **k):
+            vistas.append(argv)
+            if (os.environ if k.get("env") is None else k["env"]).get("GIT_DIR") == str(isca / ".git"):
+                herdaram.append(argv)
+            return real(argv, *a, **k)
+
+        suite = unittest.TestSuite(globals()[classe](nome) for classe, nomes in self.MUDADOS.items() for nome in nomes)
+        resultado = unittest.TestResult()
+        with mock.patch.dict(os.environ, GIT_DIR=str(isca / ".git")), mock.patch.object(subprocess, "run", espia):
+            suite.run(resultado)
+        self.assertEqual([str(t) + e for t, e in resultado.errors + resultado.failures], [])
+        self.assertGreaterEqual(resultado.testsRun, 18)
+        self.assertGreaterEqual(len(vistas), 18, "a espia deixou de ver as chamadas")
+        self.assertEqual(herdaram, [])
+        self.assertEqual(foto(), antes, "a isca mudou")
 
 
 if __name__ == "__main__":
