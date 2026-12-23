@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "VD3-SEM-MARCA (E1.3209): só o pai `.forge/wt` acrescenta o candidato <P>",
       "arquivo": "bin/forge-check",
-      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and ((pai.parent",
-      "para": "    if True and ((pai.parent",
+      "de": "    if pai.parts[-2:] == (\".forge\", \"wt\") and (arquivo_existe(",
+      "para": "    if True and (arquivo_existe(",
       "testes": [
         "tests.test_vd3_sem_marca.Autorias.test_pasta_fora_de_forge_wt_nao_acrescenta_candidato"
       ]
@@ -16,7 +16,7 @@
       "id": "M18",
       "guarda": "VD3-SEM-MARCA (E1.3209): o marcador de <P> acrescenta o candidato sem a prova do doutor",
       "arquivo": "bin/forge-check",
-      "de": "and ((pai.parent / \"versao\").is_file() or os.path.lexists(",
+      "de": "and (arquivo_existe(pai.parent / \"versao\") or os.path.lexists(",
       "para": "and (os.path.lexists(",
       "testes": [
         "tests.test_vd3_sem_marca.Abuso.test_p11_clone_de_projeto_sem_cache_le_o_controle"
@@ -77,12 +77,12 @@
     {
       "arquivo": "bin/forge-check",
       "trecho": "desligada",
-      "motivo": "o ternário do cache ausente saiu de lugar: virou `desligada and marcado` em comparar_com_o_cache_do_projeto, coberto por M12 e M14"
+      "motivo": "o ternário do cache ausente saiu de lugar: virou `desligada and marcada` em comparar_com_o_cache_do_projeto, coberto por M12 e M14"
     },
     {
       "arquivo": "bin/forge-check",
       "trecho": "(pasta / \".forge\" / \"versao\").is_file()",
-      "motivo": "o laço do marcador virou `marcado = any(...)` com o mesmo teste por pasta, coberto por M12, M14 e o ramo desligada com marcador"
+      "motivo": "o laço do marcador virou o `next()` de `marcada`, com o mesmo teste por pasta, coberto por M12, M14 e pela spec v049-vd3-repo-aninhado"
     }
   ]
 }
