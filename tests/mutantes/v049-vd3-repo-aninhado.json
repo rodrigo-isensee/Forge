@@ -65,10 +65,16 @@
     },
     {
       "id": "M7",
-      "guarda": "VD3-SEM-MARCA (E1.3420): o cache ilegível não derruba a prova dos outros",
+      "guarda": "VD3-SEM-MARCA (E1.3420, E1.3430): o cache ilegível não derruba a prova dos outros; as duas guardas do mesmo erro de leitura se cobrem",
       "arquivo": "bin/forge-check",
-      "de": "    if not arquivo_existe(cache):\n        return \"erro\"",
-      "para": "    if not cache.is_file():\n        return \"erro\"",
+      "de": [
+        "    if not arquivo_existe(cache):\n        return \"erro\"",
+        "        except Exception:  # noqa: BLE001 - E1.3430: número enorme"
+      ],
+      "para": [
+        "    if not cache.is_file():\n        return \"erro\"",
+        "        except (ValueError, RecursionError, MemoryError):  # noqa: BLE001 - E1.3430: número enorme"
+      ],
       "testes": [
         "tests.test_vd3_sem_marca.ErroDeLeitura.test_cache_ilegivel_do_repositorio_de_dentro",
         "tests.test_vd3_sem_marca.ErroDeLeitura.test_cache_ilegivel_da_worktree"
