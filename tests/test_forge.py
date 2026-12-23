@@ -955,6 +955,58 @@ class ForgeInit(unittest.TestCase):
         self.rodar()
         self.assertEqual((self.tmp / ".forge/versao").read_text(encoding="utf-8"), "0.1.0\n")
 
+    def plantar(self, pasta):
+        """Módulos com o nome dos da biblioteca padrão: quem importa um deles deixa o nome no marcador e para."""
+        marcador = Path(tempfile.mkdtemp(prefix="forge-init-marcador-")) / "importados"
+        self.addCleanup(shutil.rmtree, marcador.parent, True)
+        for nome in ("json", "re", "copy", "pathlib", "sitecustomize"):
+            (pasta / f"{nome}.py").write_text(
+                f"with open({str(marcador)!r}, 'a') as f:\n    f.write('{nome}\\n')\nraise SystemExit(97)\n", encoding="utf-8")
+        return marcador
+
+    def sem_importar_o_plantado(self, cenario, por_ambiente):
+        """E1.3463: o forge-init no projeto com os módulos plantados na pasta corrente ou no PYTHONPATH."""
+        env, pasta = self.sem_sandbox_pronto(bwrap=True), self.tmp  # com bwrap e sem credencial, roda também o sandbox_pronto e o pop
+        if por_ambiente:
+            pasta = Path(tempfile.mkdtemp(prefix="forge-init-plantado-"))
+            self.addCleanup(shutil.rmtree, pasta, True)
+            env["PYTHONPATH"] = str(pasta)
+        if cenario == "existente":
+            (self.tmp / ".claude").mkdir()
+            (self.tmp / ".claude/settings.json").write_text('{"enabledPlugins": {}}', encoding="utf-8")
+        marcador = self.plantar(pasta)
+        controle = subprocess.run(["python3", "-c", "import json"], cwd=self.tmp, env={**ambiente_limpo(), **env}, capture_output=True)
+        self.assertNotEqual(controle.returncode, 0, "a armadilha não pega nem o python3 sem -I")
+        self.assertTrue(marcador.exists(), "a armadilha não marcou o controle")
+        marcador.unlink()
+        try:
+            saida = self.rodar(*(["--sem-versionar"] if cenario == "sem-versionar" else []), env=env).stdout
+        except subprocess.CalledProcessError as erro:
+            saida = f"rc={erro.returncode} {erro.stderr}"
+        self.assertFalse(marcador.exists(), f"o forge-init importou o módulo plantado: {saida}")
+        self.assertIn("forge-init: ", saida.splitlines()[-1])
+        self.assertIn("criado(s)", saida.splitlines()[-1])
+
+    def test_modulo_plantado_na_pasta_corrente_nao_e_importado(self):
+        for cenario in ("novo", "existente", "sem-versionar"):
+            with self.subTest(cenario=cenario):
+                shutil.rmtree(self.tmp)
+                self.setUp()
+                self.sem_importar_o_plantado(cenario, por_ambiente=False)
+
+    def test_modulo_plantado_no_pythonpath_nao_e_importado(self):
+        for cenario in ("novo", "existente", "sem-versionar"):
+            with self.subTest(cenario=cenario):
+                shutil.rmtree(self.tmp)
+                self.setUp()
+                self.sem_importar_o_plantado(cenario, por_ambiente=True)
+
+    def test_toda_chamada_do_python_e_isolada(self):
+        """AR-5: chamada nova sem `-I` logo depois do `python3` cai aqui, mesmo num caminho que os ataques não percorrem."""
+        linhas = [x for x in (RAIZ / "bin/forge-init").read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith("#")]
+        chamadas = minimo([x for x in linhas if re.search(r"\bpython[\d.]*\s", x)], 9, "chamadas python3 do forge-init")
+        self.assertEqual([x for x in chamadas if re.search(r"\bpython[\d.]*\s+(?!-I\s)", x)], [])
+
 
 # Documentos de um projeto antigo: só os do contrato sem frontmatter ganham `contrato: 0` (ADR 0004).
 DOCS_ANTES = {

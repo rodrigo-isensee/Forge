@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-init-python-isolado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FORGE-INIT: a versão do Python roda com -I; sem ele, o módulo plantado no projeto ou no PYTHONPATH é executado (E1.3463)",
+      "arquivo": "bin/forge-init",
+      "de": "versao=\"$(python3 -I -c 'import sys;",
+      "para": "versao=\"$(python3 -c 'import sys;",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modulo_plantado_no_pythonpath_nao_e_importado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FORGE-INIT: o mesclar_settings roda com -I; sem ele, o módulo plantado no projeto ou no PYTHONPATH é executado (E1.3463)",
+      "arquivo": "bin/forge-init",
+      "de": "python3 -I - \"$1\" \"$2\" \"${3:-tudo}\"",
+      "para": "python3 - \"$1\" \"$2\" \"${3:-tudo}\"",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modulo_plantado_na_pasta_corrente_nao_e_importado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FORGE-INIT: o sandbox_pronto roda com -I; sem ele, o módulo plantado no projeto ou no PYTHONPATH é executado (E1.3463)",
+      "arquivo": "bin/forge-init",
+      "de": "python3 -I - \"$HOME/.claude/settings.json\"",
+      "para": "python3 - \"$HOME/.claude/settings.json\"",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modulo_plantado_na_pasta_corrente_nao_e_importado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FORGE-INIT: a que tira o sandbox roda com -I; sem ele, o módulo plantado no projeto ou no PYTHONPATH é executado (E1.3463)",
+      "arquivo": "bin/forge-init",
+      "de": "python3 -I - \"$alvo\"",
+      "para": "python3 - \"$alvo\"",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modulo_plantado_na_pasta_corrente_nao_e_importado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FORGE-INIT: a dos pesados roda com -I; sem ele, o módulo plantado no projeto ou no PYTHONPATH é executado (E1.3463)",
+      "arquivo": "bin/forge-init",
+      "de": "python3 -I - \"$raiz_forge/stacks/$stack/pesados.json\"",
+      "para": "python3 - \"$raiz_forge/stacks/$stack/pesados.json\"",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modulo_plantado_na_pasta_corrente_nao_e_importado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FORGE-INIT: a versão do plugin roda com -I; sem ele, o módulo plantado no projeto ou no PYTHONPATH é executado (E1.3463)",
+      "arquivo": "bin/forge-init",
+      "de": "versao_forge=\"$(python3 -I -c",
+      "para": "versao_forge=\"$(python3 -c",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modulo_plantado_na_pasta_corrente_nao_e_importado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FORGE-INIT: a do --sem-versionar roda com -I; sem ele, o módulo plantado no projeto ou no PYTHONPATH é executado (E1.3463)",
+      "arquivo": "bin/forge-init",
+      "de": "python3 -I - \"$destino/.forge/config.json\" <<",
+      "para": "python3 - \"$destino/.forge/config.json\" <<",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_modulo_plantado_na_pasta_corrente_nao_e_importado"
+      ]
+    }
+  ]
+}
