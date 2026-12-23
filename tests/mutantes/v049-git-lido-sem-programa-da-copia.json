@@ -1,0 +1,149 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GLP-M1",
+      "guarda": "git_lido: o ls-remote não usa o uploadpack da config da cópia (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"ls-remote\": (\"--upload-pack=git-upload-pack\",)",
+      "para": "\"ls-remote\": ()",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_uploadpack",
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_uploadpack_por_include"
+      ]
+    },
+    {
+      "id": "GLP-M2",
+      "guarda": "git_lido: o fetch não usa o uploadpack da config da cópia (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"fetch\": (\"--upload-pack=git-upload-pack\", ",
+      "para": "\"fetch\": (",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_uploadpack",
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_uploadpack_por_include"
+      ]
+    },
+    {
+      "id": "GLP-M3",
+      "guarda": "git_lido: o fetch não entra no submódulo, que tem config própria (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"--no-recurse-submodules\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_submodulo"
+      ]
+    },
+    {
+      "id": "GLP-M4",
+      "guarda": "git_lido: o fetch não dispara a manutenção automática, que roda o gc.recentObjectsHook da cópia (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": ", \"--no-auto-maintenance\")",
+      "para": ")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_manutencao_automatica"
+      ]
+    },
+    {
+      "id": "GLP-M5",
+      "guarda": "git_lido: o ssh é o do PATH, não o core.sshCommand da cópia (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"-c\", \"core.sshCommand=ssh\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_ssh_command"
+      ]
+    },
+    {
+      "id": "GLP-M6",
+      "guarda": "git_lido: o core.askPass da cópia não roda (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"-c\", \"core.askPass=\",",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_ask_pass"
+      ]
+    },
+    {
+      "id": "GLP-M7",
+      "guarda": "git_lido: o core.alternateRefsCommand da cópia não roda (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"-c\", \"core.alternateRefsCommand=true\",",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_comando_dos_refs_alternativos"
+      ]
+    },
+    {
+      "id": "GLP-M8",
+      "guarda": "git_lido: o repositório nu versionado numa subpasta não é lido como a cópia (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"-c\", \"safe.bareRepository=explicit\",",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_repositorio_nu_versionado_em_subpasta"
+      ]
+    },
+    {
+      "id": "GLP-M9",
+      "guarda": "git_lido: na rede, só https, ssh e arquivo: o git:// rodaria o core.gitProxy da cópia (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"https:ssh:file\"",
+      "para": "\"https:ssh:file:git\"",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_git_proxy"
+      ]
+    },
+    {
+      "id": "GLP-M10",
+      "guarda": "git_lido: na rede, o https do origin segue permitido (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"https:ssh:file\"",
+      "para": "\"ssh:file\"",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_origin_https_segue"
+      ]
+    },
+    {
+      "id": "GLP-M11",
+      "guarda": "git_lido: fora do ls-remote e do fetch, nenhum protocolo (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "args[0] in OPCOES_DE_REDE",
+      "para": "True",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_fora_da_rede_nenhum_protocolo"
+      ]
+    },
+    {
+      "id": "GLP-M12",
+      "guarda": "git_lido: sem busca preguiçosa do clone parcial, nem dentro do fetch (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"GIT_NO_LAZY_FETCH\": \"1\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_clone_parcial_no_fetch"
+      ]
+    },
+    {
+      "id": "GLP-M13",
+      "guarda": "git_lido: sem pergunta de credencial no terminal (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": ", \"GIT_TERMINAL_PROMPT\": \"0\"}",
+      "para": "}",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_sem_pergunta_no_terminal"
+      ]
+    },
+    {
+      "id": "GLP-M14",
+      "guarda": "git_lido: o credential.helper vazio zera os da cópia e mantém o do usuário (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "pares = [(\"credential.helper\", \"\")]",
+      "para": "pares = []",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_credential_helper",
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_credential_helper_por_url"
+      ]
+    }
+  ]
+}

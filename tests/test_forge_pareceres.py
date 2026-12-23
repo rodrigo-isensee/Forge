@@ -8,18 +8,25 @@ import inspect
 import io
 import json
 import os
+import pty
+import select
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import zlib
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
-from apoio_git_armadilha import ATRIBUTOS, Armadilha  # noqa: E402
+from apoio_git_armadilha import ATRIBUTOS, QUEM, Armadilha, sh_git  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRANCH, PEDIDO = "melhoria/v9-publicar", "v9"
@@ -449,6 +456,229 @@ class GitLidoSemFiltros(Armadilha):
         with mock.patch.dict(os.environ, {"PATH": f"{falso}{os.pathsep}{os.environ.get('PATH', '')}"}):
             self.assertEqual(fp().git_lido(str(self.rep), "status", "--porcelain"), (128, ""))
         self.assertEqual(self.marcas(), [])
+
+
+class GitLidoSemProgramaDaCopia(unittest.TestCase):
+    """E1.3504 (v049, cartão GIT-LIDO-CONFIG-DA-COPIA): o `git_lido` não roda programa apontado pela config da cópia nos comandos
+    de rede nem na busca preguiçosa do clone parcial. Um teste por isca, com HOME, remoto e cópia temporários; o programa plantado
+    só cria `marca-isca` e falha."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="git-programa-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home, self.remoto, self.rep = self.tmp / "home", self.tmp / "remoto", self.tmp / "rep"
+        self.bin, self.isca = self.tmp / "bin", self.tmp / "isca"
+        self.home.mkdir()
+        self.bin.mkdir()
+        self.programa(self.isca, "isca")
+        self.programa(self.bin / "ssh", "ssh")  # o `ssh` do usuário, achado pelo PATH
+        path = os.pathsep.join((str(self.bin), str(Path(shutil.which("git")).parent), "/usr/bin", "/bin"))
+        ambiente = mock.patch.dict(os.environ, {"PATH": path, "HOME": str(self.home)}, clear=True)
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+        self.repositorio(self.remoto)
+        sh_git("clone", "-q", f"file://{self.remoto}", str(self.rep), cwd=self.tmp)
+
+    def programa(self, arquivo, nome):
+        arquivo.write_text(f'#!/bin/sh\ntouch "{self.tmp}/marca-{nome}"\nexit 1\n', encoding="utf-8")
+        arquivo.chmod(0o755)
+
+    def marcas(self):
+        return sorted(m.name for m in self.tmp.glob("marca-*"))
+
+    def repositorio(self, pasta):
+        sh_git("init", "-q", "-b", "develop", str(pasta), cwd=self.tmp)
+        self.commitar(pasta, "".join(f"linha {n} {hashlib.sha256(str(n).encode()).hexdigest()}\n" for n in range(200)))
+
+    def commitar(self, pasta, texto):
+        (pasta / "f").write_text(texto, encoding="utf-8")
+        sh_git("add", "f", cwd=pasta)
+        sh_git(*QUEM, "commit", "-q", "-m", "c", cwd=pasta)
+        return sh_git("rev-parse", "HEAD", cwd=pasta).stdout.strip()
+
+    def config(self, *pares, cwd=None):
+        for chave, valor in pares:
+            sh_git("config", chave, str(valor), cwd=cwd or self.rep)
+
+    def lido(self, *args, cwd=None):
+        return fp().git_lido(str(cwd or self.rep), *args)
+
+    def rede_certa(self, cwd=None):
+        """O remoto avança: o `ls-remote` lê o commit novo e o `fetch` o traz, sem rodar programa plantado."""
+        novo = self.commitar(self.remoto, (self.remoto / "f").read_text(encoding="utf-8") + "mais\n")
+        lido = self.lido("ls-remote", "origin", "refs/heads/develop", cwd=cwd)
+        busca = self.lido("fetch", "-q", "origin", "develop", cwd=cwd)[0]
+        self.assertEqual((lido, busca, fp().tem_commit(str(cwd or self.rep), novo), self.marcas()),
+                         ((0, f"{novo}\trefs/heads/develop\n"), 0, True, []))
+
+    def credencial(self):
+        """`credential fill` pelo `git_lido`: a mesma leitura de credencial do `ls-remote` num `origin` https privado."""
+        entrada = self.tmp / "entrada"
+        entrada.write_text("protocol=https\nhost=exemplo.invalid\n\n", encoding="utf-8")
+        salvo = os.dup(0)
+        try:
+            with open(entrada, "rb") as f:
+                os.dup2(f.fileno(), 0)
+            return self.lido("credential", "fill")
+        finally:
+            os.dup2(salvo, 0)
+            os.close(salvo)
+
+    def ajudante_global(self):
+        campo = "password"  # à parte: a linha não tem a forma de credencial que o detector acusa
+        (self.home / ".gitconfig").write_text(f'[credential]\n\thelper = "!f() {{ echo username=u; echo {campo}=DONO; }}; f"\n',
+                                              encoding="utf-8")
+        return f"{campo}=DONO"
+
+    def test_origin_em_arquivo_e_worktree_seguem(self):
+        """Legítimos: o `origin` em `file://` pela cópia e por uma worktree dela."""
+        self.rede_certa()
+        sh_git("worktree", "add", "-q", "--detach", str(self.tmp / "wt"), cwd=self.rep)
+        self.rede_certa(cwd=self.tmp / "wt")
+
+    def test_origin_https_segue(self):
+        """Legítimo: o `ls-remote` num `origin` https chega ao servidor (que aqui só aceita e fecha a conexão)."""
+        with socket.create_server(("127.0.0.1", 0)) as servidor:
+            servidor.settimeout(20)
+            self.config(("remote.origin.url", f"https://127.0.0.1:{servidor.getsockname()[1]}/r.git"))
+            chegou = []
+
+            def atender():
+                with contextlib.suppress(OSError):
+                    servidor.accept()[0].close()
+                    chegou.append(True)
+
+            linha = threading.Thread(target=atender, daemon=True)
+            linha.start()
+            self.assertNotEqual(self.lido("ls-remote", "origin")[0], 0)
+            linha.join(2)
+        self.assertEqual(chegou, [True])
+
+    def test_uploadpack(self):
+        self.config(("remote.origin.uploadpack", self.isca))
+        self.rede_certa()
+
+    def test_uploadpack_por_include(self):
+        (self.tmp / "incluido").write_text(f'[remote "origin"]\n\tuploadpack = {self.isca}\n', encoding="utf-8")
+        self.config(("include.path", self.tmp / "incluido"))
+        self.rede_certa()
+
+    def test_ssh_command(self):
+        """O `ssh` que roda é o do PATH, não o da config da cópia."""
+        self.config(("core.sshCommand", self.isca), ("remote.origin.url", "ssh://exemplo.invalid/r.git"))
+        for args in (("ls-remote", "origin"), ("fetch", "-q", "origin", "develop")):
+            self.assertNotEqual(self.lido(*args)[0], 0)
+        self.assertEqual(self.marcas(), ["marca-ssh"])
+
+    def test_git_proxy(self):
+        self.config(("core.gitProxy", self.isca), ("remote.origin.url", "git://127.0.0.1/r.git"))
+        for args in (("ls-remote", "origin"), ("fetch", "-q", "origin", "develop")):
+            self.assertNotEqual(self.lido(*args)[0], 0)
+        self.assertEqual(self.marcas(), [])
+
+    def test_credential_helper(self):
+        """O da cópia não roda; o da config global do usuário segue respondendo."""
+        senha = self.ajudante_global()
+        self.config(("credential.helper", self.isca))
+        cod, saida = self.credencial()
+        self.assertEqual((cod, senha in saida.splitlines(), self.marcas()), (0, True, []))
+
+    def test_credential_helper_por_url(self):
+        senha = self.ajudante_global()
+        self.config(("credential.https://exemplo.invalid.helper", self.isca))
+        cod, saida = self.credencial()
+        self.assertEqual((cod, senha in saida.splitlines(), self.marcas()), (0, True, []))
+
+    def test_ask_pass(self):
+        self.config(("core.askPass", self.isca))
+        self.assertEqual((self.credencial()[0] != 0, self.marcas()), (True, []))
+
+    def test_sem_pergunta_no_terminal(self):
+        """Sem credencial, o git falha em vez de perguntar no terminal de quem roda (e esperar os 30 s)."""
+        pid, terminal = pty.fork()
+        if not pid:
+            try:
+                self.credencial()
+            finally:
+                os._exit(0)
+        self.addCleanup(os.close, terminal)
+        visto, limite = b"", time.monotonic() + 20
+        while b"Username" not in visto and time.monotonic() < limite:
+            if select.select([terminal], [], [], 0.2)[0]:
+                try:
+                    pedaco = os.read(terminal, 1024)
+                except OSError:  # o filho saiu e o terminal fechou
+                    break
+                if not pedaco:
+                    break
+                visto += pedaco
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)
+        self.assertNotIn(b"Username", visto)
+        self.assertLess(time.monotonic(), limite)
+
+    def test_clone_parcial_no_tem_commit(self):
+        self.config(("extensions.partialClone", "origin"), ("remote.origin.promisor", "true"), ("remote.origin.uploadpack", self.isca))
+        self.assertEqual((fp().tem_commit(str(self.rep), "1" * 40), self.marcas()), (False, []))
+
+    def test_clone_parcial_no_fetch(self):
+        """O pacote do `fetch` traz o arquivo como diferença de um blob que o clone parcial não tem: o git o buscaria sozinho."""
+        self.config(("uploadpack.allowFilter", "true"), cwd=self.remoto)
+        parcial = self.tmp / "parcial"
+        sh_git("clone", "-q", "--no-checkout", "--filter=blob:none", f"file://{self.remoto}", str(parcial), cwd=self.tmp)
+        sh_git("config", "--unset", "remote.origin.partialclonefilter", cwd=parcial)
+        self.config(("remote.origin.uploadpack", self.isca), cwd=parcial)
+        self.commitar(self.remoto, (self.remoto / "f").read_text(encoding="utf-8") + "mais\n")
+        self.lido("fetch", "-q", "origin", "develop", cwd=parcial)
+        self.assertEqual(self.marcas(), [])
+
+    def test_fora_da_rede_nenhum_protocolo(self):
+        """Só o `ls-remote` e o `fetch` falam com o remoto: outro comando que tente não chega ao programa da cópia."""
+        self.config(("remote.origin.uploadpack", self.isca))
+        self.assertEqual((self.lido("remote", "show", "origin")[0] != 0, self.marcas()), (True, []))
+
+    def test_repositorio_nu_versionado_em_subpasta(self):
+        """O repositório nu que viaja na branch não é lido como a cópia, nem por quem roda de dentro dele."""
+        nu = self.rep / "x"
+        sh_git("init", "-q", "--bare", str(nu), cwd=self.rep)
+        self.config(("remote.origin.url", f"file://{self.remoto}"), ("remote.origin.uploadpack", self.isca), cwd=nu)
+        self.assertIsNone(fp().lista_fechada(str(nu)))
+        self.assertEqual((self.lido("remote", "get-url", "origin", cwd=nu), self.marcas()), ((128, ""), []))
+
+    def test_submodulo(self):
+        """O `fetch` não entra no submódulo, que tem config própria e não recebe as opções `-c`."""
+        sub, arquivo = self.tmp / "sub", ("-c", "protocol.file.allow=always")
+        self.repositorio(sub)
+        sh_git(*arquivo, "submodule", "--quiet", "add", f"file://{sub}", "m", cwd=self.remoto)
+        self.commitar(self.remoto, "com submódulo\n")
+        sh_git("pull", "-q", cwd=self.rep)
+        sh_git(*arquivo, "submodule", "--quiet", "update", "--init", cwd=self.rep)
+        self.config(("remote.origin.uploadpack", self.isca), cwd=self.rep / "m")
+        self.commitar(self.remoto / "m", "outro\n")
+        sh_git("add", "m", cwd=self.remoto)
+        self.rede_certa()
+
+    def test_comando_dos_refs_alternativos(self):
+        shutil.copytree(self.rep / ".git", self.tmp / "alternativo")
+        (self.rep / ".git" / "objects" / "info").mkdir(exist_ok=True)
+        (self.rep / ".git" / "objects" / "info" / "alternates").write_text(f"{self.tmp}/alternativo/objects\n", encoding="utf-8")
+        self.config(("core.alternateRefsCommand", self.isca))
+        self.rede_certa()
+
+    def test_manutencao_automatica(self):
+        """O `fetch` não dispara a manutenção, que roda o `gc.recentObjectsHook` da cópia. Com `gc.auto=1`, o git a dispara por
+        dois objetos soltos na pasta `17`."""
+        soltos = (c for c in (f"blob {len(str(n))}\0{n}".encode() for n in range(10000)) if hashlib.sha1(c).hexdigest()[:2] == "17")
+        pasta = self.rep / ".git" / "objects" / "17"
+        pasta.mkdir(exist_ok=True)
+        for conteudo in [next(soltos) for _ in range(4)]:
+            solto = pasta / hashlib.sha1(conteudo).hexdigest()[2:]
+            solto.write_bytes(zlib.compress(conteudo))
+            os.utime(solto, (0, 0))
+        self.config(("gc.auto", "1"), ("gc.autoDetach", "false"), ("maintenance.autoDetach", "false"),
+                    ("gc.pruneExpire", "1.hour.ago"), ("gc.recentObjectsHook", self.isca))
+        self.rede_certa()
 
 
 class Agregado(GhFalso):
@@ -1505,12 +1735,18 @@ class ListaFechada(unittest.TestCase):
         self.assertFalse(marca.exists())
 
     def test_protocolo_ext_da_copia_nao_roda(self):
-        """A3: `protocol.ext.allow=always` na config local não faz o `ls-remote` rodar o comando de uma URL `ext::`."""
-        marca = self.tmp / "marca"
+        """A3: `protocol.ext.allow=always` na config local não faz o `ls-remote` rodar o comando de uma URL `ext::`; o
+        `protocol.ext.allow=never` segura sozinho, com um `git` no PATH que tira a `GIT_ALLOW_PROTOCOL` (E1.3504)."""
+        marca, falso = self.tmp / "marca", self.tmp / "bin"
+        falso.mkdir()
+        (falso / "git").write_text(f'#!/bin/sh\nunset GIT_ALLOW_PROTOCOL\nexec "{shutil.which("git")}" "$@"\n', encoding="utf-8")
+        (falso / "git").chmod(0o755)
         self.git(self.repo, "config", "protocol.ext.allow", "always")
         self.git(self.repo, "remote", "set-url", "origin", f"ext::touch {marca}")
-        self.lista()
-        self.assertFalse(marca.exists())
+        for path in (os.environ["PATH"], f"{falso}{os.pathsep}{os.environ['PATH']}"):
+            with self.subTest(path=path), mock.patch.dict(os.environ, {"PATH": path}):
+                self.lista()
+                self.assertFalse(marca.exists())
 
     def test_so_a_linha_exata_da_develop(self):
         """O padrão do `ls-remote` casa o fim do nome: `a/refs/heads/develop` com a lista não vale pela develop."""
