@@ -1992,6 +1992,9 @@ class Conferir(unittest.TestCase):
         self.assertIn("árvore de trabalho suja; conferi a árvore", r.stderr)
         r = self.conferir("--base", self.base, "--rev", "HEAD")  # o commit não tem a spec: nada a conferir
         self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+        r = self.conferir("--base", "HEAD")  # só a spec é nova: nenhum arquivo tocado a traz, só a lista da árvore
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
 
     def test_rev_head_le_a_spec_quebrada_do_commit_mesmo_corrigida_ou_apagada_na_arvore(self):  # sondas S1 a S3, v049
         self.salvar(self.spec(de="if x > 99:"))
