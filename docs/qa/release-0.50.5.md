@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.5
 branch: melhoria/release-0.50.5
-commit: 86350dfc397c3246f356402abe9436b1eb6c2a86
+commit: d227937d8ce7f087a0b7b69120702bf0dfa37f36
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,19 +12,19 @@ bugs_medios: 1
 bugs_baixos: 0
 data: 2026-12-23
 ---
-# QA: release-0.50.5 (leva da 0.50.5, delta dos mutantes das três guardas, E2.22)
+# QA: release-0.50.5 (leva da 0.50.5, delta do teste dos rotulados, E2.25)
 
-Só o delta `7658e353..86350dfc` no domínio do QA: o PR 1672, com 48 linhas só de acréscimo em `tests/mutantes/release-0.50.5-mutantes.json` e `tests/test_forge_copia_deps.py`. Nenhum código de produção, teste existente, configuração ou invariante muda. O resto do parecer da leva segue valendo.
+Só o delta `86350dfc..d227937d` no domínio do QA: uma linha de `tests/test_catraca.py` (PR 1676), que passa `GITHUB_BASE_REF` vazio numa chamada do teste. Nenhum valor esperado, asserção, código de produção, configuração ou invariante muda. O resto do parecer da leva segue valendo.
 
-Aprovado. O delta não muda a conclusão da leva nem o recomendado A2: só declara os mutantes das três guardas que a catraca acusou (`bin/forge-check:2925`, `bin/forge-copia:689` e `bin/forge-copia:939`) e soma um teste.
+Aprovado. O delta não muda a conclusão da leva nem o recomendado A2.
 
-- ci: 86350dfc397c3246f356402abe9436b1eb6c2a86 verde
+- ci: d227937d8ce7f087a0b7b69120702bf0dfa37f36 verde
 
-No `commit:`, o run 51322548151 tem suíte 3.12 partes 1 a 10, teto de pulados, instalação e verificações longas com sucesso. O job `mutação (specs do diff)` (158549295873), lido no log, diz `base=317ddbba316c1e05d82dcbb6df52d92a2773501f` e os três mutantes `morreu`. À mão, o teste novo e os dois testes que as outras guardas citam: `Ran 3 tests`, `OK` (Python 3.14).
+Run 51348176559 do `commit:`: suíte 3.12 partes 1 a 10, teto de pulados, instalação e mutação com sucesso. À mão, `test_catraca.RotuladosDaLeva` com `GITHUB_BASE_REF` em `main`, `homolog` e ausente: 14 testes, `OK` nos três; na base `22b8db5b`, só `main` falha (tabela em `docs/qa/release-0.50.5-base-main.md`).
 
-Afrouxamento real: **não**, nem no delta nem na leva. Contra a 0.50.4, a sonda da rodada anterior não achou bloqueio perdido, e o #1666 só soma uma recusa. `docs/regras/` e `tests/config.json` não mudam.
+Afrouxamento real: **não**, nem no delta nem na leva. No delta, o teste exige o mesmo resultado; na leva vale a sonda das rodadas anteriores. `docs/regras/` e `tests/config.json` não mudam neste delta.
 
-A prova detalhada dos três mutantes e da cobertura contra a homolog está em `docs/qa/release-0.50.5-mutantes.md` (E2.18), com a ressalva das duas linhas `isenta velha` de uma spec que o PR não toca. O veredito da catraca da promoção é o do PR dela.
+A prova dos três mutantes das guardas está em `docs/qa/release-0.50.5-mutantes.md` (E2.18). O veredito da catraca da promoção é o do PR dela.
 
 A pendência do `denyWrite` do projeto novo segue recomendada (A2) e declarada no corpo do PR.
 
@@ -42,6 +42,7 @@ As seções daqui em diante são da rodada E2.13 (`commit:` 7658e353, PR 1667) e
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
+| E2.25: o teste dos rotulados não herda a base do CI | `test_catraca.RotuladosDaLeva` | `main`, `homolog`, variável ausente | passou |
 | E2.22: as três guardas acusadas têm mutante morto | specs de `tests/mutantes/release-0.50.5-mutantes.json` (CI) | prova do doutor, cópia sem chave, modo seco | passou |
 | E2.22: o teste novo passa sem mutante | `test_forge_copia_deps.Modelo.test_sem_chave_nao_vai_a_espera_mesmo_ligada` | versão ilegível, criação automática religada | passou |
 | E2.13: o A3 fechou | CT-09 | número enorme, JSON fundo, lixo, vazio, não UTF-8, pasta | passou |
@@ -98,6 +99,7 @@ Ran 5 tests, FAILED (failures=3)
 O teste novo do delta fixa comportamento que o código de produção já tem, sem mudança a reverter na base; o vermelho dele é o mutante de `bin/forge-copia:689`, morto no CI.
 
 ## O que não rodou
+- No delta (E2.25): na estação, só a classe `RotuladosDaLeva`; o ambiente de base `main` no CI fica para o PR da promoção.
 - No delta (E2.22): nem suíte nem mutação na estação; as duas lidas no CI do `commit:`.
 - Rodada E2.13: `forge-mutante` das duas specs do #1670 recusado pelo semáforo da máquina nas duas tentativas (load1/nproc 1.00, teto 0.75): nada executado. A do #1666 não tentei. A evidência é a dos pareceres de QA desses PRs (CI), e o CI daquele head não rodou spec.
 - `forge-mutante --cobertura --base 0945e1b5` (E2.13): as condições mudadas em `bin/forge-check` saem `coberta` (declarado, não provado). Os 16 trechos das três specs novas aparecem uma vez cada no head daquela rodada.
