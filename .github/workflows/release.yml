@@ -155,7 +155,7 @@ jobs:
 
   release:
     runs-on: ubuntu-26.04
-    needs: [testes]
+    needs: testes
     # sem função de status o success() implícito vale para a cadeia toda, e as partes puladas (árvore provada) pulariam este job
     if: ${{ !cancelled() && needs.testes.result == 'success' }}
     timeout-minutes: 5

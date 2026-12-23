@@ -965,7 +965,8 @@ class SuiteEmPartesNaRelease(unittest.TestCase):
         self.assertEqual(partes["matriz"], {"parte": [str(n) for n in range(1, 11)]})
         for nome in ("env com -a", "Testes do Forge (parte)"):
             with self.subTest(nome):
-                (meu,), (dele,) = ([p["run"] for p in j["passos"] if p["nome"].startswith(nome)] for j in (partes, da_develop))
+                (meu,), (dele,) = ([[l for l in p["run"].splitlines() if not l.lstrip().startswith("#")]  # os comentários ficam no ci.yml
+                                    for p in j["passos"] if p["nome"].startswith(nome)] for j in (partes, da_develop))
                 self.assertEqual(meu, dele)
         (teto,) = [p["run"] for p in self.jobs["pulados"]["passos"] if p["run"]]
         self.assertEqual(teto, 'python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"\n')

@@ -1794,7 +1794,7 @@ class CI(unittest.TestCase):
             if nome != "release":
                 self.assertNotIn("write", bloco, nome)
         self.assertIn("scripts/suite-partes.py --parte", blocos["partes"])
-        self.assertIn("    needs: [testes]\n", blocos["release"])
+        self.assertIn("    needs: testes\n", blocos["release"])
         self.assertIn("      contents: write", blocos["release"])
         self.assertEqual(texto.count("write"), 1)
         self.assertNotIn("suite-paralela", blocos["release"])
