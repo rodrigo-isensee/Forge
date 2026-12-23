@@ -4,8 +4,6 @@ verdade num repositório descartável, com um `gh` falso que confere a consulta 
 scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
 import hashlib
 import importlib
-import importlib.machinery
-import importlib.util
 import json
 import os
 import re
@@ -894,19 +892,29 @@ class SuiteEmPartesNaRelease(unittest.TestCase):
     """E1.3462: sem prova da árvore a suíte da release roda em 10 partes; o `release` só publica com a prova, ou com as partes e o teto
     em success. O `run` do agregador `testes` é extraído do release.yml e executado em bash com cada combinação de resultados."""
 
-    @classmethod
-    def setUpClass(cls):
-        carregador = importlib.machinery.SourceFileLoader("ci_local", str(RAIZ / "scripts" / "ci-local"))
-        leitor = importlib.util.module_from_spec(importlib.util.spec_from_loader("ci_local", carregador))
-        carregador.exec_module(leitor)
-        cls.jobs = {j["id"]: j for j in leitor.ler_jobs(ler_wf("release.yml"))}
-        cls.ci = {j["id"]: j for j in leitor.ler_jobs(CI)}
+    def job(self, nome, texto=None):
+        achado = re.search(rf"(?ms)^  {nome}:\n(.*?)(?=^  \S|\Z)", texto or ler_wf("release.yml"))
+        self.assertIsNotNone(achado, f"sem o job {nome}")
+        return achado.group(1)
+
+    def chave(self, bloco, chave):
+        achado = re.search(rf"(?m)^    {chave}: (.*)$", bloco)
+        return achado.group(1) if achado else ""
+
+    def passo(self, job, nome, texto=None):
+        """(bloco do passo de nome começado por `nome`, o `run` dele sem as linhas de comentário)."""
+        (bloco,) = [p for p in self.job(job, texto).split("\n      - ")[1:] if p.startswith(f"name: {nome}")]
+        bloco = bloco.rstrip("\n") + "\n"
+        if "        run: |\n" not in bloco:
+            return bloco, re.search(r"(?m)^        run: (.*)$", bloco).group(1) + "\n"
+        linhas = bloco.split("        run: |\n", 1)[1].splitlines()
+        return bloco, "".join(l[10:] + "\n" for l in linhas if not l.lstrip().startswith("#"))
 
     def publica(self, arvore="success", provada="false", partes="success", pulados="success"):
         """O `release` roda? O `if` dele é conferido por igualdade em outro teste e só lê o resultado do agregador."""
-        (passo,) = self.jobs["testes"]["passos"]
+        _, run = self.passo("testes", "Árvore provada")
         env = {"PATH": os.environ["PATH"], "ARVORE": arvore, "PROVADA": provada, "PARTES": partes, "PULADOS": pulados}
-        return subprocess.run(["bash", "-e", "-c", passo["run"]], env=env, capture_output=True, text=True, timeout=60).returncode == 0
+        return subprocess.run(["bash", "-e", "-c", run], env=env, capture_output=True, text=True, timeout=60).returncode == 0
 
     def test_controle_publica_com_a_prova_ou_com_partes_e_teto_verdes(self):
         self.assertTrue(self.publica())
@@ -941,39 +949,38 @@ class SuiteEmPartesNaRelease(unittest.TestCase):
         self.assertFalse(self.publica(provada="true", partes="skipped", pulados="failure"))
 
     def test_o_agregador_le_os_resultados_certos_e_o_release_so_depende_dele(self):
-        agregador, release = self.jobs["testes"], self.jobs["release"]
-        self.assertEqual(agregador["se"], "always()")
-        self.assertEqual(agregador["needs"], ["arvore", "partes", "pulados"])
-        self.assertEqual(agregador["passos"][0]["env"], {
-            "ARVORE": "${{ needs.arvore.result }}", "PROVADA": "${{ needs.arvore.outputs.provada }}",
-            "PARTES": "${{ needs.partes.result }}", "PULADOS": "${{ needs.pulados.result }}"})
-        self.assertEqual((agregador["passos"][0]["se"], agregador["passos"][0]["uses"]), ("", ""))
-        self.assertEqual(release["needs"], ["testes"])
+        agregador, release = self.job("testes"), self.job("release")
+        self.assertEqual(self.chave(agregador, "if"), "always()")
+        self.assertEqual(self.chave(agregador, "needs"), "[arvore, partes, pulados]")
+        passo, _ = self.passo("testes", "Árvore provada")
+        self.assertEqual(agregador.count("      - "), 1)
+        self.assertEqual(re.findall(r"(?m)^          (\w+): (.*)$", passo.split("        run: |\n", 1)[0]), [
+            ("ARVORE", "${{ needs.arvore.result }}"), ("PROVADA", "${{ needs.arvore.outputs.provada }}"),
+            ("PARTES", "${{ needs.partes.result }}"), ("PULADOS", "${{ needs.pulados.result }}")])
+        self.assertNotRegex(passo, r"(?m)^        (if|uses):")
+        self.assertEqual(self.chave(release, "needs"), "testes")
         # sem função de status o GitHub aplica success() à cadeia toda, e as partes puladas (árvore provada) pulariam a publicação
-        self.assertEqual(release["se"], "${{ !cancelled() && needs.testes.result == 'success' }}")
+        self.assertEqual(self.chave(release, "if"), "${{ !cancelled() && needs.testes.result == 'success' }}")
 
     def test_as_partes_e_o_teto_so_pulam_com_a_arvore_provada(self):
-        for nome, needs in (("partes", ["arvore"]), ("pulados", ["arvore", "partes"])):
-            with self.subTest(nome):
-                self.assertEqual(self.jobs[nome]["se"], "needs.arvore.outputs.provada != 'true'")
-                self.assertEqual(self.jobs[nome]["needs"], needs)
-                self.assertEqual([p["se"] for p in self.jobs[nome]["passos"] if p["nome"].startswith(("env ", "Testes ", "Teto "))],
-                                 [""] * (2 if nome == "partes" else 1))
+        for job, needs, passo in (("partes", "[arvore]", "Testes do Forge (parte)"), ("partes", "[arvore]", "env com -a"),
+                                  ("pulados", "[arvore, partes]", "Teto de pulados")):
+            with self.subTest(job=job, passo=passo):
+                self.assertEqual(self.chave(self.job(job), "if"), "needs.arvore.outputs.provada != 'true'")
+                self.assertEqual(self.chave(self.job(job), "needs"), needs)
+                self.assertNotRegex(self.passo(job, passo)[0], r"(?m)^        if:")
 
     def test_partes_e_teto_iguais_aos_da_develop(self):
-        partes, da_develop = self.jobs["partes"], self.ci["rapida-partes-doze"]
-        self.assertEqual(partes["matriz"], {"parte": [str(n) for n in range(1, 11)]})
+        partes = self.job("partes")
+        self.assertIn("        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\n", partes)
         for nome in ("env com -a", "Testes do Forge (parte)"):
-            with self.subTest(nome):
-                (meu,), (dele,) = ([[l for l in p["run"].splitlines() if not l.lstrip().startswith("#")]  # os comentários ficam no ci.yml
-                                    for p in j["passos"] if p["nome"].startswith(nome)] for j in (partes, da_develop))
-                self.assertEqual(meu, dele)
-        (teto,) = [p["run"] for p in self.jobs["pulados"]["passos"] if p["run"]]
-        self.assertEqual(teto, 'python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"\n')
-        bloco = ler_wf("release.yml").split("\n  partes:\n", 1)[1].split("\n  testes:\n", 1)[0]
-        self.assertIn("      fail-fast: false\n", bloco)
-        self.assertIn("          if-no-files-found: error\n", bloco)
-        self.assertNotIn("GH_TOKEN", bloco)
+            with self.subTest(nome):  # os comentários ficam no ci.yml
+                self.assertEqual(self.passo("partes", nome)[1], self.passo("rapida-partes-doze", nome, CI)[1])
+        self.assertEqual(self.passo("pulados", "Teto de pulados")[1],
+                         'python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"\n')
+        self.assertIn("      fail-fast: false\n", partes)
+        self.assertIn("          if-no-files-found: error\n", partes)
+        self.assertNotIn("GH_TOKEN", partes + self.job("pulados") + self.job("testes"))
         self.assertNotIn("continue-on-error", ler_wf("release.yml"))
 
 
