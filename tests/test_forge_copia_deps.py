@@ -42,6 +42,11 @@ SPEC = {"detecta": ["marca.lock"], "comandos": [INSTALA],
 CHAVE = re.compile(r"sem modelo de dependências da chave ([0-9a-f]{64})")
 
 
+def id_da_casa(casa):
+    """O nome da pasta das âncoras de uma casa (E1.3429): 16 hex do sha256 do caminho real dela, sem chamar a função do código."""
+    return hashlib.sha256(os.fsencode(casa)).hexdigest()[:16]
+
+
 class Modelo(tfc.Base):
     pacote = tfc.Instalar.pacote
     roda = tfc.Instalar.roda
@@ -84,7 +89,7 @@ class Modelo(tfc.Base):
         (dm / ".bin").mkdir(parents=True)
         (dm / "pacote.js").write_text("modelo\n")
         os.symlink("../pacote.js", dm / ".bin" / "x")
-        ancora = self.fora / "estado" / "forge" / "deps" / f"{chave}.manifesto"
+        ancora = self.fora / "estado" / "forge" / "deps" / id_da_casa(self.pasta) / f"{chave}.manifesto"
         ancora.parent.mkdir(parents=True, exist_ok=True)
         ancora.write_text(json.dumps(MOD.manifesto(str(dm))))
         return dm, ancora
@@ -151,7 +156,7 @@ class Modelo(tfc.Base):
         dm = self.pasta / "deps" / chave / "dm"
         dm.mkdir(parents=True)
         (dm / "grande.bin").write_bytes(b"a" * (1 << 20) + b"fim")
-        ancora = self.fora / "estado" / "forge" / "deps" / f"{chave}.manifesto"
+        ancora = self.fora / "estado" / "forge" / "deps" / id_da_casa(self.pasta) / f"{chave}.manifesto"
         ancora.parent.mkdir(parents=True, exist_ok=True)
         ancora.write_text(json.dumps(MOD.manifesto(str(dm))))
         st = (dm / "grande.bin").stat()
@@ -1071,10 +1076,14 @@ class Promover(tfc.Base):
     def setUp(self):
         super().setUp()
         self.preparar_espera()
-        self.deps, self.ancoras = self.pasta / "deps", self.fora / "estado" / "forge" / "deps"
-        self.ancora = self.ancoras / f"{self.k}.manifesto"
-        self.novo = self.ancoras / f"{self.k}.manifesto.novo"
+        self.deps = self.pasta / "deps"
+        self.na_casa(self.pasta)
         self.lista = json.loads((self.e / "manifesto.json").read_text())
+
+    def na_casa(self, casa):
+        """As âncoras que o teste espera: as da casa dada, na pasta só dela (E1.3429)."""
+        self.ancoras = self.fora / "estado" / "forge" / "deps" / id_da_casa(casa)
+        self.ancora, self.novo = self.ancoras / f"{self.k}.manifesto", self.ancoras / f"{self.k}.manifesto.novo"
 
     def gancho(self, codigo):
         """O deps --selar real num filho, com `codigo` trocando os passos dele (a espera e a chave em sys.argv)."""
@@ -1114,6 +1123,7 @@ class Promover(tfc.Base):
         (self.origem / ".forge" / "config.json").write_text("{}")
         (self.pasta / "deps-espera").rename(self.origem / ".forge" / "deps-espera")
         self.e = self.origem / ".forge" / "deps-espera" / self.e.name
+        self.na_casa(self.origem / ".forge")
         self.promovida(self.selar("--selar"))
         self.assertTrue((self.origem / ".forge" / "deps" / self.k / "dm" / "propria").is_file())
 
@@ -1146,7 +1156,7 @@ class Promover(tfc.Base):
         self.direto(self.wt / "p1", NODE_REACT, "package-lock.json")
         [e] = self.esperas()
         self.k = e.name[:64]
-        self.ancora, self.novo = self.ancoras / f"{self.k}.manifesto", self.ancoras / f"{self.k}.manifesto.novo"
+        self.na_casa(self.pasta)
         r = self.selar("--selar")
         self.assertIn(f"recusada {self.k}: .package-lock.json: falta 1 de package-lock.json ('node_modules/isarray')", r.stdout, r.stderr)
         self.sem_modelo()
@@ -1269,13 +1279,14 @@ class Promover(tfc.Base):
         self.promovida(self.selar("--selar"))
 
     def test_trava_ocupada_recusa_sem_mudar_nada(self):
-        self.ancoras.parent.mkdir(parents=True)
-        with open(self.ancoras.parent / "limpeza.trava", "w") as t:
+        estado = self.ancoras.parent.parent
+        estado.mkdir(parents=True)
+        with open(estado / "limpeza.trava", "w") as t:
             fcntl.flock(t, fcntl.LOCK_EX | fcntl.LOCK_NB)
             r = self.selar("--selar")
             self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
             self.assertIn("em curso", r.stderr)
-            self.assertFalse(self.deps.exists() or self.ancoras.exists())
+            self.assertFalse(self.deps.exists() or self.ancoras.parent.exists())
             Selar.promove(self)  # o --seco não escreve e não pede a trava
         self.promovida(self.selar("--selar"))
 
@@ -1288,12 +1299,12 @@ class Promover(tfc.Base):
         self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
 
     def test_destino_que_e_link_nao_e_seguido(self):
-        """`deps` ou a pasta das âncoras como link: sai 1 sem escrever do outro lado; o .novo como link não é seguido."""
+        """`deps`, `<estado>/deps` ou a pasta das âncoras da casa como link: sai 1 sem escrever do outro lado; o .novo como link não é seguido."""
         alvo = self.fora / "alvo"
         alvo.mkdir()
-        self.ancoras.parent.mkdir(parents=True)
-        for link in (self.deps, self.ancoras):
+        for link in (self.deps, self.ancoras.parent, self.ancoras):
             with self.subTest(link=link.name, pai=link.parent.name):
+                link.parent.mkdir(parents=True, exist_ok=True)
                 if link.is_dir():
                     link.rmdir()
                 link.symlink_to(alvo)
@@ -1361,10 +1372,10 @@ class Promover(tfc.Base):
                 self.assertEqual((self.fotografia(), sorted(os.listdir(self.origem))), (antes, corrente))
 
     def test_seco_preve_a_pasta_que_e_link(self):
-        """`deps` ou a pasta das âncoras como link: a prévia sai 1 com o motivo da execução, sem ler do outro lado."""
-        self.ancoras.parent.mkdir(parents=True)
-        for link in (self.deps, self.ancoras):
+        """`deps`, `<estado>/deps` ou a pasta das âncoras da casa como link: a prévia sai 1 com o motivo da execução, sem ler do outro lado."""
+        for link in (self.deps, self.ancoras.parent, self.ancoras):
             with self.subTest(link=link.name, pai=link.parent.name):
+                link.parent.mkdir(parents=True, exist_ok=True)
                 if link.is_dir():
                     link.rmdir()
                 link.symlink_to(self.fora)
@@ -1397,6 +1408,111 @@ class Promover(tfc.Base):
         """Antes da âncora nada muda: sem espaço para a .novo, recusa, e a espera fica."""
         self.recusada(self.gancho("def g(*a):\n    raise OSError(errno.ENOSPC, 'disco cheio')\nm.gravar = g"), "disco cheio")
         self.sem_modelo()
+
+
+class PorProjeto(tfc.Base):
+    """E1.3429 (docs/kanban/desenho-copia-estado-por-projeto-2212.md, linha 1 da §6): cada casa tem a própria pasta de âncoras."""
+    pacote, arquivos = tfc.Instalar.pacote, tfc.Subpasta.arquivos
+    roda, escreve, chave, esperas = tfc.Instalar.roda, Modelo.escreve, Modelo.chave, Modelo.esperas
+    preparar, direto, selar, preparar_espera = Modelo.preparar, Modelo.direto, Selar.selar, Selar.preparar_espera
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.estado = self.fora / "estado" / "forge" / "deps"
+
+    def projeto(self, nome):
+        """Um clone da mesma origem, como projeto (.forge/config.json), com as cópias em <projeto>/.forge/wt."""
+        p = self.home / nome
+        self.git(self.home, "clone", "-q", str(self.origem), str(p))
+        (p / ".forge").mkdir()
+        (p / ".forge" / "config.json").write_text("{}")
+        return p
+
+    def copia_em(self, p, nome):
+        """(a cópia nova do projeto com --instalar, o que ela disse)."""
+        d = p / ".forge" / "wt" / nome
+        r = subprocess.run([sys.executable, "-I", str(self.bin), "clone", str(d), "--branch", "melhoria/i", "--origem", str(self.origem),
+                            "--instalar"], cwd=p, env=self.env, capture_output=True, text=True, errors="surrogateescape")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return d, r.stderr
+
+    def espera_em(self, p, nome="c0"):
+        """A cópia instala a própria, e a espera da chave nasce na casa do projeto."""
+        d, dito = self.copia_em(p, nome)
+        self.assertIn(f"sem modelo de dependências da chave {self.k}", dito)
+        self.assertIn("foi à espera", self.direto(d, SPEC_SELAR))
+
+    def ancora(self, casa):
+        return self.estado / id_da_casa(casa) / f"{self.k}.manifesto"
+
+    def promove(self, p):
+        """O deps --selar do projeto promove, a âncora fica na pasta da casa dele e a cópia seguinte usa o modelo dele."""
+        self.assertRegex(self.selar(cwd=p).stdout, rf"\Apromoveria {self.k} [^\n]*\n\Z")
+        r = self.selar("--selar", cwd=p)
+        self.assertRegex(r.stdout, rf"\Apromovida {self.k} [^\n]*\n\Z", r.stderr)
+        self.assertEqual(json.loads(self.ancora(p / ".forge").read_text()), MOD.manifesto(str(p / ".forge" / "deps" / self.k / "dm")))
+        d, dito = self.copia_em(p, "usa")
+        self.assertEqual((d / "dm" / ".forge-deps").read_text(), self.k, dito)
+
+    def test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio(self):
+        a, b = self.projeto("a"), self.projeto("b")
+        for p in (a, b):
+            self.espera_em(p)
+            self.promove(p)
+        self.assertEqual(sorted(e.name for e in self.estado.iterdir()), sorted(id_da_casa(p / ".forge") for p in (a, b)))
+
+    def test_novo_preso_num_projeto_nao_barra_o_outro(self):
+        a, b = self.projeto("a"), self.projeto("b")
+        for p in (a, b):
+            self.espera_em(p)
+        preso = self.ancora(a / ".forge").with_suffix(".manifesto.novo")
+        preso.parent.mkdir(parents=True)
+        preso.write_text("[]")
+        self.promove(b)
+        self.assertIn(f"recusada {self.k}: ", self.selar("--selar", cwd=a).stdout)
+        self.assertEqual(preso.read_text(), "[]")
+
+    def test_ancora_sem_modelo_so_segura_a_espera_da_propria_casa(self):
+        """A âncora de A (o modelo saiu) segura a espera de A e não a de B; a solta em <estado>/deps não é de ninguém: não se lê nem sai."""
+        a, b = self.projeto("a"), self.projeto("b")
+        solta = self.estado / f"{self.k}.manifesto"
+        solta.parent.mkdir(parents=True)
+        solta.write_text("[]")
+        self.espera_em(a)
+        self.promove(a)
+        shutil.rmtree(a / ".forge" / "deps" / self.k)
+        self.assertIn("já tem modelo ou âncora", self.direto(self.copia_em(a, "c1")[0], SPEC_SELAR))
+        self.espera_em(b)
+        self.promove(b)
+        self.assertEqual(solta.read_text(), "[]")
+
+    def test_caminho_que_nao_e_utf8(self):
+        p = self.projeto(os.fsdecode(b"proj\xe9"))
+        self.espera_em(p)
+        self.promove(p)
+
+    def test_pasta_das_copias_como_link_vale_pelo_caminho_real(self):
+        real = self.home / "contrib-real"
+        self.pasta.rename(real)
+        self.pasta.symlink_to(real)
+        r = self.selar("--selar")
+        self.assertIn(f"promovida {self.k} ", r.stdout, r.stderr)
+        self.assertTrue(self.ancora(real).is_file())
+        r = self.roda(self.wt / "n1", "--instalar")
+        self.assertEqual((self.wt / "n1" / "dm" / ".forge-deps").read_text(), self.k, r.stderr)
+
+    def test_claude_plugin_criado_no_projeto_nao_mistura_o_par(self):
+        """O .claude-plugin criado no projeto leva o --selar à casa do Forge: modelo e âncora dela, juntos; os do projeto não nascem."""
+        a = self.projeto("a")
+        self.espera_em(a)
+        (a / ".claude-plugin").mkdir()
+        self.assertIn(f"promovida {self.k} (espera {self.e.name})", self.selar("--selar", cwd=a).stdout)
+        self.assertTrue(self.ancora(self.pasta).is_file() and (self.pasta / "deps" / self.k).is_dir())
+        self.assertFalse(self.ancora(a / ".forge").parent.exists() or (a / ".forge" / "deps").exists())
+        (a / ".claude-plugin").rmdir()
+        self.assertIn("falta o modelo ou a âncora", self.copia_em(a, "c1")[1])
+        self.promove(a)
 
 
 if __name__ == "__main__":
