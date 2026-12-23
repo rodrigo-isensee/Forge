@@ -3,35 +3,41 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-selar-limpa-espera
-commit: dced07076f35102fde23e8419351ac94ba36ae53
-parecer: reprovado
+commit: b26da56e388be21e9229ab0eaa64a0ef5129215d
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-23
 ---
-# Review: v049-copia-selar-limpa-espera (E1.3456, PR 1679)
+# Review: v049-copia-selar-limpa-espera (E1.3466, PR 1679)
 
-## Achados
-- A1 (bloqueante) bin/forge-copia:984 · espera íntegra apagada por erro de sistema: `manifesto()` (:477) engole o `OSError` da subpasta, a recusa sai como "não bate" e `sai` a trata como conteúdo. O brief da E1.3445 e a P4.1 mandam o `OSError` ficar. Reproduzido com EIO e com EMFILE (S1, S2)
-- A2 (recomendado) bin/forge-copia:884 · o `rmtree` que cai no meio pode já ter tirado o `registro.json`: a rodada seguinte lê "em escrita", não imprime nada e a sobra fica muda no disco. Reproduzido (S2, S3). Tirar o `registro.json` por último, ou cobrir no corte dos prazos
+Revalidação da volta 1. Rodada 1 (E1.3456): reprovado em `dced0707`, por A1 (bloqueante) e A2 (recomendado); o texto dela está no commit `54f98bc6`.
 
-## Sondas
-- S1 · espera íntegra com `dm/n/f`; `os.open` de `n` sobe EIO uma vez; `deps --selar` · espera: recusada por erro de sistema, e a espera fica · obtido: `recusada: o manifesto.json não bate com a pasta da espera`, `; apagada`, espera fora do disco
-- S2 · espera íntegra de 40 níveis (sem limite, promove); `RLIMIT_NOFILE` 30; `deps --selar` · espera: recusada por erro de sistema, e a espera fica · obtido: `não bate`, `; não consegui apagar (OSError: Errno 24)`, só `dm` no disco; rodada seguinte sem limite: nenhuma linha
-- S3 · espera recusada pelo registro; `rmtree` tira o `registro.json` e sobe EIO; duas rodadas · espera: a segunda rodada diz a sobra · obtido: a segunda sai 0 sem nenhuma linha, e a pasta fica
+## Revalidação (head b26da56e)
+**Delta lido:** `forge-check parecer delta` deu `dced0707..b26da56e`, com `bin/forge-copia`, `tests/test_forge_copia_deps.py` e as specs `tests/mutantes/v049-copia-selar-limpa-espera.json` e `-4.json`. Fora do delta, li só as funções que ele toca e a classe `LimpaEspera`.
+
+**A1, resolvido.** `conferir_espera` pede `manifesto(".", fp, sobe=True)`: o `OSError` da subpasta sobe, `selar_esperas` o trata como erro de sistema e a espera fica. Sondas refeitas com script próprio, em pasta temporária:
+- S1, `os.open` da subpasta sobe EIO, e também EMFILE e EACCES: `ilegível (...)`, sem `apagada`, a espera fica; a rodada seguinte a promove. O mesmo com EIO no `os.listdir` da subpasta: a espera fica.
+- S2, 40 níveis com `RLIMIT_NOFILE` 30: `ilegível (OSError: '[Errno 24] Too many open files')`, a árvore segue igual à lista; sem o limite, promove.
+
+**A2, resolvido.** O `registro.json` sai por último. S3, `rmtree` com EIO: a linha diz `não consegui apagar`, o `registro.json` fica, e a segunda rodada diz a espera e a apaga.
+
+**`manifesto()` para os outros usos: não mudou.** `sobe` é falso por padrão e só a conferência da espera o passa; a conferência do clone e a gravação do `manifesto.json` da espera chamam sem ele. Comparei a função de `dced0707` com a do head na mesma árvore, com a subpasta legível e com ela sem abrir: listas iguais.
+
+## Escolhas do autor
+**A recusa por falta de declaração fica mesmo com o modelo e a âncora no lugar: aceita.** Sem `modelo.conferencia` ou `modelo.ausentes`, o defeito é do `instalar.json` da vigente, e a conferência não chegou ao fim; apagar seria decidir sem ter conferido. O custo é só disco, e é temporário: na sonda, a repetida ficou sem a declaração e saiu como `já existe; apagada` assim que ela voltou. A linha da recusa diz o que falta. O tipo `Fica` põe essa decisão no motivo e absorve a exceção que a espera em escrita já tinha.
+
+**`test_falha_ao_apagar_uma_nao_para_as_outras`: mudou só o gancho.** O `rmtree` agora recebe a subpasta e o fd da espera, e o gancho descobre a espera pelo fd. As asserções são as mesmas: o motivo de cada falha, a pasta que fica e a terceira espera apagada.
+
+## Conferência
+- **Afrouxamento real: não.** Nenhuma regra, invariante ou trava sai ou enfraquece; o delta apaga menos do que a rodada 1.
+- **Link:** a espera é aberta sem seguir link, e o link dentro dela sai por `unlink`; `test_link_nao_e_seguido` cobre os dois.
+- **Testes:** `LimpaEspera`, `Promover`, `PorProjeto` e `ManifestoPorFd`, 50 testes, OK. As guardas novas têm mutante na spec `-4.json`, e as quatro specs estão verdes no CI.
+- **Tamanho:** `bin/forge-copia` +56 −11 no PR, um comportamento.
+- **Limite declarado no PR:** a sobra que já perdeu outro arquivo, como o lockfile, é dita em toda rodada, mas só sai com o corte dos prazos (P4.5). Aceito: não é muda e está fora deste item.
 
 ## Parecer
-**Reprovado** por A1. O resto da entrega está certo.
+**Aprovado.** A1 e A2 estão resolvidos, e o delta não traz achado novo.
 
-**O caso declarado pelo autor (A1).** O `manifesto()` já omitia a subpasta que não abre, mas antes deste PR isso só custava uma recusa, e a rodada seguinte promovia a espera. Agora custa a espera. A mesma falha tem dois destinos: em `dm`, a raiz do modelo, o `OSError` sobe e a espera fica (conferido); uma pasta abaixo, ela é apagada. O próprio critério de reversão do PR, "uma espera íntegra (...) apagada por uma rodada", é atingido. O dano é só de cache e a criação automática está desligada (`ESPERA_AUTOMATICA`), o que reduz a urgência, mas não cumpre o requisito.
+`gh pr checks 1679` no head: tudo verde, só `bateria (espera parecer)` pendente, à espera do parecer.
 
-**Correção sugerida.** A conferência da espera precisa receber o erro: por exemplo, um parâmetro de `manifesto()` que deixa subir o `OSError` da subpasta, usado só em `conferir_espera` (:810); os outros usos seguem como estão. Com teste da espera íntegra com erro na subpasta, que fica e promove na rodada seguinte, e um mutante da guarda.
-
-**Os testes de `Promover` que mudaram.** São cinco, lidos um a um. Em `test_espera_que_nao_confere_nao_e_promovida` e nos dois de `.marca mudou durante a conferência`, `recusada(..., sai=True)` troca só "a espera está no lugar e igual à lista" por "saiu, e a linha diz `; apagada`"; código de saída, motivo, ausência de `promovida` e de traceback e `sem_modelo` seguem exigidos. No do `isarray`, o `rmtree` do teste virou a asserção de que a espera saiu. `test_segunda_espera_da_chave_recusa` só ganhou uma asserção. Quem chama `recusada` sem `sai` continua exigindo a espera intacta. Nenhuma outra exigência se perdeu.
-
-**Afrouxamento real: não.** Nenhuma regra, invariante ou trava sai ou enfraquece; o A1 é defeito do comportamento novo.
-
-**Conferido por leitura e execução.** O apagar vai pelo fd da pasta das esperas, sem seguir link; nome fora do padrão, sem `registro.json` e chave só com modelo ou só com âncora ficam; `--seco` não escreve. As classes `LimpaEspera`, `Promover` e `PorProjeto`: 40 testes, OK. Tamanho: +33 −4 em `bin/forge-copia`, um comportamento. Os três specs de mutantes estão verdes no CI; nenhum cobre o A1.
-
-**CI.** `gh pr checks 1679` no head: suíte, mutação, instalação e catraca verdes; só `bateria (espera parecer)` pendente, à espera do parecer.
-
-- ci: dced07076f35102fde23e8419351ac94ba36ae53 verde
+- ci: b26da56e388be21e9229ab0eaa64a0ef5129215d verde
