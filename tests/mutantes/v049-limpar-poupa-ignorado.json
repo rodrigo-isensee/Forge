@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-limpar-poupa-ignorado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: a árvore enviada que não se lê segura",
+      "arquivo": "bin/forge-fechar",
+      "de": "awk '{print $3}')\" || return 0",
+      "para": "awk '{print $3}')\" || :",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_arvore_enviada_que_nao_se_le_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: só a sentinela do status sem erro libera",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$e\" != fim ] || return 1",
+      "para": "[ \"$e\" != fim ] || return 0",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_parecer_igual_ao_enviado_sai"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: a mudança e o arquivo novo seguram, sem comparar",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$nome\" = \"$e\" ] || [",
+      "para": "if false || [",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_bytecode_que_o_git_nao_ignora_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: o repositório aninhado (barra final) segura, também na pasta dos hooks",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| [ \"${nome%/}\" != \"$nome\" ]; then",
+      "para": "|| false; then",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_repositorio_ignorado_na_pasta_dos_hooks_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: só a pasta de estado dos hooks da raiz não segura",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"${nome#.forge/run/}\" = \"$nome\" ] || continue",
+      "para": "[ \"${nome#.forge/}\" = \"$nome\" ] || continue",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_parecer_ignorado_sem_igual_enviado_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: o log da pasta dos hooks não prende o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"${nome#.forge/run/}\" = \"$nome\" ] || continue",
+      "para": ":",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_bytecode_e_log_dos_hooks_saem"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: o .pyc só vale direto no __pycache__",
+      "arquivo": "bin/forge-fechar",
+      "de": "(^|/)__pycache__/[^/]*\\.pyc$",
+      "para": "\\.pyc$",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_ignorado_que_nao_se_regenera_fica"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FECHAR-LIMPAR-APAGA-IGNORADO: o bytecode de nome que não é UTF-8 segura",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& printf '%s' \"$nome\" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then",
+      "para": "; then",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_bytecode_de_nome_que_nao_e_utf8_fica"
+      ]
+    }
+  ]
+}
