@@ -973,11 +973,12 @@ class SuiteEmPartesNaRelease(unittest.TestCase):
     def test_partes_e_teto_iguais_aos_da_develop(self):
         partes = self.job("partes")
         self.assertIn("        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\n", partes)
-        for nome in ("env com -a", "Testes do Forge (parte)"):
+        for nome in ("env com -a", "Testes do Forge (parte)", "Falhas no resumo"):
             with self.subTest(nome):  # os comentários ficam no ci.yml
                 self.assertEqual(self.passo("partes", nome)[1], self.passo("rapida-partes-doze", nome, CI)[1])
         self.assertEqual(self.passo("pulados", "Teto de pulados")[1],
                          'python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"\n')
+        self.assertIn("        if: ${{ !cancelled() }}\n", self.passo("partes", "Falhas no resumo")[0])  # a parte vermelha também resume
         self.assertIn("      fail-fast: false\n", partes)
         self.assertIn("          if-no-files-found: error\n", partes)
         self.assertNotIn("GH_TOKEN", partes + self.job("pulados") + self.job("testes"))
