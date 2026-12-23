@@ -375,26 +375,25 @@ def ler_abertura(hook):
 
 def gravar_abertura(hook):
     """Todo SessionStart, qualquer `source` (V1.3e): reescreve `abertura` inteira, nunca mesclada com a antiga (V1.2c), lendo o cache e
-    gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. Falha ao ler ou
-    gravar ou ao abrir a trava: vai ao erros.log e tenta apagar o registro velho, que não pode valer pela sessão nova (V1.2e-b)."""
+    gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. O registro velho não
+    pode valer pela sessão nova (V1.2e-b): sai antes do pedido da trava, que presa ou numa fila para o hook até o `timeout` (E1.3554),
+    e outra vez se a leitura ou a gravação falha, porque o Stop de outra sessão pode tê-lo regravado enquanto esta esperava."""
     sys.path.insert(0, str(PLUGIN / "bin"))
     import forge_versoes as fv
-    try:
-        with hook.trava():
-            try:
-                ultima = str(ler_cache_versao(hook).get("ultima", ""))
-                registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin(),
-                            "ultima_vista": ultima if fv.versao_de(ultima) else None, "atras_desde": None}
-                gravar_json(hook.run() / "abertura", registro)
-            except OSError as erro:
-                descartar_abertura(hook, erro)
-    except OSError as erro:  # a trava que não abre (`.trava` virou pasta) também tira o registro velho (V1.2e-b)
-        descartar_abertura(hook, erro)
+    apagar_abertura(hook)
+    with hook.trava():  # a que não abre (`.trava` virou pasta) sobe ao `principal`, que registra o erro
+        try:
+            ultima = str(ler_cache_versao(hook).get("ultima", ""))
+            registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin(),
+                        "ultima_vista": ultima if fv.versao_de(ultima) else None, "atras_desde": None}
+            gravar_json(hook.run() / "abertura", registro)
+        except OSError as erro:
+            hook.registrar_erro(erro)
+            apagar_abertura(hook)
 
 
-def descartar_abertura(hook, erro):
-    """V1.2e-b: o erro vai ao erros.log e o registro velho sai (a falha ao apagar não sobe)."""
-    hook.registrar_erro(erro)
+def apagar_abertura(hook):
+    """Tira o nome `abertura`, sem seguir link; o registro ausente ou que não sai não derruba o hook."""
     with contextlib.suppress(OSError):
         os.unlink(hook.run() / "abertura")
 

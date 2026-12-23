@@ -1,0 +1,47 @@
+{
+  "pedido": "v049-doutor-apaga-abertura-antes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o registro velho sai antes do pedido da trava, não dentro dela",
+      "arquivo": "hooks/doutor.py",
+      "de": "    apagar_abertura(hook)\n    with hook.trava():  # a que não abre (`.trava` virou pasta) sobe ao `principal`, que registra o erro\n",
+      "para": "    with hook.trava():  # a que não abre (`.trava` virou pasta) sobe ao `principal`, que registra o erro\n        apagar_abertura(hook)\n",
+      "testes": [
+        "tests.test_doutor.AberturaPeloHook.test_trava_presa_por_outro_processo_nao_segura_o_registro_velho",
+        "tests.test_doutor.AberturaPeloHook.test_trava_que_e_fila_nao_segura_o_registro_velho"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o registro que é link perde só o nome, com o alvo intacto",
+      "arquivo": "hooks/doutor.py",
+      "de": "os.unlink(hook.run() / \"abertura\")",
+      "para": "os.unlink((hook.run() / \"abertura\").resolve())",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_que_e_link_perde_so_o_nome_antes_da_trava"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o registro ausente ou que não sai não derruba o hook",
+      "arquivo": "hooks/doutor.py",
+      "de": "    with contextlib.suppress(OSError):\n        os.unlink(hook.run() / \"abertura\")",
+      "para": "    with contextlib.suppress(FileNotFoundError):\n        os.unlink(hook.run() / \"abertura\")",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_ausente_ou_que_nao_sai_nao_derruba_e_a_gravacao_segue"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a gravação que falha apaga o registro que voltou antes da trava",
+      "arquivo": "hooks/doutor.py",
+      "de": "            hook.registrar_erro(erro)\n            apagar_abertura(hook)",
+      "para": "            hook.registrar_erro(erro)",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_que_volta_antes_da_trava_sai_se_a_gravacao_falha"
+      ]
+    }
+  ]
+}

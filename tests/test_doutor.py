@@ -1652,6 +1652,40 @@ class RegistroDeAbertura(unittest.TestCase):
         self.assertFalse(os.path.lexists(self.run_ / "abertura"))
         self.assertEqual([str(e) for e in self.hook.erros], ["disco cheio"])
 
+    def ao_pedir_a_trava(self, acao):
+        """`acao()` roda quando o doutor pede a trava, antes de entrar nela (E1.3554)."""
+        trava = self.hook.trava
+
+        def pedir():
+            acao()
+            return trava()
+        self.hook.trava = pedir
+
+    def test_registro_que_e_link_perde_so_o_nome_antes_da_trava(self):  # E1.3554
+        alvo, vistos = self.tmp / "docs-x.json", []
+        alvo.write_text("alvo", encoding="utf-8")
+        (self.run_ / "abertura").symlink_to(alvo)
+        self.ao_pedir_a_trava(lambda: vistos.append((os.path.lexists(self.run_ / "abertura"), alvo.exists())))
+        self.d.gravar_abertura(self.hook)
+        self.assertEqual(vistos, [(False, True)])
+        self.assertEqual(alvo.read_text(encoding="utf-8"), "alvo")
+        self.assertEqual(self.abertura(), self.aberta_em(None))
+
+    def test_registro_ausente_ou_que_nao_sai_nao_derruba_e_a_gravacao_segue(self):  # E1.3554
+        for erro in (FileNotFoundError("ausente"), PermissionError("pasta que não deixa apagar")):
+            with self.subTest(erro=str(erro)), unittest.mock.patch.object(self.d.os, "unlink", side_effect=erro) as apagar:
+                self.plantar(self.aberta_em("0.50.0"))
+                self.d.gravar_abertura(self.hook)
+                apagar.assert_called_once_with(self.run_ / "abertura")
+                self.assertEqual((self.abertura(), self.hook.erros), (self.aberta_em(None), []))
+
+    def test_registro_que_volta_antes_da_trava_sai_se_a_gravacao_falha(self):  # E1.3554
+        # o Stop de outra sessão, dono da trava, regrava o velho depois que este SessionStart o apagou
+        self.ao_pedir_a_trava(lambda: self.plantar(self.aberta_em("0.50.0", "2026-12-21")))
+        with unittest.mock.patch.object(self.d, "gravar_json", side_effect=OSError("disco cheio")):
+            self.d.gravar_abertura(self.hook)
+        self.assertFalse(os.path.lexists(self.run_ / "abertura"))
+
 
 class PatchSemGuardaNoCache(unittest.TestCase):
     """FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1b2: `patch_sem_guarda` em `versao-nova` nasce só da consulta do dia (V1.1b a V1.1f).
@@ -1848,6 +1882,45 @@ class AberturaPeloHook(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(os.path.lexists(run / "abertura"))
         self.assertIn("IsADirectoryError", (run / "erros.log").read_text(encoding="utf-8"))
+
+    def abrir_com_a_trava_presa(self, run):
+        """E1.3554: planta o registro velho e roda o SessionStart, que para na trava. Volta quando o registro sai, o hook acaba ou
+        passa o limite de 15 s; o processo morre no fim do teste."""
+        (run / "abertura").write_text(json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1",
+                                                  "atras_desde": None}), encoding="utf-8")
+        entrada = {"hook_event_name": "SessionStart", "session_id": "s1", "cwd": str(self.proj), "source": "startup"}
+        codigo = "import sys; sys.path.insert(0, sys.argv[1]); import doutor; doutor.executar('doutor', doutor.principal)"
+        p = subprocess.Popen([sys.executable, "-I", "-c", codigo, str(HOOK.parent)], stdin=subprocess.PIPE,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env, cwd=self.proj)
+        self.addCleanup(p.wait, 30)
+        self.addCleanup(p.kill)
+        p.stdin.write(json.dumps(entrada).encode())
+        p.stdin.close()
+        limite = time.monotonic() + 15
+        while os.path.lexists(run / "abertura") and p.poll() is None and time.monotonic() < limite:
+            time.sleep(0.05)
+        return p
+
+    def test_trava_presa_por_outro_processo_nao_segura_o_registro_velho(self):  # E1.3554
+        import fcntl
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        with open(run / ".trava", "a", encoding="utf-8") as trava:
+            fcntl.flock(trava, fcntl.LOCK_EX)
+            p = self.abrir_com_a_trava_presa(run)
+            self.assertFalse(os.path.lexists(run / "abertura"), "o registro velho sobreviveu à trava presa")
+            time.sleep(0.3)  # a gravação nova espera a trava
+            self.assertEqual((p.poll(), os.path.lexists(run / "abertura")), (None, False))
+        self.assertEqual(p.wait(30), 0)
+        self.assertIsNone(json.loads((run / "abertura").read_text(encoding="utf-8"))["ultima_vista"])
+
+    def test_trava_que_e_fila_nao_segura_o_registro_velho(self):  # E1.3554
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        os.mkfifo(run / ".trava")
+        p = self.abrir_com_a_trava_presa(run)
+        self.assertFalse(os.path.lexists(run / "abertura"), "o registro velho sobreviveu à trava que é fila")
+        self.assertIsNone(p.poll(), "o hook não parou na fila")
 
     def test_stop_com_registro_fora_da_forma_nao_toca_nem_cai(self):  # A1 do review no #1640: pelo principal
         run = self.proj / ".forge" / "run"
