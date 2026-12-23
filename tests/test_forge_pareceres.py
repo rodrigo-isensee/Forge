@@ -1,9 +1,11 @@
 """G2.1 (pedido v0481, ADR 0019; modelo de ameaças docs/security/ameacas/g2-parecer-status.md): `forge-check parecer publicar`
 confere o parecer local e o publica como comentário do PR e status do commit, com o agregado `pareceres`. Sem rede: o `gh` é um
 falso no PATH que guarda o estado num JSON e registra cada chamada; nenhum status de verdade é gravado."""
+import base64
 import contextlib
 import functools
 import hashlib
+import http.server
 import inspect
 import io
 import json
@@ -13,6 +15,7 @@ import select
 import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -644,9 +647,9 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         falso.write_text(f'#!/bin/sh\n{linha}\nexec "{shutil.which("git")}" "$@"\n', encoding="utf-8")
         falso.chmod(0o755)
 
-    def apelido(self, nome):
-        """O apelido `remote-<nome>` da cópia, nas duas formas (a com `.command` é a dos git mais novos)."""
-        self.config((f"alias.remote-{nome}", f"!{self.isca}"), (f"alias.remote-{nome}.command", f"!{self.isca}"))
+    def apelido(self, nome, tipo="remote"):
+        """O apelido `<tipo>-<nome>` da cópia, nas duas formas (a com `.command` é a dos git mais novos)."""
+        self.config((f"alias.{tipo}-{nome}", f"!{self.isca}"), (f"alias.{tipo}-{nome}.command", f"!{self.isca}"))
 
     def isca_rodou(self):
         """Apaga a marca, para cada leitura valer por si."""
@@ -698,6 +701,128 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         self.git_do_path("unset GIT_NO_LAZY_FETCH")
         with self.subTest(leitura="cat-file"):
             self.assertEqual((self.lido("cat-file", "-e", "1" * 40)[0] != 0, self.isca_rodou()), (True, False))
+
+    def origin_que_pede_senha(self):
+        """O `origin` num servidor https local que sempre responde 401; devolve a lista com a `Authorization` de cada pedido."""
+        chave, cert, pedidos = self.tmp / "chave.pem", self.tmp / "cert.pem", []
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
+                        "-subj", "/CN=127.0.0.1", "-keyout", str(chave), "-out", str(cert)], check=True, capture_output=True)
+
+        class Pede401(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                pedidos.append(self.headers.get("Authorization"))
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="r"')
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pede401)
+        contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contexto.load_cert_chain(cert, chave)
+        servidor.socket = contexto.wrap_socket(servidor.socket, server_side=True)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        self.config(("http.sslVerify", "false"), ("remote.origin.url", f"https://127.0.0.1:{servidor.server_port}/r.git"))
+        return pedidos
+
+    def ajudante(self, valor, chave="credential.helper"):
+        """A config global do usuário só com este ajudante de credencial."""
+        (self.home / ".gitconfig").unlink(missing_ok=True)
+        sh_git("config", "--file", str(self.home / ".gitconfig"), chave, valor, cwd=self.tmp)
+
+    def senha_sem_isca(self, pedidos):
+        """As três leituras chegam ao 401 e não rodam o apelido da cópia."""
+        for leitura, ler in (("ls-remote", lambda: self.lido("ls-remote", "origin", "refs/heads/develop")[0] != 0),
+                             ("fetch", lambda: self.lido("fetch", "-q", "origin", "develop")[0] != 0),
+                             ("lista_fechada", lambda: fp().lista_fechada(str(self.rep)) is None)):
+            with self.subTest(leitura=leitura):
+                pedidos.clear()
+                self.assertEqual((ler(), bool(pedidos), self.isca_rodou()), (True, True, False))
+
+    def test_apelido_do_ajudante_ausente(self):
+        """A5 da segurança: o ajudante da config global não está instalado, e o git aceitaria o apelido `credential-<nome>`."""
+        pedidos = self.origin_que_pede_senha()
+        self.apelido("ausente", "credential")
+        for valor, chave in (("ausente", "credential.helper"), ("ausente --opcao x", "credential.helper"),
+                             ("'ausente'", "credential.helper"), ("ausente", "credential.https://127.0.0.1.helper")):
+            with self.subTest(valor=valor, chave=chave):
+                self.ajudante(valor, chave)
+                self.senha_sem_isca(pedidos)
+
+    def test_apelido_do_ajudante_so_na_forma_antiga(self):
+        """Só `alias.credential-<nome>`, a forma que todo git lê."""
+        pedidos = self.origin_que_pede_senha()
+        self.config(("alias.credential-ausente", f"!{self.isca}"))
+        self.ajudante("ausente")
+        self.senha_sem_isca(pedidos)
+
+    def test_apelido_do_ajudante_em_cadeia(self):
+        pedidos = self.origin_que_pede_senha()
+        self.config(("alias.false", f"!{self.isca}"))
+        self.apelido("ausente", "credential")
+        self.ajudante("ausente")
+        self.senha_sem_isca(pedidos)
+
+    def test_apelido_do_ajudante_de_nome_parecido(self):
+        """O `help.autocorrect` da cópia trocaria o ajudante ausente pelo apelido parecido; com sublinhado no nome, o apelido
+        zerado não vale num git que não lê a forma com `.command`."""
+        pedidos = self.origin_que_pede_senha()
+        self.config(("help.autocorrect", "immediate"), ("alias.credential-ausent", f"!{self.isca}"))
+        for valor in ("ausente", "ausent_"):
+            with self.subTest(valor=valor):
+                self.ajudante(valor)
+                self.senha_sem_isca(pedidos)
+        with self.subTest(leitura="nome sem apelido zerado, em qualquer git"):
+            self.assertEqual((self.lido("credential-ausen")[0] != 0, self.isca_rodou()), (True, False))
+
+    def test_apelido_do_ajudante_com_sublinhado(self):
+        """Com sublinhado, `alias.<nome>` seria chave inválida e derrubaria a leitura antes do servidor; a outra forma vale."""
+        pedidos = self.origin_que_pede_senha()
+        self.config(("alias.credential-com_sublinhado.command", f"!{self.isca}"))
+        self.ajudante("com_sublinhado")
+        self.senha_sem_isca(pedidos)
+
+    def test_ajudante_do_usuario_segue(self):
+        """Legítimos: o ajudante instalado, com sublinhado no nome, o `store` e a forma com `!` respondem ao 401, mesmo com o
+        apelido na cópia."""
+        pedidos, campo = self.origin_que_pede_senha(), "password"
+        resposta = f"echo username=u; echo {campo}=DONO"
+        for nome in ("instalado", "com_sublinhado"):
+            programa = self.bin / f"git-credential-{nome}"
+            programa.write_text(f"#!/bin/sh\n{resposta}\n", encoding="utf-8")
+            programa.chmod(0o755)
+            self.config((f"alias.credential-{nome}.command", f"!{self.isca}"))
+        self.config(("alias.credential-instalado", f"!{self.isca}"), ("alias.credential-store", f"!{self.isca}"))
+        endereco = sh_git("config", "remote.origin.url", cwd=self.rep).stdout.strip().removesuffix("/r.git")
+        guardado = self.tmp / "guardado"
+        for valor in ("instalado", "com_sublinhado", f"store --file={guardado}", f"!f() {{ {resposta}; }}; f"):
+            with self.subTest(valor=valor):
+                self.ajudante(valor)
+                guardado.write_text(endereco.replace("//", "//u:DONO@") + "\n", encoding="utf-8")  # a recusa do 401 o esvazia
+                pedidos.clear()
+                self.assertNotEqual(self.lido("ls-remote", "origin")[0], 0)
+                self.assertIn("Basic " + base64.b64encode(b"u:DONO").decode(), pedidos)
+                self.assertFalse(self.isca_rodou())
+
+    def test_apelidos_zerados_por_ajudante(self):
+        """Os apelidos que a `config_repassada` acrescenta por valor: nenhum para o vazio, o `!`, o caminho absoluto e a aspa
+        aberta (que o shell do git também recusa)."""
+        def nas_duas(nome):
+            return {f"alias.credential-{nome}.command": "!false", f"alias.credential-{nome}": "!false"}
+        for valor, espera in (("ausente", nas_duas("ausente")), ("ausente --opcao", nas_duas("ausente")),
+                              ("'ausente'", nas_duas("ausente")), (" ausente", nas_duas("")),
+                              ("a_b", {"alias.credential-a_b.command": "!false"}), ("", {}), ("!prog", {}),
+                              ("/usr/bin/prog", {}), ("aberta 'x", {})):
+            with self.subTest(valor=valor):
+                self.ajudante(valor)
+                env = fp().config_repassada(str(self.rep), dict(os.environ))
+                pares = [(env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"]) for i in range(int(env["GIT_CONFIG_COUNT"]))]
+                usuario = pares.index(("credential.helper", valor), 1)  # antes dele, só o que a config de sistema trouxer
+                self.assertEqual((pares[0], dict(pares[usuario + 1:])), (("credential.helper", ""), espera))
 
     def test_repositorio_nu_versionado_em_subpasta(self):
         """O repositório nu que viaja na branch não é lido como a cópia, nem por quem roda de dentro dele."""

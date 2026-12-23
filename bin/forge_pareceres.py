@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -24,6 +25,7 @@ LISTA_FECHADA = ".github/pareceres-lista-fechada.json"  # M20.1, gravada no C5a;
 SEM_CONFIG_DA_COPIA = ("--no-replace-objects",  # RQ1 da M10.2: o git replace da cópia não troca o commit nem o blob lidos
                        "-c", "core.sshCommand=ssh", "-c", "core.askPass=",  # E1.3504: programas da config da cópia
                        "-c", "core.alternateRefsCommand=true",  # o vazio seria erro no stderr; o `true` não anuncia nenhum ref
+                       "-c", "help.autocorrect=0",  # o nome que falta não vira um apelido parecido da cópia
                        "-c", "safe.bareRepository=explicit",  # o repositório nu versionado numa subpasta não é a cópia
                        # o transporte liberado na `GIT_ALLOW_PROTOCOL` aceita o apelido `remote-<nome>` da cópia; com o `!`, porque
                        # `false` sozinho seria outro subcomando do git, que a cópia também redefine
@@ -362,12 +364,21 @@ def config_repassada(raiz, env):
     """As chaves `credential.*` e `safe.directory` da config de sistema e da global, em `GIT_CONFIG_KEY_<n>` (escopo de comando,
     que vale para o `safe.directory`): a credencial do `origin` https e a cópia de outro dono seguem lidas pelo `git_lido`, e o
     `insteadOf` e o `include` delas ficam fora (A1 da segurança e do review de E1.721; lista positiva, AR-3). O `credential.helper`
-    vazio, o primeiro par, zera os da config da cópia, lida antes, e mantém os do usuário, lidos depois (E1.3504)."""
+    vazio, o primeiro par, zera os da config da cópia, lida antes, e mantém os do usuário, lidos depois (E1.3504). Para cada
+    ajudante deles, por nome, o apelido `credential-<nome>` vale `!false`: sem o programa instalado, o git usaria o da cópia."""
     pares = [("credential.helper", "")]
     for escopo in ("--system", "--global"):
         saida = subprocess.run(["git", "config", escopo, "--no-includes", "-z", "--get-regexp", r"^(credential\..*|safe\.directory)$"],
                                cwd=raiz, capture_output=True, text=True, timeout=30, env=env).stdout
         pares += [item.partition("\n")[::2] for item in saida.split("\0") if item]
+    for ajudante in [v for chave, v in pares if chave.endswith(".helper") and v[:1] not in ("", "!", "/")]:
+        try:
+            nome = shlex.split(f"credential-{ajudante}")[0]  # o git passa `git credential-<valor>` ao shell
+        except ValueError:  # aspa aberta: o shell também recusa, e nada roda
+            continue
+        pares.append((f"alias.{nome}.command", "!false"))
+        if re.fullmatch("[A-Za-z0-9-]+", nome):  # com outro caractere, a chave é inválida e derruba toda leitura
+            pares.append((f"alias.{nome}", "!false"))
     return {"GIT_CONFIG_COUNT": str(len(pares)),
             **{f"GIT_CONFIG_{nome}_{i}": v for i, par in enumerate(pares) for nome, v in zip(("KEY", "VALUE"), par)}}
 
