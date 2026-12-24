@@ -1,0 +1,37 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPC1",
+      "guarda": "CLAUDE_CONFIG_DIR vazia, relativa ou com link não vira base",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    if os.path.realpath(pedida) != str(pedida):",
+      "para": "    pedida = Path(os.path.realpath(pedida))\n    if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_vazia_ou_relativa_nao_vale",
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_com_link_nao_vale"
+      ]
+    },
+    {
+      "id": "SPC2",
+      "guarda": "a pasta absoluta da variável vale como base",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    return (de_sempre, pedida)",
+      "para": "    return (de_sempre,)",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_absoluta_decide_nas_duas_formas"
+      ]
+    },
+    {
+      "id": "SPC3",
+      "guarda": "a variável não desliga a base de sempre",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    return (de_sempre, pedida)",
+      "para": "    return (pedida,)",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_variavel_valida_nao_desliga_a_pasta_de_sempre"
+      ]
+    }
+  ]
+}

@@ -46,7 +46,7 @@
       "id": "SP21",
       "guarda": "a forma da sessão fica direto numa pasta de ~/.claude/projects (A6)",
       "arquivo": "hooks/segundo_plano.py",
-      "de": "if real.parent.parent == base and real.name",
+      "de": "if real.parent.parent in bases and real.name",
       "para": "if real.name",
       "testes": [
         "tests.test_hook_segundo_plano.Caminho.test_forma_sessao_fora_do_lugar"
