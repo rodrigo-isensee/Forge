@@ -117,21 +117,25 @@ def arquivos_em_vigor(raiz):
                 base = Path(pasta)
                 subpastas[:] = sorted(d for d in subpastas if not ignorado((base / d).relative_to(raiz).as_posix()))
                 achados += [base / n for n in sorted(nomes)]
+                achados += [base / d for d in subpastas if (base / d).is_symlink()]  # o `walk` não desce no link
                 if len(achados) >= LIMITE_ARQUIVOS:
                     return achados
     return achados
 
 
 def hashes(raiz):
-    """{caminho relativo: sha256} dos arquivos em vigor que existem (pastas, recursivamente)."""
+    """{caminho relativo: sha256} dos arquivos em vigor que existem (pastas, recursivamente). O link leva antes o sha256
+    do destino: conta mesmo quebrado ou de pasta, e o arquivo trocado por link de igual conteúdo é mudança."""
     saida = {}
     for arq in arquivos_em_vigor(raiz):
         rel = arq.relative_to(raiz).as_posix()
         if len(saida) >= LIMITE_ARQUIVOS:
             break
-        if ignorado(rel) or not arq.is_file() or arq.stat().st_size > LIMITE_ARQUIVO:
+        link = f"link:{hashlib.sha256(os.fsencode(os.readlink(arq))).hexdigest()}:" if arq.is_symlink() else ""
+        cabe = arq.is_file() and arq.stat().st_size <= LIMITE_ARQUIVO
+        if ignorado(rel) or not (link or cabe):
             continue
-        saida[rel] = hashlib.sha256(arq.read_bytes()).hexdigest()
+        saida[rel] = link + (hashlib.sha256(arq.read_bytes()).hexdigest() if cabe else "")
     return saida
 
 
@@ -486,7 +490,8 @@ def caminho_da_linha(linha):
 
 def violacoes_de_git(hook, raiz):
     paths = [p for p in em_vigor() if not ignorado(p.rstrip("/"))]
-    codigo, saida = git(raiz, "status", "--porcelain", "--", *paths)
+    # `dirty`: o git não entra no repositório aninhado; o commit novo dele segue acusado e os arquivos, pelos `hashes`
+    codigo, saida = git(raiz, "status", "--porcelain", "--ignore-submodules=dirty", "--", *paths)
     if codigo:
         return []
     return [("git", linha.strip()) for linha in saida.splitlines() if not ignorado(caminho_da_linha(linha))]
