@@ -9,7 +9,7 @@
       "de": "    if not isinstance(valor, str):\n        return None\n    chave",
       "para": "    if False:\n        return None\n    chave",
       "testes": [
-        "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
+        "tests.test_ritmo.RitmoNoHook.test_ausente_ou_invalido_vale_o_padrao"
       ]
     },
     {
@@ -19,37 +19,37 @@
       "de": "    return chave if chave in RITMOS else None",
       "para": "    return chave if True else None",
       "testes": [
-        "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
+        "tests.test_ritmo.RitmoNoHook.test_ausente_ou_invalido_vale_o_padrao"
       ]
     },
     {
       "id": "M3",
-      "guarda": "config.json com JSON inválido vale o padrão, sem derrubar o hook",
+      "guarda": "config.json que não se lê recusa o disparo pela configuração, sem chegar ao ritmo (v049 E1.3555)",
       "arquivo": "hooks/agentes.py",
-      "de": "    except (ValueError, TypeError):\n        return RITMO_PADRAO",
-      "para": "    except TypeError:\n        return RITMO_PADRAO",
+      "de": "        recusar_ilegivel(evento, CONFIG_ILEGIVEL)\n        return",
+      "para": "        return",
       "testes": [
-        "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_config_que_nao_se_le_recusa_e_diz_a_causa"
       ]
     },
     {
       "id": "M4",
-      "guarda": "config.json que não é objeto vale o padrão",
-      "arquivo": "hooks/agentes.py",
-      "de": "if isinstance(dados, dict) else None) or RITMO_PADRAO",
-      "para": "if True else None) or RITMO_PADRAO",
+      "guarda": "config.json que não é objeto recusa o disparo pela configuração, sem chegar ao ritmo (v049 E1.3555)",
+      "arquivo": "hooks/_comum.py",
+      "de": "        if not isinstance(projeto, dict):\n            raise ValueError(\".forge/config.json não é um objeto JSON\")",
+      "para": "        if False:\n            raise ValueError(\".forge/config.json não é um objeto JSON\")",
       "testes": [
-        "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_config_que_nao_se_le_recusa_e_diz_a_causa"
       ]
     },
     {
       "id": "M5",
       "guarda": "ritmo desconhecido vale o padrão equilibrado",
       "arquivo": "hooks/agentes.py",
-      "de": "if isinstance(dados, dict) else None) or RITMO_PADRAO",
-      "para": "if isinstance(dados, dict) else None)",
+      "de": "    return ritmo_valido(config.get(\"ritmo\")) or RITMO_PADRAO",
+      "para": "    return ritmo_valido(config.get(\"ritmo\"))",
       "testes": [
-        "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
+        "tests.test_ritmo.RitmoNoHook.test_ausente_ou_invalido_vale_o_padrao"
       ]
     },
     {

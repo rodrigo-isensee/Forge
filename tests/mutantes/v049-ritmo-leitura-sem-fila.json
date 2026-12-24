@@ -4,44 +4,42 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "TETO-RITMO-LEITURA-DUPLA: o ritmo do projeto se lê só de arquivo regular, sem link nem FIFO, até o teto de bytes",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA: o ritmo do disparo sai do config já lido, sem abrir o arquivo de novo",
       "arquivo": "hooks/agentes.py",
-      "de": "json.loads(_maquina.ler_regular(Path(raiz) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES))",
-      "para": "json.loads((Path(raiz) / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))",
+      "de": "ritmo=ritmo_do_projeto(hook.config()))",
+      "para": "ritmo=ritmo_do_projeto(json.loads((pasta_da_config(hook) / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))))",
       "testes": [
-        "tests.test_ritmo.LeituraConferidaDoRitmo.test_trocado_por_fifo_entre_as_leituras_nao_espera",
-        "tests.test_ritmo.LeituraConferidaDoRitmo.test_link_no_lugar_do_arquivo_vale_economico",
-        "tests.test_ritmo.LeituraConferidaDoRitmo.test_so_ate_o_teto_de_bytes"
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_trocado_por_fifo_depois_de_ler_nao_espera"
       ]
     },
     {
       "id": "M2",
-      "guarda": "TETO-RITMO-LEITURA-DUPLA: o limite da leitura do ritmo é exatamente o teto de bytes da máquina",
-      "arquivo": "hooks/agentes.py",
-      "de": "_maquina.ler_regular(Path(raiz) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES)",
-      "para": "_maquina.ler_regular(Path(raiz) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES + 1)",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA: o ritmo do aviso de PR parado sai do config já lido, sem abrir o arquivo de novo",
+      "arquivo": "hooks/vigia.py",
+      "de": "ritmo=agentes.ritmo_do_projeto(config))[0]",
+      "para": "ritmo=agentes.ritmo_do_projeto(json.loads((raiz / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))))[0]",
       "testes": [
-        "tests.test_ritmo.LeituraConferidaDoRitmo.test_so_ate_o_teto_de_bytes"
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_vigia_segue_o_ritmo_do_config_ja_lido"
       ]
     },
     {
       "id": "M3",
-      "guarda": "TETO-RITMO-LEITURA-DUPLA (segurança G1): o config que existe e não se lê vale econômico, e o limite de 1 agente não cai",
-      "arquivo": "hooks/agentes.py",
-      "de": "    except OSError:\n        return \"econômico\"\n",
-      "para": "    except OSError:\n        return RITMO_PADRAO\n",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA (segurança G1): o config lido leva o ritmo escrito, e o econômico em link ou grande segue em 1 agente",
+      "arquivo": "hooks/_comum.py",
+      "de": "valor(\"ritmo\", lambda _v: True, None)",
+      "para": "valor(\"ritmo\", lambda _v: False, None)",
       "testes": [
-        "tests.test_ritmo.LeituraConferidaDoRitmo.test_economico_em_link_ou_grande_mantem_o_limite_de_um_agente"
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_economico_em_link_ou_grande_mantem_o_limite_de_um_agente"
       ]
     },
     {
       "id": "M4",
-      "guarda": "TETO-RITMO-LEITURA-DUPLA: projeto sem config.json segue no ritmo padrão, não no econômico",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA (N1; dono 12/11 11:06): config em link ou grande sem o campo segue equilibrado, não econômico",
       "arquivo": "hooks/agentes.py",
-      "de": "    except FileNotFoundError:\n        return RITMO_PADRAO\n    except OSError:\n        return \"econômico\"",
-      "para": "    except OSError:\n        return \"econômico\"",
+      "de": "    teto, motivo = calcular_teto(hook.config(), ritmo=",
+      "para": "    config_do_ritmo = pasta_da_config(hook) / \".forge\" / \"config.json\"\n    teto, motivo = calcular_teto(hook.config(), ritmo=\"econômico\" if config_do_ritmo.is_symlink() or config_do_ritmo.stat().st_size > _maquina.TETO_DE_BYTES else ",
       "testes": [
-        "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_fora_do_economico_o_teto_fica_em_link_ou_grande"
       ]
     }
   ]

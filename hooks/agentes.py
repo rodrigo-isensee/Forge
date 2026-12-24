@@ -276,19 +276,11 @@ def ler_config(hook):
         hook.raiz = raiz
 
 
-def ritmo_do_projeto(raiz):
-    """`ritmo` do .forge/config.json da raiz; ausente ou inválido, o padrão `equilibrado` (o teto de antes). O que existe e não
-    se lê (link, FIFO, acima de `_maquina.TETO_DE_BYTES`, outra falha) vale `econômico`, sem espera: o limite de 1 agente
-    não cai sem aviso (TETO-RITMO-LEITURA-DUPLA, v049; segurança G1)."""
-    try:
-        dados = json.loads(_maquina.ler_regular(Path(raiz) / ".forge" / "config.json", _maquina.TETO_DE_BYTES))
-    except FileNotFoundError:
-        return RITMO_PADRAO
-    except OSError:
-        return "econômico"
-    except (ValueError, TypeError):
-        return RITMO_PADRAO
-    return (ritmo_valido(dados.get("ritmo")) if isinstance(dados, dict) else None) or RITMO_PADRAO
+def ritmo_do_projeto(config):
+    """O ritmo do `config` que o hook já leu (`ler_config`); ausente ou inválido, o padrão `equilibrado` (dono, 12/11 11:06).
+    Não abre o arquivo de novo (TETO-RITMO-LEITURA-DUPLA, v049): sem espera de FIFO, e o `econômico` escrito num config em
+    link ou grande segue em 1 agente (segurança G1). O config que não se lê já recusou o disparo (`CONFIG_ILEGIVEL`)."""
+    return ritmo_valido(config.get("ritmo")) or RITMO_PADRAO
 
 
 def calcular_teto(config, proc=None, ritmo=RITMO_PADRAO):
@@ -1698,7 +1690,7 @@ def lancar(hook, agentes, agora, lidos):
                                    "(MP5: só vale com um projeto ativo); feche a sessão de outro projeto ou espere memória liberar.")
             bloquear("R-TETO", f"memória baixa ({memoria:.1f} GB disponíveis; piso {piso:.1f} GB, `piso_memoria_gb` em .forge/config.json): "
                                "nenhum agente novo; espere memória liberar; só o dono: FORGE_CARGA_LIVRE=1.")
-    teto, motivo = calcular_teto(hook.config(), ritmo=ritmo_do_projeto(pasta_da_config(hook)))
+    teto, motivo = calcular_teto(hook.config(), ritmo=ritmo_do_projeto(hook.config()))
     if len(agentes) >= teto:
         registrar_recusa(hook, "teto", {"mem_gb": memoria, "nproc": nproc, "ativos": len(agentes)})
         bloquear("R-TETO", f"{len(agentes)} agentes ativos, teto {teto} ({motivo}); "
