@@ -36,10 +36,11 @@
     },
     {
       "id": "RF12",
-      "guarda": "sem o teste do None, o caminho relativo quebra o gerador em vez de recusar com o motivo",
+      "guarda": "o teste do None deixa explícita a recusa do caminho relativo, que valor_de_shell_seguro já faz",
       "arquivo": "bin/forge-check",
       "de": "if real is None or valor_de_shell_seguro(\"raiz\", real) is None:\n        return None, \"--codigo-em: caminho absoluto",
       "para": "if valor_de_shell_seguro(\"raiz\", real) is None:\n        return None, \"--codigo-em: caminho absoluto",
+      "equivalente": "real é None ou texto; com None, valor_de_shell_seguro(\"raiz\", None) compara str(None) = \"None\" com a forma que começa em / ou ~, não casa e devolve None sem chegar ao `..`: a mesma recusa; com texto, o teste do None é sempre falso",
       "testes": [
         "tests.test_brief_repo_fora_gerador.Recusa.test_caminho_relativo_recusa_mesmo_sendo_repositorio"
       ]
@@ -56,10 +57,11 @@
     },
     {
       "id": "RF14",
-      "guarda": "sem a cópia sugerida (sem --branch), a linha local quebra o gerador",
+      "guarda": "o teste da cópia deixa explícito que sem --branch não há linha local, o que valor_de_shell_seguro já garante",
       "arquivo": "bin/forge-check",
       "de": "if copia and codigo_em and valor_de_shell_seguro(\"raiz\", copia):",
       "para": "if codigo_em and valor_de_shell_seguro(\"raiz\", copia):",
+      "equivalente": "copia é None ou texto; None (sem --branch) e texto vazio não casam a forma da raiz, que começa em / ou ~, e valor_de_shell_seguro devolve None: a condição segue falsa; com texto não vazio, o teste de copia é sempre verdadeiro",
       "testes": [
         "tests.test_brief_repo_fora_gerador.ComOCodigoFora.test_sem_branch_sai_sem_copia"
       ]
