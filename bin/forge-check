@@ -7426,8 +7426,29 @@ AREA_SEGREDOS = {"GitHub": r"\b(?:gh[pos]_|github_pat_)\w{20,}", "GitLab": r"\bg
 
 def _git_da_area(area, *args, timeout=None):  # (rc, stdout) do git na área, sem `GIT_*` herdada (E7/C-1) e sem pedir credencial (C-7)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": ""}
-    r = subprocess.run(["git", "-C", str(area), *args], capture_output=True, text=True, env=env, timeout=timeout)
+    r = subprocess.run(["git", "-C", str(area), *GIT_NEUTRO, *args], capture_output=True, text=True, env=env, timeout=timeout)
     return r.returncode, r.stdout.strip()
+
+
+def _recusa_da_area(area):
+    """E1.3711: o motivo para não salvar a área, com o conserto, ou None. A lista positiva da config e a busca de repositório aninhado
+    são as do git de controle (`bin/forge_git.py`); leitura que falha também recusa."""
+    sys.path.insert(0, str(PLUGIN / "bin"))
+    try:
+        import forge_git
+    finally:
+        sys.path.remove(str(PLUGIN / "bin"))
+    onde = f"git -C {caminho_impresso(area)}"
+    try:
+        if not forge_git.config_permitida(area):
+            return (f"a config do git da área tem chave fora da lista PERMITIDAS de bin/forge_git.py: veja os nomes com `{onde} config "
+                    f"--local --name-only --list` e tire a que sobra com `{onde} config --local --unset-all <chave>`")
+        if not forge_git.sem_gitlink(area):
+            return ("há repositório dentro da área: mova a pasta dele para fora das pastas salvas e, se já foi commitado, "
+                    f"rode `{onde} rm --cached <pasta>`")
+    except (forge_git.Recusado, subprocess.TimeoutExpired):
+        return f"não consegui ler a config do git da área: confira com `{onde} status`"
+    return None
 
 
 def _segredos_preparados(area):  # E7/C-6: `arquivo:linha (tipo)` de cada credencial acrescentada no preparado, nunca o valor
@@ -7454,6 +7475,8 @@ def salvar_area(raiz, pedido, brief):
         return aviso("a raiz é cópia do Forge")
     if _git_da_area(area, "rev-parse", "--show-toplevel", "--absolute-git-dir")[1].splitlines() != [real, os.path.join(real, ".git")]:
         return aviso("a área não é um repositório próprio")
+    if recusa := _recusa_da_area(area):
+        return aviso(recusa)
     urls = {_git_da_area(area, *a, "origin")[1] for a in (("remote", "get-url"), ("remote", "get-url", "--push"), ("ls-remote", "--get-url"))}
     sys.path.insert(0, str(PLUGIN / "hooks"))
     try:
@@ -7472,6 +7495,9 @@ def salvar_area(raiz, pedido, brief):
         specs = [f":(literal){n}" for n in sorted(nomes) if any(Path(n).match(p) for p in AREA_BRANCA)]
         if specs and _git_da_area(area, "add", "-A", "--", *specs)[0]:  # pathspec da lista branca, nunca -f (C-5)
             return aviso("git add recusado (index.lock presente?)")
+        if recusa := _recusa_da_area(area):  # de novo: o `add` pode ter preparado um repositório aninhado
+            _git_da_area(area, "reset", "-q")
+            return aviso(recusa)
         raw = [l.split("\t", 1) for l in _git_da_area(area, "diff", "--cached", "--raw")[1].splitlines() if "\t" in l]
         if (segredos := _segredos_preparados(area)) or any(  # sem link, gitlink nem arquivo acima de 5 MiB (C-5)
                 m.split()[1] in ("160000", "120000") or (area / n).is_file() and (area / n).stat().st_size > 5 << 20 for m, n in raw):

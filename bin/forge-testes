@@ -183,6 +183,7 @@ FORGE_CHECK = ("test_anotar", "test_jarvis_forge_gh_token", "test_arquivar_histo
                "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_ci_item_recusa_nenhum", "test_brief_gerar_custo", "test_brief_gerar_sem_bash", "test_brief_volta_selada", "test_volta_conta_pelo_historico", "test_git_rede_config", "test_git_neutro", "test_criterios",
                "test_forge_estado_briefs",  # v049 E1.1508: o AR-14 do selo carrega o forge-check
                "test_pq_sem_variavel_skills",  # v049 E1.1821: importa o test_hooks
+               "test_area_git_neutro",  # v049 E1.3711: o salvamento da área de controle
                "test_repo_codigo_brief",  # v049 E1.2453: o brief gerar lê a linha do repositório de código
                "test_selo_repositorio",  # v049 E1.2479: o brief selar calcula os shas no repositório do brief
                "test_selo_paralelo",  # v049 E1.2678: o selo completa o Fora e o pedido é gravado sob trava
