@@ -3,77 +3,80 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-lido-sem-programa-da-copia
-commit: d327d4309e61f874cca6ad1d486e01194794d29c
-parecer: reprovado
+commit: 749a3d4ec8c83d944d8a6377935e91e6aa77fd6c
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-23
 ---
-# QA: `git_lido` sem programa da config da cópia (PR 1689, E1.3589, voltas 1 e 2)
+# QA: `git_lido` sem programa da config da cópia (PR 1689, E1.3607, volta 3)
 
-**Reprovado**, por um bloqueante. O A1 e o A2 da rodada anterior estão resolvidos, os testes novos caem sem o conserto e os mutantes das duas specs morrem. Mas o A5 da segurança fechou só em parte: reproduzi no head quatro formas de ajudante ausente que ainda executam o apelido da cópia.
+**Aprovado.** O A3 caiu: as quatro formas de ajudante ausente executavam o apelido da cópia em `d327d4309` e não executam no head. Os mutantes das três specs morrem no CI deste head.
 
-**Há afrouxamento real: não.** O delta só acrescenta restrição; nenhuma guarda saiu, nenhum teste perdeu asserção e `tests/config.json` não mudou.
+**Há afrouxamento real: não.** O delta só acrescenta restrição (zera todo `alias.*` e o evento dos ganchos da config da cópia); nenhuma guarda saiu, os testes mudados ganharam a segunda camada sem perder asserção, e `tests/config.json`, `.github`, `.githooks` e `hooks` não mudaram.
 
-- ci: d327d4309e61f874cca6ad1d486e01194794d29c verde
+- ci: 749a3d4ec8c83d944d8a6377935e91e6aa77fd6c verde
 
-Lido nos check-runs do sha (run 51461750112 e o da catraca): concluídos com sucesso ou pulados; a `catraca` espera o rótulo do dono. Não rodei a suíte inteira.
-
-## Achados
-- A3 (bloqueante) bin/forge_pareceres.py:380 · ajudante global ausente `manager.exe`, `ausente;`, `!git credential-ausente` ou por variável do shell ainda executa o apelido `credential-<nome>` da cópia no `ls-remote`, no `fetch` e na `lista_fechada`; o changelog diz que não executa. Sem teste das quatro formas
+Lido nos check-runs do sha (run 51473455822 e o da catraca): concluídos com sucesso ou pulados, fora a `catraca`, que falha à espera do rótulo do dono. Não rodei a suíte inteira.
 
 ## Revalidação
-Delta lido pelo `forge-check parecer delta`, a partir de `0200078bc868b7e1f9d37019f620f154bab58d2b`: `bin/forge_pareceres.py`, o fragmento do changelog, `tests/test_forge_pareceres.py` e a spec nova de mutantes. Depois de `d327d4309` a branch só recebeu pareceres de outros portões.
+Delta lido pelo `forge-check parecer delta`, a partir de `d327d4309e61f874cca6ad1d486e01194794d29c`: `bin/forge_pareceres.py`, o fragmento do changelog, `tests/test_forge_pareceres.py` e as três specs de mutantes. Depois de `749a3d4ec` a branch só recebeu pareceres de outros portões.
 
 | Achado | Estado | Prova |
 |---|---|---|
-| A1, apelido `remote-<nome>` de transporte liberado | Resolvido | 5 testes caem em `0200078bc` e passam no head |
-| A2, `SSH_ASKPASS` do ambiente | Resolvido | declarado no fragmento do changelog |
-| A5 da segurança, apelido `credential-<nome>` | Parcial | 5 testes caem em `53f69a646` e passam no head; as quatro formas do A3 seguem abertas |
+| A3, ajudante `manager.exe`, `ausente;`, `!git credential-ausente` ou por variável | Resolvido | `test_apelido_do_ajudante_de_qualquer_forma` cai em `d327d4309` e passa no head; sonda própria igual |
 
 | Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Apelido de transporte liberado não roda | 5 testes de `GitLidoSemProgramaDaCopia` | `file`, `ssh`, `https`, `none`, apelido em cadeia | passou |
-| Apelido de ajudante ausente não roda | 5 testes da mesma classe | nome simples, com argumento, aspas, URL, sublinhado | passou |
-| Nenhum programa da config da cópia na rede | sonda própria | ponto no nome, `;`, `!git`, variável | **falhou** (A3) |
-| Ajudante legítimo do usuário responde | `test_ajudante_do_usuario_segue` | instalado, `store`, forma com `!` | passou |
-| Um mutante por guarda mudada morre | as duas specs no CI | cada guarda nova | passou |
+| Apelido da cópia não roda, seja qual for o ajudante (A3) | `test_apelido_do_ajudante_de_qualquer_forma` e sonda própria | ponto, `;`, `!git`, variável, `$(...)`, `include` | passou |
+| O valor que zera o apelido não vira subcomando | `test_apelido_zerado_nao_e_subcomando` | `git-false` no PATH | passou |
+| Nome com byte fora do UTF-8 também é zerado | `test_nome_com_byte_fora_do_utf8` | locale UTF-8 | passou |
+| Gancho da config da cópia não roda | `test_gancho_da_config`, `test_programas_zerados_pelo_nome` | evento vazio; git 2.54 em diante | passou |
+| As duas camadas protegem sozinhas | `camada("segunda")` nos testes de apelido | sem o `^alias[.]` | passou |
+| Um mutante por guarda mudada morre | as três specs no CI | condições novas | passou |
+
+O changelog agora diz que nenhum apelido `alias.*` da cópia executa, e é o que o código e a sonda mostram.
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho <base> --modulos test_forge_pareceres`, com `head=d327d4309e61`, saída 0 nas duas bases. Os testes abaixo saem `H=ok · B=falha · prova (asserção)`; nenhum teste cai no head.
+`bin/forge-testes --vermelho d327d4309e61f874cca6ad1d486e01194794d29c --modulos test_forge_pareceres`, saída 0:
 
-- `base=0200078bc868` (antes da volta 1): `apelido_do_transporte_file`, `_ssh`, `_https`, `_none`, `apelido_em_cadeia`, `apelido_do_ajudante_ausente`, `apelido_do_ajudante_de_nome_parecido`, `apelido_do_ajudante_em_cadeia`, `apelido_do_ajudante_so_na_forma_antiga` e `apelidos_zerados_por_ajudante`.
-- `base=53f69a646735` (antes da volta 2): os quatro de `apelido_do_ajudante` e `apelidos_zerados_por_ajudante`.
+```
+vermelho: base=d327d4309e61 head=749a3d4ec8c8 módulos=test_forge_pareceres (restrito por --modulos)
+revertidos à base: bin/forge_pareceres.py, changelog.d/v049-git-lido-sem-programa-da-copia.md, docs/qa/v049-git-lido-sem-programa-da-copia.md, docs/reviews/v049-git-lido-sem-programa-da-copia.md, docs/security/v049-git-lido-sem-programa-da-copia.md
+...GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_de_qualquer_forma · H=ok · B=falha · prova (asserção)
+...GitLidoSemProgramaDaCopia.test_apelido_zerado_nao_e_subcomando · H=ok · B=falha · prova (asserção)
+...GitLidoSemProgramaDaCopia.test_nome_com_byte_fora_do_utf8 · H=ok · B=falha · prova (asserção)
+...GitLidoSemProgramaDaCopia.test_gancho_da_config · H=ok · B=ok · não prova (passa na base)
+contagem: não prova (passa na base)=211; prova (asserção)=3; prova (exceção)=11
+```
 
-O servidor que responde 401 é só local: escuta em `127.0.0.1`, em porta efêmera, com certificado autoassinado gerado na pasta temporária do teste, e é encerrado no fim.
+As 11 provas por exceção não contam aqui como prova de comportamento; as três por asserção cobrem as obrigações novas. O `test_gancho_da_config` passa na base porque o git local (2.53.0) não tem gancho por config; a guarda do gancho se prova pelo mutante no CI (git 2.56.1).
 
 ## Mutação
-Logs dos dois jobs `mutação (specs do diff)` do run 51461750112 (`base=4c43bcb896d7721c6fa17e0687933ba90fe8581a`, `rev=e17536b0820d`): `tests/mutantes/v049-git-lido-sem-programa-da-copia.json` com 14 de 14 `morreu` e `tests/mutantes/v049-git-lido-sem-programa-da-copia-2.json` com 14 de 14 `morreu`, um deles por erro do teste com o controle verde (a aspa aberta no ajudante). Nenhum sobrevivente e nenhum sem veredito.
+Logs dos três jobs `mutação (specs do diff)` do run 51473455822 (`base=ae2c6acb8d6c1dfaa068ebbed30aa18154102837`, `rev=e8d28d29b451`, o merge de `749a3d4ec` sobre a base):
 
-`bin/forge-mutante --cobertura --base 0200078bc868b7e1f9d37019f620f154bab58d2b` saiu 0. A cobertura vale para as guardas escritas, não para a que falta (A3).
+| Spec | Resultado |
+|---|---|
+| `tests/mutantes/v049-git-lido-sem-programa-da-copia.json` | 16 de 16 `morreu` |
+| `tests/mutantes/v049-git-lido-sem-programa-da-copia-2.json` | 16 de 16 `morreu`, um por erro do teste com o controle verde |
+| `tests/mutantes/v049-git-lido-sem-programa-da-copia-3.json` | 1 de 1 `morreu` |
 
-## Cenários e resultado real
+Nenhum sobrevivente e nenhum sem veredito. `bin/forge-mutante --cobertura --base d327d4309e61f874cca6ad1d486e01194794d29c` saiu 0.
 
-### A3
-Passos, sobre o servidor local 401 do próprio teste, com HOME e repositórios temporários: a config global com um só `credential.helper`, a cópia com `alias.credential-<apelido>` e a forma `.command` apontando para uma isca que só cria um arquivo, e as três leituras. Esperado: a isca não roda.
+## Sonda própria
+Sobre o servidor local 401 da classe de teste, com HOME, remoto e cópia temporários; `ls-remote`, `fetch`, `lista_fechada` e `credential fill`. A isca só cria um arquivo.
 
-| `credential.helper` global | Apelido da cópia | Obtido no head, nas três leituras |
+| `credential.helper` global | Em `d327d4309` | No head |
 |---|---|---|
-| `manager.exe` | `credential-manager.exe` | a isca rodou |
-| `ausente;` | `credential-ausente` | a isca rodou |
-| `!git credential-ausente` | `credential-ausente` | a isca rodou |
-| `$NOMEAJ`, com `NOMEAJ=ausente` | `credential-ausente` | a isca rodou |
-| `ausente`, `Ausente`, `a=b`, `1password` (controle) | o nome correspondente | a isca não rodou |
-
-- Severidade alta: falha de segurança no requisito do item. Pede quem já escreva na cópia e um ajudante ausente na config global. Responsável: `tech-lead` (autor).
-- Os pareceres de review e de segurança chegaram à mesma falha e propõem zerar os `alias.*` que a cópia tem, sem deduzir o nome; não testei esse conserto.
-- Pede um teste por forma, nas três leituras, e o mutante correspondente. A frase do changelog só fica verdadeira com o conserto.
+| `manager.exe`, `ausente;`, `!git credential-ausente`, `$NOMEAJ`, `$(echo xyz)` | a isca rodou | não rodou |
+| `!git credential-manager.exe get` | a isca rodou | não rodou |
+| `inc;` (apelido num arquivo incluído), `Ausente;` | a isca rodou | não rodou |
 
 ## O que não verifiquei
-- Só o git 2.53.0; o CI usa outra versão, e a sonda do A3 não rodou nela.
-- A leitura do `origin` real e o `forge-check pr` na base e no head, medidos na rodada anterior, não foram refeitos.
+- Sonda e vermelho só no git 2.53.0. O gancho da config não foi exercitado localmente.
+- Apelido em `config.worktree`: o head o lista, mas o controle na base não executou, então a sonda não prova nada sobre ele.
+- Com 60 mil apelidos na cópia, o head devolve `(128, "")` e a base lia: a linha de comando estoura e a leitura falha fechada, sem executar nada. Só quem já escreve na cópia faz isso; não abri defeito.
 - Acessibilidade e E2E de tela: não se aplicam.
-- Sem arquivo em `docs/qa/bugs/`: o brief limita o envio a este parecer; os passos estão acima.
