@@ -13,6 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forge_versoes as fv  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -21,10 +24,18 @@ def versao(texto):
 
 
 def git(projeto, *args, check=True):
-    r = subprocess.run(["git", "-C", str(projeto), *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(projeto), *fv.SEM_FSMONITOR, *args], capture_output=True, text=True)
     if check and r.returncode:
         sair(f"git {' '.join(args)}: {r.stderr.strip()}")
     return r.stdout.strip()
+
+
+def mudou(projeto, fora=""):
+    """Há mudança no `forge_versoes.estado`, menos a de 1.ª coluna em `fora`; se o git não conseguiu ler, para."""
+    try:
+        return any(coluna[0] not in fora for coluna, _ in fv.estado(projeto, "-unormal"))
+    except fv.EstadoIlegivel as erro:
+        sair(f"o git status falhou ({erro}); não sei o que mudou na cópia de trabalho", 2)
 
 
 def passo(migrar):
@@ -152,7 +163,7 @@ def main():
         return ligar_sandbox(projeto)
     if git(projeto, "rev-parse", "--is-inside-work-tree", check=False) != "true":
         sair(f"{projeto} não é um repositório git", 2)
-    if git(projeto, "status", "--porcelain"):
+    if mudou(projeto):
         sair("a cópia de trabalho não está limpa; commite ou guarde as mudanças antes", 2)
 
     # Antes de atualizar: o doutor (rápido, só avisa) mostra o que já está fora do lugar, para não somar problema a problema.
@@ -201,13 +212,13 @@ def main():
             sair(f"a migração {rotulo} parou:\n{r.stdout}{r.stderr}\nResolva à mão na branch {nova}.")
         mostrar_saida(r)
         git(projeto, "add", "-A")
-        if git(projeto, "status", "--porcelain"):
+        if mudou(projeto, fora=" ?"):  # só o que está no índice entra no commit
             git(projeto, "commit", "-q", "-m", f"chore(forge): migração {rotulo}")
             print(f"  commit   migração {rotulo}")
     arq_versao.parent.mkdir(exist_ok=True)
     arq_versao.write_text(alvo + "\n", encoding="utf-8")
     git(projeto, "add", ".forge/versao")
-    if git(projeto, "status", "--porcelain"):
+    if mudou(projeto, fora=" ?"):
         git(projeto, "commit", "-q", "-m", f"chore(forge): registra versão {alvo}")
     print(f"\nPronto na branch {nova}. Revise o diff (git log {base}..{nova}) e abra o PR; o merge é seu:")
     print(f"  gh pr create --base {nome_base} --title 'chore(forge): atualiza para {alvo}'")

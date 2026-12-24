@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-atualizar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AGN-M9",
+      "guarda": "só o filtro do projeto é esvaziado; o do usuário fica",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if escopo in (b\"local\", b\"worktree\")]",
+      "para": "if escopo]",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_filtro_do_usuario_segue_valendo"]
+    },
+    {
+      "id": "AGN-M10",
+      "guarda": "o filtro da config da worktree também é esvaziado",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "(b\"local\", b\"worktree\")",
+      "para": "(b\"local\",)",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_nome_de_filtro_estranho_e_config_incluida_ou_da_worktree"]
+    },
+    {
+      "id": "AGN-M11",
+      "guarda": "o git não entra no submódulo por conta própria",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "\"--ignore-submodules=dirty\", *opcoes",
+      "para": "*opcoes",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_nenhum_uso_roda_a_isca"]
+    },
+    {
+      "id": "AGN-M12",
+      "guarda": "só o gitlink do índice é tratado como submódulo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "for item in indice if item.startswith(b\"160000 \"))",
+      "para": "for item in indice if False)",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_submodulo_sujo_continua_visto"]
+    },
+    {
+      "id": "AGN-M13",
+      "guarda": "o submódulo com ignore=all não aparece, como no git",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "ignore.get(nome, padrao) == b\"all\")]",
+      "para": "False)]",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_ignore_do_submodulo_vale_como_no_git"]
+    },
+    {
+      "id": "AGN-M14",
+      "guarda": "o submódulo que o status já mostrou não sai duas vezes",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if nome in vistos or regra in",
+      "para": "if regra in",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_submodulo_sujo_continua_visto"]
+    },
+    {
+      "id": "AGN-M15",
+      "guarda": "o submódulo com ignore=all ou dirty não é lido",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "regra in (b\"all\", b\"dirty\") or",
+      "para": "False or",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_ignore_do_submodulo_vale_como_no_git"]
+    },
+    {
+      "id": "AGN-M16",
+      "guarda": "o submódulo não baixado não é lido",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "or not os.path.lexists(os.path.join(pasta, b\".git\")):",
+      "para": "or False:",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_submodulo_nao_baixado_e_pasta_quebrada"]
+    }
+  ]
+}
