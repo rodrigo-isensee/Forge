@@ -42,31 +42,5 @@
         "tests.test_testes_tocados.GitDaCopia.test_fila31_f2_resolver_da_o_sha_ou_none"
       ]
     }
-  ],
-  "isentas": [
-    {
-      "arquivo": "bin/forge-mutante",
-      "trecho": "r.returncode",
-      "motivo": "FILA-31 F2: a condição só mudou de arquivo para bin/forge_apoio_testes.py, onde o mutante M2 desta spec a prova (a linha_base é a da primeira ocorrência do texto, que o forge-mutante reporta quando uma de duas sai)",
-      "linha_base": 118
-    },
-    {
-      "arquivo": "bin/forge-mutante",
-      "trecho": "r.returncode == 0 and r.stdout.strip()",
-      "motivo": "FILA-31 F2: a condição só mudou de arquivo para bin/forge_apoio_testes.py, onde o mutante M3 e M4 desta spec a prova",
-      "linha_base": 149
-    },
-    {
-      "arquivo": "bin/forge-testes",
-      "trecho": "r.returncode",
-      "motivo": "FILA-31 F2: a condição só mudou de arquivo para bin/forge_apoio_testes.py, onde o mutante M2 desta spec a prova (a linha_base é a da primeira ocorrência do texto, que o forge-mutante reporta quando uma de duas sai)",
-      "linha_base": 187
-    },
-    {
-      "arquivo": "bin/forge-testes",
-      "trecho": "r.returncode == 0 and r.stdout.strip()",
-      "motivo": "FILA-31 F2: a condição só mudou de arquivo para bin/forge_apoio_testes.py, onde o mutante M3 e M4 desta spec a prova",
-      "linha_base": 445
-    }
   ]
 }

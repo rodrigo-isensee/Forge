@@ -53,6 +53,26 @@
       ]
     },
     {
+      "id": "FGN-M22",
+      "guarda": "o submódulo de pasta não vazia vira aviso",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    if codigo or fechados:",
+      "para": "    if codigo:",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_leituras_da_arvore"
+      ]
+    },
+    {
+      "id": "FGN-M23",
+      "guarda": "o aviso diz que o git não leu o índice",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": " or \"o git não leu o índice\"",
+      "para": "",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_indice_que_nao_se_le_avisa"
+      ]
+    },
+    {
       "id": "FGN-M14",
       "guarda": "o aviso do submódulo sai uma vez por processo",
       "arquivo": "bin/forge_apoio_testes.py",

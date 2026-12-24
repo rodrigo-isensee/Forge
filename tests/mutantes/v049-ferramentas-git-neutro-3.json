@@ -3,6 +3,16 @@
   "executor": "unittest",
   "mutantes": [
     {
+      "id": "FGN-M24",
+      "guarda": "o subcomando é o primeiro argumento depois das opções globais",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if not a.startswith(\"-\")), 0)",
+      "para": "if a), 0)",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_leituras_da_arvore"
+      ]
+    },
+    {
       "id": "FGN-M15",
       "guarda": "forge-testes: o git que falha levanta",
       "arquivo": "bin/forge-testes",
@@ -71,6 +81,26 @@
       "testes": [
         "tests.test_ferramentas_git_neutro.Falhas.test_limite_de_tempo_e_o_do_modulo"
       ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-mutante",
+      "trecho": "r.returncode",
+      "motivo": "E1.3700: a mesma guarda segue na linha nova, sobre o código que o git_lido devolve; o mutante FGN-M16 desta spec a prova",
+      "linha_base": 224
+    },
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "r.returncode",
+      "motivo": "E1.3700: a mesma guarda segue na linha nova, sobre o código que o git_lido devolve; o mutante FGN-M15 desta spec a prova",
+      "linha_base": 397
+    },
+    {
+      "arquivo": "bin/forge_erros.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "E1.3700: tirar as GIT_* herdadas passou a ser do git() do bin/forge-check; o mutante M28 de v048-erros-p2-5.json a prova lá",
+      "linha_base": 208
     }
   ]
 }

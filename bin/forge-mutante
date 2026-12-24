@@ -219,8 +219,8 @@ TESTES_DO_NO = {ast.If: lambda n: [n.test], ast.While: lambda n: [n.test], ast.I
                 ast.Compare: lambda n: [n], ast.UnaryOp: lambda n: [n] * isinstance(n.op, ast.Not)}
 
 
-def git(*args, cwd=None):
-    codigo, saida = apoio.git_lido(*args, raiz=cwd or ".")
+def git(*args, cwd="."):
+    codigo, saida = apoio.git_lido(*args, raiz=cwd)
     if codigo:
         raise RuntimeError(f"git {' '.join(args)}: saiu com {codigo}")
     return saida.decode(errors="replace")
