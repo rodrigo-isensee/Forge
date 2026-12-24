@@ -11,6 +11,36 @@
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_leitura_da_config_ou_do_indice_que_falha_reprova"
       ]
+    },
+    {
+      "id": "CGN-M50",
+      "guarda": "o retrato que falta em qualquer das duas leituras reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    elif None in (antes[2], depois[2]):\n",
+      "para": "    elif depois[2] is None:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_so_falha_antes_da_suite_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M51",
+      "guarda": "a mudança que o git status mostra não sai de novo como conteúdo",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    elif antes[0] == depois[0] and antes[2] != depois[2]:\n",
+      "para": "    elif antes[2] != depois[2]:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_que_o_status_mostra_sai_uma_vez_so"
+      ]
+    },
+    {
+      "id": "CGN-M52",
+      "guarda": "a árvore com o git status diferente reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if antes[0] != depois[0]:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_que_o_status_mostra_sai_uma_vez_so"
+      ]
     }
   ]
 }

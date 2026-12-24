@@ -6,8 +6,8 @@
       "id": "CGN-M33",
       "guarda": "conteúdo que muda com o git status igual reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    elif antes[2] != depois[2]:\n",
-      "para": "    elif False:\n",
+      "de": "    elif antes[0] == depois[0] and antes[2] != depois[2]:\n",
+      "para": "    elif antes[0] == depois[0] and False:\n",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
       ]
@@ -36,7 +36,7 @@
       "id": "CGN-M36",
       "guarda": "a leitura dos arquivos que falha reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        codigo = 1\n    return (codigo, texto)",
+      "de": "        retrato = None\n    return (codigo, texto)",
       "para": "        pass\n    return (codigo, texto)",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_pasta_que_nao_da_para_ler_reprova"

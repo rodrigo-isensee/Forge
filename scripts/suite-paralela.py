@@ -419,12 +419,10 @@ def _git(raiz, *args):
         return 1, b""
 
 
-def status_da_arvore(raiz):
-    """(código, stdout, submódulos não conferidos) do `git status` sem abrir os submódulos; código 1 se faltou alguma das leituras.
-    No stdout, um item `XY caminho` por mudança, cada um terminado em nulo (o renomeado sai como apagado e novo)."""
+def status_da_arvore(raiz, *opcoes):
+    """(código, stdout, submódulos não conferidos) do `git status` sem abrir os submódulos; código 1 se faltou alguma das leituras."""
     try:
-        codigo, saida = _git(raiz, "status", "--porcelain", "-z", "--no-renames",
-                             "--untracked-files=all", controle().SEM_ABRIR_SUBMODULO)
+        codigo, saida = _git(raiz, "status", "--porcelain", *opcoes, "--untracked-files=all", controle().SEM_ABRIR_SUBMODULO)
         fechados = controle().submodulos_nao_conferidos(raiz)
     except OSError:
         return 1, b"", []
@@ -551,10 +549,10 @@ def itens_do_git(*args):
 def estado_da_arvore():
     """((código, `git status --porcelain`), texto do `.git/config` comum, retrato): a suíte não pode mudar nenhum dos três. O retrato
     traz o conteúdo do que o status protegido não distingue: o arquivo que ele já lista, o que há dentro dos submódulos e, se a config
-    define filtro de conteúdo (que ele não roda), todo arquivo do índice."""
+    define filtro de conteúdo (que ele não roda), todo arquivo do índice. Sem conseguir ler algum deles, o retrato é None."""
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402 - módulo de apoio da própria suíte
-    codigo, saida, fechados = status_da_arvore(RAIZ)
+    codigo, saida, fechados = status_da_arvore(RAIZ, "-z", "--no-renames")  # um `XY caminho` por item, terminado em nulo
     texto, retrato = os.fsdecode(saida).replace("\0", "\n"), {}
     listados = [item[3:] for item in saida.split(b"\0")[:-1]]
     try:
@@ -568,7 +566,7 @@ def estado_da_arvore():
             if os.path.realpath(pasta) == pasta:  # trocado por atalho, o status já o lista: o que há fora não é da árvore
                 retrato |= retrato_da_pasta(pasta)
     except (OSError, ValueError):  # ValueError: `gitdir:` com byte nulo
-        codigo = 1
+        retrato = None
     return (codigo, texto), guarda_git.ler(guarda_git.config_comum(RAIZ)), retrato
 
 
@@ -577,13 +575,15 @@ def conferir_arvore(antes, depois):
     import guarda_git  # noqa: E402
     erros = []
     if depois[0][0] != 0:
-        erros.append("a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou")
-    if antes[0] != depois[0]:
-        erros.append("a árvore de trabalho mudou durante a suíte (git status):\n" + "\n".join(map(neutro, depois[0][1].split("\n"))))
-    elif antes[2] != depois[2]:
+        erros.append("a árvore de trabalho não foi conferida: o git status falhou")
+    elif None in (antes[2], depois[2]):
+        erros.append("a árvore de trabalho não foi conferida: a leitura dos arquivos falhou")
+    elif antes[0] == depois[0] and antes[2] != depois[2]:
         mudados = sorted(c for c in antes[2].keys() | depois[2].keys() if antes[2].get(c) != depois[2].get(c))
         nomes = [neutro(os.path.relpath(c, os.path.realpath(RAIZ))) for c in mudados[:5]]
         erros.append(f"o conteúdo mudou durante a suíte: {', '.join(nomes)}")
+    if antes[0] != depois[0]:
+        erros.append("a árvore de trabalho mudou durante a suíte (git status):\n" + "\n".join(map(neutro, depois[0][1].split("\n"))))
     dif = guarda_git.diferenca(antes[1], depois[1])
     if dif:
         erros.append("o .git/config comum mudou durante a suíte:\n" + dif)

@@ -167,10 +167,17 @@ class ProgramaDaCopia(Base):
         self.conferir(("status",), lambda: self.suite.hash_da_arvore(self.rep), esperado)
 
     def test_programa_definido_depois_da_primeira_leitura(self):
-        self.assertEqual(self.estado()[0], (0, ""))
+        self.assertEqual(self.status(), (0, b""))
         self.isca(self.rep, "filtro")
         self.isca_viva("status")
-        self.assertEqual(self.estado()[0], (0, ""))
+        self.assertEqual(self.status(), (0, b""))
+        self.assertFalse(self.rodou())
+
+    def test_programa_definido_depois_do_primeiro_estado_da_suite(self):
+        self.assertEqual(self.estado(), ((0, ""), ""))
+        self.isca(self.rep, "filtro")
+        self.isca_viva("status")
+        self.assertEqual(self.estado(), ((0, ""), ""))
         self.assertFalse(self.rodou())
 
 
@@ -321,21 +328,35 @@ class Submodulo(Base):
         self.assertFalse(self.rodou())
         self.assertEqual(sh_git("show", "HEAD:KANBAN.md", cwd=self.rep).stdout, "k3\n")
 
-    def test_suite_nao_reusa_e_nao_roda(self):
+    def test_suite_avisa_nao_reusa_e_nao_roda(self):
         for tipo in ("monitor", "filtro"):  # só o filtro cai sem a guarda: o monitor o `git()` já desliga
             with self.subTest(tipo=tipo):
                 self.setUp()
                 self.isca(self.submodulo(), tipo)
                 self.isca_viva("status")
-                self.assertEqual(self.estado(), ((0, ""), ""))
+                self.assertEqual(self.suite.status_da_arvore(self.rep), (0, b"", [SUB]))
                 self.assertIsNone(self.suite.hash_da_arvore(self.rep))
+                self.assertFalse(self.rodou())
+
+    def test_estado_da_suite_com_submodulo_nao_roda(self):
+        for tipo in ("monitor", "filtro"):
+            with self.subTest(tipo=tipo):
+                self.setUp()
+                self.isca(self.submodulo(), tipo)
+                self.isca_viva("status")
+                self.assertEqual(self.estado(), ((0, ""), ""))
                 self.assertFalse(self.rodou())
 
     def test_troca_de_commit_do_submodulo_continua_a_vista(self):
         sub = self.submodulo()
         sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=sub)
-        self.assertEqual(self.estado()[0], (0, f" M {SUB}\n"))
+        self.assertEqual(self.status(), (0, f" M {SUB}\n".encode()))
         self.assertEqual(C._mudados(self.rep), [SUB])
+
+    def test_troca_de_commit_do_submodulo_aparece_no_estado_da_suite(self):
+        sub = self.submodulo()
+        sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=sub)
+        self.assertEqual(self.estado()[0], (0, f" M {SUB}\n"))
 
     def esvaziar(self):
         sh_git("rm", "-rq", "--cached", ".", cwd=self.rep / SUB)
@@ -477,7 +498,19 @@ class DuranteASuite(Base):
             with self.subTest(passo=passo), mock.patch.object(
                     self.suite, "_git", lambda raiz, *a, passo=passo: (1, b"") if a[0] == passo else real(raiz, *a)):
                 self.assertEqual(self.conferir(),
-                                 ["a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou"])
+                                 ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"])
+
+    def test_leitura_que_so_falha_antes_da_suite_reprova(self):
+        with mock.patch.object(self.suite, "RAIZ", self.rep):
+            depois = self.suite.estado_da_arvore()
+            with mock.patch.object(self.suite, "itens_do_git", side_effect=OSError):
+                antes = self.suite.estado_da_arvore()
+            self.assertEqual(self.suite.conferir_arvore(antes, depois),
+                             ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"])
+
+    def test_mudanca_que_o_status_mostra_sai_uma_vez_so(self):
+        self.assertEqual(self.conferir(lambda: (self.rep / "novo.md").write_text("n\n", encoding="utf-8")),
+                         ["a árvore de trabalho mudou durante a suíte (git status):\n?? novo.md\n"])
 
     def test_arvore_suja_e_parada_nao_reprova(self):
         self.cheio()
@@ -502,7 +535,7 @@ class DuranteASuite(Base):
             return real(caminho)
 
         with mock.patch.object(os, "scandir", negar):  # quem roda como root lê tudo: a recusa é simulada
-            self.assertEqual(self.conferir(), ["a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou"])
+            self.assertEqual(self.conferir(), ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"])
 
 
 class Falhas(Base):
@@ -540,7 +573,7 @@ class Falhas(Base):
             self.assertIsNone(nova.hash_da_arvore(self.rep))
             self.assertIsNone(nova.caminho_do_carimbo(self.rep))
         self.assertEqual(estado[0], (1, ""))
-        self.assertEqual(nova.conferir_arvore(estado, estado), ["a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou"])
+        self.assertEqual(nova.conferir_arvore(estado, estado), ["a árvore de trabalho não foi conferida: o git status falhou"])
         self.assertFalse(self.rodou())
 
     def test_suite_sem_o_indice_reprova(self):
