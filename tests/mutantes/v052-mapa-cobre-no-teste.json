@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-mapa-cobre-no-teste",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o texto sem a palavra COBRE não declara nada, mesmo que o ast não o leia",
+      "arquivo": "bin/forge-testes",
+      "de": "    if \"COBRE\" not in texto:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_so_a_atribuicao_declara"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o texto que o ast não lê é malformado, não vazio",
+      "arquivo": "bin/forge-testes",
+      "de": "        return None\n    alvos = [no for no",
+      "para": "        return frozenset()\n    alvos = [no for no",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o COBRE só em texto ou comentário não é declaração",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not alvos:\n        return frozenset()",
+      "para": "    if False:\n        return frozenset()",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_so_a_atribuicao_declara"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só vale uma atribuição, de um alvo só, no nível do módulo",
+      "arquivo": "bin/forge-testes",
+      "de": "if isinstance(no, ast.Assign) and no.targets == alvos), None)",
+      "para": "if isinstance(no, ast.Assign) and alvos[0] in no.targets), None)",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "só a atribuição simples tem alvos; a anotada e a condição não derrubam a leitura",
+      "arquivo": "bin/forge-testes",
+      "de": "if isinstance(no, ast.Assign) and no.targets == alvos), None)",
+      "para": "if no.targets == alvos), None)",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o valor é uma tupla (o texto sem a vírgula e a lista são malformados)",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not isinstance(valor, ast.Tuple) or not all(",
+      "para": "    if not hasattr(valor, \"elts\") or not all(",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "cada item da tupla é um texto",
+      "arquivo": "bin/forge-testes",
+      "de": " or not all(isinstance(getattr(e, \"value\", None), str) for e in valor.elts):",
+      "para": ":",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o COBRE malformado põe o módulo em todo plano",
+      "arquivo": "bin/forge-testes",
+      "de": "if caminhos is None or caminho in caminhos}",
+      "para": "if caminho in caminhos}",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    }
+  ]
+}

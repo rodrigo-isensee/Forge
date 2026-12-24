@@ -1,4 +1,5 @@
-"""O `bin/forge-testes` soma sozinho ao FORGE_CHECK o módulo de teste que usa o script do forge-check (v052 E900.55).
+"""O `bin/forge-testes` soma sozinho ao FORGE_CHECK o módulo de teste que usa o script do forge-check (v052 E900.55), e
+ao plano de cada caminho o módulo que o declara em `COBRE` (v052 E900.93).
 
 Cada caso roda a cópia do script numa pasta de brinquedo. O caminho do script é montado em partes (`SCRIPT`), para este
 módulo não contar, ele próprio, como quem o usa.
@@ -19,7 +20,7 @@ SCRIPT = "bin/" + NOME
 CITA = f'ALVO = "{SCRIPT}"\n'
 
 
-class MapaCalculado(unittest.TestCase):
+class Brinquedo(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
         self.addCleanup(self._t.cleanup)
@@ -39,6 +40,8 @@ class MapaCalculado(unittest.TestCase):
         carregador.exec_module(modulo)
         return modulo
 
+
+class MapaCalculado(Brinquedo):
     def calculados(self, **textos):
         self.gravar(**textos)
         return self.carregar().usam_o_forge_check(self.dir)
@@ -101,6 +104,78 @@ class MapaCalculado(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertEqual(r.stdout, "")
                 self.assertIn(f"tests/{nome}: ilegível", r.stderr)
+
+
+COM_REGRA, SEM_REGRA = "bin/forge-novo", "bin/forge-solto"  # o primeiro, pela convenção: tem o teste com o nome dele
+
+
+class Cobre(Brinquedo):
+    """O módulo de teste declara em `COBRE` os caminhos que cobre; a declaração só soma módulos ao plano."""
+
+    def preparar(self, **textos):
+        self.gravar(**{"test_forge": "", "test_testes_tocados": "", "test_forge_novo": "", **textos})
+        return self.carregar()
+
+    def dirigido(self, *modulos):
+        return "dirigido", sorted(modulos)
+
+    def test_o_declarado_soma_ao_plano_do_caminho_com_regra_sem_rodar_o_modulo(self):
+        f = self.preparar(test_dono=f'COBRE = ("{COM_REGRA}", "LEIAME.txt")\nraise SystemExit("importado")\n',
+                          test_de_outro='COBRE = ("bin/forge-de-outro",)\n')
+        self.assertEqual(f.planejar([COM_REGRA], self.dir), self.dirigido("test_dono", "test_forge", "test_forge_novo"))
+        self.assertIn("test_dono", f.planejar_afetados([COM_REGRA], self.dir)[0])
+
+    def test_sem_regra_a_declaracao_vale_como_regra_em_bin_hooks_e_scripts(self):
+        f = self.preparar(test_dono=f'COBRE = ("{SEM_REGRA}", "scripts/solto.sh")\n')
+        self.assertEqual(f.planejar([SEM_REGRA], self.dir), self.dirigido("test_dono", "test_forge"))
+        self.assertEqual(f.planejar(["scripts/solto.sh"], self.dir),
+                         self.dirigido("test_dono", "test_forge", "test_testes_tocados"))
+        self.assertEqual(f.planejar(["bin/forge-sem-dono"], self.dir)[0], "completo")
+
+    def test_fora_das_tres_pastas_e_na_excecao_da_convencao_segue_a_suite_completa(self):
+        excecoes = sorted(self.preparar().SEM_CONVENCAO)
+        self.assertGreaterEqual(len(excecoes), 4)
+        caminhos = ("LEIAME.txt", "bin/sub/solto", *excecoes)
+        f = self.preparar(test_dono=f"COBRE = {caminhos!r}\n")
+        for caminho in caminhos:
+            with self.subTest(caminho):
+                self.assertEqual(f.planejar([caminho], self.dir), ("completo", [f"{caminho} sem mapa"]))
+
+    def test_o_caminho_pedido_sem_mapa_roda_quem_o_declara(self):
+        f = self.preparar(test_dono='COBRE = ("LEIAME.txt",)\n')
+        (self.dir / "LEIAME.txt").touch()
+        sem_mapa = []
+        self.assertEqual(f.planejar(["LEIAME.txt"], self.dir, sem_mapa), self.dirigido("test_dono"))
+        self.assertEqual(sem_mapa, ["LEIAME.txt"])
+
+    def test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra(self):
+        formas = {"sem a vírgula": 'COBRE = ("bin/x")', "lista": 'COBRE = ["bin/x"]', "nome na tupla": "COBRE = (ALVO,)",
+                  "número na tupla": 'COBRE = ("bin/x", 1)', "soma": 'COBRE = ("bin/x",) + OUTROS',
+                  "duas vezes": 'COBRE = ("bin/x",)\nCOBRE = ("bin/y",)', "aumentada": 'COBRE = ("bin/x",)\nCOBRE += ("bin/y",)',
+                  "dois alvos": 'COBRE = ALVOS = ("bin/x",)', "anotada": 'COBRE: tuple = ("bin/x",)',
+                  "numa condição": 'if True:\n    COBRE = ("bin/x",)', "o ast não lê": 'COBRE = ("bin/x",)\ndef (',
+                  "byte nulo": 'COBRE = ("bin/x",)\0'}
+        for forma, texto in formas.items():
+            with self.subTest(forma):
+                f = self.preparar(test_torto=texto + "\n")
+                self.assertEqual(f.planejar([COM_REGRA], self.dir), self.dirigido("test_forge", "test_forge_novo", "test_torto"))
+                self.assertIn("test_torto", f.planejar_afetados([COM_REGRA], self.dir)[0])
+                self.assertEqual(f.planejar([SEM_REGRA], self.dir), ("completo", [f"{SEM_REGRA} sem mapa"]))
+
+    def test_so_a_atribuicao_declara(self):
+        f = self.preparar(test_texto=f"# COBRE = ('{COM_REGRA}',)\nX = 'COBRE'\n", test_le="import outro\nX = outro.COBRE\n",
+                          test_quebrado="def (\n", test_vazio="COBRE = ()\n", test_usa='COBRE = ("bin/x",)\nX = COBRE\n')
+        self.assertEqual(f.planejar([COM_REGRA], self.dir), self.dirigido("test_forge", "test_forge_novo"))
+
+    def test_quem_importa_o_declarado_vem_junto_no_plano_do_hook(self):
+        gancho = "hooks/novo.py"
+        f = self.preparar(test_dono=f'COBRE = ("{gancho}",)\n', test_filho="import test_dono\n")
+        for modulo in f.RODAM_OS_HOOKS:  # o plano exige que o arquivo exista
+            arquivo = f.arquivo_do_modulo(modulo, self.dir)
+            arquivo.parent.mkdir(exist_ok=True)
+            arquivo.touch()
+        self.assertEqual(f.planejar([gancho], self.dir), self.dirigido(*f.RODAM_OS_HOOKS, "test_dono", "test_filho"))
+        self.assertLessEqual({"test_dono", "test_filho"}, set(f.planejar_afetados([gancho], self.dir)[0]))
 
 
 if __name__ == "__main__":

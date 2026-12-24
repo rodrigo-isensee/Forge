@@ -1391,6 +1391,38 @@ class MapaDoForgeCheck(unittest.TestCase):
         self.assertIn("test_erros_no_brief", modulos)
 
 
+class CobreDeclarado(unittest.TestCase):
+    """v052 E900.93: a declaração `COBRE` de cada módulo de teste é bem formada e só cita arquivo que existe, escrito como o
+    git o lista; o caminho errado não casaria com nada e o módulo sairia do plano em silêncio."""
+
+    def erros(self, f, raiz):
+        achados = []
+        for modulo, caminhos in f.cobre_declarado(f.textos_dos_testes(raiz)).items():
+            achados += [f"{modulo}: COBRE malformado"] if caminhos is None else []
+            achados += [f"{modulo}: {c}" for c in sorted(caminhos or ())
+                        if c != os.path.normpath(c) or c.startswith(("/", "../")) or not (raiz / c).is_file()]
+        return achados
+
+    def test_toda_declaracao_do_repositorio_aponta_para_arquivo_que_existe(self):
+        f = carregar()
+        self.assertGreaterEqual(len(f.textos_dos_testes(RAIZ)), 90)
+        self.assertEqual(self.erros(f, RAIZ), [])
+
+    def test_a_conferencia_acusa_o_malformado_e_o_caminho_errado(self):
+        with tempfile.TemporaryDirectory() as t:
+            raiz = Path(t) / "copia"
+            (raiz / "tests").mkdir(parents=True)
+            (raiz / "bin").mkdir()
+            for arquivo in (raiz / "bin" / "x", raiz.parent / "fora"):
+                arquivo.touch()
+            errados = ["../fora", "./bin/x", str(raiz / "bin" / "x"), "bin", "bin/ausente"]
+            (raiz / "tests" / "test_certo.py").write_text('COBRE = ("bin/x",)\n', encoding="utf-8")
+            (raiz / "tests" / "test_errado.py").write_text(f"COBRE = {tuple(errados)!r}\n", encoding="utf-8")
+            (raiz / "tests" / "test_torto.py").write_text('COBRE = "bin/x"\n', encoding="utf-8")
+            self.assertEqual(self.erros(carregar(), raiz),
+                             [*(f"test_errado: {c}" for c in sorted(errados)), "test_torto: COBRE malformado"])
+
+
 class Oraculos(unittest.TestCase):
     """EXT-1: o teste-oráculo do portão (`tests/test_oraculo_<pedido>.py`) entra em todo plano dirigido; nome fora do
     padrão, link ou pasta faz o `forge-testes` falhar, nunca sumir do plano (C-5); o oráculo não se pula (C-4)."""

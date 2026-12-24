@@ -466,7 +466,7 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
     """Devolve ("dirigido", [módulos]) ou ("completo", [motivo]). Com a lista `sem_mapa` (FORGE-TESTES-SEM-MAPA), o
     caminho sem mapa entra nela em vez de levar à suíte completa; o módulo de teste apagado e o que não é arquivo no
     disco (pasta, apagado, inexistente) seguem na completa."""
-    modulos = set()
+    modulos, cobre = set(), cobre_declarado(textos_dos_testes(raiz))
     for caminho in caminhos:
         if caminho in ALTERA_O_MAPA:
             return "completo", [f"{caminho} altera o mapa ou a configuração"]
@@ -478,6 +478,8 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
         casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
         casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         casou = casou or modulos_do_workflow(caminho, raiz)  # E14.789: o workflow do CI, pelos testes que o leem
+        casou = casou or regra_do_cobre(caminho, cobre)  # v052 E900.93: o caminho sem regra que um teste declara
+        declaram = quem_declara(caminho, cobre)
         if casou is None and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também
             return "completo", [f"{caminho} sem mapa"]
         # o pedido que não é arquivo no disco (pasta, bin, ., apagado, inexistente) segue na completa (segurança A1, A3)
@@ -485,7 +487,9 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
             return "completo", [f"{caminho} sem mapa"]
         if casou is None:
             sem_mapa.append(caminho)
+            modulos |= declaram
             continue
+        casou = (*casou, *declaram)
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
         modulos.update(casou, teste_do_indice(caminho, raiz), quem_importa(caminho, raiz, (*casou, *oraculos(raiz))),
                        leem_o_caminho(caminho, raiz))
@@ -531,6 +535,47 @@ def modulos_da_convencao(caminho, raiz=Path(".")):
     if not arquivo_do_modulo(modulo, raiz).is_file():
         return None
     return (modulo,) + VARREM_A_PASTA[achado.group(1)]
+
+
+# v052 E900.93: o módulo de teste declara no próprio arquivo os caminhos que cobre, `COBRE = ("bin/forge-x",)`, em vez de
+# editar o MAPA. A declaração só soma módulos ao plano. Enquanto o test_testes_tocados comparar o plano de um caminho com
+# lista exata (como bin/forge-mutante, bin/forge-copia e bin/forge-upgrade), esse caminho não se declara.
+@functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por caminho do diff
+def cobre_do_texto(texto):
+    """Os caminhos do `COBRE` do módulo, lidos pelo ast, sem importar nem rodar nada; vazio se não há `COBRE`. None se o ast
+    não lê o texto ou se não é uma atribuição só, no nível do módulo, de uma tupla de textos."""
+    if "COBRE" not in texto:
+        return frozenset()
+    try:
+        arvore = ast.parse(texto)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    alvos = [no for no in ast.walk(arvore) if isinstance(no, ast.Name) and no.id == "COBRE" and isinstance(no.ctx, ast.Store)]
+    if not alvos:
+        return frozenset()
+    valor = next((no.value for no in arvore.body if isinstance(no, ast.Assign) and no.targets == alvos), None)
+    if not isinstance(valor, ast.Tuple) or not all(isinstance(getattr(e, "value", None), str) for e in valor.elts):
+        return None
+    return frozenset(e.value for e in valor.elts)
+
+
+def cobre_declarado(textos):
+    """{módulo de teste: os caminhos do `COBRE` dele, ou None se malformado}."""
+    return {modulo: cobre_do_texto(texto) for modulo, texto in textos.items()}
+
+
+def quem_declara(caminho, cobre):
+    """Os módulos que declaram o caminho e os de `COBRE` malformado, que entram em todo plano (na dúvida, o módulo entra)."""
+    return {modulo for modulo, caminhos in cobre.items() if caminhos is None or caminho in caminhos}
+
+
+def regra_do_cobre(caminho, cobre):
+    """Quem varre a pasta, se um módulo declara o caminho sem regra nem convenção de bin/, hooks/ ou scripts/; senão, None
+    (suíte completa): fora das três pastas, em SEM_CONVENCAO ou só com `COBRE` malformado."""
+    pasta = INDICE_DAS_PASTAS.fullmatch(caminho)
+    if not pasta or caminho in SEM_CONVENCAO or not any(caminho in (caminhos or ()) for caminhos in cobre.values()):
+        return None
+    return VARREM_A_PASTA[pasta.group(1)]
 
 
 def modulos_do_novo(caminho, raiz=Path(".")):
@@ -772,14 +817,14 @@ def planejar_afetados(caminhos, raiz=Path(".")):
     """(módulos, notas) dos testes afetados por `caminhos`, para o pre-push. Conservador: na dúvida, o módulo entra.
     Nunca devolve a suíte completa; o que não tem leitor conhecido vira nota (o CI do PR roda a suíte inteira)."""
     textos = textos_dos_testes(raiz)
-    modulos, notas = set(), []
+    modulos, notas, cobre = set(), [], cobre_declarado(textos)
     for caminho in caminhos:
         achados = set(citam(textos, {caminho}))
         regra = (next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), None)
                  or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz))
         achados.update(regra or ())
-        achados |= teste_do_indice(caminho, raiz)
-        achados |= quem_importa(caminho, raiz, (*(regra or ()), *oraculos(raiz)))  # v047 E2.532: quem importa o oráculo
+        achados |= teste_do_indice(caminho, raiz) | (declaram := quem_declara(caminho, cobre))
+        achados |= quem_importa(caminho, raiz, (*(regra or ()), *declaram, *oraculos(raiz)))  # v047 E2.532: quem importa o oráculo
         achados |= leem_o_caminho(caminho, raiz)  # v049 E1.1276: o leitor de agents/ ou skills/ sem lista à mão
         for padrao, agulhas in EXERCITAM:
             if re.fullmatch(padrao, caminho):
@@ -1061,7 +1106,8 @@ def avisos_de_mapa(caminhos, raiz=Path(".")):
             modo, modulos = planejar([f"bin/{alvo}"], raiz)
             if modo == "dirigido" and achado.group(1) not in modulos:
                 avisos.append(f"forge-testes: {caminho} lê bin/{alvo}, mas o MAPA não leva a {achado.group(1)}; "
-                              f"acrescente em bin/forge-testes e em tests/test_testes_tocados.py")
+                              f"declare o caminho em `COBRE`, no próprio teste, ou acrescente em bin/forge-testes e em "
+                              f"tests/test_testes_tocados.py")
     return avisos
 
 
