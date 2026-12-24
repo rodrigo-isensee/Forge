@@ -127,6 +127,14 @@ def ligar_sandbox(projeto):
     print(f"forge-upgrade: sandbox ligado em {alvo}; revise o diff e commite (reabra o Claude para valer)")
 
 
+def mostrar_saida(r):
+    """O stdout e o stderr da migração que deu certo, com `?` no lugar de cada caractere de controle ou invisível. O `  | ` marca a
+    linha como da migração: o `forge atualizar` procura nesta saída a que começa com `gh pr create`."""
+    for linha in r.stdout.splitlines() + r.stderr.splitlines():
+        if linha.strip():
+            print("  | " + "".join(c if c.isprintable() else "?" for c in linha))
+
+
 def main():
     ap = argparse.ArgumentParser(description="Traz um projeto para a versão atual do Forge.")
     ap.add_argument("diretorio", nargs="?", default=".")
@@ -191,6 +199,7 @@ def main():
         r = subprocess.run([sys.executable, str(p), str(projeto)], capture_output=True, text=True)
         if r.returncode:
             sair(f"a migração {rotulo} parou:\n{r.stdout}{r.stderr}\nResolva à mão na branch {nova}.")
+        mostrar_saida(r)
         git(projeto, "add", "-A")
         if git(projeto, "status", "--porcelain"):
             git(projeto, "commit", "-q", "-m", f"chore(forge): migração {rotulo}")

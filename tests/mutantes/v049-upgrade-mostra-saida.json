@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-upgrade-mostra-saida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a saída da migração que deu certo é mostrada",
+      "arquivo": "bin/forge-upgrade",
+      "de": "        mostrar_saida(r)\n",
+      "para": "",
+      "testes": [
+        "tests.test_atualizar.SaidaDaMigracao.test_aviso_no_stdout_com_sucesso_aparece"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o stderr também é mostrado",
+      "arquivo": "bin/forge-upgrade",
+      "de": "r.stdout.splitlines() + r.stderr.splitlines()",
+      "para": "r.stdout.splitlines()",
+      "testes": [
+        "tests.test_atualizar.SaidaDaMigracao.test_aviso_no_stderr_com_sucesso_aparece_sem_colar_no_stdout"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "linha vazia não é mostrada",
+      "arquivo": "bin/forge-upgrade",
+      "de": "        if linha.strip():",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_atualizar.SaidaDaMigracao.test_migracao_sem_saida_nao_imprime_linha_vazia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "caractere de controle e marca bidirecional não chegam crus",
+      "arquivo": "bin/forge-upgrade",
+      "de": "c if c.isprintable() else \"?\"",
+      "para": "c if True else \"?\"",
+      "testes": [
+        "tests.test_atualizar.SaidaDaMigracao.test_controle_e_marca_bidirecional_nao_chegam_crus"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a linha da migração leva a marca e não passa pelo comando do PR",
+      "arquivo": "bin/forge-upgrade",
+      "de": "print(\"  | \" + ",
+      "para": "print(\"    \" + ",
+      "testes": [
+        "tests.test_atualizar.SaidaDaMigracao.test_linha_que_imita_o_comando_do_pr_nao_troca_o_do_upgrade"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-release-suite-em-partes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M10",
+      "guarda": "partes só pulam com a prova: saída vazia não dispensa",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "    needs: [arvore]\n    if: needs.arvore.outputs.provada != 'true'\n",
+      "para": "    needs: [arvore]\n    if: needs.arvore.outputs.provada == 'false'\n",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_as_partes_e_o_teto_so_pulam_com_a_arvore_provada"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "teto só pula com a prova: saída vazia não dispensa",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "    needs: [arvore, partes]\n    if: needs.arvore.outputs.provada != 'true'\n",
+      "para": "    needs: [arvore, partes]\n    if: needs.arvore.outputs.provada == 'false'\n",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_as_partes_e_o_teto_so_pulam_com_a_arvore_provada"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o preparo do env para no primeiro erro, como na develop",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "      - name: env com -a (uutils-coreutils do apt; prova viva de 20 formas do lançador)\n        run: |\n          set -euo pipefail\n",
+      "para": "      - name: env com -a (uutils-coreutils do apt; prova viva de 20 formas do lançador)\n        run: |\n          set -u\n",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_partes_e_teto_iguais_aos_da_develop"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o resumo das falhas roda com a parte vermelha",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "        if: ${{ !cancelled() }}\n",
+      "para": "        if: ${{ success() }}\n",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_partes_e_teto_iguais_aos_da_develop"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o resumo lê o log da parte",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "python3 -I scripts/falhas-no-resumo.py \"$ROTULO\" \"$RUNNER_TEMP/suite.log\"",
+      "para": "python3 -I scripts/falhas-no-resumo.py \"$ROTULO\" /dev/null",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_partes_e_teto_iguais_aos_da_develop"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o teto soma as 10 partes",
+      "arquivo": ".github/workflows/release.yml",
+      "de": "--somar-pulados 10 ",
+      "para": "--somar-pulados 9 ",
+      "testes": [
+        "tests.test_ci_workflow.SuiteEmPartesNaRelease.test_partes_e_teto_iguais_aos_da_develop"
+      ]
+    }
+  ]
+}

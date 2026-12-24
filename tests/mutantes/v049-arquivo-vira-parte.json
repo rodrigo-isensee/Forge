@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-arquivo-vira-parte",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AVP1",
+      "guarda": "a linha cortada no fim do arquivo ganha a quebra",
+      "arquivo": "bin/forge-check",
+      "de": "antes = \"\\n\" if linhas[-1] else \"\"",
+      "para": "antes = \"\\n\" if False else \"\"",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_linha_cortada_no_fim_do_arquivo_nao_junta_com_a_fechada"
+      ]
+    },
+    {
+      "id": "AVP2",
+      "guarda": "arquivo novo nao ganha o titulo duas vezes",
+      "arquivo": "bin/forge-check",
+      "de": "if dados and [l for l in linhas",
+      "para": "if [l for l in linhas",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_segunda_rodada_acrescenta_ao_arquivo_e_a_secao"
+      ]
+    },
+    {
+      "id": "AVP3",
+      "guarda": "vale o ultimo titulo do arquivo, nao o primeiro",
+      "arquivo": "bin/forge-check",
+      "de": "if l.startswith(\"## \")][-1:]",
+      "para": "if l.startswith(\"## \")][:1]",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_fechada_nao_cai_em_etapas_paradas"
+      ]
+    },
+    {
+      "id": "AVP4",
+      "guarda": "500.000 bytes exatos nao viram",
+      "arquivo": "bin/forge-check",
+      "de": "<= PARTE_DO_ARQUIVO or",
+      "para": "< PARTE_DO_ARQUIVO or",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_limite_da_parte"
+      ]
+    },
+    {
+      "id": "AVP5",
+      "guarda": "o lote conta em bytes",
+      "arquivo": "bin/forge-check",
+      "de": "len((antes + lote).encode())",
+      "para": "len(antes + lote)",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_limite_da_parte"
+      ]
+    },
+    {
+      "id": "AVP6",
+      "guarda": "o titulo acrescentado entra na conta",
+      "arquivo": "bin/forge-check",
+      "de": "len((antes + lote).encode())",
+      "para": "len(lote.encode())",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_limite_da_parte"
+      ]
+    },
+    {
+      "id": "AVP7",
+      "guarda": "arquivo sem etapa nao vira",
+      "arquivo": "bin/forge-check",
+      "de": " or not any(ETAPA_DE_UMA_LINHA.match(l) for l in linhas):",
+      "para": ":",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_limite_da_parte"
+      ]
+    },
+    {
+      "id": "AVP8",
+      "guarda": "link quebrado ocupa o numero da parte",
+      "arquivo": "bin/forge-check",
+      "de": "while os.path.lexists(parte := arquivo.with_name(",
+      "para": "while os.path.exists(parte := arquivo.with_name(",
+      "testes": [
+        "tests.test_brief_tamanho.ArquivaSozinho.test_virada_usa_o_proximo_numero_livre"
+      ]
+    }
+  ]
+}

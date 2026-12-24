@@ -33,7 +33,7 @@ done
 python_minimo="3.12"
 conferir_python() {
   local versao
-  if ! versao="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" || [ -z "$versao" ]; then
+  if ! versao="$(python3 -I -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" || [ -z "$versao" ]; then
     echo "forge-init: não achei o Python 3 neste computador, e o Forge precisa do Python $python_minimo ou mais novo. Instale-o (no Ubuntu 24.04 ele já vem; nos outros sistemas, em python.org) e rode de novo. Nada foi mudado." >&2
     exit 2
   fi
@@ -91,7 +91,7 @@ PY
 # A parte: tudo (padrão), declaracao (só enabledPlugins e extraKnownMarketplaces) ou resto (as outras chaves).
 # D1 (0.44.0): o sandbox do modelo só entra com o 4º argumento 1 (projeto novo no Forge com bwrap e credencial).
 mesclar_settings() {
-  python3 - "$1" "$2" "${3:-tudo}" "${4:-0}" <<'PY'
+  python3 -I - "$1" "$2" "${3:-tudo}" "${4:-0}" <<'PY'
 import copy, json, os, sys
 from pathlib import Path
 DECLARACAO = {"extraKnownMarketplaces", "enabledPlugins"}
@@ -140,7 +140,7 @@ if [ ! -e "$destino/.forge/versao" ] && [ "$antigo" -eq 0 ]; then novo_no_forge=
 # .claude/settings.local.json do projeto). Sem os dois, o sandbox quebraria o gh, o push e a abertura da sessão: não liga e oferece.
 sandbox_pronto() {
   command -v bwrap >/dev/null 2>&1 || return 1
-  python3 - "$HOME/.claude/settings.json" "$destino/.claude/settings.local.json" <<'PY'
+  python3 -I - "$HOME/.claude/settings.json" "$destino/.claude/settings.local.json" <<'PY'
 import json, os, sys
 envs = [os.environ]
 for p in sys.argv[1:]:
@@ -209,7 +209,7 @@ while IFS= read -r -d '' arq; do
   [ -x "$arq" ] && chmod +x "$alvo"
   if [ "$rel" = ".claude/settings.json" ] && [ "$sandbox_ok" -eq 0 ]; then  # B3: sem bwrap ou credencial, o modelo sai sem sandbox
     sandbox_oferta=1
-    python3 - "$alvo" <<'PY'
+    python3 -I - "$alvo" <<'PY'
 import json, sys
 dados = json.load(open(sys.argv[1], encoding="utf-8"))
 dados.pop("sandbox", None)
@@ -225,7 +225,7 @@ done < <(find "$modelo" -type f -print0 | sort -z)
 # Tarefas pesadas padrão (hook `pesado`): vêm do pacote da stack (stacks/<stack>/pesados.json, uma lista JSON), não do núcleo.
 # Só no .forge/config.json criado agora; a config que o projeto já tinha não é tocada.
 if [ "$config_nova" -eq 1 ] && [ -f "$raiz_forge/stacks/$stack/pesados.json" ]; then
-  python3 - "$raiz_forge/stacks/$stack/pesados.json" "$destino/.forge/config.json" <<'PY'
+  python3 -I - "$raiz_forge/stacks/$stack/pesados.json" "$destino/.forge/config.json" <<'PY'
 import json, sys
 lista, alvo = sys.argv[1:3]
 config = json.load(open(alvo, encoding="utf-8"))
@@ -247,7 +247,7 @@ mkdir -p "$destino/.forge/run"
 
 # Versão do Forge usada (ADR 0005): só grava se ausente, para não esconder migração pendente de projeto antigo;
 # no projeto antigo grava 0.0.0, e o forge-upgrade aplica as migrações.
-versao_forge="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$raiz_forge/.claude-plugin/plugin.json")"
+versao_forge="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$raiz_forge/.claude-plugin/plugin.json")"
 if [ "$antigo" -eq 1 ] && [ "$forcar" -eq 0 ]; then
   mkdir -p "$destino/.forge"; printf '0.0.0\n' > "$destino/.forge/versao"
   echo "  criado   .forge/versao (0.0.0: projeto anterior ao .forge/)"
@@ -269,7 +269,7 @@ if [ "$sem_versionar" -eq 1 ]; then
     if ! command grep -qxF "/$prefixo$rel" "$exclude" 2>/dev/null; then echo "/$prefixo$rel" >> "$exclude"; fi
   done
   echo "  exclude  ${#fora_do_git[@]} arquivo(s) do Forge e o estado local fora do git (.git/info/exclude)"
-  python3 - "$destino/.forge/config.json" <<'PY'
+  python3 -I - "$destino/.forge/config.json" <<'PY'
 import json, sys
 config = json.load(open(sys.argv[1], encoding="utf-8"))
 config["arquivos_do_forge_no_git"] = False

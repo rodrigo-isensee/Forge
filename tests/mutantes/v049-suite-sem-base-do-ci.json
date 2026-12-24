@@ -1,0 +1,27 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SHB-M1",
+      "guarda": "SUITE-HERDA-BASE-DO-CI (v049 E1.3496): o ambiente de cada parte sai sem GITHUB_BASE_REF, no suite-paralela e no suite-partes",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    env_base.pop(\"GITHUB_BASE_REF\", None)",
+      "para": "    pass",
+      "testes": [
+        "tests.test_suite_paralela.Brinquedo.test_base_do_pr_nao_chega_ao_teste_e_as_outras_do_ci_chegam",
+        "tests.test_suite_paralela.Brinquedo.test_base_do_pr_nao_chega_ao_teste_pela_suite_em_partes"
+      ]
+    },
+    {
+      "id": "SHB-M2",
+      "guarda": "SUITE-HERDA-BASE-DO-CI (v049 E1.3496): só GITHUB_BASE_REF sai; as outras GITHUB_* seguem chegando ao teste",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    env_base.pop(\"GITHUB_BASE_REF\", None)",
+      "para": "    env_base = {k: v for k, v in env_base.items() if not k.startswith(\"GITHUB_\")}",
+      "testes": [
+        "tests.test_suite_paralela.Brinquedo.test_base_do_pr_nao_chega_ao_teste_e_as_outras_do_ci_chegam"
+      ]
+    }
+  ]
+}

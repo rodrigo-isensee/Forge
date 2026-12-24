@@ -180,27 +180,39 @@ class SemaforoDaRodada(unittest.TestCase):
 
     def test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera(self):
         """A1/S1: o PreToolUse pega a vez com o pid de W; o --rodada, filho de W, não espera por si mesmo. A cadeia de pais e a
-        vida do pid vêm injetadas (o /proc do sandbox é de outro namespace); sem o pai na cadeia, o --rodada espera a vez."""
+        vida do pid vêm injetadas (o /proc do sandbox é de outro namespace); sem o pai na cadeia, o --rodada espera a vez.
+        E1.3495: o uso vai em cada evento, não por troca de texto no JSON: a troca de `t1` mudava também o `cwd` quando o nome
+        sorteado da pasta temporária o continha, e o --rodada saía na hora, sem projeto. A pasta `t1` fixa essa condição."""
+        repo = Path(self._tmp.name) / "t1" / "repo"
+        repo.parent.mkdir()
+        self.repo.rename(repo)
         maq = Path(self._tmp.name) / "maq-s1"
-        (self.repo / ".claude-plugin").mkdir(exist_ok=True)
-        (self.repo / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}')
-        env = {**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(self.repo), "FORGE_PESADO_ESPERA_S": "4"}
-        pre = json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": "t1", "cwd": str(self.repo),
-                          "tool_input": {"command": "bin/forge-mutante x.json"}})
+        (repo / ".claude-plugin").mkdir(exist_ok=True)
+        (repo / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}')
+        env = {**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(repo), "FORGE_PESADO_ESPERA_S": "4"}
         script = ("import io, sys, time\nsys.path.insert(0, %r)\nimport pesado\n"
-                  "pesado.pid_da_sessao = lambda: 4242 if sys.argv[2] == 'filho' else 5151\npesado.pid_vivo = lambda *a: True\n"
+                  "pesado.pid_da_sessao = lambda: 4242 if sys.argv[1] == 'pre' else 5151\npesado.pid_vivo = lambda *a: True\n"
                   "pesado.RODADA = sys.argv[1] == 'rodada'\npesado.e_ancestral = lambda pid: pid == 4242 and sys.argv[2] == 'filho'\n"
-                  "sys.stdin = io.StringIO(%r.replace('t1', 't1' if sys.argv[1] == 'pre' else 'rodada-1'))\nt = time.monotonic()\n"
+                  "sys.stdin = io.StringIO(sys.argv[3])\nt = time.monotonic()\n"
                   "try:\n    pesado.executar('pesado', pesado.principal, clone_do_forge=True)\nexcept SystemExit:\n    pass\n"
-                  "print(time.monotonic() - t)\n") % (str(RAIZ / "hooks"), pre)
+                  "print(time.monotonic() - t)\n") % str(RAIZ / "hooks")
 
         def passo(modo, quem):
-            r = subprocess.run([sys.executable, "-I", "-c", script, modo, quem], env=env, cwd=self.repo, capture_output=True,
+            evento = json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "cwd": str(repo),
+                                 "tool_use_id": "t1" if modo == "pre" else "rodada-1",
+                                 "tool_input": {"command": "bin/forge-mutante x.json"}})
+            r = subprocess.run([sys.executable, "-I", "-c", script, modo, quem, evento], env=env, cwd=repo, capture_output=True,
                                text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             return float(r.stdout.strip().splitlines()[-1])
+
+        def dono_da_vez():
+            vez = ler_ou_nada(repo / ".forge" / "run" / "pesado.json") or {}
+            return vez.get("pid"), vez.get("tool_use_id")
         passo("pre", "filho")  # W pega a vez com o pid 4242
+        self.assertEqual(dono_da_vez(), (4242, "t1"), "o `pre` não pegou a vez: sem ela, os tempos abaixo não medem nada")
         self.assertLess(passo("rodada", "filho"), 3, "esperou a própria vez")
+        self.assertEqual(dono_da_vez(), (4242, "t1"), "a vez segue de W")
         self.assertGreaterEqual(passo("rodada", "outro"), 3, "o controle: de outra sessão, a vez se espera")
 
 

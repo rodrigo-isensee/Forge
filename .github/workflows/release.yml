@@ -2,7 +2,8 @@ name: Release
 
 # Depois que o usuário mescla um PR na main: se a versão do plugin.json ainda não tem tag,
 # cria a tag vX.Y.Z e a release com as notas daquela versão no CHANGELOG.md. A suíte não roda de novo quando a árvore
-# da main é a mesma que já passou na develop (SP4: scripts/arvore-testada.py; sem prova, roda inteira).
+# da main é a mesma que já passou na develop (SP4: scripts/arvore-testada.py; sem prova, roda inteira, em 10 partes, como no
+# push da develop: scripts/suite-partes.py; E1.3462, a suíte num job só estourava os 25 min).
 on:
   push:
     branches: [main]
@@ -11,10 +12,9 @@ on:
 permissions: {}
 
 jobs:
-  testes:
+  arvore:
     runs-on: ubuntu-26.04
-    # 25 min: a suíte em série estourou 20 min na v0.32.0 (run 41748756935); agora roda em paralelo, como o CI
-    timeout-minutes: 25
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read  # o passo da árvore lê as execuções e os jobs da develop (SP4)
@@ -41,13 +41,123 @@ jobs:
           if python3 scripts/arvore-testada.py; then provada=true; else provada=false; fi
           echo "provada=$provada" >> "$GITHUB_OUTPUT"
           echo "árvore provada na develop: $provada" >> "$GITHUB_STEP_SUMMARY"
-      - name: Testes antes de publicar
-        if: steps.arvore.outputs.provada != 'true'
-        run: python3 scripts/suite-paralela.py
+    outputs:
+      provada: ${{ steps.arvore.outputs.provada }}
+
+  partes:
+    name: suíte (release, python 3.12, parte ${{ matrix.parte }}/10)
+    # mesmo preparo e mesma divisão de `rapida-partes-doze` do ci.yml; com a árvore provada, fica pulado
+    needs: [arvore]
+    if: needs.arvore.outputs.provada != 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: env com -a (uutils-coreutils do apt; prova viva de 20 formas do lançador)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null
+          sudo apt-get install -y --no-install-recommends rust-coreutils gnu-coreutils
+          alvo=/usr/lib/cargo/bin/coreutils/env
+          [ -x "$alvo" ] || { echo "faltou $alvo depois da instalação"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/env-argv0"
+          ln -sf "$alvo" "$RUNNER_TEMP/env-argv0/env"
+          echo "$RUNNER_TEMP/env-argv0" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/env-argv0:$PATH"
+          achado=$(python3 -c 'import shutil; print(shutil.which("env"))')
+          [ "$achado" = "$RUNNER_TEMP/env-argv0/env" ] || { echo "o env do PATH é $achado, não o do uutils"; exit 1; }
+          env -a x true || { echo "o env $achado não aceita -a"; exit 1; }
+          env X=1 printf '%s' ok | grep -qx ok || { echo "o env $achado não roda env X=1 printf"; exit 1; }
+          gnu=$(command -v gnuenv) || { echo "faltou gnuenv depois da instalação"; exit 1; }
+          [ "$("$gnu" --s 'echo a  b')" = "a b" ] || { echo "o $gnu não divide --s como o GNU"; exit 1; }
+          env --version | head -1
+      - name: Testes do Forge (parte)
+        env:
+          PARTE: ${{ matrix.parte }}
+        run: |
+          set -o pipefail
+          python3 --version
+          FORGE_SUITE_PULADOS="$RUNNER_TEMP/pulados/parte-$PARTE.json" python3 scripts/suite-partes.py --parte "$PARTE/10" 2>&1 | tee "$RUNNER_TEMP/suite.log"
+      - name: Falhas no resumo (teste, módulo, linha e erro de cada falha)
+        if: ${{ !cancelled() }}
+        env:
+          ROTULO: release (python 3.12), parte ${{ matrix.parte }}/10
+        run: python3 -I scripts/falhas-no-resumo.py "$ROTULO" "$RUNNER_TEMP/suite.log"
+      - name: Pulados da parte para o teto (T3)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulados-release-${{ matrix.parte }}
+          path: ${{ runner.temp }}/pulados/parte-${{ matrix.parte }}.json
+          if-no-files-found: error
+          retention-days: 1
+
+  pulados:
+    name: teto de pulados (release, python 3.12)
+    # a soma dos pulados das 10 partes contra teto_pulados; o download é só do run corrente (sem run-id nem token)
+    needs: [arvore, partes]
+    if: needs.arvore.outputs.provada != 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Pulados das 10 partes (T3)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pulados-release-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/pulados
+      - name: Teto de pulados na soma das partes (T3)
+        run: python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"
+
+  testes:
+    name: testes antes de publicar
+    # Falha fechada: passa só com a prova da árvore (partes e teto pulados) ou com todas as partes e o teto em success. always():
+    # um job pulado não pode contar como verde. Não roda código do repositório: só lê `needs.*.result`.
+    needs: [arvore, partes, pulados]
+    if: always()
+    permissions: {}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Árvore provada, ou partes e teto verdes
+        env:
+          ARVORE: ${{ needs.arvore.result }}
+          PROVADA: ${{ needs.arvore.outputs.provada }}
+          PARTES: ${{ needs.partes.result }}
+          PULADOS: ${{ needs.pulados.result }}
+        run: |
+          echo "árvore: $ARVORE (provada: $PROVADA); partes: $PARTES; pulados: $PULADOS"
+          [ "$ARVORE" = success ] || exit 1
+          if [ "$PROVADA" = true ]; then
+            [ "$PARTES" = skipped ] && [ "$PULADOS" = skipped ]
+          else
+            [ "$PARTES" = success ] && [ "$PULADOS" = success ]
+          fi
 
   release:
     runs-on: ubuntu-26.04
     needs: testes
+    # sem função de status o success() implícito vale para a cadeia toda, e as partes puladas (árvore provada) pulariam este job
+    if: ${{ !cancelled() && needs.testes.result == 'success' }}
     timeout-minutes: 5
     permissions:
       contents: write  # só a tag e a release

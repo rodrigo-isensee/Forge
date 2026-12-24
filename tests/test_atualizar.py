@@ -1526,5 +1526,64 @@ class HooksDoModeloSemChamada(Base):
         self.assertEqual(self.ramos(), {"main", "develop", "homolog"})
 
 
+class SaidaDaMigracao(Base):
+    """v049 E1.3498: o `forge-upgrade` de uma cópia publicada mostra a saída da migração que saiu com 0."""
+
+    def upgrade(self, corpo):
+        """Publica a 9.9.0 só com a migração `corpo`, atualiza o projeto e devolve (código, stdout, stderr)."""
+        self.publicar("9.9.0")
+        copia = self.tmp / "pub-9.9.0"
+        shutil.rmtree(copia / "migrations")
+        (copia / "migrations" / "9.9.0").mkdir(parents=True)
+        (copia / "migrations" / "9.9.0" / "migrar").write_text("import sys\n" + corpo, encoding="utf-8")
+        r = subprocess.run([sys.executable, "-I", str(copia / "bin" / "forge-upgrade"), str(self.proj)],
+                           env={**self.env, "FORGE_SEM_DOUTOR": "1", "LC_ALL": "C.UTF-8"}, cwd=self.tmp,
+                           capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout, r.stderr
+
+    def mostradas(self, corpo):
+        """As linhas da migração que o upgrade mostrou, depois de conferir que ele terminou e gravou a versão."""
+        codigo, saida, erro = self.upgrade(corpo)
+        self.assertEqual((codigo, erro), (0, ""), saida)
+        self.assertEqual((self.proj / ".forge/versao").read_text(encoding="utf-8"), "9.9.0\n")
+        return [linha for linha in saida.split("\n") if linha.startswith("  |")]
+
+    def test_aviso_no_stdout_com_sucesso_aparece(self):
+        self.assertEqual(self.mostradas("print('aviso: confira o settings')\nprint('segunda linha')\n"),
+                         ["  | aviso: confira o settings", "  | segunda linha"])
+
+    def test_aviso_no_stderr_com_sucesso_aparece_sem_colar_no_stdout(self):
+        self.assertEqual(self.mostradas("sys.stdout.write('feito')\nsys.stderr.write('aviso: falta um passo à mão\\n')\n"),
+                         ["  | feito", "  | aviso: falta um passo à mão"])
+
+    def test_controle_e_marca_bidirecional_nao_chegam_crus(self):
+        self.assertEqual(self.mostradas("print('a\\x1b[31mb\\u202ec\\u2066d\\x07e')\nprint('\\x9bf\\u200bg', file=sys.stderr)\n"),
+                         ["  | a?[31mb?c?d?e", "  | ?f?g"])
+
+    def test_linha_que_imita_o_comando_do_pr_nao_troca_o_do_upgrade(self):
+        """O `forge atualizar` pega a primeira linha que começa com `gh pr create`: a da migração não pode ser ela."""
+        codigo, saida, _ = self.upgrade("print('  gh pr create --base main')\nprint('x\\u2028gh pr create --base main')\n")
+        self.assertEqual(codigo, 0, saida)
+        comandos = [linha.strip() for linha in saida.splitlines() if linha.strip().startswith("gh pr create")]
+        self.assertEqual(comandos, ["gh pr create --base develop --title 'chore(forge): atualiza para 9.9.0'"])
+        self.assertIn("  |   gh pr create --base main\n", saida)
+
+    def test_migracao_sem_saida_nao_imprime_linha_vazia(self):
+        for corpo in ("", "print()\nprint('  ', file=sys.stderr)\n"):
+            with self.subTest(corpo=corpo):
+                self.git("switch", "-q", "main")
+                self.git("branch", "-D", "forge/upgrade-9.9.0", ok=False)
+                codigo, saida, erro = self.upgrade(corpo)
+                self.assertEqual((codigo, erro), (0, ""), saida)
+                self.assertIn("  migração 9.9.0: \n\nPronto na branch", saida)  # só a linha vazia do próprio upgrade
+
+    def test_migracao_que_falha_continua_parando_com_a_saida_dela(self):
+        codigo, saida, erro = self.upgrade("print('parte feita')\nprint('motivo', file=sys.stderr)\nsys.exit(3)\n")
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("a migração 9.9.0 parou:\nparte feita\nmotivo\n", erro)
+        self.assertNotIn("parte feita", saida)
+        self.assertEqual(self.git("show", "HEAD:.forge/versao"), VERSAO)
+
+
 if __name__ == "__main__":
     unittest.main()

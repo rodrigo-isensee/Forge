@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-status-linha-filtrada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3497: o nome do arquivo do pedido passa pelo filtro",
+      "arquivo": "bin/forge-status",
+      "de": "pedidos.append((ultimo[0] + ultimo[1], sem_controle(linha)))",
+      "para": "pedidos.append((ultimo[0] + ultimo[1], arq.stem + sem_controle(linha[len(arq.stem):])))",
+      "testes": [
+        "tests.test_forge_status.Status.test_nome_do_arquivo_sai_sem_controle"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.3497: o titulo da secao do quadro passa pelo filtro",
+      "arquivo": "bin/forge-status",
+      "de": "pedidos.append((ultimo[0] + ultimo[1], sem_controle(linha)))",
+      "para": "pedidos.append((ultimo[0] + ultimo[1], sem_controle(linha).replace(sem_controle(coluna), coluna)))",
+      "testes": [
+        "tests.test_forge_status.Status.test_titulo_da_secao_sai_sem_controle"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.3497: U+2028 e U+2029 nao quebram a linha",
+      "arquivo": "bin/forge-status",
+      "de": "\\u2028-\\u202e",
+      "para": "\\u202a-\\u202e",
+      "testes": [
+        "tests.test_forge_status.Status.test_quebra_de_linha_no_nome_nao_vira_segunda_linha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.3497: o corte de 60 fica na frase do historico",
+      "arquivo": "bin/forge-status",
+      "de": "{ultimo[2][:CORTE]}\"",
+      "para": "{ultimo[2]}\"",
+      "testes": [
+        "tests.test_forge_status.Status.test_corte_de_60_so_na_frase_do_historico"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.3497: a linha inteira nao e cortada em 60",
+      "arquivo": "bin/forge-status",
+      "de": "sem_controle(linha)))",
+      "para": "sem_controle(linha)[:CORTE]))",
+      "testes": [
+        "tests.test_forge_status.Status.test_corte_de_60_so_na_frase_do_historico"
+      ]
+    }
+  ]
+}

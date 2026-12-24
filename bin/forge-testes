@@ -39,7 +39,8 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 diff toca a fonte de um derivado (bin/, hooks/, scripts/ ou tests/hooks/), chama o gerador único
                 (`scripts/gerar-derivados.py`), numa lista fechada (os derivados dele); os pesos da suíte
                 ficam fora (só a marca de versão os regera; escrevê-los aqui sai 2). Não segue link e nunca escreve arquivo de controle (a
-                escrita fora da lista, versionada, nova ou ignorada pelo git, sai 2; só o __pycache__ fica de fora); mostra
+                escrita fora da lista, versionada, nova ou ignorada pelo git, ou no `hooks/` ou no `config` do diretório comum do git, sai 2; só o
+                __pycache__ fica de fora; em worktree, a de outro processo nesse diretório, durante o gerador, também conta); mostra
                 o diff para o autor commitar. Saída 0 = regerado ou nada a regerar, 1 = gerador vermelho, 2 = sem veredito,
                 link no derivado ou escrita fora da lista; não combina com nada além de --base
   --versoes    os afetados (PR-VERDE D1), rodado pelo autor antes da entrega com a árvore commitada: o plano do --afetados
@@ -93,6 +94,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -237,7 +239,7 @@ MAPA = [
     (r"bin/forge-adotar", ("test_adotar", "test_stack_python", "test_forge")),  # 0.45.0: adoção de projeto existente
     (r"bin/forge-(init|novo-projeto)", ("test_novo_projeto", "test_forge", "test_reval_delta", "test_prepush_k152", "test_salvar_desfazer", "test_adotar", "test_stack_python", "test_modelo_ci", "test_sandbox_controle", "test_varredura_divida", "test_forge_atualizar_extra_marketplaces")),  # EST-M4: guarda C-2; GREP-UGREP; K152: o forge-init grava o comando de instalar; E95.1: a varredura roda num projeto do forge-init
     (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor", "test_forge_atualizar_extra_marketplaces")),  # v049 E1.2894: a fonte da marketplace
-    (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1)
+    (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
     (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
@@ -1415,6 +1417,26 @@ def fotografia():
     return {n[3:]: Path(n[3:]).read_bytes() if Path(n[3:]).is_file() else None for n in nomes}
 
 
+def fotografia_do_git(comum):
+    """{caminho: estado} do `config` e de tudo em `hooks/` no diretório comum do git, que o `git status` não mostra: modo e,
+    no arquivo, o conteúdo; no link, o destino escrito nele (não sigo link). Pasta ou arquivo ilegível, OSError."""
+    foto, pendentes = {}, [comum / "config", comum / "hooks"]
+    while pendentes:
+        caminho = pendentes.pop()
+        if not os.path.lexists(caminho):
+            continue
+        modo = caminho.lstat().st_mode
+        conteudo = None
+        if stat.S_ISLNK(modo):
+            conteudo = os.readlink(caminho)
+        elif stat.S_ISREG(modo):  # fifo e dispositivo ficam só no modo: lê-los travaria
+            conteudo = caminho.read_bytes()
+        elif stat.S_ISDIR(modo):
+            pendentes += [Path(filho.path) for filho in os.scandir(caminho)]
+        foto[str(caminho)] = (modo, conteudo)
+    return foto
+
+
 def derivados():
     """A lista fechada: o derivado de cada gerador do gerador único da cópia deste script; ausente, OSError."""
     spec = importlib.util.spec_from_file_location("forge_gerar_derivados", COPIA_DO_GERADOR)
@@ -1429,7 +1451,9 @@ def regerar(base):
     if falha_da_busca:
         print(f"forge-testes: aviso: {falha_da_busca}", file=sys.stderr)
     try:
-        alterados, lista, antes = caminhos_alterados(base), derivados(), fotografia()
+        alterados, lista = caminhos_alterados(base), derivados()
+        comum = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").removesuffix("\n"))  # na worktree, o do clone
+        antes = fotografia() | fotografia_do_git(comum)
     except (OSError, RuntimeError) as erro:
         print(f"forge-testes: regerar sem veredito ({erro})", file=sys.stderr)
         return 2
@@ -1441,7 +1465,7 @@ def regerar(base):
     vermelhos = [GERADOR_UNICO] if tocou and subprocess.run(
         [sys.executable, "-I", GERADOR_UNICO], env=ambiente_da_copia(), stdin=subprocess.DEVNULL).returncode else []
     try:
-        depois = fotografia()
+        depois = fotografia() | fotografia_do_git(comum)
     except (RuntimeError, OSError) as erro:
         print(f"forge-testes: regerar sem veredito depois dos geradores ({erro})", file=sys.stderr)
         return 2

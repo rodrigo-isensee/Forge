@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-regerar-ve-git-hooks-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RG9",
+      "guarda": "na worktree vale o diretório comum do git",
+      "arquivo": "bin/forge-testes",
+      "de": "\"--path-format=absolute\", \"--git-common-dir\"",
+      "para": "\"--path-format=absolute\", \"--git-dir\"",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_escrita_no_git_comum_a_partir_de_worktree_sai_2"
+      ]
+    },
+    {
+      "id": "RG10",
+      "guarda": "a fotografia percorre a fila até o último caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "while pendentes:",
+      "para": "while len(pendentes) > 1:",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_escrita_nos_hooks_ou_no_config_do_git_sai_2"
+      ]
+    }
+  ]
+}

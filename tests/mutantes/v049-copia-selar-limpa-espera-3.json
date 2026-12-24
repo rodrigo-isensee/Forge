@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-copia-selar-limpa-espera-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LE17",
+      "guarda": "só com o modelo a espera não é repetida",
+      "arquivo": "bin/forge-copia",
+      "de": "return ha(chave, deps) and ha(f\"{chave}.manifesto\", ancoras)",
+      "para": "return ha(chave, deps) and True",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_ou_so_com_a_ancora_fica"
+      ]
+    },
+    {
+      "id": "LE18",
+      "guarda": "com --seco, a primeira espera da chave promoveria",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo is None and nome[:64] in feitas:",
+      "para": "if motivo is None:",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_seco_diz_o_que_apagaria_e_nao_escreve"
+      ]
+    },
+    {
+      "id": "LE19",
+      "guarda": "a recusada sai com o motivo e o destino dela, nunca como promovida",
+      "arquivo": "bin/forge-copia",
+      "de": "{aviso}\" if motivo is None else",
+      "para": "{aviso}\" if True else",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_recusada_pelo_conteudo_sai"
+      ]
+    },
+    {
+      "id": "LE27",
+      "guarda": "a espera que fica só sai depois do prazo (E1.3494)",
+      "arquivo": "bin/forge-copia",
+      "de": "idade_de_vista(nome, ancoras, seco) > prazo",
+      "para": "True",
+      "testes": [
+        "tests.test_forge_copia_deps.EsperaVencida.test_sem_registro_sai_com_mais_de_1_h_de_vista"
+      ]
+    }
+  ]
+}

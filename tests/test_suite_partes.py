@@ -1017,9 +1017,14 @@ class FiacaoDoCI(unittest.TestCase):
                     self.assertEqual(bloco[i:].split("\n")[1], "        if: needs.arvore.outputs.provada != 'true'")
                 self.assertNotIn("GH_TOKEN", bloco, "o token só no passo da árvore")
         release = (RAIZ / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        i = release.index("      - name: Testes antes de publicar\n")
-        self.assertLess(release.index("        id: arvore\n"), i)
-        self.assertEqual(release[i:].split("\n")[1], "        if: steps.arvore.outputs.provada != 'true'")
+        previo = release.split("\n  arvore:\n", 1)[1].split("\n  partes:\n", 1)[0]
+        self.assertIn("          if python3 scripts/arvore-testada.py; then provada=true; else provada=false; fi\n", previo)
+        self.assertIn("      provada: ${{ steps.arvore.outputs.provada }}", previo)
+        self.assertEqual(release.count("GH_TOKEN: ${{ github.token }}"), 2, "o token só no passo da árvore e no da publicação")
+        self.assertEqual(previo.count("GH_TOKEN"), 1)
+        for nome in ("partes", "pulados"):
+            bloco = release.split(f"\n  {nome}:\n", 1)[1]
+            self.assertIn("\n    if: needs.arvore.outputs.provada != 'true'\n", bloco.split("    steps:\n", 1)[0])
 
 
 class ReaproveitaEntradaInvalida(unittest.TestCase):
