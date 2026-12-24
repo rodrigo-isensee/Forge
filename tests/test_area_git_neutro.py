@@ -1,5 +1,6 @@
-"""v049 E1.3711: o salvamento da área de controle (`forge-check conferencia registrar --modo entrega`) só roda o git, e o que ele
-grava para uma área comum não muda. Área, remoto e pasta pessoal são descartáveis; o programa de teste só cria um arquivo-marca."""
+"""v049 E1.3711: o salvamento da área de controle (`forge-check conferencia registrar --modo entrega`) recusa a área com config fora
+da lista permitida ou com repositório aninhado, não roda os ganchos dela, e o que grava para uma área comum não muda.
+Área, remoto e pasta pessoal são descartáveis; o programa de teste só cria um arquivo-marca."""
 import os
 import shutil
 import subprocess
