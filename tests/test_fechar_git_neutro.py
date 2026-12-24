@@ -204,12 +204,23 @@ class Teste(unittest.TestCase):
 # O trecho do script com a função `git` (e só ele), rodado num repositório de brinquedo.
 FUNCOES = r'''set -euo pipefail
 com_teto() { local t="$1"; shift; timeout "$t" "$@"; }
+raiz_do_script="${FECHAR%/bin/*}"
 eval "$(sed -n '/^readonly GIT_PROGRAMA_RE/,/^git() {/p' "$FECHAR")"
+if [ -n "${MARCA-}" ]; then  # como no --corte: o git roda na cópia da marca
+  eval "$(sed -n '/^copia_da_marca() {/,/^}/p' "$FECHAR")"
+  copia_da_marca "$MARCA" "$(git rev-parse HEAD)"
+  cd "$MARCA"
+fi
 git "$@"
 '''
-# Guarda o ambiente e o argv do git do comando; a leitura dos nomes ($LEITURA_FALHA: falha) passa direto.
+# Guarda o ambiente e o argv do git do comando; a leitura dos nomes ($LEITURA_FALHA: falha) e a conferência do envio ($CONFERE_FALHA:
+# falha a que tem esse argumento) passam direto.
 GIT_OUVE = r'''#!/usr/bin/env bash
 if [[ " $* " == *" --get-regexp "* ]]; then [ -z "${LEITURA_FALHA-}" ] || exit 128; exec "$GIT_REAL" "$@"; fi
+if [[ " $* " == *" --get core.hooksPath "* || " $* " == *" --git-path "* || " $* " == *" get-url "* ]]; then
+  if [ -n "${CONFERE_FALHA-}" ] && [[ " $* " == *" $CONFERE_FALHA "* ]]; then exit 128; fi
+  exec "$GIT_REAL" "$@"
+fi
 env -0 > "$OUVIDO"; printf '%s\n' "$@" > "$OUVIDO.argv"
 '''
 
@@ -226,7 +237,7 @@ class ProgramaDaCopia(unittest.TestCase):
         self.usuario.write_text("[user]\n\tname = t\n\temail = t@t\n", encoding="utf-8")
         self.env = sem_git_herdado(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(self.usuario), GIT_TERMINAL_PROMPT="0",
                                    FECHAR=str(base.RAIZ / "bin" / "forge-fechar"), GIT_REAL=shutil.which("git"),
-                                   OUVIDO=str(self.tmp / "ouvido"), LC_ALL="C.UTF-8")
+                                   OUVIDO=str(self.tmp / "ouvido"), LC_ALL="C.UTF-8", FORGE_FECHAR_TESTE="1")  # o remoto é uma pasta
         self.env.pop("SSH_ASKPASS", None)
         self.git("init", "-q", "-b", "m", str(self.rep), cwd=self.tmp)
         self.git("init", "-q", "--bare", "-b", "m", str(self.remoto), cwd=self.tmp)
@@ -450,6 +461,151 @@ class ProgramaDaCopia(unittest.TestCase):
                 r, pares, _ = self.ouvir(*args, LEITURA_FALHA="1")
                 self.assertEqual((r.returncode, pares), (128, None), r.stderr)
                 self.assertIn(f"o git {args[0]} não rodou", r.stderr)
+
+
+class EnvioConferido(unittest.TestCase):
+    """E1.3699: o push, o commit e o merge só rodam com a pasta de ganchos do projeto (ou a do usuário), e o push só para o repositório do
+    Forge; fora disso, recusa que diz como corrigir. A isca só cria a marca. Fora do modo de teste, que dispensa a conferência."""
+    P = ProgramaDaCopia
+    git, gravar, programa, ramo, roda, ouvir, nao_rodou = P.git, P.gravar, P.programa, P.ramo, P.roda, P.ouvir, P.nao_rodou
+    FORGE = "https://github.com/rodrigo-isensee/Forge"
+    COMMIT = ("commit", "-q", "--allow-empty", "-m", "y")
+    MERGE = ("merge", "-q", "--no-ff", "--no-edit", "b")
+    PUSH = ("push", "-q", "origin", "m:refs/heads/n")
+    GANCHOS, DESTINO = "a pasta de ganchos desta cópia não é a do projeto", "o envio desta cópia não vai para o repositório do Forge"
+
+    def setUp(self):
+        ProgramaDaCopia.setUp(self)
+        self.env["FORGE_FECHAR_TESTE"] = ""
+        shutil.rmtree(self.rep / ".git" / "hooks", ignore_errors=True)
+        self.ramo()
+        self.git("remote", "set-url", "origin", self.FORGE)
+
+    def ganchos(self, pasta):
+        pasta.mkdir(parents=True, exist_ok=True)
+        for nome in ("commit-msg", "pre-push"):
+            shutil.copy(self.programa("exit 0"), pasta / nome)
+        return str(pasta)
+
+    def recusa(self, args, texto, **extra):
+        """O git do comando nem chega a rodar."""
+        r, pares, _ = self.ouvir(*args, **extra)
+        self.assertEqual((r.returncode, pares), (128, None), r.stderr + r.stdout)
+        self.assertIn(texto, r.stderr)
+        return r
+
+    def test_pasta_de_ganchos_da_copia_nao_roda_e_o_envio_e_recusado(self):
+        self.git("config", "core.hooksPath", self.ganchos(self.tmp / "fora"))
+        for args in (self.COMMIT, self.MERGE):
+            with self.subTest(args=args):
+                self.nao_rodou(self.roda(*args), 128)
+        for args in (self.COMMIT, self.MERGE, self.PUSH):
+            with self.subTest(ouvido=args):
+                self.assertIn("git config core.hooksPath .githooks", self.recusa(args, self.GANCHOS).stderr)
+
+    def test_pasta_de_ganchos_de_qualquer_escopo_da_copia_e_recusada(self):
+        fora = self.ganchos(self.tmp / "fora")
+        (self.tmp / "inc").write_text(f"[core]\n\thooksPath = {fora}\n", encoding="utf-8")
+        self.git("config", "extensions.worktreeConfig", "true")
+        for args in (("--worktree", "core.hooksPath", fora), ("include.path", str(self.tmp / "inc")), ("core.hooksPath", ""),
+                     ("core.hooksPath", ".githooks\n"), ("core.hooksPath", ".githooks/../fora")):
+            with self.subTest(args=args):
+                self.git("config", *args)
+                self.recusa(self.COMMIT, self.GANCHOS)
+                self.git("config", *args[:-2], "--unset", args[-2])
+
+    def test_ganchos_do_projeto_e_do_usuario_rodam(self):
+        """R-VERIFY: a conferência não desliga gancho."""
+        for args, pasta in ((("core.hooksPath", ".githooks"), self.rep / ".githooks"),
+                            (("--global", "core.hooksPath", str(self.tmp / "do-usuario")), self.tmp / "do-usuario")):
+            with self.subTest(args=args):
+                self.ganchos(pasta)
+                self.git("config", *args)
+                r = self.roda(*self.COMMIT)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue(self.marca.exists(), "o commit-msg tem de rodar")
+                self.assertEqual(self.ouvir(*self.PUSH)[2], list(self.PUSH))
+                self.git("config", *args[:-2], "--unset", "core.hooksPath")
+
+    def test_sem_pasta_configurada_so_passa_sem_gancho_ativo_no_git_da_copia(self):
+        pasta = self.rep / ".git" / "hooks"
+        self.assertEqual(self.roda(*self.COMMIT).returncode, 0, "sem a pasta")
+        self.ganchos(pasta)
+        for args in (self.COMMIT, self.MERGE):
+            self.nao_rodou(self.roda(*args), 128)
+        for g in list(pasta.iterdir()):
+            g.rename(g.with_suffix(".sample"))
+        self.nao_rodou(self.roda(*self.COMMIT), 0)
+        shutil.rmtree(pasta)
+        pasta.write_text("")  # a pasta que não se lista não conta como vazia
+        self.recusa(self.COMMIT, self.GANCHOS)
+
+    def test_copia_da_marca_segue_e_so_a_pasta_dada_pelo_script_passa(self):
+        self.git("config", "user.name", "t")
+        r = self.roda(*self.COMMIT, MARCA=str(self.tmp / "marca-1"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.ganchos(self.rep / ".git" / "hooks")
+        self.nao_rodou(self.roda(*self.COMMIT, MARCA=str(self.tmp / "marca-2")), 128)
+        shutil.rmtree(self.rep / ".git" / "hooks")
+        vazia = self.tmp / "vazia"
+        vazia.mkdir()
+        self.git("config", "core.hooksPath", str(vazia))  # calaria os ganchos do projeto
+        self.recusa(self.COMMIT, self.GANCHOS, ganchos_da_marca=str(vazia))
+
+    def test_destino_da_copia_fora_do_forge_nao_recebe(self):
+        """A isca é o gancho do repositório de destino, uma pasta de brinquedo."""
+        (self.remoto / "hooks").mkdir(exist_ok=True)
+        shutil.copy(self.programa("exit 0"), self.remoto / "hooks" / "post-receive")
+        for chave, valor in (("remote.origin.pushurl", str(self.remoto)), (f"url.{self.remoto}.pushInsteadOf", self.FORGE),
+                             (f"url.{self.remoto}.insteadOf", self.FORGE)):
+            with self.subTest(chave=chave):
+                self.git("config", chave, valor)
+                self.nao_rodou(self.roda(*self.PUSH), 128)
+                self.assertIn("git remote get-url --push --all origin", self.recusa(self.PUSH, self.DESTINO).stderr)
+                self.git("config", "--unset", chave)
+
+    def test_so_as_formas_do_repositorio_do_forge_passam(self):
+        for url in (self.FORGE, self.FORGE + ".git", self.FORGE + "/", "git@github.com:rodrigo-isensee/Forge.git",
+                    "ssh://git@github.com/rodrigo-isensee/Forge"):
+            with self.subTest(url=url):
+                self.git("remote", "set-url", "origin", url)
+                self.assertEqual(self.ouvir(*self.PUSH)[2], list(self.PUSH))
+        for url in ("github.com/rodrigo-isensee/Forge", "http://github.com/rodrigo-isensee/Forge", self.FORGE + "x",
+                    "https://x.invalid/a@github.com/rodrigo-isensee/Forge", "https://github.com.x.invalid/rodrigo-isensee/Forge"):
+            with self.subTest(url=url):
+                self.git("remote", "set-url", "origin", url)
+                self.recusa(self.PUSH, self.DESTINO)
+        self.git("remote", "set-url", "origin", self.FORGE)
+        self.git("remote", "set-url", "--push", "origin", self.FORGE)
+        self.git("remote", "set-url", "--add", "--push", "origin", str(self.remoto))
+        self.recusa(self.PUSH, self.DESTINO)
+
+    def test_conferencia_que_nao_le_recusa(self):
+        for args, texto, falha in ((self.COMMIT, self.GANCHOS, "core.hooksPath"), (self.COMMIT, self.GANCHOS, "--git-path"),
+                                   (self.PUSH, self.DESTINO, "get-url")):
+            with self.subTest(falha=falha):
+                self.recusa(args, texto, CONFERE_FALHA=falha)
+
+
+class EnvioConferidoNoInicio(unittest.TestCase):
+    """O script inteiro, fora do modo de teste: recusa antes de qualquer passo; o --dry-run, que não envia, segue."""
+    setUp, tearDown, git = base.Fechar.setUp, base.Fechar.tearDown, base.Fechar.git
+
+    def test_copia_fora_do_esperado_para_antes_de_tudo(self):
+        (self.proj / "bin").mkdir()
+        shutil.copy(base.SCRIPT, self.proj / "bin" / "forge-fechar")
+        self.git("add", "bin/forge-fechar")
+        self.git("commit", "-q", "-m", "chore: fechar")
+        self.git("push", "-q", "origin", "develop")
+        env = {k: v for k, v in self.env.items() if not k.startswith("FORGE_")} | {"FORGE_FECHAR_LOG_DIR": str(self.tmp / "logs")}
+        roda = lambda *a: subprocess.run(["bash", str(base.SCRIPT), "p1", "--ref", "melhoria/x", *a], cwd=self.proj, env=env,  # noqa: E731
+                                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        r = roda()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("não vai para o repositório do Forge", r.stderr)
+        self.assertIn("esta cópia não pode enviar (motivo e correção acima); nada foi feito", r.stderr)
+        self.assertNotIn("[1]", r.stdout)
+        self.assertNotIn("esta cópia não pode enviar", roda("--dry-run").stderr)
 
 
 class CloneDoAgente(unittest.TestCase):

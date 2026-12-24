@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_fechar_git_neutro.ProgramaDaCopia.test_gancho_da_config_da_copia_e_zerado_e_o_do_usuario_so_na_leitura"
       ]
+    },
+    {
+      "id": "M32",
+      "guarda": "E1.3699: o git do envio não roda com a conferência recusada",
+      "arquivo": "bin/forge-fechar",
+      "de": "conferir_envio \"$sub\" \"${a[@]:0:i}\" || return 1 ;; esac",
+      "para": "conferir_envio \"$sub\" \"${a[@]:0:i}\" || true ;; esac",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
+      ]
     }
   ]
 }

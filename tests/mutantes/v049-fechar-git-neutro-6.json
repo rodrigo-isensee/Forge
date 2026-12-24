@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M41",
+      "guarda": "E1.3699: a cópia da marca segue com a pasta que o script lhe deu",
+      "arquivo": "bin/forge-fechar",
+      "de": "then ganchos_da_marca=\"$ganchos\"; git",
+      "para": "then git",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_copia_da_marca_segue_e_so_a_pasta_dada_pelo_script_passa"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "E1.3699: a pasta de ganchos do usuário segue valendo (R-VERIFY)",
+      "arquivo": "bin/forge-fechar",
+      "de": "|3:global:*|3:system:*|3:command:*) ativos=\"\" ;;",
+      "para": ") ativos=\"\" ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_ganchos_do_projeto_e_do_usuario_rodam"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "E1.3699: o destino errado recusa, não só avisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    return 1\n  done <<<\"$destinos\"\n",
+      "para": "    return 0\n  done <<<\"$destinos\"\n",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_destino_da_copia_fora_do_forge_nao_recebe"
+      ]
+    }
+  ]
+}

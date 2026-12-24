@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "E1.3699: a config da cópia só passa com a pasta de ganchos do projeto",
+      "arquivo": "bin/forge-fechar",
+      "de": "    3:local:.githooks|3:worktree:.githooks|",
+      "para": "    3:local:*|3:worktree:*|",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_pasta_de_ganchos_de_qualquer_escopo_da_copia_e_recusada"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "E1.3699: a pasta de ganchos que não se leu é recusada",
+      "arquivo": "bin/forge-fechar",
+      "de": "pasta=\"\" ativos=x destinos",
+      "para": "pasta=\"\" ativos=\"\" destinos",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "E1.3699: a pasta que não se lista não conta como vazia",
+      "arquivo": "bin/forge-fechar",
+      "de": "2>/dev/null)\" || ativos=x; fi",
+      "para": "2>/dev/null)\" || ativos=\"\"; fi",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_sem_pasta_configurada_so_passa_sem_gancho_ativo_no_git_da_copia"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "E1.3699: a pasta da cópia da marca não vem do ambiente",
+      "arquivo": "bin/forge-fechar",
+      "de": "ganchos_da_marca=.githooks  #",
+      "para": ": \"${ganchos_da_marca:=.githooks}\"  #",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_copia_da_marca_segue_e_so_a_pasta_dada_pelo_script_passa"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "E1.3699: só o push depende do destino",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$sub\" = push ] || return 0\n",
+      "para": "  return 0\n",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_destino_da_copia_fora_do_forge_nao_recebe"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "E1.3699: todo destino é conferido, não só o primeiro",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"git@${repo_ok%%/*}:${repo_ok#*/}\") continue ;; esac",
+      "para": "\"git@${repo_ok%%/*}:${repo_ok#*/}\") return 0 ;; esac",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_so_as_formas_do_repositorio_do_forge_passam"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "E1.3699: o destino é o repositório inteiro, não o começo do endereço",
+      "arquivo": "bin/forge-fechar",
+      "de": " in \"https://${repo_ok}\"|",
+      "para": " in \"https://${repo_ok}\"*|",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_so_as_formas_do_repositorio_do_forge_passam"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "E1.3699: a recusa vem antes de qualquer passo",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$seco\" = 1 ] || conferir_envio push || die",
+      "para": "[ \"$seco\" = 1 ] || conferir_envio push || echo",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferidoNoInicio.test_copia_fora_do_esperado_para_antes_de_tudo"
+      ]
+    }
+  ]
+}
