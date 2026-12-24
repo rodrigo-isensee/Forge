@@ -89,7 +89,7 @@ class Mapa(unittest.TestCase):
             "bin/forge-sugerir": ["test_forge", "test_sugerir"],
             "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
             "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
-            "bin/forge-upgrade": ["test_atualizar", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
+            "bin/forge-upgrade": ["test_atualizar", "test_atualizar_grava_git_neutro", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
             "bin/forge-copia": ["test_forge", "test_forge_copia", "test_forge_copia_base", "test_forge_copia_deps", "test_forge_copia_branch_padrao", "test_forge_copia_gc", "test_forge_copia_nome",
                                 "test_forge_copia_limpar_worktree", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_worktree_msg",
                                 "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia"],  # v049 E1.2949: o _limpar_worktree; v049 E1.1405: o test_salvar_clone_forge_copia roda o forge-copia clone

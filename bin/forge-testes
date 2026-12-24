@@ -238,8 +238,8 @@ MAPA = [
                            "test_doutor_objetos_vazios")),
     (r"bin/forge-adotar", ("test_adotar", "test_stack_python", "test_forge")),  # 0.45.0: adoção de projeto existente
     (r"bin/forge-(init|novo-projeto)", ("test_novo_projeto", "test_forge", "test_reval_delta", "test_prepush_k152", "test_salvar_desfazer", "test_adotar", "test_stack_python", "test_modelo_ci", "test_sandbox_controle", "test_varredura_divida", "test_forge_atualizar_extra_marketplaces")),  # EST-M4: guarda C-2; GREP-UGREP; K152: o forge-init grava o comando de instalar; E95.1: a varredura roda num projeto do forge-init
-    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor", "test_forge_atualizar_extra_marketplaces")),  # v049 E1.2894: a fonte da marketplace
-    (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
+    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor", "test_forge_atualizar_extra_marketplaces", "test_atualizar_grava_git_neutro")),  # v049 E1.2894: a fonte da marketplace; E1.3707: o _grava_git_neutro, aqui, no forge-upgrade e no forge_sempre_atual
+    (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5", "test_atualizar_grava_git_neutro")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
     (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
@@ -268,7 +268,7 @@ MAPA = [
                                  "test_esperar_a_vez_unica", "test_forge_testes", "test_forge_testes_corte_barato",
                                  "test_pre_push_afetados", "test_pre_push_parecer_curto", "test_pre_push_link_apoio")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
-    (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
+    (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge", "test_atualizar_grava_git_neutro")),
     # v049 E1.2757 (S1): o hook conformidade carrega o `LINHA_DO_REGISTRO` deste módulo; roda também quem roda os hooks
     (r"bin/forge_dono\.py", RODAM_OS_HOOKS + ("test_forge_dono", "test_forge", "test_oraculo_v047")),
     (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
