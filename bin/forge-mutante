@@ -1917,10 +1917,21 @@ def memoria_disponivel():
         return float("inf")
 
 
+def carga_do_cgroup(agentes):
+    """E1.3532: True se a carga de `agentes.medir` é o aperto do cgroup (tudo ou nada), não o load: a mesma condição dele, a
+    memória livre de `limites_do_cgroup` legível. Hook sem essa função (outra versão) mede o load. Só escolhe a mensagem."""
+    simulado = Path(os.environ.get("FORGE_PROC") or "/proc") != Path("/proc")
+    try:
+        return agentes.limites_do_cgroup(simulado)[0] is not None
+    except AttributeError:
+        return False
+
+
 def teto_sem_vez(raiz, porque):
     """E1.358: sem a vez, a medida do hook `pesado` (load1/nproc de /proc ou o aperto do cgroup; memória disponível, com o
     cgroup) contra o teto dele: CARGA_MAXIMA por núcleo e max(PISO_GB_PADRAO, FOLGA_GB) livres; com o cgroup legível, a
-    memória é a `folga_real_do_cgroup` (E1.543). Acima do teto, devolve a causa (o limite passado e o valor medido); com folga ou sem medida (hook sem os módulos, /proc ilegível), segue com aviso. FORGE_PROC e FORGE_NPROC: testes."""
+    memória é a `folga_real_do_cgroup` (E1.543). Acima do teto, devolve a causa (o limite passado e o valor medido); com folga ou sem medida (hook sem os módulos, /proc ilegível), segue com aviso.
+    A CPU sai com a causa medida: "CPU estrangulada no cgroup" ou load1/nproc (E1.3532). FORGE_PROC e FORGE_NPROC: testes."""
     try:
         sys.path.insert(0, str(Path(raiz) / "hooks"))
         import agentes  # tardio: só sem a vez, e o hook mora fora de bin/
@@ -1938,9 +1949,12 @@ def teto_sem_vez(raiz, porque):
     folga = folga_real_do_cgroup()  # E1.543: o cache de arquivo não conta como uso
     fonte = "medida do hook pesado" if folga is None else "memory.max menos anon + kernel do cgroup"
     memoria = memoria if folga is None else folga
-    medida = f"load1/nproc {carga / nproc:.2f} (teto {teto}), {memoria:.1f} GB livres ({fonte}; mínimo {piso})"
+    cpu, cpu_acima = f"load1/nproc {carga / nproc:.2f} (teto {teto})", f"load1/nproc {carga / nproc:.2f} no teto {teto} ou acima"
+    if carga_do_cgroup(agentes):
+        cpu = cpu_acima = "CPU estrangulada no cgroup" if carga else "CPU sem estrangulamento no cgroup"
+    medida = f"{cpu}, {memoria:.1f} GB livres ({fonte}; mínimo {piso})"
     if carga / nproc >= teto or memoria < piso:
-        causas = [f"load1/nproc {carga / nproc:.2f} no teto {teto} ou acima"] if carga / nproc >= teto else []
+        causas = [cpu_acima] if carga / nproc >= teto else []
         causas += [f"memória {memoria:.1f} GB livres ({fonte}) abaixo do mínimo {piso}"] if memoria < piso else []
         return f"{porque} e a máquina está acima do teto: {'; '.join(causas)}"
     print(f"forge-mutante: {porque}; a máquina tem folga ({medida}): a rodada segue sem a vez.", file=sys.stderr)

@@ -94,15 +94,34 @@ class Gerar(unittest.TestCase):
         for trecho in (CATRACA, TEXTO, AFETADOS):
             self.assertNotIn(trecho, saida)
 
+    def conferir_sem_d2(self, saida):
+        """O brief não pede o D2. A pasta temporária de quem gera entra nos caminhos de log e tem nome sorteado (`forge-partes-d2aeg98i`):
+        só ela sai do texto conferido; o resto do caminho e do brief continua conferido."""
+        pasta = os.environ.get("TMPDIR", "").rstrip("/")
+        texto = saida.replace(pasta, "<tmp>") if pasta else saida
+        for d2 in ("pronto --base origin/develop", "D2 (D2-NO-BRIEF)", "-d2"):
+            self.assertNotIn(d2, texto)
+
     def test_codigo_do_forge_prova_pelo_ci_sem_o_d2_e_fora_do_forge_nao(self):  # G3-ENTREGA-PELO-CI (v0481 E28.6)
         saida = self.gerar("codigo", "E1.1")
         self.assertIn(fc.PQ_DO_CI, saida)
         self.assertIn("a prova do pronto é o CI do PR no head", saida)
-        for d2 in ("pronto --base origin/develop", "D2 (D2-NO-BRIEF)", "-d2"):
-            self.assertNotIn(d2, saida)
+        self.conferir_sem_d2(saida)
         afetados = next(l for l in saida.splitlines() if AFETADOS in l)
         self.assertIn("rode só os testes afetados para se guiar; a prova é o CI do PR no head", afetados)
         self.assertNotIn(fc.PQ_DO_CI, self.gerar("codigo", "E1.1", forge=False))
+
+    def test_pasta_temporaria_com_d2_no_nome_nao_reprova_e_a_opcao_reprova(self):  # TESTES-INSTAVEIS-QUE-PARAM-ENTREGA (v049 E1.3533)
+        pasta = "/var/forge-partes-d2aeg98i"
+        with mock.patch.dict(os.environ, {"TMPDIR": pasta}):
+            saida = self.gerar("codigo", "E1.1")
+            self.assertIn(pasta + "/forge-pronto-", saida)  # sem a pasta no brief, o caso não prova nada
+            self.conferir_sem_d2(saida)
+            for opcao in (" -d2", " --d2"):
+                com_opcao = saida.replace(" --pronto ", opcao + " --pronto ")
+                self.assertNotEqual(com_opcao, saida)
+                with self.subTest(opcao=opcao), self.assertRaisesRegex(AssertionError, "'-d2' unexpectedly found"):
+                    self.conferir_sem_d2(com_opcao)
 
     def test_parecer_nao_leva_o_pre_envio_do_autor(self):
         saida = self.gerar("review", "E1.4", destino="forge:revisor-exemplo")

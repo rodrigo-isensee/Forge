@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import types
 import unittest
 from pathlib import Path
 
@@ -78,10 +80,14 @@ class TetoSemAVez(unittest.TestCase):
         r = self.roda()
         self.recusou(r)
         self.assertIn("saiu 3", r.stderr)
+        self.assertIn("acima do teto: load1/nproc 10.00 no teto 0.75 ou acima", r.stderr)
+        self.assertNotIn("cgroup", r.stderr, "sem cgroup, a causa é o load do /proc (E1.3532)")
 
     def test_rc3_e_pouca_memoria_recusa(self):
         self.maquina(load1=0.0, gb_livres=1)
-        self.recusou(self.roda())
+        r = self.roda()
+        self.recusou(r)
+        self.assertNotRegex(r.stderr.split("acima do teto:")[1], "CPU|load1", "a causa é só a memória")
 
     def test_semaforo_com_erro_mede_e_recusa(self):
         self.maquina(load1=40.0, gb_livres=32)
@@ -140,7 +146,7 @@ class TetoSemAVez(unittest.TestCase):
         r = self.roda(FORGE_CGROUP=self.cgroup(anon_gb=6.0, kernel_gb=4.5, file_gb=0.5))
         self.recusou(r)
         self.assertIn("memória 1.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo 4.0", r.stderr)
-        self.assertNotIn("load1/nproc", r.stderr.split("acima do teto:")[1], "a causa é só a memória")
+        self.assertNotRegex(r.stderr.split("acima do teto:")[1], "CPU|load1", "a causa é só a memória")
 
     def test_sem_kernel_no_stat_vale_a_medida_do_hook(self):
         """memory.stat sem o campo kernel (kernel antigo): vale a medida do hook pesado, que aqui recusa pelo cache."""
@@ -162,6 +168,51 @@ class TetoSemAVez(unittest.TestCase):
         r = self.roda(FORGE_CGROUP=str(raiz))
         self.recusou(r)
         self.assertIn("memória 0.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo", r.stderr)
+
+    # E1.3532 (MUTANTE-RECUSA-POR-CARGA-E-SEMAFORO): com o cgroup legível, a carga é o aperto de cpu.stat (tudo ou nada), não
+    # o load; a mensagem nomeia essa causa. Classe do defeito: "load1/nproc 1.00" manda procurar a carga errada.
+    def estrangulado(self, **env):
+        """Roda com o nr_throttled acima da leitura anterior, gravada na pasta da máquina; o semáforo falha pelo prazo."""
+        raiz = self.cgroup(anon_gb=1.0, kernel_gb=1.0, file_gb=0.5)
+        (Path(raiz) / "cpu.stat").write_text("nr_periods 9\nnr_throttled 5\n")
+        maquina = Path(self._tmp.name) / "maquina"
+        maquina.mkdir(mode=0o700)
+        (maquina / "cpu-anterior.json").write_text(json.dumps({"nr": 0, "t": time.time()}))
+        return raiz, lambda: self.roda(FORGE_CGROUP=raiz, FORGE_MAQUINA=str(maquina), FORGE_SEMAFORO_ESPERA_S="nao-e-numero", **env)
+
+    def test_cgroup_estrangulado_recusa_com_a_causa_do_cgroup(self):
+        _, roda = self.estrangulado()
+        r = roda()
+        self.recusou(r)
+        self.assertIn("acima do teto: CPU estrangulada no cgroup", r.stderr)
+        self.assertNotIn("load1/nproc", r.stderr)
+
+    def test_cgroup_sem_estrangulamento_segue_e_nao_cita_o_load(self):
+        """Load alto no /proc e cgroup sem aperto: a rodada segue, como antes, e a folga diz a medida que valeu."""
+        raiz = self.cgroup(anon_gb=1.0, kernel_gb=1.0, file_gb=0.5)
+        self.maquina(load1=40.0, gb_livres=32)
+        r = self.roda(FORGE_CGROUP=raiz)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tem folga (CPU sem estrangulamento no cgroup, 10.0 GB livres", r.stderr)
+        self.assertNotIn("load1/nproc", r.stderr)
+        self.assertIn("M1", r.stdout)
+
+    def test_estrangulado_abaixo_do_teto_segue_e_a_folga_diz_o_aperto(self):
+        """Uma CPU de cota em 8 núcleos: 1/8 fica abaixo do teto e a rodada segue, como antes; a folga não esconde o aperto."""
+        raiz, roda = self.estrangulado(FORGE_NPROC="8")
+        (Path(raiz) / "cpu.max").write_text("100000 100000\n")
+        r = roda()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tem folga (CPU estrangulada no cgroup, ", r.stderr)
+
+    def test_cgroup_sem_limite_de_memoria_cita_o_load(self):
+        """memory.max "max": o `agentes.medir` cai no /proc, e a causa também, mesmo com a pasta do cgroup presente."""
+        raiz = self.cgroup(anon_gb=1.0, kernel_gb=1.0, file_gb=0.5)
+        (Path(raiz) / "memory.max").write_text("max\n")
+        self.maquina(load1=40.0, gb_livres=32)
+        r = self.roda(FORGE_CGROUP=raiz)
+        self.recusou(r)
+        self.assertIn("acima do teto: load1/nproc 10.00 no teto 0.75 ou acima", r.stderr)
 
 
 class FolgaRealSemCgroupReal(unittest.TestCase):
@@ -185,6 +236,15 @@ class FolgaRealSemCgroupReal(unittest.TestCase):
         from unittest import mock
         with mock.patch.dict(os.environ, {**self.limpo, **env}, clear=True):
             return self.modulo.folga_real_do_cgroup(padrao=padrao)
+
+    def test_origem_da_carga_avisa_o_proc_simulado(self):
+        """E1.3532: a origem usa a condição do `agentes.medir`: `limites_do_cgroup(simulado)`, com o /proc real ou outro."""
+        from unittest import mock
+        agentes = types.SimpleNamespace(limites_do_cgroup=lambda simulado: (None if simulado else 1.0, None, None))
+        for proc, esperado in ((None, True), ("/proc", True), (self.tmp, False)):
+            env = {**self.limpo, **({"FORGE_PROC": proc} if proc else {})}
+            with self.subTest(proc=proc), mock.patch.dict(os.environ, env, clear=True):
+                self.assertIs(self.modulo.carga_do_cgroup(agentes), esperado)
 
     def test_proc_simulado_nao_le_o_cgroup_real(self):
         self.assertIsNone(self.folga(self.tmp, FORGE_PROC=self.tmp))
