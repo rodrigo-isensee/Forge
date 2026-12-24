@@ -1797,7 +1797,8 @@ class Hooks(unittest.TestCase):
         self.assertIsNone(hook.projeto(wt))  # sem o pedido, o hook segue só nos projetos
         self.assertEqual(hook.projeto(wt, clone_do_forge=True), wt)
         self.assertEqual(hook.copia_principal().resolve(), clone.resolve())  # o estado vai para a cópia principal
-        with mock.patch.dict(os.environ, clear=False):
+        # HOME próprio: com o TMPDIR sob o ~/.forge-contrib real, a pasta do teste seria vigiada
+        with mock.patch.dict(os.environ, {"HOME": str(tmp / "casa")}):
             os.environ.pop("CLAUDE_PROJECT_DIR", None)
             self.assertFalse(_comum.sessao_vigiada(hook))  # pasta corrente no clone, fora de ~/.forge-contrib
             self.assertTrue(_comum.sessao_vigiada(hook, clone_do_forge=True))

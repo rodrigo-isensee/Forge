@@ -4,6 +4,7 @@ de rótulo (E1.170, FORGE-TESTES-CORTE-NAO-ACONTECE). Os demais comportamentos d
 tests/test_testes_tocados.py e tests/test_afetados_catraca_custo.py."""
 import importlib.machinery
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -270,6 +271,54 @@ class CorteEDesfecho(unittest.TestCase):
 
     def test_tudo_verde_sai_0(self):
         self.assertEqual(self.desfecho("", 0), (0, "forge-testes: verde: testes e catraca"))
+
+
+class SpecComEquivalente(unittest.TestCase):
+    """v049 E1.3552 (I2312-1538): o equivalente declarado sem `testes`, com a marca que o `forge-mutante` aceita, não tira o
+    mapa da spec; todo o resto sem `testes` segue sem mapa (suíte completa)."""
+
+    COMUM = {"id": "M1", "testes": ["tests.test_a.X.y"]}
+    JUSTIFICATIVA = "a troca não muda o resultado"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.f = carregar()
+
+    def modulos(self, *mutantes):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta) / "spec.json"
+            arquivo.write_text(json.dumps({"mutantes": mutantes}), encoding="utf-8")
+            return self.f.modulos_da_spec(arquivo)
+
+    def test_equivalente_sem_testes_mapeia_pelos_demais(self):
+        for justificativa in (self.JUSTIFICATIVA, "x" * 20):  # 20 caracteres é o limite do forge-mutante
+            equivalente = {"id": "E1", "equivalente": justificativa}
+            with self.subTest(justificativa=justificativa):
+                self.assertEqual(self.modulos(equivalente, self.COMUM), ("test_a",))
+                self.assertEqual(self.modulos(self.COMUM, equivalente), ("test_a",))
+
+    def test_equivalente_com_testes_segue_no_mapa(self):
+        com_testes = {"id": "E1", "equivalente": self.JUSTIFICATIVA, "testes": ["tests.test_b.X.y"]}
+        self.assertEqual(self.modulos(self.COMUM, com_testes), ("test_a", "test_b"))
+        for testes in (None, 5, "tests.test_b", ["fora"]):
+            with self.subTest(testes=testes):
+                self.assertIsNone(self.modulos(self.COMUM, {**com_testes, "testes": testes}))
+
+    def test_equivalente_falso_nao_escapa(self):
+        for falso in ({}, {"equivalente": True}, {"equivalente": None}, {"equivalente": ["x"] * 20}, {"equivalente": ""},
+                      {"equivalente": "x" * 19}, {"equivalente": " " * 9 + "curta" + " " * 9},
+                      {"Equivalente": self.JUSTIFICATIVA}, {"guarda": "equivalente: " + self.JUSTIFICATIVA}):
+            with self.subTest(falso=falso):
+                self.assertIsNone(self.modulos(self.COMUM, {"id": "E1", **falso}))
+
+    def test_so_equivalentes_ou_lista_vazia_segue_sem_mapa(self):
+        self.assertIsNone(self.modulos({"id": "E1", "equivalente": self.JUSTIFICATIVA}))
+        self.assertIsNone(self.modulos())
+
+    def test_mutante_que_nao_e_objeto_segue_sem_mapa(self):
+        for torto in ("equivalente", ["equivalente"], None, 5):
+            with self.subTest(torto=torto):
+                self.assertIsNone(self.modulos(self.COMUM, torto))
 
 
 if __name__ == "__main__":
