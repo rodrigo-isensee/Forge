@@ -1065,12 +1065,12 @@ def selar_esperas(casa, specs, seco):
                 if motivo is None and nome[:64] in feitas:  # só com `seco`: sem ele, o `promover` já recusou
                     motivo = JA_EXISTE
                 aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
-                if motivo is None and orfa:
-                    aviso += f"; {'apagaria' if seco else 'apagou'} a âncora órfã da chave"
                 sai = valido and motivo is not None and not isinstance(motivo, Fica) and (
                     isinstance(bateu, str) or nome[:64] in feitas or repetida(nome[:64], *fds[1:]))
                 if motivo is None:
                     feitas.add(nome[:64])
+                    if orfa:
+                        aviso += f"; {'apagaria' if seco else 'apagou'} a âncora órfã da chave"
             except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
                 motivo, aviso = f"ilegível ({type(e).__name__}: {str(e)!r})", ""  # A1 da segurança: o caminho do erro vai escapado
                 sai = not isinstance(e, OSError)  # P4.1: o erro de sistema pode passar; o conteúdo não muda
