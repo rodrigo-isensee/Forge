@@ -7,7 +7,6 @@ Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh`, 
 `test_fechar_lote.Promover`, sem herdar os testes deles.
 """
 import sys
-import time
 import unittest
 from pathlib import Path
 
@@ -20,7 +19,7 @@ VERDES = ("bateria\tpass\t1m\turl", "bateria (python 3.14)\tpass\t1m\turl", "cat
 RUNS_VERDES = ("bateria\t11\tcompleted\tsuccess", "bateria (python 3.14)\t12\tcompleted\tsuccess",
                "catraca (conferência)\t13\tcompleted\tsuccess")
 ESPERA = ("--espera", "6")  # sem o conserto, a espera dura o prazo todo e para com 1
-RAPIDO = 5  # segundos: a parada pelo rótulo vem na primeira leitura, sem gastar o --espera
+UMA_LEITURA = "a parada vem na primeira leitura dos checks: outra leitura quer dizer que o --espera correu"  # contagem, não relógio
 
 
 class EsperarRotulo(unittest.TestCase):
@@ -32,23 +31,24 @@ class EsperarRotulo(unittest.TestCase):
     def merges(self):
         return [c for c in self.chamadas() if c.startswith("gh pr merge")]
 
+    def leituras(self):
+        return len([c for c in self.chamadas() if c.startswith("gh pr checks ")])
+
     def esperar(self):
-        inicio = time.monotonic()
-        r = self.fechar("p1", "--ref", "melhoria/x", "--esperar-rotulo", *ESPERA, FORGE_FECHAR_INTERVALO="1")
-        return r, time.monotonic() - inicio
+        return self.fechar("p1", "--ref", "melhoria/x", "--esperar-rotulo", *ESPERA, FORGE_FECHAR_INTERVALO="1")
 
     def test_catraca_parada_no_rotulo_sai_6_e_a_proxima_chamada_retoma_e_mescla(self):
         sha = self.git("rev-parse", "melhoria/x")
         self.checks(f"{FALTA}\tpass\t5s\turl")
-        r, gasto = self.esperar()
+        r = self.esperar()
         self.assertEqual(r.returncode, 6, r.stderr + r.stdout)
         self.assertIn(f"esperando rótulo {sha}", r.stdout.splitlines())
-        self.assertLess(gasto, RAPIDO)
+        self.assertEqual(self.leituras(), 1, UMA_LEITURA)
         self.assertEqual(self.merges(), [])
         # o dono aplica o rótulo; a catraca do evento dele passa; o mesmo comando retoma com o PR aberto
         (self.estado / "rotulos").write_text("afrouxa-regra\n")
         self.checks("catraca\tpass\t5s\turl")
-        r, _ = self.esperar()
+        r = self.esperar()
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {sha}"])
         self.assertEqual(len([c for c in self.chamadas() if c.startswith("gh pr create")]), 1, "a retomada reusa o PR")
@@ -57,14 +57,14 @@ class EsperarRotulo(unittest.TestCase):
         # o rótulo lido e a catraca ainda parada: a execução do evento dele não apareceu; segue a espera de sempre
         (self.estado / "rotulos").write_text("afrouxa-regra\n")
         self.checks(f"{FALTA}\tpass\t5s\turl")
-        r, _ = self.esperar()
+        r = self.esperar()
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertNotIn("esperando rótulo", r.stdout)
         self.assertEqual(self.merges(), [])
 
     def test_com_a_conferencia_da_catraca_rodando_nao_sai_6(self):
         self.checks(f"{FALTA}\tpass\t5s\turl", "catraca (conferência)\tpending\t0\turl")
-        r, _ = self.esperar()
+        r = self.esperar()
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertNotIn("esperando rótulo", r.stdout)
 
@@ -91,38 +91,39 @@ class PromoverEsperaRotulo(unittest.TestCase):
     def runs(self, *linhas):
         (self.estado / "check_runs").write_text("".join(f"{l}\n" for l in (*RUNS_VERDES, *linhas)))
 
-    def promover_rapido(self):
-        inicio = time.monotonic()
-        r = self.promover(*ESPERA, FORGE_FECHAR_INTERVALO="1")
-        return r, time.monotonic() - inicio
+    def leituras(self):
+        return len([c for c in self.chamadas() if c.startswith("gh api ") and f"/commits/{self.marca}/check-runs?" in c])
+
+    def promover_com_espera(self):
+        return self.promover(*ESPERA, FORGE_FECHAR_INTERVALO="1")
 
     def test_p6_com_a_catraca_parada_no_rotulo_sai_6_sem_mesclar_e_retoma(self):
         self.runs(f"{FALTA}\t14\tcompleted\tsuccess")
-        r, gasto = self.promover_rapido()
+        r = self.promover_com_espera()
         self.assertEqual(r.returncode, 6, r.stderr + r.stdout)
         self.assertIn(f"esperando rótulo {self.marca}", r.stdout.splitlines())
         self.assertIn("parou no passo P6", r.stderr)
-        self.assertLess(gasto, RAPIDO)
+        self.assertEqual(self.leituras(), 1, UMA_LEITURA)
         self.assertEqual(self.merges(), [])
         self.assertEqual(self.ramo(), self.marca, "o ramo da promoção fica para a retomada")
         # o dono aplica o rótulo; a catraca do evento dele passa; o mesmo comando retoma o PR aberto
         (self.estado / "aberto").write_text("7 homolog")
         self.runs(f"{FALTA}\t14\tcompleted\tsuccess", "catraca\t15\tcompleted\tsuccess")
-        r, _ = self.promover_rapido()
+        r = self.promover_com_espera()
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("PR #7 já aberto; retomo.", r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
     def test_p6_com_a_conferencia_da_catraca_rodando_nao_sai_6(self):
         self.runs(f"{FALTA}\t14\tcompleted\tsuccess", "catraca (conferência)\t16\tin_progress\t-")
-        r, _ = self.promover_rapido()
+        r = self.promover_com_espera()
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertNotIn("esperando rótulo", r.stdout)
         self.assertEqual(self.merges(), [])
 
     def test_p6_com_a_catraca_ausente_sem_o_pedido_do_rotulo_nao_sai_6(self):
         self.runs()
-        r, _ = self.promover_rapido()
+        r = self.promover_com_espera()
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertNotIn("esperando rótulo", r.stdout)
         self.assertIn("catraca", r.stderr)
