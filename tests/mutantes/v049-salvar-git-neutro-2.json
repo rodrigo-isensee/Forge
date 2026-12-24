@@ -29,7 +29,7 @@
       "de": "\"--ignore-submodules=dirty\", \"HEAD\"",
       "para": "\"HEAD\"",
       "testes": [
-        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_troca_de_commit_do_aninhado_segue_salva"
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_so_o_aninhado_no_escopo_nao_leva_o_resto_ao_indice"
       ]
     },
     {
