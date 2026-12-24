@@ -27,6 +27,8 @@ from test_forge import carregar_forge_check  # noqa: E402
 RAIZ = Path(__file__).resolve().parent.parent
 HOOKS = RAIZ / "hooks"
 LANCADOR = "import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+# o prazo de 3 s do hook, vencido na máquina carregada, daria um verde sem a leitura que o caso quer provar
+SEM_PRAZO = LANCADOR.replace("sys.argv = ", "import _comum; _comum.PRAZO_DA_DECISAO_S = 100.0; sys.argv = ")
 QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
 
 
@@ -78,7 +80,7 @@ class GitNeutro(unittest.TestCase):
         except Exception as erro:  # noqa: BLE001 (o ramo que o mutante abre: TypeError do `*None`)
             return "exceção", repr(erro)
 
-    def hook(self, comando, script="conformidade.py"):
+    def hook(self, comando, script="conformidade.py", lancador=LANCADOR):
         """O hook desta árvore com o comando do agente na pasta dele; a sessão é outro repositório (S4)."""
         sessao = self.tmp / "sessao"
         sh_git("init", "-q", str(sessao), cwd=self.tmp)
@@ -86,7 +88,7 @@ class GitNeutro(unittest.TestCase):
         (sessao / ".forge" / "versao").write_text("0.48.0\n", encoding="utf-8")
         entrada = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": comando},
                    "cwd": str(sessao), "session_id": "sonda"}
-        return subprocess.run([sys.executable, "-I", "-c", LANCADOR, str(HOOKS), str(HOOKS / script)],
+        return subprocess.run([sys.executable, "-I", "-c", lancador, str(HOOKS), str(HOOKS / script)],
                               input=json.dumps(entrada), capture_output=True, text=True, cwd=sessao, timeout=120,
                               env={**env_limpo(), "CLAUDE_PROJECT_DIR": str(sessao), "CLAUDE_PLUGIN_ROOT": str(RAIZ)})
 
@@ -578,6 +580,93 @@ class CopiaDoForgePatch(RepositorioAninhado):
         self.assertEqual(rc, 1)
         self.assertIn("limite de tempo", erro.getvalue())
         self.assertEqual(list(patches.glob("*.ficha")), [])
+
+
+class DiffEntreCommits(RepositorioAninhado):
+    """E1.3682: o `diff`, o `show` e o `log -p` entre commits não abrem o repositório aninhado, e a troca de commit dele segue à vista."""
+    # herda a montagem, não os casos
+    locals().update({nome: None for nome in dir(RepositorioAninhado) if nome.startswith("test_")})
+    ISCAS = ("diff.external", "diff.x.command", "diff.x.textconv")
+
+    def setUp(self):
+        super().setUp()
+        self.config("diff.submodule", "diff")
+        self.de = self.troca("1")
+
+    def troca(self, texto):
+        """Commit novo no aninhado e, no repositório de fora, o commit que aponta para ele."""
+        (self.sub / "a").write_text(f"{texto}\n", encoding="utf-8")
+        self.commit("a", self.sub)
+        self.commit("sub", self.rep)
+        return sh_git("rev-parse", "HEAD", cwd=self.rep).stdout.strip()
+
+    def isca(self, chave, de, ate):
+        """Só a isca `chave` no aninhado; o git cru a roda, senão o caso não prova nada."""
+        (self.sub / ".git" / "info").mkdir(exist_ok=True)
+        (self.sub / ".git" / "info" / "attributes").write_text("a diff=x\n", encoding="utf-8")
+        for outra in self.ISCAS:
+            subprocess.run(["git", "config", "--unset-all", outra], cwd=self.sub, capture_output=True, env=env_limpo())
+        self.config(chave, str(self.programa("isca")), self.sub)
+        subprocess.run(["git", "diff", "--no-ext-diff", "--no-textconv", de, ate], cwd=self.rep, check=True, capture_output=True,
+                       env=env_limpo())
+        self.assertTrue(self.marca.exists(), f"a isca {chave} não rodou no git cru")
+        self.marca.unlink()
+
+    def test_nenhuma_forma_de_diff_roda_a_isca_e_a_troca_segue_a_vista(self):
+        de, ate, neutro = self.de, self.troca("2"), ("--no-ext-diff", "--no-textconv")
+        formas = {"diff": ("diff", "-U0", *neutro, de, ate, "--", "sub"), "show": ("show", ate), "log": ("log", "-p", "-1", ate),
+                  "opção antes": ("--literal-pathspecs", "diff", *neutro, f"{de}...{ate}", "--", "sub")}
+        for chave in self.ISCAS:
+            self.isca(chave, de, ate)
+            for rotulo, args in formas.items():
+                with self.subTest(isca=chave, forma=rotulo):
+                    cod, saida = self.git_do_forge(*args)
+                    rodou = self.marca.exists()
+                    self.marca.unlink(missing_ok=True)
+                    self.assertEqual((cod, rodou), (0, False))
+                    self.assertIn("+Subproject commit ", saida)
+            with self.subTest(isca=chave, forma="só o código de saída"):
+                cod, _ = self.git_do_forge("--literal-pathspecs", "diff", "--quiet", "--ignore-space-at-eol", *neutro, de, ate, "--", "sub")
+                rodou = self.marca.exists()
+                self.marca.unlink(missing_ok=True)
+                self.assertEqual((cod, rodou), (1, False))
+
+    def test_quem_le_o_trecho_nao_roda_a_isca_e_ve_a_troca(self):
+        de, ate = self.de, self.troca("2")
+        self.isca("diff.external", de, ate)
+        for nome, args, esperado in (("trechos_do_delta", (de, ate, "sub"), [(-2, 4)]), ("trechos_novos", (de, ate, "sub"), [(1, 1)]),
+                                     ("linhas_do_diff", (de, ate, ["sub"]), (2, False)),
+                                     ("teste_mudou_de_verdade", (f"{de}..{ate}", ["sub"]), True)):
+            with self.subTest(funcao=nome):
+                achado = getattr(self.fc, nome)(self.rep, *args)
+                rodou = self.marca.exists()
+                self.marca.unlink(missing_ok=True)
+                self.assertEqual((achado, rodou), (esperado, False))
+
+    def parecer(self, commit, linha):
+        """Commit com o parecer de `commit` e um bloqueante em `sub:<linha>`."""
+        pasta = self.rep / "docs" / "reviews"
+        pasta.mkdir(parents=True, exist_ok=True)
+        (pasta / "p1.md").write_text(
+            f"---\ntipo: review\ncontrato: 1\npedido: p1\nbranch: melhoria/x\ncommit: {commit}\nparecer: reprovado\nrevisor: t\n"
+            f"data: 2026-12-24\n---\n\n## Achados\n- A{linha} (bloqueante) sub:{linha} · texto\n", encoding="utf-8")
+        self.commit("docs", self.rep)
+
+    def test_o_hook_do_pr_nao_roda_a_isca(self):
+        """De ponta a ponta: `cd <pasta> && gh pr create` com o parecer da 2.ª rodada e um bloqueante novo no aninhado."""
+        (self.rep / ".forge").mkdir()
+        (self.rep / ".forge" / "versao").write_text("0.48.0\n", encoding="utf-8")
+        self.commit(".forge", self.rep)
+        sh_git("update-ref", "refs/remotes/origin/develop", "HEAD", cwd=self.rep)
+        sh_git("switch", "-q", "-c", "melhoria/x", cwd=self.rep)
+        de = self.troca("2")
+        self.parecer(de, 1)
+        ate = self.troca("3")
+        self.parecer(ate, 50)
+        self.isca("diff.external", de, ate)
+        r = self.hook(f"cd {self.rep} && gh pr create --base develop --head melhoria/x --title t --body b", "parecer.py", SEM_PRAZO)
+        self.assertFalse(self.marca.exists(), f"a isca rodou no hook; {r.stderr[-300:]}")
+        self.assertIn("A50 bloqueante novo fora do que mudou", r.stderr)  # o hook chegou à leitura do trecho
 
 
 class TextconvECleanDaCopia(Armadilha):

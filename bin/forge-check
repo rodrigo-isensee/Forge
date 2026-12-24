@@ -646,7 +646,8 @@ GIT_CONFIG_DO_AMBIENTE = re.compile(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_[0-9]+|
 # (`log.showSignature` roda o `gpg.program` da pasta no `log` e no `show`); fora de `GIT_REDE`, nenhum transporte: a lista de
 # permissão vazia do ambiente vence toda chave `protocol.*` da pasta (S10 de hooks/conformidade.py, `SEM_PROTOCOLO`) e fecha a
 # busca preguiçosa do clone parcial, que rodaria o `remote.<n>.uploadpack`; o `GIT_NO_LAZY_FETCH` a fecha também no git 2.44+.
-GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false")
+# E1.3682 (v049): com `diff.submodule=short`, o `diff` entre commits dá só a troca de commit do submódulo e não roda outro git dentro dele.
+GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.submodule=short", "-c", "log.showSignature=false")
 # E1.3619 (v049, G6): do git 2.54 em diante, `hook.<nome>.event` da config roda o `hook.<nome>.command` sem olhar o `core.hooksPath`;
 # o evento vazio, lido por último, desfaz os anteriores daquele gancho.
 GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|hook[.].*[.]event|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
