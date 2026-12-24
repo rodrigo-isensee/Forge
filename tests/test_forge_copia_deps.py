@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr
 from importlib.machinery import SourceFileLoader
@@ -40,6 +41,11 @@ INSTALA = ["sh", "-c", "mkdir -p dm && echo propria > dm/propria"]
 SPEC = {"detecta": ["marca.lock"], "comandos": [INSTALA],
         "modelo": {"pasta": "dm", "versao": ["sh", "-c", "echo v20.11.1"], "config": [".cfg"]}}
 CHAVE = re.compile(r"sem modelo de dependências da chave ([0-9a-f]{64})")
+
+
+def id_da_casa(casa):
+    """O nome da pasta das âncoras de uma casa (E1.3429): 16 hex do sha256 do caminho real dela, sem chamar a função do código."""
+    return hashlib.sha256(os.fsencode(casa)).hexdigest()[:16]
 
 
 class Modelo(tfc.Base):
@@ -84,7 +90,7 @@ class Modelo(tfc.Base):
         (dm / ".bin").mkdir(parents=True)
         (dm / "pacote.js").write_text("modelo\n")
         os.symlink("../pacote.js", dm / ".bin" / "x")
-        ancora = self.fora / "estado" / "forge" / "deps" / f"{chave}.manifesto"
+        ancora = self.fora / "estado" / "forge" / "deps" / id_da_casa(self.pasta) / f"{chave}.manifesto"
         ancora.parent.mkdir(parents=True, exist_ok=True)
         ancora.write_text(json.dumps(MOD.manifesto(str(dm))))
         return dm, ancora
@@ -151,7 +157,7 @@ class Modelo(tfc.Base):
         dm = self.pasta / "deps" / chave / "dm"
         dm.mkdir(parents=True)
         (dm / "grande.bin").write_bytes(b"a" * (1 << 20) + b"fim")
-        ancora = self.fora / "estado" / "forge" / "deps" / f"{chave}.manifesto"
+        ancora = self.fora / "estado" / "forge" / "deps" / id_da_casa(self.pasta) / f"{chave}.manifesto"
         ancora.parent.mkdir(parents=True, exist_ok=True)
         ancora.write_text(json.dumps(MOD.manifesto(str(dm))))
         st = (dm / "grande.bin").stat()
@@ -1083,10 +1089,14 @@ class Promover(tfc.Base):
     def setUp(self):
         super().setUp()
         self.preparar_espera()
-        self.deps, self.ancoras = self.pasta / "deps", self.fora / "estado" / "forge" / "deps"
-        self.ancora = self.ancoras / f"{self.k}.manifesto"
-        self.novo = self.ancoras / f"{self.k}.manifesto.novo"
+        self.deps = self.pasta / "deps"
+        self.na_casa(self.pasta)
         self.lista = json.loads((self.e / "manifesto.json").read_text())
+
+    def na_casa(self, casa):
+        """As âncoras que o teste espera: as da casa dada, na pasta só dela (E1.3429)."""
+        self.ancoras = self.fora / "estado" / "forge" / "deps" / id_da_casa(casa)
+        self.ancora, self.novo = self.ancoras / f"{self.k}.manifesto", self.ancoras / f"{self.k}.manifesto.novo"
 
     def gancho(self, codigo):
         """O deps --selar real num filho, com `codigo` trocando os passos dele (a espera e a chave em sys.argv)."""
@@ -1099,14 +1109,16 @@ class Promover(tfc.Base):
         self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
         self.assertFalse(self.novo.exists())
 
-    def recusada(self, r, motivo):
-        """Recusa sem traceback, com a espera no lugar e sem âncora final."""
+    def recusada(self, r, motivo, sai=False):
+        """Recusa sem traceback e sem âncora final; a espera fica no lugar, ou, com `sai`, foi apagada na rodada (E1.3445)."""
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn(f"recusada {self.k}: ", r.stdout, r.stderr)
         self.assertIn(motivo, r.stdout)
         self.assertNotIn("promovida", r.stdout)
         self.assertNotIn("Traceback", r.stderr)
-        self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
+        self.assertEqual((os.path.lexists(self.e), "; apagada\n" in r.stdout), (not sai, sai), r.stdout)
+        if not sai:
+            self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
 
     def copia_nova(self, nome="n1"):
         d = self.wt / nome
@@ -1126,13 +1138,14 @@ class Promover(tfc.Base):
         (self.origem / ".forge" / "config.json").write_text("{}")
         (self.pasta / "deps-espera").rename(self.origem / ".forge" / "deps-espera")
         self.e = self.origem / ".forge" / "deps-espera" / self.e.name
+        self.na_casa(self.origem / ".forge")
         self.promovida(self.selar("--selar"))
         self.assertTrue((self.origem / ".forge" / "deps" / self.k / "dm" / "propria").is_file())
 
     def test_espera_que_nao_confere_nao_e_promovida(self):
         (self.e / "dm" / "propria").write_text("trocada\n")
         self.lista = MOD.manifesto(str(self.e / "dm"))
-        self.recusada(self.selar("--selar"), "o manifesto.json não bate")
+        self.recusada(self.selar("--selar"), "o manifesto.json não bate", sai=True)
         self.assertFalse(self.ancora.exists() or self.novo.exists() or (self.deps / self.k).exists())
 
     def sem_modelo(self):
@@ -1158,12 +1171,12 @@ class Promover(tfc.Base):
         self.direto(self.wt / "p1", NODE_REACT, "package-lock.json")
         [e] = self.esperas()
         self.k = e.name[:64]
-        self.ancora, self.novo = self.ancoras / f"{self.k}.manifesto", self.ancoras / f"{self.k}.manifesto.novo"
+        self.na_casa(self.pasta)
         r = self.selar("--selar")
         self.assertIn(f"recusada {self.k}: .package-lock.json: falta 1 de package-lock.json ('node_modules/isarray')", r.stdout, r.stderr)
         self.sem_modelo()
         self.assertTrue((self.copia_nova("p2")[0] / "node_modules" / "isarray").is_dir())
-        shutil.rmtree(e)
+        self.assertFalse(e.exists())  # E1.3445: a recusada pelo conteúdo sai na rodada
         self.direto(self.copia_nova("p3")[0], NODE_REACT, "package-lock.json")
         self.assertIn(f"promovida {self.k} ", self.selar("--selar").stdout)
         d, r = self.copia_nova("p4")
@@ -1179,7 +1192,7 @@ class Promover(tfc.Base):
         self.recusada(self.gancho(
             "ler = m.ler_teto\n"
             "m.ler_teto = lambda n, *a: open(sys.argv[2] + '/marca.lock', 'rb').read() if n == '.marca' else ler(n, *a)"),
-            ".marca mudou durante a conferência")
+            ".marca mudou durante a conferência", sai=True)
         self.sem_modelo()
 
     def test_conferencia_link_trocado_por_arquivo_na_releitura_recusa(self):
@@ -1193,7 +1206,7 @@ class Promover(tfc.Base):
         self.recusada(self.gancho(
             "ler = m.ler_teto\n"
             "m.ler_teto = lambda n, *a: open(sys.argv[2] + '/marca.lock', 'rb').read() if n == '.marca' else ler(n, *a)"),
-            ".marca mudou durante a conferência")
+            ".marca mudou durante a conferência", sai=True)
         self.sem_modelo()
 
     def test_p2_4_mudanca_depois_da_conferencia_nao_entra_na_ancora(self):
@@ -1236,6 +1249,7 @@ class Promover(tfc.Base):
         self.assertEqual(MOD.manifesto(str(outra / "dm")), self.lista)
         r = self.selar("--selar")
         self.assertEqual((r.stdout.count("promovida "), r.stdout.count("recusada ")), (1, 1), r.stdout)
+        self.assertEqual(self.esperas(), [])  # E1.3445: a repetida sai na mesma rodada
         self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
 
     def morre(self, passo):
@@ -1281,13 +1295,14 @@ class Promover(tfc.Base):
         self.promovida(self.selar("--selar"))
 
     def test_trava_ocupada_recusa_sem_mudar_nada(self):
-        self.ancoras.parent.mkdir(parents=True)
-        with open(self.ancoras.parent / "limpeza.trava", "w") as t:
+        estado = self.ancoras.parent.parent
+        estado.mkdir(parents=True)
+        with open(estado / "limpeza.trava", "w") as t:
             fcntl.flock(t, fcntl.LOCK_EX | fcntl.LOCK_NB)
             r = self.selar("--selar")
             self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
             self.assertIn("em curso", r.stderr)
-            self.assertFalse(self.deps.exists() or self.ancoras.exists())
+            self.assertFalse(self.deps.exists() or self.ancoras.parent.exists())
             Selar.promove(self)  # o --seco não escreve e não pede a trava
         self.promovida(self.selar("--selar"))
 
@@ -1300,12 +1315,12 @@ class Promover(tfc.Base):
         self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
 
     def test_destino_que_e_link_nao_e_seguido(self):
-        """`deps` ou a pasta das âncoras como link: sai 1 sem escrever do outro lado; o .novo como link não é seguido."""
+        """`deps`, `<estado>/deps` ou a pasta das âncoras da casa como link: sai 1 sem escrever do outro lado; o .novo como link não é seguido."""
         alvo = self.fora / "alvo"
         alvo.mkdir()
-        self.ancoras.parent.mkdir(parents=True)
-        for link in (self.deps, self.ancoras):
+        for link in (self.deps, self.ancoras.parent, self.ancoras):
             with self.subTest(link=link.name, pai=link.parent.name):
+                link.parent.mkdir(parents=True, exist_ok=True)
                 if link.is_dir():
                     link.rmdir()
                 link.symlink_to(alvo)
@@ -1373,10 +1388,10 @@ class Promover(tfc.Base):
                 self.assertEqual((self.fotografia(), sorted(os.listdir(self.origem))), (antes, corrente))
 
     def test_seco_preve_a_pasta_que_e_link(self):
-        """`deps` ou a pasta das âncoras como link: a prévia sai 1 com o motivo da execução, sem ler do outro lado."""
-        self.ancoras.parent.mkdir(parents=True)
-        for link in (self.deps, self.ancoras):
+        """`deps`, `<estado>/deps` ou a pasta das âncoras da casa como link: a prévia sai 1 com o motivo da execução, sem ler do outro lado."""
+        for link in (self.deps, self.ancoras.parent, self.ancoras):
             with self.subTest(link=link.name, pai=link.parent.name):
+                link.parent.mkdir(parents=True, exist_ok=True)
                 if link.is_dir():
                     link.rmdir()
                 link.symlink_to(self.fora)
@@ -1409,6 +1424,565 @@ class Promover(tfc.Base):
         """Antes da âncora nada muda: sem espaço para a .novo, recusa, e a espera fica."""
         self.recusada(self.gancho("def g(*a):\n    raise OSError(errno.ENOSPC, 'disco cheio')\nm.gravar = g"), "disco cheio")
         self.sem_modelo()
+
+
+class LimpaEspera(tfc.Base):
+    """E1.3445 (P4.1, primeira fatia; docs/kanban/desenho-copia-estado-por-projeto-2212.md, §5): a espera recusada pelo conteúdo ou
+    repetida sai na rodada; o resto fica como estava."""
+    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
+    selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
+    na_casa, gancho = Promover.na_casa, Promover.gancho
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.deps = self.pasta / "deps"
+        self.na_casa(self.pasta)
+        self.lista = json.loads((self.e / "manifesto.json").read_text())
+
+    def outra(self, fim, **registro):
+        """Mais uma espera da chave, com o nome terminado em 16 vezes `fim`; com `registro`, fora do esquema."""
+        e = self.e.with_name(f"{self.k}-{fim * 16}")
+        shutil.copytree(self.e, e, symlinks=True)
+        if registro:
+            (e / "registro.json").write_text(json.dumps({**self.registro, **registro}))
+        return e
+
+    def marcador(self):
+        alvo = self.fora / "marcador"
+        alvo.mkdir()
+        (alvo / "fica").write_text("fica\n")
+        return alvo
+
+    def linha(self, r, e):
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        [linha] = [n for n in r.stdout.splitlines() if e.name in n]
+        return linha
+
+    def test_recusada_pelo_conteudo_sai(self):
+        """O motivo da conferência, o ValueError (JSON quebrado) e o RecursionError (JSON fundo demais): cada um sai, e a boa promove.
+        A boa é a última da ordem: antes dela não há modelo nem âncora, e nenhuma sai por ser repetida."""
+        self.e = self.e.rename(self.e.with_name(f"{self.k}-{'f' * 16}"))
+        fundo = "[" * 200000 + "]" * 200000
+        casos = [(self.outra("a"), "registro.json", "{}", "o registro sai do esquema"),
+                 (self.outra("b"), "registro.json", "{", "JSONDecodeError"), (self.outra("c"), "manifesto.json", fundo, "RecursionError")]
+        for e, nome, texto, _ in casos:
+            (e / nome).write_text(texto)
+        r = self.selar("--selar")
+        for e, _, _, motivo in casos:
+            with self.subTest(motivo=motivo):
+                self.assertRegex(self.linha(r, e), rf"\Arecusada {self.k}: .*{motivo}.*; apagada\Z")
+                self.assertFalse(e.exists())
+        self.assertIn("promovida ", self.linha(r, self.e))
+        self.assertEqual(MOD.manifesto(str(self.deps / self.k / "dm")), self.lista)
+
+    def test_repetida_sai_e_o_modelo_e_a_ancora_ficam(self):
+        e = self.outra("f")
+        self.assertIn("promovida ", self.linha(self.gancho("listar = os.listdir\nos.listdir = lambda p='.': "
+                                                           "[n for n in listar(p) if not n.endswith('f' * 16)]"), self.e))
+        self.assertTrue(e.is_dir())
+        r = self.selar("--selar")
+        self.assertRegex(self.linha(r, e), r"\Arecusada .*já existe.*; apagada\Z")
+        self.assertFalse(e.exists())
+        self.assertEqual(json.loads(self.ancora.read_text()), self.lista)
+        self.assertEqual(MOD.manifesto(str(self.deps / self.k / "dm")), self.lista)
+
+    def test_fica_o_que_ainda_nao_se_decide(self):
+        """Nome fora do padrão, em escrita, erro de sistema (o arquivo que falta e a FIFO): ficam, sem dizer que saem."""
+        sem_lock, fifo, escrita = self.outra("a"), self.outra("b"), self.outra("c")
+        (sem_lock / "marca.lock").unlink()
+        (fifo / "manifesto.json").unlink()
+        os.mkfifo(fifo / "manifesto.json")
+        (escrita / "registro.json").unlink()
+        fora = [self.e.with_name(n) for n in ("lixo", f"{self.k}-{'A' * 16}", f"{self.k}-{'0' * 15}", self.k)]
+        for e in fora:
+            shutil.copytree(self.outra("d", x=1), e, symlinks=True)
+            shutil.rmtree(self.e.with_name(f"{self.k}-{'d' * 16}"))
+        r = self.selar("--selar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((r.stdout.count("recusada "), r.stdout.count("apaga")), (6, 0), r.stdout)
+        self.assertTrue(all(e.is_dir() for e in (sem_lock, fifo, escrita, *fora)))
+
+    def test_so_com_o_modelo_ou_so_com_a_ancora_fica(self):
+        """As duas esperas da chave ficam: a recusa da primeira não faz da segunda uma repetida."""
+        esperas = [self.e, self.outra("f")]
+        self.ancoras.mkdir(parents=True)
+        self.deps.mkdir()
+        for sobra in (self.deps / self.k, self.ancora):
+            with self.subTest(sobra=sobra.name):
+                sobra.mkdir()
+                for modo in ("--selar",), ("--selar", "--seco"):
+                    r = self.selar(*modo)
+                    for e in esperas:
+                        self.assertRegex(self.linha(r, e), rf"já existe \(espera {e.name}\)\Z")
+                        self.assertTrue(e.is_dir())
+                sobra.rmdir()
+
+    def test_link_nao_e_seguido(self):
+        """O link dentro da espera recusada sai sem tocar a pasta do outro lado; a espera que é link fica, e o outro lado também."""
+        alvo, e = self.marcador(), self.outra("a", x=1)
+        (e / "para-fora").symlink_to(alvo)
+        (e / "dm" / "para-fora").symlink_to(alvo)
+        (alvo / "registro.json").write_text("{}")
+        ligada = self.e.with_name(f"{self.k}-{'b' * 16}")
+        ligada.symlink_to(alvo)
+        r = self.selar("--selar")
+        self.assertTrue(self.linha(r, e).endswith("; apagada"))
+        self.assertNotIn("apaga", self.linha(r, ligada))
+        self.assertEqual((e.exists(), ligada.is_symlink()), (False, True))
+        self.assertEqual(sorted(os.listdir(alvo)), ["fica", "registro.json"])
+
+    def test_pasta_das_esperas_trocada_por_link_no_meio(self):
+        """Depois da conferência, `deps-espera` vira link para uma pasta com o mesmo nome dentro: o apagar vai pelo fd, não por ela."""
+        alvo, e = self.marcador(), self.outra("a", x=1)
+        (alvo / e.name).mkdir()
+        (alvo / e.name / "fica").write_text("fica\n")
+        r = self.gancho("def troca(fd, nome, *a):\n    d = os.path.dirname(sys.argv[2])\n    try:\n        return conferir(fd, nome, *a)\n"
+                        f"    finally:\n        if nome.endswith('a' * 16):\n            rename(d, d + '-x')\n            os.symlink({str(alvo)!r}, d)\n"
+                        "m.conferir_espera = troca")
+        self.assertTrue(self.linha(r, e).endswith("; apagada"), r.stdout)
+        self.assertEqual((alvo / e.name / "fica").read_text(), "fica\n")
+        self.assertFalse((self.pasta / "deps-espera-x" / e.name).exists())
+
+    def test_falha_ao_apagar_uma_nao_para_as_outras(self):
+        funda, sem_fd, livre = (self.outra(fim, x=1) for fim in "abc")
+        r = self.gancho("apagar = m.shutil.rmtree\ndef cai(nome, dir_fd):\n    espera = os.readlink(f'/proc/self/fd/{dir_fd}')\n"
+                        "    if espera.endswith('a' * 16):\n        raise RecursionError('funda')\n"
+                        "    if espera.endswith('b' * 16):\n        raise OSError(errno.EMFILE, 'sem fd')\n"
+                        "    apagar(nome, dir_fd=dir_fd)\nm.shutil.rmtree = cai")
+        for e, erro in ((funda, "RecursionError.*funda"), (sem_fd, "OSError.*sem fd")):
+            self.assertRegex(self.linha(r, e), rf"; não consegui apagar \({erro}.*\)\Z")
+            self.assertTrue(e.is_dir())
+        self.assertTrue(self.linha(r, livre).endswith("; apagada"))
+        self.assertFalse(livre.exists())
+
+    def test_arvore_funda_de_verdade_nao_para_as_outras(self):
+        """4000 níveis com o teto de 256 descritores: apagada ou não, a rodada segue, sai 0 e sem traceback."""
+        funda, livre = self.outra("a", x=1), self.outra("b", x=1)
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(funda)], check=True)
+        fd = os.open(funda, os.O_RDONLY)
+        for _ in range(4000):
+            os.mkdir("n", dir_fd=fd)
+            fd, acima = os.open("n", os.O_RDONLY, dir_fd=fd), fd
+            os.close(acima)
+        os.close(fd)
+        r = self.gancho("import resource\nresource.setrlimit(resource.RLIMIT_NOFILE, (256, 256))")
+        self.assertRegex(self.linha(r, funda), r"; (apagada|não consegui apagar \(.*\))\Z")
+        self.assertTrue(self.linha(r, livre).endswith("; apagada"))
+        self.assertFalse(livre.exists())
+
+    def com_pasta(self, *partes):
+        """A espera ganha a subpasta `dm/<partes>`, com um arquivo, e a lista dela: continua íntegra."""
+        pasta = self.e.joinpath("dm", *partes)
+        pasta.mkdir(parents=True)
+        (pasta / "f").write_text("f\n")
+        self.lista = MOD.manifesto(str(self.e / "dm"))
+        (self.e / "manifesto.json").write_text(json.dumps(self.lista))
+
+    def fica_e_depois_promove(self, r):
+        """Com o erro de sistema, a espera íntegra fica, sem dizer que sai; a rodada seguinte, sem o erro, a promove."""
+        self.assertRegex(self.linha(r, self.e), rf"\Arecusada {self.k}: ilegível \(OSError: .*\) \(espera {self.e.name}\)\Z")
+        self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
+        self.assertIn("promovida ", self.linha(self.selar("--selar"), self.e))
+
+    def test_erro_de_sistema_na_subpasta_fica(self):
+        """S1 do review: espera íntegra com `dm/n/f`; `os.open` de `n` sobe EIO uma vez; `deps --selar`"""
+        self.com_pasta("n")
+        self.fica_e_depois_promove(self.gancho(
+            "abrir, falta = os.open, ['n']\ndef cai(nome, *a, **k):\n    if nome in falta:\n        falta.remove(nome)\n"
+            "        raise OSError(errno.EIO, 'disco')\n    return abrir(nome, *a, **k)\nos.open = cai"))
+
+    def test_sem_descritor_para_a_subpasta_fica(self):
+        """S2 do review: espera íntegra de 40 níveis (sem limite, promove); `RLIMIT_NOFILE` 30; `deps --selar`"""
+        self.com_pasta(*["n"] * 40)
+        self.fica_e_depois_promove(self.gancho("import resource\nresource.setrlimit(resource.RLIMIT_NOFILE, (30, 30))"))
+
+    def test_manifesto_sem_sobe_omite_a_subpasta(self):
+        """Só a conferência da espera pede o erro da subpasta; nos outros usos, ela segue de fora da lista."""
+        abrir, dm = os.open, str(self.e / "dm")
+
+        def cai(nome, *a, **k):
+            if nome == "@x":
+                raise OSError("disco")
+            return abrir(nome, *a, **k)
+
+        with mock.patch.object(MOD.os, "open", cai):
+            self.assertEqual(MOD.manifesto(dm), [i for i in self.lista if not i[0].startswith("@x/")])
+            with self.assertRaisesRegex(OSError, "disco"):
+                MOD.manifesto(dm, sobe=True)
+
+    def test_sobra_do_apagar_que_caiu_no_meio_e_dita(self):
+        """S3 do review: espera recusada pelo registro; `rmtree` tira o `registro.json` e sobe EIO; duas rodadas"""
+        e = self.outra("a", x=1)
+        r = self.gancho("def cai(nome, dir_fd):\n    if nome.endswith('a' * 16):\n        os.unlink(nome + '/registro.json', dir_fd=dir_fd)\n"
+                        "    raise OSError(errno.EIO, 'disco')\nm.shutil.rmtree = cai")
+        self.assertRegex(self.linha(r, e), r"; não consegui apagar \(OSError: .*disco.*\)\Z")
+        self.assertTrue((e / "registro.json").is_file())
+        self.assertTrue(self.linha(self.selar("--selar"), e).endswith("; apagada"))
+        self.assertFalse(e.exists())
+
+    def test_vigente_sem_declaracao_nao_apaga(self):
+        """O instalar.json sem `conferencia` ou sem `ausentes` do lockfile: o defeito é da vigente; com a declaração, a espera promove."""
+        for campo in ("conferencia", "ausentes"):
+            shutil.rmtree(self.fora / "raiz")
+            self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], campo: {"outra.lock": SPEC_SELAR["modelo"][campo]["marca.lock"]}}})
+            for modo in ("--selar", "--seco"), ("--selar",):
+                with self.subTest(campo=campo, modo=modo):
+                    self.assertRegex(self.linha(self.selar(*modo), self.e), rf"não declara .*\(modelo\.{campo}\) \(espera {self.e.name}\)\Z")
+                    self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote(SPEC_SELAR)
+        self.assertIn("promovida ", self.linha(self.selar("--selar"), self.e))
+
+    def test_seco_diz_o_que_apagaria_e_nao_escreve(self):
+        """O conteúdo recusado, a repetida do disco e a segunda espera da chave que a própria rodada promoveria."""
+        ruim, segunda = self.outra("a", x=1), self.outra("f")
+        self.e = self.e.rename(self.e.with_name(f"{self.k}-{'0' * 16}"))
+        for preparado in (False, True):
+            with self.subTest(preparado=preparado):
+                if preparado:
+                    self.deps.mkdir()
+                    (self.deps / self.k).mkdir()
+                    self.ancoras.mkdir(parents=True)
+                    self.ancora.write_text("[]")
+                antes = self.fotografia()
+                r = self.selar()
+                self.assertEqual(self.fotografia(), antes)
+                for e, motivo in ((ruim, "o registro sai do esquema"), (segunda, "já existe"), *([(self.e, "já existe")] if preparado else [])):
+                    self.assertRegex(self.linha(r, e), rf"\Arecusaria .*{motivo}.*; apagaria\Z")
+                if not preparado:
+                    self.assertEqual(self.linha(r, self.e), f"promoveria {self.k} (espera {self.e.name})")
+
+
+HORA, DIA = 3600, 86400
+
+
+class EsperaVencida(tfc.Base):
+    """E1.3494 (P4.1, segunda fatia; docs/kanban/desenho-copia-estado-por-projeto-2212.md, §5): a espera que fica sai pela idade da
+    `<espera>.vista`, na pasta das âncoras da casa: 1 h sem registro.json, 7 dias nos outros casos."""
+    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
+    selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
+    na_casa, gancho = Promover.na_casa, Promover.gancho
+    outra, marcador, linha = LimpaEspera.outra, LimpaEspera.marcador, LimpaEspera.linha
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.deps = self.pasta / "deps"
+        self.na_casa(self.pasta)
+
+    def vista(self, e):
+        return self.ancoras / f"{e.name}.vista"
+
+    def vista_ha(self, e, segundos):
+        """A espera foi vista pela primeira vez há `segundos`."""
+        self.ancoras.mkdir(parents=True, exist_ok=True)
+        self.vista(e).touch()
+        os.utime(self.vista(e), (time.time() - segundos,) * 2)
+
+    def sem(self, e, arquivo):
+        (e / arquivo).unlink()
+        return e
+
+    def fica(self, e, r=None):
+        r = r or self.selar("--selar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("apaga", r.stdout)
+        self.assertTrue(os.path.lexists(e))
+
+    def sai(self, e, motivo):
+        self.assertRegex(self.linha(self.selar("--selar"), e), rf"\Arecusada {self.k}: .*{motivo}.* \(espera {e.name}\); apagada\Z")
+        self.assertFalse(os.path.lexists(e) or os.path.lexists(self.vista(e)))
+
+    def test_sem_registro_sai_com_mais_de_1_h_de_vista(self):
+        self.sem(self.e, "registro.json")
+        self.fica(self.e)
+        self.assertLess(abs(time.time() - self.vista(self.e).stat().st_mtime), 600)
+        self.vista_ha(self.e, HORA - 300)
+        antes = self.vista(self.e).stat().st_mtime_ns
+        self.fica(self.e)
+        self.assertEqual(self.vista(self.e).stat().st_mtime_ns, antes)  # a rodada seguinte não renova a vista
+        self.vista_ha(self.e, HORA + 60)
+        self.sai(self.e, "sem registro.json")
+
+    def test_so_modelo_so_ancora_e_erro_de_sistema_saem_com_mais_de_7_dias(self):
+        sem_lock = self.sem(self.outra("a"), "marca.lock")
+        self.ancoras.mkdir(parents=True)
+        self.deps.mkdir()
+        for nome, sobra in (("so-modelo", self.deps / self.k), ("so-ancora", self.ancora)):
+            e = self.outra("b" if nome == "so-modelo" else "c")
+            sobra.mkdir()
+            for caso, motivo in ((e, "já existe"), *([(sem_lock, "FileNotFoundError")] if nome == "so-ancora" else [])):
+                with self.subTest(nome=nome, motivo=motivo):
+                    self.vista(caso).unlink(missing_ok=True)
+                    self.fica(caso)
+                    self.assertTrue(self.vista(caso).is_file())
+                    for idade in (HORA + 60, 7 * DIA - 300):
+                        self.vista_ha(caso, idade)
+                        self.fica(caso)
+                    self.vista_ha(caso, 7 * DIA + 60)
+                    self.sai(caso, motivo)
+                    self.assertTrue(sobra.is_dir() and self.e.is_dir())
+            sobra.rmdir()
+
+    def test_vigente_sem_declaracao_sai_com_mais_de_7_dias(self):
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({**SPEC_SELAR, "modelo": {**SPEC_SELAR["modelo"], "conferencia": {}}})
+        self.vista_ha(self.e, 7 * DIA - 300)
+        self.fica(self.e)
+        self.vista_ha(self.e, 7 * DIA + 60)
+        self.sai(self.e, "não declara")
+
+    def test_touch_na_espera_nao_muda_a_idade(self):
+        """O mtime da espera é do agente: o antigo não adianta a saída, e o novo não a atrasa."""
+        self.sem(self.e, "registro.json")
+        os.utime(self.e, (1, 1))
+        self.fica(self.e)
+        self.vista_ha(self.e, HORA + 60)
+        for c in (self.e, *self.e.iterdir()):
+            os.utime(c)
+        self.sai(self.e, "sem registro.json")
+
+    def test_a_vista_sai_com_a_promovida_a_recusada_e_a_repetida(self):
+        self.e = self.e.rename(self.e.with_name(f"{self.k}-{'0' * 16}"))
+        esperas = [self.e, self.outra("a", x=1), self.outra("f")]
+        for e in esperas:
+            self.vista_ha(e, 60)
+        r = self.selar("--selar")
+        self.assertIn("promovida ", self.linha(r, self.e))
+        for e in esperas:
+            with self.subTest(e=e.name[-1]):
+                self.assertFalse(e.exists() or self.vista(e).exists(), r.stdout)
+
+    def test_espera_que_e_link_arquivo_ou_fifo_sai_por_unlink(self):
+        alvo = self.marcador()
+        (alvo / "registro.json").write_text("{}")
+        link, arquivo, fifo = (self.e.with_name(f"{self.k}-{f * 16}") for f in "abc")
+        link.symlink_to(alvo)
+        arquivo.write_text("x")
+        os.mkfifo(fifo)
+        for e in (link, arquivo, fifo):
+            with self.subTest(e=e.name[-1]):
+                self.vista_ha(e, 7 * DIA - 300)
+                self.fica(e, self.selar("--selar"))
+                self.vista_ha(e, 7 * DIA + 60)
+                self.sai(e, "ilegível")
+        self.assertEqual(sorted(os.listdir(alvo)), ["fica", "registro.json"])
+
+    def test_seco_nao_cria_vista_nem_apaga(self):
+        """Sem a pasta das âncoras, com ela e com a vista vencida; a vista de mesmo nome na pasta corrente não conta."""
+        self.sem(self.e, "registro.json")
+        corrente = self.origem / self.vista(self.e).name
+        corrente.write_text("")
+        os.utime(corrente, (1, 1))
+        for preparo in ("sem pasta", "sem vista", "vencida"):
+            with self.subTest(preparo):
+                if preparo == "sem vista":
+                    self.ancoras.mkdir(parents=True)
+                elif preparo == "vencida":
+                    self.vista_ha(self.e, HORA + 60)
+                antes = self.fotografia()
+                r = self.selar()
+                self.assertEqual(self.fotografia(), antes)
+                if preparo == "vencida":
+                    self.assertTrue(self.linha(r, self.e).endswith("; apagaria"))
+                else:
+                    self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_seco_que_promoveria_nao_tira_a_vista(self):
+        self.vista_ha(self.e, 60)
+        antes = self.fotografia()
+        Selar.promove(self)
+        self.assertEqual(self.fotografia(), antes)
+
+    def test_vista_que_nao_e_arquivo_comum_nao_e_seguida_nem_pendura(self):
+        self.sem(self.e, "registro.json")
+        velho = self.marcador() / "fica"
+        os.utime(velho, (1, 1))
+        self.ancoras.mkdir(parents=True)
+        v = self.vista(self.e)
+        for tipo, cria in (("link", lambda: v.symlink_to(velho)), ("link quebrado", lambda: v.symlink_to(self.fora / "nada")),
+                           ("fifo", lambda: os.mkfifo(v)), ("pasta", v.mkdir)):
+            with self.subTest(tipo):
+                cria()
+                os.utime(v, (1, 1), follow_symlinks=False)
+                r = subprocess.run([sys.executable, "-I", str(self.bin), "deps", "--selar"], cwd=self.origem, env=self.env,
+                                   capture_output=True, text=True, timeout=60)
+                self.fica(self.e, r)
+                self.assertRegex(self.linha(r, self.e), r"; aviso: não li nem criei a \.vista \(OSError: .*\)\Z")
+                self.assertTrue(os.path.lexists(v))
+                v.rmdir() if tipo == "pasta" else v.unlink()
+        self.assertEqual((velho.read_text(), (self.fora / "nada").exists()), ("fica\n", False))
+
+    def test_vista_que_nao_grava_ou_nao_sai_nao_para_a_rodada(self):
+        presa = self.sem(self.outra("0"), "registro.json")
+        self.e = self.e.rename(self.e.with_name(f"{self.k}-{'f' * 16}"))
+        self.vista(self.e).mkdir(parents=True)
+        r = self.gancho("def g(n, *a):\n    if n.endswith('.vista'):\n        raise OSError(errno.ENOSPC, 'disco cheio')\n    gravar(n, *a)\n"
+                        "m.gravar = g")
+        self.assertRegex(self.linha(r, presa), r"; aviso: .*disco cheio.*\Z")
+        self.assertTrue(presa.is_dir())
+        self.assertEqual(self.linha(r, self.e), f"promovida {self.k} (espera {self.e.name})")
+
+    def test_vencida_que_nao_sai_guarda_a_vista(self):
+        self.sem(self.e, "registro.json")
+        self.vista_ha(self.e, HORA + 60)
+        r = self.gancho("def cai(*a, **k):\n    raise OSError(errno.EIO, 'disco')\nm.shutil.rmtree = cai")
+        self.assertRegex(self.linha(r, self.e), r"; não consegui apagar \(OSError: .*disco.*\)\Z")
+        self.assertTrue(self.e.is_dir() and self.vista(self.e).is_file())
+        self.sai(self.e, "sem registro.json")
+
+    def test_nome_fora_do_padrao_fica_sempre_e_sem_vista(self):
+        fora = self.e.rename(self.e.with_name(f"{self.k}-{'0' * 15}"))
+        self.fica(fora)
+        self.assertFalse(self.vista(fora).exists())
+        self.vista_ha(fora, 30 * DIA)
+        self.fica(fora)
+        self.assertTrue(self.vista(fora).is_file())
+
+
+class PorProjeto(tfc.Base):
+    """E1.3429 (docs/kanban/desenho-copia-estado-por-projeto-2212.md, linha 1 da §6): cada casa tem a própria pasta de âncoras."""
+    pacote, arquivos = tfc.Instalar.pacote, tfc.Subpasta.arquivos
+    roda, escreve, chave, esperas = tfc.Instalar.roda, Modelo.escreve, Modelo.chave, Modelo.esperas
+    preparar, direto, selar, preparar_espera = Modelo.preparar, Modelo.direto, Selar.selar, Selar.preparar_espera
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.estado = self.fora / "estado" / "forge" / "deps"
+
+    def projeto(self, nome):
+        """Um clone da mesma origem, como projeto (.forge/config.json), com as cópias em <projeto>/.forge/wt."""
+        p = self.home / nome
+        self.git(self.home, "clone", "-q", str(self.origem), str(p))
+        (p / ".forge").mkdir()
+        (p / ".forge" / "config.json").write_text("{}")
+        return p
+
+    def copia_em(self, p, nome):
+        """(a cópia nova do projeto com --instalar, o que ela disse)."""
+        d = p / ".forge" / "wt" / nome
+        r = subprocess.run([sys.executable, "-I", str(self.bin), "clone", str(d), "--branch", "melhoria/i", "--origem", str(self.origem),
+                            "--instalar"], cwd=p, env=self.env, capture_output=True, text=True, errors="surrogateescape")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return d, r.stderr
+
+    def espera_em(self, p, nome="c0"):
+        """A cópia instala a própria, e a espera da chave nasce na casa do projeto."""
+        d, dito = self.copia_em(p, nome)
+        self.assertIn(f"sem modelo de dependências da chave {self.k}", dito)
+        self.assertIn("foi à espera", self.direto(d, SPEC_SELAR))
+
+    def ancora(self, casa):
+        return self.estado / id_da_casa(casa) / f"{self.k}.manifesto"
+
+    def promove(self, p):
+        """O deps --selar do projeto promove, a âncora fica na pasta da casa dele e a cópia seguinte usa o modelo dele."""
+        self.assertRegex(self.selar(cwd=p).stdout, rf"\Apromoveria {self.k} [^\n]*\n\Z")
+        r = self.selar("--selar", cwd=p)
+        self.assertRegex(r.stdout, rf"\Apromovida {self.k} [^\n]*\n\Z", r.stderr)
+        self.assertEqual(json.loads(self.ancora(p / ".forge").read_text()), MOD.manifesto(str(p / ".forge" / "deps" / self.k / "dm")))
+        d, dito = self.copia_em(p, "usa")
+        self.assertEqual((d / "dm" / ".forge-deps").read_text(), self.k, dito)
+
+    def test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio(self):
+        a, b = self.projeto("a"), self.projeto("b")
+        for p in (a, b):
+            self.espera_em(p)
+            self.promove(p)
+        self.assertEqual(sorted(e.name for e in self.estado.iterdir()), sorted(id_da_casa(p / ".forge") for p in (a, b)))
+
+    def test_novo_preso_num_projeto_nao_barra_o_outro(self):
+        a, b = self.projeto("a"), self.projeto("b")
+        for p in (a, b):
+            self.espera_em(p)
+        preso = self.ancora(a / ".forge").with_suffix(".manifesto.novo")
+        preso.parent.mkdir(parents=True)
+        preso.write_text("[]")
+        self.promove(b)
+        self.assertIn(f"recusada {self.k}: ", self.selar("--selar", cwd=a).stdout)
+        self.assertEqual(preso.read_text(), "[]")
+
+    def test_ancora_sem_modelo_so_segura_a_espera_da_propria_casa(self):
+        """A âncora de A (o modelo saiu) segura a espera de A e não a de B; a solta em <estado>/deps não é de ninguém: não se lê nem sai."""
+        a, b = self.projeto("a"), self.projeto("b")
+        solta = self.estado / f"{self.k}.manifesto"
+        solta.parent.mkdir(parents=True)
+        solta.write_text("[]")
+        self.espera_em(a)
+        self.promove(a)
+        shutil.rmtree(a / ".forge" / "deps" / self.k)
+        self.assertIn("já tem modelo ou âncora", self.direto(self.copia_em(a, "c1")[0], SPEC_SELAR))
+        self.espera_em(b)
+        self.promove(b)
+        self.assertEqual(solta.read_text(), "[]")
+
+    def test_rodada_num_projeto_nao_apaga_a_espera_do_outro(self):
+        """E1.3445: com o par da chave em A, a rodada de A não toca a espera recusada de B, e a de B não acha a dela repetida."""
+        a, b = self.projeto("a"), self.projeto("b")
+        for p in (a, b):
+            self.espera_em(p)
+        self.promove(a)
+        [boa] = (b / ".forge" / "deps-espera").iterdir()
+        ruim = boa.with_name(f"{self.k}-{'f' * 16}")
+        shutil.copytree(boa, ruim, symlinks=True)
+        (ruim / "registro.json").write_text("{}")
+        self.assertEqual(self.selar("--selar", cwd=a).stdout, "")
+        self.assertTrue(boa.is_dir() and ruim.is_dir())
+        r = self.selar("--selar", cwd=b)
+        self.assertIn(f"promovida {self.k} (espera {boa.name})\n", r.stdout, r.stderr)
+        self.assertIn(f"(espera {ruim.name}); apagada\n", r.stdout)
+        self.assertTrue((a / ".forge" / "deps" / self.k).is_dir() and self.ancora(a / ".forge").is_file())
+
+    def test_rodada_num_projeto_nao_toca_a_vista_nem_a_espera_vencida_do_outro(self):
+        """E1.3494: o mesmo nome de espera nos dois projetos, vencida nos dois: a rodada de A só apaga a de A."""
+        a, b = self.projeto("a"), self.projeto("b")
+        pares = []
+        for p in (a, b):
+            e = p / ".forge" / "deps-espera" / self.e.name
+            shutil.copytree(self.e, e, symlinks=True)
+            (e / "registro.json").unlink()
+            vista = self.estado / id_da_casa(p / ".forge") / f"{e.name}.vista"
+            vista.parent.mkdir(parents=True)
+            vista.write_text("")
+            os.utime(vista, (1, 1))
+            pares.append((e, vista))
+        (ea, va), (eb, vb) = pares
+        self.assertIn("; apagada\n", self.selar("--selar", cwd=a).stdout)
+        self.assertFalse(ea.exists() or va.exists())
+        self.assertTrue(eb.is_dir() and vb.is_file())
+        self.assertEqual(vb.stat().st_mtime, 1)
+
+    def test_caminho_que_nao_e_utf8(self):
+        p = self.projeto(os.fsdecode(b"proj\xe9"))
+        self.espera_em(p)
+        self.promove(p)
+
+    def test_pasta_das_copias_como_link_vale_pelo_caminho_real(self):
+        real = self.home / "contrib-real"
+        self.pasta.rename(real)
+        self.pasta.symlink_to(real)
+        r = self.selar("--selar")
+        self.assertIn(f"promovida {self.k} ", r.stdout, r.stderr)
+        self.assertTrue(self.ancora(real).is_file())
+        r = self.roda(self.wt / "n1", "--instalar")
+        self.assertEqual((self.wt / "n1" / "dm" / ".forge-deps").read_text(), self.k, r.stderr)
+
+    def test_claude_plugin_criado_no_projeto_nao_mistura_o_par(self):
+        """O .claude-plugin criado no projeto leva o --selar à casa do Forge: modelo e âncora dela, juntos; os do projeto não nascem."""
+        a = self.projeto("a")
+        self.espera_em(a)
+        (a / ".claude-plugin").mkdir()
+        self.assertIn(f"promovida {self.k} (espera {self.e.name})", self.selar("--selar", cwd=a).stdout)
+        self.assertTrue(self.ancora(self.pasta).is_file() and (self.pasta / "deps" / self.k).is_dir())
+        self.assertFalse(self.ancora(a / ".forge").parent.exists() or (a / ".forge" / "deps").exists())
+        (a / ".claude-plugin").rmdir()
+        self.assertIn("falta o modelo ou a âncora", self.copia_em(a, "c1")[1])
+        self.promove(a)
 
 
 if __name__ == "__main__":

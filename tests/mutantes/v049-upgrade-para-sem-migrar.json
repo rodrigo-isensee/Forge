@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-upgrade-para-sem-migrar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "settings ou .claude que não abre sai com erro",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "ilegível ({erro.strerror}); não alterado ({A_MAO}); {REPETIR}\", 1)",
+      "para": "ilegível ({erro.strerror}); não alterado ({A_MAO}); {REPETIR}\")",
+      "testes": [
+        "tests.test_migracao_0_50_5.Migracao0505.test_pasta_sem_permissao_de_leitura_avisa_e_nao_altera"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "settings fora do formato sai com erro e o forge-upgrade não grava a versão",
+      "arquivo": "migrations/0.50.5/migrar",
+      "de": "fora do formato ({erro}); não alterado ({A_MAO}); {REPETIR}\", 1)",
+      "para": "fora do formato ({erro}); não alterado ({A_MAO}); {REPETIR}\")",
+      "testes": [
+        "tests.test_migracao_0_50_5.UpgradeParaSemMigrar.test_fora_do_formato_nao_grava_a_versao_e_corrigido_aplica"
+      ]
+    }
+  ]
+}

@@ -530,6 +530,7 @@ def entrada_do_processo(parte, plano):
 def lancar(partes, pasta, filhos, plano=None):
     """Lança um processo por parte; cada um entra em `filhos` assim que nasce (o sinal pode chegar no meio)."""
     env_base = dict(os.environ)
+    env_base.pop("GITHUB_BASE_REF", None)  # a base do PR não muda o teste: o vermelho sairia só no PR para a main
     for i, parte in enumerate(partes, 1):
         tmp = pasta / f"p{i}"
         tmp.mkdir(mode=0o700)

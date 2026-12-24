@@ -6,7 +6,7 @@
       "id": "M21",
       "guarda": "caminho sob a lista de guarda conta como tocado",
       "arquivo": "bin/forge-changelog",
-      "de": "    return [c for c in caminhos if c.startswith(CAMINHOS_DE_GUARDA)]",
+      "de": "    return [c for c in caminhos if f\"{c}\\n\".startswith(CAMINHOS_DE_GUARDA)]",
       "para": "    return [c for c in caminhos if False]",
       "testes": [
         "tests.test_changelog_guarda.SemGuardaCabe.test_rc_1_para_cada_caminho_de_guarda"

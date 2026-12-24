@@ -66,7 +66,7 @@
       "id": "M7",
       "guarda": "espera sem registro fica de fora",
       "arquivo": "bin/forge-copia",
-      "de": "if motivo != EM_ESCRITA:",
+      "de": "if motivo != EM_ESCRITA or aviso:",
       "para": "if True:",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_nome_fora_do_formato_espera_sem_registro_e_sem_esperas"

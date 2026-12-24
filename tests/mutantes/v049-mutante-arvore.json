@@ -25,7 +25,7 @@
     },
     {
       "id": "AT3",
-      "guarda": "no --base, a árvore lista só as specs que diferem do merge-base",
+      "guarda": "no --base sem --rev, specs_na_arvore só traz as specs que diferem do merge-base: a já velha na base, de arquivo que o diff não toca, fica fora",
       "arquivo": "bin/forge-mutante",
       "de": "    if desde:\n",
       "para": "    if False:\n",

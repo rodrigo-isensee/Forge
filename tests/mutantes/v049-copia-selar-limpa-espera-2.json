@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-selar-limpa-espera-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LE9",
+      "guarda": "a recusada pelo motivo da conferência sai",
+      "arquivo": "bin/forge-copia",
+      "de": "isinstance(bateu, str) or nome[:64] in feitas",
+      "para": "nome[:64] in feitas",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_recusada_pelo_conteudo_sai"
+      ]
+    },
+    {
+      "id": "LE10",
+      "guarda": "com --seco, só a que promoveria vira repetida: a recusada mantém o próprio motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo is None and nome[:64] in feitas:",
+      "para": "if nome[:64] in feitas:",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_seco_diz_o_que_apagaria_e_nao_escreve"
+      ]
+    },
+    {
+      "id": "LE11",
+      "guarda": "com --seco, a segunda espera da chave diz que sairia",
+      "arquivo": "bin/forge-copia",
+      "de": "isinstance(bateu, str) or nome[:64] in feitas or",
+      "para": "isinstance(bateu, str) or",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_seco_diz_o_que_apagaria_e_nao_escreve"
+      ]
+    },
+    {
+      "id": "LE12",
+      "guarda": "a repetida de uma rodada anterior sai",
+      "arquivo": "bin/forge-copia",
+      "de": "in feitas or repetida(nome[:64], *fds[1:]))",
+      "para": "in feitas)",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_repetida_sai_e_o_modelo_e_a_ancora_ficam"
+      ]
+    },
+    {
+      "id": "LE13",
+      "guarda": "só a chave que promove conta como feita",
+      "arquivo": "bin/forge-copia",
+      "de": "                if motivo is None:\n                    feitas.add",
+      "para": "                if True:\n                    feitas.add",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_ou_so_com_a_ancora_fica"
+      ]
+    },
+    {
+      "id": "LE14",
+      "guarda": "o erro de sistema na conferência não apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "sai = not isinstance(e, OSError)",
+      "para": "sai = True",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_fica_o_que_ainda_nao_se_decide"
+      ]
+    },
+    {
+      "id": "LE15",
+      "guarda": "o JSON quebrado ou fundo demais apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "sai = not isinstance(e, OSError)",
+      "para": "sai = False",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_recusada_pelo_conteudo_sai"
+      ]
+    },
+    {
+      "id": "LE16",
+      "guarda": "só apaga o que sai",
+      "arquivo": "bin/forge-copia",
+      "de": "            if sai:\n                aviso =",
+      "para": "            if True:\n                aviso =",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_fica_o_que_ainda_nao_se_decide"
+      ]
+    }
+  ]
+}

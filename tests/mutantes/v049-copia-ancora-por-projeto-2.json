@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-ancora-por-projeto-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CAP9",
+      "guarda": "o primeiro nivel so se abre",
+      "arquivo": "bin/forge-copia",
+      "de": "    if len(niveis) == 1:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_dois_clones_da_mesma_origem_com_a_mesma_chave_promovem_e_usam_o_proprio"
+      ]
+    }
+  ]
+}

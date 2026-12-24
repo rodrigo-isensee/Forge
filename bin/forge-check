@@ -9931,6 +9931,7 @@ def com_branch_mesclada(raiz, etapas):
 
 ETAPAS_ARQUIVADAS = "Etapas arquivadas"  # PEDIDO-ARQUIVA-SOZINHO (ordem do dono 24/11): a seção do pedido com os ids que saíram do `## Etapas`
 PASTA_DO_ARQUIVO = "arquivo"  # docs/pedidos/arquivo/<id>.md: fora do glob `docs/pedidos/*.md`, que acha os pedidos
+PARTE_DO_ARQUIVO = 500_000  # bytes de cada parte das etapas arquivadas (E1.3407), abaixo do `TETO` de leitura do `forge_erros`
 ID_DE_ETAPA_ARQUIVADA = r"(?<![\w.])E[0-9]+\.[0-9]+[a-z]?(?![\w.])"
 ETAPA_ARQUIVADA = re.compile(rf"({ID_DE_ETAPA_ARQUIVADA})(?:\s*\(([^()]*)\))?")  # `E1.1 (tech-lead)` em `## Etapas arquivadas`
 ETAPA_DE_UMA_LINHA = re.compile(r"^- (E[0-9]+\.[0-9]+[a-z]?) \(([^)]*)\)")
@@ -9978,12 +9979,32 @@ def abrir_o_arquivo(arquivo):
     return fd
 
 
+def virar_a_parte(arquivo, lote):
+    """E1.3407: se o `arquivo` com o `lote` passaria de `PARTE_DO_ARQUIVO` bytes e já tem etapa, renomeia-o para `<id>-etapas-<n>.md`
+    (n: o primeiro livre, sem sobrescrever) e o chamador abre um novo. Devolve o que vai antes do lote: a quebra de linha que uma
+    gravação cortada não deixou e o `## Etapas`, se o último título for outro. Só sob a trava do pedido, com o `arquivo` já aberto uma
+    vez por `abrir_o_arquivo` (regular, na pasta real)."""
+    dados = arquivo.read_bytes()
+    linhas = dados.decode("utf-8", "replace").split("\n")
+    antes = "\n" if linhas[-1] else ""
+    if dados and [l for l in linhas if l.startswith("## ")][-1:] != ["## Etapas"]:
+        antes += "## Etapas\n"
+    if len(dados) + len((antes + lote).encode()) <= PARTE_DO_ARQUIVO or not any(ETAPA_DE_UMA_LINHA.match(l) for l in linhas):
+        return antes
+    n = 1
+    while os.path.lexists(parte := arquivo.with_name(f"{arquivo.stem}-etapas-{n}.md")):
+        n += 1
+    os.rename(arquivo, parte)
+    return ""
+
+
 def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
     """PEDIDO-ARQUIVA-SOZINHO: move as etapas fechadas (`etapas_fechadas`) de uma linha só do `## Etapas` do pedido para
     `docs/pedidos/arquivo/<id>.md` e lista id e papel em `## Etapas arquivadas` do pedido: o Fora do escopo do `brief gerar` deixa de
     listá-las, e as citações e o corte do `brief conferir` ainda as conhecem. O `## Histórico` (selos, entrega conferida, parecer
     conferido) e as linhas `DECISÃO DO DONO` não mudam. Lê e escreve sob a trava do pedido; o arquivo recebe as linhas antes de o
-    pedido perdê-las, e arquivo que não abre (link, não regular) não arquiva nada. Devolve (quantas, arquivo)."""
+    pedido perdê-las, e arquivo que não abre (link, não regular) não arquiva nada. A parte cheia vira `<id>-etapas-<n>.md`
+    (`virar_a_parte`); falha ao virar ou gravar avisa em stderr e não tira nada do pedido. Devolve (quantas, arquivo)."""
     caminho = Path(caminho)
     arquivo = caminho.parent / PASTA_DO_ARQUIVO / caminho.name
     with pedido_travado(caminho) as f:
@@ -9998,11 +10019,23 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
                    and (i + 1 == fim or not linhas[i + 1].strip() or linhas[i + 1].startswith("- "))]
         if not movidas or (fd := abrir_o_arquivo(arquivo)) is None:
             return 0, arquivo
-        with os.fdopen(fd, "a", encoding="utf-8") as a:
-            if not os.fstat(fd).st_size:
-                a.write(f"# Arquivo do pedido {caminho_impresso(caminho.stem)}\n\nEtapas fechadas que o `brief gerar` tirou de docs/pedidos/{caminho_impresso(caminho.name)} "
-                        "(PEDIDO-ARQUIVA-SOZINHO); o `## Histórico` fica no pedido.\n\n## Etapas\n")
-            a.write("".join(linhas[i] + "\n" for i in movidas))
+        os.close(fd)
+        lote = "".join(linhas[i] + "\n" for i in movidas)
+        try:
+            antes = virar_a_parte(arquivo, lote)
+            if (fd := abrir_o_arquivo(arquivo)) is None:
+                raise OSError("a parte nova não abre")
+            with os.fdopen(fd, "a", encoding="utf-8") as a:
+                if not os.fstat(fd).st_size:
+                    a.write(f"# Arquivo do pedido {caminho_impresso(caminho.stem)}\n\nEtapas fechadas que o `brief gerar` tirou de docs/pedidos/{caminho_impresso(caminho.name)} "
+                            "(PEDIDO-ARQUIVA-SOZINHO); o `## Histórico` fica no pedido.\n\n## Etapas\n")
+                a.write(antes + lote)
+                a.flush()
+                os.fsync(fd)
+        except OSError as e:
+            print(f"arquivar etapas: falha em docs/pedidos/{PASTA_DO_ARQUIVO}/{caminho_impresso(arquivo.name)} ({nome_seguro(str(e))}); "
+                  "nada saiu do pedido", file=sys.stderr)
+            return 0, arquivo
         ids = [f"{m.group(1)} ({m.group(2).split(',')[0].strip()})" for m in (ETAPA_DE_UMA_LINHA.match(linhas[i]) for i in movidas)]
         saem = set(movidas)
         resto = [l for i, l in enumerate(linhas) if i not in saem]
@@ -10010,7 +10043,8 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
         onde = fim_da_secao(resto, ETAPAS_ARQUIVADAS)
         if onde is None:
             onde = next(i for i in range(inicio + 1, len(resto) + 1) if i == len(resto) or resto[i].startswith("#"))
-            novas = [f"## {ETAPAS_ARQUIVADAS}", f"Fechadas, com o texto em docs/pedidos/{PASTA_DO_ARQUIVO}/{caminho_impresso(caminho.name)}.", *novas, ""]
+            novas = [f"## {ETAPAS_ARQUIVADAS}", f"Fechadas, com o texto em docs/pedidos/{PASTA_DO_ARQUIVO}/{caminho_impresso(caminho.name)} e nas partes "
+                     f"{caminho_impresso(caminho.stem)}-etapas-<n>.md.", *novas, ""]
         resto[onde:onde] = novas
         f.seek(0)
         f.write("\n".join(resto))

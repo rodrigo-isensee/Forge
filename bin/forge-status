@@ -50,8 +50,8 @@ def ler(arq):
 
 
 def sem_controle(texto):
-    # C0, DEL e C1 (review da 0.44.1); marcas bidirecionais e de largura zero (R1081-RTL-NO-STATUS)
-    return re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]", " ", texto)
+    # C0, DEL e C1 (review da 0.44.1); U+2028 e U+2029 (quebra de linha); marcas bidirecionais e de largura zero (R1081-RTL-NO-STATUS)
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]", " ", texto)
 
 
 def colunas(kanban):
@@ -75,8 +75,8 @@ def linhas(raiz, maximo):
         ultimo = historico[-1] if historico else ("", "--:--", "sem histórico")
         if coluna not in FECHADAS:
             pr = f" · PR #{prs[-1]}" if prs else ""
-            texto_ = sem_controle(ultimo[2])[:CORTE]
-            pedidos.append((ultimo[0] + ultimo[1], f"{arq.stem} · {coluna}{pr} · {ultimo[1]} {texto_}"))
+            linha = f"{arq.stem} · {coluna}{pr} · {ultimo[1]} {ultimo[2][:CORTE]}"
+            pedidos.append((ultimo[0] + ultimo[1], sem_controle(linha)))
     pedidos.sort(reverse=True)
     saida = [linha for _, linha in pedidos[:maximo]] or ["forge: nenhum pedido em curso"]
     return saida + [f"+{len(pedidos) - maximo}"] * (len(pedidos) > maximo)

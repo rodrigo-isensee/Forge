@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-regerar-ve-git-hooks",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RG1",
+      "guarda": "o config do diretório comum entra na fotografia",
+      "arquivo": "bin/forge-testes",
+      "de": "[comum / \"config\", comum / \"hooks\"]",
+      "para": "[comum / \"hooks\"]",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_escrita_nos_hooks_ou_no_config_do_git_sai_2"
+      ]
+    },
+    {
+      "id": "RG2",
+      "guarda": "os hooks do diretório comum entram na fotografia",
+      "arquivo": "bin/forge-testes",
+      "de": "[comum / \"config\", comum / \"hooks\"]",
+      "para": "[comum / \"config\"]",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_escrita_nos_hooks_ou_no_config_do_git_sai_2"
+      ]
+    },
+    {
+      "id": "RG3",
+      "guarda": "hooks ou config ausente não derruba a fotografia",
+      "arquivo": "bin/forge-testes",
+      "de": "if not os.path.lexists(caminho):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_link_nos_hooks_do_git_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "RG4",
+      "guarda": "o link vale pelo destino escrito, sem ser seguido",
+      "arquivo": "bin/forge-testes",
+      "de": "        modo = caminho.lstat().st_mode\n",
+      "para": "        modo = caminho.stat().st_mode\n",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_link_nos_hooks_do_git_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "RG5",
+      "guarda": "a troca do destino do link é acusada",
+      "arquivo": "bin/forge-testes",
+      "de": "if stat.S_ISLNK(modo):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_link_nos_hooks_do_git_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "RG6",
+      "guarda": "só arquivo comum é lido (fifo travaria)",
+      "arquivo": "bin/forge-testes",
+      "de": "elif stat.S_ISREG(modo):",
+      "para": "elif not stat.S_ISDIR(modo):",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_fifo_nos_hooks_do_git_nao_trava"
+      ]
+    },
+    {
+      "id": "RG7",
+      "guarda": "a subpasta de hooks é percorrida",
+      "arquivo": "bin/forge-testes",
+      "de": "elif stat.S_ISDIR(modo):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_escrita_nos_hooks_ou_no_config_do_git_sai_2"
+      ]
+    },
+    {
+      "id": "RG8",
+      "guarda": "o modo entra na comparação",
+      "arquivo": "bin/forge-testes",
+      "de": "foto[str(caminho)] = (modo, conteudo)",
+      "para": "foto[str(caminho)] = conteudo",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_escrita_nos_hooks_ou_no_config_do_git_sai_2"
+      ]
+    }
+  ]
+}

@@ -84,6 +84,8 @@
 # KANBAN.md só avisam (o PR já foi conferido; o cartão do corpo não para o fechamento).
 # --cartao-para COLUNA (QUADRO-ATUALIZADO-PELO-MERGE): o destino dos cartões (do --cartao e do corpo): `Pronto` (padrão) ou `Aguardando sua
 # validação`; outro valor para antes do passo 1. Cartão já no destino, ou já em Pronto, nada grava (o merge não devolve cartão).
+# Com destino Pronto, o cartão cuja coluna Cartão do KANBAN.md começa com "Guarda-chuva" fica onde está: só aviso, sem pendência, e o --dry-run
+# decide igual (v049 E1.3531 e E1.3576).
 # --raiz-pedidos PASTA (FECHAR-RAIZ-PEDIDOS, v049 E1.2265): repassada, como 1 argumento, ao forge-check pr do passo 1 (e mostrada no do --dry-run),
 # para o item cujo pedido mora fora do clone; quem confere a pasta é o forge-check. Valor vazio ou que começa com - é recusado; --lote, --laco,
 # --corte e --promover a recusam (não a repassam). Sem ela, o passo 1 é o de sempre.
@@ -892,7 +894,7 @@ buscar_pelos_prs() {
     || echo "aviso: não busquei do origin ${refs//$'\n'/ }; busco os pareceres pelo sha40." >&2
 }
 # limpar_clones (MP6): as cópias que são clones (o `.git` delas é pasta, não arquivo de worktree) em ~/.forge-contrib/wt, na branch $ref e com o
-# mesmo origin, saem só limpas (sem mudança, arquivo novo nem stash), sem worktree ligada (o rm levaria o repositório dela), sem commit fora das
+# mesmo origin, saem só limpas (sem mudança, arquivo novo, ignorado que se perderia nem stash), sem worktree ligada (o rm levaria o repositório dela), sem commit fora das
 # refs do origin (`--all` sem `refs/tags/arquivo/*`: branch, tag, stash, nota) e com o sha mesclado ou um ancestral dele; as outras ficam pendentes, com leitura no lugar de
 # comando que apaga. LIMPAR-CLONE-NAO-LISTADO (v0478 E132.6): o commit que as refs remotas do clone não cobrem (elas podem estar velhas, E128.2)
 # vale como "na origem" se as pontas lidas agora da origin (ls-remote) o alcançam; a busca é desta cópia, só por leitura (buscar_de), e o clone
@@ -909,7 +911,27 @@ origem_atual() {  # define `pontas` (vazio se a leitura falha: o commit fora das
 # url_normal <url> (FECHAR-LIMPAR-URL-GIT, v0478 E166.1): a URL sem a barra final e depois sem o `.git` final, para `x`, `x/`, `x.git` e `x.git/`
 # casarem (o clone feito com outro formato da mesma origin não fica de fora da limpeza).
 url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
-# preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo, stash ou
+# mudanca_na_copia (FECHAR-LIMPAR-APAGA-IGNORADO, v049 E1.3464): 0 (fica) se o clone de "${g[@]}" tem mudança, arquivo novo ou arquivo
+# ignorado, que some com a pasta (o parecer em `.forge/pareceres/`, o `.env`). Não seguram: o bytecode que o Python refaz (a regra do
+# `gerado` do forge-copia: `__pycache__/*.pyc` de nome UTF-8), a pasta de estado dos hooks (`.forge/run/`) e o arquivo regular de conteúdo
+# igual ao de um versionado no HEAD, que o preso_na_copia só deixa sair enviado (o parecer publicado, para não prender disco). O hash é dos
+# bytes do disco, sem conversão de fim de linha. A entrada com barra final é repositório aninhado: fica. O `fim` só sai com o status sem erro; sem ele, fica.
+mudanca_na_copia() {
+  local e nome sha enviados
+  enviados="$("${g[@]}" ls-tree -r HEAD 2>/dev/null | awk '{print $3}')" || return 0
+  while IFS= read -r -d '' e; do
+    [ "$e" != fim ] || return 1
+    nome="${e#'!! '}"
+    if [ "$nome" = "$e" ] || [ "${nome%/}" != "$nome" ]; then return 0; fi
+    [ "${nome#.forge/run/}" = "$nome" ] || continue
+    if [[ "$nome" =~ (^|/)__pycache__/[^/]*\.pyc$ ]] && printf '%s' "$nome" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then continue; fi
+    [ ! -L "$d/$nome" ] || return 0
+    sha="$("${g[@]}" hash-object --no-filters -- "$nome" 2>/dev/null)" || return 0
+    grep -qxF -- "$sha" <<<"$enviados" || return 0
+  done < <("${g[@]}" status --porcelain -z --ignored -uall --ignore-submodules=all 2>/dev/null && printf 'fim\0')
+  return 0
+}
+# preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo ou ignorado (mudanca_na_copia), stash ou
 # commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os
 # heads mesclados não alcançam (o commit mesclado por squash é ancestral do head mesclado). As refs remotas do clone podem estar velhas (a
 # branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
@@ -924,7 +946,7 @@ preso_na_copia() {
   # shellcheck disable=SC2086  # uma ponta por palavra
   [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
   [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
-    || [ -n "$("${g[@]}" status --porcelain --ignore-submodules=all 2>/dev/null || echo erro)" ] || [ -n "$fora" ] \
+    || mudanca_na_copia || [ -n "$fora" ] \
     || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
 }
 limpar_clones() {
@@ -954,11 +976,11 @@ git -C $(printf '%q' "$d") remote -v"
     ancestral=1
     for h in $merged_heads; do git merge-base --is-ancestor "$sha_dela" "$h" 2>/dev/null && ancestral=0; done
     if preso_na_copia || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
-      echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, stash, commit não enviado ou não mesclado); não o apaguei." >&2
+      echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, arquivo ignorado, stash, commit não enviado ou não mesclado); não o apaguei." >&2
       copia_st=pendente
       pend_cmds="$pend_cmds
 # confira; só apague depois de decidir
-git -C $(printf '%q' "$d") status --short --branch"
+git -C $(printf '%q' "$d") status --short --branch --ignored"
     elif rm -rf -- "$d"; then
       echo "registro: apaguei o clone $d da branch $ref (limpo, tudo na origem, mesclado)"
       copia_st="${copia_st:-ok}"
@@ -1222,18 +1244,49 @@ git -C $(printf '%q' "$d") status --short --branch"; fi
 }
 
 # coluna_do_cartao <id>: a coluna atual do cartão no quadro: o `Para` da última linha dele no histórico, senão a seção do KANBAN.md
-# (o título `## ` cortado no primeiro ` (`), senão `—` (cartão sem registro). Só leitura. No KANBAN.md, a linha de cartão segue o filtro
-# único `celulas_de_cartao` do forge-check (A5 da segurança): 7 células e não o cabeçalho (COLUNAS); `Cartão: ID` não acha a moldura.
+# (o título `## ` cortado no primeiro ` (`), senão `—` (cartão sem registro). Só leitura.
 coluna_do_cartao() {
   local col
   col="$(awk -F'|' -v id="$1" '{ for (i = 2; i <= 5; i++) gsub(/^[ \t]+|[ \t]+$/, "", $i) } $3 == id && $2 ~ /^[0-9][0-9][0-9][0-9]-/ { p = $5 } END { print p }' \
     "$quadro/docs/kanban/historico.md" 2>/dev/null || true)"
-  [ -n "$col" ] || col="$(awk -v id="$1" '/^## / { s = substr($0, 4); sub(/ +\(.*/, "", s) }
+  [ -n "$col" ] || col="$(linha_do_cartao "$1")"
+  col="${col%|*}"
+  printf '%s' "${col:-—}"
+}
+# linha_do_cartao <id>: `<seção>|<coluna Cartão>` da linha do cartão no KANBAN.md, ou nada. A linha de cartão segue o filtro único
+# `celulas_de_cartao` do forge-check (A5 da segurança): 7 células e não o cabeçalho (COLUNAS); `Cartão: ID` não acha a moldura.
+linha_do_cartao() {
+  awk -v id="$1" '/^## / { s = substr($0, 4); sub(/ +\(.*/, "", s) }
     /^\|/ { t = $0; gsub(/^[ \t]+|[ \t]+$/, "", t); gsub(/^\|+|\|+$/, "", t); n = split(t, c, "|"); l = ""
       for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", c[i]); l = l (i > 1 ? "|" : "") c[i] }
-      if (n == 7 && c[1] == id && l != "ID|Cartão|Pedido|Responsável|Entrou|Na coluna desde|Obs.") { print s; exit } }' \
-    "$quadro/KANBAN.md" 2>/dev/null || true)"
-  printf '%s' "${col:-—}"
+      if (n == 7 && c[1] == id && l != "ID|Cartão|Pedido|Responsável|Entrou|Na coluna desde|Obs.") { print s "|" c[2]; exit } }' \
+    "$quadro/KANBAN.md" 2>/dev/null || true
+}
+# guarda_chuva <id> (v049 E1.3531 e E1.3576): a coluna Cartão do KANBAN.md, já sem o espaço das pontas, começa com "Guarda-chuva", em qualquer
+# caixa; a palavra no meio do título ou na Obs. não conta.
+guarda_chuva() {
+  local titulo
+  titulo="$(linha_do_cartao "$1")"
+  titulo="${titulo##*|}"
+  [[ "${titulo,,}" == guarda-chuva* ]]
+}
+# cartao_parado <id> <coluna atual>: 0, com o motivo impresso, se o cartão não anda (já no destino ou em Pronto, ou guarda-chuva com destino
+# Pronto); 1 se anda. Decisão única de mover_cartoes e do --dry-run (ensaiar_cartoes). Só leitura; o aviso não copia a linha do quadro.
+cartao_parado() {
+  local id="$1" de="$2"
+  if [ "$de" = Pronto ] || [ "$de" = "$para_cartao" ]; then echo "cartão $id: já em $de; nada gravado"; return 0; fi
+  if [ "$para_cartao" = Pronto ] && guarda_chuva "$id"; then  # o merge fecha um item, não o guarda-chuva
+    echo "aviso: o cartão $id fica onde está: a coluna Cartão do KANBAN.md o marca como guarda-chuva; não movo para Pronto" >&2; return 0
+  fi
+  return 1
+}
+# ensaiar_cartoes <prefixo>: no --dry-run, o comando de movimento de cada --cartao que a execução moveria; do que fica, só o motivo.
+ensaiar_cartoes() {
+  local id de
+  for id in "${cartoes[@]}"; do
+    de="$(coluna_do_cartao "$id")"
+    cartao_parado "$id" "$de" || echo "cartão $id: ${1}forge-check movimento $id --de $de --para $para_q --raiz $quadro"
+  done
 }
 # mover_cartoes: só depois do merge provado; cada --cartao vai ao destino (--cartao-para, padrão Pronto) pelo `forge-check movimento` (a hora real, o custo e a forma do
 # histórico ficam com ele). Já no destino ou em Pronto não grava de novo (repetir não duplica). Falha não desfaz nada: vira `cartao_pend=1` e o comando.
@@ -1258,7 +1311,7 @@ mover_cartoes() {
   local id de
   for id in "${cartoes[@]}"; do
     de="$(coluna_do_cartao "$id")"
-    if [ "$de" = Pronto ] || [ "$de" = "$para_cartao" ]; then echo "cartão $id: já em $de; nada gravado"; continue; fi
+    if cartao_parado "$id" "$de"; then continue; fi
     if "$check" movimento "$id" --de "$de" --para "$para_cartao" --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
       echo "cartão $id: $de -> $para_cartao ($motivo_cartao)"
     else
@@ -2283,7 +2336,7 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
 fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
   echo "forge-fechar --limpar --dry-run: nada será executado."
-  for c in "${cartoes[@]}"; do echo "cartão $c: forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
+  ensaiar_cartoes ""
   passo 7 "com prova de PR MERGED em $alvo ($gh pr list --head $ref; sem prova, recusa): forge-copia limpar <worktree de $ref>; git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt; git push origin --delete $ref; sai com código 3 se algo ficar pendente"
   exit 0
 fi
@@ -2338,7 +2391,7 @@ if [ "$seco" = 1 ]; then
   else
     echo "    --disparo: o PR em rascunho para no passo 6 sem virar pronto (RB3); nada é mesclado"
   fi
-  for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
+  ensaiar_cartoes "depois do merge, "
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
   passo 7 "forge-copia limpar <worktree de $ref> (pelo descritor; nunca git worktree remove nem prune); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"

@@ -411,6 +411,38 @@ class Brinquedo(unittest.TestCase):
         arquivo = self.repo / "tests" / "pesos-d4.json"
         return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else None
 
+    def anota_ambiente(self, antes=""):
+        """O test_a do brinquedo grava em ambiente.json as GITHUB_* que ele vê, depois de rodar `antes`."""
+        self.modulo("a", modulo_de_teste("a", f"""{antes or 'pass'}
+        vistas = {{k: v for k, v in os.environ.items() if k.startswith("GITHUB_")}}
+        (pathlib.Path(os.environ["MARCAS"]).parent / "ambiente.json").write_text(json.dumps(vistas))""", "import json\n"))
+
+    def ambiente_visto(self):
+        return json.loads((self.repo.parent / "ambiente.json").read_text(encoding="utf-8"))
+
+    def test_base_do_pr_nao_chega_ao_teste_e_as_outras_do_ci_chegam(self):  # SUITE-HERDA-BASE-DO-CI (v049 E1.3496)
+        self.anota_ambiente()
+        resumo = str(self.repo.parent / "resumo.md")
+        codigo, saida, erro = self.roda(GITHUB_BASE_REF="main", GITHUB_ACTIONS="true", GITHUB_STEP_SUMMARY=resumo)
+        self.assertEqual(codigo, 0, saida + erro)
+        visto = self.ambiente_visto()
+        self.assertNotIn("GITHUB_BASE_REF", visto)
+        self.assertEqual((visto.get("GITHUB_ACTIONS"), visto.get("GITHUB_STEP_SUMMARY")), ("true", resumo))
+
+    def test_teste_que_define_a_base_do_pr_ve_o_valor_dele(self):
+        self.anota_ambiente('os.environ["GITHUB_BASE_REF"] = "homolog"')
+        codigo, saida, erro = self.roda(GITHUB_BASE_REF="main")
+        self.assertEqual(codigo, 0, saida + erro)
+        self.assertEqual(self.ambiente_visto().get("GITHUB_BASE_REF"), "homolog")
+
+    def test_base_do_pr_nao_chega_ao_teste_pela_suite_em_partes(self):  # o suite-partes chama o mesmo `lancar`
+        shutil.copy(RAIZ / "scripts" / "suite-partes.py", self.repo / "scripts" / "suite-partes.py")
+        self.anota_ambiente()
+        r = subprocess.run([sys.executable, str(self.repo / "scripts" / "suite-partes.py"), "--modulos", "test_a"],
+                           cwd=self.repo, env=dict(self.env, GITHUB_BASE_REF="main"), capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("GITHUB_BASE_REF", self.ambiente_visto())
+
     def test_medir_roda_so_o_modulo_e_regrava_so_o_peso_dele(self):  # PesosDaSuite manda medir um módulo só
         (self.repo / "tests" / "pesos-d4.json").write_text('{"test_b": 7.0, "test_c": 3.0}')
         codigo, saida, erro = self.medir("test_a")

@@ -33,16 +33,20 @@ os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na 
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
 COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
 sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
-<pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<chave>.manifesto, marca .forge-deps e renomeia; falhou: apaga o
-.novo, avisa e instala a própria. C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a
-../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
-falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existirem a
-limpeza das esperas e a separação por projeto.
+<pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<id>/<chave>.manifesto (<id>: 16 hex do sha256 do caminho real da
+pasta que tem deps/ e wt/, um por projeto: E1.3429), marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
+C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existir a
+limpeza das esperas.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
 âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
 quando o modelo, a âncora ou a .novo dela já existe.
+P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
+link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
+registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
+pelo mtime da espera, que o agente muda). A vista sai com a espera; a que não é arquivo comum só avisa, e a espera fica.
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -449,10 +453,11 @@ def chave_de(dados):
     return hashlib.sha256(json.dumps([dados[k] for k in ordem]).encode()).hexdigest()
 
 
-def manifesto(pasta, dir_fd=None):
+def manifesto(pasta, dir_fd=None, sobe=False):
     """C6a: a lista ordenada [caminho, tipo, modo, tamanho, mtime_ns, sha256 ou alvo do link] da árvore, sem seguir link; a âncora
     guarda a mesma lista (o C7 a grava). P2.5: lida por fd, cada pasta aberta pelo fd da de cima sem seguir link e cada arquivo sem
-    pendurar em FIFO; a raiz que é link ou não abre sobe OSError; a subpasta que não abre fica de fora, e a lista não bate."""
+    pendurar em FIFO; a raiz que é link ou não abre sobe OSError; a subpasta que não abre fica de fora, e a lista não bate;
+    com `sobe`, ela também sobe OSError (P4.1: o erro de sistema não é conteúdo que difere)."""
     itens, pilha = [], []  # pilha de [fd, caminho relativo, nomes que faltam]: um fd por nível, sem recursão
 
     def abrir_pasta(nome, rel, dir_fd=None):
@@ -472,7 +477,7 @@ def manifesto(pasta, dir_fd=None):
                 itens.append([rel, "l", 0, 0, 0, os.readlink(nome, dir_fd=fd)])
             elif stat.S_ISDIR(s.st_mode):
                 itens.append([rel, "d", stat.S_IMODE(s.st_mode), 0, 0, ""])
-                with contextlib.suppress(OSError):
+                with contextlib.suppress(*(() if sobe else (OSError,))):
                     abrir_pasta(nome, rel, fd)
             elif stat.S_ISREG(s.st_mode):
                 itens.append([rel, "f", stat.S_IMODE(s.st_mode), s.st_size, s.st_mtime_ns, resumo(nome, fd)])
@@ -527,6 +532,12 @@ def sem_sobra(topo, novo):
     return not os.path.lexists(novo)
 
 
+def pasta_das_ancoras(casa):
+    """E1.3429: os níveis da pasta das âncoras da `casa` (o caminho real da pasta que tem deps/ e wt/): dois projetos com a mesma chave
+    não dividem âncora. O id só vem do caminho, nunca de arquivo que o agente escreve; o fsencode aceita o nome que não é UTF-8."""
+    return [os.path.realpath(estado()), "deps", hashlib.sha256(os.fsencode(casa)).hexdigest()[:16]]
+
+
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
     """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
     Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue."""
@@ -536,8 +547,9 @@ def do_modelo(copia, pasta, lockfile, modelo, cmds):
         dados, motivo = None, f"chave ilegível ({e})"
     chave = chave_de(dados) if dados else None
     topo = os.path.realpath(copia)
-    deps = os.path.join(os.path.dirname(os.path.dirname(topo)), "deps")
-    origem, ancora = os.path.join(deps, str(chave), modelo["pasta"]), os.path.join(estado(), "deps", f"{chave}.manifesto")
+    casa = os.path.dirname(os.path.dirname(topo))
+    deps, ancora = os.path.join(casa, "deps"), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto")
+    origem = os.path.join(deps, str(chave), modelo["pasta"])
     alvo = os.path.join(pasta, modelo["pasta"])
     if not chave:
         pass  # o motivo veio da chave
@@ -596,7 +608,7 @@ def para_espera(copia, pasta, modelo, chave, dados, detecta):
     try:
         if not registro_valido(registro, detecta):
             motivo = f"o registro sai do esquema ({json.dumps(registro)})"
-        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(estado(), "deps", f"{chave}.manifesto"))):
+        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto"))):
             motivo = "a chave já tem modelo ou âncora"
         elif uso_do_disco(casa) > LIMIAR_DISCO:
             motivo = f"disco acima de {LIMIAR_DISCO}%"
@@ -658,7 +670,7 @@ def stacks():
         yield nome, spec
 
 
-ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas e a separação por projeto; só o código a religa
+ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas; só o código a religa
 
 
 def instalar(copia):
@@ -693,7 +705,15 @@ def instalar(copia):
     return 0
 
 
-TETO_REGISTRO, TETO_ARQUIVO, EM_ESCRITA = 64 << 10, 64 << 20, "sem registro.json"  # C7-cond-2, P2.10; a espera em escrita fica de fora
+TETO_REGISTRO, TETO_ARQUIVO = 64 << 10, 64 << 20  # C7-cond-2, P2.10
+
+
+class Fica(str):
+    """P4.1: o motivo da recusa que não é do conteúdo da espera: ela não promove, e a rodada só a apaga vencida."""
+
+
+EM_ESCRITA = Fica("sem registro.json")  # a espera em escrita fica de fora, sem linha na saída até vencer
+PRAZO_ESCRITA_S, PRAZO_FICA_S = 3600, 7 * 86400  # P4.1 (E1.3494): a idade de vista acima da qual sai a espera que fica
 
 
 def ler_teto(nome, dir_fd, teto):
@@ -795,10 +815,10 @@ def conferir_espera(esperas, nome, specs):
         if len(r["arvores"]) != len(locais_no_texto(lock.decode("utf-8", "replace"))):  # C7-cond-3
             return "o número de árvores difere do de dependências locais do lockfile"
         if lockfile not in m.get("conferencia", {}):  # P2.11: sem o arquivo de conferência, fecha
-            return f"o instalar.json não declara o arquivo de conferência de {lockfile} (modelo.conferencia)"
+            return Fica(f"o instalar.json não declara o arquivo de conferência de {lockfile} (modelo.conferencia)")
         (arquivo, modo), fp = m["conferencia"][lockfile], os.open(m["pasta"], SEM_LINK, dir_fd=fe)
         try:
-            lista, conf = manifesto(".", fp), ler_teto(arquivo, fp, TETO_ARQUIVO)
+            lista, conf = manifesto(".", fp, sobe=True), ler_teto(arquivo, fp, TETO_ARQUIVO)
         finally:
             os.close(fp)
         if [arquivo, "f", hashlib.sha256(conf).hexdigest()] not in ([i[0], i[1], i[5]] for i in lista):  # A1 da segurança: a âncora guarda o que se confere
@@ -813,7 +833,7 @@ def conferir_espera(esperas, nome, specs):
             return f"{arquivo} difere de {lockfile} ({modo})"
         if modo != "igual":  # o `igual` já cobre os dois sentidos
             if lockfile not in m.get("ausentes", {}):
-                return f"o instalar.json não declara as ausências aceitas de {lockfile} (modelo.ausentes)"
+                return Fica(f"o instalar.json não declara as ausências aceitas de {lockfile} (modelo.ausentes)")
             if faltam := sem_explicacao(conf, lock, modo.split(":", 1)[1], m["ausentes"][lockfile], dados["plataforma"]):
                 return f"{arquivo}: falta {len(faltam)} de {lockfile} ({faltam[0]!r})"
         return lista
@@ -822,8 +842,10 @@ def conferir_espera(esperas, nome, specs):
 
 
 def criar_e_abrir(niveis):
-    """C7 (P2c): o fd da última pasta de `niveis`, criada se falta, sem seguir link em nenhum nível; senão OSError."""
-    acima = abrir_sem_link(niveis[:-1])
+    """C7 (P2c): o fd da última pasta de `niveis`, cada uma criada se falta (menos a primeira), sem seguir link; senão OSError."""
+    if len(niveis) == 1:
+        return os.open(niveis[0], SEM_LINK)
+    acima = criar_e_abrir(niveis[:-1])
     try:
         with contextlib.suppress(FileExistsError):
             os.mkdir(niveis[-1], 0o755, dir_fd=acima)
@@ -851,12 +873,67 @@ def abrir_se_ha(niveis):
         return None
 
 
+APAGADA = "; apagada"
+JA_EXISTE = "o modelo ou a âncora da chave já existe"
+
+
 def ocupada(chave, deps, ancoras):
     """P2.7: o motivo da recusa se o modelo ou a âncora da chave já existe, ou None."""
     ancora = f"{chave}.manifesto"
     if ha(chave, deps) or ha(ancora, ancoras):  # P2.7: o rename passaria por cima da pasta vazia
-        return "o modelo ou a âncora da chave já existe"
+        return JA_EXISTE
     return None
+
+
+def repetida(chave, deps, ancoras):
+    """P4.1: o modelo e a âncora da chave estão no lugar; com só um dos dois, o defeito é do modelo, e a espera fica."""
+    return ha(chave, deps) and ha(f"{chave}.manifesto", ancoras)
+
+
+def idade_de_vista(nome, ancoras, seco):
+    """P4.1: há quantos segundos uma rodada viu a espera ficar pela primeira vez: o mtime da <nome>.vista, fora do alcance do agente.
+    Sem ela, 0, e a cria (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError."""
+    if ancoras is None:  # só com `seco`: o open sem fd leria a pasta corrente
+        return 0
+    try:
+        fd = abrir_regular(f"{nome}.vista", ancoras)
+    except FileNotFoundError:
+        if not seco:
+            gravar(f"{nome}.vista", b"", ancoras)
+        return 0
+    try:
+        return time.time() - os.fstat(fd).st_mtime
+    finally:
+        os.close(fd)
+
+
+def venceu(nome, ancoras, motivo, seco):
+    """P4.1: (se a espera que fica por `motivo` já passou do prazo, o aviso). Sem ler a vista, a espera fica."""
+    prazo = PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S
+    try:
+        return idade_de_vista(nome, ancoras, seco) > prazo, ""
+    except OSError as e:
+        return False, f"; aviso: não li nem criei a .vista ({type(e).__name__}: {str(e)!r})"
+
+
+def apagar_espera(nome, esperas):
+    """P4.1: apaga a espera pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
+    registro.json sai por último: sem ele, a rodada seguinte tomaria a sobra por espera em escrita e não a diria."""
+    try:
+        if not stat.S_ISDIR(os.lstat(nome, dir_fd=esperas).st_mode):  # link, arquivo ou FIFO: o unlink tira só o nome
+            os.unlink(nome, dir_fd=esperas)
+            return APAGADA
+        fe = os.open(nome, SEM_LINK, dir_fd=esperas)
+        try:
+            for item in sorted(os.scandir(fe), key=lambda i: i.name == "registro.json"):
+                apagar = shutil.rmtree if item.is_dir(follow_symlinks=False) else os.unlink
+                apagar(item.name, dir_fd=fe)
+        finally:
+            os.close(fe)
+        os.rmdir(nome, dir_fd=esperas)
+    except (OSError, RecursionError) as e:
+        return f"; não consegui apagar ({type(e).__name__}: {str(e)!r})"
+    return APAGADA
 
 
 def prever(chave, deps, ancoras):
@@ -925,7 +1002,8 @@ def selar(seco):
 
 
 def selar_esperas(casa, specs, seco):
-    """C7: uma linha por espera completa de <casa>/deps-espera, conferida e, sem `seco`, promovida. 0 se leu todas, 1 se não leu."""
+    """C7: uma linha por espera completa de <casa>/deps-espera, conferida e, sem `seco`, promovida ou, se recusada
+    pelo conteúdo, repetida ou vencida, apagada (P4.1). 0 se leu todas, 1 se não leu."""
     promove, recusou = ("promoveria", "recusaria") if seco else ("promovida", "recusada")
     try:
         fds = [abrir_sem_link([*casa, "deps-espera"])]  # P2.6: nível que é link
@@ -937,24 +1015,38 @@ def selar_esperas(casa, specs, seco):
         return 1
     try:
         abrir = abrir_se_ha if seco else criar_e_abrir
-        for niveis in ([*casa, "deps"], [os.path.realpath(estado()), "deps"]):
+        for niveis in ([*casa, "deps"], pasta_das_ancoras(os.path.join(*casa))):
             try:
                 fds.append(abrir(niveis))
             except OSError as e:
                 print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ({e})")
                 return 1
-        fd = fds[0]
+        fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
         for nome in sorted(os.listdir(fd)):
             valido = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome)
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
                 motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu)
+                if motivo is None and nome[:64] in feitas:  # só com `seco`: sem ele, o `promover` já recusou
+                    motivo = JA_EXISTE
                 aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
+                sai = valido and motivo is not None and not isinstance(motivo, Fica) and (
+                    isinstance(bateu, str) or nome[:64] in feitas or repetida(nome[:64], *fds[1:]))
+                if motivo is None:
+                    feitas.add(nome[:64])
             except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
                 motivo, aviso = f"ilegível ({type(e).__name__}: {str(e)!r})", ""  # A1 da segurança: o caminho do erro vai escapado
+                sai = not isinstance(e, OSError)  # P4.1: o erro de sistema pode passar; o conteúdo não muda
+            if valido and motivo is not None and not sai:
+                sai, aviso = venceu(nome, fds[2], motivo, seco)
+            if sai:
+                aviso = "; apagaria" if seco else apagar_espera(nome, fd)
+            if not seco and (motivo is None or aviso == APAGADA):
+                with contextlib.suppress(OSError):  # a vista que não sai é sobra (P4.5): não para a rodada
+                    os.unlink(f"{nome}.vista", dir_fd=fds[2])
             rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
-            if motivo != EM_ESCRITA:
-                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome})")
+            if motivo != EM_ESCRITA or aviso:
+                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome}){aviso}")
     finally:
         for aberto in fds:
             if aberto is not None:

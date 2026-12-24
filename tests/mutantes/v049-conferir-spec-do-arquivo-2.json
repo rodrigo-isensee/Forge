@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-conferir-spec-do-arquivo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CSA9",
+      "guarda": "entra a spec alheia do arquivo tocado",
+      "arquivo": "bin/forge-mutante",
+      "de": "any(m[\"arquivo\"] in tocados for m",
+      "para": "any(False for m",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_ataque_1_trecho_reescrito_por_commit_sem_spec_no_diff_sai_1"
+      ]
+    },
+    {
+      "id": "CSA10",
+      "guarda": "a spec de arquivo não tocado fica fora",
+      "arquivo": "bin/forge-mutante",
+      "de": "any(m[\"arquivo\"] in tocados for m",
+      "para": "any(True for m",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_spec_da_base_fora_do_diff_fica_fora_tambem_na_arvore"
+      ]
+    },
+    {
+      "id": "CSA11",
+      "guarda": "o --todas não procura arquivo tocado",
+      "arquivo": "bin/forge-mutante",
+      "de": "nomes if todas else [*nomes, *specs_do_arquivo",
+      "para": "nomes if False else [*nomes, *specs_do_arquivo",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_spec_antiga_fora_do_diff_que_envelheceu_sai_1_e_a_alinhada_sai_0"
+      ]
+    },
+    {
+      "id": "CSA12",
+      "guarda": "a isenta da spec alheia fica fora",
+      "arquivo": "bin/forge-mutante",
+      "de": "if todas or spec not in nomes_do_modo else",
+      "para": "if todas or spec in do_trecho and spec not in nomes_do_modo else",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_da_spec_alheia_so_o_de_sem_a_isenta_nem_o_id_repetido"
+      ]
+    },
+    {
+      "id": "CSA13",
+      "guarda": "a spec do diff segue comparada pelo id",
+      "arquivo": "bin/forge-mutante",
+      "de": "if n in nomes_do_modo or n in do_trecho}",
+      "para": "if n in do_trecho}",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_ataque_2_base_acusa_a_spec_do_diff_contra_a_que_ja_esta_no_rev"
+      ]
+    },
+    {
+      "id": "CSA14",
+      "guarda": "a spec do trecho segue comparada pelo id",
+      "arquivo": "bin/forge-mutante",
+      "de": "if n in nomes_do_modo or n in do_trecho}",
+      "para": "if n in nomes_do_modo}",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_spec_que_o_trecho_cria_com_id_repetido_do_pedido_sai_1"
+      ]
+    },
+    {
+      "id": "CSA15",
+      "guarda": "o id repetido entre alheias não é do autor",
+      "arquivo": "bin/forge-mutante",
+      "de": "if n in nomes_do_modo or n in do_trecho}",
+      "para": "if True}",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_da_spec_alheia_so_o_de_sem_a_isenta_nem_o_id_repetido"
+      ]
+    },
+    {
+      "id": "CSA16",
+      "guarda": "o JSON quebrado sai com o nome da spec",
+      "arquivo": "bin/forge-mutante",
+      "de": "raise ValueError(f\"{spec}: JSON inválido ({erro})\") from None",
+      "para": "raise",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_ataque_4_spec_alheia_invalida_ou_ilegivel_sai_2_com_o_nome"
+      ]
+    }
+  ]
+}
