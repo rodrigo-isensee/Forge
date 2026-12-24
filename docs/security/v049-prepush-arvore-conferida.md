@@ -3,38 +3,37 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-prepush-arvore-conferida
-commit: 4341927770bbe3c0691046caf6de25ad71d0f552
-parecer: reprovado
+commit: 74ce0986ab4d1888bdd93ce0da27e135f0d97e07
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-24
 ---
-# Review de segurança: v049 (E1.3849, PR 1723)
+# Review de segurança: v049 (E1.3909, PR 1723)
 
-Afrouxamento real: não. Toda leitura que mudou ficou igual ou mais estrita: índice ilegível e `status` que falha, que antes passavam por árvore limpa, agora valem "não limpa"; o que o `status` deixou de olhar é recusado antes pelo `indice_simples`. Nenhum bloqueio sai do gancho.
+Afrouxamento real: não. O delta só acrescenta recusas: toda entrada marcada do índice passa a valer "não limpa", e a lista de não rastreados deixa de seguir o monitor da configuração da cópia. Nenhum bloqueio sai do gancho.
 
-O conserto vai na direção certa e cobre os casos que declara. Falta um caso para a frase da entrega ("só conta como limpa quando foi lida inteira") ser verdadeira, e a correção é pequena.
+Revalidação da volta. Delta lido: `415bcebfa..74ce0986a` (o trecho de `.githooks/pre-push`, o teste, as duas specs de mutação e o fragmento). O trecho do gancho é igual ao patch entregue ao dono, linha a linha, e o modo do arquivo não mudou.
 
 ## Gatilhos
 Gatilhos: gancho de envio (`.githooks/pre-push`, arquivo protegido)
 
 ## Achados
-- A1 (bloqueante) .githooks/pre-push:282 · reproduzido: arquivo rastreado que o índice manda o git não reler passa por limpo; a prova verde é gravada para um commit cujo teste está quebrado. Contraria o requisito da entrega (linha 278). Correção: recusar no `indice_simples` toda entrada com marca, e testar as duas marcas.
-- A2 (recomendado) .githooks/pre-push:303 · reproduzido: a lista de não rastreados é a única leitura da árvore neste trecho sem `-c core.fsmonitor=false`, e por ela o hook ainda segue a configuração da cópia. Correção: a mesma opção na linha 303 e um teste que rode o hook inteiro, não só as funções.
+- A3 (recomendado) changelog.d/v049-prepush-arvore-conferida.md:2 · não explorável: "a leitura não depende da configuração da cópia" diz mais do que o código garante; vale para o monitor de arquivos e as marcas do índice. Correção: restringir a frase a esses dois casos.
 
 ## Sondas
-- S1 · commit com `tests/test_a.py` que falha, `git update-index --assume-unchanged` nele, versão boa no disco, envio com `FORGE_PREPUSH_SUITE=1` · espera: árvore não limpa, sem prova · obtido: rc 0 e a árvore do commit quebrado gravada em `.verde`
-- S2 · `git update-index --skip-worktree bin/forge-sugerir`, arquivo mudado no disco, envio com a suíte inteira · espera: árvore não limpa, sem prova · obtido: `arvore_limpa` verdadeira e `.verde` gravada
 
 ## Detalhe dos achados
-**Perguntas do brief.** Na dúvida, a árvore é tida como não limpa em todos os caminhos? Quase: os quatro usos (linhas 438, 457, 575 e 726) passam por `arvore_limpa`, que recusa índice ilegível, entrada que não é arquivo nem link e `status` que falha. Sobra prova verde gravada sem leitura inteira? Sim, no caso do A1.
+**Achados anteriores**
+- A1 (bloqueante): fechado. `.githooks/pre-push:282-283` recusa toda entrada de marca diferente da comum. Provas: `test_entrada_marcada_nao_e_limpa`, `test_arquivo_marcado_e_mudado_nao_vira_prova` e `test_teste_quebrado_no_commit_e_bom_no_disco_nao_vira_prova`, que cobrem as sondas S1 e S2 da rodada anterior.
+- A2 (recomendado): fechado. `.githooks/pre-push:303` leva a mesma opção das outras leituras da árvore. Prova: `test_gancho_inteiro_nao_segue_o_monitor_da_config`, com o gancho inteiro nos três modos.
 
-**A1.** Severidade baixa; esforço P; dono: tech-lead. O comportamento já existia antes deste PR e não é regressão; bloqueia por ser o requisito que a entrega declara no título, no comentário da linha 278 e no fragmento do changelog. O efeito fica no envio local: a bateria do CI do PR roda sobre o commit e continua decidindo o merge. Correção mínima, conferida em cópia descartável: listar o índice com `ls-files -s -v` e só aceitar entradas de marca `H` que não sejam do modo 160000; a árvore comum continuou limpa e as duas marcas passaram a "não limpa".
+**Perguntas do brief.** Na dúvida, a árvore é tida como não limpa em todos os caminhos? Sim: os quatro usos (linhas 438, 457, 575 e 726) passam por `arvore_limpa`, e índice ilegível, entrada marcada, entrada que não é arquivo nem link e `status` que falha valem "não limpa". Sobra prova verde gravada sem leitura inteira? Não nos casos que os achados anteriores apontaram. O limite que resta é o do próprio git, que compara arquivos pelos metadados conforme a configuração da cópia (A3).
 
-**A2.** Severidade baixa; esforço P; dono: tech-lead. Com a opção acrescentada só nessa linha, em cópia descartável, o hook deixou de seguir a configuração nos três modos de envio. O teste atual não vê o caso porque roda só as duas funções.
+**A3.** Severidade informativa; esforço P; dono: tech-lead. É precisão de texto: a prova é local, fica na conta do próprio usuário e não decide o merge, que segue com a bateria do CI sobre o commit.
 
-**Conferido sem achado:** repositório interno no índice, fora do índice e não rastreado, nos três modos; nome de arquivo com quebra de linha; árvore que muda na espera e durante a suíte; a mudança em `bin/forge-testes` só acrescenta um módulo ao mapa.
+**Conferido em repositório descartável:** as duas marcas, sozinhas e juntas, em três configurações de idioma; checkout parcial; nome de arquivo com quebra de linha e byte inválido; arquivo anunciado sem conteúdo no índice; arquivo novo com a listagem desligada na configuração. Todos os casos sujos ou marcados dessa lista deram "não limpa", e a árvore comum continuou limpa. Com 20 mil arquivos, a conferência levou 0,31 s.
 
-**CI do head:** as duas specs de mutação, a instalação e as verificações longas estão verdes. A rodada vermelha da `catraca` foi substituída por outra mais nova no mesmo head; a mais nova está verde na conferência e só espera o rótulo, por mudança em arquivo protegido.
+**CI do head:** as dez partes da suíte, o teto de pulados, as duas specs de mutação, a instalação e as verificações longas estão verdes. Só está pendente o rótulo da `catraca`, que é do dono.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, teste novo rodado aqui (10 casos verdes), análise estática do shell sem aviso, sondas em repositório descartável. A varredura de segredos não está no PATH deste ambiente; a do CI cobre.
+Nenhum risco aceito. Ferramentas: leitura do diff, teste do diff rodado aqui (14 casos verdes), análise estática do shell sem aviso, sondas nas duas funções do gancho. A varredura de segredos não foi rodada aqui; a do CI cobre.
