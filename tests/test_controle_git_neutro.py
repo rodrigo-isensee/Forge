@@ -1,9 +1,11 @@
-"""v049 E1.3678: as leituras do git de bin/forge_controle.py, bin/forge_decisor.py e do reuso da scripts/suite-paralela.py não rodam programa
+"""v049 E1.3678: as leituras do git de bin/forge_controle.py, bin/forge_decisor.py e scripts/suite-paralela.py não rodam programa
 definido na cópia lida nem num submódulo dela, devolvem o mesmo de antes na cópia comum e avisam ou recusam o que deixam de ver.
 
 O programa plantado (`apoio_git_armadilha`) só cria um arquivo-marca, sempre em repositório temporário. Cada caso prova antes, com
 o git cru, que a isca está viva: sem isso, o teste passaria com uma isca que nunca dispara."""
+import contextlib
 import importlib.util
+import io
 import itertools
 import os
 import subprocess
@@ -127,6 +129,12 @@ class Base(unittest.TestCase):
         """`status_da_arvore` da suíte sobre o brinquedo: (código, saída)."""
         return self.suite.status_da_arvore(self.rep)[:2]
 
+    def estado(self):
+        """`estado_da_arvore` da suíte sobre o brinquedo: (código, saída), o que foi ao stderr."""
+        erro = io.StringIO()
+        with mock.patch.object(self.suite, "RAIZ", self.rep), contextlib.redirect_stderr(erro):
+            return self.suite.estado_da_arvore()[0], erro.getvalue()
+
 
 class ProgramaDaCopia(Base):
     """Programa definido na config da própria cópia lida: não roda, e a leitura segue certa."""
@@ -149,16 +157,19 @@ class ProgramaDaCopia(Base):
     def test_status_da_suite(self):
         self.conferir(("status",), self.status, (0, b""))
 
+    def test_estado_da_suite(self):
+        self.conferir(("status",), self.estado, ((0, ""), ""))
+
     def test_hash_da_suite(self):
         esperado = self.suite.hash_da_arvore(self.rep)  # só dos objetos: igual em todo brinquedo novo
         self.assertIsNotNone(esperado)
         self.conferir(("status",), lambda: self.suite.hash_da_arvore(self.rep), esperado)
 
     def test_programa_definido_depois_da_primeira_leitura(self):
-        self.assertEqual(self.status(), (0, b""))
+        self.assertEqual(self.estado()[0], (0, ""))
         self.isca(self.rep, "filtro")
         self.isca_viva("status")
-        self.assertEqual(self.status(), (0, b""))
+        self.assertEqual(self.estado()[0], (0, ""))
         self.assertFalse(self.rodou())
 
 
@@ -305,14 +316,16 @@ class Submodulo(Base):
                 self.setUp()
                 self.isca(self.submodulo(), tipo)
                 self.isca_viva("status")
-                self.assertEqual(self.suite.status_da_arvore(self.rep), (0, b"", [SUB]))
+                estado, erro = self.estado()
+                self.assertEqual(estado, (0, ""))
+                self.assertIn(f"aviso: submódulo não conferido ({SUB})", erro)
                 self.assertIsNone(self.suite.hash_da_arvore(self.rep))
                 self.assertFalse(self.rodou())
 
     def test_troca_de_commit_do_submodulo_continua_a_vista(self):
         sub = self.submodulo()
         sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=sub)
-        self.assertEqual(self.status(), (0, f" M {SUB}\n".encode()))
+        self.assertEqual(self.estado()[0], (0, f" M {SUB}\n"))
         self.assertEqual(C._mudados(self.rep), [SUB])
 
     def esvaziar(self):
@@ -343,11 +356,10 @@ class Falhas(Base):
         self.isca_viva("status")
         nova = suite()
         with mock.patch.object(nova, "RAIZ", self.rep):  # o brinquedo não tem bin/forge_controle.py
-            lido = nova.status_da_arvore(self.rep)
+            estado = nova.estado_da_arvore()
             self.assertIsNone(nova.hash_da_arvore(self.rep))
             self.assertIsNone(nova.caminho_do_carimbo(self.rep))
-        self.assertEqual(lido, (1, b"", []))
-        estado = ((lido[0], ""), "")  # a forma que o `conferir_arvore` recebe
+        self.assertEqual(estado[0], (1, ""))
         self.assertEqual(nova.conferir_arvore(estado, estado), ["a árvore de trabalho não foi conferida: o git status falhou"])
         self.assertFalse(self.rodou())
 

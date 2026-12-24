@@ -1,0 +1,23 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M21",
+      "guarda": "a suíte avisa o submódulo que não conferiu",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if fechados:\n        print(f\"suite-paralela: aviso:",
+      "para": "    if False:\n        print(f\"suite-paralela: aviso:",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_suite_avisa_nao_reusa_e_nao_roda"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/suite-paralela.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "a guarda saiu de estado_da_arvore, que agora lê pelo git() do bin/forge-check, onde as GIT_* herdadas são tiradas; o mutante dela é o D5M29, de v0480-d5-filtro-decisao-4.json. A guarda igual, que ficava no _git da suíte, está isenta em v049-controle-git-neutro-4.json"
+    }
+  ]
+}

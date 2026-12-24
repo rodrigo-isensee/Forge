@@ -497,10 +497,11 @@ def estado_da_arvore():
     """(`git status --porcelain`, texto do `.git/config` comum): a suíte não pode mudar nenhum dos dois."""
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402 - módulo de apoio da própria suíte
-    r = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=RAIZ, capture_output=True,
-                       text=True, env=guarda_git.sem_manutencao({k: v for k, v in os.environ.items()
-                                                                 if not k.startswith("GIT_")}))
-    return (r.returncode, r.stdout), guarda_git.ler(guarda_git.config_comum(RAIZ))
+    codigo, saida, fechados = status_da_arvore(RAIZ)
+    if fechados:
+        print(f"suite-paralela: aviso: submódulo não conferido ({', '.join(neutro(n) for n in fechados[:5])}): a mudança dentro "
+              "dele durante a suíte não é vista.", file=sys.stderr)
+    return (codigo, saida.decode("utf-8", "replace")), guarda_git.ler(guarda_git.config_comum(RAIZ))
 
 
 def conferir_arvore(antes, depois):
