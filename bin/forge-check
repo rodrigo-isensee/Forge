@@ -7470,7 +7470,7 @@ def _segredos_preparados(area):
         elif m := re.match(r"@@ -\S+ \+(\d+)", l):
             n, cabecalho = int(m.group(1)), False
         elif cabecalho:
-            arq = l[4:].strip('\t"').removeprefix("b/")  # fica a última linha antes do `@@`, a do `+++`; nome com espaço traz `\t` no fim
+            arq = l[4:].strip('\t"').removeprefix("b/")  # fica a do `+++`; o git põe entre aspas o nome com `"`, e `\t` depois se há espaço
         elif l.startswith("+"):
             achados += [f"{caminho_impresso(arq)}:{n} ({tipo})" for tipo, p in AREA_SEGREDOS.items() if re.search(p, l)]
             n += 1
