@@ -3,36 +3,42 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-controle-git-neutro
-commit: 793280d18e8dd708096497a95f42462217bede7a
+commit: 7b2a250a44e6e071446084dbaa44ad467c0ec91c
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
-# Review: v049, leitura do git no controle, no decisor e no reuso da suíte (E1.3860)
+# Review: v049, leitura do git no controle, no decisor e no reuso da suíte (E1.3924)
 
 ## Achados
-- A1 (bloqueante) bin/forge_decisor.py:59 · o `append` importa o primeiro `forge_controle` do `sys.path`, não o vizinho que a docstring promete; no executor do `forge-mutante` vem o de outra cópia, e a guarda "sem o git, a confirmação não vale" fica sem prova: o mutante sobrevive e o CI sai vermelho
-- A2 (recomendado) bin/forge_controle.py:67 · submódulo cuja pasta foi apagada conta como não conferido: a base salvava a remoção, agora sai `nao-verificavel`, embora não haja conteúdo escondido; a docstring só fala em pasta não vazia. Trate a pasta ausente como vazia ou documente o caso
+- A3 (bloqueante) bin/forge-testes:232 · a linha nova soma `test_controle_git_neutro` aos seis módulos, mas só o `forge_decisor` o usa, e `tests/test_testes_tocados.py:142` exige o plano exato do `FORGE_CHECK`: o teste falha em cinco casos e deixa vermelha a parte 1/10 da suíte no CI
 
 ## Sondas
-- S1 · outra pasta `bin` antes no `sys.path`, `forge_decisor` carregado pelo caminho, `parecer_no_git(raiz, "README.md")` · espera: `forge_controle` do vizinho · obtido: ImportError de `git_neutro`, com o `forge_controle` da outra pasta
-- S2 · CI, `forge-mutante tests/mutantes/v0480-d5-filtro-decisao.json` · espera: todos morrem · obtido: sobreviveu o de `bin/forge_controle.py:57`, saída 1
+- S1 · `tests.test_testes_tocados.Mapa.test_modulos_do_forge_check_rodam_os_testes_dele`, na minha cópia e no CI · espera: verde · obtido: 5 falhas, com `test_controle_git_neutro` a mais no plano
 
 ## Parecer
-Reprovado por um bloqueante, de conserto pequeno. O resto do desenho está certo.
+Revalidação do delta de `1e603c0` a `7b2a250` (três commits). Os dois achados anteriores fecharam e o código das leituras está certo. Reprovado só pela linha do mapa, que quebra um teste existente.
 
-**A1.** `sys.path.append` põe a pasta no fim da busca, então qualquer `forge_controle` anterior vence, e cada chamada acrescenta mais uma entrada. Pelo `bin/forge-check` o resultado é o certo; o problema é o módulo depender de quem o chama. Sugestão: carregar pelo caminho do arquivo, como o `controle()` de `scripts/suite-paralela.py` já faz, ou `insert(0)` com a retirada no `finally`, como em `bin/forge_governanca.py`. Junto, um teste com outra pasta antes no `sys.path`. O mutante não precisa mudar.
+**A1 anterior: fechado.** `bin/forge_decisor.py:57` carrega o vizinho pelo caminho do arquivo e não mexe mais no `sys.path`. O teste novo põe outra pasta antes na busca e tem mutante próprio. A spec `v0480-d5-filtro-decisao.json`, vermelha na rodada anterior, passa no CI.
 
-**O módulo comum serve aos três sem mudar o resultado?** Na cópia comum, sim, quando o módulo carregado é o certo (A1). Comparei a base e o head em 13 repositórios de brinquedo (hash da suíte, parecer do decisor, lista de mudados e `salvar`): limpo, mudado, novo, apagado, nome com acento, no índice, modo trocado, mudança fora da lista, quadro desfeito, `autocrlf` e três de submódulo. As diferenças:
-- quadro mudado só no índice: era `erro`, agora é `nada`, como o PR declara;
-- submódulo de pasta cheia em `docs/`: era `nada`, agora é `nao-verificavel`, e a suíte não reusa, como o PR declara;
-- submódulo de pasta apagada em `docs/`: era `salvo`, agora é `nao-verificavel`, o que o PR não declara (A2).
+**A2 anterior: fechado.** A pasta apagada conta como vazia e o salvamento grava a remoção. Num repositório de brinquedo com o submódulo registrado no HEAD:
 
-**Commit do salvamento:** segue no git comum, com as recusas de antes (`R-VERIFY`). O `--allow-empty` só alcança a mudança desfeita entre a conferência e o commit.
+| No lugar do submódulo | `salvar` | Reuso da suíte |
+|---|---|---|
+| pasta cheia | `nao-verificavel` | não |
+| pasta vazia | `nada` | sim |
+| pasta apagada | `salvo` | não |
+| link quebrado ou para pasta vazia | `recusado` | não |
+| arquivo | `nao-verificavel` | não |
 
-afrouxamento real: não. As leituras falham fechadas, os casos novos recusam mais do que antes e nenhum teste perdeu verificação. As duas isenções de mutante são de guarda que mudou de lugar, e o mutante dela, no `bin/forge-check`, morre no CI.
+**A3, correção sugerida.** Tire o `decisor` da alternância da linha 232, que volta a ser só `FORGE_CHECK`, e dê a ele uma linha própria com `test_controle_git_neutro` a mais. Em `tests/test_testes_tocados.py`, separe o caso do `forge_decisor`, com o plano exato que ele passa a ter. Não ponha o teste dentro do `FORGE_CHECK`: `MapaDoForgeCheck` só aceita ali módulo que cita ou importa o `bin/forge-check`.
+
+**O módulo comum serve ao controle, ao decisor e ao reuso da suíte sem mudar o resultado?** Sim, salvo as duas diferenças que o PR declara: quadro mudado só no índice sai `nada` em vez de `erro`, e submódulo de pasta cheia sai `nao-verificavel`. A terceira, da pasta apagada, sumiu com o A2.
+
+**Corte de linhas em `bin/forge_controle.py`:** não muda o comportamento; a docstring diz o mesmo em menos texto.
+
+afrouxamento real: não. O delta troca o modo de carregar um módulo, volta a salvar a remoção do submódulo, como na base, e alarga o mapa de testes. Nenhuma regra, recusa ou limiar sai, e nenhum teste perde verificação.
 
 **Provas**
-- `bin/forge-mutante --cobertura --base origin/develop`: rc=0; toda guarda mudada está coberta ou isenta com motivo.
-- `tests.test_controle_git_neutro`, `tests.test_forge_controle`, `tests.test_decisor` e `tests.test_suite_reuso`: 108 testes, OK.
-- CI do head: vermelho na mutação de `tests/mutantes/v0480-d5-filtro-decisao.json`; as outras specs do diff passaram.
+- `tests.test_controle_git_neutro`, `tests.test_forge_controle` e `tests.test_decisor`: 97 testes, OK.
+- CI do head (run 51616132932): vermelhas a parte 1/10 da suíte, pelo A3, e a `bateria`, que a agrega; as oito specs de mutação do diff passaram.
