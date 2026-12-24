@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-ci-falha-com-motivo",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M42", "guarda": "sem o anotador na base o passo sai sem rodar nada", "arquivo": ".github/workflows/catraca.yml",
+     "de": "[ -f \"$anotador\" ] || exit 0", "para": "[ -f \"$anotador\" ] && exit 0",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_anotador_da_catraca_vem_da_base_e_o_passo_nao_reprova"]},
+    {"id": "M43", "guarda": "a falha do anotador não reprova o passo", "arquivo": ".github/workflows/catraca.yml",
+     "de": "|| echo \"anotação não saiu\"", "para": "&& echo \"anotação não saiu\"",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_anotador_da_catraca_vem_da_base_e_o_passo_nao_reprova"]},
+    {"id": "M44", "guarda": "o outcome de cada registro vai na ordem dos registros", "arquivo": ".github/workflows/catraca.yml",
+     "de": "--resultados \"$REGRAS\" \"$TEXTO\"", "para": "--resultados \"$TEXTO\" \"$REGRAS\"",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_anotador_da_catraca_vem_da_base_e_o_passo_nao_reprova"]},
+    {"id": "M45", "guarda": "o resultado do texto do PR vem do passo dele", "arquivo": ".github/workflows/catraca.yml",
+     "de": "TEXTO: ${{ steps.texto.outcome }}", "para": "TEXTO: ${{ steps.regras.outcome }}",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_o_resultado_de_cada_passo_chega_ao_anotador"]},
+    {"id": "M46", "guarda": "o passo do texto do PR tem o id que o anotador lê", "arquivo": ".github/workflows/catraca.yml",
+     "de": "        id: texto\n", "para": "        id: corpo\n",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_o_resultado_de_cada_passo_chega_ao_anotador"]},
+    {"id": "M47", "guarda": "o erro em stderr da mutação entra no registro", "arquivo": ".github/workflows/ci.yml",
+     "de": "--base \"$(git rev-parse HEAD^1)\" 2>&1 | tee \"$RUNNER_TEMP/mutante.log\"", "para": "--base \"$(git rev-parse HEAD^1)\" | tee \"$RUNNER_TEMP/mutante.log\"",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_o_anotador_le_o_registro_que_o_passo_gravou"]},
+    {"id": "M48", "guarda": "a catraca anota o registro que o passo de regras grava", "arquivo": ".github/workflows/catraca.yml",
+     "de": "catraca \"$RUNNER_TEMP/catraca.log\"", "para": "catraca \"$RUNNER_TEMP/regras.log\"",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_o_anotador_le_o_registro_que_o_passo_gravou"]},
+    {"id": "M49", "guarda": "a catraca anota o registro que o passo do texto grava", "arquivo": ".github/workflows/catraca.yml",
+     "de": "\"$RUNNER_TEMP/pr-texto.log\" --resultados", "para": "\"$RUNNER_TEMP/texto.log\" --resultados",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_o_anotador_le_o_registro_que_o_passo_gravou"]}
+  ]
+}

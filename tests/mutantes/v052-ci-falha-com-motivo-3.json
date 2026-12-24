@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-ci-falha-com-motivo",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M26", "guarda": "controle vermelho é classe que reprova", "arquivo": "scripts/anotar-motivo.py",
+     "de": "|controle vermelho) · (.*)", "para": ") · (.*)",
+     "testes": ["tests.test_ci_falha_com_motivo.Mutacao.test_cada_classe_que_reprova_sai_com_id_guarda_spec_e_motivo"]},
+    {"id": "M27", "guarda": "sem veredito é classe que reprova", "arquivo": "scripts/anotar-motivo.py",
+     "de": "|sem veredito|", "para": "|",
+     "testes": ["tests.test_ci_falha_com_motivo.Mutacao.test_cada_classe_que_reprova_sai_com_id_guarda_spec_e_motivo"]},
+    {"id": "M28", "guarda": "cabeçalho, aviso e morto não são motivo", "arquivo": "scripts/anotar-motivo.py",
+     "de": "if not RUIDO.match(x)]", "para": "if True]",
+     "testes": ["tests.test_ci_falha_com_motivo.Mutacao.test_queda_com_o_cabecalho_anota_o_motivo_e_nao_o_ruido"]},
+    {"id": "M29", "guarda": "passo que não reprovou não inventa erro", "arquivo": "scripts/anotar-motivo.py",
+     "de": "if reprovou and all(", "para": "if all(",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_passo_que_nao_reprovou_nao_inventa_erro"]},
+    {"id": "M30", "guarda": "vermelho nunca sai só como espera do rótulo", "arquivo": "scripts/anotar-motivo.py",
+     "de": "all(nivel != \"error\" for nivel, _, _ in deste)", "para": "not deste",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_passo_vermelho_nunca_sai_so_como_espera_do_rotulo"]},
+    {"id": "M31", "guarda": "o outcome failure do passo liga o recurso do fim do registro", "arquivo": "scripts/anotar-motivo.py",
+     "de": "== [\"failure\"]", "para": "== [\"nunca\"]",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_reprovou_sem_linha_de_regra_anota_o_fim_do_registro"]},
+    {"id": "M32", "guarda": "a falta na lista da main é erro mesmo depois da espera", "arquivo": "scripts/anotar-motivo.py",
+     "de": "not x.startswith(\"R-CONTRIB: lista da main: \") and", "para": "True and",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_falta_na_lista_da_main_depois_da_espera_e_erro"]},
+    {"id": "M33", "guarda": "a linha do vermelho sem espera é erro", "arquivo": "scripts/anotar-motivo.py",
+     "de": "if NAO_ESPERA.fullmatch(x):", "para": "if False:",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_api_sem_resposta_o_motivo_e_erro"]}
+  ]
+}
