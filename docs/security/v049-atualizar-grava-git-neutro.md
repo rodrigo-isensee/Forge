@@ -3,44 +3,58 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-atualizar-grava-git-neutro
-commit: 7973c21f7ab5dbb733df2e8e2a25b70412b47e58
-parecer: reprovado
+commit: 741646f9bc1a8b8ed97a12ff4f0628ab5ec37f3c
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-24
 ---
-# Review de segurança: v049-atualizar-grava-git-neutro (PR 1738, E1.3950)
+# Review de segurança: v049-atualizar-grava-git-neutro (PR 1738, E1.3956)
 
-Os dois achados que reprovaram a rodada anterior estão corrigidos. O veredito segue reprovado por um defeito que a correção do A5 trouxe: num projeto que deixa a pasta `.forge` inteira fora do git, a volta feita depois de uma atualização interrompida deixou de concluir. Na base ela conclui.
+O achado que reprovou a rodada anterior está corrigido: a volta conclui também em projeto que ignora a pasta `.forge`, como na base. O registro leva só os arquivos que a volta restaurou. Fica uma recomendação, sobre um aviso que falta e que também faltava na base.
 
-afrouxamento real: não. O delta só acrescenta uma recusa, e nenhum teste, limiar ou mutante saiu.
+afrouxamento real: não. O `-f` do `git add` recebe só nomes exatos de arquivos restaurados, a falha do comando continua saindo com erro, e nenhum teste, limiar ou mutante saiu.
 
 ## Gatilhos
 Gatilhos: execução de comando do git em pasta de projeto, no fluxo de atualização.
 
 ## Achados
-- A7 (bloqueante) bin/forge-voltar-versao:74 · reproduzido (S1, S2): o git add da pasta sai 1 quando o projeto ignora a `.forge` inteira, mesmo sem nada a registrar ou com tudo já no índice. A volta então falha; na S1, diz que restaurou arquivos sem ter restaurado, e a nova tentativa para na branch que ficou.
+- A8 (recomendado) bin/forge-voltar-versao:76 · não explorável: o arquivo com `skip-worktree` ou `assume-unchanged` volta no disco e fica fora do registro (reproduzido), mas a mensagem não diz isso e o `git status` não o mostra. Igual na base. Listar esses nomes na mensagem final.
 
 ## Sondas
-- S1 · `/.forge/` ignorada e não versionada, forge-upgrade sem migração para no meio, volta em seguida, duas vezes · espera: rc=0, "só o plugin voltou", como na base · obtido: rc=1 e "ficaram restaurados" com `.forge/versao` igual; na segunda, rc=1, "já existe"
-- S2 · `.forge/` ignorada com três arquivos versionados à força, só o passo da volta · espera: rc=0 e o registro novo, como na base · obtido: rc=1, add=1, os três arquivos no índice e nenhum registro
 
 ## Detalhe dos achados
-**Delta lido:** de 82bd37045 a 7973c21f7: `bin/forge-voltar-versao`, o teste, a spec `-3.json` e o fragmento do changelog.
+**Delta lido:** de 7973c21f7 a 741646f9b: `bin/forge-voltar-versao`, o teste, a spec `-4.json` e o fragmento do changelog.
 
 **Achados anteriores:**
-- **A1:** fechado, sem mudança no delta.
-- **A4: fechado.** O teste agora confere que o arquivo filtrado chega à guarda, e a mutação da spec `-2.json` está verde no CI deste head.
-- **A5: fechado para a falha de verdade.** Com a trava do índice, a volta avisa, sai com 1, não troca de branch e não marca o ponto de retorno. Teste e mutante próprios, verdes.
-- **A2, A3 e A6: cortados** por decisão técnica (E1.3948).
+- **A7: fechado.** As duas sondas da rodada anterior foram refeitas no head e na base f0b87856, com o mesmo resultado final nas duas:
+  - S1 (`/.forge/` fora do git, atualização que para no meio): a volta sai 0 nas duas vezes, diz que só o plugin voltou, marca o ponto de retorno e não deixa branch sobrando.
+  - S2 (pasta ignorada com três arquivos versionados à força): sai 0, com os três arquivos no registro novo.
+- **A1, A4 e A5:** seguem fechados. A conferência do código do `git add`, que fechou o A5, continua no lugar.
+- **A2, A3 e A6:** cortados por decisão técnica (E1.3948).
 
-**O estado depois do `git add` que falha:**
-- Falha total (saída 128, por trava ou por repositório aninhado sem commit): não engana. O índice fica como estava, os arquivos ficam restaurados na branch nova, o ponto de retorno continua disponível e a mensagem diz a verdade.
-- Saída 1 com os arquivos já no índice (S2): não há sucesso falso e nada se perde, mas o que faltava era só o commit, e a mensagem não diz isso.
-- Saída 1 sem nada a registrar (S1): a mensagem engana. Nenhum arquivo foi restaurado, o `git status` não mostra nada e a pessoa fica numa branch vazia. O ponto de retorno continua aberto, e repetir o comando não o fecha.
+**As gravações deixam de executar o que o projeto define?** Nos submódulos registrados, sim, como nas rodadas anteriores; o delta não muda isso. Os filtros e ganchos do próprio projeto continuam valendo na gravação, e o PR não promete o contrário.
 
-**A7.** Severidade baixa: o plugin volta e nenhum conteúdo se perde. Bloqueia por ser defeito provado e regressão, e por cair no critério de reversão do próprio PR (a volta deixar de concluir). O review conferiu a mesma regra de ignorar, com o arquivo versionado e a regra posta depois da mescla; a S1 não precisa disso. As regras que o `forge-init` grava não são afetadas: com elas o `git add` sai 0.
+**A volta atrás funciona se parar no meio?** Sim nos casos medidos, agora também com a pasta ignorada (S1).
 
-Correção mínima: registrar pelo nome, com `git add -f`, só os arquivos do ponto de retorno que a volta de fato restaurou (o arquivo local que ela pula não pode entrar), não chamar o `git add` quando não há nenhum, e manter a conferência do código. Testada numa cópia de rascunho: a S1 e a S2 concluem como na base, e a volta comum também. Com teste dos dois casos e mutante. Esforço P. Dono: tech-lead.
+**O que foi medido no registro por nome**, no head e na base:
+
+| Caso | Resultado no head |
+|---|---|
+| Arquivo local que a volta pula | fica como estava no disco e fora do registro |
+| Nome com curinga, com colchetes ou começado por `-` ou `:` | cada um entra pelo nome exato, e nenhum outro entra junto |
+| `skip-worktree`, `assume-unchanged` e as duas marcas juntas | a volta conclui e o arquivo fica fora do registro, sem aviso (A8) |
+| Atalho no lugar do arquivo | a volta conclui e o atalho fica como estava no registro |
+| Submódulo com o nome do arquivo | a volta conclui e o commit do submódulo não muda no registro |
+| Pasta trocada por submódulo ou por atalho | o `git add` falha, a volta avisa e sai 1, sem registro parcial; na base ela saía 0 sem registrar esse arquivo |
+| Arquivo que a atualização tirou do git e passou a ignorar | volta ao registro com o conteúdo que o git já guardava |
+
+A pasta trocada não vira achado: a atualização não faz essa troca, e a recusa diz a verdade onde a base dava a volta por completa. No último caso da tabela, se a pessoa marcou o arquivo e o mudou só para ela, o git recusa a troca de branch antes de qualquer registro.
+
+A falha do `git add` por trava do índice é a do teste do próprio módulo, verde aqui: a volta avisa e sai com 1.
+
+**A8.** Severidade informativa: nada se perde nem se expõe por causa do delta, e só quem pôs a marca passa por isso. Correção mínima: a mensagem final listar os arquivos restaurados que ficaram fora do registro. Esforço P. Dono: tech-lead.
+
+**Mutantes da spec `-4.json`, conferidos à mão:** as seis trocas atingem as linhas do delta, e em cada uma o teste indicado falha pelo motivo que a guarda descreve. A execução é a do CI, verde.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Provas: leitura do delta; os dois módulos de teste do diff, 51 testes verdes aqui, no git 2.53.0; sondas em repositório de brinquedo, no head e na base f0b87856, com a troca do plugin simulada. CI do PR 1738 no head revisado: suíte verde nas 10 partes e mutação verde em todas as specs do diff. A mutação não foi rodada aqui.
+Nenhum risco aceito. Provas: leitura do delta; o módulo de teste do diff, 28 testes verdes aqui, no git 2.53.0; sondas em repositório de brinquedo, com a troca do plugin simulada. CI do PR 1738 no head revisado: suíte verde nas 10 partes e mutação verde em todas as specs do diff. A mutação não foi rodada aqui.
