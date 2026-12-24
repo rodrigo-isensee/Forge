@@ -1030,10 +1030,11 @@ class ParecerDoPortao(Conferencia):
         self.assertFalse(fc.veredito_trocado(self.proj, self.base, "HEAD", "docs/reviews/x.md", revisado, "aprovado", "melhoria/x", "review"))
 
     def test_arquivo_sem_frontmatter_na_pasta_nao_quebra_o_veredito(self):
-        """O arquivo da pasta sem frontmatter não é parecer: não troca o veredito nem quebra a busca."""
+        """O arquivo da pasta sem frontmatter não é parecer: não troca o veredito nem quebra a busca. A nota cita o sha revisado: só
+        quem o cita é lido (VEREDITO-TROCADO-LENTO)."""
         self.entrega_com_parecer()
         revisado = self.git("rev-parse", "HEAD~1")
-        self.gravar("docs/reviews/notas.md", "# notas sem frontmatter\n")
+        self.gravar("docs/reviews/notas.md", f"# notas sem frontmatter sobre {revisado}\n")
         self.git("add", "docs/reviews/notas.md")
         self.commit("docs(reviews): notas")
         self.assertFalse(fc.veredito_trocado(self.proj, self.base, "HEAD", "docs/reviews/x.md", revisado, "aprovado", "melhoria/x", "review"))

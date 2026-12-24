@@ -1931,7 +1931,8 @@ def teto_sem_vez(raiz, porque):
     """E1.358: sem a vez, a medida do hook `pesado` (load1/nproc de /proc ou o aperto do cgroup; memória disponível, com o
     cgroup) contra o teto dele: CARGA_MAXIMA por núcleo e max(PISO_GB_PADRAO, FOLGA_GB) livres; com o cgroup legível, a
     memória é a `folga_real_do_cgroup` (E1.543). Acima do teto, devolve a causa (o limite passado e o valor medido); com folga ou sem medida (hook sem os módulos, /proc ilegível), segue com aviso.
-    A CPU sai com a causa medida: "CPU estrangulada no cgroup" ou load1/nproc (E1.3532). FORGE_PROC e FORGE_NPROC: testes."""
+    A CPU sai com a causa medida: "CPU estrangulada no cgroup" ou load1/nproc (E1.3532), e o conselho da
+    recusa é o de cada causa que passou do teto (E1.3622). FORGE_PROC e FORGE_NPROC: testes."""
     try:
         sys.path.insert(0, str(Path(raiz) / "hooks"))
         import agentes  # tardio: só sem a vez, e o hook mora fora de bin/
@@ -1950,13 +1951,18 @@ def teto_sem_vez(raiz, porque):
     fonte = "medida do hook pesado" if folga is None else "memory.max menos anon + kernel do cgroup"
     memoria = memoria if folga is None else folga
     cpu, cpu_acima = f"load1/nproc {carga / nproc:.2f} (teto {teto})", f"load1/nproc {carga / nproc:.2f} no teto {teto} ou acima"
+    espera_cpu = "a carga baixar"
     if carga_do_cgroup(agentes):
+        espera_cpu = "os processos deste container usarem menos CPU"  # E1.3622: o load da máquina não desfaz o aperto
         cpu = cpu_acima = "CPU estrangulada no cgroup" if carga else "CPU sem estrangulamento no cgroup"
     medida = f"{cpu}, {memoria:.1f} GB livres ({fonte}; mínimo {piso})"
     if carga / nproc >= teto or memoria < piso:
-        causas = [cpu_acima] if carga / nproc >= teto else []
-        causas += [f"memória {memoria:.1f} GB livres ({fonte}) abaixo do mínimo {piso}"] if memoria < piso else []
-        return f"{porque} e a máquina está acima do teto: {'; '.join(causas)}"
+        causas, esperas = ([cpu_acima], [espera_cpu]) if carga / nproc >= teto else ([], [])
+        if memoria < piso:
+            causas.append(f"memória {memoria:.1f} GB livres ({fonte}) abaixo do mínimo {piso}")
+            esperas.append(f"houver ao menos {piso} GB de memória livres")
+        return (f"{porque} e a máquina está acima do teto: {'; '.join(causas)}. Nada foi executado; tente de novo quando "
+                f"{' e '.join(esperas)}")
     print(f"forge-mutante: {porque}; a máquina tem folga ({medida}): a rodada segue sem a vez.", file=sys.stderr)
     return None
 
@@ -2056,7 +2062,7 @@ def main(argv=None):
         return 2
     recusa = pedir_a_vez(Path(__file__).resolve().parent.parent, Path.cwd())  # O7-SEMAFORO-PESADO (E14.1425)
     if recusa:  # E1.358: sem a vez e acima do teto, a rodada não começa
-        print(f"forge-mutante: {recusa}. Nada foi executado; tente de novo quando a carga baixar.", file=sys.stderr)
+        print(f"forge-mutante: {recusa}.", file=sys.stderr)
         return 2
     if log:
         return com_log(*log, sha, preambulo.getvalue(), lambda: rodadas(specs, args.spec, sha, args.prazo, args.processos))

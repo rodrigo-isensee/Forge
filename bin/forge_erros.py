@@ -69,9 +69,10 @@ def hoje():
     return datetime.datetime.now(datetime.timezone.utc).date()
 
 
-def teto_do_pedido():
-    """Bytes de um pedido ou de um histórico arquivado: o TETO_AMPLIADO até o FIM_DO_AMPLIADO (UTC), inclusive; depois, o TETO."""
-    return TETO_AMPLIADO if hoje() <= FIM_DO_AMPLIADO else TETO
+def teto_do_pedido(depois=TETO):
+    """Bytes de um pedido ou de um histórico arquivado: o TETO_AMPLIADO até o FIM_DO_AMPLIADO (UTC), inclusive; vencido, `depois`, o
+    teto de sempre de quem lê (o `forge-check` passa o dele, v049 E1.3650)."""
+    return TETO_AMPLIADO if hoje() <= FIM_DO_AMPLIADO else depois
 
 
 def _data(texto):

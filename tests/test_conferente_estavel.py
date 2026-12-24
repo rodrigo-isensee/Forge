@@ -59,7 +59,8 @@ class AgenteNoPlugin(unittest.TestCase):
             tmp.joinpath(rel).write_text("---\nid: p\n---\n", encoding="utf-8")
         (plugin / "agents" / "c.md").symlink_to("a.md")  # link dentro do plugin
         (plugin / "stacks" / "t" / "agents").symlink_to(tmp / "fora")  # pasta que resolve fora do plugin
-        shutil.copy(RAIZ / "bin" / "forge-check", plugin / "bin" / "forge-check")
+        for nome in ("forge-check", "forge_erros.py"):  # v049 E1.3650: o teto do pedido vem do forge_erros
+            shutil.copy(RAIZ / "bin" / nome, plugin / "bin" / nome)
         esperado = {"a": str(plugin / "agents" / "a.md"), "b": str(plugin / "stacks" / "s" / "agents" / "b.md")}
         for nome in ("a", "b", "c", "d", "dup", "ausente", "../x", ""):  # "": sem --destino nem `Agente destino:`
             with self.subTest(nome):

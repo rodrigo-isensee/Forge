@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-caminhos-de-guarda-resto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "templates/projeto/.devcontainer/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"templates/projeto/.devcontainer/\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "tests/neutralidade.py casa só o arquivo, não todo nome que começa por ele",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"tests/neutralidade.py\\n\"",
+      "para": "\"tests/neutralidade.py\"",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_vizinho_de_nome_parecido_fica_fora"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": ".claude/settings.json casa só o arquivo, não todo nome que começa por ele",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".claude/settings.json\\n\"",
+      "para": "\".claude/settings.json\"",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_vizinho_de_nome_parecido_fica_fora"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": ".github/dependabot.yml casa só o arquivo, não todo nome que começa por ele",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".github/dependabot.yml\\n\"",
+      "para": "\".github/dependabot.yml\"",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_vizinho_de_nome_parecido_fica_fora"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": ".github/CODEOWNERS casa só o arquivo, não todo nome que começa por ele",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".github/CODEOWNERS\\n\"",
+      "para": "\".github/CODEOWNERS\"",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_vizinho_de_nome_parecido_fica_fora"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "templates/projeto/.forge/config.json casa só o arquivo, não todo nome que começa por ele",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"templates/projeto/.forge/config.json\\n\"",
+      "para": "\"templates/projeto/.forge/config.json\"",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_vizinho_de_nome_parecido_fica_fora"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a lista fechada pega também a pasta com o nome dela",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".github/pareceres-lista-fechada.json/\"",
+      "para": "\".github/pareceres-lista-fechada.json\\n\"",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_pasta_no_lugar_da_lista_fechada_e_guarda"
+      ]
+    }
+  ]
+}

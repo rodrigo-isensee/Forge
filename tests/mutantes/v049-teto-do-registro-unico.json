@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-teto-do-registro-unico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3650 vencido o prazo, o leitor volta ao teto dele, não ao do forge_erros",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if hoje() <= FIM_DO_AMPLIADO else depois",
+      "para": "if hoje() <= FIM_DO_AMPLIADO else TETO",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_vencido_o_prazo_volta_sozinho_ao_teto_de_hoje"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.3650 só o pedido tem o teto ampliado: desenho, fala e modelo ficam no TETO_DE_REGISTRO",
+      "arquivo": "bin/forge-check",
+      "de": "if re.fullmatch(PEDIDO_LIDO, rel) else TETO_DE_REGISTRO",
+      "para": "if True else TETO_DE_REGISTRO",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_o_que_nao_e_pedido_fica_no_teto_de_hoje"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.3650 nome que abre com `_` é modelo, não pedido, como no forge_erros",
+      "arquivo": "bin/forge-check",
+      "de": "docs/pedidos/(?:arquivo/)?[^/_][^/]*",
+      "para": "docs/pedidos/(?:arquivo/)?[^/][^/]*",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_o_que_nao_e_pedido_fica_no_teto_de_hoje"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.3650 o arquivado (docs/pedidos/arquivo/) lê com o teto do pedido, como no forge_erros",
+      "arquivo": "bin/forge-check",
+      "de": "docs/pedidos/(?:arquivo/)?[^/_][^/]*",
+      "para": "docs/pedidos/[^/_][^/]*",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_historico_arquivado_e_citado_com_o_teto_do_pedido"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.3650 o teto sai do caminho resolvido: link com nome de pedido não amplia",
+      "arquivo": "bin/forge-check",
+      "de": "teto = teto_de_leitura(os.path.relpath(real, os.path.realpath(base)))",
+      "para": "teto = teto_de_leitura(rel)",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_link_com_nome_de_pedido_para_outra_pasta_nao_amplia"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.3650 a citação de linha de um pedido usa o mesmo teto do pedido",
+      "arquivo": "bin/forge-check",
+      "de": "<= max(teto_de_leitura(os.path.relpath(real, r)) for r in raizes)):",
+      "para": "<= TETO_DE_REGISTRO):",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_pedido_de_2_mb_e_lido_ate_o_ultimo_dia_e_mais_1_byte_nao"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.3650 a recusa do registro citado diz o teto do dia",
+      "arquivo": "bin/forge-check",
+      "de": "                        avisos.append((f\"decisões: registro grande demais {nome_seguro(rel)} (mais de {teto_de_leitura(rel)} bytes)\", True))",
+      "para": "                        avisos.append((f\"decisões: registro grande demais {nome_seguro(rel)} (mais de {TETO_DE_REGISTRO} bytes)\", True))",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_a_recusa_diz_o_teto_do_dia"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.3650 a recusa do registro do `Depende de:` diz o teto do dia",
+      "arquivo": "bin/forge-check",
+      "de": "\n            avisos.append((f\"decisões: registro grande demais {nome_seguro(rel)} (mais de {teto_de_leitura(rel)} bytes)\", True))",
+      "para": "\n            avisos.append((f\"decisões: registro grande demais {nome_seguro(rel)} (mais de {TETO_DE_REGISTRO} bytes)\", True))",
+      "testes": [
+        "tests.test_teto_do_registro.TetoDoRegistro.test_a_recusa_diz_o_teto_do_dia"
+      ]
+    }
+  ]
+}

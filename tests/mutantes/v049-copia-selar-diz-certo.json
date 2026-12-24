@@ -34,10 +34,10 @@
     },
     {
       "id": "M4",
-      "guarda": "o seco preve o modelo e a ancora que ja existem",
+      "guarda": "o seco preve o modelo que ja existe",
       "arquivo": "bin/forge-copia",
-      "de": ".manifesto.novo\"\n    if motivo := ocupada(",
-      "para": ".manifesto.novo\"\n    if motivo := False and ocupada(",
+      "de": ".manifesto.novo\"\n    if ha(chave, deps):",
+      "para": ".manifesto.novo\"\n    if False:",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_seco_preve_o_que_ja_existe"
       ]
@@ -56,10 +56,10 @@
       "id": "M6",
       "guarda": "a execucao recusa o que ja existe",
       "arquivo": "bin/forge-copia",
-      "de": "    if motivo := ocupada(chave, deps, ancoras):\n        return motivo\n    gravar(",
+      "de": "    if motivo := ocupada(chave, deps, None if orfa else ancoras):\n        return motivo\n    gravar(",
       "para": "    if False:\n        return motivo\n    gravar(",
       "testes": [
-        "tests.test_forge_copia_deps.Promover.test_p2_7_ancora_existente_nao_e_trocada"
+        "tests.test_forge_copia_deps.Promover.test_p2_7_destino_ocupado_recusa"
       ]
     },
     {
