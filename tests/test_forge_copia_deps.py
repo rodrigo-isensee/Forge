@@ -1954,7 +1954,7 @@ class AncoraOrfa(tfc.Base):
         for nome, guardada in (("a mais", [*orfa, ["z", "f", 0o644, 0, 0, "0" * 64]]), ("a menos", orfa[1:]), ("vazia", []),
                                ("caminho", muda("f", 0, "outro")), ("tipo", muda("f", 1, "d")), ("modo", muda("f", 2, 0o755)),
                                ("tamanho", muda("f", 3, 1)), ("sha256", muda("f", 5, "0" * 64)), ("link", muda("l", 5, "../fora")),
-                               ("objeto", {"a": 1}), ("número", 5), ("lista de textos", ["abcdef"]), ("nulo", None)):
+                               ("objeto", {"a": 1}), ("número", 5), ("lista de textos", ["abcdef"]), ("lista de números", [5]),("nulo", None)):
             with self.subTest(nome):
                 self.ancora.write_text(json.dumps(guardada))
                 self.recusa_nos_dois_modos("a espera difere da âncora sem modelo da chave, que já existe")

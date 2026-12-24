@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "AO9",
-      "guarda": "a âncora que não é lista de listas recusa sem estourar",
+      "guarda": "a âncora que não é lista recusa sem estourar",
       "arquivo": "bin/forge-copia",
       "de": "if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None",
-      "para": "if True else None",
+      "para": "if all(isinstance(i, list) for i in lista) else None",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_difere_em_qualquer_campo_recusa"
       ]
@@ -24,22 +24,22 @@
     },
     {
       "id": "AO11",
-      "guarda": "a âncora com JSON quebrado recusa e não apaga a espera",
+      "guarda": "a âncora com JSON quebrado ou fundo demais recusa e não apaga a espera",
       "arquivo": "bin/forge-copia",
       "de": "    except (OSError, ValueError, RecursionError) as e:\n        return Fica(",
-      "para": "    except (OSError, RecursionError) as e:\n        return Fica(",
+      "para": "    except OSError as e:\n        return Fica(",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_nao_se_le_recusa"
       ]
     },
     {
       "id": "AO12",
-      "guarda": "a âncora com JSON fundo demais recusa e não apaga a espera",
+      "guarda": "a âncora com item que não é lista recusa sem estourar",
       "arquivo": "bin/forge-copia",
-      "de": "    except (OSError, ValueError, RecursionError) as e:\n        return Fica(",
-      "para": "    except (OSError, ValueError) as e:\n        return Fica(",
+      "de": "if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None",
+      "para": "if isinstance(lista, list) else None",
       "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_nao_se_le_recusa"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_difere_em_qualquer_campo_recusa"
       ]
     },
     {
