@@ -1,0 +1,70 @@
+{
+  "pedido": "v052-area-limite-e-leitura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.60: o nome vem sem aspas e o limite vale para ele",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-renames\", \"--no-abbrev\", \"-z\")",
+      "para": "\"--no-renames\", \"--no-abbrev\")",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca"]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.60: o renomeado entra com o nome novo e passa pelo limite",
+      "arquivo": "bin/forge-check",
+      "de": "\"--raw\", \"--no-renames\", \"--no-abbrev\"",
+      "para": "\"--raw\", \"--no-abbrev\"",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_renomeado_recusa"]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.60: lista que o git não lê não vale por lista vazia",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-abbrev\", \"-z\")\n    if cod:\n",
+      "para": "\"--no-abbrev\", \"-z\")\n    if False:\n",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_lista_do_preparado_que_o_git_nao_le_recusa"]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.60: o apagado não tem tamanho a ler e segue salvo",
+      "arquivo": "bin/forge-check",
+      "de": "for modo, objeto, _ in itens if modo != \"000000\"]",
+      "para": "for modo, objeto, _ in itens]",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao"]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.60: tamanho que o git não lê não vale por tamanho aceito",
+      "arquivo": "bin/forge-check",
+      "de": "    if not all(tamanhos.get(o, \"\").isdigit() for o in objetos):",
+      "para": "    if False:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_tamanho_que_o_git_nao_le_recusa"]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.60: a lista não lida recusa o salvamento",
+      "arquivo": "bin/forge-check",
+      "de": "        if preparados is None:\n",
+      "para": "        if False:\n",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_lista_do_preparado_que_o_git_nao_le_recusa"]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.60: só arquivo comum é salvo",
+      "arquivo": "bin/forge-check",
+      "de": "if modo not in (\"100644\", \"100755\", \"000000\") or tamanho > 5 << 20]:",
+      "para": "if tamanho > 5 << 20]:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_atalho_para_outro_arquivo_recusa"]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.60: arquivo acima do limite recusa antes da busca de credencial",
+      "arquivo": "bin/forge-check",
+      "de": "\"000000\") or tamanho > 5 << 20]:",
+      "para": "\"000000\")]:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca"]
+    }
+  ]
+}

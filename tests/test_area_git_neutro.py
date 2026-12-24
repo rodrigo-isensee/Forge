@@ -17,6 +17,9 @@ FORGE_CHECK = Path(__file__).resolve().parent.parent / "bin" / "forge-check"
 ENTREGA = ("conferencia", "registrar", "--pedido", "xpto", "--brief", "xpto-tech-lead-1", "--modo", "entrega", "--rodada", "1",
            "--resultado", "cumpriu", "--merito", "—")
 DOC = "docs/pedidos/xpto.md"
+LIMITE = 5 << 20  # o maior arquivo que a área salva, em bytes
+CONSERTO = ("abra o arquivo na linha indicada, apague a senha ou chave, troque-a no serviço que a criou (a antiga deixa de valer) e "
+            "salve de novo")
 GANCHOS = ("pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "post-index-change", "reference-transaction", "pre-push")
 
 
@@ -132,13 +135,13 @@ class AreaGitNeutro(unittest.TestCase):
         self.assertEqual((lido, self.git(self.bare, "log", "-1", "--format=%an %ae %s", "area-salva")),
                          (b"# p\n", "t t@t area: xpto xpto-tech-lead-1 conferida"))
 
-    def acusa(self, nome, antes, depois=b"\n", linha=2, impresso=None):
+    def acusa(self, nome, antes, depois=b"\n", linha=2, impresso=None, codificacao="ascii"):
         """v052 E900.49: o valor falso, entre `antes` e `depois`, é acusado com nome e linha, e nada é commitado nem enviado.
         `impresso`: o nome como o aviso o escreve, quando não é igual ao do disco."""
         falso = "gh" + "p_" + "a1" * 18
-        (self.area / nome).write_bytes(antes + falso.encode() + depois)
+        (self.area / nome).write_bytes(antes + falso.encode(codificacao) + depois)
         saida = self.registrar()
-        self.assertIn(f"área: aviso: segredo em {impresso or nome}:{linha} (GitHub); nada enviado", saida)
+        self.assertIn(f"área: aviso: segredo em {impresso or nome}:{linha} (GitHub): {CONSERTO}; nada enviado", saida)
         self.assertNotIn(falso, saida)
         self.assertEqual((self.enviados(), self.git(self.area, "for-each-ref"), self.git(self.area, "ls-files")), ("", "", ""))
 
@@ -188,6 +191,86 @@ class AreaGitNeutro(unittest.TestCase):
         self.gravar(self.area / DOC, "# outro\n")
         self.assertIn("área: aviso: não consegui ler o que ia ser salvo", self.registrar())
         self.assertEqual((self.enviados(), self.git(self.area, "rev-parse", "HEAD")), ("", antes))
+
+    def test_credencial_em_texto_de_dois_bytes_por_letra(self):
+        """Nas duas ordens de byte, e depois de um caractere nulo, que separa palavras e não some."""
+        for codificacao in ("utf-16-le", "utf-16-be"):
+            with self.subTest(codificacao=codificacao):
+                antes, depois = (t.encode(codificacao) for t in ("\ufeff# p\ncampo\0", "\r\n"))
+                self.acusa("docs/notas.txt", antes, depois, codificacao=codificacao)
+                (self.area / "docs" / "kanban" / "conferencias.md").unlink()
+
+    def test_credencial_logo_depois_de_um_byte_nulo(self):
+        self.acusa("docs/dados.bin", b"# p\ncampo\0")
+
+    def test_linha_do_aviso_nao_muda_com_a_preferencia_de_juntar_trechos(self):
+        self.git(self.area, "config", "--global", "diff.interHunkContext", "20")
+        self.gravar(self.area / DOC, "x\n" * 9)
+        self.git(self.area, "add", DOC)
+        self.git(self.area, "commit", "-q", "-m", "c")
+        self.gravar(self.area / DOC, "y\n" + "x\n" * 7 + "gh" + "p_" + "a1" * 18 + "\n")
+        self.assertIn(f"segredo em {DOC}:9 (GitHub)", self.registrar())
+
+    def recusa_o_limite(self, *nomes):
+        saida = self.registrar()
+        self.assertIn(f"área: aviso: fora do limite: {', '.join(nomes)}: ", saida)
+        self.assertIn("5 MB", saida)
+        self.assertEqual((self.enviados(), self.git(self.area, "ls-files", "--", *nomes)), ("", ""))
+
+    def test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca(self):
+        nomes = ("docs/ação.bin", 'docs/diz "oi".bin', "docs/simples.bin")
+        for nome in nomes:
+            (self.area / nome).write_bytes(b"gh" + b"p_" + b"a1" * 18 + b"\n" + b"x" * LIMITE)
+        self.recusa_o_limite(*nomes)
+
+    def test_arquivo_grande_renomeado_recusa(self):
+        antigo = self.area / "docs" / "antigo.bin"
+        antigo.write_bytes(b"x" * (LIMITE + 1))
+        self.git(self.area, "add", "docs/antigo.bin")
+        self.git(self.area, "commit", "-q", "-m", "c")
+        antigo.rename(self.area / "docs" / "novo.bin")
+        self.recusa_o_limite("docs/novo.bin")
+
+    def test_atalho_para_outro_arquivo_recusa(self):
+        (self.area / "docs" / "atalho ção").symlink_to("../KANBAN.md")
+        self.recusa_o_limite("docs/atalho ção")
+
+    def sem_objeto(self, nome):
+        """Apaga o objeto do repositório: o git deixa de ler a árvore ou o arquivo dele."""
+        (self.area / ".git" / "objects" / nome[:2] / nome[2:]).unlink()
+
+    def test_lista_do_preparado_que_o_git_nao_le_recusa(self):
+        self.git(self.area, "add", DOC)
+        self.git(self.area, "commit", "-q", "-m", "c")
+        self.sem_objeto(self.git(self.area, "rev-parse", "HEAD^{tree}"))
+        self.assertIn("área: aviso: não consegui ler a lista do que ia ser salvo", self.registrar())
+        self.assertEqual(self.enviados(), "")
+
+    def test_tamanho_que_o_git_nao_le_recusa(self):
+        os.utime(self.area / DOC, (1, 1))  # mais velho que o índice: o `add` seguinte não regrava o objeto
+        self.git(self.area, "add", DOC)
+        self.sem_objeto(self.git(self.area, "rev-parse", f":{DOC}"))
+        self.assertIn("área: aviso: não consegui ler a lista do que ia ser salvo", self.registrar())
+        self.assertEqual(self.enviados(), "")
+
+    def test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao(self):
+        self.gravar(self.area / ".gitignore", "/*\n!/.gitignore\n!/docs/\n!/KANBAN.md\n!/corpo-*.md\n")
+        for nome in ("corpo-ação.md", "docs/apagado ção.md", "docs/antes.md"):
+            self.gravar(self.area / nome, f"# {nome}\n" * 5)
+        (self.area / "docs" / "grande.bin").write_bytes(b"x" * (LIMITE + 1))
+        self.git(self.area, "add", "-A")
+        self.git(self.area, "commit", "-q", "-m", "c")
+        for nome in ("corpo-ação.md", "docs/apagado ção.md", "docs/grande.bin"):
+            (self.area / nome).unlink()
+        (self.area / "docs" / "antes.md").rename(self.area / "docs" / 'depois "ção".md')
+        (self.area / "docs" / "latin.txt").write_bytes("ação\n".encode("latin-1"))
+        (self.area / "docs" / "dois.txt").write_bytes("ação\n".encode("utf-16"))
+        (self.area / "docs" / "no-limite.bin").write_bytes(b"x" * LIMITE)
+        self.assertIn("área: salva em origin/area-salva", self.registrar())
+        arvore = self.git(self.bare, "ls-tree", "-r", "-z", "area-salva").split("\0")
+        salvos = {nome: dados.split()[2] for dados, nome in (e.split("\t", 1) for e in arvore if e)}
+        disco = [a for a in self.area.rglob("*") if a.is_file() and ".git" not in a.relative_to(self.area).parts]
+        self.assertEqual(salvos, {str(a.relative_to(self.area)): self.git(self.area, "hash-object", str(a)) for a in disco})
 
     def test_config_ilegivel_recusa(self):
         self.assertIn("não consegui ler", carregar_forge_check()._recusa_da_area(self.tmp) or "")

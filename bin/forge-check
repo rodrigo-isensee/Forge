@@ -7440,9 +7440,9 @@ AREA_SEGREDOS = {"GitHub": r"\b(?:gh[pos]_|github_pat_)\w{20,}", "GitLab": r"\bg
                  "Slack": r"\bxox[abpr]-[\w-]{10,}", "AWS": r"\bAKIA[0-9A-Z]{16}\b", "chave privada": r"-----BEGIN [A-Z ]*PRIVATE KEY-----"}
 
 
-def _git_da_area(area, *args, timeout=None):  # (rc, stdout) do git na área, sem `GIT_*` herdada (E7/C-1) e sem pedir credencial (C-7)
+def _git_da_area(area, *args, timeout=None, entrada=None):  # (rc, stdout) do git na área, sem `GIT_*` herdada (E7/C-1) nem pedir credencial (C-7)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": ""}
-    r = subprocess.run(["git", "-C", str(area), *GIT_NEUTRO, *args], capture_output=True, env=env, timeout=timeout)
+    r = subprocess.run(["git", "-C", str(area), *GIT_NEUTRO, *args], capture_output=True, env=env, timeout=timeout, input=entrada)
     return r.returncode, r.stdout.decode("utf-8", "replace").strip()  # em bytes: o conteúdo pode não ser UTF-8, e o `\r` dele fica
 
 
@@ -7467,10 +7467,28 @@ def _recusa_da_area(area):
     return None
 
 
+def _preparados(area):
+    """E900.60: (modo, bytes, nome) de cada arquivo preparado, como está no índice e sem ler o conteúdo; None se o git não leu a lista
+    ou algum tamanho. O nome vem sem aspas (`-z`), e o renomeado vem como apagado e novo (`--no-renames`)."""
+    cod, saida = _git_da_area(area, "diff", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z")
+    if cod:
+        return None
+    campos = saida.split("\0")
+    itens = [(dados.split()[1], dados.split()[3], nome) for dados, nome in zip(campos[::2], campos[1::2])]
+    objetos = [objeto for modo, objeto, _ in itens if modo != "000000"]  # o apagado não tem objeto
+    lidos = _git_da_area(area, "cat-file", "--batch-check=%(objectname) %(objectsize)", entrada="".join(f"{o}\n" for o in objetos).encode())
+    tamanhos = dict(l.split(" ", 1) for l in lidos[1].splitlines())  # objeto que falta sai `<nome> missing`
+    if not all(tamanhos.get(o, "").isdigit() for o in objetos):
+        return None
+    return [(modo, int(tamanhos.get(objeto, 0)), nome) for modo, objeto, nome in itens]
+
+
 def _segredos_preparados(area):
     """E7/C-6: `arquivo:linha (tipo)` de cada credencial acrescentada no preparado, nunca o valor; None se o git não o leu. E900.49:
-    todo arquivo é lido como texto, a linha só acaba no `\\n`, e o cabeçalho vai do `diff --git` ao `@@` (o conteúdo pode imitá-lo)."""
+    todo arquivo é lido como texto, a linha só acaba no `\\n`, e o cabeçalho vai do `diff --git` ao `@@` (o conteúdo pode imitá-lo).
+    E900.60: a linha é lida também sem o byte nulo sozinho entre as letras (texto de dois bytes por letra)."""
     cod, saida = _git_da_area(area, "-c", "core.quotePath=false", "diff", "--cached", "-U0", "--no-color", "--no-ext-diff",
+                              "--inter-hunk-context=0",  # sem linha de contexto: ela tiraria a conta do número da linha
                               "--no-textconv", "--text")
     if cod:
         return None
@@ -7483,7 +7501,8 @@ def _segredos_preparados(area):
         elif cabecalho:
             arq = l[4:].strip('\t"').removeprefix("b/")  # fica a do `+++`; o git põe entre aspas o nome com `"`, e `\t` depois se há espaço
         elif l.startswith("+"):
-            achados += [f"{caminho_impresso(arq)}:{n} ({tipo})" for tipo, p in AREA_SEGREDOS.items() if re.search(p, l)]
+            textos = (l, re.sub(r"(?<!\0)\0(?!\0)", "", l))
+            achados += [f"{caminho_impresso(arq)}:{n} ({tipo})" for tipo, p in AREA_SEGREDOS.items() if any(re.search(p, t) for t in textos)]
             n += 1
     return achados
 
@@ -7515,21 +7534,29 @@ def salvar_area(raiz, pedido, brief):
             fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return aviso("outro salvamento em curso")
-        nomes = set(os.listdir(area)) | {l.split("/")[0] for l in _git_da_area(area, "ls-files")[1].splitlines()}
+        nomes = set(os.listdir(area)) | {l.split("/")[0] for l in _git_da_area(area, "ls-files", "-z")[1].split("\0")}
         specs = [f":(literal){n}" for n in sorted(nomes) if any(Path(n).match(p) for p in AREA_BRANCA)]
         if specs and _git_da_area(area, "add", "-A", "--", *specs)[0]:  # pathspec da lista branca, nunca -f (C-5)
             return aviso("git add recusado (index.lock presente?)")
         if recusa := _recusa_da_area(area):  # de novo: o `add` pode ter preparado um repositório aninhado
             _git_da_area(area, "reset", "-q")
             return aviso(recusa)
-        raw = [l.split("\t", 1) for l in _git_da_area(area, "diff", "--cached", "--raw")[1].splitlines() if "\t" in l]
-        if (segredos := _segredos_preparados(area)) is None or segredos or any(  # sem link, gitlink nem arquivo acima de 5 MiB (C-5)
-                m.split()[1] in ("160000", "120000") or (area / n).is_file() and (area / n).stat().st_size > 5 << 20 for m, n in raw):
+        preparados = _preparados(area)
+        if preparados is None:
+            _git_da_area(area, "reset", "-q")
+            return aviso(f"não consegui ler a lista do que ia ser salvo: confira com `git -C {caminho_impresso(area)} fsck`")
+        if fora := [caminho_impresso(nome) for modo, tamanho, nome in preparados  # só arquivo comum (ou apagado) de até 5 MiB (C-5)
+                    if modo not in ("100644", "100755", "000000") or tamanho > 5 << 20]:
+            _git_da_area(area, "reset", "-q")
+            return aviso(f"fora do limite: {', '.join(fora[:5])}: a área só salva arquivo comum de até 5 MB; tire da pasta o que for maior "
+                         "ou for atalho para outro lugar e salve de novo")
+        if (segredos := _segredos_preparados(area)) is None or segredos:
             _git_da_area(area, "reset", "-q")
             if segredos is None:
                 return aviso(f"não consegui ler o que ia ser salvo: confira com `git -C {caminho_impresso(area)} fsck`")
-            return aviso(f"segredo em {', '.join(segredos[:5])}" if segredos else "link, gitlink ou arquivo grande")
-        if raw and _git_da_area(area, "commit", "-q", "-m", f"area: {pedido} {brief} conferida")[0]:
+            return aviso(f"segredo em {', '.join(segredos[:5])}: abra o arquivo na linha indicada, apague a senha ou chave, troque-a no "
+                         "serviço que a criou (a antiga deixa de valer) e salve de novo")
+        if preparados and _git_da_area(area, "commit", "-q", "-m", f"area: {pedido} {brief} conferida")[0]:
             return aviso("commit recusado")
         try:  # destino fixo: nunca a main (R-MAIN), nunca `+` nem --force (R-VERIFY); sem segunda tentativa (C-7)
             cod, saida = _git_da_area(area, "push", "--porcelain", "--", "origin", "HEAD:refs/heads/area-salva", timeout=30)

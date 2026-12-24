@@ -62,8 +62,8 @@
       "id": "M8",
       "guarda": "E900.49: leitura que falha recusa o salvamento",
       "arquivo": "bin/forge-check",
-      "de": "        if (segredos := _segredos_preparados(area)) is None or segredos or any(",
-      "para": "        if (segredos := _segredos_preparados(area)) or any(",
+      "de": "        if (segredos := _segredos_preparados(area)) is None or segredos:",
+      "para": "        if segredos := _segredos_preparados(area):",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_busca_que_nao_le_o_preparado_recusa"]
     }
   ],
