@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-caminhos-de-guarda-resto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "o nome que o git põe entre aspas (acento) ainda casa a lista",
+      "arquivo": "bin/forge-changelog",
+      "de": "caminho.removeprefix('\"')",
+      "para": "caminho",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_nome_com_acento_ou_aspas_e_guarda"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "link no lugar de uma pasta do caminho de guarda conta como tocado",
+      "arquivo": "bin/forge-changelog",
+      "de": " or any(g.startswith(f\"{nome}/\") for g in CAMINHOS_DE_GUARDA)",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_link_no_lugar_da_pasta_ou_do_arquivo_e_guarda"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "só a pasta inteira do caminho de guarda conta, não o começo do nome dela",
+      "arquivo": "bin/forge-changelog",
+      "de": "g.startswith(f\"{nome}/\")",
+      "para": "g.startswith(nome)",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_vizinho_de_nome_parecido_fica_fora"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "caminho que começa por uma entrada da lista conta como tocado",
+      "arquivo": "bin/forge-changelog",
+      "de": "f\"{nome}\\n\".startswith(CAMINHOS_DE_GUARDA)",
+      "para": "False",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    }
+  ]
+}

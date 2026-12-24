@@ -9,7 +9,7 @@
       "de": "return ha(chave, deps) and ha(f\"{chave}.manifesto\", ancoras)",
       "para": "return True and ha(f\"{chave}.manifesto\", ancoras)",
       "testes": [
-        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_ou_so_com_a_ancora_fica"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_que_some_depois_da_olhada_nao_troca_a_ancora"
       ]
     },
     {
