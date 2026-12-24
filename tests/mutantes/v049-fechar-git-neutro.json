@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3662: os nomes são lidos em bytes, seja qual for o locale",
+      "arquivo": "bin/forge-fechar",
+      "de": " LC_ALL=C git \"${a[@]:0:i}\" config",
+      "para": " git \"${a[@]:0:i}\" config",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_filtro_de_qualquer_nome_nao_roda_em_nenhum_locale"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.3662: o programa da config local da cópia é zerado também no envio",
+      "arquivo": "bin/forge-fechar",
+      "de": "      ?:local:*|?:worktree:*|0:",
+      "para": "      0:local:*|?:worktree:*|0:",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_filtro_da_copia_nao_roda_no_envio_e_o_do_usuario_roda"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.3662: a config da worktree conta como a da cópia",
+      "arquivo": "bin/forge-fechar",
+      "de": "?:local:*|?:worktree:*|0:",
+      "para": "?:local:*|0:",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_config_da_worktree_conta_como_da_copia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.3662: na leitura, o filtro do usuário também é zerado",
+      "arquivo": "bin/forge-fechar",
+      "de": "|0:*:filter.*|",
+      "para": "|",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_filtro_da_copia_nao_roda_no_envio_e_o_do_usuario_roda"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.3662: na leitura, o gancho do usuário também é zerado",
+      "arquivo": "bin/forge-fechar",
+      "de": "|0:*:hook.*) ;;",
+      "para": ") ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_gancho_da_config_da_copia_e_zerado_e_o_do_usuario_so_na_leitura"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.3662: o que é do usuário fica (R-VERIFY no envio, a credencial e o ssh)",
+      "arquivo": "bin/forge-fechar",
+      "de": "      *) continue ;;  # do usuário",
+      "para": "      *) ;;  # do usuário",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_ssh_da_copia_nao_roda_e_o_do_usuario_fica"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.3662: o evento do gancho da config entra na leitura dos nomes",
+      "arquivo": "bin/forge-fechar",
+      "de": "|hook[.].*[.]event|",
+      "para": "|",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_gancho_da_config_da_copia_e_zerado_e_o_do_usuario_so_na_leitura"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.3662: no envio, o gancho do usuário fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "envio=1 ;;",
+      "para": "envio=0 ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_gancho_da_config_da_copia_e_zerado_e_o_do_usuario_so_na_leitura"
+      ]
+    }
+  ]
+}

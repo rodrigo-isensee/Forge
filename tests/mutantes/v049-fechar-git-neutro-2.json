@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.3662: o programa do remoto na leitura da rede é o do git",
+      "arquivo": "bin/forge-fechar",
+      "de": "fetch|ls-remote) lado=upload ;;",
+      "para": "fetch|ls-remote) ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_programa_de_transporte_da_copia_nao_roda"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.3662: o programa do remoto no envio é o do git",
+      "arquivo": "bin/forge-fechar",
+      "de": "push) lado=receive ;;",
+      "para": "push) ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_programa_de_transporte_da_copia_nao_roda"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.3662: a opção entra no argv",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -z \"$opcao\" ] || git_args=",
+      "para": "  [ -n \"$opcao\" ] || git_args=",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_programa_de_transporte_da_copia_nao_roda"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.3662: na rede, só https, ssh e arquivo",
+      "arquivo": "bin/forge-fechar",
+      "de": "${GIT_ALLOW_PROTOCOL:-https:ssh:file}",
+      "para": "${GIT_ALLOW_PROTOCOL:-https:ssh:file:ext}",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_protocolo_que_roda_programa_e_recusado_e_o_do_usuario_fica"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E1.3662: a lista de protocolos do usuário não é afrouxada",
+      "arquivo": "bin/forge-fechar",
+      "de": "${GIT_ALLOW_PROTOCOL:-https:ssh:file}",
+      "para": "https:ssh:file",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_protocolo_que_roda_programa_e_recusado_e_o_do_usuario_fica"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E1.3662: o envio também recusa o protocolo que roda programa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    fetch|ls-remote|push) git_amb+=",
+      "para": "    fetch|ls-remote) git_amb+=",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_protocolo_que_roda_programa_e_recusado_e_o_do_usuario_fica"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.3662: o ssh da cópia vira o do PATH",
+      "arquivo": "bin/forge-fechar",
+      "de": "      core.sshcommand) v=ssh ;;\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_ssh_da_copia_nao_roda_e_o_do_usuario_fica"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.3662: o ajudante de credencial da cópia entra na leitura dos nomes",
+      "arquivo": "bin/forge-fechar",
+      "de": "|credential[.](.*[.])?helper|",
+      "para": "|",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_credencial_da_copia_nao_roda_e_a_do_usuario_fica"
+      ]
+    }
+  ]
+}

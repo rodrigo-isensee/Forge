@@ -4,11 +4,15 @@ fsmonitor e com os ganchos ATIVOS (o pre-push roda, R-VERIFY). O `com_teto git .
 
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import remoto_sem_manutencao, sem_git_herdado  # noqa: E402
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 import test_fechar_corte as corte  # noqa: E402
 import test_forge_fechar as limpeza  # noqa: E402
@@ -165,6 +169,287 @@ class Teste(unittest.TestCase):
                         GIT_CONFIG_VALUE_0=str(ganchos))
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual((self.marcas / "pre-push").read_text(), "herdado\n")
+
+
+    def test_status_da_worktree_no_2b_nao_entra_no_repositorio_aninhado(self):
+        """E1.3662: o passo 2b confere a worktree da branch sem rodar git dentro do repositório aninhado nela, que tem config própria."""
+        marca = self.marcas / "aninhado"
+        self.git("switch", "-q", "develop")
+        wt = self.tmp / "wt-n"
+        self.git("worktree", "add", "-q", "-b", "melhoria/n", str(wt), "develop")
+        (self.proj / "novo-da-base").write_text("base\n")
+        self.git("add", "novo-da-base")
+        self.git("commit", "-q", "-m", "feat: base")
+        self.git("push", "-q", "origin", "develop")
+        sub = wt / "sub"
+        self.git("init", "-q", str(sub))
+        (sub / "s").write_text("1\n")
+        self.git("add", "s", cwd=sub)
+        self.git("commit", "-q", "-m", "s", cwd=sub)
+        self.git("add", "sub", cwd=wt)
+        self.git("commit", "-q", "-m", "feat: aninhado", cwd=wt)
+        self.git("push", "-q", "origin", "melhoria/n", cwd=wt)
+        self.git("config", "filter.e.clean", str(self.script("limpo", f"touch {marca}\ncat\n")), cwd=sub)
+        (sub / ".git" / "info").mkdir(exist_ok=True)
+        (sub / ".git" / "info" / "attributes").write_text("* filter=e\n")
+        (sub / "s").write_text("2\n")
+        marca.unlink(missing_ok=True)
+        self.marcar_inicio()
+        r = self.fechar("p1", "--ref", "melhoria/n", "--sem-limpar")
+        self.assertIn("status", [s for s, _ in self.chamadas_do_script()], r.stderr + r.stdout)
+        self.assertIn("recomeço a cadeia no head novo", r.stdout, r.stderr)
+        self.assertFalse(marca.exists(), "o git entrou no repositório aninhado e rodou o filtro da config dele")
+
+
+# O trecho do script com a função `git` (e só ele), rodado num repositório de brinquedo.
+FUNCOES = r'''set -euo pipefail
+com_teto() { local t="$1"; shift; timeout "$t" "$@"; }
+eval "$(sed -n '/^readonly GIT_PROGRAMA_RE/,/^git() {/p' "$FECHAR")"
+git "$@"
+'''
+# Guarda o ambiente e o argv do git do comando; a leitura dos nomes ($LEITURA_FALHA: falha) passa direto.
+GIT_OUVE = r'''#!/usr/bin/env bash
+if [[ " $* " == *" --get-regexp "* ]]; then [ -z "${LEITURA_FALHA-}" ] || exit 128; exec "$GIT_REAL" "$@"; fi
+env -0 > "$OUVIDO"; printf '%s\n' "$@" > "$OUVIDO.argv"
+'''
+
+
+class ProgramaDaCopia(unittest.TestCase):
+    """E1.3662 (v049, cartão GIT-LIDO-CONFIG-DA-COPIA): nenhum git do script roda programa definido na config da própria cópia, na leitura,
+    na rede e no envio; a config do usuário e os ganchos do core.hooksPath seguem valendo no envio."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="fechar-programa-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.rep, self.remoto, self.marca = self.tmp / "r", self.tmp / "o.git", self.tmp / "marca"
+        self.usuario = self.tmp / "gitconfig"
+        self.usuario.write_text("[user]\n\tname = t\n\temail = t@t\n", encoding="utf-8")
+        self.env = sem_git_herdado(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(self.usuario), GIT_TERMINAL_PROMPT="0",
+                                   FECHAR=str(base.RAIZ / "bin" / "forge-fechar"), GIT_REAL=shutil.which("git"),
+                                   OUVIDO=str(self.tmp / "ouvido"), LC_ALL="C.UTF-8")
+        self.env.pop("SSH_ASKPASS", None)
+        self.git("init", "-q", "-b", "m", str(self.rep), cwd=self.tmp)
+        self.git("init", "-q", "--bare", "-b", "m", str(self.remoto), cwd=self.tmp)
+        remoto_sem_manutencao(self.remoto)
+        self.git("remote", "add", "origin", str(self.remoto))
+        self.gravar("f", "x\n")
+        self.git("push", "-q", "origin", "m")
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd or self.rep, env=self.env, check=True, capture_output=True, text=True, timeout=30)
+
+    def gravar(self, nome, texto):
+        (self.rep / nome).write_text(texto)
+        self.git("add", nome)
+        self.git("commit", "-q", "-m", nome)
+
+    def programa(self, corpo="exit 1", nome="programa"):
+        """Só cria a marca e segue o `corpo`; o `sh` da config recebe este caminho."""
+        p = self.tmp / nome
+        p.write_text(f'#!/bin/sh\ntouch "{self.marca}"\n{corpo}\n', encoding="utf-8")
+        p.chmod(0o755)
+        return str(p)
+
+    def atributos(self, linha, rep=None):
+        info = (rep or self.rep) / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        (info / "attributes").write_bytes(linha)
+
+    def ramo(self):
+        """O ramo b um commit à frente do m, que muda f."""
+        self.git("switch", "-q", "-c", "b")
+        self.gravar("f", "z\n")
+        self.git("switch", "-q", "m")
+
+    def roda(self, *args, entrada="", **extra):
+        self.marca.unlink(missing_ok=True)
+        return subprocess.run(["bash", "-c", FUNCOES, "bash", *args], cwd=self.rep, env=self.env | extra, input=entrada,
+                              capture_output=True, text=True, errors="surrogateescape", timeout=60)
+
+    def ouvir(self, *args, **extra):
+        """(resultado, {chave em bytes: último valor}, argv) do que chega ao git do comando."""
+        bin_ = self.tmp / "bin"
+        bin_.mkdir(exist_ok=True)
+        (bin_ / "git").write_text(GIT_OUVE, encoding="utf-8")
+        (bin_ / "git").chmod(0o755)
+        ouvido = self.tmp / "ouvido"
+        ouvido.unlink(missing_ok=True)
+        r = self.roda(*args, PATH=f"{bin_}:{self.env['PATH']}", **extra)
+        if not ouvido.exists():
+            return r, None, None
+        amb = dict(v.partition(b"=")[::2] for v in ouvido.read_bytes().split(b"\0") if v)
+        pares = {amb[b"GIT_CONFIG_KEY_%d" % i]: amb[b"GIT_CONFIG_VALUE_%d" % i] for i in range(int(amb[b"GIT_CONFIG_COUNT"]))}
+        return r, pares, (self.tmp / "ouvido.argv").read_text().split()
+
+    def nao_rodou(self, r, rc=None):
+        self.assertFalse(self.marca.exists(), f"o programa da config da cópia rodou: {r.stderr}{r.stdout}")
+        if rc is not None:
+            self.assertEqual(r.returncode, rc, r.stderr + r.stdout)
+
+    def test_filtro_de_qualquer_nome_nao_roda_em_nenhum_locale(self):
+        for nome in (b"simples", b"solto\xff", "ação".encode(), b"com = e", b"\xa4\x5c"):
+            with self.subTest(nome=nome):
+                self.git("config", b"filter." + nome + b".clean", self.programa("cat"))
+                self.atributos(b'* "filter=' + nome + b'"\n' if b" " in nome else b"* filter=" + nome + b"\n")
+                (self.rep / "f").write_text("y\n")
+                for loc in ("C.UTF-8", "C"):
+                    self.nao_rodou(self.roda("status", "--porcelain", LC_ALL=loc), 0)
+                    _, pares, _ = self.ouvir("status", LC_ALL=loc)
+                    self.assertEqual(pares.get(b"filter." + nome + b".clean"), b"", (loc, pares))
+
+    def test_filtro_da_copia_nao_roda_no_envio_e_o_do_usuario_roda(self):
+        self.ramo()
+        self.git("config", "filter.e.clean", self.programa("cat"))
+        self.git("config", "filter.e.smudge", self.programa("cat"))
+        self.atributos(b"* filter=e\n")
+        self.nao_rodou(self.roda("merge", "--ff-only", "-q", "b"), 0)
+        self.assertEqual((self.rep / "f").read_text(), "z\n")
+        (self.rep / "f").write_text("y\n")
+        self.nao_rodou(self.roda("commit", "-q", "-a", "-m", "y"), 0)
+        self.git("config", "--unset", "filter.e.clean")
+        self.git("config", "--global", "filter.e.clean", self.programa("cat"))
+        (self.rep / "f").write_text("w\n")
+        self.assertEqual(self.roda("commit", "-q", "-a", "-m", "w").returncode, 0)
+        self.assertTrue(self.marca.exists(), "o filtro do usuário vale no envio")
+        (self.rep / "f").write_text("v\n")
+        self.nao_rodou(self.roda("status", "--porcelain"), 0)  # na leitura, nem o do usuário
+
+    def test_config_da_worktree_conta_como_da_copia(self):
+        self.git("config", "extensions.worktreeConfig", "true")
+        self.git("config", "--worktree", "filter.e.clean", self.programa("cat"))
+        self.atributos(b"* filter=e\n")
+        (self.rep / "f").write_text("y\n")
+        self.nao_rodou(self.roda("commit", "-q", "-a", "-m", "y"), 0)
+
+    def test_gancho_da_config_da_copia_e_zerado_e_o_do_usuario_so_na_leitura(self):
+        """O gancho por config só existe em git mais novo: aqui se confere o que chega ao git, em bytes."""
+        self.git("config", b"hook.copia\xff.event", "pre-push")
+        self.git("config", "--global", "hook.usuario.event", "pre-push")
+        for args in (("update-ref", "refs/heads/z", "HEAD"), ("branch", "z"), ("fetch", "origin"), ("worktree", "list"),
+                     ("push", "origin", "m"), ("commit", "-m", "y"), ("merge", "b")):
+            with self.subTest(args=args):
+                _, pares, argv = self.ouvir(*args)
+                self.assertEqual(pares.get(b"hook.copia\xff.event"), b"")
+                self.assertEqual(b"hook.usuario.event" in pares, args[0] not in ENVIO, "R-VERIFY: o gancho do usuário fica no envio")
+                self.assertEqual(argv, list(args))
+
+    def test_programa_de_transporte_da_copia_nao_roda(self):
+        for chave, args in (("uploadpack", ("ls-remote", "origin", "refs/heads/m")), ("uploadpack", ("fetch", "-q", "origin", "m")),
+                            ("receivepack", ("push", "-q", "origin", "m:refs/heads/n"))):
+            with self.subTest(args=args):
+                self.git("config", f"remote.origin.{chave}", self.programa())
+                self.nao_rodou(self.roda(*args), 0)  # e a operação segue certa
+
+    def test_protocolo_que_roda_programa_e_recusado_e_o_do_usuario_fica(self):
+        self.git("config", "protocol.ext.allow", "always")
+        self.git("remote", "set-url", "origin", f"ext::{self.programa()}")
+        for args in (("ls-remote", "origin"), ("fetch", "origin"), ("push", "origin", "m")):
+            with self.subTest(args=args):
+                self.nao_rodou(self.roda(*args), 128)
+        self.git("remote", "set-url", "origin", str(self.remoto))
+        self.assertNotEqual(self.roda("ls-remote", "origin", GIT_ALLOW_PROTOCOL="https").returncode, 0, "a lista do usuário é a que vale")
+
+    def test_ssh_da_copia_nao_roda_e_o_do_usuario_fica(self):
+        self.git("config", "core.sshCommand", self.programa())
+        _, pares, _ = self.ouvir("ls-remote", "origin")
+        self.assertEqual(pares.get(b"core.sshcommand"), b"ssh")
+        self.git("config", "--unset", "core.sshCommand")
+        self.git("config", "--global", "core.sshCommand", "ssh -i chave")
+        _, pares, _ = self.ouvir("ls-remote", "origin")
+        self.assertNotIn(b"core.sshcommand", pares)
+
+    def test_credencial_da_copia_nao_roda_e_a_do_usuario_fica(self):
+        pedido = "protocol=https\nhost=x.invalid\n\n"
+        for chave in ("credential.helper", "credential.https://x.invalid.helper", "core.askPass"):
+            with self.subTest(chave=chave):
+                self.git("config", chave, self.programa())
+                self.nao_rodou(self.roda("credential", "fill", entrada=pedido))
+                self.git("config", "--unset", chave)
+        self.git("config", "--global", "credential.helper", "!" + self.programa("echo username=u; echo password=p"))
+        r = self.roda("credential", "fill", entrada=pedido)
+        self.assertIn("username=u", r.stdout, r.stderr)
+
+    def test_apelido_da_copia_e_zerado(self):
+        self.git("config", b"alias.remote-\xff.command", "!x")
+        self.git("config", "alias.remote-https", "!x")
+        _, pares, _ = self.ouvir("ls-remote", "origin")
+        self.assertEqual({k: v for k, v in pares.items() if k.startswith(b"alias.")},
+                         {b"alias.remote-\xff.command": b"!false", b"alias.remote-https": b"!false"})
+
+    def test_busca_preguicosa_da_copia_nao_roda_no_envio(self):
+        self.ramo()
+        blob = self.git("rev-parse", "b:f").stdout.strip()
+        (self.rep / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        for chave, valor in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "origin"),
+                             ("remote.origin.promisor", "true"), ("remote.origin.uploadpack", self.programa())):
+            self.git("config", chave, valor)
+        for args in (("merge", "--ff-only", "-q", "b"), ("push", "-q", "origin", "b"), ("fetch", "-q", "origin", "m")):
+            with self.subTest(args=args):
+                self.nao_rodou(self.roda(*args))
+
+    def test_rede_sem_busca_preguicosa(self):
+        """O ambiente do git da rede: a busca preguiçosa dentro do fetch dependeria do estado do pacote recebido."""
+        for args in (("ls-remote", "origin"), ("fetch", "origin")):
+            self.ouvir(*args)
+            self.assertIn(b"GIT_NO_LAZY_FETCH=1", (self.tmp / "ouvido").read_bytes().split(b"\0"), args)
+
+    def test_assinatura_e_objetos_alternativos_da_copia_nao_rodam_programa(self):
+        self.git("config", "gpg.program", self.programa())
+        self.git("config", "commit.gpgSign", "true")
+        (self.rep / "f").write_text("y\n")
+        r = self.roda("commit", "-q", "-a", "-m", "y")
+        self.nao_rodou(r, 128)  # para, em vez de gravar sem a assinatura pedida
+        for chave in ("gpg.ssh.program", "gpg.ssh.defaultKeyCommand"):
+            self.git("config", chave, "x")
+            self.assertEqual(self.ouvir("commit", "-m", "y")[1].get(chave.lower().encode()), b"false", chave)
+        self.git("config", "commit.gpgSign", "false")
+        outro = self.tmp / "outro"
+        self.git("clone", "-q", str(self.remoto), str(outro), cwd=self.tmp)
+        (outro / "g").write_text("g\n")
+        self.git("add", "g", cwd=outro)
+        self.git("commit", "-q", "-m", "g", cwd=outro)
+        self.git("push", "-q", "origin", "m", cwd=outro)
+        (self.rep / ".git" / "objects" / "info" / "alternates").write_text(f"{outro}/.git/objects\n")
+        self.git("config", "core.alternateRefsCommand", self.programa("exit 0"))
+        self.nao_rodou(self.roda("fetch", "-q", "origin"), 0)
+
+    def test_manutencao_nao_roda_o_programa_da_copia(self):
+        self.git("config", "gc.recentObjectsHook", "x")
+        _, pares, _ = self.ouvir("merge", "b")
+        self.assertEqual(pares.get(b"maintenance.auto"), b"false")
+        self.assertNotIn(b"gc.recentobjectshook", pares)
+
+    def test_status_nao_roda_git_no_repositorio_aninhado_mas_ve_o_commit_novo_dele(self):
+        sub = self.rep / "sub"
+        self.git("init", "-q", str(sub))
+        (sub / "s").write_text("1\n")
+        self.git("add", "s", cwd=sub)
+        self.git("commit", "-q", "-m", "s", cwd=sub)
+        self.git("add", "sub")
+        self.git("commit", "-q", "-m", "sub")
+        self.git("config", "filter.e.clean", self.programa("cat"), cwd=sub)
+        self.atributos(b"* filter=e\n", sub)
+        (sub / "s").write_text("2\n")
+        r = self.roda("status", "--porcelain")
+        self.nao_rodou(r, 0)
+        self.assertEqual(r.stdout, "")
+        self.git("commit", "-q", "--allow-empty", "-m", "s2", cwd=sub)
+        r = self.roda("status", "--porcelain")
+        self.nao_rodou(r, 0)
+        self.assertEqual(r.stdout, " M sub\n")
+
+    def test_envio_e_rede_nao_entram_em_submodulo(self):
+        self.git("config", "submodule.recurse", "true")
+        for args in (("merge", "b"), ("fetch", "origin"), ("push", "origin", "m")):
+            _, pares, _ = self.ouvir(*args)
+            self.assertEqual(pares.get(b"submodule.recurse"), b"false", args)
+
+    def test_leitura_dos_nomes_que_falha_nao_envia(self):
+        for args in (("push", "origin", "m"), ("merge", "b"), ("commit", "-m", "y"), ("fetch", "origin"), ("ls-remote", "origin")):
+            with self.subTest(args=args):
+                r, pares, _ = self.ouvir(*args, LEITURA_FALHA="1")
+                self.assertEqual((r.returncode, pares), (128, None), r.stderr)
+                self.assertIn(f"o git {args[0]} não rodou", r.stderr)
 
 
 class CloneDoAgente(unittest.TestCase):
