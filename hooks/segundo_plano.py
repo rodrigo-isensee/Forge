@@ -37,16 +37,27 @@ class Duvida(Exception):
     sem-agente e interno (este no `principal`)."""
 
 
+def bases_dos_transcritos():
+    """`~/.claude/projects` e, com `CLAUDE_CONFIG_DIR` absoluta e sem link (nem `..`), também `<ela>/projects`; a não absoluta
+    nem é resolvida, porque o diretório atual pode não existir. A de sempre continua valendo: variável velha ou forjada não
+    desliga o hook."""
+    de_sempre = Path(os.path.realpath(Path.home() / ".claude" / "projects"))
+    pedida = Path(os.environ.get("CLAUDE_CONFIG_DIR", "")) / "projects"
+    if not pedida.is_absolute() or os.path.realpath(pedida) != str(pedida):
+        return (de_sempre,)
+    return (de_sempre, pedida)
+
+
 def alvo_do_transcript(caminho, sessao, aid):
     """A6: o `agent-<aid>.jsonl` pelas duas formas do `transcript_path`; qualquer outra, ou link no caminho, é `caminho`."""
     if not (isinstance(aid, str) and ID_DE_AGENTE.fullmatch(aid) and isinstance(sessao, str) and SESSAO_UUID.fullmatch(sessao)):
         raise Duvida("caminho")
-    base = Path(os.path.realpath(Path.home() / ".claude" / "projects"))
+    bases = bases_dos_transcritos()
     real, nome = Path(os.path.realpath(caminho)), f"agent-{aid}.jsonl"
-    if real.parent.parent == base and real.name == f"{sessao}.jsonl":
+    if real.parent.parent in bases and real.name == f"{sessao}.jsonl":
         alvo = real.with_suffix("") / "subagents" / nome
     elif (real.name == nome and real.parent.name == "subagents" and real.parent.parent.name == sessao
-          and real.parent.parent.parent.parent == base):
+          and real.parent.parent.parent.parent in bases):
         alvo = real
     else:
         raise Duvida("caminho")

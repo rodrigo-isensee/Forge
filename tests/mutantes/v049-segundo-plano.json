@@ -16,8 +16,8 @@
       "id": "SP2",
       "guarda": "a forma da sessão exige o nome <session_id>.jsonl (A6)",
       "arquivo": "hooks/segundo_plano.py",
-      "de": "if real.parent.parent == base and real.name == f\"{sessao}.jsonl\":",
-      "para": "if real.parent.parent == base:",
+      "de": "if real.parent.parent in bases and real.name == f\"{sessao}.jsonl\":",
+      "para": "if real.parent.parent in bases:",
       "testes": [
         "tests.test_hook_segundo_plano.Caminho.test_forma_sessao_fora_do_lugar"
       ]
@@ -36,7 +36,7 @@
       "id": "SP4",
       "guarda": "a forma do agente fica a dois níveis da base, nem um a mais (A6)",
       "arquivo": "hooks/segundo_plano.py",
-      "de": "          and real.parent.parent.parent.parent == base):",
+      "de": "          and real.parent.parent.parent.parent in bases):",
       "para": "          ):",
       "testes": [
         "tests.test_hook_segundo_plano.Caminho.test_forma_agente_fora_do_lugar"
