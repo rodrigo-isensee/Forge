@@ -347,6 +347,11 @@ class Restaurar(Base):
         self.assertEqual(self.git("rev-parse", "HEAD", em=sub), novo)
         self.confere_isca("checkout", "--", "sub")  # por último: o git comum reescreve o submódulo
 
+    def test_sem_a_releitura_do_fim_nao_diz_que_restaurou(self):
+        self.sujar()
+        with mock.patch.object(fv, "arquivos_alterados", side_effect=[{"app.txt"}, None]):
+            self.assertIn("Não restaurei tudo", fv.restaurar_projeto(self.proj, set()))
+
     def test_git_que_falha_ao_devolver_nao_diz_que_restaurou(self):
         self.sujar()
         (self.proj / ".git" / "index.lock").write_text("", encoding="utf-8")

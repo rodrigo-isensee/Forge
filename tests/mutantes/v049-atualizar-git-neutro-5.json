@@ -1,0 +1,22 @@
+{
+  "pedido": "v049-atualizar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AGN-M33",
+      "guarda": "sem a foto de depois, nada é devolvido",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "or depois is None:",
+      "para": "or False:",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_sem_uma_das_fotos_nao_toca_em_nada"]
+    },
+    {
+      "id": "AGN-M34",
+      "guarda": "sem conseguir reler o estado no fim, não diz que restaurou",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if resto is None or",
+      "para": "if False or",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_sem_a_releitura_do_fim_nao_diz_que_restaurou"]
+    }
+  ]
+}

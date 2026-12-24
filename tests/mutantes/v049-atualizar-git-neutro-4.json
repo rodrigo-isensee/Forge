@@ -22,8 +22,8 @@
       "id": "AGN-M27",
       "guarda": "forge-upgrade: a migração que mudou arquivo ganha o commit dela",
       "arquivo": "bin/forge-upgrade",
-      "de": "        if mudou(projeto, fora=\" ?\"):  # só o que está no índice entra no commit",
-      "para": "        if False:",
+      "de": "mudou(projeto, fora=\" ?\"):  # só",
+      "para": "False:  # só",
       "testes": ["tests.test_forge.ForgeUpgrade.test_migra_e_segunda_vez_nao_muda_nada"]
     },
     {
@@ -46,8 +46,8 @@
       "id": "AGN-M30",
       "guarda": "o item vazio do fim da leitura do ignore não vira chave",
       "arquivo": "bin/forge_versoes.py",
-      "de": "for item in lido.split(b\"\\0\") if item):",
-      "para": "for item in lido.split(b\"\\0\")):",
+      "de": "if item):",
+      "para": "if True):",
       "equivalente": "o item vazio só cria a entrada de nome vazio em `dados`, sem path nem ignore, que a compreensão do retorno já descarta"
     },
     {

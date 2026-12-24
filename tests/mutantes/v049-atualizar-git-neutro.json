@@ -6,8 +6,8 @@
       "id": "AGN-M1",
       "guarda": "a variável do ambiente que aponta outro repositório não vale, e a GIT_CONFIG_* fica",
       "arquivo": "bin/forge_versoes.py",
-      "de": "if not k.startswith(\"GIT_\") or k.startswith(\"GIT_CONFIG_\")}",
-      "para": "if k}",
+      "de": "not k.startswith(\"GIT_\") or",
+      "para": "True or",
       "testes": ["tests.test_atualizar_git_neutro.Estado.test_variavel_do_ambiente_nao_troca_o_repositorio"]
     },
     {
