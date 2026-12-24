@@ -1,0 +1,22 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o parecer de devops do ramo conta como parecer",
+      "arquivo": ".github/workflows/obsoletas.yml",
+      "de": "\"docs/devops/${HEAD_REF##*/}.md\"|",
+      "para": "",
+      "testes": ["tests.test_obsoletas_parecer.ParecerDeDevops.test_envio_so_do_parecer_de_devops_do_ramo_nao_cancela"]
+    },
+    {
+      "id": "M2",
+      "guarda": "so o documento de devops com o nome do ramo conta como parecer",
+      "arquivo": ".github/workflows/obsoletas.yml",
+      "de": "\"docs/devops/${HEAD_REF##*/}.md\"|",
+      "para": "docs/devops/*|",
+      "testes": ["tests.test_obsoletas_parecer.ParecerDeDevops.test_outro_documento_de_devops_cancela"]
+    }
+  ]
+}
