@@ -155,10 +155,11 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
                  {"runs": [{**RUN, "head_repository": {"full_name": "fork/r"}}]}, {"runs": []}, {"runs": [RUN, outro]},
                  {"artefatos": {"artifacts": []}}, {"artefatos": {"artifacts": [{"name": "base-" + "c" * 40 + "-1", "expired": False}]}},
                  {"artefatos": {"artifacts": [{"name": f"base-{BASE}-1", "expired": True}]}},
-                 {"jobs": JOBS[1:]}, {"jobs": JOBS[:5]}, {"jobs": JOBS[:5] + [{**JOBS[5], "conclusion": "failure"}]},
-                 {"jobs": [JOBS[0]] * 6}, {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS]},
+                 {"jobs": JOBS[1:]}, {"jobs": JOBS[:10]}, {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS]},
                  {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS[:5]] + JOBS[5:]},
-                 {"jobs": JOBS[:5] + [{**JOBS[5], "name": JOBS[5]["name"].replace("3.12", "3.14")}]})
+                 # 10 dos 11 jobs da suíte servem; o 11.º falhou, é repetido ou é o teto do 3.14: contado, daria 11
+                 {"jobs": JOBS[:10] + [{**JOBS[10], "conclusion": "failure"}]}, {"jobs": JOBS[:10] + [JOBS[0]]},
+                 {"jobs": JOBS[:10] + [{**JOBS[10], "name": JOBS[10]["name"].replace("3.12", "3.14")}]})
         for troca in ruins:
             with self.subTest(troca=list(troca)):
                 self.setUp()
