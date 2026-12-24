@@ -376,11 +376,11 @@ def ler_abertura(hook):
 def gravar_abertura(hook):
     """Todo SessionStart, qualquer `source` (V1.3e): reescreve `abertura` inteira, nunca mesclada com a antiga (V1.2c), lendo o cache e
     gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. O registro velho não
-    pode valer pela sessão nova (V1.2e-b): sai antes do pedido da trava, que presa ou numa fila para o hook até o `timeout` (E1.3554),
-    e outra vez se a leitura ou a gravação falha, porque o Stop de outra sessão pode tê-lo regravado enquanto esta esperava."""
+    pode valer pela sessão nova (V1.2e-b): é anulado antes de tudo, porque a trava presa ou numa fila para o hook até o `timeout`
+    (E1.3554), e outra vez se a leitura ou a gravação falha: o Stop de outra sessão pode tê-lo regravado enquanto esta esperava."""
+    anular_abertura(hook)
     sys.path.insert(0, str(PLUGIN / "bin"))
     import forge_versoes as fv
-    apagar_abertura(hook)
     with hook.trava():  # a que não abre (`.trava` virou pasta) sobe ao `principal`, que registra o erro
         try:
             ultima = str(ler_cache_versao(hook).get("ultima", ""))
@@ -389,13 +389,17 @@ def gravar_abertura(hook):
             gravar_json(hook.run() / "abertura", registro)
         except OSError as erro:
             hook.registrar_erro(erro)
-            apagar_abertura(hook)
+            anular_abertura(hook)
 
 
-def apagar_abertura(hook):
-    """Tira o nome `abertura`, sem seguir link; o registro ausente ou que não sai não derruba o hook."""
-    with contextlib.suppress(OSError):
-        os.unlink(hook.run() / "abertura")
+def anular_abertura(hook):
+    """Troca `abertura` por `null`, que os leitores tratam como ausente, sem seguir link. O nome fica no disco: ausente, o runtime do
+    sandbox o criaria vazio e 0444 (`preparar_controle`). Se o `null` não grava, apaga; o que nem sai não derruba o hook."""
+    try:
+        gravar_json(hook.run() / "abertura", None)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(hook.run() / "abertura")
 
 
 def marcar_atras_desde(hook):

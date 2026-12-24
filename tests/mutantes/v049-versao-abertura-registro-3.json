@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "M17",
-      "guarda": "V1.2e-b: a trava que não abre também apaga o registro velho",
+      "guarda": "V1.2e-b: a trava que não abre também anula o registro velho",
       "arquivo": "hooks/doutor.py",
-      "de": "    apagar_abertura(hook)\n    with hook.trava():  # a que não abre",
-      "para": "    with hook.trava():  # a que não abre",
+      "de": "    anular_abertura(hook)\n    sys.path.insert(",
+      "para": "    sys.path.insert(",
       "testes": [
         "tests.test_doutor.AberturaPeloHook.test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho"
       ]
