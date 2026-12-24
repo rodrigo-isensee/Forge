@@ -1,0 +1,70 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PEU1",
+      "guarda": "o git que grava ou envia e falha recusa",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if r.returncode:",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_envio_recusado_diz_o_que_falta"]
+    },
+    {
+      "id": "PEU2",
+      "guarda": "a cópia cujo commit não chegou à raiz recusa",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if not fp.tem_commit(raiz, commit):",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_copia_que_nao_se_le"]
+    },
+    {
+      "id": "PEU3",
+      "guarda": "a cópia tem um commit só, sem merge, sobre o head do PR",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if fp.git_lido(raiz, \"rev-list\", \"--parents\", \"-n1\", commit)[1].split() != [commit, head]:",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_copia_com_mais_de_um_commit_ou_nenhum"]
+    },
+    {
+      "id": "PEU4",
+      "guarda": "o commit que toca mais de um arquivo não é de parecer",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    nome = campos[1] if len(campos) == 3 else \"\"",
+      "para": "    nome = campos[1] if len(campos) >= 3 else \"\"",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_commit_que_toca_outro_arquivo"]
+    },
+    {
+      "id": "PEU5",
+      "guarda": "o arquivo do commit está direto na pasta de um papel",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if not (tipo and fp.e_parecer(nome)",
+      "para": "    if not (fp.e_parecer(nome)",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_arquivo_unico_que_nao_e_parecer"]
+    },
+    {
+      "id": "PEU6",
+      "guarda": "o modelo da pasta não é parecer (predicado único `e_parecer`)",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "tipo and fp.e_parecer(nome) and campos[0]",
+      "para": "tipo and campos[0]",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_arquivo_unico_que_nao_e_parecer"]
+    },
+    {
+      "id": "PEU7",
+      "guarda": "o parecer é arquivo comum, sem modo executável nem ligação",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": " and campos[0].split()[1] == \"100644\"",
+      "para": "",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_arquivo_unico_que_nao_e_parecer"]
+    },
+    {
+      "id": "PEU8",
+      "guarda": "a lista dos exigidos sai do agregado da conta dona, não de outro status nem de outra conta",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "                  if s.get(\"context\") == fp.AGREGADO and fp.login(s.get(\"creator\")) in contas), \"\")",
+      "para": "                  if s.get(\"context\") == fp.AGREGADO), \"\")",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_sem_a_lista_dos_exigidos"]
+    }
+  ]
+}
