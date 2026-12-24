@@ -74,6 +74,7 @@ jobs:
           echo "espera= (conferência verde, falta rótulo)" >> "$GITHUB_OUTPUT"
       - name: Texto do PR ("Projeto de origem", "Como medir") e código sem teste (T1)
         # Também o script da base (e o bin/forge-check ao lado dele), como o passo de regras: o PR não muda o próprio T1.
+        id: texto
         if: ${{ !cancelled() && github.base_ref == 'develop' && github.event.pull_request.user.login != 'dependabot[bot]' }}
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
@@ -83,10 +84,13 @@ jobs:
       - name: Motivo da catraca em anotação (legível sem baixar o registro)
         # Só o anotador da base roda aqui, como a catraca: o PR não roda código neste job. Não muda o resultado.
         if: ${{ !cancelled() }}
+        env:
+          REGRAS: ${{ steps.regras.outcome }}
+          TEXTO: ${{ steps.texto.outcome }}
         run: |
           anotador="$RUNNER_TEMP/base/scripts/anotar-motivo.py"
           [ -f "$anotador" ] || exit 0  # base anterior ao anotador
-          python3 -I "$anotador" catraca "$RUNNER_TEMP/catraca.log" "$RUNNER_TEMP/pr-texto.log" || echo "anotação não saiu"
+          python3 -I "$anotador" catraca "$RUNNER_TEMP/catraca.log" "$RUNNER_TEMP/pr-texto.log" --resultados "$REGRAS" "$TEXTO" || echo "anotação não saiu"
       - name: Rodada mais nova no mesmo head decide (o verde velho não vale)
         # Em série, uma rodada mais nova do mesmo head_sha (rótulo, edição) pode estar pendente e ainda sem o job `catraca`: o
         # verde desta valeria até lá. Existindo run do catraca.yml com id maior, esta sai vermelha e a nova decide (E14.1401).
