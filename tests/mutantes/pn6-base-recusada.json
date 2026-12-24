@@ -9,7 +9,7 @@
       "de": "if desde_e_a_base(raiz, texto, desde, base_sha, head, base_ref):  # P-N1: o intervalo",
       "para": "if False:  # P-N1: o intervalo",
       "testes": [
-        "tests.test_conferencia_base_dono.VoltaComABaseDoDono.test_base_do_dono_no_base_sha_passa_como_no_entrega"
+        "tests.test_conferencia_base_dono.DesdeNoBaseSha.test_sem_conferida_o_base_sha_vale_como_a_branch_inteira"
       ]
     },
     {

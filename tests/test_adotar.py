@@ -190,6 +190,271 @@ class Leitura(Base):
                 self.assertEqual(self.adotar(*args).returncode, 2)
 
 
+class ConfigDoRepositorioLido(Base):
+    """v049 E1.3639: o diagnóstico não roda programa escrito na config do repositório lido; o do usuário segue valendo."""
+
+    def setUp(self):
+        super().setUp()
+        self.marca = self.tmp / "rodou"
+        self.isca = self.tmp / "isca.sh"
+        self.isca.write_text(f"#!/bin/sh\ntouch {self.marca}\nexec cat\n", encoding="utf-8")
+        self.isca.chmod(0o755)
+        self.config = self.proj / ".git" / "config"
+
+    def armar(self, nome=b"x", chave=b"clean", config=None, gitdir=None):
+        """Filtro `nome` com a isca e o atributo dele em todo arquivo; o horário velho faz o git reler o conteúdo."""
+        gitdir = gitdir or self.proj / ".git"
+        with open(config or gitdir / "config", "ab") as arq:
+            arq.write(b'[filter "%b"]\n\t%b = %b\n' % (nome, chave, bytes(self.isca)))
+        (gitdir / "info").mkdir(exist_ok=True)
+        (gitdir / "info" / "attributes").write_bytes(b"* filter=%b\n" % nome)
+        os.utime(self.proj / "app.txt", (1, 1))
+
+    def confere_isca(self, pasta=None):
+        """Controle: o git comum roda a isca nesta montagem; sem isso o caso não provaria nada."""
+        subprocess.run(["git", "--no-optional-locks", "-C", str(pasta or self.proj), "status", "--porcelain"],
+                       env=self.env, capture_output=True, timeout=30)
+        self.assertTrue(self.marca.exists(), "a isca não rodou no git comum")
+        self.marca.unlink()
+
+    def diagnostico(self, *args):
+        r = self.adotar("--so-ler", *args)
+        self.assertFalse(self.marca.exists(), "o programa da config do repositório lido rodou")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_filtro_da_config_nao_roda(self):
+        original = self.config.read_bytes()
+        self.env["LC_ALL"] = "C.UTF-8"  # o locale em que o `.` da ERE não casa o byte fora do UTF-8
+        for nome in (b"x", b"a=b", "revisão".encode(), b"revis\xe3o"):
+            for chave in (b"clean", b"process"):
+                with self.subTest(nome=nome, chave=chave):
+                    self.config.write_bytes(original + b'[filter "a b"]\n\tclean = false\n')  # nome com espaço na leitura
+                    self.armar(nome, chave)
+                    self.confere_isca()
+                    self.assertIn("- trabalho não salvo: nenhum", self.diagnostico())
+
+    def test_driver_da_config_vai_vazio(self):
+        """O diagnóstico não chama driver; a opção vazia é conferida na chamada, para o dia em que um comando chamar."""
+        chaves = ("diff.d.textconv", "diff.d.command", "merge.m.driver", "hook.g.event")
+        for chave in chaves:
+            self.git("config", chave, "false")
+        self.git_que_falha("--nunca")
+        self.diagnostico()
+        chamadas = (self.tmp / "chamadas").read_text(encoding="utf-8").splitlines()
+        status = [c for c in chamadas if " status " in c]
+        self.assertEqual(len(status), 1)
+        for chave in chaves:
+            self.assertIn(f" --config-env={chave}=FORGE_ADOTAR_VAZIO ", status[0])
+
+    def test_filtro_obrigatorio_da_config_nao_trava_a_leitura(self):
+        self.armar()
+        self.git("config", "filter.x.required", "true")
+        self.confere_isca()
+        self.assertIn("- trabalho não salvo: nenhum", self.diagnostico())
+
+    def test_filtro_de_arquivo_incluido_nao_roda(self):
+        incluido = self.tmp / "incluido"
+        self.armar(config=incluido)
+        self.git("config", "include.path", str(incluido))
+        self.confere_isca()
+        self.diagnostico()
+
+    def test_filtro_da_config_da_worktree_nao_roda(self):
+        self.git("config", "extensions.worktreeConfig", "true")
+        self.armar(config=self.proj / ".git" / "config.worktree")
+        self.confere_isca()
+        self.diagnostico()
+
+    def test_subpasta_nao_roda(self):
+        self.armar()
+        (self.proj / "sub").mkdir()
+        self.confere_isca()
+        self.diagnostico(str(self.proj / "sub"))
+        dentro = self.proj / "x"  # a subpasta é ela mesma um repositório
+        shutil.copytree(self.proj / ".git", dentro)
+        shutil.copy(self.proj / "app.txt", dentro)
+        self.git("config", "--file", str(dentro / "config"), "core.worktree", ".")
+        os.utime(dentro / "app.txt", (1, 1))
+        self.confere_isca(dentro)
+        self.assertIn(f"leitura de {dentro}", self.diagnostico(str(dentro)))
+
+    def test_busca_de_objeto_que_falta_nao_roda_programa(self):
+        texto = "".join(f"linha {i}\n" for i in range(50))
+        (self.proj / "velho.txt").write_text(texto, encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-qm", "velho")
+        blob = self.git("rev-parse", "HEAD:velho.txt")
+        self.git("rm", "-q", "velho.txt")
+        (self.proj / "novo.txt").write_text(texto + "mais\n", encoding="utf-8")
+        self.git("add", ".")
+        (self.proj / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        falha = self.tmp / "falha.sh"  # a isca que ecoa a entrada deixaria o git esperando
+        falha.write_text(f"#!/bin/sh\ntouch {self.marca}\nexit 1\n", encoding="utf-8")
+        falha.chmod(0o755)
+        for chave, valor in (("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "origin"),
+                             ("remote.origin.promisor", "true"), ("remote.origin.url", str(self.proj)),
+                             ("remote.origin.uploadpack", str(falha))):
+            self.git("config", chave, valor)
+        self.confere_isca()
+        self.diagnostico()
+        for sem in ("GIT_NO_LAZY_FETCH", "GIT_ALLOW_PROTOCOL"):  # cada variável basta sozinha: a 1ª não existe em git antigo
+            with self.subTest(sem=sem):
+                self.git_que_falha("--nunca", antes=f"unset {sem}")
+                self.diagnostico()
+
+    def test_nome_de_arquivo_fora_do_utf8_nao_quebra(self):
+        arquivo = self.proj / os.fsdecode(b"revis\xe3o")
+        for escopo in ("--local", "--global"):
+            with self.subTest(escopo=escopo):
+                self.git("config", escopo, "core.quotePath", "false")
+                arquivo.write_text("x\n", encoding="utf-8")
+                self.assertIn("- trabalho não salvo: 1 arquivo(s)", self.diagnostico())
+                self.git("add", ".")
+                self.git("commit", "-qm", "nome")
+                cru = subprocess.run(["git", "-C", str(self.proj), "ls-files"], env=self.env, capture_output=True, check=True)
+                self.assertIn(b"revis\xe3o", cru.stdout)  # controle: nesta montagem o git comum devolve o byte cru
+                self.assertIn("- trabalho não salvo: nenhum", self.diagnostico())
+                self.git("rm", "-q", arquivo.name)
+                self.git("commit", "-qm", "sem o nome")
+                self.git("config", escopo, "--unset", "core.quotePath")
+
+    def test_nome_de_hook_fora_do_utf8_nao_quebra(self):
+        self.env["PYTHONIOENCODING"] = "utf-8:strict"  # como no locale do usuário; em C.UTF-8 o Python já é tolerante
+        hook = self.proj / ".git" / "hooks" / os.fsdecode(b"revis\xe3o")
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\n", encoding="utf-8")
+        hook.chmod(0o755)
+        self.assertIn("ativos em .git/hooks (revis\\udce3o)", self.diagnostico())
+
+    def submodulo(self):
+        sub = self.proj / "sub"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(sub)], env=self.env, check=True, capture_output=True)
+        no_sub = lambda *a: subprocess.run(["git", "-C", str(sub), *a], env=self.env, check=True, capture_output=True)  # noqa: E731
+        (sub / "s.txt").write_text("s\n", encoding="utf-8")
+        no_sub("add", ".")
+        no_sub("commit", "-qm", "sub")
+        self.git("add", "sub")
+        self.git("commit", "-qm", "com submódulo")
+        return sub, no_sub
+
+    def test_submodulo_nao_e_lido_e_o_diagnostico_diz(self):
+        self.assertNotIn("submódulo", self.diagnostico())
+        sub, no_sub = self.submodulo()
+        self.armar(gitdir=sub / ".git")
+        os.utime(sub / "s.txt", (1, 1))
+        self.confere_isca()
+        (sub / "s.txt").write_text("solto\n", encoding="utf-8")
+        saida = self.diagnostico()
+        self.assertIn("- trabalho não salvo: nenhum fora dos submódulos", saida)
+        self.assertIn("- submódulos: 1; o conteúdo não salvo dentro deles não foi conferido", saida)
+        no_sub("-c", "filter.x.clean=", "commit", "-qam", "commit novo")
+        self.marca.unlink(missing_ok=True)
+        self.assertIn("- trabalho não salvo: 1 arquivo(s) fora dos submódulos", self.diagnostico())  # a troca de commit aparece
+
+    def test_filtro_global_do_usuario_segue_valendo(self):
+        """A forma do LFS: o clean do usuário grava outra coisa no git; sem ele, o arquivo pareceria alterado."""
+        (self.home / ".gitconfig").write_text(
+            '[filter "maiusculas"]\n\tclean = tr a-z A-Z\n\tsmudge = tr A-Z a-z\n\trequired = true\n', encoding="utf-8")
+        (self.proj / ".gitattributes").write_text("*.txt filter=maiusculas\n", encoding="utf-8")
+        self.git("add", "--renormalize", ".")
+        self.git("add", ".")
+        self.git("commit", "-qm", "com filtro")
+        self.assertIn("DO PROJETO", self.git("show", "HEAD:app.txt"))
+        os.utime(self.proj / "app.txt", (1, 1))
+        self.assertIn("- trabalho não salvo: nenhum", self.diagnostico())
+
+    def git_que_falha(self, quando, vez=1, acao="exit 128", antes=":"):
+        """Um `git` no PATH que anota cada chamada e falha (`acao`) da `vez`-ésima que tem o argumento `quando` em diante;
+        `antes` roda em toda chamada, antes do git de verdade."""
+        pasta = self.tmp / "bin"
+        pasta.mkdir(exist_ok=True)
+        falso = pasta / "git"
+        falso.write_text(f'#!/bin/sh\necho "$* " >> "{self.tmp}/chamadas"\ncase " $* " in *" {quando} "*)\n'
+                         f'[ "$(grep -c -e " {quando} " "{self.tmp}/chamadas")" -lt {vez} ] || {acao};; esac\n'
+                         f'{antes}\nexec /usr/bin/git "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+        self.env["PATH"] = f"{pasta}:/usr/bin:/bin"
+
+    def test_leitura_da_config_que_falha_nao_roda_o_status(self):
+        for acao in ("exit 128", "kill -9 $$"):
+            with self.subTest(acao=acao):
+                (self.tmp / "chamadas").unlink(missing_ok=True)
+                self.git_que_falha("--get-regexp", vez=4, acao=acao)  # as 3 primeiras leituras vêm antes do status
+                self.assertIn("- trabalho não salvo: não conferido", self.diagnostico())
+                chamadas = (self.tmp / "chamadas").read_text(encoding="utf-8")
+                self.assertIn(" --verify HEAD ", chamadas)
+                self.assertNotIn(" status ", chamadas)
+
+    def test_status_ou_lista_que_falha_vira_impedimento(self):
+        for quando in ("status", "ls-files"):
+            with self.subTest(quando=quando):
+                self.git_que_falha(quando)
+                r = self.adotar()
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("- trabalho não salvo: não conferido", r.stdout)
+                self.assertIn("não consegui conferir se há trabalho não salvo", r.stdout)
+                self.assertNotIn("Recomendação", r.stdout)
+
+    def test_status_que_falha_depois_do_s_nao_altera_nada(self):
+        antes = self.git("branch", "--list")
+        self.git_que_falha("status", vez=2)
+        codigo, saida = self.adotar_no_terminal("s\n")
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("nada foi alterado", saida)
+        self.assertEqual(self.git("branch", "--list"), antes)
+
+    def test_primeira_leitura_que_falha_diz_que_o_git_nao_leu(self):
+        self.git_que_falha("rev-parse")
+        r = self.adotar()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("Se ela já está no git, ele não conseguiu ler o repositório", r.stderr)
+
+    def escrever(self, *args):
+        """O `git()` do forge adotar nos comandos que escrevem, chamado direto: passa e não roda a isca."""
+        r = subprocess.run([sys.executable, "-I", "-c",
+                            "import runpy,sys; g=runpy.run_path(sys.argv[1]);"
+                            "print(g['git'](*sys.argv[2:],sem_hooks=True)[0])",
+                            str(ADOTAR), str(self.proj), *args], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "0", r.stderr)
+        self.assertFalse(self.marca.exists(), "o programa da config do repositório lido rodou")
+
+    def test_depois_do_s_a_troca_de_branch_nao_roda_o_filtro(self):
+        self.armar()
+        self.confere_isca()
+        self.escrever("checkout", "-q", "-b", "nova")
+
+    def test_arquivo_reescrito_nao_passa_pelo_filtro(self):
+        self.armar(chave=b"smudge")
+        reescrever = ("checkout", "-q", "--", "app.txt")
+        (self.proj / "app.txt").unlink()
+        self.git(*reescrever)
+        self.assertTrue(self.marca.exists(), "a isca não rodou no git comum")
+        self.marca.unlink()
+        (self.proj / "app.txt").unlink()
+        self.escrever(*reescrever)
+        self.assertEqual((self.proj / "app.txt").read_text(encoding="utf-8"), "código do projeto\n")
+
+    def test_depois_do_s_o_gancho_da_config_nao_roda(self):
+        """A opção vazia é conferida em qualquer git; a isca da config só é exercitada do git 2.54 em diante, o do CI."""
+        versao = subprocess.run(["git", "--version"], env=self.env, capture_output=True, text=True, check=True).stdout.split()[2]
+        viva = tuple(int(n) for n in versao.split(".")[:2]) >= (2, 54)
+        original = self.config.read_bytes()
+        self.git_que_falha("--nunca")
+        casos = ((b"g", b"post-checkout"), (b"a=b", b"reference-transaction"), (b"revis\xe3o", b"post-checkout"))
+        for i, (nome, evento) in enumerate(casos):
+            with self.subTest(nome=nome, git=versao, isca_viva=viva):
+                self.config.write_bytes(original + b'[hook "%b"]\n\tevent = %b\n\tcommand = %b\n' % (nome, evento, bytes(self.isca)))
+                if viva:
+                    self.git("-c", "core.hooksPath=/dev/null", "checkout", "-q", "-b", f"controle{i}")
+                    self.assertTrue(self.marca.exists(), "a isca não rodou no git comum")
+                    self.marca.unlink()
+                (self.tmp / "chamadas").unlink(missing_ok=True)
+                self.escrever("checkout", "-q", "-b", f"nova{i}")
+                chamada = (self.tmp / "chamadas").read_bytes().splitlines()[-1]
+                self.assertIn(b" --config-env=hook.%b.event=FORGE_ADOTAR_VAZIO checkout " % nome, chamada)
+
+
 class Aplicar(Base):
     def test_com_s_cria_a_branch_e_adota_sem_sobrescrever_nem_trocar_o_hooks_path(self):  # C-46-3
         self.git("config", "core.hooksPath", "outra-ferramenta/hooks")

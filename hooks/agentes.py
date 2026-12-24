@@ -276,13 +276,11 @@ def ler_config(hook):
         hook.raiz = raiz
 
 
-def ritmo_do_projeto(raiz):
-    """`ritmo` do .forge/config.json da raiz; ausente, inválido ou ilegível, o padrão `equilibrado` (o teto de antes)."""
-    try:
-        dados = json.loads((Path(raiz) / ".forge" / "config.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
-        return RITMO_PADRAO
-    return (ritmo_valido(dados.get("ritmo")) if isinstance(dados, dict) else None) or RITMO_PADRAO
+def ritmo_do_projeto(config):
+    """O ritmo do `config` que o hook já leu (`ler_config`); ausente ou inválido, o padrão `equilibrado` (dono, 12/11 11:06).
+    Não abre o arquivo de novo (TETO-RITMO-LEITURA-DUPLA, v049): sem espera de FIFO, e o `econômico` escrito num config em
+    link ou grande segue em 1 agente (segurança G1). O config que não se lê já recusou o disparo (`CONFIG_ILEGIVEL`)."""
+    return ritmo_valido(config.get("ritmo")) or RITMO_PADRAO
 
 
 def calcular_teto(config, proc=None, ritmo=RITMO_PADRAO):
@@ -1692,7 +1690,7 @@ def lancar(hook, agentes, agora, lidos):
                                    "(MP5: só vale com um projeto ativo); feche a sessão de outro projeto ou espere memória liberar.")
             bloquear("R-TETO", f"memória baixa ({memoria:.1f} GB disponíveis; piso {piso:.1f} GB, `piso_memoria_gb` em .forge/config.json): "
                                "nenhum agente novo; espere memória liberar; só o dono: FORGE_CARGA_LIVRE=1.")
-    teto, motivo = calcular_teto(hook.config(), ritmo=ritmo_do_projeto(pasta_da_config(hook)))
+    teto, motivo = calcular_teto(hook.config(), ritmo=ritmo_do_projeto(hook.config()))
     if len(agentes) >= teto:
         registrar_recusa(hook, "teto", {"mem_gb": memoria, "nproc": nproc, "ativos": len(agentes)})
         bloquear("R-TETO", f"{len(agentes)} agentes ativos, teto {teto} ({motivo}); "

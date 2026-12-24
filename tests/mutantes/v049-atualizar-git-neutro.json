@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-atualizar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AGN-M1",
+      "guarda": "a variável do ambiente que aponta outro repositório não vale, e a GIT_CONFIG_* fica",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "not k.startswith(\"GIT_\") or",
+      "para": "True or",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_variavel_do_ambiente_nao_troca_o_repositorio"]
+    },
+    {
+      "id": "AGN-M2",
+      "guarda": "a config do usuário dada pelo ambiente continua valendo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": " or k.startswith(\"GIT_CONFIG_\")}",
+      "para": "}",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_filtro_do_usuario_segue_valendo"]
+    },
+    {
+      "id": "AGN-M3",
+      "guarda": "nenhum comando roda o fsmonitor da config do projeto",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "SEM_FSMONITOR = (\"-c\", \"core.fsmonitor=\")",
+      "para": "SEM_FSMONITOR = ()",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_os_outros_comandos_nao_rodam_o_fsmonitor"]
+    },
+    {
+      "id": "AGN-M4",
+      "guarda": "o objeto que falta não é buscado",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "VAZIO: \"\", \"GIT_ALLOW_PROTOCOL\": \"none\", \"GIT_NO_LAZY_FETCH\": \"1\"",
+      "para": "VAZIO: \"\"",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_objeto_que_falta_nao_e_buscado"]
+    },
+    {
+      "id": "AGN-M5",
+      "guarda": "leitura da config que falha, também por sinal, não conta como lista vazia",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if r.returncode not in (0, 1):",
+      "para": "if r.returncode > 128:",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_config_que_nao_pode_ser_lida_nao_vira_lista_vazia"]
+    },
+    {
+      "id": "AGN-M6",
+      "guarda": "os filtros do projeto entram na lista esvaziada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "\"^(filter[.]|hook[.].*[.]event$)\"",
+      "para": "\"^(hook[.].*[.]event$)\"",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_nenhum_uso_roda_a_isca"]
+    },
+    {
+      "id": "AGN-M7",
+      "guarda": "os eventos de gancho do projeto entram na lista esvaziada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "\"^(filter[.]|hook[.].*[.]event$)\"",
+      "para": "\"^(filter[.])\"",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_gancho_da_config_vai_vazio"]
+    },
+    {
+      "id": "AGN-M8",
+      "guarda": "o nome fora do UTF-8 é achado na leitura da config",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "env={**env, \"LC_ALL\": \"C\"}",
+      "para": "env=env",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_gancho_de_nome_fora_do_utf8_vai_vazio"]
+    }
+  ]
+}

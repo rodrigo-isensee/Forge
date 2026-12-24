@@ -127,15 +127,17 @@ class Base(unittest.TestCase):
                                  for l in linhas))
         return arq
 
-    def rodar(self, caminho, agent_id=AGENTE, session_id=SESSAO, preludio=None, **entrada):
+    def rodar(self, caminho, agent_id=AGENTE, session_id=SESSAO, preludio=None, config=None, **entrada):
         evento = {"hook_event_name": "PreToolUse", "tool_name": "SubagentHandback", "tool_input": {"message": "pronto"},
                   "agent_id": agent_id, "session_id": session_id, "transcript_path": str(caminho), "cwd": str(self.proj)}
         evento.update(entrada)
         evento = {k: v for k, v in evento.items() if v is not None}
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home), "LANG": "C.UTF-8"}
+        if config is not None:
+            env["CLAUDE_CONFIG_DIR"] = str(config)
         cmd = [sys.executable, *RODAR, str(MODULO)] if preludio is None else \
             [sys.executable, *RODAR, "-c", preludio + LANCADOR, str(MODULO.parent), str(MODULO)]
-        return subprocess.run(cmd, input=json.dumps(evento), capture_output=True, text=True, env=env, timeout=60)
+        return subprocess.run(cmd, input=json.dumps(evento), capture_output=True, text=True, env=env, timeout=60, cwd=self.tmp)
 
     def log(self):
         arq = self.proj / ".forge" / "run" / "erros.log"
@@ -424,6 +426,98 @@ class Caminho(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(len(self.motivos()), 1, self.log())
         self.assertIn(self.motivos()[0], {"caminho", "leitura"})
+
+
+class PastaDeConfig(Base):
+    """SEGUNDO-PLANO-CONFIG-DIR (E1.3638): com `CLAUDE_CONFIG_DIR` absoluta e sem link, o transcript também vale sob
+    `<ela>/projects`, com as mesmas exigências do A6; vazia, relativa ou com link, só vale `~/.claude/projects`, como sem ela.
+    Os casos de dúvida deixam um shell lançado no arquivo apontado: se a guarda cair, o hook recusa em vez de liberar."""
+
+    def setUp(self):
+        super().setUp()
+        self.config = self.tmp / "config"
+        self.sub_config = self.config / "projects" / "-proj" / SESSAO / "subagents"
+        self.sub_config.mkdir(parents=True)
+
+    def test_absoluta_decide_nas_duas_formas(self):
+        agente = self.transcript([lancado()], pasta=self.sub_config)
+        sessao = self.config / "projects" / "-proj" / f"{SESSAO}.jsonl"
+        for nome, caminho, config in (("agente", agente, self.config), ("sessão", sessao, self.config),
+                                      ("barra no fim", agente, f"{self.config}/")):
+            with self.subTest(nome):
+                self.limpar_log()
+                self.recusa(self.rodar(caminho, config=config))
+
+    def test_absoluta_entrega_normal_calada(self):
+        r = self.rodar(self.transcript([fala("pronto")], pasta=self.sub_config), config=self.config)
+        self.assertEqual((r.returncode, r.stderr, self.log()), (0, "", ""))
+
+    def test_sem_a_variavel_a_outra_pasta_nao_vale(self):
+        self.duvida(self.rodar(self.transcript([lancado()], pasta=self.sub_config)), "caminho")
+
+    def test_vazia_ou_relativa_nao_vale(self):
+        """O hook roda em `self.tmp`: a vazia daria `<tmp>/projects`, e a relativa, `<tmp>/config/projects`."""
+        solta = self.tmp / "projects" / "-proj" / SESSAO / "subagents"
+        solta.mkdir(parents=True)
+        for config, pasta in (("", solta), (".", solta), ("config", self.sub_config), ("./config", self.sub_config)):
+            with self.subTest(config=config):
+                self.limpar_log()
+                self.duvida(self.rodar(self.transcript([lancado()], pasta=pasta), config=config), "caminho", repr(config))
+
+    def test_nao_absoluta_decide_com_o_diretorio_atual_apagado(self):
+        """Ausente, vazia ou relativa, a variável não é resolvida contra o diretório atual: a pasta de sempre segue decidindo."""
+        apagado = "import os\nos.mkdir('apagado')\nos.chdir('apagado')\nos.rmdir('../apagado')\n"
+        arq = self.transcript([lancado()])
+        for config in (None, "", ".", "config", "./config"):
+            with self.subTest(config=config):
+                self.limpar_log()
+                self.recusa(self.rodar(arq, config=config, preludio=apagado))
+
+    def test_com_link_nao_vale(self):
+        """Link na própria pasta, num pai dela ou no `projects` dentro dela, e o `..` no caminho."""
+        arq = self.transcript([lancado()], pasta=self.sub_config)
+        (self.tmp / "link").symlink_to(self.config)
+        (self.tmp / "pai").symlink_to(self.tmp)
+        (self.tmp / "forjada").mkdir()
+        (self.tmp / "forjada" / "projects").symlink_to(self.config / "projects")
+        for config in ("link", "pai/config", "forjada", "forjada/../config"):
+            with self.subTest(config=config):
+                self.limpar_log()
+                self.duvida(self.rodar(arq, config=self.tmp / config if ".." not in config else f"{self.tmp}/{config}"), "caminho", config)
+
+    def test_forjada_nao_troca_o_transcript_do_evento(self):
+        """O arquivo lido sai do evento, nunca da variável: a pasta forjada não libera o shell vivo nem inventa um."""
+        for nome, real, forjado in (("libera", [lancado()], [fala("pronto")]), ("inventa", [fala("pronto")], [lancado()])):
+            with self.subTest(nome):
+                self.limpar_log()
+                self.transcript(forjado, pasta=self.sub_config)
+                r = self.rodar(self.transcript(real), config=self.config)
+                if nome == "libera":
+                    self.recusa(r)
+                else:
+                    self.assertEqual((r.returncode, r.stderr, self.log()), (0, "", ""))
+
+    def test_forjada_nao_le_transcript_alheio(self):
+        """Sob a pasta da variável valem as exigências do A6: outro agente, outra sessão, outro nível e link são `caminho`."""
+        outra_sessao = self.config / "projects" / "-proj" / "11111111-2222-4333-8444-555555555555" / "subagents"
+        profundo = self.config / "projects" / "x" / "-proj" / SESSAO / "subagents"
+        sem_projects = self.config / "-proj" / SESSAO / "subagents"
+        for pasta in (outra_sessao, profundo, sem_projects):
+            pasta.mkdir(parents=True)
+        casos = {"outro agente": self.transcript([lancado()], id_=OUTRO, pasta=self.sub_config),
+                 "outra sessão": self.transcript([lancado()], pasta=outra_sessao),
+                 "um nível a mais": self.transcript([lancado()], pasta=profundo),
+                 "fora do projects": self.transcript([lancado()], pasta=sem_projects)}
+        alheio = self.sub_config / f"agent-{AGENTE}.jsonl"
+        alheio.symlink_to(casos["outro agente"])
+        casos["link para o de outro agente"] = alheio
+        for nome, caminho in casos.items():
+            with self.subTest(nome):
+                self.limpar_log()
+                self.duvida(self.rodar(caminho, config=self.config), "caminho", nome)
+
+    def test_variavel_valida_nao_desliga_a_pasta_de_sempre(self):
+        self.recusa(self.rodar(self.transcript([lancado()]), config=self.tmp / "nao-existe"))
 
 
 class Duvida(Base):

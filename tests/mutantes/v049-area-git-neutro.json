@@ -1,0 +1,62 @@
+{
+  "pedido": "v049-area-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3711: o git da área usa as opções neutras",
+      "arquivo": "bin/forge-check",
+      "de": "[\"git\", \"-C\", str(area), *GIT_NEUTRO, *args]",
+      "para": "[\"git\", \"-C\", str(area), *args]",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_ganchos_da_area_nao_rodam_e_ela_e_salva"]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.3711: config fora da lista positiva recusa",
+      "arquivo": "bin/forge-check",
+      "de": "        if not forge_git.config_permitida(area):",
+      "para": "        if False:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_add_com_filtro_na_config_recusa_e_diz_como_corrigir"]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.3711: repositório aninhado no índice recusa",
+      "arquivo": "bin/forge-check",
+      "de": "        if not forge_git.sem_gitlink(area):",
+      "para": "        if False:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_aninhado_ja_no_indice_recusa_antes_do_add"]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.3711: leitura que falha recusa",
+      "arquivo": "bin/forge-check",
+      "de": "        return f\"não consegui ler a config do git da área: confira com `{comando} status`\"",
+      "para": "        return None",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_config_ilegivel_recusa"]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.3711: a conferência vem antes do add",
+      "arquivo": "bin/forge-check",
+      "de": "    if recusa := _recusa_da_area(area):\n        return aviso(recusa)\n",
+      "para": "    if recusa := None:\n        return aviso(recusa)\n",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_add_com_filtro_na_config_recusa_e_diz_como_corrigir"]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.3711: a conferência se repete depois do add",
+      "arquivo": "bin/forge-check",
+      "de": "        if recusa := _recusa_da_area(area):  # de novo",
+      "para": "        if recusa := None:  # de novo",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_aninhado_novo_recusa_no_indice_e_o_tira_dele"]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.3711: a recusa depois do add desfaz o preparado",
+      "arquivo": "bin/forge-check",
+      "de": "            _git_da_area(area, \"reset\", \"-q\")\n            return aviso(recusa)",
+      "para": "            return aviso(recusa)",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_aninhado_novo_recusa_no_indice_e_o_tira_dele"]
+    }
+  ]
+}

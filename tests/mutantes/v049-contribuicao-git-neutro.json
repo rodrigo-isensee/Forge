@@ -1,0 +1,17 @@
+{
+  "pedido": "v049-contribuicao-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3712: a leitura das linhas adicionadas fica no próprio repositório",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "--text -U0 --submodule=short",
+      "para": "--text -U0",
+      "testes": [
+        "tests.test_contribuicao_git_neutro.LeituraDoDiff.test_diff_limpo_passa_sem_sair_do_repositorio",
+        "tests.test_contribuicao_git_neutro.LeituraDoDiff.test_segredo_ao_lado_segue_barrado_no_arquivo_e_na_linha"
+      ]
+    }
+  ]
+}

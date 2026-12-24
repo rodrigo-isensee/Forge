@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPC13",
+      "guarda": "CLAUDE_CONFIG_DIR com link não vira base",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    if not pedida.is_absolute() or os.path.realpath(pedida) != str(pedida):",
+      "para": "    if not pedida.is_absolute() or (pedida := Path(os.path.realpath(pedida))) != pedida:",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_com_link_nao_vale"
+      ]
+    },
+    {
+      "id": "SPC16",
+      "guarda": "CLAUDE_CONFIG_DIR ausente, vazia ou relativa não é resolvida contra o diretório atual",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    if not pedida.is_absolute() or os.path.realpath(pedida) != str(pedida):",
+      "para": "    if os.path.realpath(pedida) != str(pedida):",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_nao_absoluta_decide_com_o_diretorio_atual_apagado"
+      ]
+    },
+    {
+      "id": "SPC14",
+      "guarda": "a pasta absoluta da variável vale como base",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    return (de_sempre, pedida)",
+      "para": "    return (de_sempre,)",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_absoluta_decide_nas_duas_formas"
+      ]
+    },
+    {
+      "id": "SPC15",
+      "guarda": "a variável não desliga a base de sempre",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    return (de_sempre, pedida)",
+      "para": "    return (pedida,)",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_variavel_valida_nao_desliga_a_pasta_de_sempre"
+      ]
+    }
+  ]
+}
