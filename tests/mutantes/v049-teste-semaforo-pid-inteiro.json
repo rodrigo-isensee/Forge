@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-teste-semaforo-pid-inteiro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPI1",
+      "guarda": "SEMAFORO-TETO-PID-VAZIO: o semáforo que passa do teto é encerrado por TERM, que o deixa terminar a gravação em curso, e não por KILL",
+      "arquivo": ".githooks/pre-push",
+      "de": "    kill -TERM \"$sem_pid\" 2>/dev/null",
+      "para": "    kill -KILL \"$sem_pid\" 2>/dev/null",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_teto_vencido_no_meio_da_gravacao_do_pid"
+      ]
+    }
+  ]
+}
