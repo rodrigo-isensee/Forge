@@ -424,10 +424,16 @@ def documentos(raiz, tipo=None, ref=None):
 
 def documentos_do_delta(raiz, base="origin/develop"):
     """Arquivos mudados desde o merge-base(`base`, HEAD), commitados ou não, mais os novos fora do índice (B12).
-    None se o git falhar: o `docs` segue no modo de hoje e o estrito fica com o `forge-check pr`."""
+    None se o git falhar: o `docs` segue no modo de hoje e o estrito fica com o `forge-check pr`.
+    E1.3665: não abre os submódulos; o de pasta não vazia sai num aviso (documento dentro dele nunca entrou no delta)."""
     cod, mudados = git(raiz, "diff", "--name-only", "-z", "--relative", "--no-renames", "--no-ext-diff", "--no-textconv",
-                       "--merge-base", base, "--", bruto=True)
+                       SEM_ABRIR_SUBMODULO, "--merge-base", base, "--", bruto=True)
     cod_novos, novos = git(raiz, "ls-files", "-z", "--others", "--exclude-standard", bruto=True)
+    if (fechados := submodulos_nao_conferidos(raiz)) is None:
+        return None
+    if fechados:
+        print(f"aviso: docs: submódulo não conferido ({', '.join(caminho_impresso(n) for n in fechados[:5])}): "
+              "documento dentro dele fica fora do estrito", file=sys.stderr)
     return None if cod or cod_novos else set(nomes_z(mudados) + nomes_z(novos))
 
 

@@ -5,6 +5,8 @@ ou `info/attributes`, nem os drivers de merge, nem o `gpg.program` da assinatura
 
 Caso de abuso S4 (e S1 da segurança, volta 1): repositório descartável no TMPDIR cujo comando gravado só cria um
 arquivo-marca; a marca não pode surgir."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -16,6 +18,8 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+import forge_patch  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
 from apoio_git_armadilha import ATRIBUTOS, Armadilha  # noqa: E402
 from test_forge import carregar_forge_check  # noqa: E402
@@ -474,6 +478,106 @@ class RepositorioAninhado(GitNeutro):
             achada, linha, reprova = self.estado()
         self.assertEqual((achada, reprova), (False, True))
         self.assertIn("o git não leu o índice", linha)
+
+    def delta(self):
+        """(delta do `docs`, stderr) contra a base no commit de agora."""
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro):
+            achado = self.fc.documentos_do_delta(self.rep, "HEAD")
+        return achado, erro.getvalue()
+
+    def test_delta_do_docs_nao_roda_a_isca_e_avisa(self):
+        """E1.3665: o delta segue com o que mudou na cópia, e o submódulo que ele não abre sai no aviso."""
+        self.arma()
+        (self.rep / "d" / "f").write_text("y\n", encoding="utf-8")
+        achado, erro = self.delta()
+        self.assertFalse(self.marca.exists())
+        self.assertEqual(achado, {"d/f"})
+        self.assertIn("aviso: docs: submódulo não conferido (sub)", erro)
+
+    def test_delta_do_docs_segue_vendo_a_troca_de_commit(self):
+        sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "z", cwd=self.sub)
+        self.assertEqual(self.delta()[0], {"sub"})
+
+    def test_delta_do_docs_sem_conteudo_de_submodulo_nao_avisa(self):
+        self.esvazia()
+        self.assertEqual(self.delta(), (set(), ""))
+
+    def test_delta_do_docs_com_indice_ilegivel_e_none(self):
+        """Só a leitura do índice falha: sem ela não se sabe o que ficou fechado, e o `docs --base` reprova com o None."""
+        with mock.patch.object(self.fc, "submodulos_nao_conferidos", return_value=None):
+            self.assertIsNone(self.delta()[0])
+
+
+class CopiaDoForgePatch(RepositorioAninhado):
+    """E1.3665: o `forge-patch` confere a cópia pelo `git()` do forge-check: nem o repositório aninhado nem a config da própria
+    cópia rodam programa, e o submódulo que o `status` não abre recusa."""
+    PATCH = b"diff --git a/d/f b/d/f\n--- a/d/f\n+++ b/d/f\n@@ -1 +1 @@\n-x\n+z\n"
+    # herda a montagem, não os casos
+    locals().update({nome: None for nome in dir(RepositorioAninhado) if nome.startswith("test_")})
+
+    def setUp(self):
+        super().setUp()
+        sh_git("switch", "-q", "-c", "melhoria/x", cwd=self.rep)
+        raizes = mock.patch.object(forge_patch, "raizes", return_value=[self.tmp.resolve(), self.tmp.resolve(), self.rep.resolve()])
+        raizes.start()
+        self.addCleanup(raizes.stop)
+
+    def conferir(self):
+        """("", ramo) se a cópia passa, ou (motivo, None) se é recusada."""
+        try:
+            return "", forge_patch.conferir_copia(str(self.rep.resolve()))[0]
+        except forge_patch.Recusa as recusa:
+            return str(recusa), None
+
+    def test_nao_roda_a_isca_do_aninhado_e_recusa(self):
+        self.arma()
+        motivo, _ = self.conferir()
+        self.assertFalse(self.marca.exists())
+        self.assertIn("submódulo não conferido (sub)", motivo)
+
+    def test_submodulo_de_pasta_vazia_passa(self):
+        self.esvazia()
+        self.assertEqual(self.conferir(), ("", "melhoria/x"))
+
+    def test_troca_de_commit_do_submodulo_recusa_como_mudanca(self):
+        sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "z", cwd=self.sub)
+        self.assertIn("árvore ou índice com mudança", self.conferir()[0])
+
+    def test_indice_ilegivel_recusa(self):
+        self.esvazia()
+        with mock.patch.object(forge_patch.forge_check(), "submodulos_nao_conferidos", return_value=None):
+            self.assertIn("o git não leu o índice", self.conferir()[0])
+
+    def test_config_da_propria_copia_nao_roda_no_status_nem_no_apply(self):
+        self.esvazia()
+        self.config("filter.x.clean", self.armadilha)
+        (self.rep / ".git" / "info").mkdir(exist_ok=True)
+        (self.rep / ".git" / "info" / "attributes").write_text("d/f filter=x\n", encoding="utf-8")
+        for args, entrada in ((("status", "--porcelain"), None), (("apply", "--check", "-"), self.PATCH)):
+            with self.subTest(comando=args[0]):
+                os.utime(self.rep / "d" / "f", (1, 1))  # o índice velho: o git relê o arquivo
+                subprocess.run(["git", *args], cwd=self.rep, input=entrada, check=True, capture_output=True, env=env_limpo())
+                self.assertTrue(self.marca.exists(), "a isca não rodou no git cru; o caso não prova nada")
+                self.marca.unlink()
+                os.utime(self.rep / "d" / "f", (2, 2))
+                self.assertEqual(forge_patch.git(self.rep, *args, entrada=entrada)[0], 0)
+                self.assertFalse(self.marca.exists())
+
+    def test_git_que_estoura_o_tempo_recusa(self):
+        """O `preparar` inteiro, até a conferência da cópia: a saída é a recusa, sem exceção solta nem ficha."""
+        patches, erro = self.tmp / ".forge-contrib" / "patches", io.StringIO()
+        patches.mkdir(parents=True)
+        (patches / "p1.patch").write_bytes(self.PATCH)
+        fc = forge_patch.forge_check()
+        with (mock.patch.object(forge_patch, "casa", return_value=self.tmp), mock.patch.object(forge_patch, "vigente", return_value=True),
+              mock.patch.object(fc, "pedido_para_anotar", return_value="p"), contextlib.redirect_stderr(erro),
+              mock.patch.object(fc, "git", side_effect=subprocess.TimeoutExpired("git", 5))):
+            rc = forge_patch.main(["preparar", "p1", "--copia", str(self.rep.resolve()), "--pedido", "p", "--motivo", "m",
+                                   "--arquivos", "d/f"])
+        self.assertEqual(rc, 1)
+        self.assertIn("limite de tempo", erro.getvalue())
+        self.assertEqual(list(patches.glob("*.ficha")), [])
 
 
 class TextconvECleanDaCopia(Armadilha):
