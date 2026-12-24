@@ -1,0 +1,67 @@
+{
+  "pedido": "v049-anotar-historico-sem-decisao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AHD-M1",
+      "guarda": "a linha que o leitor do forge-check conta como decisão é recusada",
+      "arquivo": "bin/forge-check",
+      "de": "        if e_linha_de_decisao(nova) or (registro and",
+      "para": "        if False or (registro and",
+      "testes": [
+        "tests.test_anotar_historico_sem_decisao.FormasLidasComoDecisao.test_frase_com_enfase_no_fim",
+        "tests.test_anotar_historico_sem_decisao.FormasLidasComoDecisao.test_sem_o_forge_dono_a_frase_segue_recusada"
+      ]
+    },
+    {
+      "id": "AHD-M2",
+      "guarda": "a linha que só o leitor do forge_dono conta como decisão é recusada",
+      "arquivo": "bin/forge-check",
+      "de": "registro = dono and dono.LINHA_DO_REGISTRO.match(nova)",
+      "para": "registro = dono and None",
+      "testes": [
+        "tests.test_anotar_historico_sem_decisao.FormasLidasComoDecisao.test_data_colada_na_frase"
+      ]
+    },
+    {
+      "id": "AHD-M3",
+      "guarda": "só a frase da decisão recusa; outra fala do dono segue entrando no histórico",
+      "arquivo": "bin/forge-check",
+      "de": "(registro and registro[\"frase\"] == FRASE_DO_DONO):",
+      "para": "registro:",
+      "testes": [
+        "tests.test_anotar_historico_sem_decisao.OQueSegueEntrando.test_outra_fala_do_dono"
+      ]
+    },
+    {
+      "id": "AHD-M4",
+      "guarda": "sem o forge_dono, o histórico comum segue entrando",
+      "arquivo": "bin/forge-check",
+      "de": "registro = dono and dono.LINHA_DO_REGISTRO.match(nova)",
+      "para": "registro = True and dono.LINHA_DO_REGISTRO.match(nova)",
+      "testes": [
+        "tests.test_anotar_historico_sem_decisao.OQueSegueEntrando.test_sem_o_forge_dono_o_historico_comum_entra"
+      ]
+    },
+    {
+      "id": "AHD-M5",
+      "guarda": "a recusa sai com código 2",
+      "arquivo": "bin/forge-check",
+      "de": "ponha um texto antes da frase; nada gravado\"], 2",
+      "para": "ponha um texto antes da frase; nada gravado\"], 0",
+      "testes": [
+        "tests.test_anotar_historico_sem_decisao.FormasLidasComoDecisao.test_frase_sem_data"
+      ]
+    },
+    {
+      "id": "AHD-M6",
+      "guarda": "a linha que o leitor do forge_dono não casa segue entrando",
+      "arquivo": "bin/forge-check",
+      "de": "(registro and registro[\"frase\"] == FRASE_DO_DONO):",
+      "para": "(True and registro[\"frase\"] == FRASE_DO_DONO):",
+      "testes": [
+        "tests.test_anotar_historico_sem_decisao.OQueSegueEntrando.test_o_que_nenhum_leitor_conta"
+      ]
+    }
+  ]
+}

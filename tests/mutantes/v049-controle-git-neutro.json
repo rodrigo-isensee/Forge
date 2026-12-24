@@ -56,8 +56,8 @@
       "id": "CGN-M6",
       "guarda": "o submódulo de pasta vazia não conta",
       "arquivo": "bin/forge_controle.py",
-      "de": " for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]",
-      "para": " for nome, p in pastas if True]",
+      "de": " for nome in nomes if not _pasta_vazia(os.path.join(pasta, nome))]",
+      "para": " for nome in nomes if True]",
       "testes": [
         "tests.test_controle_git_neutro.Submodulo.test_salvar_com_a_pasta_do_submodulo_vazia_segue"
       ]

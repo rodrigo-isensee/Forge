@@ -17,10 +17,11 @@ Importado pelo `bin/forge-check` só quando um destes roda:
 O placar (decididas × perguntas × revertidas) sai no `forge-check metricas` (`placar`).
 """
 import datetime
+import functools
+import importlib.util
 import json
 import os
 import re
-import sys
 from pathlib import Path
 
 REGISTRO = Path("docs") / "kanban" / "decisoes-obvias.jsonl"
@@ -52,12 +53,20 @@ def decidir(*, irreversivel, dinheiro, escopo, criterio, alternativas_piores, re
     return "decidida", None
 
 
+@functools.cache
+def _controle():
+    """O bin/forge_controle.py vizinho, pelo caminho do arquivo: outra pasta com um módulo de mesmo nome no `sys.path` não o troca."""
+    spec = importlib.util.spec_from_file_location("forge_controle_decisor", Path(__file__).resolve().parent / "forge_controle.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def parecer_no_git(raiz, caminho):
     """A1 do #863: o texto de `caminho` no HEAD do repositório cuja raiz é `raiz`, ou None: raiz que não é a do repositório,
     fora do HEAD, link simbólico ou executável (modo diferente de 100644), acima de 1 MiB, ou com diferença no índice ou na árvore.
     Lê pelo `git_neutro` do vizinho forge_controle (v049 E1.3678), carregado só aqui: o commit-msg usa o `conferir`, sem git."""
-    sys.path.append(str(Path(__file__).resolve().parent))
-    from forge_controle import git_neutro, igual_ao_head  # noqa: PLC0415
+    git_neutro, igual_ao_head = _controle().git_neutro, _controle().igual_ao_head
     rc, topo = git_neutro(raiz, "rev-parse", "--show-toplevel")
     if rc != 0 or Path(topo.decode("utf-8", "replace").strip()).resolve() != Path(raiz).resolve():
         return None

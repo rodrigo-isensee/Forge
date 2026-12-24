@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_git_herdado  # noqa: E402
 from test_forge import ambiente_limpo, git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_volta_por_delta import FORGE_CHECK, Repositorio, carregar_forge_check  # noqa: E402
@@ -168,7 +169,7 @@ class ParecerDelta(Repositorio):
 
     def roda(self, *args):
         r = subprocess.run([sys.executable, FORGE_CHECK, "parecer", "delta", *args, "--raiz", str(self.repo)],
-                           capture_output=True, text=True, cwd=self.repo)
+                           capture_output=True, text=True, cwd=self.repo, env=sem_git_herdado())
         return r.returncode, r.stdout
 
     def test_so_o_diff_do_dominio(self):

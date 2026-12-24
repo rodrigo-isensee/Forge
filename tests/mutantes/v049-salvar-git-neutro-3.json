@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SGN-M14",
+      "guarda": "E1.3698: sem aninhado no escopo, nenhuma linha no log",
+      "arquivo": "hooks/salvar.py",
+      "de": "conteúdo não conferido\" if n else \"\"",
+      "para": "conteúdo não conferido\" if True else \"\"",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_aninhado_fora_do_escopo_nao_gera_linha"
+      ]
+    },
+    {
+      "id": "SGN-M15",
+      "guarda": "E1.3698: só a saída 0 do diff quer dizer nada a gravar, não a do add",
+      "arquivo": "hooks/salvar.py",
+      "de": "if args[0] == \"diff\" and rc == 0:",
+      "para": "if rc == 0:",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_trabalho_comum_segue_salvo"
+      ]
+    },
+    {
+      "id": "SGN-M16",
+      "guarda": "E1.3698: o diff que acha mudança não para o salvar",
+      "arquivo": "hooks/salvar.py",
+      "de": "if args[0] == \"diff\" and rc == 0:",
+      "para": "if args[0] == \"diff\":",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_trabalho_comum_segue_salvo"
+      ]
+    },
+    {
+      "id": "SGN-M17",
+      "guarda": "E1.3698: a saída 1 do add ou do commit é erro, não mudança a gravar",
+      "arquivo": "hooks/salvar.py",
+      "de": "if args[0] == \"diff\" and rc == 1:",
+      "para": "if rc == 1:",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_saida_1_do_add_ou_do_commit_e_erro"
+      ]
+    },
+    {
+      "id": "SGN-M18",
+      "guarda": "E1.3698: sem nada a dizer, o log não ganha linha",
+      "arquivo": "hooks/salvar.py",
+      "de": "    if linha:\n        with open(",
+      "para": "    if True:\n        with open(",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_aninhado_fora_do_escopo_nao_gera_linha"
+      ]
+    }
+  ]
+}

@@ -89,7 +89,7 @@ class Mapa(unittest.TestCase):
             "bin/forge-sugerir": ["test_forge", "test_sugerir"],
             "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
             "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
-            "bin/forge-upgrade": ["test_atualizar", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
+            "bin/forge-upgrade": ["test_atualizar", "test_atualizar_git_neutro", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
             "bin/forge-copia": ["test_forge", "test_forge_copia", "test_forge_copia_base", "test_forge_copia_deps", "test_forge_copia_branch_padrao", "test_forge_copia_gc", "test_forge_copia_nome",
                                 "test_forge_copia_limpar_worktree", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_worktree_msg",
                                 "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia"],  # v049 E1.2949: o _limpar_worktree; v049 E1.1405: o test_salvar_clone_forge_copia roda o forge-copia clone
@@ -137,9 +137,13 @@ class Mapa(unittest.TestCase):
 
     def test_modulos_do_forge_check_rodam_os_testes_dele(self):  # FILA-31 F6: bin/forge_provas.py entra com os outros módulos
         esperado = ("dirigido", sorted(set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge"}))
-        for caminho in ("bin/forge_governanca.py", "bin/forge_decisor.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
+        for caminho in ("bin/forge_governanca.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
             with self.subTest(caminho):
                 self.assertEqual(self.plano(caminho), esperado)
+
+    def test_forge_decisor_roda_tambem_o_teste_da_leitura_do_git(self):  # v049 E1.3928: lê o git pelo bin/forge_controle.py
+        esperado = set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge", "test_controle_git_neutro"}
+        self.assertEqual(self.plano("bin/forge_decisor.py"), ("dirigido", sorted(esperado)))
 
     def test_evals_de_forma_rodam_com_a_ferramenta_que_exercitam(self):  # 0.43.1, frentes I e D: módulo em pacote
         for caminho in ("bin/forge-check", "hooks/conformidade.py", "bin/forge-changelog"):

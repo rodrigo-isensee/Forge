@@ -1,0 +1,70 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PEU17",
+      "guarda": "a junção que para no meio volta ao head de antes",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "            git(raiz, \"cherry-pick\", \"--abort\")",
+      "para": "            pass",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_juncao_que_falha_volta_ao_head"]
+    },
+    {
+      "id": "PEU18",
+      "guarda": "a variável do git herdada de um hook não troca a raiz",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "        os.environ.pop(nome, None)",
+      "para": "        pass",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_git_herdado_de_um_hook_nao_troca_a_raiz"]
+    },
+    {
+      "id": "PEU19",
+      "guarda": "rodado como programa, o comando confere e devolve o código da recusa",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if __name__ != \"__main__\":",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_junta_os_tres_num_envio_so"]
+    },
+    {
+      "id": "PEU20",
+      "guarda": "o documento tem o nome do pedido ou o da branch",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": " and arquivo in nomes):",
+      "para": "):",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_nome_do_documento_e_o_do_pedido_ou_o_da_branch"]
+    },
+    {
+      "id": "PEU21",
+      "guarda": "duas cópias com o mesmo tipo de parecer recusam",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if len(juntos) != len(copias):",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_duas_copias_do_mesmo_parecer"]
+    },
+    {
+      "id": "PEU22",
+      "guarda": "a raiz com mudança no índice recusa antes da junção",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if fp.git_lido(raiz, \"diff-index\", \"--cached\", \"--quiet\", \"HEAD\")[0]:",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_a_raiz_com_mudanca_no_indice"]
+    },
+    {
+      "id": "PEU23",
+      "guarda": "a etiqueta da raiz não vai no envio",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "\"--no-tags\", \"--no-follow-tags\", \"--\"",
+      "para": "\"--\"",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_envia_so_a_branch"]
+    },
+    {
+      "id": "PEU24",
+      "guarda": "o envio e a mensagem dele levam a ref completa dos dois lados",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "f\"refs/heads/{branch}:refs/heads/{branch}\")",
+      "para": "branch)",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_envio_recusado_diz_o_que_falta"]
+    }
+  ]
+}

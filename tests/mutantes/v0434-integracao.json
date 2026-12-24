@@ -31,8 +31,7 @@
       "de": "            if not desatualiza(nome, ignorar):",
       "para": "            if not (not desatualiza(nome, ignorar)):",
       "testes": [
-        "tests.test_qa_lote_l08",
-        "tests.test_sobreposicao_quadro"
+        "tests.test_portao_diff_proprio.PortaoDiffProprio.test_conflito_no_changelog_resolvido_com_linha_nova_invalida"
       ]
     },
     {
@@ -42,8 +41,7 @@
       "de": "    fora = [f for f in nomes_z(saida) if desatualiza(f, livres)]",
       "para": "    fora = [f for f in nomes_z(saida) if not (desatualiza(f, livres))]",
       "testes": [
-        "tests.test_qa_lote_l08",
-        "tests.test_sobreposicao_quadro"
+        "tests.test_portao_diff_proprio.PortaoDiffProprio.test_sem_base_continua_estrito"
       ]
     },
     {

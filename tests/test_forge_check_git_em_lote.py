@@ -1,7 +1,7 @@
 """FORGE-CHECK-GIT-EM-LOTE (v048 E14.1499): `desde_valido` e `base_sha_como_desde` (bin/forge-check) perguntam ao git pelo trabalho
 da branch num `rev-list <head> --not <base>` só (`trabalho_da_branch`), não 3 a 4 processos por linha do `## Histórico`. A escolha
 segue a mesma: a linha ancestral do head e fora da base; a base que não resolve não tira nada; o head que não resolve e o git que
-falha dão o conjunto vazio (falha fechada)."""
+falha dão o conjunto vazio (falha fechada). A mesma leitura serve ao `conferidos_fora_da_ref` e ao `conferida_da_branch` (v052)."""
 import os
 import subprocess
 import sys
@@ -45,13 +45,25 @@ class GitEmLote(unittest.TestCase):
     def historico(*shas):
         return "## Histórico\n" + "".join(f"- 2026-12-03 10:0{n}: entrega conferida {s}\n" for n, s in enumerate(shas))
 
-    def contar(self, falhar=None):
+    def parecer(self, nome, branch="melhoria/x"):
+        """Commita `docs/reviews/<nome>.md` com o frontmatter da `branch` e devolve o sha."""
+        arquivo = self.dir / "docs" / "reviews" / f"{nome}.md"
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text(f"---\ntipo: review\nbranch: {branch}\n---\n", encoding="utf-8")
+        self.git("add", "--", str(arquivo))
+        return self.commit(f"docs: parecer {nome}")
+
+    @staticmethod
+    def pareceres(*shas):
+        return "## Histórico\n" + "".join(f"- 2026-12-24 10:{n:02d}: parecer conferido {s}\n" for n, s in enumerate(shas))
+
+    def contar(self, falhar=None, parcial=None):
         """Grava os subcomandos do git; `falhar` (o subcomando) devolve 128 com uma saída parcial, sem rodar o git."""
         feitas, original = [], fc.git
 
         def git(raiz, *args, **kw):
             feitas.append(args)
-            return (128, self.c2) if falhar and args[0] == falhar else original(raiz, *args, **kw)
+            return (128, parcial or self.c2) if falhar and args[0] == falhar else original(raiz, *args, **kw)
         troca = mock.patch.object(fc, "git", git)
         troca.start()
         self.addCleanup(troca.stop)
@@ -92,6 +104,62 @@ class GitEmLote(unittest.TestCase):
     def test_conferida_da_branch_impede_o_base_sha_como_desde(self):
         self.assertFalse(fc.base_sha_como_desde(self.dir, self.historico(self.c1), self.b1, self.c3))
         self.assertTrue(fc.base_sha_como_desde(self.dir, self.historico(self.b0), self.b1, self.c3))  # a da base não conta
+
+    def test_ja_na_base_le_o_base_sha_e_a_base_ref(self):
+        self.assertTrue(fc.ja_na_base(self.dir, self.b0, self.b1))
+        self.assertFalse(fc.ja_na_base(self.dir, self.c1, self.b1))
+        self.assertTrue(fc.ja_na_base(self.dir, self.c1, self.b1, self.c1))
+        self.assertFalse(fc.ja_na_base(self.dir, self.c2, self.b1, self.c1))
+
+    # v052 E900.26 (BRIEF-GERAR-E-PREVIO-LENTOS): os `parecer conferido` e as `entrega conferida` do registro também em lote
+    def test_parecer_na_ref_fica_de_fora_e_o_fora_dela_entra(self):
+        dentro = self.parecer("dentro")
+        self.git("checkout", "-q", "-b", "parecer/x")
+        fora, alheio = self.parecer("fora"), self.parecer("alheio", "melhoria/y")
+        texto = self.pareceres(dentro, fora, alheio)
+        self.assertEqual(fc.conferidos_fora_da_ref(self.dir, texto, "develop", "melhoria/x"), ({"docs/reviews/fora.md": fora}, None))
+        self.assertEqual(fc.conferidos_fora_da_ref(self.dir, texto, "parecer/x", "melhoria/x"), ({}, None))
+
+    def test_ref_ausente_ou_rev_list_que_falha_nao_da_o_parecer_por_dentro_da_ref(self):
+        p = self.parecer("dentro")
+        esperado = ({"docs/reviews/dentro.md": p}, None)
+        for ref in ("nao-existe", FALTA):
+            with self.subTest(ref=ref):
+                self.assertEqual(fc.conferidos_fora_da_ref(self.dir, self.pareceres(p), ref, "melhoria/x"), esperado)
+        self.contar(falhar="rev-list", parcial=p)  # a saída cortada traz o P, e ainda assim não vale
+        self.assertEqual(fc.conferidos_fora_da_ref(self.dir, self.pareceres(p), "develop", "melhoria/x"), esperado)
+
+    def test_parecer_conferido_inexistente_e_erro(self):
+        fora, erro = fc.conferidos_fora_da_ref(self.dir, self.pareceres(self.parecer("dentro"), FALTA), "develop", "melhoria/x")
+        self.assertIsNone(fora)
+        self.assertIn(f"parecer conferido {FALTA[:7]}", erro)
+
+    def test_entrega_conferida_e_da_branch_so_na_ref_e_fora_da_base(self):
+        def da_branch(sha, ref=self.c2, base_ref=None):
+            return fc.conferida_da_branch(self.dir, self.historico(sha), ref, self.b1, base_ref)
+        self.assertTrue(da_branch(self.c1))
+        self.assertFalse(da_branch(self.c3))  # adiante da ref
+        self.assertFalse(da_branch(self.b0))  # no Base-sha
+        self.assertFalse(da_branch(self.c1, base_ref=self.c1))  # na origin/<base>
+        self.assertFalse(da_branch(FALTA))
+        self.assertFalse(da_branch(self.c1, ref="nao-existe"))
+        self.contar(falhar="rev-list")  # a saída cortada traz o c2
+        self.assertFalse(da_branch(self.c2))
+
+    def test_processos_do_git_iguais_com_3_e_com_30_linhas(self):
+        """Os nomes de cada P (`nomes_do_conferido`) já lidos: o cache deles é de outro corte (PR 2 do desenho)."""
+        shas = [self.parecer(f"p{n}") for n in range(30)]
+        for shas_do_registro in (shas[:3], shas):
+            fc.conferidos_do_historico(self.dir, self.pareceres(*shas_do_registro))
+        feitas, contas = self.contar(), []
+        for n in (3, 30):
+            feitas.clear()
+            self.assertEqual(fc.conferidos_fora_da_ref(self.dir, self.pareceres(*shas[:n]), "develop", "melhoria/x"), ({}, None))
+            pareceres = len(feitas)
+            feitas.clear()
+            self.assertFalse(fc.conferida_da_branch(self.dir, self.historico(*shas[:n]), "develop", self.b1, "develop"))
+            contas.append((pareceres, len(feitas)))
+        self.assertEqual(contas[0], contas[1])
 
 
 if __name__ == "__main__":

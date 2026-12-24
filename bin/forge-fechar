@@ -73,6 +73,7 @@
 # Erro passageiro do GitHub (502): só as operações que não mudam o PR repetem, até 3 vezes (leituras de estado, de PR e de checks; `push --delete`
 # da limpeza). Push de código, criação de PR, `pr ready` e merge nunca se repetem sozinhos.
 # Só para a develop: a promoção develop -> homolog segue manual (R-FLUXO). Roda só no repositório do Forge (R-CONTRIB).
+# Use só em pasta de confiança: o envio roda as verificações que estão na pasta de onde ele é feito.
 # Nunca: mescla na main, aplica rótulo, usa --force ou --no-verify, apaga develop/homolog/main/master ou a branch de integração do CLAUDE.md, dispensa parecer ou check.
 # --medir RUN|ARQUIVO (FECHAR-MEDIR-DO-LOG): lê as linhas ORCAMENTO-TEMPO do log do CI (número da execução: `gh run view RUN --log`, só
 # leitura; ou o log salvo num arquivo), no formato FORMATO_DO_ORCAMENTO; vão ao "Como medir" do PR criado e à saída. Sem elas, para antes do passo 1.
@@ -99,7 +100,9 @@
 # Rodado da cópia principal na própria branch, o --dry-run para antes do passo 1 como a rodada real (FECHAR-DRYRUN-COPIA-CERTA).
 # Com --promover, o --dry-run roda de verdade só o P2 (o mesmo --conferir-ref, só leitura, sem busca; FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE).
 # Para teste, com FORGE_FECHAR_TESTE=1: FORGE_CHECK, FORGE_GH, FORGE_PROMOVER (substituem os comandos) e FORGE_FECHAR_INTERVALO
-# (segundos entre leituras dos checks). Sem FORGE_FECHAR_TESTE=1 as três primeiras são ignoradas, com aviso.
+# (segundos entre leituras dos checks). Sem FORGE_FECHAR_TESTE=1 as três primeiras são ignoradas, com aviso, e a cópia precisa dos ganchos do
+# projeto (.githooks) e do repositório do Forge como origin, pela rede do usuário: fora disso, recusa e diz como corrigir (conferir_envio e
+# conferir_rede; o --dry-run, que busca e não envia, confere só a busca).
 # FORGE_FECHAR_TETO_DELETE (segundos, 1 a 75, padrão 75): limite de cada uma das 3 tentativas do `git push --delete` da limpeza (com `timeout`);
 # estourado ou negado, a limpeza diz que a remota continua viva e sai com código 3. Rodar da raiz com --ref evita o aviso de sair da worktree.
 # FECHAR-ESPERA-CI-DEVELOP: um item por vez. Antes do merge (6b), o CI do push no topo da develop tem de estar verde (pendente espera,
@@ -150,49 +153,134 @@ p3_cancelado=0  # PROMOCAO-P6-CANCELADO: só o P3 o liga; o ambiente não o herd
 die() { echo "forge-fechar: $*" >&2; exit 1; }
 # GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
 # script roda fora do sandbox em cópias cujo .git/config o agente grava. A config vai pelo ambiente (GIT_CONFIG_COUNT, escopo de linha de
-# comando, depois das chaves herdadas), sem mudar o argv. Em todo git: sem fsmonitor. Leitura e plumbing (caminho neutro): também sem ganchos,
-# sem `log.showSignature` e, fora dos subcomandos que não passam conteúdo por filtro, sem filtros (`filter.*`: vazio) e com os drivers de
-# merge em `false` (conflito), como o GIT_NEUTRO do forge-check. Fora do envio e da rede (fetch, ls-remote): sem busca preguiçosa nem
-# transporte (GIT_NO_LAZY_FETCH, do git 2.44, e GIT_ALLOW_PROTOCOL=none), para o promisor da config da cópia não rodar o `uploadpack` dela.
-# Envio (caminho de envio: push, commit e merge): os ganchos ficam ATIVOS (o pre-push e o commit-msg rodam, R-VERIFY). Config ilegível na
-# leitura dos filtros: o git não roda (128).
-readonly GIT_FILTRO_RE='^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver)$'
-# git_ambiente <argumentos do git>: define `git_amb` (VAR=valor, para o `env`) com a config do caminho do subcomando.
+# comando, depois das chaves herdadas); o argv só ganha uma opção no `status` e, na rede, quando a config da cópia pede (E1.3662). Em todo git: sem
+# fsmonitor, sem entrar em submódulo (que tem config própria) e sem busca preguiçosa (GIT_NO_LAZY_FETCH, do git 2.44). Leitura e plumbing
+# (caminho neutro): também sem ganchos, sem `log.showSignature` e, fora dos subcomandos que não rodam programa da config, sem os da config
+# (GIT_PROGRAMA_RE), como o GIT_NEUTRO do forge-check e o `git_lido` do forge_pareceres. Fora do envio e da rede (fetch, ls-remote): sem
+# transporte (GIT_ALLOW_PROTOCOL=none); na rede, só https, ssh e arquivo.
+# Envio (caminho de envio: push, commit e merge): os ganchos do core.hooksPath ficam ATIVOS (o pre-push e o commit-msg rodam, R-VERIFY) e a
+# config do usuário vale; os programas da config da própria cópia, não. Config ilegível na leitura desses nomes: o git não roda (128).
+readonly GIT_PROGRAMA_RE='^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver|hook[.].*[.]event|alias[.].*|'\
+'core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|gpg[.](.*[.])?program|gpg[.]ssh[.]defaultkeycommand|'\
+'remote[.].*[.](uploadpack|receivepack)|gc[.]recentobjectshook)$'
+readonly GIT_REDE_RE='^(http[.].*|url[.].*|fetch[.]bundleuri|core[.]gitproxy|remote[.].*[.]proxy(authmethod)?|remotes[.].*)$'
+ganchos_da_marca=.githooks  # a pasta de ganchos que copia_da_marca dá à cópia dela; nunca vem do ambiente
+# copia_define <regex> [opções globais do git]: 0 se a config da própria cópia tem chave que casa, ou se a leitura falha; 1 se não tem.
+copia_define() {
+  local re="$1" lido=() j ruim=""; shift
+  mapfile -d '' -t lido < <(r=0; 2>/dev/null LC_ALL=C env git "$@" config -z --show-scope --name-only --get-regexp "$re" || r=$?; printf 'rc=%s\0' "$r")
+  case "${lido[${#lido[@]}-1]}" in rc=[01]) ;; *) ruim=x ;; esac
+  for ((j = 0; j + 1 < ${#lido[@]}; j += 2)); do  # pares escopo e nome
+    case "${lido[j]}" in global|system|command) ;; *) ruim=x ;; esac
+  done
+  [ -n "$ruim" ]
+}
+# conferir_envio <push|commit|merge> [opções globais do git] (E1.3699): recusa, com a correção, a cópia cuja pasta de ganchos não é a do projeto
+# (.githooks) nem a do usuário (config global, do sistema ou do ambiente), a que define hook.* na própria config e o push que o conferir_rede
+# recusa. Não troca valor nem desliga gancho (R-VERIFY). Sem pasta configurada, só passa se o git não tem gancho a rodar. O `env git` lê a
+# config como ela está, sem rodar programa. No modo de teste não confere: o remoto dos testes é uma pasta.
+conferir_envio() {
+  local sub="$1" lido=() pasta="" ativos=x; shift
+  [ "${FORGE_FECHAR_TESTE:-}" != 1 ] || return 0
+  mapfile -d '' -t lido < <(r=0; 2>/dev/null env git "$@" config -z --show-scope --get core.hooksPath || r=$?; printf 'rc=%s\0' "$r")
+  case "${#lido[@]}:${lido[0]}:${lido[1]-}" in
+    3:local:.githooks|3:worktree:.githooks|3:global:*|3:system:*|3:command:*) ativos="" ;;
+    1:rc=1:|3:local:"$ganchos_da_marca")
+      if pasta="$(env git "$@" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)"; then
+        if [ ! -e "$pasta" ]; then ativos=""
+        else ativos="$(find "$pasta/" -maxdepth 1 ! -type d ! -name '*.sample' -perm /111 2>/dev/null)" || ativos=x; fi
+      fi ;;
+  esac
+  if [ -n "$ativos" ]; then
+    echo "forge-fechar: a pasta de ganchos desta cópia não é a do projeto; o git $sub não rodou. Corrigir: veja de onde vem o valor (git config --show-origin --get core.hooksPath), tire-o se não for da config local e rode git config core.hooksPath .githooks" >&2
+    return 1
+  fi
+  if copia_define '^hook[.]' "$@"; then
+    echo "forge-fechar: a config desta cópia define ganchos (ou não pôde ser lida); o git $sub não rodou. Corrigir: veja as chaves e o arquivo de cada uma (git config --show-scope --show-origin --name-only --get-regexp '^hook[.]') e tire as de escopo local e worktree com git config --file <arquivo> --unset-all <chave>; o gancho de que você precisa fica na sua config global" >&2
+    return 1
+  fi
+  [ "$sub" = push ] || return 0
+  conferir_rede push "$@"
+}
+# conferir_rede <push|fetch|ls-remote> [opções globais do git] (E1.3715): recusa, com a correção, a cópia cuja config muda a rede (GIT_REDE_RE) ou
+# cujo origin, no lado que o comando usa, não é o do Forge. A mensagem dá só nome de chave: o valor pode ter senha. No modo de teste não confere.
+conferir_rede() {
+  local sub="$1" opcoes=(--all) nome="a busca" destinos url repo_ok; shift
+  [ "${FORGE_FECHAR_TESTE:-}" != 1 ] || return 0
+  [ "$sub" != push ] || { opcoes=(--push --all); nome="o envio"; }
+  if copia_define "$GIT_REDE_RE" "$@"; then
+    echo "forge-fechar: a config desta cópia muda a rede do git (ou não pôde ser lida); o git $sub não rodou. Corrigir: veja as chaves da cópia (git config --show-origin --name-only --get-regexp '$GIT_REDE_RE') e tire-as com git config --unset-all <chave>; a rede de que você precisa fica na sua config global" >&2
+    return 1
+  fi
+  repo_ok="$(sed -nE 's#^ *"repository": *"https://([^/"]+/[^"]+)".*#\1#p' "$raiz_do_script/.claude-plugin/plugin.json")" || repo_ok=""
+  destinos="$(env git "$@" remote get-url "${opcoes[@]}" origin 2>/dev/null)" || destinos=""
+  while IFS= read -r url; do
+    url="${url%/}"
+    case "${repo_ok:+${url%.git}}" in "https://${repo_ok}"|"ssh://git@${repo_ok}"|"git@${repo_ok%%/*}:${repo_ok#*/}") continue ;; esac
+    echo "forge-fechar: $nome desta cópia não vai para o repositório do Forge (https://$repo_ok); o git $sub não rodou. Corrigir: veja o destino (git remote get-url ${opcoes[*]} origin) e, na config (git config --show-origin --list), tire o que o muda" >&2
+    return 1
+  done <<<"$destinos"
+}
+# git_ambiente <argumentos do git>: define `git_amb` (VAR=valor, para o `env`) com a config do caminho do subcomando e `git_args` (o argv).
 git_ambiente() {
-  local a=("$@") i=0 sub="" n="${GIT_CONFIG_COUNT:-0}" chaves=() k
+  local a=("$@") i=0 j sub="" n="${GIT_CONFIG_COUNT:-0}" chaves=() k v opcao="" lado="" envio=0
+  git_args=("$@")
   while [ "$i" -lt "${#a[@]}" ]; do
     case "${a[i]}" in -C|-c) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) sub="${a[i]}"; break ;; esac
   done
-  git_amb=("GIT_CONFIG_KEY_$n=core.fsmonitor" "GIT_CONFIG_VALUE_$n=")
-  n=$((n + 1))
+  case "$sub" in push|commit|merge) conferir_envio "$sub" "${a[@]:0:i}" || return 1 ;; esac
+  case "$sub" in fetch|ls-remote) conferir_rede "$sub" "${a[@]:0:i}" || return 1 ;; esac
+  git_amb=("GIT_CONFIG_KEY_$n=core.fsmonitor" "GIT_CONFIG_VALUE_$n="
+           "GIT_CONFIG_KEY_$((n + 1))=submodule.recurse" "GIT_CONFIG_VALUE_$((n + 1))=false"
+           "GIT_CONFIG_KEY_$((n + 2))=push.followTags" "GIT_CONFIG_VALUE_$((n + 2))=false")  # só as referências pedidas (E1.3902)
+  n=$((n + 3))
   case "$sub" in
-    push|commit|merge) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;  # caminho de envio: ganchos ativos
+    push|commit|merge) git_amb+=("GIT_NO_LAZY_FETCH=1"); envio=1 ;;  # caminho de envio: ganchos ativos
+    *) git_amb+=("GIT_CONFIG_KEY_$n=core.hooksPath" "GIT_CONFIG_VALUE_$n=/dev/null"
+                 "GIT_CONFIG_KEY_$((n + 1))=log.showSignature" "GIT_CONFIG_VALUE_$((n + 1))=false")
+      n=$((n + 2)) ;;
   esac
-  case "$sub" in fetch|ls-remote) ;; *) git_amb+=("GIT_NO_LAZY_FETCH=1" "GIT_ALLOW_PROTOCOL=none") ;; esac
-  git_amb+=("GIT_CONFIG_KEY_$n=core.hooksPath" "GIT_CONFIG_VALUE_$n=/dev/null"
-            "GIT_CONFIG_KEY_$((n + 1))=log.showSignature" "GIT_CONFIG_VALUE_$((n + 1))=false")
-  n=$((n + 2))
   case "$sub" in
-    rev-parse|rev-list|merge-base|cat-file|show|branch|log|ls-tree|for-each-ref|config|symbolic-ref|remote|ls-remote|fetch|\
-check-ref-format|show-ref|update-ref|ls-files|diff-tree|name-rev) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;
+    commit|merge) ;;  # sem rede própria; o gancho ativo herda o ambiente, e o transporte dele fica como está
+    fetch|ls-remote|push) git_amb+=("GIT_NO_LAZY_FETCH=1" "GIT_ALLOW_PROTOCOL=${GIT_ALLOW_PROTOCOL:-https:ssh:file}") ;;
+    *) git_amb+=("GIT_NO_LAZY_FETCH=1" "GIT_ALLOW_PROTOCOL=none") ;;
   esac
-  # caminho neutro com filtro possível: as chaves de filtro e de driver de merge vistas com as mesmas opções globais (o -C da chamada)
-  mapfile -d '' -t chaves < <(r=0; env "${git_amb[@]}" "GIT_CONFIG_COUNT=$n" git "${a[@]:0:i}" config -z --name-only \
-    --get-regexp "$GIT_FILTRO_RE" 2>/dev/null || r=$?; printf 'rc=%s\0' "$r")  # o set -e vale na subshell: o rc vai no fim
+  case "$sub" in
+    rev-parse|rev-list|merge-base|cat-file|show|log|ls-tree|for-each-ref|config|symbolic-ref|remote|\
+check-ref-format|show-ref|ls-files|diff-tree|name-rev) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;
+  esac
+  # os nomes vistos com as mesmas opções globais (o -C da chamada), em bytes (LC_ALL=C: noutro locale o `.` não casa o byte solto)
+  mapfile -d '' -t chaves < <(r=0; env "${git_amb[@]}" "GIT_CONFIG_COUNT=$n" LC_ALL=C git "${a[@]:0:i}" config -z --show-scope --name-only \
+    --get-regexp "$GIT_PROGRAMA_RE" 2>/dev/null || r=$?; printf 'rc=%s\0' "$r")  # o set -e vale na subshell: o rc vai no fim
   case "${chaves[${#chaves[@]}-1]}" in rc=0|rc=1) ;; *) echo "forge-fechar: não li a config de filtros do git; o git $sub não rodou" >&2; return 1 ;; esac
-  unset 'chaves[${#chaves[@]}-1]'
-  for k in ${chaves[@]+"${chaves[@]}"}; do
-    case "$k" in merge.*) git_amb+=("GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=false") ;;
-      *) git_amb+=("GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=") ;; esac
+  case "$sub" in fetch|ls-remote) lado=upload ;; push) lado=receive ;; esac  # o programa que o remoto roda
+  for ((j = 0; j + 1 < ${#chaves[@]}; j += 2)); do  # pares escopo e nome
+    k="${chaves[j+1]}" v=""
+    case "$envio:${chaves[j]}:$k" in
+      ?:local:*|?:worktree:*|0:*:filter.*|0:*:merge.*|0:*:hook.*) ;;
+      *) continue ;;  # do usuário: a credencial, o ssh e os apelidos dele valem sempre; no envio, também os filtros e os ganchos
+    esac
+    case "$k" in
+      remote.*."${lado}pack") opcao="--$lado-pack=git-$lado-pack"; continue ;;  # a opção vence a config
+      remote.*) continue ;;
+      merge.*|gpg.*) v=false ;;
+      alias.*) v='!false' ;;  # `false` sozinho seria outro subcomando, que a cópia também redefine
+      core.sshcommand) v=ssh ;;
+      core.alternaterefscommand) v=true ;;
+      gc.*) k=maintenance.auto v=false ;;  # a chave acumula valores: sai a manutenção que a lê
+    esac
+    git_amb+=("GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=$v")
     n=$((n + 1))
   done
+  [ "$sub" != status ] || opcao=--ignore-submodules=dirty  # não roda git no repositório aninhado; o commit novo dele ainda aparece
+  [ -z "$opcao" ] || git_args=("${a[@]:0:i+1}" "$opcao" "${a[@]:i+1}")
   git_amb+=("GIT_CONFIG_COUNT=$n")
 }
 # git_teto <segundos ou vazio> <argumentos do git>: o git com a config do caminho; com segundos, pelo com_teto (o timeout não vê a função git).
 git_teto() {
-  local t="$1" git_amb=(); shift
+  local t="$1" git_amb=() git_args=(); shift
   git_ambiente "$@" || return 128
-  if [ -z "$t" ]; then env "${git_amb[@]}" git "$@"; else com_teto "$t" env "${git_amb[@]}" git "$@"; fi
+  if [ -z "$t" ]; then env "${git_amb[@]}" git "${git_args[@]}"; else com_teto "$t" env "${git_amb[@]}" git "${git_args[@]}"; fi
 }
 git() { git_teto "" "$@"; }
 # O contador herdado entra na aritmética do bash, que rodaria o `$(...)` de um valor qualquer: só número curto. Número que vai à aritmética
@@ -550,6 +638,7 @@ fi
 copia_da_develop() {
   local meu dela wt="${HOME:-}/.forge-contrib/wt/fechar-develop"
   if [ "${FORGE_FECHAR_TESTE:-}" = 1 ] && [ "${FORGE_FECHAR_COPIA_LIVRE:-}" = 1 ]; then return 0; fi
+  conferir_rede fetch || die "recusado: esta cópia não pode buscar do servidor (motivo e correção acima); nada foi feito"
   git fetch -q --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop" >/dev/null 2>&1 \
     || die "recusado: não consegui buscar a origin/develop (git fetch origin develop) para conferir esta cópia ($eu); nada foi feito"
   dela="$(git rev-parse -q --verify "refs/remotes/origin/develop:bin/forge-fechar")" || die "recusado: a origin/develop não tem bin/forge-fechar para conferir esta cópia ($eu); nada foi feito"
@@ -558,6 +647,7 @@ copia_da_develop() {
   [ "$meu" = "$dela" ] || die "recusado: esta cópia ($eu, blob ${meu:0:12}) difere do bin/forge-fechar da origin/develop (blob ${dela:0:12}): cópia velha mescla pela regra antiga (FECHAR-NUNCA-AUTO); nada foi feito. Use a da develop: git worktree add --detach $wt origin/develop (se já existe: git -C $wt switch --detach origin/develop) e rode $wt/bin/forge-fechar com os mesmos argumentos"
 }
 copia_da_develop
+[ "$seco" = 1 ] || conferir_envio push || die "recusado: esta cópia não pode enviar (motivo e correção acima); nada foi feito"
 blob_catraca="$(blob_conferido tests/catraca.py)" blob_copia="$(blob_conferido bin/forge-copia)" blob_promover=""
 [ -n "$promover_teste" ] || blob_promover="$(blob_conferido scripts/promover-homolog.py)"
 
@@ -2112,7 +2202,7 @@ copia_da_marca() {
   done
   for chave in user.name user.email core.hooksPath; do
     if valor="$(git config --local --includes --get "$chave")"; then git -C "$1" config "$chave" "$valor" || return 1
-    elif [[ $chave == core.hooksPath && -n $ganchos ]]; then git -C "$1" config core.hooksPath "$ganchos" || return 1; fi
+    elif [[ $chave == core.hooksPath && -n $ganchos ]]; then ganchos_da_marca="$ganchos"; git -C "$1" config core.hooksPath "$ganchos" || return 1; fi
   done
   git -C "$1" checkout -q --detach "$2"
 }

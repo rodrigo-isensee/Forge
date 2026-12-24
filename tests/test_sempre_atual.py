@@ -871,6 +871,7 @@ class ModeloComUpgradeDeVerdade(Dentro):
         self.definir_ref("v0.47.0")
         publicada = self.fake / "publicadas" / "0.47.2"
         shutil.copyfile(RAIZ / "bin" / "forge-upgrade", publicada / "bin" / "forge-upgrade-real")
+        shutil.copyfile(RAIZ / "bin" / "forge_versoes.py", publicada / "bin" / "forge_versoes.py")  # v049 E1.3677: o upgrade o importa
         (publicada / "bin" / "forge-upgrade").write_text(f'#!/bin/sh\nexec "{sys.executable}" -I "{publicada}/bin/forge-upgrade-real" "$@"\n')
         (publicada / "migrations").mkdir()
         return p

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-ancora-orfa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AO9",
+      "guarda": "a âncora que não é lista recusa sem estourar",
+      "arquivo": "bin/forge-copia",
+      "de": "if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None",
+      "para": "if all(isinstance(i, list) for i in lista) else None",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_difere_em_qualquer_campo_recusa"
+      ]
+    },
+    {
+      "id": "AO10",
+      "guarda": "a âncora que não abre (link, pasta, FIFO) recusa com motivo próprio",
+      "arquivo": "bin/forge-copia",
+      "de": "    except (OSError, ValueError, RecursionError) as e:\n        return Fica(",
+      "para": "    except (ValueError, RecursionError) as e:\n        return Fica(",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "AO11",
+      "guarda": "a âncora com JSON quebrado ou fundo demais recusa e não apaga a espera",
+      "arquivo": "bin/forge-copia",
+      "de": "    except (OSError, ValueError, RecursionError) as e:\n        return Fica(",
+      "para": "    except OSError as e:\n        return Fica(",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "AO12",
+      "guarda": "a âncora com item que não é lista recusa sem estourar",
+      "arquivo": "bin/forge-copia",
+      "de": "if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None",
+      "para": "if isinstance(lista, list) else None",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_difere_em_qualquer_campo_recusa"
+      ]
+    },
+    {
+      "id": "AO13",
+      "guarda": "a âncora trocada depois de lida não sai",
+      "arquivo": "bin/forge-copia",
+      "de": "        if orfa and identidade(ancora, ancoras) != orfa:",
+      "para": "        if orfa and False:",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_trocada_depois_de_lida_nao_sai"
+      ]
+    },
+    {
+      "id": "AO14",
+      "guarda": "a identidade é tomada antes da leitura",
+      "arquivo": "bin/forge-copia",
+      "de": "        guardada = json.loads(ler_teto(ancora, ancoras, TETO_ARQUIVO))\n",
+      "para": "        guardada = json.loads(ler_teto(ancora, ancoras, TETO_ARQUIVO))\n        lida = identidade(ancora, ancoras)\n",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_trocada_depois_de_lida_nao_sai"
+      ]
+    },
+    {
+      "id": "AO15",
+      "guarda": "sem âncora órfã não há identidade a conferir",
+      "arquivo": "bin/forge-copia",
+      "de": "        if orfa and identidade(ancora, ancoras) != orfa:",
+      "para": "        if identidade(ancora, ancoras) != orfa:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    },
+    {
+      "id": "AO16",
+      "guarda": "a âncora só sai no rename da nova: a promoção que falha a deixa",
+      "arquivo": "bin/forge-copia",
+      "de": "    gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)\n    try:\n        if orfa",
+      "para": "    if orfa:\n        os.unlink(ancora, dir_fd=ancoras)\n        orfa = None\n    gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)\n    try:\n        if orfa",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_promocao_que_falha_deixa_a_ancora"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """Forge: módulo do `forge-patch` (ARQUIVO-TRAVADO-APROVA-COM-COMANDO; C1 é só o `preparar`, o `aplicar` vem no C2)."""
 import argparse
 import datetime
+import functools
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -17,7 +18,6 @@ sys.path.append(str(AQUI.parent / "hooks"))  # a política vigente é a do hook 
 import conformidade
 
 TETO_DA_FICHA = 256 * 1024
-GIT = ("git", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", "-c", "diff.external=")
 SUMARIO_ACEITO = re.compile(r" (?:create|delete) mode 100(?:644|755) \S+")  # arquivo comum criado ou apagado; o resto recusa
 CAMINHO_TORTO = re.compile(r"^~|[\s*?\[\]\\]")  # o `~` do começo: a política o expande para a pasta pessoal, o patch não
 
@@ -30,7 +30,8 @@ def casa():
     return Path(pwd.getpwuid(os.getuid()).pw_dir)  # do banco de usuários, nunca de HOME: o ambiente não muda caminho nenhum
 
 
-def forge_check():  # o `bin/forge-check` vizinho como módulo: o mesmo `NUNCA_PATCH_DO_DONO` e o resolvedor do `anotar`
+@functools.cache
+def forge_check():  # o `bin/forge-check` vizinho como módulo: o mesmo `NUNCA_PATCH_DO_DONO`, o resolvedor do `anotar` e o `git()`
     carregador = importlib.machinery.SourceFileLoader("forge_check_patch", str(AQUI / "forge-check"))
     modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
     carregador.exec_module(modulo)
@@ -52,8 +53,8 @@ def raizes():  # onde a cópia pode estar: as duas pastas de cópias do Forge e,
 
 
 def git(copia, *args, entrada=None):
-    r = subprocess.run([*GIT, "-C", str(copia), *args], input=entrada, capture_output=True, check=False)
-    return r.returncode, r.stdout.decode("utf-8", "replace")
+    rc, saida = forge_check().git(str(copia), *args, bruto=True, entrada=entrada)  # E1.3665: não roda programa definido na cópia
+    return rc, saida.decode("utf-8", "replace")
 
 
 def identidade(pasta):  # o mesmo repositório tem um destes igual: o diretório comum (worktree, no Forge) ou o origin (clone)
@@ -74,9 +75,13 @@ def conferir_copia(copia):  # (ramo, head): nas raízes, sem link, raiz do repos
     rc, ramo = git(real, "symbolic-ref", "--short", "-q", "HEAD")
     if rc != 0 or ramo.strip() in {"main", "master", "develop", "homolog"}:  # R-MAIN, R-FLUXO
         raise Recusa(f"ramo protegido ou HEAD solto: '{ramo.strip()}'")
-    rc, sujo = git(real, "status", "--porcelain", "--untracked-files=no")
+    fc = forge_check()
+    rc, sujo = git(real, "status", "--porcelain", "--untracked-files=no", fc.SEM_ABRIR_SUBMODULO)
     if rc != 0 or sujo.strip():
         raise Recusa("árvore ou índice com mudança: commite ou descarte antes")
+    if (fechados := fc.submodulos_nao_conferidos(str(real))) != []:  # E1.3665: o que o `status` não abriu; None, índice ilegível
+        quais = ", ".join(fc.caminho_impresso(n) for n in (fechados or [])[:5]) or "o git não leu o índice"
+        raise Recusa(f"submódulo não conferido ({quais}): use uma cópia com a pasta dele vazia")
     return ramo.strip(), git(real, "rev-parse", "HEAD")[1].strip()
 
 
@@ -138,5 +143,8 @@ def main(argv=None):
         print(preparar(args.id, args.copia, args.pedido, args.motivo, args.arquivos))
     except (Recusa, FileExistsError) as erro:
         print(f"forge-patch: recusado: {erro}", file=sys.stderr)
+        return 1
+    except subprocess.TimeoutExpired:  # E1.3665: o `git()` do forge-check tem limite de tempo
+        print("forge-patch: recusado: o git passou do limite de tempo", file=sys.stderr)
         return 1
     return 0

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M49",
+      "guarda": "E1.3736: a conexão a mais definida pela cópia recusa a busca",
+      "arquivo": "bin/forge-fechar",
+      "de": "|fetch[.]bundleuri|",
+      "para": "|",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conexao_a_mais_da_copia_na_busca_e_recusada_e_a_do_usuario_vale"
+      ]
+    },
+    {
+      "id": "M50",
+      "guarda": "E1.3885: o grupo de remotos definido pela cópia recusa a rede",
+      "arquivo": "bin/forge-fechar",
+      "de": "|remotes[.].*)$'",
+      "para": ")$'",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_chave_de_rede_de_qualquer_escopo_da_copia_e_recusada"
+      ]
+    },
+    {
+      "id": "M51",
+      "guarda": "E1.3902: o gancho definido na config da cópia recusa o envio",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if copia_define '^hook[.]' \"$@\"; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_gancho_na_config_de_qualquer_escopo_da_copia_e_recusado"
+      ]
+    },
+    {
+      "id": "M52",
+      "guarda": "E1.3902: toda chave hook.* conta, não só a do evento",
+      "arquivo": "bin/forge-fechar",
+      "de": "copia_define '^hook[.]'",
+      "para": "copia_define '^hook[.].*[.]event$'",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_gancho_na_config_de_qualquer_escopo_da_copia_e_recusado"
+      ]
+    },
+    {
+      "id": "M53",
+      "guarda": "E1.3902: o gancho na config recusa, não só avisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    return 1\n  fi\n  [ \"$sub\" = push ] || return 0",
+      "para": "  fi\n  [ \"$sub\" = push ] || return 0",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_gancho_na_config_de_qualquer_escopo_da_copia_e_recusado"
+      ]
+    },
+    {
+      "id": "M54",
+      "guarda": "E1.3902: o envio leva só as referências pedidas",
+      "arquivo": "bin/forge-fechar",
+      "de": "=push.followTags\" \"GIT_CONFIG_VALUE_$((n + 2))=false\"",
+      "para": "=push.followTags\" \"GIT_CONFIG_VALUE_$((n + 2))=true\"",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_envio_leva_so_as_referencias_pedidas"
+      ]
+    },
+    {
+      "id": "M55",
+      "guarda": "E1.3931: a chave de rede definida pela cópia recusa a rede",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if copia_define \"$GIT_REDE_RE\" \"$@\"; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_chave_de_rede_de_qualquer_escopo_da_copia_e_recusada"
+      ]
+    },
+    {
+      "id": "M56",
+      "guarda": "E1.3931: a chave achada na config da cópia chega a quem confere",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -n \"$ruim\" ]\n",
+      "para": "  false\n",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_gancho_na_config_de_qualquer_escopo_da_copia_e_recusado"
+      ]
+    }
+  ]
+}
