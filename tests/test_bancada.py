@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
 
-RAIZ =Path(__file__).resolve().parent.parent
+RAIZ = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("bancada", RAIZ / "tests" / "bancada" / "bancada.py")
 b = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(b)
