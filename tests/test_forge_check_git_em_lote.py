@@ -2,11 +2,14 @@
 da branch num `rev-list <head> --not <base>` só (`trabalho_da_branch`), não 3 a 4 processos por linha do `## Histórico`. A escolha
 segue a mesma: a linha ancestral do head e fora da base; a base que não resolve não tira nada; o head que não resolve e o git que
 falha dão o conjunto vazio (falha fechada). A mesma leitura serve ao `conferidos_fora_da_ref` e ao `conferida_da_branch` (v052)."""
+import io
 import os
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
@@ -391,6 +394,54 @@ class AlcanceEmLote(Repositorio):
                 self.assertEqual(self.conferidas(*so_c3), set())
             with self.subTest(sub=sub, codigo=0), self.responder(sub, (0, saida)):  # a mesma saída sem erro muda a resposta
                 self.assertIn("E1.0", self.conferidas(*so_c3))
+
+    def test_lote_que_falha_avisa_o_passo_so_no_stderr(self):
+        linhas = [*self.selos("develop"), *self.entregas(self.c1)]
+
+        def ler():
+            with redirect_stdout(io.StringIO()) as saida, redirect_stderr(io.StringIO()) as erro:
+                self.assertEqual(self.conferidas(*linhas), {"E1.0"})
+            return saida.getvalue(), erro.getvalue()
+        self.assertEqual(ler(), ("", ""))  # o lote que dá certo não avisa
+        for sub, vazia in (("for-each-ref", b""), ("rev-list", "")):
+            with self.subTest(sub=sub), self.responder(sub, (128, vazia)):
+                saida, erro = ler()
+                self.assertEqual(saida, "")
+                self.assertRegex(erro, rf"\Aaviso: o git falhou \({sub}\); [^\n]+\n\Z")
+
+    def test_branch_quebrada_nao_muda_a_saida_nem_o_codigo_do_proximo(self):
+        pedido = self.dir / "docs" / "pedidos" / "p.md"
+        pedido.parent.mkdir(parents=True)
+        pedido.write_text("# Pedido p\n\n## Etapas\n- E1.0 (dev-x): fazer.\n- E1.1 (dev-x): mais.\n\n## Histórico\n"
+                          + "\n".join([*self.selos("develop", "melhoria/quebrada"), *self.entregas(self.c1)]) + "\n", encoding="utf-8")
+
+        def proximo():
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            r = subprocess.run([sys.executable, "-I", str(AQUI.parent / "bin" / "forge-check"), "--raiz", str(self.dir), "proximo", "p"],
+                               capture_output=True, text=True, env=env)
+            return (r.returncode, r.stdout), r.stderr
+        sa, erro = proximo()
+        self.assertIn("proximo: etapas: 1 entregues", sa[1])  # a E1.0; a E1.1 é da branch sem ref
+        self.assertNotIn("aviso: o git falhou", erro)
+        ref = self.dir / ".git" / "refs" / "heads" / "melhoria" / "quebrada"  # aponta para commit que não existe
+        ref.parent.mkdir(parents=True)
+        ref.write_text(FALTA + "\n", encoding="utf-8")
+        quebrada, erro = proximo()
+        self.assertEqual(quebrada, sa)
+        self.assertIn("aviso: o git falhou (rev-list)", erro)
+
+    def test_ciclo_por_git_replace_acaba(self):
+        """c1 passa a ter o c3 por pai: c3 -> c2 -> c1 -> c3. O teto conta CPU deste processo, não relógio: a carga da máquina não o gasta."""
+        self.git("replace", "--graft", self.c1, self.c3)
+
+        def estourou(*_):
+            raise AssertionError("a caminhada não acabou em 3 s de CPU: o ciclo do git replace a prende")
+        self.addCleanup(signal.signal, signal.SIGVTALRM, signal.signal(signal.SIGVTALRM, estourou))
+        self.addCleanup(signal.setitimer, signal.ITIMER_VIRTUAL, 0)  # roda antes da troca do tratador
+        signal.setitimer(signal.ITIMER_VIRTUAL, 3)
+        lidos = fc.alcance_em_lote(self.dir, {"develop"})  # sem subTest, que engoliria o estouro e seguiria para outra caminhada
+        self.assertEqual(lidos, {"develop": {self.c1, self.c2, self.c3}})  # o ciclo está no caminho, e o b1 saiu dele
+        self.assertEqual(lidos["develop"], self.de_cada_branch(self.dir, "develop"))
 
     def test_sha_que_so_aparece_como_pai_nao_conta(self):
         self.git("update-ref", "refs/heads/melhoria/x", self.c2)

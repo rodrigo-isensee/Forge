@@ -6,8 +6,8 @@
       "id": "AL-M1",
       "guarda": "o for-each-ref com código de erro não vale, mesmo com saída bem formada (G4)",
       "arquivo": "bin/forge-check",
-      "de": "    if cod:\n        return {}\n    refs = dict(",
-      "para": "    if False:\n        return {}\n    refs = dict(",
+      "de": "    if cod:\n        return sem_lote(\"for-each-ref\")",
+      "para": "    if False:\n        return sem_lote(\"for-each-ref\")",
       "testes": [
         "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_lote_com_codigo_de_erro_nao_vale_nem_com_saida_bem_formada"
       ]
@@ -16,8 +16,8 @@
       "id": "AL-M2",
       "guarda": "o rev-list do lote com código de erro não vale, mesmo com saída bem formada (G4)",
       "arquivo": "bin/forge-check",
-      "de": "    if cod:\n        return {}\n    pais, lidos = ",
-      "para": "    if False:\n        return {}\n    pais, lidos = ",
+      "de": "    if cod:\n        return sem_lote(\"rev-list\")",
+      "para": "    if False:\n        return sem_lote(\"rev-list\")",
       "testes": [
         "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_lote_com_codigo_de_erro_nao_vale_nem_com_saida_bem_formada"
       ]

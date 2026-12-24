@@ -9938,15 +9938,19 @@ def alcance_em_lote(raiz, branches):
     pelo nome completo da ref) e um `rev-list --parents`, que recebe os shas pela entrada, nunca os nomes. Só conta o commit que o git
     listou na sua linha (o que aparece só como pai, não). Branch sem ref: conjunto vazio. Fica de fora, para a leitura uma a uma de
     `etapas_conferidas`, a branch cujo head o git não listou (ref que aponta para tag) e, se um dos dois falha (uma branch quebrada
-    derruba o lote), todas. O tempo esgotado sobe."""
+    derruba o lote), todas, com um aviso no stderr: a resposta é a mesma, só mais lenta. O tempo esgotado sobe."""
+    def sem_lote(passo):
+        print(f"aviso: o git falhou ({passo}); as branches dos briefs selados serão lidas uma a uma, mais devagar", file=sys.stderr)
+        return {}
+
     cod, saida = git(raiz, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes/origin", bruto=True)
     if cod:
-        return {}
+        return sem_lote("for-each-ref")
     refs = dict(l.split(b" ") for l in saida.splitlines())  # em bytes: o nome da ref pode não ser UTF-8
     heads = {b: (refs.get(f"refs/heads/{b}".encode()) or refs.get(f"refs/remotes/origin/{b}".encode(), b"")).decode() for b in branches}
     cod, saida = git(raiz, "rev-list", "--parents", "--stdin", entrada="".join(f"{h}\n" for h in heads.values() if h))
     if cod:
-        return {}
+        return sem_lote("rev-list")
     pais, lidos = {c: ps for c, *ps in map(str.split, saida.splitlines())}, {}
     for branch, head in heads.items():
         if head and head not in pais:

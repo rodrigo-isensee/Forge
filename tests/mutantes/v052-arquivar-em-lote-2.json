@@ -74,13 +74,12 @@
     },
     {
       "id": "AL-M16",
-      "guarda": "o commit já percorrido não volta à fila",
+      "guarda": "o commit já percorrido não volta à fila: com ciclo por `git replace`, é o que faz a caminhada acabar",
       "arquivo": "bin/forge-check",
       "de": " if p in pais} - lidos[branch]",
       "para": " if p in pais}",
-      "equivalente": "o grafo do git não tem ciclo e a fila é um conjunto por nível: sem a subtração o laço termina e o conjunto é o mesmo; ela só poupa a segunda passada",
       "testes": [
-        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_ciclo_por_git_replace_acaba"
       ]
     }
   ]
