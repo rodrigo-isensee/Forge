@@ -4,7 +4,7 @@
   "mutantes": [
     {
       "id": "AO1",
-      "guarda": "só o nome de 64 hex sai: a regex frouxa",
+      "guarda": "só o nome de 64 hex conta: a regex frouxa",
       "arquivo": "bin/forge-copia",
       "de": "    if not re.fullmatch(r\"[0-9a-f]{64}\\.manifesto\", ancora) or ha(chave, deps) or not ha(ancora, ancoras):",
       "para": "    if not re.fullmatch(r\".{64}\\.manifesto\", ancora) or ha(chave, deps) or not ha(ancora, ancoras):",
@@ -24,17 +24,17 @@
     },
     {
       "id": "AO3",
-      "guarda": "com o modelo presente a âncora fica",
+      "guarda": "com o modelo presente a âncora não é órfã",
       "arquivo": "bin/forge-copia",
       "de": "    if not re.fullmatch(r\"[0-9a-f]{64}\\.manifesto\", ancora) or ha(chave, deps) or not ha(ancora, ancoras):",
       "para": "    if not re.fullmatch(r\"[0-9a-f]{64}\\.manifesto\", ancora) or not ha(ancora, ancoras):",
       "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_presente_nao_perde_a_ancora"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_que_some_depois_da_olhada_nao_troca_a_ancora"
       ]
     },
     {
       "id": "AO4",
-      "guarda": "sem âncora não há o que apagar, e a espera promove",
+      "guarda": "sem âncora não há o que comparar, e a espera promove",
       "arquivo": "bin/forge-copia",
       "de": "    if not re.fullmatch(r\"[0-9a-f]{64}\\.manifesto\", ancora) or ha(chave, deps) or not ha(ancora, ancoras):",
       "para": "    if not re.fullmatch(r\"[0-9a-f]{64}\\.manifesto\", ancora) or ha(chave, deps):",
@@ -44,42 +44,42 @@
     },
     {
       "id": "AO5",
-      "guarda": "--seco não apaga",
+      "guarda": "a espera que difere da âncora recusa",
       "arquivo": "bin/forge-copia",
-      "de": "    if seco:\n        if stat.S_ISDIR(",
-      "para": "    if False:\n        if stat.S_ISDIR(",
+      "de": "    if sem_mtime(guardada) != sem_mtime(lista):",
+      "para": "    if False:",
       "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_seco_diz_e_nao_apaga"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_chave_selada_nao_recebe_outro_conteudo"
       ]
     },
     {
       "id": "AO6",
-      "guarda": "sem --seco apaga",
+      "guarda": "o mtime não conta na comparação",
       "arquivo": "bin/forge-copia",
-      "de": "    if seco:\n        if stat.S_ISDIR(",
-      "para": "    if True:\n        if stat.S_ISDIR(",
+      "de": "    if sem_mtime(guardada) != sem_mtime(lista):",
+      "para": "    if guardada != lista:",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_apagado_pelo_agente_a_chave_promove_de_novo"
       ]
     },
     {
       "id": "AO7",
-      "guarda": "a âncora sai de fato",
+      "guarda": "o sha256 e o alvo do link contam na comparação",
       "arquivo": "bin/forge-copia",
-      "de": "    os.unlink(ancora, dir_fd=ancoras)\n    return \"; apagou",
-      "para": "    return \"; apagou",
+      "de": "    return [(i[:4], i[5:]) for i in lista]",
+      "para": "    return [i[:4] for i in lista]",
       "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_apagado_pelo_agente_a_chave_promove_de_novo"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_difere_em_qualquer_campo_recusa"
       ]
     },
     {
       "id": "AO8",
-      "guarda": "a âncora sai pelo fd, não pela pasta corrente",
+      "guarda": "o caminho, o tipo, o modo e o tamanho contam na comparação",
       "arquivo": "bin/forge-copia",
-      "de": "    os.unlink(ancora, dir_fd=ancoras)\n    return \"; apagou",
-      "para": "    os.unlink(ancora)\n    return \"; apagou",
+      "de": "    return [(i[:4], i[5:]) for i in lista]",
+      "para": "    return [i[5:] for i in lista]",
       "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_apagado_pelo_agente_a_chave_promove_de_novo"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_difere_em_qualquer_campo_recusa"
       ]
     }
   ]

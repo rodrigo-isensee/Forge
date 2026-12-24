@@ -19,7 +19,7 @@
       "de": "motivo == EM_ESCRITA",
       "para": "True",
       "testes": [
-        "tests.test_forge_copia_deps.EsperaVencida.test_so_modelo_e_erro_de_sistema_saem_com_mais_de_7_dias"
+        "tests.test_forge_copia_deps.EsperaVencida.test_so_modelo_so_ancora_e_erro_de_sistema_saem_com_mais_de_7_dias"
       ]
     },
     {

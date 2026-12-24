@@ -9,7 +9,7 @@
       "de": "return ha(chave, deps) and ha(f\"{chave}.manifesto\", ancoras)",
       "para": "return ha(chave, deps) and True",
       "testes": [
-        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_fica"
+        "tests.test_forge_copia_deps.LimpaEspera.test_so_com_o_modelo_ou_so_com_a_ancora_fica"
       ]
     },
     {
@@ -26,8 +26,8 @@
       "id": "LE19",
       "guarda": "a recusada sai com o motivo e o destino dela, nunca como promovida",
       "arquivo": "bin/forge-copia",
-      "de": "{aviso}{orfa}\" if motivo is None else",
-      "para": "{aviso}{orfa}\" if True else",
+      "de": "{aviso}\" if motivo is None else",
+      "para": "{aviso}\" if True else",
       "testes": [
         "tests.test_forge_copia_deps.LimpaEspera.test_recusada_pelo_conteudo_sai"
       ]

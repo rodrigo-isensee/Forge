@@ -40,7 +40,8 @@ falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a c
 limpeza das esperas.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
-âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3550): apaga-a antes, e diz. Imprime `promovida <chave>` (com um aviso, se só a marca
+âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3743): só dá lugar à mesma árvore (sem o mtime) e só quando a
+nova entra, e diz; a que difere ou não se lê recusa, e fica. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
 quando o modelo ou a .novo da âncora já existe.
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
@@ -890,18 +891,31 @@ def repetida(chave, deps, ancoras):
     return ha(chave, deps) and ha(f"{chave}.manifesto", ancoras)
 
 
-def apagar_orfa(chave, deps, ancoras, seco):
-    """P4.5: tira pelo fd a âncora da chave que está sem modelo (com `seco`, não) e devolve o que dizer, ou "". O unlink tira só o
-    nome, sem seguir link; o que não sai sobe OSError, e a espera não promove. Com `seco`, a que é pasta sobe o erro do unlink."""
+def identidade(nome, dir_fd):
+    """P4.5: o que muda se o arquivo `nome` do fd é trocado ou reescrito, sem seguir link."""
+    s = os.stat(nome, dir_fd=dir_fd, follow_symlinks=False)
+    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+
+def sem_mtime(lista):
+    """P4.5: os itens do manifesto sem o mtime, que muda a cada instalação; None se não é uma lista de listas."""
+    return [(i[:4], i[5:]) for i in lista] if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None
+
+
+def conferir_orfa(chave, deps, ancoras, lista):
+    """P4.5: a âncora sem modelo só dá lugar à mesma árvore (a chave selada é imutável). Devolve (lista, a identidade da âncora lida),
+    (lista, None) se não há âncora órfã, ou (o motivo, None) se ela difere da `lista` conferida ou não se lê. Não apaga nada."""
     ancora = f"{chave}.manifesto"
     if not re.fullmatch(r"[0-9a-f]{64}\.manifesto", ancora) or ha(chave, deps) or not ha(ancora, ancoras):
-        return ""
-    if seco:
-        if stat.S_ISDIR(os.lstat(ancora, dir_fd=ancoras).st_mode):
-            raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), ancora)
-        return "; apagaria a âncora órfã da chave"
-    os.unlink(ancora, dir_fd=ancoras)
-    return "; apagou a âncora órfã da chave"
+        return lista, None
+    try:
+        lida = identidade(ancora, ancoras)  # antes de ler: a troca durante a leitura também aparece no `promover`
+        guardada = json.loads(ler_teto(ancora, ancoras, TETO_ARQUIVO))
+    except (OSError, ValueError, RecursionError) as e:
+        return Fica(f"não li ({type(e).__name__}: {str(e)!r}) a âncora sem modelo da chave, que já existe"), None
+    if sem_mtime(guardada) != sem_mtime(lista):
+        return Fica("a espera difere da âncora sem modelo da chave, que já existe"), None
+    return lista, lida
 
 
 def idade_de_vista(nome, ancoras, seco):
@@ -952,7 +966,7 @@ def apagar_espera(nome, esperas):
 
 def prever(chave, deps, ancoras):
     """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`. A
-    âncora sem modelo não recusa: a execução a apaga antes (`apagar_orfa`)."""
+    âncora sem modelo quem julga, nos dois modos, é o `conferir_orfa`."""
     novo = f"{chave}.manifesto.novo"
     if ha(chave, deps):
         return JA_EXISTE
@@ -973,15 +987,19 @@ def marcar_uso(chave, ancoras):
     return ""
 
 
-def promover(nome, esperas, deps, ancoras, lista):
+def promover(nome, esperas, deps, ancoras, lista, orfa):
     """C7 (P2c): a espera vira <deps>/<chave>, com a âncora feita da `lista` que a conferência comparou, nunca de outro manifesto()
     (P2.4). Ordem do P2.8: a âncora .novo, o rename da espera, o rename da âncora; morto no meio, sobra modelo sem âncora final, que
-    ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). Devolve None ou o motivo da recusa; erro do sistema sobe OSError."""
+    ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). P4.5: a âncora de identidade `orfa` (`conferir_orfa`) só sai no
+    rename da nova por cima, no fim: o que falha ou morre antes a deixa, e a chave nunca fica sem âncora. Devolve None ou o motivo da
+    recusa; erro do sistema sobe OSError."""
     chave, ancora = nome[:64], f"{nome[:64]}.manifesto"
-    if motivo := ocupada(chave, deps, ancoras):
+    if motivo := ocupada(chave, deps, None if orfa else ancoras):
         return motivo
     gravar(ancora + ".novo", json.dumps(lista).encode(), ancoras)
     try:
+        if orfa and identidade(ancora, ancoras) != orfa:
+            raise OSError(errno.ESTALE, "a âncora sem modelo mudou depois de lida")
         os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)  # P2.9: noutra montagem sobe EXDEV; nunca shutil.move
     except OSError:
         os.unlink(ancora + ".novo", dir_fd=ancoras)
@@ -1038,15 +1056,17 @@ def selar_esperas(casa, specs, seco):
                 return 1
         fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
         for nome in sorted(os.listdir(fd)):
-            valido, orfa = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome), ""
+            valido, orfa = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome), None
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
-                if not isinstance(bateu, str) and nome[:64] not in feitas:  # P4.5: antes de promover; morto aqui, a chave está livre
-                    orfa = apagar_orfa(nome[:64], *fds[1:], seco)
-                motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu)
+                if not isinstance(bateu, str) and nome[:64] not in feitas:  # P4.5
+                    bateu, orfa = conferir_orfa(nome[:64], *fds[1:], bateu)
+                motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu, orfa)
                 if motivo is None and nome[:64] in feitas:  # só com `seco`: sem ele, o `promover` já recusou
                     motivo = JA_EXISTE
                 aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
+                if motivo is None and orfa:
+                    aviso += f"; {'apagaria' if seco else 'apagou'} a âncora órfã da chave"
                 sai = valido and motivo is not None and not isinstance(motivo, Fica) and (
                     isinstance(bateu, str) or nome[:64] in feitas or repetida(nome[:64], *fds[1:]))
                 if motivo is None:
@@ -1063,7 +1083,7 @@ def selar_esperas(casa, specs, seco):
                     os.unlink(f"{nome}.vista", dir_fd=fds[2])
             rotulo, nome = (nome[:64], nome) if valido else (repr(nome), repr(nome))  # A1 da segurança: o nome de fora vai escapado
             if motivo != EM_ESCRITA or aviso:
-                print(f"{promove} {rotulo} (espera {nome}){aviso}{orfa}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome}){aviso}{orfa}")
+                print(f"{promove} {rotulo} (espera {nome}){aviso}" if motivo is None else f"{recusou} {rotulo}: {motivo} (espera {nome}){aviso}")
     finally:
         for aberto in fds:
             if aberto is not None:

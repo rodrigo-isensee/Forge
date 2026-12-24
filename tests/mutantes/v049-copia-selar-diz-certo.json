@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "a execucao recusa o que ja existe",
       "arquivo": "bin/forge-copia",
-      "de": "    if motivo := ocupada(chave, deps, ancoras):\n        return motivo\n    gravar(",
+      "de": "    if motivo := ocupada(chave, deps, None if orfa else ancoras):\n        return motivo\n    gravar(",
       "para": "    if False:\n        return motivo\n    gravar(",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_p2_7_destino_ocupado_recusa"
