@@ -3,39 +3,47 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-controle-git-neutro
-commit: 793280d18e8dd708096497a95f42462217bede7a
+commit: 7b2a250a44e6e071446084dbaa44ad467c0ec91c
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-24
 ---
-# Review de segurança: v049 (PR 1731, leitura do git no controle, no decisor e no reuso da suíte, E1.3861)
+# Review de segurança: v049 (PR 1731, leitura do git no controle, no decisor e no reuso da suíte, E1.3925)
 
 ## Gatilhos
-Gatilhos: controle do Forge (`bin/forge_controle.py`, `bin/forge_decisor.py`, `scripts/suite-paralela.py`).
+Gatilhos: controle do Forge (`bin/forge_controle.py`, `bin/forge_decisor.py`, `bin/forge-testes`, `scripts/suite-paralela.py`).
 
 ## Conclusão
-Reprovado por um bloqueante, de correção pequena: uma guarda que mudou de arquivo ficou sem prova, e a mutação do CI está vermelha por isso.
+Reprovado por um bloqueante, de correção pequena: a linha nova do mapa de testes quebra um teste que já existia, e a suíte do CI está vermelha por isso. Li o delta desde o parecer dado sobre `1e603c0`. Os dois achados anteriores fecharam, e o código das leituras está certo.
 
-**As leituras prometidas ficaram no caminho protegido?** Sim. A lista de mudados do controle, as quatro leituras do decisor e as do reuso do resultado verde saem por `git_neutro` (`bin/forge_controle.py:50`), que usa o `git()` do `bin/forge-check:677`. Falha de leitura sai como código 1, sem recuo para outra leitura. O `add` e o `commit` do salvamento seguem no git comum, com as recusas de antes (`R-VERIFY`).
+**As leituras das três ferramentas ficaram no caminho protegido?** Sim. O delta não muda nenhuma delas: controle, decisor e reuso da suíte leem por `git_neutro` (`bin/forge_controle.py:48`), e falha de leitura sai como código 1, sem recuo.
 
-**As isenções têm motivo verdadeiro?** Sim, as duas. A condição saiu junto com a função que a continha, e o `git()` do `bin/forge-check` a aplica; a guarda no lugar novo está provada, com a spec `v0480-d5-filtro-decisao-4.json` verde no CI.
+**As isenções têm motivo verdadeiro?** Sim, as duas, que o delta não toca. A condição passou para o `git()` do `bin/forge-check`, e a spec `v0480-d5-filtro-decisao-4.json`, que a prova ali, está verde no CI.
 
-**Cada guarda tem mutante que a prova no lugar novo?** Não: falta a do A1. As outras specs do diff estão verdes no CI.
-
-**afrouxamento real: não.** Nenhuma regra, recusa ou limiar sai. O salvamento ganha uma recusa, e a suíte passa a reprovar quando não lê o estado da árvore. O A1 é falta de prova, não guarda removida.
+**afrouxamento real: não.** O delta troca o modo de carregar um módulo, volta a salvar a remoção de submódulo, como na base, e acrescenta um teste ao mapa. Nenhuma regra, recusa ou limiar sai.
 
 ## Achados
-- A1 (bloqueante) bin/forge_decisor.py:59 · `sys.path.append` põe a pasta no fim da busca: carrega o primeiro `forge_controle` achado, não o vizinho que a docstring promete. A guarda "sem o git, a confirmação não vale" sobrevive na mutação do CI (`v0480-d5-filtro-decisao.json`).
+- A1 (bloqueante) bin/forge-testes:232 · a linha nova soma `test_controle_git_neutro` aos seis módulos, e `tests/test_testes_tocados.py:142` exige para cinco deles o plano exato do `FORGE_CHECK`: o teste falha nos cinco e deixa vermelha a parte 1/10 da suíte no CI
 
 ## Sondas
-- S1 · forge-mutante tests/mutantes/v0480-d5-filtro-decisao.json --base d0b4f7998 (CI, run 51600956155) · espera: todos morreram · obtido: 7 morreram e 1 sobreviveu, em bin/forge_controle.py:57
+- S1 · tests.test_testes_tocados.Mapa.test_modulos_do_forge_check_rodam_os_testes_dele, na minha cópia e no CI (run 51616132932) · espera: verde · obtido: 5 falhas, com `test_controle_git_neutro` a mais no plano
 
 ## Detalhe dos achados
-**A1.** Evidência: `bin/forge_decisor.py:59-60` e o job da mutação no CI. Reproduzi numa cópia descartável: com a guarda trocada, o teste declarado passa quando outra cópia de `bin/` vem antes na busca, e dá erro quando a busca só alcança a vizinha. Pelo comando `forge-check decisoes`, a pasta do próprio script vem primeiro e o módulo certo é carregado; não achei caminho de ataque. É bloqueante por ser defeito provado, com check obrigatório vermelho. Severidade: baixa. Correção mínima: carregar o módulo pelo caminho do arquivo, como já faz `controle()` em `scripts/suite-paralela.py:406`, ou pôr a pasta no início da busca (ensaiei esta: o teste passa a acusar a troca, e `tests.test_decisor` e `tests.test_controle_git_neutro` seguem verdes). Esforço P. Dono: `tech-lead`.
+**A1.** Sem caminho de ataque: o mapa ficou mais largo, não mais estreito. É bloqueante por ser defeito provado, com check obrigatório vermelho. Severidade: baixa. Correção mínima: dar ao `forge_decisor`, o único dos seis que o delta mudou, uma linha própria no mapa com o teste a mais, e separar o caso dele no teste, com o plano exato que ele passa a ter; os outros cinco voltam à linha de antes. Esforço P. Dono: `tech-lead`.
+
+## Achados anteriores
+**A1 anterior (carga do módulo vizinho): fechado.** `bin/forge_decisor.py:57` carrega o `forge_controle.py` pelo caminho do arquivo e não mexe mais na busca de módulos. Prova: `test_decisor_carrega_o_controle_vizinho_com_outra_pasta_antes_na_busca`. A spec `v0480-d5-filtro-decisao.json`, que estava vermelha, está verde no CI.
+
+**A2 do review (submódulo de pasta apagada): fechado.** `bin/forge_controle.py:59` conta a pasta apagada como vazia, e o salvamento grava a remoção. Prova: `test_salvar_grava_a_remocao_do_submodulo_de_pasta_apagada`.
+
+**Os dois `except` unidos em `_pasta_vazia`:** nenhum erro de leitura passou a valer como "vazia". Simulei os 131 códigos de erro do sistema, e só o de caminho inexistente (`ENOENT`) dá "vazia"; sem permissão, falha de disco e arquivo no lugar da pasta seguem como não conferidos. Em repositório de brinquedo:
+- link quebrado no lugar do submódulo: `recusado`;
+- link para pasta cheia, ou pasta só com arquivo oculto: `nao-verificavel`;
+- pasta apagada, com a config mandando ignorar submódulos: a remoção continua à vista e é salva.
 
 ## Provas executadas
-- `tests.test_controle_git_neutro`, `tests.test_forge_controle`, `tests.test_suite_reuso` e `tests.test_decisor` na minha cópia: 108 testes verdes.
-- CI deste commit (run 51600956155): a falha lida é a mutação do A1.
+- `tests.test_controle_git_neutro`, `tests.test_decisor` e `tests.test_forge_controle` na minha cópia: 97 testes verdes.
+- CI deste commit (run 51616132932), concluído: toda a mutação das specs do diff verde; na suíte, vermelha só a parte 1/10, pelo A1, que também derruba o agregador `bateria`.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. O diff não toca dependência, workflow nem credencial. Li o diff e não vi segredo; não rodei varredor de segredos.
+Nenhum risco aceito. O delta não toca dependência, workflow nem credencial. Li o delta e não vi segredo; não rodei varredor de segredos.
