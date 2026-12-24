@@ -16,8 +16,8 @@
       "id": "ASF-M10",
       "guarda": "E1.3639: status que falha não vira 'nenhum trabalho não salvo'",
       "arquivo": "bin/forge-adotar",
-      "de": "if l.strip()] if codigo == 0 else None",
-      "para": "if l.strip()]",
+      "de": "] if codigo == 0 else None",
+      "para": "] if True else None",
       "testes": [
         "tests.test_adotar.ConfigDoRepositorioLido.test_status_ou_lista_que_falha_vira_impedimento"
       ]
