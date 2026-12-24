@@ -3,42 +3,31 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-controle-git-neutro
-commit: 7b2a250a44e6e071446084dbaa44ad467c0ec91c
-parecer: reprovado
+commit: cd1b1fcb410567070178de83f350e3ab5aa0c955
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
-# Review: v049, leitura do git no controle, no decisor e no reuso da suíte (E1.3924)
+# Review: v049, leitura do git no controle, no decisor e no reuso da suíte (E1.3936)
 
 ## Achados
-- A3 (bloqueante) bin/forge-testes:232 · a linha nova soma `test_controle_git_neutro` aos seis módulos, mas só o `forge_decisor` o usa, e `tests/test_testes_tocados.py:142` exige o plano exato do `FORGE_CHECK`: o teste falha em cinco casos e deixa vermelha a parte 1/10 da suíte no CI
-
-## Sondas
-- S1 · `tests.test_testes_tocados.Mapa.test_modulos_do_forge_check_rodam_os_testes_dele`, na minha cópia e no CI · espera: verde · obtido: 5 falhas, com `test_controle_git_neutro` a mais no plano
+- A1 (recomendado) bin/forge_controle.py:78 · o código está certo, mas nenhum teste exercita a comparação com o HEAD quando o git falha: nos 97 testes dos três módulos ela só recebe 0 ou 1. Falta o caso com outro código e o mutante de `== 0`; os dois mutantes dessa linha trocam só opções do comando
 
 ## Parecer
-Revalidação do delta de `1e603c0` a `7b2a250` (três commits). Os dois achados anteriores fecharam e o código das leituras está certo. Reprovado só pela linha do mapa, que quebra um teste existente.
+Aprovado. O delta desde o parecer de `7b2a250` muda dois arquivos, `bin/forge-testes` e `tests/test_testes_tocados.py`, e fecha o bloqueante.
 
-**A1 anterior: fechado.** `bin/forge_decisor.py:57` carrega o vizinho pelo caminho do arquivo e não mexe mais no `sys.path`. O teste novo põe outra pasta antes na busca e tem mutante próprio. A spec `v0480-d5-filtro-decisao.json`, vermelha na rodada anterior, passa no CI.
+**A3 anterior (mapa de testes): fechado.** O `forge_decisor` ganhou linha própria em `bin/forge-testes:232`, antes da linha comum, que voltou ao texto da develop. O teste cobre os dois lados com plano exato: os outros módulos rodam o `FORGE_CHECK`, e o `forge_decisor` roda também `test_controle_git_neutro`. O nome dele continua na linha comum sem efeito, porque vale a primeira que casa.
 
-**A2 anterior: fechado.** A pasta apagada conta como vazia e o salvamento grava a remoção. Num repositório de brinquedo com o submódulo registrado no HEAD:
+**O módulo comum serve ao controle, ao decisor e ao reuso da suíte sem mudar o resultado?** Sim, salvo as duas diferenças já declaradas: quadro mudado só no índice sai `nada` em vez de `erro`, e submódulo de pasta cheia sai `nao-verificavel`. O delta não toca as leituras.
 
-| No lugar do submódulo | `salvar` | Reuso da suíte |
-|---|---|---|
-| pasta cheia | `nao-verificavel` | não |
-| pasta vazia | `nada` | sim |
-| pasta apagada | `salvo` | não |
-| link quebrado ou para pasta vazia | `recusado` | não |
-| arquivo | `nao-verificavel` | não |
+**Guardas, conferidas à mão no diff inteiro contra a develop.** Não há shell no diff. Cada condição e cada `except` novos de `bin/forge_controle.py`, `bin/forge_decisor.py` e `scripts/suite-paralela.py` têm mutante próprio, salvo a comparação do A1. É recomendado, e não bloqueante, porque não há defeito: fora de um repositório, a função responde `False`, como a docstring promete.
 
-**A3, correção sugerida.** Tire o `decisor` da alternância da linha 232, que volta a ser só `FORGE_CHECK`, e dê a ele uma linha própria com `test_controle_git_neutro` a mais. Em `tests/test_testes_tocados.py`, separe o caso do `forge_decisor`, com o plano exato que ele passa a ter. Não ponha o teste dentro do `FORGE_CHECK`: `MapaDoForgeCheck` só aceita ali módulo que cita ou importa o `bin/forge-check`.
-
-**O módulo comum serve ao controle, ao decisor e ao reuso da suíte sem mudar o resultado?** Sim, salvo as duas diferenças que o PR declara: quadro mudado só no índice sai `nada` em vez de `erro`, e submódulo de pasta cheia sai `nao-verificavel`. A terceira, da pasta apagada, sumiu com o A2.
-
-**Corte de linhas em `bin/forge_controle.py`:** não muda o comportamento; a docstring diz o mesmo em menos texto.
-
-afrouxamento real: não. O delta troca o modo de carregar um módulo, volta a salvar a remoção do submódulo, como na base, e alarga o mapa de testes. Nenhuma regra, recusa ou limiar sai, e nenhum teste perde verificação.
+afrouxamento real: não. O delta só separa uma linha do mapa de testes, sem tirar teste de nenhum módulo. No PR inteiro, nenhuma regra, recusa ou limiar sai, e as duas isenções de mutante apontam uma condição que mudou de arquivo e segue provada lá.
 
 **Provas**
-- `tests.test_controle_git_neutro`, `tests.test_forge_controle` e `tests.test_decisor`: 97 testes, OK.
-- CI do head (run 51616132932): vermelhas a parte 1/10 da suíte, pelo A3, e a `bateria`, que a agrega; as oito specs de mutação do diff passaram.
+- `tests.test_controle_git_neutro`, `tests.test_forge_controle`, `tests.test_decisor` e `tests.test_suite_reuso`: 111 testes, OK. `tests.test_testes_tocados.Mapa`: 27 testes, OK.
+- `forge-mutante --cobertura` e `--conferir` contra a base: nenhuma condição descoberta, e o trecho de cada spec no lugar.
+- CI do head (run 51625061146): suíte e as oito specs de mutação do diff verdes.
+- A junção com a develop de hoje, simulada, não dá conflito.
+
+- ci: cd1b1fcb410567070178de83f350e3ab5aa0c955 verde
