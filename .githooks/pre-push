@@ -276,11 +276,11 @@ base_dev="$(git rev-parse --verify -q 'refs/remotes/origin/develop^{commit}' 2>/
 alterados=()
 sem_caminhos=0
 # PREPUSH-ARVORE-CONFERIDA (v049 E1.3712): a árvore só conta como limpa quando o git a leu inteira. Falha fechada: índice ilegível,
-# índice com entrada que não é arquivo nem link, ou `status` que falha valem "não limpa".
+# índice com entrada que não é arquivo nem link ou de marca diferente de `H` (a comum), ou `status` que falha valem "não limpa".
 indice_simples() {
   local entradas
-  entradas="$(git -c core.fsmonitor=false ls-files -s 2>/dev/null)" || return 1
-  [[ $'\n'"$entradas" != *$'\n160000 '* ]]
+  entradas="$(git -c core.fsmonitor=false ls-files -s -v 2>/dev/null)" || return 1
+  [[ $'\n'"$entradas" != *$'\n'[!H]* && $'\n'"$entradas" != *$'\nH 160000 '* ]]
 }
 arvore_limpa() {
   local estado
@@ -300,7 +300,7 @@ caminhos_do_envio() {
     done
     indice_simples || sem_caminhos=1
     git -c core.fsmonitor=false -c core.quotepath=false diff --name-only --no-renames -z --ignore-submodules=dirty HEAD -- || sem_caminhos=1
-    git -c core.quotepath=false ls-files -z --others --exclude-standard || sem_caminhos=1
+    git -c core.fsmonitor=false -c core.quotepath=false ls-files -z --others --exclude-standard || sem_caminhos=1
   } > "$lista" 2>/dev/null
   mapfile -d '' -t alterados < <(sort -zu "$lista")
   rm -f -- "$lista"
