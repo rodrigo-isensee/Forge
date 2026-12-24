@@ -73,6 +73,16 @@
       "testes": [
         "tests.test_hooks_pesado.ErroInternoNaRodada.test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez"
       ]
+    },
+    {
+      "id": "REI-M8",
+      "guarda": "o aviso que não grava não devolve o erro ao executar, que liberaria",
+      "arquivo": "hooks/pesado.py",
+      "de": "        except Exception:  # noqa: BLE001 - o aviso que não grava",
+      "para": "        except ZeroDivisionError:  # noqa: BLE001 - o aviso que não grava",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_aviso_que_nao_grava_nao_devolve_o_erro_ao_executar"
+      ]
     }
   ]
 }

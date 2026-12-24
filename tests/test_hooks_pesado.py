@@ -232,6 +232,16 @@ class ErroInternoNaRodada(test_semaforo_carga.PastaDeBrinquedo):
                 self.assertEqual(len(self.erros()), vezes, "o erro fica no erros.log")
                 self.assertIn(erro, self.erros()[-1])
 
+    def test_aviso_que_nao_grava_nao_devolve_o_erro_ao_executar(self):
+        """O rc não separa os casos: com o stderr cheio, o Python sai 120 ao esvaziá-lo. O 2.º registro no erros.log separa."""
+        self.quebrar("trava")
+        with open("/dev/full", "w", encoding="utf-8") as cheio:
+            r = subprocess.run([sys.executable, "-s", "-E", str(RAIZ / "hooks" / "pesado.py"), "--rodada"], cwd=self.pasta,
+                               env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=cheio, timeout=60)
+        self.assertNotEqual(r.returncode, test_semaforo_carga.semaforo.SAIDA_VEZ)
+        self.assertEqual(len(self.erros()), 1, "o erro do aviso chegou ao executar, que libera")
+        self.assertIn("JSONDecodeError", self.erros()[0])
+
     def test_o_cliente_le_o_erro_como_sem_vez(self):
         self.quebrar("trava")
         saidas, _ = self.rodar(clientes=2)

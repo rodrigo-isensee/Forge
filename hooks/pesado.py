@@ -591,8 +591,11 @@ def principal_da_rodada(hook):
         principal(hook)
     except Exception as erro:  # noqa: BLE001 - qualquer falha é "sem a vez"; a causa fica no erros.log
         hook.registrar_erro(erro)
-        print(mensagem("R-TETO", f"sem a vez: erro interno ({type(erro).__name__}), veja .forge/run/erros.log. "
-                                 f"Saída {CONTRATO.SAIDA_SEM_VEZ}: a rodada decide."), file=sys.stderr)
+        try:
+            print(mensagem("R-TETO", f"sem a vez: erro interno ({type(erro).__name__}), veja .forge/run/erros.log. "
+                                     f"Saída {CONTRATO.SAIDA_SEM_VEZ}: a rodada decide."), file=sys.stderr)
+        except Exception:  # noqa: BLE001 - o aviso que não grava não volta ao `executar`, que liberaria
+            pass
         sys.exit(CONTRATO.SAIDA_SEM_VEZ)
 
 
