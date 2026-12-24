@@ -568,11 +568,28 @@ def estado(projeto, *opcoes):
         pasta, regra = os.path.join(topo, nome), ignore.get(nome, padrao)
         if nome in vistos or regra in (b"all", b"dirty") or not os.path.lexists(os.path.join(pasta, b".git")):
             continue
-        if _git_neutro(os.fsdecode(pasta), "rev-parse", "--show-toplevel").rstrip(b"\n") != pasta:
-            raise EstadoIlegivel(f"o submódulo {nome.decode('utf-8', 'backslashreplace')} aponta para outra pasta")
-        if estado(os.fsdecode(pasta), *(("-uno",) if regra == b"untracked" else opcoes)):
+        if _estado_do_submodulo(topo, nome, *(("-uno",) if regra == b"untracked" else opcoes)):
             achados.append((" M", nome))
     return achados
+
+
+def _estado_do_submodulo(topo, nome, *opcoes):
+    """O `estado` de dentro do submódulo; `EstadoIlegivel` se a pasta dele não for a raiz do repositório que responde."""
+    pasta = os.path.join(topo, nome)
+    if _git_neutro(os.fsdecode(pasta), "rev-parse", "--show-toplevel").rstrip(b"\n") != pasta:
+        raise EstadoIlegivel(f"o submódulo {nome.decode('utf-8', 'backslashreplace')} aponta para outra pasta")
+    return estado(os.fsdecode(pasta), *opcoes)
+
+
+def nao_salvas_alem_do_commit_de_submodulo(topo):
+    """O que há por salvar no projeto, menos o submódulo registrado que só está em outro commit (v049 E1.3935). Os arquivos do projeto
+    saem do `status` com o filtro dele: sem o filtro, o que a troca de branch acabou de gravar pareceria mudado. Os submódulos, do `estado`."""
+    codigo, arquivos = git(topo, "status", "--porcelain", "--ignore-submodules=all")
+    if codigo != 0:
+        raise EstadoIlegivel("o git status falhou")
+    registrados = aninhados(topo)
+    return arquivos or [nome for col, nome in estado(topo)
+                        if col != " M" or nome in registrados and _estado_do_submodulo(os.fsencode(topo), nome)]
 
 
 def arquivos_alterados(projeto):
