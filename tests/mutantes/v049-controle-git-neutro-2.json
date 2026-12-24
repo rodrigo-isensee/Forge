@@ -66,8 +66,8 @@
       "id": "CGN-M29",
       "guarda": "a pasta apagada do submódulo conta como vazia",
       "arquivo": "bin/forge_controle.py",
-      "de": "    except FileNotFoundError:\n        return True\n",
-      "para": "    except FileNotFoundError:\n        return False\n",
+      "de": "        return isinstance(erro, FileNotFoundError)\n",
+      "para": "        return False\n",
       "testes": [
         "tests.test_controle_git_neutro.Submodulo.test_salvar_grava_a_remocao_do_submodulo_de_pasta_apagada"
       ]
@@ -76,8 +76,8 @@
       "id": "CGN-M30",
       "guarda": "o que não se lê como pasta no lugar do submódulo não conta como vazio",
       "arquivo": "bin/forge_controle.py",
-      "de": "    except OSError:\n        return False\n",
-      "para": "    except OSError:\n        return True\n",
+      "de": "        return isinstance(erro, FileNotFoundError)\n",
+      "para": "        return True\n",
       "testes": [
         "tests.test_controle_git_neutro.Submodulo.test_arquivo_no_lugar_do_submodulo_nao_conta_como_vazio"
       ]

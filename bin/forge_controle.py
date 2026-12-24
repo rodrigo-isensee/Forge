@@ -6,9 +6,9 @@ mudou. Tudo ou nada: um caminho recusado (link, segredo, arquivo grande, tipo es
 pasta (`core.hooksPath` ou `.git/hooks` sem `.sample`) ou chave da config que roda comando (`core.fsmonitor`, filtro
 `clean`/`smudge`/`process`, `commit.gpgsign`, `gpg.*program`, `gpg.ssh.defaultKeyCommand`) sai `nao-verificavel`: o git
 rodaria código de fora, e o módulo nunca troca nem esvazia a config (R-VERIFY). O git roda sem as `GIT_*` herdadas (um hook
-exporta `GIT_DIR`, que venceria o `-C`) e sem `-c` de quem chama; o `status` sai pelo `git_neutro`, e submódulo de pasta não
-vazia dentro de `CAMINHOS`, que ele não abre, sai `nao-verificavel` (v049 E1.3678); a pasta apagada conta como vazia, e a
-remoção é salva. Dois `salvar` ao mesmo tempo: o segundo sai `ocupado`; a trava abre com `O_NOFOLLOW`. Só biblioteca padrão.
+exporta `GIT_DIR`, que venceria o `-C`) e sem `-c` de quem chama. Dois `salvar` ao mesmo tempo: o segundo sai `ocupado`; a
+trava abre com `O_NOFOLLOW`. Só biblioteca padrão.
+O `status` sai pelo `git_neutro`; submódulo de pasta não vazia em `CAMINHOS` sai `nao-verificavel` (v049 E1.3678).
 Saída: (estado, detalhe), com estado em salvo, nada, recusado, nao-verificavel, ocupado ou erro.
 """
 import fcntl
@@ -31,8 +31,6 @@ COMANDO_NA_CONFIG = re.compile(r"filter\..+\.(clean|smudge|process)|gpg\.([^.]+\
 LIGADA_SE_VERDADE = ("core.fsmonitor", "commit.gpgsign")
 FALSO = ("false", "no", "off", "0")
 SEM_MANUTENCAO = ("-c", "maintenance.auto=false", "-c", "gc.auto=0")  # nada de repack em segundo plano depois do commit
-
-
 SEM_ABRIR_SUBMODULO = "--ignore-submodules=dirty"  # a troca de commit segue à vista; o conteúdo, `submodulos_nao_conferidos` aponta
 LIMITE_S = 60  # os 5 s do `git()` do forge-check são os de um hook
 
@@ -62,16 +60,13 @@ def _pasta_vazia(caminho):
     """True se a pasta não tem nada dentro ou foi apagada; a ilegível, ou o que não é pasta, dá False: não se sabe o que há ali."""
     try:
         return not os.listdir(caminho)
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
+    except OSError as erro:
+        return isinstance(erro, FileNotFoundError)
 
 
 def submodulos_nao_conferidos(pasta, *caminhos):
     """Os submódulos do índice (em `caminhos`, ou todos) cuja pasta não está vazia: o `SEM_ABRIR_SUBMODULO` não olha dentro deles,
-    e quem chama avisa ou recusa. A pasta apagada conta como vazia: não esconde conteúdo, e o `status` mostra a remoção. None se o
-    git falhar."""
+    e quem chama avisa ou recusa. A pasta apagada conta como vazia: o `status` mostra a remoção. None se o git falhar."""
     cod, indice = git_neutro(pasta, "ls-files", "-s", "-z", "--", *caminhos)
     nomes = [os.fsdecode(item.partition(b"\t")[2]) for item in indice.split(b"\0") if item.startswith(b"160000 ")]
     return None if cod else [nome for nome in nomes if not _pasta_vazia(os.path.join(pasta, nome))]
