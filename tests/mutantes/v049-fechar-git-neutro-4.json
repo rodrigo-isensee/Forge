@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "E1.3662: o valor dos objetos alternativos é um programa que não anuncia nada",
+      "arquivo": "bin/forge-fechar",
+      "de": "      core.alternaterefscommand) v=true ;;\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_assinatura_e_objetos_alternativos_da_copia_nao_rodam_programa"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "E1.3662: a manutenção automática sai quando a cópia define programa para ela",
+      "arquivo": "bin/forge-fechar",
+      "de": "k=maintenance.auto v=false ;;",
+      "para": "v=false ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_manutencao_nao_roda_o_programa_da_copia"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "E1.3662: o git não entra em submódulo",
+      "arquivo": "bin/forge-fechar",
+      "de": "=submodule.recurse\" \"GIT_CONFIG_VALUE_$((n + 1))=false\"",
+      "para": "=submodule.recurse\" \"GIT_CONFIG_VALUE_$((n + 1))=true\"",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_envio_e_rede_nao_entram_em_submodulo"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "E1.3662: o status não roda git no repositório aninhado",
+      "arquivo": "bin/forge-fechar",
+      "de": "opcao=--ignore-submodules=dirty ",
+      "para": "opcao= ",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_status_nao_roda_git_no_repositorio_aninhado_mas_ve_o_commit_novo_dele"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "E1.3662: o status ainda vê o commit novo do repositório aninhado",
+      "arquivo": "bin/forge-fechar",
+      "de": "opcao=--ignore-submodules=dirty ",
+      "para": "opcao=--ignore-submodules=all ",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_status_nao_roda_git_no_repositorio_aninhado_mas_ve_o_commit_novo_dele"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "E1.3662: a leitura dos nomes que falha não deixa o envio rodar",
+      "arquivo": "bin/forge-fechar",
+      "de": "in rc=0|rc=1) ;;",
+      "para": "in rc=0|rc=1|rc=128) ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_leitura_dos_nomes_que_falha_nao_envia"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "E1.3662: fetch, branch e update-ref leem os nomes",
+      "arquivo": "bin/forge-fechar",
+      "de": "rev-parse|rev-list|merge-base|cat-file|show|log|",
+      "para": "rev-parse|update-ref|branch|fetch|rev-list|merge-base|cat-file|show|log|",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_gancho_da_config_da_copia_e_zerado_e_o_do_usuario_so_na_leitura"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "E1.3699: o git do envio não roda com a conferência recusada",
+      "arquivo": "bin/forge-fechar",
+      "de": "conferir_envio \"$sub\" \"${a[@]:0:i}\" || return 1 ;; esac",
+      "para": "conferir_envio \"$sub\" \"${a[@]:0:i}\" || true ;; esac",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
+      ]
+    }
+  ]
+}

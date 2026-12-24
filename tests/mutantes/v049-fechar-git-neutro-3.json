@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E1.3662: a pergunta de senha da cópia entra na leitura dos nomes",
+      "arquivo": "bin/forge-fechar",
+      "de": "(sshcommand|askpass|",
+      "para": "(sshcommand|",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_credencial_da_copia_nao_roda_e_a_do_usuario_fica"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E1.3662: o apelido da cópia entra na leitura dos nomes",
+      "arquivo": "bin/forge-fechar",
+      "de": "|alias[.].*|",
+      "para": "|",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_apelido_da_copia_e_zerado"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E1.3662: o valor do apelido não é outro subcomando",
+      "arquivo": "bin/forge-fechar",
+      "de": "v='!false'",
+      "para": "v=false",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_apelido_da_copia_e_zerado"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E1.3662: o envio não faz busca preguiçosa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    push|commit|merge) git_amb+=(\"GIT_NO_LAZY_FETCH=1\"); envio",
+      "para": "    push|commit|merge) envio",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_busca_preguicosa_da_copia_nao_roda_no_envio"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E1.3662: a leitura da rede não faz busca preguiçosa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    fetch|ls-remote|push) git_amb+=(\"GIT_NO_LAZY_FETCH=1\" ",
+      "para": "    fetch|ls-remote|push) git_amb+=(",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_rede_sem_busca_preguicosa"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E1.3662: a assinatura da cópia não roda programa",
+      "arquivo": "bin/forge-fechar",
+      "de": "      merge.*|gpg.*) v=false ;;",
+      "para": "      merge.*) v=false ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_assinatura_e_objetos_alternativos_da_copia_nao_rodam_programa"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E1.3662: o programa de assinatura entra na leitura dos nomes",
+      "arquivo": "bin/forge-fechar",
+      "de": "|gpg[.](.*[.])?program|",
+      "para": "|",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_assinatura_e_objetos_alternativos_da_copia_nao_rodam_programa"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "E1.3662: os objetos alternativos não rodam programa",
+      "arquivo": "bin/forge-fechar",
+      "de": "|askpass|alternaterefscommand)",
+      "para": "|askpass)",
+      "testes": [
+        "tests.test_fechar_git_neutro.ProgramaDaCopia.test_assinatura_e_objetos_alternativos_da_copia_nao_rodam_programa"
+      ]
+    }
+  ]
+}
