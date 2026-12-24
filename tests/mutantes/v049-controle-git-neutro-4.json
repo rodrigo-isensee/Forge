@@ -62,5 +62,12 @@
         "tests.test_controle_git_neutro.Submodulo.test_commit_que_fica_vazio_depois_da_conferencia_nao_roda"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge_decisor.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "a guarda saiu com a função _git: o decisor lê pelo git() do bin/forge-check, que tira as GIT_* herdadas; o mutante dela é o de v0480-d5-filtro-decisao-4.json que troca esse trecho do bin/forge-check"
+    }
   ]
 }
