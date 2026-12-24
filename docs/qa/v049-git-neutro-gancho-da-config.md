@@ -3,28 +3,33 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-neutro-gancho-da-config
-commit: 05faae2918e56fdd0838e5cbc9b6820415060e1d
+commit: 3c8ede08dbaa7a7de2000e2426d6adce1b3cec62
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 1
 data: 2026-12-24
 ---
-# QA: v049-git-neutro-gancho-da-config (PR 1725, E1.3916)
+# QA: v049-git-neutro-gancho-da-config (PR 1725, E1.3941)
 
-Aprovado. No uso comum o resultado é o mesmo da base. A recusa nova, de cópia com submódulo preenchido, é intencional e está no changelog. Dois recomendados.
+Aprovado. Depois da junção da `develop`, o comportamento para quem usa é o que o parecer anterior (`05faae291`) aprovou. Nenhum achado novo; os dois recomendados seguem abertos.
 
-- ci: 05faae2918e56fdd0838e5cbc9b6820415060e1d verde
+- ci: 3c8ede08dbaa7a7de2000e2426d6adce1b3cec62 verde
 
 Fora dessa linha ficam a catraca, que espera o rótulo do dono, e a bateria, que espera os pareceres.
 
-afrouxamento real: não. Nenhuma regra, guarda ou asserção existente saiu. Os pulos vão de 41 para 43 por um único teste novo com `skipUnless`, pulado só em git anterior ao 2.54; a catraca conta o decorador duas vezes. O pulo é legítimo: as opções montadas são conferidas em qualquer git pelos outros casos, e a isca viva depende da versão.
+afrouxamento real: não. A junção não tira regra, guarda nem asserção. Os pulos vão de 41 para 43 por um único teste novo com `skipUnless`, pulado só em git anterior ao 2.54; a catraca conta o decorador duas vezes.
 
 ## Achados
-- A1 (recomendado) bin/forge-check:13363 · (negocio) A recusa por submódulo usa o termo "worktree" sem dar o comando, e sugere esvaziar a pasta mesmo quando a causa é o índice ilegível. Para quem não programa, falta o passo a seguir.
-- A2 (recomendado) bin/forge-check:13361 · (negocio) Projeto cujas provas de comando precisam do conteúdo de um submódulo não passa na conferência da entrega: preenchido é recusado, vazio não tem o conteúdo.
+- A1 (recomendado) bin/forge-check:13401 · (negocio) A recusa por submódulo usa o termo "worktree" sem dar o comando, e sugere esvaziar a pasta mesmo quando a causa é o índice ilegível. Para quem não programa, falta o passo a seguir.
+- A2 (recomendado) bin/forge-check:13399 · (negocio) Projeto cujas provas de comando precisam do conteúdo de um submódulo não passa na conferência da entrega: preenchido é recusado, vazio não tem o conteúdo.
+
+## Delta
+- `git patch-id` de `bin/forge-check`, `bin/forge_patch.py`, `tests/` e `changelog.d/` contra a base é o mesmo antes e depois da junção.
+- `bin/forge-testes`: contra a `develop`, o PR segue acrescentando só a linha do `forge_patch` no MAPA.
+- Da `develop`, o salvamento da área passou a usar as opções comuns do git; `tests.test_area_git_neutro` passa junto com os testes deste PR.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -33,37 +38,28 @@ afrouxamento real: não. Nenhuma regra, guarda ou asserção existente saiu. Os 
 | E1.3658: submódulo não é aberto e a cópia é recusada | `RepositorioAninhado` | pasta vazia, ausente, ilegível, índice ilegível | passou |
 | E1.3665: `docs` e `forge-patch` | `RepositorioAninhado`, `CopiaDoForgePatch` | tempo esgotado, índice ilegível | passou |
 | E1.3682: leituras entre commits | `DiffEntreCommits` | mostra só a troca de commit | passou |
-| Uso normal preservado | sonda em repositório descartável, base e head | repo comum, worktree, clone | passou |
+| Uso normal preservado | sonda em repositório descartável, base e head | comum, worktree, clone, submódulo | passou |
 
-## Cenários e resultado real
-Mesma sonda na base e no head, git 2.53:
+## Uso normal
+Conferência da worktree da entrega, na `develop` (`9955b7436`) e no head, git 2.53 (anterior ao 2.54):
 
 | Cenário | Base | Head |
 |---|---|---|
 | repositório comum, limpo | aceito | aceito |
-| worktree, limpa e suja | aceita e recusada | aceita e recusada |
+| worktree limpa | aceita | aceita |
+| worktree suja | recusada | recusada |
 | clone sem `git submodule update` | aceito | aceito |
-| worktree de repositório com submódulo | aceita | aceita |
-| depois de `git submodule deinit` | aceito | aceito |
 | submódulo preenchido e limpo | aceito | recusado, com o nome do submódulo |
-| `ignore = all` e commit novo no submódulo | aceito | recusado como mudança fora do commit |
 
-A última linha também muda o comportamento: a opção do comando vence o `ignore` do `.gitmodules`, e a troca de commit passa a aparecer. É mais estrito e não bloqueia o uso comum.
+A última linha é a mudança intencional, já descrita no changelog.
 
-Git antigo: as opções novas do `status` e do `diff` já existiam muito antes do 2.54, e a chave de gancho zerada não tem efeito onde o git não a lê.
+## Pulados na parte que roda `tests.test_git_neutro`
+- Pelas anotações: o módulo rodou na parte 10/10 deste commit, verde. As anotações não trazem a contagem de pulados por parte.
+- Pelo teto: o job do teto de pulados passou com `teto_pulados` 1, logo há no máximo 1 pulado na soma das dez partes.
+- Inferência pelos metadados (tamanho dos artefatos `pulados-doze-K` na API, sem baixar o conteúdo): o da parte 5 tem 240 bytes, os demais 179, e o da parte 10 tem 182, diferença que o rótulo mais longo explica. Isso indica que o único pulado possível está na parte 5 e que a parte 10 tem 0. É inferência por tamanho, não leitura da lista.
 
 ## Provas
-- Local, git 2.53: `tests.test_forge_patch` e `tests.test_git_neutro`, 76 testes, OK, 1 pulado (a isca viva).
-- Vermelho antes do verde, `bin/forge-testes --vermelho 8eb3ce531f9901ec6368f898427d2dd02829c8f7 --modulos test_git_neutro`:
-
-```
-vermelho: base=8eb3ce531f99 head=97d721e9c829 módulos=test_git_neutro (restrito por --modulos)
-contagem: não prova (passa na base)=24; prova (API ausente)=3; prova (asserção)=15; pulado=1
-```
-
-  Os que passam na base são os casos já existentes e os de comportamento preservado.
-- `bin/forge-mutante --cobertura --base 8eb3ce531f9901ec6368f898427d2dd02829c8f7`: só linhas `coberta`, nenhuma condição sem mutante.
-- Guardas fora do alcance da cobertura, conferidas no diff contra as quatro specs: a expressão da config, a lista de subcomandos sem leitura, o locale da leitura, a troca para o driver de merge, a opção do `diff` entre commits, os usos da opção de submódulo, o git do `forge-patch` e o tempo esgotado. Todas têm mutante. O diff não muda guarda de shell.
-- Mutação: não rodada aqui; no CI do commit revisado, os quatro jobs de `tests/mutantes/v049-git-neutro-gancho-da-config*.json` passaram.
-- A isca viva do git 2.54 não foi exercitada aqui; os pareceres de review e de segurança registram a execução no CI, sem pulo.
-- Simulação de merge sobre a `develop` atual: sem conflito.
+- Local, git 2.53: `tests.test_git_neutro`, `tests.test_forge_patch` e `tests.test_area_git_neutro`, 82 testes, OK, 1 pulado (a isca viva).
+- `bin/forge-mutante --cobertura --base 9955b74368ebd9dfcfbba47e020c43d367f4be76`: só linhas `coberta`.
+- Mutação: não rodada aqui; no CI do commit revisado, os quatro jobs das specs do pedido passaram.
+- Vermelho antes do verde: não repetido; testes e código do PR são os do parecer anterior (`patch-id` igual).
