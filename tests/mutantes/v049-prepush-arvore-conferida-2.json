@@ -17,6 +17,14 @@
     {"id": "S4", "guarda": "E1.3712: a prova só é anotada com a árvore do fim conferida inteira", "arquivo": ".githooks/pre-push",
      "de": "&& arvore_limpa; then",
      "para": "&& [ -z \"$(git status --porcelain --untracked-files=all 2>/dev/null)\" ]; then",
-     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_arvore_que_muda_durante_a_suite_nao_vira_prova"]}
+     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_arvore_que_muda_durante_a_suite_nao_vira_prova"]},
+    {"id": "S5", "guarda": "E1.3904: índice com entrada marcada não é simples", "arquivo": ".githooks/pre-push",
+     "de": "$'\\n'\"$entradas\" != *$'\\n'[!H]* && ",
+     "para": "",
+     "testes": ["tests.test_pre_push_arvore_conferida.Funcoes.test_entrada_marcada_nao_e_limpa"]},
+    {"id": "S6", "guarda": "E1.3904: a lista dos arquivos novos usa só o git", "arquivo": ".githooks/pre-push",
+     "de": "git -c core.fsmonitor=false -c core.quotepath=false ls-files -z",
+     "para": "git -c core.quotepath=false ls-files -z",
+     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_gancho_inteiro_nao_segue_o_monitor_da_config"]}
   ]
 }

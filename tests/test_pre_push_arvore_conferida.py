@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho ta
 import test_pre_push_afetados as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 
 FUNCOES = ("indice_simples", "arvore_limpa")
+MARCAS = ("assume-unchanged", "skip-worktree")
 
 
 class Brinquedo(base.Base):
@@ -64,6 +65,48 @@ class Envio(Brinquedo):
         self.assertEqual(codigo, 0, erro)
         self.assertEqual(marcas, set())
         self.nao_rodou()
+
+    def test_gancho_inteiro_nao_segue_o_monitor_da_config(self):
+        self.git("config", "core.fsmonitor", str(self.prova))
+        self.git_sem_protecao_roda("ls-files", "--others", "--exclude-standard")
+        for modo, esperado in (("0", set()), ("afetados", base.TODAS), ("1", base.TODAS)):
+            with self.subTest(modo=modo):
+                self.commit(modo, tests__test_a_py=base.BOA.format("a") + f"# {modo}\n", tests__test_forge_py=base.BOA.format("forge") + f"# {modo}\n",
+                            tests__test_sugerir_py=base.LE_A_FERRAMENTA.format("sugerir") + f"# {modo}\n")
+                self.marca.unlink(missing_ok=True)  # a montagem usa o git sem a proteção
+                self.env["FORGE_PREPUSH_SUITE"] = modo
+                codigo, marcas, erro = self.roda()
+                self.assertEqual(codigo, 0, erro)
+                self.assertEqual(marcas, esperado)
+                self.nao_rodou()
+
+    def test_arquivo_marcado_e_mudado_nao_vira_prova(self):
+        self.env["FORGE_PREPUSH_SUITE"] = "1"
+        alvo = self.repo / "bin" / "forge-sugerir"
+        original = alvo.read_text(encoding="utf-8")
+        for marca in MARCAS:
+            with self.subTest(marca=marca):
+                self.git("update-index", f"--{marca}", "bin/forge-sugerir")
+                alvo.write_text("x = 9\n", encoding="utf-8")
+                self.assertEqual(self.git("status", "--porcelain"), "", "a montagem não prova nada: o status tem de calar")
+                codigo, marcas, erro = self.roda()
+                self.assertEqual(codigo, 0, erro)
+                self.assertEqual(marcas, base.TODAS)
+                self.sem_prova()
+                alvo.write_text(original, encoding="utf-8")
+                self.git("update-index", f"--no-{marca}", "bin/forge-sugerir")
+        self.assertEqual(self.roda()[0], 0)
+        self.assertTrue(self.verde.exists(), "sem marca nem mudança, a suíte inteira vira prova")
+
+    def test_teste_quebrado_no_commit_e_bom_no_disco_nao_vira_prova(self):
+        self.env["FORGE_PREPUSH_SUITE"] = "1"
+        self.commit("quebrado", tests__test_a_py=base.RUIM.format("a"))
+        self.git("update-index", "--assume-unchanged", "tests/test_a.py")
+        (self.repo / "tests" / "test_a.py").write_text(base.BOA.format("a"), encoding="utf-8")
+        codigo, marcas, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertEqual(marcas, base.TODAS)
+        self.sem_prova()
 
     def test_arvore_nao_conferida_roda_a_suite_inteira_e_nao_vira_prova(self):
         self.por_no_indice()
@@ -146,6 +189,15 @@ class Funcoes(Brinquedo):
         self.assertFalse(self.funcao("indice_simples"))
         self.assertFalse(self.funcao("arvore_limpa"))
         self.nao_rodou()
+
+    def test_entrada_marcada_nao_e_limpa(self):
+        for marca in MARCAS:
+            with self.subTest(marca=marca):
+                self.git("update-index", f"--{marca}", "bin/forge-sugerir")
+                self.assertFalse(self.funcao("indice_simples"))
+                self.assertFalse(self.funcao("arvore_limpa"))
+                self.git("update-index", f"--no-{marca}", "bin/forge-sugerir")
+                self.assertTrue(self.funcao("arvore_limpa"), "sem a marca, volta a ser limpa")
 
     def test_indice_ilegivel_nao_e_limpa(self):
         (self.repo / ".git" / "index").write_bytes(b"lixo")
