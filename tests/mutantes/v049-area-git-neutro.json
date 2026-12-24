@@ -39,7 +39,7 @@
       "guarda": "E1.3711: a conferência vem antes do add",
       "arquivo": "bin/forge-check",
       "de": "    if recusa := _recusa_da_area(area):\n        return aviso(recusa)\n",
-      "para": "",
+      "para": "    if recusa := None:\n        return aviso(recusa)\n",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_add_com_filtro_na_config_recusa_e_diz_como_corrigir"]
     },
     {
