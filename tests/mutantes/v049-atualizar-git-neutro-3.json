@@ -38,8 +38,8 @@
       "id": "AGN-M21",
       "guarda": "a devolução não roda o gancho do projeto",
       "arquivo": "bin/forge_versoes.py",
-      "de": "[*cmd, \"-c\", \"core.hooksPath=/dev/null\", \"checkout\"",
-      "para": "[*cmd, \"checkout\"",
+      "de": "[*cmd, \"-c\", \"core.hooksPath=/dev/null\", \"--literal-pathspecs\"",
+      "para": "[*cmd, \"--literal-pathspecs\"",
       "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_gancho_do_projeto_nao_roda"]
     },
     {

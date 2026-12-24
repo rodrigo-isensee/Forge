@@ -111,25 +111,22 @@ class Aninhado(unittest.TestCase):
 
 class Gravar(Aninhado):
     def upgrade_com_migracao(self):
-        """O `main()` do forge-upgrade com uma migração de brinquedo, que grava um arquivo e toca o do aninhado. A leitura do
-        estado (`git status`) não é o assunto daqui: sai da conta."""
+        """O `main()` inteiro do forge-upgrade, da leitura do estado ao último commit, com uma migração de brinquedo que grava um
+        arquivo e toca o do aninhado."""
         raiz = self.tmp / "forge"
         (raiz / "migrations" / "0.0.1").mkdir(parents=True)
         (raiz / "migrations" / "0.0.1" / "migrar").write_text(
             "import os, sys\nfrom pathlib import Path\np = Path(sys.argv[1])\n(p / 'novo.txt').write_text('x')\n"
             "os.utime(p / 'sub' / 'app.txt', (999, 999))\n", encoding="utf-8")
-        comum = self.upgrade.git
-
-        def git(projeto, *args, **opcoes):
-            return comum(projeto, *args, *(["--ignore-submodules=dirty"] if args[0] == "status" else []), **opcoes)
-        with mock.patch.object(self.upgrade, "RAIZ", raiz), mock.patch.object(self.upgrade, "git", git), \
-                mock.patch("builtins.print"), mock.patch.object(sys, "argv", ["forge-upgrade", "--ate", "0.0.1", str(self.proj)]):
+        with mock.patch.object(self.upgrade, "RAIZ", raiz), mock.patch("builtins.print"), \
+                mock.patch.object(sys, "argv", ["forge-upgrade", "--ate", "0.0.1", str(self.proj)]):
             self.upgrade.main()
 
     def test_upgrade_com_migracao_nao_entra_no_aninhado(self):
         self.armar()
         self.confere_isca("switch", "-c", "comum", "develop")
         self.confere_isca("add", "-A")
+        self.confere_isca("status", "--porcelain")
         self.git("switch", "-q", "trabalho")
         self.velho()
         self.upgrade_com_migracao()

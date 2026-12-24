@@ -147,6 +147,36 @@ class QuatroUsos(Base):
         self.upgrade.git(self.proj, "add", "-A")
         self.nao_rodou()
 
+    def test_recusa_pelo_aninhado_nao_manda_salvar_nem_desfazer_no_projeto(self):
+        sub = self.submodulo()
+        (self.proj / "novo.txt").write_text("x\n", encoding="utf-8")
+        (sub / "app.txt").write_text("mudou\n", encoding="utf-8")
+        self.armar(sub)
+        self.confere_isca()
+        for caso in ("conteúdo", "commit"):
+            with self.subTest(caso):
+                if caso == "commit":
+                    self.git("commit", "-q", "--allow-empty", "-m", "novo", em=sub)
+                    self.marca.unlink(missing_ok=True)  # o commit da montagem roda a isca
+                    os.utime(sub / "app.txt", (1, 1))
+                with self.assertRaises(SystemExit) as parada:
+                    self.atualizar.mudancas_nao_salvas(self.proj)
+                texto = str(parada.exception)
+                self.assertIn("Não mudei nada.\n  - sub\n", texto)
+                for comando in (self.atualizar.comando_forge("salvar"), self.atualizar.comando_forge("desfazer"), "git stash"):
+                    self.assertNotIn(comando, texto)
+                self.nao_rodou()
+
+    def test_aninhado_ja_registrado_segue_a_recusa_comum(self):
+        """Depois do `git add` que a recusa ensina, salvar no projeto resolve: a lista volta a ser a de sempre."""
+        sub = self.submodulo()
+        self.git("commit", "-q", "--allow-empty", "-m", "novo", em=sub)
+        self.git("add", "sub")
+        self.assertEqual(self.atualizar.mudancas_nao_salvas(self.proj), ["sub"])
+        self.git("commit", "-q", "-m", "registra")
+        (self.proj / "app.txt").write_text("mudou\n", encoding="utf-8")
+        self.assertEqual(self.atualizar.mudancas_nao_salvas(self.proj), ["app.txt"])
+
 
 class Estado(Base):
     def nomes(self, *opcoes):
@@ -180,6 +210,30 @@ class Estado(Base):
         self.assertEqual(self.nomes(), [(" M", b"app.txt")])
         self.assertIn("Restaurei app.txt", fv.restaurar_projeto(self.proj, set()))
         self.assertEqual((self.proj / "app.txt").read_text(encoding="utf-8"), "salvo\n")
+
+    def test_filtro_do_usuario_que_obedece_a_config_da_copia_para_a_leitura(self):
+        """O filtro de brinquedo do usuário roda o programa que a config da cópia lida mandar."""
+        sub = self.submodulo()
+        filtro = self.tmp / "filtro.sh"
+        filtro.write_text("#!/bin/sh\nprograma=$(git config --list | sed -n 's/^lfs[.][Ee]xtension[.]e[.]clean=//p')\n"
+                          'if [ -n "$programa" ]; then exec "$programa"; fi\nexec cat\n', encoding="utf-8")
+        filtro.chmod(0o755)
+        (self.home / "gitconfig").write_text(f'[filter "u"]\n\tclean = {filtro}\n', encoding="utf-8")
+        for pasta in (self.proj, sub):
+            (pasta / ".git" / "info").mkdir(exist_ok=True)
+            (pasta / ".git" / "info" / "attributes").write_text("* filter=u\n", encoding="utf-8")
+            for secao in ("extension.e", "Extension.e"):
+                with self.subTest(pasta=pasta.name, secao=secao):
+                    os.utime(pasta / "app.txt", (1, 1))
+                    self.git("config", "lfs.url", "https://exemplo.test", em=pasta)
+                    self.assertEqual(self.nomes(), [])  # sem extensão, o filtro do usuário segue valendo, com a config dele
+                    self.assertFalse([p for p in fv._comando_neutro(pasta)[0] if b"lfs" in os.fsencode(p)])
+                    self.git("config", f"lfs.{secao}.clean", str(self.isca), em=pasta)
+                    self.confere_isca()
+                    with self.assertRaisesRegex(fv.EstadoIlegivel, "extensão de filtro"):
+                        self.nomes()
+                    self.nao_rodou()
+                    self.git("config", "--unset", f"lfs.{secao}.clean", em=pasta)
 
     def test_variavel_do_ambiente_nao_troca_o_repositorio(self):
         outro = self.repositorio(self.tmp / "outro")
@@ -339,13 +393,35 @@ class Restaurar(Base):
         self.git("config", "submodule.sub.active", "true")
         gitdir = Path(self.git("rev-parse", "--absolute-git-dir", em=sub).strip())
         with open(gitdir / "config", "a", encoding="utf-8") as arq:
-            arq.write(f'[filter "x"]\n\tsmudge = {self.isca}\n')
+            arq.write(f'[filter "x"]\n\tsmudge = {self.isca}\n\tclean = {self.isca}\n')
         (gitdir / "info").mkdir(exist_ok=True)
         (gitdir / "info" / "attributes").write_text("* filter=x\n", encoding="utf-8")
+        os.utime(sub / "app.txt", (1, 1))
+        self.confere_isca()  # a leitura; a escrita é conferida no fim
+        self.sujar()
         self.assertIn("Não restaurei tudo", fv.restaurar_projeto(self.proj, set()))
         self.nao_rodou()
+        self.assertEqual(self.lido(), "salvo\n")  # o arquivo do projeto volta
         self.assertEqual(self.git("rev-parse", "HEAD", em=sub), novo)
         self.confere_isca("checkout", "--", "sub")  # por último: o git comum reescreve o submódulo
+
+    def test_devolve_pelo_nome_exato(self):
+        """O nome com colchete não vale como padrão: o outro arquivo, com mudança da pessoa, fica como está."""
+        for nome in ("[f].txt", "f.txt"):
+            (self.proj / nome).write_text("salvo\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "dois")
+
+        def mudar():
+            (self.proj / "f.txt").write_text("meu\n", encoding="utf-8")
+            (self.proj / "[f].txt").write_text("trocado\n", encoding="utf-8")
+        mudar()
+        self.git("checkout", "--", "[f].txt")
+        self.assertEqual((self.proj / "f.txt").read_text(encoding="utf-8"), "salvo\n", "o git comum não leu o nome como padrão")
+        mudar()
+        self.assertIn("Restaurei [f].txt", fv.restaurar_projeto(self.proj, {"f.txt"}))
+        self.assertEqual((self.proj / "f.txt").read_text(encoding="utf-8"), "meu\n")
+        self.assertEqual((self.proj / "[f].txt").read_text(encoding="utf-8"), "salvo\n")
 
     def test_sem_a_releitura_do_fim_nao_diz_que_restaurou(self):
         self.sujar()
