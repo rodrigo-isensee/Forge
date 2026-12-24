@@ -7197,6 +7197,10 @@ def anotar_no_pedido(raiz, pedido, tipo, literal, contexto=None, propagar=False,
     hora = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
     if tipo == "historico":
         nova = f"- {hora}: {literal}"
+        registro = dono and dono.LINHA_DO_REGISTRO.match(nova)  # E1.3792: a linha pronta, pelos dois leitores da decisão
+        if e_linha_de_decisao(nova) or (registro and registro["frase"] == FRASE_DO_DONO):
+            return [f"anotar: esta linha do Histórico seria lida como {FRASE_DO_DONO}; a decisão se grava com --tipo decisao --confere "
+                    "<critério> --literal \"<fala do dono>\"; para só citá-la, ponha um texto antes da frase; nada gravado"], 2
         fim = fim_da_secao(linhas, "Histórico")
         if fim is None:
             linhas = (linhas[:-1] if linhas and not linhas[-1] else linhas) + ["", "## Histórico", nova, ""]
