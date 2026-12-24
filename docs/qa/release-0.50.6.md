@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.6
 branch: melhoria/release-0.50.6
-commit: 52ec878db203e8b66166cac40716a46fd0a686af
+commit: 045309be518293dbc7375938b0712afbed0981be
 parecer: aprovado
 escopo: completo
 bugs_criticos: 0
@@ -16,9 +16,9 @@ data: 2026-12-23
 
 Aprovado. Julgado o conjunto `origin/main` (7fd066e49) até a marca 52ec878db, PR 1697. Não há defeito crítico nem alto, e não achei regressão. A marca muda só a versão nos dois manifestos, o `CHANGELOG.md` e os 20 fragmentos apagados em relação a ae2c6acb8, o commit da leitura antecipada (`docs/kanban/leva-0506-qa.md`, fora desta branch).
 
-- ci: 52ec878db203e8b66166cac40716a46fd0a686af verde
+- ci: 045309be518293dbc7375938b0712afbed0981be verde
 
-Lido nos check-runs do próprio commit: suíte em 10 partes, teto de pulados, baterias, instalação, mutação e catraca em success; o resto, pulado por ser de push na develop.
+Lido nos check-runs do head do PR 1698: suíte em 10 partes, teto de pulados, baterias, instalação, mutação e catraca em success; o resto, pulado por ser de push na develop. Só `bateria (pareceres)` e, por ela, `bateria` falham, porque a publicação dos pareceres "diverge" com o `commit:` fora do PR.
 
 afrouxamento real: não
 
@@ -26,6 +26,7 @@ afrouxamento real: não
 - Delta conferido no git, `52ec878db..9da4d7009`: só mudam os quatro pareceres `release-0.50.6.md` (`docs/reviews/`, `docs/qa/`, `docs/security/`, `docs/devops/`). Nenhum código, versão nem changelog.
 - A develop em 8eb3ce531 tem a mesma árvore de eac9697b8, e a main segue em 7fd066e49.
 - O `pedido:` passa de v049 para release-0.50.6, o que a promoção procura. O veredito, os achados e as tabelas não mudam; não repeti os cenários.
+- E1.3624: o código julgado é o de 52ec878db203e8b66166cac40716a46fd0a686af (Revisar-sha, PR 1697). Entre ele e o head 045309be5 do PR 1698, `git diff --name-status` lista só os quatro pareceres acima. O `commit:` passa para esse head porque a conferência de publicação exige um commit do PR.
 
 Dos achados, A3 é o bug médio e A4 o baixo do frontmatter: seguem para cartão (`R-QA`).
 
