@@ -45,6 +45,7 @@ A última linha é `OK` (ou `OK (skipped=N)`) ou `FAILED (...)`, como no `unitte
 import collections
 import datetime
 import fcntl
+import functools
 import hashlib
 import importlib.util
 import json
@@ -401,9 +402,31 @@ def imprimir_causas(filhos, relatorios):
 
 # Reuso por árvore (K6) --------------------------------------------------------------------------------------------
 
+@functools.cache
+def controle():
+    """bin/forge_controle.py da árvore, pelo caminho: o `git_neutro` dele não roda programa definido na cópia lida (v049 E1.3678)."""
+    spec = importlib.util.spec_from_file_location("forge_controle_suite", RAIZ / "bin" / "forge_controle.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def _git(raiz, *args):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    return subprocess.run(["git", *args], cwd=raiz, capture_output=True, env=env)
+    """(código, stdout em bytes); (1, b"") sem o bin/forge_controle.py: nunca recua para o git sem proteção."""
+    try:
+        return controle().git_neutro(raiz, *args)
+    except OSError:
+        return 1, b""
+
+
+def status_da_arvore(raiz):
+    """(código, stdout, submódulos não conferidos) do `git status` sem abrir os submódulos; código 1 se faltou alguma das leituras."""
+    try:
+        codigo, saida = _git(raiz, "status", "--porcelain", "--untracked-files=all", controle().SEM_ABRIR_SUBMODULO)
+        fechados = controle().submodulos_nao_conferidos(raiz)
+    except OSError:
+        return 1, b"", []
+    return (1, b"", []) if fechados is None else (codigo, saida, fechados)
 
 
 def fora_do_hash(caminho):
@@ -414,15 +437,15 @@ def fora_do_hash(caminho):
 
 def hash_da_arvore(raiz):
     """Hash dos objetos do git de HEAD sem os pareceres e os fragmentos de changelog (`fora_do_hash`); None com a
-    árvore suja, com arquivo skip-worktree ou assume-unchanged (o `git status` não os vê) ou erro."""
-    status = _git(raiz, "status", "--porcelain", "--untracked-files=all")
-    lista = _git(raiz, "ls-tree", "-r", "-z", "HEAD")
-    marcas = _git(raiz, "ls-files", "-v", "-z")
-    if status.returncode != 0 or status.stdout.strip() or lista.returncode != 0 or not lista.stdout \
-            or marcas.returncode != 0 or any(m[:1].islower() or m[:1] == b"S" for m in marcas.stdout.split(b"\0") if m):
+    árvore suja, com arquivo skip-worktree ou assume-unchanged ou submódulo de pasta não vazia (o `git status` não os vê) ou erro."""
+    rc_status, status, fechados = status_da_arvore(raiz)
+    rc_lista, lista = _git(raiz, "ls-tree", "-r", "-z", "HEAD")
+    rc_marcas, marcas = _git(raiz, "ls-files", "-v", "-z")
+    if rc_status != 0 or status.strip() or fechados or rc_lista != 0 or not lista \
+            or rc_marcas != 0 or any(m[:1].islower() or m[:1] == b"S" for m in marcas.split(b"\0") if m):
         return None
     resumo = hashlib.sha256()
-    for entrada in lista.stdout.split(b"\0"):
+    for entrada in lista.split(b"\0"):
         caminho = entrada.partition(b"\t")[2].decode("utf-8", "surrogateescape")
         if entrada and not fora_do_hash(caminho):
             resumo.update(entrada + b"\0")
@@ -430,10 +453,10 @@ def hash_da_arvore(raiz):
 
 
 def caminho_do_carimbo(raiz):
-    r = _git(raiz, "rev-parse", "--git-common-dir")
-    if r.returncode != 0 or not r.stdout.strip():
+    codigo, pasta = _git(raiz, "rev-parse", "--git-common-dir")
+    if codigo != 0 or not pasta.strip():
         return None
-    return (Path(raiz) / r.stdout.decode().strip()) / CARIMBO
+    return (Path(raiz) / pasta.decode().strip()) / CARIMBO
 
 
 def gravar_carimbo(raiz, hash_arvore, python=None):
@@ -484,6 +507,8 @@ def conferir_arvore(antes, depois):
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402
     erros = []
+    if depois[0][0] != 0:
+        erros.append("a árvore de trabalho não foi conferida: o git status falhou")
     if antes[0] != depois[0]:
         erros.append("a árvore de trabalho mudou durante a suíte (git status):\n" + depois[0][1])
     dif = guarda_git.diferenca(antes[1], depois[1])

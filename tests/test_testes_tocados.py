@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
@@ -137,9 +137,13 @@ class Mapa(unittest.TestCase):
 
     def test_modulos_do_forge_check_rodam_os_testes_dele(self):  # FILA-31 F6: bin/forge_provas.py entra com os outros módulos
         esperado = ("dirigido", sorted(set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge"}))
-        for caminho in ("bin/forge_governanca.py", "bin/forge_decisor.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
+        for caminho in ("bin/forge_governanca.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
             with self.subTest(caminho):
                 self.assertEqual(self.plano(caminho), esperado)
+
+    def test_forge_decisor_roda_tambem_o_teste_da_leitura_do_git(self):  # v049 E1.3928: lê o git pelo bin/forge_controle.py
+        esperado = set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge", "test_controle_git_neutro"}
+        self.assertEqual(self.plano("bin/forge_decisor.py"), ("dirigido", sorted(esperado)))
 
     def test_evals_de_forma_rodam_com_a_ferramenta_que_exercitam(self):  # 0.43.1, frentes I e D: módulo em pacote
         for caminho in ("bin/forge-check", "hooks/conformidade.py", "bin/forge-changelog"):
@@ -1037,6 +1041,7 @@ class ExecucaoAfetados(Execucao):
         (self.dir / "scripts").mkdir()
         for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
             (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        ligar_git_neutro(self.dir)
         (self.dir / ".gitignore").write_text("__pycache__/\n/.forge\n", encoding="utf-8")
         git(self.dir, "switch", "-q", "develop")  # o mecanismo está na base: fora do diff da branch
         git(self.dir, "add", "-A")
@@ -1151,6 +1156,7 @@ class VarredurasNaExecucao(unittest.TestCase):
         (self.dir / "scripts").mkdir()
         for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
             (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        ligar_git_neutro(self.dir)
         (self.dir / ".gitignore").write_text("__pycache__/\n/.forge\n", encoding="utf-8")
         (self.dir / "tests" / "test_sugerir.py").write_text(
             "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n", encoding="utf-8")

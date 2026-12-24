@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M14",
+      "guarda": "sem o módulo, a leitura da suíte falha em vez de recuar para o git cru",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "        return controle().git_neutro(raiz, *args)\n    except OSError:\n",
+      "para": "        return controle().git_neutro(raiz, *args)\n    except ValueError:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru"
+      ]
+    },
+    {
+      "id": "CGN-M15",
+      "guarda": "sem o módulo, o status da suíte sai com código 1",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    except OSError:\n        return 1, b\"\", []\n",
+      "para": "    except OSError:\n        return 0, b\"\", []\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru"
+      ]
+    },
+    {
+      "id": "CGN-M16",
+      "guarda": "sem ler o índice, o status da suíte sai com código 1",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    return (1, b\"\", []) if fechados is None else (",
+      "para": "    return (1, b\"\", []) if False else (",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_suite_sem_o_indice_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M17",
+      "guarda": "o status da suíte não abre submódulo",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "\"--untracked-files=all\", controle().SEM_ABRIR_SUBMODULO)",
+      "para": "\"--untracked-files=all\")",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_suite_avisa_nao_reusa_e_nao_roda"
+      ]
+    },
+    {
+      "id": "CGN-M18",
+      "guarda": "submódulo não conferido não deixa reusar a suíte verde",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "status.strip() or fechados or rc_lista",
+      "para": "status.strip() or rc_lista",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_suite_avisa_nao_reusa_e_nao_roda"
+      ]
+    },
+    {
+      "id": "CGN-M19",
+      "guarda": "leitura do git que falha não dá hash",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if rc_status != 0 or status.strip()",
+      "para": "    if status.strip()",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_hash_da_suite_com_uma_leitura_que_falha_e_nenhum"
+      ]
+    },
+    {
+      "id": "CGN-M20",
+      "guarda": "sem a pasta comum do git, não há carimbo",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if codigo != 0 or not pasta.strip():\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru"
+      ]
+    }
+  ]
+}

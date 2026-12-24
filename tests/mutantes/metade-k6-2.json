@@ -46,7 +46,7 @@
       "id": "M13",
       "guarda": "skip-worktree e assume-unchanged nao dao hash",
       "arquivo": "scripts/suite-paralela.py",
-      "de": " or any(m[:1].islower() or m[:1] == b\"S\" for m in marcas.stdout.split(b\"\\0\") if m)",
+      "de": " or any(m[:1].islower() or m[:1] == b\"S\" for m in marcas.split(b\"\\0\") if m)",
       "para": "",
       "testes": [
         "tests.test_suite_reuso.Reuso.test_skip_worktree_e_assume_unchanged_nao_dao_hash"
