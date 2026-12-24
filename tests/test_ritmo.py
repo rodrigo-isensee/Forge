@@ -163,7 +163,6 @@ class RitmoDoConfigJaLido(unittest.TestCase):
                 self.assertIn("configuração ilegível", r.stderr)
                 self.assertNotIn("ritmo", r.stderr)
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "sem FIFO")
     def test_trocado_por_fifo_depois_de_ler_nao_espera(self):
         """O disparo decide pelo `econômico` já lido; reabrir o arquivo esperaria o FIFO."""
         self.escrever("regular", ritmo="econômico")
@@ -177,7 +176,6 @@ class RitmoDoConfigJaLido(unittest.TestCase):
         self.assertEqual(saida.exception.code, 2)
         self.assertIn("ritmo econômico", erro.getvalue())
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "sem FIFO")
     def test_vigia_segue_o_ritmo_do_config_ja_lido(self):
         """O aviso de PR parado usa o ritmo do mesmo config do disparo, sem reabrir o arquivo que virou FIFO."""
         ler = agentes.ler_config
