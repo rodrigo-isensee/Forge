@@ -9,7 +9,7 @@
       "de": "    return e_ancestral(raiz, sha, base_sha) or bool(base_ref) and e_ancestral(raiz, sha, base_ref)",
       "para": "    return e_ancestral(raiz, sha, base_sha)",
       "testes": [
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_volta_nao_toma_a_conferida_de_a_como_da_branch"
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_ja_na_base_le_o_base_sha_e_a_base_ref"
       ]
     },
     {
@@ -80,7 +80,7 @@
       "de": "    return e_ancestral(raiz, sha, base_sha) or bool(base_ref) and e_ancestral(raiz, sha, base_ref)",
       "para": "    return e_ancestral(raiz, sha, base_sha) or bool(base_ref)",
       "testes": [
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_volta_aceita_a_conferida_da_propria_branch"
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_ja_na_base_le_o_base_sha_e_a_base_ref"
       ]
     }
   ]

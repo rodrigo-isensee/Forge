@@ -3120,8 +3120,9 @@ def conferidos_fora_da_ref(raiz, pedido_txt, ref, branch):
     ultimos, ilegiveis = ultimos_do_historico(raiz, pedido_txt, branch, ref)
     if ilegiveis:
         return None, f"parecer conferido {ilegiveis[0][:7]}: {motivo_do_ilegivel(raiz, ilegiveis[0])}"
+    na_ref = trabalho_da_branch(raiz, ref, None)  # GIT-EM-LOTE: sem base, todo ancestral da ref; o git que falha dá vazio (fora da ref)
     return {n: p for n, p in ultimos.items()
-            if not e_ancestral(raiz, p, ref) and (frontmatter_do_parecer(raiz, p, n) or {}).get("branch") == branch}, None
+            if p not in na_ref and (frontmatter_do_parecer(raiz, p, n) or {}).get("branch") == branch}, None
 
 
 def blob_de(raiz, commit, nome):
@@ -5836,8 +5837,8 @@ def acrescentar(linhas, novas):
 
 
 def conferida_da_branch(raiz, pedido_txt, ref, base_sha, base_ref):
-    """E14.875: alguma `entrega conferida <sha40>` do `## Histórico` é da branch: ancestral da `ref` e fora da base (`ja_na_base`)."""
-    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))
+    """E14.875: alguma `entrega conferida <sha40>` do `## Histórico` é da branch: ancestral da `ref` e fora da base (`trabalho_da_branch`)."""
+    return not trabalho_da_branch(raiz, ref, base_sha, base_ref).isdisjoint(entregas_conferidas(pedido_txt))
 
 
 def recusa_do_desde(raiz, pedido_txt, ref, base_sha, base):

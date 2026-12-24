@@ -1,0 +1,67 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EL-M1",
+      "guarda": "o parecer conferido que já está na ref fica de fora",
+      "arquivo": "bin/forge-check",
+      "de": "            if p not in na_ref and (frontmatter_do_parecer(",
+      "para": "            if True and (frontmatter_do_parecer(",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_parecer_na_ref_fica_de_fora_e_o_fora_dela_entra"
+      ]
+    },
+    {
+      "id": "EL-M2",
+      "guarda": "os processos do git não crescem com as linhas `parecer conferido`",
+      "arquivo": "bin/forge-check",
+      "de": "            if p not in na_ref and (frontmatter_do_parecer(",
+      "para": "            if not e_ancestral(raiz, p, ref) and (frontmatter_do_parecer(",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_processos_do_git_iguais_com_3_e_com_30_linhas"
+      ]
+    },
+    {
+      "id": "EL-M3",
+      "guarda": "os ancestrais são os da ref da volta, não os do HEAD",
+      "arquivo": "bin/forge-check",
+      "de": "    na_ref = trabalho_da_branch(raiz, ref, None)",
+      "para": "    na_ref = trabalho_da_branch(raiz, \"HEAD\", None)",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_parecer_na_ref_fica_de_fora_e_o_fora_dela_entra"
+      ]
+    },
+    {
+      "id": "EL-M4",
+      "guarda": "o rev-list que falha não dá o parecer nem a entrega por dentro da ref, mesmo com saída cortada",
+      "arquivo": "bin/forge-check",
+      "de": "    return set() if cod else set(saida.split())\n\n\ndef desde_valido(",
+      "para": "    return set(saida.split())\n\n\ndef desde_valido(",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_ref_ausente_ou_rev_list_que_falha_nao_da_o_parecer_por_dentro_da_ref",
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_entrega_conferida_e_da_branch_so_na_ref_e_fora_da_base"
+      ]
+    },
+    {
+      "id": "EL-M5",
+      "guarda": "a entrega conferida que já está na origin/<base> não é da branch",
+      "arquivo": "bin/forge-check",
+      "de": "    return not trabalho_da_branch(raiz, ref, base_sha, base_ref).isdisjoint(",
+      "para": "    return not trabalho_da_branch(raiz, ref, base_sha).isdisjoint(",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_entrega_conferida_e_da_branch_so_na_ref_e_fora_da_base"
+      ]
+    },
+    {
+      "id": "EL-M6",
+      "guarda": "os processos do git não crescem com as linhas `entrega conferida`",
+      "arquivo": "bin/forge-check",
+      "de": "    return not trabalho_da_branch(raiz, ref, base_sha, base_ref).isdisjoint(entregas_conferidas(pedido_txt))",
+      "para": "    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_processos_do_git_iguais_com_3_e_com_30_linhas"
+      ]
+    }
+  ]
+}
