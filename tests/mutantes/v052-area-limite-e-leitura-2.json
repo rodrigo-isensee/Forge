@@ -72,6 +72,11 @@
       "arquivo": "bin/forge-check",
       "trecho": "preparados and _git_da_area(area, \"commit\"",
       "motivo": "a mesma condição da base, só com o nome da variável trocado: sem arquivo preparado não há commit"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "segredos",
+      "motivo": "condição apagada: escolhia entre dois avisos; o de atalho e o de tamanho saem agora antes, provados por M7 e M8"
     }
   ]
 }
