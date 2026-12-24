@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.50.6] - 2026-12-23
+### Adicionado
+- forge-copia: o `deps --selar` apaga a espera vencida: mais de 1 h sem `registro.json`, mais de 7 dias só com o modelo ou só com a âncora da chave, com erro de sistema ou sem a declaração da stack; a idade vem da `.vista`, fora do alcance do sandbox (E1.3494)
+- forge-copia: o `deps --selar` apaga na rodada a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar); com `--seco`, só diz o que apagaria (E1.3445)
+### Alterado
+- forge-mutante: o `--conferir --base` confere também o `de` das specs fora do diff que mutam um arquivo tocado pelo diff, e a spec envelhecida aparece antes do envio (E1.3447)
+### Corrigido
+- forge-check: ao arquivar etapas fechadas, o arquivo do pedido que passaria de 500.000 B vira `<id>-etapas-<n>.md` e um novo é aberto; as linhas entram sempre sob `## Etapas`, e falha ao gravar não tira nada do pedido (E1.3407)
+- forge-changelog: a release que toca `scripts/`, `.githooks/`, `migrations/`, `stacks/`, `templates/projeto/.githooks/` ou `tests/catraca.py` não ganha mais a marca "sem guarda" (E1.3535)
+- forge-copia: cada projeto tem a própria pasta de âncoras da cópia leve (`forge/deps/<id>/`, com o id tirado do caminho real da casa); dois projetos, ou dois clones do mesmo, com as mesmas dependências não travam mais um ao outro (E1.3429)
+- forge-fechar: o cartão cujo título no KANBAN.md começa com "Guarda-chuva" não vai a Pronto no merge de um item; sai um aviso, sem mudar o código de saída, e o `--dry-run` só anuncia o movimento que a execução faria (E1.3531 e E1.3576)
+- forge-init: todo `python3` roda com `-I`; módulo plantado no projeto (`json.py`, `re.py`) ou no `PYTHONPATH` não é mais executado (E1.3463)
+- forge-fechar --limpar: o clone com arquivo ignorado que não se regenera (parecer não publicado, .env) fica; só o bytecode, a pasta de estado dos hooks e o conteúdo igual ao do commit enviado não seguram (E1.3464)
+- forge-mutante: sem a vez e com a medida vinda do cgroup, a recusa e o aviso de folga dizem "CPU estrangulada no cgroup" (ou "CPU sem estrangulamento no cgroup"), e não `load1/nproc 1.00`; a medida, o teto e o veredito não mudam (E1.3532)
+- forge-testes: o `--regerar` compara também o `hooks/` e o `config` do diretório comum do git, que o `git status` não mostra; gerador que cria, altera, apaga ou muda o modo ali sai 2 com o caminho (E1.3446)
+- Release: sem prova da árvore, a suíte roda em 10 partes paralelas com o teto de pulados, como no push da develop; num job só ela estourava os 25 min e a versão não era publicada; o release só publica com a prova ou com tudo em success (E1.3462)
+- forge-status: a linha inteira de cada pedido passa pelo filtro de controle; o nome do arquivo do pedido e o título da seção do quadro não levam mais ESC, marca bidirecional nem quebra de linha ao terminal (E1.3497)
+- suíte: o executor não passa `GITHUB_BASE_REF` aos processos dos testes; teste sensível à base do PR dá o mesmo resultado no PR para a `develop` e no PR para a `main` (E1.3496)
+- tests/test_forge.py: toda chamada a ferramenta do Forge recebe o ambiente sem o `GIT_*` herdado; a suíte rodada de dentro de um hook do git não age mais sobre o repositório dele, e uma leitura por `ast` reprova a chamada nova que herde (E1.3534)
+- testes: o teste do brief que recusa a opção `-d2` não reprova mais quando o nome sorteado da pasta temporária contém `-d2` (E1.3533)
+- teste da vez do semáforo (test_semaforo_rodada): deixa de cair ao acaso no CI quando o nome sorteado da pasta temporária contém "t1"; passa a conferir que o passo pre pegou a vez antes de medir (E1.3495)
+- testes: `sem_manutencao` tira do ambiente as variáveis de repositório do git herdadas de quem roda a suíte (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` e as demais que o git lista, mais `GIT_NAMESPACE`), e o teste não grava mais no repositório real quando a suíte roda dentro de um hook; o valor que o próprio teste define continua (E1.3499)
+- forge-upgrade: a saída da migração que deu certo aparece, cada linha com `  | ` na frente e sem caractere de controle; antes só a da que falhava (E1.3498)
+- Migração 0.50.5: com o .claude/settings.json ilegível ou fora do formato (chave repetida, tipo inesperado, JSON inválido, algo que não é arquivo comum), sai com erro e o que fazer, e o `forge-upgrade` para sem gravar a versão; corrigido o arquivo, rodar de novo aplica as entradas. Quem já atualizou pela 0.50.5 confere o denyWrite à mão (E1.3465)
+
 ## [0.50.5] - 2026-12-22
 ### Adicionado
 - security: docs/security/vigia-ataques-0312.md, os 20 ataques ao vigia (A1 a D3) que tests/test_forge_vigia.py cobre, sai do repositório de controle com o texto igual, para autor, revisor e CI conferirem a cobertura (v049 E1.3374)
