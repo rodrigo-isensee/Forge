@@ -132,6 +132,35 @@ class VigiaGitNeutro(unittest.TestCase):
         self.assertIn("Forge:", self.hook("Stop"))
         self.assertEqual(self.achados(), [("em-vigor", f"{PASTAS[0]}/f alterado"), ("em-vigor", f"{PASTAS[0]}/novo criado")])
 
+    def test_link_do_aninhado_segue_acusado(self):
+        """O link conta pelo destino, sem que o hook entre na pasta apontada: criado, trocado, apagado ou quebrado."""
+        pasta = self.aninhado(PASTAS[0])
+        self.gravar(pasta / "d" / "g", "g\n")
+        self.gravar(pasta / "igual", "x\n")  # mesmo conteúdo de `f`
+        self.gravar(pasta / "nome", "d")  # o conteúdo é o destino do link que o substitui
+        for nome, destino in (("troca", "d"), ("some", "d"), ("arq", "f")):
+            os.symlink(destino, pasta / nome)
+        self.hook("SessionStart")
+        self.hook("Stop")
+        self.assertEqual(self.achados(), [], "link parado não é mudança")
+        for nome, destino in (("troca", "."), ("arq", "igual"), ("nome", "d")):
+            (pasta / nome).unlink()
+            os.symlink(destino, pasta / nome)
+        (pasta / "some").unlink()
+        os.symlink("d", pasta / "novo")
+        os.symlink("nada", pasta / "quebrado")
+        self.hook("Stop")
+        self.assertEqual(self.achados(), [("em-vigor", f"{PASTAS[0]}/{nome}") for nome in (
+            "arq alterado", "nome alterado", "novo criado", "quebrado criado", "some apagado", "troca alterado")])
+
+    def test_arquivo_acima_do_limite_fica_sem_aviso(self):
+        """Perda declarada no fragmento: o `git` não entra no aninhado e os `hashes` pulam o arquivo grande."""
+        pasta = self.aninhado(PASTAS[0])
+        self.hook("SessionStart")
+        self.gravar(pasta / "grande", "a" * (vigia.LIMITE_ARQUIVO + 1))
+        self.hook("Stop")
+        self.assertEqual(self.achados(), [])
+
     def test_commit_novo_no_aninhado_segue_acusado(self):
         pasta = self.aninhado(PASTAS[0])
         self.hook("SessionStart")

@@ -21,6 +21,46 @@
       "testes": [
         "tests.test_vigia_git_neutro.VigiaGitNeutro.test_commit_novo_no_aninhado_segue_acusado"
       ]
+    },
+    {
+      "id": "VG3",
+      "guarda": "o link de pasta entra na lista dos arquivos em vigor",
+      "arquivo": "hooks/vigia.py",
+      "de": "for d in subpastas if (base / d).is_symlink()]",
+      "para": "for d in subpastas if False]",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_link_do_aninhado_segue_acusado"
+      ]
+    },
+    {
+      "id": "VG4",
+      "guarda": "o link conta pelo destino, não só pelo conteúdo",
+      "arquivo": "hooks/vigia.py",
+      "de": "hexdigest()}:\" if arq.is_symlink() else \"\"",
+      "para": "hexdigest()}:\" if arq.is_symlink() and not arq.is_file() else \"\"",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_link_do_aninhado_segue_acusado"
+      ]
+    },
+    {
+      "id": "VG5",
+      "guarda": "o arquivo acima do limite de tamanho não é lido",
+      "arquivo": "hooks/vigia.py",
+      "de": "cabe = arq.is_file() and arq.stat().st_size <= LIMITE_ARQUIVO",
+      "para": "cabe = arq.is_file()",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_arquivo_acima_do_limite_fica_sem_aviso"
+      ]
+    },
+    {
+      "id": "VG6",
+      "guarda": "o link quebrado ou de pasta não é pulado",
+      "arquivo": "hooks/vigia.py",
+      "de": "if ignorado(rel) or not (link or cabe):",
+      "para": "if ignorado(rel) or not cabe:",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_link_do_aninhado_segue_acusado"
+      ]
     }
   ]
 }
