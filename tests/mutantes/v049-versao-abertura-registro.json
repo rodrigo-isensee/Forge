@@ -9,7 +9,7 @@
       "de": "registro = {\"em\": time.strftime(",
       "para": "registro = {**(ler_abertura(hook) or {}), \"em\": time.strftime(",
       "testes": [
-        "tests.test_doutor.RegistroDeAbertura.test_v1_2c_cache_ausente_regrava_inteiro_sem_herdar_o_antigo"
+        "tests.test_doutor.RegistroDeAbertura.test_registro_que_volta_antes_da_trava_nao_e_herdado"
       ]
     },
     {

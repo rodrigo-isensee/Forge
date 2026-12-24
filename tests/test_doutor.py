@@ -1712,6 +1712,11 @@ class RegistroDeAbertura(unittest.TestCase):
             self.d.gravar_abertura(self.hook)
         self.assertFalse(os.path.lexists(self.run_ / "abertura"))
 
+    def test_registro_que_volta_antes_da_trava_nao_e_herdado(self):  # V1.2c com a volta da E1.3554
+        self.ao_pedir_a_trava(lambda: self.plantar({**self.aberta_em("0.50.0", "2026-12-21"), "patch_sem_guarda": True}))
+        self.d.gravar_abertura(self.hook)
+        self.assertEqual(self.abertura(), self.aberta_em(None))
+
 
 class PatchSemGuardaNoCache(unittest.TestCase):
     """FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1b2: `patch_sem_guarda` em `versao-nova` nasce só da consulta do dia (V1.1b a V1.1f).
