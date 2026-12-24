@@ -56,8 +56,8 @@
       "id": "M14",
       "guarda": "E1.3662: o envio também recusa o protocolo que roda programa",
       "arquivo": "bin/forge-fechar",
-      "de": "    fetch|ls-remote|push) git_amb+=",
-      "para": "    fetch|ls-remote) git_amb+=",
+      "de": "    commit|merge) ;;  # sem rede própria",
+      "para": "    commit|merge|push) ;;  # sem rede própria",
       "testes": [
         "tests.test_fechar_git_neutro.ProgramaDaCopia.test_protocolo_que_roda_programa_e_recusado_e_o_do_usuario_fica"
       ]

@@ -11,6 +11,16 @@
       "testes": [
         "tests.test_fechar_git_neutro.EnvioConferido.test_conexao_a_mais_da_copia_na_busca_e_recusada_e_a_do_usuario_vale"
       ]
+    },
+    {
+      "id": "M50",
+      "guarda": "E1.3885: o grupo de remotos definido pela cópia recusa a rede",
+      "arquivo": "bin/forge-fechar",
+      "de": "|remotes[.].*)$'",
+      "para": ")$'",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_chave_de_rede_de_qualquer_escopo_da_copia_e_recusada"
+      ]
     }
   ]
 }

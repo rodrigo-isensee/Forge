@@ -428,6 +428,7 @@ class ProgramaDaCopia(unittest.TestCase):
         (self.rep / ".git" / "objects" / "info" / "alternates").write_text(f"{outro}/.git/objects\n")
         self.git("config", "core.alternateRefsCommand", self.programa("exit 0"))
         self.nao_rodou(self.roda("fetch", "-q", "origin"), 0)
+        self.assertEqual(self.ouvir("fetch", "-q", "origin")[1].get(b"core.alternaterefscommand"), b"true", "um programa que existe")
 
     def test_manutencao_nao_roda_o_programa_da_copia(self):
         self.git("config", "gc.recentObjectsHook", "x")
@@ -667,10 +668,11 @@ class EnvioConferido(unittest.TestCase):
         inc = self.tmp / "inc"
         inc.write_text("[http]\n\tproxy = x\n", encoding="utf-8")
         for chave in ("http.proxy", "HTTP.SslVerify", "http.https://github.com/.extraHeader", b"url.\xff.insteadOf", "url.x.pushInsteadOf",
-                      "core.gitProxy", "remote.origin.proxy", "remote.origin.proxyAuthMethod"):
+                      "core.gitProxy", "remote.origin.proxy", "remote.origin.proxyAuthMethod", "remotes.origin", "remotes.x.y"):
             with self.subTest(chave=chave):
                 self.git("config", chave, "false")
-                self.assertIn("git config --show-origin --name-only --get-regexp", self.recusa(self.LEITURA, self.REDE).stderr)
+                for args in (self.LEITURA, self.PUSH):
+                    self.assertIn("git config --show-origin --name-only --get-regexp", self.recusa(args, self.REDE).stderr)
                 self.git("config", "--unset", chave)
                 self.git("config", "--global", chave, "false")
                 self.assertEqual(self.ouvir(*self.LEITURA)[2], list(self.LEITURA), "a do usuário vale")
@@ -734,7 +736,6 @@ class EnvioConferido(unittest.TestCase):
                       (("bundle.version", "1"), ("bundle.mode", "all"), ("bundle.x.uri", mal)),
                       (("fetch.uriProtocols", "https"),),
                       (("fetch.all", "true"), ("remote.pushDefault", "mal"), ("branch.m.remote", "mal"), ("branch.m.pushRemote", "mal")),
-                      (("remotes.origin", "mal"),),
                       (("remote.mal.promisor", "true"), ("remote.mal.partialclonefilter", "blob:none"), ("promisor.acceptFromServer", "all")),
                       (("push.negotiate", "true"), ("remote.origin.followRemoteHEAD", "always")),
                       (("maintenance.strategy", "incremental"), ("maintenance.prefetch.enabled", "true"), ("gc.auto", "1"))):
@@ -742,6 +743,7 @@ class EnvioConferido(unittest.TestCase):
                 self.git("config", chave, valor)
             for args in (self.BUSCA, self.LEITURA, self.PUSH):
                 with self.subTest(pares=pares, args=args):
+                    falso.recebido.clear()  # um caso que falha não derruba o seguinte
                     r = self.roda(*args)
                     self.assertEqual((r.returncode, falso.recebido), (0, []), r.stderr)
             for chave, _ in pares:
