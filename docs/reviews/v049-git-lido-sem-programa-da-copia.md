@@ -3,49 +3,43 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-lido-sem-programa-da-copia
-commit: 749a3d4ec8c83d944d8a6377935e91e6aa77fd6c
+commit: 0a20ad882d541d11ae83aec133be30653bfb0ff9
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-23
 ---
-# Review: `git_lido` sem programa da config da cópia (PR 1689, E1.3605, volta 3)
+# Review: `git_lido` sem programa da config da cópia (PR 1689, E1.3627, volta 4)
 
 ## Achados
 - A5 (recomendado) bin/forge_pareceres.py:434 · segue aberto: o motivo do `fetch` se perde, e a Recusa diz só que o commit falta depois dele. O corpo do PR o deixa para fatia própria
-- A8 (recomendado) bin/forge_pareceres.py:404 · num locale fora do UTF-8 (Latin-1), o nome não ASCII é lido em UTF-8 e passado em Latin-1: `hook.café.event` não é zerado, e um nome com travessão sobe `UnicodeEncodeError`. Leia a saída em bytes e use `os.fsdecode`
+- A9 (recomendado) bin/forge_pareceres.py:409 · a ida e volta pelo `os.fsdecode` não é exata em toda codificação: a do Big5 troca os bytes de poucos símbolos. Monte o `--config-env` em bytes (`split(b"\0")`), sem decodificar; a troca foi sondada e resolve
 
 ## Parecer
-**Aprovado.** O A6 e o A7 estão fechados. O `git_lido` lê do próprio git os nomes `alias.*` da cópia e zera cada um com `!false`, sem deduzir o nome pelo valor do ajudante.
+**Aprovado.** O A8 está fechado no que ele apontava: em Latin-1 o nome com acento e o nome com travessão voltam ao git com os bytes da config, e o `UnicodeEncodeError` não sobe mais.
 
-**Por que o A8 não bloqueia.** Ficou provado que o nome escapa, não que algo executa. A execução pediria git 2.54 ou mais novo e o usuário num locale que não é UTF-8; o git daqui é o 2.53.0, que não roda gancho da config. Em C e em UTF-8 o nome sai certo.
+**Por que o A9 não bloqueia.** O caso pede um locale Big5 e um nome gravado em bytes Big5 com um símbolo de código duplicado. Para esses poucos bytes o código anterior acertava e o novo erra; em troca, o novo acerta todo caractere gravado em UTF-8 que o anterior errava nesse locale. Não foi provada execução, e o critério é o mesmo que deixou o A8 como recomendado.
 
-**Afrouxamento real: não.** O delta só acrescenta restrição: nenhuma guarda saiu, `tests/config.json` não mudou, e as asserções dos testes alterados são as mesmas, agora também com a segunda camada sozinha.
+**Afrouxamento real: não.** O delta não tira guarda, `tests/config.json` não mudou e nenhum teste existente foi alterado.
 
 ## Revalidação
-Delta lido, pelo `forge-check parecer delta`: `d327d4309e61f874cca6ad1d486e01194794d29c..749a3d4ec8c83d944d8a6377935e91e6aa77fd6c`.
+Delta lido, pelo `forge-check parecer delta`: `749a3d4ec8c83d944d8a6377935e91e6aa77fd6c..0a20ad882d541d11ae83aec133be30653bfb0ff9`.
 
 | Pergunta do pedido | Resposta |
 |---|---|
-| Todo `alias.*` da cópia sai zerado, qualquer que seja o ajudante? | Sim, com a ressalva do A8 para nome não ASCII. As sondas S1 a S3 da volta 2 não executam mais |
-| O ajudante instalado, o `store` e a forma com `!` seguem? | Sim: `test_ajudante_do_usuario_segue` confere que a senha de cada um chega ao servidor, com o apelido na cópia |
-| O fragmento diz só o que foi provado? (A7) | Sim. Apelido e gancho têm teste e mutante; o gancho só executa do git 2.54 em diante, e o CI roda o 2.56.1 |
-| O corpo do PR diz só o que foi provado? | Sim no que conferi: 34 testes na classe, 16 mutantes em cada uma das duas specs e 1 na terceira, 41 linhas a mais e 8 a menos. A varredura de 1.024 chaves não foi refeita |
-
-- **Leitura dos nomes:** código acima de 1 devolve `(128, "")`, conferido com uma config quebrada. Com 12.000 apelidos longos, que não cabem na linha de comando, a leitura também recusa com `(128, "")`.
-- **Redundância mantida:** o laço da `config_repassada` fica como segunda camada, com testes e mutantes próprios. Aceito.
-- **A1 a A4:** seguem resolvidos.
+| O nome volta ao git com os mesmos bytes em qualquer codificação? | Em ASCII, UTF-8, Latin-1 e nas demais testadas, sim. Em Big5, Big5-HKSCS, CP932 e Johab, não para alguns símbolos (A9) |
+| O `UnicodeEncodeError` ainda sobe? | Não: nenhuma exceção nas 28 codificações testadas |
+| Algo além das duas linhas mudou? | No código, não. Fora dele: o fragmento, 2 testes com o apoio deles, 1 mutante novo e o trecho de um mutante antigo, que seguiu a linha mudada com a mesma troca |
 
 ### O que foi conferido
-- Classes `GitLidoSemProgramaDaCopia` e `ListaFechada`: 53 testes verdes, com o git 2.53.0.
-- Sondas próprias pelo `git_lido` do head, com servidor que responde 401, no `ls-remote`, no `fetch` e na `lista_fechada`. Usaram oito formas de ajudante, entre elas `manager.exe`, `ausente;`, `!git credential-ausente`, `$X` e `$(echo ausente)`. A isca não rodou em nenhuma, e as leituras chegaram ao servidor.
-- Controle: sem a primeira camada, as três primeiras formas executam a isca nas três leituras.
-- O apelido vindo de `include.path` e de `config.worktree`, com maiúsculas no nome, também não rodou.
-- Nomes com `=`, com espaço, vazios ou sem valor são zerados e não derrubam a leitura.
-- CI do head (run 51473455822): suíte (10 partes) e instalação verdes. No log da mutação, os 33 mutantes das três specs morreram, com o git 2.56.1.
+- Ida e volta de todo par de bytes sem NUL dentro do nome, com o decodificador do Python, em 28 codificações: 24 exatas; Big5, Big5-HKSCS, CP932 e Johab falham em alguns pares.
+- Em Big5 e Big5-HKSCS, 55.168 nomes com um caractere não ASCII gravado em UTF-8: o código anterior errava todos, o novo não erra nenhum.
+- O `git_lido` do head em cinco locales criados com o `localedef`: Latin-1, EUC-JP e GB18030 devolvem os bytes certos; Big5 e Big5-HKSCS trocam os do símbolo testado. Com o argumento montado em bytes, os cinco ficam certos. No código anterior, Latin-1 e EUC-JP subiam o `UnicodeEncodeError`.
+- Os 2 testes novos e o `test_programas_zerados_pelo_nome`: verdes, com o git 2.53.0. O teste novo confere a codificação do processo filho, então não passa em vazio se o locale não for criado.
+- CI do head (run 51483161854): suíte (10 partes), instalação e mutação verdes. No log da mutação, os 40 mutantes das quatro specs morreram, entre eles o que volta à leitura em UTF-8 fixo.
 
 ### O que não foi conferido
-- O gancho da config não foi executado aqui, porque o git local é o 2.53.0; a prova é o teste e o mutante no CI.
-- A varredura de chaves da volta 3 é relato do autor.
-- O `catraca` não pesou no veredito. O vermelho é da rodada 51473455836, que cedeu a uma mais nova; nesta (51473558231), a conferência está verde e falta o rótulo do dono.
+- O gancho da config não foi executado aqui: o git local é o 2.53.0.
+- A queda dos 2 testes novos antes do conserto é relato do autor; o mutante que restaura a leitura antiga morre no CI.
+- O `catraca` vermelho é da rodada 51483161748; na mais nova (51483199426) a conferência está verde e falta o rótulo do dono.
 
-- ci: 749a3d4ec8c83d944d8a6377935e91e6aa77fd6c verde
+- ci: 0a20ad882d541d11ae83aec133be30653bfb0ff9 verde
