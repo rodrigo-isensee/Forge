@@ -29,14 +29,14 @@
       "de": "if ha(chave, deps) or ha(ancora, ancoras):",
       "para": "if ha(chave, deps):",
       "testes": [
-        "tests.test_forge_copia_deps.Promover.test_p2_7_ancora_existente_nao_e_trocada"
+        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_que_some_depois_da_olhada_nao_troca_a_ancora"
       ]
     },
     {
       "id": "M4",
       "guarda": "a ancora .novo vem antes do rename da espera (P2.8)",
       "arquivo": "bin/forge-copia",
-      "de": "    gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)\n    try:\n        os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)",
+      "de": "    gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)\n    try:\n        if orfa and identidade(ancora, ancoras) != orfa:\n            raise OSError(errno.ESTALE, \"a âncora sem modelo mudou depois de lida\")\n        os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)",
       "para": "    try:\n        os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)\n        gravar(ancora + \".novo\", json.dumps(lista).encode(), ancoras)",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_p2_8_morte_depois_da_ancora_nova"
