@@ -1,7 +1,7 @@
 ---
 tipo: review
 contrato: 1
-pedido: v049
+pedido: release-0.50.6
 branch: melhoria/release-0.50.6
 commit: 52ec878db203e8b66166cac40716a46fd0a686af
 parecer: aprovado
@@ -11,6 +11,11 @@ data: 2026-12-23
 # Review: leva da 0.50.6 contra a main (v049 E1.3601)
 
 Lido: `origin/main..52ec878d`, com a main em 7fd066e496bdd286dbb86c7c84f5de040c1b13d8. São 20 PRs novos para a main e o commit da marca. Cada PR já tem parecer próprio; aqui se julga o conjunto.
+
+## Revalidação (head eac9697b, v049 E1.3614)
+- Delta lido: `git log --stat 52ec878d..eac9697b`. São quatro commits e quatro arquivos novos, todos pareceres: `docs/reviews/`, `docs/qa/`, `docs/security/` e `docs/devops/release-0.50.6.md`. Nenhum código, versão nem changelog.
+- A develop em 8eb3ce53 (merge do PR 1697) tem a mesma árvore de eac9697b, e a main segue em 7fd066e4.
+- O `pedido:` passa de v049 para release-0.50.6, o que a promoção procura. O veredito, os achados e as tabelas não mudam.
 
 ## Achados
 - A1 (recomendado) bin/forge_sempre_atual.py:891 · Na abertura automática, a migração 0.50.5 que para perde o motivo: o registro corta em 160 caracteres e só pega o texto do doutor (sonda do forge-upgrade). Só passar `FORGE_SEM_DOUTOR` não basta: registre a partir de "a migração". O corpo do PR declara.
