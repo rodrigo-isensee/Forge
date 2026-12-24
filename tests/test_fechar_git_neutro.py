@@ -461,6 +461,23 @@ class ProgramaDaCopia(unittest.TestCase):
             _, pares, _ = self.ouvir(*args)
             self.assertEqual(pares.get(b"submodule.recurse"), b"false", args)
 
+    def test_envio_leva_so_as_referencias_pedidas(self):
+        self.gravar("g", "g\n")
+        self.git("tag", "-a", "-m", "t", "t1")
+        for escopo in ("--local", "--global"):
+            with self.subTest(escopo=escopo):
+                self.git("config", escopo, "push.followTags", "true")
+                self.git("push", "-q", "origin", "m:refs/heads/controle")
+                self.assertIn("refs/tags/t1", self.git("ls-remote", "origin").stdout, "o git comum leva a tag")
+                self.git("push", "-q", "origin", ":refs/tags/t1", ":refs/heads/controle")
+                r = self.roda("push", "-q", "origin", "m:refs/heads/n")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                refs = self.git("ls-remote", "origin").stdout
+                self.assertIn("refs/heads/n", refs)
+                self.assertNotIn("refs/tags/t1", refs)
+                self.git("push", "-q", "origin", ":refs/heads/n")
+                self.git("config", escopo, "--unset", "push.followTags")
+
     def test_leitura_dos_nomes_que_falha_nao_envia(self):
         for args in (("push", "origin", "m"), ("merge", "b"), ("commit", "-m", "y"), ("fetch", "origin"), ("ls-remote", "origin")):
             with self.subTest(args=args):
@@ -497,6 +514,7 @@ class EnvioConferido(unittest.TestCase):
     PUSH = ("push", "-q", "origin", "m:refs/heads/n")
     BUSCA = ("fetch", "-q", "origin", "+refs/heads/m:refs/remotes/origin/m")
     LEITURA = ("ls-remote", "origin", "refs/heads/m")
+    GANCHO_NA_CONFIG = "a config desta cópia define ganchos"
     GANCHOS, DESTINO = "a pasta de ganchos desta cópia não é a do projeto", "o envio desta cópia não vai para o repositório do Forge"
     ORIGEM, REDE = "a busca desta cópia não vai para o repositório do Forge", "a config desta cópia muda a rede do git"
     INVENTADA = "Basic " + base64.b64encode(b"u:p").decode()  # só existe aqui: nenhuma credencial real entra no teste
@@ -553,6 +571,31 @@ class EnvioConferido(unittest.TestCase):
                 self.assertTrue(self.marca.exists(), "o commit-msg tem de rodar")
                 self.assertEqual(self.ouvir(*self.PUSH)[2], list(self.PUSH))
                 self.git("config", *args[:-2], "--unset", "core.hooksPath")
+
+    def test_gancho_na_config_de_qualquer_escopo_da_copia_e_recusado(self):
+        """Com a pasta de ganchos do projeto no lugar: só a chave hook.* muda."""
+        self.git("config", "core.hooksPath", ".githooks")
+        self.git("config", "extensions.worktreeConfig", "true")
+        inc = self.tmp / "inc"
+        inc.write_text('[hook "x"]\n\tevent = pre-push\n', encoding="utf-8")
+        for args in (("hook.x.event", "pre-push"), ("hook.x.command", "x"), ("hook.x.enabled", "false"), ("Hook.jobs", "2"),
+                     (b"hook.\xff.outra", "x"), ("--worktree", "hook.x.event", "pre-push"), ("include.path", str(inc))):
+            with self.subTest(args=args):
+                self.git("config", *args)
+                for envio in (self.PUSH, self.COMMIT, self.MERGE):
+                    r = self.recusa(envio, self.GANCHO_NA_CONFIG)
+                    self.assertIn("git config --file <arquivo> --unset-all <chave>", r.stderr)
+                self.git("config", *args[:-2], "--unset", args[-2])
+        self.assertEqual(self.ouvir(*self.PUSH)[2], list(self.PUSH), "sem a chave, segue")
+
+    def test_gancho_na_config_do_usuario_segue_valendo_no_envio(self):
+        """R-VERIFY: roda pelo script como no git comum (o git antigo não conhece hook.*, e nos dois a marca falta)."""
+        self.git("config", "--global", "hook.x.event", "pre-commit")
+        self.git("config", "--global", "hook.x.command", self.programa("exit 0"))
+        self.git(*self.COMMIT)
+        no_git_comum = self.marca.exists()
+        r = self.roda(*self.COMMIT)
+        self.assertEqual((r.returncode, self.marca.exists()), (0, no_git_comum), r.stderr)
 
     def test_sem_pasta_configurada_so_passa_sem_gancho_ativo_no_git_da_copia(self):
         pasta = self.rep / ".git" / "hooks"
@@ -619,6 +662,7 @@ class EnvioConferido(unittest.TestCase):
             with self.subTest(args=args, falha=falha):
                 self.recusa(args, texto, CONFERE_FALHA=falha)
         self.recusa(self.BUSCA, self.REDE, LEITURA_FALHA="1")
+        self.recusa(self.COMMIT, self.GANCHO_NA_CONFIG, LEITURA_FALHA="1")
 
     def servidor(self):
         """O servidor de mentira em 127.0.0.1, com certificado feito na hora, e a credencial inventada na config do usuário. Sem a rede de
