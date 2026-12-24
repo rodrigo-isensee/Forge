@@ -405,8 +405,8 @@ def git_lido(raiz, *args):
                                  env=env | {"LC_ALL": "C"})  # num locale UTF-8, o `.` não casa o byte solto, e o nome escaparia
         if filtros.returncode > 1:  # 1: nenhuma chave
             return 128, ""
-        zerados = [f"--config-env={nome}=FORGE_GIT_{'APELIDO' if nome.startswith('alias.') else 'VAZIO'}"
-                   for nome in os.fsdecode(filtros.stdout).split("\0") if nome]
+        zerados = [b"--config-env=" + nome + (b"=FORGE_GIT_APELIDO" if nome.startswith(b"alias.") else b"=FORGE_GIT_VAZIO")
+                   for nome in filtros.stdout.split(b"\0") if nome]  # em bytes: decodificar pode trocar o nome
         args = (args[0], *OPCOES_DE_REDE.get(args[0], ()), *args[1:])
         r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env)

@@ -794,13 +794,13 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         self.senha_sem_isca(pedidos, camadas=("todas",))
 
     def zerados(self):
-        """{nome: valor} do que o `git_lido` passa por `--config-env` ao comando, em qualquer versão do git."""
+        """{nome em bytes: valor} do que o `git_lido` passa por `--config-env` ao comando, em qualquer versão do git."""
         chamadas, rodar = [], subprocess.run
         with mock.patch.object(fp().subprocess, "run", lambda args, **k: chamadas.append((args, k["env"])) or rodar(args, **k)):
             self.assertEqual(self.lido("rev-parse", "--is-inside-work-tree"), (0, "true\n"))
         args, env = chamadas[-1]
-        pares = (a.removeprefix("--config-env=").rpartition("=") for a in args if a.startswith("--config-env="))
-        return {nome: env[variavel] for nome, _, variavel in pares if not nome.startswith("alias.remote-")}
+        pares = (a.removeprefix(b"--config-env=").rpartition(b"=") for a in map(os.fsencode, args) if a.startswith(b"--config-env="))
+        return {nome: env[variavel.decode()] for nome, _, variavel in pares if not nome.startswith(b"alias.remote-")}
 
     def test_nome_com_byte_fora_do_utf8(self):
         """O nome que não é texto UTF-8 também é lido e zerado num locale UTF-8, em que o `.` da expressão não casa o byte."""
@@ -808,27 +808,29 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
             f.write(b'[alias "x\xffy"]\n\tcommand = x\n')
             f.write(b'[hook "x\xffy"]\n\tevent = reference-transaction\n\tcommand = "%s"\n' % os.fsencode(self.isca))
         with mock.patch.dict(os.environ, {"LC_ALL": "C.UTF-8"}):
-            self.assertEqual(self.zerados(), {os.fsdecode(b"alias.x\xffy.command"): "!false", os.fsdecode(b"hook.x\xffy.event"): ""})
+            self.assertEqual(self.zerados(), {b"alias.x\xffy.command": "!false", b"hook.x\xffy.event": ""})
             self.rede_certa()
 
-    def em_latin1(self, funcao, *args):
-        """(resultado, último comando do git em bytes) de `funcao` na cópia, num processo filho em ISO-8859-1. O teste cria o locale,
-        que a máquina pode não ter, só com o `localedef` da libc; ele sai com 1 pelas categorias que faltam."""
-        locais = self.tmp / "locais"
+    def em_codificacao(self, nome, funcao, *args):
+        """(resultado, último comando do git em bytes) de `funcao` na cópia, num processo filho na codificação `nome`, ISO-8859-1 ou
+        BIG5. O teste cria o locale, que a máquina pode não ter, só com o `localedef` da libc; ele sai com 1 pelas categorias que
+        faltam."""
+        python, tamanho, letras = {"ISO-8859-1": ("iso8859-1", 1, range(256)), "BIG5": ("big5", 2, range(128))}[nome]
+        locais = self.tmp / f"locais-{nome}"
         if not locais.exists():
             locais.mkdir()
-            letras = "".join(f"<U{n:04X}> /x{n:02x} x\n" for n in range(256))
-            (locais / "mapa").write_text("<code_set_name> ISO-8859-1\n<escape_char> /\n<mb_cur_min> 1\n<mb_cur_max> 1\n"
+            letras = "".join(f"<U{n:04X}> /x{n:02x} x\n" for n in letras) + ("<U5140> /xa4/x40 x\n" if tamanho == 2 else "")
+            (locais / "mapa").write_text(f"<code_set_name> {nome}\n<escape_char> /\n<mb_cur_min> 1\n<mb_cur_max> {tamanho}\n"
                                          f"CHARMAP\n{letras}END CHARMAP\n", encoding="ascii")
             (locais / "fonte").write_text("LC_CTYPE\nEND LC_CTYPE\n", encoding="ascii")
             subprocess.run(["localedef", "-c", "-f", str(locais / "mapa"), "-i", str(locais / "fonte"),
-                            str(locais / "pt_BR.ISO-8859-1")], capture_output=True, timeout=60)
+                            str(locais / f"pt_BR.{nome}")], capture_output=True, timeout=60)
         filho = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8=0", "-c", LEITURA_FILHO, str(RAIZ / "bin" / "forge_pareceres.py"),
                                 funcao, str(self.rep), *args], capture_output=True, text=True, timeout=60,
-                               env=os.environ | {"LOCPATH": str(locais), "LC_ALL": "pt_BR.ISO-8859-1"})
+                               env=os.environ | {"LOCPATH": str(locais), "LC_ALL": f"pt_BR.{nome}"})
         self.assertEqual(filho.returncode, 0, filho.stderr)
         codificacao, lido, comando = json.loads(filho.stdout)
-        self.assertEqual(codificacao, "iso8859-1")
+        self.assertEqual(codificacao, python)
         return lido, [bytes.fromhex(a) for a in comando]
 
     def test_nome_com_acento_fora_do_utf8(self):
@@ -840,8 +842,22 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
             with open(self.rep / ".git" / "config", "ab") as f:
                 f.write(secao.encode())
             with self.subTest(secao=secao):
-                lido, comando = self.em_latin1("git_lido", "rev-parse", "HEAD")
+                lido, comando = self.em_codificacao("ISO-8859-1", "git_lido", "rev-parse", "HEAD")
                 self.assertEqual((lido, b"--config-env=" + zerado in comando), ([0, head], True))
+
+    def test_nome_sai_com_os_mesmos_bytes(self):
+        """A7 da segurança e A9 do review: numa codificação em que decodificar e codificar troca bytes, o nome volta ao git igual."""
+        nome = b"\xa2\xcc"
+        self.assertNotEqual(nome.decode("big5").encode("big5"), nome)  # sem a troca, o teste não provaria nada
+        with open(self.rep / ".git" / "config", "ab") as f:
+            f.write(b'[alias "%s"]\n\tcommand = x\n[hook "%s"]\n\tevent = reference-transaction\n' % (nome, nome))
+        for leitura in (("git_lido", "ls-remote", "origin", "refs/heads/develop"), ("git_lido", "fetch", "-q", "origin", "develop"),
+                        ("lista_fechada",)):
+            with self.subTest(leitura=leitura):
+                _, comando = self.em_codificacao("BIG5", *leitura)
+                self.assertEqual([a for a in comando if nome in a or b"\xa4\x51" in a],
+                                 [b"--config-env=alias.%s.command=FORGE_GIT_APELIDO" % nome,
+                                  b"--config-env=hook.%s.event=FORGE_GIT_VAZIO" % nome])
 
     def test_apelido_com_acento_fora_do_utf8(self):
         """A6 da segurança (sonda S1): num locale que não é UTF-8, o apelido da cópia com acento no nome não roda nas três leituras."""
@@ -854,7 +870,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
                             ("lista_fechada",)):
                 with self.subTest(valor=valor, leitura=leitura):
                     pedidos.clear()
-                    lido, _ = self.em_latin1(*leitura)
+                    lido, _ = self.em_codificacao("ISO-8859-1", *leitura)
                     falhou = lido is None if leitura == ("lista_fechada",) else lido[0] != 0
                     self.assertEqual((falhou, bool(pedidos), self.isca_rodou()), (True, True, False))
 
@@ -867,8 +883,8 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
     def test_programas_zerados_pelo_nome(self):
         """`!false` para o apelido e vazio para o evento; na segunda camada sozinha, nenhum apelido por este caminho."""
         self.config(("alias.a.exe", "x"), ("alias.B", "x"), ("hook.isca.event", "reference-transaction"), ("hook.isca.command", "x"))
-        evento = {"hook.isca.event": ""}
-        for camada, espera in (("todas", {"alias.a.exe": "!false", "alias.b": "!false"} | evento), ("segunda", evento)):
+        evento = {b"hook.isca.event": ""}
+        for camada, espera in (("todas", {b"alias.a.exe": "!false", b"alias.b": "!false"} | evento), ("segunda", evento)):
             with self.camada(camada):
                 self.assertEqual(self.zerados(), espera)
 
