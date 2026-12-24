@@ -6,7 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [0.50.6] - 2026-12-23
 ### Adicionado
-- forge-copia: o `deps --selar` apaga a espera vencida: mais de 1 h sem `registro.json`, mais de 7 dias só com o modelo ou só com a âncora da chave, com erro de sistema ou sem a declaração da stack; a idade vem da `.vista`, fora do alcance do sandbox (E1.3494)
+- forge-copia: o `deps --selar` apaga a espera vencida: mais de 1 h sem `registro.json`, mais de 7 dias só com o modelo ou só com a âncora da chave, com erro de sistema ou sem a declaração da stack; a idade vem da `.vista`, fora do alcance do sandbox. A criação automática da espera pelo `--instalar` segue desligada, como na 0.50.5 (E1.3494)
 - forge-copia: o `deps --selar` apaga na rodada a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar); com `--seco`, só diz o que apagaria (E1.3445)
 ### Alterado
 - forge-mutante: o `--conferir --base` confere também o `de` das specs fora do diff que mutam um arquivo tocado pelo diff, e a spec envelhecida aparece antes do envio (E1.3447)
@@ -27,7 +27,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - teste da vez do semáforo (test_semaforo_rodada): deixa de cair ao acaso no CI quando o nome sorteado da pasta temporária contém "t1"; passa a conferir que o passo pre pegou a vez antes de medir (E1.3495)
 - testes: `sem_manutencao` tira do ambiente as variáveis de repositório do git herdadas de quem roda a suíte (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` e as demais que o git lista, mais `GIT_NAMESPACE`), e o teste não grava mais no repositório real quando a suíte roda dentro de um hook; o valor que o próprio teste define continua (E1.3499)
 - forge-upgrade: a saída da migração que deu certo aparece, cada linha com `  | ` na frente e sem caractere de controle; antes só a da que falhava (E1.3498)
-- Migração 0.50.5: com o .claude/settings.json ilegível ou fora do formato (chave repetida, tipo inesperado, JSON inválido, algo que não é arquivo comum), sai com erro e o que fazer, e o `forge-upgrade` para sem gravar a versão; corrigido o arquivo, rodar de novo aplica as entradas. Quem já atualizou pela 0.50.5 confere o denyWrite à mão (E1.3465)
+- Migração 0.50.5: com o .claude/settings.json ilegível ou fora do formato (chave repetida, tipo inesperado, JSON inválido, algo que não é arquivo comum), sai com erro e o que fazer, e o `forge-upgrade` para sem gravar a versão; corrigido o arquivo, rodar de novo aplica as entradas. Quem já atualizou pela 0.50.5 e usa o sandbox confere à mão, no .claude/settings.json, se `.forge/run/versao-nova` e `.forge/run/abertura` estão em `sandbox.filesystem.denyWrite` e acrescenta a que faltar; a atualização para a 0.50.6 não repete a migração nem avisa (E1.3465)
 
 ## [0.50.5] - 2026-12-22
 ### Adicionado
