@@ -38,11 +38,12 @@ class Duvida(Exception):
 
 
 def bases_dos_transcritos():
-    """`~/.claude/projects` e, com `CLAUDE_CONFIG_DIR` absoluta e sem link (nem `..`), também `<ela>/projects`; vazia ou relativa
-    não iguala o caminho real. A de sempre continua valendo: variável velha ou forjada não desliga o hook."""
+    """`~/.claude/projects` e, com `CLAUDE_CONFIG_DIR` absoluta e sem link (nem `..`), também `<ela>/projects`; a não absoluta
+    nem é resolvida, porque o diretório atual pode não existir. A de sempre continua valendo: variável velha ou forjada não
+    desliga o hook."""
     de_sempre = Path(os.path.realpath(Path.home() / ".claude" / "projects"))
     pedida = Path(os.environ.get("CLAUDE_CONFIG_DIR", "")) / "projects"
-    if os.path.realpath(pedida) != str(pedida):
+    if not pedida.is_absolute() or os.path.realpath(pedida) != str(pedida):
         return (de_sempre,)
     return (de_sempre, pedida)
 

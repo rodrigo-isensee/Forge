@@ -4,13 +4,22 @@
   "mutantes": [
     {
       "id": "SPC13",
-      "guarda": "CLAUDE_CONFIG_DIR vazia, relativa ou com link não vira base",
+      "guarda": "CLAUDE_CONFIG_DIR com link não vira base",
       "arquivo": "hooks/segundo_plano.py",
-      "de": "    if os.path.realpath(pedida) != str(pedida):",
-      "para": "    if (pedida := Path(os.path.realpath(pedida))) != pedida:",
+      "de": "    if not pedida.is_absolute() or os.path.realpath(pedida) != str(pedida):",
+      "para": "    if not pedida.is_absolute() or (pedida := Path(os.path.realpath(pedida))) != pedida:",
       "testes": [
-        "tests.test_hook_segundo_plano.PastaDeConfig.test_vazia_ou_relativa_nao_vale",
         "tests.test_hook_segundo_plano.PastaDeConfig.test_com_link_nao_vale"
+      ]
+    },
+    {
+      "id": "SPC16",
+      "guarda": "CLAUDE_CONFIG_DIR ausente, vazia ou relativa não é resolvida contra o diretório atual",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    if not pedida.is_absolute() or os.path.realpath(pedida) != str(pedida):",
+      "para": "    if os.path.realpath(pedida) != str(pedida):",
+      "testes": [
+        "tests.test_hook_segundo_plano.PastaDeConfig.test_nao_absoluta_decide_com_o_diretorio_atual_apagado"
       ]
     },
     {

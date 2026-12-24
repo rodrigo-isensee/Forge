@@ -464,6 +464,15 @@ class PastaDeConfig(Base):
                 self.limpar_log()
                 self.duvida(self.rodar(self.transcript([lancado()], pasta=pasta), config=config), "caminho", repr(config))
 
+    def test_nao_absoluta_decide_com_o_diretorio_atual_apagado(self):
+        """Ausente, vazia ou relativa, a variável não é resolvida contra o diretório atual: a pasta de sempre segue decidindo."""
+        apagado = "import os\nos.mkdir('apagado')\nos.chdir('apagado')\nos.rmdir('../apagado')\n"
+        arq = self.transcript([lancado()])
+        for config in (None, "", ".", "config", "./config"):
+            with self.subTest(config=config):
+                self.limpar_log()
+                self.recusa(self.rodar(arq, config=config, preludio=apagado))
+
     def test_com_link_nao_vale(self):
         """Link na própria pasta, num pai dela ou no `projects` dentro dela, e o `..` no caminho."""
         arq = self.transcript([lancado()], pasta=self.sub_config)
