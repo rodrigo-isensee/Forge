@@ -67,6 +67,12 @@ def submodulos_nao_conferidos(pasta, *caminhos):
     return None if cod else [nome for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]  # a ilegível conta
 
 
+def igual_ao_head(pasta, *caminhos):
+    """v049 E1.3704: True só se a pasta traz `caminhos` como no HEAD, pela comparação do próprio git; também a do forge_decisor.
+    Arquivo novo fora do índice não aparece; na falha do git, False."""
+    return git_neutro(pasta, "diff", "--quiet", "--no-ext-diff", SEM_ABRIR_SUBMODULO, "HEAD", "--", *caminhos)[0] == 0
+
+
 def _git(pasta, *args):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
@@ -184,7 +190,10 @@ def _salvar_travado(pasta):
     cod, saida = _git(pasta, "add", "--", *nomes)
     if cod != 0:
         return "erro", saida.strip()
-    cod, saida = _git(pasta, *SEM_MANUTENCAO, "commit", "-q", "-m", MENSAGEM, "--only", "--", *nomes)
+    if igual_ao_head(pasta, *CAMINHOS):  # depois do `add`, que põe no índice o arquivo novo
+        return "nada", "nada mudou"
+    # `--allow-empty`: se a pasta voltar ao HEAD depois da conferência, o git não lê o resto da cópia para explicar o commit vazio
+    cod, saida = _git(pasta, *SEM_MANUTENCAO, "commit", "-q", "--allow-empty", "-m", MENSAGEM, "--only", "--", *nomes)
     if cod != 0:
         return "erro", saida.strip()
     return "salvo", _git(pasta, "rev-parse", "HEAD")[1].strip()

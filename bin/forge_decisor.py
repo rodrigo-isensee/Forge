@@ -57,7 +57,7 @@ def parecer_no_git(raiz, caminho):
     fora do HEAD, link simbólico ou executável (modo diferente de 100644), acima de 1 MiB, ou com diferença no índice ou na árvore.
     Lê pelo `git_neutro` do vizinho forge_controle (v049 E1.3678), carregado só aqui: o commit-msg usa o `conferir`, sem git."""
     sys.path.append(str(Path(__file__).resolve().parent))
-    from forge_controle import SEM_ABRIR_SUBMODULO, git_neutro  # noqa: PLC0415
+    from forge_controle import git_neutro, igual_ao_head  # noqa: PLC0415
     rc, topo = git_neutro(raiz, "rev-parse", "--show-toplevel")
     if rc != 0 or Path(topo.decode("utf-8", "replace").strip()).resolve() != Path(raiz).resolve():
         return None
@@ -67,7 +67,7 @@ def parecer_no_git(raiz, caminho):
         return None
     if not campos[3].isdigit() or int(campos[3]) > TETO_DA_CONFIRMACAO:
         return None
-    if git_neutro(raiz, "diff", "--quiet", SEM_ABRIR_SUBMODULO, "HEAD", "--", caminho)[0] != 0:
+    if not igual_ao_head(raiz, caminho):
         return None
     return git_neutro(raiz, "cat-file", "blob", campos[2])[1].decode("utf-8", "replace")
 

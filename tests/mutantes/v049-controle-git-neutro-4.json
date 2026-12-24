@@ -31,6 +31,36 @@
       "testes": [
         "tests.test_controle_git_neutro.Falhas.test_hash_da_suite_com_uma_leitura_que_falha_e_nenhum"
       ]
+    },
+    {
+      "id": "CGN-M26",
+      "guarda": "a comparação com o HEAD é a do próprio git",
+      "arquivo": "bin/forge_controle.py",
+      "de": "\"--quiet\", \"--no-ext-diff\", ",
+      "para": "\"--quiet\", ",
+      "testes": [
+        "tests.test_controle_git_neutro.ComparadorDaCopia"
+      ]
+    },
+    {
+      "id": "CGN-M27",
+      "guarda": "sem diferença do HEAD, o salvar não faz commit",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    if igual_ao_head(pasta, *CAMINHOS):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_sem_diferenca_do_head_e_nada_e_nao_roda"
+      ]
+    },
+    {
+      "id": "CGN-M28",
+      "guarda": "o commit que fica vazio não lê o resto da cópia",
+      "arquivo": "bin/forge_controle.py",
+      "de": "\"-q\", \"--allow-empty\", ",
+      "para": "\"-q\", ",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_commit_que_fica_vazio_depois_da_conferencia_nao_roda"
+      ]
     }
   ]
 }

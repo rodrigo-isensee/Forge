@@ -57,7 +57,7 @@
       "id": "D5M22",
       "guarda": "A1 do #863: parecer com diferença na árvore ou no índice não vale",
       "arquivo": "bin/forge_decisor.py",
-      "de": "if git_neutro(raiz, \"diff\", \"--quiet\", SEM_ABRIR_SUBMODULO, \"HEAD\", \"--\", caminho)[0] != 0:",
+      "de": "if not igual_ao_head(raiz, caminho):",
       "para": "if False:",
       "testes": [
         "tests.test_decisor.ConfirmacaoDaSeguranca.test_arquivo_mudado_na_arvore_ou_no_indice_vira_pergunta"

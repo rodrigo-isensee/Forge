@@ -4,6 +4,7 @@ definido na cópia lida nem num submódulo dela, devolvem o mesmo de antes na c�
 O programa plantado (`apoio_git_armadilha`) só cria um arquivo-marca, sempre em repositório temporário. Cada caso prova antes, com
 o git cru, que a isca está viva: sem isso, o teste passaria com uma isca que nunca dispara."""
 import importlib.util
+import itertools
 import os
 import subprocess
 import sys
@@ -23,6 +24,7 @@ import forge_decisor as D  # noqa: E402
 
 DOC = "docs/security/p.md"
 SUB = "docs/sub"
+DATAS = itertools.count(1)  # antiga e nunca repetida: com a data que o índice já guarda, o git não relê o arquivo
 
 
 def suite():
@@ -87,9 +89,10 @@ class Base(unittest.TestCase):
 
     @staticmethod
     def envelhecer(repositorio):
+        data = next(DATAS)
         for arquivo in repositorio.rglob("*"):
             if arquivo.is_file() and ".git" not in arquivo.relative_to(repositorio).parts:
-                os.utime(arquivo, (1, 1))
+                os.utime(arquivo, (data, data))
 
     def objeto_ausente(self, objeto):
         """Clone parcial de brinquedo: falta o `objeto`, e quem o buscaria é o programa plantado (sai sem responder)."""
@@ -159,6 +162,43 @@ class ProgramaDaCopia(Base):
         self.assertFalse(self.rodou())
 
 
+class ComparadorDaCopia(Base):
+    """Comparador definido na config da cópia ou do submódulo: não roda nem responde "igual" no lugar do git, e o parecer mudado
+    não confirma."""
+
+    def configurar(self, repositorio, *config, atributos=""):
+        """Grava as chaves no `repositorio`; a de valor None recebe o programa plantado."""
+        comparador = self.programa(self.tmp / "comparador", f'touch "{self.tmp}/marca"')
+        for chave, valor in config:
+            sh_git("config", chave, valor or str(comparador), cwd=repositorio)
+        (repositorio / ".git" / "info").mkdir(exist_ok=True)
+        (repositorio / ".git" / "info" / "attributes").write_text(atributos, encoding="utf-8")
+
+    def conferir(self):
+        self.isca_viva("diff", "--quiet", "HEAD", "--", DOC)
+        texto = D.parecer_no_git(self.rep, DOC)
+        self.assertFalse(self.rodou())
+        self.assertIsNone(texto)
+
+    def test_comparador_geral(self):
+        (self.rep / DOC).write_text("q\n", encoding="utf-8")
+        self.configurar(self.rep, ("diff.external", None), ("diff.trustExitCode", "true"))
+        self.conferir()
+
+    def test_comparador_por_atributo(self):
+        (self.rep / DOC).write_text("q\n", encoding="utf-8")
+        self.configurar(self.rep, ("diff.x.command", None), ("diff.x.trustExitCode", "true"), atributos="* diff=x\n")
+        self.conferir()
+
+    def test_parecer_trocado_por_submodulo_com_comparador(self):
+        (self.rep / DOC).unlink()
+        self.repositorio(self.rep / DOC, {"a.md": "a\n"})
+        sh_git("add", DOC, cwd=self.rep)
+        self.configurar(self.rep / DOC, ("diff.external", None), ("diff.x.textconv", None), atributos="* diff=x\n")
+        self.configurar(self.rep, ("diff.submodule", "diff"))
+        self.conferir()
+
+
 class ObjetoAusente(Base):
     """Clone parcial: a leitura falha fechada em vez de rodar o programa que buscaria o objeto."""
 
@@ -223,6 +263,38 @@ class Submodulo(Base):
         self.isca_viva("diff", "--quiet", "HEAD", "--", DOC)
         self.assertIsNone(D.parecer_no_git(self.rep, DOC))
         self.assertFalse(self.rodou())
+
+    def quadro_desfeito(self, tipo):
+        """O quadro mudado só no índice, com a isca num submódulo fora de `CAMINHOS`: o commit dele sairia vazio."""
+        self.isca(self.submodulo("fora/sub"), tipo)
+        (self.rep / "KANBAN.md").write_text("k2\n", encoding="utf-8")
+        sh_git("add", "KANBAN.md", cwd=self.rep)
+        (self.rep / "KANBAN.md").write_text("k\n", encoding="utf-8")
+        self.isca_viva("commit", "-q", "-m", "x", "--only", "--", "KANBAN.md")
+        return sh_git("rev-parse", "HEAD", cwd=self.rep).stdout
+
+    def test_salvar_sem_diferenca_do_head_e_nada_e_nao_roda(self):
+        for tipo in ("monitor", "filtro", "gancho"):
+            with self.subTest(tipo=tipo):
+                self.setUp()
+                antes = self.quadro_desfeito(tipo)
+                resultado = C.salvar(self.rep)
+                self.assertFalse(self.rodou())  # primeiro: sem o conserto, é a isca que derruba o caso
+                self.assertEqual(resultado, ("nada", "nada mudou"))
+                self.assertEqual(sh_git("rev-parse", "HEAD", cwd=self.rep).stdout, antes)
+
+    def test_commit_que_fica_vazio_depois_da_conferencia_nao_roda(self):
+        self.quadro_desfeito("monitor")
+        with mock.patch.object(C, "igual_ao_head", return_value=False):  # a pasta mudou entre a conferência e o commit
+            self.assertEqual(C.salvar(self.rep)[0], "salvo")
+        self.assertFalse(self.rodou())
+
+    def test_salvar_com_mudanca_e_submodulo_fora_salva_e_nao_roda(self):
+        self.quadro_desfeito("monitor")
+        (self.rep / "KANBAN.md").write_text("k3\n", encoding="utf-8")
+        self.assertEqual(C.salvar(self.rep)[0], "salvo")
+        self.assertFalse(self.rodou())
+        self.assertEqual(sh_git("show", "HEAD:KANBAN.md", cwd=self.rep).stdout, "k3\n")
 
     def test_suite_avisa_nao_reusa_e_nao_roda(self):
         self.isca(self.submodulo(), "monitor")

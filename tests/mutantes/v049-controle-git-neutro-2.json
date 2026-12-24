@@ -44,10 +44,10 @@
     },
     {
       "id": "CGN-M13",
-      "guarda": "o diff do decisor não abre submódulo",
-      "arquivo": "bin/forge_decisor.py",
-      "de": "\"--quiet\", SEM_ABRIR_SUBMODULO, \"HEAD\"",
-      "para": "\"--quiet\", \"HEAD\"",
+      "guarda": "a comparação com o HEAD não abre submódulo",
+      "arquivo": "bin/forge_controle.py",
+      "de": "\"--no-ext-diff\", SEM_ABRIR_SUBMODULO, \"HEAD\"",
+      "para": "\"--no-ext-diff\", \"HEAD\"",
       "testes": [
         "tests.test_controle_git_neutro.Submodulo.test_parecer_trocado_por_submodulo_nao_confirma"
       ]
