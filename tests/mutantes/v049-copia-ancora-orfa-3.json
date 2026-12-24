@@ -26,8 +26,8 @@
       "id": "AO19",
       "guarda": "a promovida diz a âncora que saiu",
       "arquivo": "bin/forge-copia",
-      "de": "                    if orfa:",
-      "para": "                    if False:",
+      "de": "                    if orfa:\n                        aviso +=",
+      "para": "                    if False:\n                        aviso +=",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_apagado_pelo_agente_a_chave_promove_de_novo"
       ]
@@ -36,8 +36,8 @@
       "id": "AO20",
       "guarda": "sem âncora órfã não diz que ela sai",
       "arquivo": "bin/forge-copia",
-      "de": "                    if orfa:",
-      "para": "                    if True:",
+      "de": "                    if orfa:\n                        aviso +=",
+      "para": "                    if True:\n                        aviso +=",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
       ]
