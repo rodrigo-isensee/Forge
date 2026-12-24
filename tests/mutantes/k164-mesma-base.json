@@ -9,7 +9,7 @@
       "de": "fc.cmd_pr(raiz, pedido, ref, base)",
       "para": "fc.cmd_pr(raiz, pedido, ref)",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_k164_mesma_base.MesmaBaseDoForgeCheckPr.test_git_merge_depois_do_merge_puro_da_base_libera"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "    if nome not in BASES_DO_FLUXO:\n        return None, None\n    remota",
       "para": "    if False:\n        return None, None\n    remota",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_k164_mesma_base.MesmaBaseDoForgeCheckPr.test_base_fora_do_fluxo_recusa_pelo_arquivo_que_a_base_trouxe"
       ]
     }
   ]
