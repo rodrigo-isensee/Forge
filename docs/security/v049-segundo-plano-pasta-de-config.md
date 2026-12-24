@@ -3,8 +3,8 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-segundo-plano-pasta-de-config
-commit: e664faf48b81bdd8ce96b964a865f79c85fe53d0
-parecer: reprovado
+commit: c000024d205152b5fbf0c0d203c055480445c7db
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-24
 ---
@@ -12,27 +12,26 @@ data: 2026-12-24
 
 Gatilhos: hook da fábrica (controle de processo, R-TETO)
 
-afrouxamento real: sim. Motivo: numa condição do ambiente (A1), o hook deixa de recusar o que a base recusava, também sem a variável. Não é intencional e a correção é de uma condição.
+afrouxamento real: não. Motivo: em todos os casos comparados, o que a base recusava continua recusado; a única diferença para a base é uma recusa a mais, com a pasta absoluta e sem link.
+
+Revalidação por delta (`ba5ac449a` a `c000024d2`): `hooks/segundo_plano.py`, o teste e a spec de mutação dele.
 
 ## Achados
-- A1 (bloqueante) hooks/segundo_plano.py:45 · o valor não absoluto, inclusive a variável ausente, é resolvido contra o diretório atual; se este não existe, a resolução falha e a recusa vira dúvida `interno`. Reproduzido; a base recusava. Contraria "sem a variável, nada muda" do changelog.
 
 ## Sondas
-- S1 · evento com shell vivo na pasta de sempre, sem CLAUDE_CONFIG_DIR, diretório atual do processo inexistente · espera: saída 2 com R-TETO, como na base 8eb3ce531 · obtido: saída 0 e `segundo_plano: duvida interno FileNotFoundError`
 
 ## Detalhe dos achados
-**A1**, severidade baixa, esforço P, dono: o autor do hook. O controle é de disciplina de processo, já libera na dúvida e deixa registro; não há dado nem credencial em jogo. A condição foi provada com o hook em subprocesso, não numa sessão real do Claude Code. Bloqueia por ser defeito provado e contrariar o requisito declarado, não pela severidade.
+**A1 da rodada anterior: fechado.** `hooks/segundo_plano.py:46` devolve só a pasta de sempre quando o valor não é absoluto, antes de resolver o caminho. A sonda S1 da rodada anterior, repetida com o hook lançado como script e o diretório atual apagado, deu saída 2 com R-TETO no head, igual à base 8eb3ce531; no commit anterior à correção, deu saída 0 com dúvida `interno`.
 
-Correção mínima: em `bases_dos_transcritos`, devolver só a base de sempre quando o valor não for absoluto, antes de resolver o caminho. Junto, um teste com o diretório atual inexistente e a variável ausente, vazia e relativa, e o mutante dessa guarda.
+Nenhum achado novo no delta.
 
 ## Respostas do brief
-- **Recusas preservadas:** com o diretório atual existente, sim: base e head deram o mesmo resultado para o transcript da pasta de sempre nos 15 valores comparados (ausente, vazio, relativos, com `..`, link, laço de links, inexistente, válido, raiz, barra dupla, longo, fora de UTF-8, com quebra de linha). Com ele inexistente, não (A1), nos cinco valores não absolutos.
-- **Valor hostil:** fora de A1, nenhum abre passagem. Só o valor absoluto, sem link nem `..`, acrescenta base, e o único efeito visto foi passar a recusar o que antes era dúvida.
-- **Pasta gravável pelo vigiado:** a base de sempre não sai da lista e o arquivo lido vem do evento, não da variável. Sob a pasta nova valem as mesmas exigências de sessão, agente, nível e link (`hooks/segundo_plano.py:52-64`).
+- **Recusas preservadas:** sim. Base e head comparados em 20 valores da variável (ausente, vazio, relativos, com `..`, link, absoluto válido, inexistente, raiz, longo, fora de UTF-8, com quebra de linha), com o diretório atual existente e apagado, e com o transcript na pasta de sempre e na da variável. Com o transcript na pasta de sempre, as 40 combinações recusam no head.
+- **Pasta de configuração e o que o vigiado grava:** a variável só acrescenta uma pasta, nunca tira a de sempre, e o arquivo lido vem do evento, não dela. As exigências de sessão, agente, nível e link são as mesmas nas duas (`hooks/segundo_plano.py:51-66`).
 
 ## Provas
-- CI do head: suíte (10 partes), mutação das três specs do diff, instalação e catraca verdes no PR 1728; pendente só a `bateria`, que espera parecer.
-- `tests/test_hook_segundo_plano.py` rodado no clone: 44 testes verdes; nenhum cobre a condição de A1.
+- CI do head no PR 1728: suíte (10 partes), mutação das três specs do diff, instalação e catraca verdes; nada pendente nem vermelho.
+- `tests/test_hook_segundo_plano.py` rodado no clone: 45 testes verdes. O teste novo cobre a variável ausente, vazia e relativa com o diretório atual apagado, e a guarda tem mutante próprio em `tests/mutantes/v049-segundo-plano-pasta-de-config.json`.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Leitura do diff e comparação local da base com o head em pastas temporárias; não houve sessão real com a variável.
+Nenhum risco aceito. Leitura do diff e comparação local em pastas temporárias; não houve sessão real com a variável.
