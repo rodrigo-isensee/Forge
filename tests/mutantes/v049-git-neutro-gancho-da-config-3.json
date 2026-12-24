@@ -72,6 +72,16 @@
       "testes": [
         "tests.test_git_neutro.CopiaDoForgePatch.test_git_que_estoura_o_tempo_recusa"
       ]
+    },
+    {
+      "id": "GNG-M23",
+      "guarda": "E1.3665: a recusa do forge-patch nomeia o submódulo não conferido",
+      "arquivo": "bin/forge_patch.py",
+      "de": "        quais = \", \".join(fc.caminho_impresso(n) for n in (fechados or [])[:5]) or",
+      "para": "        quais = \"\" or",
+      "testes": [
+        "tests.test_git_neutro.CopiaDoForgePatch.test_nao_roda_a_isca_do_aninhado_e_recusa"
+      ]
     }
   ]
 }
