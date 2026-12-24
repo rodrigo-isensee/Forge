@@ -486,7 +486,8 @@ def caminho_da_linha(linha):
 
 def violacoes_de_git(hook, raiz):
     paths = [p for p in em_vigor() if not ignorado(p.rstrip("/"))]
-    codigo, saida = git(raiz, "status", "--porcelain", "--", *paths)
+    # `dirty`: o git não entra no repositório aninhado; o commit novo dele segue acusado e os arquivos, pelos `hashes`
+    codigo, saida = git(raiz, "status", "--porcelain", "--ignore-submodules=dirty", "--", *paths)
     if codigo:
         return []
     return [("git", linha.strip()) for linha in saida.splitlines() if not ignorado(caminho_da_linha(linha))]

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VG1",
+      "guarda": "a leitura do git do vigia não entra no repositório aninhado",
+      "arquivo": "hooks/vigia.py",
+      "de": "\"--porcelain\", \"--ignore-submodules=dirty\", \"--\"",
+      "para": "\"--porcelain\", \"--\"",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_programa_do_aninhado_nao_roda"
+      ]
+    },
+    {
+      "id": "VG2",
+      "guarda": "o commit novo do repositório aninhado segue acusado",
+      "arquivo": "hooks/vigia.py",
+      "de": "\"--ignore-submodules=dirty\"",
+      "para": "\"--ignore-submodules=all\"",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_commit_novo_no_aninhado_segue_acusado"
+      ]
+    }
+  ]
+}
