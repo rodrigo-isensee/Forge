@@ -32,14 +32,15 @@ import io
 import json
 import os
 import re
+import signal
 import stat
 import sys
 import time
 from pathlib import Path
 
 import _maquina
-from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, sem_atribuicoes,
-                    separar_lancadores)
+from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, registrar_sob_vigia,
+                    sem_atribuicoes, separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
 EVENTOS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied"}
@@ -573,11 +574,30 @@ def evento_da_rodada(cwd):
 
 def contrato_da_rodada():
     """E1.3299: as saídas do `--rodada` vêm de `bin/forge_semaforo.py`, o módulo que o cliente lê; o hook e o cliente são do
-    mesmo plugin (R1 do desenho). Sem o módulo, o `--rodada` falha antes de pedir a vez (rc 1: o cliente lê "sem_vez")."""
+    mesmo plugin (R1 do desenho). Sem o módulo ou sem uma das saídas nele (E1.3553), o `--rodada` falha antes de pedir a vez
+    (rc 1: o cliente lê "sem_vez")."""
     spec = importlib.util.spec_from_file_location("forge_semaforo", Path(__file__).resolve().parent.parent / "bin" / "forge_semaforo.py")
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
+    faltam = [nome for nome in ("SAIDA_VEZ", "SAIDA_SANDBOX", "SAIDA_SEM_VEZ") if not hasattr(modulo, nome)]
+    if faltam:
+        sys.exit(f"pesado: contrato do --rodada sem {', '.join(faltam)} em bin/forge_semaforo.py")
     return modulo
+
+
+def principal_da_rodada(hook):
+    """E1.3553: no `--rodada`, o erro interno sai SAIDA_SEM_VEZ; o `executar` o liberaria com o 0 da vez pega (ADR 0003, que
+    segue valendo no hook comum)."""
+    try:
+        principal(hook)
+    except Exception as erro:  # noqa: BLE001 - qualquer falha é "sem a vez"; a causa fica no erros.log
+        registrar_sob_vigia(hook, erro, signal.setitimer)  # como no `executar`: o registro que não termina não segura a rodada
+        try:
+            print(mensagem("R-TETO", f"sem a vez: erro interno ({type(erro).__name__}), veja .forge/run/erros.log. "
+                                     f"Saída {CONTRATO.SAIDA_SEM_VEZ}: a rodada decide."), file=sys.stderr)
+        except Exception:  # noqa: BLE001 - o aviso que não grava não volta ao `executar`, que liberaria
+            pass
+        sys.exit(CONTRATO.SAIDA_SEM_VEZ)
 
 
 RODADA = sys.argv[1:] == ["--rodada"]
@@ -590,4 +610,4 @@ if __name__ == "__main__":
                   "confira `forge-pesado status` antes de rodar", file=sys.stderr)
             sys.exit(CONTRATO.SAIDA_SANDBOX)
         sys.stdin = io.StringIO(evento)
-    executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: a espera se mede pelo relógio (prazo_s) e recusa ou segue antes do timeout
+    executar("pesado", principal_da_rodada if RODADA else principal, clone_do_forge=True)  # sem vigia de prazo: a espera se mede pelo relógio (prazo_s) e recusa ou segue antes do timeout
