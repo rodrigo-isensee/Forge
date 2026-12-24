@@ -68,6 +68,11 @@
       "arquivo": "bin/forge_decisor.py",
       "trecho": "not k.startswith(\"GIT_\")",
       "motivo": "a guarda saiu com a função _git: o decisor lê pelo git() do bin/forge-check, que tira as GIT_* herdadas; o mutante dela é o de v0480-d5-filtro-decisao-4.json que troca esse trecho do bin/forge-check"
+    },
+    {
+      "arquivo": "scripts/suite-paralela.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "a guarda saiu do _git da suíte, que agora lê pelo git() do bin/forge-check, onde as GIT_* herdadas são tiradas; o mutante dela é o D5M29, de v0480-d5-filtro-decisao-4.json"
     }
   ]
 }
