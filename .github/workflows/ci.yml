@@ -881,7 +881,7 @@ jobs:
         if: ${{ failure() }}
         env:
           SPEC: ${{ matrix.spec }}
-        run: python3 bin/forge-testes --anotar mutacao "$RUNNER_TEMP/mutante.log" --spec "$SPEC"
+        run: python3 -I scripts/anotar-motivo.py mutacao "$RUNNER_TEMP/mutante.log" --spec "$SPEC"
 
   agregador:
     name: bateria${{ github.event_name != 'pull_request' && ' (fora de PR)' || (needs.bateria.result == 'success' && needs.pareceres.result == 'success' && needs.verificacoes.result == 'success' && needs.partes-doze.result == 'success' && needs.pulados-doze.result == 'success' && needs.mutacao-lista.result == 'success' && needs.mutacao.result == 'success') && needs.pareceres.outputs.espera || '' }}

@@ -83,9 +83,9 @@ jobs:
         # Só o anotador da base roda aqui, como a catraca: o PR não roda código neste job. Não muda o resultado.
         if: ${{ !cancelled() }}
         run: |
-          anotador="$RUNNER_TEMP/base/bin/forge-testes"
-          grep -qs -- --anotar "$anotador" || exit 0  # base anterior ao anotador
-          python3 "$anotador" --anotar catraca "$RUNNER_TEMP/catraca.log" "$RUNNER_TEMP/pr-texto.log" || echo "anotação não saiu"
+          anotador="$RUNNER_TEMP/base/scripts/anotar-motivo.py"
+          [ -f "$anotador" ] || exit 0  # base anterior ao anotador
+          python3 -I "$anotador" catraca "$RUNNER_TEMP/catraca.log" "$RUNNER_TEMP/pr-texto.log" || echo "anotação não saiu"
       - name: Rodada mais nova no mesmo head decide (o verde velho não vale)
         # Em série, uma rodada mais nova do mesmo head_sha (rótulo, edição) pode estar pendente e ainda sem o job `catraca`: o
         # verde desta valeria até lá. Existindo run do catraca.yml com id maior, esta sai vermelha e a nova decide (E14.1401).

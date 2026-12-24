@@ -2,16 +2,16 @@
   "pedido": "v052-ci-falha-com-motivo",
   "executor": "unittest",
   "mutantes": [
-    {"id": "M17", "guarda": "a que só espera o rótulo sai como aviso, não como erro", "arquivo": "bin/forge-testes",
+    {"id": "M17", "guarda": "a que só espera o rótulo sai como aviso, não como erro", "arquivo": "scripts/anotar-motivo.py",
      "de": "if so_rotulo else", "para": "if not so_rotulo else",
      "testes": ["tests.test_ci_falha_com_motivo.Anotacoes.test_catraca_separa_a_que_so_espera_o_rotulo"]},
-    {"id": "M18", "guarda": "cada nível leva só os seus", "arquivo": "bin/forge-testes",
+    {"id": "M18", "guarda": "cada nível leva só os seus", "arquivo": "scripts/anotar-motivo.py",
      "de": "if n == nivel]", "para": "if n != nivel]",
      "testes": ["tests.test_ci_falha_com_motivo.Anotacoes.test_catraca_separa_a_que_so_espera_o_rotulo"]},
-    {"id": "M19", "guarda": "--anotar não cai no plano de testes", "arquivo": "bin/forge-testes",
-     "de": "if args.anotar:", "para": "if not args.anotar:",
+    {"id": "M19", "guarda": "os registros pedidos chegam ao anotador", "arquivo": "scripts/anotar-motivo.py",
+     "de": "anotar(args.tipo, args.registros, args.spec)", "para": "anotar(args.tipo, [], args.spec)",
      "testes": ["tests.test_ci_falha_com_motivo.Anotacoes.test_recusa_do_executor_sem_mutante"]},
-    {"id": "M20", "guarda": "queda sem linha do executor anota o fim do registro", "arquivo": "bin/forge-testes",
+    {"id": "M20", "guarda": "queda sem linha do executor anota o fim do registro", "arquivo": "scripts/anotar-motivo.py",
      "de": "or [x for x in linhas if x.strip()][-3:]", "para": "or []",
      "testes": ["tests.test_ci_falha_com_motivo.Anotacoes.test_queda_sem_linha_do_executor_anota_o_fim_do_registro"]}
   ]

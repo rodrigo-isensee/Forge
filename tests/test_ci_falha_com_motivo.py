@@ -17,7 +17,7 @@ def anotar(tipo, log, mutantes=None):
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "log").write_text(log, encoding="utf-8", newline="")
         (Path(d) / "spec.json").write_text(json.dumps({"mutantes": mutantes or []}), encoding="utf-8")
-        r = subprocess.run([sys.executable, str(RAIZ / "bin" / "forge-testes"), "--anotar", tipo, "log", "nao-existe",
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "scripts" / "anotar-motivo.py"), tipo, "log", "nao-existe",
                             "--spec", "spec.json"], cwd=d, capture_output=True, text=True, timeout=60, check=True)
     return r.stdout.splitlines()
 
@@ -34,8 +34,8 @@ def rodar_passo(script, rc):
         for nome, corpo in (("python3", f"echo saida; exit {rc}"), ("git", "[ \"$1\" != cat-file ]")):
             (Path(d) / nome).write_text(f"#!/bin/sh\n{corpo}\n")
             (Path(d) / nome).chmod(0o755)
-        (Path(d) / "base" / "bin").mkdir(parents=True)
-        (Path(d) / "base" / "bin" / "forge-testes").write_text("--anotar")
+        (Path(d) / "base" / "scripts").mkdir(parents=True)
+        (Path(d) / "base" / "scripts" / "anotar-motivo.py").write_text("")
         env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", RUNNER_TEMP=d, SPEC="s.json", GITHUB_ENV=f"{d}/env")
         return subprocess.run(["bash", "-ec", script], cwd=d, env=env, capture_output=True, timeout=60).returncode
 
@@ -89,15 +89,16 @@ class Passos(unittest.TestCase):
                     self.assertEqual(rodar_passo(passo(arquivo, inicio), rc), rc)
 
     def test_condicao_dos_passos_de_anotacao(self):
-        for arquivo, tipo, condicao in (("ci.yml", "mutacao", "failure()"), ("catraca.yml", "catraca", "!cancelled()")):
+        for arquivo, chamada, condicao in (("ci.yml", "scripts/anotar-motivo.py mutacao ", "failure()"),
+                                           ("catraca.yml", '"$anotador" catraca ', "!cancelled()")):
             texto = (RAIZ / ".github" / "workflows" / arquivo).read_text(encoding="utf-8")
-            dele = [p for p in re.split(r"(?m)^      - ", texto) if f"--anotar {tipo}" in p]
+            dele = [p for p in re.split(r"(?m)^      - ", texto) if chamada in p]
             self.assertEqual(len(dele), 1, arquivo)
             self.assertIn("\n        if: ${{ %s }}\n" % condicao, dele[0])
 
     def test_anotador_da_catraca_vem_da_base_e_o_passo_nao_reprova(self):
-        script = passo("catraca.yml", "--anotar catraca")
-        self.assertIn('anotador="$RUNNER_TEMP/base/bin/forge-testes"', script)
+        script = passo("catraca.yml", '"$anotador" catraca')
+        self.assertIn('anotador="$RUNNER_TEMP/base/scripts/anotar-motivo.py"', script)
         self.assertEqual(rodar_passo(script, 1), 0)
 
 
