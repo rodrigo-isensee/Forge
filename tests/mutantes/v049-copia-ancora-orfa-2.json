@@ -6,8 +6,8 @@
       "id": "AO9",
       "guarda": "a âncora que não é lista de listas recusa sem estourar",
       "arquivo": "bin/forge-copia",
-      "de": " if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None",
-      "para": "",
+      "de": "if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None",
+      "para": "if True else None",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_difere_em_qualquer_campo_recusa"
       ]
@@ -47,7 +47,7 @@
       "guarda": "a âncora trocada depois de lida não sai",
       "arquivo": "bin/forge-copia",
       "de": "        if orfa and identidade(ancora, ancoras) != orfa:",
-      "para": "        if False:",
+      "para": "        if orfa and False:",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_trocada_depois_de_lida_nao_sai"
       ]
