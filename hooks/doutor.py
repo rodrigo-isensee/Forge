@@ -375,28 +375,36 @@ def ler_abertura(hook):
 
 def gravar_abertura(hook):
     """Todo SessionStart, qualquer `source` (V1.3e): reescreve `abertura` inteira, nunca mesclada com a antiga (V1.2c), lendo o cache e
-    gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. Falha ao ler ou
-    gravar ou ao abrir a trava: vai ao erros.log e tenta apagar o registro velho, que não pode valer pela sessão nova (V1.2e-b)."""
+    gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. O registro velho não
+    pode valer pela sessão nova (V1.2e-b), e o Stop de outra pode regravá-lo depois da anulação do `principal`: é anulado de novo antes
+    da trava, que presa ou numa fila para o hook até o `timeout` (E1.3554), e outra vez se a leitura ou a gravação falha."""
+    anular_abertura(hook)
     sys.path.insert(0, str(PLUGIN / "bin"))
     import forge_versoes as fv
+    with hook.trava():  # a que não abre (`.trava` virou pasta) sobe ao `principal`, que registra o erro
+        try:
+            ultima = str(ler_cache_versao(hook).get("ultima", ""))
+            registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin(),
+                        "ultima_vista": ultima if fv.versao_de(ultima) else None, "atras_desde": None}
+            gravar_json(hook.run() / "abertura", registro)
+        except OSError as erro:
+            hook.registrar_erro(erro)
+            anular_abertura(hook)
+
+
+def anular_abertura(hook):
+    """Troca `abertura` por `null`, que os leitores tratam como ausente, sem seguir link. O nome fica no disco: ausente, o runtime do
+    sandbox o criaria vazio e 0444 (`preparar_controle`). Se o `null` não grava, apaga; o que nem sai não derruba o hook."""
     try:
-        with hook.trava():
-            try:
-                ultima = str(ler_cache_versao(hook).get("ultima", ""))
-                registro = {"em": time.strftime("%Y-%m-%dT%H:%M:%S", agora_utc()), "versao": fv.versao_do_plugin(),
-                            "ultima_vista": ultima if fv.versao_de(ultima) else None, "atras_desde": None}
-                gravar_json(hook.run() / "abertura", registro)
-            except OSError as erro:
-                descartar_abertura(hook, erro)
-    except OSError as erro:  # a trava que não abre (`.trava` virou pasta) também tira o registro velho (V1.2e-b)
-        descartar_abertura(hook, erro)
-
-
-def descartar_abertura(hook, erro):
-    """V1.2e-b: o erro vai ao erros.log e o registro velho sai (a falha ao apagar não sobe)."""
-    hook.registrar_erro(erro)
-    with contextlib.suppress(OSError):
-        os.unlink(hook.run() / "abertura")
+        pasta = hook.run()
+    except OSError:  # o `run()` falha também num acessório (o `.gitignore`), com a pasta no lugar (E1.3735)
+        pasta = hook.copia_principal() / ".forge" / "run"
+    registro = pasta / "abertura"
+    try:
+        gravar_json(registro, None)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(registro)
 
 
 def marcar_atras_desde(hook):
@@ -437,6 +445,7 @@ def principal(hook):
     if raiz is None:
         return
     if evento == "SessionStart":  # inclusive resume e compact: reexamina sem reabrir o aviso de hoje
+        anular_abertura(hook)  # antes de tudo: o erro em qualquer passo abaixo não deixa valer o registro velho (E1.3735)
         caminhos_na_sessao(hook, raiz)
         try:
             preparar_controle(hook)
