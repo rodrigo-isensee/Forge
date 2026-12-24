@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: release-0.50.6
 branch: melhoria/release-0.50.6
-commit: 52ec878db203e8b66166cac40716a46fd0a686af
+commit: 888ca01e1a2a4c4a60f099b2f1baaba6c12cb66a
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-23
@@ -12,10 +12,13 @@ data: 2026-12-23
 
 Lido: `origin/main..52ec878d`, com a main em 7fd066e496bdd286dbb86c7c84f5de040c1b13d8. São 20 PRs novos para a main e o commit da marca. Cada PR já tem parecer próprio; aqui se julga o conjunto.
 
-## Revalidação (head eac9697b, v049 E1.3614)
-- Delta lido: `git log --stat 52ec878d..eac9697b`. São quatro commits e quatro arquivos novos, todos pareceres: `docs/reviews/`, `docs/qa/`, `docs/security/` e `docs/devops/release-0.50.6.md`. Nenhum código, versão nem changelog.
-- A develop em 8eb3ce53 (merge do PR 1697) tem a mesma árvore de eac9697b, e a main segue em 7fd066e4.
-- O `pedido:` passa de v049 para release-0.50.6, o que a promoção procura. O veredito, os achados e as tabelas não mudam.
+## Revalidação
+Commit 888ca01e, PR 1698 (v049 E1.3631).
+- Delta lido: `git diff --name-status 52ec878d 888ca01e`. Da marca até ele só mudaram os quatro pareceres `release-0.50.6.md` (`docs/reviews/`, `docs/qa/`, `docs/security/`, `docs/devops/`) e o `CHANGELOG.md`, em duas entradas da seção 0.50.6. Nenhum código, versão nem data. A main segue em 7fd066e4.
+- Entrada da E1.3465, verdadeira. As duas entradas citadas são as `ENTRADAS` de `migrations/0.50.5/migrar:16`, e a migração só age com o sandbox ligado. O `forge-upgrade` só roda migração acima da versão gravada. Sonda: projeto na 0.50.5, com o sandbox ligado e sem as duas entradas. O upgrade sai 0, grava 0.50.6, não muda o settings e não cita o `denyWrite`.
+- Entrada da E1.3494, verdadeira. `ESPERA_AUTOMATICA = False` em `bin/forge-copia:673`, e a única chamada de `para_espera` (linha 702, dentro do `instalar`) depende dela. Na main, que é a 0.50.5, o valor é o mesmo.
+- O commit resolve o A1 e o A2 do parecer de QA. Os quatro achados abaixo não são tocados por ele e seguem abertos; o veredito e as tabelas não mudam.
+- Rodada anterior (E1.3614): o `pedido:` passou de v049 para release-0.50.6, o que a promoção procura.
 
 ## Achados
 - A1 (recomendado) bin/forge_sempre_atual.py:891 · Na abertura automática, a migração 0.50.5 que para perde o motivo: o registro corta em 160 caracteres e só pega o texto do doutor (sonda do forge-upgrade). Só passar `FORGE_SEM_DOUTOR` não basta: registre a partir de "a migração". O corpo do PR declara.
@@ -28,7 +31,7 @@ Aprovado. Não achei defeito que impeça a promoção nem regra da fábrica afro
 
 ### Marca (lida por inteiro)
 - Contra a develop em ae2c6acb8d6c1dfaa068ebbed30aa18154102837, muda só o `CHANGELOG.md`, as duas `plugin.json` (0.50.5 para 0.50.6) e os 20 fragmentos apagados. Nenhuma linha de código.
-- As 20 entradas da seção 0.50.6 são iguais às dos 20 fragmentos, e o resto do `CHANGELOG.md` não mudou (comparado por script).
+- Na marca, as 20 entradas da seção 0.50.6 são iguais às dos 20 fragmentos, e o resto do `CHANGELOG.md` não mudou (comparado por script).
 - Contagens do corpo do PR 1697 que conferem: 22 merges desde a marca da 0.50.5, 20 PRs novos para a main, 525 linhas no `teto:` (447 e 78), três PRs com o rótulo `afrouxa-regra`.
 
 ### Conjunto (diff de `bin/`, `scripts/`, `migrations/` e `.github/` lido por inteiro)
@@ -73,5 +76,5 @@ Os seis que a catraca pede para conferir, além do teste do #1692. Nenhum afroux
 | `test_suite_partes.py` · `test_partes_pulam_a_suite_so_com_a_arvore_provada` | a condição passou do passo para os jobs `partes` e `pulados`; o token segue só na árvore e na publicação |
 
 ### Testes e CI
-- ci: 52ec878db203e8b66166cac40716a46fd0a686af verde
-  Run 51472807987: suíte 10/10, instalação, mutação das specs do diff, passos e verificações longas em pass; catraca em pass (run 51472807954). Esse CI é contra a develop. A suíte e a mutação não foram rodadas à mão; `tests/test_pesos_teto.py` passa (2 testes).
+- ci: 888ca01e1a2a4c4a60f099b2f1baaba6c12cb66a verde
+  Run 51486359501: suíte 10/10, instalação, mutação das specs do diff, passos e verificações longas em pass; catraca em pass (run 51486359460). Só `bateria (pareceres)` e `bateria` falham, à espera dos pareceres. Na marca 52ec878d o CI também foi verde (run 51472807987). Os dois são contra a develop. A suíte e a mutação não foram rodadas à mão; na marca, `tests/test_pesos_teto.py` passou (2 testes).
