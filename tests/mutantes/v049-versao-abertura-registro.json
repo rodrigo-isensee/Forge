@@ -9,15 +9,15 @@
       "de": "registro = {\"em\": time.strftime(",
       "para": "registro = {**(ler_abertura(hook) or {}), \"em\": time.strftime(",
       "testes": [
-        "tests.test_doutor.RegistroDeAbertura.test_v1_2c_cache_ausente_regrava_inteiro_sem_herdar_o_antigo"
+        "tests.test_doutor.RegistroDeAbertura.test_registro_que_volta_antes_da_trava_nao_e_herdado"
       ]
     },
     {
       "id": "M2",
       "guarda": "V1.2d: o SessionStart lê o cache e grava sob a trava",
       "arquivo": "hooks/doutor.py",
-      "de": "        with hook.trava():\n            try:\n                ultima",
-      "para": "        if True:\n            try:\n                ultima",
+      "de": "    with hook.trava():  # a que não abre",
+      "para": "    if True:  # a que não abre",
       "testes": [
         "tests.test_doutor.RegistroDeAbertura.test_v1_2d_le_e_grava_dentro_da_trava"
       ]
@@ -75,9 +75,9 @@
     },
     {
       "id": "M8",
-      "guarda": "V1.2e-b: falha ao regravar apaga o registro velho",
+      "guarda": "V1.2e-b: a falha ao regravar anula o registro velho, ou o apaga se o null não grava",
       "arquivo": "hooks/doutor.py",
-      "de": "os.unlink(hook.run() / \"abertura\")",
+      "de": "os.unlink(registro)",
       "para": "pass",
       "testes": [
         "tests.test_doutor.RegistroDeAbertura.test_v1_2e_b_falha_ao_regravar_apaga_o_registro_velho_e_vai_ao_log"

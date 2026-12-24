@@ -223,6 +223,19 @@ COMMIT = CARGA + """
 for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
     subprocess.run(["git", *args], cwd=sys.argv[1], env=sem_manutencao(), check=True, timeout=60)
 """
+# Roda o teste de `argv[1]` e imprime o `GIT_DIR` que cada ferramenta (python) chamada por ele recebeu, "-" se nenhum.
+ESPIA = CARGA + """import unittest
+real, vistos = subprocess.run, []
+def espia(argv, *a, **k):
+    if argv[0] == sys.executable:
+        vistos.append((os.environ if k.get("env") is None else k["env"]).get("GIT_DIR", "-"))
+    return real(argv, *a, **k)
+subprocess.run = espia
+r = unittest.TestResult()
+unittest.defaultTestLoader.loadTestsFromName(sys.argv[1]).run(r)
+print(*vistos)
+sys.exit("".join(e for _, e in r.errors + r.failures) or r.testsRun != 1)
+"""
 
 
 class RepositorioHerdado(unittest.TestCase):
@@ -279,6 +292,21 @@ class RepositorioHerdado(unittest.TestCase):
 
     def test_git_common_dir_herdado_nao_recebe_ref(self):
         self.conferir_commit(GIT_COMMON_DIR=".git")
+
+    def test_ferramenta_chamada_pelo_teste_nao_recebe_o_repositorio_herdado(self):
+        """TESTE-HERDA-GIT-DO-AMBIENTE (E1.3599): as quatro chamadas a ferramenta do Forge que não passavam `env=`."""
+        isca = self.tmp / "isca"
+        isca.mkdir()
+        self.git("init", "-q", "-b", "main", cwd=isca)
+        antes = self.retrato(isca)
+        for teste in ("test_parecer_conteudo.ParecerDelta.test_so_o_diff_do_dominio",
+                      "test_comportamento.Comportamento.test_a_sessao_limpa_nao_dispara_nenhuma_regra",
+                      "test_aq1_texto.BriefSeguinte.test_o_comando_citado_pela_skill_existe",
+                      "test_bancada.Bancada.test_script_direto_roda_a_simulacao"):
+            with self.subTest(teste):
+                r = self.filho(ESPIA, teste, GIT_DIR=str(isca / ".git"), GIT_WORK_TREE=str(isca))
+                self.assertEqual((set(r.stdout.split()), r.returncode), ({"-"}, 0), r.stderr)
+                self.assertEqual(self.retrato(isca), antes)
 
     def test_toda_variavel_de_repositorio_herdada_sai_e_a_configuracao_fica(self):
         r = self.filho(CARGA + "print(*[k for k in sem_manutencao(dict(os.environ)) if k in sys.argv])",

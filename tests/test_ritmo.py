@@ -1,11 +1,15 @@
 """RITMO (0.45.7, E3): `ritmo` no .forge/config.json, lido pelo hook `agentes` e gravado pelo `forge ritmo`."""
+import contextlib
 import datetime
+import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,6 +18,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "hooks"))
 sys.path.insert(0, str(RAIZ / "tests"))
 import agentes  # noqa: E402
+import vigia  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
 
 
@@ -31,22 +36,16 @@ def pasta_temporaria(caso):
     return pasta
 
 
+def proc_simulado(caso):
+    pasta = pasta_temporaria(caso)
+    (pasta / "loadavg").write_text("0.1\n", encoding="utf-8")
+    (pasta / "meminfo").write_text("MemTotal: 16777216 kB\nMemAvailable: 8388608 kB\n", encoding="utf-8")
+    return pasta
+
+
 class RitmoNoHook(unittest.TestCase):
-    def proc(self):
-        pasta = pasta_temporaria(self)
-        (pasta / "loadavg").write_text("0.1\n", encoding="utf-8")
-        (pasta / "meminfo").write_text("MemTotal: 16777216 kB\nMemAvailable: 8388608 kB\n", encoding="utf-8")
-        return pasta
-
-    def projeto(self, texto):
-        raiz = pasta_temporaria(self)
-        (raiz / ".forge").mkdir()
-        if texto is not None:
-            (raiz / ".forge/config.json").write_text(texto, encoding="utf-8")
-        return raiz
-
     def test_economico_limita_a_um_qualquer_teto(self):
-        proc = self.proc()
+        proc = proc_simulado(self)
         with mock.patch.dict(os.environ, {"FORGE_NPROC": "8"}):
             for config in ({}, {"teto_agentes": 4}, {"teto_maximo": 5}):
                 with self.subTest(config=config):
@@ -55,7 +54,7 @@ class RitmoNoHook(unittest.TestCase):
                     self.assertIn("ritmo econômico", motivo)
 
     def test_equilibrado_e_acelerado_ficam_no_teto_de_sempre(self):
-        proc = self.proc()
+        proc = proc_simulado(self)
         with mock.patch.dict(os.environ, {"FORGE_NPROC": "8"}):
             for ritmo in ("equilibrado", "acelerado"):
                 with self.subTest(ritmo=ritmo):
@@ -63,16 +62,137 @@ class RitmoNoHook(unittest.TestCase):
                     self.assertEqual(sem_excecao(agentes.calcular_teto, {"teto_maximo": 5}, proc, ritmo=ritmo), (5, mock.ANY))
 
     def test_le_o_ritmo_do_config_sem_caixa_nem_acento(self):
-        for texto, esperado in (('{"ritmo": "econômico"}', "econômico"), ('{"ritmo": " Economico "}', "econômico"),
-                                ('{"ritmo": "acelerado"}', "acelerado")):
-            with self.subTest(texto=texto):
-                self.assertEqual(agentes.ritmo_do_projeto(self.projeto(texto)), esperado)
+        for valor, esperado in (("econômico", "econômico"), (" Economico ", "econômico"), ("acelerado", "acelerado")):
+            with self.subTest(valor=valor):
+                self.assertEqual(agentes.ritmo_do_projeto({"ritmo": valor}), esperado)
 
-    def test_ausente_invalido_ou_ilegivel_vale_o_padrao(self):
-        for texto in (None, "{}", '{"ritmo": "turbo"}', '{"ritmo": 1}', '{"ritmo": null}', "[]", '"econômico"', "{ruim"):
-            with self.subTest(texto=texto):
-                self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, self.projeto(texto)), "equilibrado")
-        self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, None), "equilibrado")
+    def test_ausente_ou_invalido_vale_o_padrao(self):
+        """O config que não se lê ou não é objeto não chega aqui: recusa o disparo (`RitmoDoConfigJaLido`)."""
+        for config in ({}, {"ritmo": "turbo"}, {"ritmo": 1}, {"ritmo": None}, {"ritmo": ["econômico"]}):
+            with self.subTest(config=config):
+                self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, config), "equilibrado")
+
+
+class Esperou(BaseException):
+    """Fora de OSError e ValueError: o alarme não se confunde com a leitura recusada."""
+
+
+class RitmoDoConfigJaLido(unittest.TestCase):
+    """TETO-RITMO-LEITURA-DUPLA (v049 E1.3555): o ritmo sai do config que o hook já leu, sem abrir o arquivo de novo. Em link ou
+    grande, o config vale como o regular: sem o campo, `equilibrado` (dono, 12/11 11:06); `econômico`, 1 agente (segurança G1)."""
+
+    FORMAS = ("regular", "grande", "link")
+    DISPARO = {"subagent_type": "Explore", "description": "Ler", "prompt": "..."}
+
+    def setUp(self):
+        self.raiz, self.fora = pasta_temporaria(self), pasta_temporaria(self)
+        self.env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.fora), "LANG": "C.UTF-8",
+                                   "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "FORGE_NPROC": "4",
+                                   "FORGE_PROC": str(proc_simulado(self)), "FORGE_MAQUINA": str(self.fora / "maquina")})
+        subprocess.run(["git", "init", "-q", str(self.raiz)], env=self.env, check=True)
+        (self.raiz / ".forge" / "run").mkdir(parents=True)
+        (self.raiz / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+        self.config = self.raiz / ".forge" / "config.json"
+
+    def escrever(self, forma, **valores):
+        """O config com `teto_agentes` 6 e os `valores`: arquivo regular, acima de 64 KiB ou link."""
+        self.config.unlink(missing_ok=True)
+        texto = json.dumps({"teto_agentes": 6, **valores}) + " " * (agentes._maquina.TETO_DE_BYTES if forma == "grande" else 0)
+        destino = self.fora / "config.json" if forma == "link" else self.config
+        destino.write_text(texto, encoding="utf-8")
+        if forma == "link":
+            self.config.symlink_to(destino)
+
+    def disparar_com_um_ativo(self):
+        """O hook inteiro, noutro processo, com 1 agente ativo: o segundo só sai fora do `econômico`."""
+        ativo = {"id": "a0", "tipo": "forge:x", "descricao": "d0", "desde": time.time()}
+        (self.raiz / ".forge" / "run" / "agentes.json").write_text(json.dumps({"agentes": [ativo]}), encoding="utf-8")
+        entrada = {"cwd": str(self.raiz), "hook_event_name": "PreToolUse", "tool_name": "Agent", "tool_use_id": "toolu_1",
+                   "tool_input": self.DISPARO}
+        return subprocess.run([sys.executable, str(RAIZ / "hooks/agentes.py")], input=json.dumps(entrada), cwd=self.raiz,
+                              env=self.env, capture_output=True, text=True, timeout=60)
+
+    def trocar_por_fifo(self):
+        self.config.unlink()
+        os.mkfifo(self.config)
+
+    def no_prazo(self, funcao, *args):
+        def esperou(*_):
+            raise Esperou
+
+        antes = signal.signal(signal.SIGALRM, esperou)
+        signal.alarm(3)
+        try:
+            return funcao(*args)
+        except Esperou:
+            self.fail("a leitura do ritmo esperou o FIFO")
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, antes)
+
+    def test_fora_do_economico_o_teto_fica_em_link_ou_grande(self):
+        """N1: sem o campo `ritmo` (projeto de antes) ou com outro valor, o segundo agente sai nas três formas."""
+        for forma in self.FORMAS:
+            for valores in ({}, {"ritmo": "equilibrado"}, {"ritmo": "acelerado"}):
+                with self.subTest(forma=forma, **valores):
+                    self.escrever(forma, **valores)
+                    r = self.disparar_com_um_ativo()
+                    self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_economico_em_link_ou_grande_mantem_o_limite_de_um_agente(self):
+        for forma in self.FORMAS:
+            with self.subTest(forma=forma):
+                self.escrever(forma, ritmo="econômico")
+                r = self.disparar_com_um_ativo()
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("1 agentes ativos, teto 1", r.stderr)
+                self.assertIn("ritmo econômico", r.stderr)
+
+    def test_config_que_nao_se_le_recusa_e_diz_a_causa(self):
+        """N2: a recusa cita a configuração ilegível, não o ritmo, que `forge ritmo equilibrado` não resolveria."""
+        for nome, conteudo in (("bytes fora do UTF-8", b'{"ritmo": "\xff"}'), ("JSON cortado", b"{ruim"), ("lista", b"[]"),
+                               ("texto", '"econômico"'.encode()), ("pasta", None)):
+            with self.subTest(nome):
+                if conteudo is None:
+                    self.config.unlink()
+                    self.config.mkdir()
+                else:
+                    self.config.write_bytes(conteudo)
+                r = self.disparar_com_um_ativo()
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("configuração ilegível", r.stderr)
+                self.assertNotIn("ritmo", r.stderr)
+
+    def test_trocado_por_fifo_depois_de_ler_nao_espera(self):
+        """O disparo decide pelo `econômico` já lido; reabrir o arquivo esperaria o FIFO."""
+        self.escrever("regular", ritmo="econômico")
+        hook, erro = agentes.Hook("agentes"), io.StringIO()
+        hook.raiz, hook.entrada = self.raiz, {"tool_input": self.DISPARO}
+        with mock.patch.dict(os.environ, self.env, clear=True), contextlib.redirect_stderr(erro):
+            agentes.ler_config(hook)
+            self.trocar_por_fifo()
+            with self.assertRaises(SystemExit) as saida:
+                self.no_prazo(agentes.lancar, hook, [{"tipo": "forge:x", "descricao": "d0"}], time.time(), [])
+        self.assertEqual(saida.exception.code, 2)
+        self.assertIn("ritmo econômico", erro.getvalue())
+
+    def test_vigia_segue_o_ritmo_do_config_ja_lido(self):
+        """O aviso de PR parado usa o ritmo do mesmo config do disparo, sem reabrir o arquivo que virou FIFO."""
+        ler = agentes.ler_config
+
+        def ler_e_trocar(hook):
+            config = ler(hook)
+            self.trocar_por_fifo()
+            return config
+
+        for valores, esperado in (({"ritmo": "econômico"}, []), ({}, ["#7 integração"])):
+            with self.subTest(**valores):
+                self.escrever("link", **valores)
+                hook = agentes.Hook("vigia")
+                hook.raiz = self.raiz
+                with mock.patch.dict(os.environ, self.env, clear=True), mock.patch.object(agentes, "ler_config", ler_e_trocar), \
+                        mock.patch.object(vigia, "ler_prs_abertos", lambda *_: [(7, "melhoria/x", "integração")]):
+                    self.assertEqual(self.no_prazo(vigia.prs_parados, hook, self.raiz, [{"id": "a0"}], time.time(), ""), esperado)
 
 
 class RitmoNoModeloDeProjeto(unittest.TestCase):
@@ -80,25 +200,14 @@ class RitmoNoModeloDeProjeto(unittest.TestCase):
 
     MODELO = RAIZ / "templates/projeto/.forge/config.json"
 
-    def projeto(self):
-        raiz = pasta_temporaria(self)
-        (raiz / ".forge").mkdir()
-        return raiz
-
     def test_projeto_existente_sem_o_campo_vale_equilibrado_e_o_teto_de_antes(self):
-        raiz = self.projeto()
-        (raiz / ".forge/config.json").write_text('{\n  "pesados": ["make test"],\n  "caminhos_extra": [],\n  "teto_agentes": 3\n}\n', encoding="utf-8")
-        ritmo = agentes.ritmo_do_projeto(raiz)
+        hook = agentes.Hook("agentes")
+        hook.raiz = pasta_temporaria(self)
+        (hook.raiz / ".forge").mkdir()
+        (hook.raiz / ".forge/config.json").write_text('{\n  "pesados": ["make test"],\n  "caminhos_extra": [],\n  "teto_agentes": 3\n}\n', encoding="utf-8")
+        ritmo = agentes.ritmo_do_projeto(hook.config())
         self.assertEqual(ritmo, "equilibrado")
-        self.assertEqual(agentes.calcular_teto({"teto_agentes": 3}, ritmo=ritmo)[0], 3)
-
-    def test_config_que_nao_se_le_vale_equilibrado(self):
-        casos = {"pasta no lugar do arquivo": lambda c: c.mkdir(), "bytes fora do UTF-8": lambda c: c.write_bytes(b'{"ritmo": "\xff"}')}
-        for nome, preparo in casos.items():
-            with self.subTest(caso=nome):
-                raiz = self.projeto()
-                preparo(raiz / ".forge/config.json")
-                self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, raiz), "equilibrado")
+        self.assertEqual(agentes.calcular_teto(hook.config(), ritmo=ritmo)[0], 3)
 
     def test_modelo_traz_o_ritmo_equilibrado_e_as_chaves_de_antes(self):
         dados = json.loads(self.MODELO.read_text(encoding="utf-8"))

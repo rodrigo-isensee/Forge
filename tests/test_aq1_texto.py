@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_git_herdado  # noqa: E402
 from apoio_regra_id import RAIZ, ids, ler, linha  # noqa: E402
 
 
@@ -40,7 +41,8 @@ class AchadosDoQa(unittest.TestCase):
 class BriefSeguinte(unittest.TestCase):
     def test_o_comando_citado_pela_skill_existe(self):
         self.assertIn("forge-check brief selar", ler("skills/briefs-e-conferencia/SKILL.md"))
-        r = subprocess.run([sys.executable, str(RAIZ / "bin" / "forge-check"), "brief", "selar", "--help"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(RAIZ / "bin" / "forge-check"), "brief", "selar", "--help"], capture_output=True, text=True,
+                           env=sem_git_herdado())
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("R-BRIEF", ids(ler("skills/briefs-e-conferencia/SKILL.md")))
 

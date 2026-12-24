@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+import catraca  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -15,7 +16,11 @@ FERRAMENTA = RAIZ / "bin" / "forge-changelog"
 CABECALHO = "# Changelog\n\n## [Não publicado]\n\n## [0.1.0] - 2026-01-01\n### Adicionado\n- **Antigo:** x\n"
 FRAGMENTO = "### Corrigido\n- **Docs:** conserta o texto.\n"
 GUARDAS_NOVAS = ("scripts/jarvis", ".githooks/pre-push", "migrations/0.5.0/migrar", "stacks/python/pesados.json",
-                 "templates/projeto/.githooks/pre-push", "tests/catraca.py")  # E1.3535
+                 "templates/projeto/.githooks/pre-push", "tests/catraca.py",  # E1.3535
+                 "tests/neutralidade.py", ".claude/settings.json", ".github/dependabot.yml", ".github/CODEOWNERS",
+                 ".github/rulesets/main.json", ".github/pareceres-lista-fechada.json",
+                 "templates/projeto/.github/workflows/ci.yml", "templates/projeto/.forge/config.json",
+                 "templates/projeto/.devcontainer/devcontainer.json")  # E1.3620
 GUARDAS = ("bin/x", "hooks/h.py", "tests/config.json", "docs/regras/R-X.md", ".github/workflows/ci.yml",
            "templates/projeto/.claude/settings.json", *GUARDAS_NOVAS)
 AMBIENTE_GIT = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
@@ -244,6 +249,62 @@ class CaminhosCompletos(Base):
                 self.commitar()
                 r = forge_changelog(self.dir, "sem-guarda-cabe", "v0.1.0", "HEAD")
                 self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+
+class AtaquesAosCaminhos(Base):
+    """E1.3620: nome com acento e link no lugar da pasta não escapam; o vizinho de nome parecido continua fora."""
+
+    def tocados(self, criar):
+        """(rc, stdout) do `sem-guarda-cabe` num commit que só tem o que `criar` põe sobre a v0.1.0."""
+        git(self.dir, "switch", "-q", "--detach", "v0.1.0")
+        criar()
+        self.commitar()
+        r = forge_changelog(self.dir, "sem-guarda-cabe", "v0.1.0", "HEAD")
+        self.assertEqual(r.stderr, "")
+        return r.returncode, r.stdout
+
+    def ligar(self, caminho):
+        link = self.dir / caminho
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to("docs")
+
+    def test_vizinho_de_nome_parecido_fica_fora(self):
+        for caminho in ("tests/neutralidade.pyi", ".claude/settings.json5", ".github/dependabot.yml.md",
+                        ".github/CODEOWNERS.md", ".github/CODEOWNER",".github/rulesets-x/a.json", ".github/pareceres-lista-fechada.json5",
+                        "templates/projeto/.github/workflows-x/a.yml", "templates/projeto/.forge/config.json5",
+                        "templates/projeto/.devcontainer-x/a.json", "docs/tests/neutralidade.py"):
+            with self.subTest(caminho=caminho):
+                self.assertEqual(self.tocados(lambda: self.escrever(caminho, "b\n")), (0, ""))
+
+    def test_caminho_comum_na_mesma_pasta_fica_fora(self):
+        for caminho in (".claude/CLAUDE.md", ".github/pull_request_template.md", "templates/projeto/.forge/x.md",
+                        "docs/ação.md"):
+            with self.subTest(caminho=caminho):
+                self.assertEqual(self.tocados(lambda: self.escrever(caminho, "b\n")), (0, ""))
+
+    def test_nome_com_acento_ou_aspas_e_guarda(self):
+        for caminho in ("bin/ação.py", ".github/rulesets/regra-é.json", 'hooks/a"b.py'):
+            with self.subTest(caminho=caminho):
+                rc, saida = self.tocados(lambda: self.escrever(caminho, "b\n"))
+                self.assertEqual((rc, len(saida.splitlines())), (1, 1), saida)
+
+    def test_link_no_lugar_da_pasta_ou_do_arquivo_e_guarda(self):
+        for caminho in ("migrations", ".github", ".github/rulesets", ".claude", "templates/projeto/.devcontainer",
+                        "tests/neutralidade.py", ".github/pareceres-lista-fechada.json"):
+            with self.subTest(caminho=caminho):
+                self.assertEqual(self.tocados(lambda: self.ligar(caminho)), (1, f"{caminho}\n"))
+
+    def test_pasta_no_lugar_da_lista_fechada_e_guarda(self):
+        """A catraca protege a lista fechada por prefixo, que pega a pasta com o nome dela."""
+        caminho = ".github/pareceres-lista-fechada.json/a.json"
+        self.assertEqual(self.tocados(lambda: self.escrever(caminho, "b\n")), (1, f"{caminho}\n"))
+
+    def test_todo_caminho_que_a_catraca_protege_e_guarda(self):
+        vigiados = sorted({f"{p}x" if p.endswith(("/", "_")) else p for p in catraca.VIGIADOS_DO_ROTULO})
+        self.assertGreaterEqual(len(vigiados), 20)
+        for caminho in vigiados:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(self.tocados(lambda: self.escrever(caminho, "b\n")), (1, f"{caminho}\n"))
 
 
 class GrafiasDaMarca(Base):

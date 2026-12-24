@@ -1,9 +1,9 @@
 ---
 tipo: qa
 contrato: 1
-pedido: v049
+pedido: release-0.50.6
 branch: melhoria/release-0.50.6
-commit: 52ec878db203e8b66166cac40716a46fd0a686af
+commit: 888ca01e1a2a4c4a60f099b2f1baaba6c12cb66a
 parecer: aprovado
 escopo: completo
 bugs_criticos: 0
@@ -16,17 +16,25 @@ data: 2026-12-23
 
 Aprovado. Julgado o conjunto `origin/main` (7fd066e49) até a marca 52ec878db, PR 1697. Não há defeito crítico nem alto, e não achei regressão. A marca muda só a versão nos dois manifestos, o `CHANGELOG.md` e os 20 fragmentos apagados em relação a ae2c6acb8, o commit da leitura antecipada (`docs/kanban/leva-0506-qa.md`, fora desta branch).
 
-- ci: 52ec878db203e8b66166cac40716a46fd0a686af verde
+- ci: 888ca01e1a2a4c4a60f099b2f1baaba6c12cb66a verde
 
-Lido nos check-runs do próprio commit: suíte em 10 partes, teto de pulados, baterias, instalação, mutação e catraca em success; o resto, pulado por ser de push na develop.
+Lido com `gh pr checks 1698`, no head 888ca01e1: suíte em 10 partes, teto de pulados, baterias, instalação, mutação e catraca em success; os pulados são os de push na develop. Só `bateria (pareceres)` e `bateria` falham.
 
 afrouxamento real: não
+
+## Revalidação (v049 E1.3615)
+- Delta conferido no git, `52ec878db..9da4d7009`: só mudam os quatro pareceres `release-0.50.6.md` (`docs/reviews/`, `docs/qa/`, `docs/security/`, `docs/devops/`). Nenhum código, versão nem changelog.
+- A develop em 8eb3ce531 tem a mesma árvore de eac9697b8, e a main segue em 7fd066e49.
+- O `pedido:` passa de v049 para release-0.50.6, o que a promoção procura. O veredito, os achados e as tabelas não mudam; não repeti os cenários.
+- E1.3624: o código julgado é o de 52ec878db203e8b66166cac40716a46fd0a686af (Revisar-sha, PR 1697). Entre ele e o head 045309be5 do PR 1698, `git diff --name-status` lista só os quatro pareceres acima. O `commit:` passa para esse head porque a conferência de publicação exige um commit do PR.
+- E1.3632: o `commit:` passa para 888ca01e1. Conferido no git, `52ec878db..888ca01e1`: mudaram só os quatro pareceres `release-0.50.6.md` e o `CHANGELOG.md`. O commit 888ca01e1 troca duas entradas da seção 0.50.6 e nada mais.
+- A1 fechou: a nota nomeia `.forge/run/versao-nova`, `.forge/run/abertura` e `sandbox.filesystem.denyWrite`. Verdadeiro no código: são as duas entradas da migração 0.50.5, que só age com o sandbox ligado; de 0.50.5 para 0.50.6 ela não entra (`bin/forge-upgrade` só aplica versões acima da atual). Ensaio em 888ca01e1 (projeto 0.50.5, sandbox ligado, sem as entradas): grava 0.50.6, o settings não muda e nem o upgrade nem o doutor citam a falta.
+- A2 fechou: `bin/forge-copia:673` tem `ESPERA_AUTOMATICA = False`, o `--instalar` só cria a espera com ela ligada, e a main (0.50.5) tem o mesmo valor.
+- O veredito não muda; fora o ensaio acima, não repeti os cenários.
 
 Dos achados, A3 é o bug médio e A4 o baixo do frontmatter: seguem para cartão (`R-QA`).
 
 ## Achados
-- A1 (recomendado) CHANGELOG.md:30 · a nota manda conferir o denyWrite à mão sem nomear as entradas (.forge/run/versao-nova e .forge/run/abertura), e o upgrade de 0.50.5 com settings quebrado sai 0 sem avisar. O corpo do PR as nomeia; as notas da release, não.
-- A2 (recomendado) CHANGELOG.md:9 · a seção anuncia a limpeza das esperas e as âncoras por projeto sem dizer que a criação automática da espera segue desligada (bin/forge-copia:673), quando a 0.50.5 a condicionava a essas duas entregas.
 - A3 (recomendado) bin/forge-upgrade:201 · a parada da migração 0.50.5 manda voltar à origem e apagar a branch, e a última linha manda resolver na branch nova; repetir sem apagar diz "já foi mesclada". Reproduzido. Já é o A1 do parecer do upgrade-para-sem-migrar.
 - A4 (recomendado) bin/forge-upgrade:135 · saída de migração fora da codificação do stdout (latin-1 forçado) derruba o upgrade sem gravar a versão. Visto no parecer do upgrade-mostra-saida, não repetido aqui; nenhuma migração atual imprime caractere assim.
 
@@ -35,10 +43,10 @@ Dos achados, A3 é o bug médio e A4 o baixo do frontmatter: seguem para cartão
 |---|---|---|---|
 | Projeto novo nasce na 0.50.6 | CT-1 | n/a | passou |
 | Atualização de 0.50.5 para a marca | CT-2 | repetir a atualização | passou |
-| Settings fora do formato já na 0.50.5 (D1) | CT-3 | versão já gravada | confirmado; avisado no corpo e no changelog (A1) |
+| Settings fora do formato já na 0.50.5 (D1) | CT-3 | versão já gravada | confirmado; avisado no corpo e no changelog, com as duas entradas |
 | Settings fora do formato vindo de 0.50.4 (D2) | CT-4 | parada, correção e repetição | passou, com o A3 |
 | Corpo do PR avisa do `denyWrite` | leitura do corpo, seção "Para quem atualiza" | n/a | passou |
-| Seção 0.50.6 diz só o que foi entregue | CT-5 | 20 entradas contra 20 PRs | passou; duas omissões (A1, A2) |
+| Seção 0.50.6 diz só o que foi entregue | CT-5 | 20 entradas contra 20 PRs | passou; as duas omissões (A1, A2) fecharam em 888ca01e1 |
 | Regras afrouxadas | CT-6 | `origin/main` contra a marca | nenhum afrouxamento real |
 
 ## Cenários e resultado real

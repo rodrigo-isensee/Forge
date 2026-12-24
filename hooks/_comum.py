@@ -2739,6 +2739,7 @@ class Hook:
             "expiracao_horas": valor("expiracao_horas", numero, 2),
             "piso_memoria_gb": valor("piso_memoria_gb", numero, 2.0),  # R-TETO-DISPONIBILIDADE: o único freio de carga do hook agentes
             "hooks_desligados": valor("hooks_desligados", lista, []),
+            "ritmo": valor("ritmo", lambda _v: True, None),  # como está no arquivo: quem valida é o `ritmo_do_projeto` (hook agentes)
         }
         return self._config
 
