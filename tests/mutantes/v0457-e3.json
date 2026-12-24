@@ -24,10 +24,10 @@
     },
     {
       "id": "M3",
-      "guarda": "config.json ilegível vale o padrão, sem derrubar o hook",
+      "guarda": "config.json com JSON inválido vale o padrão, sem derrubar o hook",
       "arquivo": "hooks/agentes.py",
-      "de": "    except (OSError, ValueError, TypeError):\n        return RITMO_PADRAO",
-      "para": "    except OSError:\n        return RITMO_PADRAO",
+      "de": "    except (ValueError, TypeError):\n        return RITMO_PADRAO",
+      "para": "    except TypeError:\n        return RITMO_PADRAO",
       "testes": [
         "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
       ]

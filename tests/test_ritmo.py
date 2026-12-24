@@ -77,20 +77,26 @@ class RitmoNoHook(unittest.TestCase):
 
 
 class Esperou(BaseException):
-    """Fora de OSError e ValueError: o alarme não se confunde com a leitura recusada, que vale o padrão."""
+    """Fora de OSError e ValueError: o alarme não se confunde com a leitura recusada, que vale `econômico`."""
 
 
 class LeituraConferidaDoRitmo(unittest.TestCase):
-    """TETO-RITMO-LEITURA-DUPLA (v049 E1.3555): o config.json trocado entre as leituras não prende o hook, e só o arquivo
-    regular até o teto de bytes vale. Cada caso traz `econômico`: ler o conteúdo recusado muda o resultado."""
+    """TETO-RITMO-LEITURA-DUPLA (v049 E1.3555): o config.json trocado entre as leituras não prende o hook; o que existe e não
+    se lê (link, FIFO, acima do teto de bytes) vale `econômico`, para o limite de 1 agente não cair sem aviso (segurança G1).
+    Cada caso traz `acelerado`: ler o conteúdo recusado muda o resultado."""
 
-    ECONOMICO = '{"ritmo": "econômico"}'
+    ACELERADO = '{"ritmo": "acelerado"}'
 
     def setUp(self):
         self.raiz = pasta_temporaria(self)
         (self.raiz / ".forge").mkdir()
         self.config = self.raiz / ".forge/config.json"
-        self.config.write_text(self.ECONOMICO, encoding="utf-8")
+        self.config.write_text(self.ACELERADO, encoding="utf-8")
+
+    def trocar_por_link(self):
+        fora = self.raiz / "fora.json"
+        self.config.rename(fora)
+        self.config.symlink_to(fora)
 
     def no_prazo(self, funcao, *args):
         def esperou(*_):
@@ -107,37 +113,43 @@ class LeituraConferidaDoRitmo(unittest.TestCase):
             signal.signal(signal.SIGALRM, antes)
 
     def test_trocado_por_fifo_entre_as_leituras_nao_espera(self):
-        self.assertEqual(self.no_prazo(agentes.ritmo_do_projeto, self.raiz), "econômico", "a primeira leitura, do arquivo regular")
+        self.assertEqual(self.no_prazo(agentes.ritmo_do_projeto, self.raiz), "acelerado", "a primeira leitura, do arquivo regular")
         self.config.unlink()
         os.mkfifo(self.config)
-        self.assertEqual(self.no_prazo(agentes.ritmo_do_projeto, self.raiz), "equilibrado")
+        self.assertEqual(self.no_prazo(agentes.ritmo_do_projeto, self.raiz), "econômico")
 
-    def test_link_no_lugar_do_arquivo_vale_o_padrao(self):
-        fora = self.raiz / "fora.json"
-        self.config.rename(fora)
-        self.config.symlink_to(fora)
-        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "equilibrado")
+    def test_link_no_lugar_do_arquivo_vale_economico(self):
+        self.trocar_por_link()
+        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "econômico")
+
+    def test_pasta_no_lugar_do_arquivo_vale_economico(self):
+        self.config.unlink()
+        self.config.mkdir()
+        self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, self.raiz), "econômico")
 
     def test_so_ate_o_teto_de_bytes(self):
         teto = agentes._maquina.TETO_DE_BYTES
-        cheio = self.ECONOMICO + " " * (teto - len(self.ECONOMICO.encode("utf-8")))
+        cheio = self.ACELERADO + " " * (teto - len(self.ACELERADO.encode("utf-8")))
         self.config.write_text(cheio, encoding="utf-8")
-        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "econômico", "no teto exato ainda vale")
+        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "acelerado", "no teto exato ainda vale")
         self.config.write_text(cheio + " ", encoding="utf-8")
-        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "equilibrado", "um byte acima não se lê")
+        self.assertEqual(agentes.ritmo_do_projeto(self.raiz), "econômico", "um byte acima não se lê")
 
-    def test_o_teto_do_outro_projeto_usa_o_ritmo_da_mesma_leitura(self):
-        """Trocado por outro arquivo regular depois de lido: `teto_configurado` não reabre o config pelo ritmo."""
-        self.config.write_text('{"teto_agentes": 6}', encoding="utf-8")
-        ler = agentes._maquina.ler_regular
+    def test_economico_em_link_ou_grande_mantem_o_limite_de_um_agente(self):
+        """Segurança G1: com `teto_agentes` 6, o config `econômico` que não se lê segue em 1 agente, como o arquivo regular."""
+        config = {"ritmo": "econômico", "teto_agentes": 6}
+        texto = json.dumps(config)
 
-        def ler_e_trocar(*args):
-            bruto = ler(*args)
-            self.config.write_text(self.ECONOMICO, encoding="utf-8")
-            return bruto
+        def teto():
+            return agentes.calcular_teto(config, ritmo=agentes.ritmo_do_projeto(self.raiz))[0]
 
-        with mock.patch.object(agentes._maquina, "ler_regular", ler_e_trocar):
-            self.assertEqual(agentes.teto_configurado(str(self.raiz)), 6)
+        self.config.write_text(texto, encoding="utf-8")
+        self.assertEqual(teto(), 1, "arquivo regular")
+        self.config.write_text(texto + " " * agentes._maquina.TETO_DE_BYTES, encoding="utf-8")
+        self.assertEqual(teto(), 1, "acima do teto de bytes")
+        self.config.write_text(texto, encoding="utf-8")
+        self.trocar_por_link()
+        self.assertEqual(teto(), 1, "link")
 
 
 class RitmoNoModeloDeProjeto(unittest.TestCase):
@@ -158,12 +170,10 @@ class RitmoNoModeloDeProjeto(unittest.TestCase):
         self.assertEqual(agentes.calcular_teto({"teto_agentes": 3}, ritmo=ritmo)[0], 3)
 
     def test_config_que_nao_se_le_vale_equilibrado(self):
-        casos = {"pasta no lugar do arquivo": lambda c: c.mkdir(), "bytes fora do UTF-8": lambda c: c.write_bytes(b'{"ritmo": "\xff"}')}
-        for nome, preparo in casos.items():
-            with self.subTest(caso=nome):
-                raiz = self.projeto()
-                preparo(raiz / ".forge/config.json")
-                self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, raiz), "equilibrado")
+        """Conteúdo inválido vale o padrão; a falha ao ler o arquivo, não (v049 E1.3555, `LeituraConferidaDoRitmo`)."""
+        raiz = self.projeto()
+        (raiz / ".forge/config.json").write_bytes(b'{"ritmo": "\xff"}')
+        self.assertEqual(sem_excecao(agentes.ritmo_do_projeto, raiz), "equilibrado", "bytes fora do UTF-8")
 
     def test_modelo_traz_o_ritmo_equilibrado_e_as_chaves_de_antes(self):
         dados = json.loads(self.MODELO.read_text(encoding="utf-8"))

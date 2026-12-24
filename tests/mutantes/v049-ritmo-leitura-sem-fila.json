@@ -10,7 +10,7 @@
       "para": "json.loads((Path(raiz) / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))",
       "testes": [
         "tests.test_ritmo.LeituraConferidaDoRitmo.test_trocado_por_fifo_entre_as_leituras_nao_espera",
-        "tests.test_ritmo.LeituraConferidaDoRitmo.test_link_no_lugar_do_arquivo_vale_o_padrao",
+        "tests.test_ritmo.LeituraConferidaDoRitmo.test_link_no_lugar_do_arquivo_vale_economico",
         "tests.test_ritmo.LeituraConferidaDoRitmo.test_so_ate_o_teto_de_bytes"
       ]
     },
@@ -22,6 +22,26 @@
       "para": "_maquina.ler_regular(Path(raiz) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES + 1)",
       "testes": [
         "tests.test_ritmo.LeituraConferidaDoRitmo.test_so_ate_o_teto_de_bytes"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA (segurança G1): o config que existe e não se lê vale econômico, e o limite de 1 agente não cai",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except OSError:\n        return \"econômico\"\n",
+      "para": "    except OSError:\n        return RITMO_PADRAO\n",
+      "testes": [
+        "tests.test_ritmo.LeituraConferidaDoRitmo.test_economico_em_link_ou_grande_mantem_o_limite_de_um_agente"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA: projeto sem config.json segue no ritmo padrão, não no econômico",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except FileNotFoundError:\n        return RITMO_PADRAO\n    except OSError:\n        return \"econômico\"",
+      "para": "    except OSError:\n        return \"econômico\"",
+      "testes": [
+        "tests.test_ritmo.RitmoNoHook.test_ausente_invalido_ou_ilegivel_vale_o_padrao"
       ]
     }
   ]
