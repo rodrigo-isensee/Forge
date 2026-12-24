@@ -161,6 +161,17 @@ class VigiaGitNeutro(unittest.TestCase):
         self.hook("Stop")
         self.assertEqual(self.achados(), [])
 
+    def test_arquivo_ignorado_segue_sem_aviso(self):
+        """Arquivo, link e o que está em pasta podada: nenhum conta; o vizinho comum prova que o hook leu a pasta."""
+        self.hook("SessionStart")
+        pasta = self.rep / ".claude"
+        self.gravar(pasta / "settings.local.json", "{}\n")
+        os.symlink("nada", pasta / "scheduled_tasks.lock")
+        self.gravar(pasta / "node_modules" / "f", "n\n")
+        self.gravar(pasta / "comum.md", "b\n")
+        self.hook("Stop")
+        self.assertEqual([a for a in self.achados() if a[0] == "em-vigor"], [("em-vigor", ".claude/comum.md alterado")])
+
     def test_commit_novo_no_aninhado_segue_acusado(self):
         pasta = self.aninhado(PASTAS[0])
         self.hook("SessionStart")

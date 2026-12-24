@@ -61,6 +61,26 @@
       "testes": [
         "tests.test_vigia_git_neutro.VigiaGitNeutro.test_link_do_aninhado_segue_acusado"
       ]
+    },
+    {
+      "id": "VG7",
+      "guarda": "o arquivo ignorado segue sem aviso",
+      "arquivo": "hooks/vigia.py",
+      "de": "if ignorado(rel) or not (link or cabe):",
+      "para": "if not (link or cabe):",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_arquivo_ignorado_segue_sem_aviso"
+      ]
+    },
+    {
+      "id": "VG8",
+      "guarda": "o conteúdo do link quebrado ou de pasta não é lido",
+      "arquivo": "hooks/vigia.py",
+      "de": "hexdigest() if cabe else \"\")",
+      "para": "hexdigest() if True else \"\")",
+      "testes": [
+        "tests.test_vigia_git_neutro.VigiaGitNeutro.test_link_do_aninhado_segue_acusado"
+      ]
     }
   ]
 }
