@@ -1,0 +1,77 @@
+{
+  "pedido": "v052-area-credencial-em-todo-arquivo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.49: arquivo dado por binário é lido como texto",
+      "arquivo": "bin/forge-check",
+      "de": "                              \"--no-textconv\", \"--text\")\n    if cod:",
+      "para": "                              \"--no-textconv\")\n    if cod:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_que_o_atributo_da_por_binario"]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.49: a busca lê o conteúdo, não a saída do conversor",
+      "arquivo": "bin/forge-check",
+      "de": "                              \"--no-textconv\", \"--text\")\n    if cod:",
+      "para": "                              \"--text\")\n    if cod:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_com_conversor_da_pasta_pessoal"]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.49: conteúdo fora do UTF-8 não derruba o salvamento",
+      "arquivo": "bin/forge-check",
+      "de": "    return r.returncode, r.stdout.decode(\"utf-8\", \"replace\").strip()",
+      "para": "    return r.returncode, r.stdout.decode(\"utf-8\").strip()",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_imagem_comum_e_salva_sem_mudar"]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.49: a linha só acaba no \\n",
+      "arquivo": "bin/forge-check",
+      "de": "    for l in saida.split(\"\\n\"):\n        if l.startswith(\"diff --git \"):",
+      "para": "    for l in saida.splitlines():\n        if l.startswith(\"diff --git \"):",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_depois_de_retorno_de_carro_na_mesma_linha"]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.49: linha acrescentada que imita o cabeçalho é lida",
+      "arquivo": "bin/forge-check",
+      "de": "        elif cabecalho:\n            arq = l[4:]",
+      "para": "        elif l.startswith((\"+++ \", \"--- \")):\n            arq = l[4:]",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_linha_que_comeca_como_cabecalho"]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.49: cada arquivo reabre o cabeçalho e leva o próprio nome",
+      "arquivo": "bin/forge-check",
+      "de": "        if l.startswith(\"diff --git \"):\n            cabecalho = True",
+      "para": "        if False:\n            cabecalho = True",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_no_segundo_arquivo_leva_o_nome_dele"]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.49: leitura que falha não vale por busca sem achado",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-textconv\", \"--text\")\n    if cod:\n        return None",
+      "para": "\"--no-textconv\", \"--text\")\n    if False:\n        return None",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_busca_que_nao_le_o_preparado_recusa"]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.49: leitura que falha recusa o salvamento",
+      "arquivo": "bin/forge-check",
+      "de": "        if (segredos := _segredos_preparados(area)) is None or segredos or any(",
+      "para": "        if (segredos := _segredos_preparados(area)) or any(",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_busca_que_nao_le_o_preparado_recusa"]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "l.startswith(\"+++ b/\")",
+      "motivo": "condição apagada: o nome do arquivo sai agora do cabeçalho lido por estado, guarda nova provada por M5 e M6"
+    }
+  ]
+}

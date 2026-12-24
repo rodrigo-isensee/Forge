@@ -132,6 +132,63 @@ class AreaGitNeutro(unittest.TestCase):
         self.assertEqual((lido, self.git(self.bare, "log", "-1", "--format=%an %ae %s", "area-salva")),
                          (b"# p\n", "t t@t area: xpto xpto-tech-lead-1 conferida"))
 
+    def acusa(self, nome, antes, depois=b"\n", linha=2, impresso=None):
+        """v052 E900.49: o valor falso, entre `antes` e `depois`, é acusado com nome e linha, e nada é commitado nem enviado.
+        `impresso`: o nome como o aviso o escreve, quando não é igual ao do disco."""
+        falso = "gh" + "p_" + "a1" * 18
+        (self.area / nome).write_bytes(antes + falso.encode() + depois)
+        saida = self.registrar()
+        self.assertIn(f"área: aviso: segredo em {impresso or nome}:{linha} (GitHub); nada enviado", saida)
+        self.assertNotIn(falso, saida)
+        self.assertEqual((self.enviados(), self.git(self.area, "for-each-ref"), self.git(self.area, "ls-files")), ("", "", ""))
+
+    def test_credencial_em_arquivo_que_o_atributo_da_por_binario(self):
+        self.gravar(self.area / "docs" / ".gitattributes", "*.md -diff\n")
+        self.acusa(DOC, b"# p\n")
+
+    def test_credencial_em_arquivo_com_byte_nulo(self):
+        self.acusa("docs/dados.bin", b"\x00\xff\xfe\n")
+
+    def test_credencial_em_linha_que_comeca_como_cabecalho(self):
+        self.acusa(DOC, b"++ b/docs/outro.md\n++ ")
+
+    def test_credencial_depois_de_retorno_de_carro_na_mesma_linha(self):
+        self.acusa(DOC, b"# p\nx\r")
+
+    def test_credencial_em_arquivo_com_nome_acentuado(self):
+        self.acusa("docs/ação nova.md", b"# p\n")
+
+    def test_credencial_em_arquivo_que_o_git_poe_entre_aspas(self):
+        """O cabeçalho traz `"b/docs/diz \\"oi\\" aqui.md"` e um `\\t`: o aviso sai sem a aspa de fora e sem o `b/`."""
+        self.acusa('docs/diz "oi" aqui.md', b"# p\n", impresso='docs/diz \\"oi\\" aqui.md')
+
+    def test_credencial_no_segundo_arquivo_leva_o_nome_dele(self):
+        self.gravar(self.area / "docs" / "a.md", "# a\n")
+        self.acusa("docs/b.md", b"# b\n")
+
+    def test_credencial_em_arquivo_com_conversor_da_pasta_pessoal(self):
+        self.gravar(self.area / "docs" / ".gitattributes", "*.md diff=x\n")
+        self.git(self.area, "config", "--global", "diff.x.textconv", f'touch "{self.tmp}/marca-conversor"; true')
+        self.acusa(DOC, b"# p\n")
+        self.assertEqual(self.marcas(), [])
+
+    def test_imagem_comum_e_salva_sem_mudar(self):
+        imagem = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + bytes(range(256)) * 8
+        (self.area / "docs" / "tela.png").write_bytes(imagem)
+        self.assertIn("área: salva em origin/area-salva", self.registrar())
+        lido = subprocess.run(["git", "-C", str(self.bare), "cat-file", "blob", "area-salva:docs/tela.png"], capture_output=True,
+                              check=True, env=self.ambiente(), timeout=60).stdout
+        self.assertEqual(lido, imagem)
+
+    def test_busca_que_nao_le_o_preparado_recusa(self):
+        self.git(self.area, "add", DOC)
+        self.git(self.area, "commit", "-q", "-m", "c")
+        antes, blob = self.git(self.area, "rev-parse", "HEAD"), self.git(self.area, "rev-parse", f"HEAD:{DOC}")
+        (self.area / ".git" / "objects" / blob[:2] / blob[2:]).unlink()  # a versão anterior some: o git não monta a comparação
+        self.gravar(self.area / DOC, "# outro\n")
+        self.assertIn("área: aviso: não consegui ler o que ia ser salvo", self.registrar())
+        self.assertEqual((self.enviados(), self.git(self.area, "rev-parse", "HEAD")), ("", antes))
+
     def test_config_ilegivel_recusa(self):
         self.assertIn("não consegui ler", carregar_forge_check()._recusa_da_area(self.tmp) or "")
 

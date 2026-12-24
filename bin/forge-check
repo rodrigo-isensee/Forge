@@ -7442,8 +7442,8 @@ AREA_SEGREDOS = {"GitHub": r"\b(?:gh[pos]_|github_pat_)\w{20,}", "GitLab": r"\bg
 
 def _git_da_area(area, *args, timeout=None):  # (rc, stdout) do git na área, sem `GIT_*` herdada (E7/C-1) e sem pedir credencial (C-7)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": ""}
-    r = subprocess.run(["git", "-C", str(area), *GIT_NEUTRO, *args], capture_output=True, text=True, env=env, timeout=timeout)
-    return r.returncode, r.stdout.strip()
+    r = subprocess.run(["git", "-C", str(area), *GIT_NEUTRO, *args], capture_output=True, env=env, timeout=timeout)
+    return r.returncode, r.stdout.decode("utf-8", "replace").strip()  # em bytes: o conteúdo pode não ser UTF-8, e o `\r` dele fica
 
 
 def _recusa_da_area(area):
@@ -7467,13 +7467,21 @@ def _recusa_da_area(area):
     return None
 
 
-def _segredos_preparados(area):  # E7/C-6: `arquivo:linha (tipo)` de cada credencial acrescentada no preparado, nunca o valor
-    achados, arq, n = [], "?", 0
-    for l in _git_da_area(area, "diff", "--cached", "-U0", "--no-color", "--no-ext-diff")[1].splitlines():
-        if l.startswith(("+++ ", "--- ")):
-            arq = l[6:] if l.startswith("+++ b/") else arq
+def _segredos_preparados(area):
+    """E7/C-6: `arquivo:linha (tipo)` de cada credencial acrescentada no preparado, nunca o valor; None se o git não o leu. E900.49:
+    todo arquivo é lido como texto, a linha só acaba no `\\n`, e o cabeçalho vai do `diff --git` ao `@@` (o conteúdo pode imitá-lo)."""
+    cod, saida = _git_da_area(area, "-c", "core.quotePath=false", "diff", "--cached", "-U0", "--no-color", "--no-ext-diff",
+                              "--no-textconv", "--text")
+    if cod:
+        return None
+    achados, arq, n, cabecalho = [], "?", 0, True
+    for l in saida.split("\n"):
+        if l.startswith("diff --git "):
+            cabecalho = True
         elif m := re.match(r"@@ -\S+ \+(\d+)", l):
-            n = int(m.group(1))
+            n, cabecalho = int(m.group(1)), False
+        elif cabecalho:
+            arq = l[4:].strip('\t"').removeprefix("b/")  # fica a do `+++`; o git põe entre aspas o nome com `"`, e `\t` depois se há espaço
         elif l.startswith("+"):
             achados += [f"{caminho_impresso(arq)}:{n} ({tipo})" for tipo, p in AREA_SEGREDOS.items() if re.search(p, l)]
             n += 1
@@ -7515,9 +7523,11 @@ def salvar_area(raiz, pedido, brief):
             _git_da_area(area, "reset", "-q")
             return aviso(recusa)
         raw = [l.split("\t", 1) for l in _git_da_area(area, "diff", "--cached", "--raw")[1].splitlines() if "\t" in l]
-        if (segredos := _segredos_preparados(area)) or any(  # sem link, gitlink nem arquivo acima de 5 MiB (C-5)
+        if (segredos := _segredos_preparados(area)) is None or segredos or any(  # sem link, gitlink nem arquivo acima de 5 MiB (C-5)
                 m.split()[1] in ("160000", "120000") or (area / n).is_file() and (area / n).stat().st_size > 5 << 20 for m, n in raw):
             _git_da_area(area, "reset", "-q")
+            if segredos is None:
+                return aviso(f"não consegui ler o que ia ser salvo: confira com `git -C {caminho_impresso(area)} fsck`")
             return aviso(f"segredo em {', '.join(segredos[:5])}" if segredos else "link, gitlink ou arquivo grande")
         if raw and _git_da_area(area, "commit", "-q", "-m", f"area: {pedido} {brief} conferida")[0]:
             return aviso("commit recusado")
