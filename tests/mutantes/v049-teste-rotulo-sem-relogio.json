@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-teste-rotulo-sem-relogio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "passo 4: sem a parada pelo rótulo, a espera corre inteira (o teste segue pegando sem relógio)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "para": "if false && [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.EsperarRotulo.test_catraca_parada_no_rotulo_sai_6_e_a_proxima_chamada_retoma_e_mescla"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "passo 4: a parada vem na primeira leitura; com o código 6 só depois da espera gasta, a contagem de leituras acusa",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "para": "if [ $((SECONDS - inicio)) -ge \"$espera\" ] && [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.EsperarRotulo.test_catraca_parada_no_rotulo_sai_6_e_a_proxima_chamada_retoma_e_mescla"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "P6: sem a parada pelo rótulo, a espera corre inteira (o teste segue pegando sem relógio)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$falta\" = catraca ] && [ \"$falta_e\" = ausente ] && catraca_parada_nos_runs \"$runs\"; then esperando_rotulo \"$1\"; fi",
+      "para": "if false && [ \"$falta\" = catraca ] && [ \"$falta_e\" = ausente ] && catraca_parada_nos_runs \"$runs\"; then esperando_rotulo \"$1\"; fi",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.PromoverEsperaRotulo.test_p6_com_a_catraca_parada_no_rotulo_sai_6_sem_mesclar_e_retoma"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "P6: a parada vem na primeira leitura; com o código 6 só depois da espera gasta, a contagem de leituras acusa",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$falta\" = catraca ] && [ \"$falta_e\" = ausente ] && catraca_parada_nos_runs \"$runs\"; then esperando_rotulo \"$1\"; fi",
+      "para": "if [ $((SECONDS - ini)) -ge \"$espera\" ] && [ \"$falta\" = catraca ] && [ \"$falta_e\" = ausente ] && catraca_parada_nos_runs \"$runs\"; then esperando_rotulo \"$1\"; fi",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.PromoverEsperaRotulo.test_p6_com_a_catraca_parada_no_rotulo_sai_6_sem_mesclar_e_retoma"
+      ]
+    }
+  ]
+}
