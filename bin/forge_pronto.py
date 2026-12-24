@@ -6,8 +6,8 @@ pesos), a neutralidade com os dois detectores (as classes Neutralidade e Neutral
 texto (`forge-testes --texto`), os testes afetados (`forge-testes --afetados`), o teto H1 (forge_tamanho) e as seções do corpo do PR
 (o passo pr-texto da catraca, o mesmo do CI). Saída 0: tudo passou; 1: alguma checagem reprovou; 2: nenhuma reprovou, mas alguma
 ficou não verificável (o passo que saiu 2 ou o corpo que o gh não leu), nunca passa; 3: o resto passou e o passo `testes` só espera o
-rótulo do dono (CI-PRONTO-ESPERA-ROTULO), nunca passa. Só biblioteca padrão; não usa nada do forge-check (quem chama passa a base
-comum, o tamanho e o corpo).
+rótulo do dono (CI-PRONTO-ESPERA-ROTULO), nunca passa. Só biblioteca padrão; do forge-check, só o
+git da busca da base, pelo forge_apoio_testes (quem chama passa a base comum, o tamanho e o corpo).
 """
 import os
 import re
@@ -15,13 +15,13 @@ import subprocess
 import sys
 
 import forge_tamanho
+from forge_apoio_testes import git_lido
 
 LINHAS_DA_SAIDA = 40  # o fim da saída da checagem reprovada, no stderr
 # PR-TITULO-DO-BRIEF (v0481 E14.51): a linha da etapa do brief (`E<n>.<m> (papel): [branch ...] ...`) não é título de PR
 TITULO_DO_BRIEF = re.compile(r"^\s*E\d+(?:\.\d+)*\s*\([^)]*\)\s*:|\[branch\s")
 VERSAO = re.compile(r'"version"\s*:\s*"([^"]+)"')
 RAMO_BUSCAVEL = re.compile(r"[A-Za-z0-9._/-]+")  # o ramo da `origin/<ramo>` que vai ao `git fetch` (como o forge-testes --registros)
-PRAZO_DA_BUSCA_S = 60
 # CI-PRONTO-ESPERA-ROTULO (v049 E1.3026): o `forge-testes --afetados` sai 3 com os testes verdes e a catraca só pedindo o rótulo
 # `afrouxa-regra` do dono (`desfecho` em bin/forge-testes); o pronto mostra a espera e sai 3, como o pre-push, em vez de "reprovado"
 ESPERA_DO_ROTULO = 3
@@ -58,9 +58,8 @@ def base_velha(raiz, base, ancora):
     remoto, _, ramo = base.partition("/")
     if remoto == "origin" and RAMO_BUSCAVEL.fullmatch(ramo) and not ramo.startswith("-") and ".." not in ramo:
         try:
-            subprocess.run(["git", "fetch", "-q", "--end-of-options", "origin", ramo], cwd=raiz, capture_output=True,
-                           stdin=subprocess.DEVNULL, timeout=PRAZO_DA_BUSCA_S)
-        except (OSError, subprocess.TimeoutExpired):
+            git_lido("fetch", "-q", "--no-recurse-submodules", "--end-of-options", "origin", ramo, raiz=raiz)
+        except RuntimeError:
             pass  # sem rede: compara com a base local, como o --registros
     agora, nascimento = versao_em(raiz, base), versao_em(raiz, ancora)
     if agora and nascimento and agora != nascimento:

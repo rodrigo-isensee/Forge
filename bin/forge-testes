@@ -261,7 +261,7 @@ MAPA = [
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
                                      "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada",
                                      "test_forge_testes", "test_folga_anon_kernel", "test_apoio_testes_cgroup",
-                                     "test_forge_testes_corte_barato", "test_mutante_uso_da_cota", "test_ferramentas_git_neutro")),  # v049 E1.983: o PeloComando copia o apoio
+                                     "test_forge_testes_corte_barato", "test_mutante_uso_da_cota", "test_ferramentas_git_neutro", "test_forge_pronto")),  # v049 E1.983: o PeloComando copia o apoio
     # v049 E1.3011: o pedido da vez do forge-mutante; a convenção levaria só ao test_forge_semaforo, e os que o copiam ou o rodam ficariam fora
     (r"bin/forge_semaforo\.py", ("test_forge_semaforo", "test_semaforo_carga", "test_semaforo_rodada", "test_mutante_vez_na_pasta",
                                  "test_forge_mutante_teto", "test_pre_push_patch", "test_forge",
@@ -1355,7 +1355,7 @@ def buscar_base(base):
     if not RAMO_BUSCAVEL.fullmatch(ramo) or ramo.startswith("-") or ".." in ramo:
         return f"ramo inválido em {base} (só [A-Za-z0-9._/-], sem - no início nem ..); não busquei"
     try:
-        git("fetch", "-q", "--end-of-options", "origin", ramo)
+        git("fetch", "-q", "--no-recurse-submodules", "--end-of-options", "origin", ramo)
     except RuntimeError as erro:
         return f"não busquei {base} ({erro}); conferi contra a base local (o CI confere)"
     return None

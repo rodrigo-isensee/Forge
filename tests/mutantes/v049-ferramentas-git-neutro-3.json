@@ -36,10 +36,10 @@
       "id": "FGN-M17",
       "guarda": "forge-testes: a busca da base sai pelo git protegido",
       "arquivo": "bin/forge-testes",
-      "de": "        git(\"fetch\", \"-q\", \"--end-of-options\", \"origin\", ramo)\n",
-      "para": "        subprocess.run([\"git\", \"fetch\", \"-q\", \"--end-of-options\", \"origin\", ramo])\n",
+      "de": "        git(\"fetch\", \"-q\", \"--no-recurse-submodules\", \"--end-of-options\", \"origin\", ramo)\n",
+      "para": "        subprocess.run([\"git\", \"fetch\", \"-q\", \"--no-recurse-submodules\", \"--end-of-options\", \"origin\", ramo])\n",
       "testes": [
-        "tests.test_ferramentas_git_neutro.ProgramaDaCopia.test_busca_da_base"
+        "tests.test_ferramentas_git_neutro.BuscaDaBase.test_forge_testes_na_copia"
       ]
     },
     {

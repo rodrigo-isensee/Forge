@@ -20,6 +20,9 @@ from ambiente_git import remoto_sem_manutencao, sem_git_herdado  # noqa: E402
 from apoio_git_armadilha import QUEM, env_limpo, sh_git  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "bin"))
+import forge_pronto  # noqa: E402
+
 SPEC = "tests/mutantes/s.json"
 SUB = "tests/mutantes/sub"
 TIPOS = ("monitor", "filtro", "gancho")
@@ -191,19 +194,6 @@ class ProgramaDaCopia(Base):
         self.assertEqual(self.erros.conserto_sem_vermelho(self.rep, self.base, "HEAD", None), [])
         self.assertFalse(self.rodou())
 
-    def test_busca_da_base(self):
-        remoto = self.tmp / "o.git"
-        sh_git("clone", "-q", "--bare", str(self.rep), str(remoto), cwd=self.tmp)
-        sh_git("branch", "-f", "develop", "HEAD", cwd=remoto)
-        remoto_sem_manutencao(remoto)
-        sh_git("remote", "add", "origin", str(remoto), cwd=self.rep)
-        self.isca(self.rep, "gancho")
-        self.isca_viva("fetch", "-q", "origin", "develop")
-        sh_git("update-ref", "-d", "refs/remotes/origin/develop", cwd=self.rep)
-        self.assertIsNone(self.testes.buscar_base("origin/develop"))
-        self.assertFalse(self.rodou())
-        self.assertEqual(self.testes.resolver("origin/develop"), self.testes.resolver("HEAD"))
-
     def test_resumo_do_regerar(self):
         sh_git("update-ref", "refs/remotes/origin/develop", self.base, cwd=self.rep)
         with mock.patch.object(self.testes, "derivados", return_value=(Path("a.py"),)):
@@ -261,6 +251,65 @@ class Submodulo(Base):
 
     def test_indice_que_nao_se_le_avisa(self):
         self.assertIn("o git não leu o índice", self.calado(self.testes.apoio._avisar_submodulos, str(self.tmp))[1])
+
+
+class BuscaDaBase(Base):
+    """A busca da `origin/<ramo>` traz a base sem rodar programa da cópia nem abrir o submódulo."""
+
+    def remoto(self, repositorio, nome):
+        """O `origin` de `repositorio`: um repositório nu ao lado, com a `develop` no HEAD dele."""
+        remoto = self.tmp / nome
+        sh_git("clone", "-q", "--bare", str(repositorio), str(remoto), cwd=self.tmp)
+        sh_git("branch", "-f", "develop", "HEAD", cwd=remoto)
+        remoto_sem_manutencao(remoto)
+        sh_git("remote", "add", "origin", str(remoto), cwd=repositorio)
+
+    def conferir(self, busca):
+        self.isca_viva("fetch", "-q", "origin", "develop")
+        sh_git("update-ref", "-d", "refs/remotes/origin/develop", cwd=self.rep)
+        self.assertIsNone(busca())
+        self.assertFalse(self.rodou())
+        self.assertEqual(self.testes.resolver("origin/develop"), self.testes.resolver("HEAD"), "a busca não trouxe a base")
+
+    def na_copia(self):
+        self.remoto(self.rep, "o.git")
+        self.isca(self.rep, "gancho")
+
+    def no_submodulo(self):
+        sub = self.submodulo(comum=True)
+        self.remoto(self.rep, "o.git")
+        self.remoto(sub, "s.git")
+        sh_git("config", "remote.origin.uploadpack", str(self.programa(self.tmp / "isca", 'exec git-upload-pack "$@"')), cwd=sub)
+        (self.rep / ".gitmodules").write_text(
+            f'[submodule "s"]\n\tpath = {SUB}\n\turl = {self.tmp}/s.git\n\tfetchRecurseSubmodules = true\n', encoding="utf-8")
+
+    def do_forge_testes(self):
+        return self.testes.buscar_base("origin/develop")
+
+    def do_forge_pronto(self):
+        return forge_pronto.base_velha(self.rep, "origin/develop", "HEAD")
+
+    def test_forge_testes_na_copia(self):
+        self.na_copia()
+        self.conferir(self.do_forge_testes)
+
+    def test_forge_testes_no_submodulo(self):
+        self.no_submodulo()
+        self.conferir(self.do_forge_testes)
+
+    def test_forge_pronto_na_copia(self):
+        self.na_copia()
+        self.conferir(self.do_forge_pronto)
+
+    def test_forge_pronto_no_submodulo(self):
+        self.no_submodulo()
+        self.conferir(self.do_forge_pronto)
+
+    def test_forge_pronto_sem_rede_segue_com_a_base_local(self):
+        sh_git("remote", "add", "origin", str(self.tmp / "nao-existe.git"), cwd=self.rep)
+        self.assertIsNone(self.do_forge_pronto())
+        with mock.patch.dict(os.environ, {"PATH": str(self.tmp / "vazio")}):
+            self.assertIsNone(self.do_forge_pronto())
 
 
 class Falhas(Base):
