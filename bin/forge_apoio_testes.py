@@ -1,9 +1,13 @@
 """Forge: o que `bin/forge-testes` e `bin/forge-mutante` têm em comum: a linha de contexto do log (MAQ-A7), com as outras
-pesadas vivas (FILA-31 F1), e o git da cópia em $TMPDIR (FILA-31 F2). Só biblioteca padrão; importado pelos dois pelo
-caminho da própria pasta."""
+pesadas vivas (FILA-31 F1), o git da cópia em $TMPDIR (FILA-31 F2) e a leitura protegida do repositório (v049 E1.3700). Só
+biblioteca padrão; importado pelos dois pelo caminho da própria pasta."""
+import functools
+import importlib.machinery
+import importlib.util
 import os
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -141,11 +145,56 @@ def git_da_copia(ambiente, *args, cwd=None):
     return r.stdout
 
 
+LIMITE_DO_GIT_S = 60  # os 5 s do `git()` do forge-check são os de um hook
+# A troca de commit do submódulo segue à vista; o conteúdo dele não é lido, e `_avisar_submodulos` diz quais ficaram de fora.
+SEM_ABRIR_SUBMODULO = {"status": ("--ignore-submodules=dirty",), "diff": ("--ignore-submodules=dirty", "--submodule=short")}
+
+
+@functools.cache
+def _forge_check():
+    """O bin/forge-check vizinho como módulo próprio daqui (o limite de tempo trocado não alcança outro), para usar o `git()` dele.
+    Link é recusado, como a guarda `afetados` do pre-push faz com os outros módulos do forge-testes (E1.3080)."""
+    caminho = Path(__file__).resolve().parent / "forge-check"
+    if caminho.is_symlink():
+        raise OSError(f"{caminho} é link")
+    carregador = importlib.machinery.SourceFileLoader("forge_check_apoio", str(caminho))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    modulo.GIT_TIMEOUT_S = LIMITE_DO_GIT_S
+    return modulo
+
+
+@functools.cache
+def _avisar_submodulos(raiz):
+    """Uma vez por processo: no stderr, os submódulos de pasta não vazia, que o `SEM_ABRIR_SUBMODULO` não abre."""
+    codigo, indice = _forge_check().git(raiz, "ls-files", "-s", "-z", "--", ":/", bruto=True)
+    nomes = [os.fsdecode(item.partition(b"\t")[2]) for item in indice.split(b"\0") if item.startswith(b"160000 ")]
+    pastas = [(nome, os.path.join(raiz, nome)) for nome in nomes]
+    fechados = [nome for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]  # a ilegível conta
+    if codigo or fechados:
+        quais = ", ".join(map(ascii, fechados[:5])) or "o git não leu o índice"
+        print(f"aviso: submódulo não conferido ({quais}): a mudança dentro dele não é vista.", file=sys.stderr)
+
+
+def git_lido(*args, raiz="."):
+    """v049 E1.3700: (código, stdout em bytes) do git em `raiz` pelo `git()` do forge-check, que não roda programa definido na
+    cópia lida. Git que não roda, que passa do limite ou forge-check ausente: RuntimeError, nunca o git sem proteção. A config é
+    relida a cada chamada: pode ter mudado no meio da rodada."""
+    i = next((i for i, a in enumerate(args) if not a.startswith("-")), 0)  # o subcomando, depois das opções globais
+    extras = SEM_ABRIR_SUBMODULO.get(args[i], ())
+    try:
+        if extras:
+            _avisar_submodulos(os.path.abspath(raiz))
+        _forge_check().GIT_FILTROS_LIDOS.clear()
+        return _forge_check().git(str(raiz), *args[:i + 1], *extras, *args[i + 1:], bruto=True)
+    except (OSError, subprocess.SubprocessError) as erro:
+        raise RuntimeError(f"git {args[i]}: não rodou ({type(erro).__name__})") from None
+
+
 def resolver(ref):
     """Sha do commit de `ref`, ou None. `--end-of-options`: uma REF começada por `-` nunca vira opção do git."""
-    r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}"],
-                       capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+    codigo, sha = git_lido("rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}")
+    return sha.decode().strip() if codigo == 0 else None
 
 
 def montar_copia(ambiente, raiz, destino, sha):

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FGN-M1",
+      "guarda": "as leituras saem pelo git() do forge-check, não pelo git cru",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "        return _forge_check().git(str(raiz), *args[:i + 1], *extras, *args[i + 1:], bruto=True)\n",
+      "para": "        return (lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", \"-C\", str(raiz), *args], capture_output=True))\n",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.ProgramaDaCopia.test_leituras_da_arvore"
+      ]
+    },
+    {
+      "id": "FGN-M2",
+      "guarda": "a config é relida a cada chamada",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "        _forge_check().GIT_FILTROS_LIDOS.clear()\n",
+      "para": "",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.ProgramaDaCopia.test_programa_definido_depois_da_primeira_leitura"
+      ]
+    },
+    {
+      "id": "FGN-M3",
+      "guarda": "o status não abre o submódulo",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "{\"status\": (\"--ignore-submodules=dirty\",)",
+      "para": "{\"status\": (\"--ignore-submodules=none\",)",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_leituras_da_arvore"
+      ]
+    },
+    {
+      "id": "FGN-M4",
+      "guarda": "o diff da árvore não abre o submódulo",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "\"diff\": (\"--ignore-submodules=dirty\"",
+      "para": "\"diff\": (\"--ignore-submodules=none\"",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_leituras_da_arvore"
+      ]
+    },
+    {
+      "id": "FGN-M5",
+      "guarda": "o diff entre commits só mostra a troca de commit do submódulo",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": ", \"--submodule=short\")}",
+      "para": ")}",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_diff_entre_commits_nao_entra_no_submodulo"
+      ]
+    },
+    {
+      "id": "FGN-M6",
+      "guarda": "a troca de commit do submódulo continua à vista",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "{\"status\": (\"--ignore-submodules=dirty\",), \"diff\": (\"--ignore-submodules=dirty\"",
+      "para": "{\"status\": (\"--ignore-submodules=all\",), \"diff\": (\"--ignore-submodules=all\"",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_troca_de_commit_continua_a_vista"
+      ]
+    },
+    {
+      "id": "FGN-M7",
+      "guarda": "o forge-check que é link é recusado",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    if caminho.is_symlink():",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Falhas.test_forge_check_ausente_ou_link_para_e_nao_roda_o_git_cru"
+      ]
+    },
+    {
+      "id": "FGN-M8",
+      "guarda": "git ausente ou acima do limite vira RuntimeError",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    except (OSError, subprocess.SubprocessError) as erro:\n        raise RuntimeError(f\"git {args[i]}",
+      "para": "    except OSError as erro:\n        raise RuntimeError(f\"git {args[i]}",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Falhas.test_git_ausente_ou_acima_do_limite"
+      ]
+    }
+  ]
+}

@@ -187,6 +187,7 @@ FORGE_CHECK = ("test_anotar", "test_jarvis_forge_gh_token", "test_arquivar_histo
                "test_selo_repositorio",  # v049 E1.2479: o brief selar calcula os shas no repositório do brief
                "test_selo_paralelo",  # v049 E1.2678: o selo completa o Fora e o pedido é gravado sob trava
                "test_hist_parecer_sha_nao_commit",  # v049 E1.2808: a leitura única do `parecer conferido`
+               "test_ferramentas_git_neutro", "test_forge_testes", "test_forge_testes_corte_barato", "test_pre_push_parecer_curto", "test_pre_push_semaforo",  # v049 E1.3700: o git das ferramentas de teste sai por ele
                "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_pesado", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_hook_parecer_binario", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_limpar_worktree", "test_forge_copia_deps", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch", "test_fixtures_libera_velhas", "test_historico_sem_remover_selo", "test_decisao_a_mao_recusada", "test_rascunho_por_agente", "test_classe_tres_pareceres", "test_hook_conformidade_trecho", "test_entrega_ancestral_pareceres", "test_entrega_mandado_autores", "test_abrir_pr_create_sem_dica", "test_pq_entrega_do_head", "test_teto_maquina_memoria", "test_selo_desenho_existente", "test_mutante_vez_na_pasta",
                "test_publicar_ancestral", "test_entrega_declarado_selado", "test_entrega_brief_nao_selado", "test_publicar_sonda_s1", "test_brief_sobre", "test_pareceres_status_replay") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
 # E1.120 (v047): quem reaproveita `Hooks.executar_em_lote` sem herdar de `Hooks` (git grep; os VOLTA_UNICA pela base de
@@ -230,7 +231,7 @@ MAPA = [
     (r"bin/forge_pareceres\.py", ("test_forge_pareceres", "test_forge", "test_predicado_parecer", "test_conferir_release",
                                   "test_pre_push_afetados", "test_pareceres_status_replay")),  # v049 E1.1807: o forge-changelog carrega o predicado e estes o copiam; E1.2682: a regravação no vigentes
     (r"bin/forge_medidas\.py", ("test_forge_medidas", "test_medidas_m14b", "test_forge")),  # E5.6: o módulo da medida e do escape
-    (r"bin/forge_erros\.py", ("test_forge_erros", "test_arquivar_historico", "test_abrir_pedido_janela", "test_forge", "test_reval_delta")),  # v048 E14.856: a guarda C-2 do TEXTO varre o módulo
+    (r"bin/forge_erros\.py", ("test_forge_erros", "test_arquivar_historico", "test_abrir_pedido_janela", "test_forge", "test_reval_delta", "test_ferramentas_git_neutro")),  # v048 E14.856: a guarda C-2 do TEXTO varre o módulo
     (r"bin/forge-placar", ("evals.test_placar", "test_forge", "test_json_raso", "test_placar_prometido")),  # 0.43.1, frente I; v0478 E44.1: a cópia do teto; E110.5
     # MAPA-FORGE-DOUTOR (v046 E22.1): + os módulos que rodam o script pela base de test_doutor (test_qa_doutor_034 roda o hook)
     (r"bin/forge-doutor", ("test_doutor", "test_atualizar", "test_forge", "test_novo_projeto", "test_medidas_m14b",
@@ -242,8 +243,8 @@ MAPA = [
     (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
-    (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
-    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando", "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real; E1.1382: a cobertura por operando; E1.2246: o falso do placar_duracao
+    (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato", "test_ferramentas_git_neutro")),
+    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando", "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga", "test_ferramentas_git_neutro")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real; E1.1382: a cobertura por operando; E1.2246: o falso do placar_duracao
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
     (r"bin/forge-contador", ("test_forge_contador", "test_contador_gitlab", "test_forge_status_estado", "test_forge", "test_hook_recibo")),  # S1a (v0481 E20.1): o status roda o contador; v049 E1.1054: o recibo lê a saída real num projeto novo; E1.1799: as junções do GitLab
     (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_deps", "test_forge_copia_base", "test_forge_copia_nome", "test_forge_copia_gc", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_limpar_worktree", "test_forge_copia_branch_padrao", "test_forge_copia_worktree_msg", "test_forge", "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia")),  # v049 E1.2949: o _limpar_worktree roda o script (WORKTREE-REMOVE-LIMPAR-E-FECHAR); v049 E1.2830: o _worktree_link roda o script (WORKTREE-REMOVE-SEGUE-LINK); v049 E1.1405: o _salvar_clone roda o script (SALVAR-RECUSA-CLONE-DO-FORGE-COPIA); v049 E1.1000: o _worktree_msg roda o script (I-247); v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO); v049 E1.591: o _gc (COPIA-GC-AUTO); v049 E1.2141: o _base (COPIA-BASE-OBJETOS); v049 E1.2382: o _deps (C6a)
@@ -260,7 +261,7 @@ MAPA = [
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
                                      "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada",
                                      "test_forge_testes", "test_folga_anon_kernel", "test_apoio_testes_cgroup",
-                                     "test_forge_testes_corte_barato", "test_mutante_uso_da_cota")),  # v049 E1.983: o PeloComando copia o apoio
+                                     "test_forge_testes_corte_barato", "test_mutante_uso_da_cota", "test_ferramentas_git_neutro")),  # v049 E1.983: o PeloComando copia o apoio
     # v049 E1.3011: o pedido da vez do forge-mutante; a convenção levaria só ao test_forge_semaforo, e os que o copiam ou o rodam ficariam fora
     (r"bin/forge_semaforo\.py", ("test_forge_semaforo", "test_semaforo_carga", "test_semaforo_rodada", "test_mutante_vez_na_pasta",
                                  "test_forge_mutante_teto", "test_pre_push_patch", "test_forge",
@@ -393,10 +394,10 @@ IMPORTA = re.compile(r"(?<![\w.])(?:from\s+([A-Za-z_][\w.]*)\s+import\b|import\s
 
 
 def git(*args):
-    r = subprocess.run(["git", *args], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout
+    codigo, saida = apoio.git_lido(*args)
+    if codigo:
+        raise RuntimeError(f"git {' '.join(args)}: saiu com {codigo}")
+    return saida.decode()
 
 
 def caminhos_alterados(base):
@@ -1343,23 +1344,20 @@ def texto():
 
 
 # --- `--registros` (PR-VERDE B1): só leitura; nada grava na árvore (sem bytecode, sem log); sem `GIT_*` herdado nos
-# testes dos grupos e no changelog; a busca e o `git()` usam o ambiente da sessão ------------------------------------
+# testes dos grupos, no changelog e no `git()`; a busca fica com o `GIT_CONFIG_*` da sessão ---------------------------
 def buscar_base(base):
     """Atualiza a `origin/<ramo>` de `base` antes de comparar: a base local velha esconde o que o CI vê. Devolve o aviso
-    quando a busca falha (sem rede: o CI confere), ou None. Com o ambiente da sessão, como o `git()` que compara: o
-    `GIT_CONFIG_*` herdado traz o proxy e a credencial da busca."""
+    quando a busca falha (sem rede: o CI confere), ou None. Das `GIT_*` da sessão, só o `GIT_CONFIG_*` chega à busca: traz o
+    proxy e a credencial dela."""
     remoto, _, ramo = base.partition("/")
     if remoto != "origin" or not ramo:
         return None
     if not RAMO_BUSCAVEL.fullmatch(ramo) or ramo.startswith("-") or ".." in ramo:
         return f"ramo inválido em {base} (só [A-Za-z0-9._/-], sem - no início nem ..); não busquei"
     try:
-        r = subprocess.run(["git", "fetch", "-q", "--end-of-options", "origin", ramo], capture_output=True, text=True,
-                           timeout=60)
-    except subprocess.TimeoutExpired:
-        return f"não busquei {base} em 60 s; conferi contra a base local (o CI confere)"
-    if r.returncode:
-        return f"não busquei {base} ({r.stderr.strip()[:200]}); conferi contra a base local (o CI confere)"
+        git("fetch", "-q", "--end-of-options", "origin", ramo)
+    except RuntimeError as erro:
+        return f"não busquei {base} ({erro}); conferi contra a base local (o CI confere)"
     return None
 
 
@@ -1477,7 +1475,7 @@ def regerar(base):
         return 2
     for nome in vermelhos:
         print(f"forge-testes: gerador vermelho: {nome}", file=sys.stderr)
-    subprocess.run(["git", "--no-pager", "diff", "--stat", "--", *map(str, lista)])
+    print(apoio.git_lido("diff", "--stat", "--", *map(str, lista))[1].decode(errors="replace"), end="")
     codigo = 1 if vermelhos else 0
     feitos = GERADOR_UNICO if tocou else "nada a regerar"
     print(f"forge-testes: regerar rc={codigo} ({feitos}); confira com `git diff` e commite os derivados")

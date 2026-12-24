@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FGN-M9",
+      "guarda": "o limite de tempo é o da ferramenta, não o do hook",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    modulo.GIT_TIMEOUT_S = LIMITE_DO_GIT_S\n",
+      "para": "",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Falhas.test_limite_de_tempo_e_o_do_modulo"
+      ]
+    },
+    {
+      "id": "FGN-M10",
+      "guarda": "o status e o diff avisam do submódulo que não abrem",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "        if extras:\n",
+      "para": "        if not extras:\n",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_leituras_da_arvore"
+      ]
+    },
+    {
+      "id": "FGN-M11",
+      "guarda": "só o submódulo do índice conta, não o arquivo comum",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if item.startswith(b\"160000 \")]",
+      "para": "if item]",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.CopiaComum.test_afetados_e_estado_iguais_aos_do_git_cru"
+      ]
+    },
+    {
+      "id": "FGN-M12",
+      "guarda": "a pasta vazia do submódulo não avisa",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if next(os.walk(p), None) != (p, [], [])]",
+      "para": "if p]",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_pasta_vazia_nao_avisa"
+      ]
+    },
+    {
+      "id": "FGN-M13",
+      "guarda": "o índice que o git não lê vira aviso, não lista vazia",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    if codigo or fechados:",
+      "para": "    if fechados:",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_indice_que_nao_se_le_avisa"
+      ]
+    },
+    {
+      "id": "FGN-M14",
+      "guarda": "o aviso do submódulo sai uma vez por processo",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "@functools.cache\ndef _avisar_submodulos(",
+      "para": "def _avisar_submodulos(",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_leituras_da_arvore"
+      ]
+    }
+  ]
+}

@@ -46,7 +46,7 @@ class PrePushSemaforo(unittest.TestCase):
         self.repo = base / "repo"
         (self.repo / "tests").mkdir(parents=True)
         (self.repo / "bin").mkdir()
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
         self.git("init", "-q", "-b", "melhoria/x")
         self.git("config", "user.email", "t@example.com")

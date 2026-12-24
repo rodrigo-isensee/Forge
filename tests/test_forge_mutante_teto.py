@@ -41,7 +41,7 @@ class TetoSemAVez(unittest.TestCase):
         self.repo = base / "repo"
         (self.repo / "bin").mkdir(parents=True)
         (self.repo / "tests").mkdir()
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
         (self.repo / "hooks").symlink_to(RAIZ / "hooks", target_is_directory=True)
         (base / "arquivo").write_text("")

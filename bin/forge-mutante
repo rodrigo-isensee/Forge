@@ -220,10 +220,10 @@ TESTES_DO_NO = {ast.If: lambda n: [n.test], ast.While: lambda n: [n.test], ast.I
 
 
 def git(*args, cwd=None):
-    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, errors="replace")
-    if r.returncode:
-        raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout
+    codigo, saida = apoio.git_lido(*args, raiz=cwd or ".")
+    if codigo:
+        raise RuntimeError(f"git {' '.join(args)}: saiu com {codigo}")
+    return saida.decode(errors="replace")
 
 
 def ambiente_da_copia(cache=None):
@@ -609,10 +609,10 @@ def mutar(copia, m):
 # --- `--cobertura`: condição mudada sem mutante declarado (GUARDA-SEM-MUTANTE) -----------------------------------------
 def ler_no_commit(sha, arquivo):
     """Bytes do arquivo no commit, nunca da árvore. Ilegível é ValueError."""
-    r = subprocess.run(["git", "show", f"{sha}:{arquivo}"], capture_output=True)
-    if r.returncode:
+    codigo, dados = apoio.git_lido("show", f"{sha}:{arquivo}")
+    if codigo:
         raise ValueError(f"{arquivo}: ilegível em {sha[:12]}")
-    return r.stdout
+    return dados
 
 
 def fonte(arquivo, dados, maximo=MAXIMO_DO_ARQUIVO):
@@ -1777,11 +1777,10 @@ def importado_por_teste(arquivo, sha):
     `tests.test_x`, `from tests import test_x`): o `test_*.py` é também helper de outro teste."""
     nome = re.escape(Path(arquivo).stem)
     padrao = rf"^[[:space:]]*(from|import)[[:space:]](.*[^A-Za-z0-9_])?{nome}([^A-Za-z0-9_]|$)"
-    r = subprocess.run(["git", "grep", "-l", "-E", "-e", padrao, sha, "--", "tests/*.py"],
-                       capture_output=True, text=True, errors="replace")
-    if r.returncode > 1:  # 1 é "nada achado"
-        raise RuntimeError(f"git grep {sha}: {r.stderr.strip()}")
-    return bool(r.stdout.strip())
+    codigo, achados = apoio.git_lido("grep", "-l", "-E", "-e", padrao, sha, "--", "tests/*.py")
+    if codigo > 1:  # 1 é "nada achado"
+        raise RuntimeError(f"git grep {sha}: saiu com {codigo}")
+    return bool(achados.strip())
 
 
 def apoio_de_teste(mudados, sha):

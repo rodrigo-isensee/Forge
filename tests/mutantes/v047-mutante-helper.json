@@ -6,8 +6,8 @@
       "id": "MH-M1",
       "guarda": "git grep que falha (rc > 1) não vira nada achado",
       "arquivo": "bin/forge-mutante",
-      "de": "if r.returncode > 1:  # 1 é \"nada achado\"",
-      "para": "if r.returncode > 128:  # 1 é \"nada achado\"",
+      "de": "if codigo > 1:  # 1 é \"nada achado\"",
+      "para": "if codigo > 128:  # 1 é \"nada achado\"",
       "testes": [
         "tests.test_forge_mutante.MutacaoDirigida.test_test_py_importado_em_qualquer_forma_e_apoio_e_o_grep_que_falha_nao_e_nada_achado"
       ]
@@ -69,7 +69,7 @@
       "id": "MH-M7",
       "guarda": "sem import achado, o test_*.py não é apoio",
       "arquivo": "bin/forge-mutante",
-      "de": "return bool(r.stdout.strip())",
+      "de": "return bool(achados.strip())",
       "para": "return True",
       "testes": [
         "tests.test_forge_mutante.MutacaoDirigida.test_test_py_importado_em_qualquer_forma_e_apoio_e_o_grep_que_falha_nao_e_nada_achado",
