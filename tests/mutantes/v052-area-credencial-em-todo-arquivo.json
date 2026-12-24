@@ -22,7 +22,7 @@
       "id": "M3",
       "guarda": "E900.49: conteúdo fora do UTF-8 não derruba o salvamento",
       "arquivo": "bin/forge-check",
-      "de": "    return r.returncode, r.stdout.decode(\"utf-8\", \"replace\").strip()",
+      "de": "    return r.returncode, r.stdout.decode(\"utf-8\", erros).strip()",
       "para": "    return r.returncode, r.stdout.decode(\"utf-8\").strip()",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_imagem_comum_e_salva_sem_mudar"]
     },

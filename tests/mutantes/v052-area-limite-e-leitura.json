@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E900.60: o nome vem sem aspas e o limite vale para ele",
+      "guarda": "E900.60: o nome vem sem aspas (o mutante lê a mesma lista por linha, com o nome entre aspas)",
       "arquivo": "bin/forge-check",
-      "de": "\"--no-renames\", \"--no-abbrev\", \"-z\")",
-      "para": "\"--no-renames\", \"--no-abbrev\")",
+      "de": "\"--no-abbrev\", \"-z\")\n    if cod:\n        return None\n    partes = saida.split(\"\\0\")",
+      "para": "\"--no-abbrev\")\n    if cod:\n        return None\n    partes = [p for l in saida.splitlines() for p in l.split(\"\\t\", 1)]",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca"]
     },
     {
@@ -36,19 +36,19 @@
     },
     {
       "id": "M5",
-      "guarda": "E900.60: tamanho que o git não lê não vale por tamanho aceito",
+      "guarda": "E900.60: tamanho que o git não lê não vale por tamanho aceito (o mutante o lê como zero)",
       "arquivo": "bin/forge-check",
       "de": "    if not all(tamanhos.get(o, \"\").isdigit() for o in objetos):",
-      "para": "    if False:",
+      "para": "    if (tamanhos := {o: t if t.isdigit() else 0 for o, t in tamanhos.items()}) is None:",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_tamanho_que_o_git_nao_le_recusa"]
     },
     {
       "id": "M6",
-      "guarda": "E900.60: a lista não lida recusa o salvamento",
+      "guarda": "E900.60: a lista não lida recusa o salvamento (o mutante segue com ela vazia e diz que salvou)",
       "arquivo": "bin/forge-check",
       "de": "        if preparados is None:\n",
-      "para": "        if False:\n",
-      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_lista_do_preparado_que_o_git_nao_le_recusa"]
+      "para": "        if (preparados := preparados or []) is None:\n",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_tamanho_que_o_git_nao_le_recusa"]
     },
     {
       "id": "M7",

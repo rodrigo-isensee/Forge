@@ -242,15 +242,20 @@ class AreaGitNeutro(unittest.TestCase):
         self.git(self.area, "add", DOC)
         self.git(self.area, "commit", "-q", "-m", "c")
         self.sem_objeto(self.git(self.area, "rev-parse", "HEAD^{tree}"))
+        self.assertIsNone(carregar_forge_check()._preparados(self.area))  # nunca a lista vazia, que passaria por nada a salvar
         self.assertIn("área: aviso: não consegui ler a lista do que ia ser salvo", self.registrar())
         self.assertEqual(self.enviados(), "")
 
     def test_tamanho_que_o_git_nao_le_recusa(self):
+        self.git(self.area, "add", "KANBAN.md")
+        self.git(self.area, "commit", "-q", "-m", "c")  # com commit anterior, seguir adiante enviaria a área sem o arquivo
         os.utime(self.area / DOC, (1, 1))  # mais velho que o índice: o `add` seguinte não regrava o objeto
         self.git(self.area, "add", DOC)
         self.sem_objeto(self.git(self.area, "rev-parse", f":{DOC}"))
-        self.assertIn("área: aviso: não consegui ler a lista do que ia ser salvo", self.registrar())
+        self.assertIsNone(carregar_forge_check()._preparados(self.area))  # nunca um tamanho inventado
+        saida = self.registrar()
         self.assertEqual(self.enviados(), "")
+        self.assertIn("área: aviso: não consegui ler a lista do que ia ser salvo", saida)
 
     def test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao(self):
         self.gravar(self.area / ".gitignore", "/*\n!/.gitignore\n!/docs/\n!/KANBAN.md\n!/corpo-*.md\n")
@@ -265,11 +270,51 @@ class AreaGitNeutro(unittest.TestCase):
         (self.area / "docs" / "latin.txt").write_bytes("ação\n".encode("latin-1"))
         (self.area / "docs" / "dois.txt").write_bytes("ação\n".encode("utf-16"))
         (self.area / "docs" / "no-limite.bin").write_bytes(b"x" * LIMITE)
+        self.salva_o_que_esta_no_disco()
+
+    def salva_o_que_esta_no_disco(self):
+        """A área é salva, e o remoto fica com os mesmos nomes (em bytes) e conteúdos da pasta: nada a mais nem a menos."""
         self.assertIn("área: salva em origin/area-salva", self.registrar())
-        arvore = self.git(self.bare, "ls-tree", "-r", "-z", "area-salva").split("\0")
+        arvore = subprocess.run(["git", "-C", str(self.bare), "ls-tree", "-r", "-z", "area-salva"], capture_output=True, check=True,
+                                env=self.ambiente(), timeout=60).stdout.decode("utf-8", "surrogateescape").split("\0")
         salvos = {nome: dados.split()[2] for dados, nome in (e.split("\t", 1) for e in arvore if e)}
         disco = [a for a in self.area.rglob("*") if a.is_file() and ".git" not in a.relative_to(self.area).parts]
         self.assertEqual(salvos, {str(a.relative_to(self.area)): self.git(self.area, "hash-object", str(a)) for a in disco})
+
+    def test_nome_fora_do_utf8_e_salvo_mudado_renomeado_e_apagado(self):
+        """v052 E900.89: na raiz da área e numa pasta dela, com o nome em latin-1."""
+        self.gravar(self.area / ".gitignore", "/*\n!/.gitignore\n!/docs/\n!/KANBAN.md\n!/corpo-*.md\n")
+        fica, muda, sai, antes, depois, novo = (
+            [self.area / f"{pasta}corpo-{n}-ação.md".encode("latin-1").decode("utf-8", "surrogateescape") for pasta in ("", "docs/")]
+            for n in ("fica", "muda", "sai", "antes", "depois", "novo"))
+        for arquivo in (*fica, *muda, *sai, *antes):
+            self.gravar(arquivo, "# x\n")
+        self.salva_o_que_esta_no_disco()
+        (self.area / "docs" / "kanban" / "conferencias.md").unlink()  # a mesma rodada não se registra duas vezes
+        for arquivo in (*muda, *novo):
+            self.gravar(arquivo, "# y\n")
+        for arquivo in sai:
+            arquivo.unlink()
+        for de, para in zip(antes, depois):
+            de.rename(para)
+        self.salva_o_que_esta_no_disco()
+
+    def test_aviso_diz_quantos_ficaram_fora_da_lista(self):
+        """v052 E900.89: cinco nomes no aviso e a conta do resto; com cinco ao todo, nenhuma conta."""
+        falso = "gh" + "p_" + "a1" * 18 + "\n"
+        casos = {"atalho": lambda a: a.symlink_to("../KANBAN.md"), "arquivo grande": lambda a: a.write_bytes(b"x" * (LIMITE + 1)),
+                 "segredo": lambda a: a.write_text(falso, encoding="ascii")}
+        for motivo, criar in casos.items():
+            marca = ":1 (GitHub)" if motivo == "segredo" else ""
+            for total, resto in ((5, ""), (7, " e mais 2")):
+                with self.subTest(motivo=motivo, total=total):
+                    arquivos = [self.area / "docs" / f"n{i}.md" for i in range(total)]
+                    for arquivo in arquivos:
+                        criar(arquivo)
+                    lista, saida = ", ".join(f"docs/n{i}.md{marca}" for i in range(5)), self.registrar()
+                    for arquivo in (*arquivos, self.area / "docs" / "kanban" / "conferencias.md"):
+                        arquivo.unlink()  # antes de conferir: o caso seguinte parte da área limpa
+                    self.assertIn(f"área: aviso: {motivo} em {lista}{resto}: ", saida)
 
     def test_config_ilegivel_recusa(self):
         self.assertIn("não consegui ler", carregar_forge_check()._recusa_da_area(self.tmp) or "")
