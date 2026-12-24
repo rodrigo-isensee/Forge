@@ -876,7 +876,7 @@ jobs:
           if [ -z "$SPEC" ]; then echo "sem spec de mutação no diff: nada a provar"; exit 0; fi  # a perna vazia passa (não fica skipped)
           echo "spec: $SPEC"
           set -o pipefail  # o tee guarda o registro para a anotação sem engolir o rc
-          python3 bin/forge-mutante "$SPEC" --base "$(git rev-parse HEAD^1)" 2>&1 | tee "$RUNNER_TEMP/mutante.log"
+          python3 bin/forge-mutante "$SPEC" --base "$(git rev-parse HEAD^1)" 2>&1 | tee "$RUNNER_TEMP/mutante.log" || exit "${PIPESTATUS[0]}"
       - name: Motivo da falha em anotação (legível sem baixar o registro)
         if: ${{ failure() }}
         env:

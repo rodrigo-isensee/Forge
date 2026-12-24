@@ -19,6 +19,15 @@
      "testes": ["tests.test_ci_falha_com_motivo.Anotacoes.test_recusa_do_executor_sem_mutante"]},
     {"id": "M22", "guarda": "o CI não volta a chamar o forge-testes para anotar (decisão do dono)", "arquivo": ".github/workflows/ci.yml",
      "de": "python3 -I scripts/anotar-motivo.py mutacao", "para": "python3 bin/forge-testes --anotar mutacao",
-     "testes": ["tests.test_testes_tocados.NaoEPortao.test_nenhum_portao_cita_o_script"]}
+     "testes": ["tests.test_testes_tocados.NaoEPortao.test_nenhum_portao_cita_o_script"]},
+    {"id": "M23", "guarda": "o rc da catraca é o dela, não o do tee", "arquivo": ".github/workflows/catraca.yml",
+     "de": "|| rc=${PIPESTATUS[0]}", "para": "|| rc=$?",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_guardar_o_registro_nao_muda_o_resultado"]},
+    {"id": "M24", "guarda": "o rc do texto do PR é o da catraca, não o do tee", "arquivo": ".github/workflows/catraca.yml",
+     "de": "|| exit \"${PIPESTATUS[0]}\"", "para": "|| exit $?",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_guardar_o_registro_nao_muda_o_resultado"]},
+    {"id": "M25", "guarda": "o rc da mutação é o do executor, não o do tee", "arquivo": ".github/workflows/ci.yml",
+     "de": "|| exit \"${PIPESTATUS[0]}\"", "para": "|| exit $?",
+     "testes": ["tests.test_ci_falha_com_motivo.Passos.test_guardar_o_registro_nao_muda_o_resultado"]}
   ]
 }

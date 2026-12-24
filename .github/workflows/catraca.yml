@@ -64,8 +64,9 @@ jobs:
           fi
           echo "CATRACA_DA_BASE=$script" >> "$GITHUB_ENV"
           rc=0
+          # O registro é só para a anotação: o rc é o da catraca (PIPESTATUS[0]), mesmo que o tee não grave.
           set -o pipefail
-          python3 "$script" --base "$BASE" 2>&1 | tee "$RUNNER_TEMP/catraca.log" || rc=$?
+          python3 "$script" --base "$BASE" 2>&1 | tee "$RUNNER_TEMP/catraca.log" || rc=${PIPESTATUS[0]}
           [ "$rc" = 3 ] || exit "$rc"
           ultimo=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=catraca&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | if . == null then "nenhum" else .conclusion end') || { echo "espera: a API não leu o check catraca do head; vermelho (falha fechada)"; exit 1; }
           case "$ultimo" in nenhum|failure|cancelled|timed_out|action_required|stale) ;; *) echo "espera: o último catraca do head está '$ultimo' (verde, pulado, neutro ou em andamento); vermelho para ele não valer"; exit 1;; esac
@@ -78,7 +79,7 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -o pipefail
-          python3 "${CATRACA_DA_BASE:-tests/catraca.py}" --modo pr-texto --base "$(git rev-parse HEAD^1)" 2>&1 | tee "$RUNNER_TEMP/pr-texto.log"
+          python3 "${CATRACA_DA_BASE:-tests/catraca.py}" --modo pr-texto --base "$(git rev-parse HEAD^1)" 2>&1 | tee "$RUNNER_TEMP/pr-texto.log" || exit "${PIPESTATUS[0]}"
       - name: Motivo da catraca em anotação (legível sem baixar o registro)
         # Só o anotador da base roda aqui, como a catraca: o PR não roda código neste job. Não muda o resultado.
         if: ${{ !cancelled() }}

@@ -29,14 +29,14 @@ def passo(arquivo, inicio):
     return next(b for b in blocos if inicio in b)
 
 
-def rodar_passo(script, rc):
+def rodar_passo(script, rc, temp=""):
     with tempfile.TemporaryDirectory() as d:
         for nome, corpo in (("python3", f"echo saida; exit {rc}"), ("git", "[ \"$1\" != cat-file ]")):
             (Path(d) / nome).write_text(f"#!/bin/sh\n{corpo}\n")
             (Path(d) / nome).chmod(0o755)
         (Path(d) / "base" / "scripts").mkdir(parents=True)
         (Path(d) / "base" / "scripts" / "anotar-motivo.py").write_text("")
-        env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", RUNNER_TEMP=d, SPEC="s.json", GITHUB_ENV=f"{d}/env")
+        env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", RUNNER_TEMP=d + temp, SPEC="s.json", GITHUB_ENV=f"{d}/env")
         return subprocess.run(["bash", "-ec", script], cwd=d, env=env, capture_output=True, timeout=60).returncode
 
 
@@ -84,9 +84,10 @@ class Passos(unittest.TestCase):
     def test_guardar_o_registro_nao_muda_o_resultado(self):
         for arquivo, inicio in (("ci.yml", "forge-mutante"), ("catraca.yml", 'python3 "$script" --base'),
                                 ("catraca.yml", "--modo pr-texto")):
-            for rc in (0, 1):
-                with self.subTest(arquivo=arquivo, passo=inicio, rc=rc):
-                    self.assertEqual(rodar_passo(passo(arquivo, inicio), rc), rc)
+            for rc in (0, 1, 2):
+                for temp in ("", "/sem-esta-pasta"):  # a segunda: o registro não pode ser escrito
+                    with self.subTest(arquivo=arquivo, passo=inicio, rc=rc, temp=temp):
+                        self.assertEqual(rodar_passo(passo(arquivo, inicio), rc, temp), rc)
 
     def test_condicao_dos_passos_de_anotacao(self):
         for arquivo, chamada, condicao in (("ci.yml", "scripts/anotar-motivo.py mutacao ", "failure()"),
