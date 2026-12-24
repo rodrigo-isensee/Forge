@@ -3,36 +3,41 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-area-credencial-em-todo-arquivo
-commit: 4248819eb867f165e8a23ecdc151d5d6b623de3b
-parecer: reprovado
+commit: 595dc102b1d1555c825a661269e531a390c9e0e2
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
-# Review: v052, E900.49 (PR 1739)
+# Review: v052, E900.65 (PR 1739)
+
+- ci: 595dc102b1d1555c825a661269e531a390c9e0e2 verde
 
 ## Achados
-- A1 (bloqueante) tests/mutantes/v052-area-credencial-em-todo-arquivo-2.json:22 · a mutação desta spec está vermelha no CI: tirar o `strip` do nome não muda o aviso do teste declarado, porque `caminho_impresso` já limpa o `\t` do fim. A parte das aspas, que o `strip` de fato resolve, não tem teste.
-- A2 (recomendado) bin/forge-check:7515 · a busca roda antes do limite de 5 MiB e agora lê também o binário inteiro: 60 MiB levaram 16 s e 558 MiB de pico no ensaio, para um arquivo que seria recusado de todo modo. Confira tipo e tamanho antes de ler o conteúdo.
+- A2 (recomendado) bin/forge-check:7515 · segue da 1.ª rodada: a busca roda antes da conferência de tipo e tamanho. Adiado por decisão técnica (E900.59) para o item seguinte da área; não impede este PR.
 
 ## Sondas
-- S1 · nome `docs/ação nova.md` no cabeçalho, com e sem o `strip` de bin/forge-check:7473 · espera: avisos diferentes · obtido: `docs/ação nova.md` nos dois
-- S2 · nome com aspas no cabeçalho, com e sem o `strip` de bin/forge-check:7473 · espera: avisos diferentes · obtido: diferentes; sem o `strip` sobram a aspa e o `b/`, e nenhum teste usa esse nome
+- S1 · cabeçalho de `docs/diz "oi" aqui.md` com e sem o `strip` de bin/forge-check:7473 · espera: avisos diferentes · obtido: diferentes; sem o `strip` sobram a aspa de fora e o `b/`
+- S2 · o mesmo cabeçalho com o `strip` só da aspa, sem o `\t` · espera: aviso diferente do atual · obtido: diferente; sobra a aspa do fim
 
 ## Parecer
-Reprovado só pelo A1. O comportamento do código está certo; falta a prova de uma guarda, e o job de mutação, exigido para o merge, reprova.
+Aprovado. Segunda rodada: o bloqueante da primeira está resolvido e o delta não traz defeito novo.
 
-**A1, conserto.** Teste com nome que o git põe entre aspas (o aviso traz o nome sem a aspa de fora e sem o `b/`), e o mutante do `strip` apontando para ele. O comentário de bin/forge-check:7473 atribui o `strip` só ao `\t`: ajuste-o para citar as aspas. O sobrevivente foi identificado por leitura e pelas sondas S1 e S2; o log do CI não foi lido e os mutantes não foram rodados aqui.
+**A1: resolvido.** O teste `test_credencial_em_arquivo_que_o_git_poe_entre_aspas` usa um nome com aspas e espaço, e exige o aviso sem a aspa de fora e sem o `b/`. Os dois mutantes do nome (sem o `strip`, e com o `strip` só da aspa) apontam para ele, e as sondas S1 e S2 confirmam que cada um muda o aviso. O job de mutação da segunda spec, vermelho na primeira rodada, está verde. O comentário de bin/forge-check:7473 agora cita as aspas e o `\t`.
 
-**Leitura por estado.** Acerta. Em repositório de brinquedo, com todos os casos no mesmo preparado, o nome e a linha saíram certos em: arquivo novo (com e sem `\n` no fim), vazio, renomeado com mudança, renomeado puro, apagado, só mudança de modo, modo com conteúdo, dois trechos no mesmo arquivo e conteúdo que imita cabeçalho. O arquivo sem trecho não deixa estado para o seguinte, porque cada `diff --git` reabre o cabeçalho.
+**A2: aberto, adiado.** Era recomendado e segue recomendado. O corte está registrado no pedido (E900.59).
 
-**Guardas conferidas à mão.** A falha do git (7464), a reabertura do cabeçalho (7468), o ramo do cabeçalho (7472), a recusa na leitura que falha (7515) e o aviso dela (7518) têm mutante e teste do ramo. O fim do cabeçalho no `@@` (7471) não tem mutante próprio, mas sem ele nenhuma credencial seria acusada e os testes novos falhariam.
+**Delta lido.** De 4248819eb a 595dc102b: o comentário em bin/forge-check:7473 (nenhuma instrução mudou), a segunda spec de mutantes, o teste novo e o parâmetro `impresso` do auxiliar `acusa`. O parâmetro só vale quando informado; os testes anteriores seguem exigindo o nome do disco.
 
-**Isenção da condição antiga.** Verdadeira: `l.startswith("+++ b/")` saiu do código e o papel dela passou ao ramo do cabeçalho, com mutantes próprios na primeira spec.
+**Limite cosmético, sem achado.** No nome que termina em aspas, o aviso perde essa aspa final (`fim"` sai como `fim\`). A credencial é acusada com a linha certa, e o arquivo segue reconhecível.
 
-**Mudanças além da receita.** Cabem no mesmo comportamento: ler em bytes, não citar o nome acentuado e recusar na falha servem à mesma busca e ao mesmo aviso. Quem mais chama `_git_da_area` lê saída do git em linhas e não muda. O tamanho está dentro do teto (H1).
+**Leitura por estado.** O código não mudou desde a primeira rodada, em que ela acertou com vários arquivos, arquivo novo, vazio, renomeado, apagado e só mudança de modo. Nesta, oito arquivos no mesmo preparado, com aspas, tabulação e barra invertida no nome, foram todos acusados com a linha certa e sem o valor no aviso.
 
-**Afrouxamento real: não.** A busca passa a ler mais conteúdo e a falha de leitura, que valia por busca sem achado, passa a recusar. Nada que era recusado passa a ser aceito.
+**Isenção da condição antiga.** Verdadeira: o papel de `l.startswith("+++ b/")` passou ao ramo do cabeçalho, com mutantes próprios na primeira spec.
 
-**Testes.** `python3 -m unittest tests.test_area_git_neutro`: 15 verdes nesta cópia. `forge-mutante --cobertura` e `--conferir` contra a base: rc 0, sem condição descoberta e com todos os trechos no lugar.
+**Mudanças além da receita.** Cabem no mesmo comportamento: ler em bytes, não citar o nome acentuado e recusar na falha servem à mesma busca e ao mesmo aviso.
 
-**CI.** No commit revisado, `mutação (specs do diff)` da segunda spec está vermelha; as dez partes da suíte e a primeira spec estão verdes. Por isso não há linha de CI verde.
+**Afrouxamento real: não.** A busca lê mais conteúdo, e a falha de leitura, que valia por busca sem achado, passa a recusar. Nada que era recusado passa a ser aceito.
+
+**Testes.** `python3 -m unittest tests.test_area_git_neutro`: 16 verdes nesta cópia. `forge-mutante --cobertura` contra a base: cinco condições cobertas, uma isenta, nenhuma descoberta. Os mutantes não rodaram aqui; vale o job do CI.
+
+**CI.** No commit revisado, estão verdes as dez partes da suíte, as duas specs de mutação, a instalação e as verificações longas. A `catraca` vermelha é de uma rodada substituída: a conferência mais nova do mesmo head está verde e só espera o rótulo.
