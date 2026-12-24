@@ -59,8 +59,10 @@ class SalvarGitNeutro(unittest.TestCase):
         return pasta
 
     def parar_sem_marca(self):
-        self.parar()
-        self.assertFalse(self.marca.exists(), "o hook abriu o repositório aninhado")
+        try:
+            self.parar()
+        finally:  # a marca primeiro: é ela que prova o defeito, não o erro que o hook registrou
+            self.assertFalse(self.marca.exists(), "o hook abriu o repositório aninhado")
 
     def mudados(self):
         """{caminho: modo novo} do commit do HEAD da cópia."""
@@ -76,6 +78,49 @@ class SalvarGitNeutro(unittest.TestCase):
 
     def test_so_conteudo_mudado_no_aninhado_nao_faz_commit(self):
         self.aninhado(no_commit=True)
+        self.parar_sem_marca()
+        self.assertEqual(self.commits(), "2")
+        self.assertIn("melhoria/x nada salvo; 1 repositório(s) aninhado(s) no escopo, conteúdo não conferido", self.log())
+
+    def mudar_e_voltar(self, aninhado):
+        """Aninhado no commit e um arquivo do escopo mudado no índice, mas igual ao HEAD na pasta: nada a gravar."""
+        self.aninhado(aninhado, no_commit=True)
+        self.gravar({"hooks/x.py": "x = 1\n"})
+        git("add", "hooks/x.py", cwd=self.copia)
+        self.gravar({"hooks/x.py": "x = 0\n"})
+
+    def test_nada_a_gravar_com_aninhado_no_escopo(self):
+        self.mudar_e_voltar("hooks/sub")
+        self.parar_sem_marca()
+        self.assertEqual(self.commits(), "2")
+        self.assertIn("melhoria/x nada a salvar", self.log())
+
+    def test_nada_a_gravar_com_aninhado_fora_do_escopo(self):
+        self.mudar_e_voltar("fora/sub")
+        self.parar_sem_marca()
+        self.assertEqual(self.commits(), "2")
+        self.assertIn("melhoria/x nada a salvar", self.log())
+
+    def com_diff(self, codigo):
+        """O `salvar` com o git de verdade, menos o código de saída do `diff`."""
+        real = salvar.git_da_copia
+        return mock.patch.object(salvar, "git_da_copia", lambda c, *a: (codigo, b"") if a[0] == "diff" else real(c, *a))
+
+    def test_mudanca_desfeita_depois_da_conferencia(self):
+        self.mudar_e_voltar("hooks/sub")
+        with self.com_diff(1):
+            salvar.salvar(self.copia, "melhoria/x", ["hooks/x.py"])
+        self.assertFalse(self.marca.exists(), "o commit abriu o repositório aninhado")
+
+    def test_conferencia_com_erro_nao_chega_ao_commit(self):
+        self.gravar({"hooks/x.py": "x = 1\n"})
+        for codigo in (128, -9):
+            with self.subTest(codigo), self.com_diff(codigo), self.assertRaisesRegex(RuntimeError, f"git diff saiu com {codigo}"):
+                salvar.salvar(self.copia, "melhoria/x", ["hooks/x.py"])
+        self.assertEqual(self.commits(), "1")
+
+    def test_aninhado_fora_do_escopo_nao_gera_linha(self):
+        self.aninhado("fora/sub", no_commit=True)
         self.parar_sem_marca()
         self.assertEqual((self.commits(), self.log()), ("2", ""))
 
