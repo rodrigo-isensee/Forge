@@ -1,0 +1,66 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RFC-M17",
+      "guarda": "E900.61: só http, https, ssh e arquivo falam com o remoto",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"http:https:ssh:file\"",
+      "para": "\"http:https:ssh:file:ext\"",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_transporte_por_programa"
+      ]
+    },
+    {
+      "id": "RFC-M18",
+      "guarda": "E900.61: o fetch do clone parcial não abre outra busca, sem as opções desta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"http:https:ssh:file\", \"GIT_NO_LAZY_FETCH\": \"1\"}",
+      "para": "\"http:https:ssh:file\"}",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_clone_parcial_nao_busca_sozinho"
+      ]
+    },
+    {
+      "id": "RFC-M19",
+      "guarda": "E900.61: a leitura em LC_ALL=C acha a chave com nome fora do UTF-8",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env=env | {\"LC_ALL\": \"C\"}, timeout=prazo",
+      "para": "env=env, timeout=prazo",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_nome_fora_do_utf8"
+      ]
+    },
+    {
+      "id": "RFC-M20",
+      "guarda": "E900.61: o aviso cala a conta que a URL do nome da chave traz",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "re.sub(r\"//[^/]*@\", \"//...@\", c.decode(\"ascii\", \"backslashreplace\"))",
+      "para": "c.decode(\"ascii\", \"backslashreplace\")",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M21",
+      "guarda": "E900.61: o apelido que a rede não chama fica fora do aviso",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "             if not re.match(rb\"alias[.](?!credential-|remote-)\", c)]",
+      "para": "             if True]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M22",
+      "guarda": "E900.61: a mensagem de tempo esgotado lê as opções em bytes",
+      "arquivo": "bin/forge-check",
+      "de": "[os.fsdecode(p) for p in cmd[1:]]",
+      "para": "[str(p) for p in cmd[1:]]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_no_tempo_esgotado"
+      ]
+    }
+  ]
+}

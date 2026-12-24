@@ -39,6 +39,9 @@ PROGRAMAS_DA_COPIA = r"^alias[.]|^hook[.].*[.]event$|" + FILTROS_DA_COPIA
 # submódulo tem config própria, que o `-c` não alcança, e a manutenção automática roda o `gc.recentObjectsHook`
 OPCOES_DE_REDE = {"ls-remote": ("--upload-pack=git-upload-pack",),
                   "fetch": ("--upload-pack=git-upload-pack", "--no-recurse-submodules", "--no-auto-maintenance")}
+# E900.61: o que o `ls-remote` e o `fetch` do `git()` do forge-check rodam a partir da config; os ganchos são do `git_sem_filtros` de lá
+PROGRAMAS_DE_REDE = (r"^(core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|alias[.].*|"
+                     r"remote[.].*[.]uploadpack)$")
 
 
 PASTAS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
@@ -413,6 +416,42 @@ def git_lido(raiz, *args):
     except (OSError, subprocess.TimeoutExpired):
         return 128, ""
     return r.returncode, r.stdout
+
+
+def rede_do_usuario(raiz, neutro, opcoes, args, env, prazo):
+    """E900.61: (opções globais, argumentos, ambiente, nomes das chaves trocadas) do comando de rede do `git()` do forge-check; as
+    opções são None se a config não se lê (não rode). A rede é a do usuário e a do ambiente: cada chave de `PROGRAMAS_DE_REDE` da cópia
+    (escopo local ou worktree) vale o que o usuário definiu ou, sem isso, o padrão do git; `url.*`, `http.*` e proxy ficam como estão.
+    Ao contrário do `git_lido`, mantém a config global e as `GIT_CONFIG_*`. O valor vai por `--config-env`, o último escopo lido e fora
+    do argv; em bytes, porque decodificar pode trocar o nome. O ajudante de credencial vazio apaga também os do usuário, repostos em
+    seguida. Os nomes são para o aviso: sem a conta que a URL do nome pode trazer e sem os apelidos que a rede não chama."""
+    r = subprocess.run(["git", "-C", str(raiz), *neutro, "config", "-z", "--show-scope", "--get-regexp", PROGRAMAS_DE_REDE],
+                       capture_output=True, env=env | {"LC_ALL": "C"}, timeout=prazo, stdin=subprocess.DEVNULL)
+    if r.returncode not in (0, 1):  # 1: nenhuma chave
+        return None, args, env, []
+    campos, usuario, copia = r.stdout.split(b"\0"), [], []
+    for escopo, item in zip(campos[::2], campos[1::2]):
+        chave, _, valor = item.partition(b"\n")
+        (usuario if escopo in (b"system", b"global", b"command") else copia).append((chave, valor))
+    padrao = {b"core.sshcommand": b"ssh", b"core.alternaterefscommand": b"true",  # `true` não anuncia nenhum ref
+              b"core.askpass": os.fsencode(env.get("SSH_ASKPASS", ""))}  # o que o git usa sem a chave
+    chaves = list(dict(copia))
+    pares = [(c, dict(usuario).get(c, padrao.get(c, b"!false"))) for c in chaves if c.startswith((b"core.", b"alias."))]
+    if any(c.startswith(b"credential.") for c in chaves):
+        pares += [(b"credential.helper", b""), *(p for p in usuario if p[0].startswith(b"credential."))]
+    do_comando = OPCOES_DE_REDE[args[0]][0 if any(c.startswith(b"remote.") for c in chaves) else 1:]
+    env = env | {"GIT_ALLOW_PROTOCOL": "http:https:ssh:file", "GIT_NO_LAZY_FETCH": "1"}
+    env |= {f"FORGE_GIT_REDE_{i}": valor for i, (_, valor) in enumerate(pares)}
+    nomes = [re.sub(r"//[^/]*@", "//...@", c.decode("ascii", "backslashreplace")) for c in chaves
+             if not re.match(rb"alias[.](?!credential-|remote-)", c)]
+    return ([*opcoes, *(b"--config-env=%b=FORGE_GIT_REDE_%d" % (chave, i) for i, (chave, _) in enumerate(pares))],
+            (args[0], *do_comando, *args[1:]), env, nomes)
+
+
+def aviso_de_rede(comando, nomes):
+    """E900.61: a linha do comando de rede que falhou numa cópia que define as chaves `nomes`; nunca o valor."""
+    return (f"forge-check: aviso: o git {comando} falhou sem usar o que a config desta cópia define ({', '.join(nomes)}); se você "
+            "precisa disso, grave a chave na sua config (git config --global; para uma pasta só, um includeIf nela) e tire-a da cópia")
 
 
 def tem_commit(raiz, sha):

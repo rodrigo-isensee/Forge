@@ -993,6 +993,34 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         sh_git("add", "m", cwd=self.remoto)
         self.rede_certa()
 
+    def rede(self, comando="ls-remote", **ambiente):
+        """O `rede_do_usuario` (E900.61) na cópia: ([(chave, valor)] das opções, argumentos, nomes para o aviso)."""
+        opcoes, args, env, nomes = fp().rede_do_usuario(str(self.rep), (), ["-p"], (comando, "origin"),
+                                                        {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", **ambiente}, 30)
+        self.assertEqual(opcoes[0], "-p")  # as opções que já havia seguem
+        pares = [o.removeprefix(b"--config-env=").rpartition(b"=") for o in opcoes[1:]]
+        return [(nome.decode(), os.fsdecode(env[variavel.decode()])) for nome, _, variavel in pares], args, nomes
+
+    def test_rede_do_usuario_troca_so_o_que_a_copia_define(self):
+        self.ajudante("do-usuario")
+        sh_git("config", "--file", str(self.home / ".gitconfig"), "alias.a", "log", cwd=self.tmp)
+        self.assertEqual(self.rede(), ([], ("ls-remote", "origin"), []))  # nada na cópia: o comando fica como estava
+        self.assertEqual(self.rede("fetch")[1], ("fetch", "--no-recurse-submodules", "--no-auto-maintenance", "origin"))
+        self.config(("alias.a", "x"), ("alias.b", "x"))
+        self.assertEqual(self.rede()[::2], ([("alias.a", "log"), ("alias.b", "!false")], []))  # apelido comum: fora do aviso
+        self.config(("alias.credential-x", "x"), ("alias.remote-y", "x"))
+        self.assertEqual(self.rede()[2], ["alias.credential-x", "alias.remote-y"])
+        sh_git("config", "--remove-section", "alias", cwd=self.rep)
+        self.config(("core.sshCommand", "x"), ("core.askPass", "x"), ("core.alternateRefsCommand", "x"),
+                    ("credential.https://exemplo.invalid.helper", "x"), ("remote.origin.uploadpack", "x"))
+        pares, args, nomes = self.rede(SSH_ASKPASS="/do/ambiente")
+        self.assertEqual(sorted(pares[:-2]), [("core.alternaterefscommand", "true"), ("core.askpass", "/do/ambiente"),
+                                              ("core.sshcommand", "ssh")])
+        self.assertEqual(pares[-2:], [("credential.helper", ""), ("credential.helper", "do-usuario")])  # nesta ordem
+        self.assertEqual(args, ("ls-remote", "--upload-pack=git-upload-pack", "origin"))
+        self.assertEqual(sorted(nomes), ["core.alternaterefscommand", "core.askpass", "core.sshcommand",
+                                         "credential.https://exemplo.invalid.helper", "remote.origin.uploadpack"])
+
     def test_comando_dos_refs_alternativos(self):
         shutil.copytree(self.rep / ".git", self.tmp / "alternativo")
         (self.rep / ".git" / "objects" / "info").mkdir(exist_ok=True)
