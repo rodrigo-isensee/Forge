@@ -3,40 +3,40 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-doutor-apaga-abertura-antes
-commit: 04a75405862376cdca42c15fe19f96a5d1022d48
+commit: db32d9a0252f062da345144c63d5121006a02dbc
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
 # Review: v049 (PR 1708, registro de abertura anulado antes da trava)
 
-## Achados
-- A1 (recomendado) hooks/doutor.py:450 · Visto por leitura: esta captura passou a receber a falha da trava, e nenhum teste a isola. No teste da `.trava` que é pasta, o `registrar` falha em seguida na mesma trava, e o `executar` grava o mesmo erro com rc 0. Falta caso em que só o `gravar_abertura` falha e o cache `doutor` sai.
-- A2 (recomendado) tests/test_doutor.py:1906 · Texto antigo: o nome do teste diz "apaga", e o corpo espera `null`. O mesmo na guarda de tests/mutantes/v049-versao-abertura-registro.json:78 e no comentário de tests/test_doutor.py:1709 ("o apagou"). Dizer "anula", ou "apaga se o `null` não grava".
+Etapa E1.3759, revalidação. Delta lido: de 04a754058 a db32d9a02 (`hooks/doutor.py`, `tests/test_doutor.py`, quatro specs de mutantes e o fragmento do changelog).
 
 ## Sondas
 
 ## Parecer
-Aprovado. O diff faz o que a E1.3554 pede: com a trava presa ou trocada por uma fila, o registro da sessão anterior deixa de valer antes da espera. São +22 −19 linhas em `hooks/doutor.py`, num comportamento só.
+Aprovado. Os dois recomendados da rodada anterior fecharam, e o delta não trouxe achado novo deste portão.
 
-**Gravar `null` serve aos dois leitores do registro? Sim.**
-- `ler_abertura` (`hooks/doutor.py:364`) só devolve dicionário: `null` vira `None`, e o `marcar_atras_desde` do Stop sai sem gravar. `test_registro_fora_da_forma_nao_e_regravado_pelo_stop` já cobre o `null`.
-- `prova_de_sessao_em_curso` (`bin/forge-check:13800`) lê por `objeto_estrito`, que levanta ValueError no que não é objeto, e a prova dá falso. `tests/test_forge_check_sessao_em_curso.py:225` cobre o `null`.
-- A busca em `hooks/`, `bin/` e `scripts/` não achou terceiro leitor. O `null` é também o valor que o `preparar_controle` e o `bin/forge-init` já gravam, e o arquivo não some do disco, como o `denyWrite` do sandbox precisa.
+**A1: fechado.** `test_falha_so_no_registro_de_abertura_nao_derruba_o_diagnostico` faz falhar só o `gravar_abertura`, pelo hook de verdade, e exige rc 0, o erro no erros.log e o cache `doutor` com a data do dia. O mutante que estreita o tipo dessa captura está declarado em `tests/mutantes/v049-doutor-apaga-abertura-antes-2.json`.
 
-**O teste novo prova a guarda do registro reescrito inteiro, da spec vizinha? Sim.** `test_registro_que_volta_antes_da_trava_nao_e_herdado` planta o registro velho, com uma chave a mais, depois da anulação e antes da trava. O mutante que mescla o antigo herdaria essa chave, e a igualdade cai. No CI deste commit ele consta como `morreu` (`hooks/doutor.py:387`). O teste antigo da V1.2c já não distingue esse mutante, porque o registro está anulado quando ele o lê; segue válido como teste de comportamento.
+**A2: fechado.** A guarda da spec vizinha e o comentário do teste dizem "anula". O nome `test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho` ficou, com um comentário acima que explica o motivo. É aceitável: a catraca só aceita teste renomeado com os mesmos valores esperados (`mesmas_assercoes`, `tests/catraca.py`), e este PR trocou o valor esperado desse teste. Renomear agora contaria como teste apagado e pediria o rótulo do dono.
 
-**Há afrouxamento real? Não.** O registro velho deixa de valer em mais casos, e nenhum leitor aceita `null` como prova. A anulação fora da trava só pode tirar o registro válido de outra sessão, o que leva ao bloqueio, não à tolerância. O teste da V1.2d ignora só a gravação de `null`; a gravação com dados segue exigida dentro da trava.
+**Ordem nova dos passos da abertura: correta.**
+- A anulação vem antes de `caminhos_na_sessao`, que não tem captura própria no `principal`: um erro ali encerrava o hook com o registro velho no disco.
+- A segunda anulação, no começo do `gravar_abertura`, não é sobra: o Stop de outra sessão pode regravar o registro entre as duas. As specs que tratam da trava trocam os dois pontos juntos, porque um cobre o outro.
+- O `preparar_controle` só cria o que falta, então encontrar `abertura` já com `null` não muda nada para ele.
 
-**Capturas de erro.**
-- `anular_abertura`, `except OSError` (`hooks/doutor.py:400`): testada com `null` que não grava, e com mutante declarado no corpo.
-- `contextlib.suppress(OSError)` (`:401`): testada com arquivo ausente e com permissão negada, e com mutante que estreita o tipo.
-- `except OSError` sob a trava (`:390`): testada com cache ilegível e com gravação que falha, e com mutante no corpo.
-- A captura do `principal` (`:450`) não é nova, mas ganhou um caso: achado A1. Não bloqueia: sem ela, o `executar` ainda registra o erro e sai com 0; perde-se só o diagnóstico daquela abertura.
+**`except` novo.** É um só, em `anular_abertura` (`hooks/doutor.py:400`), quando o `run()` falha.
+- O corpo tem teste e mutante. O tipo não tem mutante: o teste só produz `FileNotFoundError`. A segurança já registrou isso como A3 (recomendado) no parecer dela; concordo e não repito o achado aqui.
+- O recuo usa `.forge/run` da cópia principal. O `run()` só escolhe outra pasta no clone do Forge, que não é projeto e não passa do começo do `principal`.
 
-**O que rodei.** `python3 -m unittest tests.test_doutor.RegistroDeAbertura tests.test_doutor.AberturaPeloHook tests.test_forge_check_sessao_em_curso`: 55 testes, OK. `bin/forge-mutante --cobertura` e `--conferir` com a base do brief: rc 0 nos dois.
+**Corpo do PR: descreve o comportamento novo.** A seção "Volta 1" traz a anulação como primeiro passo, a independência dos arquivos acessórios e o motivo do nome mantido. O tamanho declarado confere: +27 −18 em `hooks/doutor.py`.
 
-**O que não rodei.** Sondas de mutação minhas, para estreitar o tipo das três capturas: o `forge-mutante` recusou três vezes por carga da máquina. O que digo dessas capturas vem de leitura e das specs do CI. Li no log do CI os resultados de `v049-doutor-apaga-abertura-antes.json` e de `v049-versao-abertura-registro.json`, todos `morreu`; da `v049-versao-abertura-registro-3.json` li só o check verde.
+**Afrouxamento real: não.** O registro velho deixa de valer em mais casos, e os leitores não mudaram. As specs antigas adaptadas seguem com as mesmas guardas e os mesmos testes.
 
-- ci: 04a75405862376cdca42c15fe19f96a5d1022d48 verde
-run 51527184424 concluído com sucesso no `commit:`; pendente só a `bateria (espera parecer)`, que espera os pareceres.
+**O que rodei.** `python3 -m unittest tests.test_doutor.RegistroDeAbertura tests.test_doutor.AberturaPeloHook tests.test_forge_check_sessao_em_curso`: 58 testes, OK. `bin/forge-mutante --cobertura` e `--conferir` com a base em 04a754058: nenhuma condição sem mutante, e os trechos das specs no lugar.
+
+**O que não rodei.** Nenhuma mutação local. Das quatro specs li só o check verde no CI, não o log de cada mutante.
+
+- ci: db32d9a0252f062da345144c63d5121006a02dbc verde
+run 51542033269: suíte, instalação e mutação das quatro specs verdes; `bateria (pareceres)` e `bateria` vermelhas só pela falta dos pareceres deste commit.
