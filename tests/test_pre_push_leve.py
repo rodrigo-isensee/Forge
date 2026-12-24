@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -141,6 +141,7 @@ class EnvioLeve(unittest.TestCase):
 
     def test_suite_inteira_com_processo_morto_nao_anota_prova_nem_carimbo(self):  # E137.4: o OOM killer no opt-in `1`
         shutil.copy(RAIZ / "scripts" / "suite-paralela.py", self.repo / "scripts" / "suite-paralela.py")
+        ligar_git_neutro(self.repo)
         for apoio in ("guarda_git.py", "ambiente_git.py"):  # apoios que a suíte paralela importa
             shutil.copy(RAIZ / "tests" / apoio, self.repo / "tests" / apoio)
         morto = "import os, signal, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        os.kill(os.getpid(), signal.SIGKILL)\n"

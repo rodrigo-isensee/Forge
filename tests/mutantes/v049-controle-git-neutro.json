@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M1",
+      "guarda": "as leituras saem pelo git() do forge-check, não pelo git cru",
+      "arquivo": "bin/forge_controle.py",
+      "de": "        return _forge_check().git(str(pasta), *args, bruto=True)\n",
+      "para": "        return (lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", \"-C\", str(pasta), *args], capture_output=True))\n",
+      "testes": [
+        "tests.test_controle_git_neutro.ProgramaDaCopia.test_parecer_do_decisor"
+      ]
+    },
+    {
+      "id": "CGN-M2",
+      "guarda": "a config é relida a cada leitura",
+      "arquivo": "bin/forge_controle.py",
+      "de": "        _forge_check().GIT_FILTROS_LIDOS.clear()\n",
+      "para": "        _forge_check()\n",
+      "testes": [
+        "tests.test_controle_git_neutro.ProgramaDaCopia.test_programa_definido_depois_da_primeira_leitura"
+      ]
+    },
+    {
+      "id": "CGN-M3",
+      "guarda": "o git que não roda vira código 1",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    except (OSError, subprocess.SubprocessError):\n        return 1, b\"\"\n",
+      "para": "    except subprocess.SubprocessError:\n        return 1, b\"\"\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_git_ausente_e_falha"
+      ]
+    },
+    {
+      "id": "CGN-M4",
+      "guarda": "o git que passa do limite de tempo vira código 1",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    except (OSError, subprocess.SubprocessError):\n        return 1, b\"\"\n",
+      "para": "    except OSError:\n        return 1, b\"\"\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_git_que_passa_do_limite_e_falha"
+      ]
+    },
+    {
+      "id": "CGN-M5",
+      "guarda": "o índice ilegível não vira lista vazia de submódulos",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    return None if cod else [nome",
+      "para": "    return None if False else [nome",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_leitura_do_indice_que_falha_nao_vira_lista_vazia"
+      ]
+    },
+    {
+      "id": "CGN-M6",
+      "guarda": "o submódulo de pasta vazia não conta",
+      "arquivo": "bin/forge_controle.py",
+      "de": " for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]",
+      "para": " for nome, p in pastas if True]",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_com_a_pasta_do_submodulo_vazia_segue"
+      ]
+    },
+    {
+      "id": "CGN-M7",
+      "guarda": "só o submódulo dentro dos caminhos pedidos conta",
+      "arquivo": "bin/forge_controle.py",
+      "de": "\"ls-files\", \"-s\", \"-z\", \"--\", *caminhos)",
+      "para": "\"ls-files\", \"-s\", \"-z\", \"--\")",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_ignora_submodulo_fora_dos_caminhos"
+      ]
+    },
+    {
+      "id": "CGN-M8",
+      "guarda": "o limite de tempo é o do módulo, não o de um hook",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    modulo.GIT_TIMEOUT_S = LIMITE_S\n",
+      "para": "",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_limite_de_tempo_e_o_do_modulo"
+      ]
+    }
+  ]
+}

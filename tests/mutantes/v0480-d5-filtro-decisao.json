@@ -15,7 +15,7 @@
     {
       "id": "D5M18",
       "guarda": "A1 do #863: sem o git, a confirmação não vale (falha fechada, sem exceção)",
-      "arquivo": "bin/forge_decisor.py",
+      "arquivo": "bin/forge_controle.py",
       "de": "except (OSError, subprocess.SubprocessError):\n        return 1, b\"\"",
       "para": "except ():\n        return 1, b\"\"",
       "testes": [
@@ -57,7 +57,7 @@
       "id": "D5M22",
       "guarda": "A1 do #863: parecer com diferença na árvore ou no índice não vale",
       "arquivo": "bin/forge_decisor.py",
-      "de": "if _git(raiz, \"diff\", \"--quiet\", \"HEAD\", \"--\", caminho)[0] != 0:",
+      "de": "if git_neutro(raiz, \"diff\", \"--quiet\", SEM_ABRIR_SUBMODULO, \"HEAD\", \"--\", caminho)[0] != 0:",
       "para": "if False:",
       "testes": [
         "tests.test_decisor.ConfirmacaoDaSeguranca.test_arquivo_mudado_na_arvore_ou_no_indice_vira_pergunta"

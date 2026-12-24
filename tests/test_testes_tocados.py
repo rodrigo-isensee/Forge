@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
@@ -1037,6 +1037,7 @@ class ExecucaoAfetados(Execucao):
         (self.dir / "scripts").mkdir()
         for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
             (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        ligar_git_neutro(self.dir)
         (self.dir / ".gitignore").write_text("__pycache__/\n/.forge\n", encoding="utf-8")
         git(self.dir, "switch", "-q", "develop")  # o mecanismo está na base: fora do diff da branch
         git(self.dir, "add", "-A")
@@ -1151,6 +1152,7 @@ class VarredurasNaExecucao(unittest.TestCase):
         (self.dir / "scripts").mkdir()
         for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
             (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        ligar_git_neutro(self.dir)
         (self.dir / ".gitignore").write_text("__pycache__/\n/.forge\n", encoding="utf-8")
         (self.dir / "tests" / "test_sugerir.py").write_text(
             "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n", encoding="utf-8")

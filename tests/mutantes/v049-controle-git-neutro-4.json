@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M22",
+      "guarda": "status que falha antes e depois reprova a conferência da árvore",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if depois[0][0] != 0:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru"
+      ]
+    },
+    {
+      "id": "CGN-M23",
+      "guarda": "a lista dos objetos que falha não dá hash",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "or fechados or rc_lista != 0 or not lista",
+      "para": "or fechados or not lista",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_hash_da_suite_com_uma_leitura_que_falha_e_nenhum"
+      ]
+    },
+    {
+      "id": "CGN-M24",
+      "guarda": "a leitura das marcas do índice que falha não dá hash",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "            or rc_marcas != 0 or any(",
+      "para": "            or any(",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_hash_da_suite_com_uma_leitura_que_falha_e_nenhum"
+      ]
+    }
+  ]
+}

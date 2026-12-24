@@ -6,11 +6,15 @@ mudou. Tudo ou nada: um caminho recusado (link, segredo, arquivo grande, tipo es
 pasta (`core.hooksPath` ou `.git/hooks` sem `.sample`) ou chave da config que roda comando (`core.fsmonitor`, filtro
 `clean`/`smudge`/`process`, `commit.gpgsign`, `gpg.*program`, `gpg.ssh.defaultKeyCommand`) sai `nao-verificavel`: o git
 rodaria código de fora, e o módulo nunca troca nem esvazia a config (R-VERIFY). O git roda sem as `GIT_*` herdadas (um hook
-exporta `GIT_DIR`, que venceria o `-C`) e sem `-c` de quem chama. Dois `salvar` ao mesmo tempo: o segundo sai `ocupado`; a
+exporta `GIT_DIR`, que venceria o `-C`) e sem `-c` de quem chama; o `status` sai pelo `git_neutro`, e submódulo de pasta não
+vazia dentro de `CAMINHOS`, que ele não abre, sai `nao-verificavel` (v049 E1.3678). Dois `salvar` ao mesmo tempo: o segundo sai `ocupado`; a
 trava abre com `O_NOFOLLOW`. Só biblioteca padrão.
 Saída: (estado, detalhe), com estado em salvo, nada, recusado, nao-verificavel, ocupado ou erro.
 """
 import fcntl
+import functools
+import importlib.machinery
+import importlib.util
 import os
 import re
 import stat
@@ -29,9 +33,44 @@ FALSO = ("false", "no", "off", "0")
 SEM_MANUTENCAO = ("-c", "maintenance.auto=false", "-c", "gc.auto=0")  # nada de repack em segundo plano depois do commit
 
 
+SEM_ABRIR_SUBMODULO = "--ignore-submodules=dirty"  # a troca de commit segue à vista; o conteúdo, `submodulos_nao_conferidos` aponta
+LIMITE_S = 60  # os 5 s do `git()` do forge-check são os de um hook
+
+
+@functools.cache
+def _forge_check():
+    """O bin/forge-check vizinho como módulo próprio daqui (o limite de tempo trocado não alcança outro), para usar o `git()` dele."""
+    carregador = importlib.machinery.SourceFileLoader("forge_check_controle", str(Path(__file__).resolve().parent / "forge-check"))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    modulo.GIT_TIMEOUT_S = LIMITE_S
+    return modulo
+
+
+def git_neutro(pasta, *args):
+    """v049 E1.3678: (código, stdout em bytes) de uma leitura pelo `git()` do forge-check, que não roda programa definido na cópia
+    lida; também a do forge_decisor e a da suite-paralela. (1, b"") se o git não roda ou passa do limite. Só leitura: ele ignora os
+    hooks, e o commit daqui não pode (R-VERIFY). A config é relida a cada chamada: pode ter mudado no meio da suíte."""
+    try:
+        _forge_check().GIT_FILTROS_LIDOS.clear()
+        return _forge_check().git(str(pasta), *args, bruto=True)
+    except (OSError, subprocess.SubprocessError):
+        return 1, b""
+
+
+def submodulos_nao_conferidos(pasta, *caminhos):
+    """Os submódulos do índice (em `caminhos`, ou todos) cuja pasta não está vazia: o `SEM_ABRIR_SUBMODULO` não olha dentro deles,
+    e quem chama avisa ou recusa. None se o git falhar."""
+    cod, indice = git_neutro(pasta, "ls-files", "-s", "-z", "--", *caminhos)
+    nomes = [os.fsdecode(item.partition(b"\t")[2]) for item in indice.split(b"\0") if item.startswith(b"160000 ")]
+    pastas = [(nome, os.path.join(pasta, nome)) for nome in nomes]
+    return None if cod else [nome for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]  # a ilegível conta
+
+
 def _git(pasta, *args):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
+        env |= _forge_check().GIT_SEM_TRANSPORTE  # o commit local não busca objeto fora
         r = subprocess.run(["git", "-C", str(pasta), "--literal-pathspecs", *args], env=env, capture_output=True,
                            timeout=60, check=False)
     except (OSError, subprocess.SubprocessError) as erro:
@@ -96,10 +135,11 @@ def _recusa(pasta, nome):
 
 def _mudados(pasta):
     """Caminhos alterados, apagados ou novos dentro de `CAMINHOS` (None se o git falhar)."""
-    cod, saida = _git(pasta, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", *CAMINHOS)
+    cod, saida = git_neutro(pasta, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames",
+                            SEM_ABRIR_SUBMODULO, "--", *CAMINHOS)
     if cod != 0:
         return None
-    return sorted({item[3:] for item in saida.split("\0") if len(item) > 3})
+    return sorted({item[3:] for item in saida.decode("utf-8", "replace").split("\0") if len(item) > 3})
 
 
 def salvar(pasta):
@@ -130,6 +170,11 @@ def _salvar_travado(pasta):
     nomes = _mudados(pasta)
     if nomes is None:
         return "erro", "git status falhou"
+    fechados = submodulos_nao_conferidos(pasta, *CAMINHOS)
+    if fechados is None:
+        return "erro", "git ls-files falhou"
+    if fechados:
+        return "nao-verificavel", f"submódulo não conferido: {', '.join(fechados[:5])}"
     if not nomes:
         return "nada", "nada mudou"
     for nome in nomes:

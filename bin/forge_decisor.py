@@ -20,7 +20,7 @@ import datetime
 import json
 import os
 import re
-import subprocess
+import sys
 from pathlib import Path
 
 REGISTRO = Path("docs") / "kanban" / "decisoes-obvias.jsonl"
@@ -52,31 +52,24 @@ def decidir(*, irreversivel, dinheiro, escopo, criterio, alternativas_piores, re
     return "decidida", None
 
 
-def _git(raiz, *args):
-    """(rc, stdout em bytes) do git na raiz, sem as `GIT_*` herdadas (um `GIT_DIR` venceria o -C); (1, b"") se o git não roda."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    try:
-        r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, env=env, timeout=30, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return 1, b""
-    return r.returncode, r.stdout
-
-
 def parecer_no_git(raiz, caminho):
     """A1 do #863: o texto de `caminho` no HEAD do repositório cuja raiz é `raiz`, ou None: raiz que não é a do repositório,
-    fora do HEAD, link simbólico ou executável (modo diferente de 100644), acima de 1 MiB, ou com diferença no índice ou na árvore."""
-    rc, topo = _git(raiz, "rev-parse", "--show-toplevel")
+    fora do HEAD, link simbólico ou executável (modo diferente de 100644), acima de 1 MiB, ou com diferença no índice ou na árvore.
+    Lê pelo `git_neutro` do vizinho forge_controle (v049 E1.3678), carregado só aqui: o commit-msg usa o `conferir`, sem git."""
+    sys.path.append(str(Path(__file__).resolve().parent))
+    from forge_controle import SEM_ABRIR_SUBMODULO, git_neutro  # noqa: PLC0415
+    rc, topo = git_neutro(raiz, "rev-parse", "--show-toplevel")
     if rc != 0 or Path(topo.decode("utf-8", "replace").strip()).resolve() != Path(raiz).resolve():
         return None
-    rc, linha = _git(raiz, "ls-tree", "-l", "HEAD", "--", caminho)
+    rc, linha = git_neutro(raiz, "ls-tree", "-l", "HEAD", "--", caminho)
     campos = linha.decode("utf-8", "replace").split()
     if rc != 0 or len(campos) != 5 or campos[0] != "100644":
         return None
     if not campos[3].isdigit() or int(campos[3]) > TETO_DA_CONFIRMACAO:
         return None
-    if _git(raiz, "diff", "--quiet", "HEAD", "--", caminho)[0] != 0:
+    if git_neutro(raiz, "diff", "--quiet", SEM_ABRIR_SUBMODULO, "HEAD", "--", caminho)[0] != 0:
         return None
-    return _git(raiz, "cat-file", "blob", campos[2])[1].decode("utf-8", "replace")
+    return git_neutro(raiz, "cat-file", "blob", campos[2])[1].decode("utf-8", "replace")
 
 
 def frontmatter(texto):

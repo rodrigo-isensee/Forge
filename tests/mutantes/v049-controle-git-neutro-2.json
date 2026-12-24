@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M9",
+      "guarda": "o commit local do controle não busca objeto fora",
+      "arquivo": "bin/forge_controle.py",
+      "de": "        env |= _forge_check().GIT_SEM_TRANSPORTE",
+      "para": "        env |= {}",
+      "testes": [
+        "tests.test_controle_git_neutro.ObjetoAusente.test_salvar_do_controle"
+      ]
+    },
+    {
+      "id": "CGN-M10",
+      "guarda": "o status do controle não abre submódulo",
+      "arquivo": "bin/forge_controle.py",
+      "de": "                            SEM_ABRIR_SUBMODULO, \"--\", *CAMINHOS)",
+      "para": "                            \"--\", *CAMINHOS)",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_recusa_e_nao_roda"
+      ]
+    },
+    {
+      "id": "CGN-M11",
+      "guarda": "sem ler o índice, o salvar sai erro",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    if fechados is None:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_sem_o_indice_e_erro"
+      ]
+    },
+    {
+      "id": "CGN-M12",
+      "guarda": "submódulo não conferido recusa o salvar",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    if fechados:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_recusa_e_nao_roda"
+      ]
+    },
+    {
+      "id": "CGN-M13",
+      "guarda": "o diff do decisor não abre submódulo",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "\"--quiet\", SEM_ABRIR_SUBMODULO, \"HEAD\"",
+      "para": "\"--quiet\", \"HEAD\"",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_parecer_trocado_por_submodulo_nao_confirma"
+      ]
+    },
+    {
+      "id": "CGN-M25",
+      "guarda": "só a entrada de submódulo do índice conta, não o arquivo comum",
+      "arquivo": "bin/forge_controle.py",
+      "de": " if item.startswith(b\"160000 \")]",
+      "para": " if item]",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_leitura_do_indice_que_falha_nao_vira_lista_vazia"
+      ]
+    }
+  ]
+}

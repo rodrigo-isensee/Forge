@@ -227,6 +227,9 @@ MAPA = [
     (r"bin/forge-changelog", ("test_changelog", "test_changelog_guarda", "test_conferir_release", "test_forge", "test_pre_push_afetados", "test_predicado_parecer") + EVALS_DE_FORMA),  # PREPUSH-BARATAS
     (r"bin/forge-check", FORGE_CHECK + EVALS_DE_FORMA),
     (r"bin/forge_(governanca|decisor|run|meta|provas|dora)\.py", FORGE_CHECK),  # o forge-check importa o módulo ao montar os subcomandos (0.43.1 H)
+    # v049 E1.3678: o forge_decisor e o suite-paralela leem o git por ele; os test_suite_* e os test_pre_push_* o ligam no brinquedo
+    (r"bin/forge_controle\.py", ("test_forge_controle", "test_controle_git_neutro", "test_decisor", "test_forge_dono", "test_suite_paralela",
+                                 "test_suite_partes", "test_suite_reuso", "test_testes_tocados", "test_pre_push_leve", "test_pre_push_parecer", "test_forge")),
     (r"bin/forge_pareceres\.py", ("test_forge_pareceres", "test_forge", "test_predicado_parecer", "test_conferir_release",
                                   "test_pre_push_afetados", "test_pareceres_status_replay")),  # v049 E1.1807: o forge-changelog carrega o predicado e estes o copiam; E1.2682: a regravação no vigentes
     (r"bin/forge_medidas\.py", ("test_forge_medidas", "test_medidas_m14b", "test_forge")),  # E5.6: o módulo da medida e do escape

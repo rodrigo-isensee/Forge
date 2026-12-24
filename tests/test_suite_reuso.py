@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "suite-paralela.py"
@@ -136,6 +136,8 @@ class Reuso(unittest.TestCase):
     def test_chamada_a_mao_imprime_reusa_e_ok(self):
         (self.repo / "scripts").mkdir()
         (self.repo / "scripts" / "suite-paralela.py").write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+        ligar_git_neutro(self.repo)
+        self.escrever(".gitignore", "__pycache__/\n")
         self.commitar()
         mod = self.s
         mod.gravar_carimbo(self.repo, mod.hash_da_arvore(self.repo))
