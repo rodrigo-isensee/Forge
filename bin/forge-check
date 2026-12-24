@@ -3066,6 +3066,35 @@ def nomes_do_conferido(raiz, p):
     return NOMES_DO_CONFERIDO[chave]
 
 
+def nomes_em_lote(raiz, shas):
+    """v052 E900.50: põe no `NOMES_DO_CONFERIDO` os nomes dos `shas` que faltam nele, com dois processos do git no total (o `rev-list`
+    dá o primeiro pai; o `diff-tree`, os arquivos). Só entra o commit pedido e com pai, e só se o lote inteiro veio como pedido: o
+    resto (blob, ausente, tag, commit sem pai, lote que falha, estoura o tempo ou responde torto) segue pelo `nomes_do_conferido`."""
+    faltam = dict.fromkeys(p for p in shas if (str(raiz), p) not in NOMES_DO_CONFERIDO)
+    if len(faltam) < 2:  # um só: a leitura um a um gasta menos
+        return
+    try:
+        cod, saida = git(raiz, "rev-list", "--no-walk=unsorted", "--parents", "--ignore-missing", "--stdin",
+                         entrada="".join(f"{p}\n" for p in faltam))
+        if cod:
+            return
+        pares = [(p, pai) for p, pai in re.findall(r"^([0-9a-f]{40}) ([0-9a-f]{40})(?: [0-9a-f]{40})*$", saida, re.M) if p in faltam]
+        # a linha `fim`, que não é sha, volta como veio: sem ela no fim, a saída foi cortada
+        cod, lote = git(raiz, "diff-tree", "--stdin", "-r", "-z", "--raw", "--always", "--no-renames", "--no-ext-diff", "--no-textconv",
+                        bruto=True, entrada="".join(f"{p} {pai}\n" for p, pai in pares).encode() + b"fim\n")
+    except subprocess.TimeoutExpired:
+        return
+    lidos, pos = {}, 0
+    for p, _ in pares:  # `<P>\0` e, por arquivo, `:<modos, blobs e letra>\0<nome>\0`: o `:` separa o nome que imita um sha
+        bloco = re.compile(rb"([0-9a-f]{40})\0((?::[^\0]+\0[^\0]+\0)*)").match(lote, pos)
+        if not bloco or bloco[1] != p.encode():
+            return
+        lidos[(str(raiz), p)], pos = nomes_z(bloco[2])[1::2], bloco.end()
+    if cod or lote[pos:] != b"fim\n":
+        return
+    NOMES_DO_CONFERIDO.update(lidos)
+
+
 def blobs_gravados(raiz, c):
     """HIST-PARECER-SHA-NAO-COMMIT (A3): os blobs que o commit C grava nos arquivos de `git diff C^1 C` (o diff do leitor); o
     submódulo (160000) e o apagado ficam de fora (o sha deles não é blob). O git que falha: nenhum."""
@@ -3083,6 +3112,7 @@ def conferidos_do_historico(raiz, texto):
     ilegível."""
     linhas = [(m.group(1), linha) for linha in secoes_por(texto, CABECALHO_PEDIDO).get("Histórico", [])
               if (m := PARECER_CONFERIDO.match(linha))]
+    nomes_em_lote(raiz, [p for p, _ in linhas])
     nomes = [nomes_do_conferido(raiz, p) for p, _ in linhas]
     no_lugar, correcoes = {}, set()  # índice de X: índice da correção (a mais nova vale, sempre na posição de X)
     for j, (c, linha) in enumerate(linhas):

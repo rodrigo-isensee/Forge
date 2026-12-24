@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-mapa-forge-check-calculado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o módulo que cita o caminho do script entra",
+      "arquivo": "bin/forge-testes",
+      "de": "if CITA_O_FORGE_CHECK.search(texto)}",
+      "para": "if False}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_cita_o_script_entra_em_cada_forma_do_caminho"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "citar só o nome, sem o caminho, não conta",
+      "arquivo": "bin/forge-testes",
+      "de": "if CITA_O_FORGE_CHECK.search(texto)}",
+      "para": "if \"forge-check\" in texto}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_cita_o_script_entra_em_cada_forma_do_caminho"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a constante de outra pasta (SBIN) não é a BIN",
+      "arquivo": "bin/forge-testes",
+      "de": "|B(?<!\\wB)IN\\s*/",
+      "para": "|BIN\\s*/",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_cita_o_script_entra_em_cada_forma_do_caminho"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o arquivo ilegível faz o script falhar, sem sumir do plano",
+      "arquivo": "bin/forge-testes",
+      "de": "            raise ValueError(f\"{arquivo}: ilegível, sem saber se usa o forge-check\") from erro",
+      "para": "            continue",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_arquivo_ilegivel_faz_o_script_falhar_com_o_nome_dele"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o erro do sistema (link solto) sai com o nome do arquivo",
+      "arquivo": "bin/forge-testes",
+      "de": "        except (OSError, ValueError) as erro:\n            raise ValueError(f\"{arquivo}: ilegível",
+      "para": "        except ValueError as erro:\n            raise ValueError(f\"{arquivo}: ilegível",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_arquivo_ilegivel_faz_o_script_falhar_com_o_nome_dele"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o texto fora do UTF-8 sai com o nome do arquivo",
+      "arquivo": "bin/forge-testes",
+      "de": "        except (OSError, ValueError) as erro:\n            raise ValueError(f\"{arquivo}: ilegível",
+      "para": "        except OSError as erro:\n            raise ValueError(f\"{arquivo}: ilegível",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_arquivo_ilegivel_faz_o_script_falhar_com_o_nome_dele"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "só a linha de importação conta, não a menção no meio do texto",
+      "arquivo": "bin/forge-testes",
+      "de": "LINHA_IMPORTA = re.compile(r\"^\\s*(?:from|import)",
+      "para": "LINHA_IMPORTA = re.compile(r\"\\b(?:from|import)",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_importa_quem_usa_entra_em_qualquer_distancia"
+      ]
+    }
+  ]
+}

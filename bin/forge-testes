@@ -202,6 +202,35 @@ REAPROVEITAM_O_LOTE = ("test_esperar_estado", "test_hook_ansi_c", "test_hook_git
                        "test_estado_ilegivel", "test_hooks_agentes_autor", "test_conformidade_vscode_container",
                        "test_conformidade_pareceres", "test_hooks_desarma_auto", "test_fixtures_libera_velhas", "test_hook_conformidade_trecho") + VOLTA_UNICA
 JUNTO_DO_MODULO = {"test_hooks": REAPROVEITAM_O_LOTE}
+# v052 E900.55: o módulo de teste novo que usa o forge-check entra sozinho no FORGE_CHECK, sem editar a lista acima. A regra é
+# a do teste `MapaDoForgeCheck`, que guarda a cópia dele e confere esta. `^\s*` e não a IMPORTA: só a linha de importação.
+# `B(?<!\wB)IN` é `\bBIN`: com o `\b` na frente, a busca nos textos de tests/ custa umas 3 vezes mais.
+CITA_O_FORGE_CHECK = re.compile(r'bin/forge-check|"bin"\s*[,/]\s*"forge-check"|B(?<!\wB)IN\s*/\s*["\']forge-check["\']')
+LINHA_IMPORTA = re.compile(r"^\s*(?:from|import)\s+((?:test|apoio)_[a-z0-9_]+)\b", re.M)
+SO_GRAVAM_UM_FALSO = {"test_doutor", "test_hook_estado"}  # gravam um forge-check de brinquedo; não executam o real
+
+
+def usam_o_forge_check(raiz):
+    """Os tests/test_*.py que citam o caminho do forge-check ou importam quem o usa; o tests/apoio_*.py importado conta como
+    parte do módulo. O oráculo fica fora (entra por oraculos()). O arquivo ilegível levanta ValueError: não some do plano."""
+    textos = {}
+    for arquivo in sorted(p for padrao in ("test_*.py", "apoio_*.py") for p in (raiz / "tests").glob(padrao)):
+        try:
+            textos[arquivo.stem] = arquivo.read_text(encoding="utf-8")
+        except (OSError, ValueError) as erro:
+            raise ValueError(f"{arquivo}: ilegível, sem saber se usa o forge-check") from erro
+    citam = {nome for nome, texto in textos.items() if CITA_O_FORGE_CHECK.search(texto)}
+    importa = {nome: set(LINHA_IMPORTA.findall(texto)) for nome, texto in textos.items()}
+    partes = {m: {m} | {nome for nome in importa[m] if nome.startswith("apoio_") and nome in textos}
+              for m in textos if m.startswith("test_")}  # o módulo e os apoios que ele importa
+    usam = {m for m in partes if partes[m] & citam} - SO_GRAVAM_UM_FALSO
+    usam |= {"test_catraca"} & set(partes)  # carrega o script por `catraca.forge_check()`, sem citar o caminho
+    while novos := {m for m in partes if m not in usam and any(importa[nome] & usam for nome in partes[m])}:
+        usam |= novos
+    return tuple(sorted(m for m in usam if not m.startswith("test_oraculo_")))
+
+
+FORGE_CHECK += tuple(m for m in usam_o_forge_check(Path(__file__).resolve().parent.parent) if m not in FORGE_CHECK)
 # Módulos que leem textos do Forge (agents/, skills/, docs/, templates/, stacks/): o filtro do pre-push tem de
 # rodá-los quando o texto muda (a conferência `MapaCobreOQueOsTestesLeem` prova a lista).
 LEITORES_DE_TEXTO = ("test_anotar", "test_citacao", "test_clareza", "test_dependabot_modelo", "test_erros_no_brief", "test_modelo_ci",

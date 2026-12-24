@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-mapa-forge-check-calculado-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "o apoio importado conta como parte do módulo",
+      "arquivo": "bin/forge-testes",
+      "de": "    partes = {m: {m} | {nome for nome in importa[m] if nome.startswith(\"apoio_\") and nome in textos}",
+      "para": "    partes = {m: {m}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_chega_pelo_apoio_entra_e_o_apoio_nao"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "só o apoio é parte do módulo; o módulo de teste importado não é",
+      "arquivo": "bin/forge-testes",
+      "de": "if nome.startswith(\"apoio_\") and nome in textos}",
+      "para": "if nome in textos}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_so_grava_um_script_falso_fica_fora_e_nao_traz_quem_o_importa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o apoio que não existe em tests/ não derruba o cálculo",
+      "arquivo": "bin/forge-testes",
+      "de": "if nome.startswith(\"apoio_\") and nome in textos}",
+      "para": "if nome.startswith(\"apoio_\")}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_chega_pelo_apoio_entra_e_o_apoio_nao"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o apoio não entra na lista de módulos",
+      "arquivo": "bin/forge-testes",
+      "de": "              for m in textos if m.startswith(\"test_\")}  # o módulo e os apoios",
+      "para": "              for m in textos if True}  # o módulo e os apoios",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_chega_pelo_apoio_entra_e_o_apoio_nao"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "quem só grava um script falso fica fora",
+      "arquivo": "bin/forge-testes",
+      "de": "if partes[m] & citam} - SO_GRAVAM_UM_FALSO",
+      "para": "if partes[m] & citam}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_so_grava_um_script_falso_fica_fora_e_nao_traz_quem_o_importa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o test_catraca entra sem citar o script",
+      "arquivo": "bin/forge-testes",
+      "de": "    usam |= {\"test_catraca\"} & set(partes)",
+      "para": "    usam |= set()",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_catraca_entra_sem_citar_o_script_e_so_se_existe"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o test_catraca só entra se existe",
+      "arquivo": "bin/forge-testes",
+      "de": "    usam |= {\"test_catraca\"} & set(partes)",
+      "para": "    usam |= {\"test_catraca\"}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_catraca_entra_sem_citar_o_script_e_so_se_existe"
+      ]
+    }
+  ]
+}
