@@ -36,7 +36,8 @@ FILTROS_DA_COPIA = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.
 # `core.hooksPath`)
 PROGRAMAS_DA_COPIA = r"^alias[.]|^hook[.].*[.]event$|" + FILTROS_DA_COPIA
 # E1.3504: só estes falam com o remoto. O `--upload-pack` vence o da config da cópia (o `-c` não: o git usa o primeiro valor); o
-# submódulo tem config própria, que o `-c` não alcança, e a manutenção automática roda o `gc.recentObjectsHook`
+# submódulo tem config própria, que o `-c` não alcança, e a manutenção automática roda o `gc.recentObjectsHook`. A ordem importa: o
+# `--upload-pack` é sempre o primeiro, porque o `rede_do_usuario` o tira pela posição quando a cópia não define `remote.*.uploadpack`
 OPCOES_DE_REDE = {"ls-remote": ("--upload-pack=git-upload-pack",),
                   "fetch": ("--upload-pack=git-upload-pack", "--no-recurse-submodules", "--no-auto-maintenance")}
 # E900.61: o que o `ls-remote` e o `fetch` do `git()` do forge-check rodam a partir da config; os ganchos são do `git_sem_filtros` de lá

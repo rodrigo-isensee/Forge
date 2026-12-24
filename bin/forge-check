@@ -688,7 +688,8 @@ def git_sem_filtros(raiz, env, chave_do_cache):
 def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     """Único ponto que roda git (aqui e nos hooks): sem as variáveis GIT_* herdadas (nos comandos de `GIT_REDE`, menos
     as de `GIT_CONFIG_DO_AMBIENTE`; fora deles, com `GIT_SEM_TRANSPORTE`; `ambiente` entra depois, só nessa chamada), com `GIT_NEUTRO` e os filtros zerados
-    (`git_sem_filtros`; falha na leitura: 128 sem rodar), na rede com o ssh, a credencial e os apelidos do usuário (`rede_do_usuario`) e com limite de tempo
+    (`git_sem_filtros`; falha na leitura: 128 sem rodar), na rede com o ssh, a credencial e os apelidos do usuário (`rede_do_usuario`, do
+    `forge_pareceres.py` ao lado do script: sem o arquivo, o processo sai com 2, e não com o 128 da config ilegível) e com limite de tempo
     (subprocess.TimeoutExpired sobe; nos hooks vira erro interno: libera, ou bloqueia se o comando tem marcador crítico, ADR 0009, seção 7). Devolve (código, stdout); com `bruto`, o stdout sai em bytes e sem `strip`.
     `entrada`: o stdin do git (bytes com `bruto`), como o `cat-file --batch` de `textos_da_arvore`."""
     rede = bool(args) and args[0] in GIT_REDE
