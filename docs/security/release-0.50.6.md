@@ -3,7 +3,7 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: release-0.50.6
 branch: melhoria/release-0.50.6
-commit: 045309be518293dbc7375938b0712afbed0981be
+commit: 888ca01e1a2a4c4a60f099b2f1baaba6c12cb66a
 parecer: aprovado
 afrouxa: não
 revisor: forge:security-engineer
@@ -13,22 +13,25 @@ data: 2026-12-23
 
 Aprovado para a promoção. Nenhum achado crítico, alto ou médio trazido pela leva, nenhum bloqueante aberto nos PRs dela e nenhuma guarda enfraquecida. A1 a A5 são de severidade baixa ou informativa e não exploráveis. A6 e A7 são de severidade alta e já estão na main (0.50.5): a leva não os cria nem os piora, e eles não seguram a promoção. O detalhe técnico dos dois foi retirado deste texto porque o repositório é público e o conserto ainda não saiu.
 
-Lido: `origin/main..52ec878d`, com a main em 7fd066e496bdd286dbb86c7c84f5de040c1b13d8. São 20 PRs novos para a main e o commit da marca.
+Lido: `origin/main..52ec878d`, com a main em 7fd066e496bdd286dbb86c7c84f5de040c1b13d8. São 20 PRs novos para a main e o commit da marca. Depois dela, o commit 888ca01e1, só com notas do `CHANGELOG.md`.
 
 Gatilhos: CI/CD (`.github/workflows/release.yml`), segredos e configuração (migração que lê o settings do projeto), controles do Forge (`bin/forge-check`, em `PROTEGIDOS` de `tests/catraca.py`)
 
-- ci: 045309be518293dbc7375938b0712afbed0981be verde
+- ci: 888ca01e1a2a4c4a60f099b2f1baaba6c12cb66a verde
 
-## Revalidação (v049 E1.3626, PR 1698)
-- **Código julgado:** o de 52ec878db203e8b66166cac40716a46fd0a686af, a marca da 0.50.6. O `commit:` passa a 045309be518293dbc7375938b0712afbed0981be, head do PR 1698, porque a conferência de publicação só aceita commit que seja do PR, e a marca entrou pelo PR 1697.
-- **Delta entre os dois:** `git diff --name-status 52ec878d 045309be` traz só quatro arquivos novos, os pareceres `docs/reviews/`, `docs/qa/`, `docs/security/` e `docs/devops/release-0.50.6.md`. Nenhuma linha de código muda.
-- **CI de 045309be:** tudo verde, menos `bateria (pareceres)` e `bateria`. A primeira recusou os quatro pareceres com "publicação do parecer não confere (diverge)", pelo `commit:` fora do PR; a segunda só falha por causa da primeira.
-- **O que mudou aqui:** o `commit:`, a linha do CI e o texto de A6 e A7, sem o caminho do ataque, a sonda e o conserto. O veredito, as severidades e A1 a A5 não mudam.
+## Revalidação (v049 E1.3634, PR 1698)
+- **Delta desde a marca:** `git diff --name-status 52ec878d 888ca01e1` traz só o `CHANGELOG.md` e os quatro pareceres `release-0.50.6.md` (`docs/reviews/`, `docs/qa/`, `docs/security/`, `docs/devops/`). Nenhuma linha de código muda.
+- **Nota do denyWrite (E1.3465): verdadeira.** Os dois nomes, o arquivo e a chave são os da migração (`migrations/0.50.5/migrar:16`). A migração não se repete: de 0.50.5 para 0.50.6, `migracoes_pendentes` de `bin/forge-upgrade` devolve lista vazia (chamada aqui). E não há aviso: o upgrade e o doutor não conferem essas entradas.
+- **Suficiente para quem já atualizou?** Sim: diz quem confere, onde, o quê e o que fazer.
+- **O que a nota não cobre:** quem ligou o sandbox só no `.claude/settings.local.json` tem a instrução em `migrations/0.50.5/LEIA.md`. Projeto novo ainda nasce sem as duas entradas (`templates/projeto/.claude/settings.json:38`); isso está no corpo do PR 1697 e no A1 do parecer de devops, e depende do patch que o dono aplica. Já era assim na 0.50.5.
+- **Nota da espera (E1.3494): verdadeira.** `ESPERA_AUTOMATICA = False` em `bin/forge-copia:673`, com o mesmo valor na main, e a chamada em `instalar` depende dela.
+- **CI de 888ca01e1:** tudo verde, menos `bateria (pareceres)` e `bateria`. A primeira recusou os pareceres, que ainda citavam outro commit; a segunda só falha por causa da primeira.
+- **O que mudou aqui:** o `commit:`, a linha do CI e o A3, resolvido em parte pela nota. O veredito, as severidades e os outros achados não mudam.
 
 ## Achados
 - A1 (recomendado) bin/forge-changelog:41 · não explorável: já existia. Faltam na lista de guarda caminhos que a catraca protege; `sem-guarda-cabe` dá rc 0 para `tests/neutralidade.py`, `.github/CODEOWNERS` e `.github/dependabot.yml` (reproduzido). Não atinge a 0.50.6, que sai sem a marca.
 - A2 (recomendado) bin/forge-testes:1423 · não explorável: a fotografia do `--regerar` não vê `config.worktree` nem `info/attributes`. O gerador já roda com a conta do autor; é defesa em profundidade.
-- A3 (recomendado) migrations/0.50.5/LEIA.md:10 · não explorável: projeto que gravou a 0.50.5 só com o aviso segue sem as duas entradas no denyWrite, e nenhuma ferramenta avisa. Só o LEIA e o corpo do PR mandam conferir à mão. Por leitura.
+- A3 (recomendado) migrations/0.50.5/LEIA.md:10 · não explorável: projeto que gravou a 0.50.5 só com o aviso segue sem as duas entradas no denyWrite, e nenhuma ferramenta avisa. O CHANGELOG da 0.50.6 agora diz o que conferir e onde; falta o aviso de ferramenta.
 - A4 (recomendado) bin/forge-upgrade:201 · não explorável: a saída da migração que falha vai crua ao terminal; só a da que deu certo passa pelo filtro. Nas migrações de hoje não achei texto do projeto nessa mensagem. Por leitura.
 - A5 (recomendado) bin/forge_versoes.py:552 · não explorável: a v0.50.5 não tem tag no remoto, então não há volta para ela, e o `forge atualizar` não avisa antes. Falha sem mexer no projeto. Por leitura, não ensaiado.
 - A6 (recomendado) bin/forge-check:666 · Severidade alta. Explorável hoje, com locale UTF-8; reproduzido. Já existia na main e fora do delta: não segura a promoção. Detalhe retirado (repositório público, conserto não publicado); está no controle, `docs/kanban/guardados-0507-seguranca-2.md`.
@@ -98,12 +101,12 @@ A tabela do corpo do PR diz o mesmo. Os outros seis testes de valor trocado que 
 - O `release.yml` novo nunca rodou no GitHub; a primeira execução será a da 0.50.6. O grafo dos jobs foi conferido por leitura e pelos testes.
 - O CI deste head tem a develop como base. A suíte com a base main só se conhece no PR para a main.
 - Dos testes existentes alterados, li aqui os sete de valor trocado, `tests/ambiente_git.py` e o 84f8f617f. O resto vale pela leitura antecipada, pelos pareceres dos PRs e pela catraca.
-- Volta de versão, atualização e abertura automática não foram ensaiadas.
+- Volta de versão, atualização de ponta a ponta e abertura automática não foram ensaiadas.
 
 ## Riscos aceitos e ferramentas
 Nenhum risco aceito.
 
 - **CI da marca (52ec878d):** runs 51472807987 e 51472807954, `headSha` igual e `success`: suíte 10 de 10, instalação, mutação das specs do diff e catraca.
-- **CI de 045309be:** runs 51481788682 e 51481788697: suíte 10 de 10, instalação, mutação das specs do diff e catraca verdes; `bateria (pareceres)` e `bateria` em falha, pelo motivo dito na revalidação.
+- **CI de 888ca01e1:** runs 51486359501 e 51486359460, `headSha` igual: suíte 10 de 10, instalação, mutação das specs do diff e catraca verdes; `bateria (pareceres)` e `bateria` em falha, pelo motivo dito na revalidação.
 - **Rodado na marca:** 72 testes, OK (`FerramentaSemGitHerdado`, `SuiteEmPartesNaRelease`, `SaidaDaMigracao`, `tests/test_changelog_guarda.py` e `tests/test_migracao_0_50_5.py`), a catraca contra a main e a sonda do A1 em repositório temporário. Suíte e mutação não rodaram aqui.
 - **Lacuna:** varredor de segredos e analisadores de workflow não estão no PATH. O diff de `bin/`, `scripts/`, `migrations/` e `.github/`, lido por inteiro, não traz credencial nem dependência nova.
