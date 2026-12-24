@@ -62,7 +62,7 @@
       "id": "AGN-M42",
       "guarda": "forge-upgrade: o commit da migração é decidido pela leitura preparada",
       "arquivo": "bin/forge-upgrade",
-      "de": "any(coluna[0] not in fora for coluna, _ in fv.estado(projeto))",
+      "de": "any(coluna[0] not in fora for coluna, _ in fv.estado(projeto, \"-unormal\"))",
       "para": "bool(git(projeto, \"status\", \"--porcelain\"))",
       "testes": ["tests.test_atualizar_grava_git_neutro.Gravar.test_upgrade_com_migracao_nao_entra_no_aninhado"]
     }
