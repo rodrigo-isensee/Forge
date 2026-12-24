@@ -200,18 +200,18 @@ class ErroInternoNaRodada(test_semaforo_carga.PastaDeBrinquedo):
     """E1.3553 (PESADO-RODADA-ERRO-INTERNO-LIBERA): o erro interno do `--rodada` saía 0, o código da vez pega, e duas rodadas
     corriam juntas. O erro é de verdade: a trava do projeto ilegível ou a pasta da máquina aberta ao grupo."""
 
-    def quebrar(self, onde):
+    def quebrar(self, onde, conteudo="{"):
         if onde == "trava":
             run = self.pasta / ".forge" / "run"
             run.mkdir(parents=True)
-            (run / "pesado.json").write_text("{")
+            (run / "pesado.json").write_text(conteudo)
         else:
             Path(self.env["FORGE_MAQUINA"]).mkdir(exist_ok=True)
             Path(self.env["FORGE_MAQUINA"]).chmod(0o755)
 
-    def hook(self, *args, plugin=RAIZ, entrada=""):
+    def hook(self, *args, plugin=RAIZ, entrada="", prazo=60):
         return subprocess.run([sys.executable, "-s", "-E", str(plugin / "hooks" / "pesado.py"), *args], cwd=self.pasta,
-                              env=self.env, input=entrada, capture_output=True, text=True, timeout=60)
+                              env=self.env, input=entrada, capture_output=True, text=True, timeout=prazo)
 
     def erros(self):
         log = self.pasta / ".forge" / "run" / "erros.log"
@@ -231,6 +231,25 @@ class ErroInternoNaRodada(test_semaforo_carga.PastaDeBrinquedo):
                 self.assertIn("R-TETO: sem a vez: erro interno", r.stderr)
                 self.assertEqual(len(self.erros()), vezes, "o erro fica no erros.log")
                 self.assertIn(erro, self.erros()[-1])
+
+    def test_erro_de_outra_classe_tambem_sai_sem_vez(self):
+        """A captura vale para qualquer `Exception`: a trava aninhada demais levanta RecursionError, nem ValueError nem OSError."""
+        self.quebrar("trava", "[" * 100_000)
+        r = self.hook("--rodada")
+        self.assertEqual(r.returncode, test_semaforo_carga.semaforo.SAIDA_SEM_VEZ, r.stderr)
+        self.assertIn("sem a vez: erro interno (RecursionError)", r.stderr)
+        self.assertEqual(len(self.erros()), 1, "o erro fica no erros.log, uma vez só")
+
+    def test_registro_que_nao_termina_nao_segura_a_rodada(self):
+        """O erros.log é um FIFO sem leitor: abri-lo para escrita espera para sempre, e só o vigia do registro o corta."""
+        self.quebrar("trava")
+        os.mkfifo(self.pasta / ".forge" / "run" / "erros.log")
+        try:
+            r = self.hook("--rodada", prazo=15)
+        except subprocess.TimeoutExpired:
+            self.fail("a rodada ficou presa no registro do erro")
+        self.assertEqual(r.returncode, test_semaforo_carga.semaforo.SAIDA_SEM_VEZ, r.stderr)
+        self.assertIn("sem a vez: erro interno (JSONDecodeError)", r.stderr)
 
     def test_aviso_que_nao_grava_nao_devolve_o_erro_ao_executar(self):
         """O rc não separa os casos: com o stderr cheio, o Python sai 120 ao esvaziá-lo. O 2.º registro no erros.log separa."""

@@ -32,14 +32,15 @@ import io
 import json
 import os
 import re
+import signal
 import stat
 import sys
 import time
 from pathlib import Path
 
 import _maquina
-from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, sem_atribuicoes,
-                    separar_lancadores)
+from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, registrar_sob_vigia,
+                    sem_atribuicoes, separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
 EVENTOS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied"}
@@ -590,7 +591,7 @@ def principal_da_rodada(hook):
     try:
         principal(hook)
     except Exception as erro:  # noqa: BLE001 - qualquer falha é "sem a vez"; a causa fica no erros.log
-        hook.registrar_erro(erro)
+        registrar_sob_vigia(hook, erro, signal.setitimer)  # como no `executar`: o registro que não termina não segura a rodada
         try:
             print(mensagem("R-TETO", f"sem a vez: erro interno ({type(erro).__name__}), veja .forge/run/erros.log. "
                                      f"Saída {CONTRATO.SAIDA_SEM_VEZ}: a rodada decide."), file=sys.stderr)

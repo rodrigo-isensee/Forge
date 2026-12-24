@@ -38,7 +38,7 @@
       "id": "REI-M4",
       "guarda": "a causa do erro interno do --rodada fica no erros.log",
       "arquivo": "hooks/pesado.py",
-      "de": "        hook.registrar_erro(erro)",
+      "de": "        registrar_sob_vigia(hook, erro, signal.setitimer)",
       "para": "        pass",
       "testes": [
         "tests.test_hooks_pesado.ErroInternoNaRodada.test_erro_no_meio_da_rodada_sai_sem_vez"
