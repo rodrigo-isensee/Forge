@@ -37,7 +37,9 @@ PASTA = "changelog.d"
 PROTEGIDAS = {"main", "homolog", "develop", "HEAD"}
 CAMINHOS_DA_FABRICA = ("agents", "skills", "templates", "bin", "scripts", "docs", ".claude-plugin", "hooks")
 # V1.1a (desenho-versao-patch-2112 §2): a marca só sai de `release --sem-guarda`, e só se a release não toca estes caminhos.
-CAMINHOS_DE_GUARDA = ("bin/", "hooks/", "tests/config.json", "docs/regras/", ".github/workflows/", "templates/projeto/.claude/")
+# Casam por prefixo contra o caminho seguido de `\n`: a entrada que termina em `\n` casa só o arquivo exato (E1.3535).
+CAMINHOS_DE_GUARDA = ("bin/", "hooks/", "tests/config.json", "docs/regras/", ".github/workflows/", "templates/projeto/.claude/",
+                      "scripts/", ".githooks/", "migrations/", "stacks/", "templates/projeto/.githooks/", "tests/catraca.py\n")
 LINHA_SEM_GUARDA = "Guarda: não"
 MARCA_DE_GUARDA = re.compile(r"guarda\s*:", re.I)  # casada depois de normalizar_marca (QA A1: GUARDA, guarda, `：`)
 # QA A3 (volta 2): dois-pontos parecidos que o NFKC não leva a `:` (U+2236 RATIO, U+A789 MODIFIER LETTER COLON e afins).
@@ -225,7 +227,7 @@ def gravar_versao(manifestos):
 def guarda_tocada(anterior, sha):
     """Caminhos sob CAMINHOS_DE_GUARDA (por prefixo) que o diff de `anterior` a `sha` toca (rename conta pelos dois nomes)."""
     caminhos = git("diff", "--name-only", "--no-renames", "--end-of-options", anterior, sha, "--").splitlines()
-    return [c for c in caminhos if c.startswith(CAMINHOS_DE_GUARDA)]
+    return [c for c in caminhos if f"{c}\n".startswith(CAMINHOS_DE_GUARDA)]
 
 
 def tag_anterior(versao):

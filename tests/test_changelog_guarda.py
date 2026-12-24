@@ -14,8 +14,10 @@ RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-changelog"
 CABECALHO = "# Changelog\n\n## [Não publicado]\n\n## [0.1.0] - 2026-01-01\n### Adicionado\n- **Antigo:** x\n"
 FRAGMENTO = "### Corrigido\n- **Docs:** conserta o texto.\n"
+GUARDAS_NOVAS = ("scripts/jarvis", ".githooks/pre-push", "migrations/0.5.0/migrar", "stacks/python/pesados.json",
+                 "templates/projeto/.githooks/pre-push", "tests/catraca.py")  # E1.3535
 GUARDAS = ("bin/x", "hooks/h.py", "tests/config.json", "docs/regras/R-X.md", ".github/workflows/ci.yml",
-           "templates/projeto/.claude/settings.json")
+           "templates/projeto/.claude/settings.json", *GUARDAS_NOVAS)
 AMBIENTE_GIT = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
                 "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
@@ -203,6 +205,45 @@ class SemGuardaCabe(Base):
     def test_diff_desde_tag_antes_de_hooks_da_rc_1(self):
         r = forge_changelog(self.dir, "sem-guarda-cabe", "v0.0.1", "v0.1.0")
         self.assertEqual((r.returncode, r.stdout), (1, "hooks/h.py\n"), r.stderr)
+
+
+class CaminhosCompletos(Base):
+    """E1.3535: executor, hook de envio, migração, stack e catraca são guarda; a release que os toca não ganha a marca."""
+
+    def partir_de(self, ref):
+        git(self.dir, "switch", "-q", "--detach", ref)
+
+    def test_release_que_toca_so_um_deles_e_recusada(self):
+        for caminho in GUARDAS_NOVAS:
+            with self.subTest(caminho=caminho):
+                self.partir_de("v0.1.0")
+                self.escrever(caminho, "b\n")
+                self.commitar()
+                fragmento = self.dir / "changelog.d" / "a.md"
+                self.escrever("changelog.d/a.md", FRAGMENTO)
+                self.recusa(forge_changelog(self.dir, "release", "0.2.0", "2026-02-01", "--sem-guarda"), f"({caminho})")
+                fragmento.unlink()
+
+    def test_rename_para_fora_conta(self):
+        for caminho in GUARDAS_NOVAS:
+            with self.subTest(caminho=caminho):
+                self.partir_de("v0.1.0")
+                self.escrever(caminho, "conteudo que o git veria como rename\n" * 5)
+                self.commitar()
+                antes = git(self.dir, "rev-parse", "HEAD").strip()
+                git(self.dir, "mv", caminho, "docs/fora.md")
+                self.commitar()
+                r = forge_changelog(self.dir, "sem-guarda-cabe", antes, "HEAD")
+                self.assertEqual((r.returncode, r.stdout), (1, f"{caminho}\n"), r.stderr)
+
+    def test_catraca_casa_so_o_arquivo(self):
+        for caminho in ("tests/catraca.pyi", "tests/catraca.py.md", "tests/catraca.py/x.md", "docs/tests/catraca.py"):
+            with self.subTest(caminho=caminho):
+                self.partir_de("v0.1.0")
+                self.escrever(caminho, "b\n")
+                self.commitar()
+                r = forge_changelog(self.dir, "sem-guarda-cabe", "v0.1.0", "HEAD")
+                self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
 
 
 class GrafiasDaMarca(Base):

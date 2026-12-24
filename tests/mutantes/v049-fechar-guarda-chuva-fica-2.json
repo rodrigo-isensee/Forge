@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-fechar-guarda-chuva-fica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a marca vale so no comeco do titulo",
+      "arquivo": "bin/forge-fechar",
+      "de": "[[ \"${titulo,,}\" == guarda-chuva* ]]",
+      "para": "[[ \"${titulo,,}\" == *guarda-chuva* ]]",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_no_meio_do_titulo_nao_segura_o_cartao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o --dry-run nao anuncia o movimento do cartao que fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "cartao_parado \"$id\" \"$de\" || echo \"cartão $id: ${1}forge-check",
+      "para": "cartao_parado \"$id\" \"$de\" || true; echo \"cartão $id: ${1}forge-check",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_dry_run_do_guarda_chuva_avisa_e_nao_anuncia_o_movimento"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o --limpar --dry-run usa a mesma decisao",
+      "arquivo": "bin/forge-fechar",
+      "de": "ensaiar_cartoes \"\"",
+      "para": "for c in \"${cartoes[@]}\"; do echo \"cartão $c: forge-check movimento $c --de $(coluna_do_cartao \"$c\") --para $para_q --raiz $quadro\"; done",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_dry_run_do_limpar_com_guarda_chuva_avisa_e_nao_anuncia_o_movimento"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "cartao ja em Pronto conta como parado, tambem no --dry-run",
+      "arquivo": "bin/forge-fechar",
+      "de": "echo \"cartão $id: já em $de; nada gravado\"; return 0; fi",
+      "para": "echo \"cartão $id: já em $de; nada gravado\"; return 1; fi",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_dry_run_do_cartao_ja_em_pronto_nao_anuncia_o_movimento"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o guarda-chuva avisado conta como parado",
+      "arquivo": "bin/forge-fechar",
+      "de": "o marca como guarda-chuva; não movo para Pronto\" >&2; return 0",
+      "para": "o marca como guarda-chuva; não movo para Pronto\" >&2; return 1",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_do_argumento_nao_vai_para_pronto_e_avisa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o cartao comum anda",
+      "arquivo": "bin/forge-fechar",
+      "de": "  fi\n  return 1\n}\n# ensaiar_cartoes",
+      "para": "  fi\n  return 0\n}\n# ensaiar_cartoes",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_guarda_chuva_no_meio_do_titulo_nao_segura_o_cartao"
+      ]
+    }
+  ]
+}
