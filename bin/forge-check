@@ -7442,16 +7442,16 @@ def _recusa_da_area(area):
         import forge_git
     finally:
         sys.path.remove(str(PLUGIN / "bin"))
-    onde = f"git -C {caminho_impresso(area)}"
+    comando = f"git -C {caminho_impresso(area)}"
     try:
         if not forge_git.config_permitida(area):
-            return (f"a config do git da área tem chave fora da lista PERMITIDAS de bin/forge_git.py: veja os nomes com `{onde} config "
-                    f"--local --name-only --list` e tire a que sobra com `{onde} config --local --unset-all <chave>`")
+            return (f"a config do git da área tem chave fora da lista PERMITIDAS de bin/forge_git.py: veja os nomes com `{comando} config "
+                    f"--local --name-only --list` e tire a que sobra com `{comando} config --local --unset-all <chave>`")
         if not forge_git.sem_gitlink(area):
             return ("há repositório dentro da área: mova a pasta dele para fora das pastas salvas e, se já foi commitado, "
-                    f"rode `{onde} rm --cached <pasta>`")
+                    f"rode `{comando} rm --cached <pasta>`")
     except (forge_git.Recusado, subprocess.TimeoutExpired):
-        return f"não consegui ler a config do git da área: confira com `{onde} status`"
+        return f"não consegui ler a config do git da área: confira com `{comando} status`"
     return None
 
 

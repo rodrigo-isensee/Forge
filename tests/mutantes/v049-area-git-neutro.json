@@ -30,7 +30,7 @@
       "id": "M4",
       "guarda": "E1.3711: leitura que falha recusa",
       "arquivo": "bin/forge-check",
-      "de": "        return f\"não consegui ler a config do git da área: confira com `{onde} status`\"",
+      "de": "        return f\"não consegui ler a config do git da área: confira com `{comando} status`\"",
       "para": "        return None",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_config_ilegivel_recusa"]
     },
