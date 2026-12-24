@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "a carga só entra na causa da recusa quando passou do teto",
       "arquivo": "bin/forge-mutante",
-      "de": "if carga / nproc >= teto else []",
-      "para": "if True else []",
+      "de": "if carga / nproc >= teto else ([], [])",
+      "para": "if True else ([], [])",
       "testes": [
         "tests.test_forge_mutante_teto.TetoSemAVez.test_anon_mais_kernel_apertado_recusa_com_a_causa"
       ]
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "a memória abaixo do mínimo entra na causa da recusa, com o valor medido",
       "arquivo": "bin/forge-mutante",
-      "de": "if memoria < piso else []",
-      "para": "if False else []",
+      "de": "        if memoria < piso:\n            causas",
+      "para": "        if False:\n            causas",
       "testes": [
         "tests.test_forge_mutante_teto.TetoSemAVez.test_anon_mais_kernel_apertado_recusa_com_a_causa"
       ]

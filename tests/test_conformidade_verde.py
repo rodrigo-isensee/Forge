@@ -1,7 +1,9 @@
 """S8 (versao-037 E7): o hook `conformidade` barra escrita na prova da suíte (`.verde`, `.dirigida`, `.novo`) e deixa a leitura
 (casos de abuso e corpus de legítimos de docs/security/ameacas/versao-037.md, E7). Pastas temporárias só deste teste.
 CF1 (v047 E2.179): as fixtures `opaco-cf1-*` e `trava-cf1-*`, com o oráculo pelo bash (`OraculoCf1`)."""
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -11,12 +13,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_forge import ambiente_limpo, minimo  # noqa: E402
-from test_hooks import FIXTURES, Fixture, rodar  # noqa: E402
+from test_hooks import FIXTURES, Fixture, modulos_dos_hooks, rodar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -87,6 +90,25 @@ class ProvaDaSuite(ComProjeto):
         nb = self.rodar("NotebookEdit", {"notebook_path": v, "new_source": "x"}, "forge:conferente", cwd=fora)
         self.recusa(nb, "papel só de leitura: a recusa dele vem antes e não vale fora de projeto")
         self.assertFalse((fora / ".forge").exists(), "a outra recusa não é erro interno: nada no erros.log")
+        # erro interno: o alvo do NotebookEdit vem no notebook_path, e só o que cita a prova falha fechado
+        r = self.notebook_com_erro_interno(self.tmp / "outro.ipynb", fora)
+        self.assertEqual(r.returncode, 0, f"erro interno sem a prova no notebook_path: {r.stderr}")
+        self.recusa(self.notebook_com_erro_interno(v, fora), "erro interno com a prova no notebook_path")
+
+    def notebook_com_erro_interno(self, alvo, pasta):
+        """`prova_fora_de_projeto` com o NotebookEdit em `alvo` e a leitura (`decidir`) falhando por erro interno."""
+        _comum, conformidade, _ = modulos_dos_hooks()
+        hook, stderr, codigo = _comum.Hook("conformidade"), io.StringIO(), 0
+        entrada = {"notebook_path": str(alvo), "new_source": "x"}
+        hook.entrada = {"tool_name": "NotebookEdit", "tool_input": entrada, "hook_event_name": "PreToolUse", "cwd": str(pasta)}
+        with mock.patch.object(conformidade, "decidir", side_effect=RuntimeError("erro injetado")) as decidir, \
+                contextlib.redirect_stderr(stderr):
+            try:
+                conformidade.prova_fora_de_projeto(hook, conformidade.politica(), "tech-lead", "NotebookEdit", entrada, None)
+            except SystemExit as saida:
+                codigo = saida.code
+        decidir.assert_called_once()
+        return subprocess.CompletedProcess([], codigo, "", stderr.getvalue())
 
     def test_leitura_trava_e_fila_passam(self):
         v, d = str(self.verde), str(self.d)
@@ -552,7 +574,7 @@ class ConfigDaWorktreeNoClone(CloneDoForge):
     worktree do clone (sem guarda) subia o teto. No clone, o hook lê o da raiz da sessão, o mesmo que a conformidade guarda."""
     LEITOR = ("import sys; sys.path.insert(0, sys.argv[1]); import agentes; from _comum import Hook; h = Hook('agentes'); "
               "h.projeto(sys.argv[2], clone_do_forge=True); c = agentes.ler_config(h); "
-              "print(c['teto_agentes'], c['piso_memoria_gb'], agentes.ritmo_do_projeto(agentes.pasta_da_config(h)), "
+              "print(c['teto_agentes'], c['piso_memoria_gb'], agentes.ritmo_do_projeto(c), "
               "agentes.Maquina(h, 0).peso, h.config()['teto_agentes'], h.config()['piso_memoria_gb'])")
 
     def setUp(self):

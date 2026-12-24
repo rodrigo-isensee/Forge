@@ -131,6 +131,14 @@ class QuatroUsos(Base):
         self.git("add", "solto.txt")
         self.assertTrue(self.upgrade.mudou(self.proj, fora=" ?"))
 
+    def test_arquivo_novo_e_visto_mesmo_com_a_config_que_o_esconde(self):
+        self.git("config", "status.showUntrackedFiles", "no")
+        self.assertFalse(self.upgrade.mudou(self.proj))
+        (self.proj / "solto.txt").write_text("x\n", encoding="utf-8")
+        self.assertEqual(self.atualizar.mudancas_nao_salvas(self.proj), ["solto.txt"])
+        self.assertTrue(self.upgrade.mudou(self.proj))
+        self.assertFalse(self.upgrade.mudou(self.proj, fora=" ?"))
+
     def test_estado_ilegivel_para_o_atualizar_e_o_upgrade(self):
         (self.proj / ".git" / "index").write_bytes(b"lixo")
         with self.assertRaisesRegex(SystemExit, "o git status falhou"):
@@ -186,9 +194,14 @@ class Estado(Base):
         self.git("config", "extensions.worktreeConfig", "true")
         incluida = self.tmp / "incluida"
         self.git("config", "include.path", str(incluida))
-        for config in (None, incluida, self.proj / ".git" / "config.worktree"):
+        local, da_worktree = self.proj / ".git" / "config", self.proj / ".git" / "config.worktree"
+        limpa = local.read_bytes()
+        for config in (local, incluida, da_worktree):
             for nome in (b"a=b", b"a b", b"revis\xe3o"):
-                with self.subTest(config=config, nome=nome):
+                with self.subTest(config=config.name, nome=nome):
+                    local.write_bytes(limpa)  # cada volta tem o filtro num lugar só: o de outra volta esconderia a falta deste
+                    incluida.write_bytes(b"")
+                    da_worktree.write_bytes(b"")
                     self.armar(nome=nome, config=config)
                     if b" " not in nome:  # o atributo não aceita espaço: aqui só a leitura da config é exercitada
                         self.confere_isca()
@@ -379,6 +392,11 @@ class Restaurar(Base):
         self.sujar()
         self.assertIn("Restaurei app.txt", fv.restaurar_projeto(self.proj, set()))
         self.nao_rodou()
+
+    def test_gancho_de_nome_fora_do_utf8_vai_vazio(self):
+        with open(self.proj / ".git" / "config", "ab") as arq:
+            arq.write(b'[hook "revis\xe3o"]\n\tevent = post-checkout\n')
+        self.assertIn(b"--config-env=hook.revis\xe3o.event=FORGE_VERSOES_VAZIO", fv._comando_neutro(self.proj)[0])
 
     def test_submodulo_nao_e_reescrito_e_o_aviso_diz(self):
         sub = self.submodulo()

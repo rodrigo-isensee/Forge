@@ -6,7 +6,7 @@
       "id": "M25",
       "guarda": "C-2: desenho acima do teto é `grande`",
       "arquivo": "bin/forge-check",
-      "de": "if len(bruto) > TETO_DE_REGISTRO else",
+      "de": "if len(bruto) > teto else",
       "para": "if False else",
       "testes": [
         "tests.test_forge.CriterioDeParada.test_ausente_link_para_fora_grande_e_ilegivel_avisam_sem_cair_na_outra_raiz"

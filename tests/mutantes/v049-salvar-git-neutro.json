@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SGN-M1",
+      "guarda": "E1.3676: a leitura do estado não abre repositório aninhado",
+      "arquivo": "hooks/salvar.py",
+      "de": "\"--ignore-submodules=dirty\")",
+      "para": "\"--no-renames\")",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_conteudo_mudado_no_aninhado_nao_impede_o_resto"
+      ]
+    },
+    {
+      "id": "SGN-M2",
+      "guarda": "E1.3676: o add recebe só os caminhos fora dos aninhados",
+      "arquivo": "hooks/salvar.py",
+      "de": "\"--\", *no_add)",
+      "para": "\"--\", *arquivos)",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_aninhado_novo_no_indice_segue_salvo"
+      ]
+    },
+    {
+      "id": "SGN-M3",
+      "guarda": "E1.3676: sem caminho para o add, ele não roda",
+      "arquivo": "hooks/salvar.py",
+      "de": "if no_add else []",
+      "para": "if True else []",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_so_o_aninhado_no_escopo_nao_leva_o_resto_ao_indice"
+      ]
+    },
+    {
+      "id": "SGN-M4",
+      "guarda": "E1.3676: índice ilegível para o salvar antes do add",
+      "arquivo": "hooks/salvar.py",
+      "de": "    if rc:\n        raise RuntimeError(f\"git ls-files",
+      "para": "    if False:\n        raise RuntimeError(f\"git ls-files",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_indice_ilegivel_nao_chega_ao_add"
+      ]
+    },
+    {
+      "id": "SGN-M5",
+      "guarda": "E1.3676: o caminho acima do aninhado também fica fora do add",
+      "arquivo": "hooks/salvar.py",
+      "de": "f\"{n}/\".startswith(f\"{a}/\")",
+      "para": "n == a",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_caminho_acima_do_aninhado_fica_fora_do_add"
+      ]
+    },
+    {
+      "id": "SGN-M6",
+      "guarda": "E1.3676: nome parecido com o do aninhado segue no add",
+      "arquivo": "hooks/salvar.py",
+      "de": "f\"{n}/\".startswith(f\"{a}/\")",
+      "para": "n.startswith(a)",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_caminho_acima_do_aninhado_fica_fora_do_add"
+      ]
+    },
+    {
+      "id": "SGN-M7",
+      "guarda": "E1.3676: só o repositório aninhado sai do add, não o arquivo comum",
+      "arquivo": "hooks/salvar.py",
+      "de": "if e.startswith(b\"160000 \")",
+      "para": "if e",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_caminho_acima_do_aninhado_fica_fora_do_add"
+      ]
+    }
+  ]
+}

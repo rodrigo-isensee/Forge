@@ -183,10 +183,15 @@ FORGE_CHECK = ("test_anotar", "test_jarvis_forge_gh_token", "test_arquivar_histo
                "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_ci_item_recusa_nenhum", "test_brief_gerar_custo", "test_brief_gerar_sem_bash", "test_brief_volta_selada", "test_volta_conta_pelo_historico", "test_git_rede_config", "test_git_neutro", "test_criterios",
                "test_forge_estado_briefs",  # v049 E1.1508: o AR-14 do selo carrega o forge-check
                "test_pq_sem_variavel_skills",  # v049 E1.1821: importa o test_hooks
+               "test_teto_do_registro",  # v049 E1.3650: o teto do pedido nos leitores do forge-check
+               "test_area_git_neutro",  # v049 E1.3711: o salvamento da área de controle
                "test_repo_codigo_brief",  # v049 E1.2453: o brief gerar lê a linha do repositório de código
                "test_selo_repositorio",  # v049 E1.2479: o brief selar calcula os shas no repositório do brief
+               "test_salvar_git_neutro",  # v049 E1.3676: importa o test_hooks
                "test_selo_paralelo",  # v049 E1.2678: o selo completa o Fora e o pedido é gravado sob trava
                "test_hist_parecer_sha_nao_commit",  # v049 E1.2808: a leitura única do `parecer conferido`
+               "test_k164_mesma_base",  # v049 E1.3649: o hook parecer com a base do forge-check pr
+               "test_anotar_historico_sem_decisao",  # v049 E1.3792: o anotar recusa a decisão pelo histórico
                "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_pesado", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_hook_parecer_binario", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_limpar_worktree", "test_forge_copia_deps", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch", "test_fixtures_libera_velhas", "test_historico_sem_remover_selo", "test_decisao_a_mao_recusada", "test_rascunho_por_agente", "test_classe_tres_pareceres", "test_hook_conformidade_trecho", "test_entrega_ancestral_pareceres", "test_entrega_mandado_autores", "test_abrir_pr_create_sem_dica", "test_pq_entrega_do_head", "test_teto_maquina_memoria", "test_selo_desenho_existente", "test_mutante_vez_na_pasta",
                "test_publicar_ancestral", "test_entrega_declarado_selado", "test_entrega_brief_nao_selado", "test_publicar_sonda_s1", "test_brief_sobre", "test_pareceres_status_replay") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
 # E1.120 (v047): quem reaproveita `Hooks.executar_em_lote` sem herdar de `Hooks` (git grep; os VOLTA_UNICA pela base de
@@ -230,7 +235,7 @@ MAPA = [
     (r"bin/forge_pareceres\.py", ("test_forge_pareceres", "test_forge", "test_predicado_parecer", "test_conferir_release",
                                   "test_pre_push_afetados", "test_pareceres_status_replay")),  # v049 E1.1807: o forge-changelog carrega o predicado e estes o copiam; E1.2682: a regravação no vigentes
     (r"bin/forge_medidas\.py", ("test_forge_medidas", "test_medidas_m14b", "test_forge")),  # E5.6: o módulo da medida e do escape
-    (r"bin/forge_erros\.py", ("test_forge_erros", "test_arquivar_historico", "test_abrir_pedido_janela", "test_forge", "test_reval_delta")),  # v048 E14.856: a guarda C-2 do TEXTO varre o módulo
+    (r"bin/forge_erros\.py", ("test_forge_erros", "test_arquivar_historico", "test_abrir_pedido_janela", "test_forge", "test_reval_delta", "test_teto_do_registro")),  # v048 E14.856: a guarda C-2 do TEXTO varre o módulo
     (r"bin/forge-placar", ("evals.test_placar", "test_forge", "test_json_raso", "test_placar_prometido")),  # 0.43.1, frente I; v0478 E44.1: a cópia do teto; E110.5
     # MAPA-FORGE-DOUTOR (v046 E22.1): + os módulos que rodam o script pela base de test_doutor (test_qa_doutor_034 roda o hook)
     (r"bin/forge-doutor", ("test_doutor", "test_atualizar", "test_forge", "test_novo_projeto", "test_medidas_m14b",
@@ -277,6 +282,7 @@ MAPA = [
     (r"hooks/pesado\.py", RODAM_OS_HOOKS + ("test_pre_push_semaforo", "test_pesado_fila", "test_semaforo_rodada", "test_forge_mutante_teto", "test_mutante_vez_na_pasta", "test_semaforo_carga")),  # v048 E14.1394: o test_pre_push_semaforo lê o hooks/pesado.py; v049 E1.1457: o ponta a ponta da vez na pasta copia o hook
     (r"hooks/(ordens|ordens_teto)\.py", RODAM_OS_HOOKS + ("test_hook_ordens_teto",)),  # v0481 E20.11: o ordens_teto conta pelo ordens
     (r"hooks/segundo_plano\.py", RODAM_OS_HOOKS + ("test_hook_segundo_plano", "test_hooks_json_segundo_plano")),  # v049 E1.1535: o teste roda o hook (P1a)
+    (r"hooks/salvar\.py", RODAM_OS_HOOKS + ("test_salvar_git_neutro", "test_salvar_clone_forge_copia")),  # v049 E1.3676: os dois importam o hook
     # hooks/agentes.py e hooks/_comum.py: o teto de agentes (R-TETO), o hash do brief (R-BRIEF) e a liberação do agente morto
     # (test_trava_agente_morto) rodam o script nos testes abaixo;
     # hooks/vigia.py: test_textos_dono_f10 lê o texto. O resto de hooks/ é coberto pela regra larga seguinte.
@@ -288,7 +294,7 @@ MAPA = [
     (r"scripts/preparar-estacao\.sh", ("test_forge", "test_pre_push_segredo", "test_pre_push_afetados", "test_testes_tocados", "test_salvar_desfazer", "test_pre_push_leve",
                                        "test_sempre_atual", "test_oraculo_sempre_atual", "test_sessao_automatica", "test_ferramentas_portoes",
                                        "test_ambiente_recriacao")),  # v047 E6.5: o postStart chama a ferramenta e refaz os atalhos
-    (r"scripts/(validar-plugin|configurar-ambiente-local|verificar-contribuicao)\.sh", ("test_forge", "test_pre_push_segredo", "test_pre_push_afetados", "test_testes_tocados", "test_salvar_desfazer", "test_pre_push_leve", "test_sessao_automatica")),  # v046 E19.3 (A4): o teste lê e grava o script
+    (r"scripts/(validar-plugin|configurar-ambiente-local|verificar-contribuicao)\.sh", ("test_forge", "test_pre_push_segredo", "test_pre_push_afetados", "test_testes_tocados", "test_salvar_desfazer", "test_pre_push_leve", "test_sessao_automatica", "test_contribuicao_git_neutro")),  # v046 E19.3 (A4): o teste lê e grava o script
     (r"stacks/.*", CONTEUDO + ("test_hooks", "test_adotar", "test_stack_python") + VOLTA_UNICA),
     (r"(dev/)?\.claude-plugin/.*", PUBLICADO + ("test_hooks", "test_stack_python") + VOLTA_UNICA),
     (r"templates/projeto/docs/(reviews|qa|security|devops)/_modelo\.md", PUBLICADO + ("test_volta_por_delta", "test_modelos_parecer_avisos_2", "test_textos_034")),  # o teste gera parecer do modelo

@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-mutante-recusa-causa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "com o cgroup, o conselho não é esperar a carga",
+      "arquivo": "bin/forge-mutante",
+      "de": "espera_cpu = \"os processos deste container usarem menos CPU\"",
+      "para": "espera_cpu = \"a carga baixar\"",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_conselho_so_cgroup_nao_manda_esperar_a_carga"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só a memória não traz o conselho da CPU",
+      "arquivo": "bin/forge-mutante",
+      "de": "([cpu_acima], [espera_cpu]) if carga / nproc >= teto else ([], [])",
+      "para": "([cpu_acima], [espera_cpu]) if carga / nproc >= teto else ([], [espera_cpu])",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_conselho_so_memoria_nao_manda_esperar_a_carga"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a CPU no teto entra na causa e no conselho",
+      "arquivo": "bin/forge-mutante",
+      "de": "([cpu_acima], [espera_cpu]) if carga / nproc >= teto else",
+      "para": "([cpu_acima], [espera_cpu]) if False else",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_conselho_carga_e_memoria_juntas"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a memória folgada não entra na causa nem no conselho",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if memoria < piso:\n            causas",
+      "para": "        if True:\n            causas",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_conselho_so_carga_fica_como_estava"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a memória abaixo do mínimo entra no conselho",
+      "arquivo": "bin/forge-mutante",
+      "de": "esperas.append(f\"houver",
+      "para": "str(f\"houver",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_conselho_cgroup_e_memoria_juntos"
+      ]
+    }
+  ]
+}
