@@ -1353,7 +1353,8 @@ class Promover(tfc.Base):
         self.assertFalse((self.ancoras / f"{self.k}.uso").exists())  # recusada não marca uso
 
     def test_seco_preve_o_que_ja_existe(self):
-        """O modelo ou a .novo da chave, de qualquer tipo: a prévia recusa com o motivo da execução (a âncora: AncoraOrfa)."""
+        """O modelo ou a .novo da chave, de qualquer tipo, e a âncora que é pasta, a que não sai (as outras: AncoraOrfa): a prévia recusa
+        com o motivo da execução."""
         self.deps.mkdir()
         self.ancoras.mkdir(parents=True)
         (self.fora / "alvo").mkdir()
@@ -1364,6 +1365,11 @@ class Promover(tfc.Base):
                     cria()
                     self.preve(motivo)
                     alvo.rmdir() if tipo == "pasta vazia" else alvo.unlink()
+        with self.subTest(alvo=self.ancora.name, tipo="pasta"):
+            self.ancora.mkdir()
+            self.preve("IsADirectoryError")
+            self.assertTrue(self.ancora.is_dir())
+        self.ancora.rmdir()
         Selar.promove(self)
         self.promovida(self.selar("--selar"))
 
@@ -1900,13 +1906,16 @@ class AncoraOrfa(tfc.Base):
                 self.assertEqual(os.listdir(alvo), ["fica"])
 
     def test_ancora_que_e_link_perde_so_o_nome(self):
-        """Link para arquivo, para pasta e quebrado: sai o nome, o alvo fica igual, e a âncora nova é arquivo comum."""
+        """Link para arquivo, para pasta e quebrado: o --seco diz que sai, sai o nome, o alvo fica igual, e a âncora nova é arquivo comum."""
         alvo, guardada = self.marcador(), self.fora / "guardada"
         shutil.copytree(self.e, guardada, symlinks=True)
         for destino in (alvo / "fica", alvo, self.fora / "nada"):
             with self.subTest(destino=destino.name):
                 self.ancora.unlink()
                 self.ancora.symlink_to(destino)
+                self.assertEqual(self.linha(self.selar(), self.e),
+                                 f"promoveria {self.k} (espera {self.e.name}); apagaria a âncora órfã da chave")
+                self.assertTrue(self.ancora.is_symlink())
                 self.promovida(self.selar("--selar"))
                 self.assertFalse(self.ancora.is_symlink())
                 self.assertEqual((os.listdir(alvo), (alvo / "fica").read_text()), (["fica"], "fica\n"))

@@ -892,11 +892,13 @@ def repetida(chave, deps, ancoras):
 
 def apagar_orfa(chave, deps, ancoras, seco):
     """P4.5: tira pelo fd a âncora da chave que está sem modelo (com `seco`, não) e devolve o que dizer, ou "". O unlink tira só o
-    nome, sem seguir link; o que não sai sobe OSError, e a espera não promove."""
+    nome, sem seguir link; o que não sai sobe OSError, e a espera não promove. Com `seco`, a que é pasta sobe o erro do unlink."""
     ancora = f"{chave}.manifesto"
     if not re.fullmatch(r"[0-9a-f]{64}\.manifesto", ancora) or ha(chave, deps) or not ha(ancora, ancoras):
         return ""
     if seco:
+        if stat.S_ISDIR(os.lstat(ancora, dir_fd=ancoras).st_mode):
+            raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), ancora)
         return "; apagaria a âncora órfã da chave"
     os.unlink(ancora, dir_fd=ancoras)
     return "; apagou a âncora órfã da chave"

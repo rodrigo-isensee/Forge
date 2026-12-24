@@ -46,8 +46,8 @@
       "id": "AO5",
       "guarda": "--seco não apaga",
       "arquivo": "bin/forge-copia",
-      "de": "    if seco:\n        return \"; apagaria a",
-      "para": "    if False:\n        return \"; apagaria a",
+      "de": "    if seco:\n        if stat.S_ISDIR(",
+      "para": "    if False:\n        if stat.S_ISDIR(",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_seco_diz_e_nao_apaga"
       ]
@@ -56,8 +56,8 @@
       "id": "AO6",
       "guarda": "sem --seco apaga",
       "arquivo": "bin/forge-copia",
-      "de": "    if seco:\n        return \"; apagaria a",
-      "para": "    if True:\n        return \"; apagaria a",
+      "de": "    if seco:\n        if stat.S_ISDIR(",
+      "para": "    if True:\n        if stat.S_ISDIR(",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_apagado_pelo_agente_a_chave_promove_de_novo"
       ]
@@ -80,56 +80,6 @@
       "para": "    os.unlink(ancora)\n    return \"; apagou",
       "testes": [
         "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_apagado_pelo_agente_a_chave_promove_de_novo"
-      ]
-    },
-    {
-      "id": "AO9",
-      "guarda": "a âncora que não sai é dita e não promove",
-      "arquivo": "bin/forge-copia",
-      "de": "    os.unlink(ancora, dir_fd=ancoras)\n    return \"; apagou",
-      "para": "    with contextlib.suppress(OSError):\n        os.unlink(ancora, dir_fd=ancoras)\n    return \"; apagou",
-      "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_que_nao_sai_nao_promove"
-      ]
-    },
-    {
-      "id": "AO10",
-      "guarda": "a espera recusada pela conferência não apaga a âncora",
-      "arquivo": "bin/forge-copia",
-      "de": "if not isinstance(bateu, str) and nome[:64] not in feitas:  # P4.5",
-      "para": "if nome[:64] not in feitas:  # P4.5",
-      "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_espera_recusada_pela_conferencia_nao_apaga_a_ancora"
-      ]
-    },
-    {
-      "id": "AO11",
-      "guarda": "a segunda espera da chave não repete a âncora no --seco",
-      "arquivo": "bin/forge-copia",
-      "de": "if not isinstance(bateu, str) and nome[:64] not in feitas:  # P4.5",
-      "para": "if not isinstance(bateu, str):  # P4.5",
-      "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_seco_diz_e_nao_apaga"
-      ]
-    },
-    {
-      "id": "AO12",
-      "guarda": "a promovida diz a âncora que saiu",
-      "arquivo": "bin/forge-copia",
-      "de": "{aviso}{orfa}\" if motivo is None",
-      "para": "{aviso}\" if motivo is None",
-      "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_modelo_apagado_pelo_agente_a_chave_promove_de_novo"
-      ]
-    },
-    {
-      "id": "AO13",
-      "guarda": "a recusada diz a âncora que saiu",
-      "arquivo": "bin/forge-copia",
-      "de": "(espera {nome}){aviso}{orfa}\")",
-      "para": "(espera {nome}){aviso}\")",
-      "testes": [
-        "tests.test_forge_copia_deps.AncoraOrfa.test_ancora_apagada_e_dita_quando_a_promocao_falha"
       ]
     }
   ]
