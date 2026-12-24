@@ -19,6 +19,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge-cota-ci` | aviso de minutos do Actions perto do fim (R-CUSTO). Só leitura, sem custo, só biblioteca padrão. |
 | `forge-desfazer` | volta ao último ponto bom, sem apagar histórico. Rode no terminal, dentro do projeto. |
 | `forge-doutor` | doutor, o diagnóstico do projeto em linguagem simples (primeiro uso, F3). Rode no terminal, dentro do projeto. |
+| `forge-enviar-pareceres` | junta os commits de parecer dos revisores na branch do PR e envia tudo num envio só (v052 E900.14). |
 | `forge-fechar` | fecha uma entrega na branch de integração com os passos mecânicos do integrador (TA-5, R-FLUXO, R-CONTRIB). |
 | `forge-init` | prepara um projeto para ser desenvolvido pela fábrica. |
 | `forge-mutante` | mutantes declarados do pedido (OK-14 e M-1). Só biblioteca padrão. |

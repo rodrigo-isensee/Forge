@@ -1,0 +1,71 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PEU9",
+      "guarda": "o status lido como lista dos exigidos é o agregado, não o de um papel",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "if s.get(\"context\") == fp.AGREGADO and fp.login",
+      "para": "if fp.login",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_junta_os_tres_num_envio_so"]
+    },
+    {
+      "id": "PEU10",
+      "guarda": "sem agregado legível, a falta de um parecer não se confere e o comando recusa",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if not texto.startswith((\"todos os exigidos\", \"faltam: \")):",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_sem_a_lista_dos_exigidos"]
+    },
+    {
+      "id": "PEU11",
+      "guarda": "branch protegida só muda por PR",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if branch in PROTEGIDAS:",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_branch_protegida"]
+    },
+    {
+      "id": "PEU12",
+      "guarda": "o texto do commit é o publicado pelo papel",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "        if (origem, publicado) != (head, sha256):",
+      "para": "        if origem != head:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_texto_diferente_do_publicado"]
+    },
+    {
+      "id": "PEU13",
+      "guarda": "o parecer é do head do PR, não de outro commit de código",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "        if (origem, publicado) != (head, sha256):",
+      "para": "        if publicado != sha256:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_parecer_de_outro_commit_de_codigo"]
+    },
+    {
+      "id": "PEU14",
+      "guarda": "só o publicado neste head pede o commit; o de um head anterior depende dos exigidos",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "for tipo, lido in vigentes.items() if lido[2] == head}",
+      "para": "for tipo, lido in vigentes.items() if lido[2]}",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_parecer_de_outro_commit_so_falta_se_o_head_o_exige"]
+    },
+    {
+      "id": "PEU15",
+      "guarda": "a falta de um parecer exigido ou publicado recusa",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    if falta:",
+      "para": "    if False:",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_a_falta_de_um_exigido_nao_publicado",
+                 "tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_a_falta_da_copia_de_um_publicado"]
+    },
+    {
+      "id": "PEU16",
+      "guarda": "a junção traz só os papéis que entregaram commit",
+      "arquivo": "bin/forge-enviar-pareceres",
+      "de": "    ordem = [tipo for tipo in fp.CONTEXTOS if tipo in juntos]",
+      "para": "    ordem = [tipo for tipo in fp.CONTEXTOS if tipo]",
+      "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_junta_os_tres_num_envio_so"]
+    }
+  ]
+}
