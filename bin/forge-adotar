@@ -12,7 +12,8 @@ no fim, a oferta do forge-upgrade --ligar-sandbox, que só roda com o "s".
   --so-ler          só o diagnóstico, sem perguntar
   --stack NOME      pacote de stack (padrão: o que os pacotes detectam no projeto)
   --sem-versionar   arquivos do Forge fora do git do projeto (FILA-24; forge-init --sem-versionar)
-Nada do repositório é executado: na leitura o git roda só com subcomandos de leitura e sem fsmonitor."""
+Nada do repositório é executado: na leitura o git roda só com subcomandos de leitura, sem fsmonitor e sem
+os filtros da config dele; o conteúdo não salvo dentro de submódulo não é lido, e o diagnóstico diz isso."""
 import json
 import os
 import re
@@ -33,14 +34,37 @@ REGRA_PRONTO = re.compile(r"`([^`]+)` com `([^`]+)` → `([^`]+)`")
 MARCA = "# Forge (forge adotar): pre-push do Forge (proteção da main) encadeado"
 
 
+# Chaves da config que guardam programa, por nome de filtro ou driver (ERE do `git config --get-regexp`).
+PROGRAMAS = "^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.](textconv|command)|merge[.].*[.]driver)$"
+VAZIO = "FORGE_ADOTAR_VAZIO"
+
+
+def sem_programas(cmd, env):
+    """Opções que esvaziam cada filtro e driver escrito no repositório lido (escopo `local` ou `worktree`, com os
+    `include`), ou None se a config não pôde ser lida. Os do usuário ficam: sem o filtro dele, arquivo guardado por
+    filtro pareceria alterado. Em bytes e com `LC_ALL=C`: o nome pode não ser UTF-8, e em outro locale a ERE não o acha."""
+    r = subprocess.run([*cmd, "config", "-z", "--show-scope", "--name-only", "--get-regexp", PROGRAMAS],
+                       env={**env, "LC_ALL": "C"}, capture_output=True, timeout=30)
+    if r.returncode not in (0, 1):  # 1 é "nenhuma chave"; negativo, morto por sinal
+        return None
+    campos = r.stdout.split(b"\0")
+    return [b"--config-env=" + chave + b"=" + VAZIO.encode() for escopo, chave in zip(campos[::2], campos[1::2])
+            if escopo in (b"local", b"worktree")]
+
+
 def git(raiz, *args, sem_hooks=False):
     """Git sem nada do repositório: sem fsmonitor (C-46-2), sem trava opcional (o status não regrava o índice), sem
-    as variáveis GIT_* do ambiente, que poderiam apontar para outro repositório, e sem hooks nos que escrevem."""
+    as variáveis GIT_* do ambiente, que poderiam apontar para outro repositório, sem hooks nos que escrevem, sem os
+    filtros do repositório (`sem_programas`; se não der para lê-los, não roda) e sem buscar objeto que falte."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update({VAZIO: "", "GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"})
     extra = ["-c", "core.hooksPath=/dev/null"] if sem_hooks else []
-    cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=", *extra, "-C", str(raiz), *args]
+    cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=", *extra, "-C", str(raiz)]
     try:
-        r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+        neutros = sem_programas(cmd, env)
+        if neutros is None:
+            return 1, ""
+        r = subprocess.run([*cmd, *neutros, *args], env=env, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return 1, ""
     return r.returncode, r.stdout
@@ -98,12 +122,22 @@ def hooks_ativos(topo):
     return sorted(a.name for a in pasta.iterdir() if a.is_file() and os.access(a, os.X_OK) and not a.name.endswith(".sample"))
 
 
+def nao_salvos(topo):
+    """As linhas do status, ou None se ele falhou. Não entra em submódulo: lá valeria a config dele."""
+    codigo, saida = git(topo, "status", "--porcelain", "--ignore-submodules=dirty")
+    return [l for l in saida.splitlines() if l.strip()] if codigo == 0 else None
+
+
 def ler(topo):
     """O diagnóstico, só com leituras."""
     d = {"topo": topo}
     d["branch"] = git(topo, "symbolic-ref", "--short", "-q", "HEAD")[1].strip() or "(sem branch)"
     d["tem_commit"] = git(topo, "rev-parse", "-q", "--verify", "HEAD")[0] == 0
-    d["sujos"] = [l for l in git(topo, "status", "--porcelain")[1].splitlines() if l.strip()]
+    d["sujos"] = nao_salvos(topo)
+    codigo, indice = git(topo, "ls-files", "--stage")
+    d["submodulos"] = sum(l.startswith("160000 ") for l in indice.splitlines())
+    if codigo != 0:
+        d["sujos"] = None  # sem a lista, não dá para dizer o que ficou sem conferir
     d["remotos"] = git(topo, "remote")[1].split()
     d["branches"] = {b: (git(topo, "show-ref", "--verify", "-q", f"refs/heads/{b}")[0] == 0,
                          git(topo, "show-ref", "--verify", "-q", f"refs/remotes/origin/{b}")[0] == 0) for b in DEGRAUS}
@@ -144,7 +178,13 @@ def mostrar(d, stack, nota):
     sim = {True: "sim", False: "não"}
     print(f"forge adotar: leitura de {d['topo']} (nada foi alterado)")
     print(f"- git: branch {d['branch']}; remoto: {', '.join(d['remotos']) or 'nenhum'}")
-    print(f"- trabalho não salvo: {len(d['sujos'])} arquivo(s)" if d["sujos"] else "- trabalho não salvo: nenhum")
+    if d["sujos"] is None:
+        print("- trabalho não salvo: não conferido (o git não conseguiu ler)")
+    else:
+        fora = " fora dos submódulos" if d["submodulos"] else ""
+        print((f"- trabalho não salvo: {len(d['sujos'])} arquivo(s)" if d["sujos"] else "- trabalho não salvo: nenhum") + fora)
+    if d["submodulos"]:
+        print(f"- submódulos: {d['submodulos']}; o conteúdo não salvo dentro deles não foi conferido")
     print("- branches (local/origin): " + "; ".join(f"{b} {sim[l]}/{sim[r]}" for b, (l, r) in d["branches"].items()))
     print(f"- stack: {stack or '?'} ({nota})")
     if stack:
@@ -157,6 +197,8 @@ def mostrar(d, stack, nota):
 
 def impedimentos(d, stack):
     itens = []
+    if d["sujos"] is None:
+        itens.append("não consegui conferir se há trabalho não salvo: o git falhou ao ler o repositório")
     if d["sujos"]:
         itens.append("há trabalho não salvo: guarde-o antes (commit ou git stash) para a adoção não se misturar com ele")
     if not d["tem_commit"]:
@@ -302,8 +344,8 @@ def oferecer_sandbox(topo):
 
 def aplicar(d, stack, nota, sem_versionar):
     topo = d["topo"]
-    if git(topo, "status", "--porcelain")[1].strip():
-        print("forge adotar: apareceu trabalho não salvo; nada foi alterado.", file=sys.stderr)
+    if nao_salvos(topo) != []:
+        print("forge adotar: apareceu trabalho não salvo ou o git não conseguiu ler; nada foi alterado.", file=sys.stderr)
         return 1
     codigo, _ = git(topo, "checkout", "-q", "-b", BRANCH, sem_hooks=True)
     if codigo != 0:

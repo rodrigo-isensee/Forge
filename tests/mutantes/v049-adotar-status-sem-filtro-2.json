@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ASF-M9",
+      "guarda": "E1.3639: o status não entra em submódulo",
+      "arquivo": "bin/forge-adotar",
+      "de": ", \"--ignore-submodules=dirty\"",
+      "para": "",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_submodulo_nao_e_lido_e_o_diagnostico_diz"
+      ]
+    },
+    {
+      "id": "ASF-M10",
+      "guarda": "E1.3639: status que falha não vira 'nenhum trabalho não salvo'",
+      "arquivo": "bin/forge-adotar",
+      "de": "if l.strip()] if codigo == 0 else None",
+      "para": "if l.strip()]",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_status_ou_lista_que_falha_vira_impedimento"
+      ]
+    },
+    {
+      "id": "ASF-M11",
+      "guarda": "E1.3639: sem a lista do índice, o trabalho não salvo fica não conferido",
+      "arquivo": "bin/forge-adotar",
+      "de": "    if codigo != 0:\n        d[\"sujos\"] = None",
+      "para": "    if False:\n        d[\"sujos\"] = None",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_status_ou_lista_que_falha_vira_impedimento"
+      ]
+    },
+    {
+      "id": "ASF-M12",
+      "guarda": "E1.3639: o diagnóstico diz que não conferiu",
+      "arquivo": "bin/forge-adotar",
+      "de": "    if d[\"sujos\"] is None:\n        print(",
+      "para": "    if False:\n        print(",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_status_ou_lista_que_falha_vira_impedimento"
+      ]
+    },
+    {
+      "id": "ASF-M13",
+      "guarda": "E1.3639: trabalho não conferido impede a adoção",
+      "arquivo": "bin/forge-adotar",
+      "de": "    if d[\"sujos\"] is None:\n        itens",
+      "para": "    if False:\n        itens",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_status_ou_lista_que_falha_vira_impedimento"
+      ]
+    },
+    {
+      "id": "ASF-M14",
+      "guarda": "E1.3639: com submódulo, o 'nenhum' vale só fora deles",
+      "arquivo": "bin/forge-adotar",
+      "de": "if d[\"submodulos\"] else \"\"",
+      "para": "if False else \"\"",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_submodulo_nao_e_lido_e_o_diagnostico_diz"
+      ]
+    },
+    {
+      "id": "ASF-M15",
+      "guarda": "E1.3639: o diagnóstico diz que o submódulo não foi conferido",
+      "arquivo": "bin/forge-adotar",
+      "de": "    if d[\"submodulos\"]:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_submodulo_nao_e_lido_e_o_diagnostico_diz"
+      ]
+    },
+    {
+      "id": "ASF-M16",
+      "guarda": "E1.3639: status que falha depois do s para a adoção",
+      "arquivo": "bin/forge-adotar",
+      "de": "if nao_salvos(topo) != []:",
+      "para": "if nao_salvos(topo):",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_status_que_falha_depois_do_s_nao_altera_nada"
+      ]
+    }
+  ]
+}
