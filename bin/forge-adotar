@@ -34,13 +34,13 @@ REGRA_PRONTO = re.compile(r"`([^`]+)` com `([^`]+)` → `([^`]+)`")
 MARCA = "# Forge (forge adotar): pre-push do Forge (proteção da main) encadeado"
 
 
-# Chaves da config que guardam programa, por nome de filtro ou driver (ERE do `git config --get-regexp`).
-PROGRAMAS = "^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.](textconv|command)|merge[.].*[.]driver)$"
+# Chaves da config que guardam ou ligam programa, por nome de filtro, driver ou gancho (ERE do `git config --get-regexp`).
+PROGRAMAS = "^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.](textconv|command)|merge[.].*[.]driver|hook[.].*[.]event)$"
 VAZIO = "FORGE_ADOTAR_VAZIO"
 
 
 def sem_programas(cmd, env):
-    """Opções que esvaziam cada filtro e driver escrito no repositório lido (escopo `local` ou `worktree`, com os
+    """Opções que esvaziam cada filtro, driver e gancho escrito na config do repositório lido (escopo `local` ou `worktree`, com os
     `include`), ou None se a config não pôde ser lida. Os do usuário ficam: sem o filtro dele, arquivo guardado por
     filtro pareceria alterado. Em bytes e com `LC_ALL=C`: o nome pode não ser UTF-8, e em outro locale a ERE não o acha."""
     r = subprocess.run([*cmd, "config", "-z", "--show-scope", "--name-only", "--get-regexp", PROGRAMAS],
@@ -55,11 +55,13 @@ def sem_programas(cmd, env):
 def git(raiz, *args, sem_hooks=False):
     """Git sem nada do repositório: sem fsmonitor (C-46-2), sem trava opcional (o status não regrava o índice), sem
     as variáveis GIT_* do ambiente, que poderiam apontar para outro repositório, sem hooks nos que escrevem, sem os
-    filtros do repositório (`sem_programas`; se não der para lê-los, não roda) e sem buscar objeto que falte."""
+    filtros do repositório (`sem_programas`; se não der para lê-los, não roda) e sem buscar objeto que falte. Nome de
+    arquivo fora do ASCII sai entre aspas e com escape (`core.quotePath`), seja qual for a config: a saída é lida em UTF-8."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # as duas fecham a busca de objeto; o git antigo não conhece a GIT_NO_LAZY_FETCH, e nele vale só a primeira
     env.update({VAZIO: "", "GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"})
     extra = ["-c", "core.hooksPath=/dev/null"] if sem_hooks else []
-    cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=", *extra, "-C", str(raiz)]
+    cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=", "-c", "core.quotePath=true", *extra, "-C", str(raiz)]
     try:
         neutros = sem_programas(cmd, env)
         if neutros is None:
@@ -404,7 +406,8 @@ def main(args):
     codigo, topo = git(destino, "rev-parse", "--show-toplevel")
     if codigo != 0:
         print("forge adotar: esta pasta não está no git. Projeto do zero: forge novo-projeto; "
-              "para esta pasta: git init, um primeiro commit e forge adotar de novo.", file=sys.stderr)
+              "para esta pasta: git init, um primeiro commit e forge adotar de novo. Se ela já está no git, "
+              "ele não conseguiu ler o repositório (é preciso o git 2.31 ou mais novo).", file=sys.stderr)
         return 1
     topo = Path(topo.strip()).resolve()
     motivo = recusa(topo)
@@ -434,4 +437,5 @@ def main(args):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")  # nome de arquivo fora do UTF-8 sai com escape, não derruba
     sys.exit(main(sys.argv[1:]))

@@ -236,7 +236,7 @@ class ConfigDoRepositorioLido(Base):
 
     def test_driver_da_config_vai_vazio(self):
         """O diagnóstico não chama driver; a opção vazia é conferida na chamada, para o dia em que um comando chamar."""
-        chaves = ("diff.d.textconv", "diff.d.command", "merge.m.driver")
+        chaves = ("diff.d.textconv", "diff.d.command", "merge.m.driver", "hook.g.event")
         for chave in chaves:
             self.git("config", chave, "false")
         self.git_que_falha("--nunca")
@@ -298,6 +298,34 @@ class ConfigDoRepositorioLido(Base):
             self.git("config", chave, valor)
         self.confere_isca()
         self.diagnostico()
+        for sem in ("GIT_NO_LAZY_FETCH", "GIT_ALLOW_PROTOCOL"):  # cada variável basta sozinha: a 1ª não existe em git antigo
+            with self.subTest(sem=sem):
+                self.git_que_falha("--nunca", antes=f"unset {sem}")
+                self.diagnostico()
+
+    def test_nome_de_arquivo_fora_do_utf8_nao_quebra(self):
+        arquivo = self.proj / os.fsdecode(b"revis\xe3o")
+        for escopo in ("--local", "--global"):
+            with self.subTest(escopo=escopo):
+                self.git("config", escopo, "core.quotePath", "false")
+                arquivo.write_text("x\n", encoding="utf-8")
+                self.assertIn("- trabalho não salvo: 1 arquivo(s)", self.diagnostico())
+                self.git("add", ".")
+                self.git("commit", "-qm", "nome")
+                cru = subprocess.run(["git", "-C", str(self.proj), "ls-files"], env=self.env, capture_output=True, check=True)
+                self.assertIn(b"revis\xe3o", cru.stdout)  # controle: nesta montagem o git comum devolve o byte cru
+                self.assertIn("- trabalho não salvo: nenhum", self.diagnostico())
+                self.git("rm", "-q", arquivo.name)
+                self.git("commit", "-qm", "sem o nome")
+                self.git("config", escopo, "--unset", "core.quotePath")
+
+    def test_nome_de_hook_fora_do_utf8_nao_quebra(self):
+        self.env["PYTHONIOENCODING"] = "utf-8:strict"  # como no locale do usuário; em C.UTF-8 o Python já é tolerante
+        hook = self.proj / ".git" / "hooks" / os.fsdecode(b"revis\xe3o")
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\n", encoding="utf-8")
+        hook.chmod(0o755)
+        self.assertIn("ativos em .git/hooks (revis\\udce3o)", self.diagnostico())
 
     def submodulo(self):
         sub = self.proj / "sub"
@@ -336,14 +364,15 @@ class ConfigDoRepositorioLido(Base):
         os.utime(self.proj / "app.txt", (1, 1))
         self.assertIn("- trabalho não salvo: nenhum", self.diagnostico())
 
-    def git_que_falha(self, quando, vez=1, acao="exit 128"):
-        """Um `git` no PATH que anota cada chamada e falha (`acao`) da `vez`-ésima que tem o argumento `quando` em diante."""
+    def git_que_falha(self, quando, vez=1, acao="exit 128", antes=":"):
+        """Um `git` no PATH que anota cada chamada e falha (`acao`) da `vez`-ésima que tem o argumento `quando` em diante;
+        `antes` roda em toda chamada, antes do git de verdade."""
         pasta = self.tmp / "bin"
         pasta.mkdir(exist_ok=True)
         falso = pasta / "git"
         falso.write_text(f'#!/bin/sh\necho "$* " >> "{self.tmp}/chamadas"\ncase " $* " in *" {quando} "*)\n'
                          f'[ "$(grep -c -e " {quando} " "{self.tmp}/chamadas")" -lt {vez} ] || {acao};; esac\n'
-                         'exec /usr/bin/git "$@"\n', encoding="utf-8")
+                         f'{antes}\nexec /usr/bin/git "$@"\n', encoding="utf-8")
         falso.chmod(0o755)
         self.env["PATH"] = f"{pasta}:/usr/bin:/bin"
 
@@ -375,15 +404,55 @@ class ConfigDoRepositorioLido(Base):
         self.assertIn("nada foi alterado", saida)
         self.assertEqual(self.git("branch", "--list"), antes)
 
+    def test_primeira_leitura_que_falha_diz_que_o_git_nao_leu(self):
+        self.git_que_falha("rev-parse")
+        r = self.adotar()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("Se ela já está no git, ele não conseguiu ler o repositório", r.stderr)
+
+    def escrever(self, *args):
+        """O `git()` do forge adotar nos comandos que escrevem, chamado direto: passa e não roda a isca."""
+        r = subprocess.run([sys.executable, "-I", "-c",
+                            "import runpy,sys; g=runpy.run_path(sys.argv[1]);"
+                            "print(g['git'](*sys.argv[2:],sem_hooks=True)[0])",
+                            str(ADOTAR), str(self.proj), *args], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "0", r.stderr)
+        self.assertFalse(self.marca.exists(), "o programa da config do repositório lido rodou")
+
     def test_depois_do_s_a_troca_de_branch_nao_roda_o_filtro(self):
         self.armar()
         self.confere_isca()
-        r = subprocess.run([sys.executable, "-I", "-c",
-                            "import runpy,sys; g=runpy.run_path(sys.argv[1]);"
-                            "print(g['git'](sys.argv[2],'checkout','-q','-b','nova',sem_hooks=True)[0])",
-                            str(ADOTAR), str(self.proj)], env=self.env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.stdout.strip(), "0", r.stderr)
-        self.assertFalse(self.marca.exists())
+        self.escrever("checkout", "-q", "-b", "nova")
+
+    def test_arquivo_reescrito_nao_passa_pelo_filtro(self):
+        self.armar(chave=b"smudge")
+        reescrever = ("checkout", "-q", "--", "app.txt")
+        (self.proj / "app.txt").unlink()
+        self.git(*reescrever)
+        self.assertTrue(self.marca.exists(), "a isca não rodou no git comum")
+        self.marca.unlink()
+        (self.proj / "app.txt").unlink()
+        self.escrever(*reescrever)
+        self.assertEqual((self.proj / "app.txt").read_text(encoding="utf-8"), "código do projeto\n")
+
+    def test_depois_do_s_o_gancho_da_config_nao_roda(self):
+        """A opção vazia é conferida em qualquer git; a isca da config só é exercitada do git 2.54 em diante, o do CI."""
+        versao = subprocess.run(["git", "--version"], env=self.env, capture_output=True, text=True, check=True).stdout.split()[2]
+        viva = tuple(int(n) for n in versao.split(".")[:2]) >= (2, 54)
+        original = self.config.read_bytes()
+        self.git_que_falha("--nunca")
+        casos = ((b"g", b"post-checkout"), (b"a=b", b"reference-transaction"), (b"revis\xe3o", b"post-checkout"))
+        for i, (nome, evento) in enumerate(casos):
+            with self.subTest(nome=nome, git=versao, isca_viva=viva):
+                self.config.write_bytes(original + b'[hook "%b"]\n\tevent = %b\n\tcommand = %b\n' % (nome, evento, bytes(self.isca)))
+                if viva:
+                    self.git("-c", "core.hooksPath=/dev/null", "checkout", "-q", "-b", f"controle{i}")
+                    self.assertTrue(self.marca.exists(), "a isca não rodou no git comum")
+                    self.marca.unlink()
+                (self.tmp / "chamadas").unlink(missing_ok=True)
+                self.escrever("checkout", "-q", "-b", f"nova{i}")
+                chamada = (self.tmp / "chamadas").read_bytes().splitlines()[-1]
+                self.assertIn(b" --config-env=hook.%b.event=FORGE_ADOTAR_VAZIO checkout " % nome, chamada)
 
 
 class Aplicar(Base):

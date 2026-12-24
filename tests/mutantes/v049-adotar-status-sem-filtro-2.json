@@ -81,6 +81,26 @@
       "testes": [
         "tests.test_adotar.ConfigDoRepositorioLido.test_status_que_falha_depois_do_s_nao_altera_nada"
       ]
+    },
+    {
+      "id": "ASF-M20",
+      "guarda": "E1.3671: nome de arquivo fora do UTF-8 na saída do git não derruba o diagnóstico",
+      "arquivo": "bin/forge-adotar",
+      "de": ", \"-c\", \"core.quotePath=true\"",
+      "para": "",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_nome_de_arquivo_fora_do_utf8_nao_quebra"
+      ]
+    },
+    {
+      "id": "ASF-M21",
+      "guarda": "E1.3671: nome de hook fora do UTF-8 não derruba o diagnóstico ao ser impresso",
+      "arquivo": "bin/forge-adotar",
+      "de": "errors=\"backslashreplace\"",
+      "para": "errors=\"strict\"",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_nome_de_hook_fora_do_utf8_nao_quebra"
+      ]
     }
   ]
 }

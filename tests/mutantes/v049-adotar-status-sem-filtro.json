@@ -16,8 +16,8 @@
       "id": "ASF-M2",
       "guarda": "E1.3639: os drivers do repositório lido entram na lista esvaziada",
       "arquivo": "bin/forge-adotar",
-      "de": "|diff[.].*[.](textconv|command)|merge[.].*[.]driver)$\"",
-      "para": ")$\"",
+      "de": "|diff[.].*[.](textconv|command)|merge[.].*[.]driver|",
+      "para": "|",
       "testes": [
         "tests.test_adotar.ConfigDoRepositorioLido.test_driver_da_config_vai_vazio"
       ]
@@ -74,12 +74,42 @@
     },
     {
       "id": "ASF-M8",
-      "guarda": "E1.3639: o objeto que falta não é buscado",
+      "guarda": "E1.3671: o objeto que falta não é buscado no git sem a GIT_NO_LAZY_FETCH",
       "arquivo": "bin/forge-adotar",
-      "de": "\"GIT_ALLOW_PROTOCOL\": \"none\", \"GIT_NO_LAZY_FETCH\": \"1\"",
+      "de": "\"GIT_ALLOW_PROTOCOL\": \"none\", ",
       "para": "",
       "testes": [
         "tests.test_adotar.ConfigDoRepositorioLido.test_busca_de_objeto_que_falta_nao_roda_programa"
+      ]
+    },
+    {
+      "id": "ASF-M17",
+      "guarda": "E1.3671: a GIT_NO_LAZY_FETCH fecha a busca sozinha",
+      "arquivo": "bin/forge-adotar",
+      "de": ", \"GIT_NO_LAZY_FETCH\": \"1\"",
+      "para": "",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_busca_de_objeto_que_falta_nao_roda_programa"
+      ]
+    },
+    {
+      "id": "ASF-M18",
+      "guarda": "E1.3671: o filtro que reescreve o arquivo entra na lista esvaziada",
+      "arquivo": "bin/forge-adotar",
+      "de": "(clean|smudge|process|required)",
+      "para": "(clean|process|required)",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_arquivo_reescrito_nao_passa_pelo_filtro"
+      ]
+    },
+    {
+      "id": "ASF-M19",
+      "guarda": "E1.3671: o gancho da config entra na lista esvaziada",
+      "arquivo": "bin/forge-adotar",
+      "de": "|hook[.].*[.]event)$\"",
+      "para": ")$\"",
+      "testes": [
+        "tests.test_adotar.ConfigDoRepositorioLido.test_depois_do_s_o_gancho_da_config_nao_roda"
       ]
     }
   ]
