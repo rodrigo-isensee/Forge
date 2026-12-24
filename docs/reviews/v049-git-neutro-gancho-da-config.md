@@ -3,36 +3,46 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-neutro-gancho-da-config
-commit: 7653600c4856331b24c0364ba9db0afea627c657
+commit: 3cde352f726017a47c0d87da5a8b40a9ad275ecb
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
-# Review: v049-git-neutro-gancho-da-config (PR 1725, E1.3830)
+# Review: v049-git-neutro-gancho-da-config (PR 1725, E1.3899)
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:13352 · A mensagem nova interpola `{quais}` direto na f-string e reprova `test_todo_valor_de_caminho_numa_fstring_passa_pelo_sanitizador` (CI, parte 3/10; reproduzido aqui). Use `{sem_controle(quais)}`.
-- A2 (bloqueante) tests/test_git_neutro.py:287 · `versao_do_git` chama o git sem `env=` do ponto único e reprova `test_nenhum_modulo_roda_git_sem_o_ponto_unico` (CI, parte 6/10; reproduzido aqui). Passe `env=env_limpo()`.
-- A3 (recomendado) bin/forge-check:12173 · Submódulo fora do sparse-checkout (pasta ausente, `status` limpo) conta como não conferido e recusa a cópia; a mensagem pede pasta vazia sem dizer que ela falta. Aceite a pasta ausente ou diga isso na mensagem.
+- A4 (bloqueante) bin/forge-check:12171 · A condição nova `next(itens, None) is None` não tem mutante declarado (R-QA): reprova a catraca, e o rótulo sozinho não libera essa regra. Declare-o em `tests/mutantes/v049-git-neutro-gancho-da-config-4.json`, sem isenção.
 
 ## Sondas
-- S1 · `python3 -m unittest tests.test_forge.SaidaSanitizada.test_todo_valor_de_caminho_numa_fstring_passa_pelo_sanitizador` · espera: OK · obtido: FAIL, bin/forge-check:13352
-- S2 · `python3 -m unittest tests.test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico` · espera: OK · obtido: FAIL, tests/test_git_neutro.py:287
+- S1 · `bin/forge-mutante --cobertura --base origin/develop` · espera: rc=0, toda condição coberta · obtido: rc=1, `sem mutante · bin/forge-check:12171 · next(itens, None) is None`
 
 ## Parecer
-Reprovado por dois testes da suíte que falham sempre neste commit, os dois por linha nova do PR. O desenho está certo e os consertos são de uma linha cada.
+Reprovado só pelo A4, que nasceu no conserto desta volta. O código está certo; falta a declaração do mutante, sem mudar código nem teste.
 
-- A1: o valor já sai de `caminho_impresso`, então não há saída crua de fato; o que falha é a guarda, que decide pelo nome da variável. Passar pelo sanitizador na interpolação atende à guarda sem mexer nela.
-- A2: é a chamada que descobre a versão do git para a condição de pulo.
+Achados da rodada anterior, os três fechados e sem isenção nova:
+- A1 fechado: a mensagem passa por `sem_controle(quais)`; o teste da saída sanitizada está verde.
+- A2 fechado: `versao_do_git` usa `env=env_limpo()`; o teste do ponto único está verde.
+- A3 fechado: o submódulo fora do sparse-checkout, com a pasta ausente, não recusa mais a cópia.
 
-O que foi conferido:
-- Conferência de cópia limpa: o conteúdo de submódulo que deixou de ser lido vira recusa na cópia já criada, na worktree da entrega e no `forge-patch`; a troca de commit do submódulo segue à vista; índice ilegível recusa. No `docs`, vira aviso, e documento dentro de submódulo já não entrava no delta.
-- Uso comum, por sonda: repositório sem submódulo, worktree e clone com a pasta do submódulo vazia passam como antes; `fetch` e `diff` entre commits seguem lendo. O git 2.53 daqui aceita as opções novas.
-- Teste que pode ser pulado (`test_isca_viva_na_config_roda_no_git_cru_e_nao_no_do_forge`): condição justa, só pela versão do git que tem o recurso; as opções montadas são conferidas em qualquer versão. No CI ele não foi pulado: o módulo rodou na parte 7/10, com git 2.56.1, verde e com 0 pulados. O log não traz a linha `ok` por teste que o corpo do PR manda procurar; a prova é a contagem de pulados.
-- Testes locais: `tests.test_git_neutro`, 41 casos, 1 pulado (git 2.53); `tests.test_forge_patch`, 33 casos, verdes.
-- Mutação no CI: as quatro specs do diff verdes.
-- Tamanho: dentro do teto do H1.
+Delta lido: `7653600c4..3cde352f7`.
 
-afrouxamento real: não. As conferências mudadas passam a recusar mais, e nenhuma regra, bloqueio ou asserção existente saiu. A catraca pede o rótulo por dois motivos, não um: `bin/forge-check` é arquivo protegido, e a contagem de pulos em `tests/` subiu de 41 para 43.
+A4: a linha já tem teste de comportamento. Trocada em memória por `return False`, caem 2 casos, entre eles `test_submodulo_de_pasta_vazia_nao_recusa`; por `return True`, caem 4, entre eles `test_estado_da_worktree_nao_roda_a_isca_e_recusa`. Basta declarar uma das duas trocas com o teste correspondente. A spec 4 tem um mutante só; as outras três já têm 8 cada.
 
-CI do commit revisado: partes 3/10 e 6/10 da suíte vermelhas; por isso não há linha de CI verde.
+`pasta_sem_conteudo` é segura nos usos que tem:
+- Cópia já criada e worktree da entrega: o `status` vem antes. A pasta apagada à mão, o arquivo comum e o link no lugar dela aparecem como mudança e recusam. Só a ausência que o próprio git dá por limpa passa, e nela não há conteúdo a conferir.
+- `forge-patch`: a mesma ordem, com o `status` antes; `--untracked-files=no` não esconde essas mudanças.
+- Aviso do `docs`: só deixa de avisar quando não há pasta com conteúdo; a remoção segue no delta.
+- Pasta que não se lê, por outro erro, continua contando como não conferida.
+
+Catraca vermelha por três motivos, não dois:
+- `bin/forge-check` é arquivo protegido: espera o rótulo do dono.
+- A contagem de pulos em `tests/` subiu de 41 para 43: espera o rótulo do dono.
+- O A4: some com o mutante declarado.
+
+afrouxamento real: não. As conferências mudadas recusam mais do que na `develop`; a exceção desta volta só devolve o caso da pasta ausente ao comportamento que já havia. Nenhuma regra, bloqueio ou asserção existente saiu.
+
+Provas:
+- Local: `tests.test_git_neutro`, `tests.test_forge_patch` e os dois testes do A1 e do A2, 78 casos, OK, 1 pulado (git 2.53).
+- CI do commit revisado: as dez partes da suíte, o teto de pulados e a mutação das quatro specs verdes; vermelha só a catraca.
+- Teste que pode ser pulado: rodou no CI, com git 2.56.1. O módulo está na parte 10/10, que terminou em `OK`, com 0 pulados.
+- Leituras do git: o delta não acrescenta nenhuma fora do caminho protegido.
