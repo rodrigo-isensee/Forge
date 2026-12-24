@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "RTP-M1",
       "guarda": "E14.588: a sessão que acabou só sai da fila, sem pegar a vez",
       "arquivo": "hooks/pesado.py",
       "de": "            if pid_da_sessao() != dono:",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "RTP-M2",
       "guarda": "E14.588: o teto vencido segue com o aviso, sem a recusa",
       "arquivo": "hooks/pesado.py",
       "de": "        print(aviso, file=sys.stderr)",
@@ -23,11 +23,11 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "RTP-M3",
       "guarda": "E14.588: o pesado sem vigia de prazo que recuse",
       "arquivo": "hooks/pesado.py",
-      "de": "    executar(\"pesado\", principal, clone_do_forge=True)",
-      "para": "    executar(\"pesado\", principal, clone_do_forge=True, regra_do_prazo=\"R-TETO\")",
+      "de": "    executar(\"pesado\", principal_da_rodada if RODADA else principal, clone_do_forge=True)",
+      "para": "    executar(\"pesado\", principal_da_rodada if RODADA else principal, clone_do_forge=True, regra_do_prazo=\"R-TETO\")",
       "testes": [
         "tests.test_hooks.PesadoEsperaESegue.test_espera_alem_do_prazo_comum_sem_vigia_que_recuse"
       ]

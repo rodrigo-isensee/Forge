@@ -9,7 +9,7 @@
       "de": "fc.cmd_pr(raiz, pedido, ref, base)",
       "para": "fc.cmd_pr(raiz, pedido, ref)",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_k164_mesma_base.MesmaBaseDoForgeCheckPr.test_git_merge_depois_do_merge_puro_da_base_libera"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "base, _ = fc.base_do_delta(raiz, base, ref) if base else (None, None)",
       "para": "base = None",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_trava_ready_prazo.ReadyComPrazoLongo.test_ataque_1_ready_aprovado_e_lento_passa"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "    return resolvida, None\n",
       "para": "    return None, None\n",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_forge.PrAposMergeDaBase.test_merge_limpo_da_develop_com_arquivo_de_outro_pedido_nao_invalida"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "    if nome not in BASES_DO_FLUXO:\n        return None, None\n    remota",
       "para": "    if False:\n        return None, None\n    remota",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_k164_mesma_base.MesmaBaseDoForgeCheckPr.test_base_fora_do_fluxo_recusa_pelo_arquivo_que_a_base_trouxe"
       ]
     }
   ]

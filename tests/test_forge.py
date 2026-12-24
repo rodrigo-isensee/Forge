@@ -6103,7 +6103,7 @@ class DecisoesCobradas(Cenario):
         self.assertEqual(len([l for l in saida if l.startswith("resultado:")]), 1)
 
     def test_registro_grande_demais_reprova(self):  # abuso 16
-        self.gravar("docs/pedidos/r.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * (1024 * 1024 + 1))
+        self.gravar("docs/pedidos/r.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * 2_000_001)  # v049 E1.3650: acima do teto do pedido em qualquer data
         rc, saida = self.linhas()
         self.assertEqual(rc, 1, saida)
         self.assertTrue([l for l in saida if l.startswith('decisões: registro grande demais "docs/pedidos/r.md"')], saida)
@@ -6173,7 +6173,7 @@ class DecisoesCobradas(Cenario):
         self.assertTrue([l for l in saida if l.startswith("decisões: fontes demais")], saida)
 
     def test_depende_de_registro_grande_demais_reprova(self):  # AQ1 P2 (E1): o ramo "grande" da dependência não vira informativo
-        self.gravar("docs/pedidos/origem.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * (1024 * 1024 + 1))
+        self.gravar("docs/pedidos/origem.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * 2_000_001)  # v049 E1.3650: acima do teto do pedido em qualquer data
         self.com_depende_de("origem")
         rc, saida = self.linhas()
         self.assertEqual(rc, 1, saida)
