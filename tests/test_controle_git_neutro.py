@@ -6,6 +6,7 @@ o git cru, que a isca está viva: sem isso, o teste passaria com uma isca que nu
 import importlib.util
 import itertools
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -247,6 +248,16 @@ class Submodulo(Base):
         self.esvaziar()
         self.assertEqual(C.salvar(self.rep), ("nada", "nada mudou"))
 
+    def test_salvar_grava_a_remocao_do_submodulo_de_pasta_apagada(self):
+        shutil.rmtree(self.submodulo())
+        self.assertEqual(C.salvar(self.rep)[0], "salvo")
+        self.assertEqual(sh_git("ls-tree", "-r", "--name-only", "HEAD", cwd=self.rep).stdout.split(), ["KANBAN.md", DOC])
+
+    def test_arquivo_no_lugar_do_submodulo_nao_conta_como_vazio(self):
+        shutil.rmtree(self.submodulo())
+        (self.rep / SUB).write_text("a\n", encoding="utf-8")
+        self.assertEqual(C.submodulos_nao_conferidos(self.rep), [SUB])
+
     def test_salvar_sem_o_indice_e_erro(self):
         with mock.patch.object(C, "submodulos_nao_conferidos", return_value=None):
             self.assertEqual(C.salvar(self.rep), ("erro", "git ls-files falhou"))
@@ -337,6 +348,18 @@ class Falhas(Base):
 
     def test_limite_de_tempo_e_o_do_modulo(self):
         self.assertEqual(C._forge_check().GIT_TIMEOUT_S, C.LIMITE_S)
+
+    def test_decisor_carrega_o_controle_vizinho_com_outra_pasta_antes_na_busca(self):
+        outra = self.tmp / "outra" / "bin"
+        outra.mkdir(parents=True)
+        (outra / "forge_controle.py").write_text("", encoding="utf-8")  # sem o git_neutro: quem o carregar falha
+        spec = importlib.util.spec_from_file_location("forge_decisor_novo", RAIZ / "bin" / "forge_decisor.py")
+        novo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(novo)
+        with mock.patch.object(sys, "path", [str(outra), *sys.path]), mock.patch.dict(sys.modules):
+            sys.modules.pop("forge_controle", None)  # o já carregado por este teste esconderia a busca
+            self.assertEqual(novo.parecer_no_git(self.rep, DOC), "p\n")
+        self.assertEqual(Path(novo._controle().__file__), RAIZ / "bin" / "forge_controle.py")
 
     def test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru(self):
         self.isca(self.rep, "monitor")

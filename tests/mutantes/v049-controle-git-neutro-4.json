@@ -61,6 +61,26 @@
       "testes": [
         "tests.test_controle_git_neutro.Submodulo.test_commit_que_fica_vazio_depois_da_conferencia_nao_roda"
       ]
+    },
+    {
+      "id": "CGN-M31",
+      "guarda": "o decisor carrega o forge_controle vizinho, não o primeiro do sys.path",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "    git_neutro, igual_ao_head = _controle().git_neutro, _controle().igual_ao_head\n",
+      "para": "    from forge_controle import git_neutro, igual_ao_head\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_decisor_carrega_o_controle_vizinho_com_outra_pasta_antes_na_busca"
+      ]
+    },
+    {
+      "id": "CGN-M32",
+      "guarda": "o submódulo de pasta cheia não conta como vazio",
+      "arquivo": "bin/forge_controle.py",
+      "de": "        return not os.listdir(caminho)\n",
+      "para": "        return os.listdir(caminho) is not None\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_recusa_e_nao_roda"
+      ]
     }
   ],
   "isentas": [
