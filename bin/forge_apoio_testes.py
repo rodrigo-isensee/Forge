@@ -170,10 +170,11 @@ def _avisar_submodulos(raiz):
     codigo, indice = _forge_check().git(raiz, "ls-files", "-s", "-z", "--", ":/", bruto=True)
     nomes = [os.fsdecode(item.partition(b"\t")[2]) for item in indice.split(b"\0") if item.startswith(b"160000 ")]
     pastas = [(nome, os.path.join(raiz, nome)) for nome in nomes]
-    fechados = [nome for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]  # a ilegível conta
-    if codigo or fechados:
-        quais = ", ".join(map(ascii, fechados[:5])) or "o git não leu o índice"
-        print(f"aviso: submódulo não conferido ({quais}): a mudança dentro dele não é vista.", file=sys.stderr)
+    fechados = [ascii(nome) for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]  # a ilegível conta
+    if codigo:
+        fechados = ["o git não leu o índice"]
+    if fechados:
+        print(f"aviso: submódulo não conferido ({', '.join(fechados[:5])}): a mudança dentro dele não é vista.", file=sys.stderr)
 
 
 def git_lido(*args, raiz="."):

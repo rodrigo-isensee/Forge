@@ -394,9 +394,9 @@ IMPORTA = re.compile(r"(?<![\w.])(?:from\s+([A-Za-z_][\w.]*)\s+import\b|import\s
 
 
 def git(*args):
-    codigo, saida = apoio.git_lido(*args)
-    if codigo:
-        raise RuntimeError(f"git {' '.join(args)}: saiu com {codigo}")
+    returncode, saida = apoio.git_lido(*args)
+    if returncode:
+        raise RuntimeError(f"git {' '.join(args)}: saiu com {returncode}")
     return saida.decode()
 
 

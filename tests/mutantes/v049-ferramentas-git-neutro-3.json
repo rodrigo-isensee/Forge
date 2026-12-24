@@ -16,8 +16,8 @@
       "id": "FGN-M15",
       "guarda": "forge-testes: o git que falha levanta",
       "arquivo": "bin/forge-testes",
-      "de": "    if codigo:\n        raise RuntimeError(f\"git {' '.join(args)}: saiu com {codigo}\")",
-      "para": "    if False:\n        raise RuntimeError(f\"git {' '.join(args)}: saiu com {codigo}\")",
+      "de": "    if returncode:\n        raise RuntimeError(",
+      "para": "    if False:\n        raise RuntimeError(",
       "testes": [
         "tests.test_ferramentas_git_neutro.CopiaComum.test_leitura_que_falha_levanta_com_o_codigo"
       ]
@@ -26,8 +26,8 @@
       "id": "FGN-M16",
       "guarda": "forge-mutante: o git que falha levanta",
       "arquivo": "bin/forge-mutante",
-      "de": "    if codigo:\n        raise RuntimeError(f\"git {' '.join(args)}: saiu com {codigo}\")",
-      "para": "    if False:\n        raise RuntimeError(f\"git {' '.join(args)}: saiu com {codigo}\")",
+      "de": "    if returncode:\n        raise RuntimeError(",
+      "para": "    if False:\n        raise RuntimeError(",
       "testes": [
         "tests.test_ferramentas_git_neutro.CopiaComum.test_leitura_que_falha_levanta_com_o_codigo"
       ]
@@ -85,16 +85,10 @@
   ],
   "isentas": [
     {
-      "arquivo": "bin/forge-mutante",
-      "trecho": "r.returncode",
-      "motivo": "E1.3700: a mesma guarda segue na linha nova, sobre o código que o git_lido devolve; o mutante FGN-M16 desta spec a prova",
-      "linha_base": 224
-    },
-    {
       "arquivo": "bin/forge-testes",
       "trecho": "r.returncode",
-      "motivo": "E1.3700: a mesma guarda segue na linha nova, sobre o código que o git_lido devolve; o mutante FGN-M15 desta spec a prova",
-      "linha_base": 397
+      "motivo": "E1.3700: a busca que falha passou a ser vista pelo git() do script, que levanta; o mutante R2 de v0478-pv-b1-registros.json prova o aviso",
+      "linha_base": 1361
     },
     {
       "arquivo": "bin/forge_erros.py",
