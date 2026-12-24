@@ -1,7 +1,7 @@
 ---
 tipo: qa
 contrato: 1
-pedido: v049
+pedido: release-0.50.6
 branch: melhoria/release-0.50.6
 commit: 52ec878db203e8b66166cac40716a46fd0a686af
 parecer: aprovado
@@ -21,6 +21,11 @@ Aprovado. Julgado o conjunto `origin/main` (7fd066e49) até a marca 52ec878db, P
 Lido nos check-runs do próprio commit: suíte em 10 partes, teto de pulados, baterias, instalação, mutação e catraca em success; o resto, pulado por ser de push na develop.
 
 afrouxamento real: não
+
+## Revalidação (v049 E1.3615)
+- Delta conferido no git, `52ec878db..9da4d7009`: só mudam os quatro pareceres `release-0.50.6.md` (`docs/reviews/`, `docs/qa/`, `docs/security/`, `docs/devops/`). Nenhum código, versão nem changelog.
+- A develop em 8eb3ce531 tem a mesma árvore de eac9697b8, e a main segue em 7fd066e49.
+- O `pedido:` passa de v049 para release-0.50.6, o que a promoção procura. O veredito, os achados e as tabelas não mudam; não repeti os cenários.
 
 Dos achados, A3 é o bug médio e A4 o baixo do frontmatter: seguem para cartão (`R-QA`).
 
