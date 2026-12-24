@@ -245,11 +245,12 @@ class Voltar(Aninhado):
     RAMO = "forge/upgrade-0.0.1"
 
     def voltar(self, versao_guardada="0.0.0\n"):
-        """(código, o que disse, se trocou o plugin), com o ponto de retorno que guarda `.forge/versao`."""
+        """(código, o que disse, se trocou o plugin), com o ponto de retorno que guarda `.forge/versao` (com `None`, nenhum arquivo)."""
         v = carregar("forge-voltar-versao")
         ponto = self.tmp / "ponto"
-        (ponto / "forge").mkdir(parents=True, exist_ok=True)
-        (ponto / "forge" / "versao").write_text(versao_guardada, encoding="utf-8")
+        if versao_guardada is not None:
+            (ponto / "forge").mkdir(parents=True, exist_ok=True)
+            (ponto / "forge" / "versao").write_text(versao_guardada, encoding="utf-8")
         meta = {"plugin_antes": "0.0.0", "plugin_depois": "0.0.1", "branch_antes": "trabalho", "branch_upgrade": self.RAMO}
         with mock.patch.multiple(v.fv, recusar_dentro_do_claude=lambda _: None, tem_terminal=lambda: True, marcar_usado=mock.DEFAULT,
                                  ultimo_ponto=lambda _: (ponto, meta), url_do_forge=lambda: "https://exemplo.test/x",
@@ -445,6 +446,78 @@ class Voltar(Aninhado):
                 self.git("checkout", "--", ".forge")
                 self.git("switch", "-q", "develop")
                 self.git("branch", "-D", "forge/voltar-0.0.1")
+
+    def ja_na_develop(self, regra, versionados, ponto):
+        """A atualização já está na `develop`, que versiona os `versionados` com o texto "novo" (à força, se `regra` os ignora); o ponto
+        de retorno guarda os arquivos de `ponto`."""
+        self.git("switch", "-q", "develop")
+        for nome in versionados:
+            (self.proj / ".forge" / nome).write_text("novo\n", encoding="utf-8")
+        self.git("add", "-f", ".forge")
+        self.git("commit", "-q", "-m", "atualizado")
+        with open(self.proj / ".git" / "info" / "exclude", "a", encoding="utf-8") as f:
+            f.write(regra + "\n")
+        (self.tmp / "ponto" / "forge").mkdir(parents=True)
+        for nome, texto in ponto.items():
+            (self.tmp / "ponto" / "forge" / nome).write_text(texto, encoding="utf-8")
+
+    def registrados(self):
+        """Os arquivos do registro novo, com a volta concluída na branch dela."""
+        self.assertEqual(self.git("branch", "--show-current"), "forge/voltar-0.0.1")
+        self.assertEqual(self.git("rev-parse", "HEAD^"), self.git("rev-parse", "develop"))
+        return self.git("-c", "core.quotePath=false", "diff", "--name-only", "develop", "HEAD").splitlines()
+
+    def test_forge_fora_do_git_conclui_nas_duas_vezes(self):
+        """S1: o upgrade para no meio porque a `/.forge/` é ignorada; não há arquivo guardado, e a volta não chama o `git add`."""
+        self.git("switch", "-q", "develop")
+        self.git("rm", "-q", "-r", "--cached", ".forge")
+        (self.proj / ".gitignore").write_text("/.forge/\n", encoding="utf-8")
+        self.git("add", ".gitignore")
+        self.git("commit", "-q", "-m", "ignora")
+        with mock.patch.object(self.upgrade, "RAIZ", self.tmp / "forge"), mock.patch("builtins.print"), \
+                mock.patch.object(sys, "argv", ["forge-upgrade", "--ate", "0.0.1", str(self.proj)]), self.assertRaises(SystemExit):
+            self.upgrade.main()
+        self.assertEqual(self.git("branch", "--show-current"), self.RAMO)
+        real, chamadas = fv.git, []
+
+        def espiar(projeto, *args):
+            chamadas.append(args[0])
+            return real(projeto, *args)
+        for vez in (1, 2):
+            with self.subTest(vez=vez), mock.patch.object(fv, "git", espiar):
+                codigo, dito, _ = self.voltar(versao_guardada=None)
+                self.assertEqual((codigo, self.marcou), (0, True), dito)
+                self.assertIn("só o plugin voltou", dito)
+                self.assertEqual(self.git("branch", "--list", "forge/voltar-*"), "")
+        self.assertIn("diff", chamadas)
+        self.assertNotIn("add", chamadas)
+
+    def test_forge_ignorada_com_arquivos_versionados_registra_a_volta(self):
+        """S2, e também o arquivo que a atualização tirou do git: ele volta mesmo ignorado."""
+        self.ja_na_develop(".forge/", ("a", "versao", "z"), {"a": "antigo\n", "z": "antigo\n", "tirado": "antigo\n"})
+        codigo, dito, _ = self.voltar()
+        self.assertEqual((codigo, self.marcou), (0, True), dito)
+        self.assertEqual(self.registrados(), [".forge/a", ".forge/tirado", ".forge/versao", ".forge/z"])
+        self.assertEqual(self.git("show", "HEAD:.forge/a"), "antigo")
+
+    def test_arquivo_local_que_a_volta_pula_nao_entra_no_registro(self):
+        """Nem pelo nome dele, guardado no ponto, nem pelo curinga no nome de um arquivo restaurado."""
+        self.ja_na_develop(".forge/*.md", ("versao", "*.md"), {"*.md": "antigo\n", "local.md": "antigo\n"})
+        for nome in ("local.md", "outro.md"):
+            (self.proj / ".forge" / nome).write_text("segredo\n", encoding="utf-8")
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), [".forge/*.md", ".forge/versao"])
+        self.assertEqual((self.proj / ".forge" / "local.md").read_text(encoding="utf-8"), "segredo\n")
+
+    def test_arquivo_que_a_pessoa_mandou_o_git_nao_olhar_fica_fora_do_registro(self):
+        """Com `skip-worktree`, o ponto guarda a mudança só da pessoa: ela não entra, e o resto da volta conclui."""
+        self.ja_na_develop(".forge/run/", ("a", "versao"), {"a": "só meu\n"})
+        self.git("update-index", "--skip-worktree", ".forge/a")
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), [".forge/versao"])
+        self.assertEqual(self.git("show", "HEAD:.forge/a"), "novo")
 
 
 class TrocarDeBranch(Aninhado):
