@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-rodada-erro-interno-sem-vez
-commit: 1ce318e82b7e7988944d1237d30e9b2aa1ef34db
-parecer: reprovado
-escopo: completo
+commit: a30c37d8796b1c2b6815ba4b82148a79551d9e13
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,80 +14,61 @@ data: 2026-12-24
 ---
 # QA: v049 (erro interno no `--rodada` do pesado sai sem a vez, PR 1706)
 
-Etapa E1.3724, sobre a entrega da E1.3553. Base 5b9de9bec049b4c2dbe1da91ad17ba3533bfb911. Depois do `commit:` só entraram pareceres.
+Etapa E1.3740, revalidação do que mudou de 1ce318e82b7e7988944d1237d30e9b2aa1ef34db até a30c37d8796b1c2b6815ba4b82148a79551d9e13: `hooks/pesado.py`, `tests/test_hooks_pesado.py` e as duas specs do pedido.
 
-Reprovado por um furo de prova, não por defeito do código: a linha que define o que conta como erro interno ficou sem mutante, e um estreitamento dela passa pelos testes. O comportamento entregue confere em tudo o que foi exercitado.
+Aprovado. O A1 da rodada anterior fechou. Fica um recomendado sobre o teste novo.
 
-- ci: 1ce318e82b7e7988944d1237d30e9b2aa1ef34db verde
-`check-runs` do sha (run 51524567864): todos `success` ou `skipped`, com as 10 partes da suíte, a instalação, a catraca e a mutação das duas specs do diff.
+- ci: a30c37d8796b1c2b6815ba4b82148a79551d9e13 verde
+`gh pr checks 1706` (run 51534647681): suíte 10/10, instalação, mutação das três specs do diff e catraca passam; só `bateria (espera parecer)` pendente.
 
 ## Achados
-- A1 (bloqueante) hooks/pesado.py:592 · O `except Exception` do `principal_da_rodada` é guarda nova sem mutante. Trocado por `(ValueError, OSError)`, os 6 testes passam, e outro erro voltaria ao `executar`, que sai 0. Falta teste com erro de outra classe (ex.: `KeyError`) e o mutante na spec (`R-QA`).
+- A2 (recomendado) tests/test_hooks_pesado.py:237 · O erro "de outra classe" depende da pilha: no Python 3.14 com `ulimit -s unlimited`, o JSON aninhado dá JSONDecodeError e o teste falha sem defeito no hook. No CI (3.12) passa. Montar um erro que não dependa do ambiente.
 
-## Os ataques do corpo caem no código anterior e passam agora?
-Sim nos quatro que descrevem o defeito. O quinto (hook comum segue liberando) já passava, como o corpo declara: protege o que não pode mudar.
+## O A1 fechou?
+Sim. A linha que define o que conta como erro interno (`hooks/pesado.py:593`) tem agora mutante, o estreitamento para `(ValueError, OSError)`, e um teste que monta um RecursionError, que não é nenhum dos dois. O `KeyError` era só exemplo; o `RecursionError` serve ao mesmo fim e vem de um arquivo real, sem falsear o hook.
 
-`bin/forge-testes --vermelho 5b9de9bec049b4c2dbe1da91ad17ba3533bfb911 --modulos test_hooks_pesado`, saída 0:
+O teste passa no 1ce318e82, como o autor declarou, porque o código já estava certo. Contra a base do PR ele cai.
+
+## Vermelho antes do verde
+`bin/forge-testes --vermelho <base> --modulos test_hooks_pesado`, linhas da classe (sem o prefixo `tests.test_hooks_pesado.ErroInternoNaRodada.`):
 
 ```
-vermelho: base=5b9de9bec049 head=7d45638a1a4b módulos=test_hooks_pesado (restrito por --modulos)
-revertidos à base: changelog.d/v049-rodada-erro-interno-sem-vez.md, docs/reviews/v049-rodada-erro-interno-sem-vez.md, hooks/pesado.py
-mantidos no HEAD: tests/mutantes/v048-remover-trava-pesado.json, tests/mutantes/v049-rodada-erro-interno-sem-vez.json, tests/test_hooks_pesado.py
-ErroInternoNaRodada.test_aviso_que_nao_grava_nao_devolve_o_erro_ao_executar · H=ok · B=falha · prova (asserção)
-ErroInternoNaRodada.test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez · H=ok · B=falha · prova (asserção)
-ErroInternoNaRodada.test_erro_no_meio_da_rodada_sai_sem_vez · H=ok · B=falha · prova (asserção)
-ErroInternoNaRodada.test_o_cliente_le_o_erro_como_sem_vez · H=ok · B=falha · prova (asserção)
-ErroInternoNaRodada.test_controle_sem_erro_a_rodada_pega_a_vez · H=ok · B=ok · não prova (passa na base)
-ErroInternoNaRodada.test_o_hook_comum_com_o_mesmo_erro_segue_liberando · H=ok · B=ok · não prova (passa na base)
-contagem: não prova (passa na base)=19; prova (asserção)=4
+vermelho: base=1ce318e82b7e head=a30c37d8796b
+test_erro_de_outra_classe_tambem_sai_sem_vez · H=ok · B=ok · não prova (passa na base)
+test_registro_que_nao_termina_nao_segura_a_rodada · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=24; prova (asserção)=1
+
+vermelho: base=5b9de9bec049 head=a30c37d8796b
+test_erro_de_outra_classe_tambem_sai_sem_vez · H=ok · B=falha · prova (asserção)
+test_registro_que_nao_termina_nao_segura_a_rodada · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=19; prova (asserção)=6
 ```
 
-(Nomes sem o prefixo `tests.test_hooks_pesado.`; as demais 17 linhas, de classes que o PR não toca, são "não prova".) No head, `python3 -m unittest -v tests.test_hooks_pesado.ErroInternoNaRodada`: `Ran 6 tests`, `OK`.
+No head, `python3 -m unittest -v tests.test_hooks_pesado.ErroInternoNaRodada` (Python 3.14.4, pilha de 8 MB): `Ran 8 tests`, `OK`.
 
-## Os mutantes declarados morrem no CI deste head?
-Sim. Li o log dos dois jobs do run 51524567864, com `base=5b9de9bec049b4c2dbe1da91ad17ba3533bfb911`:
+## Os mutantes do delta morrem no CI deste head, pelo teste certo?
+Sim. Log dos três jobs de mutação do run 51534647681, com `base=5b9de9bec049b4c2dbe1da91ad17ba3533bfb911`:
 
-- `tests/mutantes/v049-rodada-erro-interno-sem-vez.json`: 8 de 8 `morreu`, nas linhas 581, 582, 593, 597, 599 e 612 de `hooks/pesado.py`.
-- `tests/mutantes/v048-remover-trava-pesado.json`: 3 de 3 `morreu`, nas linhas 530, 551 e 612.
+- `tests/mutantes/v049-rodada-erro-interno-sem-vez-2.json`: 2 de 2 `morreu`. O da captura (`hooks/pesado.py:593`) lista só o teste do erro de outra classe; o do vigia (linha 594) lista só o teste do registro que não termina. Nenhum saiu marcado `(erro)`, então a morte é por asserção.
+- `tests/mutantes/v049-rodada-erro-interno-sem-vez.json`: 8 de 8 `morreu`, inclusive o do registro da causa, cujo trecho acompanha a linha nova.
+- `tests/mutantes/v048-remover-trava-pesado.json`: 3 de 3 `morreu`.
 
-Não rodei as specs de novo. `bin/forge-mutante --cobertura` e `--conferir`, com a mesma base: as condições das linhas 581, 582 e 612 têm mutante, e o trecho de cada spec do diff está no lugar. A cobertura só lê condição Python, por isso não acusa a linha 592.
+Não rodei mutação aqui: tentei a spec nova com `--log`, e o `forge-mutante` recusou pela carga da máquina (CPU estrangulada no cgroup). A prova é a do CI.
 
-Mutantes meus sobre a linha 592, em cópia descartável, contra `ErroInternoNaRodada`:
-
-| `except Exception` trocado por | Resultado |
-|---|---|
-| `ValueError` | morreu |
-| `(ValueError, RuntimeError)` | morreu |
-| `(ValueError, OSError)` | **sobreviveu** |
-
-Os dois erros que os testes montam são de formato (`JSONDecodeError`) e de sistema. O mutante da linha 612 tira o invólucro inteiro e o da linha 597 cobre o `except` de dentro; nenhum prende a largura do de fora.
+`bin/forge-mutante --conferir --base 5b9de9bec049`: o trecho de cada spec do diff está no lugar. `--cobertura`, mesma base: as condições das linhas 582, 583 e 613 têm mutante; as linhas 593 e 594, que a cobertura não lê, estão na spec nova.
 
 ## Há afrouxamento real?
-Não. O `--rodada` só fica mais restrito, o hook comum segue liberando no erro interno (ADR 0003, com teste) e `hooks/_comum.py` não muda. Na spec da v048, os ids ganharam prefixo e um trecho acompanha a linha que mudou; guardas e testes são os mesmos.
+Não. O registro do erro passa a ter prazo (`registrar_sob_vigia`, como no `executar`). Se o vigia o corta, falta a linha no `erros.log`, mas o aviso sai e a saída continua 4. A captura não mudou, o hook comum segue liberando e `hooks/_comum.py` não muda. Na spec do pedido mudou um trecho, sem trocar guarda nem teste.
 
 ## Obrigação → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Erro interno no `--rodada` não sai 0 | `test_erro_no_meio_da_rodada_sai_sem_vez` | erro antes da vez | passou; largura do `except` sem prova (A1) |
+| Erro interno no `--rodada` não sai 0 | `test_erro_no_meio_da_rodada_sai_sem_vez` | erro antes da vez | passou |
+| Vale para qualquer classe de erro | `test_erro_de_outra_classe_tambem_sai_sem_vez` | fora de `ValueError` e `OSError` | passou (ver A2) |
+| Registro que não termina não segura a rodada | `test_registro_que_nao_termina_nao_segura_a_rodada` | `erros.log` FIFO sem leitor | passou |
 | O cliente lê "sem_vez" | `test_o_cliente_le_o_erro_como_sem_vez` | dois clientes | passou |
 | Aviso que não grava não libera | `test_aviso_que_nao_grava_nao_devolve_o_erro_ao_executar` | stderr cheio | passou |
 | Contrato incompleto falha antes da vez | `test_contrato_sem_uma_saida_falha_antes_de_pedir_a_vez` | cada uma das três saídas | passou |
 | Hook comum segue liberando | `test_o_hook_comum_com_o_mesmo_erro_segue_liberando` | fora do `--rodada` | passou |
 
-## Sondas fora dos testes do autor
-Hook real em subprocesso, na pasta de brinquedo dos testes; todas saíram 4:
-
-| Cenário | Obtido |
-|---|---|
-| `erros.log` é uma pasta | 4, com a linha `R-TETO`; a causa não é gravada |
-| `.forge/run` é um arquivo | 4, com a linha `R-TETO`; a causa não é gravada |
-| `pesado.json` da máquina é uma pasta | 4, causa no `erros.log` |
-| `pesado.json` do projeto é uma pasta | 4, causa no `erros.log` |
-| stderr fechado, trava ilegível | 4, causa no `erros.log` |
-
-No terceiro cenário a trava do projeto já estava gravada quando o erro veio, e fica registrada com o pid da sessão. Na base o mesmo resto ficava, com a saída 0; não é regressão.
-
-O recomendado do parecer de segurança sobre o registro do erro sem vigia (linha 593) está lá e não repito aqui.
-
-## O que falta para aprovar
-Um teste que monte no `--rodada` um erro que não seja `ValueError` nem `OSError` e o mutante correspondente na spec do pedido. O código de produção não precisa mudar. Acessibilidade e E2E de tela não se aplicam.
+Acessibilidade e E2E de tela não se aplicam. O restante do PR segue como conferido na E1.3724.
