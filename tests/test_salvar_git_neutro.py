@@ -119,6 +119,16 @@ class SalvarGitNeutro(unittest.TestCase):
                 salvar.salvar(self.copia, "melhoria/x", ["hooks/x.py"])
         self.assertEqual(self.commits(), "1")
 
+    def test_saida_1_do_add_ou_do_commit_e_erro(self):
+        """Só no `diff` a saída 1 quer dizer que há o que gravar; nos outros, nada foi salvo e o hook não diz que foi."""
+        self.gravar({"hooks/x.py": "x = 1\n"})
+        real = salvar.git_da_copia
+        for comando in ("add", "commit"):
+            falso = mock.patch.object(salvar, "git_da_copia", lambda c, *a: (1, b"") if a[0] == comando else real(c, *a))
+            with self.subTest(comando), falso, self.assertRaisesRegex(RuntimeError, f"git {comando} saiu com 1"):
+                salvar.salvar(self.copia, "melhoria/x", ["hooks/x.py"])
+        self.assertEqual(self.commits(), "1")
+
     def test_aninhado_fora_do_escopo_nao_gera_linha(self):
         self.aninhado("fora/sub", no_commit=True)
         self.parar_sem_marca()
