@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-atualizar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AGN-M25",
+      "guarda": "forge-upgrade: a cópia suja para antes de mexer",
+      "arquivo": "bin/forge-upgrade",
+      "de": "    if mudou(projeto):\n",
+      "para": "    if False:\n",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_upgrade_inteiro_so_commita_o_indice_e_para_na_copia_suja"]
+    },
+    {
+      "id": "AGN-M26",
+      "guarda": "forge-upgrade: só o que está no índice pede commit",
+      "arquivo": "bin/forge-upgrade",
+      "de": "any(coluna[0] not in fora for coluna, _ in fv.estado(projeto))",
+      "para": "any(coluna for coluna, _ in fv.estado(projeto))",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_upgrade_inteiro_so_commita_o_indice_e_para_na_copia_suja"]
+    },
+    {
+      "id": "AGN-M27",
+      "guarda": "forge-upgrade: a migração que mudou arquivo ganha o commit dela",
+      "arquivo": "bin/forge-upgrade",
+      "de": "        if mudou(projeto, fora=\" ?\"):  # só o que está no índice entra no commit",
+      "para": "        if False:",
+      "testes": ["tests.test_forge.ForgeUpgrade.test_migra_e_segunda_vez_nao_muda_nada"]
+    },
+    {
+      "id": "AGN-M28",
+      "guarda": "forge-upgrade: sem mudança na versão, nenhum commit vazio é tentado",
+      "arquivo": "bin/forge-upgrade",
+      "de": "    if mudou(projeto, fora=\" ?\"):\n",
+      "para": "    if True:\n",
+      "testes": ["tests.test_forge.ForgeUpgrade.test_migra_e_segunda_vez_nao_muda_nada"]
+    },
+    {
+      "id": "AGN-M29",
+      "guarda": "o git de controle do forge-upgrade não roda o fsmonitor do projeto",
+      "arquivo": "bin/forge-upgrade",
+      "de": "str(projeto), *fv.SEM_FSMONITOR, *args]",
+      "para": "str(projeto), *args]",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_os_outros_comandos_nao_rodam_o_fsmonitor"]
+    },
+    {
+      "id": "AGN-M30",
+      "guarda": "o item vazio do fim da leitura do ignore não vira chave",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "for item in lido.split(b\"\\0\") if item):",
+      "para": "for item in lido.split(b\"\\0\")):",
+      "equivalente": "o item vazio só cria a entrada de nome vazio em `dados`, sem path nem ignore, que a compreensão do retorno já descarta"
+    },
+    {
+      "id": "AGN-M31",
+      "guarda": "o submódulo sem path ou sem ignore fica no padrão",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if b\"path\" in d and b\"ignore\" in d}",
+      "para": "if b\"path\" in d}",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_ignore_do_submodulo_vale_como_no_git"]
+    },
+    {
+      "id": "AGN-M32",
+      "guarda": "a chave de ignore sem caminho não derruba a leitura",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if b\"path\" in d and b\"ignore\" in d}",
+      "para": "if b\"ignore\" in d}",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_ignore_sem_caminho_nao_derruba"]
+    }
+  ]
+}

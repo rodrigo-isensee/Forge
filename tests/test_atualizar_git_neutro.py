@@ -1,0 +1,357 @@
+"""v049 E1.3677: atualizar o Forge num projeto lê o estado da cópia sem rodar programa dela; o do usuário segue valendo.
+
+Tudo em repositório de brinquedo; a isca só grava o arquivo `rodou` na pasta temporária do teste. Cada caso confere antes que o
+git comum roda a isca naquela montagem: sem isso, o teste não provaria nada."""
+import importlib.machinery
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_git_herdado  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "bin"))
+import forge_versoes as fv  # noqa: E402
+
+
+def carregar(nome):
+    carregador = importlib.machinery.SourceFileLoader(nome.replace("-", "_") + "_neutro", str(RAIZ / "bin" / nome))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    return modulo
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="git-neutro-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.home, self.proj = self.tmp / "home", self.tmp / "proj"
+        self.home.mkdir()
+        self.env = sem_git_herdado(HOME=str(self.home), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(self.home / "gitconfig"),
+                                   GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@exemplo.test", GIT_COMMITTER_NAME="t",
+                                   GIT_COMMITTER_EMAIL="t@exemplo.test", FORGE_SEM_DOUTOR="1", LC_ALL="C.UTF-8")
+        ambiente = mock.patch.dict(os.environ, self.env, clear=True)
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+        self.marca, self.isca = self.tmp / "rodou", self.tmp / "isca.sh"
+        # com argumento é o fsmonitor, que herda a entrada: sai sem ler; sem argumento é o filtro, que devolve o que recebe
+        self.isca.write_text(f"#!/bin/sh\ntouch {self.marca}\n[ $# -gt 0 ] || exec cat\n", encoding="utf-8")
+        self.isca.chmod(0o755)
+        self.repositorio(self.proj)
+
+    def git(self, *args, em=None, ok=True):
+        r = subprocess.run(["git", "-C", str(em or self.proj), *args], env=self.env, capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL)
+        if ok:
+            self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def repositorio(self, pasta):
+        pasta.mkdir()
+        self.git("init", "-q", "-b", "trabalho", em=pasta)
+        (pasta / "app.txt").write_text("salvo\n", encoding="utf-8")
+        self.git("add", ".", em=pasta)
+        self.git("commit", "-q", "-m", "inicio", em=pasta)
+        return pasta
+
+    def submodulo(self, dentro=None):
+        dentro = dentro or self.proj
+        sub = self.repositorio(dentro / "sub")
+        self.git("add", "sub", em=dentro)
+        self.git("commit", "-q", "-m", "com submódulo", em=dentro)
+        return sub
+
+    def armar(self, pasta=None, chave=b"clean", nome=b"x", config=None):
+        """A isca na config da cópia `pasta`; o horário velho do arquivo faz o git reler o conteúdo dele."""
+        pasta = pasta or self.proj
+        with open(config or pasta / ".git" / "config", "ab") as arq:
+            if chave == b"fsmonitor":
+                arq.write(b"[core]\n\tfsmonitor = %b\n" % bytes(self.isca))
+            else:
+                arq.write(b'[filter "%b"]\n\t%b = %b\n' % (nome, chave, bytes(self.isca)))
+                (pasta / ".git" / "info").mkdir(exist_ok=True)
+                (pasta / ".git" / "info" / "attributes").write_bytes(b"* filter=%b\n" % nome)
+        os.utime(pasta / "app.txt", (1, 1))
+
+    def confere_isca(self, *args):
+        self.git("--no-optional-locks", *(args or ("status", "--porcelain")), ok=False)
+        self.assertTrue(self.marca.exists(), "a isca não rodou no git comum")
+        self.marca.unlink()
+
+    def nao_rodou(self):
+        self.assertFalse(self.marca.exists(), "o programa da config do projeto rodou")
+
+
+class QuatroUsos(Base):
+    """Os usos do brief: `arquivos_alterados`, `mudancas_nao_salvas` e os `status` do `forge-upgrade`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.atualizar, cls.upgrade = carregar("forge-atualizar"), carregar("forge-upgrade")
+
+    def test_nenhum_uso_roda_a_isca(self):
+        self.submodulo()
+        usos = {"arquivos_alterados": lambda: fv.arquivos_alterados(self.proj),
+                "mudancas_nao_salvas": lambda: set(self.atualizar.mudancas_nao_salvas(self.proj)),
+                "upgrade: cópia limpa": lambda: {"x"} if self.upgrade.mudou(self.proj) else set(),
+                "upgrade: a commitar": lambda: {"x"} if self.upgrade.mudou(self.proj, fora=" ?") else set()}
+        limpas = {p: (p / ".git" / "config").read_bytes() for p in (self.proj, self.proj / "sub")}
+        for pasta in limpas:
+            for chave in (b"clean", b"process", b"fsmonitor"):
+                for p, texto in limpas.items():
+                    (p / ".git" / "config").write_bytes(texto)
+                self.armar(pasta, chave)
+                self.confere_isca()
+                for uso, chamar in usos.items():
+                    with self.subTest(uso=uso, pasta=pasta.name, chave=chave):
+                        self.assertEqual(chamar(), set())
+                        self.nao_rodou()
+
+    def test_upgrade_inteiro_so_commita_o_indice_e_para_na_copia_suja(self):
+        rodar = lambda: subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-upgrade"), "--ate", "0.0.1",  # noqa: E731
+                                        str(self.proj)], env=self.env, capture_output=True, text=True, timeout=60)
+        (self.proj / "app.txt").write_text("meu\n", encoding="utf-8")
+        r = rodar()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("não está limpa", r.stderr)
+        self.git("checkout", "--", "app.txt")
+        r = rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git("show", "--name-only", "--format=%s").split("\n")[0], "chore(forge): registra versão 0.0.1")
+        (self.proj / "solto.txt").write_text("x\n", encoding="utf-8")
+        self.assertTrue(self.upgrade.mudou(self.proj))
+        self.assertFalse(self.upgrade.mudou(self.proj, fora=" ?"))
+        self.git("add", "solto.txt")
+        self.assertTrue(self.upgrade.mudou(self.proj, fora=" ?"))
+
+    def test_estado_ilegivel_para_o_atualizar_e_o_upgrade(self):
+        (self.proj / ".git" / "index").write_bytes(b"lixo")
+        with self.assertRaisesRegex(SystemExit, "o git status falhou"):
+            self.atualizar.mudancas_nao_salvas(self.proj)
+        with self.assertRaises(SystemExit) as parada, mock.patch("sys.stderr"):
+            self.upgrade.mudou(self.proj)
+        self.assertEqual(parada.exception.code, 2)
+        self.assertIsNone(fv.arquivos_alterados(self.proj))
+
+    def test_os_outros_comandos_nao_rodam_o_fsmonitor(self):
+        self.armar(chave=b"fsmonitor")
+        self.confere_isca()
+        fv.git(self.proj, "add", "-A")
+        self.upgrade.git(self.proj, "add", "-A")
+        self.nao_rodou()
+
+
+class Estado(Base):
+    def nomes(self, *opcoes):
+        return fv.estado(self.proj, *opcoes)
+
+    def test_nome_de_filtro_estranho_e_config_incluida_ou_da_worktree(self):
+        self.git("config", "extensions.worktreeConfig", "true")
+        incluida = self.tmp / "incluida"
+        self.git("config", "include.path", str(incluida))
+        for config in (None, incluida, self.proj / ".git" / "config.worktree"):
+            for nome in (b"a=b", b"a b", b"revis\xe3o"):
+                with self.subTest(config=config, nome=nome):
+                    self.armar(nome=nome, config=config)
+                    if b" " not in nome:  # o atributo não aceita espaço: aqui só a leitura da config é exercitada
+                        self.confere_isca()
+                    self.assertEqual(self.nomes(), [])
+                    self.nao_rodou()
+
+    def test_filtro_do_usuario_segue_valendo(self):
+        """A forma dos arquivos grandes: sem o filtro do usuário, o arquivo pareceria alterado."""
+        (self.home / "gitconfig").write_text(
+            '[filter "maiusculas"]\n\tclean = tr a-z A-Z\n\tsmudge = tr A-Z a-z\n\trequired = true\n', encoding="utf-8")
+        (self.proj / ".gitattributes").write_text("*.txt filter=maiusculas\n", encoding="utf-8")
+        self.git("add", "--renormalize", ".")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "com filtro")
+        self.assertEqual(self.git("show", "HEAD:app.txt"), "SALVO\n")
+        os.utime(self.proj / "app.txt", (1, 1))
+        self.assertEqual(self.nomes(), [])
+        (self.proj / "app.txt").write_text("mudou\n", encoding="utf-8")
+        self.assertEqual(self.nomes(), [(" M", b"app.txt")])
+        self.assertIn("Restaurei app.txt", fv.restaurar_projeto(self.proj, set()))
+        self.assertEqual((self.proj / "app.txt").read_text(encoding="utf-8"), "salvo\n")
+
+    def test_variavel_do_ambiente_nao_troca_o_repositorio(self):
+        outro = self.repositorio(self.tmp / "outro")
+        (self.proj / "novo.txt").write_text("x\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, GIT_DIR=str(outro / ".git"), GIT_WORK_TREE=str(outro)):
+            self.assertEqual(self.nomes(), [("??", b"novo.txt")])
+
+    def test_objeto_que_falta_nao_e_buscado(self):
+        texto = "".join(f"linha {i}\n" for i in range(50))
+        (self.proj / "velho.txt").write_text(texto, encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "velho")
+        blob = self.git("rev-parse", "HEAD:velho.txt").strip()
+        self.git("rm", "-q", "velho.txt")
+        (self.proj / "novo.txt").write_text(texto + "mais\n", encoding="utf-8")
+        self.git("add", ".")
+        (self.proj / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        self.isca.write_text(f"#!/bin/sh\ntouch {self.marca}\nexit 1\n", encoding="utf-8")  # a que ecoa deixaria o git esperando
+        for chave, valor in (("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "origin"),
+                             ("remote.origin.promisor", "true"), ("remote.origin.url", str(self.proj)),
+                             ("remote.origin.uploadpack", str(self.isca))):
+            self.git("config", chave, valor)
+        self.confere_isca()
+        fv.arquivos_alterados(self.proj)
+        self.nao_rodou()
+
+    def test_config_que_nao_pode_ser_lida_nao_vira_lista_vazia(self):
+        real = subprocess.run
+
+        def falha(cmd, **kw):
+            if "--get-regexp" in cmd:
+                return subprocess.CompletedProcess(cmd, -9, b"", b"")
+            return real(cmd, **kw)
+        self.armar()
+        with mock.patch.object(fv.subprocess, "run", falha), self.assertRaises(fv.EstadoIlegivel):
+            self.nomes()
+        self.nao_rodou()
+
+    def test_submodulo_sujo_continua_visto(self):
+        sub = self.submodulo()
+        dentro = self.submodulo(sub)  # submódulo dentro de submódulo
+        self.git("add", "sub")
+        self.git("commit", "-q", "-m", "sobe o sub")
+        self.assertEqual(self.nomes(), [])
+        (dentro / "novo.txt").write_text("x\n", encoding="utf-8")
+        self.assertEqual(self.nomes(), [(" M", b"sub")])
+        self.assertEqual(self.nomes("-uno"), [])
+        self.git("commit", "-q", "--allow-empty", "-m", "outro commit", em=sub)
+        self.assertEqual(self.nomes(), [(" M", b"sub")])  # uma vez só
+
+    def test_ignore_do_submodulo_vale_como_no_git(self):
+        sub = self.submodulo()
+        (sub / "novo.txt").write_text("x\n", encoding="utf-8")
+        modulos = self.proj / ".gitmodules"
+        modulos.write_text('[submodule "s.1"]\n\tpath = sub\n\turl = ./sub\n', encoding="utf-8")
+        self.git("add", ".gitmodules")
+        self.git("commit", "-q", "-m", "modulos")
+
+        def confere():
+            comum = [(l[:2], l[3:].encode()) for l in self.git("status", "--porcelain").splitlines()]
+            self.assertEqual(self.nomes(), comum)
+            return bool(comum)
+        for etapa, vistos in (("novo", {"none"}), ("mudado", {"none", "untracked"}), ("commit", {"none", "untracked", "dirty"})):
+            if etapa == "mudado":
+                (sub / "app.txt").write_text("mudou\n", encoding="utf-8")
+            if etapa == "commit":
+                self.git("commit", "-q", "-am", "novo commit", em=sub)
+            for valor in ("none", "untracked", "dirty", "all"):
+                for chave in ("submodule.s.1.ignore", "diff.ignoreSubmodules"):
+                    with self.subTest(etapa=etapa, valor=valor, chave=chave):
+                        self.git("config", chave, valor)
+                        self.assertEqual(confere(), valor in vistos)
+                        self.git("config", "--unset", chave)
+        self.git("config", "--file", str(modulos), "submodule.s.1.ignore", "all")
+        self.git("commit", "-q", "-am", "ignore no projeto")
+        self.assertFalse(confere())
+        self.git("config", "submodule.s.1.ignore", "none")  # a config do usuário vence o .gitmodules
+        self.assertTrue(confere())
+
+    def test_ignore_sem_caminho_nao_derruba(self):
+        sub = self.submodulo()
+        (sub / "app.txt").write_text("mudou\n", encoding="utf-8")
+        self.git("config", "submodule.outro.ignore", "all")
+        self.assertEqual(self.nomes(), [(" M", b"sub")])
+
+    def test_submodulo_nao_baixado_e_pasta_quebrada(self):
+        sub = self.submodulo()
+        shutil.rmtree(sub)
+        sub.mkdir()
+        self.assertEqual(self.nomes(), [])  # não baixado: nada a ler
+        (sub / ".git").mkdir()  # quebrado: o git subiria para o repositório de fora
+        with self.assertRaisesRegex(fv.EstadoIlegivel, "sub aponta para outra pasta"):
+            self.nomes()
+
+
+class Restaurar(Base):
+    def sujar(self):
+        (self.proj / "app.txt").write_text("trocado\n", encoding="utf-8")
+
+    def lido(self):
+        return (self.proj / "app.txt").read_text(encoding="utf-8")
+
+    def test_devolve_so_o_que_estava_limpo(self):
+        self.assertEqual(fv.restaurar_projeto(self.proj, set()), "")
+        self.sujar()
+        self.assertEqual(fv.restaurar_projeto(self.proj, {"app.txt"}), "")
+        self.assertEqual(self.lido(), "trocado\n")
+        self.assertIn("Restaurei app.txt", fv.restaurar_projeto(self.proj, set()))
+        self.assertEqual(self.lido(), "salvo\n")
+
+    def test_sem_uma_das_fotos_nao_toca_em_nada(self):
+        self.sujar()
+        self.assertIn("Não consegui conferir", fv.restaurar_projeto(self.proj, None))
+        (self.proj / ".git" / "index").write_bytes(b"lixo")
+        self.assertIn("Não consegui conferir", fv.restaurar_projeto(self.proj, set()))
+        self.assertEqual(self.lido(), "trocado\n")
+
+    def test_filtro_do_projeto_nao_roda_e_o_aviso_diz(self):
+        self.armar(chave=b"smudge")
+        self.sujar()
+        self.confere_isca("checkout", "--", "app.txt")
+        self.sujar()
+        self.assertIn("Não restaurei tudo", fv.restaurar_projeto(self.proj, set()))
+        self.nao_rodou()
+        self.assertEqual(self.lido(), "trocado\n")
+
+    def test_gancho_do_projeto_nao_roda(self):
+        ganchos = self.proj / ".git" / "ganchos"
+        ganchos.mkdir()
+        shutil.copy(self.isca, ganchos / "post-checkout")
+        self.git("config", "core.hooksPath", str(ganchos))
+        self.sujar()
+        self.confere_isca("checkout", "--", "app.txt")
+        self.sujar()
+        self.assertIn("Restaurei app.txt", fv.restaurar_projeto(self.proj, set()))
+        self.nao_rodou()
+
+    def test_gancho_da_config_vai_vazio(self):
+        """O gancho escrito na config só roda do git 2.54 em diante; aqui a opção vazia é conferida no comando montado."""
+        self.git("config", "hook.g.event", "post-checkout")
+        self.git("config", "hook.g.command", str(self.isca))
+        self.assertIn(b"--config-env=hook.g.event=FORGE_VERSOES_VAZIO", fv._comando_neutro(self.proj)[0])
+        self.sujar()
+        self.assertIn("Restaurei app.txt", fv.restaurar_projeto(self.proj, set()))
+        self.nao_rodou()
+
+    def test_submodulo_nao_e_reescrito_e_o_aviso_diz(self):
+        sub = self.submodulo()
+        (self.proj / ".gitmodules").write_text('[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n', encoding="utf-8")
+        self.git("add", ".gitmodules")
+        self.git("commit", "-q", "-m", "modulos")
+        self.git("submodule", "absorbgitdirs")
+        (sub / "app.txt").write_text("outro\n", encoding="utf-8")
+        self.git("commit", "-q", "-am", "outro", em=sub)
+        novo = self.git("rev-parse", "HEAD", em=sub)
+        self.git("config", "submodule.recurse", "true")
+        self.git("config", "submodule.sub.active", "true")
+        gitdir = Path(self.git("rev-parse", "--absolute-git-dir", em=sub).strip())
+        with open(gitdir / "config", "a", encoding="utf-8") as arq:
+            arq.write(f'[filter "x"]\n\tsmudge = {self.isca}\n')
+        (gitdir / "info").mkdir(exist_ok=True)
+        (gitdir / "info" / "attributes").write_text("* filter=x\n", encoding="utf-8")
+        self.assertIn("Não restaurei tudo", fv.restaurar_projeto(self.proj, set()))
+        self.nao_rodou()
+        self.assertEqual(self.git("rev-parse", "HEAD", em=sub), novo)
+        self.confere_isca("checkout", "--", "sub")  # por último: o git comum reescreve o submódulo
+
+    def test_git_que_falha_ao_devolver_nao_diz_que_restaurou(self):
+        self.sujar()
+        (self.proj / ".git" / "index.lock").write_text("", encoding="utf-8")
+        self.assertIn("Não restaurei tudo", fv.restaurar_projeto(self.proj, set()))
+
+
+if __name__ == "__main__":
+    unittest.main()
