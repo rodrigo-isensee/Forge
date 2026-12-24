@@ -49,7 +49,7 @@
       "de": "    args = args[:args.index(\"--\")] if \"--\" in args else args",
       "para": "    args = args[:args.index(\"--\")] if not (\"--\" in args) else args",
       "testes": [
-        "tests.test_hooks"
+        "tests.test_hooks.Hooks.test_fixtures_do_amend"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "    return any(len(a) >= 4 and \"--amend\".startswith(a) for a in args)",
       "para": "    return any(not (len(a) >= 4 and \"--amend\".startswith(a)) for a in args)",
       "testes": [
-        "tests.test_hooks"
+        "tests.test_hooks.Hooks.test_fixtures_do_amend"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "        elif sub == \"commit\" and emenda(args) and self.ja_enviado(pasta):",
       "para": "        elif not (sub == \"commit\" and emenda(args) and self.ja_enviado(pasta)):",
       "testes": [
-        "tests.test_hooks"
+        "tests.test_hooks.Hooks.test_fixtures_do_amend"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "        return bool(cod) or bool(saida.strip())",
       "para": "        return not (bool(cod) or bool(saida.strip()))",
       "testes": [
-        "tests.test_hooks"
+        "tests.test_hooks.Hooks.test_fixtures_do_amend"
       ]
     }
   ]

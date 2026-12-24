@@ -5469,7 +5469,13 @@ class EsperaNaoEVermelho(Base):
         self.assertIn("falta o rótulo do dono", r.stdout)
 
     def test_regra_sem_titulo_afrouxa_e_defeito_sai_1(self):
-        self.repo.config(dono="outra")
+        # R-CONFORMIDADE é a regra que o título sem marca já declara: só ela chega à guarda da espera do rótulo
+        self.repo.config(limite_linhas={"agente": 20})
+        r = self.cli(titulo="feat(x): y", eventos=[])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("limite_linhas.agente subiu de 10 para 20", r.stdout)
+        self.assertNotIn("catraca: espera", r.stdout)
+        self.repo.config(dono="outra")  # regra não declarada: barrada antes da espera
         self.assertEqual(self.cli(titulo="feat(x): y", eventos=[]).returncode, 1)
 
     # O1-ESPERA-PENDENTE (v048 E14.161): só mudança em arquivo protegido espera o rótulo, com ou sem a marca no título

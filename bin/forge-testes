@@ -184,8 +184,10 @@ FORGE_CHECK = ("test_anotar", "test_jarvis_forge_gh_token", "test_arquivar_histo
                "test_forge_estado_briefs",  # v049 E1.1508: o AR-14 do selo carrega o forge-check
                "test_pq_sem_variavel_skills",  # v049 E1.1821: importa o test_hooks
                "test_teto_do_registro",  # v049 E1.3650: o teto do pedido nos leitores do forge-check
+               "test_area_git_neutro",  # v049 E1.3711: o salvamento da área de controle
                "test_repo_codigo_brief",  # v049 E1.2453: o brief gerar lê a linha do repositório de código
                "test_selo_repositorio",  # v049 E1.2479: o brief selar calcula os shas no repositório do brief
+               "test_salvar_git_neutro",  # v049 E1.3676: importa o test_hooks
                "test_selo_paralelo",  # v049 E1.2678: o selo completa o Fora e o pedido é gravado sob trava
                "test_hist_parecer_sha_nao_commit",  # v049 E1.2808: a leitura única do `parecer conferido`
                "test_k164_mesma_base",  # v049 E1.3649: o hook parecer com a base do forge-check pr
@@ -241,8 +243,8 @@ MAPA = [
                            "test_doutor_objetos_vazios")),
     (r"bin/forge-adotar", ("test_adotar", "test_stack_python", "test_forge")),  # 0.45.0: adoção de projeto existente
     (r"bin/forge-(init|novo-projeto)", ("test_novo_projeto", "test_forge", "test_reval_delta", "test_prepush_k152", "test_salvar_desfazer", "test_adotar", "test_stack_python", "test_modelo_ci", "test_sandbox_controle", "test_varredura_divida", "test_forge_atualizar_extra_marketplaces")),  # EST-M4: guarda C-2; GREP-UGREP; K152: o forge-init grava o comando de instalar; E95.1: a varredura roda num projeto do forge-init
-    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor", "test_forge_atualizar_extra_marketplaces")),  # v049 E1.2894: a fonte da marketplace
-    (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
+    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor", "test_forge_atualizar_extra_marketplaces", "test_atualizar_git_neutro", "test_sempre_atual", "test_migracao_0_50_5")),  # v049 E1.2894: a fonte da marketplace; E1.3677: o forge-upgrade importa o forge_versoes
+    (r"bin/forge-upgrade", ("test_atualizar", "test_atualizar_git_neutro", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
     (r"bin/forge-testes", ("test_ci_falha_com_motivo", "test_testes_tocados","test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
@@ -280,6 +282,7 @@ MAPA = [
     (r"hooks/pesado\.py", RODAM_OS_HOOKS + ("test_pre_push_semaforo", "test_pesado_fila", "test_semaforo_rodada", "test_forge_mutante_teto", "test_mutante_vez_na_pasta", "test_semaforo_carga")),  # v048 E14.1394: o test_pre_push_semaforo lê o hooks/pesado.py; v049 E1.1457: o ponta a ponta da vez na pasta copia o hook
     (r"hooks/(ordens|ordens_teto)\.py", RODAM_OS_HOOKS + ("test_hook_ordens_teto",)),  # v0481 E20.11: o ordens_teto conta pelo ordens
     (r"hooks/segundo_plano\.py", RODAM_OS_HOOKS + ("test_hook_segundo_plano", "test_hooks_json_segundo_plano")),  # v049 E1.1535: o teste roda o hook (P1a)
+    (r"hooks/salvar\.py", RODAM_OS_HOOKS + ("test_salvar_git_neutro", "test_salvar_clone_forge_copia")),  # v049 E1.3676: os dois importam o hook
     # hooks/agentes.py e hooks/_comum.py: o teto de agentes (R-TETO), o hash do brief (R-BRIEF) e a liberação do agente morto
     # (test_trava_agente_morto) rodam o script nos testes abaixo;
     # hooks/vigia.py: test_textos_dono_f10 lê o texto. O resto de hooks/ é coberto pela regra larga seguinte.
