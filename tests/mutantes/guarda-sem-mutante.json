@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "git show que falha vira ValueError e nao texto vazio",
       "arquivo": "bin/forge-mutante",
-      "de": "if returncode:\n       raise ValueError(f\"{arquivo}: ilegível",
+      "de": "if returncode:\n        raise ValueError(f\"{arquivo}: ilegível",
       "para": "if False:\n        raise ValueError(f\"{arquivo}: ilegível",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_limites_e_nomes_de_arquivo_hostis"
