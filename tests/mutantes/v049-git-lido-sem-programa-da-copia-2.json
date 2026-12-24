@@ -144,6 +144,26 @@
       "testes": [
         "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_de_nome_parecido"
       ]
+    },
+    {
+      "id": "GLP-M29",
+      "guarda": "git_lido: todo alias.* da cópia é zerado, seja qual for o valor do ajudante (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "r\"^alias[.]|^hook",
+      "para": "r\"^hook",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_de_qualquer_forma"
+      ]
+    },
+    {
+      "id": "GLP-M30",
+      "guarda": "git_lido: o valor que zera o alias.* da cópia não é um subcomando do git (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"FORGE_GIT_APELIDO\": \"!false\",",
+      "para": "\"FORGE_GIT_APELIDO\": \"false\",",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_zerado_nao_e_subcomando"
+      ]
     }
   ]
 }

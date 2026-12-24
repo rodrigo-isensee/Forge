@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GLP-M33",
+      "guarda": "git_lido: só o apelido recebe o !false; o evento do gancho e os filtros recebem o vazio (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "'APELIDO' if nome.startswith('alias.') else 'VAZIO'",
+      "para": "'APELIDO' if True else 'VAZIO'",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_programas_zerados_pelo_nome"
+      ]
+    }
+  ]
+}

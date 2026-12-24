@@ -8,6 +8,7 @@ import hashlib
 import http.server
 import inspect
 import io
+import itertools
 import json
 import os
 import pty
@@ -658,15 +659,27 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         marca.unlink(missing_ok=True)
         return rodou
 
+    @contextlib.contextmanager
+    def camada(self, qual):
+        """Com `segunda`, só os apelidos zerados por nome conhecido e o `help.autocorrect`, sem a primeira camada, que zera pelo
+        nome todo `alias.*` que a cópia tem; com `todas`, o código inteiro."""
+        with self.subTest(camada=qual), contextlib.ExitStack() as troca:
+            if qual == "segunda":
+                sem_apelido = fp().PROGRAMAS_DA_COPIA.replace("^alias[.]|", "")
+                troca.enter_context(mock.patch.object(fp(), "PROGRAMAS_DA_COPIA", sem_apelido))
+            yield
+
     def rede_sem_isca(self, nome):
         """O transporte `nome`, pela URL `<nome>::x` e pelo `vcs`, no `ls-remote`, no `fetch` e na `lista_fechada`."""
-        for chave, valor in (("remote.origin.url", f"{nome}::x"), ("remote.origin.vcs", nome)):
+        for camada, (chave, valor) in itertools.product(("todas", "segunda"), (("remote.origin.url", f"{nome}::x"),
+                                                                               ("remote.origin.vcs", nome))):
             self.config((chave, valor))
-            for args in (("ls-remote", "origin", "refs/heads/develop"), ("fetch", "-q", "origin", "develop")):
-                with self.subTest(chave=chave, args=args):
-                    self.assertEqual((self.lido(*args)[0] != 0, self.isca_rodou()), (True, False))
-            with self.subTest(chave=chave, leitura="lista_fechada"):
-                self.assertEqual((fp().lista_fechada(str(self.rep)), self.isca_rodou()), (None, False))
+            with self.camada(camada):
+                for args in (("ls-remote", "origin", "refs/heads/develop"), ("fetch", "-q", "origin", "develop")):
+                    with self.subTest(chave=chave, args=args):
+                        self.assertEqual((self.lido(*args)[0] != 0, self.isca_rodou()), (True, False))
+                with self.subTest(chave=chave, leitura="lista_fechada"):
+                    self.assertEqual((fp().lista_fechada(str(self.rep)), self.isca_rodou()), (None, False))
 
     def test_apelido_do_transporte_file(self):
         self.apelido("file")
@@ -695,12 +708,14 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         antigo, que não conhece a `GIT_NO_LAZY_FETCH`, chega a ele."""
         self.apelido("none")
         self.config(("remote.origin.vcs", "none"))
-        with self.subTest(leitura="remote show"):
-            self.assertEqual((self.lido("remote", "show", "origin")[0] != 0, self.isca_rodou()), (True, False))
+        for camada in ("todas", "segunda"):
+            with self.camada(camada), self.subTest(leitura="remote show"):
+                self.assertEqual((self.lido("remote", "show", "origin")[0] != 0, self.isca_rodou()), (True, False))
         self.config(("extensions.partialClone", "origin"), ("remote.origin.promisor", "true"))
         self.git_do_path("unset GIT_NO_LAZY_FETCH")
-        with self.subTest(leitura="cat-file"):
-            self.assertEqual((self.lido("cat-file", "-e", "1" * 40)[0] != 0, self.isca_rodou()), (True, False))
+        for camada in ("todas", "segunda"):
+            with self.camada(camada), self.subTest(leitura="cat-file"):
+                self.assertEqual((self.lido("cat-file", "-e", "1" * 40)[0] != 0, self.isca_rodou()), (True, False))
 
     def origin_que_pede_senha(self):
         """O `origin` num servidor https local que sempre responde 401; devolve a lista com a `Authorization` de cada pedido."""
@@ -734,14 +749,68 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         (self.home / ".gitconfig").unlink(missing_ok=True)
         sh_git("config", "--file", str(self.home / ".gitconfig"), chave, valor, cwd=self.tmp)
 
-    def senha_sem_isca(self, pedidos):
+    def senha_sem_isca(self, pedidos, camadas=("todas", "segunda")):
         """As três leituras chegam ao 401 e não rodam o apelido da cópia."""
-        for leitura, ler in (("ls-remote", lambda: self.lido("ls-remote", "origin", "refs/heads/develop")[0] != 0),
-                             ("fetch", lambda: self.lido("fetch", "-q", "origin", "develop")[0] != 0),
-                             ("lista_fechada", lambda: fp().lista_fechada(str(self.rep)) is None)):
-            with self.subTest(leitura=leitura):
+        leituras = (("ls-remote", lambda: self.lido("ls-remote", "origin", "refs/heads/develop")[0] != 0),
+                    ("fetch", lambda: self.lido("fetch", "-q", "origin", "develop")[0] != 0),
+                    ("lista_fechada", lambda: fp().lista_fechada(str(self.rep)) is None))
+        for camada, (leitura, ler) in itertools.product(camadas, leituras):
+            with self.camada(camada), self.subTest(leitura=leitura):
                 pedidos.clear()
                 self.assertEqual((ler(), bool(pedidos), self.isca_rodou()), (True, True, False))
+
+    def test_apelido_do_ajudante_de_qualquer_forma(self):
+        """A5 (volta 3): o nome do ajudante só se sabe depois do shell. Pelas sondas S1 a S4 da segurança, S1 a S3 do review e as
+        quatro formas do QA, nas três leituras e no `credential fill`."""
+        pedidos = self.origin_que_pede_senha()
+        self.apelido("manager.exe", "credential")
+        self.apelido("ausente", "credential")
+        with mock.patch.dict(os.environ, {"NOMEAJ": "ausente"}):
+            for valor in ("manager.exe", "ausente;", "!git credential-ausente", "$NOMEAJ"):
+                with self.subTest(valor=valor):
+                    self.ajudante(valor)
+                    self.senha_sem_isca(pedidos, camadas=("todas",))
+                    self.assertEqual((self.credencial()[0] != 0, self.isca_rodou()), (True, False))
+
+    def test_apelido_zerado_nao_e_subcomando(self):
+        """O valor que zera o apelido roda pelo shell: `false` sem o `!` seria o subcomando `git false`, aqui achado no PATH."""
+        pedidos = self.origin_que_pede_senha()
+        self.programa(self.bin / "git-false", "isca")
+        self.apelido("ausente", "credential")
+        self.ajudante("!git credential-ausente")  # sem par da `config_repassada`, em qualquer versão do git
+        self.senha_sem_isca(pedidos, camadas=("todas",))
+
+    def zerados(self):
+        """{nome: valor} do que o `git_lido` passa por `--config-env` ao comando, em qualquer versão do git."""
+        chamadas, rodar = [], subprocess.run
+        with mock.patch.object(fp().subprocess, "run", lambda args, **k: chamadas.append((args, k["env"])) or rodar(args, **k)):
+            self.assertEqual(self.lido("rev-parse", "--is-inside-work-tree"), (0, "true\n"))
+        args, env = chamadas[-1]
+        pares = (a.removeprefix("--config-env=").rpartition("=") for a in args if a.startswith("--config-env="))
+        return {nome: env[variavel] for nome, _, variavel in pares if not nome.startswith("alias.remote-")}
+
+    def test_nome_com_byte_fora_do_utf8(self):
+        """O nome que não é texto UTF-8 também é lido e zerado num locale UTF-8, em que o `.` da expressão não casa o byte."""
+        with open(self.rep / ".git" / "config", "ab") as f:
+            f.write(b'[alias "x\xffy"]\n\tcommand = x\n')
+            f.write(b'[hook "x\xffy"]\n\tevent = reference-transaction\n\tcommand = "%s"\n' % os.fsencode(self.isca))
+        with mock.patch.dict(os.environ, {"LC_ALL": "C.UTF-8"}):
+            self.assertEqual(self.zerados(), {os.fsdecode(b"alias.x\xffy.command"): "!false", os.fsdecode(b"hook.x\xffy.event"): ""})
+            self.rede_certa()
+
+    def test_gancho_da_config(self):
+        """Do git 2.54 em diante, `hook.<nome>.command` da config roda no evento, fora do `core.hooksPath`; o `fetch` dispara o
+        `reference-transaction`. Num git mais antigo a chave não tem efeito, e o teste só confere que a leitura segue."""
+        self.config(("hook.isca.event", "reference-transaction"), ("hook.isca.command", self.isca), ("hook.isca.enabled", "true"))
+        self.rede_certa()
+
+    def test_programas_zerados_pelo_nome(self):
+        """`!false` para o apelido e vazio para o evento; na segunda camada sozinha, nenhum apelido por este caminho."""
+        self.config(("alias.a.exe", "x"), ("alias.B", "x"), ("hook.isca.event", "reference-transaction"), ("hook.isca.command", "x"))
+        evento = {"hook.isca.event": ""}
+        for camada, espera in (("todas", {"alias.a.exe": "!false", "alias.b": "!false"} | evento), ("segunda", evento)):
+            with self.camada(camada):
+                self.assertEqual(self.zerados(), espera)
 
     def test_apelido_do_ajudante_ausente(self):
         """A5 da segurança: o ajudante da config global não está instalado, e o git aceitaria o apelido `credential-<nome>`."""
@@ -777,8 +846,9 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
             with self.subTest(valor=valor):
                 self.ajudante(valor)
                 self.senha_sem_isca(pedidos)
-        with self.subTest(leitura="nome sem apelido zerado, em qualquer git"):
-            self.assertEqual((self.lido("credential-ausen")[0] != 0, self.isca_rodou()), (True, False))
+        for camada in ("todas", "segunda"):
+            with self.camada(camada), self.subTest(leitura="nome sem apelido zerado, em qualquer git"):
+                self.assertEqual((self.lido("credential-ausen")[0] != 0, self.isca_rodou()), (True, False))
 
     def test_apelido_do_ajudante_com_sublinhado(self):
         """Com sublinhado, `alias.<nome>` seria chave inválida e derrubaria a leitura antes do servidor; a outra forma vale."""
