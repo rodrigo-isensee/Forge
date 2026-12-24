@@ -124,7 +124,8 @@ def arquivos_a_salvar(copia, escopo):
     rc, pasta = git_da_copia(copia, "rev-parse", "--absolute-git-dir")
     if rc or any(os.path.lexists(os.path.join(pasta.decode().strip(), n)) for n in EM_ANDAMENTO):
         return []
-    rc, saida = git_da_copia(copia, "status", "--porcelain=v1", "-z", "--untracked-files=no", "--no-renames")
+    rc, saida = git_da_copia(copia, "status", "--porcelain=v1", "-z", "--untracked-files=no", "--no-renames",
+                             "--ignore-submodules=dirty")  # E1.3676: não abre repositório aninhado; a troca de commit dele segue à vista
     if rc:
         raise RuntimeError(f"git status saiu com {rc}")
     entradas = [(e[:2].decode(), e[3:].decode("utf-8", "surrogateescape")) for e in saida.split(b"\0") if e]
@@ -133,9 +134,20 @@ def arquivos_a_salvar(copia, escopo):
     return [caminho for _, caminho in entradas if no_escopo(caminho, escopo)]
 
 
+def fora_dos_aninhados(copia, arquivos):
+    """E1.3676: `arquivos` sem o repositório aninhado que está no índice nem o caminho acima dele, que o `add` abriria. O
+    `commit --only` não o abre e grava sozinho a troca de commit dele."""
+    rc, indice = git_da_copia(copia, "ls-files", "-s", "-z", "--", *arquivos)
+    if rc:
+        raise RuntimeError(f"git ls-files saiu com {rc}")
+    aninhados = [e.partition(b"\t")[2].decode("utf-8", "surrogateescape") for e in indice.split(b"\0") if e.startswith(b"160000 ")]
+    return [a for a in arquivos if not any(f"{n}/".startswith(f"{a}/") for n in aninhados)]
+
+
 def salvar(copia, branch, arquivos):
     """Commit WIP só de `arquivos`, na cópia, sem envio; devolve a linha do salvar.log."""
-    for args in (("add", "-A", "--", *arquivos),
+    no_add = fora_dos_aninhados(copia, arquivos)
+    for args in (*([("add", "-A", "--", *no_add)] if no_add else []),  # sem caminho, o `add -A` pegaria a cópia toda
                  ("commit", "-q", "--only", "-m", "chore(wip): trabalho em andamento salvo ao parar o agente", "--", *arquivos)):
         rc, _ = git_da_copia(copia, *args)
         if rc:
