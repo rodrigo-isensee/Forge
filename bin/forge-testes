@@ -245,7 +245,7 @@ MAPA = [
     (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
-    (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
+    (r"bin/forge-testes", ("test_ci_falha_com_motivo", "test_testes_tocados","test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
     (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando", "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real; E1.1382: a cobertura por operando; E1.2246: o falso do placar_duracao
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
     (r"bin/forge-contador", ("test_forge_contador", "test_contador_gitlab", "test_forge_status_estado", "test_forge", "test_hook_recibo")),  # S1a (v0481 E20.1): o status roda o contador; v049 E1.1054: o recibo lê a saída real num projeto novo; E1.1799: as junções do GitLab
@@ -1589,6 +1589,44 @@ def suite_na_trava(raiz, pedida):
     os.execv(str(PRE_PUSH), [str(PRE_PUSH), "--suite"])
 
 
+def anotar(tipo, registros, spec):
+    """CI-FALHA-SEM-NOME-DO-TESTE: o motivo da falha da mutação ou da catraca em anotação do run, legível sem baixar o
+    registro. Só informa (sai 0). O texto vem do PR: sem controle nem segredo, cortado, sem `::` e escapado."""
+    modulo = importlib.util.spec_from_file_location("falhas", Path(__file__).resolve().parent.parent / "scripts" / "falhas-no-resumo.py")
+    fr = importlib.util.module_from_spec(modulo)
+    modulo.loader.exec_module(fr)
+    try:
+        guardas = {m["id"]: m["guarda"] for m in json.loads(Path(spec).read_text(encoding="utf-8"))["mutantes"]}
+    except (OSError, KeyError, TypeError, ValueError):
+        guardas = {}
+    achados = []  # (nível, título, texto)
+    for registro in registros:
+        try:
+            linhas = Path(registro).read_text(encoding="utf-8", errors="replace").split("\n")
+        except OSError:
+            continue
+        if tipo == "mutacao":
+            ruins = [re.match(r"(\S+) · (sobreviveu|inválido|sem veredito) · (.*)", x) for x in linhas]
+            achados += [("error", "mutação", f"{m[1]} · {m[2]} · guarda: {guardas.get(m[1], '?')} · spec: {spec} · {m[3]}")
+                        for m in ruins if m]
+            recusa = [x.strip() for x in linhas if x.startswith(("forge-mutante:", "  - "))] or [x for x in linhas if x.strip()][-3:]
+            if not any(ruins):
+                achados.append(("error", "mutação", f"spec: {spec} · " + "\n".join(recusa)))
+        else:
+            espera = any(x.startswith("catraca: espera (") for x in linhas)
+            for x in dict.fromkeys(x for x in linhas if re.match(r"R-[A-Z-]+: ", x)):
+                so_rotulo = espera or "só passa com o rótulo" in x
+                achados.append(("warning", "catraca só espera o rótulo", x) if so_rotulo else ("error", "catraca reprovou", x))
+    for nivel in ("error", "warning"):  # o GitHub mostra 10 por nível e por passo: o que passa disso vai junto na décima
+        deste = [(t, x) for n, t, x in achados if n == nivel]
+        if len(deste) > 10:
+            deste[9:] = [(deste[9][0], "\n".join(x[:150] for _, x in deste[9:]))]
+        for titulo, texto in deste:
+            texto = "\n".join(fr.limpar(x, 600) for x in texto.split("\n"))[:2000]
+            print(f"::{nivel} title={fr.escapar_propriedade(titulo)}::{fr.escapar_dado(re.sub(':(?=:)', ': ', texto))}")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="forge-testes", description="Teste dirigido: iteração do autor e filtro do pre-push do envio de código (nunca portão de CI).")
     p.add_argument("caminhos", nargs="*", metavar="CAMINHO")
@@ -1608,7 +1646,11 @@ def main(argv=None):
     p.add_argument("--prazo", type=int, metavar="SEGUNDOS", help=f"por módulo, em segundos (padrão {PRAZO_PADRAO})")
     p.add_argument("--executar", help=argparse.SUPPRESS)  # interno: o executor por teste do `--vermelho`
     p.add_argument("--registro", help=argparse.SUPPRESS)
+    p.add_argument("--anotar", choices=("mutacao", "catraca"), help="no CI: anota o motivo da falha (CAMINHO = registros)")
+    p.add_argument("--spec", default="", help="com --anotar mutacao: a spec de onde sai a guarda")
     args = p.parse_args(argv)
+    if args.anotar:
+        return anotar(args.anotar, args.caminhos, args.spec)
     if args.executar:
         return executar(args.executar, args.registro)
     if args.texto and (args.caminhos or args.completa or args.listar or args.afetados or args.filtros or args.vermelho is not None
