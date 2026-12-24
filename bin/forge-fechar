@@ -100,7 +100,8 @@
 # Com --promover, o --dry-run roda de verdade só o P2 (o mesmo --conferir-ref, só leitura, sem busca; FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE).
 # Para teste, com FORGE_FECHAR_TESTE=1: FORGE_CHECK, FORGE_GH, FORGE_PROMOVER (substituem os comandos) e FORGE_FECHAR_INTERVALO
 # (segundos entre leituras dos checks). Sem FORGE_FECHAR_TESTE=1 as três primeiras são ignoradas, com aviso, e a cópia precisa dos ganchos do
-# projeto (.githooks) e do repositório do Forge como destino do envio: fora disso, recusa e diz como corrigir (conferir_envio; no --dry-run, não).
+# projeto (.githooks) e do repositório do Forge como origin, pela rede do usuário: fora disso, recusa e diz como corrigir (conferir_envio e
+# conferir_rede; o --dry-run, que busca e não envia, confere só a busca).
 # FORGE_FECHAR_TETO_DELETE (segundos, 1 a 75, padrão 75): limite de cada uma das 3 tentativas do `git push --delete` da limpeza (com `timeout`);
 # estourado ou negado, a limpeza diz que a remota continua viva e sai com código 3. Rodar da raiz com --ref evita o aviso de sair da worktree.
 # FECHAR-ESPERA-CI-DEVELOP: um item por vez. Antes do merge (6b), o CI do push no topo da develop tem de estar verde (pendente espera,
@@ -161,13 +162,14 @@ die() { echo "forge-fechar: $*" >&2; exit 1; }
 readonly GIT_PROGRAMA_RE='^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver|hook[.].*[.]event|alias[.].*|'\
 'core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|gpg[.](.*[.])?program|gpg[.]ssh[.]defaultkeycommand|'\
 'remote[.].*[.](uploadpack|receivepack)|gc[.]recentobjectshook)$'
+readonly GIT_REDE_RE='^(http[.].*|url[.].*|core[.]gitproxy|remote[.].*[.]proxy(authmethod)?)$'
 ganchos_da_marca=.githooks  # a pasta de ganchos que copia_da_marca dá à cópia dela; nunca vem do ambiente
 # conferir_envio <push|commit|merge> [opções globais do git] (E1.3699): recusa, com a correção, a cópia cuja pasta de ganchos não é a do projeto
-# (.githooks) nem a do usuário (config global, do sistema ou do ambiente), e o push cujo destino não é o repositório do Forge. Não troca valor
+# (.githooks) nem a do usuário (config global, do sistema ou do ambiente), e o push que o conferir_rede recusa. Não troca valor
 # nem desliga gancho (R-VERIFY). Sem pasta configurada, só passa se o git não tem gancho a rodar. O `env git` lê a config como ela está, sem a
 # do caminho neutro; essas leituras não rodam programa. No modo de teste não confere: o remoto dos testes é uma pasta.
 conferir_envio() {
-  local sub="$1" lido=() pasta="" ativos=x destinos url repo_ok; shift
+  local sub="$1" lido=() pasta="" ativos=x; shift
   [ "${FORGE_FECHAR_TESTE:-}" != 1 ] || return 0
   mapfile -d '' -t lido < <(r=0; 2>/dev/null env git "$@" config -z --show-scope --get core.hooksPath || r=$?; printf 'rc=%s\0' "$r")
   case "${#lido[@]}:${lido[0]}:${lido[1]-}" in
@@ -183,12 +185,30 @@ conferir_envio() {
     return 1
   fi
   [ "$sub" = push ] || return 0
+  conferir_rede push "$@"
+}
+# conferir_rede <push|fetch|ls-remote> [opções globais do git] (E1.3715): recusa, com a correção, a cópia cuja config própria muda a rede do git
+# (GIT_REDE_RE; a do usuário vale) ou cujo origin, no lado que o comando usa, não é o repositório do Forge. A mensagem dá só nome de chave: o
+# valor pode ter senha. Leitura que falha recusa. No modo de teste não confere.
+conferir_rede() {
+  local sub="$1" lido=() j ruim="" opcoes=(--all) nome="a busca" destinos url repo_ok; shift
+  [ "${FORGE_FECHAR_TESTE:-}" != 1 ] || return 0
+  [ "$sub" != push ] || { opcoes=(--push --all); nome="o envio"; }
+  mapfile -d '' -t lido < <(r=0; 2>/dev/null LC_ALL=C env git "$@" config -z --show-scope --name-only --get-regexp "$GIT_REDE_RE" || r=$?; printf 'rc=%s\0' "$r")
+  case "${lido[${#lido[@]}-1]}" in rc=[01]) ;; *) ruim=x ;; esac
+  for ((j = 0; j + 1 < ${#lido[@]}; j += 2)); do  # pares escopo e nome
+    case "${lido[j]}" in global|system|command) ;; *) ruim=x ;; esac
+  done
+  if [ -n "$ruim" ]; then
+    echo "forge-fechar: a config desta cópia muda a rede do git (ou não pôde ser lida); o git $sub não rodou. Corrigir: veja as chaves da cópia (git config --show-origin --name-only --get-regexp '$GIT_REDE_RE') e tire-as com git config --unset-all <chave>; a rede de que você precisa fica na sua config global" >&2
+    return 1
+  fi
   repo_ok="$(sed -nE 's#^ *"repository": *"https://([^/"]+/[^"]+)".*#\1#p' "$raiz_do_script/.claude-plugin/plugin.json")" || repo_ok=""
-  destinos="$(env git "$@" remote get-url --push --all origin 2>/dev/null)" || destinos=""
+  destinos="$(env git "$@" remote get-url "${opcoes[@]}" origin 2>/dev/null)" || destinos=""
   while IFS= read -r url; do
     url="${url%/}"
     case "${repo_ok:+${url%.git}}" in "https://${repo_ok}"|"ssh://git@${repo_ok}"|"git@${repo_ok%%/*}:${repo_ok#*/}") continue ;; esac
-    echo "forge-fechar: o envio desta cópia não vai para o repositório do Forge (https://$repo_ok); o git push não rodou. Corrigir: veja o destino (git remote get-url --push --all origin) e, na config (git config --show-origin --list), tire o que o muda" >&2
+    echo "forge-fechar: $nome desta cópia não vai para o repositório do Forge (https://$repo_ok); o git $sub não rodou. Corrigir: veja o destino (git remote get-url ${opcoes[*]} origin) e, na config (git config --show-origin --list), tire o que o muda" >&2
     return 1
   done <<<"$destinos"
 }
@@ -200,6 +220,7 @@ git_ambiente() {
     case "${a[i]}" in -C|-c) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) sub="${a[i]}"; break ;; esac
   done
   case "$sub" in push|commit|merge) conferir_envio "$sub" "${a[@]:0:i}" || return 1 ;; esac
+  case "$sub" in fetch|ls-remote) conferir_rede "$sub" "${a[@]:0:i}" || return 1 ;; esac
   git_amb=("GIT_CONFIG_KEY_$n=core.fsmonitor" "GIT_CONFIG_VALUE_$n="
            "GIT_CONFIG_KEY_$((n + 1))=submodule.recurse" "GIT_CONFIG_VALUE_$((n + 1))=false")
   n=$((n + 2))
@@ -607,6 +628,7 @@ fi
 copia_da_develop() {
   local meu dela wt="${HOME:-}/.forge-contrib/wt/fechar-develop"
   if [ "${FORGE_FECHAR_TESTE:-}" = 1 ] && [ "${FORGE_FECHAR_COPIA_LIVRE:-}" = 1 ]; then return 0; fi
+  conferir_rede fetch || die "recusado: esta cópia não pode buscar do servidor (motivo e correção acima); nada foi feito"
   git fetch -q --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop" >/dev/null 2>&1 \
     || die "recusado: não consegui buscar a origin/develop (git fetch origin develop) para conferir esta cópia ($eu); nada foi feito"
   dela="$(git rev-parse -q --verify "refs/remotes/origin/develop:bin/forge-fechar")" || die "recusado: a origin/develop não tem bin/forge-fechar para conferir esta cópia ($eu); nada foi feito"

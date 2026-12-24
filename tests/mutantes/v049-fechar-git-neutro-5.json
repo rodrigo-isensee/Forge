@@ -16,8 +16,8 @@
       "id": "M34",
       "guarda": "E1.3699: a pasta de ganchos que não se leu é recusada",
       "arquivo": "bin/forge-fechar",
-      "de": "pasta=\"\" ativos=x destinos",
-      "para": "pasta=\"\" ativos=\"\" destinos",
+      "de": "pasta=\"\" ativos=x;",
+      "para": "pasta=\"\" ativos=\"\";",
       "testes": [
         "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
       ]

@@ -31,6 +31,56 @@
       "testes": [
         "tests.test_fechar_git_neutro.EnvioConferido.test_destino_da_copia_fora_do_forge_nao_recebe"
       ]
+    },
+    {
+      "id": "M44",
+      "guarda": "E1.3715: a rede da cópia recusa, não só avisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    return 1\n  fi\n  repo_ok=",
+      "para": "    return 0\n  fi\n  repo_ok=",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_credencial_nao_chega_a_rede_escolhida_pela_copia"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "E1.3715: a busca e a leitura das branches são conferidas",
+      "arquivo": "bin/forge-fechar",
+      "de": "conferir_rede \"$sub\" \"${a[@]:0:i}\" || return 1 ;; esac",
+      "para": "conferir_rede \"$sub\" \"${a[@]:0:i}\" || true ;; esac",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_destino_da_busca_fora_do_forge_nao_e_lido"
+      ]
+    },
+    {
+      "id": "M46",
+      "guarda": "E1.3715: a rede do usuário vale",
+      "arquivo": "bin/forge-fechar",
+      "de": "in global|system|command) ;; *) ruim=x",
+      "para": "in system|command) ;; *) ruim=x",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_rede_do_usuario_segue_valendo"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "E1.3715: a leitura das chaves que falha recusa",
+      "arquivo": "bin/forge-fechar",
+      "de": "in rc=[01]) ;; *) ruim=x ;; esac",
+      "para": "in *) ;; esac",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
+      ]
+    },
+    {
+      "id": "M48",
+      "guarda": "E1.3715: o início para e mostra o motivo antes da primeira busca",
+      "arquivo": "bin/forge-fechar",
+      "de": "  conferir_rede fetch || die",
+      "para": "  true || die",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferidoNoInicio.test_copia_fora_do_esperado_para_antes_de_tudo"
+      ]
     }
   ]
 }

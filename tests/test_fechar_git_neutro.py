@@ -4,10 +4,15 @@ fsmonitor e com os ganchos ATIVOS (o pre-push roda, R-VERIFY). O `com_teto git .
 
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
+import base64
+import contextlib
 import shutil
+import socketserver
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -246,8 +251,8 @@ class ProgramaDaCopia(unittest.TestCase):
         self.gravar("f", "x\n")
         self.git("push", "-q", "origin", "m")
 
-    def git(self, *args, cwd=None):
-        return subprocess.run(["git", *args], cwd=cwd or self.rep, env=self.env, check=True, capture_output=True, text=True, timeout=30)
+    def git(self, *args, cwd=None, check=True):
+        return subprocess.run(["git", *args], cwd=cwd or self.rep, env=self.env, check=check, capture_output=True, text=True, timeout=30)
 
     def gravar(self, nome, texto):
         (self.rep / nome).write_text(texto)
@@ -463,16 +468,37 @@ class ProgramaDaCopia(unittest.TestCase):
                 self.assertIn(f"o git {args[0]} não rodou", r.stderr)
 
 
+class Tunel(socketserver.StreamRequestHandler):
+    """Uma conexão do servidor de mentira: aceita o túnel, mostra o certificado do teste e pede senha; guarda os cabeçalhos que chegam."""
+    timeout = 20
+
+    def cabecalhos(self, fonte):
+        self.server.recebido.append("".join(iter(lambda: fonte.readline().decode("latin-1").rstrip("\r\n") + "\n", "\n")))
+
+    def handle(self):
+        with contextlib.suppress(OSError):
+            self.cabecalhos(self.rfile)
+            self.wfile.write(b"HTTP/1.1 200 OK\r\n\r\n")
+            with self.server.tls.wrap_socket(self.connection, server_side=True) as con, con.makefile("rb") as fonte:
+                self.cabecalhos(fonte)
+                con.sendall(b'HTTP/1.1 401 x\r\nWWW-Authenticate: Basic realm="x"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+
+
 class EnvioConferido(unittest.TestCase):
-    """E1.3699: o push, o commit e o merge só rodam com a pasta de ganchos do projeto (ou a do usuário), e o push só para o repositório do
-    Forge; fora disso, recusa que diz como corrigir. A isca só cria a marca. Fora do modo de teste, que dispensa a conferência."""
+    """E1.3699 e E1.3715: o push, o commit e o merge só rodam com a pasta de ganchos do projeto (ou a do usuário); o push, a busca e a
+    leitura das branches, só com o repositório do Forge e pela rede do usuário. Fora disso, recusa que diz como corrigir. A isca só cria a
+    marca. Fora do modo de teste, que dispensa a conferência."""
     P = ProgramaDaCopia
     git, gravar, programa, ramo, roda, ouvir, nao_rodou = P.git, P.gravar, P.programa, P.ramo, P.roda, P.ouvir, P.nao_rodou
     FORGE = "https://github.com/rodrigo-isensee/Forge"
     COMMIT = ("commit", "-q", "--allow-empty", "-m", "y")
     MERGE = ("merge", "-q", "--no-ff", "--no-edit", "b")
     PUSH = ("push", "-q", "origin", "m:refs/heads/n")
+    BUSCA = ("fetch", "-q", "origin", "+refs/heads/m:refs/remotes/origin/m")
+    LEITURA = ("ls-remote", "origin", "refs/heads/m")
     GANCHOS, DESTINO = "a pasta de ganchos desta cópia não é a do projeto", "o envio desta cópia não vai para o repositório do Forge"
+    ORIGEM, REDE = "a busca desta cópia não vai para o repositório do Forge", "a config desta cópia muda a rede do git"
+    INVENTADA = "Basic " + base64.b64encode(b"u:p").decode()  # só existe aqui: nenhuma credencial real entra no teste
 
     def setUp(self):
         ProgramaDaCopia.setUp(self)
@@ -556,13 +582,19 @@ class EnvioConferido(unittest.TestCase):
         """A isca é o gancho do repositório de destino, uma pasta de brinquedo."""
         (self.remoto / "hooks").mkdir(exist_ok=True)
         shutil.copy(self.programa("exit 0"), self.remoto / "hooks" / "post-receive")
-        for chave, valor in (("remote.origin.pushurl", str(self.remoto)), (f"url.{self.remoto}.pushInsteadOf", self.FORGE),
-                             (f"url.{self.remoto}.insteadOf", self.FORGE)):
-            with self.subTest(chave=chave):
-                self.git("config", chave, valor)
+        for escopo, chave, valor, texto in (
+                ("--local", "remote.origin.pushurl", str(self.remoto), self.DESTINO),
+                ("--local", f"url.{self.remoto}.pushInsteadOf", self.FORGE, self.REDE),
+                ("--local", f"url.{self.remoto}.insteadOf", self.FORGE, self.REDE),
+                ("--global", f"url.{self.remoto}.pushInsteadOf", self.FORGE, self.DESTINO),
+                ("--global", f"url.{self.remoto}.insteadOf", self.FORGE, self.DESTINO)):  # o destino lido é o final
+            with self.subTest(escopo=escopo, chave=chave):
+                self.git("config", escopo, chave, valor)
                 self.nao_rodou(self.roda(*self.PUSH), 128)
-                self.assertIn("git remote get-url --push --all origin", self.recusa(self.PUSH, self.DESTINO).stderr)
-                self.git("config", "--unset", chave)
+                r = self.recusa(self.PUSH, texto)
+                if texto == self.DESTINO:
+                    self.assertIn("git remote get-url --push --all origin", r.stderr)
+                self.git("config", escopo, "--unset", chave)
 
     def test_so_as_formas_do_repositorio_do_forge_passam(self):
         for url in (self.FORGE, self.FORGE + ".git", self.FORGE + "/", "git@github.com:rodrigo-isensee/Forge.git",
@@ -582,14 +614,93 @@ class EnvioConferido(unittest.TestCase):
 
     def test_conferencia_que_nao_le_recusa(self):
         for args, texto, falha in ((self.COMMIT, self.GANCHOS, "core.hooksPath"), (self.COMMIT, self.GANCHOS, "--git-path"),
-                                   (self.PUSH, self.DESTINO, "get-url")):
-            with self.subTest(falha=falha):
+                                   (self.PUSH, self.DESTINO, "get-url"), (self.BUSCA, self.ORIGEM, "get-url")):
+            with self.subTest(args=args, falha=falha):
                 self.recusa(args, texto, CONFERE_FALHA=falha)
+        self.recusa(self.BUSCA, self.REDE, LEITURA_FALHA="1")
+
+    def servidor(self):
+        """O servidor de mentira em 127.0.0.1, com certificado feito na hora, e a credencial inventada na config do usuário. Sem a rede de
+        quem roda a suíte: as variáveis de proxy saem do ambiente."""
+        chave, cert = self.tmp / "chave.pem", self.tmp / "cert.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=x.invalid",
+                        "-keyout", str(chave), "-out", str(cert)], check=True, capture_output=True, timeout=60)
+        falso = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Tunel)
+        falso.daemon_threads = True
+        falso.tls, falso.recebido = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER), []
+        falso.tls.load_cert_chain(cert, chave)
+        threading.Thread(target=falso.serve_forever, daemon=True).start()
+        self.addCleanup(falso.server_close)
+        self.addCleanup(falso.shutdown)
+        for nome in [n for n in self.env if n.lower().endswith("_proxy")]:
+            del self.env[nome]
+        self.git("config", "--global", "credential.helper", "!echo username=u; echo password=p; :")
+        return falso, (("http.proxy", f"http://127.0.0.1:{falso.server_address[1]}"), ("http.sslVerify", "false"))
+
+    def test_credencial_nao_chega_a_rede_escolhida_pela_copia(self):
+        falso, rede = self.servidor()
+        for chave, valor in rede:
+            self.git("config", chave, valor)
+        for args in (self.PUSH, self.BUSCA, self.LEITURA):
+            with self.subTest(args=args):
+                falso.recebido.clear()
+                self.git(*args, check=False)
+                self.assertIn(self.INVENTADA, "".join(falso.recebido), "a isca está viva: o git comum entrega a credencial")
+                falso.recebido.clear()
+                r = self.roda(*args)
+                self.assertEqual((r.returncode, falso.recebido), (128, []), r.stderr)
+                self.assertIn(self.REDE, r.stderr)
+                self.assertNotIn(rede[0][1], r.stderr, "o valor pode ter senha: a mensagem não o mostra")
+
+    def test_rede_do_usuario_segue_valendo(self):
+        falso, rede = self.servidor()
+        for chave, valor in rede:
+            self.git("config", "--global", chave, valor)
+        for args in (self.PUSH, self.BUSCA, self.LEITURA):
+            with self.subTest(args=args):
+                falso.recebido.clear()
+                r = self.roda(*args)
+                self.assertIn(self.INVENTADA, "".join(falso.recebido), r.stderr)
+
+    def test_chave_de_rede_de_qualquer_escopo_da_copia_e_recusada(self):
+        self.git("config", "extensions.worktreeConfig", "true")
+        inc = self.tmp / "inc"
+        inc.write_text("[http]\n\tproxy = x\n", encoding="utf-8")
+        for chave in ("http.proxy", "HTTP.SslVerify", "http.https://github.com/.extraHeader", b"url.\xff.insteadOf", "url.x.pushInsteadOf",
+                      "core.gitProxy", "remote.origin.proxy", "remote.origin.proxyAuthMethod"):
+            with self.subTest(chave=chave):
+                self.git("config", chave, "false")
+                self.assertIn("git config --show-origin --name-only --get-regexp", self.recusa(self.LEITURA, self.REDE).stderr)
+                self.git("config", "--unset", chave)
+                self.git("config", "--global", chave, "false")
+                self.assertEqual(self.ouvir(*self.LEITURA)[2], list(self.LEITURA), "a do usuário vale")
+                self.git("config", "--global", "--unset", chave)
+        for args in (("--worktree", "http.proxy", "x"), ("include.path", str(inc))):
+            with self.subTest(args=args):
+                self.git("config", *args)
+                self.recusa(self.BUSCA, self.REDE)
+                self.git("config", *args[:-2], "--unset", args[-2])
+
+    def test_destino_da_busca_fora_do_forge_nao_e_lido(self):
+        """O destino do envio está certo; só o da busca muda."""
+        self.git("remote", "set-url", "--push", "origin", self.FORGE)
+        self.git("remote", "set-url", "origin", str(self.remoto))
+        antes = self.git("for-each-ref").stdout
+        for args in (self.BUSCA, self.LEITURA):
+            with self.subTest(args=args):
+                self.assertEqual(self.roda(*args).returncode, 128)
+                self.assertIn("git remote get-url --all origin", self.recusa(args, self.ORIGEM).stderr)
+        self.assertEqual(self.git("for-each-ref").stdout, antes)
+        self.assertEqual(self.ouvir(*self.PUSH)[2], list(self.PUSH))
+        self.git("remote", "set-url", "origin", self.FORGE)
+        for args in (self.BUSCA, self.LEITURA):
+            self.assertEqual(self.ouvir(*args)[2], list(args))
 
 
 class EnvioConferidoNoInicio(unittest.TestCase):
-    """O script inteiro, fora do modo de teste: recusa antes de qualquer passo; o --dry-run, que não envia, segue."""
+    """O script inteiro, fora do modo de teste: recusa antes de qualquer passo; o --dry-run, que busca e não envia, só confere a busca."""
     setUp, tearDown, git = base.Fechar.setUp, base.Fechar.tearDown, base.Fechar.git
+    destino_do_forge = base.Fechar.destino_do_forge
 
     def test_copia_fora_do_esperado_para_antes_de_tudo(self):
         (self.proj / "bin").mkdir()
@@ -600,9 +711,16 @@ class EnvioConferidoNoInicio(unittest.TestCase):
         env = {k: v for k, v in self.env.items() if not k.startswith("FORGE_")} | {"FORGE_FECHAR_LOG_DIR": str(self.tmp / "logs")}
         roda = lambda *a: subprocess.run(["bash", str(base.SCRIPT), "p1", "--ref", "melhoria/x", *a], cwd=self.proj, env=env,  # noqa: E731
                                          capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        for args in ((), ("--dry-run",)):  # a origem é uma pasta: nada se busca dela, e o motivo aparece
+            r = roda(*args)
+            self.assertEqual(r.returncode, 1, r.stderr)
+            self.assertIn("a busca desta cópia não vai para o repositório do Forge", r.stderr)
+            self.assertIn("esta cópia não pode buscar do servidor (motivo e correção acima); nada foi feito", r.stderr)
+        self.destino_do_forge(env)
+        self.git("config", "remote.origin.pushurl", "https://x.invalid/outro")
         r = roda()
         self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertIn("não vai para o repositório do Forge", r.stderr)
+        self.assertIn("o envio desta cópia não vai para o repositório do Forge", r.stderr)
         self.assertIn("esta cópia não pode enviar (motivo e correção acima); nada foi feito", r.stderr)
         self.assertNotIn("[1]", r.stdout)
         self.assertNotIn("esta cópia não pode enviar", roda("--dry-run").stderr)
