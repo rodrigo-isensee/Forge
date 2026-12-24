@@ -103,6 +103,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | Arquivo | O que faz |
 | --- | --- |
 | `abrir-pedido-release.py` | Abre o pedido release-X.Y.Z.md na pasta de pedidos, com o corte do pedido da release anterior; nunca sobrescreve. |
+| `anotar-motivo.py` | o motivo da falha da mutação ou da catraca em anotação do run, legível sem baixar o registro |
 | `arvore-testada.py` | a árvore deste checkout já passou pela suíte na develop? (EST-M7, decisões do dono 7a e 29). Só biblioteca padrão. |
 | `ci-local` | ci-local: roda localmente a bateria do CI sobre um PR e, com --publicar, grava o resultado como commit status `ci-local`. |
 | `ci-reaproveita.py` | CI-SEM-REPETIR (v048 E14.373): filtros da resposta da API do GitHub que o passo `arvore` do ci.yml usa para decidir se a suíte |
