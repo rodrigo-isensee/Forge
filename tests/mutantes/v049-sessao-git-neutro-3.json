@@ -34,12 +34,12 @@
     },
     {
       "id": "SEN-M19",
-      "guarda": "E1.3679: a conferência depois do add não abre o aninhado",
+      "guarda": "E1.3714: a volta decide pelo que foi preparado, e não pela pasta",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "if not git(projeto, \"status\", \"--porcelain\", \"--ignore-submodules=dirty\")",
-      "para": "if not git(projeto, \"status\", \"--porcelain\")",
+      "de": "if git(projeto, \"diff\", \"--cached\", \"--quiet\", \"--no-ext-diff\", \"--ignore-submodules=dirty\")[0] == 0:",
+      "para": "if not git(projeto, \"status\", \"--porcelain\", \"--ignore-submodules=dirty\")[1]:",
       "testes": [
-        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_abrir_aninhado_nem_monitor"
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_sem_nada_a_registrar_com_aninhado_em_outro_commit"
       ]
     },
     {

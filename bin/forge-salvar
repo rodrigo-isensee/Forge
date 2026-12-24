@@ -7,7 +7,7 @@ set -euo pipefail
 
 die() { echo "forge salvar: $*" >&2; exit 1; }
 protegida() { case "$1" in ""|main|develop|homolog) return 0 ;; *) return 1 ;; esac; }
-# E1.3679: só a config do projeto que é de uso normal (filtro, gancho do commit e do envio) roda; repositório aninhado não é aberto
+# E1.3679: o monitor da config não roda e o repositório aninhado não é aberto; o filtro e os ganchos do commit e do envio, de uso normal, seguem
 git() { command git -c core.fsmonitor=false "$@"; }
 # caminhos de repositório aninhado aberto na pasta (com .git), já como exclusão, separados por NUL
 aninhados() {
@@ -50,7 +50,7 @@ pendentes() { # quantos registros ainda não foram enviados ao GitHub
   fi
 }
 
-if [ -z "$mudancas" ]; then
+nada_novo() { # nada a gravar: envia o que já estava salvo, se houver, e sai
   if ! protegida "$ramo" && [ "$(pendentes)" -gt 0 ]; then
     git push -q --no-recurse-submodules -u origin "$ramo" || die "não consegui enviar ao GitHub (rede ou permissão). O trabalho continua salvo aqui na pasta; tente de novo mais tarde."
     echo "Não havia mudanças novas, mas enviei ao GitHub o que já estava salvo aqui na branch $ramo."
@@ -58,7 +58,8 @@ if [ -z "$mudancas" ]; then
   fi
   echo "Não há nada novo para salvar."
   exit 0
-fi
+}
+[ -n "$mudancas" ] || nada_novo
 
 # novos, alterados e já preparados com git add (o índice inteiro); -z preserva nomes com acento, espaço e quebra de linha
 tocados=()
@@ -83,15 +84,6 @@ Coloque-os no arquivo .gitignore (ou tire-os da pasta) e rode de novo."
 $marcas
 Peça ajuda ao Jarvis para resolver e rode de novo."
 
-if protegida "$ramo"; then
-  novo="trabalho/$(date +%Y%m%d-%H%M)"
-  git show-ref --verify --quiet "refs/heads/$novo" && novo="trabalho/$(date +%Y%m%d-%H%M%S)"
-  git checkout -q -b "$novo"
-  echo "Você estava na branch ${ramo:-sem nome}, que é protegida; criei a branch de trabalho $novo para salvar."
-  ramo="$novo"
-fi
-
-mensagem="${*:-Salva o trabalho em $(date '+%d/%m/%Y %H:%M')}"
 fora=()
 while IFS= read -r -d '' arq; do fora+=("$arq"); done < <(aninhados)
 if [ "${#fora[@]}" -eq 0 ]; then git add -A; else
@@ -101,6 +93,18 @@ if [ "${#fora[@]}" -eq 0 ]; then git add -A; else
     [ -z "$(git ls-files -m -- ":(top,literal)$arq")" ] || git update-index -- "$arq"
   done
 fi
+# E1.3714: só registra se o que foi preparado difere do último registro
+if git diff --cached --quiet --no-ext-diff --ignore-submodules=dirty; then nada_novo; fi
+
+if protegida "$ramo"; then
+  novo="trabalho/$(date +%Y%m%d-%H%M)"
+  git show-ref --verify --quiet "refs/heads/$novo" && novo="trabalho/$(date +%Y%m%d-%H%M%S)"
+  git checkout -q -b "$novo"
+  echo "Você estava na branch ${ramo:-sem nome}, que é protegida; criei a branch de trabalho $novo para salvar."
+  ramo="$novo"
+fi
+
+mensagem="${*:-Salva o trabalho em $(date '+%d/%m/%Y %H:%M')}"
 git commit -q -m "$mensagem" || die "não consegui registrar as mudanças (uma verificação do projeto recusou). Veja a mensagem acima."
 echo "Trabalho registrado: \"$mensagem\"."
 if ! erro="$(git push -q --no-recurse-submodules -u origin "$ramo" 2>&1)"; then

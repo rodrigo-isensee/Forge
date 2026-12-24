@@ -17,7 +17,7 @@ import forge_versoes as fv  # noqa: E402
 
 
 def git(projeto, *args):
-    """O `fv.git` (FILA-31 F3) sem programa da config do projeto fora do uso normal e sem descer a repositório aninhado (E1.3679)."""
+    """O `fv.git` (FILA-31 F3) sem o monitor da config do projeto e sem descer a repositório aninhado (E1.3679)."""
     return fv.git(projeto, "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false", *args)
 
 
@@ -80,7 +80,8 @@ def voltar_projeto(projeto, ponto, meta):
     indice = git(projeto, "ls-files", "-s", "-z", "--", ".forge")[1].split("\0")
     aninhados = [f":(exclude,top,literal){e.partition(chr(9))[2]}" for e in indice if e.startswith("160000 ")]
     git(projeto, "add", "-A", "--", ".forge", *aninhados)
-    if not git(projeto, "status", "--porcelain", "--ignore-submodules=dirty")[1]:
+    # E1.3714: decide pelo que foi preparado, que é o que o registro grava
+    if git(projeto, "diff", "--cached", "--quiet", "--no-ext-diff", "--ignore-submodules=dirty")[0] == 0:
         trocar_branch(projeto, atual or base)
         git(projeto, "branch", "-d", nova)
         print("Os arquivos do projeto já estão como eram antes da atualização; só o plugin voltou.")

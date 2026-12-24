@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SEN-M35",
+      "guarda": "E1.3714: salvar só registra se há o que gravar",
+      "arquivo": "bin/forge-salvar",
+      "de": "if git diff --cached --quiet --no-ext-diff --ignore-submodules=dirty; then nada_novo; fi",
+      "para": "if false; then nada_novo; fi",
+      "testes": [
+        "tests.test_sessao_git_neutro.Salvar.test_mudanca_preparada_e_desfeita_nao_e_novidade"
+      ]
+    },
+    {
+      "id": "SEN-M36",
+      "guarda": "E1.3714: a comparação ao salvar não roda programa da config",
+      "arquivo": "bin/forge-salvar",
+      "de": "git diff --cached --quiet --no-ext-diff ",
+      "para": "git diff --cached --quiet ",
+      "testes": [
+        "tests.test_sessao_git_neutro.Salvar.test_comparador_da_config_nao_roda"
+      ]
+    },
+    {
+      "id": "SEN-M37",
+      "guarda": "E1.3714: a config da cópia não esconde a troca de commit do aninhado",
+      "arquivo": "bin/forge-salvar",
+      "de": "--no-ext-diff --ignore-submodules=dirty; then",
+      "para": "--no-ext-diff; then",
+      "testes": [
+        "tests.test_sessao_git_neutro.Salvar.test_troca_de_commit_do_aninhado_segue_salva"
+      ]
+    },
+    {
+      "id": "SEN-M38",
+      "guarda": "E1.3714: com mudança na pasta, salvar segue até o registro",
+      "arquivo": "bin/forge-salvar",
+      "de": "[ -n \"$mudancas\" ] || nada_novo",
+      "para": "[ -z \"$mudancas\" ] || nada_novo",
+      "testes": [
+        "tests.test_sessao_git_neutro.Salvar.test_conteudo_mudado_no_aninhado_nao_impede_o_resto"
+      ]
+    },
+    {
+      "id": "SEN-M39",
+      "guarda": "E1.3714: desfazer recusa o registro que não mudou nada",
+      "arquivo": "bin/forge-desfazer",
+      "de": "[ \"$(git rev-parse 'HEAD^{tree}')\" != \"$(git rev-parse 'HEAD^^{tree}')\" ]",
+      "para": "true",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_ultimo_registro_vazio_nao_e_desfeito"
+      ]
+    },
+    {
+      "id": "SEN-M40",
+      "guarda": "E1.3714: a comparação ao voltar de versão não roda programa da config",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"--quiet\", \"--no-ext-diff\", ",
+      "para": "\"--quiet\", ",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_comparador_da_config"
+      ]
+    }
+  ]
+}

@@ -103,6 +103,17 @@ class Iscas(test_salvar_desfazer.Base):
         self.gancho(pasta, "pre-push")
         self.git("config", "submodule.recurse", "true")
 
+    def arma_comparador(self):
+        """Programa de comparação na config, que o git comum roda ao comparar o preparado com o último registro."""
+        self.git("config", "diff.external", self.isca("comparador", "exit 1"))
+        self.git("config", "diff.trustExitCode", "true")
+        self.escrever("isca.txt", "x\n")
+        self.git("add", "isca.txt")
+        subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=self.proj, env=self.env, timeout=30)
+        self.assertEqual(self.rodaram(), ["comparador"], "a isca não dispara no git comum")
+        self.git("rm", "-q", "-f", "isca.txt")
+        self.limpa()
+
     def ok(self, r, *rodaram):
         self.assertEqual(r.returncode, 0, self.saida(r))
         self.assertEqual(self.rodaram(), sorted(rodaram))
@@ -149,6 +160,7 @@ class Salvar(Iscas):
         pasta = self.aninha(self.proj, "a b/[s]ub")
         self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
         self.arma_aninhado(self.proj, pasta)
+        self.git("config", "diff.ignoreSubmodules", "all")  # a config da cópia não esconde a troca
         self.ok(self.forge("salvar", "m"))
         self.assertEqual(self.git("rev-parse", "HEAD:a b/[s]ub"), self.git("rev-parse", "HEAD", cwd=pasta))
 
@@ -162,6 +174,35 @@ class Salvar(Iscas):
         self.escrever("README.md", "dois\n")
         self.ok(self.forge("salvar", "m"))
         self.assertEqual(self.git("show", "--name-status", "--format=", "HEAD").split(), ["M", "README.md", "D", "apagado"])
+
+    def prepara_e_desfaz(self):
+        self.escrever("README.md", "dois\n")
+        self.git("add", "README.md")
+        self.escrever("README.md", "um\n")
+        self.limpa()
+
+    def test_mudanca_preparada_e_desfeita_nao_e_novidade(self):
+        """Não sobra o que gravar: envia o que já estava salvo ou diz que não há nada novo, sem criar branch nem registro."""
+        self.arma_aninhado(self.proj, self.aninha(self.proj))
+        self.prepara_e_desfaz()
+        topo = self.git("rev-parse", "HEAD")
+        r = self.forge("salvar", "m")
+        self.ok(r)
+        self.assertIn("enviei ao GitHub o que já estava salvo", r.stdout)
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.topo_remoto("trabalho/x")), (topo, topo))
+        self.git("switch", "-q", "develop")
+        self.git("merge", "-q", "trabalho/x")
+        self.prepara_e_desfaz()
+        r = self.forge("salvar", "m")
+        self.ok(r)
+        self.assertIn("Não há nada novo para salvar", r.stdout)
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.ramo()), (topo, "develop"))
+
+    def test_comparador_da_config_nao_roda(self):
+        self.arma_comparador()
+        self.escrever("README.md", "dois\n")
+        self.ok(self.forge("salvar", "m"))
+        self.assertEqual(self.git("show", "HEAD:README.md"), "dois")
 
     def test_config_da_copia_so_no_uso_normal(self):
         """O monitor não roda; o filtro do projeto e os ganchos do commit e do envio, sim."""
@@ -215,6 +256,32 @@ class Desfazer(Iscas):
         self.escrever("README.md", "dois\n")
         self.ok(self.forge("desfazer", entrada="sim\n"))
         self.assertTrue(pasta.is_dir())
+
+    def test_ultimo_registro_vazio_nao_e_desfeito(self):
+        pasta = self.aninha(self.proj)
+        self.git("commit", "-q", "--allow-empty", "-m", "vazio")
+        self.arma_aninhado(self.proj, pasta)
+        topo = self.git("rev-parse", "HEAD")
+        r = self.forge("desfazer", entrada="sim\n")
+        self.assertEqual((r.returncode, self.rodaram()), (1, []), self.saida(r))
+        self.assertIn("não mudou nenhum arquivo; não há o que desfazer", r.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD"), topo)
+
+    def test_guarda_sem_nada_a_gravar_nao_abre_o_aninhado(self):
+        """O que é guardado de lado também vira commit: com a mudança preparada e desfeita e só com a troca de commit do aninhado."""
+        pasta = self.aninha(self.proj)
+        self.arma_aninhado(self.proj, pasta)
+        self.escrever("README.md", "dois\n")
+        self.git("add", "README.md")
+        self.escrever("README.md", "um\n")
+        self.limpa()
+        r = self.forge("desfazer", entrada="sim\n")
+        self.assertEqual(self.rodaram(), [], self.saida(r))
+        self.assertEqual(self.git("status", "--porcelain", "--ignore-submodules=dirty"), "")
+        self.assertEqual(self.git("show", "stash@{0}^2:README.md"), "dois")  # a versão preparada ficou guardada
+        self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
+        self.limpa()
+        self.ok(self.forge("desfazer", entrada="sim\n"))
 
     def test_ultimo_registro_desfeito_sem_programa_da_config(self):
         self.escrever("README.md", "dois\n")
@@ -282,6 +349,12 @@ class VoltarVersao(Iscas):
         self.assertEqual((rc, self.rodaram()), (0, []), saida)
         self.assertEqual(self.git("show", "forge/voltar-1.1.0:.forge/versao"), "1.0.0")
 
+    def test_volta_registrada_sem_comparador_da_config(self):
+        self.arma_comparador()
+        rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
+        self.assertEqual((rc, self.rodaram()), (0, []), saida)
+        self.assertEqual(self.git("show", "forge/voltar-1.1.0:.forge/versao"), "1.0.0")
+
     def test_volta_sem_nada_a_registrar_nao_abre_aninhado(self):
         """Os arquivos já são os de antes: cria a branch, não há o que gravar e volta para a de onde saiu."""
         self.monta_branches_diferentes()
@@ -290,6 +363,19 @@ class VoltarVersao(Iscas):
         rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
         self.assertEqual((rc, self.rodaram(), self.ramo()), (0, [], "trabalho/x"), saida)
         self.assertIn("só o plugin voltou", saida)
+
+    def test_volta_sem_nada_a_registrar_com_aninhado_em_outro_commit(self):
+        """O aninhado muda de commit entre as branches: isso não é mudança a registrar na volta."""
+        pasta = self.aninha(self.proj)
+        self.git("branch", "-f", "develop")
+        self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
+        self.git("commit", "-q", "-am", "s2")
+        (self.ponto / "forge/versao").write_text("1.1.0\n", encoding="utf-8")
+        self.arma_aninhado(self.proj, pasta)
+        rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
+        self.assertEqual((rc, self.rodaram(), self.ramo()), (0, [], "trabalho/x"), saida)
+        self.assertIn("só o plugin voltou", saida)
+        self.assertFalse(self.vv.existe_branch(self.proj, "forge/voltar-1.1.0"))
 
     def test_volta_da_atualizacao_por_mesclar_nao_abre_aninhado(self):
         pasta = self.aninha(self.proj)
