@@ -119,7 +119,7 @@
       "de": "        if len(token) > MAIOR_TOKEN:",
       "para": "        if False:",
       "testes": [
-        "tests.test_agentes_hash_brief.BranchesDaReserva.test_token_de_60_mil_sem_branco_grava_a_reserva_em_menos_de_2_s"
+        "tests.test_agentes_hash_brief.BranchesDaReserva.test_token_acima_do_limite_fica_fora_da_busca_e_no_limite_conta"
       ]
     }
   ]
