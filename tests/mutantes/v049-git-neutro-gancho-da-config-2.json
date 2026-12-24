@@ -7,7 +7,7 @@
       "guarda": "E1.3658: índice que o git não lê não vale como cópia sem submódulo",
       "arquivo": "bin/forge-check",
       "de": "return None if cod else [nome for nome, p in pastas",
-      "para": "return [nome for nome, p in pastas",
+      "para": "return None if False else [nome for nome, p in pastas",
       "testes": [
         "tests.test_git_neutro.RepositorioAninhado.test_indice_ilegivel_recusa_nas_duas"
       ]
@@ -40,6 +40,36 @@
       "para": "\"ls-files\", \"-s\", \"-z\", bruto=True)",
       "testes": [
         "tests.test_git_neutro.RepositorioAninhado.test_pasta_abaixo_do_topo_tambem_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M20",
+      "guarda": "E1.3658: só a entrada de submódulo do índice conta; o arquivo comum não",
+      "arquivo": "bin/forge-check",
+      "de": "for linha in nomes_z(indice) if linha.startswith(\"160000 \")]",
+      "para": "for linha in nomes_z(indice) if True]",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_submodulo_de_pasta_vazia_nao_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M21",
+      "guarda": "E1.3658: a recusa da worktree nomeia o submódulo não conferido",
+      "arquivo": "bin/forge-check",
+      "de": "for n in fechados[:5]) if fechados else \"o git não leu o índice\"",
+      "para": "for n in fechados[:5]) if not fechados else \"o git não leu o índice\"",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_estado_da_worktree_nao_roda_a_isca_e_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M22",
+      "guarda": "E1.3665: a recusa do forge-patch diz quando o índice não foi lido",
+      "arquivo": "bin/forge_patch.py",
+      "de": "(fechados or [])[:5]) or \"o git não leu o índice\"",
+      "para": "(fechados or [])[:5]) or \"\"",
+      "testes": [
+        "tests.test_git_neutro.CopiaDoForgePatch.test_indice_ilegivel_recusa"
       ]
     }
   ]
