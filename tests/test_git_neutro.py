@@ -277,6 +277,205 @@ class GitNeutro(unittest.TestCase):
             self.assertEqual(rodar.call_count, 4)
 
 
+def versao_do_git():
+    return subprocess.run(["git", "--version"], capture_output=True, text=True, check=True).stdout.split()[2]
+
+
+GIT_COM_GANCHO_NA_CONFIG = tuple(int(n) for n in versao_do_git().split(".")[:2]) >= (2, 54)
+
+
+class GanchoDaConfig(GitNeutro):
+    """E1.3619 (v049, G6): do git 2.54 em diante, `hook.<nome>.event` e `hook.<nome>.command` da config rodam sem olhar o
+    `core.hooksPath`. As opções montadas são conferidas em qualquer git; a isca na config só é exercitada do 2.54 em diante
+    (`isca_viva`), e nos anteriores a mesma isca em `core.hooksPath` prova que o comando dispara o evento."""
+    NOMES = {"acento": "revisão".encode(), "espaço": b"a b", "igual": b"a=b", "latin-1": b"revis\xe3o",
+             "finge driver de merge": b"--config-env=merge.x"}  # com `false` no lugar do vazio, o evento seguiria valendo
+    COMANDOS = {"post-index-change": (("status", "--porcelain"), ("diff", "HEAD")),
+                "reference-transaction": (("fetch", "-q", "origin", "HEAD:refs/remotes/origin/x"),)}
+    # herda a montagem, não os casos
+    locals().update({nome: None for nome in dir(GitNeutro) if nome.startswith("test_")})
+
+    def setUp(self):
+        super().setUp()
+        os.environ["LC_ALL"] = "C.UTF-8"  # o locale em que o `.` da ERE não casa o byte fora do UTF-8
+        self.isca = self.programa("isca")
+        self.config("remote.origin.url", str(self.rep))
+        self.original = (self.rep / ".git" / "config").read_bytes()
+        self.hora = 1
+
+    def gancho(self, nome, evento, arquivo=None):
+        """A config da cópia com o gancho (em bytes: o nome pode não ser UTF-8), direto ou no `arquivo` de um `include`."""
+        texto = b'[hook "%b"]\n\tevent = %b\n\tcommand = %b\n' % (nome, evento.encode(), bytes(self.isca))
+        if arquivo:
+            arquivo.write_bytes(texto)
+            texto = b"[include]\n\tpath = %b\n" % bytes(arquivo)
+        (self.rep / ".git" / "config").write_bytes(self.original + texto)
+        self.fc.GIT_FILTROS_LIDOS.clear()
+
+    def rearma(self):
+        """O índice velho (o `status` e o `diff` o regravam) e a ref por criar: cada comando volta a disparar o evento."""
+        self.hora += 1
+        os.utime(self.rep / "d" / "f", (self.hora, self.hora))
+        sh_git("update-ref", "-d", "refs/remotes/origin/x", cwd=self.rep)
+        self.marca.unlink(missing_ok=True)
+
+    def isca_viva(self, evento, args):
+        """O git cru roda a isca: pela pasta em qualquer versão e, do 2.54 em diante, pela config."""
+        pasta = self.tmp / "ganchos"
+        pasta.mkdir(exist_ok=True)
+        shutil.copy(self.isca, pasta / evento)
+        versao, pela_config = versao_do_git(), GIT_COM_GANCHO_NA_CONFIG
+        for opcoes in ((f"core.hooksPath={pasta}",), ("core.hooksPath=/dev/null",))[:1 + pela_config]:
+            self.rearma()
+            subprocess.run(["git", "-c", *opcoes, *args], cwd=self.rep, check=True, capture_output=True, env=env_limpo())
+            self.assertTrue(self.marca.exists(), f"git {versao}: a isca não rodou com {opcoes}; o caso não prova nada")
+        return f"git {versao}: isca da config {'exercitada' if pela_config else 'não exercitada (só do 2.54 em diante)'}"
+
+    def confere(self, nome, evento, args):
+        prova = self.isca_viva(evento, args)
+        self.rearma()
+        rodar = mock.Mock(wraps=subprocess.run)
+        with mock.patch.object(self.fc.subprocess, "run", rodar):
+            self.assertEqual(self.git_do_forge(*args)[0], 0, prova)
+        comando, ambiente = rodar.call_args.args[0], rodar.call_args.kwargs["env"]
+        opcao = f"--config-env=hook.{os.fsdecode(nome)}.event=FORGE_GIT_VAZIO"
+        self.assertIn(opcao, comando[:comando.index(args[0])], prova)
+        self.assertEqual(ambiente["FORGE_GIT_VAZIO"], "")
+        self.assertFalse(self.marca.exists(), prova)
+
+    def test_gancho_da_config_vai_zerado_em_cada_comando_que_o_dispara(self):
+        for rotulo, nome in self.NOMES.items():
+            for evento, comandos in self.COMANDOS.items():
+                for args in comandos:
+                    with self.subTest(nome=rotulo, comando=args[0]):
+                        self.gancho(nome, evento)
+                        self.confere(nome, evento, args)
+        self.assertTrue(sh_git("rev-parse", "refs/remotes/origin/x", cwd=self.rep).stdout)  # o fetch seguiu buscando
+
+    @unittest.skipUnless(GIT_COM_GANCHO_NA_CONFIG, "o git daqui é anterior ao 2.54: a isca viva fica com o CI")
+    def test_isca_viva_na_config_roda_no_git_cru_e_nao_no_do_forge(self):
+        """Caso próprio para o log do CI dizer se a isca foi exercitada: `ok`, e não `skipped`, nesta linha."""
+        for evento, comandos in self.COMANDOS.items():
+            for args in comandos:
+                with self.subTest(comando=args[0]):
+                    self.gancho(b"viva", evento)
+                    self.confere(b"viva", evento, args)
+
+    def test_gancho_no_arquivo_do_include_vai_zerado(self):
+        for evento, comandos in self.COMANDOS.items():
+            with self.subTest(evento=evento):
+                self.gancho(b"i", evento, self.tmp / "incluido")
+                self.confere(b"i", evento, comandos[0])
+
+    def test_config_ilegivel_nao_roda_o_comando(self):
+        (self.rep / ".git" / "config").write_bytes(self.original + b"[hook\n")
+        for args in (a for comandos in self.COMANDOS.values() for a in comandos):
+            with self.subTest(comando=args[0]):
+                rodar = mock.Mock(wraps=subprocess.run)
+                with mock.patch.object(self.fc.subprocess, "run", rodar):
+                    self.assertEqual(self.git_do_forge(*args), (128, ""))
+                self.assertEqual([c.args[0][-2] for c in rodar.call_args_list], ["--get-regexp"])  # só a leitura
+
+    def test_filtro_com_nome_fora_do_utf8_nao_roda(self):
+        """O mesmo caminho nos filtros, com a isca viva em qualquer git: na base, o `clean` de nome em latin-1 rodava."""
+        (self.rep / ".git" / "config").write_bytes(
+            self.original + b'[filter "revis\xe3o"]\n\tclean = %b\n' % self.armadilha.encode())
+        (self.rep / ".git" / "info").mkdir(exist_ok=True)
+        (self.rep / ".git" / "info" / "attributes").write_bytes(b"d/f filter=revis\xe3o\n")
+        (self.rep / "d" / "f").write_text("y\n", encoding="utf-8")
+        self.assertEqual(self.git_do_forge("status", "--porcelain"), (0, "M d/f"))
+        self.assertFalse(self.marca.exists())
+
+
+class RepositorioAninhado(GitNeutro):
+    """E1.3658 (v049): as duas conferências de "cópia limpa" do forge-check não abrem o repositório aninhado, e o conteúdo dele,
+    que deixam de ver, recusa a cópia."""
+    ORIGIN = "https://exemplo.invalid/fabrica.git"
+    # herda a montagem, não os casos
+    locals().update({nome: None for nome in dir(GitNeutro) if nome.startswith("test_")})
+
+    def setUp(self):
+        super().setUp()
+        self.config("remote.origin.url", self.ORIGIN)
+        self.sub = self.rep / "sub"
+        self.sub.mkdir()
+        sh_git("init", "-q", cwd=self.sub)
+        (self.sub / "a").write_text("x\n", encoding="utf-8")
+        self.commit("a", self.sub)
+        self.commit("sub", self.rep)
+
+    def commit(self, nome, rep):
+        sh_git("add", nome, cwd=rep)
+        sh_git(*QUEM, "commit", "-q", "-m", nome, cwd=rep)
+
+    def arma(self):
+        """A isca na config do aninhado, com um arquivo mudado; o git cru a roda, senão o caso não prova nada."""
+        self.config("filter.x.clean", self.armadilha, self.sub)
+        (self.sub / ".git" / "info").mkdir(exist_ok=True)
+        (self.sub / ".git" / "info" / "attributes").write_text("a filter=x\n", encoding="utf-8")
+        (self.sub / "a").write_text("y\n", encoding="utf-8")
+        subprocess.run(["git", "status", "--porcelain"], cwd=self.rep, check=True, capture_output=True, env=env_limpo())
+        self.assertTrue(self.marca.exists(), "a isca não rodou no git cru")
+        self.marca.unlink()
+
+    def esvazia(self):
+        shutil.rmtree(self.sub)
+        self.sub.mkdir()
+
+    def ja_criada(self):
+        branch = sh_git("branch", "--show-current", cwd=self.rep).stdout.strip()
+        return self.fc.copia_ja_criada(str(self.rep), branch, str(self.rep))
+
+    def estado(self, pasta=None):
+        head = sh_git("rev-parse", "HEAD", cwd=self.rep).stdout.strip()
+        achada, [(linha, reprova)] = self.fc.estado_da_worktree(self.rep, "x", head, str(pasta or self.rep))
+        return achada is not None, linha, reprova
+
+    def test_copia_ja_criada_nao_roda_a_isca_e_recusa(self):
+        self.arma()
+        self.assertFalse(self.ja_criada())
+        self.assertFalse(self.marca.exists())
+
+    def test_estado_da_worktree_nao_roda_a_isca_e_recusa(self):
+        self.arma()
+        achada, linha, reprova = self.estado()
+        self.assertFalse(self.marca.exists())
+        self.assertEqual((achada, reprova), (False, True))
+        self.assertIn("com submódulo não conferido (sub)", linha)
+
+    def test_pasta_abaixo_do_topo_tambem_recusa(self):
+        achada, linha, reprova = self.estado(self.rep / "d")
+        self.assertEqual((achada, reprova), (False, True))
+        self.assertIn("com submódulo não conferido (../sub)", linha)
+
+    def test_troca_de_commit_do_submodulo_segue_a_vista(self):
+        sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "z", cwd=self.sub)
+        self.assertFalse(self.ja_criada())
+        self.assertIn("com mudança fora do commit", self.estado()[1])
+
+    def test_submodulo_de_pasta_vazia_nao_recusa(self):
+        """O clone e a worktree comuns, sem `git submodule update`: não há conteúdo a esconder."""
+        self.esvazia()
+        self.assertTrue(self.ja_criada())
+        achada, linha, reprova = self.estado()
+        self.assertEqual((achada, reprova), (True, False), linha)
+
+    def test_pasta_ilegivel_do_submodulo_conta_como_nao_conferida(self):
+        self.esvazia()
+        with mock.patch.object(self.fc.os, "scandir", side_effect=PermissionError):  # o root do CI lê tudo: chmod não serve
+            self.assertEqual(self.fc.submodulos_nao_conferidos(str(self.rep)), ["sub"])
+
+    def test_indice_ilegivel_recusa_nas_duas(self):
+        self.esvazia()
+        cru = self.fc.git
+        falha = lambda raiz, *args, **k: (128, b"") if args[0] == "ls-files" else cru(raiz, *args, **k)  # noqa: E731
+        with mock.patch.object(self.fc, "git", falha):
+            self.assertFalse(self.ja_criada())
+            achada, linha, reprova = self.estado()
+        self.assertEqual((achada, reprova), (False, True))
+        self.assertIn("o git não leu o índice", linha)
+
+
 class TextconvECleanDaCopia(Armadilha):
     """E1.801 (v049, GIT-LIDO-HERDA-CONFIG-DO-USUARIO): o `git()` não roda o textconv nem o clean da config da cópia."""
 

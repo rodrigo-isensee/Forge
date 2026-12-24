@@ -641,7 +641,9 @@ GIT_CONFIG_DO_AMBIENTE = re.compile(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_[0-9]+|
 # permissão vazia do ambiente vence toda chave `protocol.*` da pasta (S10 de hooks/conformidade.py, `SEM_PROTOCOLO`) e fecha a
 # busca preguiçosa do clone parcial, que rodaria o `remote.<n>.uploadpack`; o `GIT_NO_LAZY_FETCH` a fecha também no git 2.44+.
 GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false")
-GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
+# E1.3619 (v049, G6): do git 2.54 em diante, `hook.<nome>.event` da config roda o `hook.<nome>.command` sem olhar o `core.hooksPath`;
+# o evento vazio, lido por último, desfaz os anteriores daquele gancho.
+GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|hook[.].*[.]event|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
 # E1.801 (v049): o `textconv` zerado (vazio) faz o git falhar em vez de rodá-lo (falha fechada); nas porcelanas que o rodam por
 # padrão, com o subcomando no 1.º argumento, o `--no-textconv` logo depois dele: a leitura segue certa sem ler a config.
 GIT_TEXTCONV = {"diff", "log", "show"}
@@ -649,27 +651,29 @@ GIT_VAZIO = "FORGE_GIT_VAZIO"
 GIT_FALHA = "FORGE_GIT_FALHA"
 GIT_VALORES = {GIT_VAZIO: "", GIT_FALHA: "false"}
 GIT_SEM_TRANSPORTE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}
-# Subcomandos (no 1.º argumento) que não passam conteúdo pelos filtros: pulam a leitura da config, que dobraria os processos
-# dos hooks (teto do corpus). Opção global antes do subcomando, ou subcomando fora da lista, lê (na dúvida, zera).
+# Subcomandos (no 1.º argumento) que não passam conteúdo pelos filtros nem disparam gancho no uso daqui (o `fetch` grava ref e lê):
+# pulam a leitura da config, que dobraria os processos dos hooks (teto do corpus). Opção global antes do subcomando, ou subcomando fora da lista, lê (na dúvida, zera).
 GIT_SEM_FILTRO = {"rev-parse", "rev-list", "merge-base", "cat-file", "show", "branch", "log", "ls-tree", "for-each-ref", "grep",
-                  "config", "symbolic-ref", "remote", "ls-remote", "fetch", "check-ref-format", "ls-files", "diff-tree", "show-ref",
+                  "config", "symbolic-ref", "remote", "ls-remote", "check-ref-format", "ls-files", "diff-tree", "show-ref",
                   "name-rev"}  # literal, sem chamada na carga do módulo (teto do corpus)
 GIT_FILTROS_LIDOS = {}  # (raiz, ambiente) -> opções: uma leitura por pasta no processo (o hook dura segundos)
 
 
 def git_sem_filtros(raiz, env, chave_do_cache):
-    """`--config-env=<chave>=FORGE_GIT_VAZIO` para cada chave de filtro da config vista em `raiz` (vazio: sem filtro, nem
-    obrigatório; no `textconv`, erro em vez do programa) e `=FORGE_GIT_FALHA` para cada driver de merge (`false`: conflito), ou None se a leitura falhar (o código
+    """`--config-env=<chave>=FORGE_GIT_VAZIO` para cada chave de filtro ou evento de gancho da config vista em `raiz` (vazio: sem
+    filtro, nem obrigatório, nem gancho; no `textconv`, erro em vez do programa) e `=FORGE_GIT_FALHA` para cada driver de merge (`false`: conflito), ou None se a leitura falhar (o código
     1 é "nenhuma chave"; outro, o git do comando falharia igual: na dúvida, não roda). Sem laço em Python, só duas trocas
     do `re` sobre os nomes (`chave\\0` cada um): o custo do corpus não muda com as chaves da máquina (o `filter.lfs.*` da
-    config do sistema do runner do CI somava 12 passos por leitura, A2 e A3 do #996)."""
+    config do sistema do runner do CI somava 12 passos por leitura, A2 e A3 do #996). `LC_ALL=C` só aqui: em locale UTF-8, o `.`
+    da ERE não casa o byte fora do UTF-8, e a chave com esse nome escapava (E1.3619)."""
     r = subprocess.run(["git", "-C", raiz, *GIT_NEUTRO, "config", "-z", "--name-only", "--get-regexp", GIT_FILTRO],
-                       capture_output=True, text=True, errors="surrogateescape", env=env, timeout=GIT_TIMEOUT_S,
-                       stdin=subprocess.DEVNULL)
+                       capture_output=True, text=True, errors="surrogateescape", env={**env, "LC_ALL": "C"},
+                       timeout=GIT_TIMEOUT_S, stdin=subprocess.DEVNULL)
     if r.returncode > 1:
         return None
     zerados = re.sub(r"([^\0]+)\0", rf"--config-env=\1={GIT_VAZIO}\0", r.stdout)
-    lidos = re.sub(rf"(--config-env=merge[.][^\0]*=){GIT_VAZIO}\0", rf"\1{GIT_FALHA}\0", zerados).split("\0")[:-1]
+    # só no começo da opção: o gancho de nome `--config-env=merge.x` ganharia `false`, que não desfaz o evento
+    lidos = re.sub(rf"(?<![^\0])(--config-env=merge[.][^\0]*=){GIT_VAZIO}\0", rf"\1{GIT_FALHA}\0", zerados).split("\0")[:-1]
     GIT_FILTROS_LIDOS[chave_do_cache] = lidos
     return lidos
 
@@ -12150,6 +12154,18 @@ def repositorio_proprio(caminho, raiz):
     return rc == 0 and os.path.realpath(caminho) in registradas
 
 
+SEM_ABRIR_SUBMODULO = "--ignore-submodules=dirty"  # E1.3658: a troca de commit segue à vista; o conteúdo fica com `submodulos_nao_conferidos`
+
+
+def submodulos_nao_conferidos(pasta):
+    """E1.3658: os submódulos do índice (do repositório todo, mesmo com `pasta` abaixo do topo) cuja pasta não está vazia, em nomes
+    relativos a `pasta`: o `SEM_ABRIR_SUBMODULO` não olha dentro deles, e quem chama recusa. None se o git falhar (recusa também)."""
+    cod, indice = git(pasta, "ls-files", "-s", "-z", "--", ":/", bruto=True)
+    nomes = [linha.partition("\t")[2] for linha in nomes_z(indice) if linha.startswith("160000 ")]
+    pastas = [(nome, os.path.join(pasta, nome)) for nome in nomes]
+    return None if cod else [nome for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]  # a ilegível conta: não se sabe o que há
+
+
 def copia_ja_criada(caminho, branch, raiz):
     """BRIEF-COPIA-JA-CRIADA (v049 E1.670): `caminho` é o topo de uma cópia git (clone ou worktree, não pasta comum dentro de
     outro repositório nem link), do mesmo origin do repositório do pedido (`raiz`), na `branch` e limpa (sem mudança nem arquivo novo)."""
@@ -12163,8 +12179,8 @@ def copia_ja_criada(caminho, branch, raiz):
     rc, atual = git(caminho, "branch", "--show-current")
     if rc or atual != branch:
         return False
-    rc, mudancas = git(caminho, "status", "--porcelain")
-    return rc == 0 and not mudancas
+    rc, mudancas = git(caminho, "status", "--porcelain", SEM_ABRIR_SUBMODULO)
+    return rc == 0 and not mudancas and submodulos_nao_conferidos(caminho) == []
 
 
 def copia_sugerida(raiz, branch, papel, reusar=False):
@@ -13320,10 +13336,13 @@ def estado_da_worktree(raiz, branch, head, worktree):
         return None, [("worktree: nenhuma para a branch (as provas cmd não rodam)", False)]
     if sha_do_commit(pasta, "HEAD") != head:
         return None, [(f"worktree: {caminho_impresso(pasta)} não está no head {head[:12]} da branch", True)]
-    cod, bruto = git(pasta, "status", "--porcelain", "-z", "--no-renames", bruto=True)
+    cod, bruto = git(pasta, "status", "--porcelain", "-z", "--no-renames", SEM_ABRIR_SUBMODULO, bruto=True)
     mudancas = [l for l in nomes_z(bruto) if not l[3:].startswith(REGISTROS_DO_JARVIS)]
     if cod or mudancas:
         return None, [(f"worktree: {caminho_impresso(pasta)} com mudança fora do commit (git status)", True)]
+    if (fechados := submodulos_nao_conferidos(pasta)) != []:
+        quais = ", ".join(caminho_impresso(n) for n in fechados[:5]) if fechados else "o git não leu o índice"
+        return None, [(f"worktree: {caminho_impresso(pasta)} com submódulo não conferido ({quais}): use uma worktree com a pasta dele vazia", True)]
     return pasta, [(f"worktree: {caminho_impresso(pasta)} no head {head[:12]}, limpa", False)]
 
 

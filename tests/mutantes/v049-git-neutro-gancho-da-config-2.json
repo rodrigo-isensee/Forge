@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GNG-M9",
+      "guarda": "E1.3658: índice que o git não lê não vale como cópia sem submódulo",
+      "arquivo": "bin/forge-check",
+      "de": "return None if cod else [nome for nome, p in pastas",
+      "para": "return [nome for nome, p in pastas",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_indice_ilegivel_recusa_nas_duas"
+      ]
+    },
+    {
+      "id": "GNG-M10",
+      "guarda": "E1.3658: só o submódulo de pasta vazia passa; o clone comum não é recusado",
+      "arquivo": "bin/forge-check",
+      "de": "if next(os.walk(p), None) != (p, [], [])]",
+      "para": "if p]",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_submodulo_de_pasta_vazia_nao_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M11",
+      "guarda": "E1.3658: a pasta que não se lê conta como não conferida",
+      "arquivo": "bin/forge-check",
+      "de": "if next(os.walk(p), None) != (p, [], [])]",
+      "para": "if next(os.walk(p), (p, [], [])) != (p, [], [])]",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_pasta_ilegivel_do_submodulo_conta_como_nao_conferida"
+      ]
+    },
+    {
+      "id": "GNG-M12",
+      "guarda": "E1.3658: o índice é lido do topo, mesmo com a pasta dada abaixo dele",
+      "arquivo": "bin/forge-check",
+      "de": "\"ls-files\", \"-s\", \"-z\", \"--\", \":/\", bruto=True)",
+      "para": "\"ls-files\", \"-s\", \"-z\", bruto=True)",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_pasta_abaixo_do_topo_tambem_recusa"
+      ]
+    }
+  ]
+}
