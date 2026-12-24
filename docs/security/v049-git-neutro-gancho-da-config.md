@@ -3,43 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-neutro-gancho-da-config
-commit: 3cde352f726017a47c0d87da5a8b40a9ad275ecb
-parecer: reprovado
+commit: 05faae2918e56fdd0838e5cbc9b6820415060e1d
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-24
 ---
-# Review de segurança: v049 (E1.3900, PR 1725), volta
+# Review de segurança: v049 (E1.3915, PR 1725), segunda volta
 
 Gatilhos: arquivo de controle do Forge (`bin/forge-check`), execução de programa vindo da configuração da cópia lida.
 
-afrouxamento real: não. O delta aceita só a pasta de submódulo ausente que o `status` já dá por limpa, sem conteúdo a conferir; a pasta ilegível e a preenchida seguem recusadas. Nenhuma regra, guarda ou asserção sai.
+afrouxamento real: não. O delta só acrescenta um mutante; nenhuma regra, guarda ou asserção sai. Os dois motivos da catraca são o arquivo protegido e um teste novo que é pulado onde o git é antigo; nenhum teste existente ganhou pulo.
 
-Os três achados anteriores fecharam, sem isenção nova. O veredito é reprovado por um motivo só: a condição nova do delta não tem mutante declarado, e a conferência da catraca falha por isso, além do rótulo.
+Aprovado: o único achado aberto fechou, sem isenção e sem mudança de código. Nenhum achado novo.
 
-## Achados
-- A4 (bloqueante) bin/forge-check:12171 · a condição nova `next(itens, None) is None` não tem mutante declarado, e a catraca reprova por `R-QA`. O rótulo sozinho não a libera, porque o título não declara `R-QA`. Declare um mutante dessa condição numa das specs do PR, sem isenção (S3).
+- ci: 05faae2918e56fdd0838e5cbc9b6820415060e1d verde
 
-## Sondas
-- S3 · bin/forge-mutante --cobertura --base 8eb3ce531f9901ec6368f898427d2dd02829c8f7 · espera: nenhuma linha "sem mutante" · obtido: sem mutante · bin/forge-check:12171 · next(itens, None) is None
-
-## Detalhe dos achados
-A4: sem caminho de ataque; é prova que falta numa guarda de controle. Severidade informativa, esforço P, dono: autor do PR. O mutante troca a condição da pasta vazia; os casos de `RepositorioAninhado` (`tests/test_git_neutro.py`) já exercitam a pasta vazia e a preenchida.
-
-Catraca no head (run 51596425471), três linhas:
-- `bin/forge-check` é arquivo protegido: espera o rótulo.
-- Pulos em `tests/` de 41 para 43: espera o rótulo.
-- `R-QA`, guarda sem mutante: é o A4 e pede conserto. No log a linha aparece como 12183, por causa do merge com a base.
+Fora dessa linha ficam a catraca, que espera só o rótulo do dono, e a bateria, que espera os pareceres.
 
 Achados anteriores:
-- A1: fechado. `bin/forge-check:13363` passa o texto por `sem_controle`; `tests.test_forge.SaidaSanitizada`, 8 testes, OK aqui.
-- A2: fechado. `tests/test_git_neutro.py:287` usa `env_limpo()`; o teste que reprovava, `test_nenhum_modulo_roda_git_sem_o_ponto_unico`, OK aqui.
-- A3: fechado. O fragmento cita só o `diff`, o `show` e o `log` entre commits.
+- A4: fechado. A condição de `bin/forge-check:12171` tem mutante declarado em `tests/mutantes/v049-git-neutro-gancho-da-config-4.json`, e ele morreu na mutação do CI. A sonda S3, refeita, não acusa mais condição sem mutante.
+- A1, A2 e A3: seguem fechados; o código e os testes deles não mudaram.
 
-Delta lido: `7653600c4..3cde352f7`. Em `pasta_sem_conteudo` (`bin/forge-check:12167`), só a pasta vazia ou inexistente passa; outro erro de leitura conta como não conferida. A pasta apagada à mão segue como mudança no `status`, com teste próprio.
+Delta lido: `3cde352f7..05faae291`. Fora os pareceres, muda só a spec de mutantes; nada em `bin/` nem em `hooks/`.
 
 Promessa do PR: o git de leitura ignora mais programas definidos na cópia lida, e o código faz isso.
 
-Provas: `tests.test_git_neutro` local, 43 testes, OK, 1 pulado (git 2.53). CI do head: as dez partes da suíte, o teto de pulados e a mutação das quatro specs verdes; git 2.56.1 na parte 7.
+Provas:
+- Local: `tests.test_git_neutro`, 43 testes, OK, 1 pulado (git 2.53).
+- CI do head (run 51611048699): as dez partes da suíte, o teto de pulados e a mutação das quatro specs verdes. O `test_git_neutro` rodou na parte 9, com 0 pulados e git 2.56.1: o caso que só vale no git novo foi exercitado. O parecer anterior citava a parte 7.
+- Catraca (run 51611090987): duas linhas, arquivo protegido e pulos de 41 para 43.
 
 ## Riscos aceitos e ferramentas
 Nenhum risco aceito. Ferramentas: leitura estática e testes locais em repositório descartável.
