@@ -1,0 +1,22 @@
+{
+  "pedido": "v049-prepush-arvore-conferida",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "S1", "guarda": "E1.3712: a árvore do início é conferida inteira", "arquivo": ".githooks/pre-push",
+     "de": "\nif arvore_limpa; then inicio_limpo=1; else inicio_limpo=0; fi",
+     "para": "\n[ -z \"$(git status --porcelain --untracked-files=all 2>/dev/null)\" ] && inicio_limpo=1 || inicio_limpo=0",
+     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_arvore_nao_conferida_roda_a_suite_inteira_e_nao_vira_prova"]},
+    {"id": "S2", "guarda": "E1.3712: o envio curto exige a árvore conferida inteira", "arquivo": ".githooks/pre-push",
+     "de": "  arvore_limpa || return 1",
+     "para": "  [ -z \"$(git status --porcelain --untracked-files=all 2>/dev/null)\" ] || return 1",
+     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_arvore_nao_conferida_roda_a_suite_inteira_e_nao_vira_prova"]},
+    {"id": "S3", "guarda": "E1.3712: depois da espera, a árvore é conferida inteira de novo", "arquivo": ".githooks/pre-push",
+     "de": "\n  if arvore_limpa; then inicio_limpo=1; else inicio_limpo=0; fi",
+     "para": "\n  [ -z \"$(git status --porcelain --untracked-files=all 2>/dev/null)\" ] && inicio_limpo=1 || inicio_limpo=0",
+     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_arvore_que_muda_na_espera_da_vez_e_conferida_de_novo"]},
+    {"id": "S4", "guarda": "E1.3712: a prova só é anotada com a árvore do fim conferida inteira", "arquivo": ".githooks/pre-push",
+     "de": "&& arvore_limpa; then",
+     "para": "&& [ -z \"$(git status --porcelain --untracked-files=all 2>/dev/null)\" ]; then",
+     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_arvore_que_muda_durante_a_suite_nao_vira_prova"]}
+  ]
+}
