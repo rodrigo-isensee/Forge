@@ -355,6 +355,14 @@ class VoltarVersao(Iscas):
         self.assertEqual((rc, self.rodaram()), (0, []), saida)
         self.assertEqual(self.git("show", "forge/voltar-1.1.0:.forge/versao"), "1.0.0")
 
+    def test_volta_lista_so_os_arquivos_que_a_atualizacao_criou(self):
+        self.escrever(".forge/novo", "n\n")
+        self.git("add", ".forge/novo")
+        self.git("commit", "-q", "-m", "arquivo da atualização")
+        self.git("branch", "-f", "develop")
+        rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
+        self.assertEqual((rc, [linha for linha in saida.splitlines() if linha.startswith("  - ")]), (0, ["  - .forge/novo"]), saida)
+
     def test_volta_sem_nada_a_registrar_nao_abre_aninhado(self):
         """Os arquivos já são os de antes: cria a branch, não há o que gravar e volta para a de onde saiu."""
         self.monta_branches_diferentes()

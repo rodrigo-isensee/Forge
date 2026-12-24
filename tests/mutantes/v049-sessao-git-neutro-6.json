@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_comparador_da_config"
       ]
+    },
+    {
+      "id": "SEN-M41",
+      "guarda": "E1.3679: a lista de versionados não traz item vazio",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\".forge\")[1].split(\"\\0\") if a}",
+      "para": "\".forge\")[1].split(\"\\0\") if True}",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_lista_so_os_arquivos_que_a_atualizacao_criou"
+      ]
     }
   ]
 }
