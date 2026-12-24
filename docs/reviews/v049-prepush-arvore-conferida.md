@@ -3,30 +3,26 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-prepush-arvore-conferida
-commit: 74ce0986ab4d1888bdd93ce0da27e135f0d97e07
+commit: 960fe5eadd47aa4dc59a8a5f4089a70a33f01f7a
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
-# Review: v049 (E1.3908, PR 1723)
+# Review: v049 (E1.3929, PR 1723)
 
-afrouxamento real: não. O delta só acrescenta recusa: entrada marcada do índice deixa de contar como árvore limpa. Nenhum bloqueio de hoje saiu do gancho.
+afrouxamento real: não. O delta só declara um mutante; o gancho e os testes são os mesmos do parecer anterior, e nenhum bloqueio de hoje saiu.
 
 ## Parecer
-Aprovado. Revalidação da volta; delta lido: `415bcebfa..74ce0986a` (`.githooks/pre-push`, o teste, as duas specs de mutação e o fragmento).
+Aprovado. Revalidação; delta lido: `74ce0986a..960fe5ead`. Fora os pareceres, muda um arquivo só: `tests/mutantes/v049-prepush-arvore-conferida-2.json`, com um mutante a mais, para o achado A1 do QA.
 
-**Achados da rodada anterior**
-- A1 (bloqueante): fechado. `.githooks/pre-push:282-283` lê a marca de cada entrada e só aceita a comum. As sondas S1 e S2 viraram teste do gancho inteiro (`test_arquivo_marcado_e_mudado_nao_vira_prova`), que também confere que a prova volta a ser gravada sem a marca.
-- A2 (recomendado): fechado. `.githooks/pre-push:303` leva a mesma opção das outras leituras do trecho, com teste do gancho inteiro nos três modos (`test_gancho_inteiro_nao_segue_o_monitor_da_config`).
+**O mutante é da guarda certa?** Sim. Ele troca a linha `.githooks/pre-push:289`, a que responde "não limpa" quando há mudança, por uma que aceita sempre. O trecho aparece uma vez só no gancho. `forge-mutante --cobertura` lista a linha 289 como coberta e não aponta linha sem mutante; `--conferir` acha todos os trechos no lugar.
 
-**O diff do gancho é igual ao trecho que o dono aplicou?** Sim. O dono aplicou e enviou o gancho, com autorização; por isso ele não consta do brief do autor. As linhas do diff entre `415bcebfa` e `74ce0986a` são idênticas às do trecho entregue (`trecho-0507-prepush-volta.patch`), e o commit `74ce0986a` só toca esse arquivo.
+**O teste o mata pelo motivo certo?** Sim. Pela leitura, com a guarda trocada a função aceita a árvore com arquivo mudado, e `test_arquivo_mudado_preparado_ou_novo_nao_e_limpa` cai na primeira asserção ("mudado"), não por erro de montagem. A prova da morte é o job de mutação dessa spec no CI do head, com sucesso.
 
-**Algum bloqueio saiu?** Não. Os quatro usos da conferência (linhas 438, 457, 575 e 726) seguem no lugar, e o índice que não é simples ainda leva à suíte inteira (linha 301).
+## Perguntas do brief
+- **O diff do gancho é igual ao trecho que o dono aplicou?** Sim, segue valendo do parecer anterior: o gancho não mudou desde `74ce0986a`, o commit do dono.
+- **Algum bloqueio de hoje saiu?** Não, segue valendo: os quatro usos da conferência (linhas 438, 457, 575 e 726) e a queda na suíte inteira (linha 301) estão no lugar.
 
-**Specs:** as guardas do índice ilegível e do modo 160000 citam o texto novo, e cada guarda nova tem o seu mutante.
+**Conferido aqui:** os 7 casos da classe `Funcoes` de `tests.test_pre_push_arvore_conferida`, onde está o teste citado, verdes. Suíte e mutação das duas specs, pelo CI do head.
 
-**Fragmento:** concordo com o recomendado da segurança sobre a frase do `changelog.d/`; é precisão de texto e não segura o merge.
-
-**Conferido aqui:** os 14 casos de `tests.test_pre_push_arvore_conferida` verdes; `shellcheck` do gancho sem aviso. Suíte e mutação das duas specs, pelo CI do head.
-
-- ci: 74ce0986ab4d1888bdd93ce0da27e135f0d97e07 verde
+- ci: 960fe5eadd47aa4dc59a8a5f4089a70a33f01f7a verde
