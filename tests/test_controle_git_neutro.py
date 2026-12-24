@@ -321,15 +321,13 @@ class Submodulo(Base):
         self.assertFalse(self.rodou())
         self.assertEqual(sh_git("show", "HEAD:KANBAN.md", cwd=self.rep).stdout, "k3\n")
 
-    def test_suite_avisa_nao_reusa_e_nao_roda(self):
+    def test_suite_nao_reusa_e_nao_roda(self):
         for tipo in ("monitor", "filtro"):  # só o filtro cai sem a guarda: o monitor o `git()` já desliga
             with self.subTest(tipo=tipo):
                 self.setUp()
                 self.isca(self.submodulo(), tipo)
                 self.isca_viva("status")
-                estado, erro = self.estado()
-                self.assertEqual(estado, (0, ""))
-                self.assertIn(f"aviso: submódulo não conferido ({SUB})", erro)
+                self.assertEqual(self.estado(), ((0, ""), ""))
                 self.assertIsNone(self.suite.hash_da_arvore(self.rep))
                 self.assertFalse(self.rodou())
 
@@ -346,6 +344,165 @@ class Submodulo(Base):
                 (Path(raiz) / nome).unlink()
             for nome in pastas:
                 (Path(raiz) / nome).rmdir()
+
+
+class DuranteASuite(Base):
+    """O que muda entre as duas leituras da árvore reprova, também no que o `git status` protegido não vê, e nenhum programa roda."""
+
+    def conferir(self, mudar=lambda: None):
+        """As reprovações da conferência com `mudar()` entre as duas leituras; a marca que a própria mudança deixa não conta."""
+        with mock.patch.object(self.suite, "RAIZ", self.rep):
+            antes = self.suite.estado_da_arvore()
+            self.assertFalse(self.rodou())
+            mudar()
+            self.rodou()
+            erros = self.suite.conferir_arvore(antes, self.suite.estado_da_arvore())
+        self.assertFalse(self.rodou())
+        return erros
+
+    def cheio(self, em=SUB):
+        """Submódulo com pasta, atalho para fora dele e fila (abri-la prenderia a leitura)."""
+        sub = self.submodulo(em)
+        (sub / "pasta").mkdir()
+        (sub / "pasta" / "b.md").write_text("b\n", encoding="utf-8")
+        (self.tmp / "fora").mkdir(exist_ok=True)
+        (self.tmp / "fora" / "c.md").write_text("c\n", encoding="utf-8")
+        (sub / "atalho").symlink_to(self.tmp / "fora")
+        os.mkfifo(sub / "fila")
+        return sub
+
+    def trocar_atalho(self, sub):
+        (sub / "atalho").unlink()
+        (sub / "atalho").symlink_to(self.tmp)
+
+    def test_mudanca_dentro_do_submodulo_reprova_e_nao_roda(self):
+        mudancas = {
+            "editado": (lambda sub: (sub / "a.md").write_text("z\n", encoding="utf-8"), "a.md"),
+            "criado": (lambda sub: (sub / "pasta" / "novo").write_text("n\n", encoding="utf-8"), "pasta/novo"),
+            "apagado": (lambda sub: (sub / "a.md").unlink(), "a.md"),
+            "modo": (lambda sub: (sub / "a.md").chmod(0o755), "a.md"),
+            "atalho": (self.trocar_atalho, "atalho"),
+            "índice": (lambda sub: sh_git("rm", "-q", "--cached", "a.md", cwd=sub), ".git/index"),
+        }
+        for tipo, (nome, (mudar, caminho)) in itertools.product(("monitor", "filtro"), mudancas.items()):
+            with self.subTest(tipo=tipo, mudanca=nome):
+                self.setUp()
+                sub = self.cheio()
+                self.isca(sub, tipo)
+                self.isca_viva("status")
+                self.assertEqual(self.conferir(lambda mudar=mudar, sub=sub: mudar(sub)),
+                                 [f"o conteúdo mudou durante a suíte: {SUB}/{caminho}"])
+
+    def test_indice_do_submodulo_com_a_pasta_do_git_fora_dele(self):
+        sub = self.submodulo()
+        (self.rep / ".git" / "modules").mkdir()
+        (sub / ".git").rename(self.rep / ".git" / "modules" / "sub")
+        (sub / ".git").write_text("gitdir: ../../.git/modules/sub\n", encoding="utf-8")
+        self.assertEqual(self.conferir(), [])
+        self.assertEqual(self.conferir(lambda: sh_git("rm", "-q", "--cached", "a.md", cwd=sub)),
+                         ["o conteúdo mudou durante a suíte: .git/modules/sub/index"])
+
+    def test_submodulo_dentro_de_submodulo(self):
+        sub = self.submodulo()
+        self.repositorio(sub / "neto", {"a.md": "a\n"})
+        self.assertEqual(self.conferir(lambda: (sub / "neto" / "a.md").write_text("z\n", encoding="utf-8")),
+                         [f"o conteúdo mudou durante a suíte: {SUB}/neto/a.md"])
+        self.assertEqual(self.conferir(lambda: sh_git("rm", "-q", "--cached", "a.md", cwd=sub / "neto")),
+                         [f"o conteúdo mudou durante a suíte: {SUB}/neto/.git/index"])
+        erros = self.conferir(lambda: sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=sub / "neto"))
+        self.assertEqual(len(erros), 1)
+        self.assertIn(f"{SUB}/neto/.git/refs/heads/", erros[0])
+
+    def test_regra_de_ignorar_do_submodulo_mudada_reprova(self):
+        sub = self.submodulo()
+        (sub / ".git" / "info").mkdir(exist_ok=True)
+        self.assertEqual(self.conferir(lambda: (sub / ".git" / "info" / "exclude").write_text("nada\n", encoding="utf-8")),
+                         [f"o conteúdo mudou durante a suíte: {SUB}/.git/info/exclude"])
+
+    def test_objeto_solto_e_atalho_no_git_do_submodulo_nao_contam(self):
+        sub = self.cheio()
+        shutil.rmtree(sub / ".git" / "info", ignore_errors=True)
+        (sub / ".git" / "info").symlink_to(self.tmp / "fora")
+        self.assertEqual(self.conferir(lambda: (self.tmp / "fora" / "c.md").write_text("z\n", encoding="utf-8")), [])
+        self.assertEqual(self.conferir(lambda: sh_git("hash-object", "-w", str(self.tmp / "fora" / "c.md"), cwd=sub)), [])
+
+    def test_atalho_do_submodulo_nao_e_seguido(self):
+        self.cheio()
+        self.assertEqual(self.conferir(lambda: (self.tmp / "fora" / "c.md").write_text("z\n", encoding="utf-8")), [])
+
+    def test_atalho_no_lugar_do_submodulo_nao_e_seguido(self):
+        sub = self.cheio()
+        self.assertNotEqual(self.conferir(lambda: sub.rename(self.tmp / "saiu") and sub.symlink_to(self.tmp / "saiu")), [])
+        self.assertEqual(self.conferir(lambda: (self.tmp / "saiu" / "a.md").write_text("z\n", encoding="utf-8")), [])
+
+    def test_arquivo_ja_listado_e_editado_de_novo_reprova(self):
+        for nome in ("KANBAN.md", "novo com espaço\te acento é.md"):  # um do índice e um fora dele
+            with self.subTest(nome=nome):
+                (self.rep / nome).write_text("k2\n", encoding="utf-8")
+                self.assertEqual(self.conferir(), [])
+                self.assertEqual(self.conferir(lambda nome=nome: (self.rep / nome).write_text("k3\n", encoding="utf-8")),
+                                 [f"o conteúdo mudou durante a suíte: {self.suite.neutro(nome)}"])
+
+    def test_arquivo_com_filtro_e_data_vencida_editado_reprova_e_nao_roda(self):
+        programa = self.programa(self.tmp / "isca-filtro", f'touch "{self.tmp}/marca"\ntr a-z A-Z')
+        sh_git("config", "filter.x.clean", str(programa), cwd=self.rep)
+        (self.rep / ".gitattributes").write_text("KANBAN.md filter=x\n", encoding="utf-8")
+        (self.rep / "KANBAN.md").write_text("filtrado\n", encoding="utf-8")
+        sh_git("add", "-A", cwd=self.rep)
+        sh_git(*QUEM, "commit", "-q", "-m", "filtro", cwd=self.rep)
+        self.envelhecer(self.rep)
+        self.isca_viva("status")
+        self.assertEqual(self.estado()[0], (0, " M KANBAN.md\n"))  # sem o filtro, a data vencida já o lista
+        self.assertEqual(self.conferir(lambda: self.envelhecer(self.rep)), [])
+        self.assertEqual(self.conferir(lambda: (self.rep / "KANBAN.md").write_text("mudado\n", encoding="utf-8")),
+                         ["o conteúdo mudou durante a suíte: KANBAN.md"])
+
+    def test_arquivo_com_filtro_que_vira_o_texto_do_indice_reprova(self):
+        """O filtro troca `a` por `b`: o arquivo mudado para `b` fica igual ao índice, e só o filtro, que não roda, o acusaria."""
+        sh_git("config", "filter.x.clean", "tr a-y b-z", cwd=self.rep)
+        (self.rep / ".gitattributes").write_text("KANBAN.md filter=x\n", encoding="utf-8")
+        (self.rep / "KANBAN.md").write_text("a\n", encoding="utf-8")
+        self.envelhecer(self.rep)
+        sh_git("add", "-A", cwd=self.rep)
+        sh_git(*QUEM, "commit", "-q", "-m", "filtro", cwd=self.rep)
+        self.assertEqual(self.estado()[0], (0, ""))
+        self.assertEqual(self.conferir(lambda: (self.rep / "KANBAN.md").write_text("b\n", encoding="utf-8")),
+                         ["o conteúdo mudou durante a suíte: KANBAN.md"])
+
+    def test_leitura_da_config_ou_do_indice_que_falha_reprova(self):
+        sh_git("config", "filter.x.clean", "cat", cwd=self.rep)
+        real = self.suite._git
+        self.assertEqual(self.conferir(), [])
+        for passo in ("config", "ls-files"):
+            with self.subTest(passo=passo), mock.patch.object(
+                    self.suite, "_git", lambda raiz, *a, passo=passo: (1, b"") if a[0] == passo else real(raiz, *a)):
+                self.assertEqual(self.conferir(),
+                                 ["a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou"])
+
+    def test_arvore_suja_e_parada_nao_reprova(self):
+        self.cheio()
+        (self.rep / DOC).unlink()
+        sh_git("mv", "KANBAN.md", "QUADRO.md", cwd=self.rep)
+        self.assertEqual(self.conferir(), [])
+
+    def test_arquivo_no_lugar_do_submodulo_so_reprova_se_muda(self):
+        shutil.rmtree(self.submodulo())
+        (self.rep / SUB).write_text("a\n", encoding="utf-8")
+        self.assertEqual(self.conferir(), [])
+        self.assertEqual(self.conferir(lambda: (self.rep / SUB).write_text("z\n", encoding="utf-8")),
+                         [f"o conteúdo mudou durante a suíte: {SUB}"])
+
+    def test_pasta_que_nao_da_para_ler_reprova(self):
+        self.cheio()
+        real = os.scandir
+
+        def negar(caminho):
+            if str(caminho).endswith("pasta"):
+                raise PermissionError(caminho)
+            return real(caminho)
+
+        with mock.patch.object(os, "scandir", negar):  # quem roda como root lê tudo: a recusa é simulada
+            self.assertEqual(self.conferir(), ["a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou"])
 
 
 class Falhas(Base):
@@ -383,7 +540,7 @@ class Falhas(Base):
             self.assertIsNone(nova.hash_da_arvore(self.rep))
             self.assertIsNone(nova.caminho_do_carimbo(self.rep))
         self.assertEqual(estado[0], (1, ""))
-        self.assertEqual(nova.conferir_arvore(estado, estado), ["a árvore de trabalho não foi conferida: o git status falhou"])
+        self.assertEqual(nova.conferir_arvore(estado, estado), ["a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou"])
         self.assertFalse(self.rodou())
 
     def test_suite_sem_o_indice_reprova(self):

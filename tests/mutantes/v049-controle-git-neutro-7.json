@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M49",
+      "guarda": "a leitura da config ou do índice que falha reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if codigo != 0:\n        raise OSError(f\"git {args[0]} falhou\")\n",
+      "para": "    if False:\n        raise OSError(f\"git {args[0]} falhou\")\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_leitura_da_config_ou_do_indice_que_falha_reprova"
+      ]
+    }
+  ]
+}

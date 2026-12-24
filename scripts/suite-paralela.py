@@ -14,8 +14,8 @@ Chamado pelo `.githooks/pre-push` e pelo CI. Só biblioteca padrão; nada de red
 - Cada processo roda com `nice`, num grupo de processos próprio e com um TMPDIR próprio (modo 700), apagado ao fim.
 - Guarda de completude (falha fechada): a soma e a união (multiconjunto) dos IDs que os processos rodaram têm de
   ser iguais às do `discover` da suíte inteira; processo que sai com código diferente de 0, morre por sinal, roda
-  zero testes ou não deixa o relatório reprova. Também reprova se a árvore de trabalho (`git status`) ou o
-  `.git/config` comum mudarem durante a suíte.
+  zero testes ou não deixa o relatório reprova. Também reprova se a árvore de trabalho (`git status`, o
+  conteúdo do que ele já lista e a pasta dos submódulos) ou o `.git/config` comum mudarem durante a suíte.
 - Tempo ao vivo: cada unidade que termina deixa no stderr, com flush, `suite-paralela: unidade <nome> <s> s (processo N)`;
   no SIGTERM/SIGINT/SIGHUP saem `suite-paralela: rodando <nome> há <s> s (processo N)` das que não terminaram (job cortado
   por timeout deixa evidência por módulo). Só informa: o veredito, a ordem e a saída final não mudam.
@@ -420,9 +420,11 @@ def _git(raiz, *args):
 
 
 def status_da_arvore(raiz):
-    """(código, stdout, submódulos não conferidos) do `git status` sem abrir os submódulos; código 1 se faltou alguma das leituras."""
+    """(código, stdout, submódulos não conferidos) do `git status` sem abrir os submódulos; código 1 se faltou alguma das leituras.
+    No stdout, um item `XY caminho` por mudança, cada um terminado em nulo (o renomeado sai como apagado e novo)."""
     try:
-        codigo, saida = _git(raiz, "status", "--porcelain", "--untracked-files=all", controle().SEM_ABRIR_SUBMODULO)
+        codigo, saida = _git(raiz, "status", "--porcelain", "-z", "--no-renames",
+                             "--untracked-files=all", controle().SEM_ABRIR_SUBMODULO)
         fechados = controle().submodulos_nao_conferidos(raiz)
     except OSError:
         return 1, b"", []
@@ -493,15 +495,81 @@ def reuso(raiz, environ, python=None):
 
 # Orquestrador ---------------------------------------------------------------------------------------------------
 
+DO_GIT = ("index", "HEAD", "refs", "packed-refs", "reftable", "config", "info")  # o que, num repositório aninhado, muda o status dele
+
+
+def resumo_do_caminho(caminho):
+    """Modo e hash do conteúdo de um arquivo; de um atalho, o destino, sem o seguir; do resto (pasta, fila), só o modo."""
+    try:
+        modo = os.lstat(caminho).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return "ausente"
+    if stat.S_ISLNK(modo):
+        return f"atalho {os.readlink(caminho)}"
+    if not stat.S_ISREG(modo):
+        return f"{modo:o}"
+    with open(caminho, "rb") as arquivo:
+        return f"{modo:o} {hashlib.file_digest(arquivo, 'sha256').hexdigest()}"
+
+
+def pasta_do_git(ponto_git):
+    """A pasta do repositório de um `.git`, que é ela mesma ou um arquivo `gitdir: <pasta>`."""
+    if not os.path.isfile(ponto_git):
+        return ponto_git
+    destino = os.fsdecode(Path(ponto_git).read_bytes().removeprefix(b"gitdir:").strip())
+    return os.path.normpath(os.path.join(os.path.dirname(ponto_git), destino))
+
+
+def retrato_da_pasta(pasta):
+    """{caminho: resumo} de tudo na pasta de um submódulo e nos aninhados nela, sem abrir nenhum com o git: programa definido neles
+    não roda. De cada `.git`, só o que muda o `git status` (`DO_GIT`). O arquivo ignorado entra (as regras são do aninhado); a pasta
+    ilegível levanta OSError; a que não existe, ou que é arquivo, não tem nada dentro."""
+    def ilegivel(erro):
+        if not isinstance(erro, (FileNotFoundError, NotADirectoryError)):
+            raise erro
+
+    retrato = {}
+    for atual, pastas, arquivos in os.walk(pasta, onerror=ilegivel):
+        do_git = DO_GIT if ".git" in pastas + arquivos else ()
+        for caminho in [os.path.join(pasta_do_git(os.path.join(atual, ".git")), nome) for nome in do_git]:
+            retrato[caminho] = resumo_do_caminho(caminho)
+            if not os.path.islink(caminho):
+                retrato |= retrato_da_pasta(caminho)
+        retrato |= {os.path.join(atual, nome): resumo_do_caminho(os.path.join(atual, nome)) for nome in pastas + arquivos}
+        pastas[:] = [nome for nome in pastas if nome != ".git"]
+    return retrato
+
+
+def itens_do_git(*args):
+    """Os itens de uma saída `-z` do git protegido na RAIZ; OSError se ele falhar."""
+    codigo, saida = _git(RAIZ, *args)
+    if codigo != 0:
+        raise OSError(f"git {args[0]} falhou")
+    return saida.split(b"\0")[:-1]
+
+
 def estado_da_arvore():
-    """(`git status --porcelain`, texto do `.git/config` comum): a suíte não pode mudar nenhum dos dois."""
+    """((código, `git status --porcelain`), texto do `.git/config` comum, retrato): a suíte não pode mudar nenhum dos três. O retrato
+    traz o conteúdo do que o status protegido não distingue: o arquivo que ele já lista, o que há dentro dos submódulos e, se a config
+    define filtro de conteúdo (que ele não roda), todo arquivo do índice."""
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402 - módulo de apoio da própria suíte
     codigo, saida, fechados = status_da_arvore(RAIZ)
-    if fechados:
-        print(f"suite-paralela: aviso: submódulo não conferido ({', '.join(neutro(n) for n in fechados[:5])}): a mudança dentro "
-              "dele durante a suíte não é vista.", file=sys.stderr)
-    return (codigo, saida.decode("utf-8", "replace")), guarda_git.ler(guarda_git.config_comum(RAIZ))
+    texto, retrato = os.fsdecode(saida).replace("\0", "\n"), {}
+    listados = [item[3:] for item in saida.split(b"\0")[:-1]]
+    try:
+        if any(chave.startswith(b"filter.") for chave in itens_do_git("config", "-z", "--name-only", "--list")):
+            listados += itens_do_git("ls-files", "-z")
+        for nome in listados:
+            caminho = os.path.join(os.path.realpath(RAIZ), os.fsdecode(nome))
+            retrato[caminho] = resumo_do_caminho(caminho)
+        for nome in fechados:
+            pasta = os.path.join(os.path.realpath(RAIZ), nome)
+            if os.path.realpath(pasta) == pasta:  # trocado por atalho, o status já o lista: o que há fora não é da árvore
+                retrato |= retrato_da_pasta(pasta)
+    except (OSError, ValueError):  # ValueError: `gitdir:` com byte nulo
+        codigo = 1
+    return (codigo, texto), guarda_git.ler(guarda_git.config_comum(RAIZ)), retrato
 
 
 def conferir_arvore(antes, depois):
@@ -509,9 +577,13 @@ def conferir_arvore(antes, depois):
     import guarda_git  # noqa: E402
     erros = []
     if depois[0][0] != 0:
-        erros.append("a árvore de trabalho não foi conferida: o git status falhou")
+        erros.append("a árvore de trabalho não foi conferida: o git status ou a leitura dos arquivos falhou")
     if antes[0] != depois[0]:
-        erros.append("a árvore de trabalho mudou durante a suíte (git status):\n" + depois[0][1])
+        erros.append("a árvore de trabalho mudou durante a suíte (git status):\n" + "\n".join(map(neutro, depois[0][1].split("\n"))))
+    elif antes[2] != depois[2]:
+        mudados = sorted(c for c in antes[2].keys() | depois[2].keys() if antes[2].get(c) != depois[2].get(c))
+        nomes = [neutro(os.path.relpath(c, os.path.realpath(RAIZ))) for c in mudados[:5]]
+        erros.append(f"o conteúdo mudou durante a suíte: {', '.join(nomes)}")
     dif = guarda_git.diferenca(antes[1], depois[1])
     if dif:
         erros.append("o .git/config comum mudou durante a suíte:\n" + dif)
