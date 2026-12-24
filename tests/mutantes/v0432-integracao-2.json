@@ -118,8 +118,8 @@
       "id": "I24",
       "guarda": "bin/forge-check:6974 (m := ENTREGA_CONFERIDA.match(linha)) and sha_do_commit(raiz, m.group(1)) == m.group(1) (negada)",
       "arquivo": "bin/forge-check",
-      "de": "        elif (m := ENTREGA_CONFERIDA.match(linha)):\n            conferidas.update",
-      "para": "        elif not ((m := ENTREGA_CONFERIDA.match(linha))):\n            conferidas.update",
+      "de": "        elif (m := ENTREGA_CONFERIDA.match(linha)):\n            entregas.append",
+      "para": "        elif not ((m := ENTREGA_CONFERIDA.match(linha))):\n            entregas.append",
       "testes": [
         "tests.test_classe_risco",
         "tests.test_proximo",
@@ -134,8 +134,8 @@
       "id": "I26",
       "guarda": "bin/forge-check:6977 head and e_ancestral(raiz, m.group(1), head) (negada)",
       "arquivo": "bin/forge-check",
-      "de": "for cobre, branch in pendentes if contem(branch, m.group(1)))",
-      "para": "for cobre, branch in pendentes if not (contem(branch, m.group(1))))",
+      "de": "for cobre, branch in pendentes[:n] if contem(branch, sha))",
+      "para": "for cobre, branch in pendentes[:n] if not (contem(branch, sha)))",
       "testes": [
         "tests.test_classe_risco",
         "tests.test_proximo",

@@ -1,0 +1,87 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AL-M9",
+      "guarda": "as branches saem do lote, não de um processo por branch",
+      "arquivo": "bin/forge-check",
+      "de": "        alcance = alcance_em_lote(raiz, branches)",
+      "para": "        alcance = {}",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_processos_do_git_iguais_com_3_e_com_30_linhas_e_branches"
+      ]
+    },
+    {
+      "id": "AL-M10",
+      "guarda": "sem entrega conferida, ou sem selo acima dela, o git não roda",
+      "arquivo": "bin/forge-check",
+      "de": "    if branches:\n        alcance = alcance_em_lote",
+      "para": "    if True:\n        alcance = alcance_em_lote",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_sem_entrega_ou_sem_selo_antes_dela_nao_roda_o_git"
+      ]
+    },
+    {
+      "id": "AL-M11",
+      "guarda": "a entrega conferida só cobre os selos acima dela",
+      "arquivo": "bin/forge-check",
+      "de": "for cobre, branch in pendentes[:n] if contem(branch, sha))",
+      "para": "for cobre, branch in pendentes if contem(branch, sha))",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_o_selo_depois_da_entrega_nao_vale_para_ela"
+      ]
+    },
+    {
+      "id": "AL-M12",
+      "guarda": "o lote recebe os shas do for-each-ref, nunca os nomes (G5)",
+      "arquivo": "bin/forge-check",
+      "de": "entrada=\"\".join(f\"{h}\\n\" for h in heads.values() if h))",
+      "para": "entrada=\"\".join(f\"{b}\\n\" for b, h in heads.items() if h))",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_o_lote_recebe_shas_pela_entrada_e_nunca_nomes"
+      ]
+    },
+    {
+      "id": "AL-M13",
+      "guarda": "a branch sem ref não manda linha vazia ao rev-list, que encerraria a lista antes da hora",
+      "arquivo": "bin/forge-check",
+      "de": "for h in heads.values() if h))",
+      "para": "for h in heads.values() if True))",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_o_lote_recebe_shas_pela_entrada_e_nunca_nomes"
+      ]
+    },
+    {
+      "id": "AL-M14",
+      "guarda": "a branch sem ref não tem commit nenhum",
+      "arquivo": "bin/forge-check",
+      "de": "fila = set(), {head} - {\"\"}",
+      "para": "fila = set(), {head}",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+      ]
+    },
+    {
+      "id": "AL-M15",
+      "guarda": "a caminhada vai até a raiz, não só ao head",
+      "arquivo": "bin/forge-check",
+      "de": "        while fila:\n            lidos[branch] |= fila",
+      "para": "        while False:\n            lidos[branch] |= fila",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+      ]
+    },
+    {
+      "id": "AL-M16",
+      "guarda": "o commit já percorrido não volta à fila",
+      "arquivo": "bin/forge-check",
+      "de": " if p in pais} - lidos[branch]",
+      "para": " if p in pais}",
+      "equivalente": "o grafo do git não tem ciclo e a fila é um conjunto por nível: sem a subtração o laço termina e o conjunto é o mesmo; ela só poupa a segunda passada",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+      ]
+    }
+  ]
+}

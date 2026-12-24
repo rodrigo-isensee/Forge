@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AL-M1",
+      "guarda": "o for-each-ref com código de erro não vale, mesmo com saída bem formada (G4)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return {}\n    refs = dict(",
+      "para": "    if False:\n        return {}\n    refs = dict(",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_lote_com_codigo_de_erro_nao_vale_nem_com_saida_bem_formada"
+      ]
+    },
+    {
+      "id": "AL-M2",
+      "guarda": "o rev-list do lote com código de erro não vale, mesmo com saída bem formada (G4)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return {}\n    pais, lidos = ",
+      "para": "    if False:\n        return {}\n    pais, lidos = ",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_lote_com_codigo_de_erro_nao_vale_nem_com_saida_bem_formada"
+      ]
+    },
+    {
+      "id": "AL-M3",
+      "guarda": "a branch local vence a da origin (G1)",
+      "arquivo": "bin/forge-check",
+      "de": "(refs.get(f\"refs/heads/{b}\".encode()) or refs",
+      "para": "(False or refs",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+      ]
+    },
+    {
+      "id": "AL-M4",
+      "guarda": "sem branch local, vale a da origin",
+      "arquivo": "bin/forge-check",
+      "de": " or refs.get(f\"refs/remotes/origin/{b}\".encode(), b\"\"))",
+      "para": " or b\"\")",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+      ]
+    },
+    {
+      "id": "AL-M5",
+      "guarda": "a branch cujo head o git não listou segue para a leitura uma a uma",
+      "arquivo": "bin/forge-check",
+      "de": "        if head and head not in pais:",
+      "para": "        if head and False:",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_head_fora_do_grafo_segue_a_leitura_da_branch"
+      ]
+    },
+    {
+      "id": "AL-M6",
+      "guarda": "a branch sem ref fica no lote, com o conjunto vazio, e não custa processo",
+      "arquivo": "bin/forge-check",
+      "de": "        if head and head not in pais:",
+      "para": "        if head not in pais:",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_processos_do_git_iguais_com_3_e_com_30_linhas_e_branches"
+      ]
+    },
+    {
+      "id": "AL-M7",
+      "guarda": "o sha que só aparece como pai não conta (G2)",
+      "arquivo": "bin/forge-check",
+      "de": "for p in pais[c] if p in pais} - lidos[branch]",
+      "para": "for p in pais[c] if pais.setdefault(p, []) is not None} - lidos[branch]",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_sha_que_so_aparece_como_pai_nao_conta"
+      ]
+    },
+    {
+      "id": "AL-M8",
+      "guarda": "todos os pais do merge são percorridos (G3)",
+      "arquivo": "bin/forge-check",
+      "de": "for p in pais[c] if p in pais} - lidos[branch]",
+      "para": "for p in pais[c][:1] if p in pais} - lidos[branch]",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+      ]
+    }
+  ]
+}
