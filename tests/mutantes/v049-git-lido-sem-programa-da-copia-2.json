@@ -1,0 +1,169 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GLP-M15",
+      "guarda": "git_lido: o apelido remote-file da cópia não roda (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"ssh\", \"https\", \"none\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_file"
+      ]
+    },
+    {
+      "id": "GLP-M16",
+      "guarda": "git_lido: o apelido remote-ssh da cópia não roda (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"file\", \"https\", \"none\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_ssh"
+      ]
+    },
+    {
+      "id": "GLP-M17",
+      "guarda": "git_lido: o apelido remote-https da cópia não roda num git sem o git-remote-https (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"file\", \"ssh\", \"none\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_https"
+      ]
+    },
+    {
+      "id": "GLP-M18",
+      "guarda": "git_lido: o apelido remote-none da cópia não roda fora da rede (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in (\"file\", \"ssh\", \"https\", \"none\")",
+      "para": "in (\"file\", \"ssh\", \"https\")",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_transporte_none"
+      ]
+    },
+    {
+      "id": "GLP-M19",
+      "guarda": "git_lido: o valor que zera o apelido não é outro subcomando que a cópia redefine (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "alias.remote-{nome}=!false",
+      "para": "alias.remote-{nome}=false",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_em_cadeia"
+      ]
+    },
+    {
+      "id": "GLP-M20",
+      "guarda": "config_repassada: o apelido credential-<nome> do ajudante ausente não roda (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "pares.append((f\"alias.{nome}\", \"!false\"))",
+      "para": "pass",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_so_na_forma_antiga",
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelidos_zerados_por_ajudante"
+      ]
+    },
+    {
+      "id": "GLP-M21",
+      "guarda": "config_repassada: a forma com .command do apelido do ajudante também é zerada (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "pares.append((f\"alias.{nome}.command\", \"!false\"))",
+      "para": "pass",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelidos_zerados_por_ajudante"
+      ]
+    },
+    {
+      "id": "GLP-M22",
+      "guarda": "config_repassada: o valor que zera o apelido do ajudante não é outro subcomando que a cópia redefine (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "pares.append((f\"alias.{nome}\", \"!false\"))",
+      "para": "pares.append((f\"alias.{nome}\", \"false\"))",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_em_cadeia",
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelidos_zerados_por_ajudante"
+      ]
+    },
+    {
+      "id": "GLP-M23",
+      "guarda": "config_repassada: o mesmo na forma com .command (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "pares.append((f\"alias.{nome}.command\", \"!false\"))",
+      "para": "pares.append((f\"alias.{nome}.command\", \"false\"))",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelidos_zerados_por_ajudante"
+      ]
+    },
+    {
+      "id": "GLP-M24",
+      "guarda": "config_repassada: nome com sublinhado não gera chave inválida, que derrubaria a leitura (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if re.fullmatch(\"[A-Za-z0-9-]+\", nome):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_com_sublinhado",
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelidos_zerados_por_ajudante"
+      ]
+    },
+    {
+      "id": "GLP-M25",
+      "guarda": "config_repassada: o valor vazio, o com ! e o caminho absoluto não geram apelido (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": " and v[:1] not in (\"\", \"!\", \"/\")]",
+      "para": "]",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelidos_zerados_por_ajudante"
+      ]
+    },
+    {
+      "id": "GLP-M26",
+      "guarda": "config_repassada: o ajudante por URL também conta (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "chave.endswith(\".helper\")",
+      "para": "chave == \"credential.helper\"",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_ausente"
+      ]
+    },
+    {
+      "id": "GLP-M27",
+      "guarda": "config_repassada: o ajudante com aspa aberta não derruba a leitura (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        except ValueError:  # aspa aberta",
+      "para": "        except ZeroDivisionError:  # aspa aberta",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelidos_zerados_por_ajudante"
+      ]
+    },
+    {
+      "id": "GLP-M28",
+      "guarda": "git_lido: o help.autocorrect da cópia não leva a um apelido parecido (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"-c\", \"help.autocorrect=0\",",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_de_nome_parecido"
+      ]
+    },
+    {
+      "id": "GLP-M29",
+      "guarda": "git_lido: todo alias.* da cópia é zerado, seja qual for o valor do ajudante (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "r\"^alias[.]|^hook",
+      "para": "r\"^hook",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_do_ajudante_de_qualquer_forma"
+      ]
+    },
+    {
+      "id": "GLP-M30",
+      "guarda": "git_lido: o valor que zera o alias.* da cópia não é um subcomando do git (E1.3504)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"FORGE_GIT_APELIDO\": \"!false\",",
+      "para": "\"FORGE_GIT_APELIDO\": \"false\",",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_apelido_zerado_nao_e_subcomando"
+      ]
+    }
+  ]
+}

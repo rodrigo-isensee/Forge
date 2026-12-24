@@ -11,6 +11,9 @@ o semáforo).
 SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO (v049 E1.645): FORGE_SEMAFORO_ESPERA_S que não é inteiro de 1 a 999999 (1.5, `$( )` em
 índice, número que estoura a conta, valor com espaço, negativo) cai no padrão de 300 s com aviso, sem erro de conta e sem
 deixar o semáforo órfão.
+
+SEMAFORO-TETO-PID-VAZIO (v049 E1.3663): o semáforo de mentira grava o pid inteiro antes de poder ser morto. O TERM nasce preso
+no hook do `roda` (o semáforo o herda, e vale desde antes de o Python subir) e só é solto depois da troca de nome.
 """
 import json
 import os
@@ -34,6 +37,14 @@ ZERO = curto.ZERO
 SEMAFORO = "import pathlib, sys\npathlib.Path('semaforo.json').write_text(sys.stdin.read())\nsys.exit({})\n"
 ORDEM = ("import unittest, pathlib\nclass T(unittest.TestCase):\n    def test_a(self):\n"
          "        pathlib.Path('rodou-ordem').write_text('antes' if pathlib.Path('semaforo.json').exists() else 'depois')\n")
+# A quebra de linha fecha o pid: sem ela, a leitura foi pela metade. `pausa` abre a janela da corrida no meio da gravação.
+GRAVA_PID = ("import os, pathlib, signal, time\nwith open('semaforo.pid.novo', 'w') as a:\n    a.write(str(os.getpid()))\n"
+             "    a.flush()\n    time.sleep({pausa})\n    a.write('\\n')\nos.replace('semaforo.pid.novo', 'semaforo.pid')\n"
+             "signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGTERM])\n")
+
+
+def prende_o_term():
+    signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM])
 
 
 class PrePushSemaforo(unittest.TestCase):
@@ -77,7 +88,8 @@ class PrePushSemaforo(unittest.TestCase):
             p.unlink(missing_ok=True)
         sha = self.git("rev-parse", "HEAD")
         r = subprocess.run([str(HOOK), "origin", "u"], cwd=self.repo, env=self.env, capture_output=True, text=True,
-                           timeout=120, input=f"refs/heads/x {sha} refs/heads/melhoria/x {remoto}\n")
+                           timeout=120, preexec_fn=prende_o_term,
+                           input=f"refs/heads/x {sha} refs/heads/melhoria/x {remoto}\n")
         return r.returncode, r.stderr
 
     def evento(self):
@@ -146,13 +158,19 @@ class PrePushSemaforo(unittest.TestCase):
         self.assertNotIn("semáforo", erro)
         self.assertNotIn("Error", erro)
 
-    def espera_arquivo(self, nome):
-        arquivo = self.repo / nome
+    def pid_inteiro(self):
+        """O pid que o semáforo gravou; ausente, vazio ou pela metade é falha: sem ele não se sabe se o semáforo ficou vivo."""
+        arquivo = self.repo / "semaforo.pid"
+        texto = arquivo.read_text() if arquivo.exists() else ""
+        self.assertRegex(texto, r"\A[1-9][0-9]*\n\Z", "semaforo.pid ausente, vazio ou pela metade")
+        return int(texto)
+
+    def espera_pid(self):
         for _ in range(200):
-            if arquivo.exists() and arquivo.read_text():
-                return int(arquivo.read_text())
+            if (self.repo / "semaforo.pid").exists():
+                break
             time.sleep(0.05)
-        self.fail(f"{nome} não apareceu")
+        return self.pid_inteiro()
 
     def vivo(self, pid):
         try:
@@ -161,22 +179,40 @@ class PrePushSemaforo(unittest.TestCase):
             return False
         return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
 
-    def semaforo_que_dorme(self):
-        dorme = "import os, pathlib, time\npathlib.Path('semaforo.pid').write_text(str(os.getpid()))\ntime.sleep(120)\n"
+    def semaforo_que_dorme(self, pausa=0):
+        dorme = GRAVA_PID.format(pausa=pausa) + "time.sleep(120)\n"
         self.commit("semaforo dorme", hooks__pesado_py=dorme, bin__forge_sugerir="x = 2\n")
 
+    def test_pid_ausente_vazio_ou_pela_metade_e_falha(self):
+        arquivo = self.repo / "semaforo.pid"
+        with self.subTest("ausente"), self.assertRaises(self.failureException):
+            self.pid_inteiro()
+        for texto in ("", "\n", "12"):
+            arquivo.write_text(texto)
+            with self.subTest(texto=texto), self.assertRaises(self.failureException):
+                self.pid_inteiro()
+        arquivo.write_text("123\n")
+        self.assertEqual(self.pid_inteiro(), 123)
+
     def test_semaforo_que_passa_do_teto_e_encerrado_e_o_envio_segue(self):
-        self.semaforo_que_dorme()
+        self.confere_teto_vencido()
+
+    def test_teto_vencido_no_meio_da_gravacao_do_pid(self):
+        """A corrida: o teto de 1 s vence no meio da gravação; o semáforo termina de gravar o pid e só então morre."""
+        self.confere_teto_vencido(pausa=2)
+
+    def confere_teto_vencido(self, pausa=0):
+        self.semaforo_que_dorme(pausa)
         self.env["FORGE_SEMAFORO_ESPERA_S"] = "1"
         codigo, erro = self.roda()
         self.assertEqual(codigo, 0, erro)
         self.assertIn("passou do teto", erro)
-        pid = int((self.repo / "semaforo.pid").read_text())
+        pid = self.pid_inteiro()
         self.assertFalse(self.vivo(pid), "o semáforo vencido não fica vivo")
         self.assertTrue((self.repo / "rodou-ordem").exists(), "o envio segue e roda o teste")
 
     def test_parar_o_hook_encerra_o_semaforo(self):
-        self.semaforo_que_dorme()
+        self.semaforo_que_dorme(pausa=1)  # a espera cai no meio da gravação: só o nome final, já inteiro, conta
         sha = self.git("rev-parse", "HEAD")
         (self.repo / "semaforo.pid").unlink(missing_ok=True)
         hook = subprocess.Popen([str(HOOK), "origin", "u"], cwd=self.repo, env=self.env, stdin=subprocess.PIPE,
@@ -184,7 +220,7 @@ class PrePushSemaforo(unittest.TestCase):
         self.addCleanup(hook.kill)
         hook.stdin.write(f"refs/heads/x {sha} refs/heads/melhoria/x {ZERO}\n")
         hook.stdin.close()
-        pid = self.espera_arquivo("semaforo.pid")
+        pid = self.espera_pid()
         hook.send_signal(signal.SIGTERM)
         self.assertEqual(hook.wait(timeout=30), 1)
         self.assertFalse(self.vivo(pid), "parar o hook leva o semáforo junto")
@@ -196,14 +232,13 @@ class PrePushSemaforo(unittest.TestCase):
     AVISO_ESPERA = "FORGE_SEMAFORO_ESPERA_S não é inteiro de 1 a 999999"
 
     def roda_com_espera(self, valor):
-        dorme = "import os, pathlib, time\npathlib.Path('semaforo.pid').write_text(str(os.getpid()))\ntime.sleep(3)\npathlib.Path('semaforo.json').write_text('{}')\n"
+        dorme = GRAVA_PID.format(pausa=0) + "time.sleep(3)\npathlib.Path('semaforo.json').write_text('{}')\n"
         self.commit("semaforo dorme 3 s", hooks__pesado_py=dorme, bin__forge_sugerir="x = 2\n")
         (self.repo / "semaforo.pid").unlink(missing_ok=True)
         self.env["FORGE_SEMAFORO_ESPERA_S"] = valor
         codigo, erro = self.roda()
-        arquivo = self.repo / "semaforo.pid"  # o semáforo encerrado antes de gravar o pid não sobra vivo
-        pid = int(arquivo.read_text()) if arquivo.exists() and arquivo.read_text() else None
-        vivo = pid is not None and self.vivo(pid)
+        pid = self.pid_inteiro()
+        vivo = self.vivo(pid)
         if vivo:
             self.addCleanup(os.kill, pid, signal.SIGKILL)
         return codigo, erro, vivo
