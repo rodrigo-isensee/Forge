@@ -46,7 +46,7 @@
       "id": "AGN-M48",
       "guarda": "forge-upgrade: sem submódulo em outro commit, não há aviso",
       "arquivo": "bin/forge-upgrade",
-      "de": "    if fora:\n",
+      "de": "    if em_outro:\n",
       "para": "    if True:\n",
       "testes": ["tests.test_atualizar_grava_git_neutro.Gravar.test_upgrade_com_migracao_nao_entra_no_aninhado"]
     },
@@ -54,8 +54,8 @@
       "id": "AGN-M49",
       "guarda": "forge-upgrade: o nome do submódulo sai numa linha só",
       "arquivo": "bin/forge-upgrade",
-      "de": "{visivel(', '.join(fora))}",
-      "para": "{', '.join(fora)}",
+      "de": "visivel(em_outro.rstrip(\"\\0\").replace(\"\\0\", \", \"))",
+      "para": "em_outro.rstrip(\"\\0\").replace(\"\\0\", \", \")",
       "testes": ["tests.test_atualizar_grava_git_neutro.Gravar.test_aviso_sai_numa_linha_com_qualquer_nome"]
     },
     {

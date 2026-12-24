@@ -56,10 +56,10 @@ def avisar_aninhados(projeto):
     so_eles = [f":(top,literal){nome}" for nome in aninhados(projeto)]
     if not so_eles:  # sem caminho, o git compararia o projeto inteiro
         return
-    lido = git(projeto, "diff-files", "--name-only", "--diff-filter=M", "--ignore-submodules=dirty", "-z", "--", *so_eles)
-    fora = [nome for nome in lido.split("\0") if nome]
-    if fora:
-        print(f"  atenção  submódulo em outro commit, que não entrou nesta branch: {visivel(', '.join(fora))}. "
+    em_outro = git(projeto, "diff-files", "--name-only", "--diff-filter=M", "--ignore-submodules=dirty", "-z", "--", *so_eles)
+    if em_outro:
+        nomes = visivel(em_outro.rstrip("\0").replace("\0", ", "))
+        print(f"  atenção  submódulo em outro commit, que não entrou nesta branch: {nomes}. "
               "Para deixá-lo no commit registrado: git submodule update")
 
 
