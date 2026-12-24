@@ -27,8 +27,7 @@ n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state -
 |---|---|
 | `fim=MERGED` | Integrado: siga para a limpeza e o relatório; não espere check. |
 | `fim=CLOSED` | Fechado sem integrar: relate; não reabra por conta própria. |
-| `fim=checks:0` | PR aberto com todos os checks verdes. |
-| `fim=checks:3` | Testes verdes; falta parecer ou rótulo: relate. |
+| `fim=checks:0` ou `3` | PR aberto com os testes verdes; no `3`, falta parecer ou rótulo: relate. |
 | `fim=checks:1` | Check reprovado ou erro: leia `gh pr checks <n>`. |
 | `fim=sem-ci` | Sem rodada em 2 min: `gh run list --branch <branch>`. |
 | `fim=erro` | O `gh` não leu o estado (rede, credencial, número): relate. |
