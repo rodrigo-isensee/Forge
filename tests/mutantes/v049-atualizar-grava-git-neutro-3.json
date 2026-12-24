@@ -64,6 +64,14 @@
       "de": "\"switch\", \"-q\", atual or base)",
       "para": "\"switch\", atual or base)",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_trocas_de_branch_da_volta_nao_entram_no_aninhado"]
+    },
+    {
+      "id": "M23",
+      "guarda": "voltar-versao: o git add que falha avisa e sai com erro, sem dar a volta por concluída",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "    if codigo != 0:  # o índice ficou igual",
+      "para": "    if False:  # o índice ficou igual",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_volta_que_nao_consegue_registrar_avisa_e_guarda_o_ponto"]
     }
   ]
 }

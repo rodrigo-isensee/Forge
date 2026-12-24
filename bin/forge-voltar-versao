@@ -70,7 +70,10 @@ def voltar_projeto(projeto, ponto, meta):
         print(f"Não consegui criar a branch {nova}: {saida}. Não mexi no projeto.")
         return 1
     novos = restaurar_arquivos(projeto, ponto)
-    git(projeto, "add", "-A", "--", ".forge")
+    codigo, _ = git(projeto, "add", "-A", "--", ".forge")
+    if codigo != 0:  # o índice ficou igual, e a comparação abaixo diria que não há nada a voltar
+        print(f"Não consegui registrar a volta: o git add falhou. Os arquivos ficaram restaurados na branch {nova}; revise com git status.")
+        return 1
     if git(projeto, "diff", "--cached", "--quiet")[0] == 0:  # só o índice: submódulo em outro commit não entra neste registro
         git(projeto, "switch", "-q", atual or base)
         git(projeto, "branch", "-d", nova)

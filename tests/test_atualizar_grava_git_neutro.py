@@ -258,7 +258,7 @@ class Voltar(Aninhado):
                 mock.patch.object(v.Path, "cwd", return_value=self.proj), mock.patch("builtins.print") as dito, \
                 mock.patch.object(sys, "argv", ["forge-voltar-versao", "--ja-confirmado"]):
             codigo = v.main()
-            trocou = v.fv.fixar_plugin.called
+            trocou, self.marcou = v.fv.fixar_plugin.called, v.fv.marcar_usado.called
         return codigo, "\n".join(str(c.args[0]) for c in dito.call_args_list), trocou
 
     def upgrade_com_o_sub_pendente(self):
@@ -352,8 +352,17 @@ class Voltar(Aninhado):
         self.git("switch", "-q", "trabalho")
         self.upgrade_com_o_sub_pendente()
         os.utime(self.proj / "a.dat", (1, 1))
-        self.assertIn((" M", b"a.dat"), fv.estado(self.proj))
-        codigo, dito, _ = self.voltar()
+        lidos, real = [], fv.estado
+
+        def espiar(pasta, *opcoes):
+            achados = real(pasta, *opcoes)
+            if Path(pasta) == self.proj:
+                lidos.append(achados)
+            return achados
+        # sem a trava opcional, o `git status` da volta não regrava o índice, e o `a.dat` chega à guarda
+        with mock.patch.dict(os.environ, GIT_OPTIONAL_LOCKS="0"), mock.patch.object(fv, "estado", espiar):
+            codigo, dito, _ = self.voltar()
+        self.assertEqual([sorted(achados) for achados in lidos], [[(" M", b"a.dat"), (" M", b"sub")]])
         self.assertEqual(codigo, 0, dito)
         self.assertEqual(self.git("branch", "--show-current"), "trabalho")
 
@@ -404,6 +413,38 @@ class Voltar(Aninhado):
         self.assertEqual(self.git("branch", "--show-current"), "develop")
         self.assertEqual(self.git("branch", "--list", "forge/voltar-*"), "")
         self.so_o_sub_pendente()
+        self.assertTrue(self.marcou)
+
+    def test_volta_que_nao_consegue_registrar_avisa_e_guarda_o_ponto(self):
+        """A trava do índice, presente só no `git add` ou dele em diante, não vira "já estão como eram"."""
+        self.upgrade_com_o_sub_pendente()
+        self.mesclar()
+        trava, real = self.proj / ".git" / "index.lock", fv.git
+        for caso, fica in (("só no add", False), ("do add em diante", True)):
+            with self.subTest(caso):
+                codigos = []
+
+                def com_trava(projeto, *args):
+                    if args[0] != "add":
+                        return real(projeto, *args)
+                    trava.touch()
+                    codigos.append(real(projeto, *args)[0])
+                    if not fica:
+                        trava.unlink()
+                    return codigos[-1], ""
+                with mock.patch.object(fv, "git", com_trava):
+                    codigo, dito, _ = self.voltar()
+                trava.unlink(missing_ok=True)
+                self.assertEqual(codigos, [128], "o git add não falhou nesta montagem")
+                self.assertEqual((codigo, self.marcou), (1, False), dito)
+                self.assertIn("Não consegui registrar a volta", dito)
+                self.assertNotIn("já estão como eram", dito)
+                self.assertEqual(self.git("branch", "--show-current"), "forge/voltar-0.0.1")
+                self.assertEqual((self.proj / ".forge" / "versao").read_text(encoding="utf-8"), "0.0.0\n")
+                self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "develop"))
+                self.git("checkout", "--", ".forge")
+                self.git("switch", "-q", "develop")
+                self.git("branch", "-D", "forge/voltar-0.0.1")
 
 
 class TrocarDeBranch(Aninhado):
