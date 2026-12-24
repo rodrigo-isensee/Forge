@@ -89,10 +89,20 @@ criar_vigente() {
     exit 1
   }
 }
-# A config local ou da worktree da cópia $1 aponta comando que o git rodaria; a global, do usuário, não conta.
-config_com_comando() {
-  [ -n "$(git -C "$1" config --includes --show-scope --name-only --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$' 2>/dev/null |
-    awk -F '\t' '$1 == "local" || $1 == "worktree"' || true)" ]
+# As chaves da config local ou da worktree da cópia $1 que apontam comando que o git rodaria; a global, do usuário, não conta.
+chaves_com_comando() {
+  git -C "$1" config --includes --show-scope --name-only --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$' 2>/dev/null |
+    awk -F '\t' '$1 == "local" || $1 == "worktree"' | cut -f 2- | sort -u || true
+}
+config_com_comando() { [ -n "$(chaves_com_comando "$1")" ]; }
+# Sem isto a recusa da vigente se repete e a cópia fica velha.
+dizer_como_sair() {
+  local chave
+  chaves_com_comando "$vigente" | while IFS= read -r chave; do
+    printf 'jarvis-forge: para voltar a atualizar, veja quem gravou a chave: git -C %q config --includes --show-origin --get-all %q\n' "$vigente" "$chave"
+    printf 'jarvis-forge: e tire-a: git -C %q config --local --unset-all %q\n' "$vigente" "$chave"
+  done >&2
+  echo "jarvis-forge: se ela estiver em outro arquivo, apague-a no arquivo mostrado. Depois rode 'jarvis-forge --atualizar-vigente'." >&2
 }
 # O caminho da cópia vigente só é usado se não existir (será criado) ou se já for um clone do Forge (mesma origin).
 # Qualquer outra coisa ali é do usuário: recusa sem tocar em nada.
@@ -247,7 +257,8 @@ fi
 if [ "$atualizar" = 1 ]; then
   if [ ! -e "$vigente" ]; then criar_vigente; exit 0; fi
   if config_com_comando "$vigente"; then
-    echo "jarvis-forge: a cópia vigente ($vigente) tem config local com comando; não atualizei. Confira com 'git -C $vigente config --local --list --show-origin'." >&2
+    echo "jarvis-forge: a cópia vigente ($vigente) tem config local com comando; não atualizei." >&2
+    dizer_como_sair
     exit 1
   fi
   if [ -n "$(git -C "$vigente" "${neutro_vigente[@]}" status --porcelain --ignore-submodules=dirty)" ]; then
@@ -311,7 +322,7 @@ atualizar_ao_abrir() {
     echo "jarvis-forge: a cópia vigente não está na develop; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0
   fi
   if config_com_comando "$vigente"; then
-    echo "jarvis-forge: a cópia vigente tem config local com comando; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0
+    echo "jarvis-forge: a cópia vigente tem config local com comando; não atualizei, sigo com a cópia atual." >&2; atrasado; dizer_como_sair; return 0
   fi
   if [ -n "$(git -C "$vigente" "${neutro_vigente[@]}" status --porcelain --ignore-submodules=dirty)" ]; then
     echo "jarvis-forge: a cópia vigente tem mudanças locais; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0

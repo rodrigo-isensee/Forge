@@ -71,6 +71,18 @@
       "testes": [
         "tests.test_sessao_git_neutro.Desfazer.test_envio_nao_desce_ao_aninhado"
       ]
+    },
+    {
+      "id": "SEN-M34",
+      "guarda": "E1.3705: a troca de branch não abre o aninhado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"switch\", \"-q\", *args",
+      "para": "\"switch\", *args",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_da_atualizacao_por_mesclar_nao_abre_aninhado",
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_abrir_aninhado_nem_monitor",
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_sem_nada_a_registrar_nao_abre_aninhado"
+      ]
     }
   ]
 }

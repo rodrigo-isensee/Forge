@@ -32,6 +32,11 @@ if [ -n "$(git ls-files -u)" ] || [ -e "$(git rev-parse --git-path MERGE_HEAD)" 
   die "não salvei nada: há uma mesclagem (junção de trabalhos) em andamento ou com conflito, e salvar agora gravaria marcas de conflito (<<<<<<<) no projeto. Peça ajuda ao Jarvis para terminar ou cancelar a mesclagem e rode de novo."
 fi
 
+# dito antes de qualquer resultado: vale para o "nada novo", para o que é salvo e para o que é enviado
+aninhados | while IFS= read -r -d '' arq; do
+  printf 'A pasta %q é um repositório à parte: não a conferi, e o que há de novo dentro dela não é salvo nem enviado daqui. Cuide dela separadamente.\n' "${arq#*)}"
+done
+
 ramo="$(git branch --show-current)"
 mudancas="$(git status --porcelain --ignore-submodules=dirty)"
 

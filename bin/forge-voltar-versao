@@ -21,6 +21,11 @@ def git(projeto, *args):
     return fv.git(projeto, "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false", *args)
 
 
+def trocar_branch(projeto, *args):
+    """Toda troca de branch passa por aqui, sempre sem a lista de mudanças do git (E1.3705)."""
+    return git(projeto, "switch", "-q", *args)
+
+
 def existe_branch(projeto, nome):
     return bool(nome) and git(projeto, "rev-parse", "-q", "--verify", f"refs/heads/{nome}")[0] == 0
 
@@ -55,7 +60,7 @@ def voltar_projeto(projeto, ponto, meta):
     _, atual = git(projeto, "branch", "--show-current")
     if not ja_mesclada(projeto, meta):
         if atual == ramo and existe_branch(projeto, antes):
-            codigo, saida = git(projeto, "switch", antes)
+            codigo, saida = trocar_branch(projeto, antes)
             if codigo != 0:
                 print(f"Não consegui voltar para a branch {antes}: {saida}. A branch {ramo} continua como está.")
                 return 1
@@ -67,7 +72,7 @@ def voltar_projeto(projeto, ponto, meta):
     if existe_branch(projeto, nova):
         print(f"A branch {nova} já existe: veja se ela já faz o que você quer. Não mexi no projeto.")
         return 1
-    codigo, saida = git(projeto, "switch", "-c", nova, base)
+    codigo, saida = trocar_branch(projeto, "-c", nova, base)
     if codigo != 0:
         print(f"Não consegui criar a branch {nova}: {saida}. Não mexi no projeto.")
         return 1
@@ -76,7 +81,7 @@ def voltar_projeto(projeto, ponto, meta):
     aninhados = [f":(exclude,top,literal){e.partition(chr(9))[2]}" for e in indice if e.startswith("160000 ")]
     git(projeto, "add", "-A", "--", ".forge", *aninhados)
     if not git(projeto, "status", "--porcelain", "--ignore-submodules=dirty")[1]:
-        git(projeto, "switch", atual or base)
+        trocar_branch(projeto, atual or base)
         git(projeto, "branch", "-d", nova)
         print("Os arquivos do projeto já estão como eram antes da atualização; só o plugin voltou.")
         return 0

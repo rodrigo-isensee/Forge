@@ -1,5 +1,5 @@
-"""E1.3679 (v049): abrir a sessão, salvar, desfazer e voltar de versão não rodam programa escolhido por repositório aninhado nem
-pela config da cópia; o filtro do projeto e os ganchos do commit e do envio, de uso normal, seguem valendo.
+"""E1.3679 (v049): abrir a sessão, salvar, desfazer e voltar de versão usam o git só no que o uso normal pede;
+o filtro do projeto e os ganchos do commit e do envio, de uso normal, seguem valendo.
 
 Os comandos inteiros rodam em repositórios de brinquedo, com a montagem do `Base` (tests/test_salvar_desfazer.py). A isca só cria
 um arquivo-marca; `arma_*` prova antes que ela dispara no git comum, para a ausência da marca valer."""
@@ -62,8 +62,16 @@ class Iscas(test_salvar_desfazer.Base):
         (pasta / "f").write_text("b\n", encoding="utf-8")
         os.utime(pasta / "f", (1, 1))
 
+    def arma_filtro(self, pasta):
+        """Filtro, e não monitor: a isca tem de acusar o aninhado aberto por qualquer comando."""
+        info = Path(self.git("rev-parse", "--absolute-git-dir", cwd=pasta)) / "info"
+        info.mkdir(exist_ok=True)
+        (info / "attributes").write_text("* filter=n\n", encoding="utf-8")
+        for passo in ("clean", "smudge"):
+            self.git("config", f"filter.n.{passo}", self.isca("aninhado"), cwd=pasta)
+
     def arma_aninhado(self, dono, pasta):
-        self.git("config", "core.fsmonitor", self.isca("aninhado", "exit 1"), cwd=pasta)
+        self.arma_filtro(pasta)
         self.suja(pasta)
         self.git("status", "--porcelain", cwd=dono)
         self.assertEqual(self.rodaram(), ["aninhado"], "a isca não dispara no git comum: o teste não provaria nada")
@@ -117,6 +125,25 @@ class Salvar(Iscas):
         r = self.forge("salvar", "m")
         self.ok(r)
         self.assertIn("Não há nada novo para salvar", r.stdout)
+        self.assertIn("A pasta sub é um repositório à parte: não a conferi", r.stdout)
+
+    def test_aninhado_nao_conferido_e_dito_ao_salvar_e_ao_enviar(self):
+        pasta, aviso = self.aninha(self.proj), "A pasta sub é um repositório à parte: não a conferi"
+        self.arma_aninhado(self.proj, pasta)
+        r = self.forge("salvar")
+        self.ok(r)
+        self.assertIn("enviei ao GitHub o que já estava salvo", r.stdout)
+        self.assertEqual(r.stdout.count(aviso), 1)
+        self.git("switch", "-q", "develop")
+        self.git("merge", "-q", "trabalho/x")
+        self.limpa()
+        self.escrever("README.md", "dois\n")
+        r = self.forge("salvar", "m")  # em branch protegida, que troca de branch antes de gravar
+        self.ok(r)
+        self.assertIn("Enviado ao GitHub, na branch trabalho/2", r.stdout)
+        self.assertEqual(r.stdout.count(aviso), 1)
+        pasta.rename(self.tmp / "fora")
+        self.assertNotIn(aviso, self.forge("salvar", "m").stdout)
 
     def test_troca_de_commit_do_aninhado_segue_salva(self):
         pasta = self.aninha(self.proj, "a b/[s]ub")
@@ -198,6 +225,14 @@ class Desfazer(Iscas):
         self.assertIn('O último registro foi: "muda o texto"', r.stderr)
         self.assertEqual((self.proj / "README.md").read_text(encoding="utf-8"), "um\n")
 
+    def test_ultimo_registro_desfeito_sem_abrir_o_aninhado(self):
+        pasta = self.aninha(self.proj)
+        self.escrever("README.md", "dois\n")
+        self.git("commit", "-q", "-am", "muda o texto")
+        self.arma_aninhado(self.proj, pasta)
+        self.ok(self.forge("desfazer", entrada="sim\n"))
+        self.assertEqual((self.proj / "README.md").read_text(encoding="utf-8"), "um\n")
+
     def test_envio_nao_desce_ao_aninhado(self):
         pasta = self.aninha(self.proj)
         self.arma_envio(pasta)
@@ -232,14 +267,38 @@ class VoltarVersao(Iscas):
         with mock.patch.dict(os.environ, self.env, clear=True), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
             return funcao(*args), saida.getvalue()
 
-    def test_volta_registrada_sem_abrir_aninhado_nem_monitor(self):
+    def monta_branches_diferentes(self):
+        """A develop tem o aninhado e a branch atual está um commit à frente: a troca de branch tem o que comparar."""
         pasta = self.aninha(self.proj, ".forge/sub")
         self.git("branch", "-f", "develop")
+        self.escrever("README.md", "dois\n")
+        self.git("commit", "-q", "-am", "adiante")
         self.arma_aninhado(self.proj, pasta)
         self.git("config", "core.fsmonitor", self.isca("monitor", "exit 1"))
+
+    def test_volta_registrada_sem_abrir_aninhado_nem_monitor(self):
+        self.monta_branches_diferentes()
         rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
         self.assertEqual((rc, self.rodaram()), (0, []), saida)
         self.assertEqual(self.git("show", "forge/voltar-1.1.0:.forge/versao"), "1.0.0")
+
+    def test_volta_sem_nada_a_registrar_nao_abre_aninhado(self):
+        """Os arquivos já são os de antes: cria a branch, não há o que gravar e volta para a de onde saiu."""
+        self.monta_branches_diferentes()
+        (self.ponto / "forge/versao").write_text("1.1.0\n", encoding="utf-8")
+        self.git("config", "--unset", "core.fsmonitor")
+        rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
+        self.assertEqual((rc, self.rodaram(), self.ramo()), (0, [], "trabalho/x"), saida)
+        self.assertIn("só o plugin voltou", saida)
+
+    def test_volta_da_atualizacao_por_mesclar_nao_abre_aninhado(self):
+        pasta = self.aninha(self.proj)
+        self.git("switch", "-q", "-c", "forge/upgrade")
+        self.escrever("README.md", "dois\n")
+        self.git("commit", "-q", "-am", "atualização")
+        self.arma_aninhado(self.proj, pasta)
+        rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
+        self.assertEqual((rc, self.rodaram(), self.ramo()), (0, [], "trabalho/x"), saida)
 
     def test_troca_de_branch_nao_desce_ao_aninhado(self):
         pasta = self.aninha(self.proj)
@@ -247,15 +306,23 @@ class VoltarVersao(Iscas):
         self.git("add", ".gitmodules")
         self.git("commit", "-q", "-m", "m")
         self.git("switch", "-q", "-c", "forge/upgrade")
-        self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
+        self.suja(pasta)
+        self.git("commit", "-q", "-am", "n2", cwd=pasta)
         self.git("commit", "-q", "-am", "s2")
         self.git("config", "submodule.sub.active", "true")
         self.git("config", "submodule.recurse", "true")
-        self.git("config", "core.fsmonitor", self.isca("aninhado", "exit 1"), cwd=pasta)
+        self.arma_filtro(pasta)
+        self.git("switch", "-q", "trabalho/x")
+        self.assertEqual(self.rodaram(), ["aninhado"], "a isca não dispara no git comum que desce")
+        self.git("switch", "-q", "forge/upgrade")
+        os.utime(pasta / "f", (2, 2))  # mesmo conteúdo, outra data: quem abrir o aninhado relê o arquivo
+        self.limpa()
+        self.git("-c", "submodule.recurse=false", "status", "--porcelain")
+        self.assertEqual(self.rodaram(), ["aninhado"], "a isca não dispara no git comum que só abre")
+        os.utime(pasta / "f", (3, 3))
+        self.limpa()
         rc, saida = self.chama(self.vv.voltar_projeto, self.proj, self.ponto, self.META)
         self.assertEqual((rc, self.rodaram(), self.ramo()), (0, [], "trabalho/x"), saida)
-        self.git("switch", "-q", "--recurse-submodules", "forge/upgrade")
-        self.assertEqual(self.rodaram(), ["aninhado"], "a isca não dispara no git comum")
 
     def test_conferencia_de_mudancas_nao_abre_o_aninhado(self):
         self.arma_aninhado(self.proj, self.aninha(self.proj))
@@ -362,6 +429,25 @@ class Sessao(Iscas):
         self.assertIn("config local com comando; não atualizei, sigo com a cópia atual", r.stderr)
         self.assertRegex(r.stderr, r"ATRASADO desde \d{4}-\d\d-\d\d:")
         self.assertFalse(self.em_dia())
+
+    def test_recusa_da_vigente_diz_como_sair(self):
+        """Quem copia os comandos da mensagem, nas duas entradas, volta a atualizar."""
+        for args in ("--atualizar-vigente",), ("--sem-tmux",):
+            with self.subTest(args=args):
+                if not self.vigente.exists():
+                    self.monta(aninhado=False)
+                self.git("reset", "-q", "--hard", "HEAD~1" if self.em_dia() else "HEAD", cwd=self.vigente)
+                self.git("config", "core.fsmonitor", self.isca("monitor", "exit 1"), cwd=self.vigente)
+                self.git("config", "filter.a b.clean", self.isca("filtro"), cwd=self.vigente)
+                self.limpa()
+                r = self.roda(*args)
+                self.assertEqual(self.rodaram(), [], self.saida(r))
+                self.assertFalse(self.em_dia())
+                comandos = [li.split("tire-a: ")[1] for li in r.stderr.splitlines() if "tire-a: " in li]
+                self.assertEqual(len(comandos), 2, r.stderr)
+                for comando in comandos:
+                    subprocess.run(["bash", "-c", comando], env=self.env, check=True, timeout=30)
+                self.atualiza_sem_isca("--atualizar-vigente")
 
 
 if __name__ == "__main__":
