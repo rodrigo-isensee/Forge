@@ -257,6 +257,13 @@ class BranchesDaReserva(Apoio):
         self.brief("a", "melhoria/a")
         self.assertEqual(self.reserva_cronometrada(f"{self.LONGO} docs/briefs/a.md\n{self.LONGO}"), ["melhoria/a"])
 
+    def test_token_acima_do_limite_fica_fora_da_busca_e_no_limite_conta(self):
+        self.brief("a", "melhoria/a")
+        no_limite = "./" * 2040 + "docs/briefs/a.md"  # o mesmo brief, com o caminho alongado; sem relógio, que varia com a máquina
+        self.assertEqual(len(no_limite), 4096)
+        self.assertEqual(self.reserva(no_limite)[1], ["melhoria/a"])
+        self.assertEqual(self.reserva("./" + no_limite)[1], [])
+
     def test_todos_os_briefs_contam_e_nenhuma_fica_fora(self):
         self.brief("n", "nenhuma")
         self.brief("a", "melhoria/a")
