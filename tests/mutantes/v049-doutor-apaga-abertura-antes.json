@@ -1,0 +1,83 @@
+{
+  "pedido": "v049-doutor-apaga-abertura-antes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o registro velho é anulado antes do pedido da trava, não dentro dela",
+      "arquivo": "hooks/doutor.py",
+      "de": [
+        "    anular_abertura(hook)\n    sys.path.insert(0, str(PLUGIN / \"bin\"))\n    import forge_versoes as fv\n    with hook.trava():  # a que não abre (`.trava` virou pasta) sobe ao `principal`, que registra o erro\n",
+        "        anular_abertura(hook)  # antes de tudo"
+      ],
+      "para": [
+        "    sys.path.insert(0, str(PLUGIN / \"bin\"))\n    import forge_versoes as fv\n    with hook.trava():  # a que não abre (`.trava` virou pasta) sobe ao `principal`, que registra o erro\n        anular_abertura(hook)\n",
+        "        pass  # antes de tudo"
+      ],
+      "testes": [
+        "tests.test_doutor.AberturaPeloHook.test_trava_presa_por_outro_processo_nao_segura_o_registro_velho",
+        "tests.test_doutor.AberturaPeloHook.test_trava_que_e_fila_nao_segura_o_registro_velho"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o registro que é link perde só o nome, com o alvo intacto",
+      "arquivo": "hooks/doutor.py",
+      "de": "gravar_json(registro, None)",
+      "para": "gravar_json(registro.resolve(), None)",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_que_e_link_perde_so_o_nome_antes_da_trava"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o registro ausente ou que não sai não derruba o hook",
+      "arquivo": "hooks/doutor.py",
+      "de": "        with contextlib.suppress(OSError):\n            os.unlink(registro)",
+      "para": "        with contextlib.suppress(FileNotFoundError):\n            os.unlink(registro)",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_ausente_ou_que_nao_sai_nao_derruba_e_a_gravacao_segue"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a falha sob a trava anula o registro que voltou antes dela",
+      "arquivo": "hooks/doutor.py",
+      "de": "            hook.registrar_erro(erro)\n            anular_abertura(hook)",
+      "para": "            hook.registrar_erro(erro)",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_que_volta_antes_da_trava_sai_se_a_gravacao_falha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o registro velho vira null, sem o arquivo sumir",
+      "arquivo": "hooks/doutor.py",
+      "de": "gravar_json(registro, None)",
+      "para": "os.unlink(registro)",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_anulado_fica_no_disco_e_vale_como_ausente"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o registro velho é anulado antes do import que pode falhar",
+      "arquivo": "hooks/doutor.py",
+      "de": "    anular_abertura(hook)\n    sys.path.insert(0, str(PLUGIN / \"bin\"))\n    import forge_versoes as fv\n",
+      "para": "    sys.path.insert(0, str(PLUGIN / \"bin\"))\n    import forge_versoes as fv\n    anular_abertura(hook)\n",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_e_anulado_antes_do_import_que_falha"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o null que não grava apaga o registro velho",
+      "arquivo": "hooks/doutor.py",
+      "de": "    except OSError:\n        with contextlib.suppress(OSError):\n            os.unlink(registro)",
+      "para": "    except OSError:\n        pass",
+      "testes": [
+        "tests.test_doutor.RegistroDeAbertura.test_registro_ausente_ou_que_nao_sai_nao_derruba_e_a_gravacao_segue"
+      ]
+    }
+  ]
+}
