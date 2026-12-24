@@ -3,29 +3,28 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-segundo-plano-pasta-de-config
-commit: e664faf48b81bdd8ce96b964a865f79c85fe53d0
+commit: c000024d205152b5fbf0c0d203c055480445c7db
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
 # Review: v049 (SEGUNDO-PLANO-CONFIG-DIR, PR 1728)
 
-Etapa E1.3839, brief v049-tech-lead-1946, head e664faf4, base 8eb3ce53. Primeira rodada. Instância distinta do autor (E1.3638 e E1.3776).
+Etapa E1.3911, brief v049-tech-lead-1968, head c000024d, base 8eb3ce53. Revalidação por delta (`ba5ac449a` a `c000024d2`): `hooks/segundo_plano.py`, o teste e a spec de mutação dele. Instância distinta do autor.
 
-afrouxamento real: não. A pasta da variável é somada à de sempre, nunca a substitui: tudo o que o hook decidia antes ele segue decidindo igual, e passa a decidir casos que antes só registrava como dúvida. Nenhum teste saiu; os três mutantes antigos com o trecho atualizado guardam o mesmo defeito.
+afrouxamento real: não. Motivo: o delta só deixa de resolver o valor não absoluto, que já não valia como pasta; as pastas aceitas são as mesmas de antes do delta, e a de sempre continua valendo em todos os casos. Nenhum teste saiu.
 
 ## Parecer
 Aprovado, sem achados.
 
-- **Requisito:** com `CLAUDE_CONFIG_DIR` absoluta e sem link, o hook decide nas duas formas do transcript; vazia, relativa, com link ou com `..`, vale só a pasta de sempre. É o que o item pede, nem mais nem menos.
-- **Segue recusando tudo o que recusava?** Sim. Comparei a função do caminho na base e no head, em 527 combinações de variável e caminho: nenhuma decisão da base se perdeu ou mudou de arquivo; as 9 diferenças são decisões novas, todas com a variável válida.
-- **O uso comum, sem a variável, fica igual?** Sim: nenhuma diferença nas combinações sem ela.
-- **Mudança mínima?** Sim: `hooks/segundo_plano.py` +13 −3, uma função pequena e a troca de `==` por `in` nas duas formas. As exigências de sessão, agente, nível, link e arquivo regular não mudaram e valem para as duas pastas.
-- **Custo:** a resolução do caminho, medida em processo, foi de 319 para 342 µs sem a variável e de 341 para 479 µs com ela, muito abaixo do custo de abrir o Python. O teto do corpus dos hooks mede só `conformidade` e `parecer`, que não carregam este módulo.
-- **Testes e mutantes:** 8 testes novos na classe `PastaDeConfig`, com os casos de dúvida montados para recusar se a guarda cair. A spec nova cobre a condição e os dois lados do retorno; o CI rodou as três specs do diff.
-- **Commits e fragmento:** dois commits em Conventional Commits, `changelog.d/` no formato, sem ADR nova necessária.
+- **Achados do review anterior:** não havia nenhum aberto (aprovado sem achados em e664faf4). O delta responde ao A1 da segurança, que ela mesma deu por fechado neste head.
+- **O delta está certo?** Sim. `hooks/segundo_plano.py:46` testa `is_absolute()` antes de `realpath`, e o `or` garante que a variável ausente, vazia ou relativa nem chega a ser resolvida. A decisão deixa de depender do diretório atual.
+- **Mudança mínima?** Sim: uma condição na linha que já existia, mais a docstring. No item todo, uma função pequena e a troca de `==` por `in` nas duas formas do transcript.
+- **Custo:** não subiu. A função que escolhe as pastas, medida em processo antes e depois do delta, foi de 17 para 12 µs sem a variável e ficou em 25 a 26 µs com ela absoluta. Nos 14 valores comparados, com o diretório atual existente, o resultado é igual ao de antes do delta.
+- **Teste e mutantes:** o teste novo cobre a variável ausente, vazia e relativa e exige a recusa, não só a ausência de erro. A guarda nova tem mutante próprio, que o CI matou; o mutante do link foi ajustado à condição nova e segue preso ao teste do link.
+- **Commit e texto:** um commit em Conventional Commits; a descrição do PR foi atualizada e o fragmento de `changelog.d/` continua correto.
 
-Provas nesta cópia: `tests.test_hook_segundo_plano`, 44 testes OK; `tests.test_ambiente_git.LeituraEstatica`, 11 OK; `tests.test_forge.SaidaSanitizada` com `tests.test_testes_tocados.MapaDoForgeCheck`, 11 OK. Suíte e mutação: só no CI.
+Provas nesta cópia: `tests.test_hook_segundo_plano`, 45 testes OK; `tests.test_ambiente_git.LeituraEstatica`, 11 OK. Suíte e mutação: só no CI.
 
-- ci: e664faf48b81bdd8ce96b964a865f79c85fe53d0 verde
-`gh pr checks 1728`, lido com o PR neste head: todos verdes fora `bateria (espera parecer)`, pendente pelo parecer.
+- ci: c000024d205152b5fbf0c0d203c055480445c7db verde
+Lido nos checks do commit: suíte (10 partes), mutação das três specs do diff, instalação e bateria verdes. A catraca tem duas rodadas neste commit: a primeira saiu com erro só por haver outra mais nova, e a mais nova, que decide, está verde.
