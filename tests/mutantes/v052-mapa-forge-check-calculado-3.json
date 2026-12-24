@@ -1,0 +1,77 @@
+{
+  "pedido": "v052-mapa-forge-check-calculado-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M15",
+      "guarda": "quem importa quem usa entra",
+      "arquivo": "bin/forge-testes",
+      "de": "any(importa[nome] & usam for nome in partes[m])}:",
+      "para": "False}:",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_importa_quem_usa_entra_em_qualquer_distancia"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a importação vale em qualquer distância, não só a direta",
+      "arquivo": "bin/forge-testes",
+      "de": "    while novos := {m for m in partes",
+      "para": "    if novos := {m for m in partes",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_importa_quem_usa_entra_em_qualquer_distancia"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "a volta procura só quem ainda não entrou",
+      "arquivo": "bin/forge-testes",
+      "de": "if m not in usam and any(importa[nome]",
+      "para": "if m in usam and any(importa[nome]",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_importa_quem_usa_entra_em_qualquer_distancia"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o oráculo fica fora da lista (entra por oraculos())",
+      "arquivo": "bin/forge-testes",
+      "de": "    return tuple(sorted(m for m in usam if not m.startswith(\"test_oraculo_\")))",
+      "para": "    return tuple(sorted(m for m in usam if True))",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_o_oraculo_fica_fora_e_quem_o_importa_entra"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o calculado é somado à lista escrita",
+      "arquivo": "bin/forge-testes",
+      "de": "FORGE_CHECK += tuple(m for m in usam_o_forge_check(Path(__file__).resolve().parent.parent) if m not in FORGE_CHECK)",
+      "para": "FORGE_CHECK += ()",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_modulo_novo_entra_no_plano_do_script_sem_editar_a_lista"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "o módulo que já está na lista escrita não se repete",
+      "arquivo": "bin/forge-testes",
+      "de": ".resolve().parent.parent) if m not in FORGE_CHECK)",
+      "para": ".resolve().parent.parent) if True)",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_modulo_novo_entra_no_plano_do_script_sem_editar_a_lista"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "só entra direto quem cita o script, por si ou pelo apoio",
+      "arquivo": "bin/forge-testes",
+      "de": "    usam = {m for m in partes if partes[m] & citam}",
+      "para": "    usam = {m for m in partes if True}",
+      "testes": [
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_cita_o_script_entra_em_cada_forma_do_caminho",
+        "tests.test_mapa_calculado.MapaCalculado.test_quem_chega_pelo_apoio_entra_e_o_apoio_nao"
+      ]
+    }
+  ]
+}
