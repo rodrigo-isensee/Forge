@@ -1616,7 +1616,8 @@ class RegistroDeAbertura(unittest.TestCase):
         vistos, gravar = [], self.d.gravar_json
 
         def gravar_vendo_a_trava(caminho, dados):
-            vistos.append((caminho.name, self.hook.travado))
+            if dados is not None:  # o `null` que anula o registro velho vem antes da trava (E1.3554)
+                vistos.append((caminho.name, self.hook.travado))
             gravar(caminho, dados)
         self.cache("0.50.0")
         with unittest.mock.patch.object(self.d, "gravar_json", gravar_vendo_a_trava):
@@ -1651,6 +1652,70 @@ class RegistroDeAbertura(unittest.TestCase):
             self.d.gravar_abertura(self.hook)
         self.assertFalse(os.path.lexists(self.run_ / "abertura"))
         self.assertEqual([str(e) for e in self.hook.erros], ["disco cheio"])
+
+    def ao_pedir_a_trava(self, acao):
+        """`acao()` roda quando o doutor pede a trava, antes de entrar nela (E1.3554)."""
+        trava = self.hook.trava
+
+        def pedir():
+            acao()
+            return trava()
+        self.hook.trava = pedir
+
+    def test_registro_que_e_link_perde_so_o_nome_antes_da_trava(self):  # E1.3554
+        alvo, registro, vistos = self.tmp / "docs-x.json", self.run_ / "abertura", []
+        alvo.write_text("alvo", encoding="utf-8")
+        registro.symlink_to(alvo)
+        self.ao_pedir_a_trava(lambda: vistos.append((registro.is_symlink(), registro.read_text(encoding="utf-8"))))
+        self.d.gravar_abertura(self.hook)
+        self.assertEqual(vistos, [(False, "null\n")])
+        self.assertEqual(alvo.read_text(encoding="utf-8"), "alvo")
+        self.assertEqual(self.abertura(), self.aberta_em(None))
+
+    def test_registro_anulado_fica_no_disco_e_vale_como_ausente(self):  # E1.3554: sem o nome, o sandbox o criaria vazio e 0444
+        vistos = []
+        self.plantar(self.aberta_em("0.50.0", "2026-12-21"))
+        self.ao_pedir_a_trava(lambda: vistos.append((self.abertura(), self.d.ler_abertura(self.hook))))
+        with unittest.mock.patch.object(self.d, "ler_cache_versao", side_effect=OSError("cache ilegível")):
+            self.d.gravar_abertura(self.hook)
+        self.assertEqual((vistos, self.abertura()), ([(None, None)], None))
+
+    def test_registro_e_anulado_antes_do_import_que_falha(self):  # E1.3554, G5 da segurança
+        self.plantar(self.aberta_em("0.50.0"))
+        with unittest.mock.patch.dict(sys.modules, {"forge_versoes": None}), self.assertRaises(ImportError):
+            self.d.gravar_abertura(self.hook)
+        self.assertIsNone(self.abertura())
+
+    def test_registro_ausente_ou_que_nao_sai_nao_derruba_e_a_gravacao_segue(self):  # E1.3554
+        gravar, vistos = self.d.gravar_json, []
+
+        def sem_null(caminho, dados):
+            if dados is None:
+                raise OSError("disco cheio")
+            gravar(caminho, dados)
+        self.ao_pedir_a_trava(lambda: vistos.append(os.path.lexists(self.run_ / "abertura")))
+        with unittest.mock.patch.object(self.d, "gravar_json", sem_null):
+            self.plantar(self.aberta_em("0.50.0"))
+            self.d.gravar_abertura(self.hook)  # o `null` que não grava apaga o registro velho
+            self.assertEqual((vistos, self.abertura()), ([False], self.aberta_em(None)))
+            for erro in (FileNotFoundError("ausente"), PermissionError("pasta que não deixa apagar")):
+                with self.subTest(erro=str(erro)), unittest.mock.patch.object(self.d.os, "unlink", side_effect=erro) as apagar:
+                    self.plantar(self.aberta_em("0.50.0"))
+                    self.d.gravar_abertura(self.hook)
+                    apagar.assert_called_once_with(self.run_ / "abertura")
+                    self.assertEqual((self.abertura(), self.hook.erros), (self.aberta_em(None), []))
+
+    def test_registro_que_volta_antes_da_trava_sai_se_a_gravacao_falha(self):  # E1.3554
+        # o Stop de outra sessão, dono da trava, regrava o velho depois que este SessionStart o anulou
+        self.ao_pedir_a_trava(lambda: self.plantar(self.aberta_em("0.50.0", "2026-12-21")))
+        with unittest.mock.patch.object(self.d, "gravar_json", side_effect=OSError("disco cheio")):
+            self.d.gravar_abertura(self.hook)
+        self.assertFalse(os.path.lexists(self.run_ / "abertura"))
+
+    def test_registro_que_volta_antes_da_trava_nao_e_herdado(self):  # V1.2c com a volta da E1.3554
+        self.ao_pedir_a_trava(lambda: self.plantar({**self.aberta_em("0.50.0", "2026-12-21"), "patch_sem_guarda": True}))
+        self.d.gravar_abertura(self.hook)
+        self.assertEqual(self.abertura(), self.aberta_em(None))
 
 
 class PatchSemGuardaNoCache(unittest.TestCase):
@@ -1816,11 +1881,49 @@ class PatchSemGuardaNoCache(unittest.TestCase):
 
 class AberturaPeloHook(Base):
     """V1.3e: todo `source` do SessionStart regrava `abertura` pelo hook de verdade (python -I, ambiente da Base)."""
-    def hook(self, evento, extra=None):
+    def hook(self, evento, extra=None, antes=""):
+        """`antes`: linhas de Python entre o `import doutor` e a execução do hook, para o caso que troca uma função."""
         entrada = {"hook_event_name": evento, "session_id": "s1", "cwd": str(self.proj), **(extra or {})}
-        codigo = "import sys; sys.path.insert(0, sys.argv[1]); import doutor; doutor.executar('doutor', doutor.principal)"
+        codigo = f"import sys; sys.path.insert(0, sys.argv[1]); import doutor\n{antes}\ndoutor.executar('doutor', doutor.principal)"
         return subprocess.run([sys.executable, "-I", "-c", codigo, str(HOOK.parent)], input=json.dumps(entrada), env=self.env,
                               cwd=self.proj, capture_output=True, text=True, timeout=30)
+
+    def run_com_registro_velho(self):
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        (run / "abertura").write_text(json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1",
+                                                  "atras_desde": None}), encoding="utf-8")
+        return run
+
+    def conferir_anulado(self, run, erro):
+        """O SessionStart sai com 0, o registro velho virou `null` e o `erro` foi ao erros.log (prova de que a falha aconteceu)."""
+        r = self.hook("SessionStart", {"source": "startup"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(erro, (run / "erros.log").read_text(encoding="utf-8"))
+        self.assertEqual((run / "abertura").read_text(encoding="utf-8"), "null\n")
+
+    def test_pasta_de_estado_que_falha_ao_ser_resolvida_nao_segura_o_registro_velho(self):  # E1.3735, A1 da segurança
+        run = self.run_com_registro_velho()
+        (run / ".gitignore").symlink_to(run / "ausente" / "x")  # o `run()` falha ao criá-lo, com a pasta no lugar
+        self.conferir_anulado(run, "FileNotFoundError")
+
+    def test_erro_nos_caminhos_da_sessao_nao_segura_o_registro_velho(self):  # E1.3735, A2 da segurança
+        run = self.run_com_registro_velho()
+        pasta = self.tmp / "ferramentas"
+        pasta.mkdir()
+        pasta.chmod(0o755)
+        self.escrever(".forge/config.json", json.dumps({"caminhos_extra": [str(pasta)]}))
+        self.env["CLAUDE_ENV_FILE"] = str(pasta)  # pasta no lugar do arquivo de ambiente
+        self.conferir_anulado(run, "IsADirectoryError")
+
+    def test_falha_so_no_registro_de_abertura_nao_derruba_o_diagnostico(self):  # E1.3735, A1 do review e do QA
+        run = self.proj / ".forge" / "run"
+        r = self.hook("SessionStart", {"source": "startup"}, antes=(
+            "def falha(hook):\n    raise OSError('só o registro de abertura')\ndoutor.gravar_abertura = falha"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("só o registro de abertura", (run / "erros.log").read_text(encoding="utf-8"))
+        self.assertTrue((run / "doutor").is_file(), "o cache do diagnóstico não saiu")
+        self.assertEqual(json.loads((run / "doutor").read_text(encoding="utf-8"))["data"], HOJE)
 
     def test_v1_3e_todo_source_regrava_sem_tolerancia(self):
         run = self.proj / ".forge" / "run"
@@ -1838,7 +1941,8 @@ class AberturaPeloHook(Base):
             novo = json.loads((run / "abertura").read_text(encoding="utf-8"))
             self.assertEqual((novo["ultima_vista"], novo["atras_desde"]), (ultima, None), source)
 
-    def test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho(self):  # A1 da segurança no #1640
+    # A1 da segurança no #1640. O nome diz "apaga", mas desde a E1.3554 o registro é anulado (`null`); renomear pede o `afrouxa-regra`
+    def test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho(self):
         run = self.proj / ".forge" / "run"
         run.mkdir(parents=True, exist_ok=True)
         (run / ".trava").mkdir()
@@ -1846,8 +1950,50 @@ class AberturaPeloHook(Base):
                                                   "atras_desde": None}), encoding="utf-8")
         r = self.hook("SessionStart", {"source": "startup"})
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertFalse(os.path.lexists(run / "abertura"))
+        self.assertEqual((run / "abertura").read_text(encoding="utf-8"), "null\n")  # anulado, sem o arquivo sumir (E1.3554)
         self.assertIn("IsADirectoryError", (run / "erros.log").read_text(encoding="utf-8"))
+
+    def abrir_com_a_trava_presa(self, run):
+        """E1.3554: planta o registro velho e roda o SessionStart, que para na trava. Volta quando o registro muda, o hook acaba ou
+        passa o limite de 15 s; o processo morre no fim do teste."""
+        velho = json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1", "atras_desde": None})
+        (run / "abertura").write_text(velho, encoding="utf-8")
+        entrada = {"hook_event_name": "SessionStart", "session_id": "s1", "cwd": str(self.proj), "source": "startup"}
+        codigo = "import sys; sys.path.insert(0, sys.argv[1]); import doutor; doutor.executar('doutor', doutor.principal)"
+        p = subprocess.Popen([sys.executable, "-I", "-c", codigo, str(HOOK.parent)], stdin=subprocess.PIPE,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env, cwd=self.proj)
+        self.addCleanup(p.wait, 30)
+        self.addCleanup(p.kill)
+        p.stdin.write(json.dumps(entrada).encode())
+        p.stdin.close()
+        limite = time.monotonic() + 15
+        while (run / "abertura").read_text(encoding="utf-8") == velho and p.poll() is None and time.monotonic() < limite:
+            time.sleep(0.05)
+        return p
+
+    def conferir_parado_na_trava(self, p, run):
+        """O registro velho virou `null` e segue assim: sem parar na trava, o hook gravaria o novo logo depois."""
+        for _ in range(2):
+            self.assertEqual((run / "abertura").read_text(encoding="utf-8"), "null\n", "o registro velho ficou, ou o hook não parou")
+            self.assertIsNone(p.poll(), "o hook não parou na trava")
+            time.sleep(0.5)
+
+    def test_trava_presa_por_outro_processo_nao_segura_o_registro_velho(self):  # E1.3554
+        import fcntl
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        with open(run / ".trava", "a", encoding="utf-8") as trava:
+            fcntl.flock(trava, fcntl.LOCK_EX)
+            p = self.abrir_com_a_trava_presa(run)
+            self.conferir_parado_na_trava(p, run)
+        self.assertEqual(p.wait(30), 0)
+        self.assertIsNone(json.loads((run / "abertura").read_text(encoding="utf-8"))["ultima_vista"])
+
+    def test_trava_que_e_fila_nao_segura_o_registro_velho(self):  # E1.3554
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        os.mkfifo(run / ".trava")
+        self.conferir_parado_na_trava(self.abrir_com_a_trava_presa(run), run)
 
     def test_stop_com_registro_fora_da_forma_nao_toca_nem_cai(self):  # A1 do review no #1640: pelo principal
         run = self.proj / ".forge" / "run"
