@@ -25,6 +25,10 @@
     {"id": "S6", "guarda": "E1.3904: a lista dos arquivos novos usa só o git", "arquivo": ".githooks/pre-push",
      "de": "git -c core.fsmonitor=false -c core.quotepath=false ls-files -z",
      "para": "git -c core.quotepath=false ls-files -z",
-     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_gancho_inteiro_nao_segue_o_monitor_da_config"]}
+     "testes": ["tests.test_pre_push_arvore_conferida.Envio.test_gancho_inteiro_nao_segue_o_monitor_da_config"]},
+    {"id": "S7", "guarda": "E1.3927: árvore com mudança não é limpa", "arquivo": ".githooks/pre-push",
+     "de": "  [ -z \"$estado\" ]\n",
+     "para": "  true\n",
+     "testes": ["tests.test_pre_push_arvore_conferida.Funcoes.test_arquivo_mudado_preparado_ou_novo_nao_e_limpa"]}
   ]
 }
