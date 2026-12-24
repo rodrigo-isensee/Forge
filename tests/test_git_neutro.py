@@ -284,7 +284,7 @@ class GitNeutro(unittest.TestCase):
 
 
 def versao_do_git():
-    return subprocess.run(["git", "--version"], capture_output=True, text=True, check=True).stdout.split()[2]
+    return subprocess.run(["git", "--version"], capture_output=True, text=True, check=True, env=env_limpo()).stdout.split()[2]
 
 
 GIT_COM_GANCHO_NA_CONFIG = tuple(int(n) for n in versao_do_git().split(".")[:2]) >= (2, 54)
@@ -465,6 +465,21 @@ class RepositorioAninhado(GitNeutro):
         self.assertTrue(self.ja_criada())
         achada, linha, reprova = self.estado()
         self.assertEqual((achada, reprova), (True, False), linha)
+
+    def test_submodulo_fora_do_sparse_checkout_nao_recusa(self):
+        """E1.3888: a pasta ausente que o `status` dá por limpa não tem conteúdo a conferir."""
+        self.esvazia()
+        sh_git("sparse-checkout", "set", "--no-cone", "/d/", cwd=self.rep)
+        self.assertFalse(self.sub.exists(), "o sparse-checkout não tirou a pasta; o caso não prova nada")
+        self.assertEqual(sh_git("status", "--porcelain", cwd=self.rep).stdout, "")
+        self.assertTrue(self.ja_criada())
+        achada, linha, reprova = self.estado()
+        self.assertEqual((achada, reprova), (True, False), linha)
+
+    def test_submodulo_apagado_sem_sparse_checkout_segue_como_mudanca(self):
+        shutil.rmtree(self.sub)
+        self.assertFalse(self.ja_criada())
+        self.assertIn("com mudança fora do commit", self.estado()[1])
 
     def test_pasta_ilegivel_do_submodulo_conta_como_nao_conferida(self):
         self.esvazia()

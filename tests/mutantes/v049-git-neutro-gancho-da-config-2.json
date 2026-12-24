@@ -16,8 +16,8 @@
       "id": "GNG-M10",
       "guarda": "E1.3658: só o submódulo de pasta vazia passa; o clone comum não é recusado",
       "arquivo": "bin/forge-check",
-      "de": "if next(os.walk(p), None) != (p, [], [])]",
-      "para": "if p]",
+      "de": "for nome, p in pastas if not pasta_sem_conteudo(p)]",
+      "para": "for nome, p in pastas if p]",
       "testes": [
         "tests.test_git_neutro.RepositorioAninhado.test_submodulo_de_pasta_vazia_nao_recusa"
       ]
@@ -26,10 +26,20 @@
       "id": "GNG-M11",
       "guarda": "E1.3658: a pasta que não se lê conta como não conferida",
       "arquivo": "bin/forge-check",
-      "de": "if next(os.walk(p), None) != (p, [], [])]",
-      "para": "if next(os.walk(p), (p, [], [])) != (p, [], [])]",
+      "de": "    except FileNotFoundError:\n        return True\n    except OSError:\n        return False\n\n\ndef submodulos_nao_conferidos",
+      "para": "    except FileNotFoundError:\n        return True\n    except OSError:\n        return True\n\n\ndef submodulos_nao_conferidos",
       "testes": [
         "tests.test_git_neutro.RepositorioAninhado.test_pasta_ilegivel_do_submodulo_conta_como_nao_conferida"
+      ]
+    },
+    {
+      "id": "GNG-M25",
+      "guarda": "E1.3888: o submódulo de pasta ausente, que o status dá por limpo, não recusa a cópia",
+      "arquivo": "bin/forge-check",
+      "de": "    except FileNotFoundError:\n        return True\n    except OSError:\n        return False\n\n\ndef submodulos_nao_conferidos",
+      "para": "    except FileNotFoundError:\n        return False\n    except OSError:\n        return False\n\n\ndef submodulos_nao_conferidos",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_submodulo_fora_do_sparse_checkout_nao_recusa"
       ]
     },
     {

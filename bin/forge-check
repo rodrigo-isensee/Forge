@@ -12164,13 +12164,24 @@ def repositorio_proprio(caminho, raiz):
 SEM_ABRIR_SUBMODULO = "--ignore-submodules=dirty"  # E1.3658: a troca de commit segue à vista; o conteúdo fica com `submodulos_nao_conferidos`
 
 
+def pasta_sem_conteudo(pasta):
+    """E1.3888: `pasta` está vazia ou não existe (fora do sparse-checkout; a apagada à mão, o `status` acusa). A que não se lê não conta."""
+    try:
+        with os.scandir(pasta) as itens:
+            return next(itens, None) is None
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
 def submodulos_nao_conferidos(pasta):
-    """E1.3658: os submódulos do índice (do repositório todo, mesmo com `pasta` abaixo do topo) cuja pasta não está vazia, em nomes
+    """E1.3658: os submódulos do índice (do repositório todo, mesmo com `pasta` abaixo do topo) cuja pasta tem conteúdo, em nomes
     relativos a `pasta`: o `SEM_ABRIR_SUBMODULO` não olha dentro deles, e quem chama recusa. None se o git falhar (recusa também)."""
     cod, indice = git(pasta, "ls-files", "-s", "-z", "--", ":/", bruto=True)
     nomes = [linha.partition("\t")[2] for linha in nomes_z(indice) if linha.startswith("160000 ")]
     pastas = [(nome, os.path.join(pasta, nome)) for nome in nomes]
-    return None if cod else [nome for nome, p in pastas if next(os.walk(p), None) != (p, [], [])]  # a ilegível conta: não se sabe o que há
+    return None if cod else [nome for nome, p in pastas if not pasta_sem_conteudo(p)]
 
 
 def copia_ja_criada(caminho, branch, raiz):
@@ -13349,7 +13360,7 @@ def estado_da_worktree(raiz, branch, head, worktree):
         return None, [(f"worktree: {caminho_impresso(pasta)} com mudança fora do commit (git status)", True)]
     if (fechados := submodulos_nao_conferidos(pasta)) != []:
         quais = ", ".join(caminho_impresso(n) for n in fechados[:5]) if fechados else "o git não leu o índice"
-        return None, [(f"worktree: {caminho_impresso(pasta)} com submódulo não conferido ({quais}): use uma worktree com a pasta dele vazia", True)]
+        return None, [(f"worktree: {caminho_impresso(pasta)} com submódulo não conferido ({sem_controle(quais)}): use uma worktree com a pasta dele vazia", True)]
     return pasta, [(f"worktree: {caminho_impresso(pasta)} no head {head[:12]}, limpa", False)]
 
 
