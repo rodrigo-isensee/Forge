@@ -110,17 +110,101 @@ class Aninhado(unittest.TestCase):
 
 
 class Gravar(Aninhado):
-    def upgrade_com_migracao(self):
-        """O `main()` inteiro do forge-upgrade, da leitura do estado ao último commit, com uma migração de brinquedo que grava um
-        arquivo e toca o do aninhado."""
+    def upgrade_com_migracao(self, grava="(p / 'novo.txt').write_text('x')"):
+        """O `main()` inteiro do forge-upgrade, da leitura do estado ao último commit, com uma migração de brinquedo que faz o que
+        `grava` diz e toca o arquivo do aninhado. Devolve o que o comando disse."""
         raiz = self.tmp / "forge"
         (raiz / "migrations" / "0.0.1").mkdir(parents=True)
         (raiz / "migrations" / "0.0.1" / "migrar").write_text(
-            "import os, sys\nfrom pathlib import Path\np = Path(sys.argv[1])\n(p / 'novo.txt').write_text('x')\n"
+            f"import os, sys\nfrom pathlib import Path\np = Path(sys.argv[1])\n{grava}\n"
             "os.utime(p / 'sub' / 'app.txt', (999, 999))\n", encoding="utf-8")
-        with mock.patch.object(self.upgrade, "RAIZ", raiz), mock.patch("builtins.print"), \
+        with mock.patch.object(self.upgrade, "RAIZ", raiz), mock.patch("builtins.print") as dito, \
                 mock.patch.object(sys, "argv", ["forge-upgrade", "--ate", "0.0.1", str(self.proj)]):
             self.upgrade.main()
+        return "\n".join(str(c.args[0]) for c in dito.call_args_list)
+
+    def sub_em_outro_commit(self):
+        """A branch `trabalho` registra um commit do aninhado que a `develop` não tem; devolve o que a `develop` registra."""
+        self.gravar("app.txt", "outro\n", em=self.sub)
+        self.git("add", "sub")
+        self.git("commit", "-q", "-m", "aponta outro")
+        self.assertNotEqual(self.git("rev-parse", "develop:sub"), self.git("rev-parse", "HEAD:sub"))
+        return self.git("rev-parse", "develop:sub")
+
+    def so_o_sub_ficou_de_fora(self, registrado, dito):
+        """O commit do aninhado não mudou no projeto, a pasta dele ficou como estava e o comando avisou numa linha só."""
+        self.assertEqual(self.git("branch", "--show-current"), "forge/upgrade-0.0.1")
+        self.assertEqual(self.git("show", "HEAD:.forge/versao"), "0.0.1")
+        self.assertEqual(self.git("rev-parse", "HEAD:sub"), registrado)
+        self.assertEqual((self.sub / "app.txt").read_text(encoding="utf-8"), "outro\n")
+        self.assertEqual(self.git("status", "--porcelain"), "M sub")  # sem o espaço da ponta, que o `git` daqui apara
+        avisos = [linha for linha in dito.splitlines() if "git submodule update" in linha]
+        self.assertEqual(len(avisos), 1, dito)
+        self.assertIn(": sub.", avisos[0])
+
+    def test_upgrade_conclui_quando_so_o_commit_do_aninhado_difere(self):
+        """A migração não tem nada a mudar: sem commit dela, e a versão fica gravada."""
+        registrado = self.sub_em_outro_commit()
+        dito = self.upgrade_com_migracao(grava="")
+        self.so_o_sub_ficou_de_fora(registrado, dito)
+        self.assertEqual(self.git("log", "--format=%s", "develop..HEAD"), "chore(forge): registra versão 0.0.1")
+
+    def test_upgrade_com_migracao_deixa_de_fora_o_commit_do_aninhado(self):
+        registrado = self.sub_em_outro_commit()
+        dito = self.upgrade_com_migracao()
+        self.so_o_sub_ficou_de_fora(registrado, dito)
+        self.assertEqual(self.git("diff", "--name-only", "develop", "HEAD").split(), [".forge/versao", "novo.txt"])
+
+    def test_upgrade_conclui_quando_a_develop_ja_tem_a_versao(self):
+        """Nem a migração nem a versão mudam algo: nenhum commit, e o comando conclui."""
+        self.git("switch", "-q", "develop")
+        self.gravar(".forge/versao", "0.0.1\n")
+        self.git("switch", "-q", "trabalho")
+        registrado = self.sub_em_outro_commit()
+        self.so_o_sub_ficou_de_fora(registrado, self.upgrade_com_migracao(grava=""))
+        self.assertEqual(self.git("log", "--format=%s", "develop..HEAD"), "")
+
+    def aviso(self):
+        with mock.patch("builtins.print") as dito:
+            self.upgrade.avisar_aninhados(self.proj)
+        return [str(c.args[0]) for c in dito.call_args_list]
+
+    def test_aviso_so_fala_do_commit_e_nao_entra_no_aninhado(self):
+        """Arquivo mudado, do projeto ou de dentro do aninhado, não é troca de commit; com e sem aninhado registrado."""
+        self.armar()
+        self.confere_isca("diff-files", "--name-only", "sub")
+        (self.sub / "app.txt").write_text("mexido\n", encoding="utf-8")
+        (self.proj / "app.txt").write_text("mexido\n", encoding="utf-8")
+        self.assertEqual(self.aviso(), [])
+        self.nao_rodou()
+        self.git("rm", "-q", "--cached", "sub")
+        self.assertEqual(self.aviso(), [])
+
+    def test_aviso_nao_sai_com_a_pasta_vazia_nem_apagada(self):
+        """Submódulo que a pessoa não baixou não está em outro commit."""
+        shutil.rmtree(self.sub)
+        self.assertEqual(self.aviso(), [])
+        self.sub.mkdir()
+        self.assertEqual(self.aviso(), [])
+
+    def test_aviso_sai_numa_linha_com_qualquer_nome(self):
+        """O nome da pasta não abre linha nova na saída, que o `forge atualizar` lê."""
+        nomes = ["*", "a\n  gh pr create x", os.fsdecode(b"b\xe9")]
+        for nome in nomes:
+            self.git("init", "-q", str(self.proj / nome))
+            self.gravar_novo(self.proj / nome, "um")
+            self.git("add", "--", f":(literal){nome}")
+        self.assertEqual(self.aviso(), [])
+        for nome in nomes:
+            self.gravar_novo(self.proj / nome, "dois")
+        (dito,) = self.aviso()
+        self.assertIn(": *, a?  gh pr create x, b?. ", dito)
+        self.assertEqual(len(dito.splitlines()), 1)
+
+    def gravar_novo(self, pasta, texto):
+        (pasta / "app.txt").write_text(texto, encoding="utf-8")
+        self.git("add", "app.txt", em=pasta)
+        self.git("commit", "-q", "-m", texto, em=pasta)
 
     def test_upgrade_com_migracao_nao_entra_no_aninhado(self):
         self.armar()
@@ -129,7 +213,7 @@ class Gravar(Aninhado):
         self.confere_isca("status", "--porcelain")
         self.git("switch", "-q", "trabalho")
         self.velho()
-        self.upgrade_com_migracao()
+        self.assertNotIn("submódulo", self.upgrade_com_migracao())
         self.nao_rodou()
         self.assertEqual(self.git("log", "--format=%s", "-2").splitlines(),
                          ["chore(forge): registra versão 0.0.1", "chore(forge): migração 0.0.1"])

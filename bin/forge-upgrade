@@ -40,11 +40,27 @@ def mudou(projeto, fora=""):
         sair(f"o git status falhou ({erro}); não sei o que mudou na cópia de trabalho", 2)
 
 
+def aninhados(projeto):
+    """Os caminhos, a partir do topo, dos repositórios aninhados que o índice registra."""
+    indice = git(projeto, "ls-files", "--stage", "--full-name", "-z", "--", ":/").split("\0")
+    return sorted({item.partition("\t")[2] for item in indice if item.startswith("160000 ")})
+
+
 def preparar_tudo(projeto):
     """`git add -A` do projeto inteiro, menos os repositórios aninhados que o índice registra: a migração não mexe neles."""
-    indice = git(projeto, "ls-files", "--stage", "--full-name", "-z", "--", ":/").split("\0")
-    aninhados = {item.partition("\t")[2] for item in indice if item.startswith("160000 ")}
-    git(projeto, "add", "-A", "--", ":/", *(f":(top,exclude,literal){nome}" for nome in sorted(aninhados)))
+    git(projeto, "add", "-A", "--", ":/", *(f":(top,exclude,literal){nome}" for nome in aninhados(projeto)))
+
+
+def avisar_aninhados(projeto):
+    """Diz, numa linha, os submódulos em commit diferente do registrado na branch; sem entrar neles (v049 E1.3737)."""
+    so_eles = [f":(top,literal){nome}" for nome in aninhados(projeto)]
+    if not so_eles:  # sem caminho, o git compararia o projeto inteiro
+        return
+    lido = git(projeto, "diff-files", "--name-only", "--diff-filter=M", "--ignore-submodules=dirty", "-z", "--", *so_eles)
+    fora = [nome for nome in lido.split("\0") if nome]
+    if fora:
+        print(f"  atenção  submódulo em outro commit, que não entrou nesta branch: {visivel(', '.join(fora))}. "
+              "Para deixá-lo no commit registrado: git submodule update")
 
 
 def passo(migrar):
@@ -147,12 +163,17 @@ def ligar_sandbox(projeto):
     print(f"forge-upgrade: sandbox ligado em {alvo}; revise o diff e commite (reabra o Claude para valer)")
 
 
+def visivel(texto):
+    """O texto com `?` no lugar de cada caractere de controle ou invisível."""
+    return "".join(c if c.isprintable() else "?" for c in texto)
+
+
 def mostrar_saida(r):
-    """O stdout e o stderr da migração que deu certo, com `?` no lugar de cada caractere de controle ou invisível. O `  | ` marca a
-    linha como da migração: o `forge atualizar` procura nesta saída a que começa com `gh pr create`."""
+    """O stdout e o stderr da migração que deu certo, pelo `visivel`. O `  | ` marca a linha como da migração: o `forge atualizar`
+    procura nesta saída a que começa com `gh pr create`."""
     for linha in r.stdout.splitlines() + r.stderr.splitlines():
         if linha.strip():
-            print("  | " + "".join(c if c.isprintable() else "?" for c in linha))
+            print("  | " + visivel(linha))
 
 
 def main():
@@ -229,6 +250,7 @@ def main():
     git(projeto, "add", ".forge/versao")
     if mudou(projeto, fora=" ?"):
         git(projeto, "commit", "-q", "-m", f"chore(forge): registra versão {alvo}")
+    avisar_aninhados(projeto)
     print(f"\nPronto na branch {nova}. Revise o diff (git log {base}..{nova}) e abra o PR; o merge é seu:")
     print(f"  gh pr create --base {nome_base} --title 'chore(forge): atualiza para {alvo}'")
     oferecer_sandbox(projeto)
