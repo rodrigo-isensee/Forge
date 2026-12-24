@@ -401,12 +401,12 @@ def git_lido(raiz, *args):
                                               "GIT_ALLOW_PROTOCOL": "https:ssh:file" if args[0] in OPCOES_DE_REDE else "none",
                                               "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"}
         filtros = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, "config", "-z", "--name-only", "--get-regexp", PROGRAMAS_DA_COPIA],
-                                 cwd=raiz, capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=30,
+                                 cwd=raiz, capture_output=True, timeout=30,
                                  env=env | {"LC_ALL": "C"})  # num locale UTF-8, o `.` não casa o byte solto, e o nome escaparia
         if filtros.returncode > 1:  # 1: nenhuma chave
             return 128, ""
         zerados = [f"--config-env={nome}=FORGE_GIT_{'APELIDO' if nome.startswith('alias.') else 'VAZIO'}"
-                   for nome in filtros.stdout.split("\0") if nome]
+                   for nome in os.fsdecode(filtros.stdout).split("\0") if nome]
         args = (args[0], *OPCOES_DE_REDE.get(args[0], ()), *args[1:])
         r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env)

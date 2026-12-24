@@ -72,6 +72,19 @@ sys.exit(1)
 '''
 
 
+# Um processo com a codificação do sistema do `LC_ALL`: lê com a função e os argumentos do argv e devolve a codificação, o resultado
+# e o último comando do git, em bytes.
+LEITURA_FILHO = r'''
+import json, os, subprocess, sys
+from importlib.machinery import SourceFileLoader
+fp = SourceFileLoader("forge_pareceres_filho", sys.argv[1]).load_module()
+chamadas, rodar = [], subprocess.run
+fp.subprocess.run = lambda args, **k: chamadas.append(args) or rodar(args, **k)
+lido = getattr(fp, sys.argv[2])(*sys.argv[3:])
+print(json.dumps([sys.getfilesystemencoding(), lido, [os.fsencode(a).hex() for a in chamadas[-1]]]))
+'''
+
+
 @functools.lru_cache(maxsize=None)
 def fp():
     """bin/forge_pareceres.py carregado sob demanda: sem ele (a base), cada teste falha sozinho."""
@@ -797,6 +810,53 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         with mock.patch.dict(os.environ, {"LC_ALL": "C.UTF-8"}):
             self.assertEqual(self.zerados(), {os.fsdecode(b"alias.x\xffy.command"): "!false", os.fsdecode(b"hook.x\xffy.event"): ""})
             self.rede_certa()
+
+    def em_latin1(self, funcao, *args):
+        """(resultado, último comando do git em bytes) de `funcao` na cópia, num processo filho em ISO-8859-1. O teste cria o locale,
+        que a máquina pode não ter, só com o `localedef` da libc; ele sai com 1 pelas categorias que faltam."""
+        locais = self.tmp / "locais"
+        if not locais.exists():
+            locais.mkdir()
+            letras = "".join(f"<U{n:04X}> /x{n:02x} x\n" for n in range(256))
+            (locais / "mapa").write_text("<code_set_name> ISO-8859-1\n<escape_char> /\n<mb_cur_min> 1\n<mb_cur_max> 1\n"
+                                         f"CHARMAP\n{letras}END CHARMAP\n", encoding="ascii")
+            (locais / "fonte").write_text("LC_CTYPE\nEND LC_CTYPE\n", encoding="ascii")
+            subprocess.run(["localedef", "-c", "-f", str(locais / "mapa"), "-i", str(locais / "fonte"),
+                            str(locais / "pt_BR.ISO-8859-1")], capture_output=True, timeout=60)
+        filho = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8=0", "-c", LEITURA_FILHO, str(RAIZ / "bin" / "forge_pareceres.py"),
+                                funcao, str(self.rep), *args], capture_output=True, text=True, timeout=60,
+                               env=os.environ | {"LOCPATH": str(locais), "LC_ALL": "pt_BR.ISO-8859-1"})
+        self.assertEqual(filho.returncode, 0, filho.stderr)
+        codificacao, lido, comando = json.loads(filho.stdout)
+        self.assertEqual(codificacao, "iso8859-1")
+        return lido, [bytes.fromhex(a) for a in comando]
+
+    def test_nome_com_acento_fora_do_utf8(self):
+        """A6 da segurança (sonda S2) e A8 do review: num locale que não é UTF-8, o nome volta ao git com os bytes da config, também o
+        que não cabe na codificação (o travessão)."""
+        head = sh_git("rev-parse", "HEAD", cwd=self.rep).stdout
+        for secao, zerado in (('[hook "é"]\n\tevent = reference-transaction\n', b"hook.\xc3\xa9.event=FORGE_GIT_VAZIO"),
+                              ('[alias "—"]\n\tcommand = x\n', b"alias.\xe2\x80\x94.command=FORGE_GIT_APELIDO")):
+            with open(self.rep / ".git" / "config", "ab") as f:
+                f.write(secao.encode())
+            with self.subTest(secao=secao):
+                lido, comando = self.em_latin1("git_lido", "rev-parse", "HEAD")
+                self.assertEqual((lido, b"--config-env=" + zerado in comando), ([0, head], True))
+
+    def test_apelido_com_acento_fora_do_utf8(self):
+        """A6 da segurança (sonda S1): num locale que não é UTF-8, o apelido da cópia com acento no nome não roda nas três leituras."""
+        pedidos = self.origin_que_pede_senha()
+        with open(self.rep / ".git" / "config", "ab") as f:
+            f.write(f'[alias "é"]\n\tcommand = "!{self.isca}"\n'.encode())
+        for valor in ("!git 'é.command'", "!git é"):  # a chave lida na forma antiga e na nova
+            (self.home / ".gitconfig").write_text(f'[credential]\n\thelper = "{valor}"\n', encoding="utf-8")
+            for leitura in (("git_lido", "ls-remote", "origin", "refs/heads/develop"), ("git_lido", "fetch", "-q", "origin", "develop"),
+                            ("lista_fechada",)):
+                with self.subTest(valor=valor, leitura=leitura):
+                    pedidos.clear()
+                    lido, _ = self.em_latin1(*leitura)
+                    falhou = lido is None if leitura == ("lista_fechada",) else lido[0] != 0
+                    self.assertEqual((falhou, bool(pedidos), self.isca_rodou()), (True, True, False))
 
     def test_gancho_da_config(self):
         """Do git 2.54 em diante, `hook.<nome>.command` da config roda no evento, fora do `core.hooksPath`; o `fetch` dispara o
