@@ -24,7 +24,9 @@ def versao(texto):
 
 
 def git(projeto, *args, check=True):
-    r = subprocess.run(["git", "-C", str(projeto), *fv.SEM_FSMONITOR, *args], capture_output=True, text=True)
+    # sem descer ao repositório aninhado (v049 E1.3707); o nome que não é UTF-8 vai e volta igual
+    r = subprocess.run(["git", "-C", str(projeto), *fv.SEM_FSMONITOR, "-c", "submodule.recurse=false", *args], capture_output=True, text=True,
+                       errors="surrogateescape")
     if check and r.returncode:
         sair(f"git {' '.join(args)}: {r.stderr.strip()}")
     return r.stdout.strip()
@@ -36,6 +38,13 @@ def mudou(projeto, fora=""):
         return any(coluna[0] not in fora for coluna, _ in fv.estado(projeto))
     except fv.EstadoIlegivel as erro:
         sair(f"o git status falhou ({erro}); não sei o que mudou na cópia de trabalho", 2)
+
+
+def preparar_tudo(projeto):
+    """`git add -A` do projeto inteiro, menos os repositórios aninhados que o índice registra: a migração não mexe neles."""
+    indice = git(projeto, "ls-files", "--stage", "--full-name", "-z", "--", ":/").split("\0")
+    aninhados = {item.partition("\t")[2] for item in indice if item.startswith("160000 ")}
+    git(projeto, "add", "-A", "--", ":/", *(f":(top,exclude,literal){nome}" for nome in sorted(aninhados)))
 
 
 def passo(migrar):
@@ -204,14 +213,14 @@ def main():
         print("(--simular: nada foi gravado)")
         return
 
-    git(projeto, "switch", "--no-track", "-c", nova, ref_base)
+    git(projeto, "switch", "-q", "--no-track", "-c", nova, ref_base)
     for p in pendentes:
         rotulo = passo(p)[0]
         r = subprocess.run([sys.executable, str(p), str(projeto)], capture_output=True, text=True)
         if r.returncode:
             sair(f"a migração {rotulo} parou:\n{r.stdout}{r.stderr}\nResolva à mão na branch {nova}.")
         mostrar_saida(r)
-        git(projeto, "add", "-A")
+        preparar_tudo(projeto)
         if mudou(projeto, fora=" ?"):  # só o que está no índice entra no commit
             git(projeto, "commit", "-q", "-m", f"chore(forge): migração {rotulo}")
             print(f"  commit   migração {rotulo}")

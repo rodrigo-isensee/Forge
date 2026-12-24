@@ -487,8 +487,9 @@ def devolver_original(original):
 
 
 def git(projeto, *args):
-    """(código, saída sem espaços nas pontas) do `git -C projeto ...`; usado por `forge atualizar` e `forge voltar-versao` (FILA-31 F3)."""
-    r = subprocess.run(["git", "-C", str(projeto), *SEM_FSMONITOR, *args], capture_output=True, text=True)
+    """(código, saída sem espaços nas pontas) do `git -C projeto ...`; usado por `forge atualizar` e `forge voltar-versao` (FILA-31 F3).
+    Nem a troca de branch nem a busca descem ao repositório aninhado, mesmo que a config do usuário mande (v049 E1.3707)."""
+    r = subprocess.run(["git", "-C", str(projeto), *SEM_FSMONITOR, "-c", "submodule.recurse=false", *args], capture_output=True, text=True)
     return r.returncode, r.stdout.strip()
 
 

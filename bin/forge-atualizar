@@ -322,7 +322,7 @@ def desfazer_mesclagem(projeto, nova, antes):
 
 
 def resolver_conflito(projeto, nova, antes):
-    _, texto = git(projeto, "diff", "--name-only", "--diff-filter=U")
+    _, texto = git(projeto, "diff", "--name-only", "--diff-filter=U", "--ignore-submodules=dirty")
     conflitos = texto.splitlines()
     if conflitos == [".forge/versao"]:
         da_develop, nossa = versoes_do_conflito(projeto)

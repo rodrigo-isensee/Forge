@@ -38,8 +38,8 @@
       "id": "AGN-M29",
       "guarda": "o git de controle do forge-upgrade não roda o fsmonitor do projeto",
       "arquivo": "bin/forge-upgrade",
-      "de": "str(projeto), *fv.SEM_FSMONITOR, *args]",
-      "para": "str(projeto), *args]",
+      "de": "str(projeto), *fv.SEM_FSMONITOR, \"-c\"",
+      "para": "str(projeto), \"-c\"",
       "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_os_outros_comandos_nao_rodam_o_fsmonitor"]
     },
     {
