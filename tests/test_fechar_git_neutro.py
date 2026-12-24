@@ -696,21 +696,93 @@ class EnvioConferido(unittest.TestCase):
         for args in (self.BUSCA, self.LEITURA):
             self.assertEqual(self.ouvir(*args)[2], list(args))
 
+    def servido(self):
+        """O origin é o do Forge e responde de verdade, por um ssh falso que serve a pasta de brinquedo; todo https cai no servidor de
+        mentira, pela rede do usuário. Assim a busca chega ao fim e só uma conexão a mais aparece em `recebido`."""
+        falso, rede = self.servidor()
+        ssh = self.programa(f'for c; do :; done\nexec git "$(expr "$c" : "git-\\([a-z-]*\\)")" "{self.remoto}"', "ssh")
+        for chave, valor in (*rede, ("core.sshCommand", ssh), ("ssh.variant", "ssh")):
+            self.git("config", "--global", chave, valor)
+        self.git("remote", "set-url", "origin", self.FORGE.replace("https://", "ssh://git@"))
+        return falso
+
+    def test_conexao_a_mais_da_copia_na_busca_e_recusada_e_a_do_usuario_vale(self):
+        falso, chave = self.servido(), ("fetch.bundleURI", "https://x.invalid/b")
+        self.git("config", *chave)
+        self.git(*self.BUSCA)
+        self.assertIn(self.INVENTADA, "".join(falso.recebido), "a isca está viva: o git comum entrega a credencial")
+        falso.recebido.clear()
+        r = self.roda(*self.BUSCA)
+        self.assertEqual((r.returncode, falso.recebido), (128, []), r.stderr)
+        self.assertIn(self.REDE, r.stderr)
+        self.assertNotIn(chave[1], r.stderr, "o valor pode ter senha: a mensagem não o mostra")
+        self.git("config", "--unset", chave[0])
+        r = self.roda(*self.BUSCA)
+        self.assertEqual((r.returncode, falso.recebido), (0, []), r.stderr)
+        self.git("config", "--global", *chave)
+        r = self.roda(*self.BUSCA)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(self.INVENTADA, "".join(falso.recebido), "a do usuário vale")
+
+    def test_chaves_vizinhas_da_copia_nao_abrem_conexao(self):
+        """As que ficam fora da conferência de propósito: com elas na cópia, os três comandos chegam ao fim e só falam com o origin."""
+        falso, mal = self.servido(), "https://x.invalid/mal"
+        for chave, valor in (("uploadpack.advertiseBundleURIs", "true"), ("bundle.version", "1"), ("bundle.mode", "all"), ("bundle.x.uri", mal)):
+            self.git("config", chave, valor, cwd=self.remoto)
+        self.git("remote", "add", "mal", mal)
+        for pares in ((("transfer.bundleURI", "true"),),
+                      (("bundle.version", "1"), ("bundle.mode", "all"), ("bundle.x.uri", mal)),
+                      (("fetch.uriProtocols", "https"),),
+                      (("fetch.all", "true"), ("remote.pushDefault", "mal"), ("branch.m.remote", "mal"), ("branch.m.pushRemote", "mal")),
+                      (("remotes.origin", "mal"),),
+                      (("remote.mal.promisor", "true"), ("remote.mal.partialclonefilter", "blob:none"), ("promisor.acceptFromServer", "all")),
+                      (("push.negotiate", "true"), ("remote.origin.followRemoteHEAD", "always")),
+                      (("maintenance.strategy", "incremental"), ("maintenance.prefetch.enabled", "true"), ("gc.auto", "1"))):
+            for chave, valor in pares:
+                self.git("config", chave, valor)
+            for args in (self.BUSCA, self.LEITURA, self.PUSH):
+                with self.subTest(pares=pares, args=args):
+                    r = self.roda(*args)
+                    self.assertEqual((r.returncode, falso.recebido), (0, []), r.stderr)
+            for chave, _ in pares:
+                self.git("config", "--unset", chave)
+
 
 class EnvioConferidoNoInicio(unittest.TestCase):
     """O script inteiro, fora do modo de teste: recusa antes de qualquer passo; o --dry-run, que busca e não envia, só confere a busca."""
     setUp, tearDown, git = base.Fechar.setUp, base.Fechar.tearDown, base.Fechar.git
-    destino_do_forge = base.Fechar.destino_do_forge
+    destino_do_forge, servidor = base.Fechar.destino_do_forge, EnvioConferido.servidor
 
-    def test_copia_fora_do_esperado_para_antes_de_tudo(self):
+    def script_inteiro(self):
+        """(ambiente fora do modo de teste, função que roda o script), com a develop de brinquedo já com este script."""
         (self.proj / "bin").mkdir()
         shutil.copy(base.SCRIPT, self.proj / "bin" / "forge-fechar")
         self.git("add", "bin/forge-fechar")
         self.git("commit", "-q", "-m", "chore: fechar")
         self.git("push", "-q", "origin", "develop")
         env = {k: v for k, v in self.env.items() if not k.startswith("FORGE_")} | {"FORGE_FECHAR_LOG_DIR": str(self.tmp / "logs")}
-        roda = lambda *a: subprocess.run(["bash", str(base.SCRIPT), "p1", "--ref", "melhoria/x", *a], cwd=self.proj, env=env,  # noqa: E731
-                                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        return env, lambda *a: subprocess.run(["bash", str(base.SCRIPT), "p1", "--ref", "melhoria/x", *a], cwd=self.proj, env=env,
+                                              capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+
+    def test_conexao_a_mais_da_copia_para_antes_da_primeira_busca(self):
+        falso, rede = self.servidor()
+        for chave, valor in rede:
+            self.git("config", "--global", chave, valor)
+        env, roda = self.script_inteiro()
+        self.destino_do_forge(env)
+        self.git("config", "fetch.bundleURI", "https://x.invalid/b")
+        self.git("fetch", "-q", "origin", "develop")
+        self.assertIn(EnvioConferido.INVENTADA, "".join(falso.recebido), "a isca está viva: o git comum entrega a credencial")
+        for args in ((), ("--dry-run",)):
+            with self.subTest(args=args):
+                falso.recebido.clear()
+                r = roda(*args)
+                self.assertEqual((r.returncode, falso.recebido), (1, []), r.stderr)
+                self.assertIn(EnvioConferido.REDE, r.stderr)
+                self.assertIn("esta cópia não pode buscar do servidor (motivo e correção acima); nada foi feito", r.stderr)
+
+    def test_copia_fora_do_esperado_para_antes_de_tudo(self):
+        env, roda = self.script_inteiro()
         for args in ((), ("--dry-run",)):  # a origem é uma pasta: nada se busca dela, e o motivo aparece
             r = roda(*args)
             self.assertEqual(r.returncode, 1, r.stderr)

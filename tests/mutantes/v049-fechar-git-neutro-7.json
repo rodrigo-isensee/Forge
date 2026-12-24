@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M49",
+      "guarda": "E1.3736: a conexão a mais definida pela cópia recusa a busca",
+      "arquivo": "bin/forge-fechar",
+      "de": "|fetch[.]bundleuri|",
+      "para": "|",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conexao_a_mais_da_copia_na_busca_e_recusada_e_a_do_usuario_vale"
+      ]
+    }
+  ]
+}

@@ -162,7 +162,7 @@ die() { echo "forge-fechar: $*" >&2; exit 1; }
 readonly GIT_PROGRAMA_RE='^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver|hook[.].*[.]event|alias[.].*|'\
 'core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|gpg[.](.*[.])?program|gpg[.]ssh[.]defaultkeycommand|'\
 'remote[.].*[.](uploadpack|receivepack)|gc[.]recentobjectshook)$'
-readonly GIT_REDE_RE='^(http[.].*|url[.].*|core[.]gitproxy|remote[.].*[.]proxy(authmethod)?)$'
+readonly GIT_REDE_RE='^(http[.].*|url[.].*|fetch[.]bundleuri|core[.]gitproxy|remote[.].*[.]proxy(authmethod)?)$'
 ganchos_da_marca=.githooks  # a pasta de ganchos que copia_da_marca dá à cópia dela; nunca vem do ambiente
 # conferir_envio <push|commit|merge> [opções globais do git] (E1.3699): recusa, com a correção, a cópia cuja pasta de ganchos não é a do projeto
 # (.githooks) nem a do usuário (config global, do sistema ou do ambiente), e o push que o conferir_rede recusa. Não troca valor
