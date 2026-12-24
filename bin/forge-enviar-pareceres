@@ -7,7 +7,8 @@ Cada envio de parecer roda a suíte do CI outra vez; aqui os revisores publicam 
 e este comando traz os commits (cherry-pick: autor e mensagem de cada papel) e faz um `git push` comum, com o pre-push de sempre.
 Não publica, não grava status e não decide aprovação: o `forge-check pr` confere depois, como hoje. Tudo se confere antes da
 junção: o commit só toca o documento do papel; o texto é o publicado pelo papel neste head (`forge_pareceres.vigentes`: conta dona,
-registro do `publicar`, sha256 do comentário); e nenhum parecer exigido (agregado `pareceres`) ou publicado falta.
+registro do `publicar`, sha256 do comentário); nenhum parecer exigido (agregado `pareceres`) ou publicado falta nem vem de duas
+cópias; e a raiz não tem mudança no índice. O envio leva só a branch, por extenso e sem etiquetas.
 Saída: `<contexto> commit=<sha>` por parecer e `fim=ok pr=<n> pareceres=<n> envios=1 head=<sha>` (0), ou o motivo (1).
 Reversão: apagar este arquivo; a receita volta a um envio por parecer."""
 import argparse
@@ -36,9 +37,9 @@ def git(raiz, *args):
     return r.stdout.strip()
 
 
-def commit_da_copia(raiz, copia, head):
+def commit_da_copia(raiz, copia, head, nomes):
     """(tipo, commit, sha256 do texto) do parecer no HEAD da `copia`, trazido para a raiz sem ref: um commit só sobre o `head`, com
-    um arquivo comum na pasta de um papel; senão, Recusa."""
+    um arquivo comum, de um dos `nomes`, na pasta de um papel; senão, Recusa."""
     copia = Path(copia).resolve()
     commit = fp.git_lido(copia, "rev-parse", "HEAD")[1].strip()
     fp.git_lido(raiz, "fetch", "-q", "--no-tags", str(copia), "HEAD")
@@ -48,9 +49,10 @@ def commit_da_copia(raiz, copia, head):
         raise fp.Recusa(f"{str(copia)!r}: o HEAD não é um commit só sobre o head do PR ({head[:7]})")
     campos = fp.git_lido(raiz, "diff-tree", "-r", "-z", "--no-renames", head, commit)[1].split("\0")
     nome = campos[1] if len(campos) == 3 else ""  # `:<modo> <modo novo> <blob> <blob> <status>`, o caminho e o fim
-    tipo = TIPO_DA_PASTA.get(nome.rpartition("/")[0])
-    if not (tipo and fp.e_parecer(nome) and campos[0].split()[1] == "100644"):
-        raise fp.Recusa(f"{str(copia)!r}: o commit {commit[:7]} não toca só o documento do papel")
+    pasta, _, arquivo = nome.rpartition("/")
+    tipo = TIPO_DA_PASTA.get(pasta)
+    if not (tipo and fp.e_parecer(nome) and campos[0].split()[1] == "100644" and arquivo in nomes):
+        raise fp.Recusa(f"{str(copia)!r}: o commit {commit[:7]} não toca só o documento do papel ({' ou '.join(nomes)})")
     texto = fp.git_lido(raiz, "cat-file", "blob", f"{commit}:{nome}")[1]
     return tipo, commit, hashlib.sha256(fp.normalizar(texto).encode()).hexdigest()
 
@@ -71,7 +73,10 @@ def juntar(raiz, pedido, copias):
     if branch in PROTEGIDAS:
         raise fp.Recusa(f"{branch}: branch protegida só muda por PR (R-FLUXO)")
     pr = fp.pr_aberto(raiz, branch, head)["number"]
-    juntos = {tipo: (commit, sha256) for tipo, commit, sha256 in (commit_da_copia(raiz, c, head) for c in copias)}
+    nomes = (f"{pedido}.md", f"{branch.partition('/')[2]}.md")  # os dois nomes que a receita dá ao documento
+    juntos = {tipo: (commit, sha256) for tipo, commit, sha256 in (commit_da_copia(raiz, c, head, nomes) for c in copias)}
+    if len(juntos) != len(copias):
+        raise fp.Recusa("mais de uma cópia com o mesmo tipo de parecer; passe uma por papel")
     vigentes = fp.vigentes(raiz, pr, head, pedido)
     for tipo, (_, sha256) in juntos.items():
         _, motivo, origem, publicado, *_ = vigentes.get(tipo, (None, "nenhum status no PR", None, None))
@@ -82,6 +87,8 @@ def juntar(raiz, pedido, copias):
     if falta:
         raise fp.Recusa(f"falta o commit de: {', '.join(sorted(falta))}; nada foi enviado")
     ordem = [tipo for tipo in fp.CONTEXTOS if tipo in juntos]
+    if fp.git_lido(raiz, "diff-index", "--cached", "--quiet", "HEAD")[0]:  # o `--abort` abaixo apagaria o que só está no índice
+        raise fp.Recusa("a raiz tem mudança no índice (ou ele não se lê); tire-a com `git restore --staged <arquivo>`; o arquivo fica")
     try:
         git(raiz, "cherry-pick", "--ff", *(juntos[tipo][0] for tipo in ordem))
     except fp.Recusa:
@@ -89,10 +96,11 @@ def juntar(raiz, pedido, copias):
             git(raiz, "cherry-pick", "--abort")
         raise
     novos = git(raiz, "rev-list", "--reverse", f"{head}..HEAD").split()
+    envio = ("push", "--no-tags", "--no-follow-tags", "--", "origin", f"refs/heads/{branch}:refs/heads/{branch}")  # só a branch
     try:
-        git(raiz, "push", "origin", branch)
+        git(raiz, *envio)
     except (fp.Recusa, subprocess.TimeoutExpired) as e:
-        raise fp.Recusa(f"{e}\nos pareceres estão juntados aqui, falta só o envio: git push origin {branch}") from None
+        raise fp.Recusa(f"{e}\nos pareceres estão juntados aqui, falta só o envio: git {' '.join(envio)}") from None
     return [f"{fp.CONTEXTOS[tipo]} commit={c}" for tipo, c in zip(ordem, novos)] + [
         f"fim=ok pr={pr} pareceres={len(novos)} envios=1 head={novos[-1]}"]
 

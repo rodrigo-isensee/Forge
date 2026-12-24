@@ -68,12 +68,12 @@ class EnvioUnico(tfp.GhFalso):
         for tipo in PASTA:
             self.revisor(tipo)
 
-    def rodar(self, agregado="todos os exigidos", login="dono", copias=None, **ambiente):
+    def rodar(self, agregado="todos os exigidos", login="dono", copias=None, pedido=tfp.PEDIDO, **ambiente):
         agregados = [] if agregado is None else [{"context": "pareceres", "state": "success", "creator": {"login": login},
                                                   "description": agregado, "id": 90, "created_at": "2026-12-24T11:00:00Z"}]
         por_commit = {self.sha: [self.statuses[::-1] + agregados]} | getattr(self, "outros", {})
         self.estado(por_commit=por_commit)
-        return subprocess.run([sys.executable, "-I", str(COMANDO), tfp.PEDIDO, *map(str, copias or self.copias.values())],
+        return subprocess.run([sys.executable, "-I", str(COMANDO), pedido, *map(str, copias or self.copias.values())],
                               cwd=self.repo, env=sem_manutencao({**self.env, **ambiente}), capture_output=True, text=True, timeout=60)
 
     def envios(self):
@@ -132,15 +132,22 @@ class EnvioUnico(tfp.GhFalso):
         self.revisor("review"), self.revisor("qa", mais="\nAdendo.\n"), self.revisor("revisao-seguranca")
         self.recusa(self.rodar(), "parecer-qa: sem publicação")
 
-    def qa_do_commit_velho(self):
-        """O QA publicou no commit anterior do PR; o código mudou depois. Devolve o texto dele, que é daquele commit."""
+    def codigo_novo(self, nome):
+        """Outro commit de código no PR, com o arquivo `nome`; devolve o head de antes."""
         velho = self.sha
-        self.git("commit", "-q", "--allow-empty", "-m", "código novo")
+        (self.repo / nome).write_text("código\n", encoding="utf-8")
+        self.git("add", nome)
+        self.git("commit", "-q", "-m", "código novo")
         self.git("push", "-q", "origin", tfp.BRANCH)
         (self.tmp / "envios.log").unlink()  # o envio do código não é do comando
         self.sha = self.git("rev-parse", "HEAD")
         self.estado(prs=[self.estado()["prs"][0] | {"headRefOid": self.sha}],
                     pr_view=self.estado()["pr_view"] | {"commits": [{"oid": velho}, {"oid": self.sha}]})
+        return velho
+
+    def qa_do_commit_velho(self):
+        """O QA publicou no commit anterior do PR; o código mudou depois. Devolve o texto dele, que é daquele commit."""
+        velho = self.codigo_novo("versionado.py")
         texto = tfp.parecer(velho, tipo="qa")
         self.publicar_status("qa", texto, sha=velho)
         self.outros = {velho: [[self.statuses[0]]]}
@@ -184,7 +191,8 @@ class EnvioUnico(tfp.GhFalso):
                 (copia / nome).parent.mkdir(parents=True, exist_ok=True)
                 (copia / nome).touch(modo)
                 self.commitar(copia, nome, "x\n", "qa")
-                self.recusa(self.rodar(copias=[copia]), "só o documento do papel")
+                # o pedido casa com o nome: quem recusa é a pasta, o predicado ou o modo, não o nome do documento
+                self.recusa(self.rodar(copias=[copia], pedido=Path(nome).stem), "só o documento do papel")
 
     def test_recusa_copia_com_mais_de_um_commit_ou_nenhum(self):
         copia = self.revisor("review")
@@ -216,6 +224,71 @@ class EnvioUnico(tfp.GhFalso):
                 self.assertFalse((self.repo / ".git" / "sequencer").exists())
                 solto.unlink()
 
+    def test_recusa_a_raiz_com_mudanca_no_indice(self):
+        """Arquivo novo, mudado ou só anunciado (`add -N`) no índice: recusa antes de juntar, com o arquivo e o índice intactos (S1)."""
+        self.codigo_novo("versionado.py")
+        self.os_tres()
+        for nome, opcoes in (("novo.py", ()), ("versionado.py", ()), ("anunciado.py", ("-N",))):
+            with self.subTest(nome=nome):
+                arquivo = self.repo / nome
+                arquivo.write_text("trabalho\n", encoding="utf-8")
+                self.git("add", *opcoes, nome)
+                antes = self.git("status", "--porcelain")
+                self.recusa(self.rodar(), "mudança no índice")
+                self.assertEqual(arquivo.read_text(encoding="utf-8"), "trabalho\n")
+                self.assertEqual(self.git("status", "--porcelain"), antes)
+                self.git("reset", "-q", "HEAD", "--", nome)  # o próximo caso parte do índice limpo
+
+    def test_mudanca_fora_do_indice_nao_se_perde(self):
+        """Arquivo versionado mudado e arquivo solto, sem `git add`: ficam na junção que para no meio e na que envia."""
+        self.codigo_novo("versionado.py")
+        self.os_tres()
+        mudado, novo = self.repo / "versionado.py", self.repo / "novo.py"
+        barra = self.repo / PASTA["qa"] / "v9.md"
+        barra.parent.mkdir(parents=True, exist_ok=True)
+        for arquivo in (mudado, novo, barra):
+            arquivo.write_text("trabalho\n", encoding="utf-8")
+        self.recusa(self.rodar(), "git cherry-pick falhou")
+        self.assertEqual([a.read_text(encoding="utf-8") for a in (mudado, novo, barra)], ["trabalho\n"] * 3)
+        barra.unlink()
+        r = self.rodar()
+        self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+        self.assertEqual([a.read_text(encoding="utf-8") for a in (mudado, novo)], ["trabalho\n"] * 2)
+
+    def test_recusa_duas_copias_do_mesmo_parecer(self):
+        self.os_tres()
+        outra = self.tmp / "outra-qa"
+        self.git("clone", "-q", str(self.copias["qa"]), str(outra))
+        self.recusa(self.rodar(copias=[*self.copias.values(), outra]), "mais de uma cópia com o mesmo tipo de parecer")
+
+    def test_nome_do_documento_e_o_do_pedido_ou_o_da_branch(self):
+        for i, (nome, aceito) in enumerate((("outro", False), ("v9-publicar", True))):
+            with self.subTest(nome=nome):
+                self.statuses.clear()
+                copia, texto = self.tmp / f"copia-{i}", tfp.parecer(self.sha, "aprovado", "review")
+                self.git("clone", "-q", str(self.repo), str(copia))
+                self.commitar(copia, f"docs/reviews/{nome}.md", texto, "review")
+                self.publicar_status("review", texto)
+                r = self.rodar(copias=[copia])
+                if aceito:
+                    self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+                else:
+                    self.recusa(r, "só o documento do papel")
+
+    def test_envia_so_a_branch(self):
+        """A etiqueta da raiz e a configuração que a levaria junto não mudam o envio: no destino só a branch anda."""
+        self.git("config", "push.followTags", "true")
+        self.git("tag", "-a", "-m", "local", "etiqueta")
+        self.os_tres()
+        gancho = self.repo / ".git" / "hooks" / "pre-push"
+        gancho.write_text(f"#!/bin/sh\ncat >> '{self.tmp}/envios.log'\n", encoding="utf-8")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ref = f"refs/heads/{tfp.BRANCH}"
+        self.assertEqual((self.tmp / "envios.log").read_text(encoding="utf-8").splitlines(),
+                         [f"{ref} {self.git('rev-parse', 'HEAD')} {ref} {self.sha}"])
+        self.assertEqual(self.git("tag", "--list", cwd=self.nu), "")
+
     def test_envio_recusado_diz_o_que_falta(self):
         self.os_tres()
         gancho = self.repo / ".git" / "hooks" / "pre-push"
@@ -223,7 +296,8 @@ class EnvioUnico(tfp.GhFalso):
         r = self.rodar()
         self.assertEqual(r.returncode, 1)
         self.assertIn("barrado", r.stderr)
-        self.assertIn(f"juntados aqui, falta só o envio: git push origin {tfp.BRANCH}", r.stderr)
+        ref = f"refs/heads/{tfp.BRANCH}"
+        self.assertIn(f"juntados aqui, falta só o envio: git push --no-tags --no-follow-tags -- origin {ref}:{ref}\n", r.stderr)
         self.assertEqual(self.git("rev-parse", tfp.BRANCH, cwd=self.nu), self.sha)
 
 
@@ -231,6 +305,7 @@ class Receita(unittest.TestCase):
     def test_receita_do_revisor_traz_o_envio_unico(self):
         texto = (tfp.RAIZ / "skills" / "briefs-e-conferencia" / "envio-de-parecer.md").read_text(encoding="utf-8")
         self.assertIn("forge-enviar-pareceres <pedido>", texto)
+        self.assertIn("o sha do commit na cópia do revisor não serve para o `parecer conferido`", texto)
 
 
 if __name__ == "__main__":
