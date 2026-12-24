@@ -3,42 +3,43 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-neutro-gancho-da-config
-commit: 7653600c4856331b24c0364ba9db0afea627c657
+commit: 3cde352f726017a47c0d87da5a8b40a9ad275ecb
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-24
 ---
-# Review de segurança: v049 (E1.3831, PR 1725)
+# Review de segurança: v049 (E1.3900, PR 1725), volta
 
 Gatilhos: arquivo de controle do Forge (`bin/forge-check`), execução de programa vindo da configuração da cópia lida.
 
-afrouxamento real: não. As conferências mudadas recusam mais do que antes, e nenhuma regra, guarda ou teste existente sai. O rótulo é pedido pela catraca porque o PR muda arquivo protegido e traz um teste que pode ser pulado conforme a versão do git.
+afrouxamento real: não. O delta aceita só a pasta de submódulo ausente que o `status` já dá por limpa, sem conteúdo a conferir; a pasta ilegível e a preenchida seguem recusadas. Nenhuma regra, guarda ou asserção sai.
 
-O desenho da correção está certo, e nenhum achado mostra regressão de proteção. O veredito é reprovado porque duas guardas da suíte falham por causa deste PR.
+Os três achados anteriores fecharam, sem isenção nova. O veredito é reprovado por um motivo só: a condição nova do delta não tem mutante declarado, e a conferência da catraca falha por isso, além do rótulo.
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:13352 · a guarda da saída sanitizada reprova: a mensagem interpola `quais`, nome da lista de caminhos que ela vigia. O valor já sai de `caminho_impresso`, sem vazamento; troque o nome da variável ou sanitize na própria mensagem, sem criar exceção no teste (S1).
-- A2 (bloqueante) tests/test_git_neutro.py:287 · a guarda do ponto único do git nos testes reprova: `versao_do_git` roda o git sem o `env=` de `ambiente_git`. Passe o ambiente do ponto único, sem isenção (S2).
-- A3 (recomendado) changelog.d/v049-git-neutro-gancho-da-config.md:4 · a frase sobre as demais leituras do git é mais ampla do que a mudança: restrinja-a às leituras que este PR altera.
+- A4 (bloqueante) bin/forge-check:12171 · a condição nova `next(itens, None) is None` não tem mutante declarado, e a catraca reprova por `R-QA`. O rótulo sozinho não a libera, porque o título não declara `R-QA`. Declare um mutante dessa condição numa das specs do PR, sem isenção (S3).
 
 ## Sondas
-- S1 · python3 -m unittest tests.test_forge.SaidaSanitizada · espera: OK · obtido: FAILED (failures=1), 13352 em test_todo_valor_de_caminho_numa_fstring_passa_pelo_sanitizador
-- S2 · python3 -m unittest tests.test_ambiente_git.LeituraEstatica · espera: OK · obtido: FAILED (failures=1), test_git_neutro.py:287 em test_nenhum_modulo_roda_git_sem_o_ponto_unico
+- S3 · bin/forge-mutante --cobertura --base 8eb3ce531f9901ec6368f898427d2dd02829c8f7 · espera: nenhuma linha "sem mutante" · obtido: sem mutante · bin/forge-check:12171 · next(itens, None) is None
 
 ## Detalhe dos achados
-A1 e A2: sem caminho de ataque; são guardas vermelhas, reproduzidas aqui e no CI (partes 3 e 6 da suíte, run 51585437163). Esforço P. Dono: autor do PR.
+A4: sem caminho de ataque; é prova que falta numa guarda de controle. Severidade informativa, esforço P, dono: autor do PR. O mutante troca a condição da pasta vazia; os casos de `RepositorioAninhado` (`tests/test_git_neutro.py`) já exercitam a pasta vazia e a preenchida.
 
-A3: severidade informativa, esforço P, dono: autor do PR. O texto público de segurança diz só o que o código faz.
+Catraca no head (run 51596425471), três linhas:
+- `bin/forge-check` é arquivo protegido: espera o rótulo.
+- Pulos em `tests/` de 41 para 43: espera o rótulo.
+- `R-QA`, guarda sem mutante: é o A4 e pede conserto. No log a linha aparece como 12183, por causa do merge com a base.
 
-Conferido no head:
-- Gancho da configuração (`bin/forge-check:653`, `:668`): o evento entra na lista zerada, com nome acentuado, com `=`, fora do UTF-8 e vindo de `include`; configuração ilegível não roda o comando. O `fetch` passou a ler a lista antes de rodar.
-- Submódulo (`bin/forge-check:12167`, `:12190`, `:13350`; `bin/forge_patch.py:82`): o que deixou de ser aberto vira recusa, e índice ilegível também. A troca de commit segue à vista. No `docs`, vira aviso, e o resultado do modo estrito não muda.
-- `diff` entre commits (`bin/forge-check:650`): só a troca de commit do submódulo aparece.
-- `bin/forge_patch.py:56`: usa o `git()` do `forge-check`; o tempo esgotado vira recusa.
+Achados anteriores:
+- A1: fechado. `bin/forge-check:13363` passa o texto por `sem_controle`; `tests.test_forge.SaidaSanitizada`, 8 testes, OK aqui.
+- A2: fechado. `tests/test_git_neutro.py:287` usa `env_limpo()`; o teste que reprovava, `test_nenhum_modulo_roda_git_sem_o_ponto_unico`, OK aqui.
+- A3: fechado. O fragmento cita só o `diff`, o `show` e o `log` entre commits.
 
-Teste que pode ser pulado (`tests/test_git_neutro.py:362`): prova o que diz. O git comum roda a isca, com o `core.hooksPath` neutralizado, e o do Forge não a roda. No CI o git é 2.56.1, e a parte 7 da suíte, que inclui o módulo, terminou verde com 0 pulados: o caso foi exercitado. O log do CI não traz uma linha por teste; a prova a citar é a contagem de pulados da parte, não a linha com `ok` que o corpo do PR pede.
+Delta lido: `7653600c4..3cde352f7`. Em `pasta_sem_conteudo` (`bin/forge-check:12167`), só a pasta vazia ou inexistente passa; outro erro de leitura conta como não conferida. A pasta apagada à mão segue como mudança no `status`, com teste próprio.
 
-Provas: `tests.test_git_neutro` local, 41 testes, OK, 1 pulado (git 2.53). No CI do head, a mutação das quatro specs está verde, e a suíte, vermelha nas partes 3 e 6 (A1 e A2).
+Promessa do PR: o git de leitura ignora mais programas definidos na cópia lida, e o código faz isso.
+
+Provas: `tests.test_git_neutro` local, 43 testes, OK, 1 pulado (git 2.53). CI do head: as dez partes da suíte, o teto de pulados e a mutação das quatro specs verdes; git 2.56.1 na parte 7.
 
 ## Riscos aceitos e ferramentas
 Nenhum risco aceito. Ferramentas: leitura estática e testes locais em repositório descartável.
