@@ -47,7 +47,7 @@
       "guarda": "o diff entre commits só mostra a troca de commit do submódulo",
       "arquivo": "bin/forge_apoio_testes.py",
       "de": ", \"--submodule=short\")}",
-      "para": ")}",
+      "para": ",)}",
       "testes": [
         "tests.test_ferramentas_git_neutro.Submodulo.test_diff_entre_commits_nao_entra_no_submodulo"
       ]

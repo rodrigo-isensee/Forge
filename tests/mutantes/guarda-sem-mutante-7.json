@@ -69,7 +69,7 @@
       "de": "if toca(c, novo)]",
       "para": "if True]",
       "testes": [
-        "tests.test_forge_mutante.Cobertura.test_condicao_apagada_e_outra_nova_sem_relacao_no_mesmo_hunk_sai_apagada_e_a_editada_nao"
+        "tests.test_forge_mutante.Cobertura.test_a_nova_parecida_de_outro_hunk_nao_pareia_e_a_velha_segue_apagada"
       ]
     },
     {

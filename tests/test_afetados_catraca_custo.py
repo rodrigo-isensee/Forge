@@ -119,7 +119,8 @@ class LimiteLocal(Brinquedo):
         caminhos = ["scripts/protegido.py", "bin/forge-x", "tests/test_novo.py", "lib/sem_teste.py", "docs/guia.md"]
         self.assertEqual(self.f.testes_do_arquivo(caminhos, self.raiz), {"test_protegido", "test_x", "test_novo"})
         self.assertEqual(self.f.testes_do_arquivo(["bin/forge-testes"], RAIZ),  # o MAPA e a convenção, sem test_forge
-                         {"test_testes_tocados", "test_forge_testes", "test_semaforo_rodada", "test_forge_testes_corte_barato"})
+                         {"test_testes_tocados", "test_forge_testes", "test_semaforo_rodada", "test_forge_testes_corte_barato",
+                          "test_ferramentas_git_neutro"})
 
     def test_o_limite_esta_num_lugar_so(self):
         self.assertEqual(self.f.LIMITE_LOCAL, 1000)

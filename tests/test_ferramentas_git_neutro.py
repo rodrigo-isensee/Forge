@@ -38,6 +38,7 @@ def carregar(nome):
 
 class Base(unittest.TestCase):
     """Repositório `r` com a base num commit e a troca de `a.py` e da spec no HEAD; a pasta atual é ele."""
+    idade = 0
 
     def setUp(self):
         temporaria = tempfile.TemporaryDirectory(prefix="ferramentas-neutro-")
@@ -87,9 +88,11 @@ class Base(unittest.TestCase):
         self.envelhecer()
 
     def envelhecer(self):
+        """Uma data antiga nova a cada chamada: com a mesma, o git que já leu o arquivo no mesmo segundo não o relê."""
+        self.idade += 1
         for arquivo in self.rep.rglob("*"):
             if arquivo.is_file() and ".git" not in arquivo.relative_to(self.rep).parts:
-                os.utime(arquivo, (1, 1))
+                os.utime(arquivo, (self.idade, self.idade))
 
     def submodulo(self, comum=False):
         """Submódulo de pasta cheia, com um commit na base e outro no HEAD (`comum`: a troca dele fica fora do diff)."""
