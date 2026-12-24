@@ -98,6 +98,7 @@ class Registrar(Raiz):
         self.assertNotIn("ao dono", acao)
         cod, linhas, _ = self.registrar("escopo", rodada=str(fc.LIMIAR_AO_DONO + 1), tardio=("--tardio", "nao"))
         self.assertTrue(self.acao(linhas)[0].startswith("ação: jarvis: "), "outra classe conta à parte")
+        self.assertNotIn("reprovou", self.acao(linhas)[0], "a repetição de uma classe não soma na outra")
 
 
 if __name__ == "__main__":
