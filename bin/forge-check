@@ -7473,8 +7473,8 @@ def _preparados(area):
     cod, saida = _git_da_area(area, "diff", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z")
     if cod:
         return None
-    campos = saida.split("\0")
-    itens = [(dados.split()[1], dados.split()[3], nome) for dados, nome in zip(campos[::2], campos[1::2])]
+    partes = saida.split("\0")  # dados, nome, dados, nome…
+    itens = [(dados.split()[1], dados.split()[3], nome) for dados, nome in zip(partes[::2], partes[1::2])]
     objetos = [objeto for modo, objeto, _ in itens if modo != "000000"]  # o apagado não tem objeto
     lidos = _git_da_area(area, "cat-file", "--batch-check=%(objectname) %(objectsize)", entrada="".join(f"{o}\n" for o in objetos).encode())
     tamanhos = dict(l.split(" ", 1) for l in lidos[1].splitlines())  # objeto que falta sai `<nome> missing`

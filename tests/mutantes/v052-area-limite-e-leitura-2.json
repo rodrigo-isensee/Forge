@@ -57,6 +57,26 @@
       "de": "', '.join(segredos[:5])}: abra o arquivo na linha indicada, apague a senha ou chave, troque-a no \"",
       "para": "', '.join(segredos[:5])}: \"",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_com_nome_acentuado"]
+    },
+    {
+      "id": "M16",
+      "guarda": "E900.60: a credencial achada numa das duas leituras da linha é acusada",
+      "arquivo": "bin/forge-check",
+      "de": "if any(re.search(p, t) for t in textos)]",
+      "para": "if False]",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_texto_de_dois_bytes_por_letra"]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "preparados and _git_da_area(area, \"commit\"",
+      "motivo": "a mesma condição da base, só com o nome da variável trocado: sem arquivo preparado não há commit"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "if \"\\t\" in l",
+      "motivo": "condição apagada: a lista agora vem separada por byte nulo, sem linha a filtrar; M1 prova a leitura nova"
     }
   ]
 }

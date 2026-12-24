@@ -31,7 +31,7 @@
       "guarda": "E900.60: o apagado não tem tamanho a ler e segue salvo",
       "arquivo": "bin/forge-check",
       "de": "for modo, objeto, _ in itens if modo != \"000000\"]",
-      "para": "for modo, objeto, _ in itens]",
+      "para": "for modo, objeto, _ in itens if True]",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao"]
     },
     {
