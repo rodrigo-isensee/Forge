@@ -4,11 +4,11 @@ contrato: 1
 pedido: v052
 branch: melhoria/v052-rede-do-forge-check
 commit: 35f9e2363935a76f464d23892fe5a53f8c535485
-parecer: aprovado
+parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-24
 ---
-# Review de segurança: v052, rede do forge-check (E900.61, PR 1743), 2.ª rodada
+# Review de segurança: v052, rede do forge-check (E900.61, PR 1743), reavaliação da 2.ª rodada
 
 - ci: 35f9e2363935a76f464d23892fe5a53f8c535485 verde
 
@@ -16,33 +16,31 @@ data: 2026-12-24
 Gatilhos: arquivo protegido do controle (`bin/forge-check`), uso de credencial
 
 ## Achados
+- A1 (bloqueante) bin/forge_pareceres.py:444 · explorável: S1. A lista fixa de protocolos anula o `protocol.<x>.allow=never` e o `protocol.allow=never` da config do usuário no `ls-remote` e no `fetch`; a base os respeitava. Reproduzido com arquivo, http e ssh. O fragmento não o declara
+- A2 (recomendado) bin/forge_pareceres.py:446 · o aviso, novo neste PR, só mascara o nome da chave na forma `//conta@`; nas outras formas a parte do meio do nome sai inteira na saída de erro. Reproduzido; valor de chave não sai
 
 ## Sondas
+- S1 · config do usuário com `protocol.http.allow=never`, `origin` em http local: `git()` do forge-check com `ls-remote origin` · espera: 128 e nenhum pedido ao servidor, como na base · obtido: 0 e 2 pedidos ao servidor
+- S2 · a mesma config, com `fetch origin develop` · espera: 128 e nenhum pedido ao servidor, como na base · obtido: 0 e 2 pedidos ao servidor
 
 ## Parecer
-Aprovado. Os dois achados da rodada anterior fecharam e não há achado novo.
+Reprovado. Este texto substitui o aprovado que publiquei para o mesmo commit. O código não mudou; mudou a avaliação, por dois pontos que o QA achou e que reproduzi na base e no head.
 
-afrouxamento real: não. O PR só tira poder da config da cópia e fecha transportes que a base aceitava. Nenhuma guarda, teste ou invariante sai; o mapa de testes só ganha entradas. O rótulo que a catraca pede vem do arquivo protegido.
+afrouxamento real: sim, num ponto (A1): uma restrição de protocolo definida pelo usuário deixa de valer em dois comandos. O resto do PR segue restringindo a config da cópia.
 
-**Delta lido:** `9ec3012202f1bac08e017c5f3ea83c501211e186` até este commit, inteiro.
-- `bin/forge-check` e `bin/forge_pareceres.py`: só docstring e comentário. Comparei a árvore sintática dos dois commits sem eles, e é igual.
-- `bin/forge-testes`: uma entrada a mais no mapa, para o teste que passou a copiar o módulo da rede.
-- `tests/test_brief_forma_aceita.py`: um arquivo a mais na cópia de teste. Nenhum caso nem asserção mudou.
-- `changelog.d/v052-rede-do-forge-check.md`: uma frase a mais.
-- As três specs de mutante não mudaram. O resto do intervalo são os pareceres da rodada anterior.
+**Correção do parecer anterior:** ele dizia que o PR só tira poder da config da cópia e fecha transportes. A frase estava errada: a mesma linha que fecha transportes reabre os que o usuário tinha fechado.
 
-**Achados anteriores:**
-- A1, fechado: `tests/test_brief_forma_aceita.py:159` copia também o `forge_pareceres.py`, e o caso 7 passa aqui e no CI. O código segue parando quando o módulo falta, que é a falha fechada certa.
-- A2, fechado: `changelog.d/v052-rede-do-forge-check.md:2` diz quais endereços deixam de funcionar, que isso vale também para os do usuário, que a falha sai sem aviso e o que usar no lugar.
+## Detalhe dos achados
+**A1, severidade baixa, esforço P, dono: autor do PR.** Bloqueia por ser regressão provada de uma proteção escolhida pelo usuário, em arquivo protegido, contrária ao objetivo do PR (a rede ser a do usuário) e sem declaração. A severidade é baixa porque só atinge quem definiu a restrição.
+- Também se perde a restrição posta pelo ambiente nas `GIT_CONFIG_*` e a gravada na própria cópia.
+- A variável `GIT_ALLOW_PROTOCOL` do ambiente do usuário não é regressão: a base já a descartava, e o resultado é igual nos dois lados.
+- Correção mínima: ler as chaves `protocol.*` na leitura de config que a função já faz e tirar da lista de `http`, `https`, `ssh` e `file` o que a config do usuário ou a efetiva recusa; lista vazia vira `none`. Sem processo a mais. Testei a troca em memória: as restrições voltam a valer, e o uso sem restrição não muda.
+- Teste a acrescentar: um caso em `RedeDoUsuario` com a restrição por protocolo e a geral, nos dois comandos, com o mutante da guarda.
 
-**O que vale da rodada anterior:** como o código que executa é o mesmo, as sondas feitas no `9ec3012202f1bac08e017c5f3ea83c501211e186` valem para este commit e não foram refeitas. As respostas às três perguntas do pedido continuam:
-- nenhum meio de execução definido na cópia foi encontrado valendo em `ls-remote` ou `fetch`;
-- `url.*`, `http.*` e proxy da cópia não seguram o PR: o comportamento é o da base, e o texto do PR o declara;
-- recusar os outros transportes quebra um uso raro, agora escrito no changelog; é aceitável.
+**A2, severidade baixa, esforço P, dono: autor do PR.** Não bloqueia sozinho: depende de alguém ter gravado um segredo no nome de uma chave e de o comando falhar. Volta junto com o A1.
+- Correção mínima: não mostrar a parte do meio do nome em `credential.*` e `remote.*`, só o começo e o fim. O teste `test_aviso_so_na_falha_e_so_com_o_nome_da_chave` passa a esperar essa forma.
 
-**Testes rodados aqui:** `tests.test_brief_forma_aceita`, `tests.test_git_neutro.RedeDoUsuario` e `tests.test_forge_pareceres`: 268 testes, OK.
-
-**CI deste commit:** as dez partes da suíte, a mutação das três specs, a instalação e a bateria verdes. Pendentes só as esperas do parecer e do rótulo.
+As demais conclusões da 2.ª rodada seguem: os achados dela continuam fechados, e nenhum meio de execução definido na cópia foi encontrado valendo nos dois comandos.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Leitura do delta, comparação da árvore sintática e testes do diff. Lacuna que segue: as sondas foram feitas só com git 2.53.0.
+Nenhum risco aceito. Sondas em repositório de brinquedo, com servidor local e config de teste, na base `7fefdd11cd33f4d4df2269402ebb65380c6459d5` e neste commit. Lacuna que segue: só git 2.53.0.
