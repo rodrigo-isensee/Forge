@@ -80,7 +80,7 @@
       "de": "        \".forge/run/pesado.json\",\n",
       "para": "        \".forge/run/pesado.json\",\n        \".forge/run/pesado.fila\",\n",
       "testes": [
-        "tests.test_sandbox_controle.Estrutura.test_modelo_de_projeto_nega_os_quatro_caminhos_de_controle"
+        "tests.test_sandbox_controle.Estrutura.test_modelo_de_projeto_nega_os_caminhos_de_controle"
       ]
     },
     {

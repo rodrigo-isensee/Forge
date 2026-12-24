@@ -19,7 +19,7 @@
       "de": "base, _ = fc.base_do_delta(raiz, base, ref) if base else (None, None)",
       "para": "base = None",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_trava_ready_prazo.ReadyComPrazoLongo.test_ataque_1_ready_aprovado_e_lento_passa"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "    return resolvida, None\n",
       "para": "    return None, None\n",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_forge.PrAposMergeDaBase.test_merge_limpo_da_develop_com_arquivo_de_outro_pedido_nao_invalida"
       ]
     },
     {
