@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SEN-M16",
+      "guarda": "E1.3679: o monitor da config não roda ao voltar",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"-c\", \"core.fsmonitor=false\", ",
+      "para": "",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_abrir_aninhado_nem_monitor"
+      ]
+    },
+    {
+      "id": "SEN-M17",
+      "guarda": "E1.3679: a troca de branch não desce",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"-c\", \"submodule.recurse=false\", ",
+      "para": "",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_troca_de_branch_nao_desce_ao_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M18",
+      "guarda": "E1.3679: a conferência de mudanças não abre o aninhado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "    if git(projeto, \"status\", \"--porcelain\", \"--ignore-submodules=dirty\")",
+      "para": "    if git(projeto, \"status\", \"--porcelain\")",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_conferencia_de_mudancas_nao_abre_o_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M19",
+      "guarda": "E1.3679: a conferência depois do add não abre o aninhado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if not git(projeto, \"status\", \"--porcelain\", \"--ignore-submodules=dirty\")",
+      "para": "if not git(projeto, \"status\", \"--porcelain\")",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_abrir_aninhado_nem_monitor"
+      ]
+    },
+    {
+      "id": "SEN-M20",
+      "guarda": "E1.3679: o add não abre o aninhado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\".forge\", *aninhados)",
+      "para": "\".forge\")",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_abrir_aninhado_nem_monitor"
+      ]
+    },
+    {
+      "id": "SEN-M21",
+      "guarda": "E1.3679: só o aninhado sai do add",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if e.startswith(\"160000 \")]",
+      "para": "if e]",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_abrir_aninhado_nem_monitor"
+      ]
+    },
+    {
+      "id": "SEN-M22",
+      "guarda": "E1.3679: a lista de versionados não roda o monitor",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "{a for a in git(projeto, \"ls-files\", \"-z\", \"--\", \".forge\")[1].split(\"\\0\") if a}",
+      "para": "set(fv.arquivos_versionados(projeto, \".forge\"))",
+      "testes": [
+        "tests.test_sessao_git_neutro.VoltarVersao.test_volta_registrada_sem_abrir_aninhado_nem_monitor"
+      ]
+    }
+  ]
+}

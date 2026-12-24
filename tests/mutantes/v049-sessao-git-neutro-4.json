@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SEN-M23",
+      "guarda": "E1.3679: nenhum gancho da vigente roda",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "neutro_vigente=(-c core.hooksPath=/dev/null ",
+      "para": "neutro_vigente=(",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_atualizar_nao_roda_gancho"
+      ]
+    },
+    {
+      "id": "SEN-M24",
+      "guarda": "E1.3679: o monitor da vigente não roda",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "/dev/null -c core.fsmonitor=false -c log.showSignature=false",
+      "para": "/dev/null -c log.showSignature=false",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_aviso_com_a_sessao_aberta_nao_roda_programa"
+      ]
+    },
+    {
+      "id": "SEN-M25",
+      "guarda": "E1.3679: a data da cópia não confere assinatura",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " -c log.showSignature=false",
+      "para": "",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_vigente_com_comando_na_config_nao_e_atualizada"
+      ]
+    },
+    {
+      "id": "SEN-M26",
+      "guarda": "E1.3679: a atualização não desce ao aninhado",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " -c submodule.recurse=false)",
+      "para": ")",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_atualizar_nao_abre_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M27",
+      "guarda": "E1.3679: a leitura do estado ao atualizar não abre o aninhado",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "status --porcelain --ignore-submodules=dirty)\" ]; then\n    echo \"jarvis-forge: a cópia vigente ($vigente)",
+      "para": "status --porcelain)\" ]; then\n    echo \"jarvis-forge: a cópia vigente ($vigente)",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_atualizar_nao_abre_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M28",
+      "guarda": "E1.3679: a leitura do estado ao abrir não abre o aninhado",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "status --porcelain --ignore-submodules=dirty)\" ]; then\n    echo \"jarvis-forge: a cópia vigente tem",
+      "para": "status --porcelain)\" ]; then\n    echo \"jarvis-forge: a cópia vigente tem",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_abertura_nao_abre_aninhado"
+      ]
+    }
+  ]
+}

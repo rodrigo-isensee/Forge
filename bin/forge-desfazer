@@ -6,6 +6,15 @@
 set -euo pipefail
 
 die() { echo "forge desfazer: $*" >&2; exit 1; }
+# E1.3679: só a config do projeto que é de uso normal (filtro, gancho do commit e do envio) roda; repositório aninhado não é aberto
+git() { command git -c core.fsmonitor=false -c log.showSignature=false "$@"; }
+# caminhos de repositório aninhado aberto na pasta (com .git), já como exclusão, separados por NUL
+aninhados() {
+  local e
+  git ls-files -s -z | while IFS= read -r -d '' e; do
+    case "$e" in 160000\ *) if [ -e "${e#*$'\t'}/.git" ]; then printf ':(exclude,top,literal)%s\0' "${e#*$'\t'}"; fi ;; esac
+  done
+}
 confirmar() { # confirmar "pergunta" -> 0 só com sim; fim da entrada conta como não
   local resp=""
   printf '%s [sim/não; Enter = não] ' "$1" >&2
@@ -50,13 +59,16 @@ fi
 
 ramo="$(git branch --show-current)"
 
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain --ignore-submodules=dirty)" ]; then
   echo "Estes arquivos têm mudanças que ainda não foram salvas:" >&2
-  git status --short | sed 's/^/  /' >&2
+  git status --short --ignore-submodules=dirty | sed 's/^/  /' >&2
   echo "Vou guardá-los de lado e a pasta volta ao último ponto salvo. Nada é apagado: 'forge desfazer --recuperar' traz tudo de volta." >&2
   confirmar "Guardo de lado?" || nada
   git rev-parse --verify -q HEAD >/dev/null || die "ainda não há nenhum ponto salvo para voltar neste projeto (nenhum registro feito). Seus arquivos continuam na pasta, nada foi alterado. Use 'forge salvar' para fazer o primeiro registro."
-  git stash push -q -u -m "desfeito $(date +%Y%m%d-%H%M%S)"
+  fora=()
+  while IFS= read -r -d '' arq; do fora+=("$arq"); done < <(aninhados)
+  [ "${#fora[@]}" -eq 0 ] || fora=(-- . "${fora[@]}")
+  git stash push -q -u -m "desfeito $(date +%Y%m%d-%H%M%S)" ${fora[@]+"${fora[@]}"}
   echo "Pronto: a pasta voltou ao último ponto salvo. Para trazer de volta: forge desfazer --recuperar"
   exit 0
 fi
@@ -85,6 +97,6 @@ confirmar "Desfaço?" || nada
 git revert --no-edit HEAD >/dev/null || { git revert --abort 2>/dev/null || true; die "não consegui desfazer sozinho (há conflito com outras mudanças). Nada foi alterado; peça ajuda ao Jarvis."; }
 echo "Pronto: o último registro foi desfeito."
 if [ "$enviado" -eq 1 ]; then
-  git push -q origin "$ramo" || die "desfeito aqui na pasta, mas não consegui enviar ao GitHub (rede ou permissão). Rode 'forge salvar' quando puder."
+  git push -q --no-recurse-submodules origin "$ramo" || die "desfeito aqui na pasta, mas não consegui enviar ao GitHub (rede ou permissão). Rode 'forge salvar' quando puder."
   echo "Enviado ao GitHub."
 fi

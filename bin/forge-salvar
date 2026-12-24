@@ -7,6 +7,15 @@ set -euo pipefail
 
 die() { echo "forge salvar: $*" >&2; exit 1; }
 protegida() { case "$1" in ""|main|develop|homolog) return 0 ;; *) return 1 ;; esac; }
+# E1.3679: só a config do projeto que é de uso normal (filtro, gancho do commit e do envio) roda; repositório aninhado não é aberto
+git() { command git -c core.fsmonitor=false "$@"; }
+# caminhos de repositório aninhado aberto na pasta (com .git), já como exclusão, separados por NUL
+aninhados() {
+  local e
+  git ls-files -s -z | while IFS= read -r -d '' e; do
+    case "$e" in 160000\ *) if [ -e "${e#*$'\t'}/.git" ]; then printf ':(exclude,top,literal)%s\0' "${e#*$'\t'}"; fi ;; esac
+  done
+}
 uso() { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
@@ -24,7 +33,7 @@ if [ -n "$(git ls-files -u)" ] || [ -e "$(git rev-parse --git-path MERGE_HEAD)" 
 fi
 
 ramo="$(git branch --show-current)"
-mudancas="$(git status --porcelain)"
+mudancas="$(git status --porcelain --ignore-submodules=dirty)"
 
 pendentes() { # quantos registros ainda não foram enviados ao GitHub
   if git show-ref --verify --quiet "refs/remotes/origin/$ramo"; then
@@ -38,7 +47,7 @@ pendentes() { # quantos registros ainda não foram enviados ao GitHub
 
 if [ -z "$mudancas" ]; then
   if ! protegida "$ramo" && [ "$(pendentes)" -gt 0 ]; then
-    git push -q -u origin "$ramo" || die "não consegui enviar ao GitHub (rede ou permissão). O trabalho continua salvo aqui na pasta; tente de novo mais tarde."
+    git push -q --no-recurse-submodules -u origin "$ramo" || die "não consegui enviar ao GitHub (rede ou permissão). O trabalho continua salvo aqui na pasta; tente de novo mais tarde."
     echo "Não havia mudanças novas, mas enviei ao GitHub o que já estava salvo aqui na branch $ramo."
     exit 0
   fi
@@ -78,10 +87,18 @@ if protegida "$ramo"; then
 fi
 
 mensagem="${*:-Salva o trabalho em $(date '+%d/%m/%Y %H:%M')}"
-git add -A
+fora=()
+while IFS= read -r -d '' arq; do fora+=("$arq"); done < <(aninhados)
+if [ "${#fora[@]}" -eq 0 ]; then git add -A; else
+  git add -A -- . "${fora[@]}"
+  for arq in "${fora[@]}"; do  # a troca de commit do aninhado segue salva, sem abri-lo
+    arq="${arq#*)}"
+    [ -z "$(git ls-files -m -- ":(top,literal)$arq")" ] || git update-index -- "$arq"
+  done
+fi
 git commit -q -m "$mensagem" || die "não consegui registrar as mudanças (uma verificação do projeto recusou). Veja a mensagem acima."
 echo "Trabalho registrado: \"$mensagem\"."
-if ! erro="$(git push -q -u origin "$ramo" 2>&1)"; then
+if ! erro="$(git push -q --no-recurse-submodules -u origin "$ramo" 2>&1)"; then
   if printf '%s' "$erro" | command grep -qiE -- 'non-fast-forward|fetch first|stale info'; then
     die "o trabalho ficou salvo aqui na pasta (branch $ramo), mas alguém mudou o trabalho no GitHub depois da sua última cópia, e por isso não enviei (para não apagar o que há lá). Nada se perdeu. Peça ajuda ao Jarvis para juntar as duas versões e rode 'forge salvar' de novo."
   fi

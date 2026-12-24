@@ -73,6 +73,8 @@ intervalo_soltar="${FORGE_SOLTAR_S:-600}"
 if [[ "$intervalo_soltar" =~ ^[0-9]{1,4}$ ]] && [ $((10#$intervalo_soltar)) -ge 60 ] && [ $((10#$intervalo_soltar)) -le 3600 ]; then
   intervalo_soltar=$((10#$intervalo_soltar))
 else intervalo_soltar=600; fi
+# E1.3679: o git que lê e atualiza a cópia vigente não roda programa da config dela nem abre repositório aninhado
+neutro_vigente=(-c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false -c submodule.recurse=false)
 criar_vigente() {
   local origem
   origem="$(git -C "$HOME/Forge" remote get-url origin 2>/dev/null)" || {
@@ -86,6 +88,11 @@ criar_vigente() {
     echo "jarvis-forge: não consegui criar a cópia vigente (sem rede ou sem acesso à origin?). Para esta vez, use 'jarvis-forge --dev' (cópia de trabalho, sem a proteção)." >&2
     exit 1
   }
+}
+# A config local ou da worktree da cópia $1 aponta comando que o git rodaria; a global, do usuário, não conta.
+config_com_comando() {
+  [ -n "$(git -C "$1" config --includes --show-scope --name-only --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$' 2>/dev/null |
+    awk -F '\t' '$1 == "local" || $1 == "worktree"' || true)" ]
 }
 # O caminho da cópia vigente só é usado se não existir (será criado) ou se já for um clone do Forge (mesma origin).
 # Qualquer outra coisa ali é do usuário: recusa sem tocar em nada.
@@ -103,7 +110,7 @@ conferir_vigente() {
 # ganharia da branch e levaria código não revisado para a cópia vigente). Em todo o script, usar refs/remotes/origin/develop.
 refspec_develop=+refs/heads/develop:refs/remotes/origin/develop
 buscar_develop() {
-  git -C "$vigente" fetch --quiet --no-tags origin "$refspec_develop"
+  git -C "$vigente" "${neutro_vigente[@]}" fetch --quiet --no-tags --no-recurse-submodules origin "$refspec_develop"
 }
 # VIGENTE-REINICIO-OCIOSO: diz se é seguro reiniciar a sessão aberta, sem mudar nada. Lê a suíte e o push pelo
 # `--status` da cópia vigente (nunca da de trabalho: ADR 0009, seção 4) e conta os agentes ativos com as funções do hook
@@ -239,7 +246,11 @@ if [ "$limpar" = 1 ]; then
 fi
 if [ "$atualizar" = 1 ]; then
   if [ ! -e "$vigente" ]; then criar_vigente; exit 0; fi
-  if [ -n "$(git -C "$vigente" status --porcelain)" ]; then
+  if config_com_comando "$vigente"; then
+    echo "jarvis-forge: a cópia vigente ($vigente) tem config local com comando; não atualizei. Confira com 'git -C $vigente config --local --list --show-origin'." >&2
+    exit 1
+  fi
+  if [ -n "$(git -C "$vigente" "${neutro_vigente[@]}" status --porcelain --ignore-submodules=dirty)" ]; then
     echo "jarvis-forge: a cópia vigente ($vigente) tem mudanças locais; não atualizei. Confira com 'git -C $vigente status'." >&2
     exit 1
   fi
@@ -252,7 +263,7 @@ if [ "$atualizar" = 1 ]; then
     exit 1
   fi
   antes="$(git -C "$vigente" rev-parse HEAD)"
-  git -C "$vigente" reset --quiet --hard refs/remotes/origin/develop
+  git -C "$vigente" "${neutro_vigente[@]}" reset --quiet --hard refs/remotes/origin/develop
   depois="$(git -C "$vigente" rev-parse HEAD)"
   echo "jarvis-forge: cópia vigente atualizada para origin/develop ($(git -C "$vigente" rev-parse --short HEAD))." >&2
   if [ "$antes" != "$depois" ] && command -v tmux >/dev/null 2>&1 && tmux has-session -t jarvis-Forge 2>/dev/null; then
@@ -267,7 +278,7 @@ elif [ ! -e "$vigente" ]; then
 fi
 # Defasagem nunca é muda (versao-defasada, VD-1): a data do commit da cópia vigente diz desde quando ela está parada.
 avisou_defasagem=0
-data_da_copia() { git -C "$vigente" log -1 --format=%cs HEAD 2>/dev/null || true; }
+data_da_copia() { git -C "$vigente" "${neutro_vigente[@]}" log -1 --format=%cs HEAD 2>/dev/null || true; }
 atrasado() {
   avisou_defasagem=1
   echo "jarvis-forge: ATRASADO desde $(data_da_copia): a cópia vigente não foi atualizada e pode estar atrás da origin/develop. Para atualizar, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão com 'export GH_TOKEN=\"\$(gh auth token)\"' e depois 'jarvis-forge'." >&2
@@ -280,7 +291,7 @@ avisar_na_sessao_aberta() {
   local data novidades
   [ -d "$vigente/.git" ] || return 0
   data="$(data_da_copia)"
-  if ! timeout 30 git -C "$vigente" fetch --quiet --no-tags origin "$refspec_develop"; then
+  if ! timeout 30 git -C "$vigente" "${neutro_vigente[@]}" fetch --quiet --no-tags --no-recurse-submodules origin "$refspec_develop"; then
     avisou_defasagem=1
     echo "jarvis-forge: ATRASADO desde $data: não consegui consultar a origin; a sessão aberta usa a cópia de $data e pode estar atrás da develop. Para atualizar, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão com 'export GH_TOKEN=\"\$(gh auth token)\"' e depois 'jarvis-forge'." >&2
     return 0
@@ -299,17 +310,20 @@ atualizar_ao_abrir() {
   if [ "$(git -C "$vigente" symbolic-ref --short HEAD 2>/dev/null || true)" != develop ]; then
     echo "jarvis-forge: a cópia vigente não está na develop; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0
   fi
-  if [ -n "$(git -C "$vigente" status --porcelain)" ]; then
+  if config_com_comando "$vigente"; then
+    echo "jarvis-forge: a cópia vigente tem config local com comando; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0
+  fi
+  if [ -n "$(git -C "$vigente" "${neutro_vigente[@]}" status --porcelain --ignore-submodules=dirty)" ]; then
     echo "jarvis-forge: a cópia vigente tem mudanças locais; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0
   fi
-  if ! timeout 30 git -C "$vigente" fetch --quiet --no-tags origin "$refspec_develop"; then
+  if ! timeout 30 git -C "$vigente" "${neutro_vigente[@]}" fetch --quiet --no-tags --no-recurse-submodules origin "$refspec_develop"; then
     echo "jarvis-forge: sem rede (ou sem acesso à origin); sigo com a cópia vigente atual." >&2; atrasado; return 0
   fi
   if [ -n "$(git -C "$vigente" rev-list refs/remotes/origin/develop..HEAD)" ]; then
     echo "jarvis-forge: a cópia vigente tem commits locais fora da origin/develop; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0
   fi
   antes="$(git -C "$vigente" rev-parse HEAD)"
-  if ! git -C "$vigente" merge --quiet --ff-only refs/remotes/origin/develop; then
+  if ! git -C "$vigente" "${neutro_vigente[@]}" merge --quiet --ff-only refs/remotes/origin/develop; then
     echo "jarvis-forge: a cópia vigente não avança por fast-forward; não atualizei, sigo com a cópia atual." >&2; atrasado; return 0
   fi
   depois="$(git -C "$vigente" rev-parse HEAD)"
@@ -394,8 +408,7 @@ recusar_se_nao_enviado() {
     [ -d "$d" ] || continue
     qd="$(printf %q "$d")"
     if [ "$d" != "$HOME/Forge" ] &&
-      [ -n "$(git -C "$d" config --includes --show-scope --name-only --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$' 2>/dev/null |
-        awk -F '\t' '$1 == "local" || $1 == "worktree"' || true)" ]; then
+      config_com_comando "$d"; then
       achou=1
       echo "jarvis-forge: recusado: $qd (config local com comando: core.fsmonitor ou filter); confira à mão com 'git -C $qd config --local --list --show-origin'" >&2
       continue

@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SEN-M29",
+      "guarda": "E1.3679: a busca ao atualizar não desce",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  git -C \"$vigente\" \"${neutro_vigente[@]}\" fetch --quiet --no-tags --no-recurse-submodules origin \"$refspec_develop\"",
+      "para": "  git -C \"$vigente\" \"${neutro_vigente[@]}\" fetch --quiet --no-tags --recurse-submodules origin \"$refspec_develop\"",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_atualizar_nao_abre_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M30",
+      "guarda": "E1.3679: a busca ao abrir não desce",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " fetch --quiet --no-tags --no-recurse-submodules origin \"$refspec_develop\"; then\n    echo \"jarvis-forge: sem rede",
+      "para": " fetch --quiet --no-tags --recurse-submodules origin \"$refspec_develop\"; then\n    echo \"jarvis-forge: sem rede",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_abertura_nao_abre_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M31",
+      "guarda": "E1.3679: a busca com a sessão aberta não desce",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " fetch --quiet --no-tags --no-recurse-submodules origin \"$refspec_develop\"; then\n    avisou_defasagem=1",
+      "para": " fetch --quiet --no-tags --recurse-submodules origin \"$refspec_develop\"; then\n    avisou_defasagem=1",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_aviso_com_a_sessao_aberta_nao_roda_programa"
+      ]
+    },
+    {
+      "id": "SEN-M32",
+      "guarda": "E1.3679: vigente com comando na config não é atualizada",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if config_com_comando \"$vigente\"; then\n    echo \"jarvis-forge: a cópia vigente ($vigente)",
+      "para": "if false; then\n    echo \"jarvis-forge: a cópia vigente ($vigente)",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_vigente_com_comando_na_config_nao_e_atualizada"
+      ]
+    },
+    {
+      "id": "SEN-M33",
+      "guarda": "E1.3679: vigente com comando na config não é atualizada ao abrir",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if config_com_comando \"$vigente\"; then\n    echo \"jarvis-forge: a cópia vigente tem",
+      "para": "if false; then\n    echo \"jarvis-forge: a cópia vigente tem",
+      "testes": [
+        "tests.test_sessao_git_neutro.Sessao.test_vigente_com_comando_na_config_nao_e_atualizada"
+      ]
+    }
+  ]
+}

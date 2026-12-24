@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SEN-M9",
+      "guarda": "E1.3679: o monitor da config não roda ao desfazer",
+      "arquivo": "bin/forge-desfazer",
+      "de": "-c core.fsmonitor=false ",
+      "para": "",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_ultimo_registro_desfeito_sem_programa_da_config"
+      ]
+    },
+    {
+      "id": "SEN-M10",
+      "guarda": "E1.3679: a leitura do registro não confere assinatura",
+      "arquivo": "bin/forge-desfazer",
+      "de": "-c log.showSignature=false ",
+      "para": "",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_ultimo_registro_desfeito_sem_programa_da_config"
+      ]
+    },
+    {
+      "id": "SEN-M11",
+      "guarda": "E1.3679: a leitura do estado não abre o aninhado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "git status --porcelain --ignore-submodules=dirty",
+      "para": "git status --porcelain",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_guarda_e_recupera_sem_abrir_o_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M12",
+      "guarda": "E1.3679: a lista de mudanças não abre o aninhado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "git status --short --ignore-submodules=dirty",
+      "para": "git status --short",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_guarda_e_recupera_sem_abrir_o_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M13",
+      "guarda": "E1.3679: guardar de lado não abre o aninhado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "|| fora=(-- . \"${fora[@]}\")",
+      "para": "|| fora=()",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_guarda_e_recupera_sem_abrir_o_aninhado"
+      ]
+    },
+    {
+      "id": "SEN-M14",
+      "guarda": "E1.3679: só o aninhado com .git sai do que é guardado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "if [ -e \"${e#*$'\\t'}/.git\" ]",
+      "para": "if true",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_aninhado_apagado_volta_como_antes"
+      ]
+    },
+    {
+      "id": "SEN-M15",
+      "guarda": "E1.3679: o envio do registro desfeito não desce",
+      "arquivo": "bin/forge-desfazer",
+      "de": "git push -q --no-recurse-submodules",
+      "para": "git push -q",
+      "testes": [
+        "tests.test_sessao_git_neutro.Desfazer.test_envio_nao_desce_ao_aninhado"
+      ]
+    }
+  ]
+}
