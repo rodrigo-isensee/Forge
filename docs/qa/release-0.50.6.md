@@ -1,0 +1,78 @@
+---
+tipo: qa
+contrato: 1
+pedido: v049
+branch: melhoria/release-0.50.6
+commit: 52ec878db203e8b66166cac40716a46fd0a686af
+parecer: aprovado
+escopo: completo
+bugs_criticos: 0
+bugs_altos: 0
+bugs_medios: 1
+bugs_baixos: 1
+data: 2026-12-23
+---
+# QA: release-0.50.6 (leva da 0.50.6 contra a main, v049 E1.3602)
+
+Aprovado. Julgado o conjunto `origin/main` (7fd066e49) até a marca 52ec878db, PR 1697. Não há defeito crítico nem alto, e não achei regressão. A marca muda só a versão nos dois manifestos, o `CHANGELOG.md` e os 20 fragmentos apagados em relação a ae2c6acb8, o commit da leitura antecipada (`docs/kanban/leva-0506-qa.md`, fora desta branch).
+
+- ci: 52ec878db203e8b66166cac40716a46fd0a686af verde
+
+Lido nos check-runs do próprio commit: suíte em 10 partes, teto de pulados, baterias, instalação, mutação e catraca em success; o resto, pulado por ser de push na develop.
+
+afrouxamento real: não
+
+Dos achados, A3 é o bug médio e A4 o baixo do frontmatter: seguem para cartão (`R-QA`).
+
+## Achados
+- A1 (recomendado) CHANGELOG.md:30 · a nota manda conferir o denyWrite à mão sem nomear as entradas (.forge/run/versao-nova e .forge/run/abertura), e o upgrade de 0.50.5 com settings quebrado sai 0 sem avisar. O corpo do PR as nomeia; as notas da release, não.
+- A2 (recomendado) CHANGELOG.md:9 · a seção anuncia a limpeza das esperas e as âncoras por projeto sem dizer que a criação automática da espera segue desligada (bin/forge-copia:673), quando a 0.50.5 a condicionava a essas duas entregas.
+- A3 (recomendado) bin/forge-upgrade:201 · a parada da migração 0.50.5 manda voltar à origem e apagar a branch, e a última linha manda resolver na branch nova; repetir sem apagar diz "já foi mesclada". Reproduzido. Já é o A1 do parecer do upgrade-para-sem-migrar.
+- A4 (recomendado) bin/forge-upgrade:135 · saída de migração fora da codificação do stdout (latin-1 forçado) derruba o upgrade sem gravar a versão. Visto no parecer do upgrade-mostra-saida, não repetido aqui; nenhuma migração atual imprime caractere assim.
+
+## Critério → teste → resultado
+| Critério (E1.3602) | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| Projeto novo nasce na 0.50.6 | CT-1 | n/a | passou |
+| Atualização de 0.50.5 para a marca | CT-2 | repetir a atualização | passou |
+| Settings fora do formato já na 0.50.5 (D1) | CT-3 | versão já gravada | confirmado; avisado no corpo e no changelog (A1) |
+| Settings fora do formato vindo de 0.50.4 (D2) | CT-4 | parada, correção e repetição | passou, com o A3 |
+| Corpo do PR avisa do `denyWrite` | leitura do corpo, seção "Para quem atualiza" | n/a | passou |
+| Seção 0.50.6 diz só o que foi entregue | CT-5 | 20 entradas contra 20 PRs | passou; duas omissões (A1, A2) |
+| Regras afrouxadas | CT-6 | `origin/main` contra a marca | nenhum afrouxamento real |
+
+## Cenários e resultado real
+Cenários em cópias por `git archive` de `origin/main` e de 52ec878db, numa pasta de rascunho, com HOME próprio e projeto com branch `develop`.
+
+| CT | Passos | Obtido |
+|---|---|---|
+| CT-1 | `forge-init --stack python` e `forge-upgrade` da marca; `forge-status --raiz` | rc 0, versão 0.50.6; "nada a fazer"; status rc 0 |
+| CT-2 | `forge-init` da main; `forge-upgrade` da marca; repetir | rc 0, branch `forge/upgrade-0.50.6`, só `.forge/versao` muda; repetir: "nada a fazer" |
+| CT-3 | settings com chave repetida, versão 0.50.5; `forge-upgrade` | rc 0, grava 0.50.6, nada diz; nenhuma das duas entradas no settings |
+| CT-4 | o mesmo com versão 0.50.4; corrigir na `develop`; repetir sem e com `--apagar-mesclada` | rc 1, versão fica 0.50.4; rc 2 ("já foi mesclada"); rc 0, grava 0.50.6 e as entradas entram |
+| CT-5 | fragmentos por PR no `git log`, cada entrada contra o diff; extração das notas como no `release.yml` | 20 PRs novos com um fragmento cada; #1672 e #1676 sem; 20 entradas, sem `Guarda: não` |
+| CT-6 | `python3 -I tests/catraca.py --modo regras --base origin/main --head HEAD` | rc 1: três recusas e sete "confira no parecer", os mesmos da tabela do corpo |
+
+Projeto novo segue sem as duas entradas no `denyWrite` do modelo (CT-1); o corpo declara a pendência.
+
+As bordas por comando da leitura antecipada (`forge-status`, `forge-check`, `forge-fechar`, `forge-copia deps --selar`, `forge-mutante`, `forge-testes --regerar`, o passo `testes` do `release.yml`) valem para este head, porque o código é o mesmo de ae2c6acb8. Não as repeti.
+
+## Regras afrouxadas na versão
+| Regra ou controle | PR | O que muda | Afrouxa? |
+|---|---|---|---|
+| `.github/workflows/release.yml` | #1684 | suíte em 10 partes com teto de pulados; `testes` só passa com a prova da árvore ou tudo em success; só o `release` escreve | não |
+| `bin/forge-check` | #1675 | etapas arquivadas viram partes; falha ao gravar não tira nada do pedido; nenhum portão muda | não |
+| teste da causa de CPU (`tests/test_forge_mutante_teto.py`) | #1692 | muda o texto da causa; medida e teto iguais; a asserção proíbe mais | não |
+| testes da migração 0.50.5 | #1683 | de saída 0 com aviso para saída 1 | não; aperta |
+| testes do `release.yml` (`test_ci_local`, `test_forge`, `test_suite_partes`) | #1684 | asserções do job único trocadas pelas das partes | não |
+
+Não há `skip` nem `expectedFailure` novo em `tests/`. O PR para a main precisa do rótulo do dono por causa das três recusas do CT-6, como o corpo diz.
+
+## Acessibilidade
+Não se aplica: a leva não tem tela.
+
+## Não verificado
+- Suíte e mutação locais: só as do CI.
+- `release.yml` novo no GitHub: a primeira execução é a da própria 0.50.6.
+- `forge atualizar`, volta de versão, abertura automática, sessão com hooks, promoção real de dependências e fechamento real com `gh`.
+- Do corpo, sem ensaio meu: a falta de volta para a 0.50.5 e a âncora antiga que deixa de ser lida. As duas estão só no corpo do PR, não nas notas da release.
