@@ -256,13 +256,16 @@ class Submodulo(Base):
         self.assertIsNone(C.submodulos_nao_conferidos(self.tmp / "nao-existe"))
 
     def test_parecer_trocado_por_submodulo_nao_confirma(self):
-        (self.rep / DOC).unlink()
-        self.repositorio(self.rep / DOC, {"a.md": "a\n"})
-        sh_git("add", DOC, cwd=self.rep)
-        self.isca(self.rep / DOC, "monitor")
-        self.isca_viva("diff", "--quiet", "HEAD", "--", DOC)
-        self.assertIsNone(D.parecer_no_git(self.rep, DOC))
-        self.assertFalse(self.rodou())
+        for tipo in ("monitor", "filtro"):  # só o filtro cai sem a guarda: o monitor o `git()` já desliga
+            with self.subTest(tipo=tipo):
+                self.setUp()
+                (self.rep / DOC).unlink()
+                self.repositorio(self.rep / DOC, {"a.md": "a\n"})
+                sh_git("add", DOC, cwd=self.rep)
+                self.isca(self.rep / DOC, tipo)
+                self.isca_viva("diff", "--quiet", "HEAD", "--", DOC)
+                self.assertIsNone(D.parecer_no_git(self.rep, DOC))
+                self.assertFalse(self.rodou())
 
     def quadro_desfeito(self, tipo):
         """O quadro mudado só no índice, com a isca num submódulo fora de `CAMINHOS`: o commit dele sairia vazio."""
@@ -297,11 +300,14 @@ class Submodulo(Base):
         self.assertEqual(sh_git("show", "HEAD:KANBAN.md", cwd=self.rep).stdout, "k3\n")
 
     def test_suite_avisa_nao_reusa_e_nao_roda(self):
-        self.isca(self.submodulo(), "monitor")
-        self.isca_viva("status")
-        self.assertEqual(self.suite.status_da_arvore(self.rep), (0, b"", [SUB]))
-        self.assertIsNone(self.suite.hash_da_arvore(self.rep))
-        self.assertFalse(self.rodou())
+        for tipo in ("monitor", "filtro"):  # só o filtro cai sem a guarda: o monitor o `git()` já desliga
+            with self.subTest(tipo=tipo):
+                self.setUp()
+                self.isca(self.submodulo(), tipo)
+                self.isca_viva("status")
+                self.assertEqual(self.suite.status_da_arvore(self.rep), (0, b"", [SUB]))
+                self.assertIsNone(self.suite.hash_da_arvore(self.rep))
+                self.assertFalse(self.rodou())
 
     def test_troca_de_commit_do_submodulo_continua_a_vista(self):
         sub = self.submodulo()
