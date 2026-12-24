@@ -25,6 +25,14 @@
       "de": "if item):",
       "para": "if not item):",
       "testes": ["tests.test_atualizar_git_neutro.Estado.test_ignore_do_submodulo_vale_como_no_git"]
+    },
+    {
+      "id": "AGN-M52",
+      "guarda": "forge-upgrade: o arquivo novo é visto qualquer que seja a config do usuário",
+      "arquivo": "bin/forge-upgrade",
+      "de": "fv.estado(projeto, \"-unormal\")",
+      "para": "fv.estado(projeto)",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_arquivo_novo_e_visto_mesmo_com_a_config_que_o_esconde"]
     }
   ],
   "isentas": [

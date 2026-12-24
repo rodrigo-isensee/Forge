@@ -33,7 +33,7 @@ def git(projeto, *args, check=True):
 def mudou(projeto, fora=""):
     """Há mudança no `forge_versoes.estado`, menos a de 1.ª coluna em `fora`; se o git não conseguiu ler, para."""
     try:
-        return any(coluna[0] not in fora for coluna, _ in fv.estado(projeto))
+        return any(coluna[0] not in fora for coluna, _ in fv.estado(projeto, "-unormal"))
     except fv.EstadoIlegivel as erro:
         sair(f"o git status falhou ({erro}); não sei o que mudou na cópia de trabalho", 2)
 

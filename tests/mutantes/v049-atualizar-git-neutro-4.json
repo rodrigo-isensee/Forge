@@ -14,8 +14,8 @@
       "id": "AGN-M26",
       "guarda": "forge-upgrade: só o que está no índice pede commit",
       "arquivo": "bin/forge-upgrade",
-      "de": "any(coluna[0] not in fora for coluna, _ in fv.estado(projeto))",
-      "para": "any(coluna for coluna, _ in fv.estado(projeto))",
+      "de": "any(coluna[0] not in fora for coluna, _ in fv.estado(projeto, \"-unormal\"))",
+      "para": "any(coluna for coluna, _ in fv.estado(projeto, \"-unormal\"))",
       "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_upgrade_inteiro_so_commita_o_indice_e_para_na_copia_suja"]
     },
     {
