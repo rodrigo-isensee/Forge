@@ -75,9 +75,9 @@
     },
     {
       "id": "M8",
-      "guarda": "V1.2e-b: falha ao regravar apaga o registro velho",
+      "guarda": "V1.2e-b: a falha ao regravar anula o registro velho, ou o apaga se o null não grava",
       "arquivo": "hooks/doutor.py",
-      "de": "os.unlink(hook.run() / \"abertura\")",
+      "de": "os.unlink(registro)",
       "para": "pass",
       "testes": [
         "tests.test_doutor.RegistroDeAbertura.test_v1_2e_b_falha_ao_regravar_apaga_o_registro_velho_e_vai_ao_log"

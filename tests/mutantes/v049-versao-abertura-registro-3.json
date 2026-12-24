@@ -6,8 +6,14 @@
       "id": "M17",
       "guarda": "V1.2e-b: a trava que não abre também anula o registro velho",
       "arquivo": "hooks/doutor.py",
-      "de": "    anular_abertura(hook)\n    sys.path.insert(",
-      "para": "    sys.path.insert(",
+      "de": [
+        "    anular_abertura(hook)\n    sys.path.insert(",
+        "        anular_abertura(hook)  # antes de tudo"
+      ],
+      "para": [
+        "    sys.path.insert(",
+        "        pass  # antes de tudo"
+      ],
       "testes": [
         "tests.test_doutor.AberturaPeloHook.test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho"
       ]

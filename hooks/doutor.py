@@ -376,8 +376,8 @@ def ler_abertura(hook):
 def gravar_abertura(hook):
     """Todo SessionStart, qualquer `source` (V1.3e): reescreve `abertura` inteira, nunca mesclada com a antiga (V1.2c), lendo o cache e
     gravando sob a trava (V1.2d), só por `gravar_json` (V1.2b). Cache ausente ou sem versão: `ultima_vista` null. O registro velho não
-    pode valer pela sessão nova (V1.2e-b): é anulado antes de tudo, porque a trava presa ou numa fila para o hook até o `timeout`
-    (E1.3554), e outra vez se a leitura ou a gravação falha: o Stop de outra sessão pode tê-lo regravado enquanto esta esperava."""
+    pode valer pela sessão nova (V1.2e-b), e o Stop de outra pode regravá-lo depois da anulação do `principal`: é anulado de novo antes
+    da trava, que presa ou numa fila para o hook até o `timeout` (E1.3554), e outra vez se a leitura ou a gravação falha."""
     anular_abertura(hook)
     sys.path.insert(0, str(PLUGIN / "bin"))
     import forge_versoes as fv
@@ -396,10 +396,15 @@ def anular_abertura(hook):
     """Troca `abertura` por `null`, que os leitores tratam como ausente, sem seguir link. O nome fica no disco: ausente, o runtime do
     sandbox o criaria vazio e 0444 (`preparar_controle`). Se o `null` não grava, apaga; o que nem sai não derruba o hook."""
     try:
-        gravar_json(hook.run() / "abertura", None)
+        pasta = hook.run()
+    except OSError:  # o `run()` falha também num acessório (o `.gitignore`), com a pasta no lugar (E1.3735)
+        pasta = hook.copia_principal() / ".forge" / "run"
+    registro = pasta / "abertura"
+    try:
+        gravar_json(registro, None)
     except OSError:
         with contextlib.suppress(OSError):
-            os.unlink(hook.run() / "abertura")
+            os.unlink(registro)
 
 
 def marcar_atras_desde(hook):
@@ -440,6 +445,7 @@ def principal(hook):
     if raiz is None:
         return
     if evento == "SessionStart":  # inclusive resume e compact: reexamina sem reabrir o aviso de hoje
+        anular_abertura(hook)  # antes de tudo: o erro em qualquer passo abaixo não deixa valer o registro velho (E1.3735)
         caminhos_na_sessao(hook, raiz)
         try:
             preparar_controle(hook)

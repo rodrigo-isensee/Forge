@@ -1706,7 +1706,7 @@ class RegistroDeAbertura(unittest.TestCase):
                     self.assertEqual((self.abertura(), self.hook.erros), (self.aberta_em(None), []))
 
     def test_registro_que_volta_antes_da_trava_sai_se_a_gravacao_falha(self):  # E1.3554
-        # o Stop de outra sessão, dono da trava, regrava o velho depois que este SessionStart o apagou
+        # o Stop de outra sessão, dono da trava, regrava o velho depois que este SessionStart o anulou
         self.ao_pedir_a_trava(lambda: self.plantar(self.aberta_em("0.50.0", "2026-12-21")))
         with unittest.mock.patch.object(self.d, "gravar_json", side_effect=OSError("disco cheio")):
             self.d.gravar_abertura(self.hook)
@@ -1881,11 +1881,49 @@ class PatchSemGuardaNoCache(unittest.TestCase):
 
 class AberturaPeloHook(Base):
     """V1.3e: todo `source` do SessionStart regrava `abertura` pelo hook de verdade (python -I, ambiente da Base)."""
-    def hook(self, evento, extra=None):
+    def hook(self, evento, extra=None, antes=""):
+        """`antes`: linhas de Python entre o `import doutor` e a execução do hook, para o caso que troca uma função."""
         entrada = {"hook_event_name": evento, "session_id": "s1", "cwd": str(self.proj), **(extra or {})}
-        codigo = "import sys; sys.path.insert(0, sys.argv[1]); import doutor; doutor.executar('doutor', doutor.principal)"
+        codigo = f"import sys; sys.path.insert(0, sys.argv[1]); import doutor\n{antes}\ndoutor.executar('doutor', doutor.principal)"
         return subprocess.run([sys.executable, "-I", "-c", codigo, str(HOOK.parent)], input=json.dumps(entrada), env=self.env,
                               cwd=self.proj, capture_output=True, text=True, timeout=30)
+
+    def run_com_registro_velho(self):
+        run = self.proj / ".forge" / "run"
+        run.mkdir(parents=True, exist_ok=True)
+        (run / "abertura").write_text(json.dumps({"em": "2026-12-01T00:00:00", "versao": VERSAO, "ultima_vista": "0.0.1",
+                                                  "atras_desde": None}), encoding="utf-8")
+        return run
+
+    def conferir_anulado(self, run, erro):
+        """O SessionStart sai com 0, o registro velho virou `null` e o `erro` foi ao erros.log (prova de que a falha aconteceu)."""
+        r = self.hook("SessionStart", {"source": "startup"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(erro, (run / "erros.log").read_text(encoding="utf-8"))
+        self.assertEqual((run / "abertura").read_text(encoding="utf-8"), "null\n")
+
+    def test_pasta_de_estado_que_falha_ao_ser_resolvida_nao_segura_o_registro_velho(self):  # E1.3735, A1 da segurança
+        run = self.run_com_registro_velho()
+        (run / ".gitignore").symlink_to(run / "ausente" / "x")  # o `run()` falha ao criá-lo, com a pasta no lugar
+        self.conferir_anulado(run, "FileNotFoundError")
+
+    def test_erro_nos_caminhos_da_sessao_nao_segura_o_registro_velho(self):  # E1.3735, A2 da segurança
+        run = self.run_com_registro_velho()
+        pasta = self.tmp / "ferramentas"
+        pasta.mkdir()
+        pasta.chmod(0o755)
+        self.escrever(".forge/config.json", json.dumps({"caminhos_extra": [str(pasta)]}))
+        self.env["CLAUDE_ENV_FILE"] = str(pasta)  # pasta no lugar do arquivo de ambiente
+        self.conferir_anulado(run, "IsADirectoryError")
+
+    def test_falha_so_no_registro_de_abertura_nao_derruba_o_diagnostico(self):  # E1.3735, A1 do review e do QA
+        run = self.proj / ".forge" / "run"
+        r = self.hook("SessionStart", {"source": "startup"}, antes=(
+            "def falha(hook):\n    raise OSError('só o registro de abertura')\ndoutor.gravar_abertura = falha"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("só o registro de abertura", (run / "erros.log").read_text(encoding="utf-8"))
+        self.assertTrue((run / "doutor").is_file(), "o cache do diagnóstico não saiu")
+        self.assertEqual(json.loads((run / "doutor").read_text(encoding="utf-8"))["data"], HOJE)
 
     def test_v1_3e_todo_source_regrava_sem_tolerancia(self):
         run = self.proj / ".forge" / "run"
@@ -1903,7 +1941,8 @@ class AberturaPeloHook(Base):
             novo = json.loads((run / "abertura").read_text(encoding="utf-8"))
             self.assertEqual((novo["ultima_vista"], novo["atras_desde"]), (ultima, None), source)
 
-    def test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho(self):  # A1 da segurança no #1640
+    # A1 da segurança no #1640. O nome diz "apaga", mas desde a E1.3554 o registro é anulado (`null`); renomear pede o `afrouxa-regra`
+    def test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho(self):
         run = self.proj / ".forge" / "run"
         run.mkdir(parents=True, exist_ok=True)
         (run / ".trava").mkdir()
