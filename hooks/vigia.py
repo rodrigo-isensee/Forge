@@ -729,7 +729,7 @@ def prs_parados(hook, raiz, vivos, agora, quadro=None):
     quadro não dá por mesclado nem à espera (`prs_dispensados`). `quadro`: o texto já lido no Stop; None, lê aqui."""
     import agentes
     prs = ler_prs_abertos(raiz, agora)
-    if not prs or len(vivos) >= agentes.calcular_teto(agentes.ler_config(hook), ritmo=agentes.ritmo_do_projeto(raiz))[0]:
+    if not prs or len(vivos) >= agentes.calcular_teto(config := agentes.ler_config(hook), ritmo=agentes.ritmo_do_projeto(config))[0]:
         return []
     ocupadas = {b for a in vivos for b in agentes.textos(a.get("branches")) + agentes.textos(a.get("escrita"))}
     dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)) if quadro is None else quadro)
