@@ -17,6 +17,31 @@
       "de": "if resto is None or",
       "para": "if False or",
       "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_sem_a_releitura_do_fim_nao_diz_que_restaurou"]
+    },
+    {
+      "id": "AGN-M51",
+      "guarda": "a leitura do ignore guarda os itens que têm conteúdo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if item):",
+      "para": "if not item):",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_ignore_do_submodulo_vale_como_no_git"]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-atualizar",
+      "trecho": "{\"R\", \"C\"} & set(entrada[:2])",
+      "motivo": "a guarda foi para a função estado do bin/forge_versoes.py, que pula o nome de origem do renomeado; o mutante dela lá é o M2 de v049-atualizar-porcelain.json"
+    },
+    {
+      "arquivo": "bin/forge-atualizar",
+      "trecho": "r.returncode != 0",
+      "motivo": "a guarda foi para o _git_neutro do bin/forge_versoes.py, que recusa o código fora do aceito; o mutante dela lá é o M3 de v049-atualizar-porcelain.json"
+    },
+    {
+      "arquivo": "bin/forge_versoes.py",
+      "trecho": "len(entrada) > 3",
+      "motivo": "a leitura passou para a função estado, que descarta a entrada vazia com o if not entrada; o mutante dessa guarda é o M1 de v049-atualizar-porcelain.json"
     }
   ]
 }
