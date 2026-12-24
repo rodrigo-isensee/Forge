@@ -3,101 +3,72 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-doutor-apaga-abertura-antes
-commit: 04a75405862376cdca42c15fe19f96a5d1022d48
+commit: db32d9a0252f062da345144c63d5121006a02dbc
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 1
+bugs_baixos: 0
 data: 2026-12-24
 ---
 # QA: v049 (PR 1708, registro `abertura` anulado antes da trava)
 
-Etapa E1.3730, 1ª rodada, base 5b9de9bec. Cobre o item E1.3554. Pedido de controle (hook `doutor`): +22 −19 linhas em `hooks/doutor.py`, um comportamento. Não há especificação de UX; o plano sai do item do pedido.
+Etapa E1.3761, revalidação. Delta lido e testado: de 04a754058 a db32d9a02 (`hooks/doutor.py`, `tests/test_doutor.py`, quatro specs de mutantes e o fragmento do changelog). Os commits acima de db32d9a02 são só pareceres.
 
-- ci: 04a75405862376cdca42c15fe19f96a5d1022d48 verde
-run 51527184424 (CI) concluído com sucesso no `commit:`, suíte e as três specs de mutação inclusas; catraca verde no run 51527261386.
+- ci: db32d9a0252f062da345144c63d5121006a02dbc verde
+run 51542033269: suíte, instalação e mutação das quatro specs verdes; `bateria (pareceres)` e `bateria` vermelhas pela falta dos pareceres deste commit. Catraca verde no run 51542102528.
+
+## A1 da rodada anterior: fechado
+`test_falha_so_no_registro_de_abertura_nao_derruba_o_diagnostico` faz falhar só o `gravar_abertura`, pelo hook de verdade, e exige rc 0, o erro no erros.log e o cache `doutor` com a data do dia. O mutante que estreita o tipo dessa captura, em `tests/mutantes/v049-doutor-apaga-abertura-antes-2.json`, morreu no CI por falha do teste.
 
 ## Respostas ao brief
-- **Com a trava presa ou trocada por fila, o registro velho deixa de valer dentro do prazo do hook?** Sim. Rodando o hook como o `hooks.json` o chama, com 10 s de prazo, o registro vira `null` em 0,19 s (presa) e 0,14 s (fila). Na base o velho fica até o hook ser morto aos 10 s. O hook segue parado na trava até o prazo, como o PR declara.
-- **Os mutantes declarados morrem no CI deste head?** Sim, os 16 das três specs.
-- **Há afrouxamento real?** Não. O velho deixa de valer em mais casos, `null` vale como ausente nos leitores, e a falha da trava segue indo ao erros.log.
+- **Os mutantes novos morrem no CI pelo teste certo?** Sim. Cada um dos três declara um só teste, o da sua guarda, e os três morreram por falha, sem a marca `(erro)`.
+- **Trocar os dois lugares juntos ainda prova cada guarda?** A troca dupla prova que alguma anulação acontece antes da trava; sozinha, não separa as duas, porque uma cobre a outra pelo hook inteiro. Cada uma é separada por outro caso:
+  - a do `principal`: o mutante que a leva para depois dos caminhos da sessão (`hooks/doutor.py:448`), na spec `-2`;
+  - a do `gravar_abertura`: os testes que chamam a função direto e olham o registro no pedido da trava, e o mutante declarado que a leva para depois do import (`hooks/doutor.py:381`).
+  - Levar só a do `gravar_abertura` para dentro da trava não tem mutante declarado. A linha não mudou neste delta, e por leitura `test_registro_que_e_link_perde_so_o_nome_antes_da_trava` cairia. A minha sonda dessa separação não rodou (abaixo).
+- **Há afrouxamento real?**
 
-## Achados
-- A1 (recomendado) hooks/doutor.py:450 · Visto por leitura, mesmo achado A1 do review: nenhum teste isola a captura que passou a receber a falha da trava. No caso da trava que é pasta, o registro e o código de saída ficariam iguais sem ela. Um cartão só para os dois pareceres.
+afrouxamento real: não. O registro velho deixa de valer em mais casos, os leitores não mudaram e os testes anteriores seguem com as mesmas asserções.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1 trava presa: o velho não sobrevive | `test_trava_presa_por_outro_processo_nao_segura_o_registro_velho` e sonda | trava de outro processo | passou |
-| CA-2 trava trocada por fila | `test_trava_que_e_fila_nao_segura_o_registro_velho` e sonda | arquivo especial | passou |
-| CA-3 trava que não abre | `test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho` | pasta no lugar | passou |
-| CA-4 anular sem seguir link e sem sumir | `..._que_e_link_perde_so_o_nome_...`, `..._anulado_fica_no_disco_...` | link; arquivo presente | passou |
-| CA-5 falha da anulação ou da gravação | `..._ausente_ou_que_nao_sai_...`, `..._sai_se_a_gravacao_falha` | disco cheio, ausente, sem permissão | passou |
-| CA-6 import que falha | `..._e_anulado_antes_do_import_que_falha` | dependência ausente | passou |
-| CA-7 nada herdado do velho | `..._volta_antes_da_trava_nao_e_herdado` | regravação na espera | passou |
-| CA-8 reprodução antes do conserto | vermelho abaixo | base 5b9de9bec | passou |
-| CA-9 não afrouxa; um comportamento, até 150 linhas | diff | leitores de `null` | passou |
+| CA-1 a CA-9 da rodada anterior | `RegistroDeAbertura` e `AberturaPeloHook` | as da rodada anterior | passou |
+| CA-10 pasta de estado que falha ao ser resolvida | `test_pasta_de_estado_que_falha_ao_ser_resolvida_nao_segura_o_registro_velho` | arquivo acessório quebrado | passou |
+| CA-11 erro antes da gravação da abertura | `test_erro_nos_caminhos_da_sessao_nao_segura_o_registro_velho` | arquivo de ambiente que é pasta | passou |
+| CA-12 falha só no registro não derruba o diagnóstico | `test_falha_so_no_registro_de_abertura_nao_derruba_o_diagnostico` | falha isolada da gravação | passou |
 
 ## Cenários e resultado real
 
-### Sonda própria (SessionStart, projeto descartável, registro velho plantado, prazo de 10 s)
-| Cenário | Base | Head |
-|---|---|---|
-| trava livre | novo | novo |
-| trava presa | velho fica, morto aos 10 s | `null`, morto aos 10 s |
-| trava é fila | velho fica, morto aos 10 s | `null`, morto aos 10 s |
-| trava é pasta | ausente, rc 0 | `null`, rc 0 |
-| registro é fila e trava é fila | fila fica | `null` |
-| cache `versao-nova` é fila | velho fica | `null` |
-| registro é pasta | pasta fica, erro no log | igual |
+### Testes afetados
+`python3 -m unittest tests.test_doutor.RegistroDeAbertura tests.test_doutor.AberturaPeloHook tests.test_forge_check_sessao_em_curso`: 58 testes, OK.
 
-Nenhum cenário piorou. Os testes novos de trava esperam até 15 s, acima do prazo do hook; o prazo foi medido pela sonda.
+### Vermelho (`bin/forge-testes --vermelho 04a75405862376cdca42c15fe19f96a5d1022d48 --modulos test_doutor`, rc 0)
+```
+vermelho: base=04a754058623 head=1ba54cf6d222 módulos=test_doutor (restrito por --modulos)
+tests.test_doutor.AberturaPeloHook.test_erro_nos_caminhos_da_sessao_nao_segura_o_registro_velho · H=ok · B=erro · prova (exceção)
+tests.test_doutor.AberturaPeloHook.test_pasta_de_estado_que_falha_ao_ser_resolvida_nao_segura_o_registro_velho · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=170; prova (asserção)=1; prova (exceção)=1
+```
+O terceiro teste novo passa no código anterior, como o autor disse: a captura já existia lá. Quem o prova é o mutante do tipo.
 
-### Vermelho (`bin/forge-testes --vermelho 5b9de9bec… --modulos test_doutor`, rc 0)
-```
-vermelho: base=5b9de9bec049 head=2170660ce759 módulos=test_doutor (restrito por --modulos)
-AberturaPeloHook.test_trava_presa_por_outro_processo_nao_segura_o_registro_velho · H=ok · B=falha · prova (asserção)
-AberturaPeloHook.test_trava_que_e_fila_nao_segura_o_registro_velho · H=ok · B=falha · prova (asserção)
-AberturaPeloHook.test_v1_2e_b_trava_que_nao_abre_apaga_o_registro_velho · H=ok · B=erro · prova (exceção)
-RegistroDeAbertura.test_registro_anulado_fica_no_disco_e_vale_como_ausente · H=ok · B=erro · prova (exceção)
-RegistroDeAbertura.test_registro_ausente_ou_que_nao_sai_nao_derruba_e_a_gravacao_segue · H=ok · B=falha · prova (asserção)
-RegistroDeAbertura.test_registro_e_anulado_antes_do_import_que_falha · H=ok · B=falha · prova (asserção)
-RegistroDeAbertura.test_registro_que_e_link_perde_so_o_nome_antes_da_trava · H=ok · B=falha · prova (asserção)
-RegistroDeAbertura.test_registro_que_volta_antes_da_trava_nao_e_herdado · H=ok · B=ok · não prova (passa na base)
-RegistroDeAbertura.test_registro_que_volta_antes_da_trava_sai_se_a_gravacao_falha · H=ok · B=ok · não prova (passa na base)
-contagem: não prova (passa na base)=162; prova (asserção)=5; prova (exceção)=2
-```
-O head do comando só difere do `commit:` por pareceres. Os dois testes novos que passam na base guardam a janela que o conserto cria; quem os prova é a mutação (gravação que mescla o velho e falha sob a trava sem anular).
+O `B=erro` do teste dos caminhos depende da carga da máquina. No código anterior, o registro do erro roda sob um prazo de 0,5 s e, com a CPU estrangulada, o erros.log não sai, então o teste cai ao lê-lo. Em cópias em que o log saiu (10 execuções), o mesmo teste caiu por asserção: o registro velho fica. Nos dois casos ele cai no código anterior. No head passou em todas as execuções.
 
 ### Mutação
-`bin/forge-mutante --cobertura --base 5b9de9bec…`: rc 0. Lista conferida contra o diff: toda linha de guarda mudada tem mutante.
+`bin/forge-mutante --cobertura --base 04a75405862376cdca42c15fe19f96a5d1022d48`: rc 0 (`base=04a75405862376cdca42c15fe19f96a5d1022d48 mb=04a75405862376cdca42c15fe19f96a5d1022d48`).
 
-A rodada local do QA não saiu: 11 tentativas recusadas pelo semáforo da máquina (rc 2, CPU estrangulada no cgroup, nada executado). A prova é a saída da mesma ferramenta no CI do `commit:`, sem sobrevivente:
+No CI deste commit (`base=f67f69b2170c86b29af6663d409a55ce5309e1c5`), sem sobrevivente nem "sem veredito":
 
-```
-job 159244765586, v049-doutor-apaga-abertura-antes.json
-  morreu · hooks/doutor.py:381  anulação levada para dentro da trava
-  morreu · hooks/doutor.py:399  link seguido
-  morreu · hooks/doutor.py:401  supressão estreitada (erro)
-  morreu · hooks/doutor.py:391  sem anular de novo sob a trava
-  morreu · hooks/doutor.py:399  apagar em vez de null (erro)
-  morreu · hooks/doutor.py:381  anulação depois do import
-  morreu · hooks/doutor.py:400  sem o apagar de reserva
-job 159244765567, v049-versao-abertura-registro.json: 8 de 8 morreu
-job 159244765537, v049-versao-abertura-registro-3.json: 1 de 1 morreu (hooks/doutor.py:381)
-```
+| Spec em `tests/mutantes/` | Resultado |
+|---|---|
+| `v049-doutor-apaga-abertura-antes.json` | 7 de 7 morreram (dois por erro do teste declarado, que passa sem o mutante) |
+| `v049-doutor-apaga-abertura-antes-2.json` | 3 de 3 morreram por falha |
+| `v049-versao-abertura-registro.json` | 8 de 8 morreram |
+| `v049-versao-abertura-registro-3.json` | 1 de 1 morreu |
 
-### Capturas de erro
-`--cobertura` não acusa cláusula `except`; conferência por leitura, porque as sondas de mutação não rodaram (mesma recusa).
-
-| Captura | Teste | Mutante declarado | Estreitar o tipo cairia? |
-|---|---|---|---|
-| `anular_abertura`, `except OSError` (nova) | `null` que não grava | sobre o corpo | sim, o teste levanta `OSError` genérico |
-| `contextlib.suppress(OSError)` | ausente e sem permissão | estreita o tipo | sim |
-| sob a trava, `except OSError` | cache ilegível e gravação que falha | sobre o corpo | sim, idem |
-| `principal`, em volta de `gravar_abertura` (papel novo) | não isolada | nenhum | não: achado A1 |
+O tipo do `except` novo sem mutante já está registrado pela segurança e não se repete aqui.
 
 ## O que não foi verificado
-Mutação local (acima). Efeito do arquivo ausente no sandbox real, já declarado no PR. Acessibilidade e E2E: não se aplicam.
+Mutação local: três tentativas recusadas pelo semáforo da máquina (CPU estrangulada no cgroup, nada executado). Acessibilidade e E2E: não se aplicam.
