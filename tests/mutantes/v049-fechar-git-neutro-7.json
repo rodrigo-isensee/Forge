@@ -61,6 +61,26 @@
       "testes": [
         "tests.test_fechar_git_neutro.ProgramaDaCopia.test_envio_leva_so_as_referencias_pedidas"
       ]
+    },
+    {
+      "id": "M55",
+      "guarda": "E1.3931: a chave de rede definida pela cópia recusa a rede",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if copia_define \"$GIT_REDE_RE\" \"$@\"; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_chave_de_rede_de_qualquer_escopo_da_copia_e_recusada"
+      ]
+    },
+    {
+      "id": "M56",
+      "guarda": "E1.3931: a chave achada na config da cópia chega a quem confere",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -n \"$ruim\" ]\n",
+      "para": "  false\n",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_gancho_na_config_de_qualquer_escopo_da_copia_e_recusado"
+      ]
     }
   ]
 }

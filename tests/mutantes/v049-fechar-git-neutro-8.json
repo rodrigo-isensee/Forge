@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M57",
+      "guarda": "E1.3931: o código da leitura das chaves da cópia chega à conferência",
+      "arquivo": "bin/forge-fechar",
+      "de": "--get-regexp \"$re\" || r=$?;",
+      "para": "--get-regexp \"$re\" || r=0;",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
+      ]
+    },
+    {
+      "id": "M58",
+      "guarda": "E1.3931: a conferência do envio só cai no modo de teste",
+      "arquivo": "bin/forge-fechar",
+      "de": "ativos=x; shift\n  [ \"${FORGE_FECHAR_TESTE:-}\" != 1 ] || return 0",
+      "para": "ativos=x; shift\n  return 0",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_pasta_de_ganchos_de_qualquer_escopo_da_copia_e_recusada"
+      ]
+    },
+    {
+      "id": "M59",
+      "guarda": "E1.3931: a pasta de ganchos sem valor é distinta da lida, e a cópia sem gancho segue",
+      "arquivo": "bin/forge-fechar",
+      "de": "--get core.hooksPath || r=$?;",
+      "para": "--get core.hooksPath || r=0;",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_sem_pasta_configurada_so_passa_sem_gancho_ativo_no_git_da_copia"
+      ]
+    },
+    {
+      "id": "M60",
+      "guarda": "E1.3931: o caminho da pasta de ganchos que não se leu recusa",
+      "arquivo": "bin/forge-fechar",
+      "de": "--git-path hooks 2>/dev/null)\"; then",
+      "para": "--git-path hooks 2>/dev/null || :)\"; then",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
+      ]
+    },
+    {
+      "id": "M61",
+      "guarda": "E1.3931: só a pasta de ganchos que não existe dispensa a busca de ganchos ativos",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ ! -e \"$pasta\" ]; then ativos=\"\"",
+      "para": "if true; then ativos=\"\"",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_sem_pasta_configurada_so_passa_sem_gancho_ativo_no_git_da_copia"
+      ]
+    },
+    {
+      "id": "M62",
+      "guarda": "E1.3931: a pasta de ganchos fora do esperado é detectada",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -n \"$ativos\" ]; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_pasta_de_ganchos_de_qualquer_escopo_da_copia_e_recusada"
+      ]
+    },
+    {
+      "id": "M63",
+      "guarda": "E1.3931: a pasta de ganchos fora do esperado recusa, não só avisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    return 1\n  fi\n  if copia_define '^hook[.]'",
+      "para": "  fi\n  if copia_define '^hook[.]'",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_pasta_de_ganchos_de_qualquer_escopo_da_copia_e_recusada"
+      ]
+    },
+    {
+      "id": "M64",
+      "guarda": "E1.3931: a conferência da rede só cai no modo de teste",
+      "arquivo": "bin/forge-fechar",
+      "de": "destinos url repo_ok; shift\n  [ \"${FORGE_FECHAR_TESTE:-}\" != 1 ] || return 0",
+      "para": "destinos url repo_ok; shift\n  return 0",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_destino_da_busca_fora_do_forge_nao_e_lido"
+      ]
+    }
+  ]
+}
