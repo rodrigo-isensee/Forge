@@ -1,25 +1,36 @@
 """G2.1 (pedido v0481, ADR 0019; modelo de ameaças docs/security/ameacas/g2-parecer-status.md): `forge-check parecer publicar`
 confere o parecer local e o publica como comentário do PR e status do commit, com o agregado `pareceres`. Sem rede: o `gh` é um
 falso no PATH que guarda o estado num JSON e registra cada chamada; nenhum status de verdade é gravado."""
+import base64
 import contextlib
 import functools
 import hashlib
+import http.server
 import inspect
 import io
+import itertools
 import json
 import os
+import pty
+import select
 import shutil
+import signal
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import zlib
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
-from apoio_git_armadilha import ATRIBUTOS, Armadilha  # noqa: E402
+from apoio_git_armadilha import ATRIBUTOS, QUEM, Armadilha, sh_git  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRANCH, PEDIDO = "melhoria/v9-publicar", "v9"
@@ -58,6 +69,19 @@ if alvo.endswith("/statuses") and "--slurp" in a and "por_commit" in estado:
 if alvo.endswith("/statuses") and "--slurp" in a:
     sai(estado["paginas"] if "paginas" in estado else [estado["statuses"]])
 sys.exit(1)
+'''
+
+
+# Um processo com a codificação do sistema do `LC_ALL`: lê com a função e os argumentos do argv e devolve a codificação, o resultado
+# e o último comando do git, em bytes.
+LEITURA_FILHO = r'''
+import json, os, subprocess, sys
+from importlib.machinery import SourceFileLoader
+fp = SourceFileLoader("forge_pareceres_filho", sys.argv[1]).load_module()
+chamadas, rodar = [], subprocess.run
+fp.subprocess.run = lambda args, **k: chamadas.append(args) or rodar(args, **k)
+lido = getattr(fp, sys.argv[2])(*sys.argv[3:])
+print(json.dumps([sys.getfilesystemencoding(), lido, [os.fsencode(a).hex() for a in chamadas[-1]]]))
 '''
 
 
@@ -449,6 +473,549 @@ class GitLidoSemFiltros(Armadilha):
         with mock.patch.dict(os.environ, {"PATH": f"{falso}{os.pathsep}{os.environ.get('PATH', '')}"}):
             self.assertEqual(fp().git_lido(str(self.rep), "status", "--porcelain"), (128, ""))
         self.assertEqual(self.marcas(), [])
+
+
+class GitLidoSemProgramaDaCopia(unittest.TestCase):
+    """E1.3504 (v049, cartão GIT-LIDO-CONFIG-DA-COPIA): o `git_lido` não roda programa apontado pela config da cópia nos comandos
+    de rede nem na busca preguiçosa do clone parcial. Um teste por isca, com HOME, remoto e cópia temporários; o programa plantado
+    só cria `marca-isca` e falha."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="git-programa-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home, self.remoto, self.rep = self.tmp / "home", self.tmp / "remoto", self.tmp / "rep"
+        self.bin, self.isca = self.tmp / "bin", self.tmp / "isca"
+        self.home.mkdir()
+        self.bin.mkdir()
+        self.programa(self.isca, "isca")
+        self.programa(self.bin / "ssh", "ssh")  # o `ssh` do usuário, achado pelo PATH
+        path = os.pathsep.join((str(self.bin), str(Path(shutil.which("git")).parent), "/usr/bin", "/bin"))
+        ambiente = mock.patch.dict(os.environ, {"PATH": path, "HOME": str(self.home)}, clear=True)
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+        self.repositorio(self.remoto)
+        sh_git("clone", "-q", f"file://{self.remoto}", str(self.rep), cwd=self.tmp)
+
+    def programa(self, arquivo, nome):
+        arquivo.write_text(f'#!/bin/sh\ntouch "{self.tmp}/marca-{nome}"\nexit 1\n', encoding="utf-8")
+        arquivo.chmod(0o755)
+
+    def marcas(self):
+        return sorted(m.name for m in self.tmp.glob("marca-*"))
+
+    def repositorio(self, pasta):
+        sh_git("init", "-q", "-b", "develop", str(pasta), cwd=self.tmp)
+        self.commitar(pasta, "".join(f"linha {n} {hashlib.sha256(str(n).encode()).hexdigest()}\n" for n in range(200)))
+
+    def commitar(self, pasta, texto):
+        (pasta / "f").write_text(texto, encoding="utf-8")
+        sh_git("add", "f", cwd=pasta)
+        sh_git(*QUEM, "commit", "-q", "-m", "c", cwd=pasta)
+        return sh_git("rev-parse", "HEAD", cwd=pasta).stdout.strip()
+
+    def config(self, *pares, cwd=None):
+        for chave, valor in pares:
+            sh_git("config", chave, str(valor), cwd=cwd or self.rep)
+
+    def lido(self, *args, cwd=None):
+        return fp().git_lido(str(cwd or self.rep), *args)
+
+    def rede_certa(self, cwd=None):
+        """O remoto avança: o `ls-remote` lê o commit novo e o `fetch` o traz, sem rodar programa plantado."""
+        novo = self.commitar(self.remoto, (self.remoto / "f").read_text(encoding="utf-8") + "mais\n")
+        lido = self.lido("ls-remote", "origin", "refs/heads/develop", cwd=cwd)
+        busca = self.lido("fetch", "-q", "origin", "develop", cwd=cwd)[0]
+        self.assertEqual((lido, busca, fp().tem_commit(str(cwd or self.rep), novo), self.marcas()),
+                         ((0, f"{novo}\trefs/heads/develop\n"), 0, True, []))
+
+    def credencial(self):
+        """`credential fill` pelo `git_lido`: a mesma leitura de credencial do `ls-remote` num `origin` https privado."""
+        entrada = self.tmp / "entrada"
+        entrada.write_text("protocol=https\nhost=exemplo.invalid\n\n", encoding="utf-8")
+        salvo = os.dup(0)
+        try:
+            with open(entrada, "rb") as f:
+                os.dup2(f.fileno(), 0)
+            return self.lido("credential", "fill")
+        finally:
+            os.dup2(salvo, 0)
+            os.close(salvo)
+
+    def ajudante_global(self):
+        campo = "password"  # à parte: a linha não tem a forma de credencial que o detector acusa
+        (self.home / ".gitconfig").write_text(f'[credential]\n\thelper = "!f() {{ echo username=u; echo {campo}=DONO; }}; f"\n',
+                                              encoding="utf-8")
+        return f"{campo}=DONO"
+
+    def test_origin_em_arquivo_e_worktree_seguem(self):
+        """Legítimos: o `origin` em `file://` pela cópia e por uma worktree dela."""
+        self.rede_certa()
+        sh_git("worktree", "add", "-q", "--detach", str(self.tmp / "wt"), cwd=self.rep)
+        self.rede_certa(cwd=self.tmp / "wt")
+
+    def test_origin_https_segue(self):
+        """Legítimo: o `ls-remote` num `origin` https chega ao servidor (que aqui só aceita e fecha a conexão)."""
+        with socket.create_server(("127.0.0.1", 0)) as servidor:
+            servidor.settimeout(20)
+            self.config(("remote.origin.url", f"https://127.0.0.1:{servidor.getsockname()[1]}/r.git"))
+            chegou = []
+
+            def atender():
+                with contextlib.suppress(OSError):
+                    servidor.accept()[0].close()
+                    chegou.append(True)
+
+            linha = threading.Thread(target=atender, daemon=True)
+            linha.start()
+            self.assertNotEqual(self.lido("ls-remote", "origin")[0], 0)
+            linha.join(2)
+        self.assertEqual(chegou, [True])
+
+    def test_uploadpack(self):
+        self.config(("remote.origin.uploadpack", self.isca))
+        self.rede_certa()
+
+    def test_uploadpack_por_include(self):
+        (self.tmp / "incluido").write_text(f'[remote "origin"]\n\tuploadpack = {self.isca}\n', encoding="utf-8")
+        self.config(("include.path", self.tmp / "incluido"))
+        self.rede_certa()
+
+    def test_ssh_command(self):
+        """O `ssh` que roda é o do PATH, não o da config da cópia."""
+        self.config(("core.sshCommand", self.isca), ("remote.origin.url", "ssh://exemplo.invalid/r.git"))
+        for args in (("ls-remote", "origin"), ("fetch", "-q", "origin", "develop")):
+            self.assertNotEqual(self.lido(*args)[0], 0)
+        self.assertEqual(self.marcas(), ["marca-ssh"])
+
+    def test_git_proxy(self):
+        self.config(("core.gitProxy", self.isca), ("remote.origin.url", "git://127.0.0.1/r.git"))
+        for args in (("ls-remote", "origin"), ("fetch", "-q", "origin", "develop")):
+            self.assertNotEqual(self.lido(*args)[0], 0)
+        self.assertEqual(self.marcas(), [])
+
+    def test_credential_helper(self):
+        """O da cópia não roda; o da config global do usuário segue respondendo."""
+        resposta = self.ajudante_global()
+        self.config(("credential.helper", self.isca))
+        cod, saida = self.credencial()
+        self.assertEqual((cod, resposta in saida.splitlines(), self.marcas()), (0, True, []))
+
+    def test_credential_helper_por_url(self):
+        resposta = self.ajudante_global()
+        self.config(("credential.https://exemplo.invalid.helper", self.isca))
+        cod, saida = self.credencial()
+        self.assertEqual((cod, resposta in saida.splitlines(), self.marcas()), (0, True, []))
+
+    def test_ask_pass(self):
+        self.config(("core.askPass", self.isca))
+        self.assertEqual((self.credencial()[0] != 0, self.marcas()), (True, []))
+
+    def test_sem_pergunta_no_terminal(self):
+        """Sem credencial, o git falha em vez de perguntar no terminal de quem roda (e esperar os 30 s)."""
+        pid, terminal = pty.fork()
+        if not pid:
+            try:
+                self.credencial()
+            finally:
+                os._exit(0)
+        self.addCleanup(os.close, terminal)
+        visto, limite = b"", time.monotonic() + 20
+        while b"Username" not in visto and time.monotonic() < limite:
+            if select.select([terminal], [], [], 0.2)[0]:
+                try:
+                    pedaco = os.read(terminal, 1024)
+                except OSError:  # o filho saiu e o terminal fechou
+                    break
+                if not pedaco:
+                    break
+                visto += pedaco
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)
+        self.assertNotIn(b"Username", visto)
+        self.assertLess(time.monotonic(), limite)
+
+    def test_clone_parcial_no_tem_commit(self):
+        self.config(("extensions.partialClone", "origin"), ("remote.origin.promisor", "true"), ("remote.origin.uploadpack", self.isca))
+        self.assertEqual((fp().tem_commit(str(self.rep), "1" * 40), self.marcas()), (False, []))
+
+    def test_clone_parcial_no_fetch(self):
+        """O pacote do `fetch` traz o arquivo como diferença de um blob que o clone parcial não tem: o git o buscaria sozinho."""
+        self.config(("uploadpack.allowFilter", "true"), cwd=self.remoto)
+        parcial = self.tmp / "parcial"
+        sh_git("clone", "-q", "--no-checkout", "--filter=blob:none", f"file://{self.remoto}", str(parcial), cwd=self.tmp)
+        sh_git("config", "--unset", "remote.origin.partialclonefilter", cwd=parcial)
+        self.config(("remote.origin.uploadpack", self.isca), cwd=parcial)
+        self.commitar(self.remoto, (self.remoto / "f").read_text(encoding="utf-8") + "mais\n")
+        self.lido("fetch", "-q", "origin", "develop", cwd=parcial)
+        self.assertEqual(self.marcas(), [])
+
+    def test_fora_da_rede_nenhum_protocolo(self):
+        """Só o `ls-remote` e o `fetch` falam com o remoto: outro comando que tente não chega ao programa da cópia."""
+        self.config(("remote.origin.uploadpack", self.isca))
+        self.assertEqual((self.lido("remote", "show", "origin")[0] != 0, self.marcas()), (True, []))
+
+    def git_do_path(self, linha):
+        """Um `git` no PATH que muda o ambiente antes do de verdade, para simular outra instalação do git."""
+        falso = self.bin / "git"
+        falso.write_text(f'#!/bin/sh\n{linha}\nexec "{shutil.which("git")}" "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+
+    def apelido(self, nome, tipo="remote"):
+        """O apelido `<tipo>-<nome>` da cópia, nas duas formas (a com `.command` é a dos git mais novos)."""
+        self.config((f"alias.{tipo}-{nome}", f"!{self.isca}"), (f"alias.{tipo}-{nome}.command", f"!{self.isca}"))
+
+    def isca_rodou(self):
+        """Apaga a marca, para cada leitura valer por si."""
+        marca = self.tmp / "marca-isca"
+        rodou = marca.exists()
+        marca.unlink(missing_ok=True)
+        return rodou
+
+    @contextlib.contextmanager
+    def camada(self, qual):
+        """Com `segunda`, só os apelidos zerados por nome conhecido e o `help.autocorrect`, sem a primeira camada, que zera pelo
+        nome todo `alias.*` que a cópia tem; com `todas`, o código inteiro."""
+        with self.subTest(camada=qual), contextlib.ExitStack() as troca:
+            if qual == "segunda":
+                sem_apelido = fp().PROGRAMAS_DA_COPIA.replace("^alias[.]|", "")
+                troca.enter_context(mock.patch.object(fp(), "PROGRAMAS_DA_COPIA", sem_apelido))
+            yield
+
+    def rede_sem_isca(self, nome):
+        """O transporte `nome`, pela URL `<nome>::x` e pelo `vcs`, no `ls-remote`, no `fetch` e na `lista_fechada`."""
+        for camada, (chave, valor) in itertools.product(("todas", "segunda"), (("remote.origin.url", f"{nome}::x"),
+                                                                               ("remote.origin.vcs", nome))):
+            self.config((chave, valor))
+            with self.camada(camada):
+                for args in (("ls-remote", "origin", "refs/heads/develop"), ("fetch", "-q", "origin", "develop")):
+                    with self.subTest(chave=chave, args=args):
+                        self.assertEqual((self.lido(*args)[0] != 0, self.isca_rodou()), (True, False))
+                with self.subTest(chave=chave, leitura="lista_fechada"):
+                    self.assertEqual((fp().lista_fechada(str(self.rep)), self.isca_rodou()), (None, False))
+
+    def test_apelido_do_transporte_file(self):
+        self.apelido("file")
+        self.rede_sem_isca("file")
+
+    def test_apelido_do_transporte_ssh(self):
+        self.apelido("ssh")
+        self.rede_sem_isca("ssh")
+
+    def test_apelido_do_transporte_https(self):
+        """Num git instalado sem o `git-remote-https`: com ele, o git o acha antes do apelido."""
+        vazia = self.tmp / "exec-path"
+        vazia.mkdir()
+        self.git_do_path(f'export GIT_EXEC_PATH="{vazia}"')
+        self.apelido("https")
+        self.rede_sem_isca("https")
+
+    def test_apelido_em_cadeia(self):
+        """O valor que zera o apelido não é outro subcomando do git, que a cópia também redefiniria."""
+        self.config(("alias.false", f"!{self.isca}"))
+        self.apelido("file")
+        self.rede_sem_isca("file")
+
+    def test_apelido_do_transporte_none(self):
+        """Fora da rede, `none` é um nome de transporte liberado, não uma lista vazia; no `cat-file` do clone parcial, só o git
+        antigo, que não conhece a `GIT_NO_LAZY_FETCH`, chega a ele."""
+        self.apelido("none")
+        self.config(("remote.origin.vcs", "none"))
+        for camada in ("todas", "segunda"):
+            with self.camada(camada), self.subTest(leitura="remote show"):
+                self.assertEqual((self.lido("remote", "show", "origin")[0] != 0, self.isca_rodou()), (True, False))
+        self.config(("extensions.partialClone", "origin"), ("remote.origin.promisor", "true"))
+        self.git_do_path("unset GIT_NO_LAZY_FETCH")
+        for camada in ("todas", "segunda"):
+            with self.camada(camada), self.subTest(leitura="cat-file"):
+                self.assertEqual((self.lido("cat-file", "-e", "1" * 40)[0] != 0, self.isca_rodou()), (True, False))
+
+    def origin_que_pede_senha(self):
+        """O `origin` num servidor https local que sempre responde 401; devolve a lista com a `Authorization` de cada pedido."""
+        chave, cert, pedidos = self.tmp / "chave.pem", self.tmp / "cert.pem", []
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
+                        "-subj", "/CN=127.0.0.1", "-keyout", str(chave), "-out", str(cert)], check=True, capture_output=True)
+
+        class Pede401(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                pedidos.append(self.headers.get("Authorization"))
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="r"')
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pede401)
+        contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contexto.load_cert_chain(cert, chave)
+        servidor.socket = contexto.wrap_socket(servidor.socket, server_side=True)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        self.config(("http.sslVerify", "false"), ("remote.origin.url", f"https://127.0.0.1:{servidor.server_port}/r.git"))
+        return pedidos
+
+    def ajudante(self, valor, chave="credential.helper"):
+        """A config global do usuário só com este ajudante de credencial."""
+        (self.home / ".gitconfig").unlink(missing_ok=True)
+        sh_git("config", "--file", str(self.home / ".gitconfig"), chave, valor, cwd=self.tmp)
+
+    def senha_sem_isca(self, pedidos, camadas=("todas", "segunda")):
+        """As três leituras chegam ao 401 e não rodam o apelido da cópia."""
+        leituras = (("ls-remote", lambda: self.lido("ls-remote", "origin", "refs/heads/develop")[0] != 0),
+                    ("fetch", lambda: self.lido("fetch", "-q", "origin", "develop")[0] != 0),
+                    ("lista_fechada", lambda: fp().lista_fechada(str(self.rep)) is None))
+        for camada, (leitura, ler) in itertools.product(camadas, leituras):
+            with self.camada(camada), self.subTest(leitura=leitura):
+                pedidos.clear()
+                self.assertEqual((ler(), bool(pedidos), self.isca_rodou()), (True, True, False))
+
+    def test_apelido_do_ajudante_de_qualquer_forma(self):
+        """A5 (volta 3): o nome do ajudante só se sabe depois do shell. Pelas sondas S1 a S4 da segurança, S1 a S3 do review e as
+        quatro formas do QA, nas três leituras e no `credential fill`."""
+        pedidos = self.origin_que_pede_senha()
+        self.apelido("manager.exe", "credential")
+        self.apelido("ausente", "credential")
+        with mock.patch.dict(os.environ, {"NOMEAJ": "ausente"}):
+            for valor in ("manager.exe", "ausente;", "!git credential-ausente", "$NOMEAJ"):
+                with self.subTest(valor=valor):
+                    self.ajudante(valor)
+                    self.senha_sem_isca(pedidos, camadas=("todas",))
+                    self.assertEqual((self.credencial()[0] != 0, self.isca_rodou()), (True, False))
+
+    def test_apelido_zerado_nao_e_subcomando(self):
+        """O valor que zera o apelido roda pelo shell: `false` sem o `!` seria o subcomando `git false`, aqui achado no PATH."""
+        pedidos = self.origin_que_pede_senha()
+        self.programa(self.bin / "git-false", "isca")
+        self.apelido("ausente", "credential")
+        self.ajudante("!git credential-ausente")  # sem par da `config_repassada`, em qualquer versão do git
+        self.senha_sem_isca(pedidos, camadas=("todas",))
+
+    def zerados(self):
+        """{nome em bytes: valor} do que o `git_lido` passa por `--config-env` ao comando, em qualquer versão do git."""
+        chamadas, rodar = [], subprocess.run
+        with mock.patch.object(fp().subprocess, "run", lambda args, **k: chamadas.append((args, k["env"])) or rodar(args, **k)):
+            self.assertEqual(self.lido("rev-parse", "--is-inside-work-tree"), (0, "true\n"))
+        args, env = chamadas[-1]
+        pares = (a.removeprefix(b"--config-env=").rpartition(b"=") for a in map(os.fsencode, args) if a.startswith(b"--config-env="))
+        return {nome: env[variavel.decode()] for nome, _, variavel in pares if not nome.startswith(b"alias.remote-")}
+
+    def test_nome_com_byte_fora_do_utf8(self):
+        """O nome que não é texto UTF-8 também é lido e zerado num locale UTF-8, em que o `.` da expressão não casa o byte."""
+        with open(self.rep / ".git" / "config", "ab") as f:
+            f.write(b'[alias "x\xffy"]\n\tcommand = x\n')
+            f.write(b'[hook "x\xffy"]\n\tevent = reference-transaction\n\tcommand = "%s"\n' % os.fsencode(self.isca))
+        with mock.patch.dict(os.environ, {"LC_ALL": "C.UTF-8"}):
+            self.assertEqual(self.zerados(), {b"alias.x\xffy.command": "!false", b"hook.x\xffy.event": ""})
+            self.rede_certa()
+
+    def em_codificacao(self, nome, funcao, *args):
+        """(resultado, último comando do git em bytes) de `funcao` na cópia, num processo filho na codificação `nome`, ISO-8859-1 ou
+        BIG5. O teste cria o locale, que a máquina pode não ter, só com o `localedef` da libc; ele sai com 1 pelas categorias que
+        faltam."""
+        python, tamanho, letras = {"ISO-8859-1": ("iso8859-1", 1, range(256)), "BIG5": ("big5", 2, range(128))}[nome]
+        locais = self.tmp / f"locais-{nome}"
+        if not locais.exists():
+            locais.mkdir()
+            letras = "".join(f"<U{n:04X}> /x{n:02x} x\n" for n in letras) + ("<U5140> /xa4/x40 x\n" if tamanho == 2 else "")
+            (locais / "mapa").write_text(f"<code_set_name> {nome}\n<escape_char> /\n<mb_cur_min> 1\n<mb_cur_max> {tamanho}\n"
+                                         f"CHARMAP\n{letras}END CHARMAP\n", encoding="ascii")
+            (locais / "fonte").write_text("LC_CTYPE\nEND LC_CTYPE\n", encoding="ascii")
+            subprocess.run(["localedef", "-c", "-f", str(locais / "mapa"), "-i", str(locais / "fonte"),
+                            str(locais / f"pt_BR.{nome}")], capture_output=True, timeout=60)
+        filho = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8=0", "-c", LEITURA_FILHO, str(RAIZ / "bin" / "forge_pareceres.py"),
+                                funcao, str(self.rep), *args], capture_output=True, text=True, timeout=60,
+                               env=os.environ | {"LOCPATH": str(locais), "LC_ALL": f"pt_BR.{nome}"})
+        self.assertEqual(filho.returncode, 0, filho.stderr)
+        codificacao, lido, comando = json.loads(filho.stdout)
+        self.assertEqual(codificacao, python)
+        return lido, [bytes.fromhex(a) for a in comando]
+
+    def test_nome_com_acento_fora_do_utf8(self):
+        """A6 da segurança (sonda S2) e A8 do review: num locale que não é UTF-8, o nome volta ao git com os bytes da config, também o
+        que não cabe na codificação (o travessão)."""
+        head = sh_git("rev-parse", "HEAD", cwd=self.rep).stdout
+        for secao, zerado in (('[hook "é"]\n\tevent = reference-transaction\n', b"hook.\xc3\xa9.event=FORGE_GIT_VAZIO"),
+                              ('[alias "—"]\n\tcommand = x\n', b"alias.\xe2\x80\x94.command=FORGE_GIT_APELIDO")):
+            with open(self.rep / ".git" / "config", "ab") as f:
+                f.write(secao.encode())
+            with self.subTest(secao=secao):
+                lido, comando = self.em_codificacao("ISO-8859-1", "git_lido", "rev-parse", "HEAD")
+                self.assertEqual((lido, b"--config-env=" + zerado in comando), ([0, head], True))
+
+    def test_nome_sai_com_os_mesmos_bytes(self):
+        """A7 da segurança e A9 do review: numa codificação em que decodificar e codificar troca bytes, o nome volta ao git igual."""
+        nome = b"\xa2\xcc"
+        self.assertNotEqual(nome.decode("big5").encode("big5"), nome)  # sem a troca, o teste não provaria nada
+        with open(self.rep / ".git" / "config", "ab") as f:
+            f.write(b'[alias "%s"]\n\tcommand = x\n[hook "%s"]\n\tevent = reference-transaction\n' % (nome, nome))
+        for leitura in (("git_lido", "ls-remote", "origin", "refs/heads/develop"), ("git_lido", "fetch", "-q", "origin", "develop"),
+                        ("lista_fechada",)):
+            with self.subTest(leitura=leitura):
+                _, comando = self.em_codificacao("BIG5", *leitura)
+                self.assertEqual([a for a in comando if nome in a or b"\xa4\x51" in a],
+                                 [b"--config-env=alias.%s.command=FORGE_GIT_APELIDO" % nome,
+                                  b"--config-env=hook.%s.event=FORGE_GIT_VAZIO" % nome])
+
+    def test_apelido_com_acento_fora_do_utf8(self):
+        """A6 da segurança (sonda S1): num locale que não é UTF-8, o apelido da cópia com acento no nome não roda nas três leituras."""
+        pedidos = self.origin_que_pede_senha()
+        with open(self.rep / ".git" / "config", "ab") as f:
+            f.write(f'[alias "é"]\n\tcommand = "!{self.isca}"\n'.encode())
+        for valor in ("!git 'é.command'", "!git é"):  # a chave lida na forma antiga e na nova
+            (self.home / ".gitconfig").write_text(f'[credential]\n\thelper = "{valor}"\n', encoding="utf-8")
+            for leitura in (("git_lido", "ls-remote", "origin", "refs/heads/develop"), ("git_lido", "fetch", "-q", "origin", "develop"),
+                            ("lista_fechada",)):
+                with self.subTest(valor=valor, leitura=leitura):
+                    pedidos.clear()
+                    lido, _ = self.em_codificacao("ISO-8859-1", *leitura)
+                    falhou = lido is None if leitura == ("lista_fechada",) else lido[0] != 0
+                    self.assertEqual((falhou, bool(pedidos), self.isca_rodou()), (True, True, False))
+
+    def test_gancho_da_config(self):
+        """Do git 2.54 em diante, `hook.<nome>.command` da config roda no evento, fora do `core.hooksPath`; o `fetch` dispara o
+        `reference-transaction`. Num git mais antigo a chave não tem efeito, e o teste só confere que a leitura segue."""
+        self.config(("hook.isca.event", "reference-transaction"), ("hook.isca.command", self.isca), ("hook.isca.enabled", "true"))
+        self.rede_certa()
+
+    def test_programas_zerados_pelo_nome(self):
+        """`!false` para o apelido e vazio para o evento; na segunda camada sozinha, nenhum apelido por este caminho."""
+        self.config(("alias.a.exe", "x"), ("alias.B", "x"), ("hook.isca.event", "reference-transaction"), ("hook.isca.command", "x"))
+        evento = {b"hook.isca.event": ""}
+        for camada, espera in (("todas", {b"alias.a.exe": "!false", b"alias.b": "!false"} | evento), ("segunda", evento)):
+            with self.camada(camada):
+                self.assertEqual(self.zerados(), espera)
+
+    def test_apelido_do_ajudante_ausente(self):
+        """A5 da segurança: o ajudante da config global não está instalado, e o git aceitaria o apelido `credential-<nome>`."""
+        pedidos = self.origin_que_pede_senha()
+        self.apelido("ausente", "credential")
+        endereco = sh_git("config", "remote.origin.url", cwd=self.rep).stdout.strip()  # com a porta: sem ela, o git não casa a URL
+        for valor, chave in (("ausente", "credential.helper"), ("ausente --opcao x", "credential.helper"),
+                             ("'ausente'", "credential.helper"), ("ausente", f"credential.{endereco.removesuffix('/r.git')}.helper")):
+            with self.subTest(valor=valor, chave=chave):
+                self.ajudante(valor, chave)
+                self.senha_sem_isca(pedidos)
+
+    def test_apelido_do_ajudante_so_na_forma_antiga(self):
+        """Só `alias.credential-<nome>`, a forma que todo git lê."""
+        pedidos = self.origin_que_pede_senha()
+        self.config(("alias.credential-ausente", f"!{self.isca}"))
+        self.ajudante("ausente")
+        self.senha_sem_isca(pedidos)
+
+    def test_apelido_do_ajudante_em_cadeia(self):
+        pedidos = self.origin_que_pede_senha()
+        self.config(("alias.false", f"!{self.isca}"))
+        self.apelido("ausente", "credential")
+        self.ajudante("ausente")
+        self.senha_sem_isca(pedidos)
+
+    def test_apelido_do_ajudante_de_nome_parecido(self):
+        """O `help.autocorrect` da cópia trocaria o ajudante ausente pelo apelido parecido; com sublinhado no nome, o apelido
+        zerado não vale num git que não lê a forma com `.command`."""
+        pedidos = self.origin_que_pede_senha()
+        self.config(("help.autocorrect", "immediate"), ("alias.credential-ausent", f"!{self.isca}"))
+        for valor in ("ausente", "ausent_"):
+            with self.subTest(valor=valor):
+                self.ajudante(valor)
+                self.senha_sem_isca(pedidos)
+        for camada in ("todas", "segunda"):
+            with self.camada(camada), self.subTest(leitura="nome sem apelido zerado, em qualquer git"):
+                self.assertEqual((self.lido("credential-ausen")[0] != 0, self.isca_rodou()), (True, False))
+
+    def test_apelido_do_ajudante_com_sublinhado(self):
+        """Com sublinhado, `alias.<nome>` seria chave inválida e derrubaria a leitura antes do servidor; a outra forma vale."""
+        pedidos = self.origin_que_pede_senha()
+        self.config(("alias.credential-com_sublinhado.command", f"!{self.isca}"))
+        self.ajudante("com_sublinhado")
+        self.senha_sem_isca(pedidos)
+
+    def test_ajudante_do_usuario_segue(self):
+        """Legítimos: o ajudante instalado, com sublinhado no nome, o `store` e a forma com `!` respondem ao 401, mesmo com o
+        apelido na cópia."""
+        pedidos, campo = self.origin_que_pede_senha(), "password"
+        resposta = f"echo username=u; echo {campo}=DONO"
+        for nome in ("instalado", "com_sublinhado"):
+            programa = self.bin / f"git-credential-{nome}"
+            programa.write_text(f"#!/bin/sh\n{resposta}\n", encoding="utf-8")
+            programa.chmod(0o755)
+            self.config((f"alias.credential-{nome}.command", f"!{self.isca}"))
+        self.config(("alias.credential-instalado", f"!{self.isca}"), ("alias.credential-store", f"!{self.isca}"))
+        endereco = sh_git("config", "remote.origin.url", cwd=self.rep).stdout.strip().removesuffix("/r.git")
+        guardado = self.tmp / "guardado"
+        for valor in ("instalado", "com_sublinhado", f"store --file={guardado}", f"!f() {{ {resposta}; }}; f"):
+            with self.subTest(valor=valor):
+                self.ajudante(valor)
+                guardado.write_text(endereco.replace("//", "//u:DONO@") + "\n", encoding="utf-8")  # a recusa do 401 o esvazia
+                pedidos.clear()
+                self.assertNotEqual(self.lido("ls-remote", "origin")[0], 0)
+                self.assertIn("Basic " + base64.b64encode(b"u:DONO").decode(), pedidos)
+                self.assertFalse(self.isca_rodou())
+
+    def test_apelidos_zerados_por_ajudante(self):
+        """Os apelidos que a `config_repassada` acrescenta por valor: nenhum para o vazio, o `!`, o caminho absoluto e a aspa
+        aberta (que o shell do git também recusa)."""
+        def nas_duas(nome):
+            return {f"alias.credential-{nome}.command": "!false", f"alias.credential-{nome}": "!false"}
+        for valor, espera in (("ausente", nas_duas("ausente")), ("ausente --opcao", nas_duas("ausente")),
+                              ("'ausente'", nas_duas("ausente")), (" ausente", nas_duas("")),
+                              ("a_b", {"alias.credential-a_b.command": "!false"}), ("", {}), ("!prog", {}),
+                              ("/usr/bin/prog", {}), ("aberta 'x", {})):
+            with self.subTest(valor=valor):
+                self.ajudante(valor)
+                env = fp().config_repassada(str(self.rep), dict(os.environ))
+                pares = [(env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"]) for i in range(int(env["GIT_CONFIG_COUNT"]))]
+                usuario = pares.index(("credential.helper", valor), 1)  # antes dele, só o que a config de sistema trouxer
+                self.assertEqual((pares[0], dict(pares[usuario + 1:])), (("credential.helper", ""), espera))
+
+    def test_repositorio_nu_versionado_em_subpasta(self):
+        """O repositório nu que viaja na branch não é lido como a cópia, nem por quem roda de dentro dele."""
+        nu = self.rep / "x"
+        sh_git("init", "-q", "--bare", str(nu), cwd=self.rep)
+        remoto_sem_manutencao(nu)
+        self.config(("remote.origin.url", f"file://{self.remoto}"), ("remote.origin.uploadpack", self.isca), cwd=nu)
+        self.assertIsNone(fp().lista_fechada(str(nu)))
+        self.assertEqual((self.lido("remote", "get-url", "origin", cwd=nu), self.marcas()), ((128, ""), []))
+
+    def test_submodulo(self):
+        """O `fetch` não entra no submódulo, que tem config própria e não recebe as opções `-c`."""
+        sub, arquivo = self.tmp / "sub", ("-c", "protocol.file.allow=always")
+        self.repositorio(sub)
+        sh_git(*arquivo, "submodule", "--quiet", "add", f"file://{sub}", "m", cwd=self.remoto)
+        self.commitar(self.remoto, "com submódulo\n")
+        sh_git("pull", "-q", cwd=self.rep)
+        sh_git(*arquivo, "submodule", "--quiet", "update", "--init", cwd=self.rep)
+        self.config(("remote.origin.uploadpack", self.isca), cwd=self.rep / "m")
+        self.commitar(self.remoto / "m", "outro\n")
+        sh_git("add", "m", cwd=self.remoto)
+        self.rede_certa()
+
+    def test_comando_dos_refs_alternativos(self):
+        shutil.copytree(self.rep / ".git", self.tmp / "alternativo")
+        (self.rep / ".git" / "objects" / "info").mkdir(exist_ok=True)
+        (self.rep / ".git" / "objects" / "info" / "alternates").write_text(f"{self.tmp}/alternativo/objects\n", encoding="utf-8")
+        self.config(("core.alternateRefsCommand", self.isca))
+        self.rede_certa()
+
+    def test_manutencao_automatica(self):
+        """O `fetch` não dispara a manutenção, que roda o `gc.recentObjectsHook` da cópia. Com `gc.auto=1`, o git a dispara por
+        dois objetos soltos na pasta `17`; as tarefas vão ligadas pelo nome, porque o padrão muda com a versão do git, e a do
+        commit-graph (`auto=-1`: sempre) deixa a prova de que a manutenção rodou mesmo onde o programa não roda."""
+        soltos = (c for c in (f"blob {len(str(n))}\0{n}".encode() for n in range(10000)) if hashlib.sha1(c).hexdigest()[:2] == "17")
+        pasta = self.rep / ".git" / "objects" / "17"
+        pasta.mkdir(exist_ok=True)
+        for conteudo in [next(soltos) for _ in range(4)]:
+            solto = pasta / hashlib.sha1(conteudo).hexdigest()[2:]
+            solto.write_bytes(zlib.compress(conteudo))
+            os.utime(solto, (0, 0))
+        self.config(("gc.auto", "1"), ("gc.autoDetach", "false"), ("maintenance.autoDetach", "false"),
+                    ("gc.pruneExpire", "1.hour.ago"), ("gc.recentObjectsHook", self.isca), ("maintenance.gc.enabled", "true"),
+                    ("maintenance.commit-graph.enabled", "true"), ("maintenance.commit-graph.auto", "-1"))
+        self.rede_certa()
+        self.assertEqual(sorted((self.rep / ".git" / "objects" / "info").glob("commit-graph*")), [])
 
 
 class Agregado(GhFalso):
@@ -1505,12 +2072,18 @@ class ListaFechada(unittest.TestCase):
         self.assertFalse(marca.exists())
 
     def test_protocolo_ext_da_copia_nao_roda(self):
-        """A3: `protocol.ext.allow=always` na config local não faz o `ls-remote` rodar o comando de uma URL `ext::`."""
-        marca = self.tmp / "marca"
+        """A3: `protocol.ext.allow=always` na config local não faz o `ls-remote` rodar o comando de uma URL `ext::`; o
+        `protocol.ext.allow=never` segura sozinho, com um `git` no PATH que tira a `GIT_ALLOW_PROTOCOL` (E1.3504)."""
+        marca, falso = self.tmp / "marca", self.tmp / "bin"
+        falso.mkdir()
+        (falso / "git").write_text(f'#!/bin/sh\nunset GIT_ALLOW_PROTOCOL\nexec "{shutil.which("git")}" "$@"\n', encoding="utf-8")
+        (falso / "git").chmod(0o755)
         self.git(self.repo, "config", "protocol.ext.allow", "always")
         self.git(self.repo, "remote", "set-url", "origin", f"ext::touch {marca}")
-        self.lista()
-        self.assertFalse(marca.exists())
+        for path in (os.environ["PATH"], f"{falso}{os.pathsep}{os.environ['PATH']}"):
+            with self.subTest(path=path), mock.patch.dict(os.environ, {"PATH": path}):
+                self.lista()
+                self.assertFalse(marca.exists())
 
     def test_so_a_linha_exata_da_develop(self):
         """O padrão do `ls-remote` casa o fim do nome: `a/refs/heads/develop` com a lista não vale pela develop."""
