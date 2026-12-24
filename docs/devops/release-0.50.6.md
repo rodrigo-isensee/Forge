@@ -1,7 +1,7 @@
 ---
 tipo: revisao-devops
 contrato: 1
-pedido: v049
+pedido: release-0.50.6
 branch: melhoria/release-0.50.6
 commit: 52ec878db203e8b66166cac40716a46fd0a686af
 parecer: aprovado
@@ -66,3 +66,6 @@ Repositório público com runner padrão `ubuntu-26.04`: sem custo em dinheiro n
 Se a publicação falhar depois do merge: ler o log antes de repetir (`R-CUSTO`); falha de infraestrutura, "Re-run failed jobs" (A2); teste vermelho ou defeito no workflow, consertar pelo fluxo com versão nova. Nunca criar tag ou release à mão. Enquanto a release não sai, quem usa o Forge segue na última tag publicada.
 
 Volta depois de publicada: versão nova que reverte, pelo mesmo fluxo; no projeto, a volta para a v0.50.4 tem tag, a para a 0.50.5 não. A migração 0.50.5 só acrescenta entradas ao `denyWrite`, sem dado a desfazer.
+
+## Revalidação
+E1.3616: parecer regravado sob `pedido: release-0.50.6`, que a promoção exige, e publicado no PR 1698. Conferido no git: de `52ec878db` (a marca) ao head `cb8538869` o delta são só os quatro pareceres em `docs/{devops,qa,reviews,security}/release-0.50.6.md`. `origin/main` segue em `7fd066e49`, sem tag `v0.50.6`, e a simulação de merge de `main` e `homolog` com a marca dá a árvore dela. Veredito, achados e tabelas sem mudança.
