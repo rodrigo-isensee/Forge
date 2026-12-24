@@ -211,10 +211,9 @@ class AreaGitNeutro(unittest.TestCase):
         self.gravar(self.area / DOC, "y\n" + "x\n" * 7 + "gh" + "p_" + "a1" * 18 + "\n")
         self.assertIn(f"segredo em {DOC}:9 (GitHub)", self.registrar())
 
-    def recusa_o_limite(self, *nomes):
+    def recusa_o_limite(self, *nomes, motivo="arquivo grande", conserto="até 5 MB por arquivo; tire-o da pasta e salve de novo"):
         saida = self.registrar()
-        self.assertIn(f"área: aviso: fora do limite: {', '.join(nomes)}: ", saida)
-        self.assertIn("5 MB", saida)
+        self.assertIn(f"área: aviso: {motivo} em {', '.join(nomes)}: a área só salva {conserto}; nada enviado", saida)
         self.assertEqual((self.enviados(), self.git(self.area, "ls-files", "--", *nomes)), ("", ""))
 
     def test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca(self):
@@ -233,7 +232,7 @@ class AreaGitNeutro(unittest.TestCase):
 
     def test_atalho_para_outro_arquivo_recusa(self):
         (self.area / "docs" / "atalho ção").symlink_to("../KANBAN.md")
-        self.recusa_o_limite("docs/atalho ção")
+        self.recusa_o_limite("docs/atalho ção", motivo="atalho", conserto="arquivo comum; tire o atalho da pasta e salve de novo")
 
     def sem_objeto(self, nome):
         """Apaga o objeto do repositório: o git deixa de ler a árvore ou o arquivo dele."""

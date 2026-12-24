@@ -54,16 +54,16 @@
       "id": "M7",
       "guarda": "E900.60: só arquivo comum é salvo",
       "arquivo": "bin/forge-check",
-      "de": "if modo not in (\"100644\", \"100755\", \"000000\") or tamanho > 5 << 20]:",
-      "para": "if tamanho > 5 << 20]:",
+      "de": "if modo not in (\"100644\", \"100755\", \"000000\")]:",
+      "para": "if False]:",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_atalho_para_outro_arquivo_recusa"]
     },
     {
       "id": "M8",
       "guarda": "E900.60: arquivo acima do limite recusa antes da busca de credencial",
       "arquivo": "bin/forge-check",
-      "de": "\"000000\") or tamanho > 5 << 20]:",
-      "para": "\"000000\")]:",
+      "de": "in preparados if tamanho > 5 << 20]:",
+      "para": "in preparados if False]:",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca"]
     }
   ]

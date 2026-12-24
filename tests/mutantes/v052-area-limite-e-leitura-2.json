@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "E900.60: arquivo do tamanho exato do limite segue salvo",
       "arquivo": "bin/forge-check",
-      "de": "\"000000\") or tamanho > 5 << 20]:",
-      "para": "\"000000\") or tamanho >= 5 << 20]:",
+      "de": "in preparados if tamanho > 5 << 20]:",
+      "para": "in preparados if tamanho >= 5 << 20]:",
       "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao"]
     },
     {
@@ -72,11 +72,6 @@
       "arquivo": "bin/forge-check",
       "trecho": "preparados and _git_da_area(area, \"commit\"",
       "motivo": "a mesma condição da base, só com o nome da variável trocado: sem arquivo preparado não há commit"
-    },
-    {
-      "arquivo": "bin/forge-check",
-      "trecho": "if \"\\t\" in l",
-      "motivo": "condição apagada: a lista agora vem separada por byte nulo, sem linha a filtrar; M1 prova a leitura nova"
     }
   ]
 }

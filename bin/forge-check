@@ -7545,11 +7545,12 @@ def salvar_area(raiz, pedido, brief):
         if preparados is None:
             _git_da_area(area, "reset", "-q")
             return aviso(f"não consegui ler a lista do que ia ser salvo: confira com `git -C {caminho_impresso(area)} fsck`")
-        if fora := [caminho_impresso(nome) for modo, tamanho, nome in preparados  # só arquivo comum (ou apagado) de até 5 MiB (C-5)
-                    if modo not in ("100644", "100755", "000000") or tamanho > 5 << 20]:
+        if atalhos := [caminho_impresso(n) for modo, _, n in preparados if modo not in ("100644", "100755", "000000")]:  # só arquivo comum (C-5)
             _git_da_area(area, "reset", "-q")
-            return aviso(f"fora do limite: {', '.join(fora[:5])}: a área só salva arquivo comum de até 5 MB; tire da pasta o que for maior "
-                         "ou for atalho para outro lugar e salve de novo")
+            return aviso(f"atalho em {', '.join(atalhos[:5])}: a área só salva arquivo comum; tire o atalho da pasta e salve de novo")
+        if grandes := [caminho_impresso(n) for _, tamanho, n in preparados if tamanho > 5 << 20]:
+            _git_da_area(area, "reset", "-q")
+            return aviso(f"arquivo grande em {', '.join(grandes[:5])}: a área só salva até 5 MB por arquivo; tire-o da pasta e salve de novo")
         if (segredos := _segredos_preparados(area)) is None or segredos:
             _git_da_area(area, "reset", "-q")
             if segredos is None:
