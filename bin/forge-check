@@ -9706,6 +9706,7 @@ FALA_CITADA = r"docs/pedidos/(?!\.+/)[A-Za-z0-9._-]+/fala-[0-9]{8}-[0-9]{6}-[0-9
 ADR_CITADA = re.compile(r"\bADR[ -]?(\d{4})\b|\bdocs/adr/(\d{4})-")
 DECISAO_COM_ID = re.compile(r"^\W*D-[A-Z0-9][A-Z0-9-]*\s*=\s*\S")
 TETO_DE_REGISTRO = 1024 * 1024
+PEDIDO_LIDO = r"docs/pedidos/(?:arquivo/)?[^/_][^/]*\.md"  # os arquivos que o `forge_erros` lê como pedido; texto, compilado só na chamada (corpus dos hooks)
 TETO_DE_FONTES = 20
 
 
@@ -9748,6 +9749,12 @@ def fala_existe(raiz, rel):
     return False
 
 
+def teto_de_leitura(rel):
+    """Bytes que se leem do arquivo `rel` (relativo à raiz dele): o pedido segue o `teto_do_pedido` do `forge_erros`, com o prazo da
+    DECISÃO DO DONO 21/12 08:36 (v049 E1.3650), e vencido volta ao `TETO_DE_REGISTRO`; o resto (desenho, fala, modelo) nunca sai dele."""
+    return modulo_do_bin("forge_erros").teto_do_pedido(TETO_DE_REGISTRO) if re.fullmatch(PEDIDO_LIDO, rel) else TETO_DE_REGISTRO
+
+
 def ler_registro(raiz, rel, pastas=("docs/pedidos",), erros="replace", bases=None):
     """(texto, None) do registro `rel` (`docs/pedidos/<x>.md`), ou (None, 'ausente'|'grande'). A ordem é a de `raizes_de_pedidos` (a
     cópia principal na frente; no Forge, `~/.forge-contrib`); a primeira raiz que tem o nome decide: link para fora ou fora de `docs/pedidos/` é 'ausente', sem cair na raiz seguinte (M2.1)."""
@@ -9757,10 +9764,11 @@ def ler_registro(raiz, rel, pastas=("docs/pedidos",), erros="replace", bases=Non
         real = dentro_da_raiz(base, rel, pastas)
         if real is None or not real.is_file():
             return None, "ausente"
+        teto = teto_de_leitura(os.path.relpath(real, os.path.realpath(base)))  # o caminho resolvido: link com nome de pedido não amplia
         try:
             with open(real, "rb") as f:
-                bruto = f.read(TETO_DE_REGISTRO + 1)
-            return (None, "grande") if len(bruto) > TETO_DE_REGISTRO else (bruto.decode("utf-8", erros), None)
+                bruto = f.read(teto + 1)
+            return (None, "grande") if len(bruto) > teto else (bruto.decode("utf-8", erros), None)
         except OSError:
             return None, "ausente"
         except UnicodeDecodeError:
@@ -10522,7 +10530,7 @@ def decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief=None, pedido_id=No
                         continue
                     texto, erro = ler_registro(raiz, rel)
                     if erro == "grande":
-                        avisos.append((f"decisões: registro grande demais {nome_seguro(rel)} (mais de {TETO_DE_REGISTRO} bytes)", True))
+                        avisos.append((f"decisões: registro grande demais {nome_seguro(rel)} (mais de {teto_de_leitura(rel)} bytes)", True))
                     elif erro:
                         avisos.append((f"decisões: registro citado ausente {nome_seguro(rel)}", True))
                     else:
@@ -10544,7 +10552,7 @@ def decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief=None, pedido_id=No
             continue
         texto, erro = ler_registro(raiz, rel)
         if erro == "grande":
-            avisos.append((f"decisões: registro grande demais {nome_seguro(rel)} (mais de {TETO_DE_REGISTRO} bytes)", True))
+            avisos.append((f"decisões: registro grande demais {nome_seguro(rel)} (mais de {teto_de_leitura(rel)} bytes)", True))
         elif erro:
             avisos.append((f"decisões: dependência sem registro legível {nome_seguro(rel)} (informativo)", False))
         else:
@@ -10883,7 +10891,7 @@ def fonte_citavel(caminho):
 def linhas_da_fonte(raiz, fonte):
     """(linhas citadas, None) da fonte de uma citação (P3), ou (None, motivo): `R-<ID>` é `docs/regras/<ID>.md` desta cópia do
     plugin (o arquivo inteiro); `<arquivo>:<n>[-<m>]`, as linhas `n` a `m`, com o arquivo resolvido (realpath) dentro da raiz ou de
-    ~/.forge-contrib, até 1 MiB. Só documento: arquivo `.md` cujo nome não é de `.env` (revisão de segurança A2: o `--citar`
+    ~/.forge-contrib, até o `teto_de_leitura`. Só documento: arquivo `.md` cujo nome não é de `.env` (revisão de segurança A2: o `--citar`
     imprime a linha e a conferência responde se um trecho está nela; segredo nunca é fonte). O conteúdo nunca vai à saída."""
     if fonte.startswith("R-"):
         arq = PLUGIN / "docs" / "regras" / f"{fonte}.md"
@@ -10907,7 +10915,7 @@ def linhas_da_fonte(raiz, fonte):
     for candidato in candidatos:
         real = Path(os.path.realpath(candidato))
         if (any(r in real.parents for r in raizes) and fonte_citavel(real.name) and real.is_file()
-                and real.stat().st_size <= TETO_DE_REGISTRO):
+                and real.stat().st_size <= max(teto_de_leitura(os.path.relpath(real, r)) for r in raizes)):
             linhas = real.read_text(encoding="utf-8", errors="replace").splitlines()
             return linhas[de - 1:ate] if 1 <= de <= ate else [], None
     return None, "fora da raiz, ausente ou grande demais"

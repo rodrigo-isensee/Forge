@@ -552,7 +552,7 @@ class ConfigDaWorktreeNoClone(CloneDoForge):
     worktree do clone (sem guarda) subia o teto. No clone, o hook lê o da raiz da sessão, o mesmo que a conformidade guarda."""
     LEITOR = ("import sys; sys.path.insert(0, sys.argv[1]); import agentes; from _comum import Hook; h = Hook('agentes'); "
               "h.projeto(sys.argv[2], clone_do_forge=True); c = agentes.ler_config(h); "
-              "print(c['teto_agentes'], c['piso_memoria_gb'], agentes.ritmo_do_projeto(agentes.pasta_da_config(h)), "
+              "print(c['teto_agentes'], c['piso_memoria_gb'], agentes.ritmo_do_projeto(c), "
               "agentes.Maquina(h, 0).peso, h.config()['teto_agentes'], h.config()['piso_memoria_gb'])")
 
     def setUp(self):
