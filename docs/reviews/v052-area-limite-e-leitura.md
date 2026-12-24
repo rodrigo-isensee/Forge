@@ -3,38 +3,40 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-area-limite-e-leitura
-commit: 49544236cf300a9c2d111568b9e1e2ff4f3ad731
-parecer: reprovado
+commit: baf8e189cc80fdd854a0c297f6dd7ceae806408c
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-24
 ---
-# Review: v052, E900.82 (PR 1744)
+# Review: v052, E900.95 (PR 1744)
 
-- ci: 49544236cf300a9c2d111568b9e1e2ff4f3ad731 verde
-
-## Achados
-- A1 (bloqueante) bin/forge-check:7567 · regressão reproduzida (S1): com um arquivo da raiz da área cujo nome não é UTF-8 (`corpo-*.md` em latin-1) já salvo, todo salvamento seguinte é recusado com "git add recusado (index.lock presente?)". A base salvava. Falta teste.
-
-## Sondas
-- S1 · `corpo-ação.md` com o nome em latin-1 na raiz; salvar, mudar outro arquivo e salvar de novo · espera: `área: salva` (o que a base responde) · obtido: `aviso: git add recusado (index.lock presente?); nada enviado`
+- ci: baf8e189cc80fdd854a0c297f6dd7ceae806408c verde
 
 ## Parecer
-Reprovado por um defeito só, no primeiro acréscimo fora do plano. O resto da entrega está correto e não precisa mudar.
+Aprovado, sem achado. O A1 da rodada anterior está fechado e o delta não traz defeito novo.
 
-**A1: causa e conserto.** A lista de nomes soma o que está na pasta com o que o `ls-files` devolve. Com `-z`, o nome vem sem aspas e passa pela decodificação de `_git_da_area`, que troca o byte inválido por `U+FFFD`. O nome trocado casa com a lista branca e vira um caminho que não existe, e o `git add` recusa a chamada inteira. Na base, o nome vinha entre aspas e não casava. O nome precisa estar na raiz: em `docs/`, o mesmo nome segue salvo. É caso raro, mas para o salvamento da área toda até alguém renomear o arquivo, o aviso aponta outra causa, e o critério de reversão do PR descreve essa situação. Sugestão, não testada: ignorar na lista o nome do `ls-files` que traz `U+FFFD` (o arquivo presente já vem da pasta), com a S1 como teste e um mutante para a condição.
+Delta lido: de `49544236c` a `baf8e189c` (`bin/forge-check`, `tests/test_area_git_neutro.py`, as specs de mutação e o fragmento do changelog). O resto da entrega já estava julgado e não mudou.
 
-**A ordem ficou clara?** Sim. `_preparados` lê tipo e tamanho no índice, sem abrir o conteúdo. Depois vêm, em sequência, lista não lida, atalho, arquivo grande e credencial, cada um com seu `reset`, seu aviso e sua saída. O que se confere é o que será commitado, e o arquivo grande não chega à busca. Isso fecha o A2 do review do PR 1739.
+**A1 fechado.** O `ls-files` passa a devolver o nome com os mesmos bytes, na forma em que a leitura da pasta já o dá. Os dois lados da lista coincidem, e o `git add` recebe um caminho que existe. O teste novo cobre a sonda da rodada anterior e vai além: na raiz e em `docs/`, com o arquivo mantido, mudado, renomeado, apagado e novo, compara nomes em bytes e conteúdos do remoto com a pasta. É melhor que a sugestão que eu tinha dado, porque o arquivo apagado também sai do que é salvo.
 
-**Os dois acréscimos fora do plano cabem?** Cabem no assunto e no tamanho.
-- Arquivo acentuado apagado na raiz: o defeito da base existe (a sonda mostra o arquivo ainda no índice) e o head o corrige, mas com a regressão do A1.
-- Número da linha: `--inter-hunk-context=0` está certo. Sem ele, a linha de contexto não entra na conta e o aviso aponta a linha errada.
+**O nome com bytes fora do UTF-8 estoura em algum ponto?** Não.
+- Só a chamada do `ls-files` pede essa leitura. As outras chamadas de `_git_da_area` seguem com o padrão anterior.
+- O nome lido assim só é comparado com a lista branca e devolvido ao git. Não vai à tela nem à mensagem do commit.
+- Os avisos usam o nome de outra leitura, com o caractere de substituição, que se imprime. Sondei os três avisos com nome em latin-1, na raiz e em `docs/`: os seis saem inteiros, com código 0 e nada enviado.
+- Sondei também nomes com quebra de linha, tabulação, aspas, asterisco e o próprio caractere de substituição: a área é salva igual ao disco, na primeira vez e na seguinte.
 
-**As specs do PR 1739 seguem provando o que provavam?** Sim. O mutante da leitura que falha só acompanhou o trecho novo: `is False` no lugar de `is None` continua deixando passar a leitura que falhou, e o teste exige o aviso da busca, diferente do aviso da lista. O mutante acrescentado desliga a recusa por credencial achada. Nenhum saiu.
+**"e mais N" conta certo?** Sim, nos três avisos, pela mesma função: cinco itens não trazem conta, sete dão "e mais 2". No aviso de credencial o item é a ocorrência (arquivo e linha), não o arquivo: seis no mesmo arquivo dão cinco e "e mais 1", o que está certo para quem vai consertar linha a linha.
 
-**As duas isenções da segunda spec.** Valem. A do commit é a condição da base com a variável renomeada; sem mudança na área, a sonda confirma que não nasce commit. A do trecho `segredos` cobre só a escolha entre dois avisos que deixou de existir. O trecho é curto, mas cada isenção serve a uma condição, e a condição nova com esse nome tem mutantes próprios.
+**Mutantes conferidos à mão.** Os três refeitos ficaram melhores: agora cada um deixa o programa seguir com valor plausível (nome entre aspas, tamanho zero, lista vazia), e o teste cai pelo comportamento, não por erro de execução. Os testes ganharam as asserções que isso exige. Os quatro novos cobrem a leitura em bytes, o arquivo apagado e os dois lados da conta (mais de cinco, e exatamente cinco). As cinco specs passaram na mutação do CI.
 
-**Guardas conferidas à mão.** As oito condições novas têm mutante, e o teste apontado cai por causa da guarda. Em três o teste cai por erro de execução, e não por um salvamento indevido: renomeado sem `--no-renames`, tamanho não lido e lista não lida em `salvar_area`. Nos três, desligar a guarda deixa um valor que a linha seguinte não aceita. A prova vale.
+**A terceira spec cabe na entrega?** Sim. As duas primeiras já têm oito mutantes cada, o teto por arquivo, e a guarda nova exige mutante declarado.
 
-**Afrouxamento real: não.** Nenhuma recusa da base sumiu para o que sai da máquina; tipo, tamanho e leitura passam a recusar mais, e as asserções dos testes ficaram mais exigentes. O A1 é recusa a mais, não a menos.
+**A ordem limite, lista e busca ficou clara?** Sim, e o delta não a toca: lista não lida, atalho, arquivo grande e credencial, cada um com aviso e saída próprios, antes do commit.
 
-**Testes e CI.** `python3 -m unittest tests.test_area_git_neutro`: 25 verdes nesta cópia. `forge-mutante --cobertura` contra a base: oito condições cobertas, duas isentas, nenhuma descoberta. Suíte e mutação não rodaram aqui: no commit revisado, as dez partes da suíte, a instalação, a bateria e as quatro specs de mutação estão verdes no CI.
+**Os dois acréscimos fora do plano cabem?** Sim. São o arquivo de nome acentuado na raiz e o número da linha no aviso; os dois tratam do mesmo salvamento, e a regressão que o primeiro trazia acabou.
+
+**As specs do PR 1739 seguem provando o que provavam?** Sim. No delta, só o trecho de um mutante acompanhou a linha que mudou; a troca aplicada e o teste apontado são os mesmos.
+
+**Afrouxamento real: não.** Nenhuma recusa saiu nem ficou mais estreita. O delta desfaz uma recusa indevida que a própria branch tinha criado e volta ao que a base aceitava; tipo, tamanho e credencial seguem conferidos para esses nomes, como as sondas mostram.
+
+**Testes e CI.** `python3 -m unittest tests.test_area_git_neutro`: 27 verdes nesta cópia. `forge-mutante --cobertura` contra a base: nenhuma condição descoberta. Suíte e mutação não rodaram aqui: no commit revisado, as dez partes da suíte, a instalação, as baterias e as cinco specs de mutação estão verdes no CI. A `catraca` espera o rótulo do dono.
