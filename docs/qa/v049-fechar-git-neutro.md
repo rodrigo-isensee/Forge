@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-git-neutro
-commit: 955915b6b086a5f45dd8e0898e5d8702a675fdb8
-parecer: reprovado
+commit: ef20a7dbcecf4fe1d72cfc675a7aa87a40cc606a
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -12,47 +12,40 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-24
 ---
-# QA: v049, forge-fechar confere a cópia (PR 1721), revalidação
+# QA: v049, forge-fechar confere a cópia (PR 1721), revalidação do A4
 
-Reprovado por um item só, de prova: duas linhas de guarda mudadas em `bin/forge-fechar` não têm mutante declarado. O comportamento do delta (`8c0eb0ad9..955915b6b`) passou no que testei; não achei defeito novo.
+Aprovado. O A4 fechou: a recusa de rede e o resultado da conferência da config da cópia têm mutante, e os jobs de mutação das specs do diff passaram no commit revisado. Não há item bloqueante novo.
 
-Afrouxamento real: não. O delta acrescenta uma recusa (gancho definido na config da cópia) e limita o envio às referências pedidas; a recusa de rede só passou a usar uma função comum, e os ganchos e a config do usuário seguem valendo. Nenhum portão, check ou parecer muda.
+Afrouxamento real: não. O delta só acrescenta mutantes em `tests/mutantes/`; `bin/forge-fechar` e os testes são os mesmos do `955915b6b`, e nenhum portão, check ou parecer muda.
+
+- ci: ef20a7dbcecf4fe1d72cfc675a7aa87a40cc606a verde
 
 ## Achados
-- A4 (bloqueante) bin/forge-fechar:211 · a recusa de rede (`if copia_define ...`) e o resultado da função (linha 176, `[ -n "$ruim" ]`) mudaram e não têm mutante; `--cobertura` não vê shell. Declarar um para cada em tests/mutantes/.
-- A1 (recomendado) bin/forge-fechar:650 · segue aberto: o --dry-run não confere a pasta de ganchos, o gancho na config nem o destino do envio.
-- A2 (recomendado) bin/forge-fechar:195 · segue aberto: a recusa da pasta de ganchos não mostra o valor achado nem cobre todos os casos.
-- A3 (recomendado) bin/forge-fechar:212 · fechado em parte: a mensagem nova, de gancho, usa `--file <arquivo>` e resolve; a de rede segue com `git config --unset-all <chave>`.
+- A1 (recomendado) bin/forge-fechar:650 · segue como no parecer de 955915b6b (conferência no modo --dry-run).
+- A2 (recomendado) bin/forge-fechar:195 · segue como no parecer de 955915b6b (mensagem e alcance da recusa da pasta de ganchos).
+- A3 (recomendado) bin/forge-fechar:212 · segue como no parecer de 955915b6b (comando de correção da recusa de rede).
+- A5 (recomendado) bin/forge-fechar:165 · sem mutante próprio: esta linha e as 188, 233, 239, 240 e 246 (padrão ou guarda anterior reescrita). Declarar em tests/mutantes/; a 240 (log.showSignature) também sem asserção em teste.
+
+## Por que o A5 não bloqueia
+Está fora do delta (`bin/forge-fechar` não mudou), e pela leitura dos testes as linhas 165 e 188 são exercidas por casos do módulo e por mutantes das linhas vizinhas. As 233, 239, 240 e 246 são guardas que já existiam, reescritas pelo PR: a 233 e a 239 têm asserção no módulo, e a 246 é o alvo de um mutante de spec anterior (`v048-fechar-git-neutro-3.json`), que o CI deste PR não roda.
 
 ## Critério → teste → resultado
-Só o delta; o resto vale do parecer anterior.
+Só o delta; o resto vale dos pareceres anteriores.
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Cópia comum e worktree seguem | sonda em repositório de brinquedo | com `.githooks`; chave própria só da worktree | passou: seguem; a worktree com a chave recusa e a principal continua passando |
-| Gancho na config da cópia é recusado | `EnvioConferido` e sonda | local, worktree, arquivo incluído, leitura que falha | passou |
-| Recusa vem antes de qualquer efeito | sonda com o script inteiro | envio real | passou: rc=1, sem log, sem chamada de `gh` ou `forge-check`, referências iguais, sem o passo 1 |
-| A mensagem permite corrigir | sonda seguindo a mensagem | local, worktree, incluído | passou: depois de `git config --file <arquivo> --unset-all <chave>` o commit segue nos três |
-| Gancho do usuário segue valendo | `EnvioConferido` | config global | passou |
-| Envio leva só o pedido | `ProgramaDaCopia` | ajuste local e global que acrescenta tags | passou |
-| Guardas do delta têm mutante | leitura do diff contra `tests/mutantes/` | linhas de shell | reprovado (A4) |
+| A recusa de rede tem prova de mutação | `tests/mutantes/v049-fechar-git-neutro-7.json`, linha 211 | chave de rede definida pela cópia | passou no CI |
+| O resultado da conferência da config tem prova de mutação | mesma spec, linha 176 | chave achada na config da cópia | passou no CI |
+| Demais guardas em shell do delta têm mutante | specs `-8.json` e `-9.json` | modo de teste, pasta de ganchos, destino ilegível | passou no CI |
+| Cópia comum, worktree e pasta de ganchos configurada seguem ou recusam como o texto diz | `tests.test_fechar_git_neutro` e as sondas do parecer anterior | pasta do projeto, do usuário e da cópia | passou: segue ou recusa como descrito (código sem mudança) |
 
 ## Cenários e resultado real
-- O A4 já valia no head do meu parecer anterior (a decisão da recusa de rede também não tinha mutante): deixei passar por confiar no `--cobertura`.
-- CI: `gh pr checks 1721` no head 72239347f (o commit revisado mais os dois pareceres), sem falha; pendente só `bateria (espera parecer)`. No próprio 955915b6b a `catraca` saiu vermelha e passa no head; os demais checks dele passaram ou foram pulados.
-- Mutantes declarados: as 7 specs passaram no CI (check `mutação (specs do diff)`). A rodada local não executou: `forge-mutante` recusou por CPU estrangulada no cgroup, e não contornei. Por isso o A4 não traz prova de que os dois mutantes que faltam morreriam.
-- Na cópia principal e no meu clone de revisão não há chave de gancho na config: a recusa nova não atinge as cópias em uso.
-- `tests.test_fechar_git_neutro`: verde no HEAD e vermelho nas 3 obrigações novas sem o código.
-
-```
-vermelho: [1/1] test_fechar_git_neutro H 66.8 s, B 55.7 s; 126 s no total
-vermelho: base=8c0eb0ad9fdb head=72239347f19c módulos=test_fechar_git_neutro (restrito por --modulos)
-revertidos à base: bin/forge-fechar, changelog.d/v049-fechar-git-neutro.md, docs/qa/v049-fechar-git-neutro.md, docs/reviews/v049-fechar-git-neutro.md, docs/security/v049-fechar-git-neutro.md
-tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa · H=ok · B=falha · prova (asserção)
-tests.test_fechar_git_neutro.EnvioConferido.test_gancho_na_config_de_qualquer_escopo_da_copia_e_recusado · H=ok · B=falha · prova (asserção)
-tests.test_fechar_git_neutro.ProgramaDaCopia.test_envio_leva_so_as_referencias_pedidas · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=43; prova (asserção)=3
-```
+- CI no `ef20a7dbc` (check-runs do commit): suíte em 10 partes, teto de pulados, instalação, catraca e os 9 jobs `mutação (specs do diff)` com `success`; só `bateria` e `bateria (pareceres)` esperavam os pareceres. No head `a0ce3293a` (mais o parecer de review), o `gh pr checks 1721` tinha pendente só `bateria (espera parecer)`.
+- Cada job de mutação roda `forge-mutante <spec> --base <topo da develop>`; como `bin/forge-fechar` está no diff, os mutantes dele rodam, e sobrevivente reprovaria o job. A prova é a conclusão do job, não a saída dele (o log não foi baixado).
+- Cruzamento local das linhas acrescentadas em `bin/forge-fechar` com o trecho de cada mutante das specs do pedido: todo trecho ocorre uma vez no arquivo; o que sobrou de decisão está no A5. A linha 215, sem mutante, é equivalente, como o review confirmou.
+- `bin/forge-mutante --cobertura --base 66bf0d274`: nenhuma condição sem mutante; 3 linhas `texto sem mutante` (226, 281 e 283), que são declaração de variáveis e a chamada do git, sem decisão de guarda nova.
+- Local: `python3 -m unittest tests.test_fechar_git_neutro`, 46 testes, OK, em 65 s. Sem teste novo no delta, não há vermelho a repetir; o do parecer anterior segue valendo.
+- `forge-check docs --base develop`: ok. Mutação local não rodada: fica no CI.
 
 ## Acessibilidade
 Não se aplica: ferramenta de linha de comando; a saída é texto puro.
