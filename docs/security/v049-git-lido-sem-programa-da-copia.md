@@ -3,46 +3,40 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-git-lido-sem-programa-da-copia
-commit: 0a20ad882d541d11ae83aec133be30653bfb0ff9
+commit: 5ef35c1fddc3a07a9d6923d910a9258eb513fe55
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-23
 ---
-# Review de segurança: `git_lido` sem programa da config da cópia (PR 1689, E1.3628, volta 4)
+# Review de segurança: `git_lido` sem programa da config da cópia (PR 1689, E1.3646, volta 5)
 
-**Aprovado, com uma recomendação a corrigir antes do merge.** O A6 está fechado: em ISO-8859-1, a isca não roda em nenhuma das três leituras (S1), e o nome do gancho sai com os bytes certos (S2). Em poucas codificações multibyte, alguns nomes ainda não voltam ao git com os mesmos bytes (A7). Nada executou ali.
+**Aprovado, sem achado novo.** O A7 está fechado, em Big5 inclusive: o nome lido da config volta ao git com os mesmos bytes. O A6 segue fechado: a isca não rodou em nenhuma leitura.
 
 ## Gatilhos
 Gatilhos: controle do Forge (`bin/forge_pareceres.py`, protegido), credenciais do usuário.
 
 ## Achados
-- A7 (recomendado) bin/forge_pareceres.py:409 · Em poucas codificações multibyte do sistema, alguns nomes não voltam ao git com os mesmos bytes depois de decodificados. Monte o argumento direto em bytes, sem decodificar
 
 ## Sondas
 
-## Detalhe dos achados
-**A7** · severidade baixa · esforço P · dono: `tech-lead` (autor).
-- **Origem:** a correção que o parecer anterior pediu para o A6 dizia valer "em qualquer locale". Isso estava errado, e o erro é da segurança, não do autor.
-- **Provado:** em 2 locales multibyte, criados numa pasta temporária, o nome saiu trocado. A isca não rodou em nenhuma das três leituras.
-- **Por que não bloqueia:** ao contrário do A6, não consegui execução, e o processo precisaria estar num locale raro, que a estação e o CI não usam. Não marco como não explorável porque uma parte não pôde ser testada com o git daqui (2.53.0).
-- **Correção mínima:** na linha 409, separe a saída em bytes e monte a opção em bytes, sem decodificar. Numa cópia descartável, isso acertou o nome em todos os locales sondados. Três verificações, em `test_nome_com_byte_fora_do_utf8` e `test_programas_zerados_pelo_nome`, tratam o argumento como texto e precisam de ajuste; o resto de `GitLidoSemProgramaDaCopia` e `GitLidoSemFiltros` passou.
-- O detalhe da sonda está guardado fora do repositório, com o Jarvis.
-
 ## Revalidação
-Delta lido: `749a3d4ec..0a20ad882`, no domínio só `bin/forge_pareceres.py` (2 linhas).
+Delta lido: `0a20ad882..5ef35c1fd`, no domínio só `bin/forge_pareceres.py` (2 linhas, 408 e 409).
 
 | Ponto | Estado |
 |---|---|
-| A6, S1: a isca nas três leituras, em ISO-8859-1 | Fechado: não roda; com o código anterior, o mesmo teste a vê rodar nas três |
-| A6, S2: o nome do gancho, em ISO-8859-1 | Fechado: sai com os bytes `c3 a9`; com o código anterior, o teste falha |
+| A7, nome trocado em poucas codificações multibyte | Fechado: a linha 408 monta a opção em bytes, sem decodificar, como pedido |
+| A6, isca nas três leituras fora do UTF-8 | Segue fechado: não rodou |
 | A3, chaves `http.*` da cópia | Segue aberto, fora deste PR: ideia GIT-LIDO-HTTP-DA-COPIA-LEVA-CREDENCIAL |
 | A4, `branch` iniciada por traço | Segue aberto, fora deste PR: ideia PARECER-BRANCH-COM-TRACO |
 
-- **Outras codificações:** conferi a ida e volta dos nomes, com um e dois bytes variáveis, em 23 codificações. Em 19 os bytes voltam iguais, entre elas UTF-8 e todas as de um byte conferidas; as outras 4 são o A7.
-- **Testes do autor:** os dois novos criam o próprio locale, não são pulados e falham sem o conserto.
+- **A7, sonda própria:** em 16 codificações, com apelido, gancho e filtro no mesmo nome (também com `=` e com espaço), os bytes saíram iguais em todas. Com o código da volta 4, a mesma sonda falha em 4: Big5, Big5-HKSCS, Windows-31J e Johab.
+- **A6, sonda própria:** 108 leituras em 7 codificações, todas chegaram ao servidor de teste e nenhuma rodou a isca. Com o código anterior ao conserto do A6, a mesma sonda a vê rodar em 9.
+- **Testes do autor:** `GitLidoSemProgramaDaCopia` e `GitLidoSemFiltros` passam aqui (40 testes). O teste novo em Big5 cobre as três leituras, e o mutante que volta a decodificar o nome é barrado no CI. As verificações alteradas comparam agora em bytes e seguem exigindo os mesmos nomes e valores.
 
-**Afrouxamento real: não.** O delta só muda como o nome é lido; nenhuma chave deixou de ser procurada.
+**Afrouxamento real: não.** O delta só muda como o nome é passado adiante; a lista de chaves procuradas e os valores que as zeram são os mesmos.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. CI do head: suíte (10 partes) e mutação das quatro specs verdes, com o mutante que volta ao UTF-8 fixo barrado; faltam só `bateria` e `catraca`, que esperam parecer e rótulo. As sondas usaram repositório e HOME temporários, servidor local e isca que só cria um arquivo. A execução por gancho da config não foi testada aqui, porque o git 2.53.0 não conhece essa chave. Sem varredura de segredo nesta volta.
-- ci: 0a20ad882d541d11ae83aec133be30653bfb0ff9 verde
+Nenhum risco aceito. CI do head: suíte (10 partes) e mutação das quatro specs verdes; faltam só `bateria` e `catraca`, que esperam parecer e rótulo. As sondas usaram repositório e HOME temporários, servidor local e isca que só cria um arquivo.
+
+Limites: a execução por gancho da config não foi testada, porque o git 2.53.0 não conhece essa chave; foi conferido só que o nome sai certo. Pelo mesmo motivo, a forma nova do apelido não roda aqui em nenhuma versão do código. Sem varredura de segredo: o `gitleaks` não está no PATH.
+- ci: 5ef35c1fddc3a07a9d6923d910a9258eb513fe55 verde
