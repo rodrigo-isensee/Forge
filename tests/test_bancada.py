@@ -9,7 +9,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_git_herdado  # noqa: E402
+
+RAIZ =Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("bancada", RAIZ / "tests" / "bancada" / "bancada.py")
 b = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(b)
@@ -115,7 +118,7 @@ class Bancada(unittest.TestCase):
         # sem --executar: só valida e estima, nunca chama o modelo
         r = subprocess.run([sys.executable, str(RAIZ / "tests" / "bancada" / "bancada.py"), "--antes", str(self.antes),
                             "--depois", str(self.depois), "--casos", str(self.casos)],
-                           capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+                           capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL, env=sem_git_herdado())
         self.assertEqual(r.returncode, 0)
         self.assertIn("simulação", r.stdout)
 
