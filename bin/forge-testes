@@ -229,7 +229,8 @@ MAPA = [
     (r"templates/projeto/\.devcontainer/(preparar-ambiente\.sh|devcontainer\.json)", PUBLICADO + ("test_ambiente_recriacao",)),  # v0478 E119.1: o teste roda o preparo e lê o postStart do modelo
     (r"bin/forge-changelog", ("test_changelog", "test_changelog_guarda", "test_conferir_release", "test_forge", "test_pre_push_afetados", "test_predicado_parecer") + EVALS_DE_FORMA),  # PREPUSH-BARATAS
     (r"bin/forge-check", FORGE_CHECK + EVALS_DE_FORMA),
-    (r"bin/forge_(governanca|decisor|run|meta|provas|dora)\.py", FORGE_CHECK + ("test_controle_git_neutro",)),  # o forge-check importa o módulo ao montar os subcomandos (0.43.1 H)
+    (r"bin/forge_decisor\.py", FORGE_CHECK + ("test_controle_git_neutro",)),  # v049 E1.3928: antes da linha comum, porque vale a primeira que casa
+    (r"bin/forge_(governanca|decisor|run|meta|provas|dora)\.py", FORGE_CHECK),  # o forge-check importa o módulo ao montar os subcomandos (0.43.1 H)
     # v049 E1.3678: o forge_decisor e o suite-paralela leem o git por ele; os test_suite_* e os test_pre_push_* o ligam no brinquedo
     (r"bin/forge_controle\.py", ("test_forge_controle", "test_controle_git_neutro", "test_decisor", "test_forge_dono", "test_suite_paralela",
                                  "test_suite_partes", "test_suite_reuso", "test_testes_tocados", "test_pre_push_leve", "test_pre_push_parecer", "test_forge")),

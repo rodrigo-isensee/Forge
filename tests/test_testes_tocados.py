@@ -137,9 +137,13 @@ class Mapa(unittest.TestCase):
 
     def test_modulos_do_forge_check_rodam_os_testes_dele(self):  # FILA-31 F6: bin/forge_provas.py entra com os outros módulos
         esperado = ("dirigido", sorted(set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge"}))
-        for caminho in ("bin/forge_governanca.py", "bin/forge_decisor.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
+        for caminho in ("bin/forge_governanca.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
             with self.subTest(caminho):
                 self.assertEqual(self.plano(caminho), esperado)
+
+    def test_forge_decisor_roda_tambem_o_teste_da_leitura_do_git(self):  # v049 E1.3928: lê o git pelo bin/forge_controle.py
+        esperado = set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge", "test_controle_git_neutro"}
+        self.assertEqual(self.plano("bin/forge_decisor.py"), ("dirigido", sorted(esperado)))
 
     def test_evals_de_forma_rodam_com_a_ferramenta_que_exercitam(self):  # 0.43.1, frentes I e D: módulo em pacote
         for caminho in ("bin/forge-check", "hooks/conformidade.py", "bin/forge-changelog"):
