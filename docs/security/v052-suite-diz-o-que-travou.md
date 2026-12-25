@@ -3,14 +3,14 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-suite-diz-o-que-travou
-commit: 04c7de42fc4922d8f75915a313741676e7c9b227
+commit: e3bd0123b2f99287a8f02c464d595d4417243848
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-25
 ---
-# Review de segurança: v052 E900.209 (PR 1763)
+# Review de segurança: v052 E900.233 (PR 1763)
 
-- ci: 04c7de42fc4922d8f75915a313741676e7c9b227 verde
+- ci: e3bd0123b2f99287a8f02c464d595d4417243848 verde
 
 ## Gatilhos
 Gatilhos: CI/CD (mecanismo que roda a suíte nas partes do CI; nenhum workflow muda)
@@ -20,14 +20,14 @@ Gatilhos: CI/CD (mecanismo que roda a suíte nas partes do CI; nenhum workflow m
 ## Sondas
 
 ## Detalhe dos achados
-Aprovado, sem achado.
+Aprovado, sem achado. Revalidação por delta: lido `4e0a93343..e3bd0123b`, com releitura do caminho do prazo inteiro em `scripts/suite-partes.py`. O parecer anterior (sobre `04c7de42f`) não tinha achado aberto.
 
-- **A parte que estoura sai vermelha.** O prazo esgotado leva a `FAILED (prazo)` com código 1 (`scripts/suite-partes.py:436`), sem gravar pulados nem tempos. Conferido num repositório de brinquedo com o estouro simples e com falha simulada na medida do tempo, na leitura dos processos (duas formas), na adoção de órfãos e no relato: código 1 nos seis casos. O passo do CI usa `pipefail`, então o `tee` não esconde o código.
-- **O encerramento fica na árvore da própria suíte.** Os alvos são os grupos dos filhos lançados e os descendentes deste processo (`scripts/suite-partes.py:94` e `:114`). O PID é traduzido pela linha `NSpid`; nesta estação o `/proc` é de um namespace de fora, e o teste dos netos e do órfão passou assim. Um processo vizinho, em sessão própria, seguiu vivo nas seis sondas.
-- **PID reaproveitado:** a lista é montada na hora do encerramento, e o órfão adotado conserva o PID até este processo o recolher. A janela entre ler e encerrar não é zero, mas o prazo só existe no Actions, em máquina descartável; sem caminho realista, não é achado.
-- **O registro impresso não expõe nada novo.** Na develop, a parte que termina já imprime no mesmo log o registro inteiro de cada processo (`scripts/suite-paralela.py:662`); aqui saem só os últimos 4000 bytes. O passo da suíte não recebe segredo, o job tem só `contents: read` e o checkout não guarda credencial. Os caminhos que aparecem são os do runner.
-- **Comando de workflow:** a anotação só leva nome de unidade do alfabeto seguro (`scripts/suite-partes.py:128`) e tem escape. O registro impresso usa o mesmo canal que já existia, e nada nele muda o código de saída.
-- **Afrouxamento real: não.** Na comparação com a develop, entra um limite a mais, que só reprova. A completude, a conferência da árvore, o teto de pulados e o veredito seguem iguais; fora do Actions não há prazo, como antes.
+- **A colheita só alcança filho deste processo e não esconde falha.** `colher_orfaos` (`scripts/suite-partes.py:77`) olha o morto sem recolhê-lo e só recolhe o que não está em `filhos`; ao achar um filho lançado, para e deixa o código para o `Popen`. A lista é a mesma que o lançamento preenche, já completa quando a espera começa. Sonda: três filhos que saem com 3, 0 e 7, cada um deixando órfãos mortos, conservaram os três códigos; nenhum morto sobrou e um processo vivo ao lado não foi tocado. O recolhimento não envia sinal.
+- **O nome do teste só sai no alfabeto seguro.** O texto lido do registro passa por `UNIDADE_SEGURA` inteira (`scripts/suite-partes.py:146`), com até 200 caracteres, e a linha ainda tem escape e limite de tamanho. Sonda com sete registros (nome comum, quebra de linha, letra acentuada, caractere de direção, `%`, nome longo, bytes inválidos): sempre uma linha só, e o nome fora do alfabeto fica de fora. Um registro escrito pelo próprio teste pode, no máximo, indicar outro nome válido; isso não muda o veredito.
+- **Ler o registro inteiro não abre caminho para verde.** Os processos já foram encerrados quando a leitura começa, e a develop também lê o registro inteiro na parte que termina (`scripts/suite-paralela.py:662`). Com 20 MB de registro comum, a leitura levou 0,31 s. O custo depende do texto, e não há teto de tamanho; se a leitura falhar ou demorar demais, a parte sai com erro ou cai no corte do job, nunca verde.
+- **Prazo por fluxo:** o Diário tem 17 min num job de 20, os demais seguem com 12; o fluxo desconhecido cai no prazo menor. Um teste confere, em cada workflow que chama a parte, que o prazo cabe no job com 3 min de sobra.
+- **Exposição:** saem os últimos 4000 caracteres do registro, como antes, mais o nome do teste. Nada além do que a develop já imprime.
+- **Afrouxamento real: não.** A develop não tem prazo na parte; o de 17 min do Diário é maior que o da rodada anterior deste PR, mas segue sendo um limite a mais, que só reprova. Completude, conferência da árvore, teto de pulados e veredito não mudam.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Usados: leitura do diff, `tests.test_suite_partes.PrazoDaParte` (3 testes, OK) e as sondas locais descritas acima; a suíte inteira e a mutação do diff passaram no CI. O estouro não foi visto num job real do Actions, só no teste e nas sondas. `gitleaks`, `actionlint` e `zizmor` ausentes nesta estação: o diff não passou por eles aqui.
+Nenhum risco aceito. Usados: leitura do delta, `tests.test_suite_partes.PrazoDaParte` (8 testes, OK) e as sondas locais acima; a suíte inteira e a mutação do diff passaram no CI. O estouro não foi visto num job real do Actions. `gitleaks`, `actionlint` e `zizmor` ausentes nesta estação: o diff não passou por eles aqui.
