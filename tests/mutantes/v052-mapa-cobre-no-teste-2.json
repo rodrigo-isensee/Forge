@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-mapa-cobre-no-teste-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o módulo entra só no plano do caminho que declara",
+      "arquivo": "bin/forge-testes",
+      "de": "if caminhos is None or caminho in caminhos}",
+      "para": "if caminhos is None or caminhos}",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_declarado_soma_ao_plano_do_caminho_com_regra_sem_rodar_o_modulo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a declaração só vale como regra em bin/, hooks/ e scripts/",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not pasta or caminho in SEM_CONVENCAO or",
+      "para": "    if caminho in SEM_CONVENCAO or",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_fora_das_tres_pastas_e_na_excecao_da_convencao_segue_a_suite_completa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a exceção da convenção segue na suíte completa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not pasta or caminho in SEM_CONVENCAO or not any(",
+      "para": "    if not pasta or not any(",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_fora_das_tres_pastas_e_na_excecao_da_convencao_segue_a_suite_completa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "sem declaração do caminho não há regra: o malformado não tira a suíte completa",
+      "arquivo": "bin/forge-testes",
+      "de": " or not any(caminho in (caminhos or ()) for caminhos in cobre.values()):",
+      "para": " or not any(caminhos is None or caminho in caminhos for caminhos in cobre.values()):",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a declaração vale como regra do caminho sem regra",
+      "arquivo": "bin/forge-testes",
+      "de": "casou = casou or regra_do_cobre(caminho, cobre)",
+      "para": "casou = casou or None",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_sem_regra_a_declaracao_vale_como_regra_em_bin_hooks_e_scripts"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o caminho pedido sem mapa roda quem o declara",
+      "arquivo": "bin/forge-testes",
+      "de": "            modulos |= declaram\n            continue",
+      "para": "            continue",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_caminho_pedido_sem_mapa_roda_quem_o_declara"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o plano dirigido soma quem declara o caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "        casou = (*casou, *declaram)\n",
+      "para": "",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_declarado_soma_ao_plano_do_caminho_com_regra_sem_rodar_o_modulo",
+        "tests.test_mapa_calculado.Cobre.test_quem_importa_o_declarado_vem_junto_no_plano_do_hook"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o plano afetado soma quem declara o caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "        achados |= teste_do_indice(caminho, raiz) | (declaram := quem_declara(caminho, cobre))",
+      "para": "        achados |= teste_do_indice(caminho, raiz)\n        declaram = quem_declara(caminho, cobre)",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    }
+  ]
+}
