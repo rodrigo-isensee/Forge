@@ -6,16 +6,16 @@
       "id": "M24",
       "guarda": "voltar-versao: registra por nome, e não a pasta, que pode estar ignorada",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "git(projeto, \"add\", \"-f\", \"--\", *nomes)",
-      "para": "git(projeto, \"add\", \"-A\", \"--\", \".forge\")",
+      "de": "git(projeto, \"add\", \"-f\", \"--sparse\", \"--\", *nomes)",
+      "para": "git(projeto, \"add\", \"-A\", \"--sparse\", \"--\", \".forge\")",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_forge_ignorada_com_arquivos_versionados_registra_a_volta"]
     },
     {
       "id": "M25",
       "guarda": "voltar-versao: o arquivo restaurado que saiu do git é registrado mesmo ignorado",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "git(projeto, \"add\", \"-f\", \"--\", *nomes)",
-      "para": "git(projeto, \"add\", \"--\", *nomes)",
+      "de": "git(projeto, \"add\", \"-f\", \"--sparse\", \"--\", *nomes)",
+      "para": "git(projeto, \"add\", \"--sparse\", \"--\", *nomes)",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_forge_ignorada_com_arquivos_versionados_registra_a_volta"]
     },
     {
@@ -48,7 +48,7 @@
       "arquivo": "bin/forge-voltar-versao",
       "de": "if f\"S {n}\" not in marcas]",
       "para": "if True]",
-      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_que_a_pessoa_mandou_o_git_nao_olhar_fica_fora_do_registro"]
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_marca_posta_a_mao_fica_fora_do_git_add_e_do_registro"]
     }
   ]
 }

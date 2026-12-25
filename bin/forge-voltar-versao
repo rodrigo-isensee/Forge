@@ -71,10 +71,11 @@ def voltar_projeto(projeto, ponto, meta):
         print(f"Não consegui criar a branch {nova}: {saida}. Não mexi no projeto.")
         return 1
     restaurados, novos = restaurar_arquivos(projeto, ponto)
-    # por nome e com -f: a pasta ignorada faria o git add sair 1. O `skip-worktree` (S) fica fora: a mudança é só da pessoa
+    # por nome, com -f e --sparse: a pasta ignorada ou fora do cone esparso faria o git add sair 1. O `skip-worktree` (S)
+    # fica fora: a mudança é só da pessoa
     marcas = git(projeto, "ls-files", "-t", "-z", "--", ".forge")[1].split("\0")
     nomes = [f":(literal){n}" for n in restaurados if f"S {n}" not in marcas]
-    codigo, _ = git(projeto, "add", "-f", "--", *nomes) if nomes else (0, "")
+    codigo, _ = git(projeto, "add", "-f", "--sparse", "--", *nomes) if nomes else (0, "")
     if codigo != 0:  # o índice ficou igual, e a comparação abaixo diria que não há nada a voltar
         print(f"Não consegui registrar a volta: o git add falhou. Os arquivos ficaram restaurados na branch {nova}; revise com git status.")
         return 1

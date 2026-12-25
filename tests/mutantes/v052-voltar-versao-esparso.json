@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-voltar-versao-esparso",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "voltar-versao: o git add leva --sparse, e o arquivo restaurado fora do cone entra no registro",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"-f\", \"--sparse\", \"--\", *nomes",
+      "para": "\"-f\", \"--\", *nomes",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_com_o_esparso_ligado_a_volta_registra_os_arquivos"]
+    },
+    {
+      "id": "M2",
+      "guarda": "voltar-versao: o arquivo marcado com skip-worktree não é passado ao git add",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": " if f\"S {n}\" not in marcas]",
+      "para": "]",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_marca_posta_a_mao_fica_fora_do_git_add_e_do_registro"]
+    },
+    {
+      "id": "M3",
+      "guarda": "voltar-versao: o código de saída do git add não é ignorado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "codigo, _ = git(projeto, \"add\"",
+      "para": "codigo = 0; git(projeto, \"add\"",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_git_add_que_falha_sai_1_sem_registro"]
+    }
+  ]
+}
