@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "o prazo só vale no Actions",
       "arquivo": "scripts/suite-partes.py",
-      "de": "prazo = PRAZO_DA_PARTE_S if anotar else None",
-      "para": "prazo = PRAZO_DA_PARTE_S",
+      "de": "PRAZO_DA_PARTE_S if anotar else None",
+      "para": "PRAZO_DA_PARTE_S if True else None",
       "testes": [
         "tests.test_suite_partes.PrazoDaParte.test_parte_no_prazo_sai_como_hoje_com_pulados_e_tempos"
       ]

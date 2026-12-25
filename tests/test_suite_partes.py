@@ -525,6 +525,7 @@ class PrazoDaParte(unittest.TestCase):
         self.assertTrue(2 * 6 * 60 <= sp.PRAZO_DA_PARTE_S <= (curto - 3) * 60, (sp.PRAZO_DA_PARTE_S, curto))
         texto = sp.texto_do_prazo(5, [("test_a.T", 3.0, 1), ("x::error %", 2.0, 2)])
         self.assertEqual(texto, "prazo de 5 s da parte esgotado; em curso: test_a.T há 3 s")
+        self.assertTrue(sp.texto_do_prazo(5, []).endswith("em curso: nenhuma unidade"))
 
 
 class AnotacaoDeTempos(unittest.TestCase):

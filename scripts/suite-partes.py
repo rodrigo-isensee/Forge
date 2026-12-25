@@ -60,7 +60,7 @@ MAXIMO_DE_ANOTACOES = 8  # o GitHub guarda 10 por passo
 LIMITE_DE_CAUSAS = 30  # as causas que entram na anotação de falha (o resto fica no log)
 TITULO_SEGURO = re.compile(r"[A-Za-z0-9 /_.-]{1,40}")  # o título de um comando de workflow não leva `:` nem `,`
 NOME_DE_MODULO = re.compile(r"(?:[a-z0-9_]+\.)*test[a-z0-9_]*")  # `evals.test_x` é tests/evals/test_x.py (pacote)
-PRAZO_DA_PARTE_S = 12 * 60  # abaixo dos 15 (push) e 20 min (PR) do job, com folga sobre os 4 a 6 min medidos
+PRAZO_DA_PARTE_S = 12 * 60  # abaixo dos 15 (push) e 20 min (PR) do job, a maior parte medida no CI: 6 min 54 s
 
 
 class PrazoEsgotado(Exception):
