@@ -1,0 +1,2 @@
+### Corrigido
+- o `forge-init` recusa, antes de mudar qualquer coisa, o projeto em que `.gitignore`, `.forge/versao` ou a pasta `.forge/run` é um link simbólico e, com `--sem-versionar`, também o `.forge/config.json` por link (nesse modo o `.gitignore` não é gravado e não é recusado); a mensagem diz qual é o link e que nada foi mudado: troque-o por um arquivo ou pasta comum e rode de novo (v052 E900.121)
