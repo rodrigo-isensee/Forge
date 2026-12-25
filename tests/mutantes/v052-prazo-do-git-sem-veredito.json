@@ -79,7 +79,7 @@
    "id": "M5",
    "guarda": "forge-mutante: sha resolvido segue sem mensagem; o que não resolve diz a opção",
    "arquivo": "bin/forge-mutante",
-   "de": "if sha is not None:",
+   "de": "if commit is not None:",
    "para": "if True:",
    "testes": [
     "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_sem_estouro_igual_a_hoje"

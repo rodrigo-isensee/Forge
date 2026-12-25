@@ -1112,14 +1112,14 @@ def sha_de(opcao, ref):
     """O `resolver` de `--rev` e `--base`: None depois de uma linha no stderr, e quem chama sai 2. O prazo do git estourado
     é falta de veredito (v052 E900.331), não o erro cru de saída 1; outro erro do git sobe como antes."""
     try:
-        sha = resolver(ref)
+        commit = resolver(ref)
     except RuntimeError as erro:
         if not isinstance(erro.__context__, subprocess.TimeoutExpired):
             raise
         motivo = f"{erro}; sem veredito."
     else:
-        if sha is not None:
-            return sha
+        if commit is not None:
+            return commit
         motivo = f"{opcao} ilegível ({ref!r})."
     print(f"forge-mutante: {motivo}", file=sys.stderr)
     return None
