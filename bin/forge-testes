@@ -271,7 +271,8 @@ MAPA = [
     (r"bin/forge_controle\.py", ("test_forge_controle", "test_controle_git_neutro", "test_decisor", "test_forge_dono", "test_suite_paralela",
                                  "test_suite_partes", "test_suite_reuso", "test_testes_tocados", "test_pre_push_leve", "test_pre_push_parecer", "test_forge")),
     (r"bin/forge_pareceres\.py", ("test_forge_pareceres", "test_forge", "test_predicado_parecer", "test_conferir_release",
-                                  "test_pre_push_afetados", "test_pareceres_status_replay", "test_pareceres_envio_unico")),  # v049 E1.1807: o forge-changelog carrega o predicado e estes o copiam; E1.2682: a regravação no vigentes
+                                  "test_pre_push_afetados", "test_pareceres_status_replay", "test_pareceres_envio_unico", "test_git_neutro",
+                                  "test_brief_forma_aceita")),  # v049 E1.1807: o forge-changelog carrega o predicado e estes o copiam; E1.2682: a regravação no vigentes; v052 E900.85: copia o módulo que a rede do `git()` usa
     (r"bin/forge-enviar-pareceres", ("test_pareceres_envio_unico", "test_forge")),  # v052 E900.14
     (r"bin/forge_patch\.py", ("test_forge_patch", "test_git_neutro", "test_forge")),  # v049 E1.3665: a conferência da cópia
     (r"bin/forge_medidas\.py", ("test_forge_medidas", "test_medidas_m14b", "test_forge")),  # E5.6: o módulo da medida e do escape
