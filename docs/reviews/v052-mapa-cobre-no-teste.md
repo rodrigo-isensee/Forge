@@ -3,45 +3,39 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mapa-cobre-no-teste
-commit: abbcba5029c82ce5f0a34e2bca11694a72e2f6c1
-parecer: reprovado
+commit: 9298dca1a85f7125e209786573641508f2846eec
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-25
 ---
-# Review: v052, o módulo de teste declara em `COBRE` o que cobre, 2.ª rodada (E900.117, PR 1746)
-
-## Achados
-
-- A1 (bloqueante) tests/test_mapa_calculado.py:193 · o teste novo roda `git init` com ambiente montado à mão; `test_ambiente_git.LeituraEstatica` reprova e a parte 6/10 da suíte do CI ficou vermelha (reproduzido aqui). Montar com `sem_git_herdado`, importado de `ambiente_git`.
-- A2 (recomendado) bin/forge-testes:1805 · o segundo plano é montado mesmo sem nenhum `COBRE` no repositório, quando é igual ao primeiro: de 0,4 a 2,7 s de CPU a mais por plano cortado (medido). Montar só se algum módulo declara; senão, usar o `detalhe`.
-- A3 (recomendado) bin/forge-testes:23 · o `--help` do `--afetados` ainda diz que acima do limite roda só a catraca, o custo e os testes do arquivo; falta o caso novo, em que só o `COBRE` passa do limite e o plano sem ele fica inteiro.
+# Review: v052, o módulo de teste declara em `COBRE` o que cobre, 3.ª rodada (E900.161, PR 1746)
 
 ## Parecer
-Reprovado, por um bloqueante só, no teste. O código de `bin/forge-testes` está aprovado no mérito: nada nele precisa mudar para a entrega passar.
+Aprovado, sem achado novo. Os três achados da rodada anterior estão corrigidos.
 
-afrouxamento real: não. Nenhuma regra, teste ou guarda sai. O ajuste do corte só mantém no plano local módulos que antes sairiam, e a conferência do `COBRE` passa a rodar no envio local do diff de teste. Comparei o plano `--afetados` da base, do primeiro head e deste em três casos acima do limite: iguais.
+afrouxamento real: não. Comparado com a develop, nenhuma regra, teste ou guarda sai. O limite de 1.000 segue igual para os módulos; descontar as varreduras só mantém no plano local módulos que antes sairiam.
 
-Li só o delta desde `0e7c9eb29`.
+Li só o delta desde `abbcba502`, isto é, o commit `9298dca1a`. O merge `411306254` trouxe a develop `976351fa0` sem conflito e sem mudança própria; o que é dela não foi relido.
 
-**O bloqueante (A1).** A regra do repositório é um ponto único para o ambiente de todo teste que roda git. A falha é determinística, nasceu neste delta e não é da infraestrutura: rerodar o CI não resolve. Conferi a correção em memória: com o import e `ambiente = sem_git_herdado({...}, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)`, a leitura estática não acusa mais nada no módulo. Os outros testes do delta passam.
+**1. A1, A2 e A3 estão corrigidos?** Sim.
+- **A1:** `tests/test_mapa_calculado.py` monta o ambiente com `sem_git_herdado`, do ponto único `ambiente_git`. A leitura estática, que reprovava, passa aqui e no CI.
+- **A2:** o segundo plano só é montado se algum módulo declara um caminho do diff ou tem o `COBRE` malformado. O teste conta os planos montados no comando inteiro: um sem declaração ou com declaração de outro caminho, dois nos outros casos.
+- **A3:** o texto de uso e o `--help` dizem os dois cortes e mostram a forma do `COBRE`, com teste.
 
-**1. A correção do corte é a mais simples, e está no lugar certo?** Sim. A decisão fica onde o limite já era decidido, e `corte_local` recebe por `extra` o que tem de ficar, sem caminho novo. São duas partes, as duas necessárias: o plano sem o `COBRE` protege quem já rodava, e a soma de quem declara à parte `regra` atende o A2 da rodada anterior.
+**2. O ajuste do limite está certo?** Sim. `limite_local` soma ao limite os testes das classes de `VARREDURAS` que o plano leva, e vale para o plano inteiro e para o plano sem o `COBRE`. O `corte_local` já as deixava fora da soma, então as três contas concordam. Conferi por sonda, em repositório de brinquedo: com 994 testes no plano, 2 da varredura e um módulo de 5 que entra pelo `COBRE`, o módulo fica.
 
-**2. O custo do plano montado duas vezes é aceitável?** Sim, e não bloqueia. Medi duas rodadas por caso, alternadas, com a máquina carregada; CPU do primeiro head para este:
-- `bin/forge-check`: de 3,2 para 5,0 s e de 3,4 para 6,1 s.
-- `bin/forge-testes` com dois testes: de 2,1 para 3,4 s e de 2,8 para 3,4 s.
-- `bin/forge-novo`: de 0,6 para 1,0 s, nas duas.
+O teste cobre 999, 1.000 e 1.001 testes, fora a varredura. Os mutantes caem pelo motivo certo, pela leitura:
+- **`limite_local` sem o desconto:** o plano de 999 passa a ser cortado e perde o módulo que cita o arquivo.
+- **Segundo plano sempre montado:** a contagem dá dois onde o teste espera um.
+- **Corte sem olhar se alguém declara:** o plano vazio conta como dentro do limite, e o aviso passa a dizer que rodou o plano sem o `COBRE`.
+- **Limite exato do plano sem o `COBRE`:** com `<`, o caso de 1.000 testes cai no corte essencial.
 
-São poucos segundos antes de uma rodada de até mil testes, e só acima do limite. Hoje, porém, é gasto sem ganho, porque nenhum módulo declara `COBRE` (A2).
+**3. O mutante de `tests/mutantes/v048-afetados-catraca-custo-4.json` só acompanhou a linha?** Sim. A troca segue sendo `>` por `>=`, com a mesma guarda e o mesmo teste; só o nome do limite mudou. O teste dele monta 1.000 testes exatos sem varredura, onde o limite novo vale o mesmo que o antigo.
 
-**3. A leitura repetida de `tests/` ficou de fora: concordo?** Sim. É custo, não defeito, e o autor a declarou no PR. O delta a aumenta, já que o plano cortado lê a pasta mais vezes; o A2 tira a parte maior. O resto pode ir num cartão.
+**4. O corpo do PR segue verdadeiro?** Sim. Conferi as 89 linhas novas e 19 a menos em `bin/forge-testes`, os 32 mutantes em 4 specs, as duas specs antigas ajustadas e a ausência de `COBRE` no repositório. O fragmento descreve o ajuste do limite. O corpo declara que a comparação dos 500 caminhos e as medidas de tempo são de antes deste ajuste; não as refiz.
 
-**4. Os sete mutantes novos caem pela guarda que dizem provar?** Sim, os sete de `tests/mutantes/v052-mapa-cobre-no-teste-4.json`, pela leitura. Os três valores do teste do malformado separam o corte antigo, o limite exato e o plano que já passava; ignorar o plano sem declarações derruba os dois primeiros. Tirar a soma de quem declara perde o módulo que cabia, e tirar a conferência da lista de varreduras cai no teste do corte. O job de mutação dessa spec e os das outras quatro passaram no CI.
+**Testes rodados aqui:** `tests.test_mapa_calculado`, `test_ambiente_git.LeituraEstatica`, `CobreDeclarado` e `VarredurasNoPlano` de `tests.test_testes_tocados` e o teste do limite exato de `tests.test_afetados_catraca_custo`: 37 testes, OK.
 
-**5. O corpo do PR e o fragmento dizem o que o código faz?** Sim. Conferi as 71 linhas novas e 13 a menos, os 29 mutantes em 4 specs e a ausência de `COBRE` no repositório. O fragmento descreve o comportamento certo. Na volta, o corpo pode trocar "Não medi esse custo" pela medida acima.
+**Não verificado:** a saída de cada mutante no log da mutação; li o resultado dos seis jobs, todos verdes.
 
-**Rodada anterior:** o A2 (declarado perdido no corte) e o A3 (texto de uso) foram atendidos; o A1 (leitura repetida) segue como recomendação, no item 3.
-
-**Testes rodados aqui:** `tests.test_mapa_calculado`, `CobreDeclarado` e `VarredurasNoPlano` de `tests.test_testes_tocados`, 22 testes, OK; `test_ambiente_git.LeituraEstatica`, 11 testes, 1 falha (A1).
-
-**CI de `abbcba502`:** rodada terminada, com a parte 6/10 da suíte vermelha pelo A1 e a `bateria` vermelha em consequência; as outras nove partes, a instalação e a mutação verdes. Por isso não há linha de CI verde.
+- ci: 9298dca1a85f7125e209786573641508f2846eec verde
