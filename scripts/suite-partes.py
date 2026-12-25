@@ -494,7 +494,7 @@ def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, an
         if prazo is not None:
             adotar_orfaos()
         sp.lancar(filhos_nomes, pasta, filhos, plano)
-        duracoes = sp.esperar(filhos, inicio, Vigia(tempos, prazo, comeco or inicio, filhos))
+        duracoes = sp.esperar(filhos, inicio, Vigia(tempos, prazo, comeco, filhos))
         for s, h in anteriores.items():
             signal.signal(s, h)
         relatorios = [sp.ler_relatorio(pasta / f"p{i}.saida.json") for i in range(1, len(filhos) + 1)]
