@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-fechar-clone-indice-cego
-commit: cabb79f12a1389872c464e2833fb747553c637e1
-parecer: reprovado
-escopo: completo
+commit: eba8ed232c6a65c9bd51796b03c607741620cf79
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 1
@@ -14,16 +14,33 @@ data: 2026-12-25
 ---
 # QA: v052 E900.165, limpeza de clones e marca no índice (PR 1759, E900.196)
 
-Reprovado só pela declaração de mutantes (A1). O comportamento prometido está certo e não pede mudança de código. Afrouxamento real: não. Comparada com a `develop`, a limpeza só ganha um motivo para o clone ficar; nas sondas, nenhum clone que ficava na base passou a sair.
+Aprovado. A reprovação em `cabb79f12a13` era só pelas três guardas sem mutante, e elas agora têm mutante declarado que o teste mata. Os dois recomendados seguem abertos e já estão na lista de ideias. Afrouxamento real: não. Comparada com a `develop`, a limpeza só ganha um motivo para o clone ficar; o código é o mesmo das sondas, em que nenhum clone que ficava na base passou a sair.
 
-- ci: cabb79f12a1389872c464e2833fb747553c637e1 verde
+- ci: eba8ed232c6a65c9bd51796b03c607741620cf79 verde
 
 Check-runs desse commit concluídos, sem falha: as dez partes da suíte, `catraca` e `mutação (specs do diff)` da spec deste PR.
 
 ## Achados
-- A1 (bloqueante) bin/forge-fechar:1015 · critério mudou: no QA, guarda sem mutante bloqueia (skill qa-testing). Faltam mutantes para a chamada (1015), o fim da leitura (1032) e a recusa (1039). Declarar no JSON do PR; à mão, os testes já reprovam as três trocas.
 - A2 (recomendado) bin/forge-fechar:1090 · reproduzido: a pendência do clone marcado manda rodar `git status`, que sai sem nenhuma mudança; quem não programa pode concluir que dá para apagar e perder o trabalho escondido.
 - A3 (recomendado) bin/forge-fechar:1038 · reproduzido: o `git ls-files -v` do aviso vem sem `-C <clone>`; colado fora do clone, sai 0 e não mostra a marca. O aviso também não diz o que é a letra minúscula ou `S`, nem o que fazer depois.
+
+## Revalidação do delta
+De código, `cabb79f12a13..eba8ed232c6a` muda só `tests/mutantes/v052-fechar-clone-indice-cego.json`, com quatro trocas novas; o resto são pareceres. `bin/forge-fechar` e os testes não mudaram.
+
+`bin/forge-mutante --cobertura --base 47f44b173584100a0bc85d95b5a20c3dcc5e7b7f` no head novo: as linhas 1015, 1032, 1034, 1035, 1037 e 1039 de `bin/forge-fechar` saem `coberta`, sem nenhuma `texto sem mutante`.
+
+Amostra numa cópia de rascunho, com as quatro trocas novas, uma por vez. Cada trecho ocorre uma vez no script e o controle sem troca passa (2 testes, OK).
+
+| Guarda trocada | Teste declarado | Por que cai |
+|---|---|---|
+| 1015, sem a chamada da conferência | `test_marca_no_indice_fica` | os clones marcados são apagados e o aviso da marca não sai |
+| 1032, sem o retorno do fim da leitura | `test_nome_com_quebra_de_linha_sem_marca_sai` | o clone sem marca fica, com o aviso da marca |
+| 1039, recusa trocada por sucesso | `test_marca_no_indice_fica` | o aviso sai, mas os clones marcados são apagados |
+| 1037, saída do `ls-files` partida na quebra de linha | `test_nome_com_quebra_de_linha_sem_marca_sai` | um pedaço do nome passa por entrada marcada e o clone fica |
+
+A última troca, por usar um pipe, também esconde o erro do `ls-files`; o teste declarado não provoca esse erro, então cai pela quebra de linha, e o erro tem mutante próprio.
+
+As sondas, os testes do diff e o vermelho abaixo foram rodados no head anterior e valem para este, porque o código e os testes são os mesmos.
 
 ## Perguntas do brief
 1. **Cada marca fica, nas duas limpezas?** Sim. `assume-unchanged` e `skip-worktree`, com o arquivo editado ou apagado, ficam na limpeza da branch do item e na dos clones antigos, com o aviso da marca. Na base, todos saíam nas duas.
@@ -41,7 +58,7 @@ Check-runs desse commit concluídos, sem falha: as dez partes da suíte, `catrac
 | Clone limpo sai | `LimparClones` e sonda | nome com quebra de linha | passou |
 
 ## Cenários e resultado real
-Sondas só em repositórios de brinquedo, com `HOME` e remoto temporários, no head e na base `47f44b173584`. Nenhuma limpeza sobre cópia de verdade.
+Sondas só em repositórios de brinquedo, com `HOME` e remoto temporários, no head `cabb79f12a13` e na base `47f44b173584`. Nenhuma limpeza sobre cópia de verdade.
 
 | Clone | Base: branch / antigos | Head: branch / antigos |
 |---|---|---|
@@ -50,7 +67,7 @@ Sondas só em repositórios de brinquedo, com `HOME` e remoto temporários, no h
 | `assume-unchanged` sem mudança | saiu / saiu | fica / fica |
 | índice com lixo ou removido | fica / fica | fica / fica |
 
-Testes do diff e a classe vizinha no head:
+Testes do diff e a classe vizinha:
 
 ```
 python3 -m unittest tests.test_fechar_limpar_clone tests.test_forge_fechar.LimparClones
@@ -71,15 +88,6 @@ test_marca_em_indice_dividido_fica · H=ok · B=falha · prova (asserção)
 test_marca_no_indice_fica · H=ok · B=falha · prova (asserção)
 ```
 
-(o sexto é o do sparse-checkout; o head `509ba7614914` só acrescenta pareceres ao commit revisado.)
+(o sexto é o do sparse-checkout; o head `509ba7614914` só acrescenta pareceres ao commit `cabb79f12a13`.)
 
-Mutação: a rodada é a do CI, verde. `bin/forge-mutante --cobertura --base 47f44b173584100a0bc85d95b5a20c3dcc5e7b7f`:
-
-```
-texto sem mutante · bin/forge-fechar:1015 · [ "$e" != fim ] || indice_sem_marca || return 0
-coberta · bin/forge-fechar:1034
-coberta · bin/forge-fechar:1035
-coberta · bin/forge-fechar:1037
-```
-
-Sonda à mão, numa cópia do rascunho, para as três linhas do A1: sem a chamada, `test_marca_no_indice_fica` falha; sem o retorno do fim da leitura, `test_nome_com_quebra_de_linha_sem_marca_sai` falha; com a recusa trocada por sucesso, `test_marca_no_indice_fica` falha. A correção é só declarar os mutantes.
+Mutação: a rodada é a do CI, verde no head aprovado.
