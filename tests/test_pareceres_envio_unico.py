@@ -13,6 +13,7 @@ from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 COMANDO = tfp.RAIZ / "bin" / "forge-enviar-pareceres"
 PASTA = {"review": "docs/reviews", "qa": "docs/qa", "revisao-seguranca": "docs/security"}
 CONTEXTO = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca": "parecer-seguranca"}
+MARCAS = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "sequencer", "rebase-merge", "rebase-apply")
 
 
 class EnvioUnico(tfp.GhFalso):
@@ -254,6 +255,72 @@ class EnvioUnico(tfp.GhFalso):
         r = self.rodar()
         self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
         self.assertEqual([a.read_text(encoding="utf-8") for a in (mudado, novo)], ["trabalho\n"] * 2)
+
+    def operacao_parada(self, *comandos):
+        """Na raiz, dois commits vazios num ramo de lado e, de volta à branch do PR, os `comandos` (o que para uma operação)."""
+        self.git("switch", "-q", "-c", "lado")
+        for nome in ("um", "dois"):
+            self.git("commit", "-q", "--allow-empty", "-m", nome)
+        self.git("switch", "-q", tfp.BRANCH)
+        for comando in comandos:
+            subprocess.run(["git", *comando], cwd=self.repo, env=self.env, capture_output=True)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.sha)
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no"), "")
+
+    def marcas(self):
+        return [m for m in MARCAS if (self.repo / ".git" / m).exists()]
+
+    def test_cherry_pick_parado_segue_la(self):
+        self.os_tres()
+        self.operacao_parada(("cherry-pick", "lado~1"))
+        self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])
+        self.recusa(self.rodar(), "operação do git em curso na raiz (CHERRY_PICK_HEAD)")
+        self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])
+
+    def test_sequencia_parada_entre_dois_commits_segue_la(self):
+        self.os_tres()
+        self.operacao_parada(("cherry-pick", "lado~1", "lado"), ("reset", "-q"))
+        self.assertEqual(self.marcas(), ["sequencer"])
+        self.recusa(self.rodar(), "operação do git em curso na raiz (sequencer)")
+        self.assertEqual(self.marcas(), ["sequencer"])
+
+    def test_rebase_parado_com_o_head_solto_diz_qual(self):
+        self.codigo_novo("versionado.py")
+        self.os_tres()
+        subprocess.run(["git", "rebase", "--force-rebase", "--exec", "false", "HEAD~1"], cwd=self.repo, env=self.env,
+                       capture_output=True)
+        r = self.rodar()
+        self.assertEqual((r.returncode, self.envios()), (1, 0), r.stdout + r.stderr)
+        self.assertIn("operação do git em curso na raiz (rebase-merge)", r.stderr)
+        self.assertEqual(self.marcas(), ["rebase-merge"])
+
+    def test_recusa_cada_marca_de_operacao(self):
+        self.os_tres()
+        for marca in MARCAS:
+            with self.subTest(marca=marca):
+                alvo = self.repo / ".git" / marca
+                alvo.write_text(f"{self.sha}\n", encoding="utf-8") if marca.endswith("_HEAD") else alvo.mkdir()
+                self.recusa(self.rodar(), f"operação do git em curso na raiz ({marca}); termine-a ou aborte-a")
+                self.assertEqual(self.marcas(), [marca])
+                alvo.unlink() if alvo.is_file() else alvo.rmdir()
+        r = self.rodar()
+        self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+
+    def test_operacao_comecada_durante_a_conferencia_nao_e_abortada(self):
+        """A pessoa começa a operação depois da 1.ª conferência (aqui, na chamada do `gh`): a de antes da junção a recusa."""
+        self.os_tres()
+        gh, marca = self.bin / "gh", self.repo / ".git" / "CHERRY_PICK_HEAD"
+        gh.rename(self.bin / "gh.falso")
+        gh.write_text(f"#!/bin/sh\necho {self.sha} > '{marca}'\nexec '{self.bin}/gh.falso' \"$@\"\n", encoding="utf-8")
+        gh.chmod(0o755)
+        self.recusa(self.rodar(), "operação do git em curso na raiz (CHERRY_PICK_HEAD)")
+        self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])
+
+    def test_recusa_a_raiz_em_que_as_operacoes_nao_se_leem(self):
+        self.os_tres()
+        fora = self.tmp / "sem-git"
+        fora.mkdir()
+        self.recusa(self.rodar(copias=[*self.copias.values(), "--raiz", fora]), "não li se a raiz tem operação do git em curso")
 
     def test_recusa_duas_copias_do_mesmo_parecer(self):
         self.os_tres()
