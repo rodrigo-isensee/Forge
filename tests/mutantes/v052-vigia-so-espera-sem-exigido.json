@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-vigia-so-espera-sem-exigido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a lista so com o sinal de espera conta como vazia (de volta a lista vazia)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "all(nome(c) in SINAIS for c in checks) or len(espera)",
+      "para": "not checks or len(espera)",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_so_o_sinal_sem_exigido_nunca_e_verde"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "so os SINAIS ficam de fora (filtro que descarta todo status)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "all(nome(c) in SINAIS for c in checks) or len(espera)",
+      "para": "all(\"context\" in c for c in checks) or len(espera)",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_sinal_sem_exigido_com_check_verde_ao_lado_e_verde"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "um check do CI ao lado do sinal basta (qualquer sinal seguraria)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "all(nome(c) in SINAIS for c in checks) or len(espera)",
+      "para": "any(nome(c) in SINAIS for c in checks) or len(espera)",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_sinal_sem_exigido_com_check_verde_ao_lado_e_verde"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a lista so com o sinal nunca sai verde, nem no teto",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "                fim = f\"fim=erro: nenhum check depois de {TETO_SEM_CHECK} leituras\", 2\n",
+      "para": "                fim = VERDE\n",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_so_o_sinal_sem_exigido_nunca_e_verde"
+      ]
+    }
+  ]
+}
