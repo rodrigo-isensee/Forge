@@ -342,6 +342,125 @@ class Estado(Base):
             self.nomes()
 
 
+class FiltroDoProjeto(Base):
+    """v052 E900.276: o projeto limpo que guarda arquivo por filtro da própria config atualiza, sem a conferência rodar o filtro."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.atualizar, cls.upgrade = carregar("forge-atualizar"), carregar("forge-upgrade")
+
+    def setUp(self):
+        super().setUp()
+        for papel, troca in (("clean", "a-z b-za"), ("smudge", "b-za a-z")):
+            programa = self.tmp / f"{papel}.sh"
+            programa.write_text(f"#!/bin/sh\ntouch {self.marca}\nexec tr {troca}\n", encoding="utf-8")
+            programa.chmod(0o755)
+            self.git("config", f"filter.cifra.{papel}", str(programa))
+        self.git("config", "filter.cifra.required", "true")
+        (self.proj / ".gitattributes").write_text("segredo*.txt filter=cifra\n", encoding="utf-8")
+        self.segredo = self.proj / "segredo é.txt"
+        self.segredo.write_text("abcdef\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "com filtro")
+        self.assertEqual(self.git("show", "HEAD:segredo é.txt"), "bcdefg\n")
+        self.marca.unlink()
+
+    def na_duvida(self):
+        """O índice com data velha faz o git reler todo arquivo, como faz com o gravado no mesmo segundo; sem isto, depende do relógio."""
+        os.utime(self.proj / ".git" / "index", (1, 1))
+
+    def confere(self, mudados, em=None):
+        """As duas conferências dizem o mesmo, e nenhuma roda o filtro."""
+        self.marca.unlink(missing_ok=True)
+        self.assertEqual(self.atualizar.mudancas_nao_salvas(em or self.proj), mudados)
+        self.assertEqual(self.upgrade.mudou(em or self.proj), bool(mudados))
+        self.nao_rodou()
+
+    def test_recem_gravado_e_recem_tirado_do_git_estao_limpos(self):
+        self.na_duvida()
+        self.confere([])
+        self.segredo.unlink()
+        self.git("checkout", "--", self.segredo.name)
+        self.na_duvida()
+        self.confere([])
+
+    def test_worktree_nova_e_atualizacao_em_seguida(self):
+        """A sequência da abertura automática."""
+        for volta in range(5):
+            with self.subTest(volta=volta):
+                nova = self.tmp / f"nova{volta}"
+                self.git("worktree", "add", "-q", "--detach", str(nova), "trabalho")
+                self.confere([], em=nova)
+                r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-upgrade"), "--ate", f"0.0.{volta + 1}", "--base",
+                                    "trabalho", str(nova)], env=self.env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.git("show", "--name-only", "--format=", em=nova).split(), [".forge/versao"])
+
+    def test_mudanca_real_e_arquivo_novo_seguem_recusados(self):
+        antes = self.segredo.stat()
+        self.segredo.write_text("abcxyz\n", encoding="utf-8")  # mesmo tamanho e mesma data: o horário do inode denuncia
+        os.utime(self.segredo, ns=(antes.st_atime_ns, antes.st_mtime_ns))
+        self.confere([self.segredo.name])
+        self.git("checkout", "--", self.segredo.name)
+        (self.proj / "segredo-novo.txt").write_text("x\n", encoding="utf-8")
+        self.confere(["segredo-novo.txt"])
+        self.git("add", "segredo-novo.txt")
+        self.confere(["segredo-novo.txt"])  # no índice e fora do commit: os horários batem, e segue por salvar
+
+    def test_so_a_data_mudada_segue_recusado_ate_o_git_da_pessoa_reler(self):
+        """Sem rodar o filtro não dá para separar a data mudada de uma troca do mesmo tamanho: recusa, e o `git status` resolve."""
+        os.utime(self.segredo, (1, 1))
+        self.confere([self.segredo.name])
+        self.git("status")
+        self.confere([])
+
+    def test_arquivo_fora_do_filtro_segue_a_leitura_do_git(self):
+        """A folga é só do arquivo que passa pelo filtro do projeto: nos outros o git compara o conteúdo e a palavra é dele."""
+        topo, nomes = os.fsencode(self.proj), [b"app.txt", os.fsencode(self.segredo.name), b"segredo-que-falta.txt"]
+        self.assertEqual(fv._intactos_no_indice(topo, nomes), {nomes[1]})
+        self.assertEqual(fv._intactos_no_indice(topo, []), set())
+        self.segredo.unlink()  # some entre a leitura do git e a dos horários
+        self.assertEqual(fv._intactos_no_indice(topo, nomes), set())
+        self.git("checkout", "--", self.segredo.name)
+        self.git("config", "--remove-section", "filter.cifra")
+        self.assertEqual(fv._intactos_no_indice(topo, nomes), set())
+
+    def test_cada_dado_do_indice_conta(self):
+        real, nome = os.lstat(self.segredo), os.fsencode(self.segredo.name)
+        for campo in ("st_ctime_ns", "st_mtime_ns", "st_ino", "st_size"):
+            dados = {c: getattr(real, c) for c in ("st_ctime_ns", "st_mtime_ns", "st_ino", "st_size")}
+            for soma, esperado in ((0, {nome}), (1, set())):
+                dados[campo] += soma
+                with self.subTest(campo=campo, soma=soma), mock.patch.object(fv.os, "lstat", return_value=mock.Mock(**dados)):
+                    self.assertEqual(fv._intactos_no_indice(os.fsencode(self.proj), [nome]), esperado)
+
+    def test_indice_que_nao_se_le_para(self):
+        self.na_duvida()
+        real = fv._git_neutro
+        for falho in ("check-attr", "ls-files"):
+            def falha(pasta, *args, falho=falho, **kw):
+                if args[0] == falho and "--stage" not in args:
+                    raise fv.EstadoIlegivel("não li")
+                return real(pasta, *args, **kw)
+            with self.subTest(falho), mock.patch.object(fv, "_git_neutro", falha):
+                with self.assertRaisesRegex(SystemExit, r"o git status falhou \(não li\)"):
+                    self.atualizar.mudancas_nao_salvas(self.proj)
+                with self.assertRaises(SystemExit) as parada, mock.patch("sys.stderr"):
+                    self.upgrade.mudou(self.proj)
+                self.assertEqual(parada.exception.code, 2)
+
+    def test_submodulo_em_outro_commit_segue_recusado(self):
+        with open(self.proj / ".gitattributes", "a", encoding="utf-8") as arq:
+            arq.write("sub filter=cifra\n")  # nem o atributo na pasta do submódulo dá a folga a ele
+        self.git("commit", "-q", "-am", "atributo")
+        sub = self.submodulo()
+        self.confere([])
+        self.git("commit", "-q", "--allow-empty", "-m", "novo", em=sub)
+        with self.assertRaisesRegex(SystemExit, "  - sub\n"):
+            self.atualizar.mudancas_nao_salvas(self.proj)
+        self.assertTrue(self.upgrade.mudou(self.proj))
+
+
 class Restaurar(Base):
     def sujar(self):
         (self.proj / "app.txt").write_text("trocado\n", encoding="utf-8")
