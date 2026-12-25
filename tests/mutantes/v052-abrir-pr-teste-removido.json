@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-abrir-pr-teste-removido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o teste removido não está entre os sempre aceitos",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "aceito.fullmatch(n) and not teste_do_head(n)",
+      "para": "aceito.fullmatch(n)",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_teste_removido_fora_do_brief_e_falta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o declarado na linha arquivos: vale também para o removido",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if not (declarado(n) or ",
+      "para": "if not ((declarado(n) and not teste_do_head(n)) or ",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_teste_removido_declarado_no_brief_passa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem a raiz não há HEAD a ler: o teste segue sempre aceito",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "raiz is not None and ",
+      "para": "True and ",
+      "testes": [
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só o teste exige o HEAD ou a declaração: parecer e spec do pedido não",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": " and n.startswith(\"tests/test_\")",
+      "para": "",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_so_o_teste_removido_exige_declaracao"
+      ]
+    }
+  ]
+}

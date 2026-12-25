@@ -689,10 +689,11 @@ class Selar(tfc.Base):
     def test_registro_e_manifesto_grandes_ou_aninhados_recusam(self):
         """(b) e P2.10: o registro de 10 MB (JSON válido com brancos no fim) e o aninhado demais; o manifesto acima de 64 MiB e o
         aninhado demais: recusa, sem RecursionError solto. No registro, o aninhado que cabe em 64 KiB o Python 3.14 lê (e o esquema
-        recusa); no manifesto, o fundo que passa do limite de recursão de toda versão vira `ilegível`."""
+        recusa); no manifesto, o fundo vira `ilegível` ou, onde a pilha da máquina deixa lê-lo, não bate com a pasta. O ramo do
+        RecursionError é provado por erro injetado em LimpaEspera."""
         fundo = b"[" * 200000 + b"]" * 200000
         for nome, dados, motivo in (("registro.json", json.dumps(self.registro).encode() + b" " * (10 << 20), "ilegível"),
-                                    ("registro.json", b"[" * 30000 + b"]" * 30000, ""), ("manifesto.json", fundo, "ilegível"),
+                                    ("registro.json", b"[" * 30000 + b"]" * 30000, ""), ("manifesto.json", fundo, ""),
                                     ("manifesto.json", (self.e / "manifesto.json").read_bytes() + b" " * (64 << 20), "ilegível")):
             with self.subTest(nome=nome, motivo=motivo):
                 original = (self.e / nome).read_bytes()
@@ -701,7 +702,10 @@ class Selar(tfc.Base):
                     saida = self.recusa(motivo).stdout
                 finally:
                     self.grava(nome, original)
-                self.assertIn({"ilegível": "RecursionError" if dados is fundo else "acima de"}.get(motivo, "recusaria"), saida)
+                if dados is fundo:
+                    self.assertRegex(saida, r": (ilegível \(RecursionError|o manifesto\.json não bate com a pasta da espera)")
+                else:
+                    self.assertIn({"ilegível": "acima de"}.get(motivo, "recusaria"), saida)
         self.promove()
 
     def renomeia(self, **muda):
@@ -1462,15 +1466,19 @@ class LimpaEspera(tfc.Base):
         return linha
 
     def test_recusada_pelo_conteudo_sai(self):
-        """O motivo da conferência, o ValueError (JSON quebrado) e o RecursionError (JSON fundo demais): cada um sai, e a boa promove.
+        """O motivo da conferência, o ValueError (JSON quebrado), o JSON fundo demais e o RecursionError: cada um sai, e a boa promove.
+        O RecursionError é injetado na leitura de um manifesto marcado: o JSON fundo só o levanta conforme a pilha da máquina.
         A boa é a última da ordem: antes dela não há modelo nem âncora, e nenhuma sai por ser repetida."""
         self.e = self.e.rename(self.e.with_name(f"{self.k}-{'f' * 16}"))
         fundo = "[" * 200000 + "]" * 200000
         casos = [(self.outra("a"), "registro.json", "{}", "o registro sai do esquema"),
-                 (self.outra("b"), "registro.json", "{", "JSONDecodeError"), (self.outra("c"), "manifesto.json", fundo, "RecursionError")]
+                 (self.outra("b"), "registro.json", "{", "JSONDecodeError"),
+                 (self.outra("c"), "manifesto.json", fundo, "(RecursionError|o manifesto.json não bate com a pasta da espera)"),
+                 (self.outra("d"), "manifesto.json", '"injetada"', "RecursionError.*funda")]
         for e, nome, texto, _ in casos:
             (e / nome).write_text(texto)
-        r = self.selar("--selar")
+        r = self.gancho("ler = m.json.loads\ndef cai(dados, *a, **k):\n    if dados == b'\"injetada\"':\n"
+                        "        raise RecursionError('funda')\n    return ler(dados, *a, **k)\nm.json.loads = cai")
         for e, _, _, motivo in casos:
             with self.subTest(motivo=motivo):
                 self.assertRegex(self.linha(r, e), rf"\Arecusada {self.k}: .*{motivo}.*; apagada\Z")
