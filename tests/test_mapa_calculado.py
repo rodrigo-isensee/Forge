@@ -14,6 +14,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_git_herdado  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 NOME = "forge" + "-check"
 SCRIPT = "bin/" + NOME
@@ -178,23 +181,70 @@ class Cobre(Brinquedo):
         self.assertLessEqual({"test_dono", "test_filho"}, set(f.planejar_afetados([gancho], self.dir)[0]))
 
 
-def com_testes(quantos, inicio=""):
-    return f"{inicio}\nclass T:\n" + "".join(f"    def test_{i}(self): pass\n" for i in range(quantos))
+def com_testes(quantos, inicio="", classe="T"):
+    return f"{inicio}\nclass {classe}:\n" + "".join(f"    def test_{i}(self): pass\n" for i in range(quantos))
+
+
+# Roda o comando inteiro e escreve no stderr uma linha MONTOU a cada plano dos afetados que ele monta.
+CONTA_OS_PLANOS = """
+import importlib.machinery, importlib.util, sys
+carregador = importlib.machinery.SourceFileLoader("forge_testes_conta", "bin/forge-testes")
+f = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_testes_conta", carregador))
+carregador.exec_module(f)
+original = f.planejar_afetados
+def contado(*args, **kwargs):
+    print("MONTOU", file=sys.stderr)
+    return original(*args, **kwargs)
+f.planejar_afetados = contado
+sys.exit(f.main(sys.argv[1:]))
+"""
 
 
 class CobreNoCorte(Brinquedo):
     """Acima do limite local, o `--afetados` conta o `COBRE` como a regra do mapa: entra depois dela, só enquanto cabe."""
 
-    def afetados(self, **textos):
-        """(plano, avisos) do comando inteiro para COM_REGRA, com o test_forge_novo dele."""
-        self.gravar(**textos)
-        ambiente = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON"))}
-        ambiente |= {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    def rodar(self, *comando):
+        ambiente = sem_git_herdado({k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "PYTHON"))},
+                                   GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
         subprocess.run(["git", "init", "-q"], cwd=self.dir, env=ambiente, check=True)
-        r = subprocess.run([sys.executable, "-I", "bin/forge-testes", "--afetados", "--listar", COM_REGRA], cwd=self.dir,
-                           env=ambiente, capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, "-I", *comando], cwd=self.dir, env=ambiente, capture_output=True, text=True,
+                           timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
+        return r
+
+    def afetados(self, caminho=COM_REGRA, comando=("bin/forge-testes",), **textos):
+        """(plano, avisos) do comando inteiro para o caminho; o de COM_REGRA leva o test_forge_novo dele."""
+        self.gravar(**textos)
+        r = self.rodar(*comando, "--afetados", "--listar", caminho)
         return r.stdout.split("dirigido (", 1)[1].split(")", 1)[0].split(", "), r.stderr
+
+    def test_o_plano_sem_o_cobre_so_e_montado_se_alguem_declara_o_caminho(self):
+        for declara, planos, roda in (("", 1, "só a catraca"), ('COBRE = ("bin/forge-de-outro",)', 1, "só a catraca"),
+                                      (f'COBRE = ("{COM_REGRA}",)', 2, "só a catraca"),  # o texto dele também cita o caminho
+                                      ('COBRE = "bin/x"', 2, "o plano sem o COBRE")):
+            with self.subTest(declara):
+                _, avisos = self.afetados(comando=("-c", CONTA_OS_PLANOS), test_forge_novo=com_testes(1),
+                                          test_cita=com_testes(1000 if planos == 1 else 900, f'X = "{COM_REGRA}"'),
+                                          test_dono=com_testes(200, declara))
+                self.assertEqual(avisos.count("MONTOU"), planos)
+                self.assertIn(f"passa do limite local de 1000: roda {roda}", avisos)
+
+    def test_as_varreduras_nao_ocupam_vaga_no_limite(self):
+        varredura = "test_testes_tocados.CobreDeclarado"
+        for cita, plano in ((998, ["test_cita", "test_mudado", varredura]),  # 999 testes, mais os 2 da varredura
+                            (999, ["test_cita", "test_mudado", varredura]),  # 1.000, o limite exato
+                            (1000, ["test_mudado", varredura])):
+            with self.subTest(cita=cita):
+                achado, avisos = self.afetados("tests/test_mudado.py", test_mudado=com_testes(1),
+                                               test_cita=com_testes(cita, 'X = "tests/test_mudado.py"'),
+                                               test_testes_tocados=com_testes(2, classe="CobreDeclarado"))
+                self.assertEqual(achado, plano)
+                self.assertEqual("passa do limite local" in avisos, cita == 1000)
+
+    def test_a_ajuda_mostra_a_forma_do_cobre_e_os_dois_cortes(self):
+        ajuda = " ".join(self.rodar("bin/forge-testes", "--help").stdout.split())
+        self.assertIn('COBRE = ("bin/forge-x",)', ajuda)
+        self.assertIn("acima de 1000 testes, só o essencial, ou o plano sem o COBRE, se só ele passa do limite", ajuda)
 
     def test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava(self):
         for cita, torto, plano in ((900, 200, ["test_cita", "test_forge_novo"]),  # o malformado não cabe: só ele sai

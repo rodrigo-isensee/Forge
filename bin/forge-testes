@@ -23,9 +23,10 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 Plano com mais de LIMITE_LOCAL (1.000) testes roda só a catraca, o teste de custo e os testes do
                 arquivo mudado (o módulo de teste no diff e o test_<nome> sempre; a regra do MAPA só até o limite, sem o
                 test_forge; o BARATOS_DO_GIT se o arquivo de bin/, hooks/ ou scripts/ roda git, E1.983) e diz quantos
-                testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Com a catraca, a última linha diz o
-                desfecho: saída 1 = teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono
-                (R-CONFORMIDADE), outra = a saída da catraca vermelha
+                testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Se só o COBRE passa do limite, roda o plano
+                sem ele. As VARREDURAS não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
+                teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
+                da catraca vermelha
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
                 (`TESTES_DE_TEXTO`), num `unittest` só, com o código de saída dele e uma linha de resumo; não combina com nada
   --registros  a conferência de registros (PR-VERDE B1), só leitura e em segundos: roda, em paralelo, os mesmos testes do CI
@@ -947,6 +948,11 @@ def contar_testes(modulos, raiz=Path(".")):
     return total
 
 
+def limite_local(modulos):
+    """O limite deste plano: as VARREDURAS que ele leva não ocupam vaga, como no corte_local (v052 E900.134)."""
+    return LIMITE_LOCAL + contar_testes({*VARREDURAS} & {*modulos})
+
+
 def partes_do_arquivo(caminhos):
     """(núcleo, regra) dos testes do próprio arquivo mudado: o núcleo é o módulo de teste no diff e o tests/test_<nome>.py
     de bin/, hooks/ ou scripts/ (convenção O2 ou subcomando forge-<nome>); a regra, os destinos do MAPA, na ordem dele."""
@@ -1684,13 +1690,16 @@ def suite_na_trava(raiz, pedida):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="forge-testes", description="Teste dirigido: iteração do autor e filtro do pre-push do envio de código (nunca portão de CI).")
+    p = argparse.ArgumentParser(prog="forge-testes", description="Teste dirigido: iteração do autor e filtro do pre-push do envio de código (nunca portão de CI).",
+                                epilog='O módulo de teste que cobre um arquivo fora da convenção de nome o declara nele mesmo: COBRE = ("bin/forge-x",), '
+                                       "uma vez, no nível do módulo, tupla de textos com a vírgula, caminho a partir da raiz.")
     p.add_argument("caminhos", nargs="*", metavar="CAMINHO")
     p.add_argument("--base", default=BASE_PADRAO)
     p.add_argument("--listar", action="store_true")
     p.add_argument("--completa", action="store_true")
     p.add_argument("--afetados", action="store_true",
-                   help="plano do pre-push: os testes afetados, nunca a suíte completa (o CI a roda)")
+                   help="plano do pre-push: os testes afetados, nunca a suíte completa (o CI a roda); acima de"
+                        f" {LIMITE_LOCAL} testes, só o essencial, ou o plano sem o COBRE, se só ele passa do limite")
     p.add_argument("-k", dest="filtros", action="append", default=[], metavar="PADRAO",
                    help="só os testes cujo nome contém PADRAO (como `unittest -k`; repita para somar)")
     p.add_argument("--vermelho", nargs="?", const=True, default=None, metavar="BASE")
@@ -1802,9 +1811,12 @@ def main(argv=None):
     if modo == "dirigido":  # E9.1: a catraca e o teste de custo entram antes do "nada a rodar"
         extra, catraca = custo_e_catraca(caminhos)
         detalhe = sorted({*detalhe, *extra})
-    if args.afetados and (total := contar_testes(detalhe)) > LIMITE_LOCAL:  # E9.2: acima do limite, só o essencial
-        sem_cobre = {*planejar_afetados(caminhos, cobre={})[0], *extra}
-        so_o_cobre = contar_testes(sem_cobre) <= LIMITE_LOCAL  # v052 E900.114: o COBRE malformado não tira quem já rodava
+    if args.afetados and (total := contar_testes(detalhe)) > limite_local(detalhe):  # E9.2: acima do limite, só o essencial
+        cobre = cobre_declarado(textos_dos_testes())
+        declaram = any(quem_declara(caminho, cobre) for caminho in caminhos)  # sem eles, o segundo plano repetiria o primeiro
+        sem_cobre = {*planejar_afetados(caminhos, cobre={})[0], *extra} if declaram else ()
+        # v052 E900.114: o COBRE malformado não tira quem já rodava
+        so_o_cobre = declaram and contar_testes(sem_cobre) <= limite_local(sem_cobre)
         plano = corte_local(caminhos, sem_cobre if so_o_cobre else extra)
         cortados, detalhe = sorted(set(detalhe) - set(plano)), plano
         roda = "o plano sem o COBRE" if so_o_cobre else "só a catraca, o teste de custo e os testes do arquivo mudado"

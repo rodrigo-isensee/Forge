@@ -61,6 +61,26 @@
       "testes": [
         "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
       ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o plano sem o COBRE só é montado se alguém declara o caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "*extra} if declaram else ()",
+      "para": "*extra} if True else ()",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_plano_sem_o_cobre_so_e_montado_se_alguem_declara_o_caminho"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "sem ninguém que declare o caminho, o corte é o de sempre",
+      "arquivo": "bin/forge-testes",
+      "de": "so_o_cobre = declaram and contar_testes",
+      "para": "so_o_cobre = contar_testes",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_plano_sem_o_cobre_so_e_montado_se_alguem_declara_o_caminho"
+      ]
     }
   ]
 }
