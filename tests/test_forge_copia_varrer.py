@@ -680,6 +680,121 @@ GH_ENVIADAS = ('#!/bin/sh\n[ -f "$GH_FALHA" ] && exit 1\n'
                + GH_ESTADOS.split("\n", 2)[2])  # o argv exato do forge-copia (item 12); linhas "<branch> <sha>" dos PRs abertos
 
 
+class MarcaNoIndice(BaseVarrer):
+    """COPIA-MARCA-NO-INDICE (v052 E900.107; casos C1 a C6, C10 e C16 dos ataques): o `git status` não compara a entrada
+    assume-unchanged ou skip-worktree, e a cópia com ela fica, no limpar e no varrer --apagar, com clone e worktree."""
+    MOTIVO = "tem marca no índice que esconde mudança do `git status`"
+
+    def setUp(self):
+        super().setUp()
+        self.na_origem(f="f\n", g="g\n")
+
+    def na_origem(self, **arquivos):
+        for nome, texto in arquivos.items():
+            (self.origem / nome).write_text(texto)
+        self.git(self.origem, "add", "-A")
+        self.git(self.origem, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "arquivos")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+
+    def preparadas(self, preparar):
+        """O clone c1 e a worktree w1, com `preparar` rodado em cada uma e o uso envelhecido depois (senão ficam por uso recente)."""
+        self.novo("c1")
+        self.assertEqual(self.copia("worktree", str(self.wt / "w1"), "--branch", "melhoria/w").returncode, 0)
+        for d in (self.wt / "c1", self.wt / "w1"):
+            preparar(d)
+            self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")  # o git status não vê nada: é o defeito
+            self.envelhecer(d)
+
+    def marcar(self, *opcoes, texto="só aqui\n"):
+        """O bit antes da edição, como o agente faz; `texto` None apaga o arquivo."""
+        def preparar(d):
+            for opcao in opcoes:
+                self.git(d, "update-index", opcao, *(() if opcao == "--split-index" else ("f",)))
+            if texto is None:
+                (d / "f").unlink()
+            else:
+                (d / "f").write_text(texto)
+        return preparar
+
+    def ficam(self, preparar, texto="só aqui\n"):
+        self.preparadas(preparar)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        for nome in ("c1", "w1"):
+            linha = [lin for lin in r.stdout.splitlines() if lin.startswith((f"fica {nome!r}: ", f"apagada {nome!r}: "))][0]
+            self.assertTrue(linha.startswith("fica "), linha)
+            self.assertIn(self.MOTIVO, linha)
+            self.limpar_fica(self.wt / nome)
+            self.assertEqual((self.wt / nome / "f").read_text() if texto else None, texto)
+
+    def limpar_fica(self, d, arquivo="f"):
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn(f"{self.MOTIVO}: {arquivo!r}", r.stderr)
+        self.assertIn("git update-index --no-assume-unchanged", r.stderr)  # a recusa diz como desfazer
+        self.assertTrue((d / ".git").exists())
+
+    def test_c1_assume_unchanged_editado_fica(self):
+        self.ficam(self.marcar("--assume-unchanged"))
+
+    def test_c2_skip_worktree_editado_fica(self):
+        self.ficam(self.marcar("--skip-worktree"))
+
+    def test_c3_os_dois_bits_ficam(self):
+        self.ficam(self.marcar("--assume-unchanged", "--skip-worktree"))
+
+    def test_c4_assume_unchanged_apagado_fica(self):
+        self.ficam(self.marcar("--assume-unchanged", texto=None), texto=None)
+
+    def test_c5_indice_dividido_depois_do_bit_fica(self):
+        self.ficam(self.marcar("--assume-unchanged", "--split-index"))
+
+    def test_c5_indice_dividido_antes_do_bit_fica(self):
+        self.ficam(self.marcar("--split-index", "--skip-worktree"))
+
+    def test_c6_sparse_com_arquivo_fora_do_recorte_editado_fica(self):
+        for nome, config in (("s1", ("sparse.expectFilesOutsideOfPatterns", "true")), ("s2", ("core.sparseCheckout", "false"))):
+            with self.subTest(nome):
+                d = self.novo(nome)
+                self.git(d, "sparse-checkout", "set", "--no-cone", "/f")
+                self.assertFalse((d / "g").exists())
+                self.git(d, "config", "--worktree", *config)
+                (d / "g").write_text("só aqui\n")
+                self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
+                self.limpar_fica(d, "g")
+                self.assertEqual((d / "g").read_text(), "só aqui\n")
+
+    def test_c10_bit_no_submodulo_editado_fica(self):
+        fonte = self.fora / "fonte"
+        self.git(self.fora, "init", "-q", "-b", "develop", str(fonte))
+        (fonte / "a").write_text("a\n")
+        self.git(fonte, "add", "a")
+        self.git(fonte, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "s")
+        sha = self.git(fonte, "rev-parse", "HEAD").stdout.strip()
+        self.git(self.origem, "update-index", "--add", "--cacheinfo", f"160000,{sha},sub")
+        self.git(self.origem, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "gitlink")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        d = self.novo("c1")
+        self.git(self.fora, "clone", "-q", str(fonte), str(d / "sub"))
+        self.git(d, "update-index", "--assume-unchanged", "sub")
+        (d / "sub" / "a").write_text("só aqui\n")
+        self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
+        self.limpar_fica(d, "sub")
+        self.assertEqual((d / "sub" / "a").read_text(), "só aqui\n")
+
+    def test_c16_nome_com_quebra_de_linha_que_imita_a_marca_sai(self):
+        """Sem o -z, a segunda linha do nome (`h y`) passaria por entrada marcada."""
+        self.na_origem(**{"x\nh y\nS z": "x\n"})
+        self.preparadas(lambda d: self.assertTrue((d / "x\nh y\nS z").is_file()))
+        r = self.copia("limpar", str(self.wt / "c1"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.novo("c2")
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        for nome in ("c1", "c2", "w1"):
+            self.assertFalse((self.wt / nome).exists(), r.stdout)
+
+
 class Enviadas(BaseVarrer):
     """COPIA-VARRER-ENVIADAS (v049 E1.2247, COPIA-LEVE-DISCO C10): `varrer --enviadas --seco|--apagar` solta a cópia limpa com o HEAD,
     as branches e o reflog num ramo vivo do origin (ls-remote de agora) e sem PR aberto, com todas as travas do --apagar; o gh e o
