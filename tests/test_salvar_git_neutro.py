@@ -334,17 +334,18 @@ class SalvarGitNeutro(unittest.TestCase):
         self.assertNotIn("de fora", self.log(), "o que era repositório aninhado não é pasta no lugar de arquivo")
 
     def test_so_pergunta_dos_ignorados_com_candidato_e_para_no_erro(self):
-        real, chamadas = salvar.git_da_copia, []
+        real, chamadas, com_erro = salvar.git_da_copia, [], []
 
         def falso(copia, *args):
-            chamadas.append(args[:2])
-            return (128, b"") if args[:2] == ("ls-files", "-o") else real(copia, *args)
+            chamadas.append(args[:2])  # o erro só na segunda metade: na primeira, a pergunta a mais falha na asserção
+            return (128, b"") if com_erro and args[:2] == ("ls-files", "-o") else real(copia, *args)
         self.gravar({"hooks/x.py": "x = 1\n"})
         with mock.patch.object(salvar, "git_da_copia", falso):
             git("rm", "-q", "docs/a.md2", cwd=self.copia)
             salvar.salvar(self.copia, "melhoria/x", ["hooks/x.py", "docs/a.md2"])
             self.assertEqual([c for c in chamadas if c[0] == "ls-files"], [("ls-files", "-s")])
             git("rm", "-q", "--cached", "docs/a.md", cwd=self.copia)
+            com_erro.append(True)
             with self.assertRaisesRegex(RuntimeError, "git ls-files -o saiu com 128"):
                 salvar.salvar(self.copia, "melhoria/x", ["docs/a.md"])
         self.assertEqual(self.commits(), "2")
