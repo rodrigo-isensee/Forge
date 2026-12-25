@@ -104,14 +104,27 @@ def quedas_aceitas(linhas):
     return [f"{m[1]} caíram de {m[2]} para {m[3]}" for x in linhas if (m := QUEDA.fullmatch(x))]
 
 
-def rodar_catraca(catraca, modo, raiz, mb, corpo):
+def fora_do_utf8(fc, raiz, mb, nomes):
+    """Até 5 arquivos do diff cujo conteúdo, no HEAD ou no merge-base (o apagado só existe lá), não se lê como UTF-8."""
+    achados = []
+    for nome in nomes:
+        try:
+            for ref in ("HEAD", mb):
+                fc.git(raiz, "cat-file", "blob", f"{ref}:{nome}", bruto=True)[1].decode("utf-8")
+        except UnicodeDecodeError:
+            achados.append(mostrar(nome))
+    return achados[:5]
+
+
+def rodar_catraca(catraca, modo, raiz, mb, corpo, fc, nomes):
     os.environ["PR_BODY"] = corpo
     saida = io.StringIO()
     try:
         with contextlib.redirect_stdout(saida):  # a catraca que quebra sobe a exceção: sai com 1, sem chegar ao gh
             rc = catraca.main(["--modo", modo, "--base", mb, "--head", "HEAD", "--raiz", str(raiz)])
     except UnicodeDecodeError:  # nome ou conteúdo fora do UTF-8: vira falta, sem esconder as outras
-        return [f"catraca {modo}: não li um nome ou arquivo do diff fora do UTF-8"]
+        quais = ", ".join(fora_do_utf8(fc, raiz, mb, nomes))
+        return [f"catraca {modo}: não li um nome ou arquivo do diff fora do UTF-8" + (f": {quais}" if quais else "")]
     if rc == 0:
         return []
     if motivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):
@@ -305,7 +318,7 @@ def main(argv=None):
     catraca = carregar("catraca", AQUI.parent / "tests" / "catraca.py")
     faltas += conferir_mutantes(raiz, mb)
     for modo in ("regras", "pr-texto"):
-        faltas += rodar_catraca(catraca, modo, raiz, mb, corpo)
+        faltas += rodar_catraca(catraca, modo, raiz, mb, corpo, fc, nomes)
     faltas += conferir_remoto(fc, raiz, ramo)
     faltas += conferir_conflito(fc, raiz, base)
     if faltas:
