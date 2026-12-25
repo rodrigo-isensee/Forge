@@ -2,11 +2,14 @@
 da branch num `rev-list <head> --not <base>` só (`trabalho_da_branch`), não 3 a 4 processos por linha do `## Histórico`. A escolha
 segue a mesma: a linha ancestral do head e fora da base; a base que não resolve não tira nada; o head que não resolve e o git que
 falha dão o conjunto vazio (falha fechada). A mesma leitura serve ao `conferidos_fora_da_ref` e ao `conferida_da_branch` (v052)."""
+import io
 import os
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
@@ -269,6 +272,230 @@ class NomesEmLote(Repositorio):
         feitas.clear()
         fc.conferidos_do_historico(self.dir, self.pareceres(p1, p2, p3))
         self.assertEqual(feitas, [])
+
+
+class AlcanceEmLote(Repositorio):
+    """v052 E900.74: o `etapas_conferidas` lê as refs e o grafo das branches dos briefs selados em lote, com a resposta do `rev-list` de
+    cada branch. O pior erro é dar por conferida (e arquivar) a etapa que não foi: na dúvida, ela fica aberta."""
+    def selos(self, *branches, dir_=None):
+        """Grava um brief por branch, com `Cobre: E1.<n>`, e devolve as linhas do selo."""
+        pasta = (dir_ or self.dir) / "docs" / "briefs"
+        pasta.mkdir(parents=True, exist_ok=True)
+        linhas = []
+        for n, branch in enumerate(branches):
+            (pasta / f"b{n}.md").write_text(f"Agente destino: forge:x\nPedido: p\nBranch: {branch}   Base: develop\n"
+                                            f"Etapa: codigo   Cobre: E1.{n}\n\n## Objetivo\nx\n", encoding="utf-8")
+            linhas.append(f"- 2026-12-24 10:00: brief selado docs/briefs/b{n}.md {'a' * 64}")
+        return linhas
+
+    @staticmethod
+    def entregas(*shas):
+        return [f"- 2026-12-24 11:00: entrega conferida {s}" for s in shas]
+
+    def conferidas(self, *linhas, dir_=None):
+        dir_ = dir_ or self.dir
+        return fc.etapas_conferidas(dir_, dir_ / "docs" / "pedidos" / "p.md", list(linhas))
+
+    def de_cada_branch(self, dir_, branch):
+        """O oráculo: os commits do `rev-list` da branch local, senão da `origin`, sem passar pelo código testado."""
+        env = sem_manutencao({k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+        for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
+            r = subprocess.run(["git", "-C", str(dir_), "rev-list", "--end-of-options", ref], capture_output=True, text=True, env=env)
+            if r.returncode == 0:
+                return set(r.stdout.split())
+        return set()
+
+    def conferir_contra_o_rev_list(self, branches, shas, dir_=None):
+        dir_ = dir_ or self.dir
+        selos = self.selos(*branches, dir_=dir_)
+        alcance = [self.de_cada_branch(dir_, b) for b in branches]
+        for sha in shas:
+            with self.subTest(sha=sha):
+                self.assertEqual(self.conferidas(*selos, *self.entregas(sha), dir_=dir_),
+                                 {f"E1.{n}" for n, commits in enumerate(alcance) if sha in commits})
+        return alcance
+
+    def responder(self, sub, resposta):
+        """O git de verdade, salvo no lote: o `for-each-ref`, ou o `rev-list` com `--stdin`, dá a `resposta` ou sobe a exceção."""
+        original = fc.git
+
+        def git(raiz, *args, **kw):
+            if args[0] != sub or (sub == "rev-list" and "--stdin" not in args):
+                return original(raiz, *args, **kw)
+            if isinstance(resposta, Exception):
+                raise resposta
+            return resposta
+        return mock.patch.object(fc, "git", git)
+
+    def grafo_variado(self):
+        """Merge de três pais, local atrás da `origin`, só na `origin`, nome `x` ao lado de `x/y`, branch sem ref; devolve (branches, shas)."""
+        lados = []
+        for nome in ("l1", "l2"):
+            self.git("checkout", "-q", "-b", nome, self.c1)
+            lados.append(self.commit(nome))
+        self.git("checkout", "-q", "-b", "melhoria/tres", self.c2)
+        self.git("merge", "-q", "--no-ff", "-m", "três pais", *lados)
+        merge = self.git("rev-parse", "HEAD")
+        self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", merge).split()), 4)
+        self.git("update-ref", "refs/heads/melhoria/atras", self.c1)
+        self.git("update-ref", "refs/remotes/origin/melhoria/atras", merge)
+        self.git("update-ref", "refs/remotes/origin/melhoria/remota", self.c2)
+        self.git("update-ref", "refs/heads/melhoria/x", self.b1)
+        self.git("update-ref", "refs/remotes/origin/melhoria/x/y", self.c3)
+        branches = ["melhoria/tres", "melhoria/atras", "melhoria/remota", "melhoria/x", "melhoria/x/y", "melhoria/sumiu", "develop"]
+        return branches, [self.b0, self.b1, self.c1, self.c2, self.c3, *lados, merge, FALTA]
+
+    def test_processos_do_git_iguais_com_3_e_com_30_linhas_e_branches(self):
+        for n in range(30):
+            if n % 3:  # uma em cada três não tem ref
+                self.git("update-ref", f"refs/{'heads' if n % 2 else 'remotes/origin'}/melhoria/b{n}", (self.c1, self.c2, self.c3)[n % 3])
+        feitas, contas = self.contar(), []
+        for n in (3, 30):
+            selos = self.selos(*(f"melhoria/b{i}" for i in range(n)))
+            feitas.clear()
+            self.assertEqual(self.conferidas(*selos, *self.entregas(*([self.c1] * n))), {f"E1.{i}" for i in range(n) if i % 3})
+            contas.append(len(feitas))
+        self.assertEqual(contas, [2, 2])
+
+    def test_mesma_resposta_do_rev_list_de_cada_branch(self):
+        branches, shas = self.grafo_variado()
+        alcance = self.conferir_contra_o_rev_list(branches, shas)
+        self.assertEqual([len(a) for a in alcance], [7, 3, 4, 2, 5, 0, 5])  # o oráculo tem o que distinguir
+
+    def test_mesma_resposta_no_clone_raso(self):
+        branches, shas = self.grafo_variado()
+        self.git("update-ref", "refs/heads/melhoria/remota", self.c2)
+        self.git("update-ref", "-d", "refs/heads/melhoria/x")  # a ponta em b1 traria o b0 de volta
+        raso = self.dir / "raso"
+        self.git("clone", "-q", "--depth", "2", "--no-single-branch", self.dir.as_uri(), str(raso))
+        alcance = self.conferir_contra_o_rev_list(branches, shas, dir_=raso)
+        self.assertNotIn(self.b0, alcance[0])  # o corte do clone raso está no caminho
+        self.assertIn(self.c2, alcance[0])
+
+    def test_branch_quebrada_derruba_o_lote_e_as_outras_seguem_uma_a_uma(self):
+        branches, shas = self.grafo_variado()
+        for ref in ("refs/heads/melhoria/quebrada", "refs/heads/melhoria/sem-saida"):  # apontam para commit que não existe
+            arquivo = self.dir / ".git" / ref
+            arquivo.parent.mkdir(parents=True, exist_ok=True)
+            arquivo.write_text(FALTA + "\n", encoding="utf-8")
+        self.git("update-ref", "refs/remotes/origin/melhoria/quebrada", self.c1)
+        self.assertNotEqual(fc.git(self.dir, "rev-list", "--stdin", entrada=f"{self.c1}\n{FALTA}\n")[0], 0)
+        self.conferir_contra_o_rev_list([*branches, "melhoria/quebrada", "melhoria/sem-saida"], shas)
+
+    def test_lote_com_codigo_de_erro_nao_vale_nem_com_saida_bem_formada(self):
+        self.git("update-ref", "refs/heads/melhoria/x", self.c1)
+        linhas = [*self.selos("melhoria/x", "melhoria/sumiu"), *self.entregas(self.c1, self.c3)]
+        refs = f"refs/heads/melhoria/x {self.c3}\nrefs/heads/melhoria/sumiu {self.c3}\n".encode()  # daria a mais a E1.1
+        grafo = f"{self.c1} {self.c3}\n{self.c3}"
+        so_c3 = [*linhas[:2], linhas[-1]]
+        for sub, saida in (("for-each-ref", refs), ("rev-list", grafo)):
+            with self.subTest(sub=sub), self.responder(sub, (128, saida)):
+                self.assertEqual(self.conferidas(*linhas), {"E1.0"})
+                self.assertEqual(self.conferidas(*so_c3), set())
+            with self.subTest(sub=sub, codigo=0), self.responder(sub, (0, saida)):  # a mesma saída sem erro muda a resposta
+                self.assertIn("E1.0", self.conferidas(*so_c3))
+
+    def test_lote_que_falha_avisa_o_passo_so_no_stderr(self):
+        linhas = [*self.selos("develop"), *self.entregas(self.c1)]
+
+        def ler():
+            with redirect_stdout(io.StringIO()) as saida, redirect_stderr(io.StringIO()) as erro:
+                self.assertEqual(self.conferidas(*linhas), {"E1.0"})
+            return saida.getvalue(), erro.getvalue()
+        self.assertEqual(ler(), ("", ""))  # o lote que dá certo não avisa
+        for sub, vazia in (("for-each-ref", b""), ("rev-list", "")):
+            with self.subTest(sub=sub), self.responder(sub, (128, vazia)):
+                saida, erro = ler()
+                self.assertEqual(saida, "")
+                self.assertRegex(erro, rf"\Aaviso: o git falhou \({sub}\); [^\n]+\n\Z")
+
+    def test_branch_quebrada_nao_muda_a_saida_nem_o_codigo_do_proximo(self):
+        pedido = self.dir / "docs" / "pedidos" / "p.md"
+        pedido.parent.mkdir(parents=True)
+        pedido.write_text("# Pedido p\n\n## Etapas\n- E1.0 (dev-x): fazer.\n- E1.1 (dev-x): mais.\n\n## Histórico\n"
+                          + "\n".join([*self.selos("develop", "melhoria/quebrada"), *self.entregas(self.c1)]) + "\n", encoding="utf-8")
+
+        def proximo():
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            r = subprocess.run([sys.executable, "-I", str(AQUI.parent / "bin" / "forge-check"), "--raiz", str(self.dir), "proximo", "p"],
+                               capture_output=True, text=True, env=env)
+            return (r.returncode, r.stdout), r.stderr
+        sa, erro = proximo()
+        self.assertIn("proximo: etapas: 1 entregues", sa[1])  # a E1.0; a E1.1 é da branch sem ref
+        self.assertNotIn("aviso: o git falhou", erro)
+        ref = self.dir / ".git" / "refs" / "heads" / "melhoria" / "quebrada"  # aponta para commit que não existe
+        ref.parent.mkdir(parents=True)
+        ref.write_text(FALTA + "\n", encoding="utf-8")
+        quebrada, erro = proximo()
+        self.assertEqual(quebrada, sa)
+        self.assertIn("aviso: o git falhou (rev-list)", erro)
+
+    def test_ciclo_por_git_replace_acaba(self):
+        """c1 passa a ter o c3 por pai: c3 -> c2 -> c1 -> c3. O teto conta CPU deste processo, não relógio: a carga da máquina não o gasta."""
+        self.git("replace", "--graft", self.c1, self.c3)
+
+        def estourou(*_):
+            raise AssertionError("a caminhada não acabou em 3 s de CPU: o ciclo do git replace a prende")
+        self.addCleanup(signal.signal, signal.SIGVTALRM, signal.signal(signal.SIGVTALRM, estourou))
+        self.addCleanup(signal.setitimer, signal.ITIMER_VIRTUAL, 0)  # roda antes da troca do tratador
+        signal.setitimer(signal.ITIMER_VIRTUAL, 3)
+        lidos = fc.alcance_em_lote(self.dir, {"develop"})  # sem subTest, que engoliria o estouro e seguiria para outra caminhada
+        self.assertEqual(lidos, {"develop": {self.c1, self.c2, self.c3}})  # o ciclo está no caminho, e o b1 saiu dele
+        self.assertEqual(lidos["develop"], self.de_cada_branch(self.dir, "develop"))
+
+    def test_sha_que_so_aparece_como_pai_nao_conta(self):
+        self.git("update-ref", "refs/heads/melhoria/x", self.c2)
+        selos = self.selos("melhoria/x")
+        with self.responder("rev-list", (0, f"{self.c2} {self.c1}")):
+            self.assertEqual(self.conferidas(*selos, *self.entregas(self.c1)), set())
+            self.assertEqual(self.conferidas(*selos, *self.entregas(self.c2)), {"E1.0"})
+
+    def test_head_fora_do_grafo_segue_a_leitura_da_branch(self):
+        self.git("tag", "-a", "-m", "t", "anotada", self.c2)  # a ref que aponta para a tag: o rev-list lista o commit, não a tag
+        self.git("update-ref", "refs/remotes/origin/melhoria/tag", self.git("rev-parse", "refs/tags/anotada"))
+        self.conferir_contra_o_rev_list(["melhoria/tag", "develop"], [self.c1, self.c2, self.c3])
+        with self.responder("rev-list", (0, "")):  # a saída que veio vazia não fecha nem esconde nada
+            self.conferir_contra_o_rev_list(["melhoria/tag", "develop"], [self.c1, self.c2, self.c3])
+
+    def test_o_lote_recebe_shas_pela_entrada_e_nunca_nomes(self):
+        self.git("update-ref", "refs/heads/melhoria/x", self.c1)
+        chamadas, original = [], fc.git
+
+        def git(raiz, *args, **kw):
+            chamadas.append((args, kw.get("entrada")))
+            return original(raiz, *args, **kw)
+        with mock.patch.object(fc, "git", git):
+            self.assertEqual(self.conferidas(*self.selos("melhoria/x", "--all", "*", "develop~1"), *self.entregas(self.c1)), {"E1.0"})
+        self.assertEqual([args[0] for args, _ in chamadas], ["for-each-ref", "rev-list"])
+        self.assertEqual(chamadas[1][1], f"{self.c1}\n")  # nem linha vazia da branch sem ref, que encerra a lista
+        self.assertFalse([a for args, _ in chamadas for a in args if "melhoria/x" in a or a in ("--all", "*") or "~" in a])
+
+    def test_nome_de_ref_fora_do_utf8_nao_quebra(self):
+        self.git("update-ref", b"refs/heads/melhoria/a\xe7\xe3o", self.c3)
+        self.git("update-ref", "refs/heads/melhoria/ação", self.c1)
+        self.conferir_contra_o_rev_list(["melhoria/ação"], [self.c1, self.c3])
+
+    def test_sem_entrega_ou_sem_selo_antes_dela_nao_roda_o_git(self):
+        selos, feitas = self.selos("develop"), self.contar()
+        self.assertEqual(self.conferidas(*selos), set())
+        self.assertEqual(self.conferidas(*self.entregas(self.c1), *selos), set())
+        self.assertEqual(feitas, [])
+
+    def test_o_selo_depois_da_entrega_nao_vale_para_ela(self):
+        selos = self.selos("develop", "develop")
+        self.assertEqual(self.conferidas(selos[0], *self.entregas(self.c1), selos[1]), {"E1.0"})
+        self.assertEqual(self.conferidas(selos[0], *self.entregas(self.c1), selos[1], *self.entregas(self.c2)), {"E1.0", "E1.1"})
+
+    def test_prazo_esgotado_no_lote_sobe_e_o_pedido_nao_muda(self):
+        pedido = self.dir / "docs" / "pedidos" / "p.md"
+        pedido.parent.mkdir(parents=True)
+        texto = "# Pedido p\n\n## Etapas\n- E1.0 (x): fazer.\n\n## Histórico\n" + "\n".join([*self.selos("develop"), *self.entregas(self.c1)]) + "\n"
+        pedido.write_text(texto, encoding="utf-8")
+        for sub in ("for-each-ref", "rev-list"):
+            with self.subTest(sub=sub), self.responder(sub, subprocess.TimeoutExpired("git", 5)), self.assertRaises(subprocess.TimeoutExpired):
+                fc.arquivar_etapas_fechadas(self.dir, pedido)
+            self.assertEqual(pedido.read_text(encoding="utf-8"), texto)
+        self.assertEqual(fc.arquivar_etapas_fechadas(self.dir, pedido)[0], 1)  # sem a falha, a mesma etapa é arquivada
 
 
 if __name__ == "__main__":
