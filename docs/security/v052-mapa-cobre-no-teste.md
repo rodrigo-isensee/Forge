@@ -3,45 +3,51 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mapa-cobre-no-teste
-commit: 0e7c9eb2998ed1818951fa5c88eb5dbf694df31f
-parecer: aprovado
+commit: abbcba5029c82ce5f0a34e2bca11694a72e2f6c1
+parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-25
 ---
-# Review de segurança: v052, o módulo de teste declara em `COBRE` o que cobre (E900.99, PR 1746)
+# Review de segurança: v052, o módulo de teste declara em `COBRE` o que cobre (E900.116, PR 1746)
 
 ## Gatilhos
 Gatilhos: controles do Forge (`bin/forge-testes`, que escolhe os testes do envio local).
 
 ## Achados
 
-- A1 (recomendado) bin/forge-testes:1796 · o `COBRE` malformado entra em todo plano e conta no limite local de 1.000 testes; se o total passa do limite, o corte tira módulos que a base rodava, e o próprio malformado (reproduzido). Decidir o corte sem contar quem só entrou por `COBRE` malformado.
-- A2 (recomendado) bin/forge-testes:578 · não explorável: no plano do diff, o caminho sem regra que um módulo declara sai da suíte completa e deixa de fora quem só o cita (reproduzido). Somar quem cita o caminho, como a linha 592 já faz, e corrigir o comentário da linha 541 ("só soma").
+- A3 (bloqueante) tests/test_mapa_calculado.py:193 · a suíte do CI está vermelha (parte 6/10; reproduzido aqui): o teste novo roda git num repositório temporário com `ambiente` que não passa por `sem_manutencao`, e a leitura estática reprova. Montar o ambiente com `sem_manutencao`, de `tests/ambiente_git.py`.
 
 ## Sondas
 
+- S1 · test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico · espera: OK, sem problema em test_mapa_calculado.py · obtido: falha, "test_mapa_calculado.py:193: `ambiente` não é montado com sem_manutencao"
+
 ## Parecer
-Aprovado, sem bloqueante.
+Reprovado só pelo A3, no teste. O código de `bin/forge-testes` está correto e não tem achado de segurança.
 
-afrouxamento real: não. O CI do PR segue rodando a suíte inteira e nenhuma regra, teste ou guarda sai. Hoje nenhum módulo declara nada, e o plano de cada caminho é o mesmo de antes. Há dois casos em que uma declaração futura encolhe um plano local, o A1 e o A2; o CI acusa os dois.
+afrouxamento real: não. Nenhuma regra, teste ou guarda sai, e o CI do PR segue rodando a suíte inteira.
 
-**Algum teste que hoje roda no plano local deixa de rodar?** Hoje, não. Nos 125 arquivos de `bin/`, `hooks/`, `scripts/`, `.github/` e `.githooks/`, o plano do diff é igual ao da base e o `--afetados` não perde módulo. Com declarações sorteadas em repositório de brinquedo (4.800 casos):
-- **`--afetados`, o do envio:** nenhum módulo sai da lista planejada. A exceção vem depois dela, no corte por limite (A1).
-- **Plano do diff do autor:** pode encolher. O caminho declarado em uma das três pastas, sem regra nem convenção, troca a suíte completa pelo plano dirigido (A2). É o que o desenho previu, e as exceções da convenção seguem na completa.
+**Delta lido:** `git diff 0e7c9eb29 abbcba502 -- bin tests`.
 
-**O módulo é importado ou executado na leitura?** Não. Módulos que gravariam um arquivo se rodassem não gravaram nada, nem pelas funções nem pela linha de comando com `--listar`.
+**Achados anteriores:**
+- **A1, resolvido** (`bin/forge-testes:1806`): se o plano sem as declarações cabe no limite, ele fica inteiro e só sai quem não coube.
+- **A2, resolvido pelo comentário** (`bin/forge-testes:544`): o texto agora diz que a declaração troca a suíte completa pelo plano dirigido. O desenho ficou, e a conferência `MapaCobreOQueOsTestesLeem` acusa no CI o leitor que ficar de fora.
 
-**`COBRE` torto, link ou ilegível falha para o lado de rodar mais?**
-- **Torto, código que não compila, aninhamento de 5 mil níveis e arquivo de 20 MB:** o módulo entra no plano e não vale como regra, em até 0,3 s. A ressalva é o A1.
-- **Link e ilegível:** não somam nem tiram; o plano é igual ao da base. O link solto para o script com o nome do arquivo e sem plano.
+**1. O `COBRE` malformado de outro módulo ainda tira algo que a base rodava?** Não. Comparei base e head na mesma árvore, em 150 repositórios de brinquedo sorteados: nenhum módulo perdido. Em 15 deles o corte novo agiu.
 
-**Nome de caminho vira opção ou comando?** Não. O texto declarado só é comparado. Espaço, traço no começo, quebra de linha, `-k` e `--completa` como nomes de arquivo deram plano normal.
+**2. O corte novo erra para o lado de rodar mais?** Sim.
+- **Plano sem as declarações dentro do limite:** fica inteiro, e quem entrou por `COBRE` só soma se couber.
+- **Plano já acima do limite sem elas:** vale o corte de sempre, com os declarados depois da regra do mapa, sem lhe tirar vaga.
+- **Limite exato:** com 1.000 testes o plano fica inteiro; com 1.001 é cortado. Confere com o teste novo e com a sonda.
 
-**Por que A1 e A2 não bloqueiam:** nenhum dá verde falso no merge. O malformado é reprovado por `CobreDeclarado`, e o corte avisa quais módulos tirou. No A2, simulei a declaração em dois scripts reais, e a conferência `MapaCobreOQueOsTestesLeem` reprovou, com 3 e 2 falhas, os leitores que ficaram de fora.
+**3. O `COBRE` bem formado que passa do limite é pior que uma linha nova do mapa?** Não, é igual. Ele ainda pode levar ao corte e tirar quem só cita o caminho, porque o texto da declaração também conta como citação. Com módulos de 499, 500, 999 e 1.000 testes, a declaração e a linha do mapa deram o mesmo plano. A simples citação, que já existe na base, corta mais. O aviso lista os módulos cortados.
 
-**Testes rodados aqui:** `tests.test_mapa_calculado` e `tests.test_testes_tocados.CobreDeclarado`: 17 testes, OK. Suíte e mutação (4 specs) lidas do CI.
+**4. O comentário diz o que o código faz?** Sim, no cabeçalho, na `regra_do_cobre` e no `corte_local`.
 
-- ci: 0e7c9eb2998ed1818951fa5c88eb5dbf694df31f verde
+**Mutação no CI, neste head:** as 5 specs do diff passaram, inclusive `tests/mutantes/v052-mapa-cobre-no-teste-4.json`, a do corte novo, que o autor não rodou.
+
+**Testes rodados aqui:** `tests.test_mapa_calculado`, `CobreDeclarado` e `LeituraEstatica`: 30 testes, 1 falha, a do A3. No CI, as outras 9 partes da suíte passaram.
+
+**Para a volta:** corrigido o A3 só no teste e com o CI verde, não há mais nada a rever em `bin/forge-testes`.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Leitura do código e sondas locais em pasta de brinquedo; nenhuma varredura externa. O ilegível foi simulado por erro de leitura, porque a sessão roda como administrador e lê qualquer arquivo.
+Nenhum risco aceito. Leitura do código e sondas locais em pasta de brinquedo; nenhuma varredura externa.
