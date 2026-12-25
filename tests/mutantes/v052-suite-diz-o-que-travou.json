@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-suite-diz-o-que-travou",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a parte tem prazo",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "if self.limite is not None and",
+      "para": "if False and",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "parte que estoura nunca sai verde",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "return falhar(causa, rotulo=\"prazo\")",
+      "para": "return 0",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "as unidades em curso são impressas",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "tempos.imprimir_rodando()",
+      "para": "pass",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "os netos são encerrados",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "[(os.kill, pid) for pid in alvos]",
+      "para": "[]",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o órfão é adotado e encerrado",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "            adotar_orfaos()\n",
+      "para": "            pass\n",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o prazo só vale no Actions",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "prazo = PRAZO_DA_PARTE_S if anotar else None",
+      "para": "prazo = PRAZO_DA_PARTE_S",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_parte_no_prazo_sai_como_hoje_com_pulados_e_tempos"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "cada unidade concluída sai ao vivo",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "        self.tempos.atualizar()\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_parte_no_prazo_sai_como_hoje_com_pulados_e_tempos"
+      ]
+    }
+  ]
+}
