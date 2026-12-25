@@ -69,13 +69,14 @@ class EnvioUnico(tfp.GhFalso):
         for tipo in PASTA:
             self.revisor(tipo)
 
-    def rodar(self, agregado="todos os exigidos", login="dono", copias=None, pedido=tfp.PEDIDO, **ambiente):
+    def rodar(self, agregado="todos os exigidos", login="dono", copias=None, pedido=tfp.PEDIDO, cwd=None, **ambiente):
         agregados = [] if agregado is None else [{"context": "pareceres", "state": "success", "creator": {"login": login},
                                                   "description": agregado, "id": 90, "created_at": "2026-12-24T11:00:00Z"}]
         por_commit = {self.sha: [self.statuses[::-1] + agregados]} | getattr(self, "outros", {})
         self.estado(por_commit=por_commit)
         return subprocess.run([sys.executable, "-I", str(COMANDO), pedido, *map(str, copias or self.copias.values())],
-                              cwd=self.repo, env=sem_manutencao({**self.env, **ambiente}), capture_output=True, text=True, timeout=60)
+                              cwd=cwd or self.repo, env=sem_manutencao({**self.env, **ambiente}), capture_output=True, text=True,
+                              timeout=60)
 
     def envios(self):
         log = self.tmp / "envios.log"
@@ -315,6 +316,12 @@ class EnvioUnico(tfp.GhFalso):
         gh.chmod(0o755)
         self.recusa(self.rodar(), "operação do git em curso na raiz (CHERRY_PICK_HEAD)")
         self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])
+
+    def test_as_marcas_se_leem_na_raiz_dada_de_outra_pasta(self):
+        self.os_tres()
+        self.operacao_parada(("cherry-pick", "lado~1"))
+        r = self.rodar(copias=[*self.copias.values(), "--raiz", self.repo], cwd=self.tmp)
+        self.recusa(r, "operação do git em curso na raiz (CHERRY_PICK_HEAD)")
 
     def test_recusa_a_raiz_em_que_as_operacoes_nao_se_leem(self):
         self.os_tres()

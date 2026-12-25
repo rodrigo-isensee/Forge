@@ -11,6 +11,7 @@
     {"id": "PEO7", "guarda": "a marca REVERT_HEAD conta", "arquivo": "bin/forge-enviar-pareceres", "de": "\"REVERT_HEAD\", ", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
     {"id": "PEO8", "guarda": "a marca MERGE_HEAD conta", "arquivo": "bin/forge-enviar-pareceres", "de": "\"MERGE_HEAD\", ", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
     {"id": "PEO9", "guarda": "a marca rebase-merge conta", "arquivo": "bin/forge-enviar-pareceres", "de": "\"rebase-merge\", ", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
-    {"id": "PEO10", "guarda": "a marca rebase-apply conta", "arquivo": "bin/forge-enviar-pareceres", "de": ", \"rebase-apply\")", "para": ")", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]}
+    {"id": "PEO10", "guarda": "a marca rebase-apply conta", "arquivo": "bin/forge-enviar-pareceres", "de": ", \"rebase-apply\")", "para": ")", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
+    {"id": "PEO11", "guarda": "a marca se procura a partir da raiz, não da pasta de quem chama", "arquivo": "bin/forge-enviar-pareceres", "de": "os.path.lexists(os.path.join(raiz, caminho))", "para": "os.path.lexists(caminho)", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_as_marcas_se_leem_na_raiz_dada_de_outra_pasta"]}
   ]
 }
