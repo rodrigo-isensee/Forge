@@ -452,6 +452,77 @@ class Brinquedo5(unittest.TestCase):
         self.assertEqual([v for v in vermelhas if v[0] == 1 and v[1]], [])  # perna vermelha nunca anota tempo
 
 
+class PrazoDaParte(unittest.TestCase):
+    """E900.187: no Actions, a parte que passa do prazo diz quem travou, encerra filhos e netos e sai vermelha."""
+
+    setUp, git, modulo = Brinquedo.setUp, Brinquedo.git, Brinquedo.modulo
+
+    def parte(self, prazo, actions=True):
+        codigo = ("import importlib.util, sys\n"
+                  "spec = importlib.util.spec_from_file_location('sp', 'scripts/suite-partes.py')\n"
+                  "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+                  f"m.PRAZO_DA_PARTE_S = {prazo}\n"
+                  "sys.exit(m.main(['--parte', '1/1']))\n")
+        env = dict(AMBIENTE, MARCAS=str(self.marcas), HOME=str(self.home), CI="true", FORGE_SUITE_PROCS="2",
+                   FORGE_SUITE_PULADOS=str(Path(self._t.name) / "pulados.json"),
+                   **({"GITHUB_ACTIONS": "true"} if actions else {}))
+        return subprocess.run([sys.executable, "-c", codigo], cwd=self.dir, env=env, capture_output=True, text=True,
+                              timeout=120)
+
+    def vivo(self, pid):
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] not in ("Z", "X")
+        except OSError:
+            return False
+
+    def test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos(self):
+        pids = Path(self._t.name) / "pids"
+        # um neto em sessão própria e um órfão (o pai dele sai antes do prazo): o killpg do filho não alcança nenhum
+        meio = ("import subprocess, sys; print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], "
+                "start_new_session=True, stdout=subprocess.DEVNULL).pid)")
+        self.modulo("a", "import subprocess, sys, time\n"
+                    "        neto = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=True)\n"
+                    f"        orfao = int(subprocess.check_output([sys.executable, '-c', {meio!r}]))\n"
+                    f"        pathlib.Path({str(pids)!r}).write_text(f'{{neto.pid}} {{orfao}}')\n"
+                    "        print('registro-do-preso', file=sys.stderr, flush=True)\n"
+                    "        time.sleep(60)")
+        r = self.parte(10)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "FAILED (prazo)")
+        self.assertIn("suite-paralela: rodando test_a há ", r.stderr)
+        self.assertIn("registro-do-preso", r.stdout)
+        (linha,) = [l for l in r.stdout.splitlines() if l.startswith("::error")]
+        self.assertTrue(linha.startswith("::error title=forge-suite parte 1/1::prazo de 10 s"), linha)
+        self.assertRegex(linha, r"em curso: test_a há [0-9]+ s")
+        self.assertIn("suite-paralela: unidade test_b ", r.stderr)  # cada unidade concluída sai ao vivo
+        self.assertNotIn("::notice", r.stdout)
+        self.assertFalse((Path(self._t.name) / "pulados.json").exists())
+        self.assertEqual([p for p in map(int, pids.read_text().split()) if self.vivo(p)], [])
+
+    def test_parte_no_prazo_sai_como_hoje_com_pulados_e_tempos(self):
+        r = self.parte(600)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "OK")
+        self.assertIn("::notice title=forge-tempos 1/1 ", r.stdout)
+        self.assertNotIn("::error", r.stdout)
+        self.assertTrue((Path(self._t.name) / "pulados.json").is_file())
+        self.assertIn("suite-paralela: unidade test_a ", r.stderr)
+
+    def test_fora_do_actions_nao_ha_prazo(self):  # --duas-partes à mão: não há corte de job
+        self.modulo("a", "import time; time.sleep(3)")
+        r = self.parte(1, actions=False)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_o_prazo_cabe_no_job_mais_curto_com_folga_sobre_o_medido(self):
+        prazo = carregar().PRAZO_DA_PARTE_S
+        curto = min(int(m) for m in re.findall(r"timeout-minutes: (\d+)  # medida de", CI.read_text()))
+        self.assertTrue(2 * 6 * 60 <= prazo <= (curto - 3) * 60, (prazo, curto))
+
+    def test_so_nome_no_alfabeto_seguro_entra_no_texto_do_prazo(self):
+        texto = carregar().texto_do_prazo(5, [("test_a.T", 3.0, 1), ("x::error %", 2.0, 2)])
+        self.assertEqual(texto, "prazo de 5 s da parte esgotado; em curso: test_a.T há 3 s")
+
+
 class AnotacaoDeTempos(unittest.TestCase):
     """S6: só nome de unidade no alfabeto seguro e segundos finitos saem em comando de workflow."""
 
