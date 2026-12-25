@@ -1158,7 +1158,9 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada, marca no índice) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
-    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5)."""
+    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5).
+    COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
+    projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes."""
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else [])]  # a sombra não desce (S2, S5); o rede só vem dela
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
@@ -1184,6 +1186,13 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         return (f"a cópia {real} tem marca no índice que esconde mudança do `git status`: {marcada[2:]!r} (todas: `git ls-files -v`, letra "
                 "minúscula ou S; para tirar: `git update-index --no-assume-unchanged <arquivo>`, `git update-index --no-skip-worktree "
                 "<arquivo>` ou `git sparse-checkout disable`); ela fica")
+    if not sombra:  # depois da marca: o bit no próprio gitlink mantém o motivo dele
+        rc, indice = ler([*g, "ls-files", "--stage", "-z"])
+        if rc:
+            return f"a cópia {real} tem índice que não abre (git ls-files --stage falhou); ela fica"
+        if any(e.startswith("160000 ") for e in indice.split("\0")):
+            return (f"a cópia {real} tem submódulo (gitlink 160000) no índice, e o trabalho dentro dele não é conferido; ela fica "
+                    "(confira o submódulo e apague à mão)")
     return None
 
 

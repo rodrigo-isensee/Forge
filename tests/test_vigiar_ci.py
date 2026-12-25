@@ -418,6 +418,31 @@ class VigiarCi(ComGhFalso):
                 self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
                 self.assertEqual(len(self.leituras_do_pr()), 40)
 
+    # VIGIAR-CI-PISO-E-ESPERA (v052 E900.180): o status que o espera.yml grava não é check do CI.
+    def test_so_o_sinal_de_espera_ate_o_teto_sai_erro_2(self):
+        """O rollup só com os status do espera.yml conta como sem check, e o sinal no meio das vazias não zera a conta."""
+        sinais = [{"__typename": "StatusContext", "context": s, "state": "PENDING"} for s in agregadores_dos_workflows()[1]]
+        vazia = pr(exigidos=False)
+        casos = {"parecer": [pr(sinais[0], exigidos=False)] * 20, "rótulo": [pr(sinais[1], exigidos=False)] * 20,
+                 "os dois": [pr(*sinais, exigidos=False)] * 20,
+                 "sinal entre vazias": [vazia] * 10 + [pr(*sinais, exigidos=False)] + [vazia] * 9}
+        for caso, leituras in casos.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(*leituras, pr(run("testes")))  # a 21.ª, verde, não chega a ser lida
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout), (2, "fim=erro: nenhum check depois de 20 leituras\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 20)
+
+    def test_sinal_de_espera_com_check_pendente_segue_sem_teto(self):
+        """O CI que nasceu, com o sinal ao lado, segue esperado além do teto."""
+        sinal = {"__typename": "StatusContext", "context": agregadores_dos_workflows()[1][0], "state": "PENDING"}
+        self.respostas(*[pr(sinal, run("testes", "IN_PROGRESS", ""), exigidos=False)] * 25, pr(sinal, run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 26)
+
     def test_exigido_ausente_com_outro_check_segue_sem_teto(self):
         self.respostas(*[pr(run("testes"), exigidos=False)] * 25, pr(run("testes")))
         r = self.vigiar()

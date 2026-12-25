@@ -46,16 +46,16 @@
       "id": "AGN-M6",
       "guarda": "os filtros do projeto entram na lista esvaziada",
       "arquivo": "bin/forge_versoes.py",
-      "de": "\"^(filter[.]|hook[.].*[.]event$)\"",
-      "para": "\"^(hook[.].*[.]event$)\"",
+      "de": "\"^(filter[.]|lfs[.]|hook[.].*[.]event$)\"",
+      "para": "\"^(lfs[.]|hook[.].*[.]event$)\"",
       "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_nenhum_uso_roda_a_isca"]
     },
     {
       "id": "AGN-M7",
       "guarda": "os eventos de gancho do projeto entram na lista esvaziada",
       "arquivo": "bin/forge_versoes.py",
-      "de": "\"^(filter[.]|hook[.].*[.]event$)\"",
-      "para": "\"^(filter[.])\"",
+      "de": "\"^(filter[.]|lfs[.]|hook[.].*[.]event$)\"",
+      "para": "\"^(filter[.]|lfs[.])\"",
       "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_gancho_da_config_vai_vazio"]
     },
     {

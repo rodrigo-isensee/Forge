@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-limpar-submodulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-SUBMODULO-NO-INDICE: o gitlink no índice segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "        if any(e.startswith(\"160000 \") for e in indice.split(\"\\0\")):\n            return (",
+      "para": "        if False:\n            return (",
+      "testes": [
+        "tests.test_forge_copia_varrer.Submodulo.test_c11_bit_dentro_do_submodulo_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-SUBMODULO-NO-INDICE: o ls-files --stage que falha segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "        if rc:\n            return f\"a cópia {real} tem índice que não abre (git ls-files --stage falhou); ela fica\"",
+      "para": "        if False:\n            return f\"a cópia {real} tem índice que não abre (git ls-files --stage falhou); ela fica\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Submodulo.test_ls_files_stage_que_falha_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-SUBMODULO-NO-INDICE: a recusa vale no caminho sem a sombra (limpar e varrer --seco)",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not sombra:  # depois da marca",
+      "para": "    if sombra:  # depois da marca",
+      "testes": [
+        "tests.test_forge_copia_varrer.Submodulo.test_c11_bit_dentro_do_submodulo_fica"
+      ]
+    }
+  ]
+}
