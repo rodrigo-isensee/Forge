@@ -1,0 +1,97 @@
+{
+  "pedido": "v052-limpar-sobra-de-submodulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a pasta modules não vazia segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if sobra:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_r1_commit_local_na_sobra_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a pasta modules é a do git da cópia, também na worktree",
+      "arquivo": "bin/forge-copia",
+      "de": "os.path.join(dele.removesuffix(\"\\n\"), \"modules\")",
+      "para": "os.path.join(real, \".git\", \"modules\")",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_r1_commit_local_na_sobra_fica",
+        "tests.test_forge_copia_varrer.Entregues.test_sobra_de_submodulo_entregue_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a sobra também segura pela sombra",
+      "arquivo": "bin/forge-copia",
+      "de": "    if sobra:\n",
+      "para": "    if sobra and not sombra:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_sobra_de_submodulo_entregue_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o status fora da sombra e da rede não entra no submódulo",
+      "arquivo": "bin/forge-copia",
+      "de": "else [\"--ignore-submodules=dirty\"])",
+      "para": "else [])",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_o1_a_conferencia_nao_entra_no_submodulo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a pasta modules vazia não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "bool(os.listdir(modulos))",
+      "para": "os.listdir(modulos) is not None",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_r8_r9_pasta_vazia_ou_ausente_sai"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a pasta modules que é link segura",
+      "arquivo": "bin/forge-copia",
+      "de": "os.path.islink(modulos) or",
+      "para": "False or",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_r10_pasta_que_e_link_fica"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a pasta modules ilegível segura",
+      "arquivo": "bin/forge-copia",
+      "de": "        sobra = True\n    if sobra:",
+      "para": "        sobra = False\n    if sobra:",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_pasta_ilegivel_fica"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem a pasta do git (rev-parse falhou) a cópia fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc:\n        return f\"a cópia {real} não diz a pasta",
+      "para": "    if False:\n        return f\"a cópia {real} não diz a pasta",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_git_que_nao_diz_a_pasta_dele_fica"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a pasta modules ausente não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    except FileNotFoundError:\n        sobra = False\n",
+      "para": "    except FileNotFoundError:\n        sobra = True\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_r8_r9_pasta_vazia_ou_ausente_sai"
+      ]
+    }
+  ]
+}

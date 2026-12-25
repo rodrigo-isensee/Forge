@@ -1,0 +1,26 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RFC-M33",
+      "guarda": "E900.101: ao fechar o desvio, só as chaves `http.*` são trocadas",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "*efetiva) if c.startswith(b\"http.\")]",
+      "para": "*efetiva) if True]",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_rede_do_usuario_tira_da_lista_o_protocolo_recusado"
+      ]
+    },
+    {
+      "id": "RFC-M34",
+      "guarda": "E900.101: o protocolo que ninguém recusou segue na lista",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "lista or b\"none\"",
+      "para": "b\"\" or b\"none\"",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_rede_do_usuario_tira_da_lista_o_protocolo_recusado"
+      ]
+    }
+  ]
+}

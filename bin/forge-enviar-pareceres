@@ -16,6 +16,7 @@ import contextlib
 import hashlib
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,21 @@ import forge_pareceres as fp  # noqa: E402
 TIPO_DA_PASTA = {"docs/reviews": "review", "docs/qa": "qa", "docs/security": "revisao-seguranca", "docs/devops": "revisao-devops"}
 PROTEGIDAS = ("develop", "homolog", "main")
 EM_CURSO = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "sequencer", "rebase-merge", "rebase-apply")  # o que o git deixa
+# v052 E900.216: o que a recusa diz por marca. O `--abort` nunca é a saída: apaga a resolução de quem parou.
+ENCERRA = "{op} parado: `{git} {op} --quit` o encerra e deixa os arquivos como estão; `--abort` apagaria a resolução e os commits da sequência"
+REBASE = ("rebase parado: resolva, dê `git add` e rode `{git} rebase --continue`; `--abort` apagaria a resolução e as mudanças não "
+          "gravadas")
+SAIDA = {
+    "CHERRY_PICK_HEAD": ENCERRA.replace("{op}", "cherry-pick"),
+    "REVERT_HEAD": ENCERRA.replace("{op}", "revert"),
+    "MERGE_HEAD": "merge parado: resolva, dê `git add` e rode `{git} merge --continue`; `--abort` apagaria a resolução",
+    "sequencer": ("sequência de cherry-pick ou revert parada (o `git status` pode não mostrar): `{git} cherry-pick --quit`; os commits "
+                  "já feitos ficam, os que faltam não entram"),
+    "rebase-merge": REBASE,
+    "rebase-apply": REBASE,  # com o arquivo `applying` dentro é o `git am`, não o rebase
+    "applying": ("aplicação de patches parada: resolva, dê `git add` e rode `{git} am --continue`; `--abort` apagaria a resolução e os "
+                 "patches já aplicados"),
+}
 DE_OUTRO_REPOSITORIO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                         "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")  # herdadas de um hook: venceriam a raiz
 
@@ -73,10 +89,13 @@ def sem_operacao_em_curso(raiz):
     cod, saida = fp.git_lido(raiz, "rev-parse", *(x for marca in EM_CURSO for x in ("--git-path", marca)))
     if cod:
         raise fp.Recusa("não li se a raiz tem operação do git em curso; nada foi enviado")
-    achadas = [m for m, caminho in zip(EM_CURSO, saida.splitlines()) if os.path.lexists(os.path.join(raiz, caminho))]
+    achadas = {m: caminho for m, caminho in zip(EM_CURSO, saida.splitlines()) if os.path.lexists(os.path.join(raiz, caminho))}
     if achadas:
-        raise fp.Recusa(f"operação do git em curso na raiz ({', '.join(achadas)}); termine-a ou aborte-a antes (o `git status` diz "
-                        "como); nada foi enviado")
+        marca = next(iter(achadas))  # só a primeira, na ordem de `EM_CURSO`: rodar de novo mostra a seguinte
+        if marca == "rebase-apply" and os.path.lexists(os.path.join(raiz, achadas[marca], "applying")):
+            marca = "applying"
+        como = SAIDA[marca].format(git=f"git -C {shlex.quote(str(Path(raiz).resolve()))}")
+        raise fp.Recusa(f"operação do git em curso na raiz ({', '.join(achadas)}): {como}; nada foi enviado")
 
 
 def juntar(raiz, pedido, copias):
