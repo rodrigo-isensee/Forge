@@ -1108,6 +1108,23 @@ def base_do_diff(base, rev):
     return sha_base, sha_rev, mb
 
 
+def sha_de(opcao, ref):
+    """O `resolver` de `--rev` e `--base`: None depois de uma linha no stderr, e quem chama sai 2. O prazo do git estourado
+    é falta de veredito (v052 E900.331), não o erro cru de saída 1; outro erro do git sobe como antes."""
+    try:
+        sha = resolver(ref)
+    except RuntimeError as erro:
+        if not isinstance(erro.__context__, subprocess.TimeoutExpired):
+            raise
+        motivo = f"{erro}; sem veredito."
+    else:
+        if sha is not None:
+            return sha
+        motivo = f"{opcao} ilegível ({ref!r})."
+    print(f"forge-mutante: {motivo}", file=sys.stderr)
+    return None
+
+
 TRECHO = {}  # --trecho: caminho -> bytes com o patch do dono aplicado (None: o trecho apaga ou põe link)
 
 
@@ -1815,9 +1832,8 @@ def escolher(specs, ids):
 def dirigir(specs, caminhos, base, sha):
     """M-1 dirigida: as specs só com os mutantes no diff `merge-base(base, sha)..sha` (`no_diff`); os outros saem
     `fora do diff`. None (saída 2) com a base que não é commit ou sem nenhum mutante no diff."""
-    sha_base = resolver(base)
+    sha_base = sha_de("--base", base)
     if sha_base is None:
-        print(f"forge-mutante: --base ilegível ({base!r}).", file=sys.stderr)
         return None
     try:
         mb = git("merge-base", sha_base, sha).strip()
@@ -2040,9 +2056,8 @@ def main(argv=None):
     if any("executor" not in dados for _, dados in specs) and not list(Path("tests").glob("test_*.py")):
         print("forge-mutante: sem leitor de veredito para a stack (declare `executor` na spec).", file=sys.stderr)
         return 2
-    sha = resolver(args.rev)
+    sha = sha_de("--rev", args.rev)
     if sha is None:
-        print(f"forge-mutante: --rev ilegível ({args.rev!r}).", file=sys.stderr)
         return 2
     fora = specs_fora_do_commit(caminhos, specs, sha)
     if fora and git("status", "--porcelain"):

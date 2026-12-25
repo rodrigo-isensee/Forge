@@ -1,0 +1,89 @@
+{
+ "pedido": "v052-prazo-do-git-sem-veredito",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "T1",
+   "guarda": "forge-testes: sem o tratamento, o prazo estourado sobe cru",
+   "arquivo": "bin/forge-testes",
+   "de": "if not isinstance(erro.__context__, subprocess.TimeoutExpired):",
+   "para": "if True:",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_prazo_na_base_sai_2_com_o_motivo",
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_prazo_no_head_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "T2",
+   "guarda": "forge-testes: saída 1 no lugar de 2",
+   "arquivo": "bin/forge-testes",
+   "de": "{erro}; sem veredito.\", file=sys.stderr)\n        return 2",
+   "para": "{erro}; sem veredito.\", file=sys.stderr)\n        return 1",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_prazo_na_base_sai_2_com_o_motivo",
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_prazo_no_head_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "T3",
+   "guarda": "forge-testes: só o prazo é tratado; outro erro segue como hoje",
+   "arquivo": "bin/forge-testes",
+   "de": "if not isinstance(erro.__context__, subprocess.TimeoutExpired):",
+   "para": "if False:",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_outro_erro_do_git_segue_como_hoje"
+   ]
+  },
+  {
+   "id": "M1",
+   "guarda": "forge-mutante sem o tratamento (só o forge-testes trata)",
+   "arquivo": "bin/forge-mutante",
+   "de": "if not isinstance(erro.__context__, subprocess.TimeoutExpired):",
+   "para": "if True:",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_prazo_na_base_sai_2_com_o_motivo",
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_prazo_no_head_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "forge-mutante: saída 1 no lugar de 2 no head",
+   "arquivo": "bin/forge-mutante",
+   "de": "    if sha is None:\n        return 2\n",
+   "para": "    if sha is None:\n        return 1\n",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_prazo_no_head_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "forge-mutante: saída 1 no lugar de 2 na base",
+   "arquivo": "bin/forge-mutante",
+   "de": "        if specs is None:\n            return 2\n    log",
+   "para": "        if specs is None:\n            return 1\n    log",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_prazo_na_base_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "forge-mutante: só o prazo é tratado; outro erro segue como hoje",
+   "arquivo": "bin/forge-mutante",
+   "de": "if not isinstance(erro.__context__, subprocess.TimeoutExpired):",
+   "para": "if False:",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_outro_erro_do_git_segue_como_hoje"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "forge-mutante: sha resolvido segue sem mensagem; o que não resolve diz a opção",
+   "arquivo": "bin/forge-mutante",
+   "de": "if sha is not None:",
+   "para": "if True:",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_sem_estouro_igual_a_hoje"
+   ]
+  }
+ ]
+}

@@ -1330,8 +1330,14 @@ def progresso(texto):
 
 def vermelho(base_pedida, modulos_pedidos, prazo):
     raiz = Path.cwd()
-    base = resolver(base_pedida)
-    cabeca = resolver("HEAD")
+    try:
+        base = resolver(base_pedida)
+        cabeca = resolver("HEAD")
+    except RuntimeError as erro:  # v052 E900.331: prazo estourado é falta de veredito (2), não teste que não prova (1)
+        if not isinstance(erro.__context__, subprocess.TimeoutExpired):
+            raise
+        print(f"forge-testes --vermelho: {erro}; sem veredito.", file=sys.stderr)
+        return 2
     if base is None or cabeca is None:
         print(f"forge-testes --vermelho: base ilegível ({base_pedida!r}); não recuo para outro modo.", file=sys.stderr)
         return 2
