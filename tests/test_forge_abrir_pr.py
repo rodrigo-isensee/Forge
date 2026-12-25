@@ -521,6 +521,50 @@ class RealinhadoComoNoEntrega(Repo):
         self.assertEqual(self.chamadas_do_gh(), [])
 
 
+    def commitar_na_base(self, nome):
+        """`tests/<nome>` commitado na develop e trazido para a branch, com outro módulo que fica."""
+        self.git("switch", "-q", "develop")
+        for arquivo in (nome, "test_fica.py"):
+            (self.dir / "tests" / arquivo).write_text("x = 1\n", encoding="utf-8")
+        self.git("add", "tests")
+        self.git("commit", "-qm", "teste na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "develop")
+
+    def apagar(self, nome):
+        self.commitar_na_base(nome)
+        self.git("rm", "-q", f"tests/{nome}")
+        (self.dir / "tests" / "test_novo.py").write_text("x = 1\n", encoding="utf-8")  # a catraca recusa o total de módulos cair
+        self.git("add", "tests/test_novo.py")
+        self.git("commit", "-qm", "troca")
+        self.git("push", "-q", "origin", "melhoria/x")
+        return self.abrir("--brief", str(self.brief))
+
+    def test_teste_removido_fora_do_brief_e_falta(self):
+        """v052 E900.181: o `entrega` recusa o teste que sumiu do head sem a linha `arquivos:`; a abertura diz o mesmo."""
+        r = self.apagar("test_velho.py")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
+                         ["brief: tests/test_velho.py fora da linha arquivos: do brief"])
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_teste_removido_declarado_no_brief_passa(self):
+        r = self.apagar("test_x.py")  # o BRIEF_TESTE o declara
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("brief:", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_teste_novo_ou_alterado_fora_do_brief_segue_aceito(self):
+        self.commitar_na_base("test_velho.py")
+        for nome in ("test_velho.py", "test_novo.py"):
+            (self.dir / "tests" / nome).write_text("x = 2\n", encoding="utf-8")
+        self.enviar("tests")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("brief:", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+
 class ForaDoBriefDireto(unittest.TestCase):
     """Sonda S1 do review (05c0896), chamada direto na função: código sob pasta de parecer e spec de outro pedido são faltas."""
     def test_sonda_s1_do_review(self):
