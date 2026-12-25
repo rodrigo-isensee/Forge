@@ -26,8 +26,8 @@
       "id": "S147",
       "guarda": "forge_sempre_atual.py:796 decide por `rc != 0`",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "rc, saida = self.git_do_projeto([\"fetch\", \"--quiet\", \"--no-tags\", \"origin\", \"develop\"])\n        if rc != 0:\n            return self.extra_modelo(\"fetch: \" + saida)",
-      "para": "rc, saida = self.git_do_projeto([\"fetch\", \"--quiet\", \"--no-tags\", \"origin\", \"develop\"])\n        if not (rc != 0):\n            return self.extra_modelo(\"fetch: \" + saida)",
+      "de": "rc, saida = self.git_do_projeto([\"fetch\", \"--quiet\", \"--no-tags\", \"--no-recurse-submodules\", \"origin\", \"develop\"])\n        if rc != 0:\n            return self.extra_modelo(\"fetch: \" + saida)",
+      "para": "rc, saida = self.git_do_projeto([\"fetch\", \"--quiet\", \"--no-tags\", \"--no-recurse-submodules\", \"origin\", \"develop\"])\n        if not (rc != 0):\n            return self.extra_modelo(\"fetch: \" + saida)",
       "testes": [
         "tests.test_sempre_atual.Estado.test_registro_tem_sete_colunas_e_guarda_so_as_ultimas_500"
       ]

@@ -59,11 +59,18 @@ def comando_forge(sub):
 def mudancas_nao_salvas(projeto):
     """Os arquivos com mudança não salva (versionados ou novos), pelo nome exato, lidos por `forge_versoes.estado`. O `-unormal`
     vence o `status.showUntrackedFiles=no` da config, e o nome que não é UTF-8 sai escapado (`caf\\xe9.txt`). Git com erro não dá
-    a árvore por limpa: para sem mexer."""
+    a árvore por limpa: para sem mexer. Com mudança em repositório aninhado também para, sem sugerir salvar ou desfazer no projeto:
+    nenhum dos dois alcança o aninhado, e o desfazer reverteria o último registro bom (v049 E1.3708)."""
     try:
-        return [nome.decode("utf-8", "backslashreplace") for _, nome in fv.estado(projeto, "-unormal")]
+        lidas, aninhados = fv.estado(projeto, "-unormal"), fv.aninhados(projeto)
     except fv.EstadoIlegivel as erro:
         raise SystemExit(f"forge atualizar: o git status falhou ({erro}); não sei se há mudanças não salvas. Não mudei nada.")
+    dentro = [nome.decode("utf-8", "backslashreplace") for coluna, nome in lidas if coluna[1] == "M" and nome in aninhados]
+    if dentro:
+        raise SystemExit("Há mudança em repositório que fica dentro deste projeto. Não mudei nada.\n" + "\n".join(f"  - {n}" for n in dentro)
+                         + "\nResolva dentro de cada pasta: salve ou descarte lá o que mudou. Se ela ficou em outro commit de propósito, "
+                         "registre-o no projeto com git add <pasta>; se não, volte a pasta ao commit registrado. Depois, rode de novo.")
+    return [nome.decode("utf-8", "backslashreplace") for _, nome in lidas]
 
 
 def explicar_nao_salvas(arquivos):
@@ -322,7 +329,7 @@ def desfazer_mesclagem(projeto, nova, antes):
 
 
 def resolver_conflito(projeto, nova, antes):
-    _, texto = git(projeto, "diff", "--name-only", "--diff-filter=U")
+    _, texto = git(projeto, "diff", "--name-only", "--diff-filter=U", "--ignore-submodules=dirty")
     conflitos = texto.splitlines()
     if conflitos == [".forge/versao"]:
         da_develop, nossa = versoes_do_conflito(projeto)
