@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-esperar-aviso-com-teste",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "laço com teto: linha sem tabulação não conta como resultado",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "NF>1&&",
+      "para": "",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_aviso_sem_tabulacao_junto_de_pass_nao_vira_vermelho"]
+    },
+    {
+      "id": "M2",
+      "guarda": "laço sem teto, à mão: linha sem tabulação não conta como resultado",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "NF>1&&",
+      "para": "",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_aviso_sem_tabulacao_junto_de_pass_nao_vira_vermelho"]
+    },
+    {
+      "id": "M3",
+      "guarda": "laço sem teto, à mão: a guarda pede duas colunas, não só uma linha com texto",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "NF>1&&",
+      "para": "NF>0&&",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_aviso_sem_tabulacao_junto_de_pass_nao_vira_vermelho"]
+    }
+  ]
+}
