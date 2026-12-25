@@ -8,7 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.ambiente_git import sem_git_herdado, sem_manutencao
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
 
 COBRE = ("bin/forge-testes", "bin/forge-mutante")
 RAIZ = Path(__file__).resolve().parent.parent
