@@ -244,6 +244,111 @@ class SalvarGitNeutro(unittest.TestCase):
                 elo.unlink()
                 (self.raiz / ".forge" / "run" / "erros.log").unlink()
 
+    def excluir(self, *padroes):
+        with open(self.copia / ".git" / "info" / "exclude", "a", encoding="utf-8") as f:
+            f.write("".join(f"{p}\n" for p in padroes))
+
+    def virar_pasta(self, caminho, dentro=None):
+        (self.copia / caminho).unlink()
+        (self.copia / caminho).mkdir()
+        if dentro:
+            (self.copia / caminho / dentro).write_text("d\n", encoding="utf-8")
+
+    def preparados(self):
+        return sorted(git("diff", "--cached", "-z", "--no-renames", "--name-status", cwd=self.copia).stdout.split("\0")[:-1])
+
+    def test_arquivo_que_vira_pasta_nao_impede_o_resto(self):
+        """v052 E900.213 (casos 1, 3 e 5): com não rastreado, vazia, só com ignorado, com repositório e no escopo exato."""
+        self.no_commit("hooks/a", "hooks/é b", "hooks/v", "hooks/i", "hooks/r")
+        self.excluir("*.tmp")
+        for caminho, dentro in (("hooks/a", "x"), ("hooks/é b", "x"), ("hooks/v", None), ("hooks/i", "y.tmp"),
+                                ("hooks/r", None), ("docs/a.md", "x")):
+            self.virar_pasta(caminho, dentro)
+        git("init", "-q", "hooks/r/sub", cwd=self.copia)
+        self.gravar({"hooks/x.py": "x = 1\n"})
+        self.parar()
+        self.assertEqual((self.situacao(), self.preparados()), ({"hooks/x.py": "M"}, []))
+        self.assertIn("1 arquivo(s) salvo(s) na cópia, sem envio; 6 caminho(s) de fora", self.log())
+
+    def test_pasta_com_arquivo_no_indice_grava_a_remocao(self):
+        self.no_commit("hooks/a")
+        self.virar_pasta("hooks/a", "x")
+        git("add", "hooks/a/x", cwd=self.copia)
+        self.gravar({"hooks/a/solto": "s\n", "hooks/x.py": "x = 1\n"})
+        self.parar()
+        self.assertEqual(self.situacao(), {"hooks/a": "D", "hooks/a/x": "A", "hooks/x.py": "M"})
+
+    def test_ignorado_retirado_do_indice_segue_retirado(self):
+        """v052 E900.213 (casos 4 e 5): arquivo, pasta, espaço e acento, curinga; a retirada segue preparada."""
+        nomes = ["hooks/a", "hooks/é b", "hooks/[b]", "hooks/d/1"]
+        self.no_commit(*nomes)
+        git("--literal-pathspecs", "rm", "-q", "-r", "--cached", "--", *nomes, cwd=self.copia)
+        self.excluir("hooks/a", "hooks/é b", "hooks/\\[b]", "hooks/d/")
+        self.gravar({**{n: "segredo\n" for n in nomes}, "hooks/x.py": "x = 1\n"})
+        self.parar()
+        self.assertEqual((self.situacao(), self.preparados()),
+                         ({"hooks/x.py": "M"}, sorted(["D"] * 4 + nomes)))
+        self.assertIn("1 arquivo(s) salvo(s) na cópia, sem envio; 4 caminho(s) de fora", self.log())
+
+    def test_so_o_ignorado_retirado_nao_faz_commit(self):
+        git("rm", "-q", "--cached", "docs/a.md", cwd=self.copia)
+        self.excluir("docs/a.md")
+        self.gravar({"notas.txt": "fora\n"})
+        git("add", "notas.txt", cwd=self.copia)
+        self.parar()
+        self.assertEqual((self.commits(), self.preparados()), ("1", sorted(["D", "docs/a.md", "M", "notas.txt"])))
+        self.assertIn("melhoria/x nada salvo; 1 caminho(s) de fora", self.log())
+
+    def test_de_fora_e_resto_igual_ao_ultimo_commit(self):
+        git("rm", "-q", "--cached", "docs/a.md", cwd=self.copia)
+        self.excluir("docs/a.md")
+        self.gravar({"hooks/x.py": "x = 1\n"})
+        git("add", "hooks/x.py", cwd=self.copia)
+        self.gravar({"hooks/x.py": "x = 0\n"})
+        self.parar()
+        self.assertIn("igual ao último commit; 1 caminho(s) de fora", self.log())
+
+    def test_o_que_o_git_aceita_segue_salvo(self):
+        """Controles (casos 8, 11 e 15): link para pasta, repositório com commit no lugar do arquivo e `git rm` recriado."""
+        self.no_commit("hooks/a", "hooks/l")
+        for nome in ("hooks/a", "hooks/l"):
+            (self.copia / nome).unlink()
+        (self.copia / "hooks" / "l").symlink_to(self.tmp)
+        git("init", "-q", "hooks/a", cwd=self.copia)
+        git("-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "n", cwd=self.copia / "hooks" / "a")
+        git("rm", "-q", "hooks/x.py", cwd=self.copia)
+        self.gravar({"hooks/x.py": "x = 2\n"})
+        self.parar()
+        self.assertEqual(self.mudados(), {"hooks/a": "160000", "hooks/l": "120000", "hooks/x.py": "100644"})
+        self.assertEqual(self.salvo(), "x = 2\n")
+
+    def test_aninhado_preparado_sem_o_git_dele_segue_salvo(self):
+        pasta = self.aninhado(no_commit=True)
+        git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
+        self.marca.unlink(missing_ok=True)
+        git("add", "hooks/sub", cwd=self.copia)
+        self.marca.unlink(missing_ok=True)
+        (pasta / ".git").rename(self.tmp / "git-do-aninhado")
+        self.parar_sem_marca()
+        self.assertIn("1 arquivo(s) salvo(s) na cópia", self.log())
+        self.assertNotIn("de fora", self.log(), "o que era repositório aninhado não é pasta no lugar de arquivo")
+
+    def test_so_pergunta_dos_ignorados_com_candidato_e_para_no_erro(self):
+        real, chamadas = salvar.git_da_copia, []
+
+        def falso(copia, *args):
+            chamadas.append(args[:2])
+            return (128, b"") if args[:2] == ("ls-files", "-o") else real(copia, *args)
+        self.gravar({"hooks/x.py": "x = 1\n"})
+        with mock.patch.object(salvar, "git_da_copia", falso):
+            git("rm", "-q", "docs/a.md2", cwd=self.copia)
+            salvar.salvar(self.copia, "melhoria/x", ["hooks/x.py", "docs/a.md2"])
+            self.assertEqual([c for c in chamadas if c[0] == "ls-files"], [("ls-files", "-s")])
+            git("rm", "-q", "--cached", "docs/a.md", cwd=self.copia)
+            with self.assertRaisesRegex(RuntimeError, "git ls-files -o saiu com 128"):
+                salvar.salvar(self.copia, "melhoria/x", ["docs/a.md"])
+        self.assertEqual(self.commits(), "2")
+
 
 if __name__ == "__main__":
     unittest.main()
