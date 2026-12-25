@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from importlib.machinery import SourceFileLoader
 from unittest import mock
 from pathlib import Path
@@ -793,6 +793,119 @@ class MarcaNoIndice(BaseVarrer):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         for nome in ("c1", "c2", "w1"):
             self.assertFalse((self.wt / nome).exists(), r.stdout)
+
+
+class Submodulo(BaseVarrer):
+    """COPIA-SUBMODULO-NO-INDICE (v052 E900.179; casos C11 a C13 dos ataques): o trabalho dentro do submódulo não aparece no
+    `git status` do projeto, e a cópia com gitlink no índice fica, no limpar e no varrer, com clone e worktree."""
+    MOTIVO = "tem submódulo (gitlink 160000) no índice, e o trabalho dentro dele não é conferido"
+    QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
+
+    def com_gitlink(self, gitmodules=""):
+        """A origem com o gitlink `sub` commitado na develop; devolve o repositório que popula o `sub/` de cada cópia."""
+        fonte = self.fora / "fonte"
+        self.git(self.fora, "init", "-q", "-b", "develop", str(fonte))
+        (fonte / "a").write_text("a\n")
+        self.git(fonte, "add", "a")
+        self.git(fonte, *self.QUEM, "commit", "-q", "-m", "s")
+        if gitmodules:
+            (self.origem / ".gitmodules").write_text(gitmodules)
+            self.git(self.origem, "add", ".gitmodules")
+        sha = self.git(fonte, "rev-parse", "HEAD").stdout.strip()
+        self.git(self.origem, "update-index", "--add", "--cacheinfo", f"160000,{sha},sub")
+        self.git(self.origem, *self.QUEM, "commit", "-q", "-m", "gitlink")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        return fonte
+
+    def ficam(self, fonte, trabalhar, conferir):
+        """O clone c1 e a worktree w1 com o `sub/` populado e o trabalho só dentro dele: o `git status` não vê nada, o varrer
+        --seco diz que ficam, o --apagar e o limpar não apagam e `conferir` acha o trabalho."""
+        self.novo("c1")
+        self.assertEqual(self.copia("worktree", str(self.wt / "w1"), "--branch", "melhoria/w").returncode, 0)
+        for d in (self.wt / "c1", self.wt / "w1"):
+            self.git(self.fora, "clone", "-q", str(fonte), str(d / "sub"))
+            trabalhar(d)
+            self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")  # o git status não vê nada: é o defeito
+            self.envelhecer(d)
+        linhas = self.varrer()
+        for nome in ("c1", "w1"):
+            self.assertFica(linhas, nome, self.MOTIVO)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        for nome in ("c1", "w1"):
+            r = self.copia("limpar", str(self.wt / nome))
+            self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+            self.assertIn(self.MOTIVO, r.stderr)
+            conferir(self.wt / nome)
+
+    def editar(self, d):
+        (d / "sub" / "a").write_text("só aqui\n")
+
+    def editado(self, d):
+        self.assertEqual((d / "sub" / "a").read_text(), "só aqui\n")
+
+    def test_c11_bit_dentro_do_submodulo_fica(self):
+        def trabalhar(d):
+            self.git(d / "sub", "update-index", "--assume-unchanged", "a")
+            self.editar(d)
+        self.ficam(self.com_gitlink(), trabalhar, self.editado)
+
+    def test_c12_submodulo_com_ignore_all_fica(self):
+        fonte = self.com_gitlink('[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n')
+        self.ficam(fonte, self.editar, self.editado)
+
+    def test_c13_commit_so_local_no_submodulo_fica(self):
+        shas = {}
+
+        def trabalhar(d):
+            sub = d / "sub"
+            fixado = self.git(sub, "rev-parse", "HEAD").stdout.strip()
+            self.editar(d)
+            self.git(sub, *self.QUEM, "commit", "-q", "-a", "-m", "só aqui")
+            shas[d] = self.git(sub, "rev-parse", "HEAD").stdout.strip()
+            self.git(sub, "checkout", "-q", fixado)
+
+        def conferir(d):
+            self.assertEqual(self.git(d / "sub", "cat-file", "-t", shas[d]).stdout.strip(), "commit")
+        self.ficam(self.com_gitlink(), trabalhar, conferir)
+
+    def test_sem_submodulo_o_nome_que_imita_o_gitlink_sai(self):
+        """A cópia sem gitlink segue saindo; sem o -z, a segunda linha do nome passaria por entrada 160000."""
+        nome = "x\n160000 y"
+        (self.origem / nome).write_text("x\n")
+        self.git(self.origem, "add", "-A")
+        self.git(self.origem, *self.QUEM, "commit", "-q", "-m", "arquivo")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.novo("c1")
+        self.assertEqual(self.copia("worktree", str(self.wt / "w1"), "--branch", "melhoria/w").returncode, 0)
+        self.envelhecer(self.wt / "w1")
+        linhas = self.varrer()
+        for n in ("c1", "w1"):
+            self.assertTrue(linhas[n].startswith("sairia "), linhas[n])
+            r = self.copia("limpar", str(self.wt / n))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse((self.wt / n).exists())
+
+    def test_ls_files_stage_que_falha_fica(self):
+        """O erro do `ls-files --stage` segura a cópia; não achei estado real em que ele falhe e o `ls-files -v` passe."""
+        d = self.novo("c1")
+        mod = SourceFileLoader("forge_copia_stage", str(BIN)).load_module()
+        original, falhas, erro = mod.ler, [], io.StringIO()
+
+        def ler(cmd, cwd=None):
+            if "ls-files" in cmd and "--stage" in cmd:
+                falhas.append(cmd)
+                return 128, ""
+            return original(cmd, cwd)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.origem)
+        with mock.patch.dict(os.environ, self.env, clear=True), mock.patch.object(mod, "ler", side_effect=ler), \
+                redirect_stdout(io.StringIO()), redirect_stderr(erro):
+            rc = mod.main(["limpar", str(d)])
+        self.assertEqual(len(falhas), 1, erro.getvalue())
+        self.assertEqual(rc, 2, erro.getvalue())
+        self.assertIn("tem índice que não abre (git ls-files --stage falhou); ela fica", erro.getvalue())
+        self.assertTrue(d.exists())
 
 
 class Enviadas(BaseVarrer):
