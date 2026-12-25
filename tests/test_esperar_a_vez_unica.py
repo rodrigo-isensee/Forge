@@ -42,7 +42,7 @@ class EsperarAVezUnica(unittest.TestCase):
         self.repo = base / "repo"
         for pasta in ("bin", "hooks", "tests"):
             (self.repo / pasta).mkdir(parents=True)
-        for nome in ("forge-testes", "forge_apoio_testes.py"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge-check"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
         self.env = dict(AMBIENTE, HOME=str(base / "home"), FORGE_MAQUINA=str(base / "maquina"), XDG_RUNTIME_DIR=str(base))
         (self.repo / ".gitignore").write_text("espiao.json\n__pycache__/\n.forge/\n")

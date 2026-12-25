@@ -1025,7 +1025,7 @@ mudanca_na_copia() {
   return 0
 }
 # indice_sem_marca: 0 só se o índice de "${g[@]}" foi lido inteiro e nenhuma entrada tem marca; marca ou erro do ls-files: 1. As letras vão uma a uma
-# (a faixa depende do locale) e o -z impede que o nome com quebra de linha passe por entrada.
+# (a faixa depende do locale) e o -z impede que o nome com quebra de linha passe por entrada. Na recusa, define `marcado=1` para quem chama.
 indice_sem_marca() {
   local e
   while IFS= read -r -d '' e; do
@@ -1035,7 +1035,8 @@ indice_sem_marca() {
       S) break ;;
     esac
   done < <("${g[@]}" ls-files -v -z 2>/dev/null && printf 'ok\0')
-  echo "aviso: o clone $d tem marca no índice (assume-unchanged ou skip-worktree, que o git status não mostra) ou o índice não se lê; confira com git ls-files -v." >&2
+  marcado=1
+  echo "aviso: o clone $d tem marca no índice (assume-unchanged ou skip-worktree, que o git status não mostra) ou o índice não se lê; confira com git -C $(printf '%q' "$d") ls-files -v" >&2
   return 1
 }
 # preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo ou ignorado (mudanca_na_copia), stash ou
@@ -1057,7 +1058,7 @@ preso_na_copia() {
     || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
 }
 limpar_clones() {
-  local d url_aqui url_dela sha_dela comum h ancestral pontas="" lida=0
+  local d url_aqui url_dela sha_dela comum h ancestral marcado pontas="" lida=0
   local -a g
   copia_st=""
   url_aqui="$(git remote get-url origin 2>/dev/null || true)"
@@ -1080,14 +1081,18 @@ git -C $(printf '%q' "$d") remote -v"
     fi
     sha_dela="$("${g[@]}" rev-parse -q --verify HEAD || true)"
     [ "$lida" = 1 ] || { origem_atual; lida=1; }
-    ancestral=1
+    ancestral=1 marcado=0
     for h in $merged_heads; do git merge-base --is-ancestor "$sha_dela" "$h" 2>/dev/null && ancestral=0; done
     if preso_na_copia || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
       echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, arquivo ignorado, stash, commit não enviado ou não mesclado); não o apaguei." >&2
       copia_st=pendente
-      pend_cmds="$pend_cmds
+      if [ "$marcado" = 1 ]; then pend_cmds="$pend_cmds
+# confira a marca no índice, que o git status não mostra; só apague depois de decidir
+git -C $(printf '%q' "$d") ls-files -v"
+      else pend_cmds="$pend_cmds
 # confira; só apague depois de decidir
 git -C $(printf '%q' "$d") status --short --branch --ignored"
+      fi
     elif rm -rf -- "$d"; then
       echo "registro: apaguei o clone $d da branch $ref (limpo, tudo na origem, mesclado)"
       copia_st="${copia_st:-ok}"

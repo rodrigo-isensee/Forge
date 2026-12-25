@@ -89,7 +89,8 @@ class LacoDoPr(unittest.TestCase):
         sleep = pasta / "sleep"
         sleep.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         sleep.chmod(0o755)
-        env = dict(os.environ, PATH=f"{pasta}{os.pathsep}{os.environ.get('PATH', '')}")
+        # sem herdar o ambiente (AR-4): o PATH (falsos antes do bash e do awk), uma HOME vazia e o idioma
+        env = {"PATH": f"{pasta}{os.pathsep}{os.environ.get('PATH', os.defpath)}", "HOME": str(pasta), "LC_ALL": "C.UTF-8"}
         r = subprocess.run(["bash", "--norc", "--noprofile", "-c", bloco or laco()], env=env, capture_output=True, text=True,
                            timeout=60)
         vistas = pasta / "vistas"
@@ -199,6 +200,14 @@ class LacoDoPr(unittest.TestCase):
 
     def test_check_pulado_junto_de_pass_segue_verde(self):
         self.conferir([("suíte", "pass"), ("cobertura", "skipping")], 0, "checks:0")
+
+    def test_aviso_sem_tabulacao_junto_de_pass_nao_vira_vermelho(self):
+        """v052 E900.183: o `gh` mistura um aviso na saída (`2>&1`); linha sem tabulação não é check (guarda `NF>1`)."""
+        saida = f"A new release of gh is available: 2.0.0 -> 2.1.0\n{LINHA_DO_CODIGO[0]}"
+        for bloco in (None, laco_longo()):
+            with self.subTest(longo=bloco is not None):
+                r, vistas = self.rodar(["OPEN"], checks=0, saida=saida, bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=checks:0\n", 0, 1))
 
     def test_a_skill_diz_o_que_o_checks_1_cobre(self):
         linha = re.search(r"(?m)^\| `fim=checks:1` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)
