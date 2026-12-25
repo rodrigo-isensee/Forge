@@ -35,7 +35,7 @@ usa o `TMPDIR` da sessão), e grava o log com caminho literal:
 
 `TMPDIR=$(mktemp -d) <envio> > <log> 2>&1; echo "rc=$?" >> <log>`
 
-## O CI do PR sem teto (regra 6): `forge-vigiar-ci`
+## O CI longo do PR (regra 6): `forge-vigiar-ci`
 Para a sessão principal, lance com o `run_in_background` o comando (no PATH com o plugin ativo; no Forge,
 `bin/forge-vigiar-ci`), com o número do PR ou a branch e sem variável de shell (a `conformidade` recusa `$TMPDIR` ao
 lado do `gh`). Troque `123` pelo número do PR:
@@ -44,8 +44,12 @@ lado do `gh`). Troque `123` pelo número do PR:
 forge-vigiar-ci 123
 ```
 
-Ele relê o PR a cada 30 s, sem teto, e sai quando não resta check pendente e os exigidos já estão no rollup (rollup
-vazio é pendente). Exigidos: os do ruleset e da proteção da branch de destino do PR, lidos uma vez, mais os de
+Ele relê o PR a cada 30 s e sai quando não resta check pendente e os exigidos já estão no rollup. Com um check do CI no
+rollup, a espera não tem teto. Sem nenhum (o status de espera não conta), ele para na 20.ª leitura seguida:
+`fim=erro: nenhum check depois de 20 leituras` (2). O CI não nasceu: veja se há conflito com a base
+(`gh pr view 123 --json mergeable`) e se o workflow disparou (`gh run list --branch <branch>`), corrija e lance de novo.
+
+Exigidos: os do ruleset e da proteção da branch de destino do PR, lidos uma vez, mais os de
 `--exige <check>`, que soma. Um exigido só conta em success. PR em conflito (`mergeable` CONFLICTING) sai antes do
 rollup, e o verde só vale com o PR MERGEABLE (UNKNOWN relê, até 10 leituras com o CI verde). O nome de espera
 (`bateria (espera parecer)`, `catraca (espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho:
