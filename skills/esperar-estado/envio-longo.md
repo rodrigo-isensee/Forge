@@ -9,7 +9,8 @@ O `gh` também sai com 1 quando há uma falha e outros checks ainda pendentes, e
 rótulo. Por isso os laços contam as linhas `pending` (o `awk` devolve o código): 8 com check pendente de verdade; 1 com
 falha e nada pendente, ou com saída que não é lista de checks; 3 quando só restam `bateria`, `bateria (pareceres)` e os
 nomes com `(espera parecer)` ou `(espera rótulo)`; 0 sem pendência nem falha. Só linhas de espera, sem nenhum check
-concluído, é PR recém-aberto: segue pendente.
+concluído, é PR recém-aberto: segue pendente. O 0 e o 3 pedem ao menos um `pass`: a lista só com `skipping` sai 1, e o
+resultado fora de `pass`, `fail`, `cancel`, `pending` e `skipping` conta como falha.
 
 ## Por que o estado do PR, e não os checks
 Um check antigo pode seguir "em andamento" depois do PR integrado, e um laço só sobre os checks não termina.
@@ -60,5 +61,5 @@ Só onde o `forge-vigiar-ci` não existe (plugin anterior a ele), com o `run_in_
 teto, sem `fim=teto`. Troque `123` pelo número do PR:
 
 ```bash
-n=123; sem=0; while :; do e=$(gh pr view "$n" --json state --jq .state 2>/dev/null) || { echo "fim=erro"; break; }; [ "$e" = OPEN ] || { echo "fim=$e"; break; }; s=$(gh pr checks "$n" 2>&1 | awk -F'\t' '{print} NF>1{k=1} $2=="pass"{o=1} $2~/fail|cancel/{f=o=1} $2=="pending"{if($1~/^bateria( \(pareceres\))?$|\(espera (parecer|rótulo)\)$/)e=1;else p=1} END{exit(p||e&&!o?8:f||!k?1:e?3:0)}'); c=$?; case $s in *"no checks reported"*) c=8; sem=$((sem+1));; *) sem=0;; esac; [ "$sem" -lt 4 ] || { echo "fim=sem-ci"; break; }; [ "$c" -eq 8 ] || { echo "fim=checks:$c"; break; }; sleep 30; done
+n=123; sem=0; while :; do e=$(gh pr view "$n" --json state --jq .state 2>/dev/null) || { echo "fim=erro"; break; }; [ "$e" = OPEN ] || { echo "fim=$e"; break; }; s=$(gh pr checks "$n" 2>&1 | awk -F'\t' '{print} $2=="pass"{o=1} NF>1&&$2!~/^(pass|pending|skipping)$/{f=o=1} $2=="pending"{if($1~/^bateria( \(pareceres\))?$|\(espera (parecer|rótulo)\)$/)e=1;else p=1} END{exit(p||e&&!o?8:f||!o?1:e?3:0)}'); c=$?; case $s in *"no checks reported"*) c=8; sem=$((sem+1));; *) sem=0;; esac; [ "$sem" -lt 4 ] || { echo "fim=sem-ci"; break; }; [ "$c" -eq 8 ] || { echo "fim=checks:$c"; break; }; sleep 30; done
 ```
