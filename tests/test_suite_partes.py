@@ -492,6 +492,7 @@ class PrazoDaParte(unittest.TestCase):
         self.assertEqual(r.stdout.strip().splitlines()[-1], "FAILED (prazo)")
         self.assertIn("suite-paralela: rodando test_a há ", r.stderr)
         self.assertIn("registro-do-preso", r.stdout)
+        self.assertNotIn("descendentes não lidos", r.stderr)  # E900.296: com o /proc legível, sem o aviso
         (linha,) = [l for l in r.stdout.splitlines() if l.startswith("::error")]
         self.assertTrue(linha.startswith("::error title=forge-suite parte 1/1::prazo de 10 s"), linha)
         self.assertRegex(linha, r"em curso: test_a há [0-9]+ s")
@@ -607,6 +608,45 @@ class PrazoDaParte(unittest.TestCase):
                     time.sleep(0.1)
             else:
                 self.fail("o processo solto no import segue vivo")
+
+    SEM_PROC = ("def sem_proc(pid):\n    raise PermissionError(13, 'injetado')\n"  # a leitura de `descendentes`
+                "m.nspid = sem_proc\n")
+    SO_OS_GRUPOS = "suite-partes: descendentes não lidos (PermissionError); só os grupos dos filhos foram encerrados."
+
+    def test_sem_proc_no_estouro_os_grupos_sao_mortos_e_a_anotacao_sai(self):  # E900.296
+        trava = str(Path(self._t.name) / "do-grupo")  # presa enquanto vive o neto, no grupo do filho
+        sono = ("import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); "
+                "print(flush=True); time.sleep(60)")
+        self.modulo("a", "import subprocess, sys, time\n"
+                    f"        p = subprocess.Popen([sys.executable, '-c', {sono!r}, {trava!r}], stdout=subprocess.PIPE)\n"
+                    "        p.stdout.readline()\n"
+                    "        time.sleep(60)")
+        r = self.parte(10, antes=self.SEM_PROC)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "FAILED (prazo)", r.stderr)
+        (linha,) = [l for l in r.stdout.splitlines() if l.startswith("::error")]
+        self.assertTrue(linha.startswith("::error title=forge-suite parte 1/1::prazo de 10 s"), linha)
+        self.assertEqual(r.stderr.splitlines().count(self.SO_OS_GRUPOS), 1, r.stderr)
+        with open(trava) as f:
+            for _ in range(50):  # o KILL é assíncrono
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    time.sleep(0.1)
+            else:
+                self.fail("o grupo do filho segue vivo")
+
+    def test_sem_proc_no_estouro_da_descoberta_a_anotacao_sai(self):  # E900.296
+        with (self.dir / "tests" / "test_b.py").open("a") as f:
+            f.write("\nimport time\ntime.sleep(60)\n")
+        r = self.parte(8, antes=self.SEM_PROC)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "FAILED (prazo)", r.stderr)
+        (linha,) = [l for l in r.stdout.splitlines() if l.startswith("::error")]
+        self.assertEqual(linha, "::error title=forge-suite parte 1/1::prazo de 8 s da parte esgotado na "
+                                "descoberta dos testes, ao importar tests/test_b.py")
+        self.assertEqual(r.stderr.splitlines().count(self.SO_OS_GRUPOS), 1, r.stderr)
 
     def test_o_alarme_e_desarmado_depois_de_descoberta_sa(self):  # E900.253
         r = self.parte(8, antes="m.rodar = lambda *a, **k: print('descoberta sã') or __import__('time').sleep(9) or 0\n")
