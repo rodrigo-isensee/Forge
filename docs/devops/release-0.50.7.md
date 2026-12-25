@@ -54,8 +54,6 @@ O passo leva minutos nesta máquina e o corte do job é 10 min. Se o job estoura
 
 Além delas, a guarda apagada pelo #1744 sem mutante (`R-QA`) foi aceita pelo dono em 25/12 18:23. A base das linhas é o corpo do PR 1775 e a catraca; não reli o diff de cada PR. Em `.github/`, nada afrouxa: o log vai para anotação com o código de saída preservado, e o `obsoletas.yml` trata o parecer de devops do ramo como os outros pareceres. Permissões e gatilhos não mudam.
 
-O corpo do PR 1775 ainda diz que o ponto do #1737 espera a palavra do dono; a resposta veio às 18:23 e cabe nos corpos da `homolog` e da `main`.
-
 ### Ferramentas e limites
 `shellcheck` limpo no `bin/forge-fechar`, o único script de shell mudado desde a leitura antecipada; `actionlint` e `zizmor` ausentes (A1). Suíte e mutação não rodaram aqui; a prova é o CI do head 05eccffaf. Não ensaiei a volta; o ensaio de QA com os dez PRs a fez em cópia descartável, pelas funções, sem o comando `forge voltar-versao` e sem a troca real do plugin.
 
