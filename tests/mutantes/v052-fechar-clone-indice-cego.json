@@ -27,7 +27,7 @@
       "guarda": "E900.165: erro do ls-files segura o clone",
       "arquivo": "bin/forge-fechar",
       "de": "ls-files -v -z 2>/dev/null && printf",
-      "para": "ls-files -v -z 2>/dev/null; printf",
+      "para": "ls-files -v -z 2>/dev/null || :; printf",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_indice_que_nao_se_le_fica"
       ]
