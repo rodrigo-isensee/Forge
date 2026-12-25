@@ -3,64 +3,72 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-controle-git-neutro-2
-commit: 7c21c1bf15580dfc5f14a93a25a82238928cc1c8
-parecer: aprovado
+commit: f011bd2bac8b864fccf5d937bf11164287c9b7fb
+parecer: reprovado
 revisor: forge:security-engineer
-data: 2026-12-24
+data: 2026-12-25
 ---
-# Review de segurança: v049 (PR 1742, leitura da árvore antes e depois da suíte, E1.3864)
+# Review de segurança: v049 (PR 1742, estado da árvore antes e depois da suíte, E1.3960)
 
 ## Gatilhos
 Gatilhos: controle do Forge (`scripts/suite-paralela.py`, a conferência da árvore pela suíte).
 
 ## Conclusão
-**Veredito: aprovado.** A leitura passa a usar `git_neutro` (`bin/forge_controle.py:48`), não recua para o git comum quando falha e reprova se não consegue ler. No repositório do Forge, sem submódulo e sem filtro de conteúdo versionado, nenhum caso medido deixou de reprovar.
+**Veredito: reprovado**, por um defeito provado que deixa o CI vermelho (A1).
 
-**afrouxamento real: sim.** São duas reprovações que existem na base e somem no head, medidas em repositório de brinquedo com o código dos dois lados: mudança sem commit dentro de submódulo (A1, com aviso) e mudança em arquivo com filtro de conteúdo e data vencida no índice (A2, sem aviso). O aviso não substitui a reprovação: sai igual com ou sem mudança, e a suíte pode terminar verde.
+**afrouxamento real: sim**, restrito a cinco casos de borda, todos em submódulo cujo estado do git não está onde o retrato o procura (A2). Fora deles, nada que a develop reprova deixou de reprovar. O Forge não tem submódulo, e nele a conferência não perde nada. Ainda assim, a frase do PR "nada do que reprovava antes deixou de reprovar" e a linha `Rótulo: sem afrouxamento real` não correspondem ao medido: ou o autor corrige os cinco, ou a perda vai à decisão do usuário (`R-CONFORMIDADE`, `R-DECISAO`).
 
-O veredito e o afrouxamento são coisas separadas. A aprovação diz que o código é seguro para o uso de hoje; aceitar a conferência mais fraca é decisão do usuário (`R-CONFORMIDADE`, `R-DECISAO`), salvo se o autor mantiver as duas reprovações. Até lá, a linha `Rótulo:` do PR, que diz não haver afrouxamento, não corresponde ao medido.
+**Objetivo do PR: cumprido no que medi.** Com programa inofensivo plantado como monitor, filtro ou gancho do índice, na cópia, no submódulo e no aninhado, a develop o executou em 14 casos e este commit em nenhum.
 
 ## Achados
-- A1 (recomendado) scripts/suite-paralela.py:500 · Arquivo editado, criado, apagado ou posto no índice dentro de submódulo durante a suíte reprovava na base e agora só avisa (reproduzido). Manter a reprovação, comparando a pasta do submódulo antes e depois, ou levar o afrouxamento à decisão do usuário.
-- A2 (recomendado) scripts/suite-paralela.py:500 · Arquivo do próprio repositório com filtro de conteúdo e data vencida no índice já sai como mudado na 1.ª leitura; a edição durante a suíte reprovava na base e agora passa, sem aviso (reproduzido). Comparar também o conteúdo dos arquivos já listados.
+- A1 (bloqueante) scripts/suite-paralela.py:559 · Com qualquer filtro na config, mesmo sem arquivo que o use, todo o índice entra no retrato: commit durante a suíte, que a develop aceita, reprova. Reproduzido; derruba `test_commit_no_meio_da_suite_nao_grava_carimbo`. Incluir só arquivo com o atributo `filter`.
+- A2 (recomendado) scripts/suite-paralela.py:496 · Afrouxamento residual: cinco mudanças no estado do git de um submódulo, fora do que `DO_GIT` lista, reprovavam na develop e aqui passam sem aviso (reproduzido). Ler também esses lugares ou reprovar quando existirem; senão, corrigir o texto e o rótulo do PR e levar ao usuário.
 
 ## Sondas
+- S1 · test_commit_no_meio_da_suite_nao_grava_carimbo com `filter.lfs.clean` definido na config do brinquedo · espera: código 0, como na develop · obtido: código 1, `o conteúdo mudou durante a suíte: novo.txt`
 
 ## Detalhe dos achados
-Medição: `estado_da_arvore` e `conferir_arvore` da base (`2ded76de5`) e do head sobre a mesma mudança.
+**A1.** Severidade baixa em segurança: erra para o lado rígido. Bloqueia por ser defeito provado, com teste da develop vermelho nos dois últimos commits de código. A linha 559 pergunta se existe alguma chave `filter.` na config que o git enxerga, que soma a do repositório, a do usuário e a do sistema. O mesmo teste passa neste commit sem o filtro e falha com ele; na develop passa dos dois modos. Que o runner do CI tenha um filtro na config do sistema é inferência, coerente com a falha na mesma linha do teste (574); não li a config dele. Correção: listar só os arquivos com o atributo, por exemplo `git ls-files -z -- . ":(exclude,attr:!filter)"`, que conferi num brinquedo. O teste que caiu está certo e não deve mudar. Esforço P. Dono: autor do PR.
 
-| Durante a suíte | Base | Head |
+**A2.** Severidade baixa. O retrato lê, de cada `.git` de submódulo, só os nomes da linha 496. Ficam fora: a pasta comum de uma worktree ligada, a config própria da worktree, a pasta de trabalho desviada pela config e os objetos do git. O reuso do resultado verde segue recusado em todos eles (`hash_da_arvore`). Alcance: só um repositório com submódulo de pasta cheia que tenha uma cópia do script. É recomendação, e não bloqueio, pelo mesmo critério da rodada anterior: volta ao autor e se resolve antes do merge. Esforço P. Dono: autor do PR.
+
+## Base e head lado a lado
+Medição: `estado_da_arvore` e `conferir_arvore` da develop (`2ded76de5`) e deste commit sobre a mesma mudança, em repositório de brinquedo. São 118 casos: 61 reprovam nos dois lados, 25 passam nos dois, 27 só reprovam aqui e 5 só reprovam na develop.
+
+| Durante a suíte | Develop | Este commit |
 |---|---|---|
-| Arquivo do repositório editado, apagado, criado, com outro modo, trocado por link, renomeado ou posto no índice | reprova | reprova |
-| Config da cópia mudada; índice ilegível | reprova | reprova |
-| Repositório aninhado criado ou registrado como submódulo | reprova | reprova |
-| Submódulo com commit novo ou com a pasta apagada | reprova | reprova |
-| Dentro do submódulo: arquivo editado, criado, apagado ou posto no índice | reprova | **passa, com aviso** |
-| Submódulo com `ignore=all` na config e commit novo | passa | reprova (mais rígido) |
-| Submódulo já sujo antes e editado de novo; `ignore=dirty`; arquivo ignorado | passa | passa |
-| Arquivo com filtro de conteúdo, data em dia no índice, editado | reprova | reprova |
-| Arquivo com filtro de conteúdo, data vencida no índice, editado | reprova | **passa, sem aviso** |
+| Repositório: editado, criado, apagado, modo, renomeado, posto no índice ou tirado dele, link trocado, config mudada, índice ilegível | reprova | reprova |
+| Repositório: commit novo com a árvore limpa, sem filtro na config | passa | passa |
+| O mesmo, com filtro na config | passa | **reprova (A1)** |
+| Repositório: arquivo já listado e editado de novo | passa | reprova |
+| Repositório: arquivo ignorado criado ou editado | passa | passa |
+| Repositório: `assume-unchanged` ou `skip-worktree`, editado, sem filtro na config | passa | passa |
+| Repositório: pasta sem leitura | passa | passa |
+| Repositório: arquivo do índice sem leitura | reprova | reprova |
+| Arquivo com filtro, data em dia ou vencida: editado, apagado ou posto no índice | reprova | reprova |
+| Arquivo com filtro: mudança que o filtro anula | passa | reprova |
+| Submódulo aberto e aninhado: editado, criado, apagado, modo, tirado do índice, commit novo, pasta apagada ou trocada por link | reprova | reprova |
+| Submódulo aberto e aninhado: novo posto no índice, já sujo e editado de novo, `assume-unchanged` editado, pasta esvaziada ou sem leitura | passa | reprova |
+| Submódulo aberto: ignorado criado, `ignore` na config, `gc` ou `status` que regrava o índice dele | passa | reprova |
+| Submódulo não aberto: arquivo criado ou editado na pasta | passa | reprova |
+| Submódulo não aberto: pasta apagada, ou submódulo aberto durante a suíte | reprova | reprova |
+| Submódulo com estado do git fora do que o retrato lê (cinco casos) | reprova | **passa, sem aviso (A2)** |
 
-**A1.** Severidade baixa. Alcance: a ferramenta lê só o repositório em que o próprio script está, o Forge não tem submódulo e o modelo de projeto não a copia; perde a proteção quem mantiver uma cópia do script num repositório com submódulo de pasta cheia. O reuso do resultado verde segue recusado nesse caso (`hash_da_arvore`). Há como manter a reprovação sem abrir o repositório aninhado: um retrato da pasta (nome, modo e resumo do conteúdo, sem a pasta do git), lido antes e depois. No brinquedo, ele reprovou editado, criado e apagado e não rodou programa definido no submódulo; o custo é reprovar também arquivo ignorado criado ali. Ler o submódulo com o próprio `git_neutro` deu o mesmo resultado sem esse custo, mas abre o repositório aninhado. Esforço P. Dono: autor do PR.
+Os casos de "sem leitura" foram medidos sem os privilégios de administrador, que ignoram a permissão.
 
-**A2.** Severidade baixa. O git protegido não roda o filtro; sem ele, o arquivo de data vencida difere do índice nas duas leituras, e as duas listas ficam iguais. O Forge não versiona filtro. O reuso segue recusado, porque a árvore conta como suja. A frase do PR de que, sem submódulo, a leitura devolve o mesmo de antes não vale neste caso. Esforço P. Dono: autor do PR.
+O review deste mesmo commit concluiu `afrouxamento real: não` em 36 casos; os cinco do A2 não estão entre as mudanças que ele descreve. Nos casos em comum, os resultados batem.
 
-## Testes com o valor esperado mudado
-Em `tests/test_controle_git_neutro.py`, nenhum perdeu conferência; todos passam a exercer `estado_da_arvore`, que chama a função conferida antes:
-- `test_programa_definido_depois_da_primeira_leitura` (linha 169): o mesmo estado limpo, em texto no lugar de bytes, e segue exigindo que o programa não rode.
-- `test_suite_avisa_nao_reusa_e_nao_roda` (linha 324): a lista de submódulos vira o texto do aviso com o nome; o reuso recusado e o programa que não roda continuam.
-- `test_troca_de_commit_do_submodulo_continua_a_vista` (linha 336): a mesma linha de estado, em texto.
-- `test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru` (linha 377), o quarto que o PR cita: usa o estado real em vez de um montado à mão; a reprovação esperada é a mesma.
+## Achados da rodada anterior
+- A1 (dentro do submódulo): corrigido. Editado, criado, apagado e tirado do índice reprovam, também no aninhado.
+- A2 (arquivo com filtro e data vencida): corrigido, sem rodar o filtro. A forma da correção criou o A1 desta rodada.
 
-Nenhum deles prova a edição dentro do submódulo durante a suíte, o comportamento do A1.
-
-A isenção de mutação tem motivo verdadeiro: a condição está em `bin/forge-check:695`, provada na spec `v0480-d5-filtro-decisao-4.json`.
+## Teste com o valor esperado trocado
+`Falhas.test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru`: **a troca é legítima.** Antes o teste montava o estado à mão a partir de `status_da_arvore`; agora usa o que `estado_da_arvore` devolve, o caminho que a suíte percorre. Seguem conferidos o código 1, a saída vazia, a mesma mensagem de reprovação, o reuso recusado e o programa que não roda. Só a lista vazia de submódulos deixa de ser conferida, e ela não decide nada com código 1. É o único caso da develop com asserção trocada no arquivo.
 
 ## Provas executadas
-- `test_controle_git_neutro`, na minha cópia: 33 testes, OK.
-- CI deste commit (run 51645232704): as dez partes da suíte e a mutação do diff verdes; pendente só a `bateria`, que espera parecer.
-
-- ci: 7c21c1bf15580dfc5f14a93a25a82238928cc1c8 verde
+- Delta lido: `7c21c1bf1..f011bd2ba`, no domínio só `scripts/suite-paralela.py`.
+- `test_controle_git_neutro`, na minha cópia: 52 testes, OK. Eles passam com o A1 presente porque nenhum tem filtro na config sem arquivo que o use junto de um commit; vale somar esse caso.
+- CI deste commit (run 51659831660): a parte 2/10 da suíte vermelha pelo A1 e a `bateria` por consequência; as outras nove partes e a mutação do diff verdes. A `catraca` mais nova está verde.
 
 ## Riscos aceitos e ferramentas
 Nenhum risco aceito. O diff não toca dependência, workflow nem credencial. Li o diff e não vi segredo; não rodei varredor de segredos.
