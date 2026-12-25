@@ -761,7 +761,9 @@ class MarcaNoIndice(BaseVarrer):
                 self.git(d, "config", "--worktree", *config)
                 (d / "g").write_text("só aqui\n")
                 self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
-                self.limpar_fica(d, "g")
+                r = self.copia("limpar", str(d))  # o recorte grava config de fora da lista, que segura antes da marca
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("config local fora da lista permitida: 'core.sparsecheckout'", r.stderr)
                 self.assertEqual((d / "g").read_text(), "só aqui\n")
 
     def test_c10_bit_no_submodulo_editado_fica(self):
@@ -1044,6 +1046,234 @@ class SobraDeSubmodulo(BaseVarrer):
         self.assertEqual(rc, 2, erro)
         self.assertIn("não diz a pasta do git dela", erro)
         self.assertTrue(d.exists())
+
+
+class ConfigDaCopia(BaseVarrer):
+    """COPIA-LIMPAR-CONFIG (v052 E900.277): o limpar e o varrer não rodam programa que a config da cópia ou a do submódulo dela
+    define. O origin é um remoto nu separado do principal, e a config de fora da lista cria a marca se o git a usar."""
+
+    def setUp(self):
+        super().setUp()
+        for n in ("GIT_SSH_COMMAND", "GIT_SSH"):  # o do shell venceria o core.sshCommand (AR-4)
+            self.env.pop(n, None)
+        self.remoto, self.gancho = self.home.parent / "remoto.git", self.home.parent / "gancho"
+        (self.home.parent / "falsos" / "gh").write_text(  # o gancho roda na consulta do fim do item, entre a conferência e o apagar
+            GH_ESTADOS.replace("\n", f'\ncase "$*" in *"--state all"*) [ -f "{self.gancho}" ] && . "{self.gancho}" ;; esac\n', 1))
+
+    def publicar(self, arquivos=()):
+        for nome, texto in dict(arquivos).items():
+            (self.origem / nome).write_text(texto)
+        self.git(self.origem, "add", "-A")
+        self.git(self.origem, *QUEM, "commit", "-q", "--allow-empty", "-m", "base")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+
+    def remotar(self):
+        self.git(self.home.parent, "clone", "-q", "--bare", str(self.origem), str(self.remoto))
+        remoto_sem_manutencao(self.remoto)
+        self.git(self.origem, "remote", "set-url", "origin", str(self.remoto))
+
+    def criar(self, tipo):
+        d = self.wt / "c1"
+        origem = ("--origem", str(self.origem)) if tipo == "clone" else ()  # o clone leva o origin do principal
+        r = self.copia(tipo, str(d), "--branch", "melhoria/x", *origem)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return d
+
+    def configurar(self, d, tipo, chave, valor):
+        if tipo == "worktree":  # só com a extensão já ligada no principal a worktree tem config própria
+            self.git(self.origem, "config", "extensions.worktreeConfig", "true")
+        self.git(d, "config", *(("--worktree",) if tipo == "worktree" else ()), chave, valor)
+
+    def filtrada(self, tipo):
+        """A cópia cujo `a` o `git status` relê (data à frente), com o atributo de filtro versionado."""
+        self.publicar({"a": "a\n", ".gitattributes": "a filter=f\n"})
+        self.remotar()
+        d = self.criar(tipo)
+        os.utime(d / "a", (time.time() + 60,) * 2)
+        return d
+
+    def filtro(self):
+        return f"touch '{self.marca}' && cat"
+
+    def mesclada(self, d, sub=None):
+        """O commit da cópia enviado, o PR mesclado (refs/pull/7/head um commit além, só no remoto; com `sub`, ele põe o gitlink
+        nesse sha) e a branch remota apagada."""
+        (d / "so-na-branch").write_text("x\n")
+        self.git(d, "add", "so-na-branch")
+        self.git(d, *QUEM, "commit", "-q", "-m", "b")
+        self.git(d, "push", "-q", "origin", "HEAD:refs/heads/melhoria/x")
+        head = self.git(d, "rev-parse", "HEAD").stdout.strip()
+        arvore = f"{head}^{{tree}}"
+        if sub:
+            linhas = [x for x in self.git(self.remoto, "ls-tree", head).stdout.splitlines() if not x.endswith("\tsub")]
+            arvore = subprocess.run(["git", "mktree", "--missing"], cwd=self.remoto, env=sem_manutencao(self.env), capture_output=True, text=True,
+                                    check=True, input="".join(x + "\n" for x in [*linhas, f"160000 commit {sub}\tsub"])).stdout.strip()
+        alem = self.git(self.remoto, *QUEM, "commit-tree", arvore, "-p", head, "-m", "pr").stdout.strip()
+        self.git(self.remoto, "update-ref", "refs/pull/7/head", alem)
+        self.git(self.remoto, "update-ref", "-d", "refs/heads/melhoria/x")
+        self.git(d, "fetch", "-q", "--prune", "--no-recurse-submodules", "origin")
+        self.estados.write_text("MERGED false\n")
+        self.mesclados.write_text("7 false\n")
+
+    def limpar_fica(self, d, *no_motivo):
+        r = self.copia("limpar", str(d))
+        self.assertFalse(self.marca.exists(), r.stdout + r.stderr)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        for texto in no_motivo:
+            self.assertIn(texto, r.stderr)
+        self.assertTrue((d / ".git").exists())
+
+    def nada_roda(self, d, *no_motivo):
+        """O limpar --seco, o limpar e o varrer --seco e --apagar: a cópia fica e nada da config roda."""
+        self.envelhecer(d)
+        r = self.copia("limpar", str(d), "--seco")
+        self.assertFalse(self.marca.exists(), r.stdout + r.stderr)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.limpar_fica(d, *no_motivo)
+        self.envelhecer(d)
+        for modo in ("--seco", "--apagar"):
+            r = self.copia("varrer", modo)
+            self.assertFalse(self.marca.exists(), r.stdout + r.stderr)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("fica 'c1': ", r.stdout)
+        self.assertTrue((d / ".git").exists())
+
+    def g1(self, tipo, por_include=False):
+        d = self.filtrada(tipo)
+        if por_include:
+            incluido = self.fora / "incluido"
+            incluido.write_text(f'[filter "f"]\n\tclean = {self.filtro()}\n')
+            self.configurar(d, tipo, "include.path", str(incluido))
+        else:
+            self.configurar(d, tipo, "filter.f.clean", self.filtro())
+        self.nada_roda(d, "config local fora da lista permitida: " + ("'include.path'" if por_include else "'filter.f.clean'"))
+
+    def test_g1_filtro_na_config_do_clone(self):
+        self.g1("clone")
+
+    def test_g1_filtro_na_config_da_worktree(self):
+        self.g1("worktree")
+
+    def test_g1_filtro_por_include_no_clone(self):
+        self.g1("clone", por_include=True)
+
+    def test_g1_filtro_por_include_na_worktree(self):
+        self.g1("worktree", por_include=True)
+
+    def g2(self, tipo):
+        self.publicar()
+        self.remotar()
+        d = self.criar(tipo)
+        self.mesclada(d)
+        programa = self.home.parent / "upload"
+        programa.write_text(f"#!/bin/sh\ntouch '{self.marca}'\nexec git-upload-pack \"$@\"\n")
+        programa.chmod(0o755)
+        self.configurar(d, tipo, "remote.origin.uploadpack", str(programa))
+        self.nada_roda(d, "'remote.origin.uploadpack'")
+
+    def test_g2_programa_do_remoto_no_clone(self):
+        self.g2("clone")
+
+    def test_g2_programa_do_remoto_na_worktree(self):
+        self.g2("worktree")
+
+    def g4(self, tipo):
+        d = self.filtrada(tipo)
+        escopo = ""
+        if tipo == "worktree":
+            self.git(self.origem, "config", "extensions.worktreeConfig", "true")
+            escopo = "--worktree "
+        self.gancho.write_text(f"git -C '{d}' config {escopo}filter.f.clean \"{self.filtro()}\"\n")
+        self.limpar_fica(d, "'filter.f.clean'", "mudou durante a consulta ao gh")
+
+    def test_g4_config_posta_durante_o_gh_no_clone(self):
+        self.g4("clone")
+
+    def test_g4_config_posta_durante_o_gh_na_worktree(self):
+        self.g4("worktree")
+
+    def g5(self, tipo):
+        """O `.git` da cópia vira um arquivo que aponta para outro clone, com o filtro na config dele."""
+        d = self.filtrada(tipo)
+        outro = self.fora / "outro"
+        self.git(self.fora, "clone", "-q", str(self.remoto), str(outro))
+        self.git(outro, "config", "filter.f.clean", self.filtro())
+        if tipo == "clone":
+            shutil.rmtree(d / ".git")
+        (d / ".git").write_text(f"gitdir: {outro / '.git'}\n")
+        self.limpar_fica(d, "'filter.f.clean'")
+        r = self.copia("varrer", "--apagar")
+        self.assertFalse(self.marca.exists(), r.stdout + r.stderr)
+        self.assertTrue(d.exists())
+
+    def test_g5_git_que_aponta_para_outro_clone(self):
+        self.g5("clone")
+
+    def test_g5_git_da_worktree_que_aponta_para_outro_clone(self):
+        self.g5("worktree")
+
+    GITMODULES = '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n'
+
+    def submodulo(self, tipo, gitmodules="", muda=True):
+        """A develop com o gitlink `sub`; a cópia mesclada com um `sub/` posto à mão, cuja config tem o programa de rede."""
+        self.publicar({".gitmodules": self.GITMODULES + gitmodules})
+        fonte = self.fora / "fonte"
+        self.git(self.fora, "init", "-q", "-b", "develop", str(fonte))
+        self.git(fonte, *QUEM, "commit", "-q", "--allow-empty", "-m", "s")
+        sha = self.git(fonte, "rev-parse", "HEAD").stdout.strip()
+        self.git(self.origem, "update-index", "--add", "--cacheinfo", f"160000,{sha},sub")
+        self.git(self.origem, *QUEM, "commit", "-q", "-m", "gitlink")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.remotar()
+        d = self.criar(tipo)
+        self.mesclada(d, sub="1" * 40 if muda else None)  # o sha novo não existe em sub/: a busca desceria atrás dele
+        self.git(self.fora, "clone", "-q", str(fonte), str(d / "sub"))
+        self.git(d / "sub", "config", "remote.origin.url", "ssh://h/r")
+        self.git(d / "sub", "config", "core.sshCommand", f"touch '{self.marca}'")
+        return d
+
+    def test_s2_busca_do_pr_nao_desce_no_submodulo_do_clone(self):
+        self.nada_roda(self.submodulo("clone"), "tem submódulo")
+
+    def test_s2_busca_do_pr_nao_desce_no_submodulo_da_worktree(self):
+        self.nada_roda(self.submodulo("worktree"), "tem submódulo")
+
+    def test_s3_busca_nao_desce_nem_com_o_gitmodules_pedindo_no_clone(self):
+        self.nada_roda(self.submodulo("clone", "\tfetchRecurseSubmodules = true\n", muda=False), "tem submódulo")
+
+    def test_s3_busca_nao_desce_nem_com_o_gitmodules_pedindo_na_worktree(self):
+        self.nada_roda(self.submodulo("worktree", "\tfetchRecurseSubmodules = true\n", muda=False), "tem submódulo")
+
+    def test_s5_submodulo_do_principal_no_clone(self):
+        """O clone limpo e o submódulo com programa de rede no `modules/` do principal: a busca não desce nele e o clone sai.
+        A worktree do mesmo principal fica antes disso, pela config dele (`submodule.sub.url`)."""
+        self.publicar()
+        self.remotar()
+        d = self.criar("clone")
+        (d / ".gitmodules").write_text(self.GITMODULES)
+        self.git(d, "add", ".gitmodules")
+        self.mesclada(d, sub="1" * 40)
+        modulo = self.origem / ".git" / "modules" / "sub"
+        self.git(self.fora, "init", "-q", "--bare", str(modulo))
+        remoto_sem_manutencao(modulo)
+        self.git(modulo, "config", "remote.origin.url", "ssh://h/r")
+        self.git(modulo, "config", "core.sshCommand", f"touch '{self.marca}'")
+        self.git(self.origem, "config", "submodule.sub.url", "ssh://h/r")
+        self.envelhecer(d)
+        r = self.copia("varrer", "--apagar")
+        self.assertFalse(self.marca.exists(), r.stdout + r.stderr)
+        self.assertIn("apagada 'c1': ", r.stdout, r.stderr)
+        self.assertFalse(d.exists())
+
+    def test_o_motivo_diz_a_chave_e_nunca_o_valor(self):
+        self.publicar()
+        self.remotar()
+        d = self.criar("clone")
+        self.git(d, "config", "core.hookspath", "valor-que-nao-sai")
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("'core.hookspath'", r.stderr)
+        self.assertNotIn("valor-que-nao-sai", r.stdout + r.stderr)
 
 
 class Enviadas(BaseVarrer):

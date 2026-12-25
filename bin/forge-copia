@@ -68,6 +68,8 @@ cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tir
 COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia não vazia, link ou ilegível a segura (ali pode
 haver commit local e stash de submódulo que o `git status` não mostra); vazia ou ausente, não. Custo aceito: a sobra sem trabalho
 próprio também segura. A conferência não entra no submódulo.
+COPIA-LIMPAR-CONFIG (limpar e varrer): a cópia com config local fora da lista permitida do varrer fica, lida antes do status e
+relida antes de apagar; a busca do PR mesclado não entra em submódulo.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -1139,7 +1141,7 @@ def head_do_pr_mesclado(g, real, branch, rede):
             continue
         ref = f"refs/pull/{campos[0]}/head"
         sha = (ler([*rede, "ls-remote", "origin", ref])[1].split() or [""])[0]
-        ler([*rede, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
+        ler([*rede, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
         if sha and ler([*g, "merge-base", "--is-ancestor", "HEAD", sha])[0] == 0:
             return sha
     return None
@@ -1242,6 +1244,14 @@ def fora_do_fechamento(g, real, worktree, base):
     return None
 
 
+def config_fora(g, real):
+    """COPIA-LIMPAR-CONFIG: o motivo para a cópia ficar se a config local tem chave fora da lista do varrer ou não se lê, senão None.
+    Vem antes de todo status e de todo git com rede na cópia; o motivo diz a chave, nunca o valor."""
+    motivo = config_da_copia(g)[0]
+    return motivo and (f"a cópia {real} fica: {motivo.split(' = ')[0]} (veja de onde vem: git config --show-origin --list; numa "
+                       "worktree, pode ser a do principal)")
+
+
 def avaliar(destino, base, env=None, comum=None):
     """A conferência do limpar, sem apagar nada (LIMPEZA-AO-FIM-DO-ITEM): (motivo para a cópia ficar, None) ou (None, a cópia que
     sairia, como (g, real, worktree, branch, solto)). Com `comum` (o --entregues), todo git na cópia vai pela sombra do conferida."""
@@ -1261,6 +1271,8 @@ def avaliar(destino, base, env=None, comum=None):
     rc, topo = ler([*g, "rev-parse", "--show-toplevel"])
     if rc or os.path.realpath(topo.strip()) != real:
         return "o destino não é a raiz de uma cópia git", None
+    if fora := config_fora(g, real):
+        return fora, None
     rc, ref = ler([*g, "symbolic-ref", "-q", "HEAD"])
     solto, worktree = rc != 0 or not ref.startswith("refs/heads/"), os.path.isfile(os.path.join(real, ".git"))
     motivo = fora_do_fechamento(g, real, worktree, base) if solto and not env else None
@@ -1285,7 +1297,7 @@ def apagar(g, real, worktree, branch, solto):
         conferida_em = os.lstat(real)  # a pasta que a sujeira confere; a worktree só sai se a movida for ela (E1.2949)
     except OSError:
         return recusa(f"a cópia {real} sumiu durante a consulta ao gh")
-    depois = sujeira(g, real, worktree, branch)  # de novo, logo antes de apagar: a escrita feita durante a consulta ao gh não se perde (A2)
+    depois = config_fora(g, real) or sujeira(g, real, worktree, branch)  # de novo, logo antes de apagar: a escrita feita durante a consulta ao gh não se perde (A2)
     if depois:
         return recusa(f"{depois} (mudou durante a consulta ao gh)")
     if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)

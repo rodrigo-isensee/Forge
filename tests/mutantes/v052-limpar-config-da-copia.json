@@ -1,0 +1,79 @@
+{
+  "pedido": "v052-limpar-config-da-copia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o limpar lê a config da cópia antes do status",
+      "arquivo": "bin/forge-copia",
+      "de": "        return fora, None\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_g1_filtro_na_config_do_clone"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a leitura da config vem antes da sujeira, não depois",
+      "arquivo": "bin/forge-copia",
+      "de": "    if fora := config_fora(g, real):\n",
+      "para": "    if fora := (sujeira(g, real, False, \"\") and None) or config_fora(g, real):\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_g1_filtro_na_config_do_clone"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a config é relida antes de apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "config_fora(g, real) or sujeira(",
+      "para": "None or sujeira(",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_g4_config_posta_durante_o_gh_no_clone",
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_g4_config_posta_durante_o_gh_na_worktree"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a busca do PR mesclado não entra em submódulo",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--no-recurse-submodules\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_s2_busca_do_pr_nao_desce_no_submodulo_do_clone",
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_s3_busca_nao_desce_nem_com_o_gitmodules_pedindo_na_worktree",
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_s5_submodulo_do_principal_no_clone"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o motivo diz a chave e nunca o valor",
+      "arquivo": "bin/forge-copia",
+      "de": "{motivo.split(' = ')[0]}",
+      "para": "{motivo}",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_o_motivo_diz_a_chave_e_nunca_o_valor"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a cópia com config da lista não é segurada",
+      "arquivo": "bin/forge-copia",
+      "de": "return motivo and (f",
+      "para": "return True and (f",
+      "testes": [
+        "tests.test_forge_copia_varrer.SobraDeSubmodulo.test_r8_r9_pasta_vazia_ou_ausente_sai"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a sujeira segue relida antes de apagar, depois da config",
+      "arquivo": "bin/forge-copia",
+      "de": "or sujeira(g, real, worktree, branch)  #",
+      "para": "or None  #",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_marca_posta_depois_do_ultimo_status_fica"
+      ]
+    }
+  ]
+}
