@@ -110,7 +110,7 @@ COM_REGRA, SEM_REGRA = "bin/forge-novo", "bin/forge-solto"  # o primeiro, pela c
 
 
 class Cobre(Brinquedo):
-    """O módulo de teste declara em `COBRE` os caminhos que cobre; a declaração só soma módulos ao plano."""
+    """O módulo de teste declara em `COBRE` os caminhos que cobre e entra no plano deles."""
 
     def preparar(self, **textos):
         self.gravar(**{"test_forge": "", "test_testes_tocados": "", "test_forge_novo": "", **textos})
@@ -176,6 +176,46 @@ class Cobre(Brinquedo):
             arquivo.touch()
         self.assertEqual(f.planejar([gancho], self.dir), self.dirigido(*f.RODAM_OS_HOOKS, "test_dono", "test_filho"))
         self.assertLessEqual({"test_dono", "test_filho"}, set(f.planejar_afetados([gancho], self.dir)[0]))
+
+
+def com_testes(quantos, inicio=""):
+    return f"{inicio}\nclass T:\n" + "".join(f"    def test_{i}(self): pass\n" for i in range(quantos))
+
+
+class CobreNoCorte(Brinquedo):
+    """Acima do limite local, o `--afetados` conta o `COBRE` como a regra do mapa: entra depois dela, só enquanto cabe."""
+
+    def afetados(self, **textos):
+        """(plano, avisos) do comando inteiro para COM_REGRA, com o test_forge_novo dele."""
+        self.gravar(**textos)
+        ambiente = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON"))}
+        ambiente |= {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        subprocess.run(["git", "init", "-q"], cwd=self.dir, env=ambiente, check=True)
+        r = subprocess.run([sys.executable, "-I", "bin/forge-testes", "--afetados", "--listar", COM_REGRA], cwd=self.dir,
+                           env=ambiente, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.split("dirigido (", 1)[1].split(")", 1)[0].split(", "), r.stderr
+
+    def test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava(self):
+        for cita, torto, plano in ((900, 200, ["test_cita", "test_forge_novo"]),  # o malformado não cabe: só ele sai
+                                   (999, 1, ["test_cita", "test_forge_novo"]),  # o plano sem o COBRE no limite exato
+                                   (1000, 1, ["test_forge_novo", "test_torto"])):  # sem o COBRE já passava: o corte de sempre
+            with self.subTest(cita=cita):
+                achado, avisos = self.afetados(test_forge_novo=com_testes(1), test_cita=com_testes(cita, f'X = "{COM_REGRA}"'),
+                                               test_torto=com_testes(torto, 'COBRE = "bin/x"'))
+                self.assertEqual(achado, plano)
+                self.assertIn("passa do limite local de 1000: roda " + ("só a catraca" if cita == 1000 else "o plano sem o COBRE"),
+                              avisos)
+                self.assertIn("em 1 módulos cortados: " + ("test_cita." if cita == 1000 else "test_torto."), avisos)
+
+    def test_o_declarado_fica_enquanto_cabe_e_o_aviso_diz_por_que_sai(self):
+        declara = f'COBRE = ("{COM_REGRA}",)'
+        for dono, plano in ((999, ["test_dono", "test_forge_novo"]), (1000, ["test_forge_novo"])):
+            with self.subTest(dono=dono):
+                achado, avisos = self.afetados(test_forge_novo=com_testes(1), test_dono=com_testes(dono, declara),
+                                               test_cita=com_testes(500, f'X = "{COM_REGRA}"'))
+                self.assertEqual(achado, plano)
+                self.assertIn("Quem declara o caminho em COBRE entra depois da regra do mapa, só enquanto cabe no limite.", avisos)
 
 
 if __name__ == "__main__":

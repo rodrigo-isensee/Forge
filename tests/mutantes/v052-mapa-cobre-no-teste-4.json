@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-mapa-cobre-no-teste-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M23",
+      "guarda": "o COBRE malformado que passa do limite não tira do plano local quem já rodava",
+      "arquivo": "bin/forge-testes",
+      "de": "corte_local(caminhos, sem_cobre if so_o_cobre else extra)",
+      "para": "corte_local(caminhos, sem_cobre if False else extra)",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o plano que já passava do limite sem o COBRE segue cortado",
+      "arquivo": "bin/forge-testes",
+      "de": "corte_local(caminhos, sem_cobre if so_o_cobre else extra)",
+      "para": "corte_local(caminhos, sem_cobre if True else extra)",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "o plano sem o COBRE no limite exato fica inteiro",
+      "arquivo": "bin/forge-testes",
+      "de": "so_o_cobre = contar_testes(sem_cobre) <= LIMITE_LOCAL",
+      "para": "so_o_cobre = contar_testes(sem_cobre) < LIMITE_LOCAL",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "o plano sem o COBRE não lê as declarações",
+      "arquivo": "bin/forge-testes",
+      "de": "cobre_declarado(textos) if cobre is None else cobre",
+      "para": "cobre_declarado(textos) if True else cobre",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "acima do limite, quem declara o caminho entra depois da regra do mapa, enquanto cabe",
+      "arquivo": "bin/forge-testes",
+      "de": "    regra += sorted({m for caminho in caminhos for m in quem_declara(caminho, cobre)})\n",
+      "para": "",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_declarado_fica_enquanto_cabe_e_o_aviso_diz_por_que_sai"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "a conferência do COBRE roda no envio local do diff de teste",
+      "arquivo": "bin/forge-testes",
+      "de": "\"test_forge_mutante.ConferirTodas\", \"test_testes_tocados.CobreDeclarado\")",
+      "para": "\"test_forge_mutante.ConferirTodas\")",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNoPlano.test_o_corte_do_plano_grande_mantem_as_varreduras"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "o aviso diz qual dos dois cortes aconteceu",
+      "arquivo": "bin/forge-testes",
+      "de": "roda = \"o plano sem o COBRE\" if so_o_cobre else",
+      "para": "roda = \"o plano sem o COBRE\" if True else",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"
+      ]
+    }
+  ]
+}

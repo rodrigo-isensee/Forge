@@ -1107,7 +1107,7 @@ class ExecucaoAfetados(Execucao):
 
 
 VARREDURAS = {"test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
-              "test_forge_mutante.ConferirTodas"}
+              "test_forge_mutante.ConferirTodas", "test_testes_tocados.CobreDeclarado"}
 
 
 class VarredurasNoPlano(unittest.TestCase):
@@ -1139,7 +1139,7 @@ class VarredurasNoPlano(unittest.TestCase):
                 self.assertNotIn("test_ambiente_git", plano)
 
     def test_o_corte_do_plano_grande_mantem_as_varreduras(self):
-        plano = set(self.f.corte_local(["tests/test_testes_tocados.py"], (), RAIZ))
+        plano = set(self.f.corte_local(["tests/test_changelog.py"], (), RAIZ))
         self.assertLessEqual(VARREDURAS, plano)
         self.assertEqual(self.f.contar_testes(["test_reval_delta.Guarda"], RAIZ), 2)  # só os testes da classe
 
@@ -1398,8 +1398,8 @@ class CobreDeclarado(unittest.TestCase):
     def erros(self, f, raiz):
         achados = []
         for modulo, caminhos in f.cobre_declarado(f.textos_dos_testes(raiz)).items():
-            achados += [f"{modulo}: COBRE malformado"] if caminhos is None else []
-            achados += [f"{modulo}: {c}" for c in sorted(caminhos or ())
+            achados += [f"{modulo}: COBRE malformado; use COBRE = (\"bin/x\",), uma vez, no nível do módulo"] if caminhos is None else []
+            achados += [f"{modulo}: {c} não é arquivo do repositório, escrito a partir da raiz" for c in sorted(caminhos or ())
                         if c != os.path.normpath(c) or c.startswith(("/", "../")) or not (raiz / c).is_file()]
         return achados
 
@@ -1420,7 +1420,8 @@ class CobreDeclarado(unittest.TestCase):
             (raiz / "tests" / "test_errado.py").write_text(f"COBRE = {tuple(errados)!r}\n", encoding="utf-8")
             (raiz / "tests" / "test_torto.py").write_text('COBRE = "bin/x"\n', encoding="utf-8")
             self.assertEqual(self.erros(carregar(), raiz),
-                             [*(f"test_errado: {c}" for c in sorted(errados)), "test_torto: COBRE malformado"])
+                             [*(f"test_errado: {c} não é arquivo do repositório, escrito a partir da raiz" for c in sorted(errados)),
+                              'test_torto: COBRE malformado; use COBRE = ("bin/x",), uma vez, no nível do módulo'])
 
 
 class Oraculos(unittest.TestCase):

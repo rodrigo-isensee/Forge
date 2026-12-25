@@ -63,6 +63,9 @@ tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as du
 test_forge e quem cita forge-x; bin/forge_x.py, a quem cita forge_x e test_forge; tests/mutantes/<spec>.json, aos módulos
 do campo `testes` da spec e ao test_forge_mutante. O hook leva também a quem o importa, direto ou por outro hook, apoio
 ou módulo de teste (E1.253).
+O módulo de teste que cobre um arquivo fora da convenção o declara nele mesmo, sem editar o mapa: COBRE = ("bin/forge-x",)
+(uma vez, no nível do módulo, tupla de textos com a vírgula; caminho a partir da raiz). Ele entra no plano de cada caminho
+declarado; malformado, em todo plano. Acima do LIMITE_LOCAL, entra depois da regra do mapa, só enquanto cabe.
 Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11): roda ele mesmo, quem o importa (o fecho), quem
 reaproveita o código dele, quem cita o caminho dele e quem varre tests/, como no `--afetados`; o apagado segue na suíte
 completa.
@@ -506,7 +509,7 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
 # do diff que toca tests/*.py ou tests/mutantes/*.json, e no corte (só o CI as pegava: PR 1430, 1439, 1445); a classe e
 # não o módulo inteiro, que o corte tiraria. O diff só de docs/ não as traz.
 VARREDURAS = ("test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
-              "test_forge_mutante.ConferirTodas")
+              "test_forge_mutante.ConferirTodas", "test_testes_tocados.CobreDeclarado")
 TOCA_AS_VARREDURAS = re.compile(r"tests/([^/]+\.py|mutantes/[^/]+\.json)")
 
 
@@ -538,8 +541,10 @@ def modulos_da_convencao(caminho, raiz=Path(".")):
 
 
 # v052 E900.93: o módulo de teste declara no próprio arquivo os caminhos que cobre, `COBRE = ("bin/forge-x",)`, em vez de
-# editar o MAPA. A declaração só soma módulos ao plano. Enquanto o test_testes_tocados comparar o plano de um caminho com
-# lista exata (como bin/forge-mutante, bin/forge-copia e bin/forge-upgrade), esse caminho não se declara.
+# editar o MAPA. O módulo entra no plano do caminho. O caminho de bin/, hooks/ ou scripts/ sem regra nem convenção, uma vez
+# declarado, troca a suíte completa pelo plano dirigido, e quem só o cita, sem o declarar, fica para o CI (regra_do_cobre).
+# Enquanto o test_testes_tocados comparar o plano de um caminho com lista exata (como bin/forge-mutante, bin/forge-copia e
+# bin/forge-upgrade), esse caminho não se declara.
 @functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por caminho do diff
 def cobre_do_texto(texto):
     """Os caminhos do `COBRE` do módulo, lidos pelo ast, sem importar nem rodar nada; vazio se não há `COBRE`. None se o ast
@@ -813,11 +818,12 @@ def agulhas_do_caminho(caminho):
     return {a for a in agulhas if len(a) >= MINIMO_DA_AGULHA}
 
 
-def planejar_afetados(caminhos, raiz=Path(".")):
+def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
     """(módulos, notas) dos testes afetados por `caminhos`, para o pre-push. Conservador: na dúvida, o módulo entra.
-    Nunca devolve a suíte completa; o que não tem leitor conhecido vira nota (o CI do PR roda a suíte inteira)."""
+    Nunca devolve a suíte completa; o que não tem leitor conhecido vira nota (o CI do PR roda a suíte inteira). Com
+    `cobre` vazio, o plano sem as declarações."""
     textos = textos_dos_testes(raiz)
-    modulos, notas, cobre = set(), [], cobre_declarado(textos)
+    modulos, notas, cobre = set(), [], cobre_declarado(textos) if cobre is None else cobre
     for caminho in caminhos:
         achados = set(citam(textos, {caminho}))
         regra = (next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), None)
@@ -973,8 +979,10 @@ def corte_local(caminhos, extra, raiz=Path(".")):
     """E1.170 (FORGE-TESTES-CORTE-NAO-ACONTECE): o plano acima do limite, cortado de fato. Fica sempre o núcleo, mesmo
     acima do limite (o corte nunca esconde o teste do diff, nem o test_forge do diff) e o teste de custo (`extra`); os
     módulos da regra do MAPA entram na ordem dela, cada um se ainda cabe no LIMITE_LOCAL (o FORGE_CHECK sozinho passa
-    de 4.000 testes), sem o test_forge, que varre as pastas."""
+    de 4.000 testes), sem o test_forge, que varre as pastas. Quem entra pelo `COBRE` vem depois dela, também se cabe."""
     nucleo, regra = partes_do_arquivo(caminhos)
+    cobre = cobre_declarado(textos_dos_testes(raiz))
+    regra += sorted({m for caminho in caminhos for m in quem_declara(caminho, cobre)})
     plano = {m for m in nucleo.union(extra) if arquivo_do_modulo(m, raiz).is_file()}
     total = contar_testes(plano, raiz)
     for modulo in dict.fromkeys(m for m in regra if m != "test_forge" and m not in plano):
@@ -1106,7 +1114,7 @@ def avisos_de_mapa(caminhos, raiz=Path(".")):
             modo, modulos = planejar([f"bin/{alvo}"], raiz)
             if modo == "dirigido" and achado.group(1) not in modulos:
                 avisos.append(f"forge-testes: {caminho} lê bin/{alvo}, mas o MAPA não leva a {achado.group(1)}; "
-                              f"declare o caminho em `COBRE`, no próprio teste, ou acrescente em bin/forge-testes e em "
+                              f"declare no próprio teste COBRE = (\"bin/{alvo}\",) ou acrescente em bin/forge-testes e em "
                               f"tests/test_testes_tocados.py")
     return avisos
 
@@ -1794,12 +1802,16 @@ def main(argv=None):
         extra, catraca = custo_e_catraca(caminhos)
         detalhe = sorted({*detalhe, *extra})
     if args.afetados and (total := contar_testes(detalhe)) > LIMITE_LOCAL:  # E9.2: acima do limite, só o essencial
-        plano = corte_local(caminhos, extra)
+        sem_cobre = {*planejar_afetados(caminhos, cobre={})[0], *extra}
+        so_o_cobre = contar_testes(sem_cobre) <= LIMITE_LOCAL  # v052 E900.114: o COBRE malformado não tira quem já rodava
+        plano = corte_local(caminhos, sem_cobre if so_o_cobre else extra)
         cortados, detalhe = sorted(set(detalhe) - set(plano)), plano
-        print(f"forge-testes: plano de {total} testes passa do limite local de {LIMITE_LOCAL}: roda só a catraca, o teste"
-              f" de custo e os testes do arquivo mudado ({contar_testes(detalhe)} testes; a regra do mapa até o limite);"
+        roda = "o plano sem o COBRE" if so_o_cobre else "só a catraca, o teste de custo e os testes do arquivo mudado"
+        print(f"forge-testes: plano de {total} testes passa do limite local de {LIMITE_LOCAL}: roda {roda}"
+              f" ({contar_testes(detalhe)} testes; a regra do mapa até o limite);"
               f" {total - contar_testes(detalhe)} testes ficam para o CI do PR, em {len(cortados)} módulos cortados:"
-              f" {', '.join(cortados)}.", file=sys.stderr)
+              f" {', '.join(cortados)}. Quem declara o caminho em COBRE entra depois da regra do mapa, só enquanto cabe no"
+              " limite.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
         print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base)}."
               " O CI do PR roda a suíte inteira." if args.afetados
