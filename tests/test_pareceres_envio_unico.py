@@ -348,6 +348,8 @@ class EnvioUnico(tfp.GhFalso):
         r = self.rodar()
         self.recusa(r, self.saida("rebase-apply", PATCHES))
         self.sem_abort_sugerido(r)
+        pasta.rename(self.repo / ".git" / "rebase-merge")  # o `applying` só vale dentro de `rebase-apply`
+        self.recusa(self.rodar(), self.saida("rebase-merge", SAIDAS["rebase-merge"]))
 
     def test_com_varias_marcas_so_a_primeira_tem_saida(self):
         self.os_tres()
