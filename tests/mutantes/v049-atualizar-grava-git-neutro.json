@@ -1,0 +1,77 @@
+{
+  "pedido": "v049-atualizar-grava-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "forge-upgrade: a criação da branch não lista mudanças",
+      "arquivo": "bin/forge-upgrade",
+      "de": "\"switch\", \"-q\", \"--no-track\"",
+      "para": "\"switch\", \"--no-track\"",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.Gravar.test_upgrade_com_migracao_nao_entra_no_aninhado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "forge-upgrade: a gravação da migração deixa de fora os aninhados",
+      "arquivo": "bin/forge-upgrade",
+      "de": "if item.startswith(\"160000 \")}",
+      "para": "if False}",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.Gravar.test_upgrade_com_migracao_nao_entra_no_aninhado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "forge-upgrade: o nome do aninhado vale ao pé da letra",
+      "arquivo": "bin/forge-upgrade",
+      "de": ":(top,exclude,literal)",
+      "para": ":(top,exclude)",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.Gravar.test_aninhado_de_nome_incomum_fica_fora_e_o_resto_entra"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "forge-upgrade: a troca de branch não desce ao aninhado",
+      "arquivo": "bin/forge-upgrade",
+      "de": "\"-c\", \"submodule.recurse=false\", *args]",
+      "para": "*args]",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.TrocarDeBranch.test_troca_de_branch_nao_desce_ao_aninhado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "forge_versoes.git: nem a troca de branch nem a busca da develop descem ao aninhado",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "\"-c\", \"submodule.recurse=false\", *args]",
+      "para": "*args]",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.TrocarDeBranch.test_troca_de_branch_nao_desce_ao_aninhado",
+        "tests.test_atualizar_grava_git_neutro.Buscar.test_busca_do_atualizar_nao_desce_ao_aninhado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "forge_sempre_atual: a busca da develop não desce ao aninhado",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "\"--no-tags\", \"--no-recurse-submodules\", \"origin\", \"develop\"",
+      "para": "\"--no-tags\", \"origin\", \"develop\"",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.Buscar.test_busca_da_abertura_nao_desce_ao_aninhado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "forge-atualizar: a lista de conflitos não entra no aninhado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "\"--diff-filter=U\", \"--ignore-submodules=dirty\")",
+      "para": "\"--diff-filter=U\")",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.Conflito.test_conflito_desfeito_nao_entra_no_aninhado"
+      ]
+    }
+  ]
+}
