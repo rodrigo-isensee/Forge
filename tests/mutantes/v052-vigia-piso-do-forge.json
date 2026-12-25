@@ -1,0 +1,70 @@
+{
+  "pedido": "v052-vigia-piso-do-forge",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "no clone do Forge o piso soma aos exigidos (piso vazio)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "            exigidos |= piso\n",
+      "para": "            exigidos |= set()\n",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_do_forge_com_o_ruleset_vazio_segura_o_verde"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o piso so vale no clone do Forge (piso tambem no projeto)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "forge_check().e_o_forge(topo)",
+      "para": "True",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_so_vale_no_clone_do_forge"]
+    },
+    {
+      "id": "M3",
+      "guarda": "os tres contextos do forge-check estao no piso (um nome a menos)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "PISO_DO_FORGE = frozenset({\"bateria\", \"bateria (python 3.14)\", \"catraca\"})",
+      "para": "PISO_DO_FORGE = frozenset({\"bateria\", \"catraca\"})",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_do_forge_e_o_do_forge_check"]
+    },
+    {
+      "id": "M4",
+      "guarda": "fora de repositorio ou sem o manifesto nao ha piso nem leitura do git",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if topo is None or not (topo / \".claude-plugin\" / \"plugin.json\").is_file():",
+      "para": "if topo is None:",
+      "testes": ["tests.test_vigiar_ci.Batimento.test_sem_git_no_path_nao_grava"]
+    },
+    {
+      "id": "M5",
+      "guarda": "git sem resposta e duvida, nao copia fora do Forge",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except (subprocess.SubprocessError, OSError):\n        return None\n",
+      "para": "    except (subprocess.SubprocessError, OSError):\n        return frozenset()\n",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_com_o_git_sem_resposta_sai_erro_2"]
+    },
+    {
+      "id": "M6",
+      "guarda": "na duvida sobre a copia o vigia sai fim=erro",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "            if piso is None:\n",
+      "para": "            if False:\n",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_com_o_git_sem_resposta_sai_erro_2"]
+    },
+    {
+      "id": "M7",
+      "guarda": "o topo da copia e achado tambem de uma subpasta",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "(p / \".git\").exists()",
+      "para": "True",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_do_forge_com_o_ruleset_vazio_segura_o_verde"]
+    },
+    {
+      "id": "M8",
+      "guarda": "fora de repositorio nao ha piso",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "topo is None",
+      "para": "False",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_so_vale_no_clone_do_forge"]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{"pedido": "v052-fechar-contador-zero", "executor": "unittest", "mutantes": [
+  {"id": "CZ-M1", "guarda": "GIT_CONFIG_COUNT com zero à esquerda para antes de todo git", "arquivo": "bin/forge-fechar", "de": "=~ ^(0|[123456789][0123456789]{0,2})$ ]] || die \"GIT_CONFIG_COUNT", "para": "=~ ^[0123456789]{1,3}$ ]] || die \"GIT_CONFIG_COUNT", "testes": ["tests.test_fechar_git_neutro.Teste.test_contador_herdado_com_zero_a_esquerda_para_antes_de_todo_git"]},
+  {"id": "CZ-M2", "guarda": "GIT_CONFIG_COUNT ausente, vazio ou 0 continua aceito", "arquivo": "bin/forge-fechar", "de": "=~ ^(0|[123456789][0123456789]{0,2})$ ]] || die \"GIT_CONFIG_COUNT", "para": "=~ ^([123456789][0123456789]{0,2})$ ]] || die \"GIT_CONFIG_COUNT", "testes": ["tests.test_fechar_git_neutro.Teste.test_contador_herdado_na_forma_leva_as_chaves_herdadas_e_as_do_script"]}
+]}
