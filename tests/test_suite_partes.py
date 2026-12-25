@@ -585,7 +585,8 @@ class PrazoDaParte(unittest.TestCase):
         sono = ("import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); "
                 "print(flush=True); time.sleep(60)")
         meio = ("import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', "  # órfão: o pai sai antes do prazo
-                f"{sono!r}, sys.argv[1]], start_new_session=True, stdout=subprocess.PIPE); p.stdout.readline()")
+                f"{sono!r}, sys.argv[1]], start_new_session=True, stdout=subprocess.PIPE, "
+                "stderr=subprocess.DEVNULL); p.stdout.readline()")  # sem o DEVNULL, a captura esperaria o órfão sair
         (self.dir / "tests" / "ajuda.py").write_text("import time\ntry:\n    time.sleep(60)\nexcept BaseException:\n    pass\n")
         with (self.dir / "tests" / "test_b.py").open("a") as f:
             f.write("\nimport subprocess, sys\n"
