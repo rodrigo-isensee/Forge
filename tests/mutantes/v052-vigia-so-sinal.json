@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o status do espera.yml nao conta como check (volta a contar o sinal)",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "if (c.get(\"name\") or c.get(\"context\")) not in SINAIS]",
-      "para": "if True]",
+      "de": "(c.get(\"name\") or c.get(\"context\")) not in SINAIS for c in",
+      "para": "True for c in",
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_so_o_sinal_de_espera_ate_o_teto_sai_erro_2"
       ]
@@ -16,18 +16,18 @@
       "id": "M2",
       "guarda": "so check do CI zera a conta (zera com qualquer lista)",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "vazias = 0 if do_ci else vazias + 1",
-      "para": "vazias = 0 if isinstance(pr.get(\"statusCheckRollup\"), list) else vazias + 1",
+      "de": "any((c.get(\"name\") or c.get(\"context\")) not in SINAIS for c in checks_do_pr(pr))",
+      "para": "isinstance(pr.get(\"statusCheckRollup\"), list)",
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_so_o_sinal_de_espera_ate_o_teto_sai_erro_2"
       ]
     },
     {
       "id": "M3",
-      "guarda": "o check pendente ao lado do sinal segue contando como check (o sinal esvazia a lista toda)",
+      "guarda": "o check pendente ao lado do sinal segue contando como check (exigia a lista toda sem sinal)",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "if (c.get(\"name\") or c.get(\"context\")) not in SINAIS]",
-      "para": "if not SINAIS & {d.get(\"context\") for d in checks_do_pr(pr)}]",
+      "de": "any((c.get(\"name\")",
+      "para": "all((c.get(\"name\")",
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_sinal_de_espera_com_check_pendente_segue_sem_teto"
       ]

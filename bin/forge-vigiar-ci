@@ -278,8 +278,7 @@ def main(argv=None):
             fim = None if incertos < TETO_MERGEABLE else (
                 f"fim=erro: mergeable {escapar(pr.get('mergeable'))} depois de {TETO_MERGEABLE} leituras com o CI verde", 2)
         if fim is None:  # leituras seguidas do PR aberto sem check nenhum: o CI dele não nasceu
-            do_ci = [c for c in checks_do_pr(pr) if (c.get("name") or c.get("context")) not in SINAIS]
-            vazias = 0 if do_ci else vazias + 1
+            vazias = 0 if any((c.get("name") or c.get("context")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1
             if vazias >= TETO_SEM_CHECK:
                 fim = f"fim=erro: nenhum check depois de {TETO_SEM_CHECK} leituras", 2
         if fim is not None:
