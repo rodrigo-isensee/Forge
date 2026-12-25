@@ -194,6 +194,7 @@ class CorteEDesfecho(unittest.TestCase):
         shutil.copy2(FERRAMENTA, self.raiz / "bin" / "forge-testes")
         shutil.copy2(RAIZ / "bin" / "forge_apoio_testes.py", self.raiz / "bin" / "forge_apoio_testes.py")
         shutil.copy2(RAIZ / "bin" / "forge_semaforo.py", self.raiz / "bin" / "forge_semaforo.py")
+        shutil.copy2(RAIZ / "bin" / "forge-check", self.raiz / "bin" / "forge-check")  # o git protegido (E1.3700)
         self.escrever({"tests/catraca.py": CATRACA, "catraca-texto": "", "catraca-rc": "0",
                        "tests/test_hooks_volta_corpus.py": modulo_com(1), "tests/test_x.py": modulo_com(1)})
         self.env = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "FORGE_"))},

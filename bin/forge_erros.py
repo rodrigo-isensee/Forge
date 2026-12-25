@@ -1,6 +1,7 @@
 """Forge: erros pela ferramenta (docs/arquitetura/erros-pela-ferramenta.md), sem rede: P1 (E14.856), regras 1 e 4; P2 (E14.1057), 2 e 3.
 Só o `ao_anotar` grava (o quadro, sob a trava dele). O texto lido é entrada não confiável: dele só saem chave, data, classe e ID."""
 import datetime
+import functools
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -196,19 +197,23 @@ def linha_do_pr_main(raiz, versao):
             f"(2ª em diante do mesmo tipo sem conserto); {antes}."), []
 
 
+LIMITE_DO_GIT_S = 60  # os 5 s do `git()` do forge-check são os de um hook
+
+
+@functools.cache
 def _forge_check():
     """O bin/forge-check vizinho como módulo (trava, leitura e linha do quadro, catálogo), carregado só por quem o usa."""
     carregador = importlib.machinery.SourceFileLoader("forge_check_erros", str(Path(__file__).resolve().parent / "forge-check"))
     modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
     carregador.exec_module(modulo)
+    modulo.GIT_TIMEOUT_S = LIMITE_DO_GIT_S
     return modulo
 
 
 def _git(raiz, *args):
-    """O `git` na `raiz`, sem as variáveis GIT_* de quem chama (as de um hook do git apontariam para outro repositório)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, env=env, timeout=60)  # bytes: CR fica dentro da linha
-    return subprocess.CompletedProcess(r.args, r.returncode, r.stdout.decode(errors="replace"), r.stderr)  # sem a tradução do modo texto
+    """O `git()` do forge-check na `raiz` (v049 E1.3700): não roda programa definido na cópia lida nem herda as GIT_* de quem chama."""
+    codigo, saida = _forge_check().git(str(raiz), *args, bruto=True)  # bytes: CR fica dentro da linha
+    return subprocess.CompletedProcess(args, codigo, saida.decode(errors="replace"))  # sem a tradução do modo texto
 
 
 def erros_abertos(fc, texto):
@@ -304,7 +309,8 @@ def conserto_sem_vermelho(raiz, base, ref, parecer_qa, quadro=None):
         if (mb := _git(raiz, "merge-base", "--end-of-options", base, ref)).returncode:
             return [f"conserto: git merge-base saiu com {mb.returncode}; recuso"]
         mb = mb.stdout.strip()
-        opcoes = ("--text", "--no-textconv", "--no-color", "--no-ext-diff", "--no-renames", "-U0", "--src-prefix=a/", "--dst-prefix=b/")
+        opcoes = ("--text", "--no-textconv", "--no-color", "--no-ext-diff", "--no-renames", "-U0", "--src-prefix=a/",
+                  "--dst-prefix=b/")
         if (diff := _git(raiz, "diff", *opcoes, "--end-of-options", mb, ref, "--")).returncode:
             return [f"conserto: git diff saiu com {diff.returncode}; recuso"]
     except (OSError, subprocess.SubprocessError) as e:
