@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "voltar-versao: o git add leva --sparse, e o arquivo restaurado fora do cone entra no registro",
+      "guarda": "voltar-versao: com o esparso ligado o git add leva --sparse, e o arquivo fora do cone entra no registro (nunca pôr)",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "\"-f\", \"--sparse\", \"--\", *nomes",
-      "para": "\"-f\", \"--\", *nomes",
+      "de": "[\"--sparse\"] if",
+      "para": "[] if",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_com_o_esparso_ligado_a_volta_registra_os_arquivos"]
     },
     {
@@ -25,6 +25,30 @@
       "de": "codigo, _ = git(projeto, \"add\"",
       "para": "codigo = 0; git(projeto, \"add\"",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_git_add_que_falha_sai_1_sem_registro"]
+    },
+    {
+      "id": "M4",
+      "guarda": "voltar-versao: sem o esparso o git add não leva --sparse (sempre pôr)",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if git(projeto, \"config\", \"--bool\", \"core.sparseCheckout\")[1] == \"true\" else []",
+      "para": "if True else []",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_o_esparso_registra_os_mesmos_arquivos"]
+    },
+    {
+      "id": "M5",
+      "guarda": "voltar-versao: a chave presente com valor falso é esparso desligado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "[1] == \"true\" else []",
+      "para": "[1] != \"\" else []",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_esparso_desligado_depois_de_ligado_nao_leva_sparse"]
+    },
+    {
+      "id": "M6",
+      "guarda": "voltar-versao: o valor é lido como booleano do git",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"config\", \"--bool\", \"core.sparseCheckout\"",
+      "para": "\"config\", \"core.sparseCheckout\"",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_esparso_escrito_de_outro_jeito_tambem_liga"]
     }
   ]
 }

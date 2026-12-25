@@ -101,15 +101,34 @@ class VoltaEsparsa(unittest.TestCase):
 
     def test_com_o_esparso_ligado_a_volta_registra_os_arquivos(self):
         self.esparso()
-        codigo, dito, _ = self.voltar()
+        codigo, dito, adds = self.voltar()
         self.assertEqual(codigo, 0, dito)
         self.assertEqual(self.registrados(), self.ESPERADO)
         self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertIn("--sparse", adds[0])
 
     def test_sem_o_esparso_registra_os_mesmos_arquivos(self):
-        codigo, dito, _ = self.voltar()
+        """Sem `--sparse`: o `git add` dele pede git 2.34, e a fábrica aceita 2.31 (v052 E900.343)."""
+        codigo, dito, adds = self.voltar()
         self.assertEqual(codigo, 0, dito)
         self.assertEqual(self.registrados(), self.ESPERADO)
+        self.assertNotIn("--sparse", adds[0])
+
+    def test_esparso_desligado_depois_de_ligado_nao_leva_sparse(self):
+        self.esparso()
+        self.git("sparse-checkout", "disable")
+        codigo, dito, adds = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.assertNotIn("--sparse", adds[0])
+
+    def test_esparso_escrito_de_outro_jeito_tambem_liga(self):
+        self.esparso()
+        self.git("config", "--worktree", "core.sparseCheckout", "yes")
+        codigo, dito, adds = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.assertIn("--sparse", adds[0])
 
     def test_marca_posta_a_mao_fica_fora_do_git_add_e_do_registro(self):
         """O git de hoje já não grava a entrada marcada, mesmo com `--sparse`; o filtro não depende disso."""
