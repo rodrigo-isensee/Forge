@@ -3,64 +3,64 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mapa-cobre-no-teste
-commit: abbcba5029c82ce5f0a34e2bca11694a72e2f6c1
-parecer: reprovado
+commit: 9298dca1a85f7125e209786573641508f2846eec
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 2
+bugs_baixos: 0
 data: 2026-12-25
 ---
-# QA: v052, `COBRE` no módulo de teste, 2.ª rodada (E900.118, PR 1746)
+# QA: v052, `COBRE` no módulo de teste, 3.ª rodada (E900.162, PR 1746)
 
-Reprovado: a suíte do CI está vermelha neste head, por um teste que este delta escreveu. O comportamento pedido funciona.
+Aprovado, sem achado novo. A4, A2 e A5 da rodada anterior estão corrigidos.
 
-Delta julgado: `0e7c9eb29..abbcba502` em `bin/` e `tests/`.
-
-## Achados
-
-- A4 (bloqueante) tests/test_mapa_calculado.py:193 · `CobreNoCorte.afetados` monta `ambiente` sem `sem_manutencao` e roda `git init`: `test_ambiente_git.LeituraEstatica` falha (suíte, parte 6/10, no CI e aqui). Montar o ambiente pelo ponto único.
-- A2 (recomendado) bin/forge-testes:1686 · Segue em parte: a forma `COBRE = ("bin/x",)` está na falha, no aviso do mapa e no comentário do topo, mas `--help` não cita `COBRE`: o argparse usa uma descrição fixa. Levar a forma à descrição ou a um `epilog`.
-- A5 (recomendado) bin/forge-testes:512 · A varredura nova soma 2 testes ao total: em diff de `tests/` cujo plano na develop dá 999 ou 1.000, o total passa do limite e o corte tira módulo que a develop rodava. Não contar as varreduras no limite.
+Delta julgado: o commit `9298dca1a` (desde `abbcba502`). O merge `411306254` trouxe a develop `976351fa0`; o que é dela não foi relido (no `bin/forge-testes`, só a linha do mapa de `scripts/anotar-motivo.py`).
 
 ## Perguntas do pedido
 
-**Quem escreve `COBRE` errado descobre no envio local e entende a forma certa?** Depende do envio. O envio padrão não roda teste (envio leve), então só o CI acusa. Com `FORGE_PREPUSH_SUITE=afetados`, ou rodando `bin/forge-testes --afetados`, sim: em cópia de brinquedo, com um `COBRE` sem a vírgula e outro com caminho errado, o plano cortado manteve `test_testes_tocados.CobreDeclarado`, e a falha disse o motivo de cada um e a forma da tupla. O `--help` não ensina a forma (A2).
+**1. O A4 está corrigido e a parte 6/10 está verde?** Sim. `CobreNoCorte.rodar` monta o ambiente com `sem_git_herdado`. A parte 6/10 e as outras nove estão verdes no head. Com `GIT_DIR` e `GIT_WORK_TREE` herdados apontando para uma pasta de rascunho, os 5 testes de `CobreNoCorte` passam e nada é criado nela.
 
-**O aviso diz por que o módulo declarante saiu, nos dois cortes?** Sim. Os dois dizem que quem declara entra depois da regra do mapa, só enquanto cabe no limite, e listam os cortados; a abertura muda conforme o corte. Os testes de `CobreNoCorte` cobrem os dois.
+**2. A2 e A5 foram atendidos?** Os dois. O `--help` ganhou a forma `COBRE = ("bin/forge-x",)` no `epilog` e os dois cortes no `--afetados`, com teste. As classes de `VARREDURAS` deixaram de ocupar vaga no limite, com teste em 999, 1.000 e 1.001 testes fora a varredura.
 
-**Algum módulo que a develop rodava sai do plano?** Na amostra, não: 54 diffs (arquivo único, três arquivos e cinco fixos), comparando o `bin/forge-testes` da develop com o do head na mesma cópia, sem declaração e com declarações de brinquedo (uma boa, de 300 testes, e uma malformada, de 150). 41 e 46 deles passaram do limite; nenhum perdeu módulo. Fora da amostra, numa sonda de borda, há a janela do A5: plano de 996 a 998 testes fica igual, o de 999 e o de 1.000 perdem o módulo que cita o teste mudado. O CI roda tudo.
+**O plano pouco acima do limite é aceitável no envio local?** Sim. As 5 classes de `VARREDURAS` somam hoje 28 testes, então o plano inteiro roda com no máximo 1.028. O desconto vale também para as que a develop já contava: um diff cujo plano na develop passava pouco de 1.000 agora roda inteiro. O efeito é só rodar mais no envio local, nunca tirar módulo, e o CI segue com a suíte inteira.
 
-**A1, A2 e A3 da 1.ª rodada?** A1 resolvido (`CobreDeclarado` entrou em `VARREDURAS` e aparece no plano cortado). A2 em parte (acima). A3 resolvido no aviso e no comentário do topo; o `--help` é o mesmo ponto do A2.
+**3. Quem não declara `COBRE` tem o mesmo plano de antes?** Sim, na amostra. Nenhum módulo do repositório declara `COBRE`. Comparei o `bin/forge-testes` da develop `976351fa0` com o do head, na mesma árvore, em 163 caminhos (metade dos de `bin/`, `hooks/`, `scripts/`, `agents/`, `.github` e `.githooks`, um em cada seis módulos de teste e specs de mutantes): a única diferença é a entrada de `test_testes_tocados.CobreDeclarado`, a conferência do próprio `COBRE`.
 
-## Critério → teste → resultado
-| Critério | Teste | Fronteira protegida | Resultado |
-|---|---|---|---|
-| O `COBRE` malformado não tira do plano local quem já rodava | `CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava` | plano sem o `COBRE` abaixo, no limite e acima | passou |
-| O declarante entra depois da regra, enquanto cabe, e o aviso diz | `CobreNoCorte.test_o_declarado_fica_enquanto_cabe_e_o_aviso_diz_por_que_sai` | 999 e 1.000 testes no módulo | passou |
-| A conferência do `COBRE` sobrevive ao corte | `VarredurasNoPlano.test_o_corte_do_plano_grande_mantem_as_varreduras` | plano acima do limite | passou |
-| A falha mostra a forma certa | `CobreDeclarado` e a sonda de brinquedo | tupla sem vírgula, caminho inexistente | passou |
-| Guarda de git dos módulos de teste | `test_ambiente_git.LeituraEstatica` | `ambiente` sem o ponto único | falhou (A4) |
-
-## Cenários e resultado real
-
-Testes do delta no head (`test_ambiente_git.LeituraEstatica`, `test_mapa_calculado`, `CobreDeclarado`, `VarredurasNoPlano`): 33 rodados, 1 falha, a do A4.
-
-Vermelho antes do verde, contra o código aprovado:
+**4. Os testes novos falham sem o código?** Sim, os três.
 
 ```
-vermelho: base=0e7c9eb2998e head=abbcba5029c8 módulos=test_mapa_calculado.CobreNoCorte,test_testes_tocados.VarredurasNoPlano (restrito por --modulos)
-revertidos à base: bin/forge-testes, changelog.d/v052-mapa-cobre-no-teste.md, docs/qa/v052-mapa-cobre-no-teste.md, docs/reviews/v052-mapa-cobre-no-teste.md, docs/security/v052-mapa-cobre-no-teste.md
+vermelho: base=abbcba5029c8 head=c53e9ccce295 módulos=test_mapa_calculado.CobreNoCorte (restrito por --modulos)
+test_a_ajuda_mostra_a_forma_do_cobre_e_os_dois_cortes · H=ok · B=falha · prova (asserção)
+test_as_varreduras_nao_ocupam_vaga_no_limite · H=ok · B=falha · prova (asserção)
+test_o_plano_sem_o_cobre_so_e_montado_se_alguem_declara_o_caminho · H=ok · B=falha · prova (asserção)
 contagem: não prova (passa na base)=2; prova (asserção)=3
 ```
 
-Mutantes: os cinco jobs de mutação do diff passaram no CI deste head, o da spec `-4` inclusive; não os repeti aqui. `bin/forge-mutante --cobertura --base 0e7c9eb29` lista todas as condições mudadas como declaradas.
+Os 2 que passam na base já existiam e só mudaram a montagem do ambiente. A base é o head reprovado, anterior ao merge: a saída lista também arquivos da develop como revertidos, fora do módulo rodado.
 
-CI de `abbcba502`: suíte com 9 partes verdes e a parte 6/10 vermelha (A4). A rodada seguinte, sobre os pareceres dos outros portões, repetiu a falha.
+## Critério e teste
+
+| Critério | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| O teste novo não herda o git de quem roda (A4) | `test_ambiente_git.LeituraEstatica`; `CobreNoCorte` com `GIT_DIR` herdado | ambiente fora do ponto único | passou |
+| O `--help` mostra a forma do `COBRE` e os dois cortes (A2) | `test_a_ajuda_mostra_a_forma_do_cobre_e_os_dois_cortes` | n/a | passou |
+| As varreduras não ocupam vaga no limite (A5) | `test_as_varreduras_nao_ocupam_vaga_no_limite` | 999, 1.000 e 1.001 testes | passou |
+| Sem declaração, o segundo plano não é montado | `test_o_plano_sem_o_cobre_so_e_montado_se_alguem_declara_o_caminho` | sem `COBRE`, de outro caminho, do caminho, malformado | passou |
+
+## Execução e CI
+
+- ci: 9298dca1a85f7125e209786573641508f2846eec verde
+
+Lido pelos check-runs do sha: 10 partes da suíte, instalação, verificações longas e os 6 jobs de mutação do diff verdes; a `catraca` mais nova verde (a anterior, vermelha, é da rodada antes dela).
+
+Aqui, só o que o diff toca: `test_mapa_calculado`, `test_ambiente_git.LeituraEstatica`, `CobreDeclarado`, `VarredurasNoPlano` e o limite exato de `test_afetados_catraca_custo`: 37 testes, OK.
+
+Mutantes: não os repeti, por ordem; vale a mutação do CI. `bin/forge-mutante --cobertura --base abbcba502` dá como declaradas as três condições mudadas neste delta em `bin/forge-testes`, e a guarda do desconto das varreduras tem mutante em `tests/mutantes/v052-mapa-cobre-no-teste-4.json`.
 
 ## Afrouxamento
 
-afrouxamento real: não. Comparado com a develop, nenhuma regra, teste ou guarda sai; a conferência do `COBRE` ficou mais explícita e entrou nas varreduras. O efeito do A5 é só no plano local, e a suíte inteira segue no CI do PR.
+afrouxamento real: não. Comparado com a develop, nenhuma regra, teste ou guarda sai. O limite de 1.000 segue igual para os módulos; o desconto das varreduras só mantém no plano local o que antes sairia, e a suíte inteira segue no CI do PR.
 
 Não cumprido, por ordem: `forge-check pr --previo`.
