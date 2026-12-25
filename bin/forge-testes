@@ -23,9 +23,10 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 Plano com mais de LIMITE_LOCAL (1.000) testes roda só a catraca, o teste de custo e os testes do
                 arquivo mudado (o módulo de teste no diff e o test_<nome> sempre; a regra do MAPA só até o limite, sem o
                 test_forge; o BARATOS_DO_GIT se o arquivo de bin/, hooks/ ou scripts/ roda git, E1.983) e diz quantos
-                testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Com a catraca, a última linha diz o
-                desfecho: saída 1 = teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono
-                (R-CONFORMIDADE), outra = a saída da catraca vermelha
+                testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Se só o COBRE passa do limite, roda o plano
+                sem ele. As VARREDURAS não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
+                teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
+                da catraca vermelha
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
                 (`TESTES_DE_TEXTO`), num `unittest` só, com o código de saída dele e uma linha de resumo; não combina com nada
   --registros  a conferência de registros (PR-VERDE B1), só leitura e em segundos: roda, em paralelo, os mesmos testes do CI
@@ -63,6 +64,9 @@ tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as du
 test_forge e quem cita forge-x; bin/forge_x.py, a quem cita forge_x e test_forge; tests/mutantes/<spec>.json, aos módulos
 do campo `testes` da spec e ao test_forge_mutante. O hook leva também a quem o importa, direto ou por outro hook, apoio
 ou módulo de teste (E1.253).
+O módulo de teste que cobre um arquivo fora da convenção o declara nele mesmo, sem editar o mapa: COBRE = ("bin/forge-x",)
+(uma vez, no nível do módulo, tupla de textos com a vírgula; caminho a partir da raiz). Ele entra no plano de cada caminho
+declarado; malformado, em todo plano. Acima do LIMITE_LOCAL, entra depois da regra do mapa, só enquanto cabe.
 Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11): roda ele mesmo, quem o importa (o fecho), quem
 reaproveita o código dele, quem cita o caminho dele e quem varre tests/, como no `--afetados`; o apagado segue na suíte
 completa.
@@ -279,8 +283,8 @@ MAPA = [
                            "test_doutor_objetos_vazios")),
     (r"bin/forge-adotar", ("test_adotar", "test_stack_python", "test_forge")),  # 0.45.0: adoção de projeto existente
     (r"bin/forge-(init|novo-projeto)", ("test_novo_projeto", "test_forge", "test_reval_delta", "test_prepush_k152", "test_salvar_desfazer", "test_adotar", "test_stack_python", "test_modelo_ci", "test_sandbox_controle", "test_varredura_divida", "test_forge_atualizar_extra_marketplaces")),  # EST-M4: guarda C-2; GREP-UGREP; K152: o forge-init grava o comando de instalar; E95.1: a varredura roda num projeto do forge-init
-    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor", "test_forge_atualizar_extra_marketplaces", "test_atualizar_git_neutro", "test_sempre_atual", "test_migracao_0_50_5")),  # v049 E1.2894: a fonte da marketplace; E1.3677: o forge-upgrade importa o forge_versoes
-    (r"bin/forge-upgrade", ("test_atualizar", "test_atualizar_git_neutro", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
+    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor", "test_forge_atualizar_extra_marketplaces", "test_atualizar_git_neutro", "test_sempre_atual", "test_migracao_0_50_5", "test_atualizar_grava_git_neutro")),  # v049 E1.2894: a fonte da marketplace; E1.3677: o forge-upgrade importa o forge_versoes; E1.3707: o _grava_git_neutro, aqui, no forge-upgrade e no forge_sempre_atual
+    (r"bin/forge-upgrade", ("test_atualizar", "test_atualizar_git_neutro", "test_forge", "test_doutor", "test_sempre_atual", "test_migracao_0_50_5", "test_atualizar_grava_git_neutro")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1); v049 E1.3465: o da migração também
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
     (r"scripts/anotar-motivo\.py", ("test_ci_falha_com_motivo", "test_forge", "test_testes_tocados")),
@@ -310,7 +314,7 @@ MAPA = [
                                  "test_esperar_a_vez_unica", "test_forge_testes", "test_forge_testes_corte_barato",
                                  "test_pre_push_afetados", "test_pre_push_parecer_curto", "test_pre_push_link_apoio")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
-    (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
+    (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge", "test_atualizar_grava_git_neutro")),
     # v049 E1.2757 (S1): o hook conformidade carrega o `LINHA_DO_REGISTRO` deste módulo; roda também quem roda os hooks
     (r"bin/forge_dono\.py", RODAM_OS_HOOKS + ("test_forge_dono", "test_forge", "test_oraculo_v047")),
     (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
@@ -467,7 +471,7 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
     """Devolve ("dirigido", [módulos]) ou ("completo", [motivo]). Com a lista `sem_mapa` (FORGE-TESTES-SEM-MAPA), o
     caminho sem mapa entra nela em vez de levar à suíte completa; o módulo de teste apagado e o que não é arquivo no
     disco (pasta, apagado, inexistente) seguem na completa."""
-    modulos = set()
+    modulos, cobre = set(), cobre_declarado(textos_dos_testes(raiz))
     for caminho in caminhos:
         if caminho in ALTERA_O_MAPA:
             return "completo", [f"{caminho} altera o mapa ou a configuração"]
@@ -479,6 +483,8 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
         casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
         casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         casou = casou or modulos_do_workflow(caminho, raiz)  # E14.789: o workflow do CI, pelos testes que o leem
+        casou = casou or regra_do_cobre(caminho, cobre)  # v052 E900.93: o caminho sem regra que um teste declara
+        declaram = quem_declara(caminho, cobre)
         if casou is None and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também
             return "completo", [f"{caminho} sem mapa"]
         # o pedido que não é arquivo no disco (pasta, bin, ., apagado, inexistente) segue na completa (segurança A1, A3)
@@ -486,7 +492,9 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
             return "completo", [f"{caminho} sem mapa"]
         if casou is None:
             sem_mapa.append(caminho)
+            modulos |= declaram
             continue
+        casou = (*casou, *declaram)
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
         modulos.update(casou, teste_do_indice(caminho, raiz), quem_importa(caminho, raiz, (*casou, *oraculos(raiz))),
                        leem_o_caminho(caminho, raiz))
@@ -503,7 +511,7 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
 # do diff que toca tests/*.py ou tests/mutantes/*.json, e no corte (só o CI as pegava: PR 1430, 1439, 1445); a classe e
 # não o módulo inteiro, que o corte tiraria. O diff só de docs/ não as traz.
 VARREDURAS = ("test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
-              "test_forge_mutante.ConferirTodas")
+              "test_forge_mutante.ConferirTodas", "test_testes_tocados.CobreDeclarado")
 TOCA_AS_VARREDURAS = re.compile(r"tests/([^/]+\.py|mutantes/[^/]+\.json)")
 
 
@@ -532,6 +540,49 @@ def modulos_da_convencao(caminho, raiz=Path(".")):
     if not arquivo_do_modulo(modulo, raiz).is_file():
         return None
     return (modulo,) + VARREM_A_PASTA[achado.group(1)]
+
+
+# v052 E900.93: o módulo de teste declara no próprio arquivo os caminhos que cobre, `COBRE = ("bin/forge-x",)`, em vez de
+# editar o MAPA. O módulo entra no plano do caminho. O caminho de bin/, hooks/ ou scripts/ sem regra nem convenção, uma vez
+# declarado, troca a suíte completa pelo plano dirigido, e quem só o cita, sem o declarar, fica para o CI (regra_do_cobre).
+# Enquanto o test_testes_tocados comparar o plano de um caminho com lista exata (como bin/forge-mutante, bin/forge-copia e
+# bin/forge-upgrade), esse caminho não se declara.
+@functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por caminho do diff
+def cobre_do_texto(texto):
+    """Os caminhos do `COBRE` do módulo, lidos pelo ast, sem importar nem rodar nada; vazio se não há `COBRE`. None se o ast
+    não lê o texto ou se não é uma atribuição só, no nível do módulo, de uma tupla de textos."""
+    if "COBRE" not in texto:
+        return frozenset()
+    try:
+        arvore = ast.parse(texto)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    alvos = [no for no in ast.walk(arvore) if isinstance(no, ast.Name) and no.id == "COBRE" and isinstance(no.ctx, ast.Store)]
+    if not alvos:
+        return frozenset()
+    valor = next((no.value for no in arvore.body if isinstance(no, ast.Assign) and no.targets == alvos), None)
+    if not isinstance(valor, ast.Tuple) or not all(isinstance(getattr(e, "value", None), str) for e in valor.elts):
+        return None
+    return frozenset(e.value for e in valor.elts)
+
+
+def cobre_declarado(textos):
+    """{módulo de teste: os caminhos do `COBRE` dele, ou None se malformado}."""
+    return {modulo: cobre_do_texto(texto) for modulo, texto in textos.items()}
+
+
+def quem_declara(caminho, cobre):
+    """Os módulos que declaram o caminho e os de `COBRE` malformado, que entram em todo plano (na dúvida, o módulo entra)."""
+    return {modulo for modulo, caminhos in cobre.items() if caminhos is None or caminho in caminhos}
+
+
+def regra_do_cobre(caminho, cobre):
+    """Quem varre a pasta, se um módulo declara o caminho sem regra nem convenção de bin/, hooks/ ou scripts/; senão, None
+    (suíte completa): fora das três pastas, em SEM_CONVENCAO ou só com `COBRE` malformado."""
+    pasta = INDICE_DAS_PASTAS.fullmatch(caminho)
+    if not pasta or caminho in SEM_CONVENCAO or not any(caminho in (caminhos or ()) for caminhos in cobre.values()):
+        return None
+    return VARREM_A_PASTA[pasta.group(1)]
 
 
 def modulos_do_novo(caminho, raiz=Path(".")):
@@ -769,18 +820,19 @@ def agulhas_do_caminho(caminho):
     return {a for a in agulhas if len(a) >= MINIMO_DA_AGULHA}
 
 
-def planejar_afetados(caminhos, raiz=Path(".")):
+def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
     """(módulos, notas) dos testes afetados por `caminhos`, para o pre-push. Conservador: na dúvida, o módulo entra.
-    Nunca devolve a suíte completa; o que não tem leitor conhecido vira nota (o CI do PR roda a suíte inteira)."""
+    Nunca devolve a suíte completa; o que não tem leitor conhecido vira nota (o CI do PR roda a suíte inteira). Com
+    `cobre` vazio, o plano sem as declarações."""
     textos = textos_dos_testes(raiz)
-    modulos, notas = set(), []
+    modulos, notas, cobre = set(), [], cobre_declarado(textos) if cobre is None else cobre
     for caminho in caminhos:
         achados = set(citam(textos, {caminho}))
         regra = (next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), None)
                  or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz))
         achados.update(regra or ())
-        achados |= teste_do_indice(caminho, raiz)
-        achados |= quem_importa(caminho, raiz, (*(regra or ()), *oraculos(raiz)))  # v047 E2.532: quem importa o oráculo
+        achados |= teste_do_indice(caminho, raiz) | (declaram := quem_declara(caminho, cobre))
+        achados |= quem_importa(caminho, raiz, (*(regra or ()), *declaram, *oraculos(raiz)))  # v047 E2.532: quem importa o oráculo
         achados |= leem_o_caminho(caminho, raiz)  # v049 E1.1276: o leitor de agents/ ou skills/ sem lista à mão
         for padrao, agulhas in EXERCITAM:
             if re.fullmatch(padrao, caminho):
@@ -896,6 +948,11 @@ def contar_testes(modulos, raiz=Path(".")):
     return total
 
 
+def limite_local(modulos):
+    """O limite deste plano: as VARREDURAS que ele leva não ocupam vaga, como no corte_local (v052 E900.134)."""
+    return LIMITE_LOCAL + contar_testes({*VARREDURAS} & {*modulos})
+
+
 def partes_do_arquivo(caminhos):
     """(núcleo, regra) dos testes do próprio arquivo mudado: o núcleo é o módulo de teste no diff e o tests/test_<nome>.py
     de bin/, hooks/ ou scripts/ (convenção O2 ou subcomando forge-<nome>); a regra, os destinos do MAPA, na ordem dele."""
@@ -929,8 +986,10 @@ def corte_local(caminhos, extra, raiz=Path(".")):
     """E1.170 (FORGE-TESTES-CORTE-NAO-ACONTECE): o plano acima do limite, cortado de fato. Fica sempre o núcleo, mesmo
     acima do limite (o corte nunca esconde o teste do diff, nem o test_forge do diff) e o teste de custo (`extra`); os
     módulos da regra do MAPA entram na ordem dela, cada um se ainda cabe no LIMITE_LOCAL (o FORGE_CHECK sozinho passa
-    de 4.000 testes), sem o test_forge, que varre as pastas."""
+    de 4.000 testes), sem o test_forge, que varre as pastas. Quem entra pelo `COBRE` vem depois dela, também se cabe."""
     nucleo, regra = partes_do_arquivo(caminhos)
+    cobre = cobre_declarado(textos_dos_testes(raiz))
+    regra += sorted({m for caminho in caminhos for m in quem_declara(caminho, cobre)})
     plano = {m for m in nucleo.union(extra) if arquivo_do_modulo(m, raiz).is_file()}
     total = contar_testes(plano, raiz)
     for modulo in dict.fromkeys(m for m in regra if m != "test_forge" and m not in plano):
@@ -1062,7 +1121,8 @@ def avisos_de_mapa(caminhos, raiz=Path(".")):
             modo, modulos = planejar([f"bin/{alvo}"], raiz)
             if modo == "dirigido" and achado.group(1) not in modulos:
                 avisos.append(f"forge-testes: {caminho} lê bin/{alvo}, mas o MAPA não leva a {achado.group(1)}; "
-                              f"acrescente em bin/forge-testes e em tests/test_testes_tocados.py")
+                              f"declare no próprio teste COBRE = (\"bin/{alvo}\",) ou acrescente em bin/forge-testes e em "
+                              f"tests/test_testes_tocados.py")
     return avisos
 
 
@@ -1630,13 +1690,16 @@ def suite_na_trava(raiz, pedida):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="forge-testes", description="Teste dirigido: iteração do autor e filtro do pre-push do envio de código (nunca portão de CI).")
+    p = argparse.ArgumentParser(prog="forge-testes", description="Teste dirigido: iteração do autor e filtro do pre-push do envio de código (nunca portão de CI).",
+                                epilog='O módulo de teste que cobre um arquivo fora da convenção de nome o declara nele mesmo: COBRE = ("bin/forge-x",), '
+                                       "uma vez, no nível do módulo, tupla de textos com a vírgula, caminho a partir da raiz.")
     p.add_argument("caminhos", nargs="*", metavar="CAMINHO")
     p.add_argument("--base", default=BASE_PADRAO)
     p.add_argument("--listar", action="store_true")
     p.add_argument("--completa", action="store_true")
     p.add_argument("--afetados", action="store_true",
-                   help="plano do pre-push: os testes afetados, nunca a suíte completa (o CI a roda)")
+                   help="plano do pre-push: os testes afetados, nunca a suíte completa (o CI a roda); acima de"
+                        f" {LIMITE_LOCAL} testes, só o essencial, ou o plano sem o COBRE, se só ele passa do limite")
     p.add_argument("-k", dest="filtros", action="append", default=[], metavar="PADRAO",
                    help="só os testes cujo nome contém PADRAO (como `unittest -k`; repita para somar)")
     p.add_argument("--vermelho", nargs="?", const=True, default=None, metavar="BASE")
@@ -1748,13 +1811,20 @@ def main(argv=None):
     if modo == "dirigido":  # E9.1: a catraca e o teste de custo entram antes do "nada a rodar"
         extra, catraca = custo_e_catraca(caminhos)
         detalhe = sorted({*detalhe, *extra})
-    if args.afetados and (total := contar_testes(detalhe)) > LIMITE_LOCAL:  # E9.2: acima do limite, só o essencial
-        plano = corte_local(caminhos, extra)
+    if args.afetados and (total := contar_testes(detalhe)) > limite_local(detalhe):  # E9.2: acima do limite, só o essencial
+        cobre = cobre_declarado(textos_dos_testes())
+        declaram = any(quem_declara(caminho, cobre) for caminho in caminhos)  # sem eles, o segundo plano repetiria o primeiro
+        sem_cobre = {*planejar_afetados(caminhos, cobre={})[0], *extra} if declaram else ()
+        # v052 E900.114: o COBRE malformado não tira quem já rodava
+        so_o_cobre = declaram and contar_testes(sem_cobre) <= limite_local(sem_cobre)
+        plano = corte_local(caminhos, sem_cobre if so_o_cobre else extra)
         cortados, detalhe = sorted(set(detalhe) - set(plano)), plano
-        print(f"forge-testes: plano de {total} testes passa do limite local de {LIMITE_LOCAL}: roda só a catraca, o teste"
-              f" de custo e os testes do arquivo mudado ({contar_testes(detalhe)} testes; a regra do mapa até o limite);"
+        roda = "o plano sem o COBRE" if so_o_cobre else "só a catraca, o teste de custo e os testes do arquivo mudado"
+        print(f"forge-testes: plano de {total} testes passa do limite local de {LIMITE_LOCAL}: roda {roda}"
+              f" ({contar_testes(detalhe)} testes; a regra do mapa até o limite);"
               f" {total - contar_testes(detalhe)} testes ficam para o CI do PR, em {len(cortados)} módulos cortados:"
-              f" {', '.join(cortados)}.", file=sys.stderr)
+              f" {', '.join(cortados)}. Quem declara o caminho em COBRE entra depois da regra do mapa, só enquanto cabe no"
+              " limite.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
         print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base)}."
               " O CI do PR roda a suíte inteira." if args.afetados

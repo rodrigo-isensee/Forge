@@ -26,8 +26,8 @@
       "id": "AL-M3",
       "guarda": "a branch local vence a da origin (G1)",
       "arquivo": "bin/forge-check",
-      "de": "(refs.get(f\"refs/heads/{b}\".encode()) or refs",
-      "para": "(False or refs",
+      "de": "(refs.get(f\"refs/heads/{b}\".encode()) or refs.get(f\"refs/remotes/origin/{b}\".encode(), b\"\"))",
+      "para": "(refs.get(f\"refs/remotes/origin/{b}\".encode()) or refs.get(f\"refs/heads/{b}\".encode(), b\"\"))",
       "testes": [
         "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
       ]

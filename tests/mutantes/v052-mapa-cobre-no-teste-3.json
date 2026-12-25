@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-mapa-cobre-no-teste-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o plano afetado do hook leva quem importa o módulo que o declara",
+      "arquivo": "bin/forge-testes",
+      "de": "(*(regra or ()), *declaram, *oraculos(raiz))",
+      "para": "(*(regra or ()), *oraculos(raiz))",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_quem_importa_o_declarado_vem_junto_no_plano_do_hook"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "só a atribuição ao nome COBRE declara, não a leitura dele",
+      "arquivo": "bin/forge-testes",
+      "de": " and no.id == \"COBRE\" and isinstance(no.ctx, ast.Store)]",
+      "para": " and no.id == \"COBRE\"]",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_so_a_atribuicao_declara"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "outro nome atribuído no módulo não é declaração",
+      "arquivo": "bin/forge-testes",
+      "de": " and no.id == \"COBRE\" and isinstance(no.ctx, ast.Store)]",
+      "para": " and isinstance(no.ctx, ast.Store)]",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_so_a_atribuicao_declara"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "só o nome tem `id`; os outros nós da árvore não derrubam a leitura",
+      "arquivo": "bin/forge-testes",
+      "de": " if isinstance(no, ast.Name) and no.id == \"COBRE\"",
+      "para": " if no.id == \"COBRE\"",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_declarado_soma_ao_plano_do_caminho_com_regra_sem_rodar_o_modulo"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "a regra que o caminho já tem segue valendo com a declaração",
+      "arquivo": "bin/forge-testes",
+      "de": "casou = casou or regra_do_cobre(caminho, cobre)",
+      "para": "casou = None or regra_do_cobre(caminho, cobre)",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_declarado_soma_ao_plano_do_caminho_com_regra_sem_rodar_o_modulo"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "o byte nulo não derruba o plano: o módulo entra",
+      "arquivo": "bin/forge-testes",
+      "de": "    except (SyntaxError, ValueError, RecursionError, MemoryError):\n        return None\n    alvos = [no for no",
+      "para": "    except RecursionError:\n        return None\n    alvos = [no for no",
+      "testes": [
+        "tests.test_mapa_calculado.Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o plano sem o COBRE só é montado se alguém declara o caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "*extra} if declaram else ()",
+      "para": "*extra} if True else ()",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_plano_sem_o_cobre_so_e_montado_se_alguem_declara_o_caminho"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "sem ninguém que declare o caminho, o corte é o de sempre",
+      "arquivo": "bin/forge-testes",
+      "de": "so_o_cobre = declaram and contar_testes",
+      "para": "so_o_cobre = contar_testes",
+      "testes": [
+        "tests.test_mapa_calculado.CobreNoCorte.test_o_plano_sem_o_cobre_so_e_montado_se_alguem_declara_o_caminho"
+      ]
+    }
+  ]
+}
