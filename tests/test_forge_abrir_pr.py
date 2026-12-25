@@ -372,6 +372,16 @@ class ArquivosDoBrief(Repo):
         self.assertIn("brief: outro.py fora da linha arquivos: do brief", r.stdout)
         self.assertEqual(self.chamadas_do_gh(), [])
 
+    def test_oraculo_fora_da_linha_sai_1_sem_gh(self):
+        """O oráculo é do portão: como no `forge-check entrega`, só entra declarado, mesmo presente no head."""
+        self.salvar("if x > 9:")
+        self.commitar(("tests/test_a.py", "tests/test_oraculo_x.py"))
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
+                         ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+        self.assertEqual(self.chamadas_do_gh(), [])
+
     def test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh(self):
         """Sonda S1 da revisão de segurança (05c0896): repo do teste com fora.py na base; na branch `git mv fora.py bin/fora.py`, commit, push; `forge-abrir-pr x --corpo corpo.md --titulo 'feat: x' --brief brief.md` (arquivos: lib.py, bin/)"""
         self.git("switch", "-q", "develop")
@@ -519,6 +529,19 @@ class ForaDoBriefDireto(unittest.TestCase):
         faltas = fora_do_brief(fc, "## Entregar\n- x (E1)\n- arquivos: lib.py\n", "melhoria/x", "v048", "docs/devops/run.sh\ndocs/reviews/x.py\ntests/mutantes/v0480-y.json\nbin/z")
         self.assertEqual(faltas, [f"brief: {n} fora da linha arquivos: do brief"
                                   for n in ("docs/devops/run.sh", "docs/reviews/x.py", "tests/mutantes/v0480-y.json", "bin/z")])
+
+    def faltas_dos_testes(self, arquivos):
+        """As faltas de um oráculo e de dois outros testes (um só com nome parecido), com a linha `arquivos:` dada."""
+        fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
+        return carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief(
+            fc, f"## Entregar\n- x (E1)\n- arquivos: {arquivos}\n", "melhoria/x", "v052",
+            "tests/test_oraculo_x.py\ntests/test_a.py\ntests/test_oraculos.py")
+
+    def test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao(self):
+        self.assertEqual(self.faltas_dos_testes("lib.py"), ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+
+    def test_oraculo_declarado_no_brief_passa(self):
+        self.assertEqual(self.faltas_dos_testes("lib.py, tests/test_oraculo_x.py"), [])
 
     def test_git_que_falha_na_isencao_do_dono_nao_isenta(self):
         """A isenção que volta com o git falho (`escopo: o git falhou`, bloqueante) não tira o arquivo do brief: falha fechada."""
