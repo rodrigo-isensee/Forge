@@ -3,51 +3,46 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mapa-cobre-no-teste
-commit: abbcba5029c82ce5f0a34e2bca11694a72e2f6c1
-parecer: reprovado
+commit: 9298dca1a85f7125e209786573641508f2846eec
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-25
 ---
-# Review de segurança: v052, o módulo de teste declara em `COBRE` o que cobre (E900.116, PR 1746)
+# Review de segurança: v052, o módulo de teste declara em `COBRE` o que cobre, 3.ª rodada (E900.160, PR 1746)
 
 ## Gatilhos
 Gatilhos: controles do Forge (`bin/forge-testes`, que escolhe os testes do envio local).
 
 ## Achados
 
-- A3 (bloqueante) tests/test_mapa_calculado.py:193 · a suíte do CI está vermelha (parte 6/10; reproduzido aqui): o teste novo roda git num repositório temporário com `ambiente` que não passa por `sem_manutencao`, e a leitura estática reprova. Montar o ambiente com `sem_manutencao`, de `tests/ambiente_git.py`.
-
 ## Sondas
 
-- S1 · test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico · espera: OK, sem problema em test_mapa_calculado.py · obtido: falha, "test_mapa_calculado.py:193: `ambiente` não é montado com sem_manutencao"
-
 ## Parecer
-Reprovado só pelo A3, no teste. O código de `bin/forge-testes` está correto e não tem achado de segurança.
+Aprovado, sem achado novo. O A3 está corrigido.
 
-afrouxamento real: não. Nenhuma regra, teste ou guarda sai, e o CI do PR segue rodando a suíte inteira.
+afrouxamento real: não. Comparado com a develop, nenhuma regra, teste ou guarda sai. O CI do PR segue rodando a suíte inteira.
 
-**Delta lido:** `git diff 0e7c9eb29 abbcba502 -- bin tests`.
+**Delta lido:** `forge-check parecer delta`, de `abbcba502` a `9298dca1a`, mais o diff dos testes. Da develop `976351fa0`, que entrou pelo merge `411306254`, veio uma linha em `bin/forge-testes`: a regra do mapa para `scripts/anotar-motivo.py`. O resto é do commit `9298dca1a`.
 
-**Achados anteriores:**
-- **A1, resolvido** (`bin/forge-testes:1806`): se o plano sem as declarações cabe no limite, ele fica inteiro e só sai quem não coube.
-- **A2, resolvido pelo comentário** (`bin/forge-testes:544`): o texto agora diz que a declaração troca a suíte completa pelo plano dirigido. O desenho ficou, e a conferência `MapaCobreOQueOsTestesLeem` acusa no CI o leitor que ficar de fora.
+**Achados anteriores:** A1 e A2 já estavam resolvidos; A3, resolvido agora.
 
-**1. O `COBRE` malformado de outro módulo ainda tira algo que a base rodava?** Não. Comparei base e head na mesma árvore, em 150 repositórios de brinquedo sorteados: nenhum módulo perdido. Em 15 deles o corte novo agiu.
+**1. O A3 está corrigido?** Sim. `tests/test_mapa_calculado.py:207` monta o ambiente com `sem_git_herdado`, que tira as `GIT_*` herdadas e passa por `sem_manutencao`. A leitura estática, que era a sonda da rodada anterior, agora passa. Rodei também a classe `CobreNoCorte` com um repositório de brinquedo herdado pelo ambiente: os 5 testes passam e o repositório fica intacto.
 
-**2. O corte novo erra para o lado de rodar mais?** Sim.
-- **Plano sem as declarações dentro do limite:** fica inteiro, e quem entrou por `COBRE` só soma se couber.
-- **Plano já acima do limite sem elas:** vale o corte de sempre, com os declarados depois da regra do mapa, sem lhe tirar vaga.
-- **Limite exato:** com 1.000 testes o plano fica inteiro; com 1.001 é cortado. Confere com o teste novo e com a sonda.
+**2. Com o ajuste do limite, algum teste que rodava deixa de rodar?** Contra a develop, não. Comparei develop, código anterior ao ajuste e head em 400 árvores de brinquedo sorteadas, com tamanhos perto do limite:
+- **Contra a develop:** nenhum módulo perdido.
+- **Contra o código anterior ao ajuste:** o corte agiu em 15 casos a menos e em nenhum a mais. Em 2 casos saiu do plano local um módulo, sempre o próprio de `COBRE` malformado: o plano sem ele passou a caber inteiro, com cerca de 1.000 testes que antes eram cortados. Esse módulo roda no CI, e a develop também não o rodava ali.
 
-**3. O `COBRE` bem formado que passa do limite é pior que uma linha nova do mapa?** Não, é igual. Ele ainda pode levar ao corte e tirar quem só cita o caminho, porque o texto da declaração também conta como citação. Com módulos de 499, 500, 999 e 1.000 testes, a declaração e a linha do mapa deram o mesmo plano. A simples citação, que já existe na base, corta mais. O aviso lista os módulos cortados.
+`limite_local` (`bin/forge-testes:951`) só soma ao limite, nunca tira, e o `corte_local` já deixava as varreduras fora da conta.
 
-**4. O comentário diz o que o código faz?** Sim, no cabeçalho, na `regra_do_cobre` e no `corte_local`.
+**3. O `COBRE` de um módulo segue sem tirar teste de outro?** Sim, no caso do A1: o malformado conta como quem declara, e quem já rodava fica. Nas mesmas 400 árvores, com declaração malformada, bem formada, as duas juntas e de outro caminho, o head não perdeu módulo contra a develop. A ressalva da rodada anterior não mudou: a declaração bem formada que passa do limite pesa como uma linha nova do mapa. Se ninguém declara um caminho do diff, o corte é o de sempre.
 
-**Mutação no CI, neste head:** as 5 specs do diff passaram, inclusive `tests/mutantes/v052-mapa-cobre-no-teste-4.json`, a do corte novo, que o autor não rodou.
+**4. Nada mais afrouxou?** Não. O resto do delta é texto de ajuda, testes novos e specs de mutante. As duas trocas de specs que já existiam só acompanham a linha nova, com a mesma guarda e o mesmo teste.
 
-**Testes rodados aqui:** `tests.test_mapa_calculado`, `CobreDeclarado` e `LeituraEstatica`: 30 testes, 1 falha, a do A3. No CI, as outras 9 partes da suíte passaram.
+**Testes rodados aqui:** `tests.test_mapa_calculado`, `tests.test_afetados_catraca_custo`, `CobreDeclarado` e `LeituraEstatica`: 55 testes, OK.
 
-**Para a volta:** corrigido o A3 só no teste e com o CI verde, não há mais nada a rever em `bin/forge-testes`.
+**CI no head de código:** as 10 partes da suíte e as 6 specs de mutação do diff passaram. A catraca tem uma rodada antiga vermelha e a mais nova verde.
+
+- ci: 9298dca1a85f7125e209786573641508f2846eec verde
 
 ## Riscos aceitos e ferramentas
 Nenhum risco aceito. Leitura do código e sondas locais em pasta de brinquedo; nenhuma varredura externa.
