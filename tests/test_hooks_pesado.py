@@ -233,11 +233,12 @@ class ErroInternoNaRodada(test_semaforo_carga.PastaDeBrinquedo):
                 self.assertIn(erro, self.erros()[-1])
 
     def test_erro_de_outra_classe_tambem_sai_sem_vez(self):
-        """A captura vale para qualquer `Exception`: a trava aninhada demais levanta RecursionError, nem ValueError nem OSError."""
-        self.quebrar("trava", "[" * 100_000)
+        """A captura vale para qualquer `Exception`: a trava com um pid que não cabe no `pid_t` faz o `os.kill` levantar
+        OverflowError, nem ValueError nem OSError."""
+        self.quebrar("trava", '{"pid": 100000000000000000000000000000}')
         r = self.hook("--rodada")
         self.assertEqual(r.returncode, test_semaforo_carga.semaforo.SAIDA_SEM_VEZ, r.stderr)
-        self.assertIn("sem a vez: erro interno (RecursionError)", r.stderr)
+        self.assertIn("sem a vez: erro interno (OverflowError)", r.stderr)
         self.assertEqual(len(self.erros()), 1, "o erro fica no erros.log, uma vez só")
 
     def test_registro_que_nao_termina_nao_segura_a_rodada(self):

@@ -54,6 +54,7 @@ class Base(unittest.TestCase):
         shutil.copy(RAIZ / "bin" / "forge-testes", self.repo / "bin" / "forge-testes")
         shutil.copy(RAIZ / "bin" / "forge_apoio_testes.py", self.repo / "bin" / "forge_apoio_testes.py")  # FILA-31 F1: o script o carrega da pasta dele
         shutil.copy(RAIZ / "bin" / "forge_semaforo.py", self.repo / "bin" / "forge_semaforo.py")  # E1.3080: o pedido da vez
+        shutil.copy(RAIZ / "bin" / "forge-check", self.repo / "bin" / "forge-check")  # E1.3700: o git protegido
         self.git("init", "-q", "-b", "melhoria/x")
         self.git("config", "user.email", "t@example.com")
         self.git("config", "user.name", "t")

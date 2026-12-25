@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FGN-M25",
+      "guarda": "forge-testes: a busca da base não abre o submódulo",
+      "arquivo": "bin/forge-testes",
+      "de": "git(\"fetch\", \"-q\", \"--no-recurse-submodules\", ",
+      "para": "git(\"fetch\", \"-q\", ",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.BuscaDaBase.test_forge_testes_no_submodulo"
+      ]
+    },
+    {
+      "id": "FGN-M26",
+      "guarda": "forge_pronto: a busca da base não abre o submódulo",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "git_lido(\"fetch\", \"-q\", \"--no-recurse-submodules\", ",
+      "para": "git_lido(\"fetch\", \"-q\", ",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.BuscaDaBase.test_forge_pronto_no_submodulo"
+      ]
+    },
+    {
+      "id": "FGN-M27",
+      "guarda": "forge_pronto: a busca da base sai pelo git protegido",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "            git_lido(\"fetch\", \"-q\", \"--no-recurse-submodules\", \"--end-of-options\", \"origin\", ramo, raiz=raiz)\n",
+      "para": "            subprocess.run([\"git\", \"fetch\", \"-q\", \"--no-recurse-submodules\", \"--end-of-options\", \"origin\", ramo], cwd=raiz)\n",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.BuscaDaBase.test_forge_pronto_na_copia"
+      ]
+    },
+    {
+      "id": "FGN-M28",
+      "guarda": "forge_pronto: sem o git, segue com a base local",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "        except RuntimeError:\n",
+      "para": "        except ValueError:\n",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.BuscaDaBase.test_forge_pronto_sem_rede_segue_com_a_base_local"
+      ]
+    }
+  ]
+}
