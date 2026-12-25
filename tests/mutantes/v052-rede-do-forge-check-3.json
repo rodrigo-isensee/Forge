@@ -6,8 +6,8 @@
       "id": "RFC-M17",
       "guarda": "E900.61: só http, https, ssh e arquivo falam com o remoto",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "\"http:https:ssh:file\"",
-      "para": "\"http:https:ssh:file:ext\"",
+      "de": "(b\"http\", b\"https\", b\"ssh\", b\"file\")",
+      "para": "(b\"http\", b\"https\", b\"ssh\", b\"file\", b\"ext\")",
       "testes": [
         "tests.test_git_neutro.RedeDoUsuario.test_transporte_por_programa"
       ]
@@ -16,8 +16,8 @@
       "id": "RFC-M18",
       "guarda": "E900.61: o fetch do clone parcial não abre outra busca, sem as opções desta",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "\"http:https:ssh:file\", \"GIT_NO_LAZY_FETCH\": \"1\"}",
-      "para": "\"http:https:ssh:file\"}",
+      "de": "protocolos, \"GIT_NO_LAZY_FETCH\": \"1\"}",
+      "para": "protocolos}",
       "testes": [
         "tests.test_git_neutro.RedeDoUsuario.test_clone_parcial_nao_busca_sozinho"
       ]
@@ -34,10 +34,30 @@
     },
     {
       "id": "RFC-M20",
-      "guarda": "E900.61: o aviso cala a conta que a URL do nome da chave traz",
+      "guarda": "E900.101: o aviso mostra só a parte fixa do nome da chave",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "re.sub(r\"//[^/]*@\", \"//...@\", c.decode(\"ascii\", \"backslashreplace\"))",
-      "para": "c.decode(\"ascii\", \"backslashreplace\")",
+      "de": "re.sub(rb\"[.].*[.]\", b\".(...).\", c).decode(",
+      "para": "c.decode(",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M31",
+      "guarda": "E900.101: as chaves de protocolo e de desvio ficam fora do aviso",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c in dict(copia) if not c.startswith((b\"protocol.\", b\"http.\"))]",
+      "para": "for c in dict(copia) if True]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M32",
+      "guarda": "E900.101: o nome repetido depois do corte sai uma vez",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "list(dict.fromkeys(nomes))",
+      "para": "nomes",
       "testes": [
         "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
       ]

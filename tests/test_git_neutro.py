@@ -790,10 +790,17 @@ class RedeDoUsuario(GitNeutro):
         pedidos, refs = [], f"{self.novo}\trefs/heads/develop\n".encode()
         esperado = conta and "Basic " + base64.b64encode(conta.encode()).decode()
         sh_git("fetch", "-q", str(self.remoto), "develop", cwd=self.rep)  # com o commit na cópia, o fetch só grava a ref
+        caso = self
 
         class Servidor(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 pedidos.append(dict(self.headers))
+                if self.path.startswith("/desvio/"):  # manda para o `destino` do caso
+                    self.send_response(302)
+                    self.send_header("Location", caso.destino + self.path.removeprefix("/desvio"))
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 negado = esperado and self.headers.get("Authorization") != esperado
                 achado = "/info/refs" in self.path
                 corpo = refs if achado and not negado else b""
@@ -808,13 +815,34 @@ class RedeDoUsuario(GitNeutro):
             def log_message(self, *args):
                 pass
 
-        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
+        self.url = f"http://127.0.0.1:{self.no_ar(Servidor)}"
+        self.destino = f"{self.url}/r"
+        self.config("remote.origin.url", self.destino)
+        return pedidos
+
+    def no_ar(self, tratador):
+        """A porta de um servidor local com o `tratador`, até o fim do caso."""
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), tratador)
         threading.Thread(target=servidor.serve_forever, daemon=True).start()
         self.addCleanup(servidor.server_close)
         self.addCleanup(servidor.shutdown)
-        self.url = f"http://127.0.0.1:{servidor.server_port}"
-        self.config("remote.origin.url", f"{self.url}/r")
-        return pedidos
+        return servidor.server_port
+
+    def com_config(self, usuario, copia=""):
+        """Só com este texto na config global e com este a mais na da cópia, que volta ao que era na chamada seguinte."""
+        (self.home / ".gitconfig").write_text(usuario, encoding="utf-8")
+        local = self.rep / ".git" / "config"
+        self.local = getattr(self, "local", None) or local.read_text(encoding="utf-8")
+        local.write_text(self.local + copia, encoding="utf-8")
+
+    def confere_protocolo(self, pedidos, passa, chegam, **ambiente):
+        """O `ls-remote` e o `fetch` do `git()` respondem (`passa`) ou saem com 128, com `chegam` pedidos ao servidor (None: algum)."""
+        for args in (LER, BUSCAR):
+            pedidos.clear()
+            with self.subTest(comando=args[0]), mock.patch.dict(os.environ, ambiente), contextlib.redirect_stderr(io.StringIO()):
+                cod = self.git_do_forge(*args)[0]
+                self.assertEqual((cod, len(pedidos) if chegam is not None else bool(pedidos)),
+                                 (0 if passa else 128, True if chegam is None else chegam))
 
     def ajudante(self):
         """Ajudante de credencial do usuário, com a conta `u:DONO`."""
@@ -972,6 +1000,75 @@ class RedeDoUsuario(GitNeutro):
                 pedidos.clear()
                 self.assertEqual((self.git_do_forge(*args)[0], pedidos[0].get("X-Teste")), (0, "sim"))
 
+    # o protocolo que o usuário proibiu (E900.101)
+
+    def test_protocolo_proibido_segue_proibido(self):
+        """S1 e S2 da segurança: nenhum pedido chega, venha a restrição do usuário, do ambiente ou da cópia, que não a desfaz."""
+        pedidos = self.por_http()
+        self.com_config("")
+        self.confere_protocolo(pedidos, True, None)  # sem restrição, como hoje
+        http_nunca, geral = '[protocol "http"]\n\tallow = never\n', "[protocol]\n\tallow = never\n"
+        abre = '[protocol "http"]\n\tallow = always\n[protocol]\n\tallow = always\n'
+        for usuario, copia in ((http_nunca, ""), (geral, ""), (http_nunca, abre), (geral, abre), ("", http_nunca), ("", geral),
+                               ('[protocol "http"]\n\tallow = NEVER\n', ""), ('[protocol "http"]\n\tallow = outro\n', ""),
+                               ('[protocol "http"]\n\tallow\n', "")):  # as duas últimas o git não entende, e para
+            with self.subTest(usuario=usuario, copia=copia):
+                self.com_config(usuario, copia)
+                pedidos.clear()
+                self.no_git_comum(*LER)
+                self.assertEqual(bool(pedidos), copia == abre, "no git comum, só a cópia que abre deixa passar")
+                self.confere_protocolo(pedidos, False, 0)
+        self.com_config("")
+        self.confere_protocolo(pedidos, False, 0, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="protocol.http.allow",
+                               GIT_CONFIG_VALUE_0="never")
+
+    def test_chave_do_protocolo_vence_a_geral(self):
+        pedidos = self.por_http()
+        excecao = '[protocol]\n\tallow = never\n[protocol "http"]\n\tallow = always\n'
+        for usuario, copia in ((excecao, ""), ('[protocol "http"]\n\tallow = Always\n', "[protocol]\n\tallow = never\n")):
+            with self.subTest(usuario=usuario, copia=copia):
+                self.com_config(usuario, copia)
+                self.confere_protocolo(pedidos, True, None)
+        self.com_config(excecao)
+        self.config("remote.origin.url", str(self.remoto))  # arquivo não é a exceção
+        self.assertEqual(self.git_do_forge(*LER)[0], 128)
+
+    def test_desvio_para_protocolo_proibido(self):
+        """O servidor http manda para um endereço https, que o usuário proibiu: nada se conecta a ele."""
+        pedidos, chegou = self.por_http(), []
+
+        class Outro(http.server.BaseHTTPRequestHandler):
+            def handle(self):
+                chegou.append(1)
+
+        self.destino = f"https://127.0.0.1:{self.no_ar(Outro)}/r"
+        self.config("remote.origin.url", f"{self.url}/desvio")
+        self.com_config("")
+        self.confere_protocolo(pedidos, False, 1)
+        self.assertTrue(chegou, "sem restrição o desvio não foi seguido; o caso não prova nada")
+        chegou.clear()
+        self.com_config('[protocol "https"]\n\tallow = never\n')
+        self.confere_protocolo(pedidos, False, 1)
+        self.assertEqual(chegou, [])
+
+    def test_protocolo_so_do_usuario_nao_segue_desvio(self):
+        """`user`, no git, é o endereço que o usuário deu, e não aquele para onde o servidor manda."""
+        pedidos = self.por_http()
+        so_usuario = '[protocol "http"]\n\tallow = user\n'
+        self.do_usuario("protocol.http.allow", "user")
+        self.confere_protocolo(pedidos, True, None)
+        self.config("remote.origin.url", f"{self.url}/desvio")
+        self.com_config("")
+        self.confere_protocolo(pedidos, True, None)  # sem restrição, o desvio é seguido
+        segue = f'[http "{self.url}"]\n\tfollowRedirects = true\n'
+        for usuario, copia in ((so_usuario, ""), ("[protocol]\n\tallow = user\n", ""), (so_usuario, segue), ("", so_usuario)):
+            with self.subTest(usuario=usuario, copia=copia):
+                self.com_config(usuario, copia)
+                self.confere_protocolo(pedidos, False, 1)
+                pedidos.clear()
+                self.no_git_comum(*LER)  # com todos os protocolos em `user`, o git 2.53 segue o desvio, contra a documentação dele
+                self.assertEqual(len(pedidos), 3 if usuario.startswith("[protocol]") else 1)
+
     # falha da leitura, aviso e custo
 
     def test_leitura_da_config_que_falha_fecha(self):
@@ -995,7 +1092,11 @@ class RedeDoUsuario(GitNeutro):
     def test_aviso_so_na_falha_e_so_com_o_nome_da_chave(self):
         self.config("alias.st", "status")  # apelido que a rede não usa: fora do aviso
         self.config("core.sshCommand", "ssh -i VALOR")
-        self.config("credential.https://CONTA@exemplo.invalid.helper", "VALOR")
+        for endereco in ("https://CONTA@exemplo.invalid", "https://u:a/CONTA@exemplo.invalid", "exemplo.invalid/?t=CONTA"):
+            self.config(f"credential.{endereco}.helper", "VALOR")
+        self.config("remote.https://exemplo.invalid/CONTA.uploadpack", "VALOR")
+        self.config("protocol.http.allow", "always")
+        self.config(f"http.{self.tmp}.followRedirects", "true")
         for args in (LER, BUSCAR):
             with self.subTest(comando=args[0]):
                 self.assertEqual(self.erro_de(*args)[1], "")
@@ -1005,9 +1106,9 @@ class RedeDoUsuario(GitNeutro):
                 (cod, _), erro = self.erro_de(*args)
                 self.assertNotEqual(cod, 0)
                 self.assertEqual(len(erro.splitlines()), 1)
-                for trecho in (f"git {args[0]}", "core.sshcommand", "credential.https://...@exemplo.invalid.helper", "git config --global"):
+                for trecho in (f"git {args[0]}", "(core.sshcommand, credential.(...).helper, remote.(...).uploadpack)", "git config --global"):
                     self.assertIn(trecho, erro)
-                for ausente in ("VALOR", "CONTA", "alias.st"):
+                for ausente in ("VALOR", "CONTA", "alias.st", "exemplo.invalid", "protocol", "followredirects"):
                     self.assertNotIn(ausente, erro)
 
     def test_aviso_no_tempo_esgotado(self):

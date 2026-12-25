@@ -1019,7 +1019,22 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         self.assertEqual(pares[-2:], [("credential.helper", ""), ("credential.helper", "do-usuario")])  # nesta ordem
         self.assertEqual(args, ("ls-remote", "--upload-pack=git-upload-pack", "origin"))
         self.assertEqual(sorted(nomes), ["core.alternaterefscommand", "core.askpass", "core.sshcommand",
-                                         "credential.https://exemplo.invalid.helper", "remote.origin.uploadpack"])
+                                         "credential.(...).helper", "remote.(...).uploadpack"])
+
+    def test_rede_do_usuario_tira_da_lista_o_protocolo_recusado(self):
+        """E900.101: a lista que o git recebe; o comportamento está em `test_git_neutro.RedeDoUsuario`."""
+        sem_desvio = [b"--config-env=http.followredirects=FORGE_GIT_REDE_0"]
+        for valores, lista, esperadas in (((), "http:https:ssh:file", []), (("ssh.allow", "never"), "http:https:file", []),
+                                          (("ssh.allow", "user"), "http:https:ssh:file", []), (("allow", "never"), "none", []),
+                                          (("https.allow", "user"), "http:https:ssh:file", sem_desvio)):
+            with self.subTest(valores=valores):
+                if valores:
+                    self.config((f"protocol.{valores[0]}", valores[1]))
+                opcoes, _, env, nomes = fp().rede_do_usuario(str(self.rep), (), [], ("fetch", "origin"),
+                                                             {**os.environ, "GIT_CONFIG_NOSYSTEM": "1"}, 30)
+                self.assertEqual((opcoes, os.fsdecode(env["GIT_ALLOW_PROTOCOL"]), nomes), (esperadas, lista, []))
+                if valores:
+                    sh_git("config", "--unset", f"protocol.{valores[0]}", cwd=self.rep)
 
     def test_comando_dos_refs_alternativos(self):
         shutil.copytree(self.rep / ".git", self.tmp / "alternativo")
