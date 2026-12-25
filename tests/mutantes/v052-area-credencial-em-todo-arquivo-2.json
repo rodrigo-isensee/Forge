@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-area-credencial-em-todo-arquivo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E900.49: o aviso da leitura que falha diz a causa",
+      "arquivo": "bin/forge-check",
+      "de": "            if segredos is None:\n                return aviso(f\"não consegui ler o que ia ser salvo",
+      "para": "            if False:\n                return aviso(f\"não consegui ler o que ia ser salvo",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_busca_que_nao_le_o_preparado_recusa"]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.49: o aviso traz o nome acentuado como ele é",
+      "arquivo": "bin/forge-check",
+      "de": "_git_da_area(area, \"-c\", \"core.quotePath=false\", \"diff\",",
+      "para": "_git_da_area(area, \"diff\",",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_com_nome_acentuado"]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.59: o aviso traz o nome que o git põe entre aspas sem a aspa de fora e sem o b/",
+      "arquivo": "bin/forge-check",
+      "de": "l[4:].strip('\\t\"').removeprefix(\"b/\")",
+      "para": "l[4:].removeprefix(\"b/\")",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_que_o_git_poe_entre_aspas"]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.59: a tabulação depois da aspa não impede a limpeza do nome",
+      "arquivo": "bin/forge-check",
+      "de": "l[4:].strip('\\t\"').removeprefix(\"b/\")",
+      "para": "l[4:].strip('\"').removeprefix(\"b/\")",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_que_o_git_poe_entre_aspas"]
+    },
+    {
+      "id": "M13",
+      "guarda": "E900.60: a credencial achada recusa o salvamento",
+      "arquivo": "bin/forge-check",
+      "de": "        if (segredos := _segredos_preparados(area)) is None or segredos:",
+      "para": "        if (segredos := _segredos_preparados(area)) is None or False:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_com_nome_acentuado"]
+    }
+  ]
+}

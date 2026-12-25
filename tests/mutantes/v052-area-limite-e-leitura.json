@@ -1,0 +1,70 @@
+{
+  "pedido": "v052-area-limite-e-leitura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.60: o nome vem sem aspas (o mutante lê a mesma lista por linha, com o nome entre aspas)",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-abbrev\", \"-z\")\n    if cod:\n        return None\n    partes = saida.split(\"\\0\")",
+      "para": "\"--no-abbrev\")\n    if cod:\n        return None\n    partes = [p for l in saida.splitlines() for p in l.split(\"\\t\", 1)]",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca"]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.60: o renomeado entra com o nome novo e passa pelo limite",
+      "arquivo": "bin/forge-check",
+      "de": "\"--raw\", \"--no-renames\", \"--no-abbrev\"",
+      "para": "\"--raw\", \"--no-abbrev\"",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_renomeado_recusa"]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.60: lista que o git não lê não vale por lista vazia",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-abbrev\", \"-z\")\n    if cod:\n",
+      "para": "\"--no-abbrev\", \"-z\")\n    if False:\n",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_lista_do_preparado_que_o_git_nao_le_recusa"]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.60: o apagado não tem tamanho a ler e segue salvo",
+      "arquivo": "bin/forge-check",
+      "de": "for modo, objeto, _ in itens if modo != \"000000\"]",
+      "para": "for modo, objeto, _ in itens if True]",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao"]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.60: tamanho que o git não lê não vale por tamanho aceito (o mutante o lê como zero)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not all(tamanhos.get(o, \"\").isdigit() for o in objetos):",
+      "para": "    if (tamanhos := {o: t if t.isdigit() else 0 for o, t in tamanhos.items()}) is None:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_tamanho_que_o_git_nao_le_recusa"]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.60: a lista não lida recusa o salvamento (o mutante segue com ela vazia e diz que salvou)",
+      "arquivo": "bin/forge-check",
+      "de": "        if preparados is None:\n",
+      "para": "        if (preparados := preparados or []) is None:\n",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_tamanho_que_o_git_nao_le_recusa"]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.60: só arquivo comum é salvo",
+      "arquivo": "bin/forge-check",
+      "de": "if modo not in (\"100644\", \"100755\", \"000000\")]:",
+      "para": "if False]:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_atalho_para_outro_arquivo_recusa"]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.60: arquivo acima do limite recusa antes da busca de credencial",
+      "arquivo": "bin/forge-check",
+      "de": "in preparados if tamanho > 5 << 20]:",
+      "para": "in preparados if False]:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivo_grande_recusa_com_qualquer_nome_antes_da_busca"]
+    }
+  ]
+}
