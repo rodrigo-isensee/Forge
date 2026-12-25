@@ -65,6 +65,9 @@ COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/
 não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
 COPIA-MARCA-NO-INDICE (limpar e varrer): entrada assume-unchanged ou skip-worktree no índice (também a do sparse-checkout) segura a
 cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tirar a marca. Não desce ao submódulo.
+COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia não vazia, link ou ilegível a segura (ali pode
+haver commit local e stash de submódulo que o `git status` não mostra); vazia ou ausente, não. Custo aceito: a sobra sem trabalho
+próprio também segura. A conferência não entra no submódulo.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -1160,8 +1163,9 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
     git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5).
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
-    projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes."""
-    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else [])]  # a sombra não desce (S2, S5); o rede só vem dela
+    projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
+    COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura."""
+    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
@@ -1193,6 +1197,19 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         if any(e.startswith("160000 ") for e in indice.split("\0")):
             return (f"a cópia {real} tem submódulo (gitlink 160000) no índice, e o trabalho dentro dele não é conferido; ela fica "
                     "(confira o submódulo e apague à mão)")
+    rc, dele = ler([*g, "rev-parse", "--absolute-git-dir"])
+    if rc:
+        return f"a cópia {real} não diz a pasta do git dela (git rev-parse falhou); ela fica"
+    modulos = os.path.join(dele.removesuffix("\n"), "modules")
+    try:
+        sobra = os.path.islink(modulos) or bool(os.listdir(modulos))
+    except FileNotFoundError:
+        sobra = False
+    except OSError:  # ilegível, ou não é pasta
+        sobra = True
+    if sobra:
+        return (f"a cópia {real} tem sobra de submódulo em {modulos!r} (não vazia, link ou ilegível), que o `git status` não "
+                "mostra; ela fica (confira commit local e stash de cada submódulo ali e apague à mão)")
     return None
 
 

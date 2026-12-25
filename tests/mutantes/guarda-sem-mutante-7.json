@@ -16,8 +16,8 @@
       "id": "M41",
       "guarda": "diff com byte fora do utf-8 nao derruba a checagem",
       "arquivo": "bin/forge-mutante",
-      "de": "cwd=cwd, capture_output=True, text=True, errors=\"replace\")",
-      "para": "cwd=cwd, capture_output=True, text=True)",
+      "de": "return saida.decode(errors=\"replace\")",
+      "para": "return saida.decode()",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_binario_e_fora_do_utf8_so_param_no_python_e_o_cr_solto_e_2"
       ]
@@ -69,7 +69,7 @@
       "de": "if toca(c, novo)]",
       "para": "if True]",
       "testes": [
-        "tests.test_forge_mutante.Cobertura.test_condicao_apagada_e_outra_nova_sem_relacao_no_mesmo_hunk_sai_apagada_e_a_editada_nao"
+        "tests.test_forge_mutante.Cobertura.test_a_nova_parecida_de_outro_hunk_nao_pareia_e_a_velha_segue_apagada"
       ]
     },
     {
