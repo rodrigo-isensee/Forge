@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "teste aceito só direto em tests/, pelo nome inteiro",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "tests/test_[^/]+\\.py|",
-      "para": "tests/test_.+\\.py|",
+      "de": "tests/test_(?!oraculo_)[^/]+\\.py|",
+      "para": "tests/test_(?!oraculo_).+\\.py|",
       "testes": [
         "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
       ]

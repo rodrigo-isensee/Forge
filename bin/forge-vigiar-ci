@@ -5,7 +5,9 @@ Uso: forge-vigiar-ci <número do PR ou branch> [--intervalo S] [--exige CHECK ..
 A cada volta, um `gh pr view --json state,statusCheckRollup,baseRefName,mergeable` (leitura só, nenhum run de CI: custo
 zero, R-CUSTO).
 Exigidos (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 V1): os contextos de checks do ruleset e da proteção clássica da branch de
-destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. Ruleset que não é lista JSON, regra
+destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. No clone do Forge (o `e_o_forge` do
+`forge-check` sobre a cópia em uso), soma também o PISO_DO_FORGE, mesmo com o ruleset e a proteção vazios; com manifesto de
+plugin e o git sem resposta, `fim=erro` e 2. Fora do Forge, só o que foi lido. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
 ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto o rollup está vazio, há check
 pendente ou falta um exigido. O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
@@ -23,6 +25,8 @@ estado ou com erro de escrita, nada é gravado e a saída não muda.
 Reversão: apagar este arquivo.
 """
 import argparse
+import importlib.machinery
+import importlib.util
 import json
 import re
 import subprocess
@@ -33,6 +37,8 @@ from pathlib import Path
 QUEBRADO = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
 PENDENTE = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"}
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+# Os CHECKS_EXIGIDOS_DO_FORGE do forge-check sem o workflow: o nome do check no rollup (um teste cai se as listas divergirem)
+PISO_DO_FORGE = frozenset({"bateria", "bateria (python 3.14)", "catraca"})
 
 
 def nomes_de_espera():
@@ -141,6 +147,27 @@ def exigidos_do_destino(destino):
     return exigidos
 
 
+def forge_check():
+    """O `bin/forge-check` desta cópia do Forge como módulo (dono do `e_o_forge`)."""
+    carregador = importlib.machinery.SourceFileLoader("forge_check_vigia", str(Path(__file__).resolve().parent / "forge-check"))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    return modulo
+
+
+def piso_da_copia():
+    """PISO_DO_FORGE se a cópia de trabalho em uso é um clone do Forge; vazio fora dele; None se ela tem manifesto de plugin e
+    o git não responde (não dá para saber). Sem o manifesto não é o Forge, e o forge-check nem é carregado."""
+    pasta = Path.cwd()
+    topo = next((p for p in (pasta, *pasta.parents) if (p / ".git").exists()), None)
+    if topo is None or not (topo / ".claude-plugin" / "plugin.json").is_file():
+        return frozenset()
+    try:
+        return PISO_DO_FORGE if forge_check().e_o_forge(topo) else frozenset()
+    except (subprocess.SubprocessError, OSError):
+        return None
+
+
 def forge_estado():
     """O `bin/forge_estado.py` desta cópia do Forge (dono do caminho e da gravação do estado sem rede do hook `vigia`)."""
     pasta = str(Path(__file__).resolve().parent)
@@ -231,6 +258,11 @@ def main(argv=None):
                 print(f"fim=erro: regras de {escapar(pr.get('baseRefName'))} não lidas; exigidos não conferidos", flush=True)
                 return 2
             exigidos |= set(a.exige)
+            piso = piso_da_copia()
+            if piso is None:
+                print("fim=erro: o git não respondeu; não dá para saber se esta cópia é o Forge", flush=True)
+                return 2
+            exigidos |= piso
         fim = veredito(pr, exigidos)
         if fim == VERDE and pr.get("mergeable") != "MERGEABLE":  # verde só no PR mesclável; o resto relê até o teto
             incertos += 1
