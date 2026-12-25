@@ -1,0 +1,36 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AL-M17",
+      "guarda": "o for-each-ref que falha sai no aviso, com o nome do passo",
+      "arquivo": "bin/forge-check",
+      "de": "        return sem_lote(\"for-each-ref\")",
+      "para": "        return {}",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_lote_que_falha_avisa_o_passo_so_no_stderr"
+      ]
+    },
+    {
+      "id": "AL-M18",
+      "guarda": "o rev-list que falha sai no aviso, com o nome do passo",
+      "arquivo": "bin/forge-check",
+      "de": "        return sem_lote(\"rev-list\")",
+      "para": "        return {}",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_lote_que_falha_avisa_o_passo_so_no_stderr"
+      ]
+    },
+    {
+      "id": "AL-M19",
+      "guarda": "o aviso do lote sai só no stderr: o stdout, que é a resposta, não muda",
+      "arquivo": "bin/forge-check",
+      "de": "serão lidas uma a uma, mais devagar\", file=sys.stderr)",
+      "para": "serão lidas uma a uma, mais devagar\")",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_branch_quebrada_nao_muda_a_saida_nem_o_codigo_do_proximo"
+      ]
+    }
+  ]
+}
