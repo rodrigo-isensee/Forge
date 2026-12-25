@@ -76,8 +76,8 @@
       "id": "M48",
       "guarda": "E14.1057 git lido em bytes: o CR solto não vira quebra de linha",
       "arquivo": "bin/forge_erros.py",
-      "de": "r.stdout.decode(errors=\"replace\")",
-      "para": "r.stdout.decode(errors=\"replace\").replace(\"\\r\", \"\\n\")",
+      "de": "saida.decode(errors=\"replace\")",
+      "para": "saida.decode(errors=\"replace\").replace(\"\\r\", \"\\n\")",
       "testes": [
         "tests.test_forge_erros.ConsertoSemVermelho.test_marca_depois_de_cr_ff_ou_separador_unicode_na_mesma_linha_recusa"
       ]
