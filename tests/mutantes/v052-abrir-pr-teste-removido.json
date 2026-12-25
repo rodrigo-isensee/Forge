@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-abrir-pr-teste-removido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o teste removido não está entre os sempre aceitos",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "(aceito.fullmatch(n) and not removido(n))",
+      "para": "aceito.fullmatch(n)",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_teste_removido_fora_do_brief_e_falta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o declarado na linha arquivos: vale também para o removido",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if not (declarado(n) or ",
+      "para": "if not ((declarado(n) and not removido(n)) or ",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_teste_removido_declarado_no_brief_passa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "só o tests/test_*.py removido exige declaração: parecer e spec do pedido não",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "and n.startswith(\"tests/test_\") ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_so_o_teste_removido_exige_declaracao"
+      ]
+    }
+  ]
+}

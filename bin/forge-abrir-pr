@@ -161,13 +161,18 @@ def aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base):
 def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset(), raiz=None, mb=None):
     """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief, nem os sempre aceitos, nem o patch do dono cobrem;
     com a `raiz` e o merge-base `mb`, os realinhados do HEAD contam como no `forge-check entrega` (O2 PR4c). O oráculo
-    `tests/test_oraculo_*.py` não está entre os sempre aceitos, também como no `entrega`."""
+    `tests/test_oraculo_*.py` não está entre os sempre aceitos, também como no `entrega`; nem o teste que o HEAD já não tem, que só
+    entra declarado (v052 E900.181)."""
     declarado = fc.escopo_declarado(texto, ramo, raiz, "HEAD", mb)
     derivados = {d for _, _, d in carregar("gerar_derivados", AQUI.parent / "scripts" / "gerar-derivados.py").GERADORES}
     aceito = re.compile(rf"tests/test_(?!oraculo_)[^/]+\.py|tests/mutantes/{re.escape(pedido)}(-[^/]+)?\.json"
                         r"|docs/(reviews|qa|security|devops)/[^/]+\.md")
+
+    def removido(n):  # o git que falha conta como removido (falha fechada); sem a `raiz` não há HEAD a ler
+        return raiz is not None and n.startswith("tests/test_") and fc.git(raiz, "cat-file", "-e", f"HEAD:{n}")[0] != 0
+
     return [f"brief: {n} fora da linha arquivos: do brief" for n in nomes.splitlines()
-            if not (declarado(n) or aceito.fullmatch(n) or n in derivados or n in do_dono)]
+            if not (declarado(n) or (aceito.fullmatch(n) and not removido(n)) or n in derivados or n in do_dono)]
 
 
 def partes(texto):

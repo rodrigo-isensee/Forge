@@ -564,6 +564,13 @@ class RealinhadoComoNoEntrega(Repo):
         self.assertNotIn("brief:", r.stdout)
         self.assertEqual(len(self.chamadas_do_gh()), 1)
 
+    def test_so_o_teste_removido_exige_declaracao(self):
+        """Parecer e spec do pedido que o HEAD não tem seguem sempre aceitos (v052 E900.181: a exceção é só do `tests/test_*.py`)."""
+        fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
+        fora_do_brief = carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief
+        self.assertEqual(fora_do_brief(fc, BRIEF_TESTE, "melhoria/x", "x", "docs/reviews/sumiu.md\ntests/mutantes/x-sumiu.json",
+                                       raiz=self.dir, mb="HEAD"), [])
+
 
 class ForaDoBriefDireto(unittest.TestCase):
     """Sonda S1 do review (05c0896), chamada direto na função: código sob pasta de parecer e spec de outro pedido são faltas."""
