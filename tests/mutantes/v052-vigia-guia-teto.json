@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-vigia-guia-teto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.217: o guia diz a saída do vigia no PR sem check nenhum",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "`fim=erro: nenhum check depois de 20 leituras` (2). ",
+      "para": "",
+      "testes": [
+        "tests.test_vigia_guia.GuiaDoVigia.test_guia_diz_a_saida_sem_check_e_o_proximo_passo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.217: o número do guia é o TETO_SEM_CHECK do script",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "nenhum check depois de 20 leituras",
+      "para": "nenhum check depois de 21 leituras",
+      "testes": [
+        "tests.test_vigia_guia.GuiaDoVigia.test_guia_diz_a_saida_sem_check_e_o_proximo_passo"
+      ]
+    }
+  ]
+}
