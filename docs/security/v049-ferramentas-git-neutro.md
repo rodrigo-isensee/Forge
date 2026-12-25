@@ -3,39 +3,33 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-ferramentas-git-neutro
-commit: 0ac491db9e78d9b23f4d99779743ec1927a6453e
+commit: b556c12c5479afd05310fe377468e179bb56061d
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-24
+data: 2026-12-25
 ---
-# Review de segurança: v049 (E1.3933), ferramentas de teste pelo caminho protegido do git (PR 1737)
+# Review de segurança: v049 (E1.3973), ferramentas de teste pelo caminho protegido do git (PR 1737), revalidação
 
-Escopo lido: o diff de f0b87856 a 0ac491db (cinco arquivos de `bin/`, o teste novo, os testes e as specs de mutante tocados, o fragmento), o `git()` de `bin/forge-check`, de onde vem a proteção, e o corpo do PR. O parecer vale só para as leituras deste diff.
+Delta lido: de 0ac491db a b556c12c, isto é, a junção com a develop (90e20011), os ajustes da spec e do teste do mapa (475ba4c9, 1f0e0f46) e a retirada de `--submodule=short` (b556c12c), com o `git()` de `bin/forge-check` que a sustenta. A rodada anterior, sobre 0ac491db, aprovou sem achado.
 
 Gatilhos: controles do Forge (ferramentas de teste e de mutação que o portão usa)
 
-**afrouxamento real: não.** Nenhuma recusa, conferência ou limite saiu, e sem o `forge-check` ao lado as ferramentas param com erro em vez de ler sem proteção. O que fica mais estreito está declarado no PR: mudança não commitada dentro de um submódulo vira aviso, e a troca de commit dele continua contando.
+**afrouxamento real: não.** A opção saiu da chamada porque o caminho protegido já a impõe em toda leitura; o resultado é o mesmo. Segue declarado no PR o que já estava na rodada anterior: mudança não commitada dentro de um submódulo vira aviso, e a troca de commit dele continua contando.
 
-- ci: 0ac491db9e78d9b23f4d99779743ec1927a6453e verde
-
-## Achados
-
-## Sondas
+- ci: b556c12c5479afd05310fe377468e179bb56061d verde
 
 ## Detalhe dos achados
-Sem achado neste diff.
+Sem achado neste delta.
 
-**As leituras deste diff passam pelo caminho protegido?** Sim. No `forge-testes` e no `forge-mutante`, o `git()` de cada um, a leitura de arquivo no commit, a busca de texto, o resumo do `--regerar` e o `resolver` saem por `git_lido` (`bin/forge_apoio_testes.py:180`). O `forge_erros` usa a mesma função do `forge-check` (`bin/forge_erros.py:213`). A lista de proteção não foi copiada.
+**O submódulo segue fechado nos dois pontos?** Sim. `bin/forge_apoio_testes.py:150` e `bin/forge_erros.py:312` leem pelo `git()` do `forge-check`, que leva `diff.submodule=short` na linha de comando (`bin/forge-check:650`), acima da configuração. Em repositório descartável, com a configuração contrária vinda de cinco origens (cópia, usuário, worktree e duas formas de ambiente) e dois valores, nenhuma leitura entrou no submódulo, e a troca de commit dele seguiu à vista. Controle: sem a opção no `git()`, a mesma sonda acusa os dois pontos.
 
-**Falha fechada:** `forge-check` ausente, link no lugar dele, git que não roda ou que passa do limite viram erro (`bin/forge_apoio_testes.py`, `_forge_check` e `git_lido`; teste `Falhas`). A configuração é relida a cada chamada, então mudança no meio da rodada não escapa (teste `test_programa_definido_depois_da_primeira_leitura`).
+**Algum teste que prova isso saiu?** Não. `Submodulo.test_diff_entre_commits_nao_entra_no_submodulo` exercita os dois pontos e está igual. Saíram só dois mutantes, que tiravam a opção repetida e já não mudavam o resultado. A guarda única tem mutante próprio em `tests/mutantes/v049-git-neutro-gancho-da-config-4.json`, provado pelos testes `DiffEntreCommits`.
 
-**Busca da base:** passa pela mesma função, com os ganchos desligados e sem abrir submódulo (testes `BuscaDaBase`). O nome do ramo segue validado antes e vai depois do fim das opções. Das variáveis do git herdadas, só as de configuração chegam a ela.
+**A junção tirou proteção de alguma leitura?** Não. O conflito foi só nas listas de testes do `bin/forge-testes`, e as entradas dos dois lados ficaram. Nos cinco arquivos de `bin/`, o diff do PR contra a develop é o mesmo de antes, fora a opção retirada, e a develop não trouxe a eles chamada nova de git.
 
-**Mensagem de erro:** traz o comando e o código de saída, sem o texto do git, que podia citar endereço do remoto.
+**Ajustes de teste:** a isenção acompanha a mesma linha de código, que mudou de número; o teste do mapa passou a levar o `forge-check`, de que a ferramenta precisa.
 
-**Conferido aqui:** os 20 testes de `tests/test_ferramentas_git_neutro.py` passam; os casos com programa plantado provam antes, com o git comum, que ele dispara. Em repositório descartável, com programa que só cria um arquivo-marca, as leituras de conteúdo deste diff não rodaram diff externo, conversor de texto nem filtro da cópia, e devolveram o resultado certo. Variável herdada que aponta outro repositório não desvia a leitura.
-
-**Mutantes:** as specs antigas editadas mantêm a guarda e acompanham o lugar novo dela; as isenções retiradas não são mais necessárias. A mutação do diff está verde no CI.
+**Conferido aqui:** 43 testes verdes (`test_ferramentas_git_neutro`, `test_mapa_calculado` e `test_git_neutro.DiffEntreCommits`). A mutação do diff está verde no CI, run 51820051793.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Leitura, testes do diff e sondas locais em repositório descartável, com git 2.53. A suíte inteira e a mutação ficam no CI.
+Nenhum risco aceito. Leitura, testes do delta e sonda local em repositório descartável, com git 2.53. A suíte inteira e a mutação ficam no CI.
