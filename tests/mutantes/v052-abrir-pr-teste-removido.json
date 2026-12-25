@@ -27,7 +27,7 @@
       "guarda": "sem a raiz não há HEAD a ler: o teste segue sempre aceito",
       "arquivo": "bin/forge-abrir-pr",
       "de": "raiz is not None and ",
-      "para": "",
+      "para": "True and ",
       "testes": [
         "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao"
       ]
