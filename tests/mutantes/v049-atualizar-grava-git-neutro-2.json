@@ -6,16 +6,16 @@
       "id": "M8",
       "guarda": "voltar-versao: a leitura dos arquivos do projeto que falha recusa a volta",
       "arquivo": "bin/forge_versoes.py",
-      "de": "    if codigo != 0:\n        raise EstadoIlegivel(\"o git status falhou\")\n",
-      "para": "    if False:\n        raise EstadoIlegivel(\"o git status falhou\")\n",
+      "de": "    if r.returncode not in aceita:\n",
+      "para": "    if False:\n",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_status_que_falha_nao_vira_arvore_limpa"]
     },
     {
       "id": "M9",
       "guarda": "voltar-versao: arquivo mudado no projeto segue recusado",
       "arquivo": "bin/forge_versoes.py",
-      "de": "return arquivos or [nome",
-      "para": "return False or [nome",
+      "de": "nome not in registrados or _estado_do_submodulo(",
+      "para": "nome in registrados and _estado_do_submodulo(",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada"]
     },
     {
@@ -33,9 +33,9 @@
       "id": "M11",
       "guarda": "voltar-versao: arquivo do projeto não é lido como submódulo",
       "arquivo": "bin/forge_versoes.py",
-      "de": "or nome in registrados and _estado_do_submodulo(",
+      "de": "or nome not in registrados or _estado_do_submodulo(",
       "para": "or _estado_do_submodulo(",
-      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_guardado_pelo_filtro_do_projeto_nao_e_mudanca"]
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada"]
     },
     {
       "id": "M12",

@@ -342,7 +342,7 @@ class Voltar(Aninhado):
         self.recusa("Há mudanças não salvas")
 
     def test_arquivo_guardado_pelo_filtro_do_projeto_nao_e_mudanca(self):
-        """Lido sem o filtro, o arquivo com o horário mudado pareceria outro; a volta conclui, como antes."""
+        """A conferência lê sem o filtro; o arquivo como o git o gravou segue limpo, mesmo relido por conteúdo (índice velho)."""
         self.git("switch", "-q", "develop")
         for chave, valor in (("clean", "tr a-z A-Z"), ("smudge", "tr A-Z a-z")):
             self.git("config", f"filter.m.{chave}", valor)
@@ -352,18 +352,8 @@ class Voltar(Aninhado):
         self.git("commit", "-q", "-m", "com filtro")
         self.git("switch", "-q", "trabalho")
         self.upgrade_com_o_sub_pendente()
-        os.utime(self.proj / "a.dat", (1, 1))
-        lidos, real = [], fv.estado
-
-        def espiar(pasta, *opcoes):
-            achados = real(pasta, *opcoes)
-            if Path(pasta) == self.proj:
-                lidos.append(achados)
-            return achados
-        # sem a trava opcional, o `git status` da volta não regrava o índice, e o `a.dat` chega à guarda
-        with mock.patch.dict(os.environ, GIT_OPTIONAL_LOCKS="0"), mock.patch.object(fv, "estado", espiar):
-            codigo, dito, _ = self.voltar()
-        self.assertEqual([sorted(achados) for achados in lidos], [[(" M", b"a.dat"), (" M", b"sub")]])
+        os.utime(self.proj / ".git" / "index", (1, 1))
+        codigo, dito, _ = self.voltar()
         self.assertEqual(codigo, 0, dito)
         self.assertEqual(self.git("branch", "--show-current"), "trabalho")
 
@@ -384,8 +374,13 @@ class Voltar(Aninhado):
 
     def test_status_que_falha_nao_vira_arvore_limpa(self):
         self.upgrade_com_o_sub_pendente()
-        real = fv.git
-        with mock.patch.object(fv, "git", lambda projeto, *args: (128, "") if args[0] == "status" else real(projeto, *args)):
+        real = subprocess.run
+
+        def falha(cmd, *args, **kwargs):
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 128, b"", b"o git status falhou")
+            return real(cmd, *args, **kwargs)
+        with mock.patch.object(fv.subprocess, "run", falha):
             self.recusa("Não consegui conferir")
 
     def mesclar(self):

@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-voltar-versao-com-filtro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a conferência da volta não roda o filtro do projeto (a leitura antiga de volta)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    return [nome for col, nome in estado(topo)\n",
+      "para": "    return git(topo, \"status\", \"--porcelain\", \"--ignore-submodules=all\")[1] or [nome for col, nome in estado(topo)\n",
+      "testes": [
+        "tests.test_voltar_versao.FiltroDoProjeto.test_projeto_limpo_volta_sem_a_conferencia_rodar_o_filtro"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "mudança real no arquivo do projeto segue recusada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "nome not in registrados or _estado_do_submodulo(",
+      "para": "nome in registrados and _estado_do_submodulo(",
+      "testes": [
+        "tests.test_voltar_versao.FiltroDoProjeto.test_mudanca_real_arquivo_novo_e_so_a_data_seguem_recusados_sem_o_filtro"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "submódulo que só está em outro commit segue aceito",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "or _estado_do_submodulo(os.fsencode(topo), nome)]",
+      "para": "or True]",
+      "testes": [
+        "tests.test_voltar_versao.FiltroDoProjeto.test_projeto_limpo_volta_sem_a_conferencia_rodar_o_filtro"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "commit do submódulo já no índice segue recusado",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if col != \" M\" or nome not in registrados",
+      "para": "if nome not in registrados",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "arquivo mudado dentro do submódulo segue recusado",
+      "arquivo": "bin/forge_versoes.py",
+      "de": " or _estado_do_submodulo(os.fsencode(topo), nome)]",
+      "para": "]",
+      "testes": [
+        "tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada"
+      ]
+    }
+  ]
+}
