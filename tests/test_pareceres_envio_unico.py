@@ -21,14 +21,15 @@ MARCAS = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "sequencer", "rebase-
 QUIT = "{op} parado: `{git} {op} --quit` o encerra e deixa os arquivos como estão; `--abort` apagaria a resolução e os commits da sequência"
 REBASE = ("rebase parado: resolva, dê `git add` e rode `{git} rebase --continue`; `--abort` apagaria a resolução e as mudanças não "
           "gravadas")
+SEM_HEAD = "rebase parado sem `head-name`, que o git não continua: `{git} rebase --quit` o encerra e deixa os arquivos como estão"
 SAIDAS = {
     "CHERRY_PICK_HEAD": QUIT.replace("{op}", "cherry-pick"),
     "REVERT_HEAD": QUIT.replace("{op}", "revert"),
     "MERGE_HEAD": "merge parado: resolva, dê `git add` e rode `{git} merge --continue`; `--abort` apagaria a resolução",
     "sequencer": ("sequência de cherry-pick ou revert parada (o `git status` pode não mostrar): `{git} cherry-pick --quit`; os commits "
                   "já feitos ficam, os que faltam não entram"),
-    "rebase-merge": REBASE,
-    "rebase-apply": REBASE,
+    "rebase-merge": SEM_HEAD,  # as pastas que os testes criam não têm `head-name`
+    "rebase-apply": SEM_HEAD,
 }
 PATCHES = ("aplicação de patches parada: resolva, dê `git add` e rode `{git} am --continue`; `--abort` apagaria a resolução e os "
            "patches já aplicados")
@@ -310,7 +311,7 @@ class EnvioUnico(tfp.GhFalso):
                        capture_output=True)
         r = self.rodar()
         self.assertEqual((r.returncode, self.envios()), (1, 0), r.stdout + r.stderr)
-        self.assertIn("operação do git em curso na raiz (rebase-merge): ", r.stderr)
+        self.assertIn(self.saida("rebase-merge", REBASE), r.stderr)  # o rebase que o git deixa tem `head-name`
         self.assertEqual(self.marcas(), ["rebase-merge"])
 
     def saida(self, marcas, texto, raiz=None):
@@ -358,7 +359,39 @@ class EnvioUnico(tfp.GhFalso):
         r = self.rodar()
         self.recusa(r, self.saida("CHERRY_PICK_HEAD, rebase-merge", SAIDAS["CHERRY_PICK_HEAD"]))
         self.sugerido(r)  # um comando só
-        self.assertNotIn("rebase --continue", r.stderr)
+        self.assertNotIn(" rebase --", r.stderr)
+
+    def test_rebase_com_head_name_segue_com_continue(self):
+        self.os_tres()
+        for marca in ("rebase-merge", "rebase-apply"):
+            with self.subTest(marca=marca):
+                pasta = self.repo / ".git" / marca
+                pasta.mkdir()
+                (pasta / "head-name").write_text(f"refs/heads/{tfp.BRANCH}\n", encoding="utf-8")
+                r = self.rodar(copias=[*self.copias.values(), "--raiz", self.repo], cwd=self.tmp)
+                self.recusa(r, self.saida(marca, REBASE))
+                shutil.rmtree(pasta)
+
+    def test_o_comando_sugerido_encerra_o_rebase_sem_head_name(self):
+        """A raiz se lê de outra pasta: o `head-name` é procurado nela. O `--continue` o git recusa nesse estado."""
+        self.os_tres()
+        solto = self.repo / "solto.py"
+        solto.write_text("trabalho\n", encoding="utf-8")
+        for marca in ("rebase-merge", "rebase-apply"):
+            with self.subTest(marca=marca):
+                (self.repo / ".git" / marca).mkdir()
+                antes = self.git("status", "--porcelain")
+                r = self.rodar(copias=[*self.copias.values(), "--raiz", self.repo], cwd=self.tmp)
+                self.recusa(r, self.saida(marca, SEM_HEAD))
+                comando = self.sugerido(r)
+                self.assertEqual(comando[-2:], ["rebase", "--quit"])
+                seguir = subprocess.run([*comando[:-1], "--continue"], cwd=self.tmp, env=self.env, capture_output=True, timeout=30)
+                self.assertNotEqual(seguir.returncode, 0)
+                self.assertEqual(self.marcas(), [marca])
+                subprocess.run(comando, cwd=self.tmp, env=self.env, check=True, capture_output=True, timeout=30)
+                self.assertEqual(self.marcas(), [])
+                self.assertEqual(self.git("status", "--porcelain"), antes)
+                self.assertEqual(solto.read_text(encoding="utf-8"), "trabalho\n")
 
     def test_o_comando_sugerido_tira_a_sequencia_vazia(self):
         self.os_tres()
