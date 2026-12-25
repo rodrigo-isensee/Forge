@@ -19,6 +19,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge-cota-ci` | aviso de minutos do Actions perto do fim (R-CUSTO). Só leitura, sem custo, só biblioteca padrão. |
 | `forge-desfazer` | volta ao último ponto bom, sem apagar histórico. Rode no terminal, dentro do projeto. |
 | `forge-doutor` | doutor, o diagnóstico do projeto em linguagem simples (primeiro uso, F3). Rode no terminal, dentro do projeto. |
+| `forge-enviar-pareceres` | junta os commits de parecer dos revisores na branch do PR e envia tudo num envio só (v052 E900.14). |
 | `forge-fechar` | fecha uma entrega na branch de integração com os passos mecânicos do integrador (TA-5, R-FLUXO, R-CONTRIB). |
 | `forge-init` | prepara um projeto para ser desenvolvido pela fábrica. |
 | `forge-mutante` | mutantes declarados do pedido (OK-14 e M-1). Só biblioteca padrão. |
@@ -103,6 +104,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | Arquivo | O que faz |
 | --- | --- |
 | `abrir-pedido-release.py` | Abre o pedido release-X.Y.Z.md na pasta de pedidos, com o corte do pedido da release anterior; nunca sobrescreve. |
+| `anotar-motivo.py` | o motivo da falha da mutação ou da catraca em anotação do run, legível sem baixar o registro |
 | `arvore-testada.py` | a árvore deste checkout já passou pela suíte na develop? (EST-M7, decisões do dono 7a e 29). Só biblioteca padrão. |
 | `ci-local` | ci-local: roda localmente a bateria do CI sobre um PR e, com --publicar, grava o resultado como commit status `ci-local`. |
 | `ci-reaproveita.py` | CI-SEM-REPETIR (v048 E14.373): filtros da resposta da API do GitHub que o passo `arvore` do ci.yml usa para decidir se a suíte |

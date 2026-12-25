@@ -21,7 +21,7 @@ import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -77,6 +77,7 @@ class Brinquedo(unittest.TestCase):
             pasta.mkdir(parents=True)
         for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
             (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        ligar_git_neutro(self.dir)
         for nome in ("a", "b", "c", "d", "e"):
             self.modulo(nome)
         (self.dir / ".gitignore").write_text("__pycache__/\n")

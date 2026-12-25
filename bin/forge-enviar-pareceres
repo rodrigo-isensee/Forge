@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Forge: junta os commits de parecer dos revisores na branch do PR e envia tudo num envio só (v052 E900.14).
+
+Uso: forge-enviar-pareceres <pedido> <cópia do revisor> [<cópia do revisor> ...] [--raiz DIR]
+     A raiz é a cópia com a branch do PR, no head dele; cada cópia tem um commit só de parecer sobre esse head, sem envio.
+Cada envio de parecer roda a suíte do CI outra vez; aqui os revisores publicam (`forge-check parecer publicar`), commitam e param,
+e este comando traz os commits (cherry-pick: autor e mensagem de cada papel) e faz um `git push` comum, com o pre-push de sempre.
+Não publica, não grava status e não decide aprovação: o `forge-check pr` confere depois, como hoje. Tudo se confere antes da
+junção: o commit só toca o documento do papel; o texto é o publicado pelo papel neste head (`forge_pareceres.vigentes`: conta dona,
+registro do `publicar`, sha256 do comentário); nenhum parecer exigido (agregado `pareceres`) ou publicado falta nem vem de duas
+cópias; e a raiz não tem mudança no índice nem operação do git em curso (cherry-pick, revert, merge ou rebase parado). O envio leva só a branch, por extenso e sem etiquetas.
+Saída: `<contexto> commit=<sha>` por parecer e `fim=ok pr=<n> pareceres=<n> envios=1 head=<sha>` (0), ou o motivo (1).
+Reversão: apagar este arquivo; a receita volta a um envio por parecer."""
+import argparse
+import contextlib
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forge_pareceres as fp  # noqa: E402
+
+TIPO_DA_PASTA = {"docs/reviews": "review", "docs/qa": "qa", "docs/security": "revisao-seguranca", "docs/devops": "revisao-devops"}
+PROTEGIDAS = ("develop", "homolog", "main")
+EM_CURSO = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "sequencer", "rebase-merge", "rebase-apply")  # o que o git deixa
+DE_OUTRO_REPOSITORIO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")  # herdadas de um hook: venceriam a raiz
+
+
+def git(raiz, *args):
+    """O git que grava ou envia: o comum, com os hooks da cópia (o pre-push confere o envio); falha: Recusa com o fim do erro."""
+    r = subprocess.run(["git", *args], cwd=raiz, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+    if r.returncode:
+        raise fp.Recusa(f"git {args[0]} falhou: {r.stderr.strip()[-600:]}")
+    return r.stdout.strip()
+
+
+def commit_da_copia(raiz, copia, head, nomes):
+    """(tipo, commit, sha256 do texto) do parecer no HEAD da `copia`, trazido para a raiz sem ref: um commit só sobre o `head`, com
+    um arquivo comum, de um dos `nomes`, na pasta de um papel; senão, Recusa."""
+    copia = Path(copia).resolve()
+    commit = fp.git_lido(copia, "rev-parse", "HEAD")[1].strip()
+    fp.git_lido(raiz, "fetch", "-q", "--no-tags", str(copia), "HEAD")
+    if not fp.tem_commit(raiz, commit):
+        raise fp.Recusa(f"{str(copia)!r}: não li o commit do parecer")
+    if fp.git_lido(raiz, "rev-list", "--parents", "-n1", commit)[1].split() != [commit, head]:
+        raise fp.Recusa(f"{str(copia)!r}: o HEAD não é um commit só sobre o head do PR ({head[:7]})")
+    campos = fp.git_lido(raiz, "diff-tree", "-r", "-z", "--no-renames", head, commit)[1].split("\0")
+    nome = campos[1] if len(campos) == 3 else ""  # `:<modo> <modo novo> <blob> <blob> <status>`, o caminho e o fim
+    pasta, _, arquivo = nome.rpartition("/")
+    tipo = TIPO_DA_PASTA.get(pasta)
+    if not (tipo and fp.e_parecer(nome) and campos[0].split()[1] == "100644" and arquivo in nomes):
+        raise fp.Recusa(f"{str(copia)!r}: o commit {commit[:7]} não toca só o documento do papel ({' ou '.join(nomes)})")
+    texto = fp.git_lido(raiz, "cat-file", "blob", f"{commit}:{nome}")[1]
+    return tipo, commit, hashlib.sha256(fp.normalizar(texto).encode()).hexdigest()
+
+
+def exigidos(raiz, head):
+    """Os contextos que o agregado `pareceres` mais novo do head, da conta dona, diz faltar; sem ele legível, Recusa."""
+    contas = fp.contas_aceitas(raiz)
+    texto = next((str(s.get("description")) for s in fp.statuses_de(raiz, fp.repositorio_do_remoto(raiz), head)
+                  if s.get("context") == fp.AGREGADO and fp.login(s.get("creator")) in contas), "")
+    if not texto.startswith(("todos os exigidos", "faltam: ")):
+        raise fp.Recusa(f"o status `{fp.AGREGADO}` do head não diz quais pareceres o PR exige; publique de novo o último parecer")
+    return set(re.findall(r"parecer-[a-z]+", texto))
+
+
+def sem_operacao_em_curso(raiz):
+    """Recusa a raiz com operação do git parada: a junção falharia e o `--abort` dela desfaria a da pessoa (v052 E900.168)."""
+    cod, saida = fp.git_lido(raiz, "rev-parse", *(x for marca in EM_CURSO for x in ("--git-path", marca)))
+    if cod:
+        raise fp.Recusa("não li se a raiz tem operação do git em curso; nada foi enviado")
+    achadas = [m for m, caminho in zip(EM_CURSO, saida.splitlines()) if os.path.lexists(os.path.join(raiz, caminho))]
+    if achadas:
+        raise fp.Recusa(f"operação do git em curso na raiz ({', '.join(achadas)}); termine-a ou aborte-a antes (o `git status` diz "
+                        "como); nada foi enviado")
+
+
+def juntar(raiz, pedido, copias):
+    """Confere tudo, junta e envia; devolve as linhas da saída. Recusa antes do envio deixa a branch no head de antes."""
+    sem_operacao_em_curso(raiz)  # antes de ler o head: no rebase parado ele está solto
+    branch, head = (fp.git_lido(raiz, *args)[1].strip() for args in (("symbolic-ref", "--short", "HEAD"), ("rev-parse", "HEAD")))
+    if branch in PROTEGIDAS:
+        raise fp.Recusa(f"{branch}: branch protegida só muda por PR (R-FLUXO)")
+    pr = fp.pr_aberto(raiz, branch, head)["number"]
+    nomes = (f"{pedido}.md", f"{branch.partition('/')[2]}.md")  # os dois nomes que a receita dá ao documento
+    juntos = {tipo: (commit, sha256) for tipo, commit, sha256 in (commit_da_copia(raiz, c, head, nomes) for c in copias)}
+    if len(juntos) != len(copias):
+        raise fp.Recusa("mais de uma cópia com o mesmo tipo de parecer; passe uma por papel")
+    vigentes = fp.vigentes(raiz, pr, head, pedido)
+    for tipo, (_, sha256) in juntos.items():
+        _, motivo, origem, publicado, *_ = vigentes.get(tipo, (None, "nenhum status no PR", None, None))
+        if (origem, publicado) != (head, sha256):
+            raise fp.Recusa(f"{fp.CONTEXTOS[tipo]}: sem publicação deste texto no head {head[:7]} ({motivo}); o papel publica antes")
+    publicados = {fp.CONTEXTOS[tipo] for tipo, lido in vigentes.items() if lido[2] == head}
+    falta = (exigidos(raiz, head) | publicados) - {fp.CONTEXTOS[tipo] for tipo in juntos}
+    if falta:
+        raise fp.Recusa(f"falta o commit de: {', '.join(sorted(falta))}; nada foi enviado")
+    ordem = [tipo for tipo in fp.CONTEXTOS if tipo in juntos]
+    if fp.git_lido(raiz, "diff-index", "--cached", "--quiet", "HEAD")[0]:  # o `--abort` abaixo apagaria o que só está no índice
+        raise fp.Recusa("a raiz tem mudança no índice (ou ele não se lê); tire-a com `git restore --staged <arquivo>`; o arquivo fica")
+    sem_operacao_em_curso(raiz)  # de novo: a conferência acima fala com a rede, e a pessoa pode ter começado uma
+    try:
+        git(raiz, "cherry-pick", "--ff", *(juntos[tipo][0] for tipo in ordem))
+    except fp.Recusa:
+        with contextlib.suppress(fp.Recusa):  # parou antes do 1.º commit: não há junção a desfazer
+            git(raiz, "cherry-pick", "--abort")
+        raise
+    novos = git(raiz, "rev-list", "--reverse", f"{head}..HEAD").split()
+    envio = ("push", "--no-tags", "--no-follow-tags", "--", "origin", f"refs/heads/{branch}:refs/heads/{branch}")  # só a branch
+    try:
+        git(raiz, *envio)
+    except (fp.Recusa, subprocess.TimeoutExpired) as e:
+        raise fp.Recusa(f"{e}\nos pareceres estão juntados aqui, falta só o envio: git {' '.join(envio)}") from None
+    return [f"{fp.CONTEXTOS[tipo]} commit={c}" for tipo, c in zip(ordem, novos)] + [
+        f"fim=ok pr={pr} pareceres={len(novos)} envios=1 head={novos[-1]}"]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("pedido")
+    p.add_argument("copias", nargs="+", metavar="cópia do revisor")
+    p.add_argument("--raiz", default=".")
+    a = p.parse_args()
+    for nome in DE_OUTRO_REPOSITORIO:
+        os.environ.pop(nome, None)
+    try:
+        print("\n".join(juntar(a.raiz, a.pedido, a.copias)))
+    except (fp.Recusa, ValueError, OSError, subprocess.TimeoutExpired) as e:
+        print(f"forge-enviar-pareceres: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

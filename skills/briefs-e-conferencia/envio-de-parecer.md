@@ -9,7 +9,7 @@ A pasta do portão: `docs/reviews/` (review), `docs/qa/` (QA), `docs/security/` 
 3. **Uma ação por chamada do Bash**, com o caminho e a branch literais:
    - `git add docs/<pasta do portão>/<pedido>.md` (o seu caminho, explícito; nada de `git add .` nem `-A`);
    - `git commit -m "docs(<portão>): parecer de <pedido>" -m "<linhas de atribuição>"` (vários `-m`, sem heredoc; `<portão>` é `review`, `qa`, `seguranca` ou `devops`);
-   - `git push origin <branch>`.
+   - **sem `git push`: o envio é um só, dos pareceres juntos.** Pare no commit e relate o caminho da cópia (ela fica até o envio). Quem fecha a rodada, na cópia da branch no head do PR, roda `forge-enviar-pareceres <pedido> <cópia> <cópia> <cópia>`: ele confere, junta e envia uma vez, e o `parecer conferido` cita o sha que ele imprime: o sha do commit na cópia do revisor não serve para o `parecer conferido`, porque a junção pode trocá-lo. Parecer sozinho na rodada, ou junção recusada: `git push origin <branch>`, um por vez.
    Na chamada de ação crítica (commit, push, pull), nada de heredoc, `$?`, `$VAR`, `${...}` nem `&&` encadeando outra ação: os hooks leem o comando inteiro e recusam o que não sabem resolver.
 4. **Envio recusado por estar atrás do remoto:** numa chamada, `git pull --rebase origin <branch>`; noutra, o `git push origin <branch>` de novo. As cópias de trabalho não têm upstream: sem `origin <branch>`, o pull falha.
 5. **Sem ID curto de mutante no parecer.** Cite o mutante pela guarda (`<arquivo>:<linha>` e o que ela barra) ou pelo arquivo de `tests/mutantes/`; o ID curto do JSON, solto no texto, cai na neutralidade (`R-NEUTRO`) e devolve o parecer.

@@ -41,6 +41,8 @@ fi
 [ -f "$d/saida" ] && cat "$d/saida" >&2
 exit "$(cat "$d/checks")"
 """
+# Fora do terminal, o `gh pr checks` separa as colunas por tabulação: nome, resultado, tempo, endereço.
+LINHA_DO_CODIGO = {0: "suíte\tpass\t1m\thttps://x", 1: "suíte\tfail\t1m\thttps://x", 8: "suíte\tpending\t0\thttps://x"}
 
 
 def laco():
@@ -80,8 +82,8 @@ class LacoDoPr(unittest.TestCase):
             (pasta / "sequencia").write_text("\n".join(sequencia) + "\n", encoding="utf-8")
         (pasta / "estados").write_text("\n".join(estados) + "\n", encoding="utf-8")
         (pasta / "checks").write_text(f"{checks}\n", encoding="utf-8")
-        if saida is not None:
-            (pasta / "saida").write_text(saida + "\n", encoding="utf-8")
+        saida = LINHA_DO_CODIGO[checks] if saida is None else saida
+        (pasta / "saida").write_text(saida + "\n", encoding="utf-8")
         if falha:
             (pasta / "falha").write_text("", encoding="utf-8")
         sleep = pasta / "sleep"
@@ -130,35 +132,81 @@ class LacoDoPr(unittest.TestCase):
                 self.assertEqual((r.stdout, r.returncode, vistas), ("fim=sem-ci\n", 0, 4))
                 r, vistas = self.rodar(["OPEN"] * 2 + ["MERGED"], checks=1, saida=sem_checks, bloco=bloco)
                 self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 3))
-                r, vistas = self.rodar(["OPEN"], checks=1, saida="X  fail", bloco=bloco)
+                r, vistas = self.rodar(["OPEN"], checks=1, saida="error connecting to api.github.com", bloco=bloco)
                 self.assertEqual((r.stdout, r.returncode, vistas), ("fim=checks:1\n", 0, 1))
 
     def test_pendente_no_meio_zera_a_contagem_de_voltas_sem_rodada(self):
         """ESPERA-404-NA-ABERTURA (v049 E1.171, qa A1): só 4 voltas SEGUIDAS sem rodada são `fim=sem-ci`; uma volta com
         checks pendentes de verdade no meio recomeça a conta (sem-checks, pendente, sem-checks não soma 4)."""
-        s, p = "1|no checks reported on the 'melhoria/x' branch", "8|bateria  pending"
+        s, p = "1|no checks reported on the 'melhoria/x' branch", "8|suíte\tpending"
         r, vistas = self.rodar(["OPEN"], sequencia=[s, s, s, p, s])
         self.assertEqual((r.stdout, vistas), ("fim=teto\n", VOLTAS))
         r, vistas = self.rodar(["OPEN"] * 7 + ["MERGED"], sequencia=[s, s, s, p, s, s, s], bloco=laco_longo())
         self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 8))
 
     def test_checks_pendentes_de_verdade_nao_viram_sem_ci(self):
-        r, vistas = self.rodar(["OPEN"], checks=8, saida="bateria  pending")
+        r, vistas = self.rodar(["OPEN"], checks=8, saida="bateria (python 3.14)\tpending")
         self.assertEqual((r.stdout, vistas), ("fim=teto\n", VOLTAS))
 
     def test_laco_longo_espera_alem_de_5_leituras_e_sai_no_estado(self):  # CI de ~20 min: sem o teto de 170 s
-        estados = ["OPEN"] * 12 + ["MERGED"]
-        pasta = pasta_com_gh(GH)
-        (pasta / "estados").write_text("\n".join(estados) + "\n", encoding="utf-8")
-        (pasta / "checks").write_text("8\n", encoding="utf-8")
-        sleep = pasta / "sleep"
-        sleep.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        sleep.chmod(0o755)
-        env = dict(os.environ, PATH=f"{pasta}{os.pathsep}{os.environ.get('PATH', '')}")
-        r = subprocess.run(["bash", "--norc", "--noprofile", "-c", laco_longo()], env=env, capture_output=True,
-                           text=True, timeout=60)
-        vistas = len((pasta / "vistas").read_text(encoding="utf-8").splitlines())
+        r, vistas = self.rodar(["OPEN"] * 12 + ["MERGED"], checks=8, bloco=laco_longo())
         self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 13))
+
+    # ESPERAR-ESTADO-ESPERA (v052 E900.16): decidem as linhas, não o código do `gh pr checks` (1 com uma falha e 18 pendentes;
+    # 8 com só o parecer ou o rótulo por vir). `codigo` é o que o gh devolve em cada caso.
+    ESPERAM = ("bateria", "bateria (pareceres)", "bateria (espera parecer)", "catraca (espera rótulo)")
+
+    def conferir(self, linhas, codigo, fim):
+        """`fim=None`: o laço continua (o com teto dá fim=teto; o longo só sai no MERGED da 7.ª leitura)."""
+        saida = "\n".join(f"{nome}\t{resultado}\t0\thttps://x\t" for nome, resultado in linhas)
+        for bloco, volta in ((None, "teto"), (laco_longo(), "MERGED")):
+            with self.subTest(linhas=linhas, longo=bloco is not None):
+                r, vistas = self.rodar(["OPEN"] * 6 + ["MERGED"], checks=codigo, saida=saida, bloco=bloco)
+                self.assertEqual(r.stdout, f"fim={fim or volta}\n")
+                self.assertEqual(vistas, 1 if fim else VOLTAS if bloco is None else 7)
+
+    def test_check_pendente_de_verdade_segura_o_laco_mesmo_com_falha(self):
+        self.conferir([("lint", "fail"), ("suíte", "pending")], 1, None)
+        self.conferir([("lint", "pass"), ("suíte", "pending"), ("bateria (espera parecer)", "pending")], 8, None)
+        for nome in ("bateria (python 3.14)", "catraca (conferência)", "minha bateria"):  # testes de verdade, de nome parecido
+            self.conferir([("lint", "pass"), (nome, "pending")], 8, None)
+
+    def test_so_parecer_ou_rotulo_pendente_encerra_o_laco(self):
+        for nome in self.ESPERAM:
+            self.conferir([("suíte", "pass"), (nome, "pending")], 8, "checks:3")
+        self.conferir([("suíte", "pass")] + [(nome, "pending") for nome in self.ESPERAM], 8, "checks:3")
+        self.conferir([("suíte", "fail"), ("bateria (espera parecer)", "pending")], 1, "checks:1")
+
+    def test_so_a_espera_na_lista_ainda_e_pendente(self):  # PR recém-aberto: os testes ainda não apareceram
+        self.conferir([("catraca (espera rótulo)", "pending"), ("cobertura", "skipping")], 8, None)
+
+    def test_tudo_terminado_encerra_com_o_resultado(self):
+        self.conferir([("suíte", "pass"), ("cobertura", "skipping"), ("bateria", "pass")], 0, "checks:0")
+        self.conferir([("suíte", "pass"), ("bateria (pareceres)", "fail")], 1, "checks:1")
+
+    # v052 E900.119: o verde pede um `pass` e só resultados conhecidos; na dúvida, `checks:1`.
+    def test_resultado_desconhecido_nunca_da_verde(self):
+        for resultado in ("neutral", "bypass", "passou", ""):  # os do meio contêm `pass`; o vazio é coluna sem resultado
+            self.conferir([("suíte", "pass"), ("lint", resultado)], 0, "checks:1")
+        self.conferir([("suíte", "pass"), ("lint", "neutral"), ("bateria (espera parecer)", "pending")], 8, "checks:1")
+        self.conferir([("lint", "neutral"), ("suíte", "pending")], 8, None)
+
+    def test_so_check_pulado_nao_da_verde(self):
+        self.conferir([("cobertura", "skipping"), ("lint", "skipping")], 0, "checks:1")
+
+    def test_check_cancelado_sai_como_reprovado(self):
+        self.conferir([("suíte", "pass"), ("lint", "cancel")], 1, "checks:1")
+
+    def test_check_pulado_junto_de_pass_segue_verde(self):
+        self.conferir([("suíte", "pass"), ("cobertura", "skipping")], 0, "checks:0")
+
+    def test_a_skill_diz_o_que_o_checks_1_cobre(self):
+        linha = re.search(r"(?m)^\| `fim=checks:1` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)
+        self.assertRegex(linha, r"sem `pass`.*desconhecido")
+
+    def test_a_skill_diz_o_prazo_e_o_que_fazer_com_falha_e_pendente(self):
+        teto = re.search(r"(?m)^\| `fim=teto` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)
+        self.assertRegex(teto, r"Repita até \d+ vezes .*relate os pendentes.*já há falha")
 
 
 class LacoDoLog(unittest.TestCase):

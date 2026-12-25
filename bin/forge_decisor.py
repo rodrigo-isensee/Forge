@@ -17,10 +17,11 @@ Importado pelo `bin/forge-check` só quando um destes roda:
 O placar (decididas × perguntas × revertidas) sai no `forge-check metricas` (`placar`).
 """
 import datetime
+import functools
+import importlib.util
 import json
 import os
 import re
-import subprocess
 from pathlib import Path
 
 REGISTRO = Path("docs") / "kanban" / "decisoes-obvias.jsonl"
@@ -52,31 +53,32 @@ def decidir(*, irreversivel, dinheiro, escopo, criterio, alternativas_piores, re
     return "decidida", None
 
 
-def _git(raiz, *args):
-    """(rc, stdout em bytes) do git na raiz, sem as `GIT_*` herdadas (um `GIT_DIR` venceria o -C); (1, b"") se o git não roda."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    try:
-        r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, env=env, timeout=30, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return 1, b""
-    return r.returncode, r.stdout
+@functools.cache
+def _controle():
+    """O bin/forge_controle.py vizinho, pelo caminho do arquivo: outra pasta com um módulo de mesmo nome no `sys.path` não o troca."""
+    spec = importlib.util.spec_from_file_location("forge_controle_decisor", Path(__file__).resolve().parent / "forge_controle.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
 
 
 def parecer_no_git(raiz, caminho):
     """A1 do #863: o texto de `caminho` no HEAD do repositório cuja raiz é `raiz`, ou None: raiz que não é a do repositório,
-    fora do HEAD, link simbólico ou executável (modo diferente de 100644), acima de 1 MiB, ou com diferença no índice ou na árvore."""
-    rc, topo = _git(raiz, "rev-parse", "--show-toplevel")
+    fora do HEAD, link simbólico ou executável (modo diferente de 100644), acima de 1 MiB, ou com diferença no índice ou na árvore.
+    Lê pelo `git_neutro` do vizinho forge_controle (v049 E1.3678), carregado só aqui: o commit-msg usa o `conferir`, sem git."""
+    git_neutro, igual_ao_head = _controle().git_neutro, _controle().igual_ao_head
+    rc, topo = git_neutro(raiz, "rev-parse", "--show-toplevel")
     if rc != 0 or Path(topo.decode("utf-8", "replace").strip()).resolve() != Path(raiz).resolve():
         return None
-    rc, linha = _git(raiz, "ls-tree", "-l", "HEAD", "--", caminho)
+    rc, linha = git_neutro(raiz, "ls-tree", "-l", "HEAD", "--", caminho)
     campos = linha.decode("utf-8", "replace").split()
     if rc != 0 or len(campos) != 5 or campos[0] != "100644":
         return None
     if not campos[3].isdigit() or int(campos[3]) > TETO_DA_CONFIRMACAO:
         return None
-    if _git(raiz, "diff", "--quiet", "HEAD", "--", caminho)[0] != 0:
+    if not igual_ao_head(raiz, caminho):
         return None
-    return _git(raiz, "cat-file", "blob", campos[2])[1].decode("utf-8", "replace")
+    return git_neutro(raiz, "cat-file", "blob", campos[2])[1].decode("utf-8", "replace")
 
 
 def frontmatter(texto):

@@ -183,6 +183,15 @@ while IFS= read -r -d '' arq; do
   recusar_link "$rel" "$estrito"
 done < <(find "$modelo" -type f -print0 | sort -z)
 recusar_link ".claude/settings.local.json" 1
+# E900.121: o que é gravado fora do laço do modelo. Em `.forge/run/` basta um arquivo: a recusa é da pasta, comum aos quatro, e
+# o arquivo final por link é só mantido. O --sem-versionar regrava a config que já existe e não toca no .gitignore.
+recusar_link ".forge/versao" 1
+recusar_link ".forge/run/agentes.json" 0
+if [ "$sem_versionar" -eq 1 ]; then
+  recusar_link ".forge/config.json" 1
+else
+  recusar_link ".gitignore" 1
+fi
 
 criados=0; mantidos=0; config_nova=0; fora_do_git=()
 while IFS= read -r -d '' arq; do

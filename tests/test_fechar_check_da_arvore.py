@@ -70,6 +70,7 @@ class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
         fora = ("FORGE_CHECK", "FORGE_GH", "FORGE_PROMOVER", "FORGE_FECHAR_INTERVALO", "FORGE_FECHAR_PAUSA")
         env = {k: v for k, v in self.env.items() if k not in fora + (() if teste else ("FORGE_FECHAR_TESTE",))}
         env["PATH"] = f"{caminho or self.caminho}:{env['PATH']}"
+        self.destino_do_forge(env, self.fab.parent)
         if teste:
             env.update(FORGE_CHECK=str(self.tmp / "check"), FORGE_GH=str(self.tmp / "gh"))
         env.update(extra)

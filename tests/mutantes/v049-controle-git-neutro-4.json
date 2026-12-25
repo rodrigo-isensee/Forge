@@ -1,0 +1,98 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M22",
+      "guarda": "status que falha antes e depois reprova a conferência da árvore",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if depois[0][0] != 0:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru"
+      ]
+    },
+    {
+      "id": "CGN-M23",
+      "guarda": "a lista dos objetos que falha não dá hash",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "or fechados or rc_lista != 0 or not lista",
+      "para": "or fechados or not lista",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_hash_da_suite_com_uma_leitura_que_falha_e_nenhum"
+      ]
+    },
+    {
+      "id": "CGN-M24",
+      "guarda": "a leitura das marcas do índice que falha não dá hash",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "            or rc_marcas != 0 or any(",
+      "para": "            or any(",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_hash_da_suite_com_uma_leitura_que_falha_e_nenhum"
+      ]
+    },
+    {
+      "id": "CGN-M26",
+      "guarda": "a comparação com o HEAD é a do próprio git",
+      "arquivo": "bin/forge_controle.py",
+      "de": "\"--quiet\", \"--no-ext-diff\", ",
+      "para": "\"--quiet\", ",
+      "testes": [
+        "tests.test_controle_git_neutro.ComparadorDaCopia"
+      ]
+    },
+    {
+      "id": "CGN-M27",
+      "guarda": "sem diferença do HEAD, o salvar não faz commit",
+      "arquivo": "bin/forge_controle.py",
+      "de": "    if igual_ao_head(pasta, *CAMINHOS):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_sem_diferenca_do_head_e_nada_e_nao_roda"
+      ]
+    },
+    {
+      "id": "CGN-M28",
+      "guarda": "o commit que fica vazio não lê o resto da cópia",
+      "arquivo": "bin/forge_controle.py",
+      "de": "\"-q\", \"--allow-empty\", ",
+      "para": "\"-q\", ",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_commit_que_fica_vazio_depois_da_conferencia_nao_roda"
+      ]
+    },
+    {
+      "id": "CGN-M31",
+      "guarda": "o decisor carrega o forge_controle vizinho, não o primeiro do sys.path",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "    git_neutro, igual_ao_head = _controle().git_neutro, _controle().igual_ao_head\n",
+      "para": "    from forge_controle import git_neutro, igual_ao_head\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Falhas.test_decisor_carrega_o_controle_vizinho_com_outra_pasta_antes_na_busca"
+      ]
+    },
+    {
+      "id": "CGN-M32",
+      "guarda": "o submódulo de pasta cheia não conta como vazio",
+      "arquivo": "bin/forge_controle.py",
+      "de": "        return not os.listdir(caminho)\n",
+      "para": "        return os.listdir(caminho) is not None\n",
+      "testes": [
+        "tests.test_controle_git_neutro.Submodulo.test_salvar_recusa_e_nao_roda"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge_decisor.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "a guarda saiu com a função _git: o decisor lê pelo git() do bin/forge-check, que tira as GIT_* herdadas; o mutante dela é o de v0480-d5-filtro-decisao-4.json que troca esse trecho do bin/forge-check"
+    },
+    {
+      "arquivo": "scripts/suite-paralela.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "a guarda saiu do _git da suíte, que agora lê pelo git() do bin/forge-check, onde as GIT_* herdadas são tiradas; o mutante dela é o D5M29, de v0480-d5-filtro-decisao-4.json"
+    }
+  ]
+}

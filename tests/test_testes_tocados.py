@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
@@ -89,7 +89,7 @@ class Mapa(unittest.TestCase):
             "bin/forge-sugerir": ["test_forge", "test_sugerir"],
             "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
             "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
-            "bin/forge-upgrade": ["test_atualizar", "test_atualizar_git_neutro", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
+            "bin/forge-upgrade": ["test_atualizar", "test_atualizar_git_neutro", "test_atualizar_grava_git_neutro", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
             "bin/forge-copia": ["test_forge", "test_forge_copia", "test_forge_copia_base", "test_forge_copia_deps", "test_forge_copia_branch_padrao", "test_forge_copia_gc", "test_forge_copia_nome",
                                 "test_forge_copia_limpar_worktree", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_worktree_msg",
                                 "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia"],  # v049 E1.2949: o _limpar_worktree; v049 E1.1405: o test_salvar_clone_forge_copia roda o forge-copia clone
@@ -137,9 +137,13 @@ class Mapa(unittest.TestCase):
 
     def test_modulos_do_forge_check_rodam_os_testes_dele(self):  # FILA-31 F6: bin/forge_provas.py entra com os outros módulos
         esperado = ("dirigido", sorted(set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge"}))
-        for caminho in ("bin/forge_governanca.py", "bin/forge_decisor.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
+        for caminho in ("bin/forge_governanca.py", "bin/forge_run.py", "bin/forge_meta.py", "bin/forge_provas.py"):
             with self.subTest(caminho):
                 self.assertEqual(self.plano(caminho), esperado)
+
+    def test_forge_decisor_roda_tambem_o_teste_da_leitura_do_git(self):  # v049 E1.3928: lê o git pelo bin/forge_controle.py
+        esperado = set(self.f.FORGE_CHECK) | set(self.f.oraculos(RAIZ)) | {"test_indice_forge", "test_controle_git_neutro"}
+        self.assertEqual(self.plano("bin/forge_decisor.py"), ("dirigido", sorted(esperado)))
 
     def test_evals_de_forma_rodam_com_a_ferramenta_que_exercitam(self):  # 0.43.1, frentes I e D: módulo em pacote
         for caminho in ("bin/forge-check", "hooks/conformidade.py", "bin/forge-changelog"):
@@ -1037,6 +1041,7 @@ class ExecucaoAfetados(Execucao):
         (self.dir / "scripts").mkdir()
         for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
             (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        ligar_git_neutro(self.dir)
         (self.dir / ".gitignore").write_text("__pycache__/\n/.forge\n", encoding="utf-8")
         git(self.dir, "switch", "-q", "develop")  # o mecanismo está na base: fora do diff da branch
         git(self.dir, "add", "-A")
@@ -1102,7 +1107,7 @@ class ExecucaoAfetados(Execucao):
 
 
 VARREDURAS = {"test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
-              "test_forge_mutante.ConferirTodas"}
+              "test_forge_mutante.ConferirTodas", "test_testes_tocados.CobreDeclarado"}
 
 
 class VarredurasNoPlano(unittest.TestCase):
@@ -1134,7 +1139,7 @@ class VarredurasNoPlano(unittest.TestCase):
                 self.assertNotIn("test_ambiente_git", plano)
 
     def test_o_corte_do_plano_grande_mantem_as_varreduras(self):
-        plano = set(self.f.corte_local(["tests/test_testes_tocados.py"], (), RAIZ))
+        plano = set(self.f.corte_local(["tests/test_changelog.py"], (), RAIZ))
         self.assertLessEqual(VARREDURAS, plano)
         self.assertEqual(self.f.contar_testes(["test_reval_delta.Guarda"], RAIZ), 2)  # só os testes da classe
 
@@ -1151,6 +1156,7 @@ class VarredurasNaExecucao(unittest.TestCase):
         (self.dir / "scripts").mkdir()
         for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
             (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        ligar_git_neutro(self.dir)
         (self.dir / ".gitignore").write_text("__pycache__/\n/.forge\n", encoding="utf-8")
         (self.dir / "tests" / "test_sugerir.py").write_text(
             "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n", encoding="utf-8")
@@ -1383,6 +1389,39 @@ class MapaDoForgeCheck(unittest.TestCase):
         modo, modulos = carregar().planejar(["bin/forge-check"], RAIZ)
         self.assertEqual(modo, "dirigido")
         self.assertIn("test_erros_no_brief", modulos)
+
+
+class CobreDeclarado(unittest.TestCase):
+    """v052 E900.93: a declaração `COBRE` de cada módulo de teste é bem formada e só cita arquivo que existe, escrito como o
+    git o lista; o caminho errado não casaria com nada e o módulo sairia do plano em silêncio."""
+
+    def erros(self, f, raiz):
+        achados = []
+        for modulo, caminhos in f.cobre_declarado(f.textos_dos_testes(raiz)).items():
+            achados += [f"{modulo}: COBRE malformado; use COBRE = (\"bin/x\",), uma vez, no nível do módulo"] if caminhos is None else []
+            achados += [f"{modulo}: {c} não é arquivo do repositório, escrito a partir da raiz" for c in sorted(caminhos or ())
+                        if c != os.path.normpath(c) or c.startswith(("/", "../")) or not (raiz / c).is_file()]
+        return achados
+
+    def test_toda_declaracao_do_repositorio_aponta_para_arquivo_que_existe(self):
+        f = carregar()
+        self.assertGreaterEqual(len(f.textos_dos_testes(RAIZ)), 90)
+        self.assertEqual(self.erros(f, RAIZ), [])
+
+    def test_a_conferencia_acusa_o_malformado_e_o_caminho_errado(self):
+        with tempfile.TemporaryDirectory() as t:
+            raiz = Path(t) / "copia"
+            (raiz / "tests").mkdir(parents=True)
+            (raiz / "bin").mkdir()
+            for arquivo in (raiz / "bin" / "x", raiz.parent / "fora"):
+                arquivo.touch()
+            errados = ["../fora", "./bin/x", str(raiz / "bin" / "x"), "bin", "bin/ausente"]
+            (raiz / "tests" / "test_certo.py").write_text('COBRE = ("bin/x",)\n', encoding="utf-8")
+            (raiz / "tests" / "test_errado.py").write_text(f"COBRE = {tuple(errados)!r}\n", encoding="utf-8")
+            (raiz / "tests" / "test_torto.py").write_text('COBRE = "bin/x"\n', encoding="utf-8")
+            self.assertEqual(self.erros(carregar(), raiz),
+                             [*(f"test_errado: {c} não é arquivo do repositório, escrito a partir da raiz" for c in sorted(errados)),
+                              'test_torto: COBRE malformado; use COBRE = ("bin/x",), uma vez, no nível do módulo'])
 
 
 class Oraculos(unittest.TestCase):

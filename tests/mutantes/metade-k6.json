@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "arvore suja nao reusa",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "or status.stdout.strip() or",
+      "de": "or status.strip() or",
       "para": "or",
       "testes": [
         "tests.test_suite_reuso.Reuso.test_arvore_suja_roda",

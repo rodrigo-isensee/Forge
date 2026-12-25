@@ -140,6 +140,40 @@ class LimparWorktree(Base):
         self.assertTrue((self.w / "sub" / "f").is_file())
         self.intacta()
 
+    def com_git(self, no_git):
+        """O limpar com `no_git(argv, resultado)` no lugar do resultado de cada subprocess.run."""
+        run = subprocess.run
+        with mock.patch.object(subprocess, "run", side_effect=lambda c, *a, **k: no_git(list(c), run(c, *a, **k))):
+            return self.limpar()
+
+    def test_ls_files_que_falha_fica(self):
+        """COPIA-MARCA-NO-INDICE (v052 E900.107): sem ler as marcas do índice, a cópia fica. Falha simulada, com a saída vazia: não se
+        achou estado real em que o ls-files falhe e o status passe."""
+        def falha(cmd, r):
+            return subprocess.CompletedProcess(cmd, 128, "", "") if {"ls-files", "-v"} <= set(cmd) else r
+        rc, saida, argvs = self.com_git(falha)
+        self.assertEqual(rc, 2, saida)
+        self.assertEqual(len([a for a in argvs if {"ls-files", "-v"} <= set(a)]), 1)
+        self.assertIn("tem índice que não abre (git ls-files falhou); ela fica", saida)
+        self.assertTrue((self.w / "sub" / "f").is_file())
+
+    def test_marca_posta_depois_do_ultimo_status_fica(self):
+        """A leitura das marcas vem depois do status: o bit e a edição logo depois do último status ainda seguram a cópia."""
+        vistos = []
+
+        def marca(cmd, r):
+            if "status" in cmd:
+                vistos.append(cmd)
+                if len(vistos) == 2:  # o 1.º é o do avaliar; o 2.º, o do apagar
+                    self.git(self.w, "update-index", "--skip-worktree", "sub/f")
+                    (self.w / "sub" / "f").write_text("só aqui\n")
+            return r
+        rc, saida, _ = self.com_git(marca)
+        self.assertEqual(len(vistos), 2)
+        self.assertEqual(rc, 2, saida)
+        self.assertIn("marca no índice que esconde mudança do `git status`: 'sub/f'", saida)
+        self.assertEqual((self.w / "sub" / "f").read_text(), "só aqui\n")
+
     def test_copia_que_some_antes_de_apagar_e_recusada(self):
         rc, saida, _ = self.limpar(antes={"apagar": lambda *_: os.rename(self.w, self.fora / "w1-movida")})
         self.assertEqual(rc, 2, saida)

@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GNG-M13",
+      "guarda": "E1.3665: o delta do docs não abre o repositório aninhado",
+      "arquivo": "bin/forge-check",
+      "de": "                       SEM_ABRIR_SUBMODULO, \"--merge-base\", base,",
+      "para": "                       \"--merge-base\", base,",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_delta_do_docs_nao_roda_a_isca_e_avisa"
+      ]
+    },
+    {
+      "id": "GNG-M14",
+      "guarda": "E1.3665: sem ler o índice, o delta do docs é None (o docs --base reprova)",
+      "arquivo": "bin/forge-check",
+      "de": "    if (fechados := submodulos_nao_conferidos(raiz)) is None:",
+      "para": "    if (fechados := submodulos_nao_conferidos(raiz)) is False:",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_delta_do_docs_com_indice_ilegivel_e_none"
+      ]
+    },
+    {
+      "id": "GNG-M15",
+      "guarda": "E1.3665: o submódulo que o delta do docs não abre sai no aviso",
+      "arquivo": "bin/forge-check",
+      "de": "    if fechados:\n        print(f\"aviso: docs: submódulo",
+      "para": "    if False:\n        print(f\"aviso: docs: submódulo",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_delta_do_docs_nao_roda_a_isca_e_avisa"
+      ]
+    },
+    {
+      "id": "GNG-M16",
+      "guarda": "E1.3665: o status do forge-patch não abre o repositório aninhado",
+      "arquivo": "bin/forge_patch.py",
+      "de": "\"--untracked-files=no\", fc.SEM_ABRIR_SUBMODULO)",
+      "para": "\"--untracked-files=no\")",
+      "testes": [
+        "tests.test_git_neutro.CopiaDoForgePatch.test_nao_roda_a_isca_do_aninhado_e_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M17",
+      "guarda": "E1.3665: a cópia com submódulo não conferido é recusada pelo forge-patch",
+      "arquivo": "bin/forge_patch.py",
+      "de": "if (fechados := fc.submodulos_nao_conferidos(str(real))) != []:",
+      "para": "if (fechados := []) != []:",
+      "testes": [
+        "tests.test_git_neutro.CopiaDoForgePatch.test_nao_roda_a_isca_do_aninhado_e_recusa",
+        "tests.test_git_neutro.CopiaDoForgePatch.test_indice_ilegivel_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M18",
+      "guarda": "E1.3665: o git do forge-patch é o do forge-check, que não roda programa da config da cópia",
+      "arquivo": "bin/forge_patch.py",
+      "de": "    rc, saida = forge_check().git(str(copia), *args, bruto=True, entrada=entrada)",
+      "para": "    rc, saida = (r := subprocess.run([\"git\", \"-C\", str(copia), *args], input=entrada, capture_output=True)).returncode, r.stdout",
+      "testes": [
+        "tests.test_git_neutro.CopiaDoForgePatch.test_config_da_propria_copia_nao_roda_no_status_nem_no_apply"
+      ]
+    },
+    {
+      "id": "GNG-M19",
+      "guarda": "E1.3665: o git que estoura o tempo recusa a cópia, sem exceção solta",
+      "arquivo": "bin/forge_patch.py",
+      "de": "    except subprocess.TimeoutExpired:",
+      "para": "    except KeyError:",
+      "testes": [
+        "tests.test_git_neutro.CopiaDoForgePatch.test_git_que_estoura_o_tempo_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M23",
+      "guarda": "E1.3665: a recusa do forge-patch nomeia o submódulo não conferido",
+      "arquivo": "bin/forge_patch.py",
+      "de": "        quais = \", \".join(fc.caminho_impresso(n) for n in (fechados or [])[:5]) or",
+      "para": "        quais = \"\" or",
+      "testes": [
+        "tests.test_git_neutro.CopiaDoForgePatch.test_nao_roda_a_isca_do_aninhado_e_recusa"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "pedido": "v052-area-limite-e-leitura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E900.89: o nome fora do UTF-8 na raiz da área volta ao git com os mesmos bytes",
+      "arquivo": "bin/forge-check",
+      "de": "_git_da_area(area, \"ls-files\", \"-z\", erros=\"surrogateescape\")",
+      "para": "_git_da_area(area, \"ls-files\", \"-z\")",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_nome_fora_do_utf8_e_salvo_mudado_renomeado_e_apagado"]
+    },
+    {
+      "id": "M18",
+      "guarda": "E900.89: com mais de cinco itens, o aviso diz quantos ficaram fora da lista",
+      "arquivo": "bin/forge-check",
+      "de": "(f\" e mais {len(itens) - 5}\" if len(itens) > 5 else \"\")",
+      "para": "(f\" e mais {len(itens) - 5}\" if False else \"\")",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_aviso_diz_quantos_ficaram_fora_da_lista"]
+    },
+    {
+      "id": "M19",
+      "guarda": "E900.89: com cinco itens ao todo, o aviso não fala em mais nenhum",
+      "arquivo": "bin/forge-check",
+      "de": "(f\" e mais {len(itens) - 5}\" if len(itens) > 5 else \"\")",
+      "para": "(f\" e mais {len(itens) - 5}\" if len(itens) >= 5 else \"\")",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_aviso_diz_quantos_ficaram_fora_da_lista"]
+    },
+    {
+      "id": "M20",
+      "guarda": "E900.89: o arquivo de nome fora do UTF-8 apagado da raiz não some calado: sai também do que é salvo",
+      "arquivo": "bin/forge-check",
+      "de": "{l.split(\"/\")[0] for l in no_indice}",
+      "para": "{l.split(\"/\")[0] for l in no_indice if l.isprintable()}",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_nome_fora_do_utf8_e_salvo_mudado_renomeado_e_apagado"]
+    }
+  ]
+}
