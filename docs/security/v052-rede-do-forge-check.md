@@ -3,44 +3,36 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-rede-do-forge-check
-commit: 35f9e2363935a76f464d23892fe5a53f8c535485
-parecer: reprovado
+commit: a5b4d4833f7dc797b14f62a703aaa02efe178e47
+parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-24
+data: 2026-12-25
 ---
-# Review de segurança: v052, rede do forge-check (E900.61, PR 1743), reavaliação da 2.ª rodada
+# Review de segurança: v052, rede do forge-check (E900.61 e E900.101, PR 1743), 3.ª rodada
 
-- ci: 35f9e2363935a76f464d23892fe5a53f8c535485 verde
+- ci: a5b4d4833f7dc797b14f62a703aaa02efe178e47 verde
 
 ## Gatilhos
 Gatilhos: arquivo protegido do controle (`bin/forge-check`), uso de credencial
 
 ## Achados
-- A1 (bloqueante) bin/forge_pareceres.py:444 · explorável: S1. A lista fixa de protocolos anula o `protocol.<x>.allow=never` e o `protocol.allow=never` da config do usuário no `ls-remote` e no `fetch`; a base os respeitava. Reproduzido com arquivo, http e ssh. O fragmento não o declara
-- A2 (recomendado) bin/forge_pareceres.py:446 · o aviso, novo neste PR, só mascara o nome da chave na forma `//conta@`; nas outras formas a parte do meio do nome sai inteira na saída de erro. Reproduzido; valor de chave não sai
 
 ## Sondas
-- S1 · config do usuário com `protocol.http.allow=never`, `origin` em http local: `git()` do forge-check com `ls-remote origin` · espera: 128 e nenhum pedido ao servidor, como na base · obtido: 0 e 2 pedidos ao servidor
-- S2 · a mesma config, com `fetch origin develop` · espera: 128 e nenhum pedido ao servidor, como na base · obtido: 0 e 2 pedidos ao servidor
 
 ## Parecer
-Reprovado. Este texto substitui o aprovado que publiquei para o mesmo commit. O código não mudou; mudou a avaliação, por dois pontos que o QA achou e que reproduzi na base e no head.
+Aprovado. Os dois achados da rodada anterior estão fechados e o delta não trouxe outro.
 
-afrouxamento real: sim, num ponto (A1): uma restrição de protocolo definida pelo usuário deixa de valer em dois comandos. O resto do PR segue restringindo a config da cópia.
+afrouxamento real: não. Comparado com a base `7fefdd11cd33f4d4df2269402ebb65380c6459d5`, em 25 combinações de config rodadas nos dois comandos, nenhum caso ficou mais aberto; onde há diferença, este commit é mais fechado.
 
-**Correção do parecer anterior:** ele dizia que o PR só tira poder da config da cópia e fecha transportes. A frase estava errada: a mesma linha que fecha transportes reabre os que o usuário tinha fechado.
+## Estado dos achados anteriores
+Delta lido: `35f9e2363935a76f464d23892fe5a53f8c535485..a5b4d4833f7dc797b14f62a703aaa02efe178e47`, no domínio só `bin/forge_pareceres.py`.
+- **A1, fechado** (`bin/forge_pareceres.py`, `protocolos_de_rede`). S1 e S2 repetidas: 128 e nenhum pedido ao servidor, como na base. Vale também para a restrição geral, a do ambiente, a da cópia e a do protocolo de arquivo. A cópia só restringe: ela não reabre o que o usuário recusou, e a base deixava reabrir. Teste: `test_protocolo_proibido_segue_proibido`.
+- **A2, fechado** (`bin/forge_pareceres.py`, `rede_do_usuario`). Em seis formas de nome com parte do meio, o aviso mostrou só o começo e o fim. Teste: `test_aviso_so_na_falha_e_so_com_o_nome_da_chave`.
 
-## Detalhe dos achados
-**A1, severidade baixa, esforço P, dono: autor do PR.** Bloqueia por ser regressão provada de uma proteção escolhida pelo usuário, em arquivo protegido, contrária ao objetivo do PR (a rede ser a do usuário) e sem declaração. A severidade é baixa porque só atinge quem definiu a restrição.
-- Também se perde a restrição posta pelo ambiente nas `GIT_CONFIG_*` e a gravada na própria cópia.
-- A variável `GIT_ALLOW_PROTOCOL` do ambiente do usuário não é regressão: a base já a descartava, e o resultado é igual nos dois lados.
-- Correção mínima: ler as chaves `protocol.*` na leitura de config que a função já faz e tirar da lista de `http`, `https`, `ssh` e `file` o que a config do usuário ou a efetiva recusa; lista vazia vira `none`. Sem processo a mais. Testei a troca em memória: as restrições voltam a valer, e o uso sem restrição não muda.
-- Teste a acrescentar: um caso em `RedeDoUsuario` com a restrição por protocolo e a geral, nos dois comandos, com o mutante da guarda.
-
-**A2, severidade baixa, esforço P, dono: autor do PR.** Não bloqueia sozinho: depende de alguém ter gravado um segredo no nome de uma chave e de o comando falhar. Volta junto com o A1.
-- Correção mínima: não mostrar a parte do meio do nome em `credential.*` e `remote.*`, só o começo e o fim. O teste `test_aviso_so_na_falha_e_so_com_o_nome_da_chave` passa a esperar essa forma.
-
-As demais conclusões da 2.ª rodada seguem: os achados dela continuam fechados, e nenhum meio de execução definido na cópia foi encontrado valendo nos dois comandos.
+## Pontos que o autor deixou
+- **`user` em http ou https sem seguir desvio: aceitável.** As opções vão no último escopo lido e pelo nome de cada chave, e venceram as chaves por URL da cópia e do usuário. O endereço pedido segue funcionando com `user`. O custo cai só em quem escolheu `user` e tem servidor que desvia: o comando falha, e o usuário resolve com o endereço final ou com `always`. Sem restrição, o desvio segue como antes.
+- **Desvio seguido pelo git 2.53 com `protocol.allow=user`: confirmado.** No git comum, com servidor local, o desvio é seguido com `user` na chave geral e também com `user` em http e https ao mesmo tempo. Com `user` só em http, ou na geral com https em `always`, não é. Não apurei a causa no código do git. Neste ponto o PR cumpre o que a documentação do git promete.
+- **`alias.credential-x` inteiro no aviso: aceitável.** Esse nome só aceita letras, números e hífen, é o que a pessoa precisa para achar a chave, e o valor não sai. Com parte do meio, o nome é cortado como os outros.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Sondas em repositório de brinquedo, com servidor local e config de teste, na base `7fefdd11cd33f4d4df2269402ebb65380c6459d5` e neste commit. Lacuna que segue: só git 2.53.0.
+Nenhum risco aceito. Rodei os 25 testes de `RedeDoUsuario`, verdes; suíte e mutação das cinco listas do PR, verdes no CI deste commit. Sondas em repositório de brinquedo, com servidor só local. Lacunas: só git 2.53.0; https com certificado e conta reais não foi exercitado.
