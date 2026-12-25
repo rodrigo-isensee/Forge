@@ -1,6 +1,13 @@
 {
   "pedido": "v052-voltar-versao-com-filtro",
   "executor": "unittest",
+  "isentas": [
+    {
+      "arquivo": "bin/forge_versoes.py",
+      "trecho": "codigo != 0",
+      "motivo": "a falha do git status saiu daqui: quem a levanta agora é o _git_neutro que o estado usa, provado pelo M8 de v049-atualizar-grava-git-neutro-2.json"
+    }
+  ],
   "mutantes": [
     {
       "id": "M1",
