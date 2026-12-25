@@ -147,7 +147,7 @@ def git_da_copia(ambiente, *args, cwd=None):
 
 LIMITE_DO_GIT_S = 60  # os 5 s do `git()` do forge-check são os de um hook
 # A troca de commit do submódulo segue à vista; o conteúdo dele não é lido, e `_avisar_submodulos` diz quais ficaram de fora.
-SEM_ABRIR_SUBMODULO = {"status": ("--ignore-submodules=dirty",), "diff": ("--ignore-submodules=dirty", "--submodule=short")}
+SEM_ABRIR_SUBMODULO = {"status": ("--ignore-submodules=dirty",), "diff": ("--ignore-submodules=dirty",)}
 
 
 @functools.cache

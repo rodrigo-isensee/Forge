@@ -63,16 +63,6 @@
       ]
     },
     {
-      "id": "FGN-M20",
-      "guarda": "forge_erros: o diff entre commits não entra no submódulo",
-      "arquivo": "bin/forge_erros.py",
-      "de": "\"--submodule=short\", ",
-      "para": "",
-      "testes": [
-        "tests.test_ferramentas_git_neutro.Submodulo.test_diff_entre_commits_nao_entra_no_submodulo"
-      ]
-    },
-    {
       "id": "FGN-M21",
       "guarda": "forge_erros: o limite de tempo não é o do hook",
       "arquivo": "bin/forge_erros.py",

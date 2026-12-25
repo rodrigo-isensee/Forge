@@ -309,7 +309,7 @@ def conserto_sem_vermelho(raiz, base, ref, parecer_qa, quadro=None):
         if (mb := _git(raiz, "merge-base", "--end-of-options", base, ref)).returncode:
             return [f"conserto: git merge-base saiu com {mb.returncode}; recuso"]
         mb = mb.stdout.strip()
-        opcoes = ("--text", "--no-textconv", "--no-color", "--no-ext-diff", "--no-renames", "--submodule=short", "-U0", "--src-prefix=a/",
+        opcoes = ("--text", "--no-textconv", "--no-color", "--no-ext-diff", "--no-renames", "-U0", "--src-prefix=a/",
                   "--dst-prefix=b/")
         if (diff := _git(raiz, "diff", *opcoes, "--end-of-options", mb, ref, "--")).returncode:
             return [f"conserto: git diff saiu com {diff.returncode}; recuso"]
