@@ -487,8 +487,9 @@ def devolver_original(original):
 
 
 def git(projeto, *args):
-    """(código, saída sem espaços nas pontas) do `git -C projeto ...`; usado por `forge atualizar` e `forge voltar-versao` (FILA-31 F3)."""
-    r = subprocess.run(["git", "-C", str(projeto), *SEM_FSMONITOR, *args], capture_output=True, text=True)
+    """(código, saída sem espaços nas pontas) do `git -C projeto ...`; usado por `forge atualizar` e `forge voltar-versao` (FILA-31 F3).
+    Nem a troca de branch nem a busca descem ao repositório aninhado, mesmo que a config do usuário mande (v049 E1.3707)."""
+    r = subprocess.run(["git", "-C", str(projeto), *SEM_FSMONITOR, "-c", "submodule.recurse=false", *args], capture_output=True, text=True)
     return r.returncode, r.stdout.strip()
 
 
@@ -503,17 +504,20 @@ class EstadoIlegivel(Exception):
 def _comando_neutro(pasta):
     """(comando, ambiente) do git em `pasta`: sem fsmonitor, trava opcional, busca de objeto nem variável que aponte outro repositório
     (as `GIT_CONFIG_*` ficam), e com os filtros e eventos de gancho da config do repositório vazios. Os do usuário ficam: sem o
-    filtro dele, o arquivo guardado por filtro pareceria alterado. Em bytes e com `LC_ALL=C`: o nome pode não ser UTF-8."""
+    filtro dele, o arquivo guardado por filtro pareceria alterado. Extensão do git-lfs na config do repositório é `EstadoIlegivel`: o
+    filtro do usuário obedeceria a ela (v049 E1.3708). Em bytes e com `LC_ALL=C`: o nome pode não ser UTF-8."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith("GIT_CONFIG_")}
     env.update({VAZIO: "", "GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"})
     cmd = ["git", "--no-optional-locks", *SEM_FSMONITOR, "-C", str(pasta)]
-    r = subprocess.run([*cmd, "config", "-z", "--show-scope", "--name-only", "--get-regexp", "^(filter[.]|hook[.].*[.]event$)"],
+    r = subprocess.run([*cmd, "config", "-z", "--show-scope", "--name-only", "--get-regexp", "^(filter[.]|lfs[.]|hook[.].*[.]event$)"],
                        env={**env, "LC_ALL": "C"}, capture_output=True)
     if r.returncode not in (0, 1):  # 1 é "nenhuma chave"; negativo, morto por sinal
         raise EstadoIlegivel(r.stderr.decode("utf-8", "backslashreplace").strip())
     campos = r.stdout.split(b"\0")
-    return cmd + [b"--config-env=" + chave + b"=" + VAZIO.encode() for escopo, chave in zip(campos[::2], campos[1::2])
-                  if escopo in (b"local", b"worktree")], env
+    chaves = [chave for escopo, chave in zip(campos[::2], campos[1::2]) if escopo in (b"local", b"worktree")]
+    if any(chave.lower().startswith(b"lfs.extension.") for chave in chaves):
+        raise EstadoIlegivel(f"a config de {pasta} define extensão de filtro do git-lfs")
+    return cmd + [b"--config-env=" + chave + b"=" + VAZIO.encode() for chave in chaves if not chave.startswith(b"lfs.")], env
 
 
 def _git_neutro(pasta, *args, aceita=(0,)):
@@ -523,6 +527,12 @@ def _git_neutro(pasta, *args, aceita=(0,)):
     if r.returncode not in aceita:
         raise EstadoIlegivel(r.stderr.decode("utf-8", "backslashreplace").strip())
     return r.stdout
+
+
+def aninhados(topo):
+    """Os caminhos, em bytes e na ordem do índice, dos repositórios aninhados que o índice registra."""
+    indice = _git_neutro(topo, "ls-files", "--stage", "-z").split(b"\0")
+    return dict.fromkeys(item.partition(b"\t")[2] for item in indice if item.startswith(b"160000 "))
 
 
 def _ignore_dos_submodulos(topo):
@@ -550,8 +560,7 @@ def estado(projeto, *opcoes):
         achados.append((entrada[:2].decode("ascii"), entrada[3:]))
         if {"R", "C"} & set(achados[-1][0]):
             next(entradas, None)  # com -z, o nome de origem do renomeado ou copiado vem na entrada seguinte
-    indice = _git_neutro(os.fsdecode(topo), "ls-files", "--stage", "-z").split(b"\0")
-    submodulos = dict.fromkeys(item.partition(b"\t")[2] for item in indice if item.startswith(b"160000 "))
+    submodulos = aninhados(os.fsdecode(topo))
     padrao, ignore = _ignore_dos_submodulos(os.fsdecode(topo))
     vistos = {nome for _, nome in achados}
     achados = [(col, nome) for col, nome in achados if not (col == " M" and nome in submodulos and ignore.get(nome, padrao) == b"all")]
@@ -590,7 +599,7 @@ def restaurar_projeto(projeto, antes):
     nomes = ", ".join(os.fsencode(a).decode("utf-8", "backslashreplace") for a in sujou)
     cmd, env = _comando_neutro(projeto)
     for arquivo in [] if any(os.fsencode(o).startswith(b"--config-env=filter.") for o in cmd) else sujou:  # sem o filtro, sairia errado
-        subprocess.run([*cmd, "-c", "core.hooksPath=/dev/null", "checkout", "--no-recurse-submodules", "--", arquivo],
+        subprocess.run([*cmd, "-c", "core.hooksPath=/dev/null", "--literal-pathspecs", "checkout", "--no-recurse-submodules", "--", arquivo],
                        env=env, capture_output=True)
     resto = arquivos_alterados(projeto)
     if resto is None or resto & set(sujou):
