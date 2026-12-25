@@ -1,3 +1,0 @@
-### Adicionado
-- forge-enviar-pareceres: junta na branch do PR os commits de parecer que os revisores publicaram e deixaram prontos nas cópias deles, e faz um envio só, com uma rodada do CI no lugar de uma por parecer. Recusa, sem enviar nada, o parecer de outro commit de código, o commit que toca outro arquivo, o texto sem publicação, o documento com outro nome, duas cópias do mesmo parecer, a falta de um parecer exigido e a cópia da branch com mudança no índice. O envio leva só a branch, sem etiquetas (v052 E900.14, E900.27)
-- Aviso a quem revisa: a receita `envio-de-parecer.md` pede para parar no commit e relatar a cópia; quem fecha a rodada faz o envio, e o `parecer conferido` cita o sha impresso por ele, não o da cópia do revisor (v052 E900.14, E900.27)

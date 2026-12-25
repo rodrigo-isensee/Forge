@@ -908,6 +908,144 @@ class Submodulo(BaseVarrer):
         self.assertTrue(d.exists())
 
 
+def sobra_de_submodulo(t, d, trabalho=None):
+    """A cópia `d` teve o submódulo `sub` e a branch não o tem mais: `trabalho(sub)` roda dentro dele, e depois o deinit e o rm
+    deixam o `git status` vazio, com a pasta `modules` no git da cópia."""
+    fonte = t.fora / "fonte-sub"
+    if not fonte.exists():
+        t.git(t.fora, "init", "-q", "-b", "develop", str(fonte))
+        (fonte / "a").write_text("a\n")
+        t.git(fonte, "add", "a")
+        t.git(fonte, *QUEM, "commit", "-q", "-m", "s")
+    t.git(d, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(fonte), "sub")
+    if trabalho:
+        trabalho(d / "sub")
+    t.git(d, "submodule", "deinit", "-q", "-f", "sub")
+    t.git(d, "rm", "-q", "-f", "sub", ".gitmodules")
+    t.assertEqual(t.git(d, "status", "--porcelain").stdout, "")
+    modulos = Path(t.git(d, "rev-parse", "--absolute-git-dir").stdout.strip()) / "modules"
+    t.assertTrue((modulos / "sub" / "HEAD").is_file())
+    return modulos
+
+
+class SobraDeSubmodulo(BaseVarrer):
+    """COPIA-SOBRA-DE-SUBMODULO (v052 E900.248): a cópia com a pasta `modules` do git dela não vazia, link ou ilegível fica, no
+    limpar e no varrer, com clone e worktree; vazia ou ausente, sai."""
+    MOTIVO = "tem sobra de submódulo em "
+
+    def as_duas(self):
+        self.novo("c1")
+        self.assertEqual(self.copia("worktree", str(self.wt / "w1"), "--branch", "melhoria/w").returncode, 0)
+        return self.wt / "c1", self.wt / "w1"
+
+    def ficam(self, preparar):
+        """`preparar(d)` no clone e na worktree; o varrer --seco diz que ficam, o --apagar e o limpar não apagam."""
+        pastas = {}
+        for d in self.as_duas():
+            pastas[d] = preparar(d)
+            self.envelhecer(d)
+        linhas = self.varrer()
+        for d in pastas:
+            self.assertFica(linhas, d.name, self.MOTIVO)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        for d, modulos in pastas.items():
+            r = self.copia("limpar", str(d))
+            self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+            self.assertIn(f"{self.MOTIVO}{str(modulos)!r}", r.stderr)
+            self.assertIn("confira commit local e stash", r.stderr)
+            self.assertTrue(os.path.lexists(modulos))
+
+    def commit_local(self, sub):
+        self.git(sub, *QUEM, "commit", "-q", "--allow-empty", "-m", "só aqui")
+
+    def stash(self, sub):
+        (sub / "a").write_text("só aqui\n")
+        self.git(sub, *QUEM, "stash", "-q")
+
+    def test_r1_commit_local_na_sobra_fica(self):
+        self.ficam(lambda d: sobra_de_submodulo(self, d, self.commit_local))
+
+    def test_r5_stash_na_sobra_fica(self):
+        self.ficam(lambda d: sobra_de_submodulo(self, d, self.stash))
+
+    def test_r10_pasta_que_e_link_fica(self):
+        alvo = self.fora / "vazia"
+        alvo.mkdir()
+
+        def preparar(d):
+            modulos = Path(self.git(d, "rev-parse", "--absolute-git-dir").stdout.strip()) / "modules"
+            modulos.symlink_to(alvo)
+            return modulos
+        self.ficam(preparar)
+
+    def test_r8_r9_pasta_vazia_ou_ausente_sai(self):
+        c1, w1 = self.as_duas()
+        Path(self.git(w1, "rev-parse", "--absolute-git-dir").stdout.strip(), "modules").mkdir()
+        self.envelhecer(w1)
+        self.assertFalse((c1 / ".git" / "modules").exists())
+        linhas = self.varrer()
+        for d in (c1, w1):
+            self.assertTrue(linhas[d.name].startswith("sairia "), linhas[d.name])
+            r = self.copia("limpar", str(d))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse(d.exists())
+
+    def test_o1_a_conferencia_nao_entra_no_submodulo(self):
+        """Com submódulo no índice, a cópia fica sem que o git do limpar e do varrer entre nele (o trace2 não registra o filho)."""
+        c1, w1 = self.as_duas()
+        rastro = self.home.parent / "rastro"
+        for d in (c1, w1):
+            sub = d / "sub"
+            self.git(self.fora, "init", "-q", str(sub))
+            (sub / "a").write_text("a\n")
+            self.git(sub, "add", "a")
+            self.git(sub, *QUEM, "commit", "-q", "-m", "a")
+            self.git(d, "add", "sub")
+            self.git(d, *QUEM, "commit", "-q", "-m", "gitlink")
+            self.envelhecer(d)
+        self.env["GIT_TRACE2_EVENT"] = str(rastro)
+        self.varrer()
+        for d in (c1, w1):
+            self.assertEqual(self.copia("limpar", str(d)).returncode, 2)
+            self.assertTrue(d.exists())
+        eventos = [json.loads(x) for x in rastro.read_text().splitlines()]
+        self.assertTrue([e for e in eventos if e["event"] == "start" and "status" in e["argv"]])  # o trace2 registrou
+        self.assertEqual([e["argv"] for e in eventos if e["event"] == "child_start" and "status" in e["argv"]], [])
+
+    def limpar_com(self, alvo, nome, efeito):
+        """O limpar do clone c1 no processo, com `efeito(original, *a)` no lugar de `alvo(mod).nome`; devolve (rc, erro, cópia)."""
+        d = self.novo("c1")
+        mod = SourceFileLoader("forge_copia_sobra", str(BIN)).load_module()
+        dono, erro = alvo(mod), io.StringIO()
+        original = getattr(dono, nome)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.origem)
+        with mock.patch.dict(os.environ, self.env, clear=True), redirect_stdout(io.StringIO()), redirect_stderr(erro), \
+                mock.patch.object(dono, nome, side_effect=lambda *a, **k: efeito(original, *a, **k)):
+            rc = mod.main(["limpar", str(d)])
+        return rc, erro.getvalue(), d
+
+    def test_pasta_ilegivel_fica(self):
+        """Falha simulada: como root, o chmod não impede a leitura."""
+        def listdir(original, *a, **k):
+            if a and str(a[0]).endswith("modules"):
+                raise PermissionError(13, "sem leitura")
+            return original(*a, **k)
+        rc, erro, d = self.limpar_com(lambda m: m.os, "listdir", listdir)
+        self.assertEqual(rc, 2, erro)
+        self.assertIn(self.MOTIVO, erro)
+        self.assertTrue(d.exists())
+
+    def test_git_que_nao_diz_a_pasta_dele_fica(self):
+        def ler(original, cmd, cwd=None):
+            return (128, "") if "--absolute-git-dir" in cmd else original(cmd, cwd)
+        rc, erro, d = self.limpar_com(lambda m: m, "ler", ler)
+        self.assertEqual(rc, 2, erro)
+        self.assertIn("não diz a pasta do git dela", erro)
+        self.assertTrue(d.exists())
+
+
 class Enviadas(BaseVarrer):
     """COPIA-VARRER-ENVIADAS (v049 E1.2247, COPIA-LEVE-DISCO C10): `varrer --enviadas --seco|--apagar` solta a cópia limpa com o HEAD,
     as branches e o reflog num ramo vivo do origin (ls-remote de agora) e sem PR aberto, com todas as travas do --apagar; o gh e o
@@ -1220,6 +1358,18 @@ class Entregues(Base):
         linhas = [json.loads(x) for x in self.registro.read_text().splitlines()]
         self.assertEqual([(x["motivo"], x["caminho"], x["head"], x["relido"], x["desfecho"]) for x in linhas],
                          [("entregue", str(d), head, head, "tentativa"), ("entregue", str(d), head, head, "apagada")])
+
+    def test_sobra_de_submodulo_entregue_fica(self):
+        """COPIA-SOBRA-DE-SUBMODULO: também pela sombra, no clone e na worktree."""
+        d, w = self.nova("c1"), self.wt / "w1"
+        self.git(self.principal, "worktree", "add", "-q", "--no-track", "-b", "melhoria/w", str(w), "origin/develop")
+        for x in (d, w):
+            sobra_de_submodulo(self, x, lambda sub: self.git(sub, *QUEM, "commit", "-q", "--allow-empty", "-m", "só aqui"))
+        self.na_fila(self.linha(d), self.linha(w))
+        saida = self.soltar().stdout
+        for x in (d, w):
+            self.assertIn(f"fica {x.name!r}: a cópia {x} tem sobra de submódulo em ", saida)
+            self.assertTrue(x.exists())
 
     def test_worktree_do_principal_entregue_sai(self):
         w = self.wt / "w1"

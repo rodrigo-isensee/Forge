@@ -520,10 +520,10 @@ def _comando_neutro(pasta):
     return cmd + [b"--config-env=" + chave + b"=" + VAZIO.encode() for chave in chaves if not chave.startswith(b"lfs.")], env
 
 
-def _git_neutro(pasta, *args, aceita=(0,)):
+def _git_neutro(pasta, *args, aceita=(0,), entrada=None):
     """O stdout, em bytes, do git que não roda programa do repositório; código fora de `aceita` é `EstadoIlegivel`."""
     cmd, env = _comando_neutro(pasta)
-    r = subprocess.run([*cmd, *args], env=env, capture_output=True)
+    r = subprocess.run([*cmd, *args], env=env, capture_output=True, input=entrada)
     if r.returncode not in aceita:
         raise EstadoIlegivel(r.stderr.decode("utf-8", "backslashreplace").strip())
     return r.stdout
@@ -547,10 +547,42 @@ def _ignore_dos_submodulos(topo):
     return dados.get(b"diff", {}).get(b"ignoresubmodules", b"none"), {d[b"path"]: d[b"ignore"] for d in dados.values() if b"path" in d and b"ignore" in d}
 
 
+# Uma entrada do `git ls-files --debug -z`; se o formato mudar, nada casa e o arquivo segue como mudado
+DADOS_NO_INDICE = re.compile(rb"([^\0]+)\0  ctime: (\d+):(\d+)\n  mtime: (\d+):(\d+)\n  dev: \d+\tino: (\d+)\n"
+                             rb"  uid: \d+\tgid: \d+\n  size: (\d+)\tflags: [0-9a-f]+\n")
+
+
+def _intactos_no_indice(topo, nomes):
+    """Dos `nomes`, os que passam por filtro da config do repositório e seguem como o git os gravou: horários (no nanossegundo), inode
+    e tamanho iguais aos do índice. O git compara só os segundos e, na dúvida, relê o conteúdo; sem o filtro, que aqui não roda, o
+    arquivo limpo pareceria mudado (v052 E900.276). Só a data mudada não entra: sem o filtro, é igual a uma troca do mesmo tamanho."""
+    if not nomes:
+        return set()
+    prefixo = b"--config-env=filter."
+    filtros = {o[len(prefixo):].rpartition(b"=")[0].rpartition(b".")[0] for o in _comando_neutro(os.fsdecode(topo))[0]
+               if os.fsencode(o).startswith(prefixo)}
+    campos = _git_neutro(os.fsdecode(topo), "check-attr", "-z", "--stdin", "filter", entrada=b"\0".join(nomes) + b"\0").split(b"\0")
+    filtrados = {nome for nome, filtro in zip(campos[::3], campos[2::3]) if filtro in filtros}
+    intactos = set()
+    for nome, *dados in DADOS_NO_INDICE.findall(_git_neutro(os.fsdecode(topo), "ls-files", "--debug", "-z")):
+        if nome not in filtrados:
+            continue
+        try:
+            real = os.lstat(os.path.join(topo, nome))
+        except OSError:  # sumiu depois da leitura: segue como mudado
+            continue
+        # o índice guarda o inode e o tamanho em 32 bits
+        if [int(d) for d in dados] == [*divmod(real.st_ctime_ns, 10**9), *divmod(real.st_mtime_ns, 10**9),
+                                       real.st_ino & 0xFFFFFFFF, real.st_size & 0xFFFFFFFF]:
+            intactos.add(nome)
+    return intactos
+
+
 def estado(projeto, *opcoes):
     """[(coluna, nome em bytes)] do `git status --porcelain` com `opcoes`, sem rodar programa da config do repositório nem de
     submódulo dele; o renomeado sai pelo nome novo. O git não entra nos submódulos (lá valeria a config deles): cada um é lido
-    aqui, com a mesma proteção, e o sujo sai como ` M`, respeitado o `ignore` do usuário. `EstadoIlegivel` se algo não pôde ser lido."""
+    aqui, com a mesma proteção, e o sujo sai como ` M`, respeitado o `ignore` do usuário. `EstadoIlegivel` se algo não pôde ser lido.
+    O arquivo guardado por filtro do projeto e que ninguém tocou não conta como mudado (`_intactos_no_indice`)."""
     topo = _git_neutro(projeto, "rev-parse", "--show-toplevel").rstrip(b"\n")
     entradas = iter(_git_neutro(projeto, "status", "--porcelain", "-z", "--ignore-submodules=dirty", *opcoes).split(b"\0"))
     achados = []
@@ -561,6 +593,8 @@ def estado(projeto, *opcoes):
         if {"R", "C"} & set(achados[-1][0]):
             next(entradas, None)  # com -z, o nome de origem do renomeado ou copiado vem na entrada seguinte
     submodulos = aninhados(os.fsdecode(topo))
+    intactos = _intactos_no_indice(topo, [nome for col, nome in achados if col == " M" and nome not in submodulos])
+    achados = [(col, nome) for col, nome in achados if nome not in intactos]
     padrao, ignore = _ignore_dos_submodulos(os.fsdecode(topo))
     vistos = {nome for _, nome in achados}
     achados = [(col, nome) for col, nome in achados if not (col == " M" and nome in submodulos and ignore.get(nome, padrao) == b"all")]
