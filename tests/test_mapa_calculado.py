@@ -30,7 +30,7 @@ class Brinquedo(unittest.TestCase):
         self.dir = Path(self._t.name).resolve()
         (self.dir / "bin").mkdir()
         (self.dir / "tests").mkdir()
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):  # E1.3700: o git protegido
             shutil.copy(RAIZ / "bin" / nome, self.dir / "bin" / nome)
 
     def gravar(self, **textos):
