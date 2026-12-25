@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-fechar-clone-indice-cego",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.165: a marca minúscula (assume-unchanged) segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "[abcdefghijklmnopqrstuvwxyz]) break ;;",
+      "para": "__nunca__) break ;;",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_com_o_arquivo_apagado_ou_sem_mudanca_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.165: a marca S (skip-worktree) segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "      S) break ;;\n",
+      "para": "      __nunca__) break ;;\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_no_indice_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.165: erro do ls-files segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "ls-files -v -z 2>/dev/null && printf",
+      "para": "ls-files -v -z 2>/dev/null; printf",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_indice_que_nao_se_le_fica"
+      ]
+    }
+  ]
+}
