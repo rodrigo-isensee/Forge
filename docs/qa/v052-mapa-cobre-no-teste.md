@@ -3,63 +3,64 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mapa-cobre-no-teste
-commit: 0e7c9eb2998ed1818951fa5c88eb5dbf694df31f
-parecer: aprovado
-escopo: completo
+commit: abbcba5029c82ce5f0a34e2bca11694a72e2f6c1
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 0
+bugs_altos: 1
 bugs_medios: 0
-bugs_baixos: 3
+bugs_baixos: 2
 data: 2026-12-25
 ---
-# QA: v052, o módulo de teste declara em `COBRE` o que cobre (E900.100, PR 1746)
+# QA: v052, `COBRE` no módulo de teste, 2.ª rodada (E900.118, PR 1746)
 
-- ci: 0e7c9eb2998ed1818951fa5c88eb5dbf694df31f verde
+Reprovado: a suíte do CI está vermelha neste head, por um teste que este delta escreveu. O comportamento pedido funciona.
 
-Check-runs do commit lidos pela API: suíte nas 10 partes, `bateria (python 3.14)`, `catraca`, teto de pulados e os 4 jobs de mutação do diff, todos com sucesso.
+Delta julgado: `0e7c9eb29..abbcba502` em `bin/` e `tests/`.
 
 ## Achados
 
-- A1 (recomendado) tests/test_testes_tocados.py:1394 · No `--afetados` de diff em módulo de teste (2.425 testes, roda 27) o corte tira a `CobreDeclarado`: `COBRE` com caminho errado passa no envio local e só o CI acusa. Sugestão: somá-la a `VARREDURAS`.
-- A2 (recomendado) bin/forge-testes:12 · Quem escreve teste não recebe o formato: `--help` sem `COBRE`, aviso sem a forma da tupla, e a falha diz só "COBRE malformado" ou o caminho, sem o motivo. Dar a forma `COBRE = ("bin/x",)` no texto de uso e na mensagem.
-- A3 (recomendado) bin/forge-testes:1799 · Acima de 1.000 testes, o módulo que só entra por `COBRE` é cortado; o aviso lista o nome dele, mas não diz que a declaração não o segura (fala só do arquivo mudado e da regra do mapa). Dizer isso no aviso e no `--help`.
+- A4 (bloqueante) tests/test_mapa_calculado.py:193 · `CobreNoCorte.afetados` monta `ambiente` sem `sem_manutencao` e roda `git init`: `test_ambiente_git.LeituraEstatica` falha (suíte, parte 6/10, no CI e aqui). Montar o ambiente pelo ponto único.
+- A2 (recomendado) bin/forge-testes:1686 · Segue em parte: a forma `COBRE = ("bin/x",)` está na falha, no aviso do mapa e no comentário do topo, mas `--help` não cita `COBRE`: o argparse usa uma descrição fixa. Levar a forma à descrição ou a um `epilog`.
+- A5 (recomendado) bin/forge-testes:512 · A varredura nova soma 2 testes ao total: em diff de `tests/` cujo plano na develop dá 999 ou 1.000, o total passa do limite e o corte tira módulo que a develop rodava. Não contar as varreduras no limite.
 
 ## Perguntas do pedido
 
-**Quem escreve teste novo entende como declarar e o erro que recebe?** Em parte. O formato está no comentário do script e na entrada do changelog; o texto de uso não o cita. O erro nomeia o módulo e o caminho, sem dizer o que se esperava (A2). Ficam em silêncio, por não serem uma atribuição de `COBRE`: o nome escrito errado e o `COBRE` importado de outro módulo.
+**Quem escreve `COBRE` errado descobre no envio local e entende a forma certa?** Depende do envio. O envio padrão não roda teste (envio leve), então só o CI acusa. Com `FORGE_PREPUSH_SUITE=afetados`, ou rodando `bin/forge-testes --afetados`, sim: em cópia de brinquedo, com um `COBRE` sem a vírgula e outro com caminho errado, o plano cortado manteve `test_testes_tocados.CobreDeclarado`, e a falha disse o motivo de cada um e a forma da tupla. O `--help` não ensina a forma (A2).
 
-**O plano de hoje fica igual?** Sim. Comparei o script da base com o do head na mesma árvore, em 596 caminhos, nos três planos (padrão, caminho pedido sem mapa e `--afetados`): nenhuma diferença. Nenhum módulo declara `COBRE` hoje.
+**O aviso diz por que o módulo declarante saiu, nos dois cortes?** Sim. Os dois dizem que quem declara entra depois da regra do mapa, só enquanto cabe no limite, e listam os cortados; a abertura muda conforme o corte. Os testes de `CobreNoCorte` cobrem os dois.
 
-**O limite de tamanho do `--afetados` é dito a quem usa?** O limite e os módulos cortados, sim; o efeito sobre a declaração, não (A3). Medido em cópia de brinquedo: com `bin/forge-check` no diff, o módulo declarante entra no plano, sai no corte e aparece entre os cortados.
+**Algum módulo que a develop rodava sai do plano?** Na amostra, não: 54 diffs (arquivo único, três arquivos e cinco fixos), comparando o `bin/forge-testes` da develop com o do head na mesma cópia, sem declaração e com declarações de brinquedo (uma boa, de 300 testes, e uma malformada, de 150). 41 e 46 deles passaram do limite; nenhum perdeu módulo. Fora da amostra, numa sonda de borda, há a janela do A5: plano de 996 a 998 testes fica igual, o de 999 e o de 1.000 perdem o módulo que cita o teste mudado. O CI roda tudo.
 
-**Cada guarda tem mutante que cai pelo motivo certo?** Sim. `bin/forge-mutante --cobertura --base` saiu 0, com todas as condições mudadas declaradas, e a mutação do CI passou neste commit. Li cada troca contra o teste declarado. Uma ressalva: o mutante de `bin/forge-testes:551` descrito pelo byte nulo também solta o erro de sintaxe, então cai já pelo texto que o `ast` não lê; a parte do byte nulo não fica isolada.
+**A1, A2 e A3 da 1.ª rodada?** A1 resolvido (`CobreDeclarado` entrou em `VARREDURAS` e aparece no plano cortado). A2 em parte (acima). A3 resolvido no aviso e no comentário do topo; o `--help` é o mesmo ponto do A2.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| A declaração soma ao plano sem importar o módulo | `Cobre.test_o_declarado_soma_ao_plano_do_caminho_com_regra_sem_rodar_o_modulo` | caminho com regra | passou |
-| Sem regra, vale como regra só em `bin/`, `hooks/` e `scripts/` | `Cobre.test_sem_regra_a_declaracao_vale_como_regra_em_bin_hooks_e_scripts` e `test_fora_das_tres_pastas_e_na_excecao_da_convencao_segue_a_suite_completa` | fora das pastas, exceções | passou |
-| Caminho pedido sem mapa | `Cobre.test_o_caminho_pedido_sem_mapa_roda_quem_o_declara` | arquivo sem regra | passou |
-| Malformado entra em todo plano | `Cobre.test_o_malformado_entra_em_todo_plano_e_nao_vale_como_regra` | 12 formas erradas | passou |
-| Só a atribuição declara | `Cobre.test_so_a_atribuicao_declara` | vazio, comentário, leitura | passou |
-| Quem importa o declarante vem junto | `Cobre.test_quem_importa_o_declarado_vem_junto_no_plano_do_hook` | hook | passou |
-| Todo caminho declarado existe | `CobreDeclarado` (2 testes) | caminho ausente, pasta, absoluto, fora da raiz | passou no CI (local: A1) |
+| O `COBRE` malformado não tira do plano local quem já rodava | `CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava` | plano sem o `COBRE` abaixo, no limite e acima | passou |
+| O declarante entra depois da regra, enquanto cabe, e o aviso diz | `CobreNoCorte.test_o_declarado_fica_enquanto_cabe_e_o_aviso_diz_por_que_sai` | 999 e 1.000 testes no módulo | passou |
+| A conferência do `COBRE` sobrevive ao corte | `VarredurasNoPlano.test_o_corte_do_plano_grande_mantem_as_varreduras` | plano acima do limite | passou |
+| A falha mostra a forma certa | `CobreDeclarado` e a sonda de brinquedo | tupla sem vírgula, caminho inexistente | passou |
+| Guarda de git dos módulos de teste | `test_ambiente_git.LeituraEstatica` | `ambiente` sem o ponto único | falhou (A4) |
 
 ## Cenários e resultado real
 
-Vermelho antes do verde (`bin/forge-testes --vermelho`, head local com só o parecer de review depois do `commit:`):
+Testes do delta no head (`test_ambiente_git.LeituraEstatica`, `test_mapa_calculado`, `CobreDeclarado`, `VarredurasNoPlano`): 33 rodados, 1 falha, a do A4.
+
+Vermelho antes do verde, contra o código aprovado:
 
 ```
-vermelho: base=7d1369bd8116 head=e28dd6678e1c módulos=test_mapa_calculado,test_testes_tocados.CobreDeclarado (restrito por --modulos)
-revertidos à base: bin/forge-testes, changelog.d/v052-mapa-cobre-no-teste.md, docs/reviews/v052-mapa-cobre-no-teste.md
-contagem: não prova (passa na base)=10; prova (API ausente)=2; prova (asserção)=5
-rc-do-vermelho=0
+vermelho: base=0e7c9eb2998e head=abbcba5029c8 módulos=test_mapa_calculado.CobreNoCorte,test_testes_tocados.VarredurasNoPlano (restrito por --modulos)
+revertidos à base: bin/forge-testes, changelog.d/v052-mapa-cobre-no-teste.md, docs/qa/v052-mapa-cobre-no-teste.md, docs/reviews/v052-mapa-cobre-no-teste.md, docs/security/v052-mapa-cobre-no-teste.md
+contagem: não prova (passa na base)=2; prova (asserção)=3
 ```
 
-Dos 9 testes novos, 7 provam. Os 2 que passam na base guardam o que a base já fazia (exceção e leitura sem atribuição) e têm mutante. Uma rodada anterior com os dois módulos inteiros terminou com `não prova (passa na base)=262; prova (API ausente)=2; prova (asserção)=5; pulado=1`; a repetição dela estourou o prazo de 590 s que eu dei e não conta.
+Mutantes: os cinco jobs de mutação do diff passaram no CI deste head, o da spec `-4` inclusive; não os repeti aqui. `bin/forge-mutante --cobertura --base 0e7c9eb29` lista todas as condições mudadas como declaradas.
+
+CI de `abbcba502`: suíte com 9 partes verdes e a parte 6/10 vermelha (A4). A rodada seguinte, sobre os pareceres dos outros portões, repetiu a falha.
 
 ## Afrouxamento
 
-afrouxamento real: não. Nenhuma regra, teste ou guarda sai, os planos de hoje são idênticos aos da base e a declaração só soma módulos. O plano local de um caminho sem regra pode passar de completo a dirigido quando um teste o declara, o mesmo efeito de uma linha nova no mapa; a suíte inteira segue no CI do PR.
+afrouxamento real: não. Comparado com a develop, nenhuma regra, teste ou guarda sai; a conferência do `COBRE` ficou mais explícita e entrou nas varreduras. O efeito do A5 é só no plano local, e a suíte inteira segue no CI do PR.
 
 Não cumprido, por ordem: `forge-check pr --previo`.
