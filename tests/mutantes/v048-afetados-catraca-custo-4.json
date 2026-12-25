@@ -6,8 +6,8 @@
       "id": "M24",
       "guarda": "o limite corta só acima de LIMITE_LOCAL",
       "arquivo": "bin/forge-testes",
-      "de": "(total := contar_testes(detalhe)) > LIMITE_LOCAL:",
-      "para": "(total := contar_testes(detalhe)) >= LIMITE_LOCAL:",
+      "de": "(total := contar_testes(detalhe)) > limite_local(detalhe):",
+      "para": "(total := contar_testes(detalhe)) >= limite_local(detalhe):",
       "testes": [
         "tests.test_afetados_catraca_custo.PeloComando.test_no_limite_o_plano_fica_inteiro"
       ]

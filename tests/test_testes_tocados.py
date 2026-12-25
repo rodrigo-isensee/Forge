@@ -1107,7 +1107,7 @@ class ExecucaoAfetados(Execucao):
 
 
 VARREDURAS = {"test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
-              "test_forge_mutante.ConferirTodas"}
+              "test_forge_mutante.ConferirTodas", "test_testes_tocados.CobreDeclarado"}
 
 
 class VarredurasNoPlano(unittest.TestCase):
@@ -1139,7 +1139,7 @@ class VarredurasNoPlano(unittest.TestCase):
                 self.assertNotIn("test_ambiente_git", plano)
 
     def test_o_corte_do_plano_grande_mantem_as_varreduras(self):
-        plano = set(self.f.corte_local(["tests/test_testes_tocados.py"], (), RAIZ))
+        plano = set(self.f.corte_local(["tests/test_changelog.py"], (), RAIZ))
         self.assertLessEqual(VARREDURAS, plano)
         self.assertEqual(self.f.contar_testes(["test_reval_delta.Guarda"], RAIZ), 2)  # só os testes da classe
 
@@ -1389,6 +1389,39 @@ class MapaDoForgeCheck(unittest.TestCase):
         modo, modulos = carregar().planejar(["bin/forge-check"], RAIZ)
         self.assertEqual(modo, "dirigido")
         self.assertIn("test_erros_no_brief", modulos)
+
+
+class CobreDeclarado(unittest.TestCase):
+    """v052 E900.93: a declaração `COBRE` de cada módulo de teste é bem formada e só cita arquivo que existe, escrito como o
+    git o lista; o caminho errado não casaria com nada e o módulo sairia do plano em silêncio."""
+
+    def erros(self, f, raiz):
+        achados = []
+        for modulo, caminhos in f.cobre_declarado(f.textos_dos_testes(raiz)).items():
+            achados += [f"{modulo}: COBRE malformado; use COBRE = (\"bin/x\",), uma vez, no nível do módulo"] if caminhos is None else []
+            achados += [f"{modulo}: {c} não é arquivo do repositório, escrito a partir da raiz" for c in sorted(caminhos or ())
+                        if c != os.path.normpath(c) or c.startswith(("/", "../")) or not (raiz / c).is_file()]
+        return achados
+
+    def test_toda_declaracao_do_repositorio_aponta_para_arquivo_que_existe(self):
+        f = carregar()
+        self.assertGreaterEqual(len(f.textos_dos_testes(RAIZ)), 90)
+        self.assertEqual(self.erros(f, RAIZ), [])
+
+    def test_a_conferencia_acusa_o_malformado_e_o_caminho_errado(self):
+        with tempfile.TemporaryDirectory() as t:
+            raiz = Path(t) / "copia"
+            (raiz / "tests").mkdir(parents=True)
+            (raiz / "bin").mkdir()
+            for arquivo in (raiz / "bin" / "x", raiz.parent / "fora"):
+                arquivo.touch()
+            errados = ["../fora", "./bin/x", str(raiz / "bin" / "x"), "bin", "bin/ausente"]
+            (raiz / "tests" / "test_certo.py").write_text('COBRE = ("bin/x",)\n', encoding="utf-8")
+            (raiz / "tests" / "test_errado.py").write_text(f"COBRE = {tuple(errados)!r}\n", encoding="utf-8")
+            (raiz / "tests" / "test_torto.py").write_text('COBRE = "bin/x"\n', encoding="utf-8")
+            self.assertEqual(self.erros(carregar(), raiz),
+                             [*(f"test_errado: {c} não é arquivo do repositório, escrito a partir da raiz" for c in sorted(errados)),
+                              'test_torto: COBRE malformado; use COBRE = ("bin/x",), uma vez, no nível do módulo'])
 
 
 class Oraculos(unittest.TestCase):

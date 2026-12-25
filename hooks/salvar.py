@@ -158,7 +158,9 @@ def nada_salvo(copia, branch, escopo):
 def salvar(copia, branch, arquivos):
     """Commit WIP só de `arquivos`, na cópia, sem envio; devolve a linha do salvar.log. E1.3698: o `diff` confere antes se há o
     que gravar, e o `--allow-empty` cobre a mudança desfeita entre os dois."""
-    no_add = fora_dos_aninhados(copia, arquivos)
+    # O `add` sai com erro no caminho que não está mais no disco (a remoção quem grava é o `commit --only`), mas não é redundante:
+    # é ele que recusa o caminho atrás de link, que o `commit --only` seguiria para fora da cópia. Por isso `lexists`, não `exists`.
+    no_add = [a for a in fora_dos_aninhados(copia, arquivos) if os.path.lexists(os.path.join(copia, a))]
     for args in (*([("add", "-A", "--", *no_add)] if no_add else []),  # sem caminho, o `add -A` pegaria a cópia toda
                  ("diff", "--quiet", "--no-ext-diff", "--ignore-submodules=dirty", "HEAD", "--", *arquivos),
                  ("commit", "-q", "--allow-empty", "--only", "-m", "chore(wip): trabalho em andamento salvo ao parar o agente",
