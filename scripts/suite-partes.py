@@ -32,6 +32,7 @@ Uso: python3 scripts/suite-partes.py --modulos M[,M...]
                 só com folga na hora (load1 < nproc e memória disponível acima do piso, `piso_memoria_gb`, padrão 2
                 GB); sem folga, ou sem medida, uma depois da outra. Verde só com as duas verdes.
 Com GITHUB_ACTIONS=true, a parte tem prazo (`prazo_da_parte`): estourado, mata filhos e netos, diz quem travou, sai vermelha.
+O prazo conta desde a descoberta dos testes; preso num import, a anotação diz o arquivo de tests/.
 Só biblioteca padrão. A última linha é `OK` (ou `OK (skipped=N)`) ou `FAILED (...)`, como no `unittest`.
 """
 import collections
@@ -48,6 +49,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -167,6 +169,51 @@ def relatar_prazo(tempos, pasta, quantos, prazo):
             ultimos[i] = achado.group(2)
         print(f"--- processo {i}: fim do registro ---\n{registro[-4000:].rstrip()}", flush=True)
     return f"{texto_do_prazo(prazo, tempos.rodando(), ultimos)}. Rode esse teste sozinho para ver onde ele espera."
+
+
+def arquivo_em_importacao(quadro, base):
+    """O arquivo de `base` (tests/) mais externo na pilha de `quadro`, o que a descoberta está importando; só sai no
+    alfabeto seguro (S6)."""
+    achado = None
+    while quadro is not None:
+        caminho = Path(quadro.f_code.co_filename)
+        if caminho.is_relative_to(base):
+            achado = caminho.relative_to(base)
+        quadro = quadro.f_back
+    if achado is None or not all(UNIDADE_SEGURA.fullmatch(p) for p in achado.parts):
+        return "arquivo não identificado"
+    return f"{base.name}/{achado.as_posix()}"
+
+
+def estourar_na_descoberta(prazo, principal, base, rotulo):
+    """Na thread do alarme: a exceção no import seria engolida pelo `discover`, então diz a causa e encerra o processo."""
+    try:
+        arquivo = arquivo_em_importacao(sys._current_frames().get(principal), base)  # antes de matar: a pilha muda
+        matar_tudo([])
+        causa = f"prazo de {prazo:.0f} s da parte esgotado na descoberta dos testes, ao importar {arquivo}"
+        os.write(2, f"suite-partes: {causa}.\n".encode())  # direto no descritor: o import pode ter trocado o sys.stdout
+        linhas = [*anotacao_de_falha(rotulo, [], [causa]), "FAILED (prazo)"]
+        os.write(1, ("\n" + "\n".join(linhas) + "\n").encode())
+    finally:
+        os._exit(1)
+
+
+@contextlib.contextmanager
+def prazo_da_descoberta(prazo, comeco, base, rotulo):
+    """Arma o que falta do prazo da parte sobre a descoberta e desarma no fim; sem prazo, nada."""
+    if prazo is None:
+        yield
+        return
+    adotar_orfaos()
+    alarme = threading.Timer(comeco + prazo - time.monotonic(), estourar_na_descoberta,
+                             (prazo, threading.get_ident(), base, rotulo))
+    alarme.daemon = True
+    alarme.start()
+    try:
+        yield
+    finally:
+        alarme.cancel()
+        alarme.join()  # se disparou, o processo sai aqui e nada segue
 
 
 def carregar_paralela(caminho=PARALELA):
@@ -410,10 +457,10 @@ def veredito(relatorios, erros):
 
 
 def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, anotar=None, falhou=None,
-          prazo=None):
+          prazo=None, comeco=None):
     """Roda `nomes` em processos (a regra de N do suite-paralela) e confere a completude contra `esperado`; verde, chama
     `publicar(relatorios)` (os pulados da parte, T3) e `anotar(relatorios)` (os tempos por unidade); vermelha, `falhou(causas, erros)` (a anotação `::error` com os testes que caíram). Com `plano` ({unidade:
-    (módulo, posições)}), as unidades são as dele; sem, as de `planejar(nomes)`. Passado `prazo` (s), `FAILED (prazo)`."""
+    (módulo, posições)}), as unidades são as dele; sem, as de `planejar(nomes)`. Passado `prazo` (s), contado de `comeco`, `FAILED (prazo)`."""
     os.chdir(sp.RAIZ)
     inicio = time.monotonic()
     carga, memoria, total_gb = sp.medir_carga()
@@ -447,7 +494,7 @@ def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, an
         if prazo is not None:
             adotar_orfaos()
         sp.lancar(filhos_nomes, pasta, filhos, plano)
-        duracoes = sp.esperar(filhos, inicio, Vigia(tempos, prazo, inicio, filhos))
+        duracoes = sp.esperar(filhos, inicio, Vigia(tempos, prazo, comeco or inicio, filhos))
         for s, h in anteriores.items():
             signal.signal(s, h)
         relatorios = [sp.ler_relatorio(pasta / f"p{i}.saida.json") for i in range(1, len(filhos) + 1)]
@@ -508,9 +555,13 @@ def por_parte(sp, texto, environ):
     except ValueError as e:
         return falhar(str(e), 2, "uso")
     os.chdir(sp.RAIZ)
-    nomes = todos_os_modulos(sp)
-    partes, plano, erros = dividir_por_unidade(sp, nomes, n)
-    total = sp.ids(sp.descobrir())
+    anotar = (lambda relatorios: anotar_tempos(k, n, relatorios)) if environ.get("GITHUB_ACTIONS") == "true" else None
+    prazo = prazo_da_parte(environ.get("GITHUB_WORKFLOW")) if anotar else None  # só no Actions, onde há corte de job
+    comeco = time.monotonic()
+    with prazo_da_descoberta(prazo, comeco, sp.RAIZ / sp.TESTES, f"parte {k}/{n}"):
+        nomes = todos_os_modulos(sp)
+        partes, plano, erros = dividir_por_unidade(sp, nomes, n)
+        total = sp.ids(sp.descobrir())
     fora = fora_da_divisao(total, nomes)
     if fora:
         erros.append(f"{len(fora)} teste(s) do discover fora dos módulos da divisão: {', '.join(fora[:5])}")
@@ -523,13 +574,11 @@ def por_parte(sp, texto, environ):
     print(f"suite-partes: parte {k}/{n}: {', '.join(parte)}", file=sys.stderr, flush=True)
     destino = environ.get("FORGE_SUITE_PULADOS")
     publicar = (lambda relatorios: gravar_pulados(sp, destino, k, n, relatorios)) if destino else None
-    anotar = (lambda relatorios: anotar_tempos(k, n, relatorios)) if environ.get("GITHUB_ACTIONS") == "true" else None
     falhou = lambda causas, erros: emitir_falha(environ, f"parte {k}/{n}", causas, erros)  # noqa: E731
     esperado = sum((por_unidade[u] for u in parte), collections.Counter())
     modulos_da_parte = sorted({plano[u][0] for u in parte})
-    prazo = prazo_da_parte(environ.get("GITHUB_WORKFLOW")) if anotar else None  # só no Actions, onde há corte de job
     return rodar(sp, modulos_da_parte, esperado, f"parte {k}/{n}", nomes, publicar, {u: plano[u] for u in parte}, anotar,
-                 falhou, prazo)
+                 falhou, prazo, comeco)
 
 
 def anotar_tempos(k, n, relatorios):
