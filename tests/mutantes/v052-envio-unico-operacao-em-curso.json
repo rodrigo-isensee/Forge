@@ -1,0 +1,17 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "PEO1", "guarda": "a raiz com operação em curso recusa", "arquivo": "bin/forge-enviar-pareceres", "de": "    if achadas:", "para": "    if False:", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_cherry_pick_parado_segue_la", "tests.test_pareceres_envio_unico.EnvioUnico.test_sequencia_parada_entre_dois_commits_segue_la"]},
+    {"id": "PEO2", "guarda": "a recusa vem antes de ler o head, solto no rebase parado", "arquivo": "bin/forge-enviar-pareceres", "de": "    sem_operacao_em_curso(raiz)  # antes de ler o head", "para": "    pass  # antes de ler o head", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_rebase_parado_com_o_head_solto_diz_qual"]},
+    {"id": "PEO3", "guarda": "a recusa se repete junto da junção, depois da conferência com rede", "arquivo": "bin/forge-enviar-pareceres", "de": "    sem_operacao_em_curso(raiz)  # de novo", "para": "    pass  # de novo", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_operacao_comecada_durante_a_conferencia_nao_e_abortada"]},
+    {"id": "PEO4", "guarda": "sem ler as operações, recusa", "arquivo": "bin/forge-enviar-pareceres", "de": "    if cod:\n        raise fp.Recusa(\"não li", "para": "    if False:\n        raise fp.Recusa(\"não li", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_a_raiz_em_que_as_operacoes_nao_se_leem"]},
+    {"id": "PEO5", "guarda": "a sequência parada entre dois commits conta", "arquivo": "bin/forge-enviar-pareceres", "de": "\"sequencer\", ", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_sequencia_parada_entre_dois_commits_segue_la"]},
+    {"id": "PEO6", "guarda": "a marca CHERRY_PICK_HEAD conta", "arquivo": "bin/forge-enviar-pareceres", "de": "(\"CHERRY_PICK_HEAD\", ", "para": "(", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
+    {"id": "PEO7", "guarda": "a marca REVERT_HEAD conta", "arquivo": "bin/forge-enviar-pareceres", "de": "\"REVERT_HEAD\", ", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
+    {"id": "PEO8", "guarda": "a marca MERGE_HEAD conta", "arquivo": "bin/forge-enviar-pareceres", "de": "\"MERGE_HEAD\", ", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
+    {"id": "PEO9", "guarda": "a marca rebase-merge conta", "arquivo": "bin/forge-enviar-pareceres", "de": "\"rebase-merge\", ", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
+    {"id": "PEO10", "guarda": "a marca rebase-apply conta", "arquivo": "bin/forge-enviar-pareceres", "de": ", \"rebase-apply\")", "para": ")", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]},
+    {"id": "PEO11", "guarda": "a marca se procura a partir da raiz, não da pasta de quem chama", "arquivo": "bin/forge-enviar-pareceres", "de": "os.path.lexists(os.path.join(raiz, caminho))", "para": "os.path.lexists(caminho)", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_as_marcas_se_leem_na_raiz_dada_de_outra_pasta"]}
+  ]
+}
