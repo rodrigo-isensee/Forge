@@ -459,7 +459,7 @@ class PrazoDaParte(unittest.TestCase):
 
     setUp, git, modulo = Brinquedo.setUp, Brinquedo.git, Brinquedo.modulo
 
-    def parte(self, prazo, actions=True):
+    def parte(self, prazo, actions=True, fluxo=None):
         codigo = ("import importlib.util, sys\n"
                   "spec = importlib.util.spec_from_file_location('sp', 'scripts/suite-partes.py')\n"
                   "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
@@ -467,7 +467,8 @@ class PrazoDaParte(unittest.TestCase):
                   "sys.exit(m.main(['--parte', '1/1']))\n")
         env = dict(AMBIENTE, MARCAS=str(self.marcas), HOME=str(self.home), CI="true", FORGE_SUITE_PROCS="2",
                    FORGE_SUITE_PULADOS=str(Path(self._t.name) / "pulados.json"),
-                   **({"GITHUB_ACTIONS": "true"} if actions else {}))
+                   **({"GITHUB_ACTIONS": "true"} if actions else {}),
+                   **({"GITHUB_WORKFLOW": fluxo} if fluxo else {}))
         return subprocess.run([sys.executable, "-c", codigo], cwd=self.dir, env=env, capture_output=True, text=True,
                               timeout=120)
 
@@ -519,6 +520,65 @@ class PrazoDaParte(unittest.TestCase):
         r = self.parte(1, actions=False)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_o_diario_tem_prazo_proprio(self):
+        self.modulo("a", "import time; time.sleep(3)")  # passa do prazo de 1 s dos outros fluxos, não do prazo do Diário
+        r = self.parte(1, fluxo="Diário")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_o_prazo_de_cada_fluxo_que_chama_a_parte_cabe_no_job(self):
+        sp = carregar()
+        medidas = {"Diário": 911}  # s: a maior parte sã medida no passo da suíte; os outros fluxos, 6 min 54 s
+        achados = []
+        for arquivo in sorted(CI.parent.glob("*.yml")):
+            texto = arquivo.read_text(encoding="utf-8")
+            fluxo = re.search(r"^name: (.+)$", texto, re.M).group(1).strip()
+            for job in re.split(r"(?m)^(?=  [\w-]+:$)", texto):
+                if "suite-partes.py --parte" not in job or "timeout-minutes" not in job:
+                    continue
+                corte = int(re.search(r"timeout-minutes: (\d+)", job).group(1))
+                prazo = sp.prazo_da_parte(fluxo)
+                self.assertTrue(medidas.get(fluxo, 6 * 60 + 54) < prazo <= (corte - 3) * 60, (arquivo.name, prazo, corte))
+                achados.append(arquivo.name)
+        self.assertEqual(set(achados), {"ci.yml", "diario.yml", "release.yml"})
+
+    def test_o_orfao_morto_e_colhido_durante_a_parte(self):
+        meio = ("import subprocess, sys; print(subprocess.Popen([sys.executable, '-c', 'pass'], "
+                "start_new_session=True, stdout=subprocess.DEVNULL).pid)")
+        self.modulo("a", "import subprocess, sys, time\n"
+                    f"        pid = int(subprocess.check_output([sys.executable, '-c', {meio!r}]))\n"
+                    "        for _ in range(100):\n"
+                    "            try:\n"
+                    "                os.kill(pid, 0)\n"
+                    "            except ProcessLookupError:\n"
+                    "                break\n"
+                    "            time.sleep(0.1)\n"
+                    "        else:\n"
+                    "            self.fail('orfao morto ainda responde ao kill 0')")
+        r = self.parte(600)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_colher_orfaos_nao_toma_o_codigo_de_saida_do_filho_lancado(self):
+        codigo = ("import importlib.util, os, subprocess, sys\n"
+                  "spec = importlib.util.spec_from_file_location('sp', 'scripts/suite-partes.py')\n"
+                  "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+                  "p = subprocess.Popen([sys.executable, '-c', 'raise SystemExit(3)'])\n"
+                  "os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT)\n"
+                  "m.colher_orfaos([p])\n"
+                  "sys.exit(p.wait())\n")
+        r = subprocess.run([sys.executable, "-c", codigo], cwd=self.dir, env=AMBIENTE, capture_output=True, text=True,
+                           timeout=120)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+
+    def test_o_metodo_travado_sai_na_anotacao_mesmo_com_saida_longa(self):
+        self.modulo("a", "import sys, time\n"
+                    "        print('x' * 5000, file=sys.stderr, flush=True)\n"
+                    "        time.sleep(60)")
+        r = self.parte(10)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        (linha,) = [l for l in r.stdout.splitlines() if l.startswith("::error")]
+        self.assertIn("(último teste iniciado: test_a.T.test_a)", linha)
+        self.assertIn("Rode esse teste sozinho para ver onde ele espera.", linha)
+
     def test_o_prazo_cabe_no_job_e_o_texto_so_leva_nome_seguro(self):
         sp = carregar()
         curto = min(int(m) for m in re.findall(r"timeout-minutes: (\d+)  # medida de", CI.read_text()))
@@ -526,6 +586,8 @@ class PrazoDaParte(unittest.TestCase):
         texto = sp.texto_do_prazo(5, [("test_a.T", 3.0, 1), ("x::error %", 2.0, 2)])
         self.assertEqual(texto, "prazo de 5 s da parte esgotado; em curso: test_a.T há 3 s")
         self.assertTrue(sp.texto_do_prazo(5, []).endswith("em curso: nenhuma unidade"))
+        inseguro = sp.texto_do_prazo(5, [("test_a", 3.0, 1)], {1: "x::error %"})
+        self.assertTrue(inseguro.endswith("em curso: test_a há 3 s"), inseguro)
 
 
 class AnotacaoDeTempos(unittest.TestCase):
