@@ -31,9 +31,12 @@ Uso: python3 scripts/suite-partes.py --modulos M[,M...]
   --duas-partes (à mão, E4.1 da 0.45.7, R-TETO) a suíte inteira em 2 partes (`--parte 1/2` e `--parte 2/2`): em paralelo
                 só com folga na hora (load1 < nproc e memória disponível acima do piso, `piso_memoria_gb`, padrão 2
                 GB); sem folga, ou sem medida, uma depois da outra. Verde só com as duas verdes.
+Com GITHUB_ACTIONS=true, a parte tem prazo (`prazo_da_parte`): estourado, mata filhos e netos, diz quem travou, sai vermelha.
 Só biblioteca padrão. A última linha é `OK` (ou `OK (skipped=N)`) ou `FAILED (...)`, como no `unittest`.
 """
 import collections
+import contextlib
+import ctypes
 import importlib.machinery
 import importlib.util
 import json
@@ -57,6 +60,113 @@ MAXIMO_DE_ANOTACOES = 8  # o GitHub guarda 10 por passo
 LIMITE_DE_CAUSAS = 30  # as causas que entram na anotação de falha (o resto fica no log)
 TITULO_SEGURO = re.compile(r"[A-Za-z0-9 /_.-]{1,40}")  # o título de um comando de workflow não leva `:` nem `,`
 NOME_DE_MODULO = re.compile(r"(?:[a-z0-9_]+\.)*test[a-z0-9_]*")  # `evals.test_x` é tests/evals/test_x.py (pacote)
+PRAZO_DA_PARTE_S = 12 * 60  # abaixo dos 15 (push) e 20 min (PR) do job, a maior parte medida no CI: 6 min 54 s
+PRAZO_POR_FLUXO = {"Diário": 17 * 60}  # 5 partes em job de 20 min: partes sãs chegaram a 911 s no passo da suíte
+TESTE_INICIADO = re.compile(r"(test\w*) \(((?:\w+\.)+\1)\)")  # cabeçalho do unittest verboso: `test_x (mod.T.test_x)`
+
+
+class PrazoEsgotado(Exception):
+    """A parte passou do prazo."""
+
+
+def prazo_da_parte(fluxo):
+    """O prazo (s) da parte no workflow de nome `fluxo` (GITHUB_WORKFLOW): cada job tem o seu corte."""
+    return PRAZO_POR_FLUXO.get(fluxo, PRAZO_DA_PARTE_S)
+
+
+def colher_orfaos(filhos):
+    """Colhe o órfão adotado que já morreu (zumbi ainda responde ao `kill 0`); o código dos `filhos` fica ao Popen."""
+    meus = {p.pid for p in filhos}
+    with contextlib.suppress(ChildProcessError, AttributeError):  # sem nenhum filho, ou sem waitid: nada a colher
+        while (morto := os.waitid(os.P_ALL, 0, os.WEXITED | os.WNOHANG | os.WNOWAIT)) and morto.si_pid not in meus:
+            os.waitpid(morto.si_pid, 0)
+
+
+class Vigia:
+    """Os `TemposAoVivo` com prazo: o `esperar` chama `atualizar` a cada volta; passado o limite, PrazoEsgotado."""
+
+    def __init__(self, tempos, prazo, inicio, filhos):
+        self.filhos = filhos
+        self.tempos, self.limite = tempos, None if prazo is None else inicio + prazo
+
+    def atualizar(self):
+        self.tempos.atualizar()
+        colher_orfaos(self.filhos)
+        if self.limite is not None and time.monotonic() >= self.limite:
+            raise PrazoEsgotado
+
+
+def adotar_orfaos():
+    """O neto cujo pai saiu passa a filho deste processo (Linux), e `descendentes` o acha mesmo em sessão própria."""
+    with contextlib.suppress(OSError, AttributeError):  # sem prctl, os grupos e a árvore viva seguem encerrados
+        ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER
+
+
+def nspid(pid):
+    """Os PIDs do processo, do namespace do /proc até o dele (o /proc pode ser o de um namespace de fora)."""
+    linhas = Path(f"/proc/{pid}/status").read_text(errors="replace").splitlines()
+    return [int(x) for linha in linhas if linha.startswith("NSpid:") for x in linha.split()[1:]]
+
+
+def descendentes():
+    """Todo descendente deste processo, pelo PID que ele enxerga (o que o `os.kill` entende)."""
+    filhos = collections.defaultdict(list)
+    for arquivo in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            ppid = int(arquivo.read_bytes().rpartition(b")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+        filhos[ppid].append(int(arquivo.parent.name))
+    nivel = len(nspid("self")) - 1
+    meus, fila = [], [int(os.readlink("/proc/self"))]
+    while fila:
+        novos = filhos.pop(fila.pop(), [])
+        fila += novos
+        for pid in novos:
+            with contextlib.suppress(OSError, IndexError):
+                meus.append(nspid(pid)[nivel])
+    return meus
+
+
+def matar_tudo(filhos):
+    """KILL no grupo de cada filho e em todo descendente deste processo; a espera tem prazo (nunca `wait()` solto)."""
+    alvos = descendentes()  # antes de matar: morto o pai, o neto muda de dono
+    # o killpg pega o que nascer no grupo do filho depois da varredura, e vale se o /proc não listar o descendente
+    for matar, pid in [(os.killpg, p.pid) for p in filhos] + [(os.kill, pid) for pid in alvos]:
+        with contextlib.suppress(OSError):
+            matar(pid, signal.SIGKILL)
+    limite = time.monotonic() + 10
+    for p in filhos:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            p.wait(timeout=max(0.1, limite - time.monotonic()))
+
+
+def ultimo_iniciado(teste):
+    """O trecho do último teste iniciado, se o nome for seguro (S6)."""
+    return f" (último teste iniciado: {teste})" if UNIDADE_SEGURA.fullmatch(teste) else ""
+
+
+def texto_do_prazo(prazo, rodando, ultimos=()):
+    """A causa da parte que estourou; só entra nome no alfabeto seguro (S6). `ultimos`: {processo: último teste}."""
+    ultimos = dict(ultimos)
+    nomes = [f"{nome} há {segundos:.0f} s{ultimo_iniciado(ultimos.get(i, ''))}" for nome, segundos, i in rodando
+             if UNIDADE_SEGURA.fullmatch(nome)]
+    return f"prazo de {prazo:.0f} s da parte esgotado; em curso: {', '.join(nomes) or 'nenhuma unidade'}"
+
+
+def relatar_prazo(tempos, pasta, quantos, prazo):
+    """Imprime as unidades em curso e o fim do registro de cada processo; devolve a causa para a anotação."""
+    tempos.imprimir_rodando()
+    ultimos = {}
+    for i in range(1, quantos + 1):
+        try:
+            registro = (pasta / f"p{i}.log").read_bytes().decode("utf-8", "replace")
+        except OSError:
+            registro = "(sem registro)"
+        for achado in TESTE_INICIADO.finditer(registro):  # no registro inteiro: saída longa tira o nome do fim
+            ultimos[i] = achado.group(2)
+        print(f"--- processo {i}: fim do registro ---\n{registro[-4000:].rstrip()}", flush=True)
+    return f"{texto_do_prazo(prazo, tempos.rodando(), ultimos)}. Rode esse teste sozinho para ver onde ele espera."
 
 
 def carregar_paralela(caminho=PARALELA):
@@ -299,10 +409,11 @@ def veredito(relatorios, erros):
     return (f"OK (skipped={pulados})" if pulados else "OK"), 0
 
 
-def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, anotar=None, falhou=None):
+def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, anotar=None, falhou=None,
+          prazo=None):
     """Roda `nomes` em processos (a regra de N do suite-paralela) e confere a completude contra `esperado`; verde, chama
     `publicar(relatorios)` (os pulados da parte, T3) e `anotar(relatorios)` (os tempos por unidade); vermelha, `falhou(causas, erros)` (a anotação `::error` com os testes que caíram). Com `plano` ({unidade:
-    (módulo, posições)}), as unidades são as dele; sem, as de `planejar(nomes)`."""
+    (módulo, posições)}), as unidades são as dele; sem, as de `planejar(nomes)`. Passado `prazo` (s), `FAILED (prazo)`."""
     os.chdir(sp.RAIZ)
     inicio = time.monotonic()
     carga, memoria, total_gb = sp.medir_carga()
@@ -330,10 +441,13 @@ def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, an
     antes = sp.estado_da_arvore()
     pasta = Path(tempfile.mkdtemp(prefix="forge-partes-"))
     filhos = []
+    tempos = sp.TemposAoVivo(pasta, len(partes))
     anteriores = {s: signal.signal(s, sp.ao_sinal) for s in sp.SINAIS}
     try:
+        if prazo is not None:
+            adotar_orfaos()
         sp.lancar(filhos_nomes, pasta, filhos, plano)
-        duracoes = sp.esperar(filhos, inicio)
+        duracoes = sp.esperar(filhos, inicio, Vigia(tempos, prazo, inicio, filhos))
         for s, h in anteriores.items():
             signal.signal(s, h)
         relatorios = [sp.ler_relatorio(pasta / f"p{i}.saida.json") for i in range(1, len(filhos) + 1)]
@@ -341,6 +455,11 @@ def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, an
         executado = collections.Counter(i for rel in relatorios if rel for i in rel["ids"])
         erros += sp.conferir_completude(esperado, executado)
         erros += sp.conferir_arvore(antes, sp.estado_da_arvore())
+    except PrazoEsgotado:
+        matar_tudo(filhos)  # antes de imprimir: se o stderr quebrou, nenhum processo fica vivo
+        causa = relatar_prazo(tempos, pasta, len(filhos), prazo)
+        falhou([], [causa])  # só o por_parte passa prazo, e sempre com `falhou`
+        return falhar(causa, rotulo="prazo")
     except sp.Interrompido as e:
         for s in sp.SINAIS:
             signal.signal(s, signal.SIG_IGN)
@@ -408,8 +527,9 @@ def por_parte(sp, texto, environ):
     falhou = lambda causas, erros: emitir_falha(environ, f"parte {k}/{n}", causas, erros)  # noqa: E731
     esperado = sum((por_unidade[u] for u in parte), collections.Counter())
     modulos_da_parte = sorted({plano[u][0] for u in parte})
+    prazo = prazo_da_parte(environ.get("GITHUB_WORKFLOW")) if anotar else None  # só no Actions, onde há corte de job
     return rodar(sp, modulos_da_parte, esperado, f"parte {k}/{n}", nomes, publicar, {u: plano[u] for u in parte}, anotar,
-                 falhou)
+                 falhou, prazo)
 
 
 def anotar_tempos(k, n, relatorios):

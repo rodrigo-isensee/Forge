@@ -9,8 +9,11 @@ destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, 
 `forge-check` sobre a cópia em uso), soma também o PISO_DO_FORGE, mesmo com o ruleset e a proteção vazios; com manifesto de
 plugin e o git sem resposta, `fim=erro` e 2. Fora do Forge, só o que foi lido. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
-ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto o rollup está vazio, há check
-pendente ou falta um exigido. O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
+ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto há check pendente ou, com
+algum check do CI no rollup, falta um exigido. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
+nasceu; um check qualquer zera a conta, menos os status do espera.yml, que não são do CI): `fim=erro: nenhum check depois
+de N leituras` e 2 (v052 E900.143 e E900.180).
+O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
 O nome de espera do agregador sem o parecer ou o rótulo (`bateria (suíte verde, falta parecer)`, lido do `espera=` do ci.yml
 e do catraca.yml) nunca cobre o exigido: com ele no rollup e o exigido ausente, `fim=espera: <nomes>` e 3; o status pendente
 `bateria (espera parecer)` do espera.yml não segura o vigia. PR em conflito (`mergeable` CONFLICTING: o GitHub não roda o
@@ -61,6 +64,7 @@ ESPACOS = re.compile(r"\s*")  # entre as páginas do `gh api --paginate`
 BATIMENTO = "vigia-ci.json"
 VERDE = ("fim=verde", 0)
 TETO_MERGEABLE = 10  # leituras com o CI verde e o mergeable ainda não calculado pelo GitHub
+TETO_SEM_CHECK = 20  # leituras seguidas do PR aberto sem check nenhum (cerca de 10 min no intervalo padrão)
 
 
 def ler_pr(alvo):
@@ -200,6 +204,11 @@ def escapar(texto):
     return "".join(ch if ch.isprintable() else f"\\u{ord(ch):04x}" for ch in str(texto))
 
 
+def checks_do_pr(pr):
+    """Os checks do head do PR lido; vazia se o rollup vem vazio, ausente ou sem nenhum objeto."""
+    return [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
+
+
 def veredito(pr, exigidos):
     """(linha, código) quando o PR terminou; None enquanto o rollup está vazio, há check pendente ou falta um exigido sem a
     variante de espera dele no rollup (a variante, concluída ou pendente, dá `fim=espera`, nunca verde). `exigidos` é None só com o PR fora de OPEN."""
@@ -210,7 +219,7 @@ def veredito(pr, exigidos):
         return f"fim={estado}", 0 if estado == "MERGED" else 1
     if pr.get("mergeable") == "CONFLICTING":  # o GitHub não roda o CI nem mescla: nem o verde de um head antigo vale
         return "fim=conflito", 1
-    checks = [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
+    checks = checks_do_pr(pr)
     nome = lambda c: c.get("name") or c.get("context") or "?"  # noqa: E731 - check run tem name; status, context
     conclusao = lambda c: c.get("conclusion") or c.get("state")  # noqa: E731
     nomes = {nome(c) for c in checks}
@@ -244,7 +253,7 @@ def main(argv=None):
         ap.error(f"PR ou branch inválido: {a.alvo!r}")
     batimento = caminho_do_batimento()
     exigidos = None
-    incertos = 0
+    incertos = vazias = 0
     while True:
         pr = ler_pr(a.alvo)
         if pr is None:
@@ -268,6 +277,10 @@ def main(argv=None):
             incertos += 1
             fim = None if incertos < TETO_MERGEABLE else (
                 f"fim=erro: mergeable {escapar(pr.get('mergeable'))} depois de {TETO_MERGEABLE} leituras com o CI verde", 2)
+        if fim is None:  # leituras seguidas do PR aberto sem check nenhum: o CI dele não nasceu
+            vazias = 0 if any((c.get("name") or c.get("context")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1
+            if vazias >= TETO_SEM_CHECK:
+                fim = f"fim=erro: nenhum check depois de {TETO_SEM_CHECK} leituras", 2
         if fim is not None:
             print(fim[0], flush=True)
             return fim[1]

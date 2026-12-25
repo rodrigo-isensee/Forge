@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-suite-diz-o-que-travou",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "sem prazo não há limite a somar",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "None if prazo is None else",
+      "para": "None if False else",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_parte_no_prazo_sai_como_hoje_com_pulados_e_tempos"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "antes do limite a parte segue",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "time.monotonic() >= self.limite",
+      "para": "True",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_parte_no_prazo_sai_como_hoje_com_pulados_e_tempos"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "os PIDs do neto saem da linha NSpid",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "if linha.startswith(\"NSpid:\")",
+      "para": "if False",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a árvore de descendentes é percorrida",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "while fila:",
+      "para": "while False:",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "só nome de unidade seguro sai na anotação",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "if UNIDADE_SEGURA.fullmatch(nome)]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_prazo_cabe_no_job_e_o_texto_so_leva_nome_seguro"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "sem unidade em curso o texto diz nenhuma",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "or 'nenhuma unidade'}",
+      "para": "or ''}",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_prazo_cabe_no_job_e_o_texto_so_leva_nome_seguro"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "as unidades em curso entram no texto",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "{', '.join(nomes) or",
+      "para": "{'' or",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_prazo_cabe_no_job_e_o_texto_so_leva_nome_seguro"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "com prazo, o órfão é adotado",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "if prazo is not None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_filho_preso_sai_vermelho_com_a_unidade_e_sem_netos_vivos"
+      ]
+    }
+  ]
+}

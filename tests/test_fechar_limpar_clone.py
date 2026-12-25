@@ -290,6 +290,77 @@ class LimparCloneNaoListado(unittest.TestCase):
         self.assertTrue((d / self.PARECER).is_file(), r.stdout)
         self.assertFalse(igual.exists(), r.stdout)
 
+    # FECHAR-DEFEITOS-TRIADOS (v052 E900.165): a entrada `assume-unchanged` ou `skip-worktree` não aparece no `git status`; a marca segura o clone,
+    # com o arquivo editado, apagado ou igual. A marca entra antes da mudança, e o status vazio prova que só o índice a denuncia.
+    MARCAS = (("--assume-unchanged",), ("--skip-worktree",), ("--assume-unchanged", "--skip-worktree"))
+
+    def marcado(self, d, marcas, conteudo=b"so aqui\n"):  # conteudo None: apaga o arquivo; b"": o deixa como está
+        for marca in marcas:
+            self.git("update-index", marca, "a", cwd=d)
+        if conteudo is None:
+            (d / "a").unlink()
+        elif conteudo:
+            (d / "a").write_bytes(conteudo)
+        self.assertEqual(self.git("status", "--porcelain", cwd=d), "")
+
+    def test_marca_no_indice_fica(self):
+        casos = [(marcas, self.clone(f"c{i}")) for i, marcas in enumerate(self.MARCAS)]
+        for marcas, d in casos:
+            self.marcado(d, marcas)
+        r = self.limpar()
+        for marcas, d in casos:
+            with self.subTest(marcas=marcas):
+                self.fica(d, r)
+        self.assertIn("marca no índice", r.stderr)
+
+    def test_marca_com_o_arquivo_apagado_ou_sem_mudanca_fica(self):
+        apagado, igual = self.clone("c1"), self.clone("c2")
+        self.marcado(apagado, ("--assume-unchanged",), None)
+        self.marcado(igual, ("--assume-unchanged",), b"")
+        r = self.limpar()
+        self.fica(apagado, r)
+        self.fica(igual, r)
+
+    def test_marca_em_indice_dividido_fica(self):
+        d = self.clone()
+        self.git("update-index", "--split-index", cwd=d)
+        self.marcado(d, ("--assume-unchanged",))
+        self.fica(d, self.limpar())
+
+    def test_arquivo_editado_fora_do_recorte_do_sparse_checkout_fica(self):
+        d = self.clone()
+        self.git("sparse-checkout", "set", "--no-cone", "/nada", cwd=d)
+        self.git("config", "sparse.expectFilesOutsideOfPatterns", "true", cwd=d)
+        self.marcado(d, ())
+        self.fica(d, self.limpar())
+
+    def test_nome_com_quebra_de_linha_sem_marca_sai(self):  # sem o -z, os pedaços do nome passariam por marca
+        d = self.clone()
+        (d / "x\nh y\nS z").write_bytes(b"x\n")
+        self.git("add", "-A", cwd=d)
+        self.git("commit", "-q", "-m", "feat: nome", cwd=d)
+        self.git("push", "-q", "origin", "melhoria/x", cwd=d)
+        self.git("fetch", "-q", "origin", "melhoria/x:melhoria/x")
+        self.sai(d)
+
+    def test_indice_que_nao_se_le_fica(self):
+        d = self.clone()
+        self.git_que_falha("ls-files -v -z")
+        self.fica(d, self.limpar())
+
+    def test_faxina_dos_antigos_poupa_a_marca_no_indice(self):
+        casos = [(marcas, self.clone(f"c{i}", "develop")) for i, marcas in enumerate((*self.MARCAS, ()))]
+        for marcas, d in casos:
+            self.git("switch", "-q", "-c", "melhoria/y", cwd=d)
+            if marcas:
+                self.marcado(d, marcas)
+            ff.envelhecer(d)
+        r = self.limpar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        for marcas, d in casos:
+            with self.subTest(marcas=marcas):
+                self.assertEqual(d.is_dir(), bool(marcas), r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,7 +19,7 @@ Espere o PR, não os checks: um laço sobre eles (`gh pr checks --watch`) não t
 Troque `123` pelo número do PR e rode na pasta do repositório:
 
 ```bash
-n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state --jq .state 2>/dev/null) || { fim=erro; break; }; [ "$e" = OPEN ] || { fim="$e"; break; }; s=$(gh pr checks "$n" 2>&1 | awk -F'\t' '{print} NF>1{k=1} $2=="pass"{o=1} $2~/fail|cancel/{f=o=1} $2=="pending"{if($1~/^bateria( \(pareceres\))?$|\(espera (parecer|rótulo)\)$/)e=1;else p=1} END{exit(p||e&&!o?8:f||!k?1:e?3:0)}'); c=$?; case $s in *"no checks reported"*) c=8; sem=$((sem+1));; *) sem=0;; esac; [ "$sem" -lt 4 ] || { fim=sem-ci; break; }; [ "$c" -eq 8 ] || { fim="checks:$c"; break; }; sleep 30; done; echo "fim=${fim:-teto}"; [ -n "$fim" ]
+n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state --jq .state 2>/dev/null) || { fim=erro; break; }; [ "$e" = OPEN ] || { fim="$e"; break; }; s=$(gh pr checks "$n" 2>&1 | awk -F'\t' '{print} $2=="pass"{o=1} NF>1&&$2!~/^(pass|pending|skipping)$/{f=o=1} $2=="pending"{if($1~/^bateria( \(pareceres\))?$|\(espera (parecer|rótulo)\)$/)e=1;else p=1} END{exit(p||e&&!o?8:f||!o?1:e?3:0)}'); c=$?; case $s in *"no checks reported"*) c=8; sem=$((sem+1));; *) sem=0;; esac; [ "$sem" -lt 4 ] || { fim=sem-ci; break; }; [ "$c" -eq 8 ] || { fim="checks:$c"; break; }; sleep 30; done; echo "fim=${fim:-teto}"; [ -n "$fim" ]
 ```
 
 ## A saída do laço
@@ -28,7 +28,7 @@ n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state -
 | `fim=MERGED` | Integrado: siga para a limpeza e o relatório; não espere check. |
 | `fim=CLOSED` | Fechado sem integrar: relate; não reabra por conta própria. |
 | `fim=checks:0` ou `3` | PR aberto com os testes verdes; no `3`, falta parecer ou rótulo: relate. |
-| `fim=checks:1` | Check reprovado ou erro: leia `gh pr checks <n>`. |
+| `fim=checks:1` | Erro, sem `pass`, check reprovado ou desconhecido: leia `gh pr checks <n>`. |
 | `fim=sem-ci` | Sem rodada em 2 min: `gh run list --branch <branch>`. |
 | `fim=erro` | O `gh` não leu o estado (rede, credencial, número): relate. |
 | `fim=teto` | Repita até 20 vezes (50 min) e relate os pendentes. Se já há falha, leia o log e reenvie no fim. |

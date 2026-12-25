@@ -1,0 +1,62 @@
+{
+  "pedido": "v052-vigia-rollup-vazio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o PR sem check nenhum tem teto de leituras (sem o teto)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "            if vazias >= TETO_SEM_CHECK:\n",
+      "para": "            if False:\n",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_lista_de_checks_vazia_ate_o_teto_sai_erro_2"]
+    },
+    {
+      "id": "M2",
+      "guarda": "um check qualquer zera a conta (conta que nao zera)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "vazias = 0 if any((c.get(\"name\") or c.get(\"context\")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1",
+      "para": "vazias = vazias if any((c.get(\"name\") or c.get(\"context\")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_um_check_qualquer_zera_a_conta_das_vazias"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o teto nunca sai verde",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "                fim = f\"fim=erro: nenhum check depois de {TETO_SEM_CHECK} leituras\", 2\n",
+      "para": "                fim = VERDE\n",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_lista_de_checks_vazia_ate_o_teto_sai_erro_2"]
+    },
+    {
+      "id": "M4",
+      "guarda": "so a leitura sem check conta (pendente e exigido ausente seguem sem teto)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "vazias = 0 if any((c.get(\"name\") or c.get(\"context\")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1",
+      "para": "vazias = 0 if False else vazias + 1",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_exigido_ausente_com_outro_check_segue_sem_teto"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o teto so vale sem veredito (conflito e PR fechado na mesma leitura prevalecem)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        if fim is None:  # leituras seguidas",
+      "para": "        if True:  # leituras seguidas",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_conflito_ou_pr_fechado_depois_de_vazias_sai_como_antes"]
+    },
+    {
+      "id": "M6",
+      "guarda": "o teto e a 20.a leitura seguida, nao antes",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if vazias >= TETO_SEM_CHECK:",
+      "para": "if vazias >= TETO_SEM_CHECK - 1:",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_check_antes_do_teto_segue_ate_o_verde"]
+    },
+    {
+      "id": "M7",
+      "guarda": "item do rollup que nao e objeto nao conta como check",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    return [c for c in pr.get(\"statusCheckRollup\") or [] if isinstance(c, dict)]",
+      "para": "    return [c for c in pr.get(\"statusCheckRollup\") or []]",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_lista_de_checks_vazia_ate_o_teto_sai_erro_2"]
+    }
+  ]
+}

@@ -22,7 +22,8 @@ ser o HEAD conferido: push pendente ou remoto à frente é falta. Depois dele, o
 --write-tree`) é falta `conflito com <base>: <até 5 arquivos>`, e o merge-tree que falha é falta sem afirmar conflito (o GitHub
 não roda o CI de PR em conflito). Com --brief, cada arquivo do diff fora da linha `arquivos:`
 do brief selado (lida pelo `escopo_declarado` do `forge-check` com a raiz, o HEAD e o merge-base, como no `entrega`: valem os
-realinhados, a spec de outro pedido realinhada e o caso `tests/hooks/<pasta>/` que o teste declarado lê) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
+realinhados, a spec de outro pedido realinhada e o caso `tests/hooks/<pasta>/` que o teste declarado lê) é falta `brief: ...`; não acusa testes `tests/test_*.py`
+(o oráculo `tests/test_oraculo_*.py`, que é do portão, só entra declarado no brief),
 specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
 `docs/security` e `docs/devops`, os derivados de `GERADORES` (`scripts/gerar-derivados.py`) nem o arquivo que o
 `isencao_do_dono` do `forge-check entrega` isenta (`patch do dono aplicado <arquivo> commit <sha40>` no `## Histórico` do
@@ -159,13 +160,19 @@ def aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base):
 
 def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset(), raiz=None, mb=None):
     """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief, nem os sempre aceitos, nem o patch do dono cobrem;
-    com a `raiz` e o merge-base `mb`, os realinhados do HEAD contam como no `forge-check entrega` (O2 PR4c)."""
+    com a `raiz` e o merge-base `mb`, os realinhados do HEAD contam como no `forge-check entrega` (O2 PR4c). O oráculo
+    `tests/test_oraculo_*.py` não está entre os sempre aceitos, também como no `entrega`; com a `raiz`, o teste vem só do `declarado`,
+    que aceita o que o HEAD tem: o removido só entra declarado (v052 E900.181)."""
     declarado = fc.escopo_declarado(texto, ramo, raiz, "HEAD", mb)
     derivados = {d for _, _, d in carregar("gerar_derivados", AQUI.parent / "scripts" / "gerar-derivados.py").GERADORES}
-    aceito = re.compile(rf"tests/test_[^/]+\.py|tests/mutantes/{re.escape(pedido)}(-[^/]+)?\.json"
+    aceito = re.compile(rf"tests/test_(?!oraculo_)[^/]+\.py|tests/mutantes/{re.escape(pedido)}(-[^/]+)?\.json"
                         r"|docs/(reviews|qa|security|devops)/[^/]+\.md")
+
+    def teste_do_head(n):
+        return raiz is not None and n.startswith("tests/test_")
+
     return [f"brief: {n} fora da linha arquivos: do brief" for n in nomes.splitlines()
-            if not (declarado(n) or aceito.fullmatch(n) or n in derivados or n in do_dono)]
+            if not (declarado(n) or aceito.fullmatch(n) and not teste_do_head(n) or n in derivados or n in do_dono)]
 
 
 def partes(texto):

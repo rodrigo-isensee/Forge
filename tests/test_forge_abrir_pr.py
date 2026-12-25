@@ -372,6 +372,16 @@ class ArquivosDoBrief(Repo):
         self.assertIn("brief: outro.py fora da linha arquivos: do brief", r.stdout)
         self.assertEqual(self.chamadas_do_gh(), [])
 
+    def test_oraculo_fora_da_linha_sai_1_sem_gh(self):
+        """O oráculo é do portão: como no `forge-check entrega`, só entra declarado, mesmo presente no head."""
+        self.salvar("if x > 9:")
+        self.commitar(("tests/test_a.py", "tests/test_oraculo_x.py"))
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
+                         ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+        self.assertEqual(self.chamadas_do_gh(), [])
+
     def test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh(self):
         """Sonda S1 da revisão de segurança (05c0896): repo do teste com fora.py na base; na branch `git mv fora.py bin/fora.py`, commit, push; `forge-abrir-pr x --corpo corpo.md --titulo 'feat: x' --brief brief.md` (arquivos: lib.py, bin/)"""
         self.git("switch", "-q", "develop")
@@ -511,6 +521,57 @@ class RealinhadoComoNoEntrega(Repo):
         self.assertEqual(self.chamadas_do_gh(), [])
 
 
+    def commitar_na_base(self, nome):
+        """`tests/<nome>` commitado na develop e trazido para a branch, com outro módulo que fica."""
+        self.git("switch", "-q", "develop")
+        for arquivo in (nome, "test_fica.py"):
+            (self.dir / "tests" / arquivo).write_text("x = 1\n", encoding="utf-8")
+        self.git("add", "tests")
+        self.git("commit", "-qm", "teste na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "develop")
+
+    def apagar(self, nome):
+        self.commitar_na_base(nome)
+        self.git("rm", "-q", f"tests/{nome}")
+        (self.dir / "tests" / "test_novo.py").write_text("x = 1\n", encoding="utf-8")  # a catraca recusa o total de módulos cair
+        self.git("add", "tests/test_novo.py")
+        self.git("commit", "-qm", "troca")
+        self.git("push", "-q", "origin", "melhoria/x")
+        return self.abrir("--brief", str(self.brief))
+
+    def test_teste_removido_fora_do_brief_e_falta(self):
+        """v052 E900.181: o `entrega` recusa o teste que sumiu do head sem a linha `arquivos:`; a abertura diz o mesmo."""
+        r = self.apagar("test_velho.py")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
+                         ["brief: tests/test_velho.py fora da linha arquivos: do brief"])
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_teste_removido_declarado_no_brief_passa(self):
+        r = self.apagar("test_x.py")  # o BRIEF_TESTE o declara
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("brief:", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_teste_novo_ou_alterado_fora_do_brief_segue_aceito(self):
+        self.commitar_na_base("test_velho.py")
+        for nome in ("test_velho.py", "test_novo.py"):
+            (self.dir / "tests" / nome).write_text("x = 2\n", encoding="utf-8")
+        self.enviar("tests")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("brief:", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_so_o_teste_removido_exige_declaracao(self):
+        """Parecer e spec do pedido que o HEAD não tem seguem sempre aceitos (v052 E900.181: a exceção é só do `tests/test_*.py`)."""
+        fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
+        fora_do_brief = carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief
+        self.assertEqual(fora_do_brief(fc, BRIEF_TESTE, "melhoria/x", "x", "docs/reviews/sumiu.md\ntests/mutantes/x-sumiu.json",
+                                       raiz=self.dir, mb="HEAD"), [])
+
+
 class ForaDoBriefDireto(unittest.TestCase):
     """Sonda S1 do review (05c0896), chamada direto na função: código sob pasta de parecer e spec de outro pedido são faltas."""
     def test_sonda_s1_do_review(self):
@@ -519,6 +580,19 @@ class ForaDoBriefDireto(unittest.TestCase):
         faltas = fora_do_brief(fc, "## Entregar\n- x (E1)\n- arquivos: lib.py\n", "melhoria/x", "v048", "docs/devops/run.sh\ndocs/reviews/x.py\ntests/mutantes/v0480-y.json\nbin/z")
         self.assertEqual(faltas, [f"brief: {n} fora da linha arquivos: do brief"
                                   for n in ("docs/devops/run.sh", "docs/reviews/x.py", "tests/mutantes/v0480-y.json", "bin/z")])
+
+    def faltas_dos_testes(self, arquivos):
+        """As faltas de um oráculo e de dois outros testes (um só com nome parecido), com a linha `arquivos:` dada."""
+        fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
+        return carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief(
+            fc, f"## Entregar\n- x (E1)\n- arquivos: {arquivos}\n", "melhoria/x", "v052",
+            "tests/test_oraculo_x.py\ntests/test_a.py\ntests/test_oraculos.py")
+
+    def test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao(self):
+        self.assertEqual(self.faltas_dos_testes("lib.py"), ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+
+    def test_oraculo_declarado_no_brief_passa(self):
+        self.assertEqual(self.faltas_dos_testes("lib.py, tests/test_oraculo_x.py"), [])
 
     def test_git_que_falha_na_isencao_do_dono_nao_isenta(self):
         """A isenção que volta com o git falho (`escopo: o git falhou`, bloqueante) não tira o arquivo do brief: falha fechada."""

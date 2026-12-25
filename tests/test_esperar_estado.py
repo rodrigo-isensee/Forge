@@ -184,6 +184,26 @@ class LacoDoPr(unittest.TestCase):
         self.conferir([("suíte", "pass"), ("cobertura", "skipping"), ("bateria", "pass")], 0, "checks:0")
         self.conferir([("suíte", "pass"), ("bateria (pareceres)", "fail")], 1, "checks:1")
 
+    # v052 E900.119: o verde pede um `pass` e só resultados conhecidos; na dúvida, `checks:1`.
+    def test_resultado_desconhecido_nunca_da_verde(self):
+        for resultado in ("neutral", "bypass", "passou", ""):  # os do meio contêm `pass`; o vazio é coluna sem resultado
+            self.conferir([("suíte", "pass"), ("lint", resultado)], 0, "checks:1")
+        self.conferir([("suíte", "pass"), ("lint", "neutral"), ("bateria (espera parecer)", "pending")], 8, "checks:1")
+        self.conferir([("lint", "neutral"), ("suíte", "pending")], 8, None)
+
+    def test_so_check_pulado_nao_da_verde(self):
+        self.conferir([("cobertura", "skipping"), ("lint", "skipping")], 0, "checks:1")
+
+    def test_check_cancelado_sai_como_reprovado(self):
+        self.conferir([("suíte", "pass"), ("lint", "cancel")], 1, "checks:1")
+
+    def test_check_pulado_junto_de_pass_segue_verde(self):
+        self.conferir([("suíte", "pass"), ("cobertura", "skipping")], 0, "checks:0")
+
+    def test_a_skill_diz_o_que_o_checks_1_cobre(self):
+        linha = re.search(r"(?m)^\| `fim=checks:1` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)
+        self.assertRegex(linha, r"sem `pass`.*desconhecido")
+
     def test_a_skill_diz_o_prazo_e_o_que_fazer_com_falha_e_pendente(self):
         teto = re.search(r"(?m)^\| `fim=teto` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)
         self.assertRegex(teto, r"Repita até \d+ vezes .*relate os pendentes.*já há falha")

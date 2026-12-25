@@ -1007,10 +1007,12 @@ url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
 # `gerado` do forge-copia: `__pycache__/*.pyc` de nome UTF-8), a pasta de estado dos hooks (`.forge/run/`) e o arquivo regular de conteúdo
 # igual ao de um versionado no HEAD, que o preso_na_copia só deixa sair enviado (o parecer publicado, para não prender disco). O hash é dos
 # bytes do disco, sem conversão de fim de linha. A entrada com barra final é repositório aninhado: fica. O `fim` só sai com o status sem erro; sem ele, fica.
+# A entrada `assume-unchanged` (letra minúscula no `ls-files -v`) ou `skip-worktree` (`S`) não aparece no status: indice_sem_marca, lido depois dele.
 mudanca_na_copia() {
   local e nome sha enviados
   enviados="$("${g[@]}" ls-tree -r HEAD 2>/dev/null | awk '{print $3}')" || return 0
   while IFS= read -r -d '' e; do
+    [ "$e" != fim ] || indice_sem_marca || return 0
     [ "$e" != fim ] || return 1
     nome="${e#'!! '}"
     if [ "$nome" = "$e" ] || [ "${nome%/}" != "$nome" ]; then return 0; fi
@@ -1021,6 +1023,20 @@ mudanca_na_copia() {
     grep -qxF -- "$sha" <<<"$enviados" || return 0
   done < <("${g[@]}" status --porcelain -z --ignored -uall --ignore-submodules=all 2>/dev/null && printf 'fim\0')
   return 0
+}
+# indice_sem_marca: 0 só se o índice de "${g[@]}" foi lido inteiro e nenhuma entrada tem marca; marca ou erro do ls-files: 1. As letras vão uma a uma
+# (a faixa depende do locale) e o -z impede que o nome com quebra de linha passe por entrada.
+indice_sem_marca() {
+  local e
+  while IFS= read -r -d '' e; do
+    [ "$e" != ok ] || return 0
+    case "${e%% *}" in
+      [abcdefghijklmnopqrstuvwxyz]) break ;;
+      S) break ;;
+    esac
+  done < <("${g[@]}" ls-files -v -z 2>/dev/null && printf 'ok\0')
+  echo "aviso: o clone $d tem marca no índice (assume-unchanged ou skip-worktree, que o git status não mostra) ou o índice não se lê; confira com git ls-files -v." >&2
+  return 1
 }
 # preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo ou ignorado (mudanca_na_copia), stash ou
 # commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os

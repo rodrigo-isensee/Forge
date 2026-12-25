@@ -1,0 +1,54 @@
+{
+  "pedido": "v052-init-link-fora-do-modelo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.121: o arquivo de ignorar por link é recusado",
+      "arquivo": "bin/forge-init",
+      "de": "  recusar_link \".gitignore\" 1",
+      "para": "  :",
+      "testes": ["tests.test_forge.ForgeInit.test_gitignore_por_link_e_recusado_antes_de_mudar"]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.121: o arquivo de versão por link é recusado",
+      "arquivo": "bin/forge-init",
+      "de": "recusar_link \".forge/versao\" 1",
+      "para": ":",
+      "testes": ["tests.test_forge.ForgeInit.test_versao_por_link_e_recusada_antes_de_mudar"]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.121: a pasta de estado por link é recusada",
+      "arquivo": "bin/forge-init",
+      "de": "recusar_link \".forge/run/agentes.json\" 0",
+      "para": ":",
+      "testes": ["tests.test_forge.ForgeInit.test_pasta_de_estado_por_link_e_recusada_antes_de_mudar"]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.121: a config por link é recusada com --sem-versionar",
+      "arquivo": "bin/forge-init",
+      "de": "  recusar_link \".forge/config.json\" 1",
+      "para": "  :",
+      "testes": ["tests.test_forge.ForgeInit.test_config_por_link_e_recusada_com_sem_versionar"]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.121: com --sem-versionar o arquivo de ignorar não é gravado nem recusado",
+      "arquivo": "bin/forge-init",
+      "de": "if [ \"$sem_versionar\" -eq 1 ]; then\n  recusar_link \".forge/config.json\" 1",
+      "para": "if [ \"$sem_versionar\" -eq 9 ]; then\n  recusar_link \".forge/config.json\" 1",
+      "testes": ["tests.test_forge.ForgeInit.test_link_por_onde_nada_e_gravado_segue_aceito"]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.121: o arquivo final por link dentro da pasta de estado segue mantido",
+      "arquivo": "bin/forge-init",
+      "de": "recusar_link \".forge/run/agentes.json\" 0",
+      "para": "recusar_link \".forge/run/agentes.json\" 1",
+      "testes": ["tests.test_forge.ForgeInit.test_link_por_onde_nada_e_gravado_segue_aceito"]
+    }
+  ]
+}

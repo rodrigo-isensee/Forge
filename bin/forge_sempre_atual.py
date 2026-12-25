@@ -867,7 +867,7 @@ class Rodada:
             return
         if self.git_do_projeto(["remote", "get-url", "origin"], PRAZO_LEITURA)[0] != 0:
             return
-        rc, saida = self.git_do_projeto(["fetch", "--quiet", "--no-tags", "origin", "develop"])
+        rc, saida = self.git_do_projeto(["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "origin", "develop"])
         if rc != 0:
             return self.extra_modelo("fetch: " + saida)
         rc, atual = self.git_do_projeto(["show", "origin/develop:.forge/versao"], PRAZO_LEITURA)

@@ -384,6 +384,82 @@ class VigiarCi(ComGhFalso):
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
         self.assertEqual(len(self.leituras_do_pr()), 3)
 
+    # VIGIAR-CI-PISO-E-ESPERA (v052 E900.143): o PR aberto sem check nenhum não prende o vigia para sempre.
+    def test_lista_de_checks_vazia_ate_o_teto_sai_erro_2(self):
+        """A lista vazia, ausente ou sem nenhum item que seja check sai `fim=erro` e 2 na 20.ª leitura seguida, nunca verde."""
+        vazia = pr(exigidos=False)
+        casos = {"vazia": vazia, "ausente": {k: v for k, v in vazia.items() if k != "statusCheckRollup"},
+                 "sem item que seja check": {**vazia, "statusCheckRollup": ["lixo"]}}
+        for caso, resposta in casos.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(*[resposta] * 20, pr(run("testes")))  # a 21.ª, verde, não chega a ser lida
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout), (2, "fim=erro: nenhum check depois de 20 leituras\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 20)
+
+    def test_check_antes_do_teto_segue_ate_o_verde(self):
+        """Dezenove leituras vazias ainda esperam: o check que nasce na 20.ª vale."""
+        self.respostas(*[pr(exigidos=False)] * 19, pr(run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 20)
+
+    def test_um_check_qualquer_zera_a_conta_das_vazias(self):
+        """A conta é de leituras seguidas: um check pendente ou só um não exigido no meio a recomeça."""
+        vazias = [pr(exigidos=False)] * 19
+        for caso, check in {"pendente": run("testes", "QUEUED", ""), "não exigido": run("testes")}.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(*vazias, pr(check, exigidos=False), *vazias, pr(run("testes")))
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 40)
+
+    # VIGIAR-CI-PISO-E-ESPERA (v052 E900.180): o status que o espera.yml grava não é check do CI.
+    def test_so_o_sinal_de_espera_ate_o_teto_sai_erro_2(self):
+        """O rollup só com os status do espera.yml conta como sem check, e o sinal no meio das vazias não zera a conta."""
+        sinais = [{"__typename": "StatusContext", "context": s, "state": "PENDING"} for s in agregadores_dos_workflows()[1]]
+        vazia = pr(exigidos=False)
+        casos = {"parecer": [pr(sinais[0], exigidos=False)] * 20, "rótulo": [pr(sinais[1], exigidos=False)] * 20,
+                 "os dois": [pr(*sinais, exigidos=False)] * 20,
+                 "sinal entre vazias": [vazia] * 10 + [pr(*sinais, exigidos=False)] + [vazia] * 9}
+        for caso, leituras in casos.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(*leituras, pr(run("testes")))  # a 21.ª, verde, não chega a ser lida
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout), (2, "fim=erro: nenhum check depois de 20 leituras\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 20)
+
+    def test_sinal_de_espera_com_check_pendente_segue_sem_teto(self):
+        """O CI que nasceu, com o sinal ao lado, segue esperado além do teto."""
+        sinal = {"__typename": "StatusContext", "context": agregadores_dos_workflows()[1][0], "state": "PENDING"}
+        self.respostas(*[pr(sinal, run("testes", "IN_PROGRESS", ""), exigidos=False)] * 25, pr(sinal, run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 26)
+
+    def test_exigido_ausente_com_outro_check_segue_sem_teto(self):
+        self.respostas(*[pr(run("testes"), exigidos=False)] * 25, pr(run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 26)
+
+    def test_conflito_ou_pr_fechado_depois_de_vazias_sai_como_antes(self):
+        """Na 20.ª leitura, o conflito e o PR fora de OPEN seguem valendo no lugar do teto, também com a lista vazia."""
+        casos = {"fim=conflito": (1, {"mergeable": "CONFLICTING"}), "fim=CLOSED": (1, {"estado": "CLOSED"}),
+                 "fim=MERGED": (0, {"estado": "MERGED"})}
+        for fim, (rc, forma) in casos.items():
+            with self.subTest(fim=fim):
+                (self.resp / "n").unlink(missing_ok=True)
+                self.respostas(*[pr(exigidos=False)] * 19, pr(exigidos=False, **forma))
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout), (rc, fim + "\n"), r.stderr)
+
     # Sonda S2 do review (2c041c9): gh falso com rollup só de "cancela runs obsoletos do PR" COMPLETED/SUCCESS (o 1.º check a registrar no PR #991)
     def test_rollup_sem_os_exigidos_segue_esperando(self):
         so_obsoletas = pr(run("cancela runs obsoletos do PR"), exigidos=False)
