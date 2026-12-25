@@ -26,8 +26,8 @@
       "id": "CGN-M51",
       "guarda": "a mudança que o git status mostra não sai de novo como conteúdo",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    elif antes[0] == depois[0] and antes[2] != depois[2]:\n",
-      "para": "    elif antes[2] != depois[2]:\n",
+      "de": "    elif antes[0] == depois[0] and (mudados",
+      "para": "    elif (mudados",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_que_o_status_mostra_sai_uma_vez_so"
       ]
@@ -40,6 +40,47 @@
       "para": "    if False:\n",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_que_o_status_mostra_sai_uma_vez_so"
+      ]
+    },
+    {
+      "id": "CGN-M53",
+      "guarda": "o arquivo sem o atributo filter fica fora da conferência, e o commit durante a suíte é aceito",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": ", \":(exclude,attr:!filter)\"",
+      "para": "",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_commit_com_filtro_na_config_que_nenhum_arquivo_usa_nao_reprova",
+        "tests.test_controle_git_neutro.DuranteASuite.test_commit_de_outro_arquivo_com_um_que_usa_o_filtro_nao_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M54",
+      "guarda": "o arquivo com o filtro desligado pelo atributo fica fora da conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": ", \":(exclude,attr:-filter)\"",
+      "para": "",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_commit_com_filtro_na_config_que_nenhum_arquivo_usa_nao_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M55",
+      "guarda": "a pasta comum da worktree ligada entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "[propria, *pasta_citada(os.path.join(propria, \"commondir\"), propria)]",
+      "para": "[propria]",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_commit_em_worktree_ligada_dentro_do_submodulo_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M56",
+      "guarda": "a pasta de trabalho desviada pela config do submódulo reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "            if pasta == propria and any(",
+      "para": "            if False and any(",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
       ]
     }
   ]

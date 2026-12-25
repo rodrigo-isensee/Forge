@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M57",
+      "guarda": "a core.worktree da pasta comum não conta como desvio da worktree ligada",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "            if pasta == propria and any(",
+      "para": "            if any(",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_worktree_ligada_ao_submodulo_nao_passa_por_desviada"
+      ]
+    },
+    {
+      "id": "CGN-M58",
+      "guarda": "a config própria da worktree entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "\"config\", \"config.worktree\", \"info\")",
+      "para": "\"config\", \"info\")",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_config_da_worktree_do_submodulo_mudada_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M59",
+      "guarda": "os objetos do submódulo e do aninhado entram na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    return retrato | retrato_dos_objetos([os.path.join(pasta, \"objects\") for pasta in pastas])\n",
+      "para": "    return retrato\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_objetos_apagados_ou_estragados_reprovam"
+      ]
+    },
+    {
+      "id": "CGN-M60",
+      "guarda": "a pasta de objetos citada pelo submódulo é lida",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": " if os.path.isfile(citadas) else ():\n",
+      "para": " if False else ():\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_objetos_apagados_ou_estragados_reprovam"
+      ]
+    },
+    {
+      "id": "CGN-M61",
+      "guarda": "a pasta de objetos citada que ainda não foi lida entra na fila",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "            fila += [citada] if citada not in fila else []\n",
+      "para": "            fila += [citada] if False else []\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_objetos_apagados_ou_estragados_reprovam"
+      ]
+    },
+    {
+      "id": "CGN-M62",
+      "guarda": "o objeto do git que surge no submódulo durante a suíte não reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": " and (c in antes or not depois[c].startswith(OBJETO)))\n",
+      "para": ")\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_objeto_novo_no_git_do_submodulo_nao_conta"
+      ]
+    },
+    {
+      "id": "CGN-M63",
+      "guarda": "o arquivo que a config do submódulo cita entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": " if CITA_ARQUIVO.fullmatch(chave)]\n",
+      "para": " if False]\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_arquivo_de_fora_citado_na_config_do_submodulo_mudado_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M64",
+      "guarda": "a core.worktree da config é o que diz o desvio",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": " if chave == b\"core.worktree\"]\n",
+      "para": " if False]\n",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
+      ]
+    }
+  ]
+}

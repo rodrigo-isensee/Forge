@@ -1,2 +1,2 @@
 ### Corrigido
-- A suíte em paralelo lê o estado da árvore, antes e depois de rodar, sem executar programa definido na cópia nem nos submódulos, e reprova também quando muda o conteúdo de um arquivo que já estava alterado ou de algo dentro de um submódulo (v049 E1.3678, E1.3954).
+- A suíte em paralelo lê o estado da árvore, antes e depois de rodar, sem executar programa definido na cópia nem nos submódulos, e reprova também quando muda o conteúdo de um arquivo que já estava alterado, de um que usa filtro de conteúdo ou de algo dentro de um submódulo, com o repositório dele. O commit feito durante a suíte com a árvore limpa segue aceito, salvo o que muda arquivo com filtro (v049 E1.3678, E1.3954, E1.3962).

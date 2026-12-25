@@ -4,9 +4,9 @@
   "mutantes": [
     {
       "id": "CGN-M48",
-      "guarda": "com filtro de conteúdo na config, todo arquivo do índice entra na conferência",
+      "guarda": "com filtro de conteúdo na config, o arquivo do índice que o usa entra na conferência",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        if any(chave.startswith(b\"filter.\") for chave in itens_do_git(\"config\", \"-z\", \"--name-only\", \"--list\")):\n",
+      "de": "        if any(item.startswith(b\"filter.\") for item in config):\n",
       "para": "        if False:\n",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_arquivo_com_filtro_que_vira_o_texto_do_indice_reprova"
@@ -16,7 +16,7 @@
       "id": "CGN-M41",
       "guarda": "o .git que é arquivo leva à pasta do repositório do submódulo",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    if not os.path.isfile(ponto_git):\n",
+      "de": "    if not os.path.isfile(arquivo):\n",
       "para": "    if True:\n",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_indice_do_submodulo_com_a_pasta_do_git_fora_dele"
@@ -26,8 +26,8 @@
       "id": "CGN-M42",
       "guarda": "o índice, as referências e a config do submódulo entram na conferência",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "DO_GIT if \".git\" in pastas + arquivos else ()",
-      "para": "DO_GIT if False else ()",
+      "de": "        if \".git\" in pastas + arquivos:\n",
+      "para": "        if False:\n",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_regra_de_ignorar_do_submodulo_mudada_reprova",
         "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
@@ -35,12 +35,12 @@
     },
     {
       "id": "CGN-M43",
-      "guarda": "o atalho dentro do .git do submódulo não é seguido",
+      "guarda": "o atalho no lugar do índice do submódulo é seguido, como o git faz",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "            if not os.path.islink(caminho):\n",
-      "para": "            if True:\n",
+      "de": "        for caminho in map(os.path.realpath, nomes):",
+      "para": "        for caminho in nomes:",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_objeto_solto_e_atalho_no_git_do_submodulo_nao_contam"
+        "tests.test_controle_git_neutro.DuranteASuite.test_atalho_no_git_do_submodulo_e_seguido"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "de": "        pastas[:] = [nome for nome in pastas if nome != \".git\"]\n",
       "para": "        pastas[:] = [nome for nome in pastas if True]\n",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_objeto_solto_e_atalho_no_git_do_submodulo_nao_contam"
+        "tests.test_controle_git_neutro.DuranteASuite.test_objeto_novo_no_git_do_submodulo_nao_conta"
       ]
     },
     {
@@ -77,8 +77,8 @@
       "id": "CGN-M47",
       "guarda": "a reprovação nomeia só o que mudou",
       "arquivo": "scripts/suite-paralela.py",
-      "de": " if antes[2].get(c) != depois[2].get(c))\n",
-      "para": " if True)\n",
+      "de": "                  if antes.get(c) != depois.get(c) and (",
+      "para": "                  if (",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
       ]

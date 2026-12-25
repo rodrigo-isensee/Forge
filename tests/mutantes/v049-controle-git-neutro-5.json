@@ -6,8 +6,8 @@
       "id": "CGN-M33",
       "guarda": "conteúdo que muda com o git status igual reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    elif antes[0] == depois[0] and antes[2] != depois[2]:\n",
-      "para": "    elif antes[0] == depois[0] and False:\n",
+      "de": "    elif antes[0] == depois[0] and (mudados := caminhos_mudados(antes[2], depois[2])):\n",
+      "para": "    elif antes[0] == depois[0] and (mudados := ()):\n",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
       ]
