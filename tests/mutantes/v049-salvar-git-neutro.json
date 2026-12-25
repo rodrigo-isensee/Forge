@@ -66,8 +66,8 @@
       "id": "SGN-M7",
       "guarda": "E1.3676: só o repositório aninhado sai do add, não o arquivo comum",
       "arquivo": "hooks/salvar.py",
-      "de": ".items() if aninhado]",
-      "para": ".items()]",
+      "de": "if aninhado]",
+      "para": "if True]",
       "testes": [
         "tests.test_salvar_git_neutro.SalvarGitNeutro.test_caminho_acima_do_aninhado_fica_fora_do_add"
       ]

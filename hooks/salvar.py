@@ -139,7 +139,7 @@ def no_indice(copia):
     rc, indice = git_da_copia(copia, "ls-files", "-s", "-z")
     if rc:
         raise RuntimeError(f"git ls-files saiu com {rc}")
-    entradas = (e.partition(b"\t") for e in indice.split(b"\0") if e)
+    entradas = (e.partition(b"\t") for e in indice.split(b"\0"))
     return {nome.decode("utf-8", "surrogateescape"): meta.startswith(b"160000 ") for meta, _, nome in entradas}
 
 
