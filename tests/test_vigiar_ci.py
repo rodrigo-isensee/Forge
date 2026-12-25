@@ -461,6 +461,89 @@ class VigiarCi(ComGhFalso):
         self.assertEqual(r.returncode, 2)
         self.assertFalse((self.resp / "log").exists())
 
+    # VIGIAR-CI-PISO-E-ESPERA (v052 E900.108): no clone do Forge, o piso dos três contextos soma aos exigidos lidos.
+    def repositorio(self, manifesto="forge", versao=False, git=True):
+        """Uma cópia com o manifesto de nome `manifesto` (None: sem ele), marcada como projeto com `versao`; roda dali. As regras
+        do destino vêm vazias."""
+        self.regras([])
+        self.cwd = Path(tempfile.mkdtemp(dir=self.tmp))
+        if git:
+            subprocess.run(["git", "init", "-q", str(self.cwd)], env=self.env, check=True, timeout=60)
+        if manifesto is not None:
+            (self.cwd / ".claude-plugin").mkdir()
+            (self.cwd / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": manifesto}), encoding="utf-8")
+        if versao:
+            (self.cwd / ".forge").mkdir()
+            (self.cwd / ".forge" / "versao").write_text("1.0.0\n", encoding="utf-8")
+
+    def test_piso_do_forge_com_o_ruleset_vazio_segura_o_verde(self):
+        """No clone do Forge (também de uma subpasta), sem regra no destino, falta um dos três: espera; com os três, sai verde."""
+        self.repositorio()
+        self.cwd = self.cwd / "bin"
+        self.cwd.mkdir()
+        piso = ["bateria", "bateria (python 3.14)", "catraca"]
+        completo = pr(run("testes"), *map(run, piso), exigidos=False)
+        for falta in piso:
+            with self.subTest(falta=falta):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(pr(run("testes"), *[run(n) for n in piso if n != falta], exigidos=False), completo)
+                r = self.vigiar(timeout=30)
+                self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 2)
+
+    def test_piso_do_forge_com_os_tres_verdes_sai_na_1a_leitura(self):
+        self.repositorio()
+        self.respostas(pr(run("testes"), run("bateria (python 3.14)")))
+        r = self.vigiar(timeout=30)
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 1)
+
+    def test_piso_so_vale_no_clone_do_forge(self):
+        """Projeto (com o manifesto do Forge ou não), outro plugin e pasta fora de repositório: sem regra no destino, o verde sem
+        os três segue saindo na 1.ª leitura."""
+        casos = {"projeto com o manifesto do Forge": {"versao": True}, "projeto": {"manifesto": None, "versao": True},
+                 "repositório sem manifesto": {"manifesto": None}, "outro plugin": {"manifesto": "outro"},
+                 "fora de repositório": {"git": False}}
+        for caso, forma in casos.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.repositorio(**forma)
+                self.respostas(pr(run("testes"), exigidos=False), pr(run("testes"), run("bateria (python 3.14)")))
+                r = self.vigiar(timeout=30)
+                self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 1)
+
+    def test_piso_do_forge_nao_segura_o_pr_que_espera_parecer(self):
+        """O rollup real do PR sem parecer nem rótulo traz o `bateria (python 3.14)`: sai `fim=espera` (3) na 1.ª leitura."""
+        self.repositorio()
+        self.respostas(self.rollup_real_em_espera(), pr(run("bateria (python 3.14)")))
+        r = self.vigiar(timeout=30)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (suíte verde, falta parecer), "
+                                                  "catraca (conferência verde, falta rótulo)\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 1)
+
+    def test_piso_com_o_git_sem_resposta_sai_erro_2(self):
+        """Com o manifesto do Forge e sem git, não dá para saber se a cópia é o Forge: nunca verde."""
+        self.repositorio()
+        so_gh = self.tmp / "so-gh"
+        so_gh.mkdir()
+        (so_gh / "gh").symlink_to(self.tmp / "falsos" / "gh")
+        for util in ("cat", "ls", "grep"):
+            (so_gh / util).symlink_to(next(Path(d, util) for d in ("/usr/bin", "/bin") if Path(d, util).exists()))
+        self.env["PATH"] = str(so_gh)
+        self.respostas(pr(run("testes"), run("bateria (python 3.14)")))
+        r = self.vigiar(timeout=30)
+        self.assertEqual((r.returncode, r.stdout),
+                         (2, "fim=erro: o git não respondeu; não dá para saber se esta cópia é o Forge\n"), r.stderr)
+
+    def test_piso_do_forge_e_o_do_forge_check(self):
+        """Os três contextos do vigia são os de CHECKS_EXIGIDOS_DO_FORGE, do `forge-check`, sem o nome do workflow."""
+        ferramenta = carregar_ferramenta()
+        do_check = [c.split("/", 1)[1] for c in ferramenta.forge_check().CHECKS_EXIGIDOS_DO_FORGE]
+        self.assertEqual((len(do_check), sorted(ferramenta.PISO_DO_FORGE)), (3, sorted(do_check)))
+
 
 class Conflito(ComGhFalso):
     """ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI, corte 2 (v049 E1.1378): o GitHub não roda o CI nem mescla o PR em conflito;
