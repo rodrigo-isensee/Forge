@@ -3,71 +3,85 @@ tipo: review
 contrato: 1
 pedido: release-0.50.7
 branch: melhoria/release-0.50.7
-commit: 651580df5ed639b229119a9131a09946a14e83d8
-parecer: reprovado
+commit: 05eccffafe1ee353c71ec7807eeb389898ebf177
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-25
 ---
 # Review: leva da 0.50.7 contra a main (release-0.50.7 E2.1)
 
-Lido: `origin/main..651580df`, com a main em 74d493495956e2a4e97bb5d8ddc4662d295e0ca0. São 65 PRs novos para a main e dois commits da marca. Cada PR já tem parecer próprio; aqui se julga o conjunto. A leva até d4b56179 foi lida numa leitura antecipada; por inteiro, agora, só o que veio depois: a marca, o mutante novo e o corpo do PR 1775.
+Lido: `origin/main..05eccffa`, com a main em 74d493495956e2a4e97bb5d8ddc4662d295e0ca0. São 75 PRs novos para a main e os commits da marca. Cada PR já tem parecer próprio; aqui se julga o conjunto. A leva até d4b56179 vem da leitura antecipada; por inteiro, agora, o código que veio depois: os dez PRs de 25/12 e a marca refeita. Este texto substitui o parecer reprovado sobre 651580df.
 
 ## Achados
-- A1 (bloqueante) bin/forge-upgrade:196 · Projeto limpo com filtro do git na própria config tem a atualização recusada (reproduzido: main sai 0, leva sai 2, `git status` vazio). A mesma leitura em `bin/forge-atualizar:65` lista o arquivo como não salvo e sugere `forge desfazer`. Regressão contra a main.
-- A2 (recomendado) CHANGELOG.md:7 · A seção 0.50.7, que o `release.yml` publica como notas da versão, não cita o A1 nem o contorno; o aviso está só no corpo do PR 1775, que quem atualiza não recebe. Se a versão sair com o A1, a entrada é condição.
-- A3 (recomendado) bin/forge_versoes.py:512 · O `git config --show-scope` só existe a partir do git 2.26; em git anterior, a leitura do estado falha e a atualização para sempre, sem dizer a versão mínima. Lido, não reproduzido.
-- A4 (recomendado) agents/tech-lead.md:18 · O agente manda enviar o parecer; a receita `envio-de-parecer.md`, mudada no #1732, manda parar no commit. O mesmo vale para `qa-engineer.md:19`, `security-engineer.md:16` e `devops-engineer.md:18`. Alinhar os textos.
+- A1 (recomendado) CHANGELOG.md:22 · A entrada do salvamento da área de controle não diz que o `commit` e o `push` dela deixaram de rodar os ganchos do git (#1729). Quem tem gancho nessa área só descobre pelo corpo do PR. Acrescentar uma frase numa próxima edição das notas.
+- A2 (recomendado) bin/forge_versoes.py:512 · O `git config --show-scope` só existe a partir do git 2.26. Em git anterior, a atualização para sem dizer a versão mínima; a mesma opção entrou em `bin/forge_pareceres.py:431`. Lido, não reproduzido.
+- A3 (recomendado) agents/tech-lead.md:18 · O agente manda enviar o parecer; a receita `envio-de-parecer.md`, mudada no #1732, manda parar no commit. O mesmo vale para `qa-engineer.md:19`, `security-engineer.md:16` e `devops-engineer.md:18`. Alinhar os textos.
+- A4 (recomendado) bin/forge-testes:1472 · Desde o #1737, o aviso da busca da base que falha traz só o código de saída, sem o erro do git; na falha de rede, a pessoa fica sem a causa. O resultado não muda: confere contra a base local e o CI confere.
 
 ## Sondas
 - S1 · `forge-upgrade <worktree nova e limpa> --simular`, filtro na config do projeto, main · espera: 0 · obtido: 0
-- S2 · a mesma entrada na leva 651580df · espera: 0 · obtido: 2, "a cópia de trabalho não está limpa"
-- S3 · a mesma entrada sem filtro, na leva · espera: 0 · obtido: 0
-- S4 · `mudancas_nao_salvas` do `forge-atualizar` na leva, com filtro · espera: lista vazia · obtido: `['dado.seg']`, e o texto sugere `forge desfazer`
-- S5 · `git status` e a S2 de novo · espera: 0 · obtido: 0
+- S2 · a mesma entrada em 05eccffa, 5 projetos · espera: 0 · obtido: 0 nos 5
+- S3 · a mesma entrada sem filtro, em 05eccffa · espera: 0 · obtido: 0
+- S4 · `mudancas_nao_salvas` do `forge-atualizar` em 05eccffa, com filtro · espera: lista vazia · obtido: lista vazia
+- S5 · S2 com só a data do arquivo mudada, e de novo depois do `git status` · espera: 2 e depois 0 · obtido: 2 e depois 0
+- S6 · S2 com mudança real do mesmo tamanho · espera: 2 · obtido: 2, e o `forge-atualizar` lista o arquivo
+- S7 · S2 com arquivo novo · espera: 2 · obtido: 2
 
 ## Parecer
-Reprovado, só pelo A1. Não achei outro bloqueante na leva nem na marca.
+Aprovado. Nenhum bloqueante na leva nem na marca; os quatro recomendados não seguram a versão.
 
-### Por que o A1 barra
-- É defeito de comportamento provado, com repro, e não existe na main: pelo `R-REVIEW`, bloqueia. Falhar para o lado seguro e ter contorno baixam a gravidade, mas não o tornam recomendação.
-- Está na ferramenta de atualização, o caminho pelo qual o projeto recebe os consertos seguintes. Na abertura automática a worktree nasce nova a cada vez, então a recusa se repete até alguém atualizar à mão (lido em `bin/forge_sempre_atual.py`; a abertura inteira não foi rodada).
-- A mensagem orienta mal: com a árvore limpa, o `forge desfazer` oferece reverter o último registro bom. Ele pede confirmação, e o padrão é não.
-- O aviso não chega a quem atualiza (A2).
+### O bloqueante do parecer anterior
+Resolvido pelo #1776. O projeto limpo com filtro do git na própria config volta a atualizar, como na main (S2 e S4), e a mudança real segue recusada (S6 e S7). A leitura nova só dá por intacto o arquivo filtrado com horários, inode e tamanho iguais aos do índice; na dúvida, ele conta como mudado. Fica o limite aceito: arquivo só com a data mudada é recusado até um `git status` (S5), e a entrada do `CHANGELOG.md` diz isso. O aviso do problema conhecido saiu das notas, como devia.
 
-### O que destrava
-1. O conserto na leva, com teste, e a revalidação por delta; ou
-2. a decisão registrada do dono de publicar com o defeito, mais a entrada no `CHANGELOG.md` com o caso, o contorno (`git status` e repetir), o aviso de não usar o `forge desfazer` e o de que a abertura automática não atualiza esse projeto. O contorno funcionou na S5.
+### Os dois pontos que o dono aceitou em 25/12 às 18:23
+- **#1737, submódulo nas ferramentas de teste: é o que o corpo diz.** O `status` e o `diff` do `forge-testes` e do `forge-mutante` ganham `--ignore-submodules=dirty` (`bin/forge_apoio_testes.py`). A mudança não gravada dentro do submódulo vira aviso com o nome dele; a troca de commit segue contando. O efeito é local: o CI roda tudo.
+- **#1744, guarda apagada: foi mesmo trocada.** A linha 7475 da main era o filtro `if "\t" in l`, da leitura por linha da lista do que ia ser salvo. A lista agora vem de `_preparados`, separada por NUL. O que a guarda antiga alimentava ficou mais rígido:
+  - só arquivo comum passa (`bin/forge-check:7593`), no lugar de recusar dois tipos;
+  - o tamanho é o do objeto preparado (`:7596`), não o do arquivo na pasta;
+  - lista ou tamanho ilegível recusa (`:7521` e `:7590`), o que antes seguia calado.
+
+  As quatro têm mutante com teste em `tests/mutantes/v052-area-limite-e-leitura.json`, e o limite exato, na `-2`. O trecho apagado tem 7 caracteres não brancos, e a isenção pede 8: por isso o `R-QA` no título.
+
+### Os dez PRs de 25/12, juntos
+- #1743 e #1737 se somam bem: a busca da base das ferramentas de teste passa a usar a rede do usuário, sem código próprio.
+- #1773 muda só o aviso e o comando sugerido; #1774 só acrescenta motivo para guardar a cópia. Nenhuma recusa de apagar saiu.
+- #1777 troca a lista de nomes por linha pela separada por NUL, a mesma da entrega, com três recusas novas.
+- #1757, #1769, #1771 e #1772 mexem em testes, specs, guia e texto de mensagem, sem afrouxar recusa.
+- As asserções tiradas de testes existentes nos dez foram lidas: acompanham assinatura, mensagem ou lista maior, e a recusa segue exigida.
 
 ### Marca (lida por inteiro)
-- Contra d4b56179 mudam só o `CHANGELOG.md`, as duas `plugin.json` (0.50.6 para 0.50.7), os 65 fragmentos apagados e `tests/mutantes/release-0.50.7.json`. Nenhuma linha de código.
-- As 80 entradas da seção 0.50.7 são iguais às dos 65 fragmentos, e o resto do `CHANGELOG.md` não mudou (comparado por script).
-- O commit de teste é só o que a mutação pediu: um mutante, que tira a leitura da branch local em `bin/forge-check:9995`. A spec do #1745 passou, no #1760, a provar a ordem entre a local e a da `origin`, e a guarda ficou sem mutante contra a main. A mutação do CI passou.
+- Contra a develop em 489e496f mudam só o `CHANGELOG.md`, as duas `plugin.json` (0.50.6 para 0.50.7), os 75 fragmentos apagados, o parecer anterior e `tests/mutantes/release-0.50.7.json`. Nenhuma linha de código.
+- As 90 entradas da seção 0.50.7 são iguais às dos 75 fragmentos, e o resto do `CHANGELOG.md` não mudou (comparado por script).
+- O commit de teste é só o que a mutação pediu: um mutante, da leitura da branch local em lote. Com ele, a catraca contra a main não acusa mais essa guarda, e a mutação do CI passou.
 
 ### Corpo do PR 1775
-- A lista traz os 65 PRs do git, sem falta nem repetição, e os 19 com o rótulo `afrouxa-regra` são os do GitHub. O #1729 entrou na tabela, e o segundo teste retirado do #1713, na de testes.
-- Dois textos a corrigir na próxima edição: a linha do rótulo, no fim, ainda fala em três afrouxamentos, e a tabela traz quatro; e a frase que começa com "Extensão desse filtro" está truncada.
+A lista traz os 75 PRs do git, sem falta nem repetição, e os 22 com o rótulo `afrouxa-regra` são os do GitHub (comparado por script). As acusações que ele descreve são as da catraca contra a main, que rodei inteira.
 
 ## Regras afrouxadas da versão
 - afrouxamento real: sim
 
-Quatro pontos, já na develop; a marca em si não afrouxa nada. O PR para a main precisa do rótulo do dono, posto depois do último push.
+Cinco pontos, já na develop; a marca em si não afrouxa nada. O PR para a main precisa do rótulo do dono, posto depois do último push, e de `R-QA` ao lado de `R-CONFORMIDADE` no título.
 
 | PR | Onde | O que muda | afrouxamento real |
 |---|---|---|---|
 | #1710 | `bin/forge-check`, `bin/forge_erros.py` | lê pedido de até 2.000.000 bytes, antes 1 MiB; volta sozinho depois de 10/01/2027 | sim, com prazo; decisão do dono de 21/12 |
 | #1715 | `docs/regras/R-TETO.md`, `tests/config.json` | sai "uma de cada vez", entra "pela carga e memória"; a suíte inteira segue uma por vez | sim, no texto; decisão de 05/12, por delegação do dono |
 | #1726 | `hooks/vigia.py` | avisa menos dentro de repositório aninhado registrado | sim; autorizado pelo dono em 24/12 |
-| #1729 (um ponto) | `bin/forge-check` | o `commit` e o `push` da área de controle não rodam mais os ganchos do git dela | sim; sem efeito na área da fábrica, onde a pasta de ganchos não existe |
-| #1713, #1723, #1734, #1735, #1689 | `hooks/_comum.py`, `pre-push`, workflows, `bin/forge_pareceres.py` | protegidos; mesma recusa ou recusa maior | não |
-| #1716, #1725, #1729 (o resto), #1739, #1744 | `bin/forge-check` | mais recusas | não |
+| #1729 (um ponto) | `bin/forge-check` | o `commit` e o `push` da área de controle não rodam mais os ganchos do git dela | sim; sem efeito na área da fábrica, que não tem ganchos |
+| #1737 (um ponto) | `bin/forge_apoio_testes.py` | mudança não gravada dentro de submódulo vira aviso no `forge-testes` e no `forge-mutante` | sim; aceito pelo dono em 25/12 |
+| #1743, #1689 | `bin/forge-check`, `bin/forge_pareceres.py` | a rede e a credencial são as do usuário, não as da cópia | não; aperta |
+| #1773 | `bin/forge-fechar` | texto do aviso e comando de conferência | não |
+| #1713, #1723, #1734, #1735 | `hooks/_comum.py`, `pre-push`, workflows | protegidos; mesma recusa ou recusa maior | não |
+| #1716, #1725, #1729 (o resto), #1739, #1744 | `bin/forge-check` | mais recusas; no #1744, a guarda trocada descrita acima | não |
 | #1736, #1740, #1745 | `bin/forge-check` | leitura do git em lote, com a mesma resposta | não |
 | #1721, #1731, #1719, #1766 | `bin/forge-fechar`, `bin/forge_controle.py`, testes | mais recusas; os testes seguem exigindo a recusa | não |
-| #1724, #1756 | `bin/forge-upgrade`, `bin/forge-voltar-versao` | concluem com submódulo só em outro commit | muda recusa; não é regra protegida |
+| #1724, #1756, #1776, #1777 | atualização, volta e abertura de PR | aceitam caso legítimo antes recusado | muda recusa; não é regra protegida |
 | #1704, #1741, #1746 | `bin/forge-testes` | plano dirigido no envio local; o CI roda tudo | não é regra protegida |
 
-A tabela do corpo bate com a leitura antecipada do diff.
+A tabela do corpo bate com o diff, inclusive no #1737, no #1743 e no #1773.
 
 ### Testes e CI
-- ci: 651580df5ed639b229119a9131a09946a14e83d8 verde
-  Run 51836391978: suíte 10/10, instalação, mutação da spec do diff, passos e verificações longas em pass; catraca em pass (run 51836391956). É contra a develop.
-- Não verificado: a catraca contra a main não terminou aqui em 165 s; a prova contra a main será o CI do PR para ela. Suíte e mutação não foram rodadas à mão, nem o `forge atualizar` de ponta a ponta.
+- ci: 05eccffafe1ee353c71ec7807eeb389898ebf177 verde
+  Run 51850409214: suíte 10/10, teto de pulados, instalação, mutação da spec do diff, passos e verificações longas em pass; catraca em pass (run 51850409128). É contra a develop.
+- Catraca contra a main, `--modo regras`, rodada aqui: rc 1, o esperado sem o rótulo. Acusa sete arquivos protegidos, dois trechos da R-TETO, um teste renomeado, dois valores trocados, a subida de 41 para 43 nos pulos e a guarda do #1744. Nada fora do corpo.
+- Não verificado: suíte e mutação à mão, `forge atualizar` de ponta a ponta e submódulo real.
