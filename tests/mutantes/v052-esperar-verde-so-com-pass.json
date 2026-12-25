@@ -1,0 +1,70 @@
+{
+  "pedido": "v052-esperar-verde-so-com-pass",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "laço com teto: resultado desconhecido conta como falha",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "NF>1&&$2!~/^(pass|pending|skipping)$/{f=o=1}",
+      "para": "$2~/fail|cancel/{f=o=1}",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_resultado_desconhecido_nunca_da_verde"]
+    },
+    {
+      "id": "M2",
+      "guarda": "laço com teto: o verde pede ao menos um pass",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "f||!o?1",
+      "para": "f||!NR?1",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_so_check_pulado_nao_da_verde"]
+    },
+    {
+      "id": "M3",
+      "guarda": "laço com teto: check cancelado conta como falha",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "^(pass|pending|skipping)$",
+      "para": "^(pass|pending|skipping|cancel)$",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_check_cancelado_sai_como_reprovado"]
+    },
+    {
+      "id": "M4",
+      "guarda": "laço com teto: o resultado conhecido é o nome inteiro, não um trecho",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "^(pass|pending|skipping)$",
+      "para": "pass|pending|skipping",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_resultado_desconhecido_nunca_da_verde"]
+    },
+    {
+      "id": "M5",
+      "guarda": "laço sem teto: resultado desconhecido conta como falha",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "NF>1&&$2!~/^(pass|pending|skipping)$/{f=o=1}",
+      "para": "$2~/fail|cancel/{f=o=1}",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_resultado_desconhecido_nunca_da_verde"]
+    },
+    {
+      "id": "M6",
+      "guarda": "laço sem teto: o verde pede ao menos um pass",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "f||!o?1",
+      "para": "f||!NR?1",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_so_check_pulado_nao_da_verde"]
+    },
+    {
+      "id": "M7",
+      "guarda": "laço sem teto: check cancelado conta como falha",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "^(pass|pending|skipping)$",
+      "para": "^(pass|pending|skipping|cancel)$",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_check_cancelado_sai_como_reprovado"]
+    },
+    {
+      "id": "M8",
+      "guarda": "check pulado junto de pass não derruba o verde",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "^(pass|pending|skipping)$",
+      "para": "^(pass|pending)$",
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_check_pulado_junto_de_pass_segue_verde"]
+    }
+  ]
+}
