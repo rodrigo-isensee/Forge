@@ -1,6 +1,9 @@
 """v052 E900.14 (PARECERES-ENVIO-UNICO): `forge-enviar-pareceres` junta os commits de parecer dos revisores na branch do PR e faz um
 envio só. Sem rede: o `gh` falso de tests/test_forge_pareceres.py e um repositório nu local como destino do envio; um gancho
 pre-push do teste conta os envios (e prova que o comando não o pula)."""
+import re
+import shlex
+import shutil
 import subprocess
 import sys
 import unittest
@@ -14,6 +17,21 @@ COMANDO = tfp.RAIZ / "bin" / "forge-enviar-pareceres"
 PASTA = {"review": "docs/reviews", "qa": "docs/qa", "revisao-seguranca": "docs/security"}
 CONTEXTO = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca": "parecer-seguranca"}
 MARCAS = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "sequencer", "rebase-merge", "rebase-apply")
+# v052 E900.216: o texto da recusa por marca; `{git}` é o `git -C <raiz absoluta>` que o comando sugere
+QUIT = "{op} parado: `{git} {op} --quit` o encerra e deixa os arquivos como estão; `--abort` apagaria a resolução e os commits da sequência"
+REBASE = ("rebase parado: resolva, dê `git add` e rode `{git} rebase --continue`; `--abort` apagaria a resolução e as mudanças não "
+          "gravadas")
+SAIDAS = {
+    "CHERRY_PICK_HEAD": QUIT.replace("{op}", "cherry-pick"),
+    "REVERT_HEAD": QUIT.replace("{op}", "revert"),
+    "MERGE_HEAD": "merge parado: resolva, dê `git add` e rode `{git} merge --continue`; `--abort` apagaria a resolução",
+    "sequencer": ("sequência de cherry-pick ou revert parada (o `git status` pode não mostrar): `{git} cherry-pick --quit`; os commits "
+                  "já feitos ficam, os que faltam não entram"),
+    "rebase-merge": REBASE,
+    "rebase-apply": REBASE,
+}
+PATCHES = ("aplicação de patches parada: resolva, dê `git add` e rode `{git} am --continue`; `--abort` apagaria a resolução e os "
+           "patches já aplicados")
 
 
 class EnvioUnico(tfp.GhFalso):
@@ -275,14 +293,14 @@ class EnvioUnico(tfp.GhFalso):
         self.os_tres()
         self.operacao_parada(("cherry-pick", "lado~1"))
         self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])
-        self.recusa(self.rodar(), "operação do git em curso na raiz (CHERRY_PICK_HEAD)")
+        self.recusa(self.rodar(), "operação do git em curso na raiz (CHERRY_PICK_HEAD): ")
         self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])
 
     def test_sequencia_parada_entre_dois_commits_segue_la(self):
         self.os_tres()
         self.operacao_parada(("cherry-pick", "lado~1", "lado"), ("reset", "-q"))
         self.assertEqual(self.marcas(), ["sequencer"])
-        self.recusa(self.rodar(), "operação do git em curso na raiz (sequencer)")
+        self.recusa(self.rodar(), "operação do git em curso na raiz (sequencer): ")
         self.assertEqual(self.marcas(), ["sequencer"])
 
     def test_rebase_parado_com_o_head_solto_diz_qual(self):
@@ -292,8 +310,21 @@ class EnvioUnico(tfp.GhFalso):
                        capture_output=True)
         r = self.rodar()
         self.assertEqual((r.returncode, self.envios()), (1, 0), r.stdout + r.stderr)
-        self.assertIn("operação do git em curso na raiz (rebase-merge)", r.stderr)
+        self.assertIn("operação do git em curso na raiz (rebase-merge): ", r.stderr)
         self.assertEqual(self.marcas(), ["rebase-merge"])
+
+    def saida(self, marcas, texto, raiz=None):
+        """O trecho da recusa: as `marcas` achadas e o `texto` da primeira, com o comando que leva a `raiz`."""
+        git = f"git -C {shlex.quote(str((raiz or self.repo).resolve()))}"
+        return f"operação do git em curso na raiz ({marcas}): {texto.format(git=git)}; nada foi enviado"
+
+    def sem_abort_sugerido(self, r):
+        self.assertNotRegex(r.stderr, r"`git [^`]*--abort")
+
+    def sugerido(self, r):
+        comandos = re.findall(r"`(git -C [^`]+)`", r.stderr)
+        self.assertEqual(len(comandos), 1, r.stderr)
+        return shlex.split(comandos[0])
 
     def test_recusa_cada_marca_de_operacao(self):
         self.os_tres()
@@ -301,11 +332,50 @@ class EnvioUnico(tfp.GhFalso):
             with self.subTest(marca=marca):
                 alvo = self.repo / ".git" / marca
                 alvo.write_text(f"{self.sha}\n", encoding="utf-8") if marca.endswith("_HEAD") else alvo.mkdir()
-                self.recusa(self.rodar(), f"operação do git em curso na raiz ({marca}); termine-a ou aborte-a")
+                r = self.rodar()
+                self.recusa(r, self.saida(marca, SAIDAS[marca]))
+                self.sem_abort_sugerido(r)
                 self.assertEqual(self.marcas(), [marca])
                 alvo.unlink() if alvo.is_file() else alvo.rmdir()
         r = self.rodar()
         self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+
+    def test_rebase_apply_com_applying_e_aplicacao_de_patches(self):
+        self.os_tres()
+        pasta = self.repo / ".git" / "rebase-apply"
+        pasta.mkdir()
+        (pasta / "applying").touch()
+        r = self.rodar()
+        self.recusa(r, self.saida("rebase-apply", PATCHES))
+        self.sem_abort_sugerido(r)
+
+    def test_com_varias_marcas_so_a_primeira_tem_saida(self):
+        self.os_tres()
+        (self.repo / ".git" / "CHERRY_PICK_HEAD").write_text(f"{self.sha}\n", encoding="utf-8")
+        (self.repo / ".git" / "rebase-merge").mkdir()
+        r = self.rodar()
+        self.recusa(r, self.saida("CHERRY_PICK_HEAD, rebase-merge", SAIDAS["CHERRY_PICK_HEAD"]))
+        self.sugerido(r)  # um comando só
+        self.assertNotIn("rebase --continue", r.stderr)
+
+    def test_o_comando_sugerido_tira_a_sequencia_vazia(self):
+        self.os_tres()
+        (self.repo / ".git" / "sequencer").mkdir()
+        r = self.rodar()
+        self.recusa(r, self.saida("sequencer", SAIDAS["sequencer"]))
+        subprocess.run(self.sugerido(r), cwd=self.tmp, env=self.env, check=True, capture_output=True, timeout=30)
+        self.assertEqual(self.marcas(), [])
+
+    def test_o_comando_sugerido_age_na_raiz_com_espaco_lida_de_outra_pasta(self):
+        self.os_tres()
+        self.operacao_parada(("cherry-pick", "lado~1"))
+        raiz = self.tmp / "raiz com espaço"
+        shutil.copytree(self.repo, raiz)
+        r = self.rodar(copias=[*self.copias.values(), "--raiz", raiz.name], cwd=self.tmp)
+        self.recusa(r, self.saida("CHERRY_PICK_HEAD", SAIDAS["CHERRY_PICK_HEAD"], raiz))
+        subprocess.run(self.sugerido(r), cwd=self.bin, env=self.env, check=True, capture_output=True, timeout=30)
+        self.assertFalse((raiz / ".git" / "CHERRY_PICK_HEAD").exists())
+        self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])  # a operação da outra cópia segue lá
 
     def test_operacao_comecada_durante_a_conferencia_nao_e_abortada(self):
         """A pessoa começa a operação depois da 1.ª conferência (aqui, na chamada do `gh`): a de antes da junção a recusa."""
@@ -314,14 +384,14 @@ class EnvioUnico(tfp.GhFalso):
         gh.rename(self.bin / "gh.falso")
         gh.write_text(f"#!/bin/sh\necho {self.sha} > '{marca}'\nexec '{self.bin}/gh.falso' \"$@\"\n", encoding="utf-8")
         gh.chmod(0o755)
-        self.recusa(self.rodar(), "operação do git em curso na raiz (CHERRY_PICK_HEAD)")
+        self.recusa(self.rodar(), "operação do git em curso na raiz (CHERRY_PICK_HEAD): ")
         self.assertEqual(self.marcas(), ["CHERRY_PICK_HEAD"])
 
     def test_as_marcas_se_leem_na_raiz_dada_de_outra_pasta(self):
         self.os_tres()
         self.operacao_parada(("cherry-pick", "lado~1"))
         r = self.rodar(copias=[*self.copias.values(), "--raiz", self.repo], cwd=self.tmp)
-        self.recusa(r, "operação do git em curso na raiz (CHERRY_PICK_HEAD)")
+        self.recusa(r, "operação do git em curso na raiz (CHERRY_PICK_HEAD): ")
 
     def test_recusa_a_raiz_em_que_as_operacoes_nao_se_leem(self):
         self.os_tres()
