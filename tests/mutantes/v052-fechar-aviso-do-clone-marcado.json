@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "E900.250: o aviso traz a pasta do clone",
       "arquivo": "bin/forge-fechar",
-      "de": "confira com git -C $(printf '%q' \"$d\") ls-files -v",
+      "de": "confira com $(conferencia \"$d\" ls-files -v)",
       "para": "confira com git ls-files -v",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_no_indice_fica"
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "E900.250: o comando pendente leva a pasta com aspas quando precisa",
       "arquivo": "bin/forge-fechar",
-      "de": "git -C $(printf '%q' \"$d\") ls-files -v\"\n      else",
-      "para": "git -C $d ls-files -v\"\n      else",
+      "de": "-c core.fsmonitor= -C %q %s' \"$d\"",
+      "para": "-c core.fsmonitor= -C %s %s' \"$d\"",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_comando_pendente_da_pasta_com_espaco_mostra_a_marca"
       ]
