@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "só o aviso passa: o resto da saída do forge-upgrade segue escondido",
       "arquivo": "bin/forge-atualizar",
-      "de": " if l.strip().startswith(\"atenção  submódulo em outro commit\")]",
-      "para": "]",
+      "de": "l.strip().startswith(\"atenção  submódulo em outro commit\")",
+      "para": "True",
       "testes": [
         "tests.test_atualizar_aviso_de_submodulo.AvisoDoSubmodulo.test_submodulo_em_outro_commit_mostra_o_aviso_com_o_nome",
         "tests.test_atualizar_aviso_de_submodulo.AvisoDoSubmodulo.test_sem_submodulo_nao_mostra_aviso"
