@@ -1,0 +1,106 @@
+{
+  "pedido": "v052-atualizar-mensagem-so-data",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "forge atualizar: a dica sai no caso da data",
+      "arquivo": "bin/forge-atualizar",
+      "de": "explicar_nao_salvas(nao_salvas, fv.pode_ser_so_a_data(projeto))",
+      "para": "explicar_nao_salvas(nao_salvas)",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_so_a_data_mudada_manda_reler_com_o_git_status_e_nao_desfazer"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "forge-upgrade: a dica sai no caso da data",
+      "arquivo": "bin/forge-upgrade",
+      "de": "if fv.pode_ser_so_a_data(projeto):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_so_a_data_mudada_manda_reler_com_o_git_status_e_nao_desfazer"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "forge atualizar: mudança real não ganha a dica",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if so_data:\n",
+      "para": "    if True:\n",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_segue_com_a_mensagem_de_hoje"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "forge-upgrade: mudança real não ganha a dica",
+      "arquivo": "bin/forge-upgrade",
+      "de": "if fv.pode_ser_so_a_data(projeto):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_segue_com_a_mensagem_de_hoje"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "no caso da data não se oferece desfazer",
+      "arquivo": "bin/forge-atualizar",
+      "de": "\"e rode de novo.\")\n",
+      "para": "\"e rode de novo.\" + comando_forge(\"desfazer\"))\n",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_so_a_data_mudada_manda_reler_com_o_git_status_e_nao_desfazer"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "só o mudado fora do índice: novo, apagado e preparado seguem a mensagem comum",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "len(nomes) != len(achados) or set(nomes)",
+      "para": "set(nomes)",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_segue_com_a_mensagem_de_hoje"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "só arquivo que passa pelo filtro do projeto",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "len(achados) or set(nomes) - _filtrados(topo, nomes):",
+      "para": "len(achados):",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_segue_com_a_mensagem_de_hoje"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "modo mudado é mudança real",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "modos.get(nome) != modo or ",
+      "para": "",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_segue_com_a_mensagem_de_hoje"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "tamanho mudado é mudança real",
+      "arquivo": "bin/forge_versoes.py",
+      "de": " or tamanhos.get(nome) != real.st_size & 0xFFFFFFFF",
+      "para": "",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_segue_com_a_mensagem_de_hoje"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "leitura que falha não ganha a dica",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    except (EstadoIlegivel, OSError):\n        return False\n",
+      "para": "    except (EstadoIlegivel, OSError):\n        return True\n",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_o_que_nao_se_le_nao_ganha_a_dica"
+      ]
+    }
+  ]
+}
