@@ -619,8 +619,8 @@ def nao_salvas_alem_do_commit_de_submodulo(topo):
     """O que há por salvar no projeto, menos o submódulo registrado que só está em outro commit (v049 E1.3935). Lido pelo `estado`,
     como no `forge-upgrade`: nenhum programa da config do projeto roda, nem o filtro (v052 E900.290)."""
     registrados = aninhados(topo)
-    return [nome for col, nome in estado(topo)
-            if col != " M" or nome not in registrados or _estado_do_submodulo(os.fsencode(topo), nome)]
+    return [nome for col, nome in estado(topo, "-unormal")
+            if col != " M" or nome not in registrados or _estado_do_submodulo(os.fsencode(topo), nome, "-unormal")]
 
 
 def arquivos_alterados(projeto):

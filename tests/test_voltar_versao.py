@@ -59,6 +59,15 @@ class FiltroDoProjeto(grava.Aninhado):
                 self.nao_rodou()
                 solto.unlink(missing_ok=True)
 
+    def test_arquivo_novo_segue_recusado_com_a_config_que_o_esconde(self):
+        """`status.showUntrackedFiles=no` no projeto ou no submódulo não tira o arquivo novo da conferência, como no `forge-upgrade`."""
+        for caso, pasta in (("no projeto", self.proj), ("no submódulo em outro commit", self.sub)):
+            with self.subTest(caso):
+                self.git("config", "status.showUntrackedFiles", "no", em=pasta)
+                (pasta / "solto.txt").write_text("x", encoding="utf-8")
+                self.recusa("Há mudanças não salvas")
+                (pasta / "solto.txt").unlink()
+
 
 if __name__ == "__main__":
     unittest.main()

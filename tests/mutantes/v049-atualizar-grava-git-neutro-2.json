@@ -41,7 +41,7 @@
       "id": "M12",
       "guarda": "voltar-versao: submódulo com conteúdo mudado por dentro segue recusado",
       "arquivo": "bin/forge_versoes.py",
-      "de": " or _estado_do_submodulo(os.fsencode(topo), nome)]",
+      "de": " or _estado_do_submodulo(os.fsencode(topo), nome, \"-unormal\")]",
       "para": "]",
       "testes": [
         "tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada",
@@ -52,7 +52,7 @@
       "id": "M13",
       "guarda": "voltar-versao: só o commit do submódulo registrado não impede a volta",
       "arquivo": "bin/forge_versoes.py",
-      "de": "or _estado_do_submodulo(os.fsencode(topo), nome)]",
+      "de": "or _estado_do_submodulo(os.fsencode(topo), nome, \"-unormal\")]",
       "para": "or True]",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_upgrade_seguido_da_volta_conclui_com_o_sub_em_outro_commit"]
     },
