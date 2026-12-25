@@ -135,17 +135,17 @@ def arquivos_a_salvar(copia, escopo):
 
 
 def no_indice(copia):
-    """{caminho: é repositório aninhado} do índice da cópia, sem abrir nenhum."""
+    """{caminho: entrada do `ls-files -s`} do índice da cópia, sem abrir nenhum repositório aninhado."""
     rc, indice = git_da_copia(copia, "ls-files", "-s", "-z")
     if rc:
         raise RuntimeError(f"git ls-files saiu com {rc}")
-    entradas = (e.partition(b"\t") for e in indice.split(b"\0"))
-    return {nome.decode("utf-8", "surrogateescape"): meta.startswith(b"160000 ") for meta, _, nome in entradas}
+    return {e.partition(b"\t")[2].decode("utf-8", "surrogateescape"): e for e in indice.split(b"\0")}
 
 
 def aninhados_no_indice(copia, indice=None):
     """Os caminhos dos repositórios aninhados que estão no índice da cópia."""
-    return [n for n, aninhado in (no_indice(copia) if indice is None else indice).items() if aninhado]
+    indice = no_indice(copia) if indice is None else indice
+    return [n for n, e in indice.items() if e.startswith(b"160000 ")]
 
 
 def fora_dos_aninhados(copia, arquivos, indice=None):
@@ -161,7 +161,7 @@ def aceitos(copia, arquivos, indice):
     pastas, soltos = set(), []
     for a in arquivos:
         p = os.path.join(copia, a)
-        if not indice.get(a) and os.path.isdir(p) and not os.path.islink(p) and not os.path.lexists(os.path.join(p, ".git")):
+        if not indice.get(a, b"").startswith(b"160000 ") and os.path.isdir(p) and not os.path.islink(p) and not os.path.lexists(os.path.join(p, ".git")):
             pastas.add(a)
         elif a not in indice and os.path.lexists(p):
             soltos.append(a)
