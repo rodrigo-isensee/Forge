@@ -88,7 +88,7 @@
       "arquivo": "bin/forge-testes",
       "trecho": "r.returncode",
       "motivo": "E1.3700: a busca que falha passou a ser vista pelo git() do script, que levanta; o mutante R2 de v0478-pv-b1-registros.json prova o aviso",
-      "linha_base": 1375
+      "linha_base": 1472
     },
     {
       "arquivo": "bin/forge_erros.py",
