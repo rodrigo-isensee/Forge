@@ -280,6 +280,12 @@ class Mundo:
     # o sinal no atalho (terminal fechado) passa pelo trap EXIT, que mata o laço no meio do sono, sem esperar a volta
     def test_sinal_no_atalho_o_trap_mata_o_laco(self):
         p, laco = self.abrir_em_grupo(STUB_DORME="30")
+        # o sinal que chega antes de o claude abrir só é tratado quando ele sai: a espera fica aqui, e não no abrir_em_grupo,
+        # porque em LimpezaDaPasta o gh falso segura a abertura do claude
+        fim = time.monotonic() + 10
+        while not self.linhas(self.reg_claude):
+            self.assertLess(time.monotonic(), fim, "o claude não abriu em 10 s")
+            time.sleep(0.02)
         os.killpg(p.pid, signal.SIGTERM)
         p.wait(10)
         with self.assertRaises(ProcessLookupError, msg="o laço seguiu no sono depois do atalho"):
