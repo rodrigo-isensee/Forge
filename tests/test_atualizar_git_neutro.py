@@ -418,7 +418,8 @@ class FiltroDoProjeto(Base):
         """A folga é só do arquivo que passa pelo filtro do projeto: nos outros o git compara o conteúdo e a palavra é dele."""
         topo, nomes = os.fsencode(self.proj), [b"app.txt", os.fsencode(self.segredo.name), b"segredo-que-falta.txt"]
         self.assertEqual(fv._intactos_no_indice(topo, nomes), {nomes[1]})
-        self.assertEqual(fv._intactos_no_indice(topo, []), set())
+        with mock.patch.object(fv, "_git_neutro", side_effect=AssertionError("sem arquivo mudado, nada a perguntar ao git")):
+            self.assertEqual(fv._intactos_no_indice(topo, []), set())
         self.segredo.unlink()  # some entre a leitura do git e a dos horários
         self.assertEqual(fv._intactos_no_indice(topo, nomes), set())
         self.git("checkout", "--", self.segredo.name)
