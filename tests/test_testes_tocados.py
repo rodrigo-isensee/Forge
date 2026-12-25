@@ -710,7 +710,7 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
                          com_oraculos(self.f, ["test_conferir_reversao", "test_forge", "test_indice_forge", "test_testes_tocados"]))
 
     def test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa(self):
-        self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_cobertura_por_operando", "test_forge", "test_forge_mutante", "test_forge_mutante_log_branch",
+        self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_cobertura_por_operando", "test_ferramentas_git_neutro", "test_forge", "test_forge_mutante", "test_forge_mutante_log_branch",
                                                                                      "test_forge_mutante_teto", "test_indice_forge", "test_placar_duracao", "test_placar_recusa_folga",
                                                                                      "test_mutante_vez_na_pasta", "test_pre_push_patch", "test_semaforo_carga", "test_semaforo_rodada"]))
 
@@ -799,7 +799,7 @@ class Execucao(unittest.TestCase):
     def test_arquivo_mapeado_renomeado_inclui_os_modulos_do_caminho_antigo(self):
         for modulo in ("test_forge_mutante", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto",
                        "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando",
-                       "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga"):  # o mapa os cita
+                       "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga", "test_ferramentas_git_neutro"):  # o mapa os cita
             (self.dir / "tests" / f"{modulo}.py").write_text("x = 1\n", encoding="utf-8")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "bin")
@@ -807,7 +807,7 @@ class Execucao(unittest.TestCase):
         git(self.dir, "mv", "bin/forge-sugerir", "bin/forge-mutante")
         r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "melhoria/x", "--listar"], cwd=self.dir,
                            env=AMBIENTE, capture_output=True, text=True)
-        self.assertIn("dirigido (test_cobertura_por_operando, test_forge, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
+        self.assertIn("dirigido (test_cobertura_por_operando, test_ferramentas_git_neutro, test_forge, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
                       "test_placar_duracao, test_placar_recusa_folga, test_pre_push_patch, test_semaforo_carga, test_semaforo_rodada, test_sugerir)", r.stdout)  # test_sugerir vem do caminho antigo
 
     # FORGE-TESTES-CAMINHOS: classe "a ferramenta recusa a forma de chamada que os briefs mandam usar". Variantes:
@@ -2294,9 +2294,11 @@ class GitDaCopia(unittest.TestCase):
                 self.assertEqual(git(destino, "rev-parse", "HEAD").strip(), self.sha)
 
     def test_fila31_f2_resolver_da_o_sha_ou_none(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.raiz)  # E1.3700: lê a pasta atual, sem o GIT_DIR herdado
         for script in (carregar(), __import__("test_forge_mutante").carregar()):
             with self.subTest(script=script.__name__), \
-                    mock.patch.dict(os.environ, sem_git(GIT_DIR=str(self.raiz / ".git")), clear=True):
+                    mock.patch.dict(os.environ, sem_git(GIT_DIR=str(self.dir / "nao-existe")), clear=True):
                 self.assertEqual(script.resolver("HEAD"), self.sha)
                 self.assertIsNone(script.resolver("refs/nao/existe"))
                 self.assertIsNone(script.resolver("-h"))
@@ -2324,7 +2326,7 @@ class TravaDoForgeTestes(unittest.TestCase):
         (self.dir / "tests" / "test_x.py").write_text(
             "import pathlib, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n"
             "        pathlib.Path('rodou').write_text('x')\n", encoding="utf-8")
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
             shutil.copy(FERRAMENTA.parent / nome, self.dir / "bin" / nome)
         self.hook = self.dir / ".githooks" / "pre-push"
         self.hook.write_text(PRE_PUSH_FALSO, encoding="utf-8")

@@ -29,7 +29,10 @@ specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` dire
 `isencao_do_dono` do `forge-check entrega` isenta (`patch do dono aplicado <arquivo> commit <sha40>` no `## Histórico` do
 pedido do brief, citado por `DECISÃO DO DONO`, com o blob igual no head; o git que falha não isenta). O brief sem selo do pedido
 (`selo_do_brief` do `forge-check`: fora de `docs/briefs/` ou mudado depois do selo) é falta. O diff sai com `--no-renames`
-(a renomeação lista a origem e o destino). Cada --cartao (QUADRO-ATUALIZADO-PELO-MERGE) vira uma linha `Cartão: <ID>` no corpo,
+(a renomeação lista a origem e o destino) e os nomes são lidos separados por NUL,
+como no `entrega` (o git que falha: 2). Com --brief, o nome com caractere de controle, de formato, separador Unicode ou byte fora do UTF-8
+é falta mesmo em pasta declarada; a falta e o corpo mostram esses caracteres e a crase como `\\uXXXX`.
+Cada --cartao (QUADRO-ATUALIZADO-PELO-MERGE) vira uma linha `Cartão: <ID>` no corpo,
 a forma que o `forge-fechar` lê para mover o cartão depois do merge: pelo modelo, em `O que muda`, depois do pedido; com --corpo,
 no fim, se o corpo ainda não a tem. ID fora de [A-Za-z0-9._-] (até 80, a forma do `forge-fechar`) é erro de uso (2), sem gh.
 Reversão: apagar este arquivo.
@@ -54,6 +57,7 @@ CABECALHO = re.compile(r"^## +(.+?)\s*$", re.M)
 CARTAO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")  # a mesma forma que o `cartoes_do_corpo` do forge-fechar aceita
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1, como o forge-status
+OCULTOS = ("Cc", "Cf", "Zl", "Zp", "Cs")  # controle, formato, separadores Unicode e o byte fora do UTF-8 (surrogate)
 APAGADO = "foi apagado ou renomeado"  # a perda do teste sem cópia nem gêmeo no `perdas_dos_testes` da catraca
 TESTE_APAGADO = re.compile(r"R-CONFORMIDADE: o teste (.+?)::(.+?) foi apagado ou renomeado\. Por quê: .*")
 QUEDA = re.compile(r"R-CONFORMIDADE: (testes `test_\*`(?: que o `discover` da suíte vê)?|asserções em tests/) caíram de (\d+) "
@@ -103,8 +107,11 @@ def quedas_aceitas(linhas):
 def rodar_catraca(catraca, modo, raiz, mb, corpo):
     os.environ["PR_BODY"] = corpo
     saida = io.StringIO()
-    with contextlib.redirect_stdout(saida):  # a catraca que quebra sobe a exceção: sai com 1, sem chegar ao gh
-        rc = catraca.main(["--modo", modo, "--base", mb, "--head", "HEAD", "--raiz", str(raiz)])
+    try:
+        with contextlib.redirect_stdout(saida):  # a catraca que quebra sobe a exceção: sai com 1, sem chegar ao gh
+            rc = catraca.main(["--modo", modo, "--base", mb, "--head", "HEAD", "--raiz", str(raiz)])
+    except UnicodeDecodeError:  # nome ou conteúdo fora do UTF-8: vira falta, sem esconder as outras
+        return [f"catraca {modo}: não li um nome ou arquivo do diff fora do UTF-8"]
     if rc == 0:
         return []
     if motivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):
@@ -132,6 +139,15 @@ def sem_controle(nome):
     return "".join("?" if CONTROLE.fullmatch(c) or unicodedata.category(c) == "Cf" else c for c in nome)
 
 
+def oculto(c):
+    return unicodedata.category(c) in OCULTOS
+
+
+def mostrar(nome):
+    """O nome como sai na falta e no corpo do PR: caractere oculto e crase como `\\uXXXX`; o resto, com ou sem acento, como é."""
+    return "".join(f"\\u{ord(c):04x}" if oculto(c) or c == "`" else c for c in nome)
+
+
 def conferir_conflito(fc, raiz, base):
     """Falta `conflito com <base>: <até 5 arquivos>` se o HEAD conflita com a base (`git merge-tree --write-tree`: rc 1 e a árvore
     no 1.º campo): o GitHub não dispara o CI de PR em conflito. O git que falha (rc 129 sem --write-tree, ou rc 1 sem árvore) é
@@ -154,7 +170,7 @@ def conferir_conflito(fc, raiz, base):
 def aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base):
     """Os arquivos do diff que o `isencao_do_dono` do `forge-check entrega` isenta como patch do dono; o git que falha não isenta."""
     patches, head = fc.patches_do_dono(pedido)[0], fc.git(raiz, "rev-parse", "HEAD")[1]
-    return {n for n in nomes.splitlines()
+    return {n for n in nomes
             if (linha := fc.isencao_do_dono(raiz, pid, pedido, patches.get(n), n, mb, head, base)[0]) and not linha[1]}
 
 
@@ -171,7 +187,10 @@ def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset(), raiz=None
     def teste_do_head(n):
         return raiz is not None and n.startswith("tests/test_")
 
-    return [f"brief: {n} fora da linha arquivos: do brief" for n in nomes.splitlines()
+    ocultos = [n for n in nomes if any(map(oculto, n))]  # antes de qualquer aceite, mesmo em pasta declarada
+    faltas = [f"brief: {mostrar(n)} tem caractere de controle, separador Unicode ou byte fora do UTF-8: renomeie o arquivo"
+              for n in ocultos]
+    return faltas + [f"brief: {mostrar(n)} fora da linha arquivos: do brief" for n in [x for x in nomes if x not in ocultos]
             if not (declarado(n) or aceito.fullmatch(n) and not teste_do_head(n) or n in derivados or n in do_dono)]
 
 
@@ -201,7 +220,7 @@ def com_cartoes(corpo, cartoes):
 def montar_corpo(modelo, a, nomes, dadas):
     etapa = f" · etapa {a.etapa}" if a.etapa else ""
     cabeca = "\n".join([f"Pedido: {a.pedido}{etapa}"] + linhas_de_cartao(a.cartao))
-    auto = {"O que muda": f"{cabeca}\n\n" + "\n".join(f"- `{n}`" for n in nomes.splitlines())}
+    auto = {"O que muda": f"{cabeca}\n\n" + "\n".join(f"- `{mostrar(n)}`" for n in nomes)}
     blocos = []
     for titulo, texto in partes(re.sub(r"<!--.*?-->", "", modelo, flags=re.S)):
         if titulo in dadas or titulo in auto:
@@ -262,7 +281,10 @@ def main(argv=None):
     if cod_mb or cod_ramo or not ramo:
         print(f"forge-abrir-pr: o git não leu a base {a.base}, o merge-base ou a branch atual", file=sys.stderr)
         return 2
-    nomes = fc.git(raiz, "diff", "--name-only", "--no-renames", f"{mb}..HEAD")[1]
+    nomes = fc.nomes_do_intervalo(raiz, mb, "HEAD", estrito=True)  # por NUL, sem renome, como o `entrega`
+    if nomes is None:
+        print("forge-abrir-pr: o git não leu os arquivos do diff", file=sys.stderr)
+        return 2
     sem_selo = fc.selo_do_brief(a.brief, brief) if brief is not None else None
     faltas = [f"brief: {sem_selo}"] if sem_selo else []
     if brief is not None and not sem_selo:

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RFC-M23",
+      "guarda": "E900.101: o protocolo recusado sai da lista",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for p, valores in politica.items() if valores <= {b\"always\", b\"user\"})",
+      "para": "for p, valores in politica.items() if True)",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_protocolo_proibido_segue_proibido"
+      ]
+    },
+    {
+      "id": "RFC-M24",
+      "guarda": "E900.101: a cópia não abre o que o usuário fechou",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c in (usuario, efetiva)}",
+      "para": "for c in (efetiva,)}",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_protocolo_proibido_segue_proibido"
+      ]
+    },
+    {
+      "id": "RFC-M25",
+      "guarda": "E900.101: a restrição gravada na cópia vale",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c in (usuario, efetiva)}",
+      "para": "for c in (usuario,)}",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_protocolo_proibido_segue_proibido"
+      ]
+    },
+    {
+      "id": "RFC-M26",
+      "guarda": "E900.101: a chave do protocolo vence a geral",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "c.get(b\"protocol.%b.allow\" % p, c.get(b\"protocol.allow\", b\"always\"))",
+      "para": "c.get(b\"protocol.allow\", c.get(b\"protocol.%b.allow\" % p, b\"always\"))",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_chave_do_protocolo_vence_a_geral"
+      ]
+    },
+    {
+      "id": "RFC-M27",
+      "guarda": "E900.101: a lista vazia vira `none`",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "lista or b\"none\"",
+      "para": "lista or b\"\"",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_rede_do_usuario_tira_da_lista_o_protocolo_recusado"
+      ]
+    },
+    {
+      "id": "RFC-M28",
+      "guarda": "E900.101: com `user`, o desvio http não é seguido",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if not segue_desvio:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_protocolo_so_do_usuario_nao_segue_desvio"
+      ]
+    },
+    {
+      "id": "RFC-M29",
+      "guarda": "E900.101: a chave de desvio de uma URL também é fechada",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(b\"http.followredirects\", *efetiva)",
+      "para": "(b\"http.followredirects\",)",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_protocolo_so_do_usuario_nao_segue_desvio"
+      ]
+    },
+    {
+      "id": "RFC-M30",
+      "guarda": "E900.101: `user` só no https também fecha o desvio",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "politica[b\"http\"] | politica[b\"https\"]",
+      "para": "politica[b\"http\"]",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_rede_do_usuario_tira_da_lista_o_protocolo_recusado"
+      ]
+    }
+  ]
+}

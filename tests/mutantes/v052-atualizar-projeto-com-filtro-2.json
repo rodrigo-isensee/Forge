@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-atualizar-projeto-com-filtro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "os filtros do projeto saem das opções que a leitura esvazia",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if os.fsencode(o).startswith(prefixo)}",
+      "para": "if False}",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_recem_gravado_e_recem_tirado_do_git_estao_limpos"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem arquivo mudado, nada a perguntar ao git",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if not nomes:\n        return set()\n",
+      "para": "    if False:\n        return set()\n",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_arquivo_fora_do_filtro_segue_a_leitura_do_git"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "submódulo em outro commit não ganha a folga do arquivo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if col == \" M\" and nome not in submodulos])",
+      "para": "if col == \" M\"])",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_submodulo_em_outro_commit_segue_recusado"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "só o mudado fora do índice ganha a folga: o que está no índice segue por salvar",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if col == \" M\" and nome not in submodulos])",
+      "para": "if nome not in submodulos])",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_e_arquivo_novo_seguem_recusados"
+      ]
+    }
+  ]
+}

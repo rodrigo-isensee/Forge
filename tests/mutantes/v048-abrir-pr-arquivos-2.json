@@ -5,9 +5,9 @@
     {
       "id": "N1",
       "guarda": "a renomeação lista a origem e o destino (--no-renames)",
-      "arquivo": "bin/forge-abrir-pr",
-      "de": "\"--name-only\", \"--no-renames\",",
-      "para": "\"--name-only\",",
+      "arquivo": "bin/forge-check",
+      "de": "\"-z\", \"--no-renames\", \"--no-ext-diff\", \"--no-textconv\", rev, \"--\", bruto=True)",
+      "para": "\"-z\", \"--no-ext-diff\", \"--no-textconv\", rev, \"--\", bruto=True)",
       "testes": [
         "tests.test_forge_abrir_pr.ArquivosDoBrief.test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh"
       ]
