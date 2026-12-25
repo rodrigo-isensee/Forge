@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-suite-diz-o-que-travou",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "o prazo vale pelo fluxo que chama",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "prazo_da_parte(environ.get(\"GITHUB_WORKFLOW\"))",
+      "para": "prazo_da_parte(None)",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_diario_tem_prazo_proprio"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "o prazo do Diário passa da maior parte sã",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "{\"Diário\": 17 * 60}",
+      "para": "{\"Diário\": 12 * 60}",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_prazo_de_cada_fluxo_que_chama_a_parte_cabe_no_job"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o órfão morto é colhido durante a parte",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "        colher_orfaos(self.filhos)\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_orfao_morto_e_colhido_durante_a_parte"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o filho lançado não é colhido no lugar do Popen",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "and morto.si_pid not in meus:",
+      "para": "and True:",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_colher_orfaos_nao_toma_o_codigo_de_saida_do_filho_lancado"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "a espiada não colhe",
+      "arquivo": "scripts/suite-partes.py",
+      "de": " | os.WNOWAIT)",
+      "para": ")",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_colher_orfaos_nao_toma_o_codigo_de_saida_do_filho_lancado"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "sem nenhum filho a colheita não derruba a parte",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "suppress(ChildProcessError, AttributeError)",
+      "para": "suppress(AttributeError)",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_parte_no_prazo_sai_como_hoje_com_pulados_e_tempos"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o nome do teste sai do registro inteiro",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "TESTE_INICIADO.finditer(registro)",
+      "para": "TESTE_INICIADO.finditer(registro[-4000:])",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_metodo_travado_sai_na_anotacao_mesmo_com_saida_longa"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "só nome de teste seguro sai na anotação",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "if UNIDADE_SEGURA.fullmatch(teste) else",
+      "para": "if True else",
+      "testes": [
+        "tests.test_suite_partes.PrazoDaParte.test_o_prazo_cabe_no_job_e_o_texto_so_leva_nome_seguro"
+      ]
+    }
+  ]
+}
