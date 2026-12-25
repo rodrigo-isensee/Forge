@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-abrir-pr-oraculo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o oráculo tests/test_oraculo_*.py fora da linha arquivos: do brief é falta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "tests/test_(?!oraculo_)[^/]+\\.py|",
+      "para": "tests/test_[^/]+\\.py|",
+      "testes": [
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o oráculo sai dos sempre aceitos: outro teste fora do brief segue aceito",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "tests/test_(?!oraculo_)[^/]+\\.py|",
+      "para": "",
+      "testes": [
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao"
+      ]
+    }
+  ]
+}

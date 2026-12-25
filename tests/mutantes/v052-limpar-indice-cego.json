@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-limpar-indice-cego",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-MARCA-NO-INDICE: a marca minúscula (assume-unchanged) segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if e[:1].islower() or e[:1] == \"S\"), None)",
+      "para": "if e[:1] == \"S\"), None)",
+      "testes": [
+        "tests.test_forge_copia_varrer.MarcaNoIndice.test_c1_assume_unchanged_editado_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-MARCA-NO-INDICE: a marca S (skip-worktree) segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if e[:1].islower() or e[:1] == \"S\"), None)",
+      "para": "if e[:1].islower()), None)",
+      "testes": [
+        "tests.test_forge_copia_varrer.MarcaNoIndice.test_c2_skip_worktree_editado_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-MARCA-NO-INDICE: o ls-files que falha segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc:\n        return f\"a cópia {real} tem índice que não abre (git ls-files falhou); ela fica\"",
+      "para": "    if False:\n        return f\"a cópia {real} tem índice que não abre (git ls-files falhou); ela fica\"",
+      "testes": [
+        "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_ls_files_que_falha_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-MARCA-NO-INDICE: a entrada marcada devolve o motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if marcada:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.MarcaNoIndice.test_c1_assume_unchanged_editado_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-MARCA-NO-INDICE: o -z separa as entradas, e o nome com quebra de linha não vira marca",
+      "arquivo": "bin/forge-copia",
+      "de": "for e in indice.split(\"\\0\") if e[:1].islower()",
+      "para": "for e in indice.replace(\"\\n\", \"\\0\").split(\"\\0\") if e[:1].islower()",
+      "testes": [
+        "tests.test_forge_copia_varrer.MarcaNoIndice.test_c16_nome_com_quebra_de_linha_que_imita_a_marca_sai"
+      ]
+    }
+  ]
+}

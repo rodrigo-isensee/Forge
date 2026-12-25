@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "conferir-release.py"
@@ -71,7 +71,7 @@ class Comportamento(unittest.TestCase):
 
     def roda(self, *extra):
         return subprocess.run([sys.executable, str(self.dir / "scripts" / "conferir-release.py"), "--base", self.base, *extra],
-                              cwd=self.dir, capture_output=True, text=True)
+                              cwd=self.dir, capture_output=True, text=True, env=sem_manutencao())
 
     def test_homolog_sem_versao_nova_nao_roda_a_checagem(self):
         (self.dir / "changelog.d").mkdir()
@@ -109,6 +109,17 @@ class Comportamento(unittest.TestCase):
     def test_main_reprova_nao_publicado_com_conteudo(self):
         self.versao("0.1.1", "# Changelog\n\n## [Não publicado]\n- sobrou\n\n## [0.1.1] - 2026-01-01\n- x\n")
         self.assertNotEqual(self.roda().returncode, 0)
+
+
+class DentroDeUmHook(unittest.TestCase):
+    def test_git_dir_herdado_nao_muda_o_resultado(self):
+        """Um hook do git exporta `GIT_DIR`, lido na carga do módulo: `Comportamento` roda num processo filho que o herda."""
+        with tempfile.TemporaryDirectory() as isca:
+            subprocess.run(["git", "init", "-q", isca], check=True, capture_output=True, timeout=60, env=sem_git_herdado())
+            r = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "Comportamento"], cwd=isca, timeout=120,
+                               capture_output=True, text=True, env=sem_git_herdado(GIT_DIR=str(Path(isca) / ".git")))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stderr, r"(?m)^Ran [1-9]\d* tests? in ")  # sem teste nenhum, o verde não provaria nada
 
 
 class ConferirPromocao(unittest.TestCase):

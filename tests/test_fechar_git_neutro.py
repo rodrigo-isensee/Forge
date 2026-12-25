@@ -164,6 +164,34 @@ class Teste(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
                 self.assertIn("GIT_CONFIG_COUNT do ambiente fora da forma", r.stderr)
 
+    def test_contador_herdado_com_zero_a_esquerda_para_antes_de_todo_git(self):
+        """v052 E900.110: o bash lê o zero à esquerda em octal e o git em decimal; o contador assim para antes de qualquer git."""
+        for valor in ("010", "077", "08", "00", "01", "000", "0010", "1000"):
+            with self.subTest(contador=valor):
+                (self.estado / "chamadas_git").unlink(missing_ok=True)
+                r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", GIT_CONFIG_COUNT=valor)
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn("GIT_CONFIG_COUNT do ambiente fora da forma", r.stderr)
+                self.assertFalse((self.estado / "chamadas_git").exists(), "nenhum git rodou")
+
+    def test_contador_herdado_na_forma_leva_as_chaves_herdadas_e_as_do_script(self):
+        """v052 E900.110: ausente, vazio, 0 e o número sem zero à esquerda seguem: todo git recebe as chaves herdadas e as do script."""
+        for valor in (None, "", "0", "1", "10", "100"):
+            with self.subTest(contador=valor):
+                herdadas = [f"t.k{i}=v{i}" for i in range(int(valor or 0))]
+                extra = {f"GIT_CONFIG_{lado}_{i}": v for i, par in enumerate(herdadas) for lado, v in zip(("KEY", "VALUE"), par.split("="))}
+                self.env.pop("GIT_CONFIG_COUNT", None)
+                if valor is not None:
+                    extra["GIT_CONFIG_COUNT"] = valor
+                self.marcar_inicio()
+                r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", **extra)
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                # só as chamadas da função `git` do script (a chave é dela): os programas que ele chama limpam o ambiente por conta própria
+                chamadas = [(s, c) for s, c in self.chamadas_do_script() if "push.followTags=false" in c]
+                self.assertLessEqual({"rev-parse", "worktree"}, {s for s, _ in chamadas})
+                for sub, cfg in chamadas:
+                    self.assertEqual(cfg[:len(herdadas) + 1], herdadas + ["core.fsmonitor="], sub)
+
     def test_contador_herdado_valido_fica_e_vale_no_envio(self):
         """A config herdada pelo ambiente continua (as chaves do script vêm depois dela): o gancho dado por ela roda no push."""
         ganchos = self.tmp / "ganchos-herdados"

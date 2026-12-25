@@ -63,6 +63,8 @@ da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), co
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
 não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
+COPIA-MARCA-NO-INDICE (limpar e varrer): entrada assume-unchanged ou skip-worktree no índice (também a do sparse-checkout) segura a
+cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tirar a marca. Não desce ao submódulo.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -1154,7 +1156,7 @@ def gerado(entrada):
 
 def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
-    worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
+    worktree ligada, marca no índice) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
     git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5)."""
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else [])]  # a sombra não desce (S2, S5); o rede só vem dela
@@ -1174,6 +1176,14 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
             return f"a cópia {real} tem {motivo}; ela fica"
     if not worktree and ler([*g, "worktree", "list", "--porcelain"])[1].count("worktree ") != 1:
         return f"o clone {real} tem worktree ligada; ele fica"
+    rc, indice = ler([*g, "ls-files", "-v", "-z"])  # depois do status: o bit posto entre os dois ainda segura a cópia
+    if rc:
+        return f"a cópia {real} tem índice que não abre (git ls-files falhou); ela fica"
+    marcada = next((e for e in indice.split("\0") if e[:1].islower() or e[:1] == "S"), None)  # minúscula: assume-unchanged; S: skip-worktree
+    if marcada:
+        return (f"a cópia {real} tem marca no índice que esconde mudança do `git status`: {marcada[2:]!r} (todas: `git ls-files -v`, letra "
+                "minúscula ou S; para tirar: `git update-index --no-assume-unchanged <arquivo>`, `git update-index --no-skip-worktree "
+                "<arquivo>` ou `git sparse-checkout disable`); ela fica")
     return None
 
 
