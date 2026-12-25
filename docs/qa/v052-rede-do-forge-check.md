@@ -3,65 +3,69 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-rede-do-forge-check
-commit: 35f9e2363935a76f464d23892fe5a53f8c535485
+commit: a5b4d4833f7dc797b14f62a703aaa02efe178e47
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 2
-data: 2026-12-24
+bugs_baixos: 1
+data: 2026-12-25
 ---
-# QA: v052, rede do git do forge-check pela configuração do usuário (E900.61 e E900.85, PR 1743)
+# QA: v052, rede do git do forge-check pela configuração do usuário (E900.101 e E900.113, PR 1743)
 
-- ci: 35f9e2363935a76f464d23892fe5a53f8c535485 verde
-  (`gh pr checks 1743`: suíte nas 10 partes, mutação nas 3 specs, instalação e catraca de conferência verdes; pendentes só a espera do parecer e a do rótulo)
+Volta sobre o parecer do commit 35f9e23. Intervalo julgado: o que `forge-check parecer delta` lista (`bin/forge_pareceres.py`, o fragmento, as specs de mutantes e os dois módulos de teste).
+
+- ci: a5b4d4833f7dc797b14f62a703aaa02efe178e47 verde
+  (check-runs do commit: suíte nas 10 partes, mutação nas 5 specs, instalação, teto de pulados e verificações longas com sucesso; a catraca vermelha é de rodada antiga, e a mais nova do mesmo commit está verde)
 
 ## Achados
-- A1 (recomendado) bin/forge_pareceres.py:444 · a variável de protocolos fixada aqui vence a config do usuário: `protocol.<x>.allow=never` (ou `protocol.allow=never`), que na base barrava `ls-remote` e `fetch`, deixa de valer nos dois para http e arquivo (medido); ssh e https estão na mesma lista
-- A2 (recomendado) bin/forge_pareceres.py:446 · o aviso só mascara a conta do nome da chave na forma `//conta@`; com barra na senha, sem o esquema na URL ou com o segredo no parâmetro da URL, o nome sai inteiro. Valor de chave nunca sai
+- A1 (recomendado) bin/forge_pareceres.py:448 · com `protocol.allow=user` geral do usuário, o desvio do servidor, que a base seguia, agora não é seguido, e o `ls-remote` sai 128 sem nenhuma linha dizendo o motivo (medido); o fragmento declara a mudança, mas quem a encontra não sabe o que fazer
+
+## Achados do parecer anterior
+| Achado | O que aconteceu |
+|---|---|
+| A1 de 35f9e23: a lista fixa de protocolos vencia a restrição do usuário | Corrigido. Com `never` em http, arquivo ou ssh, pela chave do protocolo ou pela geral, o head volta a recusar e não chega ao servidor nem chama o comando de ssh; a exceção por protocolo segue valendo |
+| A2 de 35f9e23: o aviso podia mostrar o meio do nome da chave | Corrigido. O aviso sai como `credential.(...).helper` e `remote.(...).uploadpack`, com o segredo de teste no nome (conta, barra na senha, subseção com pontos) |
 
 ## Afrouxamento
-afrouxamento real: não. Nenhuma guarda, teste ou regra da fábrica sai ou enfraquece, e a config da cópia passa a poder menos. Há uma exceção de comportamento, o A1: uma restrição de protocolo que o próprio usuário definiu deixa de valer nesses dois comandos.
+afrouxamento real: não. Contra a develop, nenhuma guarda, teste ou regra sai ou enfraquece. Nos casos em que o comportamento muda, o head recusa mais: a cópia já não reabre o protocolo que o usuário recusou (na base reabria) e, com `user`, o desvio não é seguido.
 
 ## Respostas do brief
+Medido com o `git()` do forge-check nas três versões (base 7fefdd1, anterior 35f9e23, head), em repositório de brinquedo e servidor local.
 
-| Pergunta | Resposta medida (base x head, servidor local) |
+| Pergunta | Resposta |
 |---|---|
-| ssh | Igual: ssh padrão, `core.sshCommand` do usuário e por `includeIf`; `GIT_SSH_COMMAND` é ignorada nos dois lados. Com a chave também na cópia, o head usa a do usuário |
-| https e ajudante de credencial | Igual: ajudante geral, por endereço, com `credential.username`, por `GIT_CONFIG_COUNT` e função de shell, em https com certificado de teste e em http |
-| Proxy e `insteadOf` | Igual: `http.proxy`, `http_proxy`, `insteadOf` global e por `GIT_CONFIG_PARAMETERS`; `http.<url>.extraheader` da cópia segue |
-| Chave só na config da cópia | Deixa de valer; quando o comando falha, uma linha diz o nome da chave e o que fazer. Seguido o conselho (config global ou `includeIf`), o comando volta a funcionar (ajudante e comando de ssh). Sem falha, sem aviso; sem chave própria, sem aviso |
-| Segredo no aviso | Valor nunca sai; nome, ver A2 |
-| Prazo e servidor mudo | Claro e igual no tempo (5 s): `git: tempo esgotado (5 s) em ...`, mais a linha da chave quando a cópia a define. Porta fechada: código 128 nos dois lados |
-| `brief gerar`, `brief selar`, `pr`, `entrega` | Saída idêntica na base e no head em repositório de brinquedo, inclusive com o servidor fora e mudo. Única diferença, a esperada: com um comando de ssh quebrado só na cópia, o `brief gerar` do head alcança o remoto com o ssh do usuário (a base dizia "sem rede") |
-| Cada guarda com mutante | Sim: `forge-mutante --cobertura` lista as condições mudadas como cobertas; as três specs passaram no CI deste commit. Um deles cai por erro, não por asserção (o que tira o aviso do prazo esgotado, `bin/forge-check:712`), na própria linha da guarda |
-
-Mudanças de comportamento declaradas e conferidas: `git://` e transporte por programa param nos dois comandos, sem aviso quando são do usuário (está no fragmento). `uploadpack` só na cópia é ignorado mesmo quando o remoto é alcançado, sem aviso, porque o comando não falha.
+| Quem não restringe nada vê o mesmo de antes? | Sim: http, http com desvio 301, caminho local, `file://` e ssh dão o mesmo código, o mesmo número de pedidos e a mesma saída de erro nas três versões |
+| `protocol.<nome>.allow=never` e `protocol.allow=never` | Recusa como na base, do usuário, do `GIT_CONFIG_*` ou da cópia; zero pedidos |
+| `never` geral com exceção | A exceção passa, como na base |
+| `user` | O endereço pedido segue funcionando. Com desvio: http próprio em `user` já falhava na base; `user` geral passava na base e agora falha (A1) |
+| A mensagem de falha diz o que fazer? | Para chave definida na cópia, sim: diz a parte fixa do nome e como passá-la para a config do usuário. Para a restrição do próprio usuário não há linha, como na base, salvo o caso novo do A1 |
+| Cada guarda tem mutante? | Sim: `forge-mutante --cobertura --base 35f9e23` lista as linhas mudadas como cobertas, e as specs 3, 4 e 5 passaram no CI deste commit |
+| Cada mutante cai pelo motivo certo? | Por leitura, cada um aponta um teste cuja asserção olha a guarda. O tipo de morte não foi conferido: o log do CI não está na rede liberada e o `forge-mutante` local recusou rodar (CPU estrangulada) |
 
 ## Critério → teste → resultado
-| Critério | Teste | Fronteira protegida | Resultado |
+| Critério | Teste (`RedeDoUsuario`, salvo indicação) | Fronteira protegida | Resultado |
 |---|---|---|---|
-| E900.61: a cópia não define a rede | `RedeDoUsuario`, um caso por chave; sonda nos dois lados | include, worktree, nome fora do UTF-8, clone parcial, submódulo | passou |
-| E900.61: a rede do usuário e do ambiente segue | `RedeDoUsuario` (ssh, ambiente, `insteadOf`, proxy, cabeçalho); sonda | as duas formas de config no ambiente | passou, salvo A1 |
-| E900.61: aviso na falha, com o nome da chave | `RedeDoUsuario` (aviso, prazo, sem chave); sonda | prazo esgotado, apelido comum | passou, ressalva A2 |
-| E900.61: falha na leitura da config fecha | `test_leitura_da_config_que_falha_fecha` | saída 2 e morte por sinal | passou |
-| E900.85: cópia de teste leva o módulo, mapa e fragmento | `tests.test_brief_forma_aceita` | n/a | passou |
+| E900.101: protocolo recusado segue recusado | `test_protocolo_proibido_segue_proibido` | usuário, ambiente, cópia, maiúsculas, valor desconhecido e sem valor | passou |
+| E900.101: a chave do protocolo vence a geral | `test_chave_do_protocolo_vence_a_geral` | exceção que não vale para arquivo | passou |
+| E900.101: desvio para protocolo recusado | `test_desvio_para_protocolo_proibido` | nenhuma conexão ao destino | passou |
+| E900.101: `user` não segue desvio | `test_protocolo_so_do_usuario_nao_segue_desvio` | chave por URL, geral e da cópia | passou, ressalva A1 |
+| E900.101: aviso só com a parte fixa | `test_aviso_so_na_falha_e_so_com_o_nome_da_chave` | conta, barra na senha, nome repetido | passou |
+| E900.101: lista entregue ao git | `GitLidoSemProgramaDaCopia` (dois casos) | lista vazia vira `none` | passou |
 
 ## Cenários e resultado real
-- **Testes do diff:** `tests.test_git_neutro`, `tests.test_forge_pareceres` e `tests.test_brief_forma_aceita`: 311 testes, OK, 1 pulado.
-- **Volta do review e da segurança:** o que os pareceres do commit 9ec3012 pediram está no head (arquivo copiado pelo teste, mapa do `forge-testes`, comentários, frase do fragmento).
-- **Custo:** um processo git a mais por comando de rede. 120 `ls-remote` por lado, duas rodadas sob estrangulamento de CPU: mediana 10,3 para 18,4 ms e 12,9 para 52,2 ms; p90 de 84 a 91 ms nos dois lados. A mediana oscila com a carga e não serve de medida fina. Nos comandos do dia a dia a diferença fica dentro de 1 s, para os dois lados. Janela da segunda rodada (`cpu.stat`): uso 551543 s para 551600 s, estrangulado 528686 s para 528728 s.
-- **Mutação local:** `bin/forge-mutante` recusou três vezes antes de rodar (CPU estrangulada e menos de 4 GB livres). A prova é a mutação do CI, verde nas três specs.
+- **Testes do diff:** `tests.test_git_neutro.RedeDoUsuario` e `tests.test_forge_pareceres.GitLidoSemProgramaDaCopia`: 64 testes, OK.
+- **Custo:** o comando de rede segue com uma única leitura de config a mais, agora com mais padrões na mesma chamada.
 - **Git medido:** 2.53.0; outra versão não foi medida.
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho 7fefdd11cd33f4d4df2269402ebb65380c6459d5 --modulos test_git_neutro.RedeDoUsuario,test_forge_pareceres.GitLidoSemProgramaDaCopia`, saída 0:
+`bin/forge-testes --vermelho 35f9e2363935a76f464d23892fe5a53f8c535485 --modulos test_git_neutro.RedeDoUsuario,test_forge_pareceres.GitLidoSemProgramaDaCopia`, rodado no head de código mais commits de parecer:
 
 ```
-vermelho: base=7fefdd11cd33 head=35f9e2363935 módulos=test_git_neutro.RedeDoUsuario,test_forge_pareceres.GitLidoSemProgramaDaCopia (restrito por --modulos)
-revertidos à base: bin/forge-check, bin/forge-testes, bin/forge_pareceres.py, changelog.d/v052-rede-do-forge-check.md, docs/reviews/v052-rede-do-forge-check.md, docs/security/v052-rede-do-forge-check.md
-contagem: não prova (passa na base)=40; prova (API ausente)=1; prova (asserção)=18
+vermelho: base=35f9e2363935 head=32a598dcea50 módulos=test_git_neutro.RedeDoUsuario,test_forge_pareceres.GitLidoSemProgramaDaCopia (restrito por --modulos)
+revertidos à base: bin/forge_pareceres.py, changelog.d/v052-rede-do-forge-check.md, docs/qa/v052-rede-do-forge-check.md, docs/reviews/v052-rede-do-forge-check.md, docs/security/v052-rede-do-forge-check.md
+contagem: não prova (passa na base)=57; prova (asserção)=7
 ```
 
-Os que passam na base são os casos antigos da classe de `test_forge_pareceres` e três de preservação (cabeçalho http, `insteadOf` e proxy, falha sem aviso). Nenhum cai no head.
+Os 7 que provam são os casos novos ou mudados acima; nenhum cai no head.
