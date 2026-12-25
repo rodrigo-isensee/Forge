@@ -1,0 +1,77 @@
+{
+  "pedido": "v049-atualizar-grava-git-neutro",
+  "executor": "unittest",
+  "isentas": [
+    {
+      "arquivo": "bin/forge-voltar-versao",
+      "trecho": "git(projeto, \"status\", \"--porcelain\")[1]",
+      "motivo": "a guarda foi para a função nao_salvas_alem_do_commit_de_submodulo do bin/forge_versoes.py (M8 a M15 de v049-atualizar-grava-git-neutro-2.json) e a decisão ficou no M16"
+    }
+  ],
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "voltar-versao: com mudança não salva, para antes de trocar o plugin",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "    if nao_salvas:\n",
+      "para": "    if False:\n",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada"]
+    },
+    {
+      "id": "M17",
+      "guarda": "voltar-versao: o estado que não pôde ser lido não vira árvore limpa",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "        return 1\n    if nao_salvas:\n",
+      "para": "        nao_salvas = []\n    if nao_salvas:\n",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_sem_conseguir_ler_recusa"]
+    },
+    {
+      "id": "M18",
+      "guarda": "voltar-versao: sem arquivo a registrar, não tenta o commit nem deixa a branch nova",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if git(projeto, \"diff\", \"--cached\", \"--quiet\")[0] == 0:",
+      "para": "if False:",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_volta_do_upgrade_mesclado_sem_nada_a_registrar_nao_deixa_branch"]
+    },
+    {
+      "id": "M19",
+      "guarda": "voltar-versao: com arquivo a registrar, faz o commit",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if git(projeto, \"diff\", \"--cached\", \"--quiet\")[0] == 0:",
+      "para": "if True:",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_volta_do_upgrade_mesclado_registra_so_os_arquivos_do_forge"]
+    },
+    {
+      "id": "M20",
+      "guarda": "voltar-versao: a volta à branch de antes não lista mudanças",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"switch\", \"-q\", antes)",
+      "para": "\"switch\", antes)",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_trocas_de_branch_da_volta_nao_entram_no_aninhado"]
+    },
+    {
+      "id": "M21",
+      "guarda": "voltar-versao: a criação da branch da volta não lista mudanças",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"switch\", \"-q\", \"-c\", nova, base)",
+      "para": "\"switch\", \"-c\", nova, base)",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_trocas_de_branch_da_volta_nao_entram_no_aninhado"]
+    },
+    {
+      "id": "M22",
+      "guarda": "voltar-versao: a saída da branch da volta não lista mudanças",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"switch\", \"-q\", atual or base)",
+      "para": "\"switch\", atual or base)",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_trocas_de_branch_da_volta_nao_entram_no_aninhado"]
+    },
+    {
+      "id": "M23",
+      "guarda": "voltar-versao: o git add que falha avisa e sai com erro, sem dar a volta por concluída",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "    if codigo != 0:  # o índice ficou igual",
+      "para": "    if False:  # o índice ficou igual",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_volta_que_nao_consegue_registrar_avisa_e_guarda_o_ponto"]
+    }
+  ]
+}

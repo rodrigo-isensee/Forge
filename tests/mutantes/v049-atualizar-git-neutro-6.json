@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-atualizar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AGN-M35",
+      "guarda": "a extensão do git-lfs na config do repositório para a leitura",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if any(chave.lower().startswith(b\"lfs.extension.\") for chave in chaves):\n",
+      "para": "    if False:\n",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_filtro_do_usuario_que_obedece_a_config_da_copia_para_a_leitura"]
+    },
+    {
+      "id": "AGN-M36",
+      "guarda": "a extensão vale com qualquer caixa",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "chave.lower().startswith(",
+      "para": "chave.startswith(",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_filtro_do_usuario_que_obedece_a_config_da_copia_para_a_leitura"]
+    },
+    {
+      "id": "AGN-M37",
+      "guarda": "o resto da config do git-lfs não é esvaziado",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if not chave.startswith(b\"lfs.\")], env",
+      "para": "if True], env",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_filtro_do_usuario_que_obedece_a_config_da_copia_para_a_leitura"]
+    },
+    {
+      "id": "AGN-M38",
+      "guarda": "forge-atualizar: a mudança dentro do aninhado tem recusa própria",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if dentro:\n",
+      "para": "    if False:\n",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_recusa_pelo_aninhado_nao_manda_salvar_nem_desfazer_no_projeto"]
+    },
+    {
+      "id": "AGN-M39",
+      "guarda": "forge-atualizar: o aninhado já registrado no índice segue a recusa comum",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if coluna[1] == \"M\" and nome in aninhados]",
+      "para": "if nome in aninhados]",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_aninhado_ja_registrado_segue_a_recusa_comum"]
+    },
+    {
+      "id": "AGN-M40",
+      "guarda": "forge-atualizar: o arquivo comum mudado não é dado por aninhado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if coluna[1] == \"M\" and nome in aninhados]",
+      "para": "if coluna[1] == \"M\"]",
+      "testes": ["tests.test_atualizar_git_neutro.QuatroUsos.test_aninhado_ja_registrado_segue_a_recusa_comum"]
+    },
+    {
+      "id": "AGN-M41",
+      "guarda": "a devolução usa o nome exato do arquivo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "\"--literal-pathspecs\", \"checkout\"",
+      "para": "\"checkout\"",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_devolve_pelo_nome_exato"]
+    },
+    {
+      "id": "AGN-M42",
+      "guarda": "forge-upgrade: o commit da migração é decidido pela leitura preparada",
+      "arquivo": "bin/forge-upgrade",
+      "de": "any(coluna[0] not in fora for coluna, _ in fv.estado(projeto, \"-unormal\"))",
+      "para": "bool(git(projeto, \"status\", \"--porcelain\"))",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Gravar.test_upgrade_com_migracao_nao_entra_no_aninhado"]
+    }
+  ]
+}

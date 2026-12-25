@@ -8,7 +8,7 @@ e este comando traz os commits (cherry-pick: autor e mensagem de cada papel) e f
 Não publica, não grava status e não decide aprovação: o `forge-check pr` confere depois, como hoje. Tudo se confere antes da
 junção: o commit só toca o documento do papel; o texto é o publicado pelo papel neste head (`forge_pareceres.vigentes`: conta dona,
 registro do `publicar`, sha256 do comentário); nenhum parecer exigido (agregado `pareceres`) ou publicado falta nem vem de duas
-cópias; e a raiz não tem mudança no índice. O envio leva só a branch, por extenso e sem etiquetas.
+cópias; e a raiz não tem mudança no índice nem operação do git em curso (cherry-pick, revert, merge ou rebase parado). O envio leva só a branch, por extenso e sem etiquetas.
 Saída: `<contexto> commit=<sha>` por parecer e `fim=ok pr=<n> pareceres=<n> envios=1 head=<sha>` (0), ou o motivo (1).
 Reversão: apagar este arquivo; a receita volta a um envio por parecer."""
 import argparse
@@ -25,6 +25,7 @@ import forge_pareceres as fp  # noqa: E402
 
 TIPO_DA_PASTA = {"docs/reviews": "review", "docs/qa": "qa", "docs/security": "revisao-seguranca", "docs/devops": "revisao-devops"}
 PROTEGIDAS = ("develop", "homolog", "main")
+EM_CURSO = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "sequencer", "rebase-merge", "rebase-apply")  # o que o git deixa
 DE_OUTRO_REPOSITORIO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                         "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")  # herdadas de um hook: venceriam a raiz
 
@@ -67,8 +68,20 @@ def exigidos(raiz, head):
     return set(re.findall(r"parecer-[a-z]+", texto))
 
 
+def sem_operacao_em_curso(raiz):
+    """Recusa a raiz com operação do git parada: a junção falharia e o `--abort` dela desfaria a da pessoa (v052 E900.168)."""
+    cod, saida = fp.git_lido(raiz, "rev-parse", *(x for marca in EM_CURSO for x in ("--git-path", marca)))
+    if cod:
+        raise fp.Recusa("não li se a raiz tem operação do git em curso; nada foi enviado")
+    achadas = [m for m, caminho in zip(EM_CURSO, saida.splitlines()) if os.path.lexists(os.path.join(raiz, caminho))]
+    if achadas:
+        raise fp.Recusa(f"operação do git em curso na raiz ({', '.join(achadas)}); termine-a ou aborte-a antes (o `git status` diz "
+                        "como); nada foi enviado")
+
+
 def juntar(raiz, pedido, copias):
     """Confere tudo, junta e envia; devolve as linhas da saída. Recusa antes do envio deixa a branch no head de antes."""
+    sem_operacao_em_curso(raiz)  # antes de ler o head: no rebase parado ele está solto
     branch, head = (fp.git_lido(raiz, *args)[1].strip() for args in (("symbolic-ref", "--short", "HEAD"), ("rev-parse", "HEAD")))
     if branch in PROTEGIDAS:
         raise fp.Recusa(f"{branch}: branch protegida só muda por PR (R-FLUXO)")
@@ -89,6 +102,7 @@ def juntar(raiz, pedido, copias):
     ordem = [tipo for tipo in fp.CONTEXTOS if tipo in juntos]
     if fp.git_lido(raiz, "diff-index", "--cached", "--quiet", "HEAD")[0]:  # o `--abort` abaixo apagaria o que só está no índice
         raise fp.Recusa("a raiz tem mudança no índice (ou ele não se lê); tire-a com `git restore --staged <arquivo>`; o arquivo fica")
+    sem_operacao_em_curso(raiz)  # de novo: a conferência acima fala com a rede, e a pessoa pode ter começado uma
     try:
         git(raiz, "cherry-pick", "--ff", *(juntos[tipo][0] for tipo in ordem))
     except fp.Recusa:
