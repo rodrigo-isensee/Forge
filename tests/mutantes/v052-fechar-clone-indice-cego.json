@@ -31,6 +31,46 @@
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_indice_que_nao_se_le_fica"
       ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.165: o fim do status chama a conferência das marcas do índice",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ \"$e\" != fim ] || indice_sem_marca || return 0\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_no_indice_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.165: o índice lido inteiro e sem marca deixa o clone sair",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ \"$e\" != ok ] || return 0\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_nome_com_quebra_de_linha_sem_marca_sai"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.165: a marca ou o índice ilegível é recusa",
+      "arquivo": "bin/forge-fechar",
+      "de": "  return 1\n}\n# preso_na_copia",
+      "para": "  return 0\n}\n# preso_na_copia",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_no_indice_fica"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.165: a quebra de linha no nome não passa por entrada marcada",
+      "arquivo": "bin/forge-fechar",
+      "de": "ls-files -v -z 2>/dev/null &&",
+      "para": "ls-files -v -z 2>/dev/null | tr '\\n' '\\0' &&",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_nome_com_quebra_de_linha_sem_marca_sai"
+      ]
     }
   ]
 }
