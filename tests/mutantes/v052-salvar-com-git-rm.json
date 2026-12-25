@@ -1,0 +1,56 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SGR-M1",
+      "guarda": "E900.142: o caminho que não está no disco fica fora do add",
+      "arquivo": "hooks/salvar.py",
+      "de": " if os.path.lexists(os.path.join(copia, a))]",
+      "para": "]",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_git_rm_nao_impede_o_resto"
+      ]
+    },
+    {
+      "id": "SGR-M2",
+      "guarda": "E900.142: o link quebrado conta como caminho no disco e o add o recusa",
+      "arquivo": "hooks/salvar.py",
+      "de": "if os.path.lexists(os.path.join(copia, a))]",
+      "para": "if os.path.exists(os.path.join(copia, a))]",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_pasta_removida_que_vira_link_para_fora_segue_recusada"
+      ]
+    },
+    {
+      "id": "SGR-M3",
+      "guarda": "E900.142: o que está no disco passa pelo add, que recusa o caminho atrás de link",
+      "arquivo": "hooks/salvar.py",
+      "de": "if os.path.lexists(os.path.join(copia, a))]",
+      "para": "if False]",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_pasta_removida_que_vira_link_para_fora_segue_recusada"
+      ]
+    },
+    {
+      "id": "SGR-M4",
+      "guarda": "E900.142: só com remoção no escopo, o add não roda sem caminho",
+      "arquivo": "hooks/salvar.py",
+      "de": "if no_add else []",
+      "para": "if True else []",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_so_o_git_rm_nao_leva_o_que_e_de_fora"
+      ]
+    },
+    {
+      "id": "SGR-M5",
+      "guarda": "E900.142: o commit recebe a lista toda, com a remoção",
+      "arquivo": "hooks/salvar.py",
+      "de": "\"--\", *arquivos)):",
+      "para": "\"--\", *no_add)):",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_git_rm_nao_impede_o_resto"
+      ]
+    }
+  ]
+}

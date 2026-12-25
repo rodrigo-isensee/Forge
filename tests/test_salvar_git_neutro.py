@@ -182,6 +182,68 @@ class SalvarGitNeutro(unittest.TestCase):
                          {"docs/a.md": "D", "hooks/novo.py": "A", "hooks/não é.py": "A", "hooks/x.py": "M"})
         self.assertIn("4 arquivo(s) salvo(s) na cópia", self.log())
 
+    def no_commit(self, *caminhos):
+        """Os arquivos já no último commit da cópia, cada um com o próprio nome como conteúdo."""
+        self.gravar({c: f"{c}\n" for c in caminhos})
+        git("--literal-pathspecs", "add", "--", *caminhos, cwd=self.copia)
+        git("commit", "-q", "-m", "c", cwd=self.copia)
+
+    def situacao(self):
+        """{caminho: situação} do commit WIP; a troca de nome sai como remoção e arquivo novo."""
+        self.assertTrue(git("log", "-1", "--format=%s", cwd=self.copia).stdout.startswith("chore(wip):"), "nada foi salvo")
+        nomes = git("diff-tree", "-r", "-z", "--no-commit-id", "--no-renames", "--name-status", "HEAD", cwd=self.copia).stdout.split("\0")
+        return dict(zip(nomes[1::2], nomes[::2]))
+
+    def test_git_rm_nao_impede_o_resto(self):
+        """v052 E900.142: arquivo, pasta e nome com curinga, que não leva junto o que ele casaria."""
+        self.no_commit("hooks/a.py", "hooks/d/1", "hooks/d/2", "hooks/*")
+        git("--literal-pathspecs", "rm", "-q", "-r", "--", "hooks/a.py", "hooks/d", "hooks/*", cwd=self.copia)
+        self.gravar({"hooks/x.py": "x = 1\n"})
+        self.parar()
+        self.assertEqual(self.situacao(), {"hooks/a.py": "D", "hooks/d/1": "D", "hooks/d/2": "D", "hooks/*": "D", "hooks/x.py": "M"})
+
+    def test_so_o_git_rm_nao_leva_o_que_e_de_fora(self):
+        git("rm", "-q", "hooks/x.py", cwd=self.copia)
+        self.gravar({"notas.txt": "fora\n", "docs/b.md": "fora\n", "docs/a.md2": "fora\n"})
+        git("add", "docs/a.md2", cwd=self.copia)
+        self.parar()
+        self.assertEqual(self.situacao(), {"hooks/x.py": "D"})
+        self.assertEqual(git("status", "--porcelain", cwd=self.copia).stdout.splitlines(), ["M  docs/a.md2", " M notas.txt", "?? docs/b.md"],
+                         "o que é de fora do escopo fica como o agente deixou")
+
+    def test_novo_no_indice_e_apagado_nao_impede_o_resto(self):
+        self.gravar({"hooks/novo.py": "n\n", "hooks/x.py": "x = 1\n"})
+        git("add", "hooks/novo.py", cwd=self.copia)
+        (self.copia / "hooks" / "novo.py").unlink()
+        self.parar()
+        self.assertEqual(self.situacao(), {"hooks/x.py": "M"})
+
+    def test_git_mv_dentro_e_para_fora_do_escopo(self):
+        self.no_commit("hooks/a.py", "hooks/b.py")
+        git("mv", "hooks/a.py", "hooks/a2.py", cwd=self.copia)
+        git("mv", "hooks/b.py", "docs/b2.py", cwd=self.copia)
+        self.parar()
+        self.assertEqual(self.situacao(), {"hooks/a.py": "D", "hooks/a2.py": "A", "hooks/b.py": "D"})
+        self.assertEqual(git("status", "--porcelain", cwd=self.copia).stdout, "A  docs/b2.py\n", "a ponta de fora segue preparada")
+
+    def test_pasta_removida_que_vira_link_para_fora_segue_recusada(self):
+        """Com o mesmo nome do lado de fora, arquivo ou link quebrado: o `add` recusa e nada de fora entra no commit."""
+        self.no_commit("hooks/d/1", "hooks/e/1")
+        git("rm", "-q", "-r", "hooks/d", "hooks/e", cwd=self.copia)
+        for pasta in ("d", "e"):
+            (self.tmp / pasta).mkdir()
+        (self.tmp / "d" / "1").write_text("de fora\n", encoding="utf-8")
+        (self.tmp / "e" / "1").symlink_to("nao-existe")
+        (self.copia / "hooks").mkdir(exist_ok=True)
+        for pasta in ("d", "e"):
+            with self.subTest(pasta):
+                elo = self.copia / "hooks" / pasta
+                elo.symlink_to(self.tmp / pasta)
+                self.parar(erro="git add saiu com 128")
+                self.assertEqual((self.commits(), self.log()), ("2", ""))
+                elo.unlink()
+                (self.raiz / ".forge" / "run" / "erros.log").unlink()
+
 
 if __name__ == "__main__":
     unittest.main()
