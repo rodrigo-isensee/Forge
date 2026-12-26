@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promocao-sai-do-rascunho
-commit: ad6989405766d23df8bb84082ddd7a8b0ce92607
-parecer: reprovado
+commit: 236018f7746e8be7140027854922fc24bd15afa4
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -12,69 +12,79 @@ bugs_medios: 0
 bugs_baixos: 1
 data: 2026-12-26
 ---
-# QA: v052, promoção sai do rascunho (PR 1807, E900.462, volta E900.432)
+# QA: v052, promoção sai do rascunho (PR 1807, E900.497, volta E900.474)
 
-Reprovado por um bloqueante, de correção pequena: a promoção ainda passa, com rc 0, num caso em que o parecer da release está desatualizado. É o mesmo ponto do A1 da segurança (E900.460), reproduzido à parte. O resto da volta está certo.
+Aprovado. O bloqueante anterior está fechado: a release desatualizada que passava com um estado local da cópia agora recusa no hook, no `--conferir-ref` e no `--dry-run`. Fica um achado baixo, que recusa a mais e não deixa passar nada.
 
-- ci: ad6989405766d23df8bb84082ddd7a8b0ce92607 verde
-  (check-runs do commit lidos por `gh api .../commits/<sha>/check-runs`: todos em success ou skipped, com `bateria (python 3.14)`, as 10 partes da suíte e os 6 jobs de mutação.)
+- ci: 236018f7746e8be7140027854922fc24bd15afa4 verde
+  (check-runs do commit lidos por `gh api .../commits/<sha>/check-runs`: `bateria (python 3.14)`, as 10 partes da suíte, o teto de pulados e os 7 jobs de mutação em success. A `catraca` teve uma execução vermelha e a seguinte verde.)
 
 ## Achados
 
-- A1 (bloqueante) scripts/promover-homolog.py:228 · com um estado local da cópia, o parecer da release desatualizado passa: `gh pr ready` da promoção, `--conferir-ref` e `--dry-run` saem com rc 0. Falta completar a guarda, com teste e mutante. Detalhe ao autor pelo Jarvis.
+- A1 (recomendado) scripts/promover-homolog.py:244 · alternate com caminho fora do ASCII: `count-objects -v` devolve o caminho entre aspas, e a release é recusada com "o commit-graph não confere", mesmo sem commit-graph. Recusa a mais, com motivo errado; o pai forjado segue recusado.
 
-## Respostas
+## Achados do parecer anterior (E900.462)
 
-1. **Cada bloqueante está fechado, com teste que cai sem o conserto?** O prazo sob carga (review A2), sim. A homolog julgada pela referência local (review A1 e segurança A1), só em parte: os casos listados antes têm teste que cai na base; o do A1 acima passa. O meu parecer anterior não tinha bloqueante.
-2. **A saída da junção tirou só o que era dela, sem perder prova?** Sim. `merge_de_pr` está idêntica à da base `385cc24ba`. Os 8 mutantes que saíram das specs (de 39 para 58 no total) são todos da junção e da leitura dos checks. `JuncaoRecusada` prova que a marca aprovada segue pedindo parecer no `gh pr merge`.
-3. **A volta abriu algo novo?** Não achei. O `origin` desta cópia e o da cópia principal batem com o repositório do manifesto. O caso do A1 não nasceu nesta volta.
-4. **Meus achados anteriores:** A1 (recusa cortada) fechado, por `test_a_recusa_diz_tudo_o_que_falta`; A2 (check sem nome) sem objeto, porque a leitura dos checks saiu.
+| Achado | Estado | Sonda que prova |
+|---|---|---|
+| A1 (bloqueante): release desatualizada passa com estado local | fechado | pai enxertado: `gh pr ready` rc 0 em `880ff410a` e rc 2 no head; `--conferir-ref` e `--dry-run` rc 0 e rc 1 |
 
-## Afrouxamento real
+## Estado local, antes e depois
 
-**Sim.** O hook passa a aceitar do agente `gh pr ready promocao/<versão>`, que a base recusa, quando a conferência aprova. A junção, que ia além, saiu. O título do PR declara `[afrouxa-regra: R-CONFORMIDADE]`; o rótulo é do dono. O A1 aceita além do declarado.
+Repositório de brinquedo, remoto local, `gh` falso, código mudado depois do parecer da release. Scripts e hook de `880ff410a` contra os do head, com o mesmo estado.
+
+| Estado local | hook `gh pr ready` (antes / head) | `--conferir-ref` e `--dry-run` (antes / head) |
+|---|---|---|
+| nenhum | 2 / 2 | 1 / 1 |
+| pai enxertado | **0** / 2 | **0** / 1 |
+| clone raso | 2 / 2 | 1 / 1 |
+| commit-graph forjado | 2 / 2 | 1 / 1 |
+| commit-graph forjado no alternate | 2 / 2 | 1 / 1 |
+
+Só o pai enxertado enganava o veredito neste cenário. Nos outros três, o código de antes já recusava por parecer desatualizado; a guarda nova é reforço, e os testes dela conferem o motivo da recusa.
+
+Bordas além dos testes do autor:
+
+| Borda | Resultado |
+|---|---|
+| commit-graph em cadeia de 2 camadas, pai forjado na camada de baixo | recusa, "não confere com os objetos" |
+| alternate com acento no caminho, com pai forjado | recusa |
+| alternate com acento no caminho, sem commit-graph | recusa a mais (A1) |
+| cópia principal do Forge: não rasa, sem pai enxertado, sem alternate, `commit-graph verify` rc 0 | a guarda nova não a recusa |
 
 ## Critério → teste → resultado (só o delta)
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Promoção aprovada sai do rascunho | `Aprovada` | com e sem branch local | passou |
-| Junção fora: o merge da promoção pede parecer | `JuncaoRecusada` | marca aprovada | passou |
-| Julgada pelo que está no remoto | `RefsPeloNomeInteiro`; `Recusadas` (ref de mesmo nome, substituição, origin) | estado local da cópia | falhou (A1) |
-| 40 s também com a máquina carregada; vencido recusa | `Prazo` | carga 0, 2,5 e 4,0 | passou |
-| A recusa diz o que falta | `test_a_recusa_diz_tudo_o_que_falta`, `OQueFalta` | vários problemas; caractere de controle | passou |
-| Nos projetos nada muda | `test_no_projeto_nada_muda` | `.forge/versao` | passou |
+| Release só se confere com a leitura local íntegra | `RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado`; `Recusadas`, o mesmo nome | enxerto, raso, grafo, alternate | passou |
+| Vale em worktree e com `GIT_COMMON_DIR` herdado | `test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado` | variável herdada | passou |
+| Clone íntegro não é recusado | `test_commit_graph_integro_nao_recusa` | commit-graph presente | passou |
+| O `fetch` segue com a configuração do ambiente | `test_fetch_segue_com_a_configuracao_do_ambiente` | apelido de URL por `GIT_CONFIG_*` | passou |
+| Sem aviso de descontinuado no stderr | `test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr` | stderr vazio | passou |
 
-## Sonda do A1
+`hooks/parecer.py` muda só um espaço no `import`; `docs/hooks.md` e o fragmento do changelog descrevem a recusa nova.
 
-Repositório de brinquedo, remoto local, `gh` falso; código mudado depois do parecer da release.
+## Afrouxamento real
 
-| Comando | Sem o estado local | Com o estado local |
-|---|---|---|
-| hook, `gh pr ready promocao/0.2.0` | rc 2 | rc 0 |
-| `promover-homolog.py --conferir-ref <sha>` | rc 1 | rc 0 |
-| `promover-homolog.py --dry-run` | rc 1 | rc 0 |
+**Sim**, o mesmo já declarado: o agente passa a poder rodar `gh pr ready promocao/<versão>` com a conferência aprovada. A volta E900.474 só aperta.
 
 ## Vermelho antes do verde
 
-`bin/forge-testes --vermelho 9945de76586d7bd5b5450d49ab35c7d454cf6400 --modulos <módulo>`, um módulo por rodada; `head=e591f7022aad` é o commit revisado mais o parecer de segurança.
+`bin/forge-testes --vermelho 880ff410a --modulos <módulo>`, um módulo por rodada; `head=52e61f238689` é o commit revisado mais o parecer de segurança. Nenhum teste dos dois módulos cai no head.
 
 ```
-vermelho: base=9945de76586d head=e591f7022aad módulos=test_hook_promocao_sai_do_rascunho (restrito por --modulos)
-contagem: não prova (passa na base)=19; prova (asserção)=11
-vermelho: base=9945de76586d head=e591f7022aad módulos=test_promover_homolog (restrito por --modulos)
-revertidos à base: changelog.d/v052-promocao-sai-do-rascunho.md, docs/hooks.md, docs/security/v052-promocao-sai-do-rascunho.md, hooks/_comum.py, hooks/parecer.py, scripts/promover-homolog.py
+vermelho: base=880ff410a6c6 head=52e61f238689 módulos=test_hook_promocao_sai_do_rascunho (restrito por --modulos)
+tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_estado_local_nao_salva_o_parecer_desatualizado · H=ok · B=erro · prova (exceção)
+contagem: não prova (passa na base)=30; prova (exceção)=1
+vermelho: base=880ff410a6c6 head=52e61f238689 módulos=test_promover_homolog (restrito por --modulos)
+tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado · H=ok · B=erro · prova (exceção)
+tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado · H=ok · B=falha · prova (asserção)
+tests.test_promover_homolog.RefsPeloNomeInteiro.test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=86; prova (asserção)=2; prova (exceção)=1
 ```
 
-Em `test_promover_homolog` provam por asserção os 7 testes de `RefsPeloNomeInteiro` e `ContraMain.test_release_valendo_contra_a_main_passa_e_diz_o_comando`; nenhum teste dos dois módulos cai no head. Os que passam na base são de recusa ou de caminho aprovado, que a base já cumpria.
+Janela de carga (`cpu.stat` do cgroup), do começo ao fim do vermelho: `usage_usec` 37916465884 a 40214286765, `throttled_usec` 14338097139 a 15353088661.
 
 ## Mutantes
 
-`bin/forge-mutante --cobertura --base 9945de765…`: toda linha de guarda mudada sai `coberta`, e a única `isenta` (`scripts/promover-homolog.py`, a recusa de ref ausente) tem a justificativa aceita. A rodada local das 6 specs com `--base` não executou:
-
-```
-forge-mutante: o semáforo da máquina saiu 3 e a máquina está acima do teto: CPU estrangulada no cgroup. Nada foi executado
-base=9945de76586d7bd5b5450d49ab35c7d454cf6400 mb=9945de76586d7bd5b5450d49ab35c7d454cf6400 rev=e591f7022aad2656838cf7ffaf81a7e464074f01
-```
-
-Vale o CI do commit revisado: `mutação (specs do diff)` em success nas 6 specs. Nenhum mutante declarado cobre o caso do A1.
+`bin/forge-mutante --cobertura --base ad6989405766d23df8bb84082ddd7a8b0ce92607`: toda linha de guarda mudada sai `coberta`. A rodada é a do CI do commit revisado (`mutação (specs do diff)` em success nas 7 specs); não rodei mutantes à mão.
