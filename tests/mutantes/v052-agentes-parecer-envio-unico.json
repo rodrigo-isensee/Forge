@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-agentes-parecer-envio-unico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o tech-lead não manda o revisor enviar o parecer",
+      "arquivo": "agents/tech-lead.md",
+      "de": "pare no commit e relate a cópia",
+      "para": "e envie",
+      "testes": [
+        "tests.test_agentes_envio_de_parecer.EnvioDeParecer.test_tech_lead_para_no_commit"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o qa-engineer não manda o revisor enviar o parecer",
+      "arquivo": "agents/qa-engineer.md",
+      "de": "pare no commit e relate a cópia",
+      "para": "e envie",
+      "testes": [
+        "tests.test_agentes_envio_de_parecer.EnvioDeParecer.test_qa_engineer_para_no_commit"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o security-engineer não manda o revisor enviar o parecer",
+      "arquivo": "agents/security-engineer.md",
+      "de": "pare no commit e relate a cópia",
+      "para": "e envie",
+      "testes": [
+        "tests.test_agentes_envio_de_parecer.EnvioDeParecer.test_security_engineer_para_no_commit"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o devops-engineer não manda o revisor enviar o parecer",
+      "arquivo": "agents/devops-engineer.md",
+      "de": "pare no commit e relate a cópia",
+      "para": "e envie",
+      "testes": [
+        "tests.test_agentes_envio_de_parecer.EnvioDeParecer.test_devops_engineer_para_no_commit"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "enviar reprova mesmo com a parada no commit ao lado",
+      "arquivo": "agents/tech-lead.md",
+      "de": "pare no commit e relate a cópia",
+      "para": "pare no commit e relate a cópia, e envie",
+      "testes": [
+        "tests.test_agentes_envio_de_parecer.EnvioDeParecer.test_tech_lead_para_no_commit"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o agente manda parar no commit e relatar a cópia",
+      "arquivo": "agents/qa-engineer.md",
+      "de": "pare no commit e relate a cópia",
+      "para": "relate a cópia",
+      "testes": [
+        "tests.test_agentes_envio_de_parecer.EnvioDeParecer.test_qa_engineer_para_no_commit"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o agente cita a receita pelo caminho",
+      "arquivo": "agents/devops-engineer.md",
+      "de": "skills/briefs-e-conferencia/envio-de-parecer.md",
+      "para": "skills/briefs-e-conferencia/SKILL.md",
+      "testes": [
+        "tests.test_agentes_envio_de_parecer.EnvioDeParecer.test_devops_engineer_para_no_commit"
+      ]
+    }
+  ]
+}
