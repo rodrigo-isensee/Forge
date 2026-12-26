@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K17",
+      "guarda": "A6: a senha com @ sai inteira da tela",
+      "arquivo": "bin/forge-copia",
+      "de": "\"://[^/\\s]*@\"",
+      "para": "\"://[^/@\\s]*@\"",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_credencial_da_url_nunca_sai_na_tela"
+      ]
+    },
+    {
+      "id": "K18",
+      "guarda": "A6: o aviso do clone não imprime a credencial",
+      "arquivo": "bin/forge-copia",
+      "de": "return None, f\"o origin {sem_credencial(url)!r}",
+      "para": "return None, f\"o origin {url!r}",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_credencial_da_url_nunca_sai_na_tela"
+      ]
+    },
+    {
+      "id": "K19",
+      "guarda": "A6: a recusa da base não imprime a credencial",
+      "arquivo": "bin/forge-copia",
+      "de": "return recusa(f\"o origin {sem_credencial(url)!r}",
+      "para": "return recusa(f\"o origin {url!r}",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_credencial_da_url_nunca_sai_na_tela"
+      ]
+    },
+    {
+      "id": "K20",
+      "guarda": "A6: a recusa da base de outro origin não imprime a credencial",
+      "arquivo": "bin/forge-copia",
+      "de": "{sem_credencial(da_base)!r}",
+      "para": "{da_base!r}",
+      "testes": [
+        "tests.test_forge_copia_base.AtaquesProprio.test_base_de_outro_repositorio_recusa"
+      ]
+    },
+    {
+      "id": "K21",
+      "guarda": "A7: a base nasce vazia, nunca de um clone que empresta os objetos do principal",
+      "arquivo": "bin/forge-copia",
+      "de": "git_fora(\"init\", \"-q\", \"--bare\", \"--template=\", novo)",
+      "para": "git_fora(\"clone\", \"-q\", \"--bare\", \"--shared\", local, novo, protocolo=\"file\")",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K22",
+      "guarda": "A7: a base sem a marca passa pelo fsck antes do fetch local",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir(g, base) or buscar_do_principal(",
+      "para": "False or buscar_do_principal(",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_commondir_que_aparece_depois_da_url_nao_chega_ao_fetch"
+      ]
+    },
+    {
+      "id": "K23",
+      "guarda": "A8: a busca preguiçosa não roda o programa do remoto",
+      "arquivo": "bin/forge-copia",
+      "de": "GIT_NO_LAZY_FETCH=1 GIT",
+      "para": "GIT_NO_LAZY_FETCH=0 GIT",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_config_hostil_do_principal_nao_executa_nada"
+      ]
+    },
+    {
+      "id": "K24",
+      "guarda": "A8: o upload-pack não lê a config global",
+      "arquivo": "bin/forge-copia",
+      "de": " GIT_CONFIG_GLOBAL=/dev/null \"",
+      "para": " \"",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_config_hostil_do_principal_nao_executa_nada"
+      ]
+    }
+  ]
+}
