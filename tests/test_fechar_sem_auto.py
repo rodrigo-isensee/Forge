@@ -156,6 +156,7 @@ class CopiaDaDevelop(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "refs/remotes/origin/develop"), igual)
 
     def test_copia_livre_sem_o_modo_de_teste_nao_dispensa(self):
+        base.Fechar.destino_do_forge(self, self.env)
         r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", FORGE_FECHAR_TESTE="", FORGE_FECHAR_COPIA_LIVRE="1",
                         FORGE_FECHAR_INTERVALO="30", FORGE_FECHAR_PAUSA="3")
         self.assert_recusou(r, "a origin/develop não tem bin/forge-fechar")

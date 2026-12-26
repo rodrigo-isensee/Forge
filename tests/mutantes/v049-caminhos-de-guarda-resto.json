@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-caminhos-de-guarda-resto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "tests/neutralidade.py é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"tests/neutralidade.py\\n\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": ".claude/settings.json é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".claude/settings.json\\n\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": ".github/dependabot.yml é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".github/dependabot.yml\\n\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": ".github/CODEOWNERS é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".github/CODEOWNERS\\n\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": ".github/rulesets/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".github/rulesets/\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": ".github/pareceres-lista-fechada.json é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\".github/pareceres-lista-fechada.json/\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "templates/projeto/.github/workflows/ é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"templates/projeto/.github/workflows/\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "templates/projeto/.forge/config.json é caminho de guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"templates/projeto/.forge/config.json\\n\",",
+      "para": "",
+      "testes": [
+        "tests.test_changelog_guarda.CaminhosCompletos.test_release_que_toca_so_um_deles_e_recusada"
+      ]
+    }
+  ]
+}

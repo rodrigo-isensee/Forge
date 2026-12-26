@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-rodada-erro-interno-sem-vez",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "REI-M9",
+      "guarda": "a captura do --rodada vale para qualquer Exception, não só ValueError e OSError",
+      "arquivo": "hooks/pesado.py",
+      "de": "    except Exception as erro:  # noqa: BLE001 - qualquer falha é \"sem a vez\"",
+      "para": "    except (ValueError, OSError) as erro:  # noqa: BLE001 - qualquer falha é \"sem a vez\"",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_erro_de_outra_classe_tambem_sai_sem_vez"
+      ]
+    },
+    {
+      "id": "REI-M10",
+      "guarda": "o registro do erro do --rodada roda sob o vigia: o que não termina não segura a rodada",
+      "arquivo": "hooks/pesado.py",
+      "de": "        registrar_sob_vigia(hook, erro, signal.setitimer)",
+      "para": "        hook.registrar_erro(erro)",
+      "testes": [
+        "tests.test_hooks_pesado.ErroInternoNaRodada.test_registro_que_nao_termina_nao_segura_a_rodada"
+      ]
+    }
+  ]
+}

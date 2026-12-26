@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-teste-soltar-prazo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.221: o trap EXIT do scripts/jarvis mata o grupo do laço no meio do sono, sem esperar a volta",
+      "arquivo": "scripts/jarvis",
+      "de": "  kill -TERM -- -\"$laco_soltar\" 2>/dev/null || true\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_soltar.Projeto.test_sinal_no_atalho_o_trap_mata_o_laco"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.221: o trap EXIT do scripts/jarvis-forge mata o grupo do laço no meio do sono, sem esperar a volta",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  kill -TERM -- -\"$laco_soltar\" 2>/dev/null || true\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_soltar.Forge.test_sinal_no_atalho_o_trap_mata_o_laco"
+      ]
+    }
+  ]
+}

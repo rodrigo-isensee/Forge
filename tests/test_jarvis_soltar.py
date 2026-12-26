@@ -11,6 +11,7 @@ de sair. Ambiente sem `GIT_*`, `FORGE_*`, `XDG_*` nem `TMUX` herdados (AR-4). Nu
 Rodar: python3 -m unittest tests.test_jarvis_soltar
 """
 import os
+import select
 import shutil
 import signal
 import subprocess
@@ -80,6 +81,7 @@ def matar_grupo(pgid):
 
 class Mundo:
     """o que os dois atalhos têm em comum; cada subclasse monta o seu (script, pasta da fila, cwd da ferramenta, registro)"""
+    TETO_SAIDA = 30  # acima do `timeout 20` do gh no jarvis-forge: o filho que só está lento sai sozinho
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -217,11 +219,22 @@ class Mundo:
         self.assertIn("SAIDA-DA-COPIA\n", texto)
         self.assertIn("SAIDA-DA-COPIA-ERRO", texto)
 
+    def esperar_filhos(self, cano):
+        """todo filho do atalho herda a outra ponta do cano, em qualquer grupo: o fim de arquivo só vem quando o último sai"""
+        prontos, _, _ = select.select([cano], [], [], self.TETO_SAIDA)
+        self.assertTrue(prontos, f"um filho do atalho seguia vivo {self.TETO_SAIDA} s depois do teste")
+
     def abrir_em_grupo(self, **env):
         """o atalho numa sessão própria (o grupo dele, com o claude); devolve o processo e o pid do laço, já nascido"""
-        p = subprocess.Popen(["bash", str(self.script), *self.ARGS], env={**self.env, "FORGE_SOLTAR_S": "60", "STUB_VOLTAS": "400",
-                             **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             cwd=self.cwd, start_new_session=True)
+        cano, ponta = os.pipe()
+        self.addCleanup(os.close, cano)
+        self.addCleanup(self.esperar_filhos, cano)  # depois dos matar_grupo abaixo, antes de a pasta ser apagada
+        try:
+            p = subprocess.Popen(["bash", str(self.script), *self.ARGS], env={**self.env, "FORGE_SOLTAR_S": "60", "STUB_VOLTAS": "400",
+                                 **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 cwd=self.cwd, start_new_session=True, pass_fds=(ponta,))
+        finally:
+            os.close(ponta)
         self.addCleanup(matar_grupo, p.pid)
         self.addCleanup(p.wait, 10)
         fim = time.monotonic() + 10
@@ -267,6 +280,12 @@ class Mundo:
     # o sinal no atalho (terminal fechado) passa pelo trap EXIT, que mata o laço no meio do sono, sem esperar a volta
     def test_sinal_no_atalho_o_trap_mata_o_laco(self):
         p, laco = self.abrir_em_grupo(STUB_DORME="30")
+        # o sinal que chega antes de o claude abrir só é tratado quando ele sai: a espera fica aqui, e não no abrir_em_grupo,
+        # porque em LimpezaDaPasta o gh falso segura a abertura do claude
+        fim = time.monotonic() + 10
+        while not self.linhas(self.reg_claude):
+            self.assertLess(time.monotonic(), fim, "o claude não abriu em 10 s")
+            time.sleep(0.02)
         os.killpg(p.pid, signal.SIGTERM)
         p.wait(10)
         with self.assertRaises(ProcessLookupError, msg="o laço seguiu no sono depois do atalho"):
@@ -357,6 +376,49 @@ class Forge(Mundo, unittest.TestCase):
         self.assertGreaterEqual(self.sonos().count("60"), 3, "o laço rodou")
         self.assertEqual(self.entregues(), [])
         self.assertTrue(self.chamadas(), "o fechar de sempre rodou")
+
+
+class LimpezaDaPasta(unittest.TestCase):
+    """O `timeout 20 gh auth token` do jarvis-forge fica num grupo próprio: o sinal no grupo do atalho não o alcança, e o gh
+    órfão grava em XDG_STATE_HOME enquanto a pasta temporária é apagada (Errno 39 no run 50989443285)."""
+
+    def rodar_caso(self, gh, teto):
+        """roda à parte um caso do Forge que sinaliza o atalho com o gh falso no meio; devolve o resultado, a pasta e o registro do gh"""
+        fora = tempfile.TemporaryDirectory()
+        self.addCleanup(fora.cleanup)
+        registro = Path(fora.name) / "gh.log"
+
+        class Caso(Forge):
+            TETO_SAIDA = teto
+
+            def runTest(self):
+                self.escrever(self.tmp / "bin" / "gh", f'echo "comecou $$" >> "{registro}"\n{gh}\necho acabou >> "{registro}"')
+                p, _ = self.abrir_em_grupo()
+                fim = time.monotonic() + 10
+                while not self.linhas(registro):
+                    self.assertLess(time.monotonic(), fim, "o gh não nasceu em 10 s")
+                    time.sleep(0.02)
+                os.killpg(p.pid, signal.SIGTERM)
+                p.wait(10)
+
+        caso, resultado = Caso(), unittest.TestResult()
+        caso.run(resultado)
+        return resultado, caso.tmp, registro.read_text(encoding="utf-8").splitlines()
+
+    # o filho que ainda grava: a limpeza só apaga a pasta depois de ele sair, e nada renasce nela
+    def test_a_limpeza_espera_o_filho_que_ainda_grava(self):
+        grava = f'for i in $(seq 40); do mkdir -p "$XDG_STATE_HOME/gh"; echo x > "$XDG_STATE_HOME/gh/f$i"; {DORME} 0.01; done'
+        resultado, pasta, gh = self.rodar_caso(grava, teto=30)
+        self.assertEqual(resultado.errors + resultado.failures, [])
+        self.assertEqual(gh[1:], ["acabou"], "a pasta foi apagada com o filho ainda gravando")
+        self.assertFalse(pasta.exists(), "a pasta renasceu depois da limpeza")
+
+    # o filho que não sai derruba o teste: a espera tem teto e reprova, não trava nem passa calada
+    def test_o_filho_que_nao_sai_derruba_o_teste(self):
+        resultado, _, gh = self.rodar_caso(f"exec {DORME} 60", teto=0.5)
+        os.kill(int(gh[0].split()[1]), signal.SIGKILL)  # o gh falso deste teste, que ainda dormia
+        self.assertEqual((len(resultado.failures), resultado.errors), (1, []))
+        self.assertIn("um filho do atalho seguia vivo", resultado.failures[0][1])
 
 
 if __name__ == "__main__":

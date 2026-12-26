@@ -13,6 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forge_versoes as fv  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -21,10 +24,43 @@ def versao(texto):
 
 
 def git(projeto, *args, check=True):
-    r = subprocess.run(["git", "-C", str(projeto), *args], capture_output=True, text=True)
+    # sem descer ao repositório aninhado (v049 E1.3707); o nome que não é UTF-8 vai e volta igual
+    r = subprocess.run(["git", "-C", str(projeto), *fv.SEM_FSMONITOR, "-c", "submodule.recurse=false", *args], capture_output=True, text=True,
+                       errors="surrogateescape")
     if check and r.returncode:
         sair(f"git {' '.join(args)}: {r.stderr.strip()}")
     return r.stdout.strip()
+
+
+def mudou(projeto, fora=""):
+    """Há mudança no `forge_versoes.estado`, menos a de 1.ª coluna em `fora`; se o git não conseguiu ler, para."""
+    try:
+        return any(coluna[0] not in fora for coluna, _ in fv.estado(projeto, "-unormal"))
+    except fv.EstadoIlegivel as erro:
+        sair(f"o git status falhou ({erro}); não sei o que mudou na cópia de trabalho", 2)
+
+
+def aninhados(projeto):
+    """Os caminhos, a partir do topo, dos repositórios aninhados que o índice registra."""
+    indice = git(projeto, "ls-files", "--stage", "--full-name", "-z", "--", ":/").split("\0")
+    return sorted({item.partition("\t")[2] for item in indice if item.startswith("160000 ")})
+
+
+def preparar_tudo(projeto):
+    """`git add -A` do projeto inteiro, menos os repositórios aninhados que o índice registra: a migração não mexe neles."""
+    git(projeto, "add", "-A", "--", ":/", *(f":(top,exclude,literal){nome}" for nome in aninhados(projeto)))
+
+
+def avisar_aninhados(projeto):
+    """Diz, numa linha, os submódulos em commit diferente do registrado na branch; sem entrar neles (v049 E1.3737)."""
+    so_eles = [f":(top,literal){nome}" for nome in aninhados(projeto)]
+    if not so_eles:  # sem caminho, o git compararia o projeto inteiro
+        return
+    em_outro = git(projeto, "diff-files", "--name-only", "--diff-filter=M", "--ignore-submodules=dirty", "-z", "--", *so_eles)
+    if em_outro:
+        nomes = visivel(em_outro.rstrip("\0").replace("\0", ", "))
+        print(f"  atenção  submódulo em outro commit, que não entrou nesta branch: {nomes}. "
+              "Para deixá-lo no commit registrado: git submodule update")
 
 
 def passo(migrar):
@@ -127,12 +163,17 @@ def ligar_sandbox(projeto):
     print(f"forge-upgrade: sandbox ligado em {alvo}; revise o diff e commite (reabra o Claude para valer)")
 
 
+def visivel(texto):
+    """O texto com `?` no lugar de cada caractere de controle ou invisível."""
+    return "".join(c if c.isprintable() else "?" for c in texto)
+
+
 def mostrar_saida(r):
-    """O stdout e o stderr da migração que deu certo, com `?` no lugar de cada caractere de controle ou invisível. O `  | ` marca a
-    linha como da migração: o `forge atualizar` procura nesta saída a que começa com `gh pr create`."""
+    """O stdout e o stderr da migração que deu certo, pelo `visivel`. O `  | ` marca a linha como da migração: o `forge atualizar`
+    procura nesta saída a que começa com `gh pr create`."""
     for linha in r.stdout.splitlines() + r.stderr.splitlines():
         if linha.strip():
-            print("  | " + "".join(c if c.isprintable() else "?" for c in linha))
+            print("  | " + visivel(linha))
 
 
 def main():
@@ -152,7 +193,7 @@ def main():
         return ligar_sandbox(projeto)
     if git(projeto, "rev-parse", "--is-inside-work-tree", check=False) != "true":
         sair(f"{projeto} não é um repositório git", 2)
-    if git(projeto, "status", "--porcelain"):
+    if mudou(projeto):
         sair("a cópia de trabalho não está limpa; commite ou guarde as mudanças antes", 2)
 
     # Antes de atualizar: o doutor (rápido, só avisa) mostra o que já está fora do lugar, para não somar problema a problema.
@@ -193,22 +234,23 @@ def main():
         print("(--simular: nada foi gravado)")
         return
 
-    git(projeto, "switch", "--no-track", "-c", nova, ref_base)
+    git(projeto, "switch", "-q", "--no-track", "-c", nova, ref_base)
     for p in pendentes:
         rotulo = passo(p)[0]
         r = subprocess.run([sys.executable, str(p), str(projeto)], capture_output=True, text=True)
         if r.returncode:
             sair(f"a migração {rotulo} parou:\n{r.stdout}{r.stderr}\nResolva à mão na branch {nova}.")
         mostrar_saida(r)
-        git(projeto, "add", "-A")
-        if git(projeto, "status", "--porcelain"):
+        preparar_tudo(projeto)
+        if mudou(projeto, fora=" ?"):  # só o que está no índice entra no commit
             git(projeto, "commit", "-q", "-m", f"chore(forge): migração {rotulo}")
             print(f"  commit   migração {rotulo}")
     arq_versao.parent.mkdir(exist_ok=True)
     arq_versao.write_text(alvo + "\n", encoding="utf-8")
     git(projeto, "add", ".forge/versao")
-    if git(projeto, "status", "--porcelain"):
+    if mudou(projeto, fora=" ?"):
         git(projeto, "commit", "-q", "-m", f"chore(forge): registra versão {alvo}")
+    avisar_aninhados(projeto)
     print(f"\nPronto na branch {nova}. Revise o diff (git log {base}..{nova}) e abra o PR; o merge é seu:")
     print(f"  gh pr create --base {nome_base} --title 'chore(forge): atualiza para {alvo}'")
     oferecer_sandbox(projeto)

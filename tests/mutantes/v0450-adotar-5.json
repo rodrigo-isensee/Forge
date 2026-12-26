@@ -16,8 +16,8 @@
       "id": "A305",
       "guarda": "forge adotar: git(topo, 'status', '--porcelain')[1].strip()",
       "arquivo": "bin/forge-adotar",
-      "de": "    if git(topo, \"status\", \"--porcelain\")[1].strip():",
-      "para": "    if not (git(topo, \"status\", \"--porcelain\")[1].strip()):",
+      "de": "    if nao_salvos(topo) != []:",
+      "para": "    if not (nao_salvos(topo) != []):",
       "testes": [
         "tests.test_adotar"
       ]

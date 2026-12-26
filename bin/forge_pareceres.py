@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -22,8 +23,27 @@ DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]
 REGISTRO = "pareceres-publicados.jsonl"  # M4.1, na pasta de controle
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"  # M20.1, gravada no C5a; o mesmo nome do hook `conformidade` (C1b-2)
 SEM_CONFIG_DA_COPIA = ("--no-replace-objects",  # RQ1 da M10.2: o git replace da cópia não troca o commit nem o blob lidos
+                       "-c", "core.sshCommand=ssh", "-c", "core.askPass=",  # E1.3504: programas da config da cópia
+                       "-c", "core.alternateRefsCommand=true",  # o vazio seria erro no stderr; o `true` não anuncia nenhum ref
+                       "-c", "help.autocorrect=0",  # o nome que falta não vira um apelido parecido da cópia
+                       "-c", "safe.bareRepository=explicit",  # o repositório nu versionado numa subpasta não é a cópia
+                       # o transporte liberado na `GIT_ALLOW_PROTOCOL` aceita o apelido `remote-<nome>` da cópia; com o `!`, porque
+                       # `false` sozinho seria outro subcomando do git, que a cópia também redefine
+                       *(x for nome in ("file", "ssh", "https", "none") for x in ("-c", f"alias.remote-{nome}=!false")),
                        "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never")  # A3 do #947
 FILTROS_DA_COPIA = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv)$"  # E1.801, como o GIT_FILTRO do forge-check
+# E1.3504: mais todo apelido e o evento dos ganchos da config (`hook.<nome>.command`, do git 2.54 em diante, fora do alcance do
+# `core.hooksPath`)
+PROGRAMAS_DA_COPIA = r"^alias[.]|^hook[.].*[.]event$|" + FILTROS_DA_COPIA
+# E1.3504: só estes falam com o remoto. O `--upload-pack` vence o da config da cópia (o `-c` não: o git usa o primeiro valor); o
+# submódulo tem config própria, que o `-c` não alcança, e a manutenção automática roda o `gc.recentObjectsHook`. A ordem importa: o
+# `--upload-pack` é sempre o primeiro, porque o `rede_do_usuario` o tira pela posição quando a cópia não define `remote.*.uploadpack`
+OPCOES_DE_REDE = {"ls-remote": ("--upload-pack=git-upload-pack",),
+                  "fetch": ("--upload-pack=git-upload-pack", "--no-recurse-submodules", "--no-auto-maintenance")}
+# E900.61: o que o `ls-remote` e o `fetch` do `git()` do forge-check rodam a partir da config; os ganchos são do `git_sem_filtros` de lá.
+# E900.101: mais a política de protocolo e o desvio http, que o `rede_do_usuario` lê junto
+PROGRAMAS_DE_REDE = (r"^(core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|alias[.].*|"
+                     r"remote[.].*[.]uploadpack|protocol[.](.*[.])?allow|http[.](.*[.])?followredirects)$")
 
 
 PASTAS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
@@ -351,12 +371,22 @@ def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
 def config_repassada(raiz, env):
     """As chaves `credential.*` e `safe.directory` da config de sistema e da global, em `GIT_CONFIG_KEY_<n>` (escopo de comando,
     que vale para o `safe.directory`): a credencial do `origin` https e a cópia de outro dono seguem lidas pelo `git_lido`, e o
-    `insteadOf` e o `include` delas ficam fora (A1 da segurança e do review de E1.721; lista positiva, AR-3)."""
-    pares = []
+    `insteadOf` e o `include` delas ficam fora (A1 da segurança e do review de E1.721; lista positiva, AR-3). O `credential.helper`
+    vazio, o primeiro par, zera os da config da cópia, lida antes, e mantém os do usuário, lidos depois (E1.3504). Para cada
+    ajudante deles, por nome, o apelido `credential-<nome>` vale `!false`: sem o programa instalado, o git usaria o da cópia."""
+    pares = [("credential.helper", "")]
     for escopo in ("--system", "--global"):
         saida = subprocess.run(["git", "config", escopo, "--no-includes", "-z", "--get-regexp", r"^(credential\..*|safe\.directory)$"],
                                cwd=raiz, capture_output=True, text=True, timeout=30, env=env).stdout
         pares += [item.partition("\n")[::2] for item in saida.split("\0") if item]
+    for ajudante in [v for chave, v in pares if chave.endswith(".helper") and v[:1] not in ("", "!", "/")]:
+        try:
+            nome = shlex.split(f"credential-{ajudante}")[0]  # o git passa `git credential-<valor>` ao shell
+        except ValueError:  # aspa aberta: o shell também recusa, e nada roda
+            continue
+        pares.append((f"alias.{nome}.command", "!false"))
+        if re.fullmatch("[A-Za-z0-9-]+", nome):  # com outro caractere, a chave é inválida e derruba toda leitura
+            pares.append((f"alias.{nome}", "!false"))
     return {"GIT_CONFIG_COUNT": str(len(pares)),
             **{f"GIT_CONFIG_{nome}_{i}": v for i, par in enumerate(pares) for nome, v in zip(("KEY", "VALUE"), par)}}
 
@@ -365,21 +395,80 @@ def git_lido(raiz, *args):
     """(código, stdout) do `git` na cópia, sem as variáveis GIT_* herdadas nem hooks, fsmonitor e `ext::` da cópia (o hook
     parecer roda fora do sandbox; A3 do #947, como `bin/forge-adotar`), nem a config global e de sistema do usuário (um
     `url.<x>.insteadOf` nelas desviaria o `origin` lido; E1.721), salvo as chaves de `config_repassada`, nem os filtros e o
-    `textconv` da config da cópia (zerados pelo nome; o `textconv` vazio é erro, não programa; E1.801); sem `git`, sem
-    resposta ou sem a leitura dos filtros: (128, "")."""
+    `textconv` da config da cópia (zerados pelo nome; o `textconv` vazio é erro, não programa; E1.801), nem os apelidos (`!false`) e
+    os ganchos (evento vazio) dela, zerados do mesmo modo, nem os programas que ela aponta para a rede: só o `ls-remote` e o
+    `fetch` falam com o remoto, por https, ssh ou arquivo, sem busca preguiçosa do clone parcial nem pergunta no terminal
+    (E1.3504); sem `git`, sem resposta ou sem a leitura desses nomes: (128, "")."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
-        env |= config_repassada(raiz, env) | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "FORGE_GIT_VAZIO": ""}
-        filtros = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, "config", "-z", "--name-only", "--get-regexp", FILTROS_DA_COPIA],
-                                 cwd=raiz, capture_output=True, text=True, timeout=30, env=env)
+        env |= config_repassada(raiz, env) | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "FORGE_GIT_VAZIO": "",
+                                              "FORGE_GIT_APELIDO": "!false",  # o git trata `false` sem o `!` como subcomando
+                                              "GIT_ALLOW_PROTOCOL": "https:ssh:file" if args[0] in OPCOES_DE_REDE else "none",
+                                              "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"}
+        filtros = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, "config", "-z", "--name-only", "--get-regexp", PROGRAMAS_DA_COPIA],
+                                 cwd=raiz, capture_output=True, timeout=30,
+                                 env=env | {"LC_ALL": "C"})  # num locale UTF-8, o `.` não casa o byte solto, e o nome escaparia
         if filtros.returncode > 1:  # 1: nenhuma chave
             return 128, ""
-        zerados = [f"--config-env={nome}=FORGE_GIT_VAZIO" for nome in filtros.stdout.split("\0") if nome]
+        zerados = [b"--config-env=" + nome + (b"=FORGE_GIT_APELIDO" if nome.startswith(b"alias.") else b"=FORGE_GIT_VAZIO")
+                   for nome in filtros.stdout.split(b"\0") if nome]  # em bytes: decodificar pode trocar o nome
+        args = (args[0], *OPCOES_DE_REDE.get(args[0], ()), *args[1:])
         r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env)
     except (OSError, subprocess.TimeoutExpired):
         return 128, ""
     return r.returncode, r.stdout
+
+
+def rede_do_usuario(raiz, neutro, opcoes, args, env, prazo):
+    """E900.61: (opções globais, argumentos, ambiente, nomes das chaves trocadas) do comando de rede do `git()` do forge-check; as
+    opções são None se a config não se lê (não rode). A rede é a do usuário e a do ambiente: cada chave de `PROGRAMAS_DE_REDE` da cópia
+    (escopo local ou worktree) vale o que o usuário definiu ou, sem isso, o padrão do git; `url.*`, `http.*` e proxy ficam como estão.
+    Ao contrário do `git_lido`, mantém a config global e as `GIT_CONFIG_*`. O valor vai por `--config-env`, o último escopo lido e fora
+    do argv; em bytes, porque decodificar pode trocar o nome. O ajudante de credencial vazio apaga também os do usuário, repostos em
+    seguida. Os nomes são para o aviso: só a parte fixa, porque a do meio pode trazer segredo, e sem os apelidos que a rede não chama
+    nem as chaves de protocolo e de desvio (`protocolos_de_rede`)."""
+    r = subprocess.run(["git", "-C", str(raiz), *neutro, "config", "-z", "--show-scope", "--get-regexp", PROGRAMAS_DE_REDE],
+                       capture_output=True, env=env | {"LC_ALL": "C"}, timeout=prazo, stdin=subprocess.DEVNULL)
+    if r.returncode not in (0, 1):  # 1: nenhuma chave
+        return None, args, env, []
+    campos, usuario, copia, efetiva = r.stdout.split(b"\0"), [], [], {}
+    for escopo, item in zip(campos[::2], campos[1::2]):
+        chave, _, valor = item.partition(b"\n")
+        (usuario if escopo in (b"system", b"global", b"command") else copia).append((chave, valor))
+        efetiva[chave] = valor  # na ordem do git: a última leitura vale
+    padrao = {b"core.sshcommand": b"ssh", b"core.alternaterefscommand": b"true",  # `true` não anuncia nenhum ref
+              b"core.askpass": os.fsencode(env.get("SSH_ASKPASS", ""))}  # o que o git usa sem a chave
+    chaves = [c for c in dict(copia) if not c.startswith((b"protocol.", b"http."))]
+    pares =[(c, dict(usuario).get(c, padrao.get(c, b"!false"))) for c in chaves if c.startswith((b"core.", b"alias."))]
+    if any(c.startswith(b"credential.") for c in chaves):
+        pares += [(b"credential.helper", b""), *(p for p in usuario if p[0].startswith(b"credential."))]
+    do_comando = OPCOES_DE_REDE[args[0]][0 if any(c.startswith(b"remote.") for c in chaves) else 1:]
+    protocolos, segue_desvio = protocolos_de_rede(dict(usuario), efetiva)
+    if not segue_desvio:  # cada chave pelo nome: a de uma URL vence a geral
+        pares += [(c, b"false") for c in (b"http.followredirects", *efetiva) if c.startswith(b"http.")]
+    env = env | {"GIT_ALLOW_PROTOCOL": protocolos, "GIT_NO_LAZY_FETCH": "1"}
+    env |= {f"FORGE_GIT_REDE_{i}": valor for i, (_, valor) in enumerate(pares)}
+    nomes = [re.sub(rb"[.].*[.]", b".(...).", c).decode("ascii", "backslashreplace") for c in chaves
+             if not re.match(rb"alias[.](?!credential-|remote-)", c)]
+    return ([*opcoes, *(b"--config-env=%b=FORGE_GIT_REDE_%d" % (chave, i) for i, (chave, _) in enumerate(pares))],
+            (args[0], *do_comando, *args[1:]), env, list(dict.fromkeys(nomes)))
+
+
+def protocolos_de_rede(usuario, efetiva):
+    """E900.101: (a lista do `GIT_ALLOW_PROTOCOL`, se o comando segue desvio http) pela política da config do usuário e da efetiva; vale
+    a mais fechada, e a cópia só restringe. A lista faz o git ignorar `protocol.*`, então a política é lida aqui como ele a lê: a chave
+    do protocolo vence a geral, `user` é só o endereço pedido, nunca o do desvio, e o valor que o git não conhece recusa."""
+    politica = {p: {c.get(b"protocol.%b.allow" % p, c.get(b"protocol.allow", b"always")).lower() for c in (usuario, efetiva)}
+                for p in (b"http", b"https", b"ssh", b"file")}
+    lista = b":".join(p for p, valores in politica.items() if valores <= {b"always", b"user"})
+    return lista or b"none", b"user" not in politica[b"http"] | politica[b"https"]
+
+
+def aviso_de_rede(comando, nomes):
+    """E900.61: a linha do comando de rede que falhou numa cópia que define as chaves `nomes`; nunca o valor."""
+    return (f"forge-check: aviso: o git {comando} falhou sem usar o que a config desta cópia define ({', '.join(nomes)}); se você "
+            "precisa disso, grave a chave na sua config (git config --global; para uma pasta só, um includeIf nela) e tire-a da cópia")
 
 
 def tem_commit(raiz, sha):

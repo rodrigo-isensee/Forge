@@ -227,18 +227,20 @@ class DeltaGitFalha(Repositorio):
         self.commitar({"docs/security/p1.md": self.SEG.format(c=self.c1)}, "parecer")
         self.commitar({"a.txt": "2\n"}, "correção")
 
-    def assert_falha(self, rc, saida):
+    def assert_falha(self, rc, saida, passo=None):
         self.assertEqual(rc, 2, saida)
-        self.assertIn(self.FALHA, saida)
+        self.assertIn(f"o git falhou ({passo}); {self.FALHA}" if passo else self.FALHA, saida)
         self.assertNotIn("nenhum", saida)
 
-    def test_cada_passo_do_git_que_falha_da_rc_2(self):
-        for padrao in (DOIS, "*--numstat*", "*-U0*", "*--first-parent*"):
+    def test_cada_passo_do_git_que_falha_da_rc_2(self):  # e a linha nomeia o passo que falhou, não outro
+        for padrao, passo in ((DOIS, "diff --name-only"), ("*--numstat*", "diff --numstat"), ("*-U0*", "diff -U0"),
+                              ("*--first-parent*", "rev-list do primeiro pai")):
             with self.subTest(padrao):
-                self.assert_falha(*self.rodar(padrao, 1, "delta", self.c1))
-        for padrao in (DOIS, "*--first-parent*", "*diff --no-ext-diff*"):
+                self.assert_falha(*self.rodar(padrao, 1, "delta", self.c1), passo)
+        for padrao, passo in ((DOIS, "diff --name-only"), ("*--first-parent*", "rev-list dos merges"),
+                              ("*diff --no-ext-diff*", "diff do domínio")):
             with self.subTest(parecer=padrao):
-                self.assert_falha(*self.rodar(padrao, 1, "parecer", "delta", "docs/security/p1.md"))
+                self.assert_falha(*self.rodar(padrao, 1, "parecer", "delta", "docs/security/p1.md"), passo)
 
     def test_git_inexistente_da_rc_2(self):
         vazio = self.tmp / "sem-git"

@@ -1,0 +1,87 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RFC-M9",
+      "guarda": "E900.61: a config da worktree é da cópia, como a local",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(b\"system\", b\"global\", b\"command\")",
+      "para": "(b\"system\", b\"global\", b\"command\", b\"worktree\")",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_uploadpack_por_include_e_na_config_da_worktree"
+      ]
+    },
+    {
+      "id": "RFC-M10",
+      "guarda": "E900.61: o ajudante de credencial da cópia sai da lista",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if any(c.startswith(b\"credential.\") for c in chaves):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_ajudante_de_credencial_da_copia"
+      ]
+    },
+    {
+      "id": "RFC-M11",
+      "guarda": "E900.61: os ajudantes de credencial do usuário voltam depois do vazio que apaga a lista",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for p in usuario if p[0].startswith(b\"credential.\"))",
+      "para": "for p in usuario if False)",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_ajudante_de_credencial_da_copia"
+      ]
+    },
+    {
+      "id": "RFC-M12",
+      "guarda": "E900.61: o ssh e o programa de senha do usuário valem no lugar dos da cópia",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "dict(usuario).get(c, padrao.get(c, b\"!false\"))",
+      "para": "padrao.get(c, b\"!false\")",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_ssh_e_programa_de_senha_do_usuario"
+      ]
+    },
+    {
+      "id": "RFC-M13",
+      "guarda": "E900.61: o apelido da cópia é trocado",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if c.startswith((b\"core.\", b\"alias.\"))]",
+      "para": "if c.startswith(b\"core.\")]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_apelido_da_copia_com_o_nome_do_ajudante"
+      ]
+    },
+    {
+      "id": "RFC-M14",
+      "guarda": "E900.61: o programa de senha do ambiente vale no lugar do da cópia",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env.get(\"SSH_ASKPASS\", \"\")",
+      "para": "\"\"",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_programa_de_senha_da_copia"
+      ]
+    },
+    {
+      "id": "RFC-M15",
+      "guarda": "E900.61: o uploadpack da cópia perde para a opção da linha de comando",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "0 if any(c.startswith(b\"remote.\") for c in chaves) else 1",
+      "para": "0 if False else 1",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_uploadpack"
+      ]
+    },
+    {
+      "id": "RFC-M16",
+      "guarda": "E900.61: o fetch segue sem submódulo e sem manutenção quando a cópia não define o uploadpack",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c in chaves) else 1:]",
+      "para": "for c in chaves) else 3:]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_busca_nao_entra_no_submodulo",
+        "tests.test_git_neutro.RedeDoUsuario.test_busca_nao_dispara_a_manutencao"
+      ]
+    }
+  ]
+}

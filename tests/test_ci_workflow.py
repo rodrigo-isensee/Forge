@@ -155,10 +155,11 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
                  {"runs": [{**RUN, "head_repository": {"full_name": "fork/r"}}]}, {"runs": []}, {"runs": [RUN, outro]},
                  {"artefatos": {"artifacts": []}}, {"artefatos": {"artifacts": [{"name": "base-" + "c" * 40 + "-1", "expired": False}]}},
                  {"artefatos": {"artifacts": [{"name": f"base-{BASE}-1", "expired": True}]}},
-                 {"jobs": JOBS[1:]}, {"jobs": JOBS[:5]}, {"jobs": JOBS[:5] + [{**JOBS[5], "conclusion": "failure"}]},
-                 {"jobs": [JOBS[0]] * 6}, {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS]},
+                 {"jobs": JOBS[1:]}, {"jobs": JOBS[:10]}, {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS]},
                  {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS[:5]] + JOBS[5:]},
-                 {"jobs": JOBS[:5] + [{**JOBS[5], "name": JOBS[5]["name"].replace("3.12", "3.14")}]})
+                 # 10 dos 11 jobs da suíte servem; o 11.º falhou, é repetido ou é o teto do 3.14: contado, daria 11
+                 {"jobs": JOBS[:10] + [{**JOBS[10], "conclusion": "failure"}]}, {"jobs": JOBS[:10] + [JOBS[0]]},
+                 {"jobs": JOBS[:10] + [{**JOBS[10], "name": JOBS[10]["name"].replace("3.12", "3.14")}]})
         for troca in ruins:
             with self.subTest(troca=list(troca)):
                 self.setUp()
@@ -276,10 +277,13 @@ def run_de(nome_do_passo):
 
 PASSO_PUBLICACOES = "Publicações do PR para a conferência de autoria"
 PASSO_PARECERES = "Parecer de review (e de QA para a homolog)"
-GH_DO_MUNDO = ('#!/usr/bin/env python3\nimport json, os, sys\nc = sys.argv[2]\nopen(os.environ["MUNDO_LOG"], "a").write(c + "\\n")\n'
+# -S -I encurta a partida do python: os casos de PR grande chamam este gh centenas de vezes
+GH_DO_MUNDO = ('#!/usr/bin/env -S python3 -S -I\nimport json, os, sys\nc = sys.argv[2]\nopen(os.environ["MUNDO_LOG"], "a").write(c + "\\n")\n'
                'caminho, _, q = c.partition("?")\npagina = int(q.split("&page=")[1])\nmundo = json.load(open(os.environ["MUNDO"]))\n'
                'if caminho not in mundo or mundo[caminho] == "erro":\n    sys.stderr.write("api: " + c + "\\n")\n    sys.exit(1)\n'
                'paginas = mundo[caminho]\nprint(json.dumps(paginas[pagina - 1] if pagina <= len(paginas) else []))\n')
+# teto contra passo travado, não meta de tempo: o caso mais lento mediu 41 s com a máquina carregada
+TETO_DO_PASSO_DE_PUBLICACOES = 180
 DONA_DA_BASE, PR_N, RAMO_DO_PR = "dona", 7, "melhoria/x"
 C_UM, C_HEAD = "1" * 40, "2" * 40
 RAIZ_API = "repos/o/r"
@@ -330,7 +334,8 @@ class PublicacoesDoPr(unittest.TestCase):
         env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "RUNNER_TEMP": str(self.d),
                               "MUNDO": str(self.d / "mundo.json"), "MUNDO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x",
                               "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r", "HEAD_SHA": head})
-        return subprocess.run(["bash", "-c", run_de(PASSO_PUBLICACOES)], cwd=self.d, env=env, capture_output=True, text=True, timeout=60)
+        return subprocess.run(["bash", "-c", run_de(PASSO_PUBLICACOES)], cwd=self.d, env=env, capture_output=True, text=True,
+                              timeout=TETO_DO_PASSO_DE_PUBLICACOES)
 
     def publicacoes(self):
         return json.loads((self.d / "publicacoes.json").read_text(encoding="utf-8"))

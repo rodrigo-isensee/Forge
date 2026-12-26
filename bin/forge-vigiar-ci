@@ -5,10 +5,15 @@ Uso: forge-vigiar-ci <número do PR ou branch> [--intervalo S] [--exige CHECK ..
 A cada volta, um `gh pr view --json state,statusCheckRollup,baseRefName,mergeable` (leitura só, nenhum run de CI: custo
 zero, R-CUSTO).
 Exigidos (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 V1): os contextos de checks do ruleset e da proteção clássica da branch de
-destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. Ruleset que não é lista JSON, regra
+destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. No clone do Forge (o `e_o_forge` do
+`forge-check` sobre a cópia em uso), soma também o PISO_DO_FORGE, mesmo com o ruleset e a proteção vazios; com manifesto de
+plugin e o git sem resposta, `fim=erro` e 2. Fora do Forge, só o que foi lido. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
-ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto o rollup está vazio, há check
-pendente ou falta um exigido. O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
+ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto há check pendente ou, com
+algum check do CI no rollup, falta um exigido. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
+nasceu; um check qualquer zera a conta, menos os status do espera.yml, que não são do CI): `fim=erro: nenhum check depois
+de N leituras` e 2 (v052 E900.143 e E900.180).
+O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
 O nome de espera do agregador sem o parecer ou o rótulo (`bateria (suíte verde, falta parecer)`, lido do `espera=` do ci.yml
 e do catraca.yml) nunca cobre o exigido: com ele no rollup e o exigido ausente, `fim=espera: <nomes>` e 3; o status pendente
 `bateria (espera parecer)` do espera.yml não segura o vigia. PR em conflito (`mergeable` CONFLICTING: o GitHub não roda o
@@ -23,6 +28,8 @@ estado ou com erro de escrita, nada é gravado e a saída não muda.
 Reversão: apagar este arquivo.
 """
 import argparse
+import importlib.machinery
+import importlib.util
 import json
 import re
 import subprocess
@@ -33,6 +40,8 @@ from pathlib import Path
 QUEBRADO = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
 PENDENTE = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"}
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+# Os CHECKS_EXIGIDOS_DO_FORGE do forge-check sem o workflow: o nome do check no rollup (um teste cai se as listas divergirem)
+PISO_DO_FORGE = frozenset({"bateria", "bateria (python 3.14)", "catraca"})
 
 
 def nomes_de_espera():
@@ -55,6 +64,7 @@ ESPACOS = re.compile(r"\s*")  # entre as páginas do `gh api --paginate`
 BATIMENTO = "vigia-ci.json"
 VERDE = ("fim=verde", 0)
 TETO_MERGEABLE = 10  # leituras com o CI verde e o mergeable ainda não calculado pelo GitHub
+TETO_SEM_CHECK = 20  # leituras seguidas do PR aberto sem check nenhum (cerca de 10 min no intervalo padrão)
 
 
 def ler_pr(alvo):
@@ -141,6 +151,27 @@ def exigidos_do_destino(destino):
     return exigidos
 
 
+def forge_check():
+    """O `bin/forge-check` desta cópia do Forge como módulo (dono do `e_o_forge`)."""
+    carregador = importlib.machinery.SourceFileLoader("forge_check_vigia", str(Path(__file__).resolve().parent / "forge-check"))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    return modulo
+
+
+def piso_da_copia():
+    """PISO_DO_FORGE se a cópia de trabalho em uso é um clone do Forge; vazio fora dele; None se ela tem manifesto de plugin e
+    o git não responde (não dá para saber). Sem o manifesto não é o Forge, e o forge-check nem é carregado."""
+    pasta = Path.cwd()
+    topo = next((p for p in (pasta, *pasta.parents) if (p / ".git").exists()), None)
+    if topo is None or not (topo / ".claude-plugin" / "plugin.json").is_file():
+        return frozenset()
+    try:
+        return PISO_DO_FORGE if forge_check().e_o_forge(topo) else frozenset()
+    except (subprocess.SubprocessError, OSError):
+        return None
+
+
 def forge_estado():
     """O `bin/forge_estado.py` desta cópia do Forge (dono do caminho e da gravação do estado sem rede do hook `vigia`)."""
     pasta = str(Path(__file__).resolve().parent)
@@ -173,6 +204,11 @@ def escapar(texto):
     return "".join(ch if ch.isprintable() else f"\\u{ord(ch):04x}" for ch in str(texto))
 
 
+def checks_do_pr(pr):
+    """Os checks do head do PR lido; vazia se o rollup vem vazio, ausente ou sem nenhum objeto."""
+    return [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
+
+
 def veredito(pr, exigidos):
     """(linha, código) quando o PR terminou; None enquanto o rollup está vazio, há check pendente ou falta um exigido sem a
     variante de espera dele no rollup (a variante, concluída ou pendente, dá `fim=espera`, nunca verde). `exigidos` é None só com o PR fora de OPEN."""
@@ -183,7 +219,7 @@ def veredito(pr, exigidos):
         return f"fim={estado}", 0 if estado == "MERGED" else 1
     if pr.get("mergeable") == "CONFLICTING":  # o GitHub não roda o CI nem mescla: nem o verde de um head antigo vale
         return "fim=conflito", 1
-    checks = [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
+    checks = checks_do_pr(pr)
     nome = lambda c: c.get("name") or c.get("context") or "?"  # noqa: E731 - check run tem name; status, context
     conclusao = lambda c: c.get("conclusion") or c.get("state")  # noqa: E731
     nomes = {nome(c) for c in checks}
@@ -217,7 +253,7 @@ def main(argv=None):
         ap.error(f"PR ou branch inválido: {a.alvo!r}")
     batimento = caminho_do_batimento()
     exigidos = None
-    incertos = 0
+    incertos = vazias = 0
     while True:
         pr = ler_pr(a.alvo)
         if pr is None:
@@ -231,11 +267,20 @@ def main(argv=None):
                 print(f"fim=erro: regras de {escapar(pr.get('baseRefName'))} não lidas; exigidos não conferidos", flush=True)
                 return 2
             exigidos |= set(a.exige)
+            piso = piso_da_copia()
+            if piso is None:
+                print("fim=erro: o git não respondeu; não dá para saber se esta cópia é o Forge", flush=True)
+                return 2
+            exigidos |= piso
         fim = veredito(pr, exigidos)
         if fim == VERDE and pr.get("mergeable") != "MERGEABLE":  # verde só no PR mesclável; o resto relê até o teto
             incertos += 1
             fim = None if incertos < TETO_MERGEABLE else (
                 f"fim=erro: mergeable {escapar(pr.get('mergeable'))} depois de {TETO_MERGEABLE} leituras com o CI verde", 2)
+        if fim is None:  # leituras seguidas do PR aberto sem check nenhum: o CI dele não nasceu
+            vazias = 0 if any((c.get("name") or c.get("context")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1
+            if vazias >= TETO_SEM_CHECK:
+                fim = f"fim=erro: nenhum check depois de {TETO_SEM_CHECK} leituras", 2
         if fim is not None:
             print(fim[0], flush=True)
             return fim[1]

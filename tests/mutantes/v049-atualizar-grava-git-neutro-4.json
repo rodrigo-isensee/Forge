@@ -1,0 +1,54 @@
+{
+  "pedido": "v049-atualizar-grava-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M24",
+      "guarda": "voltar-versao: registra por nome, e não a pasta, que pode estar ignorada",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "git(projeto, \"add\", \"-f\", \"--\", *nomes)",
+      "para": "git(projeto, \"add\", \"-A\", \"--\", \".forge\")",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_forge_ignorada_com_arquivos_versionados_registra_a_volta"]
+    },
+    {
+      "id": "M25",
+      "guarda": "voltar-versao: o arquivo restaurado que saiu do git é registrado mesmo ignorado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "git(projeto, \"add\", \"-f\", \"--\", *nomes)",
+      "para": "git(projeto, \"add\", \"--\", *nomes)",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_forge_ignorada_com_arquivos_versionados_registra_a_volta"]
+    },
+    {
+      "id": "M26",
+      "guarda": "voltar-versao: sem arquivo restaurado, não chama o git add",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if nomes else (0, \"\")",
+      "para": "if True else (0, \"\")",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_forge_fora_do_git_conclui_nas_duas_vezes"]
+    },
+    {
+      "id": "M27",
+      "guarda": "voltar-versao: o arquivo local que a volta pula não entra no registro",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "    return restaurados, sorted(",
+      "para": "    return sorted(guardados), sorted(",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_local_que_a_volta_pula_nao_entra_no_registro"]
+    },
+    {
+      "id": "M28",
+      "guarda": "voltar-versao: o nome do arquivo restaurado não vale como curinga",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "f\":(literal){n}\"",
+      "para": "n",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_local_que_a_volta_pula_nao_entra_no_registro"]
+    },
+    {
+      "id": "M29",
+      "guarda": "voltar-versao: o arquivo com skip-worktree fica fora do registro e não faz a volta falhar",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if f\"S {n}\" not in marcas]",
+      "para": "if True]",
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_que_a_pessoa_mandou_o_git_nao_olhar_fica_fora_do_registro"]
+    }
+  ]
+}

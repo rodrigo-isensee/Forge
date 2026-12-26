@@ -22,7 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -331,6 +331,7 @@ class Brinquedo(unittest.TestCase):
         (self.repo / "scripts").mkdir(parents=True)
         (self.repo / "tests").mkdir()
         shutil.copy(SCRIPT, self.repo / "scripts" / "suite-paralela.py")
+        ligar_git_neutro(self.repo)
         (self.repo / ".githooks").mkdir()
         shutil.copy(RAIZ / ".githooks" / "pre-push", self.repo / ".githooks" / "pre-push")
         self.run_dir = base / "run"

@@ -40,9 +40,10 @@ falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a c
 limpeza das esperas.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
-âncora com a lista conferida; destino ou âncora que já existe: recusa. Imprime `promovida <chave>` (com um aviso, se só a marca
+âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3743): só dá lugar à mesma árvore (sem o mtime) e só quando a
+nova entra, e diz; a que difere ou não se lê recusa, e fica. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
-quando o modelo, a âncora ou a .novo dela já existe.
+quando o modelo ou a .novo da âncora já existe.
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
 link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
 registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
@@ -62,6 +63,11 @@ da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), co
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
 não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
+COPIA-MARCA-NO-INDICE (limpar e varrer): entrada assume-unchanged ou skip-worktree no índice (também a do sparse-checkout) segura a
+cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tirar a marca. Não desce ao submódulo.
+COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia não vazia, link ou ilegível a segura (ali pode
+haver commit local e stash de submódulo que o `git status` não mostra); vazia ou ausente, não. Custo aceito: a sobra sem trabalho
+próprio também segura. A conferência não entra no submódulo.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -890,6 +896,33 @@ def repetida(chave, deps, ancoras):
     return ha(chave, deps) and ha(f"{chave}.manifesto", ancoras)
 
 
+def identidade(nome, dir_fd):
+    """P4.5: o que muda se o arquivo `nome` do fd é trocado ou reescrito, sem seguir link."""
+    s = os.stat(nome, dir_fd=dir_fd, follow_symlinks=False)
+    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+
+def sem_mtime(lista):
+    """P4.5: os itens do manifesto sem o mtime, que muda a cada instalação; None se não é uma lista de listas."""
+    return [(i[:4], i[5:]) for i in lista] if isinstance(lista, list) and all(isinstance(i, list) for i in lista) else None
+
+
+def conferir_orfa(chave, deps, ancoras, lista):
+    """P4.5: a âncora sem modelo só dá lugar à mesma árvore (a chave selada é imutável). Devolve (lista, a identidade da âncora lida),
+    (lista, None) se não há âncora órfã, ou (o motivo, None) se ela difere da `lista` conferida ou não se lê. Não apaga nada."""
+    ancora = f"{chave}.manifesto"
+    if not re.fullmatch(r"[0-9a-f]{64}\.manifesto", ancora) or ha(chave, deps) or not ha(ancora, ancoras):
+        return lista, None
+    try:
+        lida = identidade(ancora, ancoras)  # antes de ler: a troca durante a leitura também aparece no `promover`
+        guardada = json.loads(ler_teto(ancora, ancoras, TETO_ARQUIVO))
+    except (OSError, ValueError, RecursionError) as e:
+        return Fica(f"não li ({type(e).__name__}: {str(e)!r}) a âncora sem modelo da chave, que já existe"), None
+    if sem_mtime(guardada) != sem_mtime(lista):
+        return Fica("a espera difere da âncora sem modelo da chave, que já existe"), None
+    return lista, lida
+
+
 def idade_de_vista(nome, ancoras, seco):
     """P4.1: há quantos segundos uma rodada viu a espera ficar pela primeira vez: o mtime da <nome>.vista, fora do alcance do agente.
     Sem ela, 0, e a cria (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError."""
@@ -937,10 +970,11 @@ def apagar_espera(nome, esperas):
 
 
 def prever(chave, deps, ancoras):
-    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`."""
+    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`. A
+    âncora sem modelo quem julga, nos dois modos, é o `conferir_orfa`."""
     novo = f"{chave}.manifesto.novo"
-    if motivo := ocupada(chave, deps, ancoras):
-        return motivo
+    if ha(chave, deps):
+        return JA_EXISTE
     if ha(novo, ancoras):
         raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), novo)
     return None
@@ -958,15 +992,19 @@ def marcar_uso(chave, ancoras):
     return ""
 
 
-def promover(nome, esperas, deps, ancoras, lista):
+def promover(nome, esperas, deps, ancoras, lista, orfa):
     """C7 (P2c): a espera vira <deps>/<chave>, com a âncora feita da `lista` que a conferência comparou, nunca de outro manifesto()
     (P2.4). Ordem do P2.8: a âncora .novo, o rename da espera, o rename da âncora; morto no meio, sobra modelo sem âncora final, que
-    ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). Devolve None ou o motivo da recusa; erro do sistema sobe OSError."""
+    ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). P4.5: a âncora de identidade `orfa` (`conferir_orfa`) só sai no
+    rename da nova por cima, no fim: o que falha ou morre antes a deixa, e a chave nunca fica sem âncora. Devolve None ou o motivo da
+    recusa; erro do sistema sobe OSError."""
     chave, ancora = nome[:64], f"{nome[:64]}.manifesto"
-    if motivo := ocupada(chave, deps, ancoras):
+    if motivo := ocupada(chave, deps, None if orfa else ancoras):
         return motivo
     gravar(ancora + ".novo", json.dumps(lista).encode(), ancoras)
     try:
+        if orfa and identidade(ancora, ancoras) != orfa:
+            raise OSError(errno.ESTALE, "a âncora sem modelo mudou depois de lida")
         os.rename(nome, chave, src_dir_fd=esperas, dst_dir_fd=deps)  # P2.9: noutra montagem sobe EXDEV; nunca shutil.move
     except OSError:
         os.unlink(ancora + ".novo", dir_fd=ancoras)
@@ -1023,10 +1061,12 @@ def selar_esperas(casa, specs, seco):
                 return 1
         fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
         for nome in sorted(os.listdir(fd)):
-            valido = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome)
+            valido, orfa = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome), None
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
-                motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu)
+                if not isinstance(bateu, str) and nome[:64] not in feitas:  # P4.5
+                    bateu, orfa = conferir_orfa(nome[:64], *fds[1:], bateu)
+                motivo = bateu if isinstance(bateu, str) else prever(nome[:64], *fds[1:]) if seco else promover(nome, *fds, bateu, orfa)
                 if motivo is None and nome[:64] in feitas:  # só com `seco`: sem ele, o `promover` já recusou
                     motivo = JA_EXISTE
                 aviso = marcar_uso(nome[:64], fds[2]) if motivo is None and not seco else ""
@@ -1034,6 +1074,8 @@ def selar_esperas(casa, specs, seco):
                     isinstance(bateu, str) or nome[:64] in feitas or repetida(nome[:64], *fds[1:]))
                 if motivo is None:
                     feitas.add(nome[:64])
+                    if orfa:
+                        aviso += f"; {'apagaria' if seco else 'apagou'} a âncora órfã da chave"
             except (OSError, ValueError, RecursionError) as e:  # P2.10: o JSON aninhado demais
                 motivo, aviso = f"ilegível ({type(e).__name__}: {str(e)!r})", ""  # A1 da segurança: o caminho do erro vai escapado
                 sai = not isinstance(e, OSError)  # P4.1: o erro de sistema pode passar; o conteúdo não muda
@@ -1117,10 +1159,13 @@ def gerado(entrada):
 
 def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
-    worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
+    worktree ligada, marca no índice) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
-    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5)."""
-    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else [])]  # a sombra não desce (S2, S5); o rede só vem dela
+    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5).
+    COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
+    projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
+    COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura."""
+    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
@@ -1137,6 +1182,34 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
             return f"a cópia {real} tem {motivo}; ela fica"
     if not worktree and ler([*g, "worktree", "list", "--porcelain"])[1].count("worktree ") != 1:
         return f"o clone {real} tem worktree ligada; ele fica"
+    rc, indice = ler([*g, "ls-files", "-v", "-z"])  # depois do status: o bit posto entre os dois ainda segura a cópia
+    if rc:
+        return f"a cópia {real} tem índice que não abre (git ls-files falhou); ela fica"
+    marcada = next((e for e in indice.split("\0") if e[:1].islower() or e[:1] == "S"), None)  # minúscula: assume-unchanged; S: skip-worktree
+    if marcada:
+        return (f"a cópia {real} tem marca no índice que esconde mudança do `git status`: {marcada[2:]!r} (todas: `git ls-files -v`, letra "
+                "minúscula ou S; para tirar: `git update-index --no-assume-unchanged <arquivo>`, `git update-index --no-skip-worktree "
+                "<arquivo>` ou `git sparse-checkout disable`); ela fica")
+    if not sombra:  # depois da marca: o bit no próprio gitlink mantém o motivo dele
+        rc, indice = ler([*g, "ls-files", "--stage", "-z"])
+        if rc:
+            return f"a cópia {real} tem índice que não abre (git ls-files --stage falhou); ela fica"
+        if any(e.startswith("160000 ") for e in indice.split("\0")):
+            return (f"a cópia {real} tem submódulo (gitlink 160000) no índice, e o trabalho dentro dele não é conferido; ela fica "
+                    "(confira o submódulo e apague à mão)")
+    rc, dele = ler([*g, "rev-parse", "--absolute-git-dir"])
+    if rc:
+        return f"a cópia {real} não diz a pasta do git dela (git rev-parse falhou); ela fica"
+    modulos = os.path.join(dele.removesuffix("\n"), "modules")
+    try:
+        sobra = os.path.islink(modulos) or bool(os.listdir(modulos))
+    except FileNotFoundError:
+        sobra = False
+    except OSError:  # ilegível, ou não é pasta
+        sobra = True
+    if sobra:
+        return (f"a cópia {real} tem sobra de submódulo em {modulos!r} (não vazia, link ou ilegível), que o `git status` não "
+                "mostra; ela fica (confira commit local e stash de cada submódulo ali e apague à mão)")
     return None
 
 

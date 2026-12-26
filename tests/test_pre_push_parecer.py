@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -194,6 +194,7 @@ class PrePushSoParecer(unittest.TestCase):
         import shutil
         (self.repo / "scripts").mkdir()
         shutil.copy(RAIZ / "scripts" / "suite-paralela.py", self.repo / "scripts" / "suite-paralela.py")
+        ligar_git_neutro(self.repo)
         for apoio in ("guarda_git.py", "ambiente_git.py"):
             shutil.copy(RAIZ / "tests" / apoio, self.repo / "tests" / apoio)
         (self.repo / "tests" / "test_quebra.py").write_text(

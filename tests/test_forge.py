@@ -929,6 +929,72 @@ class ForgeInit(unittest.TestCase):
         self.rodar()
         self.assertEqual((self.tmp / ".gitignore").read_text(encoding="utf-8").splitlines().count(".forge/run/"), 1)
 
+    def com_link(self, rel, alvo, *, antigo=False):
+        """Projeto novo com `rel` por link para fora dele; `alvo`: None (pendurado), "pasta" ou o texto do arquivo. Devolve a pasta de fora."""
+        shutil.rmtree(self.tmp)
+        self.setUp()
+        fora = Path(tempfile.mkdtemp(prefix="forge-init-fora-"))
+        self.addCleanup(shutil.rmtree, fora, True)
+        if alvo == "pasta":
+            (fora / "alvo").mkdir()
+        elif alvo is not None:
+            (fora / "alvo").write_text(alvo, encoding="utf-8")
+        (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.tmp / rel).symlink_to(fora / "alvo")
+        if antigo:
+            (self.tmp / "CLAUDE.md").write_text("# Antigo\n", encoding="utf-8")
+        return fora
+
+    @staticmethod
+    def foto(raiz):
+        """Tudo o que há na pasta: o destino do link, os bytes do arquivo ou None (pasta)."""
+        return {str(p.relative_to(raiz)): os.readlink(p) if p.is_symlink() else p.read_bytes() if p.is_file() else None
+                for p in raiz.rglob("*")}
+
+    def recusa_o_link(self, rel, alvo, *extra, antigo=False):
+        with self.subTest(rel=rel, alvo=alvo, extra=extra, antigo=antigo):
+            fora = self.com_link(rel, alvo, antigo=antigo)
+            antes = self.foto(self.tmp), self.foto(fora)
+            with self.assertRaises(subprocess.CalledProcessError) as erro:
+                self.rodar(*extra)
+            self.assertEqual(erro.exception.returncode, 2, erro.exception.stderr)
+            self.assertIn(f"/{rel} é um link simbólico", erro.exception.stderr)
+            self.assertIn("Nada foi mudado", erro.exception.stderr)
+            self.assertEqual(self.foto(fora), antes[1], "gravou fora do projeto")
+            self.assertEqual(self.foto(self.tmp), antes[0], "mudou o projeto antes de recusar")
+
+    def test_gitignore_por_link_e_recusado_antes_de_mudar(self):
+        for alvo in ("dist/\n", None):
+            self.recusa_o_link(".gitignore", alvo)
+
+    def test_versao_por_link_e_recusada_antes_de_mudar(self):
+        self.recusa_o_link(".forge/versao", "do alvo\n", "--forcar")
+        self.recusa_o_link(".forge/versao", "do alvo\n")
+        for antigo in (False, True):
+            self.recusa_o_link(".forge/versao", None, antigo=antigo)
+
+    def test_pasta_de_estado_por_link_e_recusada_antes_de_mudar(self):
+        for alvo in ("pasta", None):
+            for extra in ((), ("--sem-versionar",)):
+                self.recusa_o_link(".forge/run", alvo, *extra)
+
+    def test_config_por_link_e_recusada_com_sem_versionar(self):
+        for alvo in ('{"pesados": []}\n', None):
+            self.recusa_o_link(".forge/config.json", alvo, "--sem-versionar")
+
+    def test_settings_local_por_link_segue_recusado(self):
+        self.recusa_o_link(".claude/settings.local.json", "{}\n")
+
+    def test_link_por_onde_nada_e_gravado_segue_aceito(self):
+        for rel, alvo, extra in ((".gitignore", "dist/\n", ("--sem-versionar",)), (".forge/run/agentes.json", None, ()),
+                                 (".forge/config.json", '{"pesados": []}\n', ())):
+            with self.subTest(rel=rel):
+                fora = self.com_link(rel, alvo)
+                antes = self.foto(fora)
+                self.assertIn("criado(s)", self.rodar(*extra).stdout)
+                self.assertTrue((self.tmp / rel).is_symlink())
+                self.assertEqual(self.foto(fora), antes, "gravou fora do projeto")
+
     def test_o_arquivo_de_ordens_fica_fora_do_git(self):  # A3 da segurança E123.8: o commit de branch não chega ao Jarvis
         self.rodar()
         (self.tmp / ".forge/ordens").mkdir()
@@ -6103,7 +6169,7 @@ class DecisoesCobradas(Cenario):
         self.assertEqual(len([l for l in saida if l.startswith("resultado:")]), 1)
 
     def test_registro_grande_demais_reprova(self):  # abuso 16
-        self.gravar("docs/pedidos/r.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * (1024 * 1024 + 1))
+        self.gravar("docs/pedidos/r.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * 2_000_001)  # v049 E1.3650: acima do teto do pedido em qualquer data
         rc, saida = self.linhas()
         self.assertEqual(rc, 1, saida)
         self.assertTrue([l for l in saida if l.startswith('decisões: registro grande demais "docs/pedidos/r.md"')], saida)
@@ -6173,7 +6239,7 @@ class DecisoesCobradas(Cenario):
         self.assertTrue([l for l in saida if l.startswith("decisões: fontes demais")], saida)
 
     def test_depende_de_registro_grande_demais_reprova(self):  # AQ1 P2 (E1): o ramo "grande" da dependência não vira informativo
-        self.gravar("docs/pedidos/origem.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * (1024 * 1024 + 1))
+        self.gravar("docs/pedidos/origem.md", 'DECISÃO DO DONO (2026-01-05): "x".\n' + "a" * 2_000_001)  # v049 E1.3650: acima do teto do pedido em qualquer data
         self.com_depende_de("origem")
         rc, saida = self.linhas()
         self.assertEqual(rc, 1, saida)

@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SGN-M8",
+      "guarda": "E1.3698: sem nada a gravar, o salvar para antes do commit",
+      "arquivo": "hooks/salvar.py",
+      "de": "if args[0] == \"diff\" and rc == 0:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_nada_a_gravar_com_aninhado_fora_do_escopo"
+      ]
+    },
+    {
+      "id": "SGN-M9",
+      "guarda": "E1.3698: a mudança desfeita depois da conferência não abre repositório aninhado",
+      "arquivo": "hooks/salvar.py",
+      "de": "\"--allow-empty\", ",
+      "para": "",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_mudanca_desfeita_depois_da_conferencia"
+      ]
+    },
+    {
+      "id": "SGN-M10",
+      "guarda": "E1.3698: a conferência não abre repositório aninhado",
+      "arquivo": "hooks/salvar.py",
+      "de": "\"--ignore-submodules=dirty\", \"HEAD\"",
+      "para": "\"HEAD\"",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_so_o_aninhado_no_escopo_nao_leva_o_resto_ao_indice"
+      ]
+    },
+    {
+      "id": "SGN-M11",
+      "guarda": "E1.3698: erro na conferência para o salvar antes do commit",
+      "arquivo": "hooks/salvar.py",
+      "de": "if args[0] == \"diff\" and rc == 1:",
+      "para": "if args[0] == \"diff\":",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_conferencia_com_erro_nao_chega_ao_commit"
+      ]
+    },
+    {
+      "id": "SGN-M12",
+      "guarda": "E1.3698: nada salvo com aninhado no escopo deixa uma linha no log",
+      "arquivo": "hooks/salvar.py",
+      "de": "    elif alvo:\n",
+      "para": "    elif False:\n",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_so_conteudo_mudado_no_aninhado_nao_faz_commit"
+      ]
+    },
+    {
+      "id": "SGN-M13",
+      "guarda": "E1.3698: só o aninhado do escopo conta na linha do log",
+      "arquivo": "hooks/salvar.py",
+      "de": "sum(no_escopo(a, escopo) for a in",
+      "para": "sum(True for a in",
+      "testes": [
+        "tests.test_salvar_git_neutro.SalvarGitNeutro.test_aninhado_fora_do_escopo_nao_gera_linha"
+      ]
+    }
+  ]
+}

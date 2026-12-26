@@ -875,7 +875,13 @@ jobs:
         run: |
           if [ -z "$SPEC" ]; then echo "sem spec de mutação no diff: nada a provar"; exit 0; fi  # a perna vazia passa (não fica skipped)
           echo "spec: $SPEC"
-          python3 bin/forge-mutante "$SPEC" --base "$(git rev-parse HEAD^1)"
+          set -o pipefail  # o tee guarda o registro para a anotação sem engolir o rc
+          python3 bin/forge-mutante "$SPEC" --base "$(git rev-parse HEAD^1)" 2>&1 | tee "$RUNNER_TEMP/mutante.log" || exit "${PIPESTATUS[0]}"
+      - name: Motivo da falha em anotação (legível sem baixar o registro)
+        if: ${{ failure() }}
+        env:
+          SPEC: ${{ matrix.spec }}
+        run: python3 -I scripts/anotar-motivo.py mutacao "$RUNNER_TEMP/mutante.log" --spec "$SPEC"
 
   agregador:
     name: bateria${{ github.event_name != 'pull_request' && ' (fora de PR)' || (needs.bateria.result == 'success' && needs.pareceres.result == 'success' && needs.verificacoes.result == 'success' && needs.partes-doze.result == 'success' && needs.pulados-doze.result == 'success' && needs.mutacao-lista.result == 'success' && needs.mutacao.result == 'success') && needs.pareceres.outputs.espera || '' }}

@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_git_herdado  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from neutralidade import termos_achados  # noqa: E402
 
@@ -27,7 +28,7 @@ DADO_PESSOAL = [re.compile(p) for p in (
 def verificar(arquivo):
     """(código de saída, linhas) do `transcricao verificar` sobre o arquivo."""
     r = subprocess.run([sys.executable, str(RAIZ / "bin" / "forge-check"), "transcricao", "verificar", str(arquivo)],
-                       capture_output=True, text=True, errors="replace")
+                       capture_output=True, text=True, errors="replace", env=sem_git_herdado())
     return r.returncode, r.stdout.splitlines()
 
 

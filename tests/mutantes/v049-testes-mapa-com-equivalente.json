@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-testes-mapa-com-equivalente",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o equivalente sem testes não conta no mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "if not equivalente_sem_testes(m) for t",
+      "para": "if True for t",
+      "testes": [
+        "tests.test_forge_testes.SpecComEquivalente.test_equivalente_sem_testes_mapeia_pelos_demais"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só objeto é equivalente",
+      "arquivo": "bin/forge-testes",
+      "de": "isinstance(m, dict) and \"testes\" not in m and",
+      "para": "\"testes\" not in m and",
+      "testes": [
+        "tests.test_forge_testes.SpecComEquivalente.test_mutante_que_nao_e_objeto_segue_sem_mapa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o equivalente com testes segue no mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "isinstance(m, dict) and \"testes\" not in m and",
+      "para": "isinstance(m, dict) and",
+      "testes": [
+        "tests.test_forge_testes.SpecComEquivalente.test_equivalente_com_testes_segue_no_mapa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a justificativa é texto",
+      "arquivo": "bin/forge-testes",
+      "de": "and isinstance(m.get(\"equivalente\"), str)",
+      "para": "and m.get(\"equivalente\")",
+      "testes": [
+        "tests.test_forge_testes.SpecComEquivalente.test_equivalente_falso_nao_escapa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a justificativa tem 20+ caracteres",
+      "arquivo": "bin/forge-testes",
+      "de": "\n            and len(m[\"equivalente\"].strip()) >= 20)",
+      "para": ")",
+      "testes": [
+        "tests.test_forge_testes.SpecComEquivalente.test_equivalente_falso_nao_escapa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "os espaços não contam na justificativa",
+      "arquivo": "bin/forge-testes",
+      "de": "len(m[\"equivalente\"].strip()) >= 20",
+      "para": "len(m[\"equivalente\"]) >= 20",
+      "testes": [
+        "tests.test_forge_testes.SpecComEquivalente.test_equivalente_falso_nao_escapa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "20 caracteres bastam",
+      "arquivo": "bin/forge-testes",
+      "de": "len(m[\"equivalente\"].strip()) >= 20",
+      "para": "len(m[\"equivalente\"].strip()) > 20",
+      "testes": [
+        "tests.test_forge_testes.SpecComEquivalente.test_equivalente_sem_testes_mapeia_pelos_demais"
+      ]
+    }
+  ]
+}

@@ -301,11 +301,9 @@ class Falhas(Base):
     """Ramo de falha de cada chamada do git: o git que falha num passo não deixa commit."""
 
     def falhar_em(self, marca):
-        real = C._git
-
-        def falso(pasta, *args):
-            return (1, "falhou") if marca in args else real(pasta, *args)
-        return mock.patch.object(C, "_git", falso)
+        def falso(real, saida):
+            return lambda pasta, *args: (1, saida) if marca in args else real(pasta, *args)
+        return mock.patch.multiple(C, _git=falso(C._git, "falhou"), git_neutro=falso(C.git_neutro, b""))
 
     def test_falha_do_git_traz_a_mensagem_de_erro(self):
         cod, saida = C._git(self.pasta, "cat-file", "-e", "nao-existe")

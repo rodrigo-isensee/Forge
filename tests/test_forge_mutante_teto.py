@@ -41,7 +41,7 @@ class TetoSemAVez(unittest.TestCase):
         self.repo = base / "repo"
         (self.repo / "bin").mkdir(parents=True)
         (self.repo / "tests").mkdir()
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
         (self.repo / "hooks").symlink_to(RAIZ / "hooks", target_is_directory=True)
         (base / "arquivo").write_text("")
@@ -213,6 +213,42 @@ class TetoSemAVez(unittest.TestCase):
         r = self.roda(FORGE_CGROUP=raiz)
         self.recusou(r)
         self.assertIn("acima do teto: load1/nproc 10.00 no teto 0.75 ou acima", r.stderr)
+
+    # E1.3622 (MUTANTE-RECUSA-POR-CARGA-E-SEMAFORO): o conselho da recusa segue a causa medida, e cada causa dá só o seu.
+    # Classe do defeito: "quando a carga baixar" com a CPU estrangulada no cgroup ou sem memória, espera que não resolve.
+    CARGA = "a carga baixar"
+    CGROUP = "os processos deste container usarem menos CPU"
+    MEMORIA = "houver ao menos 4.0 GB de memória livres"
+
+    def aconselhou(self, r, *esperas):
+        self.recusou(r)
+        fim = f". Nada foi executado; tente de novo quando {' e '.join(esperas)}.\n"
+        self.assertTrue(r.stderr.endswith(fim), r.stderr)
+
+    def test_conselho_so_carga_fica_como_estava(self):
+        self.maquina(load1=40.0, gb_livres=32)
+        self.aconselhou(self.roda(), self.CARGA)
+
+    def test_conselho_so_cgroup_nao_manda_esperar_a_carga(self):
+        _, roda = self.estrangulado()
+        self.aconselhou(roda(), self.CGROUP)
+
+    def test_conselho_so_memoria_nao_manda_esperar_a_carga(self):
+        """Memória do /proc e a do cgroup; nesta, o load alto do /proc não foi medido e não entra no conselho."""
+        self.maquina(load1=0.0, gb_livres=1)
+        self.aconselhou(self.roda(), self.MEMORIA)
+        raiz = self.cgroup(anon_gb=6.0, kernel_gb=4.5, file_gb=0.5)
+        self.maquina(load1=40.0, gb_livres=32)
+        self.aconselhou(self.roda(FORGE_CGROUP=raiz), self.MEMORIA)
+
+    def test_conselho_carga_e_memoria_juntas(self):
+        self.maquina(load1=40.0, gb_livres=1)
+        self.aconselhou(self.roda(), self.CARGA, self.MEMORIA)
+
+    def test_conselho_cgroup_e_memoria_juntos(self):
+        _, roda = self.estrangulado()
+        self.maquina(load1=40.0, gb_livres=1)
+        self.aconselhou(roda(), self.CGROUP, self.MEMORIA)
 
 
 class FolgaRealSemCgroupReal(unittest.TestCase):

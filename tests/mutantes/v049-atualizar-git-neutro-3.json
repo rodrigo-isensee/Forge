@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-atualizar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AGN-M17",
+      "guarda": "a pasta de submódulo que leva o git a outro repositório para a leitura",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "\"--show-toplevel\").rstrip(b\"\\n\") != pasta:",
+      "para": "\"--show-toplevel\") is None:",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_submodulo_nao_baixado_e_pasta_quebrada"]
+    },
+    {
+      "id": "AGN-M18",
+      "guarda": "o ignore=untracked do submódulo só esconde o arquivo novo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if regra == b\"untracked\" else opcoes",
+      "para": "if False else opcoes",
+      "testes": ["tests.test_atualizar_git_neutro.Estado.test_ignore_do_submodulo_vale_como_no_git"]
+    },
+    {
+      "id": "AGN-M19",
+      "guarda": "sem a foto de antes, nada é devolvido",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "antes is None or",
+      "para": "False or",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_sem_uma_das_fotos_nao_toca_em_nada"]
+    },
+    {
+      "id": "AGN-M20",
+      "guarda": "com filtro na config do projeto, nada é reescrito",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "any(os.fsencode(o).startswith(b\"--config-env=filter.\") for o in cmd)",
+      "para": "False",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_filtro_do_projeto_nao_roda_e_o_aviso_diz"]
+    },
+    {
+      "id": "AGN-M21",
+      "guarda": "a devolução não roda o gancho do projeto",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "[*cmd, \"-c\", \"core.hooksPath=/dev/null\", \"--literal-pathspecs\"",
+      "para": "[*cmd, \"--literal-pathspecs\"",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_gancho_do_projeto_nao_roda"]
+    },
+    {
+      "id": "AGN-M22",
+      "guarda": "a devolução não entra em submódulo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "\"checkout\", \"--no-recurse-submodules\", \"--\"",
+      "para": "\"checkout\", \"--\"",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_submodulo_nao_e_reescrito_e_o_aviso_diz"]
+    },
+    {
+      "id": "AGN-M23",
+      "guarda": "o que não voltou não é dado por restaurado",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "or resto & set(sujou):",
+      "para": "or False:",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_git_que_falha_ao_devolver_nao_diz_que_restaurou"]
+    },
+    {
+      "id": "AGN-M24",
+      "guarda": "sem mudança, a devolução não diz nada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if not sujou:\n",
+      "para": "    if False:\n",
+      "testes": ["tests.test_atualizar_git_neutro.Restaurar.test_devolve_so_o_que_estava_limpo"]
+    }
+  ]
+}

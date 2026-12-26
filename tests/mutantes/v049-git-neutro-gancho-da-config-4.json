@@ -1,0 +1,28 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GNG-M24",
+      "guarda": "E1.3682: o diff entre commits não abre o repositório aninhado",
+      "arquivo": "bin/forge-check",
+      "de": "\"-c\", \"diff.submodule=short\", ",
+      "para": "",
+      "testes": [
+        "tests.test_git_neutro.DiffEntreCommits.test_nenhuma_forma_de_diff_roda_a_isca_e_a_troca_segue_a_vista",
+        "tests.test_git_neutro.DiffEntreCommits.test_quem_le_o_trecho_nao_roda_a_isca_e_ve_a_troca",
+        "tests.test_git_neutro.DiffEntreCommits.test_o_hook_do_pr_nao_roda_a_isca"
+      ]
+    },
+    {
+      "id": "GNG-M26",
+      "guarda": "E1.3906: a pasta vazia do submódulo não tem conteúdo a conferir e não recusa a cópia",
+      "arquivo": "bin/forge-check",
+      "de": "            return next(itens, None) is None",
+      "para": "            return False",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_submodulo_de_pasta_vazia_nao_recusa"
+      ]
+    }
+  ]
+}

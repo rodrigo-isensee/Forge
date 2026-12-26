@@ -487,17 +487,153 @@ def devolver_original(original):
 
 
 def git(projeto, *args):
-    """(código, saída sem espaços nas pontas) do `git -C projeto ...`; usado por `forge atualizar` e `forge voltar-versao` (FILA-31 F3)."""
-    r = subprocess.run(["git", "-C", str(projeto), *args], capture_output=True, text=True)
+    """(código, saída sem espaços nas pontas) do `git -C projeto ...`; usado por `forge atualizar` e `forge voltar-versao` (FILA-31 F3).
+    Nem a troca de branch nem a busca descem ao repositório aninhado, mesmo que a config do usuário mande (v049 E1.3707)."""
+    r = subprocess.run(["git", "-C", str(projeto), *SEM_FSMONITOR, "-c", "submodule.recurse=false", *args], capture_output=True, text=True)
     return r.returncode, r.stdout.strip()
 
 
+SEM_FSMONITOR = ("-c", "core.fsmonitor=")  # v049 E1.3677: ler o estado do projeto não roda programa dele
+VAZIO = "FORGE_VERSOES_VAZIO"  # variável vazia do `--config-env`, que aceita nome de filtro com `=`
+
+
+class EstadoIlegivel(Exception):
+    """O git não conseguiu ler o estado: quem chama não pode dar a árvore por limpa."""
+
+
+def _comando_neutro(pasta):
+    """(comando, ambiente) do git em `pasta`: sem fsmonitor, trava opcional, busca de objeto nem variável que aponte outro repositório
+    (as `GIT_CONFIG_*` ficam), e com os filtros e eventos de gancho da config do repositório vazios. Os do usuário ficam: sem o
+    filtro dele, o arquivo guardado por filtro pareceria alterado. Extensão do git-lfs na config do repositório é `EstadoIlegivel`: o
+    filtro do usuário obedeceria a ela (v049 E1.3708). Em bytes e com `LC_ALL=C`: o nome pode não ser UTF-8."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith("GIT_CONFIG_")}
+    env.update({VAZIO: "", "GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"})
+    cmd = ["git", "--no-optional-locks", *SEM_FSMONITOR, "-C", str(pasta)]
+    r = subprocess.run([*cmd, "config", "-z", "--show-scope", "--name-only", "--get-regexp", "^(filter[.]|lfs[.]|hook[.].*[.]event$)"],
+                       env={**env, "LC_ALL": "C"}, capture_output=True)
+    if r.returncode not in (0, 1):  # 1 é "nenhuma chave"; negativo, morto por sinal
+        raise EstadoIlegivel(r.stderr.decode("utf-8", "backslashreplace").strip())
+    campos = r.stdout.split(b"\0")
+    chaves = [chave for escopo, chave in zip(campos[::2], campos[1::2]) if escopo in (b"local", b"worktree")]
+    if any(chave.lower().startswith(b"lfs.extension.") for chave in chaves):
+        raise EstadoIlegivel(f"a config de {pasta} define extensão de filtro do git-lfs")
+    return cmd + [b"--config-env=" + chave + b"=" + VAZIO.encode() for chave in chaves if not chave.startswith(b"lfs.")], env
+
+
+def _git_neutro(pasta, *args, aceita=(0,), entrada=None):
+    """O stdout, em bytes, do git que não roda programa do repositório; código fora de `aceita` é `EstadoIlegivel`."""
+    cmd, env = _comando_neutro(pasta)
+    r = subprocess.run([*cmd, *args], env=env, capture_output=True, input=entrada)
+    if r.returncode not in aceita:
+        raise EstadoIlegivel(r.stderr.decode("utf-8", "backslashreplace").strip())
+    return r.stdout
+
+
+def aninhados(topo):
+    """Os caminhos, em bytes e na ordem do índice, dos repositórios aninhados que o índice registra."""
+    indice = _git_neutro(topo, "ls-files", "--stage", "-z").split(b"\0")
+    return dict.fromkeys(item.partition(b"\t")[2] for item in indice if item.startswith(b"160000 "))
+
+
+def _ignore_dos_submodulos(topo):
+    """(padrão, {caminho: valor}) do `ignore` que o git usaria: `.gitmodules`, vencido pela config, e `diff.ignoreSubmodules`."""
+    dados = {}
+    for origem in (("--file", ".gitmodules"), ()):
+        lido = _git_neutro(topo, "config", "-z", *origem, "--get-regexp",
+                           "^(submodule[.].*[.](path|ignore)|diff[.]ignoresubmodules)$", aceita=(0, 1))
+        for chave, _, valor in (item.partition(b"\n") for item in lido.split(b"\0") if item):
+            nome, _, campo = chave.rpartition(b".")
+            dados.setdefault(nome, {})[campo] = valor
+    return dados.get(b"diff", {}).get(b"ignoresubmodules", b"none"), {d[b"path"]: d[b"ignore"] for d in dados.values() if b"path" in d and b"ignore" in d}
+
+
+# Uma entrada do `git ls-files --debug -z`; se o formato mudar, nada casa e o arquivo segue como mudado
+DADOS_NO_INDICE = re.compile(rb"([^\0]+)\0  ctime: (\d+):(\d+)\n  mtime: (\d+):(\d+)\n  dev: \d+\tino: (\d+)\n"
+                             rb"  uid: \d+\tgid: \d+\n  size: (\d+)\tflags: [0-9a-f]+\n")
+
+
+def _intactos_no_indice(topo, nomes):
+    """Dos `nomes`, os que passam por filtro da config do repositório e seguem como o git os gravou: horários (no nanossegundo), inode
+    e tamanho iguais aos do índice. O git compara só os segundos e, na dúvida, relê o conteúdo; sem o filtro, que aqui não roda, o
+    arquivo limpo pareceria mudado (v052 E900.276). Só a data mudada não entra: sem o filtro, é igual a uma troca do mesmo tamanho."""
+    if not nomes:
+        return set()
+    prefixo = b"--config-env=filter."
+    filtros = {o[len(prefixo):].rpartition(b"=")[0].rpartition(b".")[0] for o in _comando_neutro(os.fsdecode(topo))[0]
+               if os.fsencode(o).startswith(prefixo)}
+    campos = _git_neutro(os.fsdecode(topo), "check-attr", "-z", "--stdin", "filter", entrada=b"\0".join(nomes) + b"\0").split(b"\0")
+    filtrados = {nome for nome, filtro in zip(campos[::3], campos[2::3]) if filtro in filtros}
+    intactos = set()
+    for nome, *dados in DADOS_NO_INDICE.findall(_git_neutro(os.fsdecode(topo), "ls-files", "--debug", "-z")):
+        if nome not in filtrados:
+            continue
+        try:
+            real = os.lstat(os.path.join(topo, nome))
+        except OSError:  # sumiu depois da leitura: segue como mudado
+            continue
+        # o índice guarda o inode e o tamanho em 32 bits
+        if [int(d) for d in dados] == [*divmod(real.st_ctime_ns, 10**9), *divmod(real.st_mtime_ns, 10**9),
+                                       real.st_ino & 0xFFFFFFFF, real.st_size & 0xFFFFFFFF]:
+            intactos.add(nome)
+    return intactos
+
+
+def estado(projeto, *opcoes):
+    """[(coluna, nome em bytes)] do `git status --porcelain` com `opcoes`, sem rodar programa da config do repositório nem de
+    submódulo dele; o renomeado sai pelo nome novo. O git não entra nos submódulos (lá valeria a config deles): cada um é lido
+    aqui, com a mesma proteção, e o sujo sai como ` M`, respeitado o `ignore` do usuário. `EstadoIlegivel` se algo não pôde ser lido.
+    O arquivo guardado por filtro do projeto e que ninguém tocou não conta como mudado (`_intactos_no_indice`)."""
+    topo = _git_neutro(projeto, "rev-parse", "--show-toplevel").rstrip(b"\n")
+    entradas = iter(_git_neutro(projeto, "status", "--porcelain", "-z", "--ignore-submodules=dirty", *opcoes).split(b"\0"))
+    achados = []
+    for entrada in entradas:
+        if not entrada:
+            continue
+        achados.append((entrada[:2].decode("ascii"), entrada[3:]))
+        if {"R", "C"} & set(achados[-1][0]):
+            next(entradas, None)  # com -z, o nome de origem do renomeado ou copiado vem na entrada seguinte
+    submodulos = aninhados(os.fsdecode(topo))
+    intactos = _intactos_no_indice(topo, [nome for col, nome in achados if col == " M" and nome not in submodulos])
+    achados = [(col, nome) for col, nome in achados if nome not in intactos]
+    padrao, ignore = _ignore_dos_submodulos(os.fsdecode(topo))
+    vistos = {nome for _, nome in achados}
+    achados = [(col, nome) for col, nome in achados if not (col == " M" and nome in submodulos and ignore.get(nome, padrao) == b"all")]
+    for nome in submodulos:
+        pasta, regra = os.path.join(topo, nome), ignore.get(nome, padrao)
+        if nome in vistos or regra in (b"all", b"dirty") or not os.path.lexists(os.path.join(pasta, b".git")):
+            continue
+        if _estado_do_submodulo(topo, nome, *(("-uno",) if regra == b"untracked" else opcoes)):
+            achados.append((" M", nome))
+    return achados
+
+
+def _estado_do_submodulo(topo, nome, *opcoes):
+    """O `estado` de dentro do submódulo; `EstadoIlegivel` se a pasta dele não for a raiz do repositório que responde."""
+    pasta = os.path.join(topo, nome)
+    if _git_neutro(os.fsdecode(pasta), "rev-parse", "--show-toplevel").rstrip(b"\n") != pasta:
+        raise EstadoIlegivel(f"o submódulo {nome.decode('utf-8', 'backslashreplace')} aponta para outra pasta")
+    return estado(os.fsdecode(pasta), *opcoes)
+
+
+def nao_salvas_alem_do_commit_de_submodulo(topo):
+    """O que há por salvar no projeto, menos o submódulo registrado que só está em outro commit (v049 E1.3935). Os arquivos do projeto
+    saem do `status` com o filtro dele: sem o filtro, o que a troca de branch acabou de gravar pareceria mudado. Os submódulos, do `estado`."""
+    codigo, arquivos = git(topo, "status", "--porcelain", "--ignore-submodules=all")
+    if codigo != 0:
+        raise EstadoIlegivel("o git status falhou")
+    registrados = aninhados(topo)
+    return arquivos or [nome for col, nome in estado(topo)
+                        if col != " M" or nome in registrados and _estado_do_submodulo(os.fsencode(topo), nome)]
+
+
 def arquivos_alterados(projeto):
-    """Os arquivos versionados com mudança (`git status --porcelain`, sem os não versionados). Conjunto vazio se `projeto` é None."""
+    """Os arquivos versionados com mudança (sem os não versionados). Conjunto vazio se `projeto` é None; None se o git não leu."""
     if projeto is None:
         return set()
-    r = subprocess.run(["git", "-C", str(projeto), "status", "--porcelain", "-z", "-uno"], capture_output=True, text=True)
-    return {entrada[3:] for entrada in r.stdout.split("\0") if len(entrada) > 3}
+    try:
+        return {os.fsdecode(nome) for _, nome in estado(projeto, "-uno")}
+    except EstadoIlegivel:
+        return None
 
 
 def restaurar_projeto(projeto, antes):
@@ -505,11 +641,22 @@ def restaurar_projeto(projeto, antes):
     da troca) e ficou alterado depois. Nunca toca em arquivo que já estava alterado. Diz quais arquivos e por quê. "" se nada (o texto começa com ". " e não termina com ponto)."""
     if projeto is None:
         return ""
-    sujou = sorted(arquivos_alterados(projeto) - antes)
-    for arquivo in sujou:
-        subprocess.run(["git", "-C", str(projeto), "checkout", "--", arquivo], capture_output=True, text=True)
-    return (f". Restaurei {', '.join(sujou)}: o arquivo estava salvo, mudou durante a troca do plugin e não era uma mudança sua, "
-            f"então o devolvi ao que estava salvo") if sujou else ""
+    depois = arquivos_alterados(projeto)
+    if antes is None or depois is None:
+        return ". Não consegui conferir se a troca do plugin mudou algum arquivo do projeto (o git não leu o estado); confira com git status"
+    sujou = sorted(depois - antes)
+    if not sujou:
+        return ""
+    nomes = ", ".join(os.fsencode(a).decode("utf-8", "backslashreplace") for a in sujou)
+    cmd, env = _comando_neutro(projeto)
+    for arquivo in [] if any(os.fsencode(o).startswith(b"--config-env=filter.") for o in cmd) else sujou:  # sem o filtro, sairia errado
+        subprocess.run([*cmd, "-c", "core.hooksPath=/dev/null", "--literal-pathspecs", "checkout", "--no-recurse-submodules", "--", arquivo],
+                       env=env, capture_output=True)
+    resto = arquivos_alterados(projeto)
+    if resto is None or resto & set(sujou):
+        return f". Mudou na troca do plugin: {nomes}. Não restaurei tudo (filtro do projeto, submódulo ou falha do git); confira com git status"
+    return (f". Restaurei {nomes}: o arquivo estava salvo, mudou durante a troca do plugin e não era uma mudança sua, "
+            f"então o devolvi ao que estava salvo")
 
 
 @contextlib.contextmanager

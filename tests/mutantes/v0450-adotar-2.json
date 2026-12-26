@@ -6,8 +6,8 @@
       "id": "A106",
       "guarda": "forge adotar: l.strip()",
       "arquivo": "bin/forge-adotar",
-      "de": "    d[\"sujos\"] = [l for l in git(topo, \"status\", \"--porcelain\")[1].splitlines() if l.strip()]",
-      "para": "    d[\"sujos\"] = [l for l in git(topo, \"status\", \"--porcelain\")[1].splitlines() if not (l.strip())]",
+      "de": "    return [l for l in saida.splitlines() if l.strip()] if codigo == 0 else None",
+      "para": "    return [l for l in saida.splitlines() if not (l.strip())] if codigo == 0 else None",
       "testes": [
         "tests.test_adotar"
       ]
