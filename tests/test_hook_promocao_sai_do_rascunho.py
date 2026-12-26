@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -325,6 +326,12 @@ class Prazo(unittest.TestCase):
             with self.subTest(carga=carga):
                 codigo, armados = self.decidir(PRONTO, 39.0, carga)
                 self.assertEqual((codigo, armados[-2:]), (0, [40.0, 0]))
+
+    def test_comando_que_nao_e_texto_nao_muda_o_prazo(self):
+        hook = _comum.Hook("parecer")
+        hook.entrada, hook.prazo_s = {"tool_input": {"command": None}}, 3.0
+        _comum.estender_prazo(hook, re.compile("x"), 0.0, lambda: 0.0, lambda *_a: self.fail("armou"))
+        self.assertEqual(hook.prazo_s, 3.0)
 
     def test_vencido_recusa(self):
         self.assertEqual(self.decidir(PRONTO, 40.0)[0], 2)

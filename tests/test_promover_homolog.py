@@ -881,7 +881,9 @@ class RefsPeloNomeInteiro(Promover):
     def test_sem_a_origin_homolog_recusa(self):
         self.pronta()
         self.git("update-ref", "-d", "refs/remotes/origin/homolog")
-        self.recusa(self.roda("--conferir-ref", self.git("rev-parse", "HEAD")), "não achei a ref origin/homolog")
+        for args in (("--conferir-ref", self.git("rev-parse", "HEAD")), ("--dry-run",)):
+            with self.subTest(args=args):
+                self.recusa(self.roda(*args), "não achei a ref origin/homolog")
 
     def test_substituicao_nao_esconde_o_parecer_reprovado(self):
         sha = self.reprovado()

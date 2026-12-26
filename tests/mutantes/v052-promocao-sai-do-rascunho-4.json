@@ -6,8 +6,8 @@
       "id": "M50",
       "guarda": "a homolog dada vale no lugar da local",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "base = homolog or sha_da_ref(\"origin/homolog\")",
-      "para": "base = sha_da_ref(\"origin/homolog\")",
+      "de": "homolog or ",
+      "para": "",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_dada_vale_no_lugar_da_ref_local"
       ]
@@ -38,16 +38,6 @@
       "arquivo": "scripts/promover-homolog.py",
       "de": "        exigir_commit(\"--homolog\", homolog)\n",
       "para": "        pass\n",
-      "testes": [
-        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa"
-      ]
-    },
-    {
-      "id": "M54",
-      "guarda": "--homolog só com --conferir-ref",
-      "arquivo": "scripts/promover-homolog.py",
-      "de": "if args.homolog is not None and args.conferir_ref is None:",
-      "para": "if args.homolog is None and args.conferir_ref is None and args.dry_run is None:",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa"
       ]
@@ -101,6 +91,27 @@
       "para": "",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_release_com_substituicao_recusa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M54",
+      "guarda": "--homolog só recusa quando dada",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "args.homolog is not None and ",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.DryRun.test_dry_run_nunca_mescla",
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    },
+    {
+      "id": "M60",
+      "guarda": "--homolog com --conferir-ref vale",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": " and args.conferir_ref is None",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_dada_vale_no_lugar_da_ref_local"
       ]
     }
   ]

@@ -1025,7 +1025,7 @@ def conferir_origin(raiz):
     meu = remoto.fullmatch(url.strip().lower())
     manifesto = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     do_forge = remoto.fullmatch(str(manifesto.get("repository")).lower())
-    if not meu or not do_forge or meu.groups() != do_forge.groups():
+    if not meu or meu.groups() != do_forge.groups():  # manifesto sem repositório legível: erro interno, que recusa
         bloquear("R-FLUXO", "promoção: o origin desta cópia não é o repositório do Forge")
 
 
