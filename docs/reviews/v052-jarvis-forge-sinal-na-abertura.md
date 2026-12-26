@@ -3,37 +3,44 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-jarvis-forge-sinal-na-abertura
-commit: e167bd4ebb9e0e3e7fe0166b632f7174a854f46e
-parecer: reprovado
+commit: 918d1253d4f2092678d7a2b4e07df248d591732e
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-26
 ---
 # Review: v052 (PR 1811, sinal na abertura do `jarvis-forge`)
 
-Etapa E900.454, primeira rodada, no head e167bd4ebb9e0e3e7fe0166b632f7174a854f46e.
+Etapa E900.486, segunda rodada, no head 918d1253d4f2092678d7a2b4e07df248d591732e. Delta lido: 9ddcf72f042d31ebfd2089e715906de1a2a77073..918d1253d4f2092678d7a2b4e07df248d591732e, só `tests/test_jarvis_forge_sinal.py` e a especificação de mutantes. O resto vale do parecer da primeira rodada (E900.454).
 
 ## Parecer
-Reprovado, por um bloqueante no teste. A correção do atalho está certa e fica como está: o ajuste é só em `tests/test_jarvis_forge_sinal.py`.
+Aprovado. O bloqueante da primeira rodada está fechado: o teste não sorteia mais o instante do sinal, e a falta do subshell em um só ramo reprova sempre nas mesmas posições. Ficam dois ajustes recomendados, que não devolvem a entrega.
 
-A guarda do ramo sem token (`scripts/jarvis-forge:500`) não é provada de forma estável. O check de mutação da especificação nova passou na rodada 51898008048, no head de código, e reprovou na 51899997052, no commit seguinte, que só acrescenta o parecer de segurança: com o subshell retirado desse ramo, o teste passou. Com o mesmo código, o check obrigatório dá verde ou vermelho por sorteio, e uma regressão nesse ramo pode entrar sem aviso. Repetir a rodada não resolve.
+- ci: 918d1253d4f2092678d7a2b4e07df248d591732e verde
 
 ## Respostas ao brief
-- **A tolerância de até 3 restos é aceitável?** Sim, para o resto conhecido, e não é ela que reprova. Sem ela o teste ficaria instável no código certo: pela taxa pior que o PR declara (5 em 1396), cerca de 1 rodada em 3 teria ao menos um resto; com o limite em 3, cerca de 1 em 1000 passa dele. O preço é que uma regressão que só deixe o `claude` aberto, sem o atalho esperar, seria pega em parte das rodadas, não em todas. O teste compensa ao não tolerar o atalho que espera e ao imprimir os restos tolerados.
-- **Onde a amostra falha, então?** No tamanho por ramo. As 120 voltas se dividem entre com e sem token, e o defeito num ramo só tem 60 chances. O próprio comentário (`tests/test_jarvis_forge_sinal.py:70`) aceita até 10% de erro por ramo, que é muito para um mutante de check obrigatório.
-- **O subshell com `exec` é a menor correção?** Sim. É uma linha, sem `trap` novo. O `exec` direto perderia a limpeza do fim, e um `trap` de sinal encerraria o atalho no Ctrl+C tratado pelo `claude`; as duas alternativas têm mutante que morre. Código de saída, limpeza e token seguem iguais.
-- **O tempo do teste cabe no CI?** Sim. O arquivo levou 37 s aqui, com carga de 8, e a amostra tem teto de 45 s. A parte mais lenta da suíte no head levou 9 min.
-- **Afrouxamento real:** não. Nenhuma guarda, regra ou teste saiu. Em `tests/mutantes/v049-limpeza-jarvis-forge.json` só o trecho de origem acompanha a linha nova.
+- **O A1 anterior está fechado?** Sim. Cada ramo (com e sem token) tem varredura própria, com HUP e TERM, e cada um tem o seu mutante. Medido aqui com TERM: sem o subshell só em um ramo, o atalho esperou o `claude` nas posições 26 a 30, em cada ramo, e o outro ramo ficou como no head. O check de mutação do CI passou.
+- **O A2 anterior está fechado?** Sim, no que pedia: não há mais teto de tempo cortando a amostra, a varredura vai até a chamada que cria o processo, e menos de 5 posições reprova. O número 5 ficou menor que a janela tolerada (A3).
+- **Aceitar o `claude` aberto nas 6 últimas posições esconde defeito?** Não encontrei defeito que o teste antigo pegasse e que a suíte deixe passar. A troca de critério é justa e está declarada no corpo do PR: o limite de 3 era para um resto raro por sorteio; com o sinal forçado, o resto sai em toda varredura (2 posições com HUP, 4 com TERM). O atalho que espera o `claude` não é tolerado em posição alguma. Plantei um `claude` que ignora HUP e TERM: a varredura não o distingue do head, mas `test_hup_e_term_no_grupo_com_o_claude_aberto_encerram_tudo` o reprova nos dois sinais.
+- **O que a varredura deixou de cobrir?** O instante entre a criação do processo e o início do `claude`, que o sorteio às vezes alcançava. Ela para na entrada da chamada que cria o processo. Com o `claude` já aberto, os outros casos cobrem.
+- **Sem ptrace?** Reprova. Com a chamada negada (simulada), os 4 subtestes deram erro, nenhum pulado. Em arquitetura fora da tabela, a leitura do código indica erro de chave, também sem pular; esse caso não foi executado.
+- **Afrouxamento real:** não. Nenhuma guarda, regra ou teste saiu; a especificação ganhou um mutante, o do ramo com token.
 
 ## Achados
-- A1 (bloqueante) tests/test_jarvis_forge_sinal.py:206 · A amostra não prova o ramo sem token: sem o subshell só nele, o teste passou no CI (rodada 51899997052, mutação reprovada) e falhou na 51898008048, com código idêntico. Dê a cada ramo amostra própria e suficiente, ou force o instante do sinal, e prove com rodadas repetidas.
-- A2 (recomendado) tests/test_jarvis_forge_sinal.py:227 · O teto de 45 s pode encerrar a amostra com poucas voltas e o teste passa calado: não há mínimo, e o total de voltas só aparece quando há resto. Exija um mínimo de voltas por ramo ou imprima sempre o total.
+- A3 (recomendado) tests/test_jarvis_forge_sinal.py:77 · O mínimo (5) é menor que a janela tolerada (6): com até 6 posições, a conferência da linha 283 nunca reprova. Hoje são 10 posições e o resto só aparece nas 4 últimas. Exija mais posições que a janela, ou reduza a janela, e imprima as posições toleradas.
+- A4 (recomendado) scripts/jarvis-forge:498 · O sinal que cai na criação do processo ainda deixa o claude aberto, toda vez que forçado ali (2 posições com HUP, 4 com TERM). O corpo do PR só dá a taxa por sorteio e diz causa desconhecida. Registre o fato no corpo e o limite no comentário.
 
 ## Evidência
-- `tests.test_jarvis_forge_sinal`: 9 testes, OK, em 37 s. `tests.test_jarvis_forge_limpeza` e `tests.test_jarvis_forge_gh_token`: 37, OK.
-- Amostra no head, 3 rodadas de 120 voltas (28 a 32 s): nenhum resto. No atalho da develop, 3 rodadas, 156 voltas: 11 com o atalho esperando e 10 com o `claude` deixado aberto. A correção faz o que diz.
-- Amostra com o subshell retirado só do ramo sem token, 20 rodadas locais: pega nas 20, mas em 2 delas só pelo limite de restos, e em 2 já depois da volta 80. A sobrevivência vista é a do CI; aqui ela não se repetiu.
-- `forge-mutante` local: uma tentativa, recusada por carga; vale o check do CI.
+- Medição por posição, com a classe do próprio teste, uma sessão por posição, bash 5.3.9, carga entre 11 e 31 em 4 CPUs:
 
-Linha do CI: a rodada do head de código terminou verde. A seguinte, com o mesmo código, está vermelha na mutação (A1), por isso este parecer não grava a prova de CI verde.
+| Atalho | Sinal | Varreduras por ramo | Posições | `claude` aberto, atalho morto | Atalho esperou o `claude` |
+|---|---|---|---|---|---|
+| head | HUP | 1 | 2 a 11 | 10 e 11 | nenhuma |
+| head | TERM | 2 | 2 a 11 | 8 a 11 | nenhuma |
+| sem o subshell nos dois ramos | HUP | 1 | 2 a 30 | nenhuma | 26 a 30 |
+| sem o subshell em um ramo (o ramo alterado) | TERM | 1 | 2 a 30 | nenhuma | 26 a 30 |
 
-Limites: não medido com o `claude` real nem em terminal de verdade.
+- Provável causa do A4, por inferência: o bash segura o sinal enquanto cria o processo, e o filho não herda sinal pendente; o atalho morre e o `claude` segue. Não a isolei num teste próprio.
+- `gh pr checks 1811`: todos concluídos e verdes, com as 10 partes da suíte, a instalação e as duas mutações; pendente só o check que espera o parecer.
+- Uma medição local passou do limite de tempo e perdeu a saída; foi refeita em blocos menores, e só estes contam. O módulo inteiro e a mutação não foram rodados aqui: valem os do CI.
+
+Limites: não medido com o `claude` real, tmux nem terminal de verdade, nem em outra versão do bash fora do CI.
