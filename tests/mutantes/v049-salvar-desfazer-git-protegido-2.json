@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SDP-M9",
+      "guarda": "E1.4024: salvar só registra se há o que gravar",
+      "arquivo": "bin/forge-salvar",
+      "de": "if git diff --cached --quiet --no-ext-diff --ignore-submodules=dirty; then nada_novo; fi",
+      "para": "if false; then nada_novo; fi",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_mudanca_preparada_e_desfeita_nao_e_novidade"
+      ]
+    },
+    {
+      "id": "SDP-M10",
+      "guarda": "E1.4024: a comparação ao salvar não roda programa da config",
+      "arquivo": "bin/forge-salvar",
+      "de": "git diff --cached --quiet --no-ext-diff ",
+      "para": "git diff --cached --quiet ",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_comparador_da_config_nao_roda"
+      ]
+    },
+    {
+      "id": "SDP-M11",
+      "guarda": "E1.4024: a config da cópia não esconde a troca de commit do aninhado",
+      "arquivo": "bin/forge-salvar",
+      "de": "--no-ext-diff --ignore-submodules=dirty; then",
+      "para": "--no-ext-diff; then",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_troca_de_commit_do_aninhado_segue_salva"
+      ]
+    },
+    {
+      "id": "SDP-M12",
+      "guarda": "E1.4024: com mudança na pasta, salvar segue até o registro",
+      "arquivo": "bin/forge-salvar",
+      "de": "[ -n \"$mudancas\" ] || nada_novo",
+      "para": "[ -z \"$mudancas\" ] || nada_novo",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_conteudo_mudado_no_aninhado_nao_impede_o_resto"
+      ]
+    },
+    {
+      "id": "SDP-M13",
+      "guarda": "E1.4024: o monitor da config não roda ao desfazer",
+      "arquivo": "bin/forge-desfazer",
+      "de": "-c core.fsmonitor= ",
+      "para": "",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_ultimo_registro_desfeito_sem_programa_da_config"
+      ]
+    },
+    {
+      "id": "SDP-M14",
+      "guarda": "E1.4024: a leitura do registro não confere assinatura",
+      "arquivo": "bin/forge-desfazer",
+      "de": "-c log.showSignature=false ",
+      "para": "",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_ultimo_registro_desfeito_sem_programa_da_config"
+      ]
+    },
+    {
+      "id": "SDP-M15",
+      "guarda": "E1.4024: a leitura do estado não abre o aninhado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "git status --porcelain --ignore-submodules=dirty",
+      "para": "git status --porcelain",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_guarda_e_recupera_sem_abrir_o_aninhado"
+      ]
+    },
+    {
+      "id": "SDP-M16",
+      "guarda": "E1.4024: a lista de mudanças não abre o aninhado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "git status --short --ignore-submodules=dirty",
+      "para": "git status --short",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_guarda_e_recupera_sem_abrir_o_aninhado"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+### Corrigido
+- `forge salvar` e `forge desfazer` usam o git com o cuidado que `forge voltar-versao` já tem; o filtro do projeto, os ganchos do commit e do envio e o que era salvo seguem valendo. O `forge salvar` avisa quando a pasta tem um repositório à parte, que ele não confere, não salva nem envia, e diz "nada novo" quando não sobra mudança a registrar, em vez de falhar. O `forge desfazer` diz quando o último registro não mudou nenhum arquivo (v049 E1.4024).

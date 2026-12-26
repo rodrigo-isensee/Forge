@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SDP-M1",
+      "guarda": "E1.4024: o monitor da config não roda ao salvar",
+      "arquivo": "bin/forge-salvar",
+      "de": "-c core.fsmonitor= ",
+      "para": "",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_config_da_copia_so_no_uso_normal"
+      ]
+    },
+    {
+      "id": "SDP-M2",
+      "guarda": "E1.4024: a leitura do estado não abre o aninhado",
+      "arquivo": "bin/forge-salvar",
+      "de": " --ignore-submodules=dirty)",
+      "para": ")",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_so_conteudo_do_aninhado_nao_e_mudanca_do_projeto"
+      ]
+    },
+    {
+      "id": "SDP-M3",
+      "guarda": "E1.4024: o add não abre o aninhado",
+      "arquivo": "bin/forge-salvar",
+      "de": "git add -A -- . \"${fora[@]}\"",
+      "para": "git add -A",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_conteudo_mudado_no_aninhado_nao_impede_o_resto"
+      ]
+    },
+    {
+      "id": "SDP-M4",
+      "guarda": "E1.4024: a troca de commit do aninhado segue salva",
+      "arquivo": "bin/forge-salvar",
+      "de": "|| git update-index -- \"$arq\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_troca_de_commit_do_aninhado_segue_salva"
+      ]
+    },
+    {
+      "id": "SDP-M5",
+      "guarda": "E1.4024: só o aninhado com .git sai do add",
+      "arquivo": "bin/forge-salvar",
+      "de": "if [ -e \"${e#*$'\\t'}/.git\" ]",
+      "para": "if true",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_aninhado_quebrado_ou_apagado_segue_como_antes"
+      ]
+    },
+    {
+      "id": "SDP-M6",
+      "guarda": "E1.4024: aninhado sem mudança de commit não é gravado",
+      "arquivo": "bin/forge-salvar",
+      "de": "[ -z \"$(git ls-files -m -- \":(top,literal)$arq\")\" ] ||",
+      "para": "false ||",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_aninhado_quebrado_ou_apagado_segue_como_antes"
+      ]
+    },
+    {
+      "id": "SDP-M7",
+      "guarda": "E1.4024: o envio do que já estava salvo não desce",
+      "arquivo": "bin/forge-salvar",
+      "de": "git push -q --no-recurse-submodules -u origin \"$ramo\" ||",
+      "para": "git push -q -u origin \"$ramo\" ||",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_envio_nao_desce_ao_aninhado"
+      ]
+    },
+    {
+      "id": "SDP-M8",
+      "guarda": "E1.4024: o envio do registro novo não desce",
+      "arquivo": "bin/forge-salvar",
+      "de": "git push -q --no-recurse-submodules -u origin \"$ramo\" 2>&1",
+      "para": "git push -q -u origin \"$ramo\" 2>&1",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_envio_do_registro_novo_nao_desce_ao_aninhado"
+      ]
+    }
+  ]
+}
