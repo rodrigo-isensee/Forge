@@ -3,53 +3,53 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-controle-git-neutro-2
-commit: a7277c53cd462055b800f1581ee3f4a9f23473c5
+commit: d3a4f9400c5fc2aa8e37fd8f42fa5ed0d23031ef
 parecer: reprovado
 revisor: forge:tech-lead
-data: 2026-12-25
+data: 2026-12-26
 ---
-# Review: v049 (PR 1742, estado da árvore antes e depois da suíte, E1.3964)
+# Review: v049 (PR 1742, estado da árvore antes e depois da suíte, E1.3976)
 
 ## Achados
-- A1 (bloqueante) scripts/suite-paralela.py:543 · Cinco mudanças durante a suíte no repositório de um submódulo reprovam na develop e aqui passam sem aviso (medido). A E1.3954 pede o PR sem afrouxar. critério mudou: a classe voltou depois da correção; a lista de nomes não a fecha.
-- A2 (recomendado) scripts/suite-paralela.py:524 · Ler o submódulo com o `git status` protegido, rodado na pasta dele, dá o que a develop dá, sem rodar programa dele nos casos medidos, com cerca de um terço do código e um quinto do tempo. Depende de rever o "sem abrir o submódulo" da E1.3962.
-- A3 (recomendado) scripts/suite-paralela.py:598 · Submódulo já ilegível para o git antes da suíte, e parado, reprova na develop e aqui passa (quatro formas medidas). O conteúdo dele segue comparado, mas o PR não declara a diferença. Reprovar ou declarar.
-- A4 (recomendado) scripts/suite-paralela.py:585 · O texto do PR generaliza os 48 cenários: o rótulo `sem afrouxamento real` e a única lacuna declarada (config do sistema) não batem com o A1 e o A3. Filtro obrigatório que já falhava também passa a ser aceito. Acertar com a volta.
+- A5 (bloqueante) scripts/suite-paralela.py:537 · Duas situações de filtro reprovam na develop, aqui passam e estão fora das cinco do PR: filtro por processo, não obrigatório, que já falhava; e filtro cuja resposta muda por um dado externo (chave, regra), com programa e config iguais. Declarar.
+- A6 (recomendado) scripts/suite-paralela.py:547 · O PR diz que tudo o que sobra vem de não rodar programa. `core.quotePath` do usuário trocado durante a suíte, com nome acentuado listado, reprova na develop só pela grafia. É o A8 da segurança: declarar com a causa certa.
 
 ## Sondas
-- S1 · submódulo com o `HEAD` ilegível antes da suíte, nada muda durante ela · espera: reprova, como na develop · obtido: nenhuma reprovação
-- S2 · as cinco mudanças do A1, cada uma entre as duas leituras, em repositório de brinquedo · espera: reprova, como na develop · obtido: nenhuma reprovação nas cinco
+- S3 · filtro com `filter.x.process` que sai sem responder, sem `required`; nada muda durante a suíte · espera: reprova, como na develop, ou consta da lista do PR · obtido: passa e não consta
+- S4 · filtro `clean` que lê uma chave fora do repositório; durante a suíte a chave muda e a data do arquivo vence · espera: reprova, como na develop, ou consta da lista do PR · obtido: passa e não consta
 
 ## Parecer
-**Reprovado**, por um requisito não cumprido e provado (A1). O bloqueante da rodada anterior está resolvido.
+**Reprovado**, só porque a lista do que passa a ser aceito está incompleta (A5). É ela que o dono vai julgar, e o critério de reversão do PR se apoia nela. No que este review mediu, o código não precisa mudar: basta o texto do PR. O A7 da segurança, no mesmo commit, pede mudança de código; a volta deve tratar os dois juntos.
 
-**afrouxamento real: sim**, restrito a repositório com submódulo e, num caso, a filtro obrigatório que já falhava. O Forge não tem nenhum dos dois: nele, nada que reprovava deixou de reprovar no que medi.
+**afrouxamento real: sim.** A lista:
 
-### Medição
-`estado_da_arvore` e `conferir_arvore` da develop (`2ded76de5`) e deste commit sobre a mesma situação, em 35 casos de brinquedo:
+| Situação | Declarada no PR |
+|---|---|
+| As cinco do PR (quatro de filtro, uma de monitor) | sim, à espera do dono; não pesaram no veredito |
+| Filtro por processo, não obrigatório, que já falhava | **não** (A5) |
+| Resposta do filtro que muda por dado externo a ele | **não** (A5) |
+| Submódulo vazio ou apagado e `.gitmodules` ilegível (A7 da segurança, que não refiz) | **não** |
 
-| Grupo | Casos | Reprova na develop e passa aqui |
-|---|---|---|
-| Repositório e filtro de conteúdo | 10 | 1: filtro obrigatório que já falhava, árvore parada |
-| Submódulo, mudança durante a suíte ou nenhuma | 19 | 5 (A1) |
-| Submódulo já quebrado antes da suíte, parado | 6 | 5: quatro do A3 e o filtro obrigatório que já falhava |
+O A6 é diferença, mas não perda: a árvore é a mesma, e a edição do arquivo acentuado segue reprovando. O monitor retirado da config do usuário, que também medi, cabe na quinta situação do PR.
 
-O filtro obrigatório que falha é consequência direta do objetivo do PR (não rodar o programa): basta declarar. Os cinco casos do A1 foram detalhados ao Jarvis, para a volta.
+O Forge não tem submódulo nem arquivo com filtro: nele, nenhuma das situações do A5 acontece hoje.
+
+### Texto sugerido para o A5
+Trocar as quatro linhas de filtro por uma regra só: "Qualquer mudança só na resposta do filtro, ou falha dele, obrigatório ou não, antes ou durante a suíte, com o arquivo e a config iguais: o programa mudou, sumiu, falha ou lê um dado que mudou". O fragmento de changelog já diz isso em geral ("a troca do que eles respondem deixa de ser vista"); a tabela do PR é que é mais estreita.
 
 ### As perguntas do brief
-1. **Bloqueante anterior:** resolvido. `test_commit_no_meio_da_suite_nao_grava_carimbo` passa, a parte 2/10 da suíte está verde, e só o arquivo com o atributo `filter` entra na lista (linha 600). Os casos novos cobrem o filtro na config do usuário e na do repositório.
-2. **Tamanho e custo:** dentro do teto (132 linhas somadas e 10 tiradas), mas a parte do submódulo não se paga. Ela refaz à mão o que o git já sabe: pasta comum, objetos emprestados, índice dividido, config que cita config. É a terceira rodada com casos fora da lista. Medi a forma do A2, um protótipo de umas 35 linhas no lugar de cerca de 90: reprova os cinco do A1 e os quatro do A3, e o programa plantado como monitor, filtro ou gancho, no submódulo e no aninhado, não rodou em nenhum dos seis casos. Com o Forge como submódulo, uma leitura levou no mínimo 103 ms na develop, 1214 ms neste commit e 224 ms no protótipo. Ele deixa de reprovar o que a develop também aceita, como o arquivo ignorado criado no submódulo.
-3. **Teste do atalho dividido:** certo. O git segue o atalho posto no lugar de um item do repositório dele; o sentido antigo, não contar, é que estava errado. O caso novo cobre índice, referências e objetos, e o objeto novo segue sem contar, em caso próprio.
-4. **Provas da develop:** nenhuma perdeu caso. O diff do arquivo de testes contra a develop só troca a docstring do módulo e o caso `test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru`, já julgado legítimo na rodada anterior.
-5. **Specs `-8`, `-9` e `-10`:** concordo. São 42 mutantes, um por guarda, com o limite de 8 por arquivo. Se o A2 for aceito, boa parte deles sai junto com o código.
-6. **Texto do PR:** afirma mais do que foi provado (A4). A tabela do que passa a reprovar não contradiz nada do que medi; a dos tempos sem submódulo não refiz.
+1. **Os cinco casos do A1:** a família reprova agora. O parecer anterior não listou os cinco; montei 11 formas, sem usar as do autor: regra citada por caminho relativo, `include` dentro de `includeIf`, config incluída ilegível, `HEAD`, ramo e pacote por atalho, objetos emprestados em cadeia, objeto de árvore apagado, `packed-refs` apagado, pasta comum trocada e atributos por `include`. As dez que a develop reprova reprovam aqui, no submódulo, no aninhado, na worktree ligada, no submódulo com o git em `.git/modules` e na cópia. A 11.ª passa nas duas. O A2 e o A3 do parecer anterior também estão resolvidos.
+2. **Leitura à mão:** saiu inteira. Nenhuma das funções e constantes dela sobrou, nem o `import glob`. São 92 linhas somadas e 10 tiradas contra a develop, dentro do teto.
+3. **Testes com valor trocado:** têm motivo. Dos que existiam na develop, só muda `test_suite_sem_o_modulo_reprova_e_nao_roda_o_git_cru`, já aceito. Os da volta anterior que mudaram de sentido (arquivo ignorado e objeto novo no submódulo) agora seguem a develop; os que sumiram tratavam da leitura à mão ou foram juntados em casos por família.
+4. **Contagem do autor:** confere. Refiz as situações dele neste commit: 670 casos, 543 reprovam nos dois, 47 passam nos dois, 45 só aqui e 35 só na develop, que são as cinco situações nos sete lugares.
+5. **Sobra outra situação:** sim, as do A5 e do A6. Nos meus 196 casos, 17 só reprovam na develop: dez são do A5 (as duas situações, nos cinco lugares), um é do A6, um é o do monitor e cinco são de filtro obrigatório sem programa definido, que cabem na primeira situação do PR.
 
 ### CI deste commit
-As dez partes da suíte, a mutação das seis specs, a instalação e a `catraca` estão verdes; só a `bateria` espera o parecer.
+As dez partes da suíte, a mutação das quatro specs, a instalação e a `catraca` estavam verdes; só a `bateria` esperava o parecer.
 
-- ci: a7277c53cd462055b800f1581ee3f4a9f23473c5 verde
+- ci: d3a4f9400c5fc2aa8e37fd8f42fa5ed0d23031ef verde
 
 ### Provas executadas
-- `tests.test_controle_git_neutro` e o caso do carimbo: 65 testes, OK.
-- A comparação dos 35 casos, os seis de programa plantado contra o protótipo e as sete medidas de tempo de cada lado, em repositório temporário.
+- `tests.test_controle_git_neutro`: 66 testes, OK.
+- `estado_da_arvore` e `conferir_arvore` da develop (`2ded76de5`) e deste commit, lado a lado, em repositório de brinquedo: os 670 casos do autor e os meus 196.
 - Os mutantes não rodaram aqui: a prova é a mutação do CI.
