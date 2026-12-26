@@ -14,8 +14,8 @@
       "id": "M18",
       "guarda": "voltar-versao: duas leituras vazias não aprovam",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "bool(antigo) and ",
-      "para": "",
+      "de": "bool(antigo)",
+      "para": "True",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_o_commit_e_com_a_leitura_que_falha_o_arquivo_fica_fora"]
     },
     {
