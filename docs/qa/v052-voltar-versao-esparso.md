@@ -22,7 +22,7 @@ Rodada do head de código terminada: suíte (10 partes), instalação, catraca, 
 
 ## Achados
 - A1 (bloqueante) bin/forge-voltar-versao:56 · arquivo do `.forge/` cujo conteúdo saiu de uma mesclagem do próprio git é citado como fora do registro, sem nada escondido: a leitura do histórico não mostra o conteúdo do commit de mesclagem. A develop não avisa nada.
-- A2 (bloqueante) tests/mutantes/v049-atualizar-grava-git-neutro-4.json:30 · sobreviveu no CI o mutante da guarda "o arquivo local que a volta pula não entra no registro": o filtro novo por conteúdo encobre o teste dela, que precisa voltar a prová-la.
+- A2 (bloqueante) bin/forge-voltar-versao:87 · o filtro novo por conteúdo encobre o teste da guarda "o arquivo local que a volta pula não entra no registro": o mutante dela (spec v049-atualizar-grava-git-neutro-4) sobreviveu no CI; o teste precisa voltar a prová-la.
 - A3 (recomendado) bin/forge-voltar-versao:56 · o mesmo aviso falso do A1 com `log.showroot=false`, para arquivo que não mudou desde o primeiro commit.
 - A4 (recomendado) bin/forge-voltar-versao:91 · a mensagem não é clara para quem não programa: "o git foi instruído a não olhar" e "o conteúdo guardado" não dizem o que houve nem o que fazer com o arquivo.
 - A5 (recomendado) bin/forge-voltar-versao:84 · segue aberto: com o esparso ligado em git 2.31 a 2.33, `--sparse` não existe e a volta falha no `git add`. Não reproduzido (só há git 2.53).
