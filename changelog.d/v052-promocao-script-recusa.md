@@ -1,0 +1,2 @@
+### Corrigido
+- Na release, o `promover-homolog.py` recusa o clone com `git replace`, pai enxertado, história rasa ou commit-graph que não confere (o da cópia ou o de um alternate, com qualquer caminho), e lê as refs pelo nome inteiro. Só essas quatro formas: objeto adulterado à mão no clone não é detectado. O `--conferir-ref` aceita `--homolog <sha40>`. Vale também para o `forge-fechar --promover`.
