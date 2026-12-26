@@ -3,38 +3,42 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-salvar-desfazer-git-protegido
-commit: 1e90805a043fb556f6d90c4eb2f6de61742a96b3
-parecer: reprovado
+commit: 7f6500b01200dd08f52510ed7db6584cc682dafd
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-26
 ---
-# Review: v049, salvar e desfazer com o git protegido (PR 1826, E1.4033)
+# Review: v049, salvar e desfazer com o git protegido (PR 1826, E1.4044)
+
+Segunda rodada. Lido só o delta de `1e90805a0` a `7f6500b01`, por instância que não escreveu o código.
 
 ## Achados
-- A1 (bloqueante) bin/forge-desfazer:71 · Com aninhado aberto e só mudança preparada e desfeita, o `forge desfazer` guarda tudo, mas sai com rc=1 e "error: No valid patches in input", sem o "Pronto" nem como recuperar. Na develop, o mesmo caso dá rc=0. Reproduzido em 3 variações.
-- A2 (recomendado) bin/forge-salvar:15 · O laço lê a lista inteira de arquivos no bash, duas vezes por salvar, mesmo sem aninhado: 5 mil arquivos, de 0,3 s para 2 a 3 s; 30 mil, de 0,9 s para 11 s. Filtrar as linhas `160000` antes do laço custa menos de 0,1 s. Igual em bin/forge-desfazer:14.
-- A3 (recomendado) tests/test_salvar_desfazer.py:724 · O teste do caso do A1 confere as iscas e o estado, mas não o código de saída nem a mensagem do primeiro `forge desfazer`; por isso passa com o defeito presente. Usar `self.ok(r)` e conferir o "Pronto".
+- A4 (recomendado) bin/forge-desfazer:97 · Diz "Pronto" sem guardar nem mudar nada quando só o commit do aninhado mudou (preparado ou não) ou quando a pasta dele foi apagada: o git sai com 0 sem guardar. Igual na develop. Comparar `refs/stash` com `antes` também no rc=0 e explicar.
+- A5 (recomendado) bin/forge-desfazer:20 · `estado` e `aninhados`, umas 24 linhas, estão iguais nos dois comandos, e cada ajuste exige editar e provar em dobro. Levar as duas para um arquivo comum em `bin/`.
 
 ## Sondas
-- S1 · aninhado aberto; `a` alterado, `git add a`, `a` de volta ao original; `forge desfazer` com "sim" · espera: rc=0 e "Pronto: a pasta voltou ao último ponto salvo" · obtido: rc=1 e "error: No valid patches in input (allow with "--allow-empty")", com o material já guardado
 
 ## Parecer
-Reprovado por um bloqueante (A1). O resto do diff está correto, e a correção é pequena.
+Aprovado. A1, A2 e A3 da primeira rodada fecharam, e o delta não traz regressão nos casos sondados.
 
-- ci: 1e90805a043fb556f6d90c4eb2f6de61742a96b3 verde
+- ci: 7f6500b01200dd08f52510ed7db6584cc682dafd verde
 
-**A1, em detalhe.** O `git stash push` com caminhos excluídos guarda o material e limpa a pasta, mas falha no fim quando não há diferença entre a pasta e o último registro. Nada se perde: a entrada guardada existe e a pasta fica limpa. O defeito é o comando dizer que falhou, em inglês, depois de ter feito o que prometeu. Acontece em três estados: arquivo alterado, preparado e desfeito; arquivo novo preparado e apagado; e arquivo tirado só do que está preparado. É regressão deste diff: na develop os três terminam com rc=0 e a mensagem certa. A correção precisa manter guardada a versão preparada, como o teste já exige, e não pode esconder uma falha real do guardar.
+| Achado anterior | Fechou? | Prova |
+|---|---|---|
+| A1: erro com aninhado e mudança preparada e desfeita | sim | Nas 3 variações: rc=0, "Pronto", um guardado novo e pasta limpa. No código anterior, as 3 davam rc=1 com o erro em inglês. |
+| A2: lentidão em projeto grande | sim | 5 mil arquivos, 3 voltas: salvar de 1,7 a 2,1 s para 0,4 a 0,6 s; desfazer de 1,2 a 1,3 s para 0,5 a 0,6 s. Na develop, 0,3 a 0,4 s. |
+| A3: teste que passava com o defeito | sim | Os dois testes do caso falham com o `forge-desfazer` anterior (`1 != 0`) e passam no atual. |
 
-**Projeto comum, sem repositório aninhado, salva e desfaz como hoje?** Sim, no resultado. Comparei a develop (`e7d5f2d2b`) e o head em 16 situações, cada uma com 5 sequências: salvar; desfazer; guardar e recuperar; salvar e desfazer; salvar duas vezes. Olhei código de saída, mensagens, arquivos, permissões, registro, material guardado e remoto. As situações incluem nome com espaço, acento, aspas e quebra de linha, arquivo novo, apagado e renomeado, pasta que vira arquivo, arquivo ignorado, chamada de subpasta, branch protegida e projeto sem registro. Das 80 comparações, 71 são idênticas. As outras 9 são a mudança pretendida: sem nada a gravar, o salvar diz "Não há nada novo para salvar" no lugar do erro. O que muda para o projeto comum é o tempo (A2).
+**O desfazer ainda pode dizer "Pronto" sem ter feito nada?** Sim, no A4. A conferência nova só vale quando o git sai com erro. Quando ele sai com 0 sem guardar nada, o "Pronto" continua saindo. Reproduzi em 5 situações: só o commit do aninhado mudou; o mesmo, com um guardado antigo; a mudança já preparada; a já preparada com `ignore=all`; e a pasta do aninhado apagada. Nas 5, a develop responde igual e nada se perde. Na segunda, a mensagem ainda indica o `--recuperar`, que traria o guardado antigo.
 
-**A mudança visível do salvar.** É boa. O "nada novo" troca um erro que culpava uma verificação do projeto por uma frase verdadeira, sem criar branch nem registro. O aviso do aninhado sai uma vez por pasta a cada salvar, em linguagem simples, e é correto: só a troca de commit dele é salva, não o conteúdo.
+**Por que o A4 não bloqueia.** Já existia na develop, o PR não o piora e o parecer de QA registrou o primeiro caso como recomendado (A4 dele), fora da lista desta volta. O caso que era regressão, o `ignore=all` com commit novo no aninhado, foi corrigido: o último registro volta a ser desfeito.
 
-**A função de 6 linhas repetida.** Aceito a repetição: são dois scripts sem biblioteca comum, e criar uma para 6 linhas custaria mais do que evita. O preço aparece no A2, que precisa ser corrigido nos dois arquivos. Um terceiro uso já justifica a biblioteca.
+**A premissa mudada de `test_troca_de_commit_do_aninhado_segue_salva` é correta.** O teste passou a ter também uma mudança preparada e desfeita. Antes, ele exigia que a troca de commit do aninhado, sozinha e com `ignore=all`, gerasse registro, e a develop não faz isso: responde "nada novo". Com outra mudança junto, a troca é gravada. O teste na forma atual passa também com o `forge-salvar` da develop, então fixa o comportamento de sempre. O caso da troca sozinha ganhou teste próprio.
 
-**O A2 não bloqueia** porque o resultado é o mesmo e nenhum requisito fixa tempo. Recomendo corrigir na mesma volta, já que a mudança é de uma linha por arquivo. Medido com o git 2.53.0, 3 voltas por tamanho, em máquina carregada: valem as proporções, não os segundos.
+**Sondas.** 18 estados do repositório, no salvar e no desfazer, em três versões: develop, antes da volta e agora. No salvar, a única diferença desta volta é o `ignore=all`, que voltou a ser igual à develop. No desfazer, são as variações do A1 (também com o commit do aninhado mudado) e o `ignore=all`.
 
-**Testes.** `tests/test_salvar_desfazer.py` no head revisado: 55 testes, OK. As três specs de mutação do diff e as 10 partes da suíte estão verdes no CI desse head.
+**Testes.** As classes `SalvarProtegido` e `DesfazerProtegido` no head: 24 testes, OK. As 10 partes da suíte e as 4 specs de mutação do diff estão verdes no CI desse head.
 
-**afrouxamento real: não.** Nenhuma regra, trava ou teste da fábrica sai ou enfraquece, e a catraca passou.
+**afrouxamento real: não.** Nenhuma regra, trava ou teste da fábrica sai ou enfraquece.
 
-**Não verificado:** git diferente do 2.53.0 e aninhado ainda não registrado no projeto, que o parecer de segurança cobre.
+**Não verificado:** git diferente do 2.53.0. Os tempos são de máquina carregada: valem as proporções.
