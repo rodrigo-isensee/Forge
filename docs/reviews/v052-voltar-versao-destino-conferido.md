@@ -3,50 +3,44 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-voltar-versao-destino-conferido
-commit: d5b9136b14399f0f942e9ebdfd3e758323363007
-parecer: reprovado
+commit: 7c33ca9674c7547a24f790ca788a714609c5e988
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-26
 ---
 # Review: v052, volta de versão com destino conferido (E900.475, PR 1815)
 
+2.ª rodada (E900.483), só o delta da volta E900.482: `27e0b85230d3260f0a1bfd3cd52d906eda9c36e6..7c33ca9674c7547a24f790ca788a714609c5e988`.
+
 ## Achados
-- A1 (bloqueante) bin/forge-voltar-versao:87 · A conferência não cobre todo destino que a cópia grava: um caso reproduzido no head passa por ela, e a promessa do cabeçalho (linha 10) não se cumpre. Detalhe só no relatório reservado. Corrigir com teste e mutante.
-- A2 (recomendado) bin/forge-voltar-versao:143 · Com a `develop` aberta em outra worktree, o `switch` para a base falha, o `branch -d` também, e a branch criada pela volta fica (reproduzido). O recado não diz, e a próxima tentativa para em "já existe". Soltar o HEAD com `switch --detach` antes do `-d`.
-- A3 (recomendado) bin/forge-voltar-versao:223 · A primeira conferência lê a branch atual, mas a cópia parte da `develop`. Atalho só na branch atual recusa uma volta que na base saía 0 (reproduzido). Conferir a árvore da base, ou o recado sugerir ir para a `develop`.
+- A4 (recomendado) bin/forge-voltar-versao:104 · Se a atualização trocou uma pasta por um arquivo de mesmo nome, criar a pasta do destino falha com erro cru, com o plugin já trocado e a branch da volta aberta (reproduzido; igual na `develop`, não veio deste PR). Tratar em item próprio.
 
 ## Parecer
-**Reprovado** pelo A1. O desenho está certo: planejar sem gravar, recusar antes de trocar o plugin e conferir de novo na branch nova. Falta fechar um caso do próprio objetivo do item. A2 e A3 não bloqueiam.
+**Aprovado.** O A1 está fechado, com teste e mutante. A2 e A3 também. O A4 já existia antes deste PR e não bloqueia.
 
-afrouxamento real: não. A volta só ganhou paradas; nenhuma regra, asserção ou guarda saiu.
+afrouxamento real: não. O delta só acrescenta uma recusa e torna a cópia mais estrita; nenhuma regra, asserção ou guarda saiu.
 
-- ci: d5b9136b14399f0f942e9ebdfd3e758323363007 verde
+- ci: 7c33ca9674c7547a24f790ca788a714609c5e988 verde
 
-Run 51942482079: as 10 partes da suíte, a instalação e a mutação das 3 specs do diff verdes. O caso do A1 não tem teste, por isso o CI não o acusa.
+Run 51947005295: as 10 partes da suíte, a instalação e a mutação das 4 specs do diff verdes.
 
-### A conferência cobre todo arquivo que a volta copia, nos dois momentos?
-- **A lista, sim:** a conferência e a cópia usam a mesma função, `planejar`; nenhum arquivo é copiado sem passar por ela.
-- **Os dois momentos, sim:** antes de trocar o plugin e de novo na branch nova, antes da cópia.
-- **O lugar final da gravação, não em todo caso:** A1.
+### Os achados da 1.ª rodada
 
-### Alguma volta que hoje funciona passa a ser recusada?
-Sim, duas, reproduzidas com a base saindo 0 e o head saindo 1:
+| Achado | Estado | Como foi conferido |
+|---|---|---|
+| A1 | Fechado | As sondas da 1.ª rodada que o provaram agora param antes de trocar o plugin, sem mudar nada. A cópia também não grava dentro de um destino que é pasta |
+| A2 | Fechado | Com a `develop` aberta em outra worktree, a branch criada pela volta some e a pessoa fica na branch de antes; com o HEAD solto, no commit de antes |
+| A3 | Fechado pelo recado | A recusa segue, e agora sugere ir para a `develop` e rodar de novo. Era uma das duas saídas propostas |
 
-| Caso | Avaliação |
-|---|---|
-| Arquivo de `.forge/` que é atalho versionado para outra pasta do próprio projeto | Consequência direta da regra do item; o recado diz como resolver. Vale citar no corpo do PR |
-| Atalho só na branch atual, ausente da `develop` | Recusa desnecessária: A3 |
+### Alguma volta comum passou a ser recusada?
+Não pelo delta. Nove voltas em repositório descartável deram o mesmo resultado na base e no head: comum, esparsa, HEAD solto, a partir de outra branch, atalho interno para arquivo, modo de execução, arquivo que virou pasta, pasta vazia no lugar do arquivo e pasta que virou arquivo (esta falha nas duas: A4).
 
-Seguem funcionando: atalho que fica dentro de `.forge/`, arquivo que não seria copiado e atualização ainda não mesclada (testes do PR).
+Seguem as duas recusas já avaliadas na 1.ª rodada; a do atalho para outra pasta do projeto agora está no corpo do PR.
 
-### A branch da recusa é apagada só quando a própria volta a criou?
-Sim. Se ela já existia, a volta para antes, sem tocá-la, e o `-d` não força nada. O contrário falha num caso: a criada pela volta pode ficar (A2).
-
-### Os recados dizem o caminho, a causa e o que fazer?
-Sim nas duas recusas, com os nomes escapados e com o que mudou ("Não mudei nada" ou "Só o plugin voltou"). A lacuna é a do A2.
+### O tamanho e o corpo batem com o diff?
+Sim. O código do item soma 48 linhas novas e 11 removidas num arquivo só, com um comportamento. O corpo e o fragmento descrevem a recusa por pasta, a cópia, a branch apagada e a sugestão da `develop`.
 
 ### O que foi conferido
-- Os 4 módulos de teste da volta de versão no head: 40 testes verdes aqui.
-- Oito sondas em repositório descartável, base contra head.
-- As specs antigas de mutante só acompanham as linhas mudadas; as guardas e os testes são os mesmos.
-- Tamanho e escopo: um comportamento só, dentro do limite por item.
+- Os módulos de teste do destino, da volta esparsa e do arquivo escondido no head: 42 testes verdes aqui.
+- As oito sondas da 1.ª rodada e as nove voltas acima, base contra head.
+- As guardas novas têm mutante declarado; as specs antigas só acompanham as linhas mudadas.
