@@ -194,6 +194,9 @@ def main():
     if git(projeto, "rev-parse", "--is-inside-work-tree", check=False) != "true":
         sair(f"{projeto} não é um repositório git", 2)
     if mudou(projeto):
+        if fv.pode_ser_so_a_data(projeto):
+            sair("arquivo guardado por filtro do projeto parece mudado, e o Forge não roda o filtro para saber se foi só a data. "
+                 "Rode `git status`: se sair limpo, era só a data: rode de novo; se listar arquivos, commite ou guarde as mudanças antes", 2)
         sair("a cópia de trabalho não está limpa; commite ou guarde as mudanças antes", 2)
 
     # Antes de atualizar: o doutor (rápido, só avisa) mostra o que já está fora do lugar, para não somar problema a problema.
