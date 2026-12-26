@@ -752,7 +752,8 @@ class MarcaNoIndice(BaseVarrer):
     def test_c5_indice_dividido_antes_do_bit_fica(self):
         self.ficam(self.marcar("--split-index", "--skip-worktree"))
 
-    def test_c6_sparse_com_arquivo_fora_do_recorte_editado_fica(self):
+    def recortadas(self):
+        """Clones com `g` fora do recorte e editado, com a config que deixa o `git status` sem vê-lo."""
         for nome, config in (("s1", ("sparse.expectFilesOutsideOfPatterns", "true")), ("s2", ("core.sparseCheckout", "false"))):
             with self.subTest(nome):
                 d = self.novo(nome)
@@ -761,10 +762,22 @@ class MarcaNoIndice(BaseVarrer):
                 self.git(d, "config", "--worktree", *config)
                 (d / "g").write_text("só aqui\n")
                 self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
-                r = self.copia("limpar", str(d))  # o recorte grava config de fora da lista, que segura antes da marca
-                self.assertEqual(r.returncode, 2, r.stderr)
-                self.assertIn("config local fora da lista permitida: 'core.sparsecheckout'", r.stderr)
-                self.assertEqual((d / "g").read_text(), "só aqui\n")
+                yield d
+
+    def test_c6_sparse_com_arquivo_fora_do_recorte_editado_fica(self):
+        for d in self.recortadas():
+            (d / ".git" / "config.worktree").unlink()  # a config do recorte, fora da lista, seguraria antes; a marca fica no índice
+            self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
+            self.limpar_fica(d, "g")
+            self.assertEqual((d / "g").read_text(), "só aqui\n")
+
+    def test_c6_sparse_com_a_config_do_recorte_fica(self):
+        for d in self.recortadas():
+            r = self.copia("limpar", str(d))
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("config local fora da lista permitida: 'core.sparsecheckout'", r.stderr)
+            self.assertEqual((d / "g").read_text(), "só aqui\n")
+            self.assertTrue((d / ".git").exists())
 
     def test_c10_bit_no_submodulo_editado_fica(self):
         fonte = self.fora / "fonte"
