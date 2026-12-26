@@ -617,7 +617,10 @@ class PrazoDaParte(unittest.TestCase):
         trava = str(Path(self._t.name) / "do-grupo")  # presa enquanto vive o neto, no grupo do filho
         sono = ("import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); "
                 "print(flush=True); time.sleep(60)")
+        # sem o `vigiar_pai` no filho (o pai dele nunca "muda"): ele mataria o grupo ~1 s depois da saída do pai, e só
+        # o killpg do estouro pode soltar a trava
         self.modulo("a", "import subprocess, sys, time\n"
+                    "        os.getppid = lambda pai=os.getppid(): pai\n"
                     f"        p = subprocess.Popen([sys.executable, '-c', {sono!r}, {trava!r}], stdout=subprocess.PIPE)\n"
                     "        p.stdout.readline()\n"
                     "        time.sleep(60)")
