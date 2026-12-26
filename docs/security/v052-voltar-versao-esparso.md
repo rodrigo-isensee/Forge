@@ -3,38 +3,34 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-voltar-versao-esparso
-commit: e7eb8ad9c2f8af87e8847cf4c7f8a18e0a4c9121
-parecer: reprovado
+commit: 991f980e8566c10652a4a89525d416155c650a4d
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-25
 ---
-# Review de segurança: v052, volta de versão com checkout esparso (E900.377, PR 1784)
+# Review de segurança: v052, volta de versão com checkout esparso (E900.401, PR 1784)
 
-**Veredito:** reprovado: o A1 está fechado só em parte, com resto reproduzido, e a mutação do CI está vermelha (A3). **Afrouxamento real: não:** nenhuma regra nem guarda do script saiu; o A3 é um teste que deixou de provar uma guarda que continua no código.
+**Veredito:** aprovado: os dois bloqueantes da rodada anterior estão fechados e o delta não trouxe achado novo. **Afrouxamento real: não:** em relação à `develop`, o registro da volta ficou mais restrito, e nenhuma regra, guarda ou asserção de teste saiu.
 
-Gatilhos: nenhum da lista da R-SEGURANCA. O bloqueio é por defeito provado (R-REVIEW).
+Gatilhos: nenhum da lista da R-SEGURANCA.
 
 ## Achados
-- A1 (bloqueante) bin/forge-voltar-versao:57 · fechado em parte: a comparação aceita qualquer conteúdo que o caminho já teve, e não só o de antes da atualização; com o esparso ligado, num caso reproduzido, arquivo escondido entra no registro sem aviso; na develop, a volta parava
-- A3 (bloqueante) bin/forge-voltar-versao:49 · mutação vermelha no CI: sobreviveu o mutante da guarda "o arquivo local que a volta pula não entra no registro", de `tests/mutantes/v049-atualizar-grava-git-neutro-4.json`; o teste dela precisa voltar a prová-la
 
 ## Sondas
 
 ## Delta lido
-`de5712205584f68826d7d298424fc34aede99d06..e7eb8ad9c2f8af87e8847cf4c7f8a18e0a4c9121`; no domínio, só `bin/forge-voltar-versao`. O que o parecer anterior aprovou segue valendo.
+`e7eb8ad9c2f8af87e8847cf4c7f8a18e0a4c9121..991f980e8566c10652a4a89525d416155c650a4d` (E900.395 e E900.399); no domínio, só `bin/forge-voltar-versao`. O que os pareceres anteriores aprovaram segue valendo e não foi refeito.
 
-- **A1, aberto em parte.** O conteúdo que nunca esteve no git agora fica fora do registro e é citado, dentro e fora do cone; os casos da rodada anterior foram refeitos e passam. Resta o do achado acima, reproduzido dentro e fora do cone. Não há exposição de conteúdo novo: o que entra já estava na história do projeto. O dano é registrar, em nome da volta, um conteúdo que não é o de antes da atualização.
-- **A2, atendido.** A mensagem cita cada arquivo deixado de fora, com ou sem registro feito, e deixa de dizer que tudo está como antes.
+- **A1, fechado.** `bin/forge-voltar-versao:52` compara o conteúdo restaurado com o do commit de antes da atualização, e não mais com a história inteira. Os casos reproduzidos na rodada anterior, dentro e fora do cone, foram refeitos: o arquivo fica fora do registro e é citado. Os testes novos cobrem os dois.
+- **A3, fechado.** O teste da guarda do arquivo local que a volta pula voltou a prová-la: a spec `tests/mutantes/v049-atualizar-grava-git-neutro-4.json` terminou verde no CI do head revisado.
 
-**Correção mínima do A1:** comparar com o conteúdo do caminho no commit de antes da atualização, que o ponto de retorno já guarda (`head_antes`), em vez da história inteira; o que diferir fica de fora e é citado. Com teste do caso, dentro e fora do cone. Esforço P, dono `devops-engineer`. A correção é proposta, não foi testada aqui.
-
-**Correção mínima do A3:** ajustar o teste da guarda para que só ela barre o arquivo, e não também a comparação nova. Esforço P, dono `devops-engineer`.
-
-## Outras variações conferidas
-Em repositório de brinquedo, no git 2.53, com o script do head e o da base `e564fef2ee0e324383bde61a8c97f8f2872ad94c`: outro modo de esconder arquivo, atalho no lugar do arquivo e arquivo que a atualização apagou não levaram conteúdo da pessoa ao registro. Opções de exibição do histórico na config do projeto não abriram a comparação: no máximo deixam arquivo de fora, citado.
+## Respostas do brief
+- **Entra algo que a pessoa não queria?** Não, nos casos exercitados: só passa o conteúdo igual ao do commit de antes, lido pelos filtros do git ou byte a byte.
+- **Fica algo de fora sem avisar?** Não: todo arquivo que a comparação ou a marca do git deixa de fora é citado. Ponto de retorno sem o commit de antes, com ele vazio ou com um que o git não acha deixa tudo de fora, citado, em vez de aprovar por falta de informação.
+- **A mensagem diz o que aconteceu com o arquivo?** Sim: em cada caso com arquivo citado, o conteúdo no disco era o da cópia de antes da atualização, como a mensagem diz. Ela já não afirma que nada mudou no arquivo.
 
 ## CI e testes
-No head revisado, a mutação da spec citada no A3 terminou vermelha e a da spec deste item, verde. Aqui rodaram só `tests/test_voltar_versao_esparso.py` e `tests/test_atualizar_grava_git_neutro.py`: 41 testes, verdes. Nenhum cobre o resto do A1.
+No head revisado, as 10 partes da suíte, a instalação e as três specs de mutação do diff terminaram verdes. Aqui rodaram só `tests/test_voltar_versao_esparso.py` e `tests/test_atualizar_grava_git_neutro.py`: 46 testes, verdes. As sondas próprias usaram repositório de brinquedo, no git local.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito pedido. Ferramentas: leitura do código e sondas locais. O comportamento em git anterior ao 2.53 não foi reproduzido.
+Nenhum risco aceito pedido. Ferramentas: leitura do código e sondas locais. O comportamento em versões mais antigas do git não foi reproduzido.
