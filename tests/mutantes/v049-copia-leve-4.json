@@ -76,8 +76,8 @@
       "id": "CLB27",
       "guarda": "COPIA-BASE-OBJETOS (E1.2154): o git fora do sandbox roda com o teto (qa A1)",
       "arquivo": "bin/forge-copia",
-      "de": "*SEM_GC, *args], timeout=TETO_BASE_S).returncode",
-      "para": "*SEM_GC, *args]).returncode",
+      "de": "*SEM_GC, *args], TETO_BASE_S)",
+      "para": "*SEM_GC, *args], None)",
       "testes": [
         "tests.test_forge_copia_base.Atualizar.test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc"
       ]

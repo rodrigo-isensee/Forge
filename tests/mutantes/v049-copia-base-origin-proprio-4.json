@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K25",
+      "guarda": "A8: o git do principal só fala o protocolo file",
+      "arquivo": "bin/forge-copia",
+      "de": "protocolo=\"file\")\n    if rc",
+      "para": "protocolo=\"https:file\")\n    if rc",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K26",
+      "guarda": "A8: a base nasce sem o modelo do git",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--bare\", \"--template=\", novo",
+      "para": "\"--bare\", novo",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K27",
+      "guarda": "A11: a tag local do principal não entra na base",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--no-tags\", \"--prune\"",
+      "para": "\"--prune\"",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_tag_e_branch_locais_do_principal_nao_entram"
+      ]
+    },
+    {
+      "id": "K28",
+      "guarda": "A12: a ref que virou pasta não prende a base",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--no-tags\", \"--prune\"",
+      "para": "\"--no-tags\"",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_ref_que_vira_pasta_no_origin_nao_prende_a_base"
+      ]
+    },
+    {
+      "id": "K29",
+      "guarda": "o HEAD do origin não vira branch da base",
+      "arquivo": "bin/forge-copia",
+      "de": ", \"^refs/remotes/origin/HEAD\"",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K30",
+      "guarda": "a base local nasce sem gc automático",
+      "arquivo": "bin/forge-copia",
+      "de": "((\"gc.auto\", \"0\"),",
+      "para": "((\"gc.auto\", \"1\"),",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K31",
+      "guarda": "A13: a config que falha não vira base",
+      "arquivo": "bin/forge-copia",
+      "de": "rc or git_fora(\"-C\", novo",
+      "para": "False or git_fora(\"-C\", novo",
+      "testes": [
+        "tests.test_forge_copia_base.AtaquesProprio.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+      ]
+    },
+    {
+      "id": "K32",
+      "guarda": "A13: o passo que falhou antes do fetch não vira base",
+      "arquivo": "bin/forge-copia",
+      "de": "rc or buscar_do_principal(g, local, novo)",
+      "para": "False or buscar_do_principal(g, local, novo)",
+      "testes": [
+        "tests.test_forge_copia_base.AtaquesProprio.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+      ]
+    }
+  ]
+}
