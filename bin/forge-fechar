@@ -950,6 +950,18 @@ leitura_sem_merge() {
   printf '# confira; só apague depois de decidir\ngit log --oneline %q..%q' "$base" "$1"
 }
 
+# conferencia <pasta> <argumentos do git>: a linha de conferência que o usuário cola no terminal dele, onde não vale o ambiente do script
+# (FECHAR-DEFEITOS-TRIADOS): sem paginador (pager.<subcomando>), sem trava opcional (gancho post-index-change), sem fsmonitor e sem busca preguiçosa.
+conferencia() { local d="$1"; shift; printf 'GIT_NO_LAZY_FETCH=1 git --no-pager --no-optional-locks -c core.fsmonitor= -C %q %s' "$d" "$*"; }
+# status_sugerido <pasta> [--ignored]: o status sem entrar no submódulo (que tem config própria). Nenhuma opção desliga o filtro: se a config da
+# cópia define um (ou não se lê), no lugar do status sai a leitura dos filtros, que não roda programa.
+status_sugerido() {
+  if copia_define '^filter[.]' -C "$1"; then
+    printf '# o status rodaria o filtro da config desta cópia; veja o filtro antes\n'
+    conferencia "$1" config --show-origin --name-only --get-regexp "'^filter[.]'"
+  else conferencia "$1" status --short --branch "${@:2}" --ignore-submodules=dirty; fi
+}
+
 # faltam: dos sha40 da entrada, os que esta cópia não lê. buscar_de <fonte> <sha>...: só por leitura (sem ref nova nem FETCH_HEAD), um fetch
 # com todos; se ele falha (um sha que a fonte não tem traz nada), as metades, e só a que falha se divide de novo (A1 do review E132.2: um sha
 # ausente entre 266 custa uns 16 fetches, não 267).
@@ -1036,7 +1048,7 @@ indice_sem_marca() {
     esac
   done < <("${g[@]}" ls-files -v -z 2>/dev/null && printf 'ok\0')
   marcado=1
-  echo "aviso: o clone $d tem marca no índice (assume-unchanged ou skip-worktree, que o git status não mostra) ou o índice não se lê; confira com git -C $(printf '%q' "$d") ls-files -v" >&2
+  echo "aviso: o clone $d tem marca no índice (assume-unchanged ou skip-worktree, que o git status não mostra) ou o índice não se lê; confira com $(conferencia "$d" ls-files -v)" >&2
   return 1
 }
 # preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo ou ignorado (mudanca_na_copia), stash ou
@@ -1076,7 +1088,7 @@ limpar_clones() {
       copia_st=pendente
       pend_cmds="$pend_cmds
 # confira o origin; só apague depois de decidir
-git -C $(printf '%q' "$d") remote -v"
+$(conferencia "$d" remote -v)"
       continue
     fi
     sha_dela="$("${g[@]}" rev-parse -q --verify HEAD || true)"
@@ -1088,10 +1100,10 @@ git -C $(printf '%q' "$d") remote -v"
       copia_st=pendente
       if [ "$marcado" = 1 ]; then pend_cmds="$pend_cmds
 # confira a marca no índice, que o git status não mostra; só apague depois de decidir
-git -C $(printf '%q' "$d") ls-files -v"
+$(conferencia "$d" ls-files -v)"
       else pend_cmds="$pend_cmds
 # confira; só apague depois de decidir
-git -C $(printf '%q' "$d") status --short --branch --ignored"
+$(status_sugerido "$d" --ignored)"
       fi
     elif rm -rf -- "$d"; then
       echo "registro: apaguei o clone $d da branch $ref (limpo, tudo na origem, mesclado)"
@@ -1348,7 +1360,7 @@ limpar_copias_sem_merge() {
   [ "${#copias[@]}" != 0 ] || die "parou no --limpar: sem prova de merge: nenhum PR MERGED em $alvo para $ref e nenhuma cópia dela; nada foi apagado"
   for d in "${copias[@]}"; do
     if python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge-copia" "$blob_copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
-git -C $(printf '%q' "$d") status --short --branch"; fi
+$(status_sugerido "$d")"; fi
   done
   echo "limpeza: sem merge, cópias apagadas=$apagadas; a branch local e a remota de $ref ficam"
   [ -z "$pend" ] || { printf 'pendente, confira:%s\n' "$pend"; exit 3; }
