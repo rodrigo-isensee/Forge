@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-voltar-versao-esparso",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "voltar-versao: com o head_antes vazio o índice não vale como o de antes",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if not commit:",
+      "para": "if False:",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_ponto_sem_o_commit_de_antes_deixa_tudo_fora_e_citado"]
+    },
+    {
+      "id": "M18",
+      "guarda": "voltar-versao: duas leituras vazias não aprovam",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "bool(antigo) and ",
+      "para": "",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_o_commit_e_com_a_leitura_que_falha_o_arquivo_fica_fora"]
+    },
+    {
+      "id": "M19",
+      "guarda": "voltar-versao: compara com o commit de antes, e não com o de agora",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "meta.get(\"head_antes\")",
+      "para": "\"HEAD\"",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_o_esparso_registra_os_mesmos_arquivos"]
+    }
+  ]
+}

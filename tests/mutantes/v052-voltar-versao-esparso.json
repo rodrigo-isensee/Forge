@@ -52,9 +52,9 @@
     },
     {
       "id": "M7",
-      "guarda": "voltar-versao: o conteúdo que nunca esteve no git fica fora, mesmo sem marca visível",
+      "guarda": "voltar-versao: o conteúdo que não é o de antes da atualização fica fora, mesmo sem marca visível",
       "arquivo": "bin/forge-voltar-versao",
-      "de": " or not ja_esteve_no_git(projeto, n)]",
+      "de": " or not era_assim_antes(projeto, meta.get(\"head_antes\"), n)]",
       "para": "]",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_escondido_com_o_esparso_ligado_depois_e_fora_do_cone_nao_entra_no_registro"]
     },
@@ -68,18 +68,18 @@
     },
     {
       "id": "M9",
-      "guarda": "voltar-versao: o conteúdo que o git nunca teve não vale como dele",
+      "guarda": "voltar-versao: conteúdo diferente do de antes não vale",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "[1] in historia",
-      "para": "[1] in historia or True",
+      "de": "[1] == antigo for",
+      "para": "[1] == antigo or True for",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_escondido_dentro_do_cone_e_ausente_do_disco_nao_entra_no_registro"]
     },
     {
       "id": "M10",
-      "guarda": "voltar-versao: o conteúdo é lido com os filtros do git",
+      "guarda": "voltar-versao: o conteúdo é lido também com os filtros do git",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "\"hash-object\", ",
-      "para": "\"hash-object\", \"--no-filters\", ",
+      "de": "([], [\"--no-filters\"])",
+      "para": "([\"--no-filters\"],)",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_fim_de_linha_do_windows_so_no_disco_entra_no_registro"]
     },
     {
@@ -121,6 +121,14 @@
       "de": "\"Não há o que registrar\" if fora else",
       "para": "\"Não há o que registrar\" if False else",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_nada_a_registrar_e_com_arquivo_de_fora_a_mensagem_o_cita"]
+    },
+    {
+      "id": "M16",
+      "guarda": "voltar-versao: o conteúdo é lido também byte a byte",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "([], [\"--no-filters\"])",
+      "para": "([],)",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_fim_de_linha_do_windows_gravado_no_git_entra_no_registro"]
     }
   ]
 }

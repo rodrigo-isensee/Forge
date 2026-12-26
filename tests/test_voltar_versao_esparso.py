@@ -52,6 +52,11 @@ class VoltaEsparsa(unittest.TestCase):
                 self.escrever(self.ponto / "forge" / nome.removeprefix(".forge/"), texto)
         self.git("add", ".")
         self.git("commit", "-q", "-m", "antes")
+        self.atualizar()
+
+    def atualizar(self):
+        """Guarda o `head_antes` do ponto e faz o commit da atualização por cima."""
+        self.antes = self.git("rev-parse", "HEAD")
         self.escrever(self.proj / ".forge" / "versao", "0.0.1\n")
         self.escrever(self.proj / ".forge" / "fora" / "muda", "b\n")
         self.git("rm", "-q", ".forge/fora/velho")
@@ -72,7 +77,7 @@ class VoltaEsparsa(unittest.TestCase):
         self.git("sparse-checkout", "set", "app", ".forge/dentro")
         self.assertFalse((self.proj / ".forge" / "fora").exists(), "a pasta ficou no cone; o caso não prova nada")
 
-    def voltar(self, falha_no_add=False):
+    def voltar(self, falha_no_add=False, falha_na_leitura=False):
         """(código, o que disse, os argumentos dos `git add`)."""
         v, adds = carregar(), []
         real = v.git
@@ -82,9 +87,13 @@ class VoltaEsparsa(unittest.TestCase):
                 adds.append(args)
                 if falha_no_add:
                     return 1, ""
+            if falha_na_leitura and args[0] == "hash-object" and "--no-filters" not in args:
+                return 1, ""
             return real(projeto, *args)
 
         meta = {"plugin_antes": "0.0.0", "plugin_depois": "0.0.1", "branch_antes": "develop", "branch_upgrade": "forge/upgrade-0.0.1"}
+        if self.antes is not None:  # `None`: ponto sem `head_antes`
+            meta["head_antes"] = self.antes
         with mock.patch.multiple(v.fv, recusar_dentro_do_claude=lambda _: None, tem_terminal=lambda: True,
                                  marcar_usado=mock.DEFAULT, ultimo_ponto=lambda _: (self.ponto, meta),
                                  url_do_forge=lambda: "https://exemplo.test/x",
@@ -195,14 +204,98 @@ class VoltaEsparsa(unittest.TestCase):
         self.assertNotIn("fora do registro", dito)
 
     def test_fim_de_linha_do_windows_gravado_no_git_entra_no_registro(self):
-        """O git guarda `\\r\\n` e o `core.autocrlf` é ligado depois: o conteúdo lido pelos filtros seria outro."""
-        (self.proj / ".forge" / "local").write_bytes(b"a\r\n")
-        self.git("commit", "-q", "-am", "com crlf")
-        (self.ponto / "forge" / "local").write_bytes(b"a\r\n")
+        """O arquivo só existiu com `\\r\\n` no git e o `core.autocrlf` é ligado depois: o lido pelos filtros seria outro."""
+        self.git("reset", "-q", "--hard", self.antes)
+        (self.proj / ".forge" / "win").write_bytes(b"a\r\n")
+        self.git("add", ".forge/win")
+        self.git("commit", "-q", "-m", "com crlf")
+        self.antes = self.git("rev-parse", "HEAD")
+        (self.ponto / "forge" / "win").write_bytes(b"a\r\n")
+        (self.proj / ".forge" / "win").write_bytes(b"b\r\n")
+        self.git("commit", "-q", "-am", "atualizacao")
         self.git("config", "core.autocrlf", "true")
         codigo, dito, _ = self.voltar()
         self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), ["M\t.forge/win"])
+        self.assertEqual(self.git("rev-parse", "HEAD:.forge/win"), self.git("rev-parse", f"{self.antes}:.forge/win"))
         self.assertNotIn("fora do registro", dito)
+
+    def com_historia(self, antes_dela):
+        """Refaz a `develop`: o commit de antes, o que `antes_dela` grava e a atualização por cima."""
+        self.git("reset", "-q", "--hard", self.antes)
+        antes_dela()
+        self.atualizar()
+
+    def gravar_commit(self, nome, texto, mensagem):
+        self.escrever(self.proj / nome, texto)
+        self.git("add", nome)
+        self.git("commit", "-q", "-m", mensagem)
+
+    def test_conteudo_que_veio_de_mesclagem_entra_sem_aviso(self):
+        nome = ".forge/config"
+
+        def mesclagem():
+            self.gravar_commit(nome, "1\n2\n3\n4\n5\n", "base")
+            self.git("switch", "-q", "-c", "outra")
+            self.gravar_commit(nome, "1\n2\n3\n4\ncinco\n", "fim")
+            self.git("switch", "-q", "develop")
+            self.gravar_commit(nome, "um\n2\n3\n4\n5\n", "comeco")
+            self.git("merge", "-q", "--no-edit", "outra")
+        self.com_historia(mesclagem)
+        self.escrever(self.ponto / "forge" / "config", "um\n2\n3\n4\ncinco\n")
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.assertNotIn("fora do registro", dito)
+
+    def antigo_escondido(self, nome):
+        """O texto escondido é igual a um que o git já teve no caminho, mas não ao de antes da atualização."""
+        def historia():
+            atual = (self.proj / nome).read_text(encoding="utf-8")
+            self.gravar_commit(nome, "PESSOAL\n", "bem antigo")
+            self.gravar_commit(nome, atual, "de volta")
+        self.com_historia(historia)
+
+    def test_conteudo_antigo_escondido_e_fora_do_cone_fica_fora(self):
+        self.antigo_escondido(".forge/fora/muda")
+        self.escondido(".forge/fora/muda")
+        self.esparso()
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), ["A\t.forge/fora/velho", "M\t.forge/versao"])
+        self.sem_o_texto_no_registro(".forge/fora/muda", dito)
+
+    def test_conteudo_antigo_escondido_dentro_do_cone_e_ausente_fica_fora(self):
+        self.antigo_escondido(".forge/local")
+        self.esparso()
+        self.escondido(".forge/local")
+        (self.proj / ".forge" / "local").unlink()
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.sem_o_texto_no_registro(".forge/local", dito)
+
+    def test_ponto_sem_o_commit_de_antes_deixa_tudo_fora_e_citado(self):
+        """Ponto sem `head_antes`, com ele vazio (o git leria o índice) ou com um commit que o git não acha."""
+        develop = self.git("rev-parse", "develop")
+        for antes in (None, "", "0" * 40):
+            with self.subTest(antes=antes):
+                self.antes = antes
+                codigo, dito, adds = self.voltar()
+                self.assertEqual(codigo, 0, dito)
+                self.assertEqual(adds, [])
+                self.assertEqual(self.git("rev-parse", "develop"), develop)
+                for nome in (".forge/versao", ".forge/local", ".forge/dentro/x"):
+                    self.assertIn(f"  - {nome}", dito)
+                self.git("reset", "-q", "--hard")
+                self.git("clean", "-q", "-f", "-d", "--", ".forge")
+
+    def test_sem_o_commit_e_com_a_leitura_que_falha_o_arquivo_fica_fora(self):
+        """O registro de antes e a leitura pelos filtros saem vazios; vazio igual a vazio não pode aprovar."""
+        self.antes = "0" * 40
+        codigo, dito, adds = self.voltar(falha_na_leitura=True)
+        self.assertEqual((codigo, adds), (0, []), dito)
+        self.assertIn("  - .forge/local", dito)
 
     def test_atalho_versionado_nao_e_citado(self):
         os.symlink("local", self.proj / ".forge" / "atalho")

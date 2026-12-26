@@ -49,12 +49,15 @@ def restaurar_arquivos(projeto, ponto):
     return restaurados, sorted(a for a in versionados if a not in guardados and "run" not in Path(a).parts)
 
 
-def ja_esteve_no_git(projeto, nome):
-    """O conteúdo restaurado já foi gravado neste caminho (lido pelos filtros do git, como o git add). Atalho conta: a cópia não o troca."""
+def era_assim_antes(projeto, commit, nome):
+    """O conteúdo restaurado é o que o `commit` de antes da atualização tinha neste caminho, lido pelos filtros do git (como o git
+    add) ou byte a byte (o fim de linha pode ter mudado depois). Sem o commit, não. Atalho conta: a cópia não o troca."""
+    if not commit:  # vazio, o git leria o índice
+        return False
     if (projeto / nome).is_symlink():
         return True
-    historia = git(projeto, "log", "--format=", "--raw", "--no-abbrev", "--", f":(literal){nome}")[1].split()
-    return git(projeto, "hash-object", "--", nome)[1] in historia
+    antigo = git(projeto, "rev-parse", "-q", "--verify", f"{commit}:{nome}")[1]
+    return bool(antigo) and any(git(projeto, "hash-object", *cru, "--", nome)[1] == antigo for cru in ([], ["--no-filters"]))
 
 
 def voltar_projeto(projeto, ponto, meta):
@@ -84,12 +87,13 @@ def voltar_projeto(projeto, ponto, meta):
     esparso = ["--sparse"] if git(projeto, "config", "--bool", "core.sparseCheckout")[1] == "true" else []
     marcas = git(projeto, "ls-files", "-t", "-z", "--", ".forge")[1].split("\0")
     # a marca pode sumir com a restauração: quem decide também é o conteúdo que o ponto guardou
-    fora = [n for n in restaurados if f"S {n}" in marcas or not ja_esteve_no_git(projeto, n)]
+    fora = [n for n in restaurados if f"S {n}" in marcas or not era_assim_antes(projeto, meta.get("head_antes"), n)]
     nomes = [f":(literal){n}" for n in restaurados if n not in fora]
     aviso = "".join(f"\n  - {n}" for n in fora)
     if fora:
-        aviso = ("\nFicaram fora do registro (o git foi instruído a não olhar, ou o conteúdo guardado nunca esteve nele); "
-                 "estão no disco, confira antes de salvar:" + aviso)
+        aviso = ("\nFicaram fora do registro da volta: estes arquivos não estavam salvos assim no projeto antes da atualização, ou foram "
+                 "marcados para o git não acompanhar. Eles continuam no seu computador; nada foi apagado. Abra cada um antes de salvar: "
+                 "se for só seu, não o salve; se for do projeto ou você estiver em dúvida, peça ajuda ao Jarvis:" + aviso)
     codigo, _ = git(projeto, "add", "-f", *esparso, "--", *nomes) if nomes else (0, "")
     if codigo != 0:  # o índice ficou igual, e a comparação abaixo diria que não há nada a voltar
         print(f"Não consegui registrar a volta: o git add falhou. Os arquivos ficaram restaurados na branch {nova}; revise com git status.")
