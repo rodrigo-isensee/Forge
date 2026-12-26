@@ -1,0 +1,37 @@
+{
+  "pedido": "v052-atualizar-aviso-de-submodulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o aviso do submódulo passa para a tela",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        print(linha)\n    ramo = ",
+      "para": "        pass\n    ramo = ",
+      "testes": [
+        "tests.test_atualizar_aviso_de_submodulo.AvisoDoSubmodulo.test_submodulo_em_outro_commit_mostra_o_aviso_com_o_nome"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o aviso passa: o resto da saída do forge-upgrade segue escondido",
+      "arquivo": "bin/forge-atualizar",
+      "de": "l.strip().startswith(\"atenção  submódulo em outro commit\")",
+      "para": "True",
+      "testes": [
+        "tests.test_atualizar_aviso_de_submodulo.AvisoDoSubmodulo.test_submodulo_em_outro_commit_mostra_o_aviso_com_o_nome",
+        "tests.test_atualizar_aviso_de_submodulo.AvisoDoSubmodulo.test_sem_submodulo_nao_mostra_aviso"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o aviso sai também quando o doutor acha problema novo",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        print(linha)\n    ramo = ",
+      "para": "        if not fv.problemas_do_doutor(forge_novo / \"bin\", projeto)[0]:\n            print(linha)\n    ramo = ",
+      "testes": [
+        "tests.test_atualizar_aviso_de_submodulo.AvisoDoSubmodulo.test_problema_novo_do_doutor_mostra_o_aviso_e_o_achado"
+      ]
+    }
+  ]
+}
