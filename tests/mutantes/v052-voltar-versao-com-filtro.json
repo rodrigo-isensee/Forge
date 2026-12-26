@@ -26,7 +26,7 @@
       "de": "nome not in registrados or _estado_do_submodulo(",
       "para": "nome in registrados and _estado_do_submodulo(",
       "testes": [
-        "tests.test_voltar_versao.FiltroDoProjeto.test_mudanca_real_arquivo_novo_e_so_a_data_seguem_recusados_sem_o_filtro"
+        "tests.test_voltar_versao.FiltroDoProjeto.test_mudanca_real_e_arquivo_novo_seguem_recusados_sem_o_filtro"
       ]
     },
     {

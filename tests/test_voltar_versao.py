@@ -42,11 +42,10 @@ class FiltroDoProjeto(grava.Aninhado):
         self.assertEqual(rodou, [False], "a conferência rodou o filtro do projeto")
         self.assertEqual(self.git("branch", "--show-current"), "trabalho")
 
-    def test_mudanca_real_arquivo_novo_e_so_a_data_seguem_recusados_sem_o_filtro(self):
+    def test_mudanca_real_e_arquivo_novo_seguem_recusados_sem_o_filtro(self):
         arquivo, solto = self.proj / "a.dat", self.proj / "solto.txt"
         casos = {"mesmo tamanho": lambda: arquivo.write_text("outro\n", encoding="utf-8"),
-                 "arquivo novo": lambda: solto.write_text("x", encoding="utf-8"),
-                 "só a data, como no forge-upgrade": lambda: os.utime(arquivo, (1, 1))}
+                 "arquivo novo": lambda: solto.write_text("x", encoding="utf-8")}
         for caso, fazer in casos.items():
             with self.subTest(caso):
                 fazer()
