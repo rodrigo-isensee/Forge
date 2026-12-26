@@ -1,0 +1,70 @@
+{
+  "pedido": "v052-atualizar-nome-com-controle",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "não salvas: o nome sai escapado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "{mostrar(a)}\" for a in arquivos[:20])",
+      "para": "{a}\" for a in arquivos[:20])",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_nao_salvas_saem_escapadas"]
+    },
+    {
+      "id": "M2",
+      "guarda": "repositório interno: o nome sai escapado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "{mostrar(n)}\" for n in dentro)",
+      "para": "{n}\" for n in dentro)",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_repositorio_interno_sai_escapado"]
+    },
+    {
+      "id": "M3",
+      "guarda": "trazidos: o nome sai escapado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "{mostrar(a)}\" for a in arquivos[:30])",
+      "para": "{a}\" for a in arquivos[:30])",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_trazidos_saem_escapados_e_inteiros"]
+    },
+    {
+      "id": "M4",
+      "guarda": "aviso dos trazidos sensíveis: o nome sai escapado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "\", \".join(map(mostrar, sensivel[:10]))",
+      "para": "\", \".join(sensivel[:10])",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_aviso_dos_trazidos_sensiveis_sai_escapado"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o acento sai como é",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if unicodedata.category(c) in (\"Cc\", \"Cf\", \"Zl\", \"Zp\") else c",
+      "para": "if unicodedata.category(c) in (\"Cc\", \"Cf\", \"Zl\", \"Zp\") or ord(c) > 127 else c",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_nao_salvas_saem_escapadas"]
+    },
+    {
+      "id": "M6",
+      "guarda": "trazidos: o nome é lido com -z e chega inteiro",
+      "arquivo": "bin/forge-atualizar",
+      "de": "\"--name-only\", \"-z\",\n",
+      "para": "\"--name-only\",\n",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_trazidos_saem_escapados_e_inteiros"]
+    },
+    {
+      "id": "M7",
+      "guarda": "trazidos: nome fora do UTF-8 não derruba o comando",
+      "arquivo": "bin/forge-atualizar",
+      "de": "n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout",
+      "para": "n.decode(\"utf-8\") for n in r.stdout",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_trazidos_saem_escapados_e_inteiros"]
+    },
+    {
+      "id": "M8",
+      "guarda": "trazidos: a entrada vazia do fim da saída com -z não vira arquivo",
+      "arquivo": "bin/forge-atualizar",
+      "de": "r.stdout.split(b\"\\0\") if n]",
+      "para": "r.stdout.split(b\"\\0\") if True]",
+      "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_trazidos_saem_escapados_e_inteiros"]
+    }
+  ]
+}
