@@ -1,0 +1,146 @@
+{
+  "pedido": "v052-voltar-versao-preserva-escondido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "voltar-versao: o marcado com mudança é pulado na cópia",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "mantidos.append(nome)\n            continue",
+      "para": "mantidos.append(nome)",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_com_mudanca_fica_byte_a_byte_e_e_listado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "voltar-versao: a letra minúscula (assume-unchanged) também é marca",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "campos[0] == \"S\" or campos[0].islower()",
+      "para": "campos[0] == \"S\"",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_com_mudanca_fica_byte_a_byte_e_e_listado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "voltar-versao: só o marcado que mudou é pulado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": " and mudou_no_disco(projeto, nome, *marcas[nome])",
+      "para": "",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_sem_mudanca_volta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "voltar-versao: o erro do ls-files não é ignorado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if codigo != 0:\n        return None\n    entradas",
+      "para": "if False:\n        return None\n    entradas",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcas_que_nao_se_leem_nao_copiam_nada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "voltar-versao: o atalho no disco não é lido através",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if caminho.is_symlink():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_atalho_no_lugar_do_marcado_nao_e_atravessado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "voltar-versao: atalho no lugar de arquivo comum é mudança",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "modo != \"120000\" or git(",
+      "para": "git(",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_atalho_para_o_caminho_escrito_no_indice_tambem_e_mudanca"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "voltar-versao: o atalho igual ao do índice não é mudança",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "!= os.readlink(caminho)",
+      "para": "!= \"\"",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_atalho_marcado_e_sem_mudanca_nao_e_listado"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "voltar-versao: o ausente (fora do cone) volta",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if not caminho.exists():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_fora_do_cone_volta"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "voltar-versao: o disco é comparado também pelos filtros do git",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "([\"--no-filters\"], []))\n\n\ndef restaurar",
+      "para": "([\"--no-filters\"],))\n\n\ndef restaurar",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_fim_de_linha_que_o_git_iguala_nao_conta_como_mudanca"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "voltar-versao: o disco é comparado também byte a byte",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "([\"--no-filters\"], []))\n\n\ndef restaurar",
+      "para": "([],))\n\n\ndef restaurar",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_bytes_iguais_aos_do_indice_nao_contam_como_mudanca"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "voltar-versao: o nome listado sai escapado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "f\"  - {mostrar(n)}\" for n in mantidos",
+      "para": "f\"  - {n}\" for n in mantidos",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_nome_com_controle_sai_escapado"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "voltar-versao: sem arquivo mantido não há aviso",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if mantidos:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_sem_mudanca_volta"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "voltar-versao: com arquivo mantido, não diz que está tudo como antes",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if fora or mantidos else",
+      "para": "if fora else",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_so_o_escondido_a_voltar_nao_diz_que_esta_como_antes"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "voltar-versao: sem marcas lidas, a branch vazia não fica",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "        git(projeto, \"branch\", \"-d\", nova)\n        print(\"Não copiei",
+      "para": "        print(\"Não copiei",
+      "testes": [
+        "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcas_que_nao_se_leem_nao_copiam_nada"
+      ]
+    }
+  ]
+}

@@ -6,9 +6,12 @@ Lê o ponto de retorno guardado por `forge atualizar` (~/.local/state/forge/reto
 2) no projeto: atualização ainda não mesclada, volta para a branch de antes e MANTÉM a branch da atualização (feche o pull request, se
    abriu um); já mesclada, cria a branch `forge/voltar-<versão>` com os arquivos de antes (só os de `.forge/` que estão no git), num commit.
 Nunca força nada, nem reescreve a história, nem apaga branch, arquivo ou trabalho: arquivos que a atualização criou só são listados.
+Arquivo marcado para o git não acompanhar (`skip-worktree`, `assume-unchanged`) e com mudança sua não é copiado por cima: é listado.
 Saída: 0 voltou (ou você recusou); 1 não deu para voltar; 2 sem terminal."""
+import os
 import shutil
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,21 +35,51 @@ def ja_mesclada(projeto, meta):
     return any(git(projeto, "merge-base", "--is-ancestor", ramo, destino)[0] == 0 for destino in destinos)
 
 
-def restaurar_arquivos(projeto, ponto):
+def mostrar(nome):
+    """O nome como sai na lista: controle, formato invisível e separador de linha como `\\uXXXX`."""
+    return "".join(f"\\u{ord(c):04x}" if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c for c in nome)
+
+
+def marcados(projeto):
+    """{nome: (modo, objeto no índice)} dos arquivos de `.forge/` marcados `skip-worktree` (S) ou `assume-unchanged` (letra
+    minúscula): o `git status` não mostra o que mudou neles. None se o git não leu."""
+    codigo, saida = git(projeto, "ls-files", "-v", "-s", "-z", "--", ".forge")
+    if codigo != 0:
+        return None
+    entradas = (e.split("\t", 1) for e in saida.split("\0") if e)
+    return {nome: tuple(campos.split()[1:3]) for campos, nome in entradas if campos[0] == "S" or campos[0].islower()}
+
+
+def mudou_no_disco(projeto, nome, modo, objeto):
+    """O disco tem no `nome` coisa diferente do índice, pelos filtros do git ou byte a byte. Ausente não conta."""
+    caminho = projeto / nome
+    if caminho.is_symlink():  # a cópia atravessaria o atalho
+        return modo != "120000" or git(projeto, "cat-file", "blob", objeto)[1] != os.readlink(caminho)
+    if not caminho.exists():
+        return False
+    return all(git(projeto, "hash-object", *cru, "--", nome)[1] != objeto for cru in (["--no-filters"], []))
+
+
+def restaurar_arquivos(projeto, ponto, marcas):
     """Copia por cima os arquivos VERSIONADOS guardados no ponto. Nunca sobrescreve arquivo que o git não versiona (local, segredo,
-    ignorado). Devolve os arquivos restaurados e os versionados novos que a atualização criou (ficam)."""
+    ignorado) nem marcado de `marcas` com mudança no disco. Devolve os restaurados, os versionados novos que a atualização
+    criou (ficam) e os mantidos por essa marca."""
     versionados = set(fv.arquivos_versionados(projeto, ".forge"))
-    guardados, restaurados = set(), []
+    guardados, restaurados, mantidos = set(), [], []
     for origem in sorted(p for p in (ponto / "forge").rglob("*") if p.is_file()):
         relativo = origem.relative_to(ponto / "forge")
         guardados.add(str(Path(".forge") / relativo))
         destino = projeto / ".forge" / relativo
+        nome = str(Path(".forge") / relativo)
+        if nome in marcas and mudou_no_disco(projeto, nome, *marcas[nome]):
+            mantidos.append(nome)
+            continue
         if destino.exists() and str(Path(".forge") / relativo) not in versionados:
             continue
         destino.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(origem, destino)
         restaurados.append(str(Path(".forge") / relativo))
-    return restaurados, sorted(a for a in versionados if a not in guardados and "run" not in Path(a).parts)
+    return restaurados, sorted(a for a in versionados if a not in guardados and "run" not in Path(a).parts), mantidos
 
 
 def era_assim_antes(projeto, commit, nome):
@@ -81,7 +114,19 @@ def voltar_projeto(projeto, ponto, meta):
     if codigo != 0:
         print(f"Não consegui criar a branch {nova}: {saida}. Não mexi no projeto.")
         return 1
-    restaurados, novos = restaurar_arquivos(projeto, ponto)
+    escondidos = marcados(projeto)  # antes da cópia: depois dela o que a pessoa mudou já se perdeu
+    if escondidos is None:
+        git(projeto, "switch", "-q", "-")  # de volta à branch de antes
+        git(projeto, "branch", "-d", nova)
+        print("Não copiei nenhum arquivo: não consegui ler quais estão marcados para o git não acompanhar. Só o plugin voltou; "
+              "rode de novo ou peça ajuda ao Jarvis.")
+        return 1
+    restaurados, novos, mantidos = restaurar_arquivos(projeto, ponto, escondidos)
+    if mantidos:
+        print("Não copiei por cima destes arquivos: estão marcados para o git não acompanhar e têm mudança sua. Ficaram como "
+              "estavam, sem a cópia de antes da atualização. Abra cada um: se a mudança ainda vale, não precisa fazer nada; se "
+              "você quer a versão de antes ou está em dúvida, guarde uma cópia e peça ajuda ao Jarvis:\n"
+              + "\n".join(f"  - {mostrar(n)}" for n in mantidos))
     # por nome e com -f: a pasta ignorada faria o git add sair 1. O `skip-worktree` (S) fica fora: a mudança é só da pessoa.
     # --sparse (fora do cone esparso) só com o esparso ligado: pede git 2.34, e a fábrica aceita 2.31
     esparso = ["--sparse"] if git(projeto, "config", "--bool", "core.sparseCheckout")[1] == "true" else []
@@ -102,7 +147,7 @@ def voltar_projeto(projeto, ponto, meta):
     if git(projeto, "diff", "--cached", "--quiet")[0] == 0:  # só o índice: submódulo em outro commit não entra neste registro
         git(projeto, "switch", "-q", atual or base)
         git(projeto, "branch", "-d", nova)
-        sem = "Não há o que registrar" if fora else "Os arquivos do projeto já estão como eram antes da atualização"
+        sem = "Não há o que registrar" if fora or mantidos else "Os arquivos do projeto já estão como eram antes da atualização"
         print(f"{sem}; só o plugin voltou.{aviso}")
         return 0
     codigo, saida = git(projeto, "commit", "-q", "-m",

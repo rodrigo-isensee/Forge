@@ -16,7 +16,7 @@
       "arquivo": "bin/forge-voltar-versao",
       "de": "f\"S {n}\" in marcas or ",
       "para": "",
-      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_marca_posta_a_mao_fica_fora_do_git_add_e_do_registro"]
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_sem_mudanca_volta"]
     },
     {
       "id": "M3",
@@ -118,7 +118,7 @@
       "id": "M15",
       "guarda": "voltar-versao: com arquivo de fora, não diz que está tudo como antes",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "\"Não há o que registrar\" if fora else",
+      "de": "\"Não há o que registrar\" if fora or mantidos else",
       "para": "\"Não há o que registrar\" if False else",
       "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_nada_a_registrar_e_com_arquivo_de_fora_a_mensagem_o_cita"]
     },
