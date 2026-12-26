@@ -1,2 +1,0 @@
-### Corrigido
-- forge-changelog: a release que toca `tests/neutralidade.py`, `.claude/settings.json`, `.github/dependabot.yml`, `.github/CODEOWNERS`, `.github/rulesets/`, `.github/pareceres-lista-fechada.json` ou, em `templates/projeto/`, `.github/workflows/`, `.forge/config.json` e `.devcontainer/` não ganha mais a marca "sem guarda"; nome com acento e link no lugar da pasta também contam (E1.3620)

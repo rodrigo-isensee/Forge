@@ -144,7 +144,7 @@ class FilaCheiaSabida(PastaDeBrinquedo):
 
     def test_fila_cheia_mutante_acima_do_teto_recusa(self):
         """C4 e ataque (d): o `forge-mutante` de verdade, sem a vez e com a carga acima do teto, recusa e não começa."""
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
             (self.pasta / "bin").mkdir(exist_ok=True)
             shutil.copy(RAIZ / "bin" / nome, self.pasta / "bin" / nome)
         (self.pasta / "hooks").symlink_to(RAIZ / "hooks", target_is_directory=True)

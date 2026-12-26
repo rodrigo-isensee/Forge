@@ -5,9 +5,9 @@
     {
       "id": "M28",
       "guarda": "E14.1057 o git roda sem as variáveis GIT_* de quem chama",
-      "arquivo": "bin/forge_erros.py",
-      "de": "if not k.startswith(\"GIT_\")}",
-      "para": "if True}",
+      "arquivo": "bin/forge-check",
+      "de": "if not k.startswith(\"GIT_\") or (rede and",
+      "para": "if True or (rede and",
       "testes": [
         "tests.test_forge_erros.Armadilhas.test_git_que_falha_ou_quadro_ausente_devolvem_vazio"
       ]

@@ -26,7 +26,7 @@
       "id": "M42",
       "guarda": "COPIA-VARRER-APAGAR (A7, S2): o status da sombra não desce em submódulo",
       "arquivo": "bin/forge-copia",
-      "de": "*([\"--ignore-submodules=all\"] if sombra or rede else [])",
+      "de": "*([\"--ignore-submodules=all\"] if sombra or rede else [\"--ignore-submodules=dirty\"])",
       "para": "*([\"--ignore-submodules=all\"] if False else [])",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_s2_submodulo_depois_da_leitura_do_indice"

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RFC-M17",
+      "guarda": "E900.61: só http, https, ssh e arquivo falam com o remoto",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(b\"http\", b\"https\", b\"ssh\", b\"file\")",
+      "para": "(b\"http\", b\"https\", b\"ssh\", b\"file\", b\"ext\")",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_transporte_por_programa"
+      ]
+    },
+    {
+      "id": "RFC-M18",
+      "guarda": "E900.61: o fetch do clone parcial não abre outra busca, sem as opções desta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "protocolos, \"GIT_NO_LAZY_FETCH\": \"1\"}",
+      "para": "protocolos}",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_clone_parcial_nao_busca_sozinho"
+      ]
+    },
+    {
+      "id": "RFC-M19",
+      "guarda": "E900.61: a leitura em LC_ALL=C acha a chave com nome fora do UTF-8",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env=env | {\"LC_ALL\": \"C\"}, timeout=prazo",
+      "para": "env=env, timeout=prazo",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_nome_fora_do_utf8"
+      ]
+    },
+    {
+      "id": "RFC-M20",
+      "guarda": "E900.101: o aviso mostra só a parte fixa do nome da chave",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "re.sub(rb\"[.].*[.]\", b\".(...).\", c).decode(",
+      "para": "c.decode(",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M31",
+      "guarda": "E900.101: as chaves de protocolo e de desvio ficam fora do aviso",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c in dict(copia) if not c.startswith((b\"protocol.\", b\"http.\"))]",
+      "para": "for c in dict(copia) if True]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M32",
+      "guarda": "E900.101: o nome repetido depois do corte sai uma vez",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "list(dict.fromkeys(nomes))",
+      "para": "nomes",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M21",
+      "guarda": "E900.61: o apelido que a rede não chama fica fora do aviso",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "             if not re.match(rb\"alias[.](?!credential-|remote-)\", c)]",
+      "para": "             if True]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M22",
+      "guarda": "E900.61: a mensagem de tempo esgotado lê as opções em bytes",
+      "arquivo": "bin/forge-check",
+      "de": "[os.fsdecode(p) for p in cmd[1:]]",
+      "para": "[str(p) for p in cmd[1:]]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_no_tempo_esgotado"
+      ]
+    }
+  ]
+}

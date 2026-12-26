@@ -1,2 +1,0 @@
-### Corrigido
-- hook vigia [afrouxa-regra: R-CONFORMIDADE]: a leitura do git ignora mais programas definidos na cópia vigiada. Os avisos deste hook de controle diminuem dentro de repositório aninhado registrado no índice: ficam sem aviso o que já estava solto quando a sessão abriu, o arquivo acima de 2 MB, o que passa de 3.000 arquivos, a pasta que o hook não percorre, a mudança só de permissão e a mudança só no índice. Arquivo mudado e commit novo seguem acusados, e o link passa a contar pelo destino (criado, trocado ou apagado) em toda pasta vigiada (E1.3657, E1.3672)

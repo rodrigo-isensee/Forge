@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RFC-M1",
+      "guarda": "E900.61: o comando de rede do git() passa pela rede do usuário",
+      "arquivo": "bin/forge-check",
+      "de": "    if rede and sem_filtros is not None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_ssh_da_copia"
+      ]
+    },
+    {
+      "id": "RFC-M2",
+      "guarda": "E900.61: só o comando de rede lê a config da rede",
+      "arquivo": "bin/forge-check",
+      "de": "    if rede and sem_filtros is not None:",
+      "para": "    if sem_filtros is not None:",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_subcomando_da_lista_nao_le_e_a_leitura_vale_uma_vez_por_pasta"
+      ]
+    },
+    {
+      "id": "RFC-M3",
+      "guarda": "E900.61: a primeira leitura que falha já fecha, sem a segunda",
+      "arquivo": "bin/forge-check",
+      "de": "    if rede and sem_filtros is not None:",
+      "para": "    if rede:",
+      "testes": [
+        "tests.test_git_neutro.GanchoDaConfig.test_config_ilegivel_nao_roda_o_comando"
+      ]
+    },
+    {
+      "id": "RFC-M4",
+      "guarda": "E900.61: a leitura da config que falha, também por sinal (código negativo), fecha sem rodar o comando",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if r.returncode not in (0, 1):  # 1: nenhuma chave",
+      "para": "    if r.returncode > 1:  # 1: nenhuma chave",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_leitura_da_config_que_falha_fecha"
+      ]
+    },
+    {
+      "id": "RFC-M5",
+      "guarda": "E900.61: o aviso só sai quando o comando falha",
+      "arquivo": "bin/forge-check",
+      "de": "        if trocadas and (r is None or r.returncode):",
+      "para": "        if trocadas:",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    },
+    {
+      "id": "RFC-M6",
+      "guarda": "E900.61: a falha numa cópia sem chave própria não avisa",
+      "arquivo": "bin/forge-check",
+      "de": "        if trocadas and (r is None or r.returncode):",
+      "para": "        if True and (r is None or r.returncode):",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_falha_sem_chave_da_copia_nao_avisa"
+      ]
+    },
+    {
+      "id": "RFC-M7",
+      "guarda": "E900.61: o tempo esgotado também avisa",
+      "arquivo": "bin/forge-check",
+      "de": "        if trocadas and (r is None or r.returncode):",
+      "para": "        if trocadas and (r.returncode):",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_no_tempo_esgotado"
+      ]
+    },
+    {
+      "id": "RFC-M8",
+      "guarda": "E900.61: o comando que sai com erro avisa",
+      "arquivo": "bin/forge-check",
+      "de": "        if trocadas and (r is None or r.returncode):",
+      "para": "        if trocadas and (r is None):",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    }
+  ]
+}

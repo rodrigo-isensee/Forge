@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-atualizar-projeto-com-filtro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "forge-upgrade e forge-atualizar: arquivo por filtro que ninguém tocou não conta como mudança (a conferência antiga de volta)",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if nome not in intactos]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_recem_gravado_e_recem_tirado_do_git_estao_limpos"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "mudança real num arquivo por filtro segue recusada: os horários, o inode e o tamanho têm de bater",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if [int(d) for d in dados] == [",
+      "para": "        if True or [int(d) for d in dados] == [",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_e_arquivo_novo_seguem_recusados",
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_cada_dado_do_indice_conta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "só o horário do inode denuncia a troca do mesmo tamanho com a data devolvida",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "*divmod(real.st_ctime_ns, 10**9), *divmod(real.st_mtime_ns, 10**9),",
+      "para": "int(dados[0]), int(dados[1]), *divmod(real.st_mtime_ns, 10**9),",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_mudanca_real_e_arquivo_novo_seguem_recusados"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a folga é só do arquivo que passa pelo filtro do projeto",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if nome not in filtrados:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_arquivo_fora_do_filtro_segue_a_leitura_do_git"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "só o filtro da config do projeto dá a folga, não outro valor do atributo",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if filtro in filtros}",
+      "para": "if True}",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_arquivo_fora_do_filtro_segue_a_leitura_do_git"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "arquivo que some no meio da leitura segue como mudado, sem derrubar",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        except OSError:  # sumiu depois da leitura: segue como mudado\n            continue\n",
+      "para": "        except OSError:  # sumiu depois da leitura: segue como mudado\n            intactos.add(nome)\n            continue\n",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_arquivo_fora_do_filtro_segue_a_leitura_do_git"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "forge-upgrade: estado ilegível para em vez de contar como limpo",
+      "arquivo": "bin/forge-upgrade",
+      "de": "        sair(f\"o git status falhou ({erro}); não sei o que mudou na cópia de trabalho\", 2)",
+      "para": "        return False",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_indice_que_nao_se_le_para"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "forge-atualizar: estado ilegível para em vez de contar como limpo",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        raise SystemExit(f\"forge atualizar: o git status falhou ({erro}); não sei se há mudanças não salvas. Não mudei nada.\")",
+      "para": "        return []",
+      "testes": [
+        "tests.test_atualizar_git_neutro.FiltroDoProjeto.test_indice_que_nao_se_le_para"
+      ]
+    }
+  ]
+}
