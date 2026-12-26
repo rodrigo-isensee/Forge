@@ -72,5 +72,12 @@
         "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/promover-homolog.py",
+      "trecho": "git(\"rev-parse\", \"--verify\", \"-q\", f\"{r}^{{commit}}\", ok_vazio=True).returncode",
+      "motivo": "trocada por `if not sha` sobre sha_da_ref, com a mesma recusa e mensagem (M64 a cobre)"
+    }
   ]
 }

@@ -81,10 +81,10 @@ def git(*args, ok_vazio=False, cru=False):
 
 
 def sha_da_ref(nome):
-    """O commit da ref de nome inteiro (`origin/x` é a remota, `x` a local), ou None: tag ou branch de mesmo nome curto
+    """O commit da ref de nome inteiro (`origin/x` é a remota, `x` a local), ou vazio sem ela: tag ou branch de mesmo nome curto
     não toma o lugar dela."""
     inteiro = f"refs/remotes/{nome}" if nome.startswith("origin/") else f"refs/heads/{nome}"
-    return git("show-ref", "--verify", "--hash", inteiro, ok_vazio=True).stdout.strip() or None  # sem a ref, saída vazia
+    return git("show-ref", "--verify", "--hash", inteiro, ok_vazio=True).stdout.strip()
 
 
 def mostrar(ref, caminho, cru=False):
