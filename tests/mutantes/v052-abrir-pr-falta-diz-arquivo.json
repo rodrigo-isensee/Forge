@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-abrir-pr-falta-diz-arquivo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a falta por conteúdo fora do UTF-8 diz o nome do arquivo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if quais else \"\")]",
+      "para": "if False else \"\")]",
+      "testes": [
+        "tests.test_forge_abrir_pr.FaltaForaDoUtf8.test_arquivo_latin1_sai_nomeado_e_o_utf8_nao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o nome sai na falta com o caractere oculto escapado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "achados.append(mostrar(nome))",
+      "para": "achados.append(nome)",
+      "testes": [
+        "tests.test_forge_abrir_pr.FaltaForaDoUtf8.test_nome_com_caractere_oculto_sai_escapado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a falta continua quando a procura não acha arquivo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        return [f\"catraca {modo}: não li um nome ou arquivo do diff fora do UTF-8\" + (f\": {quais}\" if quais else \"\")]",
+      "para": "        return [f\"catraca {modo}: não li um nome ou arquivo do diff fora do UTF-8: {quais}\"] if quais else []",
+      "testes": [
+        "tests.test_forge_abrir_pr.FaltaForaDoUtf8.test_sem_arquivo_achado_a_falta_continua"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o arquivo apagado é procurado no merge-base",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "for ref in (\"HEAD\", mb):",
+      "para": "for ref in (\"HEAD\",):",
+      "testes": [
+        "tests.test_forge_abrir_pr.FaltaForaDoUtf8.test_latin1_apagado_que_so_existe_na_base_tambem_e_nomeado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a lista para em 5 arquivos",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "return achados[:5]",
+      "para": "return achados",
+      "testes": [
+        "tests.test_forge_abrir_pr.FaltaForaDoUtf8.test_a_lista_para_em_cinco_arquivos"
+      ]
+    }
+  ]
+}
