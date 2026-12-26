@@ -24,7 +24,8 @@ Passos, em ordem; para no primeiro erro:
 contra a origin/homolog local, ou contra o commit de `--homolog <sha40>` (o que o hook leu do remoto; a ref de commit pode
 ser qualquer uma, não só a develop); rc 0 promovível, 1 não (sempre 0 ou 1).
 As refs se leem pelo nome inteiro (`refs/remotes/origin/...`, `show-ref --verify`) e os objetos sem substituição; na
-release, com `git replace` no clone a conferência recusa, porque o forge-check não o ignora.
+release, a conferência recusa o clone com `git replace`, pai enxertado, história rasa ou commit-graph que não confere,
+porque o forge-check não os ignora.
 --dry-run: roda só as leituras locais dos passos 1 a 3, o forge-check pr inclusive (nenhum fetch, nenhum gh, nenhum PR, nenhuma escrita) e descreve 4 a 7.
 Sem --dry-run, antes do passo 1 roda `git fetch origin` (atualiza as refs remotas; é a única escrita local).
 Código de saída: 0 pronta para o merge direto (checks obrigatórios verdes; ou dry-run sem problema); 1 parou (inclui
@@ -67,10 +68,12 @@ def parar(msg, codigo=1):
 
 
 def git(*args, ok_vazio=False, cru=False):
-    """`cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436)."""
+    """`cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436).
+    Fora do `fetch` (que usa o proxy e a credencial do ambiente), sem as variáveis GIT_* herdadas, como o forge-check."""
+    herdado = {k: v for k, v in os.environ.items() if args[0] == "fetch" or not k.startswith("GIT_")}
     try:
-        r = subprocess.run(["git", *args], capture_output=True, text=not cru, timeout=120,
-                           env={**os.environ, **SEM_SUBSTITUICAO})
+        r = subprocess.run(["git", "-c", "advice.graftFileDeprecated=false", *args], capture_output=True, text=not cru,
+                           timeout=120, env={**herdado, **SEM_SUBSTITUICAO})
     except subprocess.TimeoutExpired:
         parar(f"git {' '.join(args)} passou de 120 s")
     if cru:
@@ -226,10 +229,23 @@ def conferir_contra_main(ref, versao):
 
 
 def conferir_sem_substituicao():
-    """O forge-check roda o git sem as variáveis GIT_*, e com ref de `git replace` leria outro objeto no lugar do commit."""
+    """O forge-check roda o git sem as variáveis GIT_*, e o estado local do clone que troca a história ou os objetos lidos
+    o faria julgar outra coisa que não o que o remoto tem: ref de `git replace`, pai enxertado, clone raso e commit-graph
+    que não confere com os objetos (o desta cópia e o de cada alternate)."""
+    recusa = "; a release não se confere com ele"
     if git("for-each-ref", "--count=1", "refs/replace/").stdout.strip():
-        parar("há substituição de objeto (git replace) neste clone, que o forge-check não ignora; a release não se confere "
-              "com ela (veja git replace -l)")
+        parar("há substituição de objeto (git replace) neste clone, que o forge-check não ignora" + recusa +
+              " (veja git replace -l)")
+    comum = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip())
+    for nome, remedio in (("info/grafts", "apague o arquivo"), ("shallow", "rode git fetch --unshallow")):
+        if (comum / nome).exists():
+            parar(f"há {comum / nome} neste clone, que muda a história que o forge-check lê{recusa} ({remedio})")
+    contagem = git("count-objects", "-v").stdout.splitlines()
+    alternados = [linha.partition(": ")[2] for linha in contagem if linha.startswith("alternate: ")]
+    for pasta in (str(comum / "objects"), *alternados):
+        if git("commit-graph", "verify", "--no-progress", f"--object-dir={pasta}", ok_vazio=True).returncode:
+            parar(f"o commit-graph de {pasta} não confere com os objetos{recusa} "
+                  "(rode git commit-graph write --reachable nesse repositório)")
 
 
 def conferir_retro_de_erros(versao):

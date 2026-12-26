@@ -56,7 +56,7 @@
       "id": "M56",
       "guarda": "o script lê sem substituição",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "env={**os.environ, **SEM_SUBSTITUICAO})",
+      "de": "env={**herdado, **SEM_SUBSTITUICAO})",
       "para": "env=None)",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_substituicao_nao_esconde_o_parecer_reprovado"

@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-promocao-sai-do-rascunho-6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M75",
+      "guarda": "pai enxertado recusa a release",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "(\"info/grafts\", \"apague o arquivo\"), ",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado",
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_estado_local_nao_salva_o_parecer_desatualizado"
+      ]
+    },
+    {
+      "id": "M76",
+      "guarda": "clone raso recusa a release",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": ", (\"shallow\", \"rode git fetch --unshallow\")",
+      "para": ",",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado"
+      ]
+    },
+    {
+      "id": "M77",
+      "guarda": "o commit-graph da cópia é conferido",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "str(comum / \"objects\"), *alternados",
+      "para": "*alternados",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado"
+      ]
+    },
+    {
+      "id": "M78",
+      "guarda": "o commit-graph de cada alternate é conferido",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "str(comum / \"objects\"), *alternados",
+      "para": "str(comum / \"objects\"),",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado"
+      ]
+    },
+    {
+      "id": "M79",
+      "guarda": "commit-graph que não confere recusa",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "f\"--object-dir={pasta}\", ok_vazio=True).returncode:",
+      "para": "f\"--object-dir={pasta}\", ok_vazio=True).returncode < 0:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado"
+      ]
+    },
+    {
+      "id": "M80",
+      "guarda": "o script não herda GIT_*",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": " or not k.startswith(\"GIT_\")}",
+      "para": " or True}",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado"
+      ]
+    },
+    {
+      "id": "M81",
+      "guarda": "o fetch usa o ambiente",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "args[0] == \"fetch\" or ",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_fetch_segue_com_a_configuracao_do_ambiente"
+      ]
+    },
+    {
+      "id": "M82",
+      "guarda": "sem o aviso de descontinuado no stderr",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"-c\", \"advice.graftFileDeprecated=false\", ",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr"
+      ]
+    }
+  ]
+}

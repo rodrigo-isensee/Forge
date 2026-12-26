@@ -41,7 +41,7 @@ import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
-from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_TETO, INTEGRACAO, INVISIVEIS, OPACO,OPCAO_DE_REAVALIACAO, PLUGIN,
+from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_TETO, INTEGRACAO, INVISIVEIS, OPACO, OPCAO_DE_REAVALIACAO, PLUGIN,
                     PROFUNDIDADE, PROMOCAO, SHELLS_DA_REAVALIACAO, LancadorDemais, TextoDivididoAberto, bloquear,
                     contorno_da_reavaliacao, conteudos_de_crase, copia_de_trabalho, formas_que_o_shell_le, corpo_so_lido, depois_das_atribuicoes, e_clone_do_forge,
                     excede_o_teto, executar,

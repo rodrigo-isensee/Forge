@@ -2,6 +2,7 @@
 
 Repositório temporário com remoto local; `gh` é falso (FORGE_GH, só vale com FORGE_PROMOVER_TESTE=1) e registra cada chamada.
 """
+import hashlib
 import importlib.util
 import io
 import json
@@ -44,6 +45,25 @@ AUTO = "--" + "auto"  # PROMOVER-SEM-AUTO-MERGE: o merge automático é proibido
 RETRO = "Autor: forge:agile-coach\nJanela: 2026-01-01 00:00 a 2026-01-02 00:00\n\n| chave | classe | autor | repetido | cartão |\n"
 ERRO_NA_JANELA = "# P\n\n## Histórico\n- 2026-01-01 12:00: ERRO-JARVIS: estado: abri sem reproduzir. Prevenção: reproduzir antes.\n"
 VERDES = (("bateria", "pass"), ("bateria (python 3.14)", "pass"), ("catraca", "pass"))
+
+
+ESTADOS_LOCAIS = ("enxerto", "raso", "grafo", "grafo do alternate")
+
+
+def dar_pai_no_grafo(arquivo, commit, pai):
+    """Dá `pai` a `commit` (mais um, ou o primeiro da raiz) no commit-graph (formato v1, SHA-1) e refaz a soma do fim."""
+    dados = bytearray(arquivo.read_bytes())
+    indice = {bytes(dados[8 + 12 * i:12 + 12 * i]): int.from_bytes(dados[12 + 12 * i:20 + 12 * i], "big")
+              for i in range(dados[6])}
+    total = int.from_bytes(dados[indice[b"OIDF"] + 1020:indice[b"OIDF"] + 1024], "big")
+    shas = [dados[indice[b"OIDL"] + 20 * i:indice[b"OIDL"] + 20 * (i + 1)].hex() for i in range(total)]
+    onde = indice[b"CDAT"] + 36 * shas.index(commit) + 20  # árvore (20), primeiro pai (4), segundo pai (4)
+    if dados[onde:onde + 4] != bytes.fromhex("70000000"):  # "sem pai": o segundo só vale depois do primeiro
+        onde += 4
+    dados[onde:onde + 4] = shas.index(pai).to_bytes(4, "big")
+    dados[-20:] = hashlib.sha1(dados[:-20]).digest()
+    arquivo.chmod(0o644)
+    arquivo.write_bytes(dados)
 
 
 def checks(*itens, evento="pull_request"):
@@ -128,6 +148,37 @@ class Promover(unittest.TestCase):
 
     def refs(self):
         return self.git("for-each-ref", "--format=%(refname) %(objectname)")
+
+    def enganar(self, estado):
+        """Release com código mudado depois do parecer e um estado local do clone (`ESTADOS_LOCAIS`) que, sem a guarda,
+        troca o que o forge-check lê. Devolve o sha da develop e o trecho da recusa."""
+        self.pronta()
+        self.escrever("codigo.py", "x = 1\n")
+        self.avancar()
+        meio = self.git("rev-parse", "HEAD")
+        self.avancar()
+        sha = self.git("rev-parse", "HEAD")
+        main = self.git("rev-parse", "refs/remotes/origin/main")
+        pais = self.git("rev-list", "--parents", "-n1", main).split()[1:]
+        info = self.proj / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        if estado == "enxerto":
+            (info / "grafts").write_text(" ".join([main, *pais, meio]) + "\n")
+            return sha, "info/grafts"
+        if estado == "raso":
+            (self.proj / ".git" / "shallow").write_text(main + "\n")
+            return sha, "git fetch --unshallow"
+        self.git("commit-graph", "write", "--reachable")
+        objetos = self.proj / ".git" / "objects"
+        grafo = objetos / "info" / "commit-graph"
+        dar_pai_no_grafo(grafo, main, meio)
+        if estado == "grafo do alternate":
+            outro = self.tmp / "outro.git"
+            self.git("init", "-q", "--bare", str(outro), cwd=self.tmp)
+            remoto_sem_manutencao(outro)
+            grafo.replace(outro / "objects" / "info" / "commit-graph")
+            (objetos / "info" / "alternates").write_text(f"{outro / 'objects'}\n")
+        return sha, "não confere com os objetos"
 
 
 class DryRun(Promover):
@@ -897,6 +948,53 @@ class RefsPeloNomeInteiro(Promover):
         for args in (("--conferir-ref", sha), ("--dry-run",)):
             with self.subTest(args=args):
                 self.recusa(self.roda(*args), "substituição de objeto")
+
+
+    def test_estado_local_nao_salva_o_parecer_desatualizado(self):
+        for estado in ESTADOS_LOCAIS:
+            with self.subTest(estado=estado):
+                sha, motivo = self.enganar(estado)
+                self.recusa(self.roda("--conferir-ref", sha), motivo)
+                self.recusa(self.roda("--dry-run"), motivo)
+                self.tearDown()
+                self.setUp()
+
+    def test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado(self):
+        sha, motivo = self.enganar("enxerto")
+        limpo = self.tmp / "limpo.git"
+        shutil.copytree(self.proj / ".git", limpo)
+        (limpo / "info" / "grafts").unlink()
+        self.recusa(self.roda("--conferir-ref", sha, env={"GIT_COMMON_DIR": str(limpo)}), motivo)
+        arvore = self.tmp / "arvore"
+        self.git("worktree", "add", "-q", "--detach", str(arvore))
+        self.proj = arvore
+        self.recusa(self.roda("--conferir-ref", sha), motivo)
+
+    def test_commit_graph_integro_nao_recusa(self):
+        self.pronta()
+        self.git("commit-graph", "write", "--reachable")
+        r = self.roda("--conferir-ref", self.git("rev-parse", "HEAD"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr(self):
+        self.pronta()
+        spec = importlib.util.spec_from_file_location("promover_homolog", SCRIPT)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        antes = os.getcwd()
+        self.addCleanup(os.chdir, antes)
+        os.chdir(self.proj)
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            r = modulo.git("rev-list", "--count", "HEAD")
+        os.chdir(antes)
+        self.assertEqual(r.stderr, "")
+
+    def test_fetch_segue_com_a_configuracao_do_ambiente(self):
+        self.pronta()
+        self.git("remote", "set-url", "origin", "apelido:forge")
+        r = self.roda(env={"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{self.remoto}.insteadOf",
+                           "GIT_CONFIG_VALUE_0": "apelido:forge"})
+        self.assertIn("[1] refs conferidas", r.stdout, r.stderr)
 
 
 class ConferirRefSaida(unittest.TestCase):

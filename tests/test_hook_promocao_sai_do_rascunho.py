@@ -173,6 +173,15 @@ class Recusadas(Promocao):
         self.git("replace", nova, boa)
         self.recusa(PRONTO, "substituição de objeto")
 
+    def test_estado_local_nao_salva_o_parecer_desatualizado(self):
+        for estado in promo.ESTADOS_LOCAIS:
+            with self.subTest(estado=estado):
+                _, motivo = self.enganar(estado)
+                self.marcar()
+                self.recusa(PRONTO, motivo)
+                self.tearDown()
+                self.setUp()
+
     def test_origin_que_nao_e_o_forge(self):
         self.pronta()
         self.marcar()
