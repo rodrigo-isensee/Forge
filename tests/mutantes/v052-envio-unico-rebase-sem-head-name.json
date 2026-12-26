@@ -1,0 +1,11 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "ERH1", "guarda": "sem head-name a saída é --quit, nunca sempre --continue", "arquivo": "bin/forge-enviar-pareceres", "de": "            marca = \"sem-head-name\"", "para": "            pass", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_o_comando_sugerido_encerra_o_rebase_sem_head_name"]},
+    {"id": "ERH2", "guarda": "com head-name a saída segue --continue, nunca sempre --quit", "arquivo": "bin/forge-enviar-pareceres", "de": " and not os.path.lexists(os.path.join(raiz, achadas[marca], \"head-name\"))", "para": "", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_rebase_com_head_name_segue_com_continue"]},
+    {"id": "ERH3", "guarda": "sem head-name o envio continua recusado", "arquivo": "bin/forge-enviar-pareceres", "de": "    if achadas:", "para": "    if achadas and (\"rebase-merge\" not in achadas or os.path.lexists(os.path.join(raiz, achadas[\"rebase-merge\"], \"head-name\"))):", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_o_comando_sugerido_encerra_o_rebase_sem_head_name"]},
+    {"id": "ERH4", "guarda": "o head-name se procura a partir da raiz, não da pasta de quem chama", "arquivo": "bin/forge-enviar-pareceres", "de": "os.path.lexists(os.path.join(raiz, achadas[marca], \"head-name\"))", "para": "os.path.lexists(os.path.join(achadas[marca], \"head-name\"))", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_rebase_com_head_name_segue_com_continue"]},
+    {"id": "ERH5", "guarda": "só as marcas de rebase procuram head-name", "arquivo": "bin/forge-enviar-pareceres", "de": "elif SAIDA[marca] == REBASE and ", "para": "elif ", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_recusa_cada_marca_de_operacao"]}
+  ]
+}
