@@ -17,6 +17,7 @@ from test_hooks import Fixture  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SKILL = RAIZ / "skills" / "esperar-estado" / "SKILL.md"
+ESPERA_YML = RAIZ / ".github" / "workflows" / "espera.yml"
 DETALHE = RAIZ / "skills" / "esperar-estado" / "envio-longo.md"  # o laço sem teto (regra 6) mudou para cá (v0478 E96.1)
 TECH_LEAD = RAIZ / "agents" / "tech-lead.md"
 # Aos 180 s a ferramenta Bash passa a chamada para segundo plano (ESPERAR-ESTADO-180S): cada laço cabe em 170 s.
@@ -89,7 +90,8 @@ class LacoDoPr(unittest.TestCase):
         sleep = pasta / "sleep"
         sleep.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         sleep.chmod(0o755)
-        env = dict(os.environ, PATH=f"{pasta}{os.pathsep}{os.environ.get('PATH', '')}")
+        # sem herdar o ambiente (AR-4): o PATH (falsos antes do bash e do awk), uma HOME vazia e o idioma
+        env = {"PATH": f"{pasta}{os.pathsep}{os.environ.get('PATH', os.defpath)}", "HOME": str(pasta), "LC_ALL": "C.UTF-8"}
         r = subprocess.run(["bash", "--norc", "--noprofile", "-c", bloco or laco()], env=env, capture_output=True, text=True,
                            timeout=60)
         vistas = pasta / "vistas"
@@ -154,7 +156,9 @@ class LacoDoPr(unittest.TestCase):
 
     # ESPERAR-ESTADO-ESPERA (v052 E900.16): decidem as linhas, não o código do `gh pr checks` (1 com uma falha e 18 pendentes;
     # 8 com só o parecer ou o rótulo por vir). `codigo` é o que o gh devolve em cada caso.
-    ESPERAM = ("bateria", "bateria (pareceres)", "bateria (espera parecer)", "catraca (espera rótulo)")
+    # Os dois `falta` são os agregadores do CI, pendentes na fila e na execução (v052 E900.298).
+    ESPERAM = ("bateria", "bateria (pareceres)", "bateria (espera parecer)", "catraca (espera rótulo)",
+               "bateria (suíte verde, falta parecer)", "catraca (conferência verde, falta rótulo)")
 
     def conferir(self, linhas, codigo, fim):
         """`fim=None`: o laço continua (o com teto dá fim=teto; o longo só sai no MERGED da 7.ª leitura)."""
@@ -176,6 +180,20 @@ class LacoDoPr(unittest.TestCase):
             self.conferir([("suíte", "pass"), (nome, "pending")], 8, "checks:3")
         self.conferir([("suíte", "pass")] + [(nome, "pending") for nome in self.ESPERAM], 8, "checks:3")
         self.conferir([("suíte", "fail"), ("bateria (espera parecer)", "pending")], 1, "checks:1")
+
+    def test_os_nomes_de_espera_sao_os_do_workflow(self):
+        """v052 E900.298: o status e o job de cada fluxo, lidos do espera.yml; nome novo lá sem o laço saber cai aqui."""
+        nomes = re.findall(r'(?:CONTEXTO|job)="([^"]+)"', ESPERA_YML.read_text(encoding="utf-8"))
+        self.assertEqual(len(nomes), 4)
+        self.assertEqual(set(nomes), set(self.ESPERAM) - {"bateria", "bateria (pareceres)"})
+
+    def test_nome_parecido_com_o_de_espera_segura_o_laco(self):
+        """v052 E900.298: o nome da `bateria` é exato; o do rótulo, o parêntese inteiro (a `conformidade` recusa o laço
+        que escreve `catraca`)."""
+        for nome in ("bateria (passos)", "bateria (suíte verde)", "outra (espera parecer)", "catraca (espera parecer)",
+                     "x bateria (suíte verde, falta parecer)", "bateria (suíte verde, falta parecer) 2",
+                     "catraca (conferência verde, falta rótulo) 2", "catraca (falta rótulo)", "catraca (conferência)"):
+            self.conferir([("lint", "pass"), (nome, "pending")], 8, None)
 
     def test_so_a_espera_na_lista_ainda_e_pendente(self):  # PR recém-aberto: os testes ainda não apareceram
         self.conferir([("catraca (espera rótulo)", "pending"), ("cobertura", "skipping")], 8, None)
@@ -199,6 +217,14 @@ class LacoDoPr(unittest.TestCase):
 
     def test_check_pulado_junto_de_pass_segue_verde(self):
         self.conferir([("suíte", "pass"), ("cobertura", "skipping")], 0, "checks:0")
+
+    def test_aviso_sem_tabulacao_junto_de_pass_nao_vira_vermelho(self):
+        """v052 E900.183: o `gh` mistura um aviso na saída (`2>&1`); linha sem tabulação não é check (guarda `NF>1`)."""
+        saida = f"A new release of gh is available: 2.0.0 -> 2.1.0\n{LINHA_DO_CODIGO[0]}"
+        for bloco in (None, laco_longo()):
+            with self.subTest(longo=bloco is not None):
+                r, vistas = self.rodar(["OPEN"], checks=0, saida=saida, bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=checks:0\n", 0, 1))
 
     def test_a_skill_diz_o_que_o_checks_1_cobre(self):
         linha = re.search(r"(?m)^\| `fim=checks:1` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)

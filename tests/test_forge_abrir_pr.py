@@ -9,7 +9,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
@@ -331,18 +333,20 @@ def carregar(nome, caminho):
     return modulo
 
 
-class ArquivosDoBrief(Repo):
-    """PR3: com --brief selado, o diff tem de caber na linha `arquivos:` do brief, fora testes, mutantes, fragmento, pareceres e
-    derivados. O brief selado fica fora do repositório, em `<fábrica>/docs/briefs/`, com o selo no pedido `x` da mesma fábrica."""
+class BriefSelado(Repo):
+    """Base sem casos: o brief selado em `<fábrica>/docs/briefs/`, com o selo no pedido `x` da mesma fábrica, fora do repositório."""
     def setUp(self):
         super().setUp()
         fabrica = self.dir.parent / "fabrica"
         (fabrica / "docs" / "briefs").mkdir(parents=True)
         (fabrica / "docs" / "pedidos").mkdir()
         self.brief = fabrica / "docs" / "briefs" / "x-tech-lead-1.md"
-        self.brief.write_text(BRIEF, encoding="utf-8")
-        sha = hashlib.sha256(BRIEF.encode("utf-8")).hexdigest()
-        (fabrica / "docs" / "pedidos" / "x.md").write_text(
+        self.selar(BRIEF)
+
+    def selar(self, texto):
+        self.brief.write_text(texto, encoding="utf-8")
+        sha = hashlib.sha256(texto.encode("utf-8")).hexdigest()
+        (self.brief.parent.parent / "pedidos" / "x.md").write_text(
             f"# Pedido x\n\n## Histórico\n- 2026-11-29 10:00: brief selado docs/briefs/x-tech-lead-1.md {sha}\n", encoding="utf-8")
 
     def commitar(self, nomes):
@@ -355,6 +359,9 @@ class ArquivosDoBrief(Repo):
         self.git("commit", "-qm", "arquivos")
         self.git("push", "-q", "origin", "melhoria/x")
 
+class ArquivosDoBrief(BriefSelado):
+    """PR3: com --brief selado, o diff tem de caber na linha `arquivos:` do brief, fora testes, mutantes, fragmento, pareceres e
+    derivados."""
     def test_tudo_declarado_ou_aceito_cria_o_rascunho(self):
         self.salvar("if x > 9:")
         self.commitar(ACEITOS)
@@ -453,6 +460,133 @@ class ArquivosDoBrief(Repo):
         r = self.abrir("--brief", "nada.md")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("ou o brief: FileNotFoundError", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+
+FORA_DO_UTF8 = os.fsdecode(b"bin/a\xff.py")
+INVISIVEL = "tem caractere de controle, separador Unicode ou byte fora do UTF-8: renomeie o arquivo"
+
+
+class NomesDoDiff(BriefSelado):
+    """v052 E900.252: a abertura lê os nomes do diff separados por NUL, como a entrega. Nome com acento, aspas ou barra invertida
+    que o brief declara passa; nome com controle, separador Unicode ou byte fora do UTF-8 é falta mesmo em pasta declarada."""
+
+    def setUp(self):
+        super().setUp()
+        self.salvar("if x > 9:")
+
+    def head(self):
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.dir, env=self.env, capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def abrir_declarando(self, declarados, nomes):
+        self.selar(BRIEF.replace("lib.py, bin/", declarados))
+        self.commitar(nomes)
+        return self.abrir("--brief", str(self.brief))
+
+    def abrir_pelo_modelo(self):
+        (self.dir / "secoes.md").write_text(SECOES, encoding="utf-8")
+        r = self.abrir("--secao", "Situação observada=nada", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return self.corpo_gh.read_text(encoding="utf-8")
+
+    def faltas_do_brief(self, r):
+        """As linhas `brief:` da recusa, partidas só na quebra de linha; confere que o gh não foi chamado."""
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+        return [x for x in r.stdout.split("\n") if x.startswith("brief: ")]
+
+    def recusados(self, declarados, faltas):
+        """Cada nome é o único caso no diff e a recusa traz só a linha `brief:` dele, sem chamar o gh."""
+        inicio = self.head()
+        for nome, falta in faltas.items():
+            with self.subTest(ascii(nome)):
+                self.assertEqual(self.faltas_do_brief(self.abrir_declarando(declarados, (nome,))), [falta])
+            self.git("reset", "-q", "--hard", inicio)
+            self.git("push", "-qf", "origin", "melhoria/x")
+
+    def test_b1_nome_declarado_com_acento_aspas_ou_barra_invertida_abre(self):
+        nomes = ("ação.py", "bin/ação.py", 'a"b.py', "a\\b.py")
+        r = self.abrir_declarando('lib.py, bin/, ação.py, a"b.py, a\\b.py', nomes)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+        corpo = self.abrir_pelo_modelo()
+        for nome in nomes:
+            self.assertIn(f"- `{nome}`\n", corpo)
+
+    def test_b2_parte_do_nome_declarada_nao_libera_o_nome(self):
+        nfd = unicodedata.normalize("NFD", "ação.py")
+        nomes = ('a"b.py', '"lib.py"', "a b.py", nfd)
+        self.recusados(f"lib.py, a, b.py, {unicodedata.normalize('NFC', nfd)}", {n: f"brief: {n} fora da linha arquivos: do brief" for n in nomes})
+
+    def test_b3_espaco_na_ponta_do_nome_nao_some(self):
+        self.git("config", "core.quotePath", "false")
+        self.recusados("lib.py, zz.py", {n: f"brief: {n} fora da linha arquivos: do brief" for n in ("zz.py ", " zz.py", "zz.py\u00a0")})
+
+    def test_b4_b5_separador_quebra_ou_tabulacao_nao_parte_o_nome(self):
+        self.git("config", "core.quotePath", "false")
+        separadores = ("\u2028", "\u2029", "\u0085", "\n", "\t")
+        self.recusados("lib.py, zz.py, bin/", {f"zz.py{x}bin/y": f"brief: zz.py\\u{ord(x):04x}bin/y {INVISIVEL}" for x in separadores})
+
+    def test_b6_b7_controle_em_pasta_declarada_parecer_ou_teste_e_falta(self):
+        casos = {"bin/a\nb.py": "bin/a\\u000ab.py", "bin/a\u2028b.py": "bin/a\\u2028b.py", "bin/a\u2029b.py": "bin/a\\u2029b.py",
+                 "bin/a\u202eb.py": "bin/a\\u202eb.py", "tests/test_a\nb.py": "tests/test_a\\u000ab.py",
+                 "docs/qa/a\nb.md": "docs/qa/a\\u000ab.md"}
+        self.recusados("lib.py, bin/", {n: f"brief: {m} {INVISIVEL}" for n, m in casos.items()})
+
+    def test_b8_byte_fora_do_utf8_em_pasta_declarada_e_falta_legivel(self):
+        self.recusados("lib.py, bin/", {FORA_DO_UTF8: f"brief: bin/a\\udcff.py {INVISIVEL}"})
+
+    def patch_do_dono(self, nome):
+        """Commita `nome` e grava no pedido a decisão e a linha do patch aplicado, sem perder o selo do brief."""
+        self.selar(BRIEF)
+        self.commitar((nome,))
+        sha = self.head()
+        pedido = self.brief.parent.parent / "pedidos" / "x.md"
+        selo = pedido.read_text(encoding="utf-8").split("## Histórico\n")[1]
+        pedido.write_text(f"# Pedido x\n\n## Decisões\n- DECISÃO DO DONO: aplicar {nome} do commit {sha}.\n\n## Histórico\n{selo}"
+                          f"- 2026-12-02 11:35: patch do dono aplicado {nome} commit {sha}\n", encoding="utf-8")
+
+    def test_d1_patch_do_dono_em_nome_com_acento_isenta(self):
+        self.patch_do_dono("ação.py")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_d2_d3_patch_do_dono_nao_isenta_o_nome_parecido(self):
+        self.git("config", "core.quotePath", "false")
+        inicio = self.head()
+        casos = {"zz.py": ("zz.py ", "brief: zz.py  fora da linha arquivos: do brief"),
+                 "outro.py": ("outro.py\u2028docs/qa/x.md", f"brief: outro.py\\u2028docs/qa/x.md {INVISIVEL}")}
+        for dono, (parecido, falta) in casos.items():
+            with self.subTest(dono):
+                self.patch_do_dono(dono)
+                self.commitar((parecido,))
+                self.assertEqual(self.faltas_do_brief(self.abrir("--brief", str(self.brief))), [falta])
+            self.git("reset", "-q", "--hard", inicio)
+            self.git("push", "-qf", "origin", "melhoria/x")
+
+    def test_c1_a_c4_o_corpo_mostra_controle_e_crase_escapados_sem_linha_nova(self):
+        self.commitar(("bin/a\nCartão: X-1\nb", "bin/a\n## Sem teste\nlib.py: motivo", "bin/c\u2028d", "bin/a` @x `b"))
+        corpo = self.abrir_pelo_modelo()
+        for item in ("bin/a\\u000aCartão: X-1\\u000ab", "bin/a\\u000a## Sem teste\\u000alib.py: motivo", "bin/c\\u2028d",
+                     "bin/a\\u0060 @x \\u0060b"):
+            self.assertIn(f"- `{item}`\n", corpo)
+        self.assertNotIn("\nCartão:", corpo)
+        self.assertNotIn("\n## Sem teste", corpo)
+        self.assertNotIn("\u2028", corpo)
+
+    def test_g1_diff_que_falha_sai_2_sem_gh(self):
+        self.commitar(("fora.py",))
+        falso = self.dir.parent / "falsos" / "git"
+        marca = self.dir.parent / "diff-falhou"
+        falso.write_text(f"#!/bin/sh\ncase \"$*\" in *' diff '*--name-only*) [ -e '{marca}' ] || {{ : > '{marca}'; exit 128; }};; esac\n"
+                         f"exec {shutil.which('git')} \"$@\"\n", encoding="utf-8")
+        falso.chmod(0o755)
+        r = self.abrir()
+        self.assertTrue(marca.exists())
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("o git não leu os arquivos do diff", r.stderr)
         self.assertEqual(self.chamadas_do_gh(), [])
 
 
@@ -568,7 +702,7 @@ class RealinhadoComoNoEntrega(Repo):
         """Parecer e spec do pedido que o HEAD não tem seguem sempre aceitos (v052 E900.181: a exceção é só do `tests/test_*.py`)."""
         fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
         fora_do_brief = carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief
-        self.assertEqual(fora_do_brief(fc, BRIEF_TESTE, "melhoria/x", "x", "docs/reviews/sumiu.md\ntests/mutantes/x-sumiu.json",
+        self.assertEqual(fora_do_brief(fc, BRIEF_TESTE, "melhoria/x", "x", ["docs/reviews/sumiu.md", "tests/mutantes/x-sumiu.json"],
                                        raiz=self.dir, mb="HEAD"), [])
 
 
@@ -577,7 +711,8 @@ class ForaDoBriefDireto(unittest.TestCase):
     def test_sonda_s1_do_review(self):
         fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
         fora_do_brief = carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief
-        faltas = fora_do_brief(fc, "## Entregar\n- x (E1)\n- arquivos: lib.py\n", "melhoria/x", "v048", "docs/devops/run.sh\ndocs/reviews/x.py\ntests/mutantes/v0480-y.json\nbin/z")
+        faltas = fora_do_brief(fc, "## Entregar\n- x (E1)\n- arquivos: lib.py\n", "melhoria/x", "v048",
+                              ["docs/devops/run.sh", "docs/reviews/x.py", "tests/mutantes/v0480-y.json", "bin/z"])
         self.assertEqual(faltas, [f"brief: {n} fora da linha arquivos: do brief"
                                   for n in ("docs/devops/run.sh", "docs/reviews/x.py", "tests/mutantes/v0480-y.json", "bin/z")])
 
@@ -586,7 +721,7 @@ class ForaDoBriefDireto(unittest.TestCase):
         fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
         return carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief(
             fc, f"## Entregar\n- x (E1)\n- arquivos: {arquivos}\n", "melhoria/x", "v052",
-            "tests/test_oraculo_x.py\ntests/test_a.py\ntests/test_oraculos.py")
+            ["tests/test_oraculo_x.py", "tests/test_a.py", "tests/test_oraculos.py"])
 
     def test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao(self):
         self.assertEqual(self.faltas_dos_testes("lib.py"), ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
@@ -617,8 +752,68 @@ class ForaDoBriefDireto(unittest.TestCase):
         def falhou(nome):
             return f"escopo: o git falhou (patch do dono) {nome}", True
 
-        self.assertEqual(aplicados_pelo_dono(FcFalso(ok), ".", "x", "", "a.py\nb.py\nc.py", "m", "origin/develop"), {"a.py", "b.py"})
-        self.assertEqual(aplicados_pelo_dono(FcFalso(falhou), ".", "x", "", "a.py\nb.py\nc.py", "m", "origin/develop"), set())
+        self.assertEqual(aplicados_pelo_dono(FcFalso(ok), ".", "x", "", ["a.py", "b.py", "c.py"], "m", "origin/develop"), {"a.py", "b.py"})
+        self.assertEqual(aplicados_pelo_dono(FcFalso(falhou), ".", "x", "", ["a.py", "b.py", "c.py"], "m", "origin/develop"), set())
+
+
+FALTA_UTF8 = "catraca regras: não li um nome ou arquivo do diff fora do UTF-8"
+LATIN1 = "# ação\n".encode("latin-1")
+
+
+class FaltaForaDoUtf8(Repo):
+    """v052 E900.299: a falta por conteúdo fora do UTF-8 diz qual arquivo do diff corrigir."""
+
+    def setUp(self):
+        super().setUp()
+        self.salvar("if x > 9:")
+
+    def commitar_bytes(self, conteudos):
+        for nome, conteudo in conteudos.items():
+            (self.dir / nome).write_bytes(conteudo)
+            self.git("add", nome)
+        self.git("commit", "-qm", "bytes")
+        self.git("push", "-q", "origin", "melhoria/x")
+
+    def falta(self):
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+        return [x for x in r.stdout.split("\n") if x.startswith(FALTA_UTF8)]
+
+    def test_arquivo_latin1_sai_nomeado_e_o_utf8_nao(self):
+        self.commitar_bytes({"latin.txt": LATIN1, "certo.txt": "ação\n".encode()})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: latin.txt"])
+
+    def test_nome_com_caractere_oculto_sai_escapado(self):
+        self.commitar_bytes({"a\u202eb.txt": LATIN1})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: a\\u202eb.txt"])
+
+    def test_latin1_apagado_que_so_existe_na_base_tambem_e_nomeado(self):
+        self.git("switch", "-q", "develop")
+        (self.dir / "agents").mkdir()
+        (self.dir / "agents" / "antigo.md").write_bytes(LATIN1)
+        self.git("add", "agents")
+        self.git("commit", "-qm", "latin-1 na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "--no-edit", "develop")
+        self.git("rm", "-q", "agents/antigo.md")
+        self.commitar_bytes({})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: agents/antigo.md"])
+
+    def test_a_lista_para_em_cinco_arquivos(self):
+        self.commitar_bytes({f"l{i}.txt": LATIN1 for i in range(7)})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: l0.txt, l1.txt, l2.txt, l3.txt, l4.txt"])
+
+    def test_sem_arquivo_achado_a_falta_continua(self):
+        class Quebra:
+            def main(self, argv):
+                b"\xe7".decode("utf-8")
+
+        abrir = carregar("forge_abrir_pr", FERRAMENTA)
+        fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
+        with unittest.mock.patch.dict(os.environ):
+            faltas = abrir.rodar_catraca(Quebra(), "regras", self.dir, "HEAD", "", fc, ["lib.py"])
+        self.assertEqual(faltas, [FALTA_UTF8])
 
 
 class RotuloDepoisDoPr(Repo):

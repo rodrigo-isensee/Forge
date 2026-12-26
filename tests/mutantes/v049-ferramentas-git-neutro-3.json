@@ -1,0 +1,90 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FGN-M24",
+      "guarda": "o subcomando é o primeiro argumento depois das opções globais",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if not a.startswith(\"-\")), 0)",
+      "para": "if a), 0)",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Submodulo.test_leituras_da_arvore"
+      ]
+    },
+    {
+      "id": "FGN-M15",
+      "guarda": "forge-testes: o git que falha levanta",
+      "arquivo": "bin/forge-testes",
+      "de": "    if returncode:\n        raise RuntimeError(",
+      "para": "    if False:\n        raise RuntimeError(",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.CopiaComum.test_leitura_que_falha_levanta_com_o_codigo"
+      ]
+    },
+    {
+      "id": "FGN-M16",
+      "guarda": "forge-mutante: o git que falha levanta",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if returncode:\n        raise RuntimeError(",
+      "para": "    if False:\n        raise RuntimeError(",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.CopiaComum.test_leitura_que_falha_levanta_com_o_codigo"
+      ]
+    },
+    {
+      "id": "FGN-M17",
+      "guarda": "forge-testes: a busca da base sai pelo git protegido",
+      "arquivo": "bin/forge-testes",
+      "de": "        git(\"fetch\", \"-q\", \"--no-recurse-submodules\", \"--end-of-options\", \"origin\", ramo)\n",
+      "para": "        subprocess.run([\"git\", \"fetch\", \"-q\", \"--no-recurse-submodules\", \"--end-of-options\", \"origin\", ramo])\n",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.BuscaDaBase.test_forge_testes_na_copia"
+      ]
+    },
+    {
+      "id": "FGN-M18",
+      "guarda": "forge-testes: o resumo do --regerar sai pelo git protegido",
+      "arquivo": "bin/forge-testes",
+      "de": "    print(apoio.git_lido(\"diff\", \"--stat\", \"--\", *map(str, lista))[1].decode(errors=\"replace\"), end=\"\")\n",
+      "para": "    print(subprocess.run([\"git\", \"diff\", \"--stat\", \"--\", *map(str, lista)], capture_output=True, text=True).stdout, end=\"\")\n",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.ProgramaDaCopia.test_resumo_do_regerar"
+      ]
+    },
+    {
+      "id": "FGN-M19",
+      "guarda": "forge_erros: a leitura sai pelo git() do forge-check",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    codigo, saida = _forge_check().git(str(raiz), *args, bruto=True)",
+      "para": "    codigo, saida = (lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", \"-C\", str(raiz), *args], capture_output=True))",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.ProgramaDaCopia.test_diff_do_erro_entre_commits"
+      ]
+    },
+    {
+      "id": "FGN-M21",
+      "guarda": "forge_erros: o limite de tempo não é o do hook",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    modulo.GIT_TIMEOUT_S = LIMITE_DO_GIT_S\n",
+      "para": "",
+      "testes": [
+        "tests.test_ferramentas_git_neutro.Falhas.test_limite_de_tempo_e_o_do_modulo"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "r.returncode",
+      "motivo": "E1.3700: a busca que falha passou a ser vista pelo git() do script, que levanta; o mutante R2 de v0478-pv-b1-registros.json prova o aviso",
+      "linha_base": 1472
+    },
+    {
+      "arquivo": "bin/forge_erros.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "E1.3700: tirar as GIT_* herdadas passou a ser do git() do bin/forge-check; o mutante M28 de v048-erros-p2-5.json a prova lá",
+      "linha_base": 209
+    }
+  ]
+}

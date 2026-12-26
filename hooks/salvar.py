@@ -134,19 +134,44 @@ def arquivos_a_salvar(copia, escopo):
     return [caminho for _, caminho in entradas if no_escopo(caminho, escopo)]
 
 
-def aninhados_no_indice(copia):
-    """Os caminhos dos repositórios aninhados que estão no índice da cópia, sem abrir nenhum."""
+def no_indice(copia):
+    """{caminho: entrada do `ls-files -s`} do índice da cópia, sem abrir nenhum repositório aninhado."""
     rc, indice = git_da_copia(copia, "ls-files", "-s", "-z")
     if rc:
         raise RuntimeError(f"git ls-files saiu com {rc}")
-    return [e.partition(b"\t")[2].decode("utf-8", "surrogateescape") for e in indice.split(b"\0") if e.startswith(b"160000 ")]
+    return {e.partition(b"\t")[2].decode("utf-8", "surrogateescape"): e for e in indice.split(b"\0")}
 
 
-def fora_dos_aninhados(copia, arquivos):
+def aninhados_no_indice(copia, indice=None):
+    """Os caminhos dos repositórios aninhados que estão no índice da cópia."""
+    indice = no_indice(copia) if indice is None else indice
+    return [n for n, e in indice.items() if e.startswith(b"160000 ")]
+
+
+def fora_dos_aninhados(copia, arquivos, indice=None):
     """E1.3676: `arquivos` sem o repositório aninhado que está no índice nem o caminho acima dele, que o `add` abriria. O
     `commit --only` grava sozinho a troca de commit dele."""
-    aninhados = aninhados_no_indice(copia)
+    aninhados = aninhados_no_indice(copia, indice)
     return [a for a in arquivos if not any(f"{n}/".startswith(f"{a}/") for n in aninhados)]
+
+
+def aceitos(copia, arquivos, indice):
+    """E900.213: `arquivos` sem os dois que derrubariam o salvamento inteiro: o que virou pasta comum no disco (o `commit
+    --only` sai com erro) e o ignorado retirado do índice (o `add` recusa, e o `commit --only` o gravaria de volta)."""
+    pastas, soltos = set(), []
+    for a in arquivos:
+        p = os.path.join(copia, a)
+        if not indice.get(a, b"").startswith(b"160000 ") and os.path.isdir(p) and not os.path.islink(p) and not os.path.lexists(os.path.join(p, ".git")):
+            pastas.add(a)
+        elif a not in indice and os.path.lexists(p):
+            soltos.append(a)
+    ignorados = set()
+    if soltos:  # sem caminho, o `ls-files` listaria a cópia toda
+        rc, saida = git_da_copia(copia, "ls-files", "-o", "-i", "--exclude-standard", "-z", "--", *soltos)
+        if rc:
+            raise RuntimeError(f"git ls-files -o saiu com {rc}")
+        ignorados = {e.decode("utf-8", "surrogateescape") for e in saida.split(b"\0")}
+    return [a for a in arquivos if a not in pastas and a not in ignorados]
 
 
 def nada_salvo(copia, branch, escopo):
@@ -158,22 +183,27 @@ def nada_salvo(copia, branch, escopo):
 def salvar(copia, branch, arquivos):
     """Commit WIP só de `arquivos`, na cópia, sem envio; devolve a linha do salvar.log. E1.3698: o `diff` confere antes se há o
     que gravar, e o `--allow-empty` cobre a mudança desfeita entre os dois."""
+    indice, total = no_indice(copia), len(arquivos)
+    arquivos = aceitos(copia, arquivos, indice)
+    fora = f"; {total - len(arquivos)} caminho(s) de fora (virou pasta, ou é ignorado e saiu do índice)" if total > len(arquivos) else ""
+    if not arquivos:  # o `diff` e o `commit` sem caminho valeriam para a cópia toda
+        return f"{branch} nada salvo{fora}"
     # O `add` sai com erro no caminho que não está mais no disco (a remoção quem grava é o `commit --only`), mas não é redundante:
     # é ele que recusa o caminho atrás de link, que o `commit --only` seguiria para fora da cópia. Por isso `lexists`, não `exists`.
-    no_add = [a for a in fora_dos_aninhados(copia, arquivos) if os.path.lexists(os.path.join(copia, a))]
+    no_add = [a for a in fora_dos_aninhados(copia, arquivos, indice) if os.path.lexists(os.path.join(copia, a))]
     for args in (*([("add", "-A", "--", *no_add)] if no_add else []),  # sem caminho, o `add -A` pegaria a cópia toda
                  ("diff", "--quiet", "--no-ext-diff", "--ignore-submodules=dirty", "HEAD", "--", *arquivos),
                  ("commit", "-q", "--allow-empty", "--only", "-m", "chore(wip): trabalho em andamento salvo ao parar o agente",
                   "--", *arquivos)):
         rc, _ = git_da_copia(copia, *args)
         if args[0] == "diff" and rc == 0:
-            return f"{branch} nada a salvar: o escopo está igual ao último commit"
+            return f"{branch} nada a salvar: o escopo está igual ao último commit{fora}"
         if args[0] == "diff" and rc == 1:  # há o que gravar
             continue
         if rc:
             raise RuntimeError(f"git {args[0]} saiu com {rc}")
     sha = git_da_copia(copia, "rev-parse", "--short", "HEAD")[1].decode().strip()
-    return f"{branch} {sha} {len(arquivos)} arquivo(s) salvo(s) na cópia, sem envio"
+    return f"{branch} {sha} {len(arquivos)} arquivo(s) salvo(s) na cópia, sem envio{fora}"
 
 
 def principal(hook):
