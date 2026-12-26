@@ -24,6 +24,8 @@ O `gh pr create` fora do rascunho decide pelo resultado que o `forge-check pr` g
 (PR-HOOK-PRAZO, `verificar` com `gravado`): sem o aprovado, recusa e diz o comando a rodar antes. O `gh pr ready` e o
 `gh pr merge` usam o mesmo resultado como atalho (E2.117): o aprovado do mesmo head e base decide sem refazer a checagem, o
 reprovado recusa e, sem ele, a conferência de hoje decide como antes (o prazo vencido diz o comando que grava o resultado).
+No clone do Forge, `gh pr ready` e `gh pr merge` de `promocao/<versão>` não pedem parecer com o nome da branch: decidem
+pela conferência da promoção (`promocao`, E900.398), com prazo próprio.
 Falha fechado nas ações críticas (ADR 0009, seção 7), também no clone do Forge.
 """
 import ast
@@ -33,12 +35,13 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_TETO, INTEGRACAO, OPACO, OPCAO_DE_REAVALIACAO, PLUGIN,
-                    PROFUNDIDADE, SHELLS_DA_REAVALIACAO, LancadorDemais, TextoDivididoAberto, bloquear,
+                    PROFUNDIDADE, PROMOCAO, SHELLS_DA_REAVALIACAO, LancadorDemais, TextoDivididoAberto, bloquear,
                     contorno_da_reavaliacao, conteudos_de_crase, copia_de_trabalho, formas_que_o_shell_le, corpo_so_lido, depois_das_atribuicoes, e_clone_do_forge,
                     excede_o_teto, executar,
                     fora_da_gramatica_com_heredoc, forge_check, git, nome_da_branch, nome_do_caminho, leituras, motivo_da_reavaliacao,
@@ -51,12 +54,33 @@ PREFILTRO = re.compile(rf"\bgh\b.*\bpr\b.*\b(create|{MERGE}|ready)\b|\bgh\b.*\ba
 # TRAVA-PR-READY-PRAZO-3S (v049 E1.1161): o `gh pr ready` decide pelo mesmo `verificar` do merge, com o mesmo atalho do resultado
 # gravado, e a decisão leva cerca de 3 s de CPU com a máquina folgada (erros.log de 09/12: carga 1,7 em 12 núcleos, `passo=decisao`)
 COMANDOS_DO_PRAZO_LONGO = frozenset({("gh", "pr", "merge"), ("gh", "pr", "ready")})
+# E900.398: a promoção só na forma exata (lista do que se aceita): branch `promocao/X.Y.Z` logo depois do subcomando,
+# no `merge` só estas opções, e nada na linha além dela e de `cd` literal
+RAMO_DE_PROMOCAO = re.compile(r"promocao/(\d+\.\d+\.\d+)")
+OPCOES_DO_MERGE_DA_PROMOCAO = re.compile(r"(?:(?:--merge|-m|--delete-branch|-d|--match-head-commit[ =][0-9a-f]{40})(?: |$))*")
+
+
+def linha_de_promocao(simples):
+    """True se os comandos simples da linha são só `cd <literal>` e um `gh pr ready|merge promocao/<versão>` na forma exata
+    (as palavras como escritas: atribuição, lançador, alias, aspas, variável e opção fora da lista não passam)."""
+    achadas = 0
+    for comando in simples:
+        cruas = [p.cru for p in comando.palavras]
+        if len(cruas) == 2 and cruas[0] == "cd" and not set("$`") & set(cruas[1]):
+            continue
+        sub, ramo, resto = cruas[2:3], cruas[3:4], " ".join(cruas[4:])
+        if tuple(cruas[:2]) != ("gh", "pr") or not ramo or not RAMO_DE_PROMOCAO.fullmatch(ramo[0]) or not (
+                sub == ["ready"] and not resto or sub == ["merge"] and OPCOES_DO_MERGE_DA_PROMOCAO.fullmatch(resto)):
+            return False
+        achadas += 1
+    return achadas == 1
 
 
 class MERGE_DE_PR:  # noqa: N801 - o `prazo_longo` do `executar`, que espera a interface de um regex (`.search`)
     """A linha com `gh pr merge` ou `gh pr ready` como palavras de um comando ganha o prazo `PRAZO_DO_MERGE_S` (v0455; com a
     máquina carregada, o `forge-check pr` passa dele, e o resultado gravado do mesmo head decide antes: E2.117). A menção em comentário, string ou corpo de heredoc não ganha (A1 da segurança da 0.45.5).
-    Só dá mais prazo, nunca libera; o prazo vencido segue recusando, e a dúvida ao ler fica com os 3 s."""
+    Só dá mais prazo, nunca libera; o prazo vencido segue recusando, e a dúvida ao ler fica com os 3 s.
+    A linha de promoção (`linha_de_promocao`) devolve `PROMOCAO` e ganha o `PRAZO_DA_PROMOCAO_S`."""
 
     @staticmethod
     def search(texto):
@@ -64,6 +88,8 @@ class MERGE_DE_PR:  # noqa: N801 - o `prazo_longo` do `executar`, que espera a i
             simples = palavras_do_texto(tirar_heredocs(texto)[0]).simples
         except Exception:  # noqa: BLE001 - na dúvida, o prazo comum: menos tempo, nunca uma liberação
             return None
+        if linha_de_promocao(simples):
+            return PROMOCAO
         for comando in simples:
             valores = [Path(p.valor).name if i == 0 else p.valor for i, p in enumerate(comando.palavras)]
             if any(tuple(valores[i:i + 3]) in COMANDOS_DO_PRAZO_LONGO for i in range(len(valores))):
@@ -967,11 +993,103 @@ def pull_request(hook, pasta, base, head, rascunho):
               "sem parecer aprovado, abra com gh pr create --draft; " if forge else "", gravado=EXIGE)
 
 
+PRAZO_DA_LEITURA_S = 8  # cada leitura do remoto (git e gh); sem resposta, recusa
+PRAZO_DA_CONFERENCIA_S = 30  # o `--conferir-ref` (14,6 a 15,5 s sob carga); o vigia de 40 s cobre a soma
+SCRIPT_DA_PROMOCAO = str(PLUGIN / "scripts" / "promover-homolog.py")  # o do plugin, nunca o da cópia conferida
+
+
+def rodar_na_promocao(raiz, comando, oque, timeout):
+    """A saída de `comando` em `raiz`, sem `GIT_*` herdado nem `git replace`; falha, código diferente de 0 ou prazo recusam."""
+    ambiente = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    ambiente.update(GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
+    try:
+        r = subprocess.run(comando, cwd=raiz, env=ambiente, capture_output=True, text=True, timeout=timeout)
+    except (OSError, ValueError, subprocess.SubprocessError) as erro:
+        bloquear("R-FLUXO", f"promoção: não li {oque} ({type(erro).__name__}); tente de novo")
+    if r.returncode:
+        motivo = " ".join((r.stderr + r.stdout).split())[:170]  # o stderr primeiro: o 1º problema que o script diz
+        bloquear("R-FLUXO", f"promoção: marca não promovível: {motivo}" if SCRIPT_DA_PROMOCAO in comando else
+                            f"promoção: não li {oque}: {motivo}")
+    return r.stdout
+
+
+def lido_como_json(raiz, comando, oque, tipo, timeout):
+    try:
+        dados = json.loads(rodar_na_promocao(raiz, comando, oque, timeout))
+    except ValueError:
+        dados = None
+    if not isinstance(dados, tipo):
+        bloquear("R-FLUXO", f"promoção: não li {oque}; tente de novo")
+    return dados
+
+
+def versao_no_commit(raiz, sha):
+    try:
+        return json.loads(git(raiz, "show", f"{sha}:.claude-plugin/plugin.json")[1])["version"]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def conferir_marca(raiz, sha):
+    rodar_na_promocao(raiz, [sys.executable, "-I", SCRIPT_DA_PROMOCAO, "--conferir-ref", sha], "a conferência",
+                      timeout=PRAZO_DA_CONFERENCIA_S)
+
+
+def checks_verdes(raiz, ramo):
+    """Só libera com todo check do PR em pass ou skipping e os obrigatórios (`CHECKS_EXIGIDOS` do forge-fechar) em pass."""
+    lidos = lido_como_json(raiz, ["gh", "pr", "checks", ramo, "--json", "name,bucket,event"], "os checks do PR", list,
+                           timeout=PRAZO_DA_LEITURA_S)
+    try:
+        texto = (PLUGIN / "bin" / "forge-fechar").read_text(encoding="utf-8")
+        linha = re.search(r"^readonly CHECKS_EXIGIDOS=\((.*)\)$", texto, re.M).group(1)
+        exigidos = {par.split("/", 1)[-1] for par in re.findall(r'"([^"]+)"', linha)}
+        estados = [(c["name"], c["bucket"]) for c in lidos if c["event"] == "pull_request"]
+    except (OSError, AttributeError, KeyError, TypeError):
+        bloquear("R-FLUXO", "promoção: não li os checks obrigatórios do PR; tente de novo")
+    verdes = {nome for nome, bucket in estados if bucket == "pass"}
+    if not exigidos or exigidos - verdes or any(bucket not in ("pass", "skipping") for _, bucket in estados):
+        bloquear("R-FLUXO", f"merge da promoção com check pendente, vermelho ou ausente: veja gh pr checks {ramo}")
+
+
+def promocao(hook, raiz, ramo, mescla):
+    """E900.398: no lugar do parecer com o nome da branch, a conferência da promoção sobre o commit da branch. Passa só com
+    o commit igual no remoto e na develop dele, o PR aberto para a homolog e o `--conferir-ref` aprovado; o `merge` pede
+    também os checks verdes. Qualquer falha ou leitura que não se faz recusa."""
+    comando = hook.campo("tool_input", "command")
+    if not linha_de_promocao(palavras_do_texto(tirar_heredocs(comando)[0]).simples):
+        bloquear("R-FLUXO", f"rode sozinho (só cd antes): gh pr ready {ramo}, ou gh pr merge {ramo} --merge")
+    refs = ["refs/heads/develop", "refs/heads/homolog", "refs/heads/main", f"refs/heads/{ramo}"]
+    lidas = rodar_na_promocao(raiz, ["git", "ls-remote", "origin", *refs], "o remoto", timeout=PRAZO_DA_LEITURA_S)
+    remotas = {ref: sha for sha, _, ref in (linha.partition("\t") for linha in lidas.splitlines())}
+    if not set(refs) <= set(remotas):
+        bloquear("R-FLUXO", f"promoção: falta no remoto: {', '.join(sorted(set(refs) - set(remotas)))}")
+    develop, homolog, main, sha = (remotas[ref] for ref in refs)
+    for nome, no_remoto in (("homolog", homolog), ("main", main)):  # o `--conferir-ref` e o forge-check leem as locais
+        if git(raiz, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{nome}")[1] != no_remoto:
+            bloquear("R-FLUXO", f"promoção: origin/{nome} local difere do remoto; rode git fetch origin")
+    if existe(raiz, f"refs/heads/{ramo}") and git(raiz, "rev-parse", f"refs/heads/{ramo}")[1] != sha:
+        bloquear("R-FLUXO", f"promoção: o commit local de {ramo} difere do remoto")
+    if git(raiz, "merge-base", "--is-ancestor", sha, develop, ambiente={"GIT_NO_REPLACE_OBJECTS": "1"})[0]:
+        bloquear("R-FLUXO", f"promoção: o commit de {ramo} não está na develop (ou falta git fetch origin)")
+    versao = RAMO_DE_PROMOCAO.fullmatch(ramo).group(1)
+    if versao_no_commit(raiz, sha) != versao or versao_no_commit(raiz, homolog) == versao:
+        bloquear("R-FLUXO", f"promoção: {ramo} não é a marca da versão {versao} ainda fora da homolog")
+    pr = lido_como_json(raiz, ["gh", "pr", "view", ramo, "--json", "baseRefName,headRefOid,state,isCrossRepository"],
+                        "o PR", dict, timeout=PRAZO_DA_LEITURA_S)
+    if [pr.get(k) for k in ("baseRefName", "headRefOid", "state", "isCrossRepository")] != ["homolog", sha, "OPEN", False]:
+        bloquear("R-FLUXO", f"PR de {ramo}: tem de estar aberto, deste repositório, com base homolog e head {sha[:12]}")
+    conferir_marca(raiz, sha)
+    if mescla:
+        checks_verdes(raiz, ramo)
+
+
 def pronto_de_pr(hook, pasta, alvo, desfaz):
     """`gh pr ready` no clone do Forge: tirar o PR do rascunho exige o mesmo parecer do merge."""
     raiz = hook.projeto(pasta, clone_do_forge=True)
     if not raiz or not e_clone_do_forge(raiz) or desfaz:
         return  # nos projetos, nada muda; `--undo` volta o PR para rascunho
+    if RAMO_DE_PROMOCAO.fullmatch(alvo or ""):
+        return promocao(hook, raiz, alvo, mescla=False)
     branch = branch_do_pr(raiz, alvo)
     if not branch:
         bloquear("R-CONTRIB", "PR indicado só por número, sem branch. Corrigir: use o nome da branch "
@@ -1238,6 +1356,9 @@ def merge_de_pr(hook, pasta, repo, alvo, metodos=frozenset()):
                            "aberto e peça ao usuário que o mescle.")
     if branch in INTEGRACAO:
         return so_merge_commit(branch, base, metodos)  # promoção entre branches de integração
+    if e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO.fullmatch(alvo or ""):
+        so_merge_commit(alvo, "homolog", metodos)  # squash e rebase recusam antes da conferência, que é lenta
+        return promocao(hook, raiz, alvo, mescla=True)
     ref = next((r for r in (branch, f"origin/{branch}") if existe(raiz, r)), None)
     if ref is None:
         bloquear("R-REVIEW", f"branch `{branch}` não existe localmente, sem parecer a conferir. Corrigir: "

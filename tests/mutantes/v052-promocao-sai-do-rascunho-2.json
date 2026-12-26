@@ -1,0 +1,156 @@
+{
+  "pedido": "v052-promocao-sai-do-rascunho-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "só texto ganha o prazo longo",
+      "arquivo": "hooks/_comum.py",
+      "de": "if not isinstance(comando, str) or not prazo_longo",
+      "para": "if isinstance(comando, str) or not prazo_longo",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_os_dois_comandos_da_promocao_ganham_40_s"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o timeout do hooks.json fica acima do prazo",
+      "arquivo": "hooks/hooks.json",
+      "de": "\"timeout\": 45",
+      "para": "\"timeout\": 10",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_timeout_do_hooks_json_acima_do_prazo"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "cd com variável não é a forma",
+      "arquivo": "hooks/parecer.py",
+      "de": " and not set(\"$`\") & set(cruas[1])",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "só o gh pr",
+      "arquivo": "hooks/parecer.py",
+      "de": "tuple(cruas[:2]) != (\"gh\", \"pr\") or ",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "sem branch não é a forma",
+      "arquivo": "hooks/parecer.py",
+      "de": "not ramo or ",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "branch que não é de promoção",
+      "arquivo": "hooks/parecer.py",
+      "de": "not RAMO_DE_PROMOCAO.fullmatch(ramo[0]) or ",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "GIT_ herdado não vale",
+      "arquivo": "hooks/parecer.py",
+      "de": "if not k.startswith(\"GIT_\")}",
+      "para": "if k}",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Aprovada.test_sem_a_branch_local_e_com_git_dir_herdado"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o motivo traz o erro do script e o do gh",
+      "arquivo": "hooks/parecer.py",
+      "de": "r.stderr + r.stdout",
+      "para": "r.stdout",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_marca_com_parecer_reprovado"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a marca reprovada é dita como tal",
+      "arquivo": "hooks/parecer.py",
+      "de": "if SCRIPT_DA_PROMOCAO in comando else",
+      "para": "if not comando else",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_marca_com_parecer_reprovado"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "só os checks do PR",
+      "arquivo": "hooks/parecer.py",
+      "de": "if c[\"event\"] == \"pull_request\"]",
+      "para": "if c]",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "obrigatório pulado não vale",
+      "arquivo": "hooks/parecer.py",
+      "de": "if bucket == \"pass\"}",
+      "para": "if bucket in (\"pass\", \"skipping\")}",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "lista de obrigatórios vazia recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "not exigidos or ",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_lista_de_checks_obrigatorios_vazia_recusa"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "check vermelho fora dos obrigatórios recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": " or any(bucket not in (\"pass\", \"skipping\") for _, bucket in estados)",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "a forma do comando é conferida antes",
+      "arquivo": "hooks/parecer.py",
+      "de": "if not linha_de_promocao(palavras_do_texto(tirar_heredocs(comando)[0]).simples):",
+      "para": "if not comando:",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_formas_do_comando_fora_das_aceitas"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "a branch precisa estar no remoto",
+      "arquivo": "hooks/parecer.py",
+      "de": "if not set(refs) <= set(remotas):",
+      "para": "if not remotas:",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_branch_que_nao_esta_no_remoto"
+      ]
+    }
+  ]
+}

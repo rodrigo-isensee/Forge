@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-promocao-sai-do-rascunho-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "sem branch local vale o commit do remoto",
+      "arquivo": "hooks/parecer.py",
+      "de": "if existe(raiz, f\"refs/heads/{ramo}\") and",
+      "para": "if",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Aprovada.test_sem_a_branch_local_e_com_git_dir_herdado"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "a versão que já está na homolog não sai",
+      "arquivo": "hooks/parecer.py",
+      "de": " or versao_no_commit(raiz, homolog) == versao",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_versao_que_ja_esta_na_homolog"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "o ready só desvia com o nome exato",
+      "arquivo": "hooks/parecer.py",
+      "de": "if RAMO_DE_PROMOCAO.fullmatch(alvo or \"\"):\n        return promocao(hook, raiz, alvo, mescla=False)",
+      "para": "if RAMO_DE_PROMOCAO.match(alvo or \"\"):\n        return promocao(hook, raiz, alvo, mescla=False)",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_nome_parecido_segue_pelo_parecer"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "o merge só desvia no clone do Forge",
+      "arquivo": "hooks/parecer.py",
+      "de": "if e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO",
+      "para": "if RAMO_DE_PROMOCAO",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_no_projeto_a_promocao_segue_pelo_parecer"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "o cd leva um só argumento",
+      "arquivo": "hooks/parecer.py",
+      "de": "len(cruas) == 2 and",
+      "para": "len(cruas) >= 2 and",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "só o cd entra junto",
+      "arquivo": "hooks/parecer.py",
+      "de": "cruas[0] == \"cd\" and",
+      "para": "cruas[0] and",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "o commit local se compara quando existe",
+      "arquivo": "hooks/parecer.py",
+      "de": "existe(raiz, f\"refs/heads/{ramo}\") and",
+      "para": "False and",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_commit_local_diferente_do_remoto"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "o merge só desvia com o nome exato",
+      "arquivo": "hooks/parecer.py",
+      "de": "e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO.fullmatch(alvo or \"\")",
+      "para": "e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO.match(alvo or \"\")",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_nome_parecido_segue_pelo_parecer"
+      ]
+    }
+  ]
+}
