@@ -47,7 +47,7 @@
       "id": "M59",
       "guarda": "o status da sombra nunca desce ao submodulo, com ou sem rede (A6 da seguranca, S5)",
       "arquivo": "bin/forge-copia",
-      "de": "*([\"--ignore-submodules=all\"] if sombra or rede else [])",
+      "de": "*([\"--ignore-submodules=all\"] if sombra or rede else [\"--ignore-submodules=dirty\"])",
       "para": "*([\"--ignore-submodules=all\"] if rede else [])",
       "testes": [
         "tests.test_forge_copia_varrer.Entregues.test_gitlink_entre_ls_files_e_status_nao_roda_o_filtro"

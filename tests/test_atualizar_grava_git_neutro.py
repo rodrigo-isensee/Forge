@@ -243,6 +243,7 @@ class Voltar(Aninhado):
     """O `forge voltar-versao` depois do upgrade (v049 E1.3935): só a troca do plugin é de mentira."""
     upgrade_com_migracao, sub_em_outro_commit = Gravar.upgrade_com_migracao, Gravar.sub_em_outro_commit
     RAMO = "forge/upgrade-0.0.1"
+    head_antes = "trabalho"  # o `head_antes` do ponto
 
     def voltar(self, versao_guardada="0.0.0\n"):
         """(código, o que disse, se trocou o plugin), com o ponto de retorno que guarda `.forge/versao` (com `None`, nenhum arquivo)."""
@@ -251,7 +252,8 @@ class Voltar(Aninhado):
         if versao_guardada is not None:
             (ponto / "forge").mkdir(parents=True, exist_ok=True)
             (ponto / "forge" / "versao").write_text(versao_guardada, encoding="utf-8")
-        meta = {"plugin_antes": "0.0.0", "plugin_depois": "0.0.1", "branch_antes": "trabalho", "branch_upgrade": self.RAMO}
+        meta = {"plugin_antes": "0.0.0", "plugin_depois": "0.0.1", "branch_antes": "trabalho", "branch_upgrade": self.RAMO,
+                "head_antes": self.head_antes}
         with mock.patch.multiple(v.fv, recusar_dentro_do_claude=lambda _: None, tem_terminal=lambda: True, marcar_usado=mock.DEFAULT,
                                  ultimo_ponto=lambda _: (ponto, meta), url_do_forge=lambda: "https://exemplo.test/x",
                                  fixar_plugin=mock.Mock(return_value=(True, "de mentira"))), \
@@ -402,10 +404,12 @@ class Voltar(Aninhado):
     def test_volta_do_upgrade_mesclado_sem_nada_a_registrar_nao_deixa_branch(self):
         self.upgrade_com_o_sub_pendente()
         self.mesclar()
+        self.head_antes = "develop"  # o de antes já é o de agora
         codigo, dito, _ = self.voltar(versao_guardada="0.0.1\n")
         self.nao_rodou()
         self.assertEqual(codigo, 0, dito)
         self.assertIn("só o plugin voltou", dito)
+        self.assertNotIn("fora do registro", dito)
         self.assertEqual(self.git("branch", "--show-current"), "develop")
         self.assertEqual(self.git("branch", "--list", "forge/voltar-*"), "")
         self.so_o_sub_pendente()
@@ -446,9 +450,18 @@ class Voltar(Aninhado):
         """A atualização já está na `develop`, que versiona os `versionados` com o texto "novo" (à força, se `regra` os ignora); o ponto
         de retorno guarda os arquivos de `ponto`."""
         self.git("switch", "-q", "develop")
+        antes = {**dict.fromkeys(versionados, "antigo\n"), **ponto, "versao": "0.0.0\n"}  # o commit de antes tem o que o ponto guarda
+        for nome, texto in antes.items():
+            (self.proj / ".forge" / nome).write_text(texto, encoding="utf-8")
+        self.git("add", "-f", ".forge")
+        self.git("commit", "-q", "--allow-empty", "-m", "antes")
+        self.head_antes = self.git("rev-parse", "HEAD")
+        for nome in antes:
+            if nome not in versionados:
+                (self.proj / ".forge" / nome).unlink()
         for nome in versionados:
             (self.proj / ".forge" / nome).write_text("novo\n", encoding="utf-8")
-        self.git("add", "-f", ".forge")
+        self.git("add", "-f", "-A", ".forge")
         self.git("commit", "-q", "-m", "atualizado")
         with open(self.proj / ".git" / "info" / "exclude", "a", encoding="utf-8") as f:
             f.write(regra + "\n")
@@ -503,6 +516,7 @@ class Voltar(Aninhado):
         codigo, dito, _ = self.voltar()
         self.assertEqual(codigo, 0, dito)
         self.assertEqual(self.registrados(), [".forge/*.md", ".forge/versao"])
+        self.assertNotIn("local.md", dito)  # pulado pela restauração: nem entra no registro nem é citado como de fora
         self.assertEqual((self.proj / ".forge" / "local.md").read_text(encoding="utf-8"), "segredo\n")
 
     def test_arquivo_que_a_pessoa_mandou_o_git_nao_olhar_fica_fora_do_registro(self):

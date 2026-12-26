@@ -219,11 +219,11 @@ TESTES_DO_NO = {ast.If: lambda n: [n.test], ast.While: lambda n: [n.test], ast.I
                 ast.Compare: lambda n: [n], ast.UnaryOp: lambda n: [n] * isinstance(n.op, ast.Not)}
 
 
-def git(*args, cwd=None):
-    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, errors="replace")
-    if r.returncode:
-        raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout
+def git(*args, cwd="."):
+    returncode, saida = apoio.git_lido(*args, raiz=cwd)
+    if returncode:
+        raise RuntimeError(f"git {' '.join(args)}: saiu com {returncode}")
+    return saida.decode(errors="replace")
 
 
 def ambiente_da_copia(cache=None):
@@ -609,10 +609,10 @@ def mutar(copia, m):
 # --- `--cobertura`: condição mudada sem mutante declarado (GUARDA-SEM-MUTANTE) -----------------------------------------
 def ler_no_commit(sha, arquivo):
     """Bytes do arquivo no commit, nunca da árvore. Ilegível é ValueError."""
-    r = subprocess.run(["git", "show", f"{sha}:{arquivo}"], capture_output=True)
-    if r.returncode:
+    returncode, dados = apoio.git_lido("show", f"{sha}:{arquivo}")
+    if returncode:
         raise ValueError(f"{arquivo}: ilegível em {sha[:12]}")
-    return r.stdout
+    return dados
 
 
 def fonte(arquivo, dados, maximo=MAXIMO_DO_ARQUIVO):
@@ -1106,6 +1106,23 @@ def base_do_diff(base, rev):
     mb = git("merge-base", sha_base, sha_rev).strip()
     print(f"base={sha_base} mb={mb} rev={sha_rev}")
     return sha_base, sha_rev, mb
+
+
+def sha_de(opcao, ref):
+    """O `resolver` de `--rev` e `--base`: None depois de uma linha no stderr, e quem chama sai 2. O prazo do git estourado
+    é falta de veredito (v052 E900.331), não o erro cru de saída 1; outro erro do git sobe como antes."""
+    try:
+        commit = resolver(ref)
+    except RuntimeError as erro:
+        if not isinstance(erro.__context__, subprocess.TimeoutExpired):
+            raise
+        motivo = f"{erro}; sem veredito."
+    else:
+        if commit is not None:
+            return commit
+        motivo = f"{opcao} ilegível ({ref!r})."
+    print(f"forge-mutante: {motivo}", file=sys.stderr)
+    return None
 
 
 TRECHO = {}  # --trecho: caminho -> bytes com o patch do dono aplicado (None: o trecho apaga ou põe link)
@@ -1777,11 +1794,10 @@ def importado_por_teste(arquivo, sha):
     `tests.test_x`, `from tests import test_x`): o `test_*.py` é também helper de outro teste."""
     nome = re.escape(Path(arquivo).stem)
     padrao = rf"^[[:space:]]*(from|import)[[:space:]](.*[^A-Za-z0-9_])?{nome}([^A-Za-z0-9_]|$)"
-    r = subprocess.run(["git", "grep", "-l", "-E", "-e", padrao, sha, "--", "tests/*.py"],
-                       capture_output=True, text=True, errors="replace")
-    if r.returncode > 1:  # 1 é "nada achado"
-        raise RuntimeError(f"git grep {sha}: {r.stderr.strip()}")
-    return bool(r.stdout.strip())
+    returncode, achados = apoio.git_lido("grep", "-l", "-E", "-e", padrao, sha, "--", "tests/*.py")
+    if returncode > 1:  # 1 é "nada achado"
+        raise RuntimeError(f"git grep {sha}: saiu com {returncode}")
+    return bool(achados.strip())
 
 
 def apoio_de_teste(mudados, sha):
@@ -1816,9 +1832,8 @@ def escolher(specs, ids):
 def dirigir(specs, caminhos, base, sha):
     """M-1 dirigida: as specs só com os mutantes no diff `merge-base(base, sha)..sha` (`no_diff`); os outros saem
     `fora do diff`. None (saída 2) com a base que não é commit ou sem nenhum mutante no diff."""
-    sha_base = resolver(base)
+    sha_base = sha_de("--base", base)
     if sha_base is None:
-        print(f"forge-mutante: --base ilegível ({base!r}).", file=sys.stderr)
         return None
     try:
         mb = git("merge-base", sha_base, sha).strip()
@@ -2041,9 +2056,8 @@ def main(argv=None):
     if any("executor" not in dados for _, dados in specs) and not list(Path("tests").glob("test_*.py")):
         print("forge-mutante: sem leitor de veredito para a stack (declare `executor` na spec).", file=sys.stderr)
         return 2
-    sha = resolver(args.rev)
+    sha = sha_de("--rev", args.rev)
     if sha is None:
-        print(f"forge-mutante: --rev ilegível ({args.rev!r}).", file=sys.stderr)
         return 2
     fora = specs_fora_do_commit(caminhos, specs, sha)
     if fora and git("status", "--porcelain"):

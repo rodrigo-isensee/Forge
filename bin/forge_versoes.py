@@ -552,17 +552,22 @@ DADOS_NO_INDICE = re.compile(rb"([^\0]+)\0  ctime: (\d+):(\d+)\n  mtime: (\d+):(
                              rb"  uid: \d+\tgid: \d+\n  size: (\d+)\tflags: [0-9a-f]+\n")
 
 
+def _filtrados(topo, nomes):
+    """Dos `nomes`, os que passam por filtro da config do repositório."""
+    prefixo = b"--config-env=filter."
+    filtros = {o[len(prefixo):].rpartition(b"=")[0].rpartition(b".")[0] for o in _comando_neutro(os.fsdecode(topo))[0]
+               if os.fsencode(o).startswith(prefixo)}
+    campos = _git_neutro(os.fsdecode(topo), "check-attr", "-z", "--stdin", "filter", entrada=b"\0".join(nomes) + b"\0").split(b"\0")
+    return {nome for nome, filtro in zip(campos[::3], campos[2::3]) if filtro in filtros}
+
+
 def _intactos_no_indice(topo, nomes):
     """Dos `nomes`, os que passam por filtro da config do repositório e seguem como o git os gravou: horários (no nanossegundo), inode
     e tamanho iguais aos do índice. O git compara só os segundos e, na dúvida, relê o conteúdo; sem o filtro, que aqui não roda, o
     arquivo limpo pareceria mudado (v052 E900.276). Só a data mudada não entra: sem o filtro, é igual a uma troca do mesmo tamanho."""
     if not nomes:
         return set()
-    prefixo = b"--config-env=filter."
-    filtros = {o[len(prefixo):].rpartition(b"=")[0].rpartition(b".")[0] for o in _comando_neutro(os.fsdecode(topo))[0]
-               if os.fsencode(o).startswith(prefixo)}
-    campos = _git_neutro(os.fsdecode(topo), "check-attr", "-z", "--stdin", "filter", entrada=b"\0".join(nomes) + b"\0").split(b"\0")
-    filtrados = {nome for nome, filtro in zip(campos[::3], campos[2::3]) if filtro in filtros}
+    filtrados = _filtrados(topo, nomes)
     intactos = set()
     for nome, *dados in DADOS_NO_INDICE.findall(_git_neutro(os.fsdecode(topo), "ls-files", "--debug", "-z")):
         if nome not in filtrados:
@@ -576,6 +581,29 @@ def _intactos_no_indice(topo, nomes):
                                        real.st_ino & 0xFFFFFFFF, real.st_size & 0xFFFFFFFF]:
             intactos.add(nome)
     return intactos
+
+
+def pode_ser_so_a_data(projeto):
+    """Tudo o que o `estado` dá por mudado passa por filtro do projeto e segue com o tamanho e o modo do índice: sem rodar o filtro,
+    não se sabe se mudou mais que a data (v052 E900.288). Qualquer outra mudança, ou leitura que falhe, é False."""
+    try:
+        topo = _git_neutro(projeto, "rev-parse", "--show-toplevel").rstrip(b"\n")
+        achados = estado(projeto, "-unormal")
+        nomes = [nome for coluna, nome in achados if coluna == " M"]
+        if len(nomes) != len(achados) or set(nomes) - _filtrados(topo, nomes):
+            return False
+        indice = _git_neutro(os.fsdecode(topo), "ls-files", "--stage", "-z").split(b"\0")
+        modos = {nome: dados.split()[0] for dados, _, nome in (item.partition(b"\t") for item in indice if item)}
+        tamanhos = {nome: int(dados[-1]) for nome, *dados in
+                    DADOS_NO_INDICE.findall(_git_neutro(os.fsdecode(topo), "ls-files", "--debug", "-z"))}
+        for nome in nomes:
+            real = os.lstat(os.path.join(topo, nome))
+            modo = b"100755" if real.st_mode & stat.S_IXUSR else b"100644"
+            if modos.get(nome) != modo or tamanhos.get(nome) != real.st_size & 0xFFFFFFFF:
+                return False
+    except (EstadoIlegivel, OSError):
+        return False
+    return True
 
 
 def estado(projeto, *opcoes):

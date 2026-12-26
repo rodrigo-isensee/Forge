@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-fechar-aviso-do-clone-marcado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.250: o clone que ficou por marca não volta a ser conferido pelo status",
+      "arquivo": "bin/forge-fechar",
+      "de": "      if [ \"$marcado\" = 1 ]; then pend_cmds",
+      "para": "      if false; then pend_cmds",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_no_indice_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.250: a recusa por marca define o motivo para quem chama",
+      "arquivo": "bin/forge-fechar",
+      "de": "  marcado=1\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_no_indice_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.250: o aviso traz a pasta do clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "confira com $(conferencia \"$d\" ls-files -v)",
+      "para": "confira com git ls-files -v",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_marca_no_indice_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.250: o comando pendente leva a pasta com aspas quando precisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "-c core.fsmonitor= -C %q %s' \"$d\"",
+      "para": "-c core.fsmonitor= -C %s %s' \"$d\"",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_comando_pendente_da_pasta_com_espaco_mostra_a_marca"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.250: o clone sem marca segue com o status, sem herdar o motivo do anterior",
+      "arquivo": "bin/forge-fechar",
+      "de": "    ancestral=1 marcado=0\n",
+      "para": "    ancestral=1\n    marcado=${marcado:-0}\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_mudanca_comum_depois_do_clone_marcado_segue_com_o_status"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.250: o ls-files não é o comando do clone sem marca",
+      "arquivo": "bin/forge-fechar",
+      "de": "      if [ \"$marcado\" = 1 ]; then pend_cmds",
+      "para": "      if true; then pend_cmds",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_mudanca_comum_depois_do_clone_marcado_segue_com_o_status"
+      ]
+    }
+  ]
+}

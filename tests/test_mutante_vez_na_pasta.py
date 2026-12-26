@@ -57,7 +57,7 @@ class VezNaPastaDoProjeto(unittest.TestCase):
         (self.plugin / "bin").mkdir(parents=True)
         (self.plugin / "hooks").mkdir()
         (self.projeto / "tests").mkdir(parents=True)
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
             shutil.copy(RAIZ / "bin" / nome, self.plugin / "bin" / nome)
         self.env = dict(AMBIENTE, FORGE_MAQUINA=str(base / "maquina"), XDG_RUNTIME_DIR=str(base))
         self.env["HO" + "ME"] = str(base / "casa")

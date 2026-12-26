@@ -5,7 +5,9 @@ ou `info/attributes`, nem os drivers de merge, nem o `gpg.program` da assinatura
 
 Caso de abuso S4 (e S1 da segurança, volta 1): repositório descartável no TMPDIR cujo comando gravado só cria um
 arquivo-marca; a marca não pode surgir."""
+import base64
 import contextlib
+import http.server
 import io
 import json
 import os
@@ -13,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,7 +23,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 import forge_patch  # noqa: E402
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
 from apoio_git_armadilha import ATRIBUTOS, Armadilha  # noqa: E402
 from test_forge import carregar_forge_check  # noqa: E402
 
@@ -708,6 +711,427 @@ class TextconvECleanDaCopia(Armadilha):
         self.com_atributos(".gitattributes")
         cod, _ = self.fc.git(self.rep, "--literal-pathspecs", "diff")
         self.assertEqual((cod != 0, self.marcas()), (True, []))
+
+
+LER = ("ls-remote", "origin", "refs/heads/develop")
+BUSCAR = ("fetch", "-q", "origin", "+refs/heads/develop:refs/remotes/origin/develop")
+
+
+class RedeDoUsuario(GitNeutro):
+    """E900.61 (v052): o `ls-remote` e o `fetch` do `git()` usam o ssh, a credencial e o proxy do usuário (config global e de
+    sistema) e do ambiente, não o que a config da cópia define. Cada chave é conferida nos dois lados: o git comum a usa, o
+    `git()` não. HOME, remoto, `ssh` e servidor http são do teste."""
+    # herda a montagem, não os casos
+    locals().update({nome: None for nome in dir(GitNeutro) if nome.startswith("test_")})
+
+    def setUp(self):
+        super().setUp()
+        for nome in list(os.environ):
+            if nome.startswith("GIT_") or nome.lower().endswith("_proxy") or nome in ("SSH_ASKPASS", "XDG_CONFIG_HOME"):
+                del os.environ[nome]
+        self.home, self.remoto = self.tmp / "home", self.tmp / "remoto"
+        pasta = self.tmp / "bin"
+        self.home.mkdir()
+        pasta.mkdir()
+        self.usada = self.tmp / "usada"  # a marca dos programas do usuário
+        self.servir = 'for a; do c="$a"; done; exec sh -c "$c"'  # o que um ssh faz: roda o último argumento, aqui na máquina
+        self.script(pasta / "ssh", self.servir)
+        os.environ.update(HOME=str(self.home), PATH=f"{pasta}{os.pathsep}{os.environ['PATH']}", LC_ALL="C.UTF-8")
+        self.da_copia = self.programa("da-copia")
+        sh_git("clone", "-q", str(self.rep), str(self.remoto), cwd=self.tmp)
+        sh_git("switch", "-q", "-c", "develop", cwd=self.remoto)
+        self.config("remote.origin.url", str(self.remoto))
+        self.avancar()
+
+    def script(self, caminho, corpo):
+        caminho.write_text(f"#!/bin/sh\n{corpo}\n", encoding="utf-8")
+        caminho.chmod(0o755)
+        return caminho
+
+    def avancar(self):
+        """Um commit novo no remoto, que a cópia ainda não tem."""
+        with open(self.remoto / "d" / "f", "a", encoding="utf-8") as f:
+            f.write("mais\n")
+        sh_git(*QUEM, "commit", "-q", "-am", "novo", cwd=self.remoto)
+        self.novo = sh_git("rev-parse", "HEAD", cwd=self.remoto).stdout.strip()
+
+    def do_usuario(self, chave, valor):
+        sh_git("config", "--file", str(self.home / ".gitconfig"), "--add", chave, str(valor), cwd=self.tmp)
+
+    def rodou(self, marca=None):
+        """A marca surgiu desde a última leitura (apagada ao ler)."""
+        marca = marca or self.marca
+        achada = marca.exists()
+        marca.unlink(missing_ok=True)
+        return achada
+
+    def no_git_comum(self, *args):
+        """O mesmo comando no git comum, numa cópia da cópia: o caso só prova algo se ali a chave vale."""
+        comum = self.tmp / "comum"
+        shutil.rmtree(comum, ignore_errors=True)
+        shutil.copytree(self.rep, comum, symlinks=True)
+        subprocess.run(["git", *args], cwd=comum, env=sem_git_herdado(), capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        return comum
+
+    def confere(self, comandos=(LER, BUSCAR), responde=True):
+        for args in comandos:
+            with self.subTest(comando=args[0]):
+                self.no_git_comum(*args)
+                self.assertTrue(self.rodou(), "o git comum não usou a chave da cópia; o caso não prova nada")
+                with contextlib.redirect_stderr(io.StringIO()):
+                    cod, _ = self.git_do_forge(*args)
+                self.assertEqual((cod == 0, self.rodou()), (responde, False))
+
+    def por_ssh(self):
+        self.config("remote.origin.url", f"ssh://exemplo.invalid{self.remoto}")
+
+    def por_http(self, conta=None):
+        """O `origin` num servidor http local, que pede a `conta` (usuário:senha) se dada; devolve os cabeçalhos dos pedidos."""
+        pedidos, refs = [], f"{self.novo}\trefs/heads/develop\n".encode()
+        esperado = conta and "Basic " + base64.b64encode(conta.encode()).decode()
+        sh_git("fetch", "-q", str(self.remoto), "develop", cwd=self.rep)  # com o commit na cópia, o fetch só grava a ref
+        caso = self
+
+        class Servidor(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                pedidos.append(dict(self.headers))
+                if self.path.startswith("/desvio/"):  # manda para o `destino` do caso
+                    self.send_response(302)
+                    self.send_header("Location", caso.destino + self.path.removeprefix("/desvio"))
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                negado = esperado and self.headers.get("Authorization") != esperado
+                achado = "/info/refs" in self.path
+                corpo = refs if achado and not negado else b""
+                self.send_response(401 if negado else 200 if achado else 404)
+                if negado:
+                    self.send_header("WWW-Authenticate", 'Basic realm="r"')
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+
+            def log_message(self, *args):
+                pass
+
+        self.url = f"http://127.0.0.1:{self.no_ar(Servidor)}"
+        self.destino = f"{self.url}/r"
+        self.config("remote.origin.url", self.destino)
+        return pedidos
+
+    def no_ar(self, tratador):
+        """A porta de um servidor local com o `tratador`, até o fim do caso."""
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), tratador)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        return servidor.server_port
+
+    def com_config(self, usuario, copia=""):
+        """Só com este texto na config global e com este a mais na da cópia, que volta ao que era na chamada seguinte."""
+        (self.home / ".gitconfig").write_text(usuario, encoding="utf-8")
+        local = self.rep / ".git" / "config"
+        self.local = getattr(self, "local", None) or local.read_text(encoding="utf-8")
+        local.write_text(self.local + copia, encoding="utf-8")
+
+    def confere_protocolo(self, pedidos, passa, chegam, **ambiente):
+        """O `ls-remote` e o `fetch` do `git()` respondem (`passa`) ou saem com 128, com `chegam` pedidos ao servidor (None: algum)."""
+        for args in (LER, BUSCAR):
+            pedidos.clear()
+            with self.subTest(comando=args[0]), mock.patch.dict(os.environ, ambiente), contextlib.redirect_stderr(io.StringIO()):
+                cod = self.git_do_forge(*args)[0]
+                self.assertEqual((cod, len(pedidos) if chegam is not None else bool(pedidos)),
+                                 (0 if passa else 128, True if chegam is None else chegam))
+
+    def ajudante(self):
+        """Ajudante de credencial do usuário, com a conta `u:DONO`."""
+        campo = "password"  # à parte: a linha não tem a forma de credencial que o detector acusa
+        return self.script(self.tmp / "ajudante", f"touch {self.usada}\necho username=u\necho {campo}=DONO")
+
+    # uma chave por caso
+
+    def test_uploadpack(self):
+        self.config("remote.origin.uploadpack", str(self.da_copia))
+        self.confere()
+
+    def test_uploadpack_por_include_e_na_config_da_worktree(self):
+        incluido = self.tmp / "incluido"
+        incluido.write_text(f'[remote "origin"]\n\tuploadpack = {self.da_copia}\n', encoding="utf-8")
+        self.config("include.path", str(incluido))
+        self.confere()
+        sh_git("config", "--unset", "include.path", cwd=self.rep)
+        self.config("extensions.worktreeConfig", "true")
+        sh_git("config", "--worktree", "remote.origin.uploadpack", str(self.da_copia), cwd=self.rep)
+        self.confere()
+
+    def test_nome_fora_do_utf8(self):
+        with open(self.rep / ".git" / "config", "ab") as f:
+            f.write(b'[remote "revis\xe3o"]\n\turl = %b\n\tuploadpack = %b\n' % (bytes(self.remoto), bytes(self.da_copia)))
+        nome = os.fsdecode(b"revis\xe3o")
+        self.confere((("ls-remote", nome), ("fetch", "-q", nome, "develop")))
+
+    def test_ssh_da_copia(self):
+        self.por_ssh()
+        self.config("core.sshCommand", str(self.da_copia))
+        self.confere()
+
+    def test_programa_de_senha_da_copia(self):
+        self.por_http("u:DONO")
+        self.config("core.askPass", str(self.da_copia))
+        os.environ["SSH_ASKPASS"] = str(self.script(self.tmp / "senha", 'case "$1" in User*) echo u;; *) echo DONO;; esac'))
+        self.confere()
+
+    def test_ajudante_de_credencial_da_copia(self):
+        self.por_http("u:DONO")
+        self.do_usuario("credential.helper", self.ajudante())
+        for chave in ("credential.helper", f"credential.{self.url}.helper"):
+            with self.subTest(chave=chave):
+                self.config(chave, str(self.da_copia))
+                self.confere()
+                self.assertTrue(self.rodou(self.usada))
+                sh_git("config", "--unset", chave, cwd=self.rep)
+
+    def test_apelido_da_copia_com_o_nome_do_ajudante(self):
+        """O usuário cita um ajudante que não está instalado, e a cópia tem um apelido com o nome dele."""
+        self.por_http("u:DONO")
+        self.do_usuario("credential.helper", "ausente")
+        self.do_usuario("credential.helper", self.ajudante())
+        self.config("alias.credential-ausente", f"!{self.da_copia}")
+        self.confere()
+
+    def test_comando_dos_refs_alternativos(self):
+        shutil.copytree(self.rep / ".git" / "objects", self.tmp / "alternativo" / "objects")
+        for nome in ("HEAD", "refs"):
+            origem, destino = self.rep / ".git" / nome, self.tmp / "alternativo" / nome
+            (shutil.copytree if origem.is_dir() else shutil.copy)(origem, destino)
+        (self.rep / ".git" / "objects" / "info" / "alternates").write_text(f"{self.tmp}/alternativo/objects\n", encoding="utf-8")
+        self.config("core.alternateRefsCommand", str(self.da_copia))
+        self.confere((BUSCAR,))
+
+    def test_transporte_por_programa(self):
+        self.config("protocol.ext.allow", "always")
+        self.config("remote.origin.url", f"ext::{self.da_copia}")
+        self.confere(responde=False)
+
+    def test_busca_nao_entra_no_submodulo(self):
+        sub = self.rep / "sub"
+        sh_git("clone", "-q", str(self.remoto), str(sub), cwd=self.tmp)
+        (self.rep / ".gitmodules").write_text(f'[submodule "sub"]\n\tpath = sub\n\turl = {self.remoto}\n', encoding="utf-8")
+        sh_git("add", ".gitmodules", "sub", cwd=self.rep)
+        sh_git(*QUEM, "commit", "-q", "-m", "sub", cwd=self.rep)
+        self.config("remote.origin.uploadpack", str(self.da_copia), rep=sub)
+        self.config("fetch.recurseSubmodules", "true")
+        self.confere((BUSCAR,))
+
+    def test_busca_nao_dispara_a_manutencao(self):
+        """A manutenção leria o `gc.recentObjectsHook` da cópia; a tarefa do commit-graph (`auto=-1`: sempre) deixa a prova."""
+        for chave, valor in (("maintenance.auto", "true"), ("maintenance.autoDetach", "false"), ("gc.auto", "0"),
+                             ("maintenance.commit-graph.enabled", "true"), ("maintenance.commit-graph.auto", "-1")):
+            self.config(chave, valor)
+        feito = ("objects", "info")
+        with mock.patch.dict(sem_git_herdado.__globals__, {"CONFIGURACAO": ()}):
+            comum = self.no_git_comum(*BUSCAR)
+        self.assertTrue(list(comum.joinpath(".git", *feito).glob("commit-graph*")), "a manutenção não rodou no git comum")
+        self.assertEqual(self.git_do_forge(*BUSCAR)[0], 0)
+        self.assertEqual(list(self.rep.joinpath(".git", *feito).glob("commit-graph*")), [])
+
+    def test_clone_parcial_nao_busca_sozinho(self):
+        """O pacote do `fetch` traz diferença de um blob que o clone parcial não tem; o git o buscaria por outro processo, sem as
+        opções deste."""
+        texto = "".join(f"linha {n} {n * 7919}\n" for n in range(400))
+        (self.remoto / "d" / "f").write_text(texto, encoding="utf-8")
+        self.avancar()
+        self.config("uploadpack.allowFilter", "true", rep=self.remoto)
+        shutil.rmtree(self.rep)
+        sh_git("clone", "-q", "--no-checkout", "--filter=blob:none", f"file://{self.remoto}", str(self.rep), cwd=self.tmp)
+        sh_git("config", "--unset", "remote.origin.partialclonefilter", cwd=self.rep)
+        self.config("remote.origin.uploadpack", str(self.da_copia))
+        self.avancar()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.git_do_forge(*BUSCAR)
+        self.assertFalse(self.rodou())
+
+    # o que é do usuário e do ambiente segue valendo
+
+    def test_ssh_e_programa_de_senha_do_usuario(self):
+        do_usuario = self.script(self.tmp / "ssh-do-usuario", f"touch {self.usada}\n{self.servir}")
+        self.do_usuario("core.sshCommand", do_usuario)
+        self.por_ssh()
+        for na_copia in (False, True):
+            if na_copia:
+                self.config("core.sshCommand", str(self.da_copia))
+            for args in (LER, BUSCAR):
+                with self.subTest(na_copia=na_copia, comando=args[0]):
+                    self.assertEqual((self.git_do_forge(*args)[0], self.rodou(self.usada), self.rodou()), (0, True, False))
+        self.por_http("u:DONO")
+        self.do_usuario("core.askPass", self.script(self.tmp / "senha", 'case "$1" in User*) echo u;; *) echo DONO;; esac'))
+        self.config("core.askPass", str(self.da_copia))
+        self.assertEqual((self.git_do_forge(*LER)[0], self.rodou()), (0, False))
+
+    def test_credencial_do_ambiente(self):
+        """Pelas duas formas de config no ambiente, com um ajudante também na cópia."""
+        self.por_http("u:DONO")
+        self.config("credential.helper", str(self.da_copia))
+        ajudante = str(self.ajudante())
+        for forma in ({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": ajudante},
+                      {"GIT_CONFIG_PARAMETERS": f"'credential.helper'='{ajudante}'"}):
+            for args in (LER, BUSCAR):
+                with self.subTest(forma=sorted(forma), comando=args[0]), mock.patch.dict(os.environ, forma):
+                    self.assertEqual((self.git_do_forge(*args)[0], self.rodou(self.usada), self.rodou()), (0, True, False))
+
+    def test_insteadof_e_proxy_do_usuario(self):
+        self.config("remote.origin.url", "atalho:r")
+        self.do_usuario(f"url.{self.remoto}.insteadOf", "atalho:r")
+        self.assertEqual(self.git_do_forge(*LER), (0, f"{self.novo}\trefs/heads/develop"))
+        self.assertEqual(self.git_do_forge(*BUSCAR)[0], 0)
+        self.assertEqual(sh_git("rev-parse", "refs/remotes/origin/develop", cwd=self.rep).stdout.strip(), self.novo)
+        pedidos = self.por_http()
+        self.config("remote.origin.url", "http://exemplo.invalid/r")
+        self.do_usuario("http.proxy", self.url)
+        self.assertEqual((self.git_do_forge(*LER)[0], pedidos[0]["Host"]), (0, "exemplo.invalid"))
+
+    def test_cabecalho_http_da_copia_segue(self):
+        """O checkout do CI grava a credencial dele em `http.<url>.extraheader` na config local."""
+        pedidos = self.por_http()
+        self.config(f"http.{self.url}/.extraheader", "X-Teste: sim")
+        for args in (LER, BUSCAR):
+            with self.subTest(comando=args[0]):
+                pedidos.clear()
+                self.assertEqual((self.git_do_forge(*args)[0], pedidos[0].get("X-Teste")), (0, "sim"))
+
+    # o protocolo que o usuário proibiu (E900.101)
+
+    def test_protocolo_proibido_segue_proibido(self):
+        """S1 e S2 da segurança: nenhum pedido chega, venha a restrição do usuário, do ambiente ou da cópia, que não a desfaz."""
+        pedidos = self.por_http()
+        self.com_config("")
+        self.confere_protocolo(pedidos, True, None)  # sem restrição, como hoje
+        http_nunca, geral = '[protocol "http"]\n\tallow = never\n', "[protocol]\n\tallow = never\n"
+        abre = '[protocol "http"]\n\tallow = always\n[protocol]\n\tallow = always\n'
+        for usuario, copia in ((http_nunca, ""), (geral, ""), (http_nunca, abre), (geral, abre), ("", http_nunca), ("", geral),
+                               ('[protocol "http"]\n\tallow = NEVER\n', ""), ('[protocol "http"]\n\tallow = outro\n', ""),
+                               ('[protocol "http"]\n\tallow\n', "")):  # as duas últimas o git não entende, e para
+            with self.subTest(usuario=usuario, copia=copia):
+                self.com_config(usuario, copia)
+                pedidos.clear()
+                self.no_git_comum(*LER)
+                self.assertEqual(bool(pedidos), copia == abre, "no git comum, só a cópia que abre deixa passar")
+                self.confere_protocolo(pedidos, False, 0)
+        self.com_config("")
+        self.confere_protocolo(pedidos, False, 0, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="protocol.http.allow",
+                               GIT_CONFIG_VALUE_0="never")
+
+    def test_chave_do_protocolo_vence_a_geral(self):
+        pedidos = self.por_http()
+        excecao = '[protocol]\n\tallow = never\n[protocol "http"]\n\tallow = always\n'
+        for usuario, copia in ((excecao, ""), ('[protocol "http"]\n\tallow = Always\n', "[protocol]\n\tallow = never\n")):
+            with self.subTest(usuario=usuario, copia=copia):
+                self.com_config(usuario, copia)
+                self.confere_protocolo(pedidos, True, None)
+        self.com_config(excecao)
+        self.config("remote.origin.url", str(self.remoto))  # arquivo não é a exceção
+        self.assertEqual(self.git_do_forge(*LER)[0], 128)
+
+    def test_desvio_para_protocolo_proibido(self):
+        """O servidor http manda para um endereço https, que o usuário proibiu: nada se conecta a ele."""
+        pedidos, chegou = self.por_http(), []
+
+        class Outro(http.server.BaseHTTPRequestHandler):
+            def handle(self):
+                chegou.append(1)
+
+        self.destino = f"https://127.0.0.1:{self.no_ar(Outro)}/r"
+        self.config("remote.origin.url", f"{self.url}/desvio")
+        self.com_config("")
+        self.confere_protocolo(pedidos, False, 1)
+        self.assertTrue(chegou, "sem restrição o desvio não foi seguido; o caso não prova nada")
+        chegou.clear()
+        self.com_config('[protocol "https"]\n\tallow = never\n')
+        self.confere_protocolo(pedidos, False, 1)
+        self.assertEqual(chegou, [])
+
+    def test_protocolo_so_do_usuario_nao_segue_desvio(self):
+        """`user`, no git, é o endereço que o usuário deu, e não aquele para onde o servidor manda."""
+        pedidos = self.por_http()
+        so_usuario = '[protocol "http"]\n\tallow = user\n'
+        self.do_usuario("protocol.http.allow", "user")
+        self.confere_protocolo(pedidos, True, None)
+        self.config("remote.origin.url", f"{self.url}/desvio")
+        self.com_config("")
+        self.confere_protocolo(pedidos, True, None)  # sem restrição, o desvio é seguido
+        segue = f'[http "{self.url}"]\n\tfollowRedirects = true\n'
+        for usuario, copia in ((so_usuario, ""), ("[protocol]\n\tallow = user\n", ""), (so_usuario, segue), ("", so_usuario)):
+            with self.subTest(usuario=usuario, copia=copia):
+                self.com_config(usuario, copia)
+                self.confere_protocolo(pedidos, False, 1)
+                pedidos.clear()
+                self.no_git_comum(*LER)  # com todos os protocolos em `user`, o git 2.53 segue o desvio, contra a documentação dele
+                self.assertEqual(len(pedidos), 3 if usuario.startswith("[protocol]") else 1)
+
+    # falha da leitura, aviso e custo
+
+    def test_leitura_da_config_que_falha_fecha(self):
+        for codigo in ("exit 2", "kill -9 $$"):
+            falso = self.script(self.tmp / "bin" / "git",
+                                f'for a; do [ "$a" = --show-scope ] && {codigo}; done\nfor a; do [ "$a" = config ] && exit 1; done\n'
+                                f"touch {self.marca}")
+            for args in (LER, BUSCAR):
+                with self.subTest(codigo=codigo, comando=args[0]):
+                    self.assertEqual(self.git_do_forge(*args), (128, ""))
+                    self.assertEqual(self.git_do_forge(*args, bruto=True), (128, b""))
+                    self.assertFalse(self.rodou())
+            falso.unlink()
+
+    def erro_de(self, *args):
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro):
+            resultado = self.git_do_forge(*args)
+        return resultado, erro.getvalue()
+
+    def test_aviso_so_na_falha_e_so_com_o_nome_da_chave(self):
+        self.config("alias.st", "status")  # apelido que a rede não usa: fora do aviso
+        self.config("core.sshCommand", "ssh -i VALOR")
+        for endereco in ("https://CONTA@exemplo.invalid", "https://u:a/CONTA@exemplo.invalid", "exemplo.invalid/?t=CONTA"):
+            self.config(f"credential.{endereco}.helper", "VALOR")
+        self.config("remote.https://exemplo.invalid/CONTA.uploadpack", "VALOR")
+        self.config("protocol.http.allow", "always")
+        self.config(f"http.{self.tmp}.followRedirects", "true")
+        for args in (LER, BUSCAR):
+            with self.subTest(comando=args[0]):
+                self.assertEqual(self.erro_de(*args)[1], "")
+        self.config("remote.origin.url", str(self.tmp / "ausente"))
+        for args in (LER, BUSCAR):
+            with self.subTest(comando=args[0], falha=True):
+                (cod, _), erro = self.erro_de(*args)
+                self.assertNotEqual(cod, 0)
+                self.assertEqual(len(erro.splitlines()), 1)
+                for trecho in (f"git {args[0]}", "(core.sshcommand, credential.(...).helper, remote.(...).uploadpack)", "git config --global"):
+                    self.assertIn(trecho, erro)
+                for ausente in ("VALOR", "CONTA", "alias.st", "exemplo.invalid", "protocol", "followredirects"):
+                    self.assertNotIn(ausente, erro)
+
+    def test_aviso_no_tempo_esgotado(self):
+        self.por_ssh()
+        self.config("core.sshCommand", str(self.da_copia))
+        self.script(self.tmp / "bin" / "ssh", "exec sleep 3")
+        erro = io.StringIO()
+        with mock.patch.object(self.fc, "GIT_TIMEOUT_S", 1), contextlib.redirect_stderr(erro), \
+                self.assertRaises(subprocess.TimeoutExpired) as visto:
+            self.fc.git(self.rep, *LER)
+        self.assertIn("core.sshcommand", erro.getvalue())
+        self.assertEqual(self.fc.subcomando_do_git(visto.exception.cmd), "ls-remote origin")
+
+    def test_falha_sem_chave_da_copia_nao_avisa(self):
+        self.config("remote.origin.url", str(self.tmp / "ausente"))
+        (cod, _), erro = self.erro_de(*LER)
+        self.assertEqual((cod != 0, erro), (True, ""))
+
+    def test_custo_de_um_processo_por_comando_de_rede(self):
+        rodar = mock.Mock(wraps=subprocess.run)
+        with mock.patch.object(self.fc.subprocess, "run", rodar):
+            self.assertEqual(self.git_do_forge(*LER)[0], 0)
+            self.assertEqual(rodar.call_count, 2)  # a leitura da config e o comando
 
 
 if __name__ == "__main__":

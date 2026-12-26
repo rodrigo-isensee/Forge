@@ -5,7 +5,13 @@ main, com a origin/main do clone velha); a leitura da origin é desta cópia, s�
 Reaproveita o ambiente de `test_forge_fechar.LimparClones` (HOME temporário, git e gh falsos de `test_fechar.Fechar`).
 """
 import os
+import pty
+import re
+import select
+import signal
+import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -112,7 +118,7 @@ class LimparCloneNaoListado(unittest.TestCase):
         self.assertTrue(d.is_dir())
         self.assertTrue(self.resumo(r)[0].endswith(" clone=pendente"), r.stdout)
         self.assertIn(f"o clone {d} está na branch melhoria/x, mas o origin dele não é o desta cópia", r.stderr)
-        self.assertIn(f"git -C {d} remote -v", r.stdout)
+        self.assertIn(f"{PREFIXO}{d} remote -v\n", r.stdout)
         self.assertNotIn("rm -rf", r.stdout)
         self.assertNotIn("outro.git", r.stdout + r.stderr)  # a URL não sai na tela
 
@@ -303,6 +309,35 @@ class LimparCloneNaoListado(unittest.TestCase):
             (d / "a").write_bytes(conteudo)
         self.assertEqual(self.git("status", "--porcelain", cwd=d), "")
 
+    # FECHAR-AVISO-DO-CLONE-MARCADO (v052 E900.250): o clone que ficou por marca (ou índice ilegível) é conferido pelo ls-files, com a pasta.
+    def fica_marcado(self, d, r):
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(d.is_dir())
+        self.assertTrue(self.resumo(r)[0].endswith(" clone=pendente"), r.stdout)
+        pasta = str(d).replace(" ", "\\ ")  # como o printf %q escreve o espaço
+        self.assertIn(f"# confira a marca no índice, que o git status não mostra; só apague depois de decidir\n{PREFIXO}{pasta} ls-files -v\n", r.stdout)
+        self.assertNotIn(f"-C {pasta} status", r.stdout)
+        self.assertIn(f"que o git status não mostra) ou o índice não se lê; confira com {PREFIXO}{pasta} ls-files -v\n", r.stderr)
+        self.assertNotIn("rm -rf", r.stdout)
+
+    def test_comando_pendente_da_pasta_com_espaco_mostra_a_marca(self):
+        d = self.clone("c com espaço")
+        self.marcado(d, ("--assume-unchanged",))
+        r = self.limpar()
+        self.fica_marcado(d, r)
+        comando = next(linha for linha in r.stdout.splitlines() if linha.endswith(" ls-files -v"))
+        saida = subprocess.run(["bash", "-c", comando], cwd=self.tmp, env=self.env, capture_output=True, text=True, check=True, timeout=60)
+        self.assertIn("h a", saida.stdout.splitlines())
+
+    def test_mudanca_comum_depois_do_clone_marcado_segue_com_o_status(self):  # o motivo de um clone não passa ao seguinte
+        marcado, mudado = self.clone("c1"), self.clone("c2")
+        self.marcado(marcado, ("--skip-worktree",))
+        (mudado / "a").write_bytes(b"so aqui\n")
+        r = self.limpar()
+        self.fica_marcado(marcado, r)
+        self.fica(mudado, r)
+        self.assertNotIn(f"-C {mudado} ls-files", r.stdout + r.stderr)
+
     def test_marca_no_indice_fica(self):
         casos = [(marcas, self.clone(f"c{i}")) for i, marcas in enumerate(self.MARCAS)]
         for marcas, d in casos:
@@ -310,7 +345,7 @@ class LimparCloneNaoListado(unittest.TestCase):
         r = self.limpar()
         for marcas, d in casos:
             with self.subTest(marcas=marcas):
-                self.fica(d, r)
+                self.fica_marcado(d, r)
         self.assertIn("marca no índice", r.stderr)
 
     def test_marca_com_o_arquivo_apagado_ou_sem_mudanca_fica(self):
@@ -318,21 +353,21 @@ class LimparCloneNaoListado(unittest.TestCase):
         self.marcado(apagado, ("--assume-unchanged",), None)
         self.marcado(igual, ("--assume-unchanged",), b"")
         r = self.limpar()
-        self.fica(apagado, r)
-        self.fica(igual, r)
+        self.fica_marcado(apagado, r)
+        self.fica_marcado(igual, r)
 
     def test_marca_em_indice_dividido_fica(self):
         d = self.clone()
         self.git("update-index", "--split-index", cwd=d)
         self.marcado(d, ("--assume-unchanged",))
-        self.fica(d, self.limpar())
+        self.fica_marcado(d, self.limpar())
 
     def test_arquivo_editado_fora_do_recorte_do_sparse_checkout_fica(self):
         d = self.clone()
         self.git("sparse-checkout", "set", "--no-cone", "/nada", cwd=d)
         self.git("config", "sparse.expectFilesOutsideOfPatterns", "true", cwd=d)
         self.marcado(d, ())
-        self.fica(d, self.limpar())
+        self.fica_marcado(d, self.limpar())
 
     def test_nome_com_quebra_de_linha_sem_marca_sai(self):  # sem o -z, os pedaços do nome passariam por marca
         d = self.clone()
@@ -346,7 +381,7 @@ class LimparCloneNaoListado(unittest.TestCase):
     def test_indice_que_nao_se_le_fica(self):
         d = self.clone()
         self.git_que_falha("ls-files -v -z")
-        self.fica(d, self.limpar())
+        self.fica_marcado(d, self.limpar())
 
     def test_faxina_dos_antigos_poupa_a_marca_no_indice(self):
         casos = [(marcas, self.clone(f"c{i}", "develop")) for i, marcas in enumerate((*self.MARCAS, ()))]
@@ -360,6 +395,209 @@ class LimparCloneNaoListado(unittest.TestCase):
         for marcas, d in casos:
             with self.subTest(marcas=marcas):
                 self.assertEqual(d.is_dir(), bool(marcas), r.stdout)
+
+
+PREFIXO = "GIT_NO_LAZY_FETCH=1 git --no-pager --no-optional-locks -c core.fsmonitor= -C "
+COMANDO = re.compile(r"(?:GIT_NO_LAZY_FETCH=1 )?git [^\n]*")
+
+
+class Isca:
+    """FECHAR-DEFEITOS-TRIADOS (v052 E900.295): o comando impresso é colado num terminal, fora do script, e não roda o programa que a config
+    do clone nomeia. A isca só grava um sinal. Casos A1, A2, A4, A5, A6 e A8 do estudo da E900.294."""
+
+    def isca(self, nome="isca", resto="cat"):  # `cat`: o paginador e o filtro repassam a entrada; o fsmonitor não lê o terminal
+        programa = self.tmp / nome
+        programa.write_text(f"#!/bin/sh\necho x >> '{self.tmp / 'sinal'}'\n{resto}\n", encoding="utf-8")
+        programa.chmod(0o755)
+        return str(programa)
+
+    def colar(self, comando):  # como o dono cola: bash com terminal (sem ele o paginador não roda) e sem o git falso dos testes
+        env = {k: v for k, v in self.env.items() if k not in ("PAGER", "GIT_PAGER")}
+        env.update(PATH=os.environ["PATH"], TERM="dumb")
+        mestre, escravo = pty.openpty()
+        p = subprocess.Popen(["bash", "-c", comando], cwd=self.tmp, env=env, stdin=escravo, stdout=escravo, stderr=escravo,
+                             start_new_session=True)
+        os.close(escravo)
+        saida, fim = b"", time.monotonic() + 60
+        try:
+            while time.monotonic() < fim:
+                if select.select([mestre], [], [], 0.1)[0]:
+                    try:
+                        pedaco = os.read(mestre, 4096)
+                    except OSError:  # o outro lado fechou
+                        break
+                    if not pedaco:
+                        break
+                    saida += pedaco
+                elif p.poll() is not None:
+                    break
+        finally:
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
+            p.wait(timeout=10)
+            os.close(mestre)
+        return saida.decode("utf-8", "replace")
+
+    def impressos(self, r):  # os comandos de conferência da saída e o do aviso
+        pendentes = [linha for linha in r.stdout.splitlines() if COMANDO.fullmatch(linha)]
+        return pendentes + re.findall(r"confira com (.*)$", r.stderr, re.M)
+
+    def sem_rodar(self, r, sub):  # cada comando impresso do subcomando `sub` é colado; tem de haver ao menos um
+        comandos = [c for c in self.impressos(r) if f" {sub} " in c]
+        self.assertTrue(comandos, r.stdout + r.stderr)
+        saidas = []
+        for comando in comandos:
+            (self.tmp / "sinal").unlink(missing_ok=True)
+            saidas.append(self.colar(comando))
+            self.assertFalse((self.tmp / "sinal").exists(), f"a isca rodou: {comando}")
+        return "".join(saidas)
+
+    def config(self, d, *pares):
+        for chave, valor in pares:
+            self.git("config", chave, valor, cwd=d)
+
+    def mexer(self, arquivo):  # só a data: o status relê o conteúdo (e roda o filtro) e regrava o índice (e roda o gancho)
+        os.utime(arquivo, (1_000_000_000, 1_000_000_000))
+
+    def sujo(self, d):  # arquivo novo: a cópia fica pendente com o status
+        (d / "novo").write_text("x\n")
+        return d
+
+    def com_filtro(self, d, programa):  # o filtro na config e o atributo que o liga ao arquivo `a`
+        self.config(d, ("filter.isca.clean", programa))
+        (d / ".git" / "info").mkdir(exist_ok=True)
+        (d / ".git" / "info" / "attributes").write_text("a filter=isca\n", encoding="utf-8")
+        self.mexer(d / "a")
+
+
+class ComandoSugeridoProtegido(Isca, unittest.TestCase):
+    L = ff.LimparClones
+    setUp, tearDown, git, fechar, resumo, clone, mesclado, limpar = L.setUp, L.tearDown, L.git, L.fechar, L.resumo, L.clone, L.mesclado, L.limpar
+
+    def pendente(self, *pastas):
+        r = self.limpar()
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        for d in pastas:
+            self.assertTrue(d.is_dir(), r.stderr)
+        return r
+
+    def um_por_comando(self, armar):  # o mesmo ataque nos clones que saem com o status, com o ls-files (e o aviso) e com o remote
+        status, marca, outro = self.sujo(self.clone("c0")), self.clone("c1"), self.clone("c2")
+        self.git("update-index", "--assume-unchanged", "a", cwd=marca)
+        self.git("remote", "set-url", "origin", str(self.tmp / "outro.git"), cwd=outro)
+        for d in (status, marca, outro):
+            armar(d)
+        r = self.pendente(status, marca, outro)
+        for sub in ("status", "ls-files", "remote"):
+            with self.subTest(sub=sub):
+                self.sem_rodar(r, sub)
+        return r
+
+    def test_todo_comando_sai_com_o_mesmo_prefixo(self):
+        comandos = self.impressos(self.um_por_comando(lambda d: None))
+        self.assertEqual(len(comandos), 4, comandos)  # status, ls-files, remote e o do aviso
+        self.assertEqual([c for c in comandos if not c.startswith(PREFIXO)], [])
+
+    def test_a1_fsmonitor_nao_roda(self):
+        programa = self.isca(resto="exit 1")
+        self.um_por_comando(lambda d: self.config(d, ("core.fsmonitor", programa)))
+
+    def test_a1_fsmonitor_por_include_nao_roda(self):
+        extra = self.tmp / "extra"
+        extra.write_text(f"[core]\n\tfsmonitor = {self.isca(resto='exit 1')}\n", encoding="utf-8")
+        self.um_por_comando(lambda d: self.config(d, ("include.path", str(extra))))
+
+    def test_a2_paginador_do_subcomando_nao_roda(self):
+        programa = self.isca()
+        self.um_por_comando(lambda d: self.config(d, ("pager.status", programa), ("pager.ls-files", programa), ("pager.remote", programa)))
+
+    def test_a2_paginador_ligado_com_core_pager_nao_roda(self):
+        programa = self.isca()
+        self.um_por_comando(lambda d: self.config(d, ("core.pager", programa), ("pager.status", "true"), ("pager.ls-files", "true"),
+                                                  ("pager.remote", "true")))
+
+    def gancho(self, pasta):
+        pasta.mkdir(parents=True, exist_ok=True)
+        (pasta / "post-index-change").write_text(f"#!/bin/sh\n{self.isca()} </dev/null\n", encoding="utf-8")
+        (pasta / "post-index-change").chmod(0o755)
+
+    def test_a4_gancho_do_indice_nao_roda(self):
+        no_git, por_config = self.sujo(self.clone("g0")), self.sujo(self.clone("g1"))
+        self.gancho(no_git / ".git" / "hooks")
+        self.gancho(self.tmp / "ganchos")
+        self.config(por_config, ("core.hooksPath", str(self.tmp / "ganchos")))
+        for d in (no_git, por_config):
+            self.mexer(d / "a")
+        self.sem_rodar(self.pendente(no_git, por_config), "status")
+
+    def test_a5_filtro_da_config_do_clone_troca_o_status_pela_leitura_da_config(self):
+        direto, por_include = self.sujo(self.clone("f0")), self.sujo(self.clone("f1"))
+        programa = self.isca()
+        for d in (direto, por_include):
+            self.com_filtro(d, programa)
+        extra = self.tmp / "filtro"
+        extra.write_text(f'[filter "isca"]\n\tclean = {programa}\n', encoding="utf-8")
+        self.git("config", "--unset", "filter.isca.clean", cwd=por_include)
+        self.config(por_include, ("include.path", str(extra)))
+        r = self.pendente(direto, por_include)
+        for d in (direto, por_include):
+            self.assertNotIn(f"-C {d} status", r.stdout)
+            self.assertIn("# o status rodaria o filtro da config desta cópia; veja o filtro antes\n"
+                          f"{PREFIXO}{d} config --show-origin --name-only --get-regexp '^filter[.]'\n", r.stdout)
+        self.assertEqual(self.sem_rodar(r, "config").count("filter.isca.clean"), 2)
+
+    def test_filtro_so_da_config_global_segue_com_o_status(self):  # o filtro do usuário não é da cópia
+        with (self.tmp / "gitconfig").open("a", encoding="utf-8") as f:
+            f.write('[filter "meu"]\n\tclean = cat\n')
+        d = self.sujo(self.clone())
+        r = self.pendente(d)
+        self.assertIn(f"{PREFIXO}{d} status --short --branch --ignored --ignore-submodules=dirty\n", r.stdout)
+        self.assertNotIn("config --show-origin", r.stdout)
+
+    def test_a6_filtro_do_submodulo_nao_roda(self):
+        d = self.clone()
+        sub = d / "sub"
+        self.git("init", "-q", str(sub), cwd=d)
+        (sub / "a").write_text("1\n")
+        self.git("add", "a", cwd=sub)
+        self.git("commit", "-q", "-m", "sub", cwd=sub)
+        self.git("add", "sub", cwd=d)  # o gitlink no índice: o status entra no repositório aninhado
+        self.com_filtro(sub, self.isca())
+        self.sem_rodar(self.pendente(d), "status")
+
+    def test_a8_clone_parcial_nao_busca(self):
+        d = self.sujo(self.clone())
+        arvore = self.git("rev-parse", "HEAD^{tree}", cwd=d)
+        (d / ".git" / "objects" / arvore[:2] / arvore[2:]).unlink()
+        self.config(d, ("core.repositoryformatversion", "1"), ("extensions.partialclone", "origin"), ("remote.origin.promisor", "true"),
+                    ("remote.origin.uploadpack", self.isca(resto="exit 1")))
+        self.sem_rodar(self.pendente(d), "status")
+
+
+class ComandoSugeridoSemMergeProtegido(Isca, unittest.TestCase):
+    """O mesmo no fechamento sem merge (limpar_copias_sem_merge): a cópia que o `forge-copia limpar` recusa sai com o status sugerido."""
+    S = ff.LimparSemMerge
+    setUp_f, setUp, tearDown, git, fechar, clone, limpar = S.setUp_f, S.setUp, S.tearDown, S.git, S.fechar, S.clone, S.limpar
+
+    def pendente(self, d):
+        r = self.limpar()
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(d.is_dir())
+        return r
+
+    def test_o_status_sai_protegido_e_o_paginador_e_o_fsmonitor_nao_rodam(self):
+        d = self.sujo(self.clone())
+        self.config(d, ("core.fsmonitor", self.isca(resto="exit 1")), ("pager.status", self.isca("pagina")))
+        r = self.pendente(d)
+        self.assertIn(f"{PREFIXO}{d} status --short --branch --ignore-submodules=dirty\n", r.stdout)
+        self.sem_rodar(r, "status")
+
+    def test_filtro_troca_o_status_pela_leitura_da_config(self):
+        d = self.sujo(self.clone())
+        self.com_filtro(d, self.isca())
+        r = self.pendente(d)
+        self.assertNotIn(f"-C {d} status", r.stdout)
+        self.assertIn("filter.isca.clean", self.sem_rodar(r, "config"))
 
 
 if __name__ == "__main__":

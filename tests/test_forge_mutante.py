@@ -1284,6 +1284,11 @@ class Cobertura(unittest.TestCase):
                                     [("if aaa > 2: x = 1", "if aaa > 9: x = 1"), ("if aaa > 3: x = 6", "if aaa > 9: x = 6")]),
                          (1, [self.coberta(1, "M1"), self.coberta(2, "M2"), "apagada · lib.py:1(base) · aaa > 1"]))
 
+    def test_a_nova_parecida_de_outro_hunk_nao_pareia_e_a_velha_segue_apagada(self):
+        self.assertEqual(self.pares("if aaa > 1: x = 1\nx = 2\nx = 3\n", "x = 2\nx = 3\nif aaa > 2: x = 9\n",
+                                    [("if aaa > 2: x = 9", "if aaa > 7: x = 9")]),
+                         (1, [self.coberta(3, "M1"), "apagada · lib.py:1(base) · aaa > 1"]))
+
     def test_cada_nova_pareia_com_uma_velha_so(self):
         self.assertEqual(self.pares("if aaa > 1: x = 1\nif aaa < 9: x = 2\n", "if aaa > 2: x = 3\n",
                                     [("if aaa > 2: x = 3", "if aaa > 7: x = 3")]),
