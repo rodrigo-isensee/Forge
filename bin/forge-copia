@@ -62,7 +62,9 @@ resolve o caminho e acha o clone por qualquer um dos dois. O limpar também apag
 da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), com o mesmo origin da pasta de onde roda, o HEAD contido
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
-não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
+não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura. Também não seguram os seis
+registros que o Forge grava em `.forge/run/`: `testes.log`, `erros.log`, `pesado.json`, `.trava`, `comandos.jsonl` e `.gitignore`,
+ignorados e com o caminho exato. Perda aceita pelo dono (2026-12-26 12:53): o conteúdo deles some com a cópia, sem conferência.
 COPIA-MARCA-NO-INDICE (limpar e varrer): entrada assume-unchanged ou skip-worktree no índice (também a do sparse-checkout) segura a
 cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tirar a marca. Não desce ao submódulo.
 COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia não vazia, link ou ilegível a segura (ali pode
@@ -1162,10 +1164,17 @@ def head_do_pr_mesclado(g, real, branch, rede):
     return None
 
 
+REGISTROS_DO_FORGE = frozenset(f"!! .forge/run/{nome}" for nome in
+                               ("testes.log", "erros.log", "pesado.json", ".trava", "comandos.jsonl", ".gitignore"))
+
+
 def gerado(entrada):
     """COPIA-LIMPAR-PYCACHE: a entrada do status é o bytecode que o Python gera e o git ignora (o __pycache__ de um import ou do
     --dry-run do forge-fechar): refeito sozinho, não é trabalho e não segura a cópia; outro arquivo ignorado, mesmo no __pycache__, segura,
-    e o de nome que não é UTF-8 (o substituto do `ler`) também (COPIA-LIMPAR-NOME-NAO-UTF8)."""
+    e o de nome que não é UTF-8 (o substituto do `ler`) também (COPIA-LIMPAR-NOME-NAO-UTF8). O registro do Forge em .forge/run/ sai
+    da conta só com a entrada inteira igual a um dos seis textos: nunca por prefixo, expressão ou nome final."""
+    if entrada in REGISTROS_DO_FORGE:
+        return True
     if not entrada.startswith("!! ") or any("\udc80" <= c <= "\udcff" for c in entrada):  # nome não UTF-8: o Python não o gera
         return False
     partes = entrada[3:].split("/")
@@ -1190,7 +1199,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     for cmd, motivo in conferir:
         rc, saida = ler([*g, *cmd])
-        if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o bytecode gerado sai da conta (COPIA-LIMPAR-PYCACHE)
+        if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
