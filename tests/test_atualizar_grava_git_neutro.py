@@ -643,6 +643,7 @@ class Buscar(Aninhado):
                                stdin=subprocess.DEVNULL, timeout=60)
             return r.returncode, r.stdout
         rodada.git_do_projeto = git_do_projeto
+        rodada.projeto_recusado.return_value = None  # v049 E1.4023: a conferência tem teste próprio, em `test_sempre_atual`
         fsa.Rodada.modelo(rodada, [])
         self.nao_rodou()
         self.chegou()

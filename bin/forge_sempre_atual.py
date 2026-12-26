@@ -851,6 +851,28 @@ class Rodada:
     def git_do_projeto(self, args, cap=PRAZO_REDE):
         return self.rodar(["git", "-C", self.projeto, "-c", f"core.hooksPath={os.devnull}", *args], self.neutro, cap)
 
+    def projeto_recusado(self):
+        """Por que o repositório do projeto não serve à branch automática, ou None (v049 E1.4023): o `.git` tem de se resolver pelo
+        disco (`_comum.diretorio_comum`), o git tem de chegar ao mesmo repositório, e a config dele não pode definir filtro. O filtro
+        não é zerado: a cópia sairia com outro conteúdo. O da config do usuário vale como sempre."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
+        try:
+            import _comum  # noqa: PLC0415
+        finally:
+            sys.path.pop(0)
+        comum = _comum.diretorio_comum(self.projeto)
+        if comum is None:
+            return "o .git do projeto não se resolve pelo disco"
+        rc, saida = self.git_do_projeto(["rev-parse", "--path-format=absolute", "--git-common-dir"], PRAZO_LEITURA)
+        if rc != 0 or os.path.realpath(saida) != str(comum):
+            return "o git não chega ao .git do projeto"
+        rc, saida = self.git_do_projeto(["config", "--show-scope", "--name-only", "--get-regexp", "^filter[.]"], PRAZO_LEITURA)
+        if rc not in (0, 1):  # 1 é "nenhuma chave"
+            return "a config do projeto não pôde ser lida"
+        if any(linha.startswith(("local\t", "worktree\t")) for linha in saida.splitlines()):
+            return "a config do projeto define filtro"
+        return None
+
     def modelo(self, mudaram):
         """Branch local `forge/upgrade-<v>` por worktree temporária, sem `push`, sem `gh` e sem tocar a cópia de trabalho.
         O escopo que cobre o projeto é o de projeto ou local dele; o do usuário só quando acabou de subir nesta rodada (sem
@@ -865,6 +887,11 @@ class Rodada:
         install = self.instalacao(e["install"])
         if not (isinstance(bom, dict) and bom.get("versao") == e["versao"]) or versao is None or install is None:
             return
+        if not os.path.lexists(os.path.join(self.projeto, ".git")):  # pasta sem repositório: nada a preparar
+            return
+        recusa = self.projeto_recusado()
+        if recusa:
+            return self.extra_modelo(recusa)
         if self.git_do_projeto(["remote", "get-url", "origin"], PRAZO_LEITURA)[0] != 0:
             return
         rc, saida = self.git_do_projeto(["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "origin", "develop"])
