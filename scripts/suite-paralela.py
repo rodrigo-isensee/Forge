@@ -15,7 +15,7 @@ Chamado pelo `.githooks/pre-push` e pelo CI. Só biblioteca padrão; nada de red
 - Guarda de completude (falha fechada): a soma e a união (multiconjunto) dos IDs que os processos rodaram têm de
   ser iguais às do `discover` da suíte inteira; processo que sai com código diferente de 0, morre por sinal, roda
   zero testes ou não deixa o relatório reprova. Também reprova se a árvore de trabalho (`git status`, o
-  conteúdo do que ele já lista ou usa filtro e a pasta dos submódulos) ou o `.git/config` comum mudarem durante a suíte.
+  conteúdo do que ele já lista ou usa filtro e o mesmo em cada submódulo) ou o `.git/config` comum mudarem durante a suíte.
 - Tempo ao vivo: cada unidade que termina deixa no stderr, com flush, `suite-paralela: unidade <nome> <s> s (processo N)`;
   no SIGTERM/SIGINT/SIGHUP saem `suite-paralela: rodando <nome> há <s> s (processo N)` das que não terminaram (job cortado
   por timeout deixa evidência por módulo). Só informa: o veredito, a ordem e a saída final não mudam.
@@ -46,7 +46,6 @@ import collections
 import datetime
 import fcntl
 import functools
-import glob
 import hashlib
 import importlib.util
 import json
@@ -494,10 +493,8 @@ def reuso(raiz, environ, python=None):
 
 # Orquestrador ---------------------------------------------------------------------------------------------------
 
-# o que, num repositório aninhado, muda o status dele, além dos objetos (`retrato_dos_objetos`) e do que a config cita
-DO_GIT = ("index", "HEAD", "refs", "packed-refs", "reftable", "config", "config.worktree", "info")
-CITA_ARQUIVO = re.compile(r"core\.(excludes|attributes)file|include(if\..*)?\.path", re.DOTALL)
-OBJETO = "objeto "  # começo do resumo de um objeto: o que surge durante a suíte não conta, só o que some ou muda
+FILTRO_NO_INDICE = (".", ":(exclude,attr:!filter)", ":(exclude,attr:-filter)")  # o arquivo que tem o atributo `filter`
+LOTE = 500  # caminhos por `git check-attr`: a linha de comando tem limite
 
 
 def resumo_do_caminho(caminho):
@@ -514,110 +511,72 @@ def resumo_do_caminho(caminho):
         return f"{modo:o} {hashlib.file_digest(arquivo, 'sha256').hexdigest()}"
 
 
-def pasta_citada(arquivo, pasta):
-    """A pasta que o `arquivo` do git cita (`gitdir: <pasta>` ou só ela), a partir de `pasta`; sem o arquivo, nenhuma."""
-    if not os.path.isfile(arquivo):
-        return []
-    return [os.path.normpath(os.path.join(pasta, os.fsdecode(Path(arquivo).read_bytes().removeprefix(b"gitdir:").strip())))]
-
-
-def retrato_dos_objetos(pastas):
-    """O das pastas de objetos e das que elas citam em `info/alternates`, cada resumo começado por `OBJETO`."""
-    retrato, fila = {}, [os.path.realpath(pasta) for pasta in pastas]
-    for pasta in fila:  # cresce com as citadas
-        retrato |= {caminho: OBJETO + resumo for caminho, resumo in retrato_da_pasta(pasta).items()}
-        citadas = os.path.join(pasta, "info", "alternates")
-        for linha in Path(citadas).read_bytes().splitlines() if os.path.isfile(citadas) else ():
-            citada = os.path.realpath(os.path.join(pasta, os.fsdecode(linha)))
-            fila += [citada] if citada not in fila else []
-    return retrato
-
-
-def arquivos_citados(itens, pasta):
-    """{caminho: resumo} dos arquivos de regras e de config que os `itens` de um `git config -z --list` citam, a partir de `pasta`."""
-    pares = [os.fsdecode(item).partition("\n") for item in itens]
-    citados = [os.path.join(pasta, os.path.expanduser(valor)) for chave, _, valor in pares if CITA_ARQUIVO.fullmatch(chave)]
-    return {caminho: resumo_do_caminho(caminho) for caminho in map(os.path.realpath, citados)}
-
-
-def retrato_do_git(arvore):
-    """O do repositório aninhado em `arvore`, lido como arquivos, na pasta dele e na comum (a worktree ligada tem as duas). Pasta de
-    trabalho desviada pela config levanta OSError: o que há nela não é lido."""
-    ponto_git = os.path.join(arvore, ".git")
-    propria = (pasta_citada(ponto_git, arvore) or [ponto_git])[0]
-    pastas, retrato = [propria, *pasta_citada(os.path.join(propria, "commondir"), propria)], {}
-    for pasta in pastas:
-        nomes = [os.path.join(pasta, nome) for nome in DO_GIT] + glob.glob(os.path.join(glob.escape(pasta), "sharedindex.*"))
-        for caminho in map(os.path.realpath, nomes):  # o git segue o atalho posto no lugar de um destes
-            retrato |= {caminho: resumo_do_caminho(caminho)} | retrato_da_pasta(caminho)
-        for config in filter(os.path.isfile, (os.path.join(pasta, "config"), os.path.join(pasta, "config.worktree"))):
-            itens = itens_do_git("config", "-z", "--file", config, "--includes", "--list")
-            retrato |= arquivos_citados(itens, pasta)
-            desvios = [os.fsdecode(valor) for chave, _, valor in (i.partition(b"\n") for i in itens) if chave == b"core.worktree"]
-            if pasta == propria and any(os.path.realpath(os.path.join(pasta, d)) != os.path.realpath(arvore) for d in desvios):
-                raise OSError("pasta de trabalho desviada")
-    return retrato | retrato_dos_objetos([os.path.join(pasta, "objects") for pasta in pastas])
-
-
-def retrato_da_pasta(pasta):
-    """{caminho: resumo} de tudo na pasta de um submódulo e nos aninhados nela, sem abrir nenhum com o git: programa definido neles
-    não roda. De cada `.git`, só o que muda o `git status` (`retrato_do_git`). O arquivo ignorado entra (as regras são do aninhado); a
-    pasta ilegível levanta OSError; a que não existe, ou que é arquivo, não tem nada dentro."""
-    def ilegivel(erro):
-        if not isinstance(erro, (FileNotFoundError, NotADirectoryError)):
-            raise erro
-
-    retrato = {}
-    for atual, pastas, arquivos in os.walk(pasta, onerror=ilegivel):
-        if ".git" in pastas + arquivos:
-            retrato |= retrato_do_git(atual)
-        retrato |= {os.path.join(atual, nome): resumo_do_caminho(os.path.join(atual, nome)) for nome in pastas + arquivos}
-        pastas[:] = [nome for nome in pastas if nome != ".git"]
-    return retrato
-
-
-def itens_do_git(*args):
-    """Os itens de uma saída `-z` do git protegido na RAIZ; OSError se ele falhar."""
-    codigo, saida = _git(RAIZ, *args)
+def ler_do_git(pasta, *args):
+    """O texto de uma leitura do git protegido em `pasta`; OSError se ele falhar."""
+    codigo, saida = _git(pasta, *args)
     if codigo != 0:
         raise OSError(f"git {args[0]} falhou")
-    return saida.split(b"\0")[:-1]
+    return os.fsdecode(saida)
+
+
+def listados(saida):
+    """Os caminhos de um `git status --porcelain -z`; do renomeado, só o nome novo (o antigo vem no item seguinte)."""
+    nomes, itens = [], iter(saida.split("\0")[:-1])
+    for item in itens:
+        nomes.append(item[3:])
+        if set("RC") & set(item[:2]):
+            next(itens)
+    return nomes
+
+
+def retrato_do_repositorio(pasta, saida, fechados, submodulo=False):
+    """{caminho: resumo} do que o `git status` protegido (`saida`) de `pasta`, o topo de um repositório, não distingue: o conteúdo do que
+    ele lista e do arquivo com filtro, que não roda; e, dos submódulos (`fechados`), o mesmo status e o mesmo retrato, lidos na pasta de
+    cada um. Onde há um dos dois, também a config em vigor e o que o índice diz dele: a leitura protegida os ignora em parte."""
+    config, nomes, indice = ler_do_git(pasta, "config", "-z", "--list"), listados(saida), ""
+    if "\0filter." in "\0" + config:
+        indice = ler_do_git(pasta, "ls-files", "-s", "-v", "-z", "--", *FILTRO_NO_INDICE)
+        filtrados = [item.partition("\t")[2] for item in indice.split("\0")[:-1]]
+        nomes += filtrados
+        for i in range(0, len(filtrados), LOTE):
+            indice += ler_do_git(pasta, "check-attr", "-z", "filter", "--", *filtrados[i:i + LOTE])
+    if fechados:
+        indice += ler_do_git(pasta, "ls-files", "-v", "-z", "--", *fechados)
+        nomes.append(".gitmodules")  # diz o que o git ignora de cada submódulo
+    retrato = {os.path.join(pasta, nome): resumo_do_caminho(os.path.join(pasta, nome)) for nome in nomes}
+    if submodulo or indice:
+        retrato |= {os.path.join(pasta, "(git config)"): config, os.path.join(pasta, "(índice)"): indice}
+    for dentro in (os.path.join(pasta, nome) for nome in fechados):
+        # trocado por atalho, o status já o lista e o que há fora não é da árvore; sem `.git`, não é repositório, e o git não olha dentro
+        if os.path.realpath(dentro) != dentro or resumo_do_caminho(os.path.join(dentro, ".git")) == "ausente":
+            continue
+        # com o repositório dele quebrado ou a pasta de trabalho desviada, o git responderia por outra pasta
+        if ler_do_git(dentro, "rev-parse", "--show-toplevel") != dentro + "\n":
+            raise OSError("submódulo sem repositório legível nele")
+        codigo, saida, aninhados = status_da_arvore(dentro, "-z")
+        if codigo != 0:
+            raise OSError("git status falhou no submódulo")
+        saida = os.fsdecode(saida)
+        retrato |= {os.path.join(dentro, "(git status)"): saida} | retrato_do_repositorio(dentro, saida, aninhados, True)
+    return retrato
 
 
 def estado_da_arvore():
-    """((código, `git status --porcelain`), texto do `.git/config` comum, retrato): a suíte não pode mudar nenhum dos três. O retrato
-    traz o conteúdo do que o status protegido não distingue: o arquivo que ele já lista, o que há dentro dos submódulos e, se a config
-    define filtro de conteúdo (que ele não roda), o arquivo do índice que tem o atributo `filter`. Sem conseguir ler algum deles, o
-    retrato é None."""
+    """((código, `git status --porcelain`), texto do `.git/config` comum, retrato): a suíte não pode mudar nenhum dos três. A leitura é a do
+    git protegido, do topo do repositório; sem conseguir ler algo do `retrato_do_repositorio`, o retrato é None."""
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402 - módulo de apoio da própria suíte
-    codigo, saida, fechados = status_da_arvore(RAIZ, "-z", "--no-renames")  # um `XY caminho` por item, terminado em nulo
-    texto, retrato = os.fsdecode(saida).replace("\0", "\n"), {}
-    listados = [item[3:] for item in saida.split(b"\0")[:-1]]
-    try:
-        config = itens_do_git("config", "-z", "--list")
-        if any(item.startswith(b"filter.") for item in config):
-            listados += itens_do_git("ls-files", "-z", "--", ".", ":(exclude,attr:!filter)", ":(exclude,attr:-filter)")
-        for nome in listados:
-            caminho = os.path.join(os.path.realpath(RAIZ), os.fsdecode(nome))
-            retrato[caminho] = resumo_do_caminho(caminho)
-        if fechados:  # a config do usuário e o que ela cita valem também dentro do submódulo
-            usuario = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "git")
-            padrao = [os.path.expanduser("~/.gitconfig"), *(os.path.join(usuario, nome) for nome in ("config", "ignore", "attributes"))]
-            retrato |= arquivos_citados(config, RAIZ) | {c: resumo_do_caminho(c) for c in map(os.path.realpath, padrao)}
-        for nome in fechados:
-            pasta = os.path.join(os.path.realpath(RAIZ), nome)
-            if os.path.realpath(pasta) == pasta:  # trocado por atalho, o status já o lista: o que há fora não é da árvore
-                retrato |= retrato_da_pasta(pasta)
-    except (OSError, ValueError, RecursionError):  # ValueError: `gitdir:` com byte nulo; RecursionError: atalho que volta à pasta
-        retrato = None
-    return (codigo, texto), guarda_git.ler(guarda_git.config_comum(RAIZ)), retrato
-
-
-def caminhos_mudados(antes, depois):
-    """Os caminhos que diferem entre os dois retratos, menos o objeto do git que surgiu."""
-    return sorted(c for c in antes.keys() | depois.keys()
-                  if antes.get(c) != depois.get(c) and (c in antes or not depois[c].startswith(OBJETO)))
+    codigo, topo = _git(RAIZ, "rev-parse", "--show-toplevel")
+    topo = os.fsdecode(topo).removesuffix("\n")
+    texto, retrato = "", None
+    if codigo == 0:
+        codigo, saida, fechados = status_da_arvore(topo, "-z")
+        texto = os.fsdecode(saida)
+        try:
+            retrato = retrato_do_repositorio(topo, texto, fechados)
+        except OSError:
+            pass  # sem retrato, a conferência reprova
+    return (codigo, texto.replace("\0", "\n")), guarda_git.ler(guarda_git.config_comum(RAIZ)), retrato
 
 
 def conferir_arvore(antes, depois):
@@ -628,7 +587,8 @@ def conferir_arvore(antes, depois):
         erros.append("a árvore de trabalho não foi conferida: o git status falhou")
     elif None in (antes[2], depois[2]):
         erros.append("a árvore de trabalho não foi conferida: a leitura dos arquivos falhou")
-    elif antes[0] == depois[0] and (mudados := caminhos_mudados(antes[2], depois[2])):
+    elif antes[0] == depois[0] and antes[2] != depois[2]:
+        mudados = sorted(c for c in antes[2].keys() | depois[2].keys() if antes[2].get(c) != depois[2].get(c))
         nomes = [neutro(os.path.relpath(c, os.path.realpath(RAIZ))) for c in mudados[:5]]
         erros.append(f"o conteúdo mudou durante a suíte: {', '.join(nomes)}")
     if antes[0] != depois[0]:

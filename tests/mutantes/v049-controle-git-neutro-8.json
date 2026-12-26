@@ -3,83 +3,53 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "CGN-M57",
-      "guarda": "a core.worktree da pasta comum não conta como desvio da worktree ligada",
+      "id": "CGN-M86",
+      "guarda": "sem submódulo, a definição do filtro mudada fora da cópia reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "            if pasta == propria and any(",
-      "para": "            if any(",
+      "de": "    if submodulo or indice:",
+      "para": "    if submodulo:",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_worktree_ligada_ao_submodulo_nao_passa_por_desviada"
+        "tests.test_controle_git_neutro.DuranteASuite.test_filtro_que_muda_sem_o_arquivo_mudar_reprova"
       ]
     },
     {
-      "id": "CGN-M58",
-      "guarda": "a config própria da worktree entra na conferência",
+      "id": "CGN-M87",
+      "guarda": "a árvore parada não reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "\"config\", \"config.worktree\", \"info\")",
-      "para": "\"config\", \"info\")",
+      "de": "    elif antes[0] == depois[0] and antes[2] != depois[2]:",
+      "para": "    elif antes[0] == depois[0]:",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_config_da_worktree_do_submodulo_mudada_reprova"
+        "tests.test_controle_git_neutro.DuranteASuite.test_arvore_suja_e_parada_nao_reprova"
       ]
     },
     {
-      "id": "CGN-M59",
-      "guarda": "os objetos do submódulo e do aninhado entram na conferência",
+      "id": "CGN-M88",
+      "guarda": "a reprovação nomeia só o que mudou",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    return retrato | retrato_dos_objetos([os.path.join(pasta, \"objects\") for pasta in pastas])\n",
-      "para": "    return retrato\n",
+      "de": "antes[2].get(c) != depois[2].get(c)",
+      "para": "True",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_objetos_apagados_ou_estragados_reprovam"
+        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
       ]
     },
     {
-      "id": "CGN-M60",
-      "guarda": "a pasta de objetos citada pelo submódulo é lida",
+      "id": "CGN-M84",
+      "guarda": "sem o topo do repositório, a leitura não recai na pasta corrente",
       "arquivo": "scripts/suite-paralela.py",
-      "de": " if os.path.isfile(citadas) else ():\n",
-      "para": " if False else ():\n",
+      "de": "    if codigo == 0:\n        codigo, saida, fechados = status_da_arvore(topo",
+      "para": "    if True:\n        codigo, saida, fechados = status_da_arvore(topo",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_objetos_apagados_ou_estragados_reprovam"
+        "tests.test_controle_git_neutro.DuranteASuite.test_topo_do_repositorio_ilegivel_reprova"
       ]
     },
     {
-      "id": "CGN-M61",
-      "guarda": "a pasta de objetos citada que ainda não foi lida entra na fila",
+      "id": "CGN-M85",
+      "guarda": "o status e a listagem saem do topo do repositório, não da subpasta da cópia",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "            fila += [citada] if citada not in fila else []\n",
-      "para": "            fila += [citada] if False else []\n",
+      "de": "topo = os.fsdecode(topo).removesuffix(\"\\n\")",
+      "para": "topo = str(RAIZ)",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_objetos_apagados_ou_estragados_reprovam"
-      ]
-    },
-    {
-      "id": "CGN-M62",
-      "guarda": "o objeto do git que surge no submódulo durante a suíte não reprova",
-      "arquivo": "scripts/suite-paralela.py",
-      "de": " and (c in antes or not depois[c].startswith(OBJETO)))\n",
-      "para": ")\n",
-      "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_objeto_novo_no_git_do_submodulo_nao_conta"
-      ]
-    },
-    {
-      "id": "CGN-M63",
-      "guarda": "o arquivo que a config do submódulo cita entra na conferência",
-      "arquivo": "scripts/suite-paralela.py",
-      "de": " if CITA_ARQUIVO.fullmatch(chave)]\n",
-      "para": " if False]\n",
-      "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_arquivo_de_fora_citado_na_config_do_submodulo_mudado_reprova"
-      ]
-    },
-    {
-      "id": "CGN-M64",
-      "guarda": "a core.worktree da config é o que diz o desvio",
-      "arquivo": "scripts/suite-paralela.py",
-      "de": " if chave == b\"core.worktree\"]\n",
-      "para": " if False]\n",
-      "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
+        "tests.test_controle_git_neutro.DuranteASuite.test_copia_em_subpasta_confere_o_repositorio_inteiro"
       ]
     }
   ]

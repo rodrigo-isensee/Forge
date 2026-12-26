@@ -6,81 +6,80 @@
       "id": "CGN-M48",
       "guarda": "com filtro de conteúdo na config, o arquivo do índice que o usa entra na conferência",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        if any(item.startswith(b\"filter.\") for item in config):\n",
-      "para": "        if False:\n",
+      "de": "    if \"\\0filter.\" in \"\\0\" + config:",
+      "para": "    if False:",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_arquivo_com_filtro_que_vira_o_texto_do_indice_reprova"
       ]
     },
     {
-      "id": "CGN-M41",
-      "guarda": "o .git que é arquivo leva à pasta do repositório do submódulo",
+      "id": "CGN-M49",
+      "guarda": "a leitura do git que falha reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    if not os.path.isfile(arquivo):\n",
-      "para": "    if True:\n",
+      "de": "    if codigo != 0:\n        raise OSError(f\"git {args[0]} falhou\")",
+      "para": "    if False:\n        raise OSError(f\"git {args[0]} falhou\")",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_indice_do_submodulo_com_a_pasta_do_git_fora_dele"
+        "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_falha_reprova"
       ]
     },
     {
-      "id": "CGN-M42",
-      "guarda": "o índice, as referências e a config do submódulo entram na conferência",
+      "id": "CGN-M50",
+      "guarda": "o retrato que falta em qualquer das duas leituras reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        if \".git\" in pastas + arquivos:\n",
-      "para": "        if False:\n",
+      "de": "    elif None in (antes[2], depois[2]):",
+      "para": "    elif depois[2] is None:",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_regra_de_ignorar_do_submodulo_mudada_reprova",
-        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
+        "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_so_falha_antes_da_suite_reprova"
       ]
     },
     {
-      "id": "CGN-M43",
-      "guarda": "o atalho no lugar do índice do submódulo é seguido, como o git faz",
+      "id": "CGN-M51",
+      "guarda": "a mudança que o git status mostra não sai de novo como conteúdo",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        for caminho in map(os.path.realpath, nomes):",
-      "para": "        for caminho in nomes:",
+      "de": "    elif antes[0] == depois[0] and antes[2]",
+      "para": "    elif antes[2]",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_atalho_no_git_do_submodulo_e_seguido"
+        "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_que_o_status_mostra_sai_uma_vez_so"
       ]
     },
     {
-      "id": "CGN-M44",
-      "guarda": "o resto do .git do submódulo fica fora da conferência",
+      "id": "CGN-M52",
+      "guarda": "a árvore com o git status diferente reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        pastas[:] = [nome for nome in pastas if nome != \".git\"]\n",
-      "para": "        pastas[:] = [nome for nome in pastas if True]\n",
+      "de": "    if antes[0] != depois[0]:\n",
+      "para": "    if False:\n",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_objeto_novo_no_git_do_submodulo_nao_conta"
+        "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_que_o_status_mostra_sai_uma_vez_so"
       ]
     },
     {
-      "id": "CGN-M45",
-      "guarda": "a pasta ilegível não passa por vazia",
+      "id": "CGN-M53",
+      "guarda": "o arquivo sem o atributo filter fica fora da conferência, e o commit durante a suíte é aceito",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        if not isinstance(erro, (FileNotFoundError, NotADirectoryError)):\n",
-      "para": "        if False:\n",
+      "de": ", \":(exclude,attr:!filter)\"",
+      "para": "",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_que_nao_da_para_ler_reprova"
+        "tests.test_controle_git_neutro.DuranteASuite.test_commit_de_outro_arquivo_com_um_que_usa_o_filtro_nao_reprova"
       ]
     },
     {
-      "id": "CGN-M46",
-      "guarda": "a pasta que não existe, ou que é arquivo, não é erro de leitura",
+      "id": "CGN-M54",
+      "guarda": "o arquivo com o filtro desligado pelo atributo fica fora da conferência",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        if not isinstance(erro, (FileNotFoundError, NotADirectoryError)):\n",
-      "para": "        if True:\n",
+      "de": ", \":(exclude,attr:-filter)\"",
+      "para": "",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_arquivo_no_lugar_do_submodulo_so_reprova_se_muda"
+        "tests.test_controle_git_neutro.DuranteASuite.test_commit_com_filtro_na_config_que_nenhum_arquivo_usa_nao_reprova"
       ]
     },
     {
-      "id": "CGN-M47",
-      "guarda": "a reprovação nomeia só o que mudou",
+      "id": "CGN-M75",
+      "guarda": "a pasta de submódulo sem repositório não é lida, como na leitura crua",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "                  if antes.get(c) != depois.get(c) and (",
-      "para": "                  if (",
+      "de": " or resumo_do_caminho(os.path.join(dentro, \".git\")) == \"ausente\":",
+      "para": ":",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
+        "tests.test_controle_git_neutro.DuranteASuite.test_o_que_o_git_status_do_submodulo_nao_mostra_nao_reprova"
       ]
     }
   ]

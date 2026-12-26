@@ -6,8 +6,8 @@
       "id": "CGN-M33",
       "guarda": "conteúdo que muda com o git status igual reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    elif antes[0] == depois[0] and (mudados := caminhos_mudados(antes[2], depois[2])):\n",
-      "para": "    elif antes[0] == depois[0] and (mudados := ()):\n",
+      "de": "    elif antes[0] == depois[0] and antes[2] != depois[2]:",
+      "para": "    elif False:",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
       ]
@@ -16,38 +16,38 @@
       "id": "CGN-M34",
       "guarda": "o conteúdo do arquivo que o git status já lista entra na conferência",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    listados = [item[3:] for item in saida.split(b\"\\0\")[:-1]]\n",
-      "para": "    listados = []\n",
+      "de": "\"--list\"), listados(saida), \"\"",
+      "para": "\"--list\"), [], \"\"",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_arquivo_ja_listado_e_editado_de_novo_reprova"
       ]
     },
     {
       "id": "CGN-M35",
-      "guarda": "a pasta do submódulo entra na conferência",
+      "guarda": "cada submódulo é lido na pasta dele",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        for nome in fechados:\n",
-      "para": "        for nome in ():\n",
+      "de": "(os.path.join(pasta, nome) for nome in fechados):",
+      "para": "():",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_dentro_do_submodulo_reprova_e_nao_roda"
       ]
     },
     {
       "id": "CGN-M36",
-      "guarda": "a leitura dos arquivos que falha reprova",
+      "guarda": "a leitura que falha reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "        retrato = None\n    return (codigo, texto)",
-      "para": "        pass\n    return (codigo, texto)",
+      "de": "            pass  # sem retrato",
+      "para": "            retrato = {}  # sem retrato",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_que_nao_da_para_ler_reprova"
+        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
       ]
     },
     {
       "id": "CGN-M37",
       "guarda": "o atalho no lugar do submódulo não é seguido",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "            if os.path.realpath(pasta) == pasta:",
-      "para": "            if True:",
+      "de": "if os.path.realpath(dentro) != dentro or ",
+      "para": "if ",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_atalho_no_lugar_do_submodulo_nao_e_seguido"
       ]
@@ -59,7 +59,7 @@
       "de": "    if stat.S_ISLNK(modo):\n        return f\"atalho",
       "para": "    if False:\n        return f\"atalho",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_mudanca_dentro_do_submodulo_reprova_e_nao_roda"
+        "tests.test_controle_git_neutro.DuranteASuite.test_arvore_suja_e_parada_nao_reprova"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "    if not stat.S_ISREG(modo):\n        return f\"{modo:o}\"",
       "para": "    if False:\n        return f\"{modo:o}\"",
       "testes": [
-        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
+        "tests.test_controle_git_neutro.DuranteASuite.test_arvore_suja_e_parada_nao_reprova"
       ]
     },
     {
@@ -81,6 +81,13 @@
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_arvore_suja_e_parada_nao_reprova"
       ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/suite-paralela.py",
+      "trecho": "not k.startswith(\"GIT_\")",
+      "motivo": "a guarda saiu de estado_da_arvore, que agora lê pelo git() do bin/forge-check, onde as GIT_* herdadas são tiradas; o mutante dela é o D5M29, de v0480-d5-filtro-decisao-4.json"
     }
   ]
 }

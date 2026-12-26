@@ -368,11 +368,15 @@ class Submodulo(Base):
 
 
 class DuranteASuite(Base):
-    """O que muda entre as duas leituras da árvore reprova, também no que o `git status` protegido não vê, e nenhum programa roda."""
+    """O que muda entre as duas leituras da árvore reprova, também no que o `git status` protegido não vê, e nenhum programa roda.
+    Os casos de submódulo são os que o `git status` cru reprova, medidos lado a lado com ele."""
 
-    def conferir(self, mudar=lambda: None):
+    ILEGIVEL = ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"]
+    STATUS = f"{SUB}/(git status)"
+
+    def conferir(self, mudar=lambda: None, raiz=None):
         """As reprovações da conferência com `mudar()` entre as duas leituras; a marca que a própria mudança deixa não conta."""
-        with mock.patch.object(self.suite, "RAIZ", self.rep):
+        with mock.patch.object(self.suite, "RAIZ", raiz or self.rep):
             antes = self.suite.estado_da_arvore()
             self.assertFalse(self.rodou())
             mudar()
@@ -381,135 +385,390 @@ class DuranteASuite(Base):
         self.assertFalse(self.rodou())
         return erros
 
-    def cheio(self, em=SUB):
-        """Submódulo com pasta, atalho para fora dele e fila (abri-la prenderia a leitura)."""
-        sub = self.submodulo(em)
-        (sub / "pasta").mkdir()
-        (sub / "pasta" / "b.md").write_text("b\n", encoding="utf-8")
-        (self.tmp / "fora").mkdir(exist_ok=True)
-        (self.tmp / "fora" / "c.md").write_text("c\n", encoding="utf-8")
-        (sub / "atalho").symlink_to(self.tmp / "fora")
-        os.mkfifo(sub / "fila")
+    @staticmethod
+    def mudou(*caminhos):
+        return [f"o conteúdo mudou durante a suíte: {', '.join(caminhos)}"]
+
+    @staticmethod
+    def escrever(arquivo, texto="z\n"):
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text(texto, encoding="utf-8")
+
+    @staticmethod
+    def do_usuario(*args):
+        subprocess.run(["git", "config", "--global", *args], env=sem_git_herdado(), check=True)
+
+    def commitar(self, nome, texto, em=None):
+        self.escrever((em or self.rep) / nome, texto)
+        sh_git("add", "-A", cwd=em or self.rep)
+        sh_git(*QUEM, "commit", "-q", "-m", nome, cwd=em or self.rep)
+
+    def armado(self):
+        """Submódulo com o programa plantado vivo: `conferir` prova que ele não roda."""
+        sub = self.submodulo()
+        self.isca(sub, "monitor")
+        self.isca_viva("status")
         return sub
 
-    def trocar_atalho(self, sub):
-        (sub / "atalho").unlink()
-        (sub / "atalho").symlink_to(self.tmp)
+    def aninhar(self, sub, pasta):
+        """Registra `pasta`, um repositório dentro do submódulo, no índice dele, e o submódulo no da cópia."""
+        for repositorio, nome in ((sub, pasta.name), (self.rep, SUB)):
+            sh_git("add", nome, cwd=repositorio)
+            sh_git(*QUEM, "commit", "-q", "-m", "aninhado", cwd=repositorio)
+
+    def alvo(self, onde):
+        """O repositório a mudar: o submódulo ou o aninhado nele, com o programa plantado no submódulo."""
+        sub = self.armado()
+        if onde == "submódulo":
+            return sub
+        self.repositorio(sub / "neto", {"a.md": "a\n"})
+        self.aninhar(sub, sub / "neto")
+        return sub / "neto"
+
+    def reprova_em_cada(self, trecho, casos):
+        """Um subteste por caso, no submódulo e no aninhado, com brinquedo novo: `preparar(repositório)` devolve a mudança (ou nada,
+        se o repositório já fica quebrado antes), e a 1.ª reprovação traz o `trecho`."""
+        for onde, (nome, preparar) in itertools.product(("submódulo", "aninhado"), casos.items()):
+            with self.subTest(onde=onde, caso=nome):
+                self.setUp()
+                self.assertIn(trecho, self.conferir(preparar(self.alvo(onde)) or (lambda: None))[0])
 
     def test_mudanca_dentro_do_submodulo_reprova_e_nao_roda(self):
         mudancas = {
-            "editado": (lambda sub: (sub / "a.md").write_text("z\n", encoding="utf-8"), "a.md"),
-            "criado": (lambda sub: (sub / "pasta" / "novo").write_text("n\n", encoding="utf-8"), "pasta/novo"),
+            "editado": (lambda sub: self.escrever(sub / "a.md"), "a.md"),
+            "criado": (lambda sub: self.escrever(sub / "pasta" / "novo"), "pasta/novo"),
             "apagado": (lambda sub: (sub / "a.md").unlink(), "a.md"),
             "modo": (lambda sub: (sub / "a.md").chmod(0o755), "a.md"),
-            "atalho": (self.trocar_atalho, "atalho"),
-            "índice": (lambda sub: sh_git("rm", "-q", "--cached", "a.md", cwd=sub), ".git/index"),
+            "índice": (lambda sub: sh_git("rm", "-q", "--cached", "a.md", cwd=sub), "(git status)"),
         }
         for tipo, (nome, (mudar, caminho)) in itertools.product(("monitor", "filtro"), mudancas.items()):
             with self.subTest(tipo=tipo, mudanca=nome):
                 self.setUp()
-                sub = self.cheio()
+                sub = self.submodulo()
                 self.isca(sub, tipo)
                 self.isca_viva("status")
-                self.assertEqual(self.conferir(lambda mudar=mudar, sub=sub: mudar(sub)),
-                                 [f"o conteúdo mudou durante a suíte: {SUB}/{caminho}"])
+                [erro] = self.conferir(lambda mudar=mudar, sub=sub: mudar(sub))
+                self.assertIn(self.mudou(self.STATUS)[0], erro)
+                self.assertIn(f"{SUB}/{caminho}", erro)
 
-    def test_indice_do_submodulo_com_a_pasta_do_git_fora_dele(self):
+    def test_submodulo_dentro_de_submodulo(self):
+        neto = self.alvo("aninhado")
+        self.assertEqual(self.conferir(), [])
+        self.assertEqual(self.conferir(lambda: self.escrever(neto / "a.md")),
+                         self.mudou(f"{SUB}/neto/(git status)", f"{SUB}/neto/a.md"))
+        self.assertEqual(self.conferir(lambda: self.escrever(neto / "a.md", "y\n")), self.mudou(f"{SUB}/neto/a.md"))
+        self.assertEqual(self.conferir(lambda: sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=neto)),
+                         self.mudou(self.STATUS, f"{SUB}/neto"))
+
+    def test_submodulo_com_a_pasta_do_git_fora_dele(self):
         sub = self.submodulo()
         (self.rep / ".git" / "modules").mkdir()
         (sub / ".git").rename(self.rep / ".git" / "modules" / "sub")
-        (sub / ".git").write_text("gitdir: ../../.git/modules/sub\n", encoding="utf-8")
+        self.escrever(sub / ".git", "gitdir: ../../.git/modules/sub\n")
+        sh_git("config", "core.worktree", "../../../docs/sub", cwd=sub)  # como o `git submodule add` grava
         self.assertEqual(self.conferir(), [])
-        self.assertEqual(self.conferir(lambda: sh_git("rm", "-q", "--cached", "a.md", cwd=sub)),
-                         ["o conteúdo mudou durante a suíte: .git/modules/sub/index"])
+        self.assertEqual(self.conferir(lambda: self.escrever(sub / "a.md")), self.mudou(self.STATUS, f"{SUB}/a.md"))
 
-    def test_submodulo_dentro_de_submodulo(self):
-        sub = self.submodulo()
-        self.repositorio(sub / "neto", {"a.md": "a\n"})
-        self.assertEqual(self.conferir(lambda: (sub / "neto" / "a.md").write_text("z\n", encoding="utf-8")),
-                         [f"o conteúdo mudou durante a suíte: {SUB}/neto/a.md"])
-        self.assertEqual(self.conferir(lambda: sh_git("rm", "-q", "--cached", "a.md", cwd=sub / "neto")),
-                         [f"o conteúdo mudou durante a suíte: {SUB}/neto/.git/index"])
-        erros = self.conferir(lambda: sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=sub / "neto"))
-        self.assertEqual(len(erros), 1)
-        self.assertIn(f"{SUB}/neto/.git/refs/heads/", erros[0])
+    def test_o_que_o_git_status_do_submodulo_nao_mostra_nao_reprova(self):
+        """Como na leitura crua: arquivo ignorado, objeto novo e pasta sem repositório."""
+        sub = self.armado()
+        self.escrever(sub / ".git" / "info" / "exclude", "*.log\n")
+        self.assertEqual(self.conferir(lambda: self.escrever(sub / "x.log")), [])
+        self.assertEqual(self.conferir(lambda: sh_git("hash-object", "-w", "a.md", cwd=sub)), [])
+        (sub / ".git").rename(self.tmp / "saiu")
+        self.assertEqual(self.conferir(lambda: self.escrever(sub / "a.md")), [])
 
-    def test_regra_de_ignorar_do_submodulo_mudada_reprova(self):
-        sub = self.submodulo()
-        (sub / ".git" / "info").mkdir(exist_ok=True)
-        self.assertEqual(self.conferir(lambda: (sub / ".git" / "info" / "exclude").write_text("nada\n", encoding="utf-8")),
-                         [f"o conteúdo mudou durante a suíte: {SUB}/.git/info/exclude"])
+    def test_regra_de_ignorar_que_esconde_o_arquivo_novo_do_submodulo_reprova(self):
+        esconde = "*.log\n"
 
-    def test_objeto_novo_no_git_do_submodulo_nao_conta(self):
-        sub = self.cheio()
-        self.assertEqual(self.conferir(lambda: sh_git("hash-object", "-w", str(self.tmp / "fora" / "c.md"), cwd=sub)), [])
+        def citada(chave, usuario=False, relativo=False, incluida=False):
+            def preparar(alvo):
+                self.escrever(alvo / "x.log")
+                regra = self.tmp / "regras"
+                self.escrever(regra, "#\n")
+                valor = os.path.relpath(regra, alvo) if relativo else str(regra)
+                if incluida:
+                    self.escrever(self.tmp / "incluida", f"[core]\n\texcludesFile = {regra}\n")
+                    valor = str(self.tmp / "incluida")
+                nome = chave.replace("GIT", str(alvo / ".git"))
+                self.do_usuario(nome, valor) if usuario else sh_git("config", nome, valor, cwd=alvo)
+                return lambda: self.escrever(regra, esconde)
+            return preparar
 
-    def test_atalho_no_git_do_submodulo_e_seguido(self):
-        """O git segue o atalho posto no lugar do índice, das referências ou dos objetos: o que some no destino reprova."""
-        for nome in ("index", "refs", "objects"):
-            with self.subTest(nome=nome):
+        def propria(alvo):
+            self.escrever(alvo / "x.log")
+            return lambda: self.escrever(alvo / ".git" / "info" / "exclude", esconde)
+
+        def por_atalho(alvo):
+            self.escrever(alvo / "x.log")
+            self.escrever(self.tmp / "regras", "#\n")
+            (alvo / ".git" / "info").mkdir(exist_ok=True)
+            (alvo / ".git" / "info" / "exclude").unlink(missing_ok=True)
+            (alvo / ".git" / "info" / "exclude").symlink_to(self.tmp / "regras")
+            return lambda: self.escrever(self.tmp / "regras", esconde)
+
+        self.reprova_em_cada("(git status)", {
+                "a do repositório": propria, "a do repositório, por atalho": por_atalho, "citada": citada("core.excludesFile"),
+                "citada por caminho relativo": citada("core.excludesFile", relativo=True),
+                "citada na config do usuário": citada("core.excludesFile", usuario=True),
+                "de config incluída": citada("include.path", incluida=True),
+                "de config incluída pela pasta": citada("includeIf.gitdir:GIT.path", incluida=True),
+                "de config incluída pelo ramo": citada("includeIf.onbranch:**.path", incluida=True),
+                "de config do usuário incluída pela pasta": citada("includeIf.gitdir:GIT.path", usuario=True, incluida=True)})
+
+    def test_repositorio_do_submodulo_estragado_reprova(self):
+        """Some ou se estraga durante a suíte o que o git lê do submódulo, também por atalho ou emprestado de outra pasta."""
+        def estragar(pasta):
+            for arquivo in [a for a in pasta.rglob("*") if a.is_file()]:
+                arquivo.chmod(0o644)
+                arquivo.write_bytes(b"x")
+
+        def por_atalho(nome, some=shutil.rmtree):
+            def preparar(alvo):
+                sh_git("repack", "-adq", cwd=alvo)
+                destino = (alvo / ".git" / nome).rename(self.tmp / "destino")
+                (alvo / ".git" / nome).symlink_to(destino)
+                return lambda: some(destino)
+            return preparar
+
+        def emprestados(alvo):  # como no clone com `--reference`
+            objetos = (alvo / ".git" / "objects").rename(self.tmp / "emprestados")
+            self.escrever(alvo / ".git" / "objects" / "info" / "alternates", f"{objetos}\n")
+            return lambda: shutil.rmtree(objetos)
+
+        def dividido(alvo):
+            sh_git("update-index", "--split-index", cwd=alvo)
+            [parte] = (alvo / ".git").glob("sharedindex.*")
+            return parte.unlink
+
+        self.reprova_em_cada("a árvore de trabalho não foi conferida", {
+                "HEAD ilegível": lambda alvo: lambda: self.escrever(alvo / ".git" / "HEAD"),
+                "índice ilegível": lambda alvo: lambda: self.escrever(alvo / ".git" / "index"),
+                "índice dividido": dividido,
+                "config ilegível": lambda alvo: lambda: self.escrever(alvo / ".git" / "config", "[z\n"),
+                "objetos apagados": lambda alvo: lambda: shutil.rmtree(alvo / ".git" / "objects"),
+                "objetos estragados": lambda alvo: lambda: estragar(alvo / ".git" / "objects"),
+                "objetos emprestados": emprestados,
+                "objetos por atalho": por_atalho("objects"), "pacotes por atalho": por_atalho("objects/pack"),
+                "referências por atalho": por_atalho("refs")})
+
+    def test_indice_ou_ramo_do_submodulo_que_some_reprova(self):
+        self.reprova_em_cada("(git status)", {
+                "índice": lambda alvo: (alvo / ".git" / "index").unlink,
+                "ramo": lambda alvo: lambda: shutil.rmtree(alvo / ".git" / "refs" / "heads")})
+
+    def test_submodulo_ilegivel_antes_da_suite_e_parado_reprova(self):
+        def sem_nada(alvo):
+            (alvo / ".git").rename(self.tmp / "saiu")
+            (alvo / ".git").mkdir()
+
+        def aponta_para_o_nada(alvo):
+            (alvo / ".git").rename(self.tmp / "saiu")
+            self.escrever(alvo / ".git", "gitdir: /nao/existe\n")
+
+        self.reprova_em_cada(self.ILEGIVEL[0], {
+                "HEAD": lambda alvo: self.escrever(alvo / ".git" / "HEAD"),
+                "índice": lambda alvo: self.escrever(alvo / ".git" / "index"),
+                "objetos": lambda alvo: shutil.rmtree(alvo / ".git" / "objects"),
+                "referências": lambda alvo: shutil.rmtree(alvo / ".git" / "refs"),
+                "pasta do git vazia": sem_nada, "pasta do git que não existe": aponta_para_o_nada})
+
+    def test_pasta_de_trabalho_do_submodulo_desviada_reprova(self):
+        sub = self.armado()
+        sh_git("config", "core.worktree", "../../sub", cwd=sub)  # a volta à própria pasta, como o `git submodule add` grava
+        self.assertEqual(self.conferir(), [])
+        (self.tmp / "desvio").mkdir()
+        self.assertEqual(self.conferir(lambda: sh_git("config", "core.worktree", str(self.tmp / "desvio"), cwd=sub)), self.ILEGIVEL)
+        self.assertEqual(self.conferir(), self.ILEGIVEL)
+
+    def test_worktree_ligada_dentro_do_submodulo(self):
+        sub = self.armado()
+        self.repositorio(self.tmp / "principal", {"b.md": "b\n"})
+        sh_git("worktree", "add", "-q", "-b", "ligada", str(sub / "ligada"), cwd=self.tmp / "principal")
+        self.aninhar(sub, sub / "ligada")
+        self.assertEqual(self.conferir(), [])
+        self.assertEqual(self.conferir(lambda: self.escrever(sub / "ligada" / "b.md")),
+                         self.mudou(f"{SUB}/ligada/(git status)", f"{SUB}/ligada/b.md"))
+        self.assertEqual(self.conferir(lambda: sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=sub / "ligada")),
+                         self.mudou(self.STATUS, f"{SUB}/ligada"))
+
+    def test_config_que_a_leitura_protegida_troca_reprova_se_muda(self):
+        """O que se lista e o que se ignora valem para a leitura crua do submódulo; a protegida usa opções fixas."""
+        for chave, valor in (("status.showUntrackedFiles", "no"), ("diff.ignoreSubmodules", "all")):
+            with self.subTest(chave=chave):
                 self.setUp()
-                item = self.armado() / ".git" / nome
-                destino = item.rename(self.tmp / nome)
-                item.symlink_to(destino)
-                self.assertEqual(self.conferir(), [])
-                erros = self.conferir(lambda destino=destino: destino.unlink() if destino.is_file() else shutil.rmtree(destino))
-                self.assertEqual(len(erros), 1)
-                self.assertIn(f"o conteúdo mudou durante a suíte: ../{nome}", erros[0])
+                self.assertEqual(self.conferir(lambda: self.do_usuario("x.y", "1")), [])  # sem submódulo nem filtro, não conta
+                self.escrever(self.alvo("aninhado") / "novo")
+                self.assertEqual(self.conferir(lambda chave=chave, valor=valor: self.do_usuario(chave, valor)),
+                                 self.mudou("(git config)", f"{SUB}/(git config)", f"{SUB}/neto/(git config)"))
 
-    def test_atalho_no_git_que_volta_ao_submodulo_reprova(self):
-        sub = self.submodulo()
-        shutil.rmtree(sub / ".git" / "info", ignore_errors=True)
-        (sub / ".git" / "info").symlink_to(sub)
-        self.assertEqual(self.conferir(), ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"])
-
-    def test_atalho_do_submodulo_nao_e_seguido(self):
-        self.cheio()
-        self.assertEqual(self.conferir(lambda: (self.tmp / "fora" / "c.md").write_text("z\n", encoding="utf-8")), [])
+    def test_marca_ou_regra_que_esconde_o_submodulo_sujo_reprova(self):
+        for onde in ("submódulo", "aninhado"):
+            with self.subTest(onde=onde):
+                self.setUp()
+                alvo = self.alvo(onde)
+                pai = self.rep if onde == "submódulo" else self.rep / SUB
+                nome = os.path.relpath(alvo, pai)
+                prefixo = "" if onde == "submódulo" else f"{SUB}/"
+                self.escrever(alvo / "a.md")
+                self.assertEqual(self.conferir(lambda pai=pai, nome=nome: sh_git("update-index", "--assume-unchanged", nome, cwd=pai)),
+                                 self.mudou(f"{prefixo}(índice)"))
+                regra = f'[submodule "s"]\n\tpath = {nome}\n\turl = ./s\n\tignore = all\n'
+                [erro] = self.conferir(lambda pai=pai, regra=regra: self.commitar(".gitmodules", regra, em=pai))
+                self.assertIn(".gitmodules" if pai == self.rep else f" M {SUB}\n", erro)  # o commit no submódulo já o muda na cópia
 
     def test_atalho_no_lugar_do_submodulo_nao_e_seguido(self):
-        sub = self.cheio()
+        sub = self.submodulo()
         self.assertNotEqual(self.conferir(lambda: sub.rename(self.tmp / "saiu") and sub.symlink_to(self.tmp / "saiu")), [])
-        self.assertEqual(self.conferir(lambda: (self.tmp / "saiu" / "a.md").write_text("z\n", encoding="utf-8")), [])
+        self.assertEqual(self.conferir(lambda: self.escrever(self.tmp / "saiu" / "a.md")), [])
+
+    def test_arquivo_no_lugar_do_submodulo_so_reprova_se_muda(self):
+        shutil.rmtree(self.submodulo())
+        self.escrever(self.rep / SUB, "a\n")
+        self.assertEqual(self.conferir(), [])
+        self.assertEqual(self.conferir(lambda: self.escrever(self.rep / SUB)), self.mudou(SUB))
+
+    def plantar(self, alvo, incluida):
+        """Todo programa que a config pode dar ao git, na do `alvo` ou numa que ela inclui; devolve o comando cru que dispara cada um."""
+        programa = self.programa(self.tmp / "isca", f'touch "{self.tmp}/marca"\ncat')
+        self.programa(self.tmp / "ganchos" / "post-index-change", f'touch "{self.tmp}/marca"')
+        config = str(self.tmp / "incluida") if incluida else str(alvo / ".git" / "config")
+        iscas = {"monitor": ({"core.fsmonitor": programa}, ("status",)),
+                 "filtro": ({"filter.x.clean": programa}, ("status",)),
+                 "filtro por processo": ({"filter.x.process": programa}, ("status",)),
+                 "gancho": ({"core.hooksPath": self.tmp / "ganchos"}, ("status",)),
+                 "comparador": ({"diff.external": programa}, ("diff", "HEAD")),
+                 "comparador por texto": ({"diff.x.textconv": programa}, ("diff", "HEAD")),
+                 "assinatura": ({"gpg.program": programa, "log.showSignature": "true"}, ("log", "-1"))}
+        if incluida:
+            sh_git("config", f"includeIf.gitdir:{alvo / '.git'}.path", config, cwd=alvo)
+        self.escrever(alvo / ".git" / "info" / "attributes", "* filter=x diff=x\n")
+        self.commitar("b.md", "b\n", em=alvo)  # limpo e de data vencida: o git o relê e grava o índice, o que dispara o gancho
+        dados = sh_git("cat-file", "commit", "HEAD", cwd=alvo).stdout.replace(
+            "\n\n", "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n eA==\n -----END PGP SIGNATURE-----\n\n", 1)
+        self.escrever(self.tmp / "assinado", dados)
+        sha = sh_git("hash-object", "-w", "-t", "commit", str(self.tmp / "assinado"), cwd=alvo).stdout.strip()
+        sh_git("update-ref", "HEAD", sha, cwd=alvo)
+        return config, iscas
+
+    def test_nenhum_programa_da_config_do_submodulo_roda(self):
+        for onde, incluida in itertools.product(("submódulo", "aninhado"), (False, True)):
+            self.setUp()
+            sub = self.submodulo()
+            alvo = sub
+            if onde == "aninhado":
+                self.repositorio(sub / "neto", {"a.md": "a\n"})
+                self.aninhar(sub, sub / "neto")
+                alvo = sub / "neto"
+            (self.tmp / "ganchos").mkdir()
+            config, iscas = self.plantar(alvo, incluida)
+            self.escrever(alvo / "a.md", "z\n")  # do mesmo tamanho: o git só sabe que mudou se o ler
+            for nome, (chaves, comando) in iscas.items():
+                with self.subTest(onde=onde, incluida=incluida, programa=nome):
+                    for chave, valor in chaves.items():
+                        sh_git("config", "--file", config, chave, str(valor), cwd=alvo)
+                    self.envelhecer(alvo)
+                    subprocess.run(["git", *comando], cwd=alvo, env=sem_git_herdado(), capture_output=True, stdin=subprocess.DEVNULL,
+                                   timeout=60, check=False)
+                    self.assertTrue(self.rodou(), "a isca não dispara nem no git cru: o caso não prova nada")
+                    self.envelhecer(alvo)
+                    self.assertEqual(self.conferir(lambda alvo=alvo: self.envelhecer(alvo)), [])
+                    for chave in chaves:
+                        sh_git("config", "--file", config, "--unset", chave, cwd=alvo)
 
     def test_arquivo_ja_listado_e_editado_de_novo_reprova(self):
         for nome in ("KANBAN.md", "novo com espaço\te acento é.md"):  # um do índice e um fora dele
             with self.subTest(nome=nome):
-                (self.rep / nome).write_text("k2\n", encoding="utf-8")
+                self.escrever(self.rep / nome, "k2\n")
                 self.assertEqual(self.conferir(), [])
-                self.assertEqual(self.conferir(lambda nome=nome: (self.rep / nome).write_text("k3\n", encoding="utf-8")),
-                                 [f"o conteúdo mudou durante a suíte: {self.suite.neutro(nome)}"])
+                self.assertEqual(self.conferir(lambda nome=nome: self.escrever(self.rep / nome, "k3\n")),
+                                 self.mudou(self.suite.neutro(nome)))
+
+    def test_arquivo_renomeado_e_editado_reprova(self):
+        texto = "".join(f"{i}\n" for i in range(50))
+        self.commitar("velho", texto)
+        sh_git("mv", "velho", "novo", cwd=self.rep)
+        self.escrever(self.rep / "novo", texto + "a\n")
+        self.escrever(self.rep / "KANBAN.md", "k2\n")
+        self.assertEqual(self.suite.listados("R  novo\0velho\0 M KANBAN.md\0"), ["novo", "KANBAN.md"])
+        self.assertEqual(self.estado()[0], (0, " M KANBAN.md\nRM novo\nvelho\n"))
+        self.assertEqual(self.conferir(lambda: self.escrever(self.rep / "novo", texto + "b\n")), self.mudou("novo"))
+        self.assertEqual(self.conferir(lambda: self.escrever(self.rep / "KANBAN.md", "k3\n")), self.mudou("KANBAN.md"))
+
+    def test_objeto_do_renomeado_do_submodulo_apagado_reprova(self):
+        """O git lê o objeto antigo para achar o renomeado: sem ele, a leitura falha, como a crua."""
+        sub = self.armado()
+        texto = "".join(f"{i}\n" for i in range(50))
+        self.commitar("velho", texto, em=sub)
+        objeto = sh_git("rev-parse", "HEAD:velho", cwd=sub).stdout.strip()
+        sh_git("mv", "velho", "novo", cwd=sub)
+        self.commitar_so_no_indice(sub / "novo", texto + "a\n")
+        self.assertEqual(self.conferir((sub / ".git" / "objects" / objeto[:2] / objeto[2:]).unlink), self.ILEGIVEL)
+
+    def commitar_so_no_indice(self, arquivo, texto):
+        self.escrever(arquivo, texto)
+        sh_git("add", arquivo.name, cwd=arquivo.parent)
+
+    def filtrado(self, em=None, programa="tr a-y b-z", usuario=False):
+        """KANBAN.md (ou a.md do submódulo) com um filtro que troca `a` por `b`, e a data já vencida: o status protegido o lista."""
+        em = em or self.rep
+        arquivo = em / ("KANBAN.md" if em == self.rep else "a.md")
+        self.do_usuario("filter.x.clean", programa) if usuario else sh_git("config", "filter.x.clean", programa, cwd=em)
+        self.escrever(em / ".git" / "info" / "attributes", f"{arquivo.name} filter=x\n")
+        self.escrever(arquivo, "a\n")
+        for comando in (("add", arquivo.name), ("commit", "-q", "-m", "filtro")):
+            subprocess.run(["git", *comando], cwd=em, env=sem_git_herdado(), check=True, capture_output=True)
+        self.envelhecer(em)
+        return arquivo
 
     def test_arquivo_com_filtro_e_data_vencida_editado_reprova_e_nao_roda(self):
-        programa = self.programa(self.tmp / "isca-filtro", f'touch "{self.tmp}/marca"\ntr a-z A-Z')
-        sh_git("config", "filter.x.clean", str(programa), cwd=self.rep)
-        (self.rep / ".gitattributes").write_text("KANBAN.md filter=x\n", encoding="utf-8")
-        (self.rep / "KANBAN.md").write_text("filtrado\n", encoding="utf-8")
-        sh_git("add", "-A", cwd=self.rep)
-        sh_git(*QUEM, "commit", "-q", "-m", "filtro", cwd=self.rep)
-        self.envelhecer(self.rep)
+        programa = self.programa(self.tmp / "isca-filtro", f'touch "{self.tmp}/marca"\ntr a-y b-z')
+        arquivo = self.filtrado(programa=str(programa))
         self.isca_viva("status")
         self.assertEqual(self.estado()[0], (0, " M KANBAN.md\n"))  # sem o filtro, a data vencida já o lista
         self.assertEqual(self.conferir(lambda: self.envelhecer(self.rep)), [])
-        self.assertEqual(self.conferir(lambda: (self.rep / "KANBAN.md").write_text("mudado\n", encoding="utf-8")),
-                         ["o conteúdo mudou durante a suíte: KANBAN.md"])
+        self.assertEqual(self.conferir(lambda: self.escrever(arquivo, "mudado\n")), self.mudou("KANBAN.md"))
 
     def test_arquivo_com_filtro_que_vira_o_texto_do_indice_reprova(self):
         """O filtro troca `a` por `b`: o arquivo mudado para `b` fica igual ao índice, e só o filtro, que não roda, o acusaria."""
-        sh_git("config", "filter.x.clean", "tr a-y b-z", cwd=self.rep)
-        (self.rep / ".gitattributes").write_text("KANBAN.md filter=x\n", encoding="utf-8")
-        (self.rep / "KANBAN.md").write_text("a\n", encoding="utf-8")
-        self.envelhecer(self.rep)
-        sh_git("add", "-A", cwd=self.rep)
-        sh_git(*QUEM, "commit", "-q", "-m", "filtro", cwd=self.rep)
+        arquivo = self.filtrado()
+        sh_git("add", "KANBAN.md", cwd=self.rep)  # o índice passa a ter a data de agora: o git não relê o arquivo
         self.assertEqual(self.estado()[0], (0, ""))
-        self.assertEqual(self.conferir(lambda: (self.rep / "KANBAN.md").write_text("b\n", encoding="utf-8")),
-                         ["o conteúdo mudou durante a suíte: KANBAN.md"])
+        self.assertEqual(self.conferir(lambda: self.escrever(arquivo, "b\n")), self.mudou("KANBAN.md"))
 
-    def commitar(self, nome, texto):
-        (self.rep / nome).write_text(texto, encoding="utf-8")
-        sh_git("add", "-A", cwd=self.rep)
-        sh_git(*QUEM, "commit", "-q", "-m", nome, cwd=self.rep)
+    def test_filtro_que_muda_sem_o_arquivo_mudar_reprova(self):
+        """A definição na config do usuário, o atributo que escolhe o filtro e o objeto do índice: o status protegido não os distingue."""
+        def definicao(arquivo):
+            self.do_usuario("filter.x.clean", "cat")
+
+        def atributo(arquivo):
+            self.escrever(arquivo.parent / ".git" / "info" / "attributes", f"{arquivo.name} filter=y\n")
+
+        def objeto(arquivo):
+            self.escrever(self.tmp / "outro", "zz\n")
+            sha = sh_git("hash-object", "-w", str(self.tmp / "outro"), cwd=arquivo.parent).stdout.strip()
+            sh_git("update-index", "--cacheinfo", f"100644,{sha},{arquivo.name}", cwd=arquivo.parent)
+            sh_git(*QUEM, "commit", "-q", "-m", "outro", cwd=arquivo.parent)
+
+        for com_submodulo, (mudar, onde) in itertools.product((False, True), ((definicao, "(git config)"), (atributo, "(índice)"),
+                                                                              (objeto, "(índice)"))):
+            with self.subTest(com_submodulo=com_submodulo, mudanca=mudar.__name__):
+                self.setUp()
+                self.do_usuario("filter.y.clean", "cat")
+                sub = self.submodulo() if com_submodulo else None
+                arquivo = self.filtrado(em=sub, usuario=True)
+                self.assertEqual(self.conferir(), [])
+                [erro] = self.conferir(lambda mudar=mudar, arquivo=arquivo: mudar(arquivo))
+                self.assertIn(f"{SUB}/{onde}" if com_submodulo else onde, erro)
+
+    def test_atributo_trocado_depois_do_primeiro_lote_reprova(self):
+        self.suite.LOTE = 1
+        self.filtrado()
+        atributos = self.rep / ".git" / "info" / "attributes"
+        self.escrever(atributos, f"KANBAN.md filter=x\n{DOC} filter=x\n")
+        self.assertEqual(self.conferir(), [])
+        self.assertEqual(self.conferir(lambda: self.escrever(atributos, f"KANBAN.md filter=x\n{DOC} filter=y\n")),
+                         self.mudou("(índice)"))
 
     def test_commit_com_filtro_na_config_que_nenhum_arquivo_usa_nao_reprova(self):
         """Uma extensão do git instalada na máquina define o filtro para todo repositório: o commit durante a suíte segue aceito."""
@@ -527,160 +786,57 @@ class DuranteASuite(Base):
         sh_git("config", "filter.x.clean", "cat", cwd=self.rep)
         self.commitar(".gitattributes", "KANBAN.md filter=x\n")
         self.assertEqual(self.conferir(lambda: self.commitar("novo.txt", "n\n")), [])
-        self.assertEqual(self.conferir(lambda: self.commitar("KANBAN.md", "k2\n")), ["o conteúdo mudou durante a suíte: KANBAN.md"])
+        self.assertEqual(self.conferir(lambda: self.commitar("KANBAN.md", "k2\n")), self.mudou("(índice)", "KANBAN.md"))
 
-    def armado(self):
-        """Submódulo com o programa plantado vivo: `conferir` prova que ele não roda."""
-        sub = self.submodulo()
-        self.isca(sub, "monitor")
-        self.isca_viva("status")
-        return sub
-
-    def aninhar(self, sub, pasta):
-        """Registra `pasta`, um repositório dentro do submódulo, no índice dele, e o submódulo no da cópia."""
-        for repositorio, nome in ((sub, pasta.name), (self.rep, SUB)):
-            sh_git("add", nome, cwd=repositorio)
-            sh_git(*QUEM, "commit", "-q", "-m", "aninhado", cwd=repositorio)
-
-    def test_commit_em_worktree_ligada_dentro_do_submodulo_reprova(self):
+    def test_copia_em_subpasta_confere_o_repositorio_inteiro(self):
+        (self.rep / "copia").mkdir()
         sub = self.armado()
-        self.repositorio(self.tmp / "principal", {"b.md": "b\n"})
-        sh_git("worktree", "add", "-q", "-b", "ligada", str(sub / "ligada"), cwd=self.tmp / "principal")
-        self.aninhar(sub, sub / "ligada")
-        self.assertEqual(self.conferir(), [])
-        self.assertEqual(self.conferir(lambda: sh_git(*QUEM, "commit", "-q", "--allow-empty", "-m", "outro", cwd=sub / "ligada")),
-                         ["o conteúdo mudou durante a suíte: ../principal/.git/refs/heads/ligada"])
+        self.assertEqual(self.conferir(raiz=self.rep / "copia"), [])
+        self.assertEqual(self.conferir(lambda: self.escrever(sub / "a.md"), raiz=self.rep / "copia"),
+                         self.mudou(f"../{self.STATUS}", f"../{SUB}/a.md"))
+        arquivo = self.filtrado()
+        self.assertEqual(self.conferir(lambda: self.escrever(arquivo, "c\n"), raiz=self.rep / "copia"), self.mudou("../KANBAN.md"))
 
-    def test_pasta_de_trabalho_do_submodulo_desviada_reprova(self):
-        sub = self.armado()
-        sh_git("config", "core.worktree", "../../sub", cwd=sub)  # a volta à própria pasta, como o `git submodule add` grava
-        self.assertEqual(self.conferir(), [])
-        falhou = ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"]
-        sh_git("config", "extensions.worktreeConfig", "true", cwd=sub)
-        (self.tmp / "desvio").mkdir()
-        for arquivo in ("config.worktree", "config"):
-            with self.subTest(arquivo=arquivo):
-                sh_git("config", "--file", str(sub / ".git" / arquivo), "core.worktree", str(self.tmp / "desvio"), cwd=self.rep)
-                self.assertEqual(self.conferir(lambda: (self.tmp / "desvio" / "a.md").write_text("z\n", encoding="utf-8")), falhou)
-                (sub / ".git" / "config.worktree").unlink(missing_ok=True)
-
-    def test_worktree_ligada_ao_submodulo_nao_passa_por_desviada(self):
-        """A `core.worktree` da pasta comum é a do principal: o git não a usa na worktree ligada."""
-        sub = self.armado()
-        sh_git("worktree", "add", "-q", "-b", "ligada", str(sub / "ligada"), cwd=sub)
-        sh_git("config", "core.worktree", "../../sub", cwd=sub)
-        self.assertEqual(self.conferir(), [])
-
-    def test_config_da_worktree_do_submodulo_mudada_reprova(self):
-        sub = self.armado()
-        sh_git("config", "extensions.worktreeConfig", "true", cwd=sub)
-        self.assertEqual(self.conferir(lambda: sh_git("config", "--worktree", "core.fileMode", "false", cwd=sub)),
-                         [f"o conteúdo mudou durante a suíte: {SUB}/.git/config.worktree"])
-
-    def test_objetos_apagados_ou_estragados_reprovam(self):
-        def estragar(objetos):
-            for arquivo in [a for a in objetos.rglob("*") if a.is_file()]:
-                arquivo.chmod(0o644)
-                arquivo.write_bytes(b"x")
-
-        for onde, (nome, mudar) in itertools.product(("submódulo", "aninhado", "emprestados"),
-                                                     (("apagados", shutil.rmtree), ("estragados", estragar))):
-            with self.subTest(onde=onde, mudanca=nome):
-                self.setUp()
-                sub = self.armado()
-                objetos = sub / ".git" / "objects"
-                if onde == "aninhado":
-                    self.repositorio(sub / "neto", {"b.md": "b\n"})
-                    self.aninhar(sub, sub / "neto")
-                    objetos = sub / "neto" / ".git" / "objects"
-                elif onde == "emprestados":  # como no clone com `--reference`
-                    objetos = objetos.rename(self.tmp / "emprestados")
-                    (sub / ".git" / "objects" / "info").mkdir(parents=True)
-                    (sub / ".git" / "objects" / "info" / "alternates").write_text(f"{objetos}\n", encoding="utf-8")
-                    (objetos / "info").mkdir(exist_ok=True)  # as duas pastas se citam: a leitura tem de terminar
-                    (objetos / "info" / "alternates").write_text(f"{sub / '.git' / 'objects'}\n", encoding="utf-8")
-                self.assertEqual(self.conferir(), [])
-                erros = self.conferir(lambda mudar=mudar, objetos=objetos: mudar(objetos))
-                self.assertEqual(len(erros), 1)
-                self.assertIn(f"o conteúdo mudou durante a suíte: {os.path.relpath(objetos, self.rep)}", erros[0])
-
-    def test_indice_dividido_do_submodulo_apagado_reprova(self):
-        sub = self.armado()
-        sh_git("update-index", "--split-index", cwd=sub)
-        [dividido] = (sub / ".git").glob("sharedindex.*")
-        self.assertEqual(self.conferir(dividido.unlink), [f"o conteúdo mudou durante a suíte: {SUB}/.git/{dividido.name}"])
-
-    def test_arquivo_de_fora_citado_na_config_do_submodulo_mudado_reprova(self):
-        for chave in ("core.excludesFile", "core.attributesFile", "include.path", "includeIf.gitdir:/x/.path"):
-            with self.subTest(chave=chave):
-                self.setUp()
-                sub = self.armado()
-                (self.tmp / "citado").write_text("# a\n", encoding="utf-8")
-                sh_git("config", chave, str(self.tmp / "citado"), cwd=sub)
-                self.assertEqual(self.conferir(), [])
-                self.assertEqual(self.conferir(lambda: (self.tmp / "citado").write_text("# b\n", encoding="utf-8")),
-                                 ["o conteúdo mudou durante a suíte: ../citado"])
-
-    def test_config_do_usuario_mudada_reprova_so_com_submodulo(self):
-        """O que ela manda ignorar vale também dentro do submódulo; sem submódulo, o próprio `git status` a aplica."""
-        subprocess.run(["git", "config", "--global", "core.excludesFile", str(self.tmp / "citado")], env=sem_git_herdado(), check=True)
-        for com_submodulo in (False, True):
-            if com_submodulo:
-                self.armado()
-            for nome, xdg in (("citado", str(self.tmp)), ("git/ignore", str(self.tmp)), (".config/git/ignore", "")):
-                with self.subTest(com_submodulo=com_submodulo, nome=nome), mock.patch.dict(os.environ, XDG_CONFIG_HOME=xdg):
-                    arquivo = self.tmp / nome
-                    arquivo.parent.mkdir(parents=True, exist_ok=True)
-                    arquivo.write_text("a\n", encoding="utf-8")
-                    self.assertEqual(self.conferir(lambda arquivo=arquivo: arquivo.write_text("b\n", encoding="utf-8")),
-                                     [f"o conteúdo mudou durante a suíte: ../{nome}"] * com_submodulo)
-
-    def test_leitura_da_config_ou_do_indice_que_falha_reprova(self):
-        sh_git("config", "filter.x.clean", "cat", cwd=self.rep)
+    def test_leitura_que_falha_reprova(self):
+        self.filtrado()
+        self.armado()
         real = self.suite._git
         self.assertEqual(self.conferir(), [])
-        for passo in ("config", "ls-files"):
-            with self.subTest(passo=passo), mock.patch.object(
-                    self.suite, "_git", lambda raiz, *a, passo=passo: (1, b"") if a[0] == passo else real(raiz, *a)):
-                self.assertEqual(self.conferir(),
-                                 ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"])
+        for passo, onde in (("config", self.rep), ("ls-files", self.rep), ("check-attr", self.rep), ("rev-parse", self.rep / SUB),
+                            ("status", self.rep / SUB)):
+            def falha(raiz, *args, passo=passo, onde=onde):
+                return (1, b"") if args[0] == passo and str(raiz) == str(onde) else real(raiz, *args)
+
+            with self.subTest(passo=passo), mock.patch.object(self.suite, "_git", falha):
+                self.assertEqual(self.conferir(), self.ILEGIVEL)
+
+    def test_topo_do_repositorio_ilegivel_reprova(self):
+        real = self.suite._git
+        with mock.patch.object(self.suite, "_git", lambda raiz, *args: (1, b"") if args[0] == "rev-parse" else real(raiz, *args)):
+            self.assertEqual(self.conferir(), ["a árvore de trabalho não foi conferida: o git status falhou"])
 
     def test_leitura_que_so_falha_antes_da_suite_reprova(self):
         with mock.patch.object(self.suite, "RAIZ", self.rep):
             depois = self.suite.estado_da_arvore()
-            with mock.patch.object(self.suite, "itens_do_git", side_effect=OSError):
+            with mock.patch.object(self.suite, "ler_do_git", side_effect=OSError):
                 antes = self.suite.estado_da_arvore()
-            self.assertEqual(self.suite.conferir_arvore(antes, depois),
-                             ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"])
+            self.assertEqual(self.suite.conferir_arvore(antes, depois), self.ILEGIVEL)
 
     def test_mudanca_que_o_status_mostra_sai_uma_vez_so(self):
-        self.assertEqual(self.conferir(lambda: (self.rep / "novo.md").write_text("n\n", encoding="utf-8")),
+        self.assertEqual(self.conferir(lambda: self.escrever(self.rep / "novo.md", "n\n")),
                          ["a árvore de trabalho mudou durante a suíte (git status):\n?? novo.md\n"])
 
     def test_arvore_suja_e_parada_nao_reprova(self):
-        self.cheio()
+        """Com atalho e fila entre os arquivos novos: o atalho não é seguido, e abrir a fila prenderia a leitura."""
+        for pasta in (self.rep, self.submodulo()):
+            (pasta / "atalho").symlink_to(self.tmp)
+            os.mkfifo(pasta / "fila")
+            self.repositorio(pasta / "solto", {"a.md": "a\n"})
         (self.rep / DOC).unlink()
         sh_git("mv", "KANBAN.md", "QUADRO.md", cwd=self.rep)
         self.assertEqual(self.conferir(), [])
-
-    def test_arquivo_no_lugar_do_submodulo_so_reprova_se_muda(self):
-        shutil.rmtree(self.submodulo())
-        (self.rep / SUB).write_text("a\n", encoding="utf-8")
-        self.assertEqual(self.conferir(), [])
-        self.assertEqual(self.conferir(lambda: (self.rep / SUB).write_text("z\n", encoding="utf-8")),
-                         [f"o conteúdo mudou durante a suíte: {SUB}"])
-
-    def test_pasta_que_nao_da_para_ler_reprova(self):
-        self.cheio()
-        real = os.scandir
-
-        def negar(caminho):
-            if str(caminho).endswith("pasta"):
-                raise PermissionError(caminho)
-            return real(caminho)
-
-        with mock.patch.object(os, "scandir", negar):  # quem roda como root lê tudo: a recusa é simulada
-            self.assertEqual(self.conferir(), ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"])
+        self.assertEqual(self.conferir(lambda: (self.rep / "atalho").unlink() or (self.rep / "atalho").symlink_to("x")),
+                         self.mudou("atalho"))
 
 
 class Falhas(Base):
