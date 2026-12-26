@@ -1140,7 +1140,7 @@ def head_do_pr_mesclado(g, real, branch, rede):
     for campos in (linha.split() for linha in saida.splitlines()):
         if len(campos) != 2 or not campos[0].isdigit() or campos[1] != "false":  # PR de fork com o mesmo nome não vale (A1)
             continue
-        if rede == g and config_fora(g, real):  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à busca na cópia
+        if config_fora(g, real):  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à busca na cópia (a sombra passa)
             return None
         ref = f"refs/pull/{campos[0]}/head"
         sha = (ler([*rede, "ls-remote", "origin", ref])[1].split() or [""])[0]

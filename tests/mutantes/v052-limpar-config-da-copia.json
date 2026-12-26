@@ -90,11 +90,41 @@
       "id": "M9",
       "guarda": "a config é relida antes da busca na rede feita na cópia",
       "arquivo": "bin/forge-copia",
-      "de": "if rede == g and config_fora(g, real):",
-      "para": "if False:",
+      "de": "if config_fora(g, real):  #",
+      "para": "if False:  #",
       "testes": [
         "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_no_clone",
         "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_na_worktree"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a cópia com config da lista segue buscando o PR mesclado",
+      "arquivo": "bin/forge-copia",
+      "de": "if config_fora(g, real):  #",
+      "para": "if True:  #",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_contido_no_pr_mesclado_e_apagado"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o motivo diz que nada se perdeu",
+      "arquivo": "bin/forge-copia",
+      "de": "Nada se perdeu: ela segue como estava. ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_o_motivo_diz_a_chave_e_nunca_o_valor"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a chave sem endereço sai inteira",
+      "arquivo": "bin/forge-copia",
+      "de": "if re.search(\"://|@\", \".\".join(partes[1:-1])) else chave",
+      "para": "if True else chave",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a7_config_fora_da_lista_fica_antes_de_qualquer_git"
       ]
     },
     {
