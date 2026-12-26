@@ -3,67 +3,89 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-voltar-versao-esparso
-commit: de5712205584f68826d7d298424fc34aede99d06
-parecer: aprovado
-escopo: completo
+commit: e7eb8ad9c2f8af87e8847cf4c7f8a18e0a4c9121
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 0
-bugs_baixos: 1
+bugs_medios: 2
+bugs_baixos: 3
 data: 2026-12-25
 ---
-# QA: v052, `forge voltar-versao` com checkout esparso (PR 1784, E900.361)
+# QA: v052, `forge voltar-versao` registra só o que o git já tinha (PR 1784, E900.379)
 
-Aprovado. Parecer de quem não escreveu a entrega, sobre o diff `e564fef2..de5712205`. Afrouxamento real: **não**. Em relação à develop, o `git add` passa a levar `--sparse` só com o esparso ligado e só sobre os arquivos restaurados, citados um a um; nenhum teste, invariante ou regra saiu, e a spec de mutantes da v049 só acompanha a linha mudada.
+**Reprovado**, por um defeito provado na volta comum (A1) e pela mutação vermelha no CI do head (A2). Parecer de quem não escreveu a entrega, só sobre o delta `de5712205..e7eb8ad9c`; o que já estava aprovado não foi refeito. **Afrouxamento real: não.** Em relação à develop, o registro da volta só ficou mais restrito e nenhuma regra, invariante ou asserção saiu; o A2 é um teste que deixou de provar a guarda dele, e o CI o barra.
 
-- ci: de5712205584f68826d7d298424fc34aede99d06 verde
+- ci: e7eb8ad9c2f8af87e8847cf4c7f8a18e0a4c9121 vermelho
 
-Run 51864821708 do head de código concluído com sucesso (só os jobs de push na develop e a cobertura informativa pulados).
+Rodada do head de código terminada: suíte (10 partes), instalação, catraca, teto de pulados e a mutação da spec da v052 verdes; `mutação (specs do diff) (tests/mutantes/v049-atualizar-grava-git-neutro-4.json)` vermelha (job 160372784996), e `bateria` vermelha em consequência.
 
 ## Achados
-- A1 (recomendado) bin/forge-voltar-versao:78 · com `sparse.expectFilesOutsideOfPatterns=true` e o esparso ligado, o arquivo alterado fora do cone segue marcado S e fica fora do registro; a volta sai 0 e diz que os arquivos voltaram. Reproduzido em brinquedo (git 2.53). Config rara.
-- A2 (recomendado) bin/forge-voltar-versao:76 · com o esparso ligado em git 2.31 a 2.33, `--sparse` não existe e o `git add` da volta falha mesmo com o `.forge/` todo no cone, caso que antes passava. Declarado no PR; não reproduzido (só há git 2.53).
+- A1 (bloqueante) bin/forge-voltar-versao:56 · arquivo do `.forge/` cujo conteúdo saiu de uma mesclagem do próprio git é citado como fora do registro, sem nada escondido: a leitura do histórico não mostra o conteúdo do commit de mesclagem. A develop não avisa nada.
+- A2 (bloqueante) tests/mutantes/v049-atualizar-grava-git-neutro-4.json:30 · sobreviveu no CI o mutante da guarda "o arquivo local que a volta pula não entra no registro": o filtro novo por conteúdo encobre o teste dela, que precisa voltar a prová-la.
+- A3 (recomendado) bin/forge-voltar-versao:56 · o mesmo aviso falso do A1 com `log.showroot=false`, para arquivo que não mudou desde o primeiro commit.
+- A4 (recomendado) bin/forge-voltar-versao:91 · a mensagem não é clara para quem não programa: "o git foi instruído a não olhar" e "o conteúdo guardado" não dizem o que houve nem o que fazer com o arquivo.
+- A5 (recomendado) bin/forge-voltar-versao:84 · segue aberto: com o esparso ligado em git 2.31 a 2.33, `--sparse` não existe e a volta falha no `git add`. Não reproduzido (só há git 2.53).
+
+## Achado anterior
+O recomendado do parecer anterior sobre `sparse.expectFilesOutsideOfPatterns` fica fechado: o arquivo marcado agora é citado.
+
+## Defeito A1 (média)
+Passos, em repositório de brinquedo:
+1. `.forge/config.json` é mudado em linhas diferentes por duas branches, e o git mescla sozinho na `develop`.
+2. O ponto de retorno é criado; a atualização muda só `.forge/versao` e é mesclada.
+3. `forge voltar-versao`.
+
+- Esperado: o mesmo registro e a mesma mensagem da develop.
+- Obtido: o mesmo registro (`M .forge/versao`) e saída 0, mais "Ficaram fora do registro (...) confira antes de salvar: .forge/config.json", com o arquivo igual ao que está no git. A frase "nunca esteve nele" é falsa.
+- Numa cópia do script, `git log --root -m` nessa leitura tirou o aviso nos casos A1 e A3. Se a correção passar a comparar só com o conteúdo de antes da atualização (o ponto já guarda `head_antes`), o caso de mesclagem também precisa de teste. Dono: `devops-engineer`.
 
 ## Perguntas do brief
-| Situação | A volta termina? | Registro | Prova |
-|---|---|---|---|
-| Esparso ligado (com cone e sem cone) | sim, rc=0 | os 3 caminhos esperados, árvore limpa | teste do autor e sonda |
-| Desligado depois de ligado | sim, rc=0 | os 3, sem `--sparse` | teste do autor |
-| Chave ausente | sim, rc=0 | os 3, sem `--sparse` | teste do autor |
-| Chave ligada sem arquivo de padrões | sim, rc=0 | os 3 | sonda |
-| Marca posta à mão, sem esparso | sim, rc=0 | os 3, o caminho marcado não entra | teste do autor e sonda |
-| Marca posta à mão com mudança local, com esparso | recusa antes de agir (há mudanças não salvas) | nenhum | sonda |
-| Ligado com `sparse.expectFilesOutsideOfPatterns=true` | sim, rc=0 | incompleto (A1) | sonda |
+| Pergunta | Resposta |
+|---|---|
+| A volta comum, sem esparso, registra o mesmo com a mesma mensagem? | Sim no projeto atualizado por merge ou squash sem arquivo vindo de mesclagem; **não** no caso A1 (registro igual, mensagem com aviso falso). |
+| Atualização ainda não registrada? | Igual à develop: não mesclada volta para a branch de antes; mudança sem commit é recusada sem mexer; branch de atualização sem commit diz que já está como antes. |
+| Conteúdo nunca registrado fica fora e é citado? | No caso dos testes do autor, fica fora e o caminho é citado; a explicação é técnica (A4). |
+| Cada condição nova tem mutante? | Sim: `bin/forge-mutante --cobertura --base de5712205` dá todas cobertas. |
 
-Os mutantes declarados cobrem cada condição da linha nova: nunca pôr `--sparse`, pôr sempre, chave presente com valor falso e leitura como booleano; os outros dois guardam o filtro da marca S e o código de saída do `git add`. A ausência da chave cai no mutante de pôr sempre.
+## Cenários rodados (script do head e o da base `e564fef2`, comparados)
+| Cenário | Resultado |
+|---|---|
+| Atualizado e mesclado por merge | registro e mensagem iguais |
+| Atualizado e mesclado por squash | iguais |
+| Conteúdo de mesclagem, mudado pela atualização | iguais |
+| Conteúdo de mesclagem, não mudado pela atualização | **mensagem diferente (A1)** |
+| `log.showroot=false` | **mensagem diferente (A3)** |
+| Não mesclada; mudança sem commit; branch sem commit | iguais |
+| Atualização feita a partir de branch de trabalho, com squash | iguais |
 
-## Critério → teste → resultado
+## Critério, teste e resultado
 | Critério | Teste (`tests/test_voltar_versao_esparso.py`) | Fronteira protegida | Resultado |
 |---|---|---|---|
-| E900.330: a volta registra com o esparso ligado depois da atualização | `test_com_o_esparso_ligado_a_volta_registra_os_arquivos` | pasta do `.forge/` fora do cone | passou; vermelho na base |
-| E900.330: o valor é booleano do git | `test_esparso_escrito_de_outro_jeito_tambem_liga` | `yes` | passou; vermelho na base |
-| E900.343: sem esparso não passa `--sparse` | `test_sem_o_esparso_registra_os_mesmos_arquivos`, `test_esparso_desligado_depois_de_ligado_nao_leva_sparse` | ausente, falso | passou (guarda: passa na base) |
-| Marca posta à mão fica fora | `test_marca_posta_a_mao_fica_fora_do_git_add_e_do_registro` | entrada S | passou (guarda) |
-| Falha do `git add` não vira sucesso | `test_git_add_que_falha_sai_1_sem_registro` | código de saída | passou (guarda) |
+| E900.373: escondido fica fora e é citado | `test_escondido_com_o_esparso_ligado_depois_...`, `test_escondido_dentro_do_cone_e_ausente_...` | marca que some ou fica | passou; vermelho no head anterior |
+| E900.373: sem nada a registrar, cita o que ficou | `test_sem_nada_a_registrar_e_com_arquivo_de_fora_...` | registro vazio | passou; vermelho no head anterior |
+| Sem escondido, mensagem de hoje | `test_sem_arquivo_escondido_a_mensagem_nao_muda` | n/a | passou, mas não cobre conteúdo de mesclagem (A1) |
+| Fim de linha e atalho não contam como novos | `test_fim_de_linha_do_windows_*`, `test_atalho_versionado_nao_e_citado` | filtros do git | passou (guarda) |
+| Arquivo local pulado fica fora do registro | `test_arquivo_local_que_a_volta_pula_nao_entra_no_registro` | arquivo não versionado | passa, mas não prova (A2) |
 
-## Cenários e resultado real
-Vermelho antes do verde (`bin/forge-testes --vermelho e564fef2… --modulos test_voltar_versao_esparso`):
+## Execução
+Testes locais no head (`test_voltar_versao_esparso`, `test_atualizar_grava_git_neutro`, `test_sessao_versao_carregada`): 46, todos verdes.
+
+Vermelho antes do verde (`bin/forge-testes --vermelho de5712205... --modulos test_voltar_versao_esparso`):
 
 ```
-vermelho: base=e564fef2ee0e head=de5712205584 módulos=test_voltar_versao_esparso (restrito por --modulos)
-revertidos à base: bin/forge-voltar-versao, changelog.d/v052-voltar-versao-esparso.md
-com_o_esparso_ligado… · H=ok · B=falha · prova (asserção)
-esparso_escrito_de_outro_jeito… · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=4; prova (asserção)=2
+vermelho: base=de5712205584 head=e7eb8ad9c2f8 módulos=test_voltar_versao_esparso (restrito por --modulos)
+test_escondido_com_o_esparso_ligado_depois_e_fora_do_cone_nao_entra_no_registro · H=ok · B=falha · prova (asserção)
+test_escondido_dentro_do_cone_e_ausente_do_disco_nao_entra_no_registro · H=ok · B=falha · prova (asserção)
+test_marca_posta_a_mao_fica_fora_do_git_add_e_do_registro · H=ok · B=falha · prova (asserção)
+test_sem_nada_a_registrar_e_com_arquivo_de_fora_a_mensagem_o_cita · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=9; prova (asserção)=4
 ```
 
-Testes que alcançam o script, no head: `test_voltar_versao_esparso`, `test_atualizar_grava_git_neutro` e `test_sessao_versao_carregada`, 39 testes OK; `test_atualizar` e `test_conformidade_verde`, 166 testes OK com 3 pulados (dependem de `/proc` que o sandbox não entrega; não contam como aprovados aqui e rodam no CI).
+Mutação: o `bin/forge-mutante` local não rodou ("a máquina está acima do teto: CPU estrangulada no cgroup. Nada foi executado"); a prova é a do CI, acima. Anotação do job vermelho:
 
-Mutação: o `bin/forge-mutante` local não rodou (rc=2, "a máquina está acima do teto: CPU estrangulada no cgroup. Nada foi executado"). A prova é do CI no mesmo head, sem a saída por mutante colada:
+```
+sobreviveu · guarda: voltar-versao: o arquivo local que a volta pula não entra no registro · spec: tests/mutantes/v049-atualizar-grava-git-neutro-4.json · bin/forge-voltar-versao:49
+```
 
-- `mutação (specs do diff) (tests/mutantes/v052-voltar-versao-esparso.json)`: success, job 160348607730.
-- `mutação (specs do diff) (tests/mutantes/v049-atualizar-grava-git-neutro-4.json)`: success, job 160348607662.
-
-`bin/forge-mutante --cobertura --base e564fef2…`: a única condição mudada (`bin/forge-voltar-versao:76`) está coberta pela spec nova.
-
-Acessibilidade e E2E de tela: n/a (comando de terminal, sem mudança de texto).
+Acessibilidade e E2E de tela: n/a (comando de terminal).
