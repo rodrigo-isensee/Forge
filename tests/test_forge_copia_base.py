@@ -691,7 +691,7 @@ class AtualizarProprio(Proprio):
         self.assertEqual(self.na_base("rev-parse", "refs/heads/develop").stdout.strip(), self.c1)
         for chave, valor in (("gc.auto", "0"), ("maintenance.auto", "false"), ("remote.origin.url", PROPRIA),
                              ("forge.conferida", "true"), ("core.bare", "true")):
-            self.assertEqual(self.na_base("config", chave).stdout.strip(), valor, chave)
+            self.assertEqual(self.na_base("config", "--local", chave).stdout.strip(), valor, chave)  # o ambiente do teste tem gc.auto 0
         self.assertEqual(self.chamadas, [], "nenhum git recebe a URL")
         self.assertFalse(os.path.lexists(self.novo))
         self.assertFalse((self.base / "hooks").exists(), "--template= : nenhum gancho nem arquivo do modelo do git")
