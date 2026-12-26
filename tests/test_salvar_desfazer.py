@@ -457,8 +457,8 @@ class Garantias(unittest.TestCase):
 
 
 class Iscas(Base):
-    """v049 E1.4024: salvar e desfazer usam o git só no que o uso normal pede; o filtro do projeto e os ganchos do commit e do
-    envio seguem valendo. A isca só cria um arquivo-marca; `arma_*` prova antes que ela dispara no git comum, para a ausência
+    """v049 E1.4024: salvar e desfazer usam o git só no que o uso normal pede; o filtro e os ganchos do projeto seguem
+    valendo. A isca só cria um arquivo-marca; `arma_*` prova antes que ela dispara no git comum, para a ausência
     da marca valer."""
 
     def setUp(self):
@@ -505,6 +505,19 @@ class Iscas(Base):
     def suja(self, pasta):
         (pasta / "f").write_text("b\n", encoding="utf-8")
         os.utime(pasta / "f", (1, 1))
+
+    def ignora(self, valor, nome="sub", caminho="sub"):
+        """O projeto registra em `.gitmodules` como tratar o aninhado."""
+        self.git("config", "-f", ".gitmodules", f"submodule.{nome}.path", caminho)
+        self.git("config", "-f", ".gitmodules", f"submodule.{nome}.ignore", valor)
+        self.git("add", ".gitmodules")
+        self.git("commit", "-q", "-m", "gitmodules")
+
+    def prepara_e_desfaz(self):
+        self.escrever("LEIA.md", "dois\n")
+        self.git("add", "LEIA.md")
+        self.escrever("LEIA.md", "um\n")
+        self.limpa()
 
     def arma_filtro(self, pasta):
         """Filtro, e não monitor: a isca tem de acusar o aninhado aberto por qualquer comando."""
@@ -605,7 +618,8 @@ class SalvarProtegido(Iscas):
         pasta = self.aninha(self.proj, "a b/[s]ub")
         self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
         self.arma_aninhado(self.proj, pasta)
-        self.git("config", "diff.ignoreSubmodules", "all")  # a config da cópia não esconde a troca
+        self.git("config", "diff.ignoreSubmodules", "all")  # a config da cópia não esconde a troca do que é gravado
+        self.prepara_e_desfaz()
         self.ok(self.forge("salvar", "m"))
         self.assertEqual(self.git("rev-parse", "HEAD:a b/[s]ub"), self.git("rev-parse", "HEAD", cwd=pasta))
 
@@ -620,11 +634,45 @@ class SalvarProtegido(Iscas):
         self.ok(self.forge("salvar", "m"))
         self.assertEqual(self.git("show", "--name-status", "--format=", "HEAD").split(), ["M", "LEIA.md", "D", "apagado"])
 
-    def prepara_e_desfaz(self):
-        self.escrever("LEIA.md", "dois\n")
-        self.git("add", "LEIA.md")
-        self.escrever("LEIA.md", "um\n")
+    def test_aninhado_ignorado_pelo_projeto_nao_e_novidade(self):
+        """`ignore=all`: só a troca de commit dele não gera registro; a já preparada com `git add`, sim, como no git."""
+        pasta = self.aninha(self.proj)
+        self.ignora("all")
+        self.git("push", "-q", "origin", "trabalho/x")
+        self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
+        self.arma_filtro(pasta)
+        self.suja(pasta)
+        topo = self.git("rev-parse", "HEAD")
+        r = self.forge("salvar", "m")
+        self.ok(r)
+        self.assertIn("Não há nada novo para salvar", r.stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD"), topo)
+        self.git("update-index", "sub")
+        self.ok(self.forge("salvar", "m"))
+        self.assertEqual(self.git("rev-parse", "HEAD:sub"), self.git("rev-parse", "HEAD", cwd=pasta))
+
+    def test_config_do_aninhado_nao_manda_abrir(self):
+        """`ignore=none` pediria para abri-lo: no `.gitmodules`, fora da pasta mas ainda registrado, e com `=` no nome."""
+        pasta = self.aninha(self.proj)
+        self.ignora("none", nome="a=b")
+        self.arma_aninhado(self.proj, pasta)
+        self.ok(self.forge("salvar", "m"))
+        (self.proj / ".gitmodules").unlink()
+        self.git("status", "--porcelain")
+        self.assertEqual(self.rodaram(), ["aninhado"], "a isca não dispara no git comum")
         self.limpa()
+        self.ok(self.forge("salvar", "m"))
+        self.assertNotIn(".gitmodules", self.git("ls-tree", "--name-only", "HEAD").split())
+
+    def test_aviso_mostra_o_nome_da_pasta_como_a_pessoa_o_ve(self):
+        self.aninha(self.proj, "código antigo")
+        self.aninha(self.proj, "a\x1b[31mb")
+        for local in ("C", "C.UTF-8"):
+            self.env["LC_ALL"] = local
+            r = self.forge("salvar", "m")
+            self.ok(r)
+            self.assertIn("A pasta código antigo é um repositório à parte", r.stdout)
+            self.assertIn("A pasta a?[31mb é um repositório à parte", r.stdout)  # sem comando para o terminal
 
     def test_mudanca_preparada_e_desfeita_nao_e_novidade(self):
         """Não sobra o que gravar: envia o que já estava salvo ou diz que não há nada novo, sem criar branch nem registro."""
@@ -712,21 +760,98 @@ class DesfazerProtegido(Iscas):
         self.assertIn("não mudou nenhum arquivo; não há o que desfazer", r.stderr)
         self.assertEqual(self.git("rev-parse", "HEAD"), topo)
 
+    def guarda_e_diz(self):
+        r = self.forge("desfazer", entrada="sim\n")
+        self.ok(r)
+        self.assertIn("Pronto: a pasta voltou ao último ponto salvo", r.stdout)
+        self.assertIn("forge desfazer --recuperar", r.stdout)
+        self.assertNotIn("error", r.stderr)
+
     def test_guarda_sem_nada_a_gravar_nao_abre_o_aninhado(self):
-        """O que é guardado de lado também vira commit: com a mudança preparada e desfeita e só com a troca de commit do aninhado."""
+        """O que é guardado de lado também vira commit: com a mudança preparada e desfeita e só com a troca de commit do aninhado.
+        Sonda S1: aninhado aberto; `a` alterado, `git add a`, `a` de volta ao original; `forge desfazer` com "sim"."""
         pasta = self.aninha(self.proj)
         self.arma_aninhado(self.proj, pasta)
-        self.escrever("LEIA.md", "dois\n")
-        self.git("add", "LEIA.md")
-        self.escrever("LEIA.md", "um\n")
-        self.limpa()
-        r = self.forge("desfazer", entrada="sim\n")
-        self.assertEqual(self.rodaram(), [], self.saida(r))
+        self.prepara_e_desfaz()
+        self.guarda_e_diz()
         self.assertEqual(self.git("status", "--porcelain", "--ignore-submodules=dirty"), "")
         self.assertEqual(self.git("show", "stash@{0}^2:LEIA.md"), "dois")  # a versão preparada ficou guardada
         self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
         self.limpa()
         self.ok(self.forge("desfazer", entrada="sim\n"))
+
+    def test_guarda_o_novo_preparado_e_apagado_e_o_tirado_do_preparado(self):
+        self.arma_aninhado(self.proj, self.aninha(self.proj))
+        self.escrever("novo.txt", "n\n")
+        self.git("add", "novo.txt")
+        (self.proj / "novo.txt").unlink()
+        self.limpa()
+        self.guarda_e_diz()
+        self.assertEqual(self.git("show", "stash@{0}^2:novo.txt"), "n")
+        self.git("rm", "-q", "--cached", "LEIA.md")
+        self.limpa()
+        self.guarda_e_diz()
+        self.assertEqual((self.proj / "LEIA.md").read_text(encoding="utf-8"), "um\n")
+
+    def git_falso(self, corpo):
+        """`git` do PATH que troca só o guardar de lado por `corpo` e falha."""
+        real, falso = shutil.which("git", path=self.env["PATH"]), self.tmp / "bin/git"
+        falso.write_text(f'#!/bin/bash\ngit() {{ "{real}" "$@"; }}\ncase " $* " in *" stash push "*) {corpo}; echo falhou >&2; exit 1 ;; esac\n'
+                         f'exec "{real}" "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+
+    def test_falha_real_ao_guardar_e_dita(self):
+        """Só vale como guardado o que ficou guardado E saiu da pasta."""
+        self.aninha(self.proj)
+        casos = {"nada": ":", "guardou e não limpou": 'git stash store -m x "$(git stash create)"',
+                 "limpou e não guardou": "git checkout -q -- LEIA.md"}
+        for nome, corpo in casos.items():
+            with self.subTest(nome):
+                self.escrever("LEIA.md", "dois\n")
+                self.git_falso(corpo)
+                r = self.forge("desfazer", entrada="sim\n")
+                (self.tmp / "bin/git").unlink()
+                self.assertEqual(r.returncode, 1, self.saida(r))
+                self.assertIn("falhou", r.stderr)
+                self.assertIn("não consegui guardar tudo de lado", r.stderr)
+                self.assertNotIn("Pronto", r.stdout)
+
+    def test_aninhado_ignorado_pelo_projeto_nao_segura_o_ultimo_registro(self):
+        """`ignore=all`, no `.gitmodules` ou na config da cópia: a troca de commit dele não é mudança por salvar."""
+        for onde in ("gitmodules", "diff.ignoreSubmodules"):
+            with self.subTest(onde):
+                caminho = "sub" if onde == "gitmodules" else "sub2"
+                pasta = self.aninha(self.proj, caminho)
+                if onde == "gitmodules":
+                    self.ignora("all")
+                else:
+                    self.git("config", onde, "all")
+                self.escrever("LEIA.md", f"{caminho}\n")
+                self.git("commit", "-q", "-am", "muda o texto")
+                self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
+                self.arma_filtro(pasta)
+                self.suja(pasta)
+                self.limpa()
+                r = self.forge("desfazer", entrada="sim\n")
+                self.ok(r)
+                self.assertIn("Pronto: o último registro foi desfeito", r.stdout)
+                self.assertEqual((self.proj / "LEIA.md").read_text(encoding="utf-8"), "um\n")
+
+    def test_config_do_aninhado_nao_manda_abrir(self):
+        pasta = self.aninha(self.proj)
+        self.ignora("none", nome="a=b")
+        self.escrever("LEIA.md", "dois\n")
+        self.git("commit", "-q", "-am", "muda o texto")
+        self.arma_aninhado(self.proj, pasta)
+        self.git("rm", "-q", "--cached", ".gitmodules")
+        (self.proj / ".gitmodules").unlink()  # nem na pasta nem no preparado: o git ainda lê o do último registro
+        self.git("status", "--porcelain")
+        self.assertEqual(self.rodaram(), ["aninhado"], "a isca não dispara no git comum")
+        self.limpa()
+        self.ok(self.forge("desfazer", entrada="sim\n"))
+        self.assertTrue((self.proj / ".gitmodules").exists())
+        self.ok(self.forge("desfazer", entrada="sim\n"))
+        self.assertEqual((self.proj / "LEIA.md").read_text(encoding="utf-8"), "um\n")
 
     def test_ultimo_registro_desfeito_sem_programa_da_config(self):
         self.escrever("LEIA.md", "dois\n")

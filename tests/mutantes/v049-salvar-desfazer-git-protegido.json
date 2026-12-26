@@ -16,8 +16,8 @@
       "id": "SDP-M2",
       "guarda": "E1.4024: a leitura do estado não abre o aninhado",
       "arquivo": "bin/forge-salvar",
-      "de": " --ignore-submodules=dirty)",
-      "para": ")",
+      "de": "$(estado --porcelain)\"",
+      "para": "$(git status --porcelain)\"",
       "testes": [
         "tests.test_salvar_desfazer.SalvarProtegido.test_so_conteudo_do_aninhado_nao_e_mudanca_do_projeto"
       ]

@@ -7,15 +7,33 @@ set -euo pipefail
 
 die() { echo "forge salvar: $*" >&2; exit 1; }
 protegida() { case "$1" in ""|main|develop|homolog) return 0 ;; *) return 1 ;; esac; }
-# v049 E1.4024, como o `git` de bin/forge_versoes.py: o monitor da config não roda e o repositório aninhado não é aberto; o filtro e os ganchos do commit e do envio, de uso normal, seguem
+# v049 E1.4024, como o `git` de bin/forge_versoes.py: o monitor da config não roda e o repositório aninhado não é aberto; o filtro e os ganchos do projeto, de uso normal, seguem
 git() { command git -c core.fsmonitor= -c submodule.recurse=false "$@"; }
 # caminhos de repositório aninhado aberto na pasta (com .git), já como exclusão, separados por NUL
 aninhados() {
   local e
-  git ls-files -s -z | while IFS= read -r -d '' e; do
-    case "$e" in 160000\ *) if [ -e "${e#*$'\t'}/.git" ]; then printf ':(exclude,top,literal)%s\0' "${e#*$'\t'}"; fi ;; esac
+  # o grep antes do laço: ler a lista inteira no bash deixa lento o projeto com milhares de arquivos
+  git ls-files -s -z | { LC_ALL=C command grep -az '^160000 ' || true; } | while IFS= read -r -d '' e; do
+    if [ -e "${e#*$'\t'}/.git" ]; then printf ':(exclude,top,literal)%s\0' "${e#*$'\t'}"; fi
   done
 }
+# git status sem abrir o aninhado: da config do projeto vale o ignore=all (a troca de commit dele não é mudança); o resto vira dirty
+estado() (
+  i="${GIT_CONFIG_COUNT:-0}"
+  poe() { export "GIT_CONFIG_KEY_$i=$1" "GIT_CONFIG_VALUE_$i=$2"; i=$((i + 1)); }  # e não -c, que erra o nome com "="
+  poe diff.ignoreSubmodules dirty
+  while IFS= read -r -d '' e; do
+    if [ "${e#*$'\n'}" = all ]; then poe "${e%%$'\n'*}" all; else poe "${e%%$'\n'*}" dirty; fi
+  done < <(
+    chave='^(submodule\..*\.ignore|diff\.ignoresubmodules)$'
+    if [ -e .gitmodules ]; then git config -z -f .gitmodules --get-regexp "$chave" || true; else  # sem o arquivo, o git lê o registrado
+      for b in HEAD: :; do git config -z --blob "$b.gitmodules" --get-regexp "$chave" 2>/dev/null || true; done
+    fi
+    git config -z --get-regexp "$chave" || true
+  )
+  export GIT_CONFIG_COUNT="$i"
+  git status "$@"
+)
 uso() { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
@@ -34,11 +52,12 @@ fi
 
 # dito antes de qualquer resultado: vale para o "nada novo", para o que é salvo e para o que é enviado
 aninhados | while IFS= read -r -d '' arq; do
-  printf 'A pasta %q é um repositório à parte: não a conferi, e o que há de novo dentro dela não é salvo nem enviado daqui. Cuide dela separadamente.\n' "${arq#*)}"
+  nome="${arq#*)}"
+  printf 'A pasta %s é um repositório à parte: não a conferi, e o que há de novo dentro dela não é salvo nem enviado daqui. Cuide dela separadamente.\n' "${nome//[[:cntrl:]]/?}"
 done
 
 ramo="$(git branch --show-current)"
-mudancas="$(git status --porcelain --ignore-submodules=dirty)"
+mudancas="$(estado --porcelain)"
 
 pendentes() { # quantos registros ainda não foram enviados ao GitHub
   if git show-ref --verify --quiet "refs/remotes/origin/$ramo"; then
