@@ -22,14 +22,14 @@ Aprovado: pode rodar nas máquinas dos projetos. Nenhum defeito provado que bloq
 | Pergunta | Resultado | Evidência |
 |---|---|---|
 | Processador por passada | sem espera, nenhum `python3`; com espera, cerca de 1 s de CPU por 490 MB | `scripts/jarvis:221-223`; medida abaixo |
-| Disco por passada | a promoção é um `rename`, sem copiar `node_modules`; grava a âncora e o registro | `promover` em `bin/forge-copia` |
+| Disco por passada | a promoção é um `rename`, sem copiar as dependências; grava a âncora e o registro | `promover` em `bin/forge-copia` |
 | Trava comum aos projetos | presa só enquanto confere (cerca de 1 s por 490 MB, com cache quente); teto de 300 s | o achado de 60 s é o A1 do parecer de segurança; concordo e não repito |
 | Processo que sobra | fechar, `SIGTERM` e `SIGHUP` passam pelo trap, que mata o grupo do laço; com `SIGKILL`, a promoção em curso vai no máximo até o teto e o laço sai depois do `sleep` | `scripts/jarvis:232-243`; `test_fechar_mata_a_promocao_em_curso`; sonda dos sinais do review |
 | Crescimento do log | não cresce entre passadas: uma rodada, uma linha por espera | `scripts/jarvis:225` |
 | Código da sessão e teto do fechar | a promoção fica por último, só com o que sobra, e não muda o código | `scripts/jarvis:186-188` |
 
 ## Medida
-Árvore sintética de 30.000 arquivos e 490 MB, função `manifesto` da `forge-copia` do head, máquina de 4 núcleos com carga 20: 1,1 s e 1,0 s de parede, 1,0 s e 0,9 s de CPU, até 50 MB de memória. Os arquivos acabavam de ser escritos (cache quente); a leitura fria do disco não foi medida, e uma `node_modules` real também não.
+Árvore sintética de 30.000 arquivos e 490 MB, função `manifesto` da `forge-copia` do head, máquina de 4 núcleos com carga 20: 1,1 s e 1,0 s de parede, 1,0 s e 0,9 s de CPU, até 50 MB de memória. Os arquivos acabavam de ser escritos (cache quente); a leitura fria do disco não foi medida, e uma pasta de dependências real também não.
 
 ## Desligar e voltar atrás
 - **Desligar:** `FORGE_LIMPEZA=0` na abertura. Sessão tmux aberta só é reanexada, então é preciso fechá-la e abrir de novo.
