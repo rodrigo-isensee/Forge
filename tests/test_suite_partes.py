@@ -653,6 +653,18 @@ class PrazoDaParte(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(r.stdout.strip(), "descoberta sã")
 
+    def test_a_parte_espera_o_alarme_que_disparou_e_a_causa_leva_o_arquivo(self):  # E900.326
+        with (self.dir / "tests" / "test_b.py").open("a") as f:  # sem check: morto o sono, o import termina
+            f.write("\nimport subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'])\n")
+        r = self.parte(6, antes=("import threading, time\nmatar = m.matar_tudo\n"
+                                 "def lento(filhos):\n    matar(filhos)\n"  # só o alarme demora a encerrar
+                                 "    if threading.current_thread() is not threading.main_thread(): time.sleep(3)\n"
+                                 "m.matar_tudo = lento\n"))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        linhas = [l for l in r.stdout.splitlines() if l.startswith("::error")]
+        causa = "prazo de 6 s da parte esgotado na descoberta dos testes, ao importar tests/test_b.py"
+        self.assertEqual(linhas, [f"::error title=forge-suite parte 1/1::{causa}"], r.stdout + r.stderr)
+
     def test_a_descoberta_conta_no_mesmo_prazo_da_parte(self):  # E900.253
         self.modulo("a")
         with (self.dir / "tests" / "test_a.py").open("a") as f:

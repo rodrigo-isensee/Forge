@@ -4,6 +4,7 @@ Tudo em repositório de brinquedo; a isca só grava o arquivo `rodou` na pasta t
 git comum roda a isca naquela montagem: sem isso, o teste não provaria nada."""
 import importlib.machinery
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -340,6 +341,200 @@ class Estado(Base):
         (sub / ".git").mkdir()  # quebrado: o git subiria para o repositório de fora
         with self.assertRaisesRegex(fv.EstadoIlegivel, "sub aponta para outra pasta"):
             self.nomes()
+
+
+class FiltroDoProjeto(Base):
+    """v052 E900.276: o projeto limpo que guarda arquivo por filtro da própria config atualiza, sem a conferência rodar o filtro."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.atualizar, cls.upgrade = carregar("forge-atualizar"), carregar("forge-upgrade")
+
+    def setUp(self):
+        super().setUp()
+        for papel, troca in (("clean", "a-z b-za"), ("smudge", "b-za a-z")):
+            programa = self.tmp / f"{papel}.sh"
+            programa.write_text(f"#!/bin/sh\ntouch {self.marca}\nexec tr {troca}\n", encoding="utf-8")
+            programa.chmod(0o755)
+            self.git("config", f"filter.cifra.{papel}", str(programa))
+        self.git("config", "filter.cifra.required", "true")
+        (self.proj / ".gitattributes").write_text("segredo*.txt filter=cifra\n", encoding="utf-8")
+        self.segredo = self.proj / "segredo é.txt"
+        self.segredo.write_text("abcdef\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "com filtro")
+        self.assertEqual(self.git("show", "HEAD:segredo é.txt"), "bcdefg\n")
+        self.marca.unlink()
+
+    def na_duvida(self):
+        """O índice com data velha faz o git reler todo arquivo, como faz com o gravado no mesmo segundo; sem isto, depende do relógio."""
+        os.utime(self.proj / ".git" / "index", (1, 1))
+
+    def confere(self, mudados, em=None):
+        """As duas conferências dizem o mesmo, e nenhuma roda o filtro."""
+        self.marca.unlink(missing_ok=True)
+        self.assertEqual(self.atualizar.mudancas_nao_salvas(em or self.proj), mudados)
+        self.assertEqual(self.upgrade.mudou(em or self.proj), bool(mudados))
+        self.nao_rodou()
+
+    def test_recem_gravado_e_recem_tirado_do_git_estao_limpos(self):
+        self.na_duvida()
+        self.confere([])
+        self.segredo.unlink()
+        self.git("checkout", "--", self.segredo.name)
+        self.na_duvida()
+        self.confere([])
+
+    def test_worktree_nova_e_atualizacao_em_seguida(self):
+        """A sequência da abertura automática."""
+        for volta in range(5):
+            with self.subTest(volta=volta):
+                nova = self.tmp / f"nova{volta}"
+                self.git("worktree", "add", "-q", "--detach", str(nova), "trabalho")
+                self.confere([], em=nova)
+                r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-upgrade"), "--ate", f"0.0.{volta + 1}", "--base",
+                                    "trabalho", str(nova)], env=self.env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.git("show", "--name-only", "--format=", em=nova).split(), [".forge/versao"])
+
+    def test_mudanca_real_e_arquivo_novo_seguem_recusados(self):
+        antes = self.segredo.stat()
+        self.segredo.write_text("abcxyz\n", encoding="utf-8")  # mesmo tamanho e mesma data: o horário do inode denuncia
+        os.utime(self.segredo, ns=(antes.st_atime_ns, antes.st_mtime_ns))
+        self.confere([self.segredo.name])
+        self.git("checkout", "--", self.segredo.name)
+        (self.proj / "segredo-novo.txt").write_text("x\n", encoding="utf-8")
+        self.confere(["segredo-novo.txt"])
+        self.git("add", "segredo-novo.txt")
+        self.confere(["segredo-novo.txt"])  # no índice e fora do commit: os horários batem, e segue por salvar
+
+    def test_so_a_data_mudada_segue_recusado_ate_o_git_da_pessoa_reler(self):
+        """Sem rodar o filtro não dá para separar a data mudada de uma troca do mesmo tamanho: recusa, e o `git status` resolve."""
+        os.utime(self.segredo, (1, 1))
+        self.confere([self.segredo.name])
+        self.git("status")
+        self.confere([])
+
+    def recusas(self):
+        """(forge atualizar, forge-upgrade): o que a pessoa lê, pelo `main` de cada um; nenhum roda o filtro."""
+        self.marca.unlink(missing_ok=True)
+        with mock.patch.object(sys, "argv", ["forge-atualizar", "--sim"]), mock.patch("sys.stdout", new_callable=io.StringIO) as saida, \
+                mock.patch.object(fv, "recusar_dentro_do_claude", return_value=None), \
+                mock.patch.object(fv, "url_do_forge", return_value="https://exemplo.test/forge"), \
+                mock.patch.object(self.atualizar, "raiz_do_projeto", return_value=self.proj):
+            self.assertEqual(self.atualizar.main(), 1)
+        with mock.patch.object(sys, "argv", ["forge-upgrade", str(self.proj)]), mock.patch("sys.stderr", new_callable=io.StringIO) as erro:
+            with self.assertRaises(SystemExit) as parada:
+                self.upgrade.main()
+        self.assertEqual(parada.exception.code, 2)
+        self.nao_rodou()
+        return saida.getvalue(), erro.getvalue()
+
+    def opcoes(self):
+        return self.atualizar.comando_forge("salvar"), self.atualizar.comando_forge("desfazer"), "git stash"
+
+    def recusa_de_hoje(self):
+        atualizar, upgrade = self.recusas()
+        self.assertIn("Há mudanças não salvas", atualizar)
+        for trecho in self.opcoes():
+            self.assertIn(trecho, atualizar)
+        self.assertIn("a cópia de trabalho não está limpa; commite ou guarde as mudanças antes", upgrade)
+        for texto in (atualizar, upgrade):
+            self.assertNotIn("só a data", texto)
+
+    def test_so_a_data_mudada_manda_reler_com_o_git_status_e_nao_desfazer(self):
+        """v052 E900.288: o projeto limpo lê primeiro o passo que resolve; salvar e guardar só valem se o git listar arquivo."""
+        os.utime(self.segredo, (1, 1))
+        atualizar, upgrade = self.recusas()
+        for texto, outras in ((atualizar, (self.atualizar.comando_forge("salvar"), "git stash")), (upgrade, ("commite", "guarde"))):
+            limpo, _, sujo = texto.partition("se listar arquivos")
+            self.assertIn("git status", limpo)
+            self.assertIn("se sair limpo, era só a data: rode de novo", limpo)
+            for outra in outras:
+                self.assertNotIn(outra, limpo)
+                self.assertIn(outra, sujo)
+            self.assertNotIn("desfazer", texto)
+        self.assertIn(f"  - {self.segredo.name}\n", atualizar)
+        self.git("status")
+        self.confere([])
+
+    def test_mudanca_real_segue_com_a_mensagem_de_hoje(self):
+        def no_indice():
+            self.segredo.write_text("ghijkl\n", encoding="utf-8")
+            self.git("add", self.segredo.name)
+
+        def junto_da_data():
+            os.utime(self.segredo, (1, 1))
+            (self.proj / "app.txt").write_text("outra coisa\n", encoding="utf-8")
+        casos = {"outro tamanho no filtrado": lambda: self.segredo.write_text("mudou bastante\n", encoding="utf-8"),
+                 "fora do filtro, mesmo tamanho": lambda: (self.proj / "app.txt").write_text("SALVO\n", encoding="utf-8"),
+                 "data junto de outra mudança": junto_da_data,
+                 "só o modo": lambda: self.segredo.chmod(0o755),
+                 "apagado": self.segredo.unlink,
+                 "arquivo novo": lambda: (self.proj / "solto.txt").write_text("x\n", encoding="utf-8"),
+                 "no índice": no_indice}
+        for caso, mudar in casos.items():
+            with self.subTest(caso):
+                mudar()
+                self.recusa_de_hoje()
+                self.git("reset", "-q", "--hard")
+                (self.proj / "solto.txt").unlink(missing_ok=True)
+                self.git("status")
+
+    def test_o_que_nao_se_le_nao_ganha_a_dica(self):
+        os.utime(self.segredo, (1, 1))
+        self.assertTrue(fv.pode_ser_so_a_data(self.proj))
+        with mock.patch.object(fv, "estado", side_effect=fv.EstadoIlegivel("não li")):
+            self.assertFalse(fv.pode_ser_so_a_data(self.proj))
+        with mock.patch.object(fv, "estado", return_value=[(" M", b"segredo-que-falta.txt")]):  # sumiu depois da leitura
+            self.assertFalse(fv.pode_ser_so_a_data(self.proj))
+
+    def test_arquivo_fora_do_filtro_segue_a_leitura_do_git(self):
+        """A folga é só do arquivo que passa pelo filtro do projeto: nos outros o git compara o conteúdo e a palavra é dele."""
+        topo, nomes = os.fsencode(self.proj), [b"app.txt", os.fsencode(self.segredo.name), b"segredo-que-falta.txt"]
+        self.assertEqual(fv._intactos_no_indice(topo, nomes), {nomes[1]})
+        with mock.patch.object(fv, "_git_neutro", side_effect=AssertionError("sem arquivo mudado, nada a perguntar ao git")):
+            self.assertEqual(fv._intactos_no_indice(topo, []), set())
+        self.segredo.unlink()  # some entre a leitura do git e a dos horários
+        self.assertEqual(fv._intactos_no_indice(topo, nomes), set())
+        self.git("checkout", "--", self.segredo.name)
+        self.git("config", "--remove-section", "filter.cifra")
+        self.assertEqual(fv._intactos_no_indice(topo, nomes), set())
+
+    def test_cada_dado_do_indice_conta(self):
+        real, nome = os.lstat(self.segredo), os.fsencode(self.segredo.name)
+        for campo in ("st_ctime_ns", "st_mtime_ns", "st_ino", "st_size"):
+            dados = {c: getattr(real, c) for c in ("st_ctime_ns", "st_mtime_ns", "st_ino", "st_size")}
+            for soma, esperado in ((0, {nome}), (1, set())):
+                dados[campo] += soma
+                with self.subTest(campo=campo, soma=soma), mock.patch.object(fv.os, "lstat", return_value=mock.Mock(**dados)):
+                    self.assertEqual(fv._intactos_no_indice(os.fsencode(self.proj), [nome]), esperado)
+
+    def test_indice_que_nao_se_le_para(self):
+        self.na_duvida()
+        real = fv._git_neutro
+        for falho in ("check-attr", "ls-files"):
+            def falha(pasta, *args, falho=falho, **kw):
+                if args[0] == falho and "--stage" not in args:
+                    raise fv.EstadoIlegivel("não li")
+                return real(pasta, *args, **kw)
+            with self.subTest(falho), mock.patch.object(fv, "_git_neutro", falha):
+                with self.assertRaisesRegex(SystemExit, r"o git status falhou \(não li\)"):
+                    self.atualizar.mudancas_nao_salvas(self.proj)
+                with self.assertRaises(SystemExit) as parada, mock.patch("sys.stderr"):
+                    self.upgrade.mudou(self.proj)
+                self.assertEqual(parada.exception.code, 2)
+
+    def test_submodulo_em_outro_commit_segue_recusado(self):
+        with open(self.proj / ".gitattributes", "a", encoding="utf-8") as arq:
+            arq.write("sub filter=cifra\n")  # nem o atributo na pasta do submódulo dá a folga a ele
+        self.git("commit", "-q", "-am", "atributo")
+        sub = self.submodulo()
+        self.confere([])
+        self.git("commit", "-q", "--allow-empty", "-m", "novo", em=sub)
+        with self.assertRaisesRegex(SystemExit, "  - sub\n"):
+            self.atualizar.mudancas_nao_salvas(self.proj)
+        self.assertTrue(self.upgrade.mudou(self.proj))
 
 
 class Restaurar(Base):

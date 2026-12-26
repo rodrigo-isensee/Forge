@@ -1,0 +1,16 @@
+{
+  "pedido": "release-0.50.7",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a branch local entra na leitura em lote (operando da ref local): sem ele, a branch que só existe local some do alcance",
+      "arquivo": "bin/forge-check",
+      "de": "(refs.get(f\"refs/heads/{b}\".encode()) or refs.get(f\"refs/remotes/origin/{b}\".encode(), b\"\"))",
+      "para": "(None or refs.get(f\"refs/remotes/origin/{b}\".encode(), b\"\"))",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.AlcanceEmLote.test_mesma_resposta_do_rev_list_de_cada_branch"
+      ]
+    }
+  ]
+}
