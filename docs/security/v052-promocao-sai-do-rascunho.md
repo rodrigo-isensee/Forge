@@ -3,56 +3,52 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promocao-sai-do-rascunho
-commit: ad6989405766d23df8bb84082ddd7a8b0ce92607
-parecer: reprovado
+commit: 236018f7746e8be7140027854922fc24bd15afa4
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-26
 ---
-# Review de segurança: v052, E900.460 (PR 1807, volta E900.432)
+# Review de segurança: v052, E900.495 (PR 1807, volta E900.474)
 
-Reprovado por um bloqueante, de correção pequena: o A1 anterior fechou nos casos que listei, mas não por inteiro. O resto da volta está certo.
+Aprovado, com um recomendado. O bloqueante A1 está fechado nas formas em que foi reproduzido, e a volta só acrescenta recusa.
 
-Gatilhos: controles do Forge (`hooks/parecer.py`, `hooks/_comum.py`, `scripts/promover-homolog.py`).
+Gatilhos: controles do Forge (`hooks/parecer.py`, `scripts/promover-homolog.py`).
 
-- ci: ad6989405766d23df8bb84082ddd7a8b0ce92607 verde
+- ci: 236018f7746e8be7140027854922fc24bd15afa4 verde
 
 ## Achados
-- A1 (bloqueante) scripts/promover-homolog.py:228 · a garantia de ler os objetos como o remoto os tem não vale por inteiro no último passo da conferência (reproduzido, S1 a S3). Correção: completar a guarda, nos dois modos do script, com teste e mutante. O detalhe vai ao autor pelo Jarvis.
-
-## Sondas
-- S1 · gh pr ready promocao/0.2.0 (brinquedo, parecer da release desatualizado, estado local 3) · espera: rc=2 · obtido: rc=0
-- S2 · scripts/promover-homolog.py --conferir-ref <sha> (brinquedo, a mesma marca e o mesmo estado de S1) · espera: rc=1 · obtido: rc=0
-- S3 · scripts/promover-homolog.py --dry-run (brinquedo, a mesma marca e o mesmo estado de S1) · espera: rc=1 · obtido: rc=0
+- A1 (recomendado) scripts/promover-homolog.py:231 · o texto promete mais que a guarda: um arquivo de objeto adulterado à mão no clone ainda passa (reproduzido no brinquedo, rc 0). Correção: dizer no changelog e na docstring que a guarda cobre só as quatro formas, ou conferir também os objetos lidos.
 
 ## Achados anteriores
-Delta lido: `9945de765..ad6989405`, em `hooks/`, `scripts/`, `docs/`, `changelog.d/` e nos dois arquivos de teste.
+Delta lido: `ad6989405..236018f77`, por `forge-check parecer delta`, mais os testes, as specs e o changelog.
 
-| Achado | Estado | Prova |
+| Achado de `e591f7022` | Estado | Prova |
 |---|---|---|
-| Segurança A1 e review A1 | parcial | Os casos das sondas anteriores agora recusam com `rc=2`. Falta o A1 acima. |
-| Segurança A2 e review A5 | sem objeto | A junção saiu; o `gh pr merge` da promoção volta a pedir o parecer. |
-| Segurança A3 | fechado | `conferir_origin`: seis endereços diferentes do Forge recusaram. |
-| Segurança A4, review A2 e A3 | fechado | Prazo de 40 s com carga 0, 2,5 e 4,0 por núcleo, e recusa ao vencer (testes de `Prazo`). |
-| Review A4 e QA A2 | sem objeto | A leitura dos checks saiu com a junção. |
-| Review A6 | fechado | `docs/hooks.md` descreve a promoção e o prazo de 45 s. |
-| QA A1 | fechado | A recusa diz o que falta, até 2000 caracteres, sem caractere de controle. |
+| A1, sonda S1 (`gh pr ready` pelo hook) | fechado | `Recusadas.test_estado_local_nao_salva_o_parecer_desatualizado`: `rc=2` com pai enxertado, história rasa, commit-graph da cópia e do alternate. |
+| A1, sondas S2 (`--conferir-ref`) e S3 (`--dry-run`) | fechado | `RefsPeloNomeInteiro`, teste de mesmo nome: recusa nos dois modos, nas mesmas quatro formas; mutantes M75 a M79, M83 e M84. |
 
-## Respostas às perguntas
-1. **Cada bloqueante está fechado, com teste que cai sem o conserto?** O prazo sob carga, sim. O A1, em parte: os casos listados antes têm teste e mutante; o das sondas acima, não.
-2. **A saída da junção tirou só o que era dela?** Sim. Em `hooks/parecer.py`, a função `merge_de_pr` ficou idêntica à da develop, e `JuncaoRecusada` prova que a marca aprovada segue pedindo parecer. As recusas do `ready` mantêm os seus testes; saíram os de checks e de opções do merge.
-3. **A volta abriu algo novo?** Não. O caso do A1 não nasceu nesta volta; eu não o tinha listado.
-4. **O mutante corrigido no último commit morre?** Sim: a guarda da leitura da versão da homolog (`hooks/parecer.py`, `versao_no_commit`) está em `tests/mutantes/v052-promocao-sai-do-rascunho-3.json`, e o job dessa spec está verde no CI deste head.
+Os demais achados já estavam fechados ou sem objeto naquele parecer, e o delta não os reabre.
+
+Sondas novas, com o parecer da release desatualizado:
+
+| Estado local | Script, dois modos | Hook |
+|---|---|---|
+| nenhum (controle) | `rc=1` | `rc=2` |
+| commit-graph em cadeia, adulterado | `rc=1`, pela guarda | `rc=2` |
+| objeto da ponta da main adulterado | `rc=1` | `rc=2` |
+| filtro de caminhos do commit-graph adulterado | `rc=1`, pelo parecer desatualizado; a guarda não o vê | `rc=2` |
+| outro objeto adulterado | `rc=0` (A1) | `rc=0` (A1) |
+
+## Detalhe dos achados
+**A1.** Severidade baixa, esforço P, dono: o autor. Quem: um agente que já escreve no `.git` da cópia e regrava à mão o conteúdo de um objeto. Ganha só o fim do rascunho: nada entra na homolog por esse comando, e os checks do servidor não leem este clone. Não bloqueia porque isso é corrupção do armazenamento, e não um recurso do git, como são a substituição, o enxerto e a história rasa; o `forge-check` já confia nos objetos do clone em toda leitura, fora deste PR. O que está errado aqui é a promessa do changelog ("os objetos lidos").
 
 ## Há afrouxamento real de controle?
-**afrouxamento real: sim.** O hook passa a aceitar do agente um comando que a develop recusa: `gh pr ready promocao/<versão>`, com a conferência aprovada. É o que a ordem do dono de 25/12, 22:14, manda para a homolog, e o título do PR declara. A junção, que ia além, saiu. O efeito do A1 aceita além do declarado; por isso bloqueia.
-
-Severidade do A1: baixa. O comando só tira o PR do rascunho, nada entra na homolog por ele, e os checks exigidos pelo servidor não mudam. Bloqueia por ser defeito provado na garantia que a volta declara. Esforço P; dono: o autor.
+**afrouxamento real: sim, só o mandado.** Sobre a develop, o hook passa a aceitar do agente um único comando que recusava: `gh pr ready promocao/<versão>`, na forma exata e com a conferência aprovada. É a ordem do dono de 25/12, 22:14, e o título do PR declara. A junção da promoção segue pedindo parecer (`JuncaoRecusada`). Não achei outra coisa liberada: o prazo de 40 s vale só para essa linha e, vencido, recusa. O delta não aceita nada novo: o script deixa de herdar as variáveis `GIT_*` nas leituras (M80), e só o `fetch` as mantém, como antes (M81).
 
 ## Provas
-- `tests.test_hook_promocao_sai_do_rascunho`: 30 testes, `OK`; `tests.test_promover_homolog.RefsPeloNomeInteiro`: 7 testes, `OK`, na cópia de revisão.
-- Sondas só em repositório de brinquedo, com remoto local e `gh` falso. Nos controles, a mesma marca sem o estado local alterado recusou; a marca aprovada passou.
-- Nove referências locais de nome parecido e onze formas do comando fora da aceita: todas recusadas.
-- Suíte, `bateria (python 3.14)` e mutação das seis specs do diff: verdes no CI do commit revisado. A `catraca` espera o rótulo do dono.
+- `RefsPeloNomeInteiro` e `tests.test_hook_promocao_sai_do_rascunho`: 43 testes, `OK`, na cópia de revisão.
+- Falso positivo: o commit-graph íntegro passa (`test_commit_graph_integro_nao_recusa`). No clone principal, a conferência do grafo levou 0,4 s com carga 27 em 4 núcleos e saiu limpa; não há enxerto nem história rasa nele.
+- Suíte, instalação e mutação das sete specs do diff: verdes no CI do commit revisado. `bateria` espera o parecer.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, as sondas acima e os testes do diff. O `gh` real não foi exercitado nesse comando.
+Nenhum risco aceito. Ferramentas: leitura do diff, sondas só em repositório de brinquedo, com remoto local e `gh` falso, e os testes do diff. O `gh` real não foi exercitado nesse comando.
