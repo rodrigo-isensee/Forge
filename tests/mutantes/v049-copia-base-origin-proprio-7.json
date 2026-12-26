@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K47",
+      "guarda": "a base que já existe anda",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir(g, base) or buscar_do_principal(g, local, base)",
+      "para": "conferir(g, base) or 0",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_de_novo_traz_o_commit_novo_sem_refazer_o_fsck"
+      ]
+    },
+    {
+      "id": "K48",
+      "guarda": "a base nova recebe os objetos",
+      "arquivo": "bin/forge-copia",
+      "de": "rc or buscar_do_principal(g, local, novo)",
+      "para": "rc or 0",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K49",
+      "guarda": "a base local grava a config sem gc",
+      "arquivo": "bin/forge-copia",
+      "de": "rc or git_fora(\"-C\", novo, \"config\", chave, valor)",
+      "para": "rc or 0",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    }
+  ]
+}

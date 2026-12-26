@@ -108,9 +108,14 @@ COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório e
 --full, sem alternates, e ganha forge.conferida; a base sem ela passa pelo fsck antes do fetch (E1.2154: o principal, que o agente
 escreve, não põe objeto falso na base). Recusa (sai 2, nada escrito): no sandbox (SANDBOX_RUNTIME) ou com a pasta de estado e o
 que ele deixa o agente escrever se cruzando, nas duas direções (o repositório, a pasta das cópias, o allowWrite dos settings.json
-do Forge, do repositório e do usuário e do settings.local.json do repositório); origin fora de https://github.com/<dono>/<repo>
+do Forge, do repositório e do usuário e do settings.local.json do repositório); origin fora da lista positiva
 (sem rodar git nele); base de outro origin; objetos/, a base, o .novo ou a trava como link; outra atualização na trava. O git roda com ambiente positivo, só https e teto
-de tempo; falha ou teto: aviso e sai 1, sem .novo e com a base de antes.
+de tempo; falha, teto ou disco acima do limiar: aviso e sai 1, sem .novo e com a base de antes.
+COPIA-BASE-LOCAL (base, v049 E1.3983): a lista positiva tem dois modos. https://github.com/<dono>/<repo>: pela rede, como acima.
+Outro https://<host>/<caminho>, sem usuário na URL: sem rede nem credencial, a base nasce e anda só por um fetch do .git do
+principal (refs/remotes/origin/*, com prune, sem tags; só o protocolo file, upload-pack --strict sem a config do agente), e a URL
+só dá o nome. O github.com em outra escrita não entra em nenhum. No modo local, o .git do principal é pasta de verdade, sem
+commondir (senão sai 2, ou 1 se mudou no meio), e a base sem nenhuma ref (principal raso ou sem refs do origin) não vale: sai 1.
 COPIA-CLONE-BASE (clone, v049 E1.2170): o clone lê os objetos da base de objetos do origin por --reference-if-able, só quando
 ela é a de estado() para o origin (nenhum argumento escolhe o caminho), o origin está na lista positiva, nem ela nem objetos/ é link
 e ela tem forge.conferida; senão clona como antes e avisa o motivo. A base corrompida não barra: o git busca no origin o que falta.
@@ -155,6 +160,11 @@ AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
 URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*")  # COPIA-BASE-OBJETOS (AR-3)
+URL_PROPRIA = re.compile(  # COPIA-BASE-LOCAL (M5): sem usuário, `..`, `%`, `?`, `#` nem `-` no começo de um nome
+    r"https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*){2,}")
+LISTA_DA_BASE = "a lista positiva (https://github.com/<dono>/<repo> ou outro https://<host>/<caminho>, sem usuário)"
+UPLOAD_PACK = ("env GIT_NO_LAZY_FETCH=1 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null "  # COPIA-BASE-LOCAL (M1): constante;
+               "git upload-pack --strict")  # o --strict não troca o principal por um .git/.git plantado
 FILA, FILA_MAX, FILA_IDADE_S, TETO_REDE_S = ".soltar.jsonl", 64 * 1024, 7 * 86400, 60  # COPIA-APAGA-AO-ENVIAR (A4, A6, T13)
 CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "etapa"}, re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
@@ -1220,7 +1230,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
 
 def sem_credencial(url):
     """A URL sem o `usuario:senha@`, para imprimir: a recusa vai à tela e ao registro do atalho (v049 E1.2504, segurança A1)."""
-    return re.sub(r"://[^/@\s]*@", "://***@", url)
+    return re.sub(r"://[^/\s]*@", "://***@", url)  # até o último @: a senha pode ter um
 
 
 def url_normal(url):
@@ -1937,13 +1947,64 @@ def cruza_o_sandbox(*topos, copias=None):
     return None
 
 
-def git_fora(*args):
-    """COPIA-BASE-OBJETOS: o git da base, fora do sandbox: ambiente positivo, só https, sem hook, fsmonitor nem ext:: (AR-3). 124 no teto."""
+def com_teto(cmd, teto):
+    """O rc do comando em sessão própria, ou 124 no teto (M7): no teto e no SIGTERM ou SIGHUP (o `timeout` do atalho, que não alcança
+    a outra sessão), o grupo inteiro morre, com o git neto preso num FIFO. O sinal já ignorado ou tratado por outro fica como está."""
+    def sair(sinal, _):
+        sys.exit(128 + sinal)
+    nossos = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) == signal.SIG_DFL]
+    for s in nossos:
+        signal.signal(s, sair)
     try:
-        return subprocess.run(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "GIT_ALLOW_PROTOCOL=https", "git", *BLINDADO,
-                               *SEM_GC, *args], timeout=TETO_BASE_S).returncode
-    except subprocess.TimeoutExpired:
-        return 124
+        with subprocess.Popen(cmd, start_new_session=True) as p:
+            try:
+                return p.wait(teto)
+            except BaseException as motivo:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(p.pid, signal.SIGKILL)
+                if isinstance(motivo, subprocess.TimeoutExpired):
+                    return 124
+                raise
+    finally:
+        for s in nossos:
+            signal.signal(s, signal.SIG_DFL)
+
+
+def git_fora(*args, protocolo="https"):
+    """COPIA-BASE-OBJETOS: o git da base, fora do sandbox: ambiente positivo, um só protocolo, sem hook, fsmonitor nem ext:: (AR-3)."""
+    return com_teto(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", f"GIT_ALLOW_PROTOCOL={protocolo}", "git", *BLINDADO,
+                     *SEM_GC, *args], TETO_BASE_S)
+
+
+def modo_da_base(url):
+    """COPIA-BASE-LOCAL: como a base deste origin nasce: "rede" (GitHub), "local" (do principal) ou None (fora da lista positiva)."""
+    if URL_DA_BASE.fullmatch(url):
+        return "rede"
+    if re.match(r"https://([^/]*\.)?github\.com[:/]", url):  # M4: o github.com em outra escrita nunca vai ao modo local
+        return None
+    return "local" if URL_PROPRIA.fullmatch(url) else None
+
+
+def git_da_pasta(topo):
+    """COPIA-BASE-LOCAL (M2): o <topo>/.git, se é pasta de verdade e sem commondir (que serviria outro repositório); senão None."""
+    dele = os.path.join(topo, ".git")
+    if os.path.islink(dele) or not os.path.isdir(dele) or os.path.lexists(os.path.join(dele, "commondir")):
+        return None
+    return dele
+
+
+def buscar_do_principal(g, topo, repo):
+    """COPIA-BASE-LOCAL: o fetch do .git do principal em `repo`, sem rede. O git recalcula o hash do que recebe. Devolve o rc."""
+    dele = git_da_pasta(topo)  # M2: de novo, logo antes do fetch
+    if not dele:
+        print(f"forge-copia: aviso: o .git de {topo} deixou de ser pasta de verdade, sem commondir", file=sys.stderr)
+        return 1
+    rc = git_fora("--git-dir", repo, "fetch", "-q", "--no-tags", "--prune", "--upload-pack", UPLOAD_PACK, dele,
+                  "+refs/remotes/origin/*:refs/heads/*", "^refs/remotes/origin/HEAD", protocolo="file")
+    if rc == 0 and not ler([*g, "--git-dir", repo, "for-each-ref", "--count=1"])[1]:  # M3
+        print(f"forge-copia: aviso: nenhuma ref veio de {dele} (raso, ou sem refs/remotes/origin); a base vazia não vale", file=sys.stderr)
+        return 1
+    return rc
 
 
 def base_de_objetos(desligar):
@@ -1952,11 +2013,15 @@ def base_de_objetos(desligar):
         return recusa("a base de objetos só se escreve fora do sandbox, pelo atalho (jarvis-forge ou jarvis)")
     g = ["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO]
     topo, comum = (ler([*g, "rev-parse", "--path-format=absolute", x])[1].strip() for x in ("--show-toplevel", "--git-common-dir"))
-    url = url_normal(ler([*g, "config", "--file", os.path.join(comum, "config"), "--get", "remote.origin.url"])[1])
-    if not URL_DA_BASE.fullmatch(url):
-        return recusa(f"o origin {sem_credencial(url)!r} está fora da lista positiva https://github.com/<dono>/<repo>; nenhum git rodou nele")
     if livre := cruza_o_sandbox(topo):
         return recusa(f"a pasta de estado {os.path.realpath(estado())} e {livre}, que o sandbox deixa o agente escrever, se cruzam")
+    dele = git_da_pasta(topo)  # COPIA-BASE-LOCAL (M2): antes de ler a URL, que sai do mesmo .git
+    url = url_normal(ler([*g, "config", "--file", os.path.join(dele or comum, "config"), "--get", "remote.origin.url"])[1])
+    modo = modo_da_base(url)
+    if not modo:
+        return recusa(f"o origin {sem_credencial(url)!r} está fora d{LISTA_DA_BASE}; nenhum git rodou nele")
+    if modo == "local" and not dele:
+        return recusa(f"o .git de {topo} não é pasta de verdade, sem commondir: a base de {url} só nasce do repositório principal")
     objetos, base = objetos_da_url(url)
     novo = base + ".novo"
     for p in (objetos, base, novo):
@@ -1969,7 +2034,7 @@ def base_de_objetos(desligar):
     except OSError as erro:
         return recusa(f"não consegui travar {base}.trava ({erro}): fora do sandbox, uma atualização por vez")
     try:
-        return atualizar_base(g, url, comum, base, desligar)
+        return atualizar_base(g, url, topo if modo == "local" else None, comum, base, desligar)
     finally:
         os.close(trava)
 
@@ -1986,8 +2051,8 @@ def base_conferida(url, *topos):
     que o processo não escreve (A3: de qualquer pasta corrente), sem link (nem objetos/ nem objects/), sem alternates e com
     forge.conferida (o fsck do C1 passou nela)."""
     url = url_normal(url)
-    if not URL_DA_BASE.fullmatch(url):
-        return None, f"o origin {url!r} não é https://github.com/<dono>/<repo>"
+    if not modo_da_base(url):
+        return None, f"o origin {sem_credencial(url)!r} está fora d{LISTA_DA_BASE}"
     if livre := cruza_o_sandbox(*topos):
         return None, f"a pasta de estado e {livre}, que o sandbox deixa o agente escrever, se cruzam"
     objetos, base = objetos_da_url(url)
@@ -2018,21 +2083,43 @@ def conferir(g, repo):
     return git_fora("--git-dir", repo, "config", "--bool", "forge.conferida", "true")
 
 
-def atualizar_base(g, url, comum, base, desligar):
-    """COPIA-BASE-OBJETOS, com a trava: apaga (desligar), faz fetch na base que é deste origin, ou a cria pelo .novo."""
+def disco_cheio(pasta):
+    """M8: por que a base não pode crescer agora (disco acima do limiar, ou ilegível), ou None."""
+    try:
+        uso = uso_do_disco(pasta)
+    except OSError as erro:
+        return f"não consegui medir o disco ({erro})"
+    return f"disco com {uso}% de uso, acima de {LIMIAR_DISCO}%" if uso > LIMIAR_DISCO else None
+
+
+def atualizar_base(g, url, local, comum, base, desligar):
+    """COPIA-BASE-OBJETOS, com a trava: apaga (desligar), faz fetch na base que é deste origin, ou a cria pelo .novo. `local` é a
+    pasta do principal de onde os objetos vêm (COPIA-BASE-LOCAL), ou None: pela rede."""
     novo = base + ".novo"
     shutil.rmtree(novo, ignore_errors=True)  # a sobra de uma criação interrompida; a base só existe depois do rename
     if desligar:
         shutil.rmtree(base, ignore_errors=True)
         print(f"forge-copia: base de objetos de {url} desligada ({base} apagada)", file=sys.stderr)
         return 0
+    if cheio := disco_cheio(os.path.dirname(base)):
+        print(f"forge-copia: aviso: {cheio}; a base {base} não foi criada nem atualizada", file=sys.stderr)
+        return 1
     if os.path.lexists(base):
         da_base = url_normal(ler([*g, "config", "--file", os.path.join(base, "config"), "--get", "remote.origin.url"])[1])
         if da_base != url:
-            return recusa(f"a base {base} é do origin {da_base!r}, não de {url}; nada foi tocado")
-        rc = conferir(g, base) or git_fora("--git-dir", base, "fetch", "-q", url, "+refs/heads/*:refs/heads/*")
+            return recusa(f"a base {base} é do origin {sem_credencial(da_base)!r}, não de {url}; nada foi tocado")
+        if local:
+            rc = conferir(g, base) or buscar_do_principal(g, local, base)
+        else:
+            rc = conferir(g, base) or git_fora("--git-dir", base, "fetch", "-q", url, "+refs/heads/*:refs/heads/*")
     else:
-        rc = git_fora("clone", *SEM_GC, "--bare", "-q", "--reference-if-able", comum, "--dissociate", "--", url, novo)
+        if local:
+            rc = git_fora("init", "-q", "--bare", "--template=", novo)
+            for chave, valor in (("gc.auto", "0"), ("maintenance.auto", "false")):  # o clone da rede as grava pelo SEM_GC
+                rc = rc or git_fora("-C", novo, "config", chave, valor)
+            rc = rc or buscar_do_principal(g, local, novo)
+        else:
+            rc = git_fora("clone", *SEM_GC, "--bare", "-q", "--reference-if-able", comum, "--dissociate", "--", url, novo)
         rc = rc or git_fora("--git-dir", novo, "config", "remote.origin.url", url)
         rc = rc or conferir(g, novo)
         if rc:

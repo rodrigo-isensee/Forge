@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K33",
+      "guarda": "A9: no teto, o grupo inteiro morre",
+      "arquivo": "bin/forge-copia",
+      "de": "except BaseException as motivo:\n                with contextlib.suppress(ProcessLookupError):\n                    os.killpg(p.pid, signal.SIGKILL)",
+      "para": "except BaseException as motivo:\n                with contextlib.suppress(ProcessLookupError):\n                    p.kill()",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_fifo_no_principal_para_no_teto_sem_deixar_processo"
+      ]
+    },
+    {
+      "id": "K34",
+      "guarda": "A9: o SIGTERM e o SIGHUP levam o git junto",
+      "arquivo": "bin/forge-copia",
+      "de": "        signal.signal(s, sair)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_corte_do_atalho_nao_deixa_o_git_vivo"
+      ]
+    },
+    {
+      "id": "K35",
+      "guarda": "A9: o sinal ignorado segue ignorado",
+      "arquivo": "bin/forge-copia",
+      "de": "if signal.getsignal(s) == signal.SIG_DFL]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_sinal_ignorado_segue_ignorado_e_o_tratador_de_antes_volta"
+      ]
+    },
+    {
+      "id": "K36",
+      "guarda": "A9: o corte de fora sai com o código do sinal, não como teto",
+      "arquivo": "bin/forge-copia",
+      "de": "if isinstance(motivo, subprocess.TimeoutExpired):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_corte_do_atalho_nao_deixa_o_git_vivo"
+      ]
+    },
+    {
+      "id": "K37",
+      "guarda": "A9: o tratador de antes volta",
+      "arquivo": "bin/forge-copia",
+      "de": "            signal.signal(s, signal.SIG_DFL)",
+      "para": "            pass",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_sinal_ignorado_segue_ignorado_e_o_tratador_de_antes_volta"
+      ]
+    },
+    {
+      "id": "K38",
+      "guarda": "A10: com o disco cheio a base não nasce nem cresce",
+      "arquivo": "bin/forge-copia",
+      "de": "    if cheio := disco_cheio(os.path.dirname(base)):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Disco.test_disco_cheio_ou_ilegivel_nao_roda_git_e_a_base_segue"
+      ]
+    },
+    {
+      "id": "K39",
+      "guarda": "A10: no limiar ainda cria",
+      "arquivo": "bin/forge-copia",
+      "de": "%\" if uso > LIMIAR_DISCO else None",
+      "para": "%\" if uso >= LIMIAR_DISCO else None",
+      "testes": [
+        "tests.test_forge_copia_base.Disco.test_no_limiar_ainda_cria"
+      ]
+    },
+    {
+      "id": "K40",
+      "guarda": "A10: o disco ilegível conta como cheio",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as erro:\n        return f\"não consegui medir",
+      "para": "    except ValueError as erro:\n        return f\"não consegui medir",
+      "testes": [
+        "tests.test_forge_copia_base.Disco.test_disco_cheio_ou_ilegivel_nao_roda_git_e_a_base_segue"
+      ]
+    }
+  ]
+}
