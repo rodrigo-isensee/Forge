@@ -7,7 +7,7 @@
       "guarda": "pai enxertado recusa a release",
       "arquivo": "scripts/promover-homolog.py",
       "de": "(\"info/grafts\", \"apague o arquivo\"), ",
-      "para": "",
+      "para": "(\"info/nenhum\", \"\"), ",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado",
         "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_estado_local_nao_salva_o_parecer_desatualizado"
@@ -28,7 +28,7 @@
       "guarda": "o commit-graph da cópia é conferido",
       "arquivo": "scripts/promover-homolog.py",
       "de": "str(comum / \"objects\"), *alternados",
-      "para": "*alternados",
+      "para": "*alternados,",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado"
       ]
