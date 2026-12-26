@@ -154,6 +154,51 @@ class ForgeInitGravaOComandoDeInstalar(Base):
         self.assertEqual(rodar([BASH, "-n", str(local)], self.tmp, self.env).returncode, 0)
 
 
+class ForgeInitEscolheOComandoPeloLockfile(Base):
+    """E900.293: o lockfile na raiz do destino escolhe, entre os comandos do `instalar.json` do Forge, o que o
+    pre-push.local mostra. O forge-init roda de fora do destino, para a pasta corrente não valer."""
+    PNPM, NPM = "pnpm install --frozen-lockfile", "npm ci --ignore-scripts"
+
+    def gravado(self, arquivos=(), stack="node-react", forge=None, na_pasta_corrente=()):
+        forge = forge or copia_do_forge(Path(tempfile.mkdtemp(dir=self.tmp)) / "forge")
+        proj, fora = (Path(tempfile.mkdtemp(dir=self.tmp)) for _ in range(2))
+        rodar(["git", "init", "-q", "-b", "develop", str(proj)], self.tmp, self.env)
+        for pasta, nomes in ((proj, arquivos), (fora, na_pasta_corrente)):
+            for nome in nomes:
+                (pasta / nome).parent.mkdir(parents=True, exist_ok=True)
+                (pasta / nome).write_text("{}\n", encoding="utf-8")
+        r = rodar([str(forge / "bin" / "forge-init"), "--stack", stack, "--sem-sandbox", str(proj)], fora, self.env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        linhas = (proj / LOCAL).read_text(encoding="utf-8").splitlines()
+        return next(linha for linha in linhas if linha.startswith("instalar=")).split("  #")[0]
+
+    def test_com_package_lock_grava_o_npm(self):
+        self.assertEqual(self.gravado(["package-lock.json"]), f"instalar='{self.NPM}'")
+
+    def test_com_pnpm_lock_com_os_dois_e_sem_nenhum_grava_o_pnpm(self):
+        for arquivos in (["pnpm-lock.yaml"], ["pnpm-lock.yaml", "package-lock.json"], []):
+            with self.subTest(arquivos=arquivos):
+                self.assertEqual(self.gravado(arquivos), f"instalar='{self.PNPM}'")
+
+    def test_lockfile_da_pasta_corrente_nao_conta(self):
+        self.assertEqual(self.gravado(na_pasta_corrente=["package-lock.json"]), f"instalar='{self.PNPM}'")
+
+    def test_pasta_com_nome_de_lockfile_e_lockfile_em_subpasta_nao_contam(self):
+        for arquivos in (["package-lock.json/x"], ["web/package-lock.json"]):
+            with self.subTest(arquivos=arquivos):
+                self.assertEqual(self.gravado(arquivos), f"instalar='{self.PNPM}'")
+
+    def test_stack_sem_por_lockfile_nao_muda(self):
+        for arquivos in (["requirements.lock"], ["package-lock.json"], []):
+            with self.subTest(arquivos=arquivos):
+                self.assertEqual(self.gravado(arquivos, stack="python"), f"instalar='{INSTALAR_PYTHON}'")
+
+    def test_instalar_json_sem_detecta_grava_os_comandos(self):
+        forge = copia_do_forge(self.tmp / "forge-sem-detecta")
+        (forge / "stacks" / "python" / "instalar.json").write_text('{"comandos": [["make", "deps"]]}', encoding="utf-8")
+        self.assertEqual(self.gravado(stack="python", forge=forge), "instalar='make deps'")
+
+
 class PrePushLocalSemDependencias(Base):
     def setUp(self):
         super().setUp()

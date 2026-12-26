@@ -43,6 +43,8 @@ REGRAS = "api --paginate repos/{owner}/{repo}/rules/branches/develop?per_page=10
 PROTECAO = "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks"
 NAO_PROTEGIDA = {"message": "Branch not protected", "status": "404"}
 ERRO_DAS_REGRAS = "fim=erro: regras de develop não lidas; exigidos não conferidos\n"
+ERRO_DA_COPIA = ("fim=erro: git sem resposta ou manifesto do plugin ilegível; "
+                 "não dá para saber se esta cópia é o Forge\n")
 
 
 def ruleset(*contextos):
@@ -443,6 +445,35 @@ class VigiarCi(ComGhFalso):
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
         self.assertEqual(len(self.leituras_do_pr()), 26)
 
+    # VIGIAR-CI-PISO-E-ESPERA (v052 E900.249): sem exigido, o status de espera sozinho não é verde.
+    def test_so_o_sinal_sem_exigido_nunca_e_verde(self):
+        """Sem regra no destino, o rollup só com os status do espera.yml, pendentes ou em success, é lido como o vazio até o
+        teto: `fim=erro` e 2."""
+        self.regras([])
+        nomes = agregadores_dos_workflows()[1]
+        for caso, contextos in {"parecer": nomes[:1], "rótulo": nomes[1:], "os dois": nomes}.items():
+            for estado in ("PENDING", "SUCCESS"):
+                with self.subTest(caso=caso, estado=estado):
+                    (self.resp / "n").unlink(missing_ok=True)
+                    (self.resp / "log").unlink(missing_ok=True)
+                    self.respostas(pr(*[{"context": c, "state": estado} for c in contextos], exigidos=False))
+                    r = self.vigiar()
+                    self.assertEqual((r.returncode, r.stdout), (2, "fim=erro: nenhum check depois de 20 leituras\n"), r.stderr)
+                    self.assertEqual(len(self.leituras_do_pr()), 20)
+
+    def test_sinal_sem_exigido_com_check_verde_ao_lado_e_verde(self):
+        """Um check do CI ao lado do sinal, check run ou status de outro nome, dá o verde na 1.ª leitura, sem exigido."""
+        self.regras([])
+        sinal = {"context": agregadores_dos_workflows()[1][0], "state": "PENDING"}
+        for caso, check in {"check run": run("testes"), "status": {"context": "lint", "state": "SUCCESS"}}.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(pr(sinal, check, exigidos=False))
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 1)
+
     def test_exigido_ausente_com_outro_check_segue_sem_teto(self):
         self.respostas(*[pr(run("testes"), exigidos=False)] * 25, pr(run("testes")))
         r = self.vigiar()
@@ -581,11 +612,14 @@ class VigiarCi(ComGhFalso):
         casos = {"projeto com o manifesto do Forge": {"versao": True}, "projeto": {"manifesto": None, "versao": True},
                  "repositório sem manifesto": {"manifesto": None}, "outro plugin": {"manifesto": "outro"},
                  "fora de repositório": {"git": False}}
+        casos[".claude-plugin que é arquivo"] = {"manifesto": None}
         for caso, forma in casos.items():
             with self.subTest(caso=caso):
                 (self.resp / "n").unlink(missing_ok=True)
                 (self.resp / "log").unlink(missing_ok=True)
                 self.repositorio(**forma)
+                if caso == ".claude-plugin que é arquivo":
+                    (self.cwd / ".claude-plugin").write_text("", encoding="utf-8")
                 self.respostas(pr(run("testes"), exigidos=False), pr(run("testes"), run("bateria (python 3.14)")))
                 r = self.vigiar(timeout=30)
                 self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
@@ -612,7 +646,36 @@ class VigiarCi(ComGhFalso):
         self.respostas(pr(run("testes"), run("bateria (python 3.14)")))
         r = self.vigiar(timeout=30)
         self.assertEqual((r.returncode, r.stdout),
-                         (2, "fim=erro: o git não respondeu; não dá para saber se esta cópia é o Forge\n"), r.stderr)
+                         (2, ERRO_DA_COPIA), r.stderr)
+
+    def test_manifesto_do_plugin_ilegivel_sai_erro_2(self):
+        """Manifesto que existe e não se lê como objeto JSON: não dá para saber se a cópia é o Forge (v052 E900.297). O que não
+        é arquivo comum legível diz o caminho e a causa (v052 E900.453)."""
+        causas = {"pasta": "não é arquivo comum", "link em laço": "não se lê (Too many levels of symbolic links)"}
+        casos = {"JSON quebrado": lambda m: m.write_text('{"name": "forge"', encoding="utf-8"),
+                 "lista no lugar de objeto": lambda m: m.write_text('["forge"]', encoding="utf-8"),
+                 "fora do UTF-8": lambda m: m.write_bytes(b'{"name": "\xff"}'),
+                 "pasta": Path.mkdir, "link em laço": lambda m: m.symlink_to(m.name)}
+        for caso, criar in casos.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                self.repositorio(manifesto=None)
+                (self.cwd / ".claude-plugin").mkdir()
+                criar(self.cwd / ".claude-plugin" / "plugin.json")
+                self.respostas(pr(run("testes"), exigidos=False))
+                r = self.vigiar(timeout=30)
+                erro = ERRO_DA_COPIA if caso not in causas else (
+                    f"fim=erro: manifesto do plugin {self.cwd.resolve() / '.claude-plugin' / 'plugin.json'}: {causas[caso]}; "
+                    "deixe ali um arquivo comum legível, ou nada se a cópia não é um plugin, e rode o vigia de novo\n")
+                self.assertEqual((r.returncode, r.stdout), (2, erro), r.stderr)
+
+    def test_manifesto_sem_permissao_de_leitura_nao_e_piso_vazio(self):
+        """A leitura negada é forjada: com root (e no contêiner) o chmod não nega nada."""
+        self.repositorio()
+        ferramenta = carregar_ferramenta()
+        with mock.patch.object(Path, "cwd", return_value=self.cwd), \
+                mock.patch.object(Path, "read_text", side_effect=PermissionError):
+            self.assertIsNone(ferramenta.piso_da_copia())
 
     def test_piso_do_forge_e_o_do_forge_check(self):
         """Os três contextos do vigia são os de CHECKS_EXIGIDOS_DO_FORGE, do `forge-check`, sem o nome do workflow."""

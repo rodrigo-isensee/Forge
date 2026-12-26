@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -56,6 +57,11 @@ def comando_forge(sub):
             f"bash {shlex.quote(str(RAIZ / 'scripts' / 'instalar-atalho.sh'))})")
 
 
+def mostrar(nome):
+    """O nome como sai nas listas: controle, formato invisível e separador de linha como `\\uXXXX`; o resto, com ou sem acento, como é."""
+    return "".join(f"\\u{ord(c):04x}" if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c for c in nome)
+
+
 def mudancas_nao_salvas(projeto):
     """Os arquivos com mudança não salva (versionados ou novos), pelo nome exato, lidos por `forge_versoes.estado`. O `-unormal`
     vence o `status.showUntrackedFiles=no` da config, e o nome que não é UTF-8 sai escapado (`caf\\xe9.txt`). Git com erro não dá
@@ -67,18 +73,26 @@ def mudancas_nao_salvas(projeto):
         raise SystemExit(f"forge atualizar: o git status falhou ({erro}); não sei se há mudanças não salvas. Não mudei nada.")
     dentro = [nome.decode("utf-8", "backslashreplace") for coluna, nome in lidas if coluna[1] == "M" and nome in aninhados]
     if dentro:
-        raise SystemExit("Há mudança em repositório que fica dentro deste projeto. Não mudei nada.\n" + "\n".join(f"  - {n}" for n in dentro)
+        raise SystemExit("Há mudança em repositório que fica dentro deste projeto. Não mudei nada.\n" + "\n".join(f"  - {mostrar(n)}" for n in dentro)
                          + "\nResolva dentro de cada pasta: salve ou descarte lá o que mudou. Se ela ficou em outro commit de propósito, "
                          "registre-o no projeto com git add <pasta>; se não, volte a pasta ao commit registrado. Depois, rode de novo.")
     return [nome.decode("utf-8", "backslashreplace") for _, nome in lidas]
 
 
-def explicar_nao_salvas(arquivos):
-    lista = "\n".join(f"  - {a}" for a in arquivos[:20]) + (f"\n  ... e mais {len(arquivos) - 20}" if len(arquivos) > 20 else "")
+def explicar_nao_salvas(arquivos, so_data=False):
+    """A recusa por árvore suja. Com `so_data` (`forge_versoes.pode_ser_so_a_data`), o `git status` vem primeiro e não se oferece descartar."""
+    lista = "\n".join(f"  - {mostrar(a)}" for a in arquivos[:20]) + (f"\n  ... e mais {len(arquivos) - 20}" if len(arquivos) > 20 else "")
+    guardar = "git stash push --include-untracked -m forge-atualizar (depois: git stash pop)"
+    if so_data:
+        return (f"A atualização não começou: {len(arquivos)} arquivo(s) guardado(s) por filtro do projeto parece(m) mudado(s), e o "
+                f"Forge não roda o filtro para saber se foi só a data. Não mudei nada.\n{lista}\nRode git status neste projeto:\n"
+                "  se sair limpo, era só a data: rode de novo;\n"
+                f"  se listar arquivos, há mudança não salva: salve com {comando_forge('salvar')} ou ponha de lado com {guardar}, "
+                "e rode de novo.")
     return (f"Há mudanças não salvas neste projeto ({len(arquivos)} arquivo(s)), e a atualização só começa com tudo salvo, para que "
             f"nada se perca. Não mudei nada.\n{lista}\nO que fazer, à sua escolha, e depois rodar de novo:\n"
             f"  salvar o trabalho: {comando_forge('salvar')}\n"
-            "  pôr de lado e trazer de volta depois: git stash push --include-untracked -m forge-atualizar (depois: git stash pop)\n"
+            f"  pôr de lado e trazer de volta depois: {guardar}\n"
             f"  descartar: {comando_forge('desfazer')}")
 
 
@@ -266,15 +280,16 @@ def adiantar_develop_local(projeto):
 
 def trazidos(projeto, antes):
     """Lista os arquivos que a mesclagem trouxe da develop, com destaque para o que vale na máquina (.forge/, .claude/, hooks)."""
-    _, texto = git(projeto, "diff", "--name-only", antes, "HEAD")
-    arquivos = texto.splitlines()
+    r = subprocess.run(["git", "-C", str(projeto), *fv.SEM_FSMONITOR, "-c", "submodule.recurse=false", "diff", "--name-only", "-z",
+                        antes, "HEAD"], capture_output=True)  # em bytes e com -z: o nome chega inteiro, mesmo fora do UTF-8
+    arquivos = [n.decode("utf-8", "backslashreplace") for n in r.stdout.split(b"\0") if n]
     if not arquivos:
         return
     sensivel = [a for a in arquivos if a.startswith((".forge/", ".claude/", ".githooks/", "hooks/")) or "/hooks/" in a]
     print(f"Arquivos trazidos da develop ({len(arquivos)}):")
-    print("\n".join(f"  - {a}" for a in arquivos[:30]) + (f"\n  ... e mais {len(arquivos) - 30}" if len(arquivos) > 30 else ""))
+    print("\n".join(f"  - {mostrar(a)}" for a in arquivos[:30]) + (f"\n  ... e mais {len(arquivos) - 30}" if len(arquivos) > 30 else ""))
     if sensivel:
-        print("Atenção: entre eles há configuração e hooks do projeto (" + ", ".join(sensivel[:10]) + "); passam a valer nesta cópia, como num `git pull`.")
+        print("Atenção: entre eles há configuração e hooks do projeto (" + ", ".join(map(mostrar, sensivel[:10])) + "); passam a valer nesta cópia, como num `git pull`.")
 
 
 def versoes_do_conflito(projeto):
@@ -422,7 +437,7 @@ def main():
         return 1
     nao_salvas = mudancas_nao_salvas(projeto)
     if nao_salvas:
-        print(explicar_nao_salvas(nao_salvas))
+        print(explicar_nao_salvas(nao_salvas, fv.pode_ser_so_a_data(projeto)))
         return 1
 
     if "--fixar" in args:
@@ -510,6 +525,9 @@ def atualizar(projeto, url, atual, nova, forge_novo, no_usuario=False):
         print(saida)
         print("A atualização do projeto parou no meio (a branch de trabalho ficou como está, nada se perdeu).")
         return oferecer_voltar(atual)
+    # do resto da saída do forge-upgrade, só o aviso do submódulo passa; antes do doutor, para sair qualquer que seja o fim (E900.329)
+    for linha in [l for l in saida.splitlines() if l.strip().startswith("atenção  submódulo em outro commit")]:
+        print(linha)
     ramo = f"forge/upgrade-{nova}"
     criou_ramo = git(projeto, "branch", "--show-current")[1] == ramo
     if not integrar_develop(projeto, nova):

@@ -581,6 +581,18 @@ def sintaxe_confere(alvo, texto):
         ast.parse(texto)
 
 
+# E900.448: o filho `-I` ignora o `PYTHONPYCACHEPREFIX` e relê o `__pycache__` da cópia, que só compara o tamanho e o
+# segundo do fonte. Cada escrita leva um segundo que nenhuma outra usou; o checkout da cópia usa o relógio, longe dele.
+DATAS = itertools.count(1_000_000_000)
+
+
+def gravar(alvo, dados):
+    """Grava `dados` com uma data só desta escrita: nenhum compilado anterior vale para o arquivo."""
+    alvo.write_bytes(dados)
+    data = next(DATAS)
+    os.utime(alvo, (data, data))
+
+
 def mutar(copia, m):
     """Aplica as trocas, todas juntas. Devolve (linha do primeiro par, None) ou (None, motivo de mutante inválido)."""
     try:
@@ -602,7 +614,7 @@ def mutar(copia, m):
     except SyntaxError as erro:
         return None, f"a troca quebra a sintaxe ({erro.msg})"
     linha = original.count("\n", 0, original.index(trocas(m)[0][0])) + 1
-    alvo.write_bytes(novo.encode("utf-8"))
+    gravar(alvo, novo.encode("utf-8"))
     return linha, None
 
 
@@ -1108,6 +1120,23 @@ def base_do_diff(base, rev):
     return sha_base, sha_rev, mb
 
 
+def sha_de(opcao, ref):
+    """O `resolver` de `--rev` e `--base`: None depois de uma linha no stderr, e quem chama sai 2. O prazo do git estourado
+    é falta de veredito (v052 E900.331), não o erro cru de saída 1; outro erro do git sobe como antes."""
+    try:
+        commit = resolver(ref)
+    except RuntimeError as erro:
+        if not isinstance(erro.__context__, subprocess.TimeoutExpired):
+            raise
+        motivo = f"{erro}; sem veredito."
+    else:
+        if commit is not None:
+            return commit
+        motivo = f"{opcao} ilegível ({ref!r})."
+    print(f"forge-mutante: {motivo}", file=sys.stderr)
+    return None
+
+
 TRECHO = {}  # --trecho: caminho -> bytes com o patch do dono aplicado (None: o trecho apaga ou põe link)
 
 
@@ -1274,7 +1303,7 @@ def aplicar_trecho(patch, lido):
                 caminhos.append(arquivo)
                 with contextlib.suppress(ValueError):  # ValueError: o patch cria o arquivo
                     destino.parent.mkdir(parents=True, exist_ok=True)
-                    destino.write_bytes(ler(lido, arquivo))
+                    gravar(destino, ler(lido, arquivo))
         for arquivo in caminhos:
             try:
                 TRECHO[arquivo] = alvo_seguro(copia, arquivo).read_bytes()
@@ -1634,7 +1663,7 @@ def par_que_nao_sobrevive(m, sha, copia, trabalho, prazo):
     motivo de inválido do primeiro par que não sobrevive sozinho, ou None se todos sobrevivem."""
     alvo, original, testes = alvo_seguro(copia, m["arquivo"]), ler_no_commit(sha, m["arquivo"]), m["testes"]
     for n, (de, para) in enumerate(trocas(m), 1):
-        alvo.write_bytes(original)
+        gravar(alvo, original)
         _, motivo = mutar(copia, {**m, "de": de, "para": para})
         if motivo:
             return f"o par {n} não roda sozinho: {motivo}"
@@ -1815,9 +1844,8 @@ def escolher(specs, ids):
 def dirigir(specs, caminhos, base, sha):
     """M-1 dirigida: as specs só com os mutantes no diff `merge-base(base, sha)..sha` (`no_diff`); os outros saem
     `fora do diff`. None (saída 2) com a base que não é commit ou sem nenhum mutante no diff."""
-    sha_base = resolver(base)
+    sha_base = sha_de("--base", base)
     if sha_base is None:
-        print(f"forge-mutante: --base ilegível ({base!r}).", file=sys.stderr)
         return None
     try:
         mb = git("merge-base", sha_base, sha).strip()
@@ -2040,9 +2068,8 @@ def main(argv=None):
     if any("executor" not in dados for _, dados in specs) and not list(Path("tests").glob("test_*.py")):
         print("forge-mutante: sem leitor de veredito para a stack (declare `executor` na spec).", file=sys.stderr)
         return 2
-    sha = resolver(args.rev)
+    sha = sha_de("--rev", args.rev)
     if sha is None:
-        print(f"forge-mutante: --rev ilegível ({args.rev!r}).", file=sys.stderr)
         return 2
     fora = specs_fora_do_commit(caminhos, specs, sha)
     if fora and git("status", "--porcelain"):

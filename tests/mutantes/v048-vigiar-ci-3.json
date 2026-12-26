@@ -78,7 +78,7 @@
       "id": "M24",
       "guarda": "rollup vazio segura a espera, mesmo sem exigido",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "    if not checks or len(espera)",
+      "de": "    if all(nome(c) in SINAIS for c in checks) or len(espera)",
       "para": "    if len(espera)",
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_sem_exigidos_rollup_vazio_segue_esperando"
