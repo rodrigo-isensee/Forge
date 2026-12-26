@@ -26,7 +26,7 @@ Gatilhos: controle do Forge (`bin/forge-check`, em `PROTEGIDOS` de `tests/catrac
 - **O que segura:** o sandbox, obrigatório no Forge (`.claude/settings.json:3-5`) e no modelo de projeto (`templates/projeto/.claude/settings.json:27-29`); nenhum dos dois exclui o `forge-copia`. As variáveis de credencial saem do ambiente (`bin/forge-copia:332`). Ignorar scripts não é barreira.
 - **O que muda:** só o momento, agora antes da leitura do diff. No próprio Forge nada é instalado, porque não há lockfile detectado (`tests/test_brief_copia_instala.py`).
 
-**A1** · severidade baixa · caminho: alguém roda à mão, fora do sandbox, o comando copiado do brief, e a branch executa código com o usuário do dono · esforço P · dono: `python-backend`. **Entra no K3, não aqui:** a correção é na função `instalar` ou na chamada dela, em `bin/forge-copia`, que este PR não toca e que o K3 já altera. Teste: sem a variável, o comando falso de instalação não é chamado e o rc é 0; com ela, é chamado. Não segura este PR.
+**A1** · severidade baixa · caminho: alguém roda à mão, fora do sandbox, o comando copiado do brief, e a branch executa código com o usuário do dono · esforço P · dono: o agente da E1.4000. **Entra no K3, não aqui:** a correção é na função `instalar` ou na chamada dela, em `bin/forge-copia`, que este PR não toca e que o K3 já altera. Teste: sem a variável, o comando falso de instalação não é chamado e o rc é 0; com ela, é chamado. Não segura este PR.
 
 **Afrouxa regra? Não.** O diff de `bin/forge-check` (`:12433`, `:12552-12557`) só troca o texto de duas linhas do brief. Nenhuma conferência, bloqueio ou código de saída muda. As três asserções de `tests/test_forge_copia.py` acompanham o texto e seguem exatas. A catraca pede o rótulo porque o arquivo é protegido; quem o aplica é o dono.
 
@@ -35,4 +35,4 @@ Nenhum risco aceito novo. A espera adulterada segue no aceite da D2 (14/12) e n�
 
 - ci: 28dc05e2bc7698e1bacdb4b7b84b6abe11198295 verde
 
-No CI do head, só `bateria (espera parecer)` e `catraca (espera rótulo)` estão pendentes. Rodei 30 testes locais, todos verdes: `tests.test_brief_copia_instala` e as duas classes do brief em `tests.test_forge_copia`. O resto foi leitura estática. Sem varredura de segredo nem de dependência: o diff não traz nenhum dos dois.
+No CI do head revisado, só `bateria (espera parecer)` e `catraca (espera rótulo)` estavam pendentes. Rodei 30 testes locais, todos verdes: `tests.test_brief_copia_instala` e as duas classes do brief em `tests.test_forge_copia`. O resto foi leitura estática. Sem varredura de segredo nem de dependência: o diff não traz nenhum dos dois.
