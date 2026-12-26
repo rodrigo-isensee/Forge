@@ -3,65 +3,61 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-prazo-do-git-sem-veredito
-commit: dc15652d391ee5324bc8753b4dce6620fc775551
-parecer: reprovado
-escopo: completo
+commit: efa946e419b063b543ef4eb4d144cd0fe6483e2e
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 1
 data: 2026-12-25
 ---
-# QA: prazo do git sem veredito (E900.358, PR 1788)
+# QA: prazo do git sem veredito (E900.394, PR 1788)
 
-Reprovado: o comportamento pedido funciona, mas a suíte do head está vermelha por causa da entrega.
+Aprovado. Reavaliação do delta `dc15652d..efa946e4` (E900.372 e E900.396), só testes. O A1 do parecer anterior está fechado. O que aquele parecer aprovou no código de produção segue valendo, porque `bin/` não mudou.
+
+- ci: efa946e419b063b543ef4eb4d144cd0fe6483e2e verde
 
 ## Achados
-- A1 (bloqueante) tests/test_prazo_do_git_sem_veredito.py:13 · O `COBRE` põe o módulo novo no plano de `bin/forge-mutante`, e `test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa` (tests/test_testes_tocados.py:713) exige a lista exata: falha no head e passa na base. No CI, parte 1/10 e `bateria` vermelhas.
-- A2 (recomendado) bin/forge-testes:1764 · Prazo do git estourado no `rev-parse --show-toplevel` sai 1, também com `--vermelho` (o `forge-mutante` sai 2 no mesmo caso). Já era assim na base e fica fora de "resolver a referência"; mesma classe de falta de veredito.
+- A2 (recomendado) bin/forge-testes:1764 · Prazo do git estourado no `rev-parse --show-toplevel` sai 1, também com `--vermelho` (o `forge-mutante` sai 2 no mesmo caso). Já era assim na base e fica fora de "resolver a referência"; segue aberto e vira cartão.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Prazo na base sai 2 com o motivo, nas duas ferramentas | `test_prazo_na_base_sai_2_com_o_motivo` (duas classes) e sonda de prazo real | base | passou |
-| Prazo no head sai 2 com o motivo, nas duas ferramentas | `test_prazo_no_head_sai_2_com_o_motivo` (duas classes) e sonda de prazo real | head | passou |
-| Referência inexistente segue como antes | `test_sem_estouro_igual_a_hoje` (duas classes) e sonda | referência que não existe | passou |
-| Outro erro do git segue como antes | `test_outro_erro_do_git_segue_como_hoje` (duas classes) | erro que não é prazo | passou |
-| Os 8 mutantes declarados cobrem cada condição mudada | `--cobertura` local e check de mutação do CI | condição mudada | passou |
-| A suíte do head fica verde | CI do PR | n/a | falhou (A1) |
+| A1: o módulo novo está na lista esperada do mapa | `test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa` | lista exata | passou |
+| A ferramenta sob teste vem do texto do arquivo, nunca de compilado velho | `Carga.test_compilado_velho_de_mesmo_tamanho_e_mtime_nao_vale` | mesmo tamanho e mesmo mtime | passou; falha com o carregamento anterior |
+| O mutante que variava entre rodadas morre | sonda descrita abaixo | mutante gravado no mesmo segundo | passou |
+| Nenhuma asserção saiu | leitura do diff do delta | n/a | passou |
+| Prazo na base e no head sai 2 com o motivo, o resto como antes | os oito testes anteriores do módulo | base e head | passou |
 
-## Cenários e resultado real
+## Resultado real do delta
+`python3 -m unittest -v tests.test_prazo_do_git_sem_veredito`: `Ran 9 tests`, `OK`.
 
-Módulo novo, `python3 -m unittest -v tests.test_prazo_do_git_sem_veredito`: `Ran 8 tests`, `OK`. Também `OK` pela descoberta (`discover -s tests`).
+`python3 -m unittest tests.test_testes_tocados.MapaCobreOQueOsTestesLeem`: `Ran 6 tests`, `OK`.
 
-Sonda em repositório de brinquedo, com um `git` de mentira que dorme além do limite (limite reduzido a 2 s), sem injetar exceção:
+O delta não remove linha de asserção: troca o carregamento da ferramenta, acrescenta `-B`, a classe `Carga` e um nome na lista esperada.
 
-| Chamada | Onde o git parou | Saída | stderr |
-|---|---|---|---|
-| `forge-testes --vermelho` | base; head | 2 | uma linha, `... TimeoutExpired); sem veredito.` |
-| `forge-mutante SPEC --base` | base; head | 2 | idem |
-| `forge-mutante SPEC` e `--rev` | referência pedida | 2 | idem |
-| referência inexistente (`--vermelho`, `--rev`, `--base`) | não parou | 2 | a linha de "ilegível", como antes |
-| `--cobertura` e `--conferir` (com e sem `--todas`) | base ou head | 2 | uma linha com o motivo (sem mudança) |
-| `forge-testes --vermelho` | `rev-parse --show-toplevel` | 1 | A2 |
+### Causa do mutante instável
+O CI do head `44e845d1` deu o mutante da saída no head do `forge-mutante` como vivo (check-run 160379542856); em `dc15652d` e em `efa946e4` a mutação passou. A sonda roda numa cópia descartável de `bin/` e `tests/`, grava o mutante com o mesmo tamanho e força o mesmo mtime, o que torna determinística a coincidência que na rodada dependia do relógio:
 
-A1, rodada local com `-k test_forge_mutante_tem_regra_no_mapa`: no head `dc15652d`, `FAILED (failures=1)`, com `test_prazo_do_git_sem_veredito` a mais no plano obtido; na base `a26993d0`, `Ran 1 test`, `OK`.
-
-Vermelho antes do verde, `bin/forge-testes --vermelho a26993d0d7ce95355806e8f33081747d33277dbf --modulos test_prazo_do_git_sem_veredito`:
 ```
-vermelho: base=a26993d0d7ce head=dc15652d391e módulos=test_prazo_do_git_sem_veredito (restrito por --modulos)
-revertidos à base: bin/forge-mutante, bin/forge-testes, changelog.d/v052-prazo-do-git-sem-veredito.md
-mantidos no HEAD: tests/mutantes/v052-prazo-do-git-sem-veredito.json, tests/test_prazo_do_git_sem_veredito.py
-contagem: não prova (passa na base)=4; prova (asserção)=4
+motorista do head | teste de carga: passa
+motorista do head | controle do teste no head: passa
+motorista do head | sob o mutante de mesmo tamanho e segundo: falha
+motorista anterior | teste de carga: falha
+motorista anterior | controle do teste no head: passa
+motorista anterior | sob o mutante de mesmo tamanho e segundo: passa
 ```
-Provam os quatro `test_prazo_na_base_*` e `test_prazo_no_head_*`; os quatro que passam na base guardam o que não muda.
 
-Mutação: `forge-mutante --cobertura --base a26993d0` lista as três condições mudadas como cobertas, e `--conferir` confirma o trecho de cada spec no lugar. A rodada é a do CI no head: check-run `mutação (specs do diff)` 160356324464, `success`. O log dele não foi lido (host de logs fora da rede liberada), então a saída não está colada.
+Com o carregamento anterior, o compilado do controle serve ao mutante e ele sobrevive; com o do head, ele morre. A causa está provada, e o teste `Carga` a guarda.
 
-CI do head `dc15652d`: `suíte (python 3.12, parte 1/10)` (160355785001) e `bateria` (160359907773) com `failure`; as outras nove partes, mutação e instalação com `success`. Sem linha `ci:`.
+Vermelho antes do verde do teste `Carga`: a linha "motorista anterior | teste de carga: falha" acima. O `forge-testes --vermelho` não serve aqui, porque reverte só arquivos fora dos testes e a correção é no próprio teste.
+
+### Mutação
+A rodada vale a do CI no head: check-run `mutação (specs do diff)` 160394562322, `success`. À mão, o `bin/forge-mutante` recusou três vezes sem executar ("CPU estrangulada no cgroup"), então não há saída local colada. O delta não muda linha de guarda nem a spec.
+
+## CI do head de código
+Check-runs de `efa946e4`: as dez partes da suíte, `bateria (passos)`, `bateria (verificações longas)`, `bateria (python 3.14)`, instalação, mutação, teto de pulados, `catraca` e `catraca (conferência)` com `success`. O agregado `bateria` aparece como "suíte verde, falta parecer".
 
 ## Afrouxamento
-Afrouxamento real: não. Comparado com a develop, o diff não remove teste nem muda config ou regra; o prazo estourado passa de 1 para 2, e os dois códigos seguem diferentes de zero.
-
-## Para a volta
-Corrigir A1 e reenviar; o reteste olha o que `forge-check parecer delta` listar. A lista do teste de `tests/test_testes_tocados.py` e o `COBRE` têm de concordar.
+Afrouxamento real: não. Comparado com a develop, o diff não remove teste nem asserção e não muda config ou regra; a lista esperada do mapa ganha o módulo novo e continua exata; o prazo estourado passa de 1 para 2, e os dois códigos seguem diferentes de zero.
