@@ -65,6 +65,7 @@ COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/
 não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura. Também não seguram os seis
 registros que o Forge grava em `.forge/run/`: `testes.log`, `erros.log`, `pesado.json`, `.trava`, `comandos.jsonl` e `.gitignore`,
 ignorados e com o caminho exato. Perda aceita pelo dono (2026-12-26 12:53): o conteúdo deles some com a cópia, sem conferência.
+O `git status` que escreve qualquer coisa na saída de erro segura a cópia, mesmo com rc 0: a pasta que ele não abre só aparece ali.
 COPIA-MARCA-NO-INDICE (limpar e varrer): entrada assume-unchanged ou skip-worktree no índice (também a do sparse-checkout) segura a
 cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tirar a marca. Não desce ao submódulo.
 COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia não vazia, link ou ilegível a segura (ali pode
@@ -1112,15 +1113,20 @@ def selar_esperas(casa, specs, seco):
 
 
 def ler(cmd, cwd=None, teto=None):
-    """(rc, saída) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
+    """O (rc, saída) do `ler_com_aviso`, sem a saída de erro."""
+    return ler_com_aviso(cmd, cwd, teto)[:2]
+
+
+def ler_com_aviso(cmd, cwd=None, teto=None):
+    """(rc, saída, saída de erro) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
     caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8). Passou do `teto` (em segundos), rc 124."""
     try:
         r = subprocess.run(cmd, cwd=cwd, timeout=teto, capture_output=True, text=True, errors="surrogateescape")
     except subprocess.TimeoutExpired:
-        return 124, ""
+        return 124, "", ""
     except OSError:
-        return 127, ""
-    return r.returncode, r.stdout
+        return 127, "", ""
+    return r.returncode, r.stdout, r.stderr
 
 
 def fim_do_item(copia, branch, base):
@@ -1198,8 +1204,10 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     for cmd, motivo in conferir:
-        rc, saida = ler([*g, *cmd])
+        rc, saida, aviso = ler_com_aviso([*g, *cmd])
         if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
+            if aviso:  # a pasta sem leitura não entra na lista e o rc é 0: só o aviso a conta
+                return f"a cópia {real} tem aviso do `git status`, que pode não ter lido tudo: {aviso.splitlines()[0]!r}; ela fica"
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
@@ -1571,13 +1579,13 @@ def retomaveis(agentes, estado, agora, prazo):
 
 def uso_recente(g, real):
     """COPIA-VARRER-APAGAR (A5): o último uso (HEAD, index, logs/HEAD e ORIG_HEAD da pasta git e os arquivos de .forge/run) foi há
-    menos de RECENTE_S, ou o HEAD não foi lido."""
+    menos de RECENTE_S, ou o HEAD ou a pasta .forge/run não foi lida."""
     rc, pasta_git = ler([*g, "rev-parse", "--absolute-git-dir"])
     caminhos = [os.path.join(pasta_git.strip(), n) for n in ("HEAD", "index", os.path.join("logs", "HEAD"), "ORIG_HEAD")]
     run = os.path.join(real, ".forge", "run")
-    if os.path.isdir(run) and not os.path.islink(run):
-        caminhos += [os.path.join(run, n) for n in os.listdir(run)]
     try:
+        if os.path.isdir(run) and not os.path.islink(run):
+            caminhos += [os.path.join(run, n) for n in os.listdir(run)]
         uso = max(os.lstat(c).st_mtime for c in caminhos if c == caminhos[0] or os.path.lexists(c))
     except OSError:
         return True
@@ -1640,7 +1648,7 @@ def conferir_entrada(caminho, dados, base, env=None, entregues=False):
         if real in travadas:
             return "worktree travada (git worktree lock)", None
     if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
-        return f"uso recente (menos de {RECENTE_S // 60} min)", None
+        return f"uso recente (menos de {RECENTE_S // 60} min) ou que não consegui ler", None
     motivo, copia = avaliar(real, base, env, comum if entregues else None)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None

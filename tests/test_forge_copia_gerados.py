@@ -1,6 +1,9 @@
 """bin/forge-copia: os registros que o Forge grava em .forge/run/ não seguram a cópia terminada (COPIA-LIMPAR-PYCACHE, v049
 E1.3986, corte 1 do COPIA-LEVE-DISCO). Seis nomes exatos, lista fechada; qualquer outra coisa segue segurando. O gh é o falso do
 test_forge_copia_varrer (sem rede, R-CUSTO)."""
+import ctypes
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -11,9 +14,20 @@ import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada 
 COBRE = ("bin/forge-copia",)
 SEIS = ("testes.log", "erros.log", "pesado.json", ".trava", "comandos.jsonl", ".gitignore")
 PRESA = "mudança ou arquivo novo (ou ignorado)"
+AVISO = "aviso do `git status`"
+LIBC = ctypes.CDLL(None, use_errno=True)
 
 
-class RegistrosDoForge(test_forge_copia_varrer.BaseVarrer):
+def sem_privilegio():
+    """No filho, como root: tira do limite as capacidades que leem apesar do modo (CAP_DAC_OVERRIDE e CAP_DAC_READ_SEARCH), e o exec
+    as perde. Fora do root (o CI) o modo já barra. Se não der para tirar, levanta: o teste reprova, nunca pula."""
+    if os.geteuid() == 0:
+        for capacidade in (1, 2):
+            if LIBC.prctl(24, capacidade, 0, 0, 0):  # PR_CAPBSET_DROP
+                raise OSError(ctypes.get_errno(), "prctl(PR_CAPBSET_DROP)")
+
+
+class BaseRegistros(test_forge_copia_varrer.BaseVarrer):
     def setUp(self):
         super().setUp()
         (self.origem / "lido").write_text("a\n")
@@ -40,6 +54,8 @@ class RegistrosDoForge(test_forge_copia_varrer.BaseVarrer):
         self.assertIn(motivo, r.stderr)
         self.assertTrue((d / ".git").is_dir())
 
+
+class RegistrosDoForge(BaseRegistros):
     def test_t1_so_com_os_seis_registros_a_copia_sai(self):
         d = self.com_registros("c1")
         linha = self.varrer()["c1"]
@@ -111,6 +127,63 @@ class RegistrosDoForge(test_forge_copia_varrer.BaseVarrer):
                 (d / nome).symlink_to(alvo)
                 self.segura(d)
                 self.assertEqual(len([a for a in alvo.rglob("*") if a.is_file()]), len(SEIS))
+
+
+class LeituraNegada(BaseRegistros):
+    """O que a limpeza não consegue ler segura a cópia (review A1 e A2, segurança A1 e QA A1 do PR 1824)."""
+
+    def copia(self, *a, cwd=None):
+        return subprocess.run([sys.executable, "-I", str(test_forge_copia_varrer.BIN), *a], cwd=cwd or self.origem, env=self.env,
+                              capture_output=True, text=True, preexec_fn=sem_privilegio)
+
+    def negar(self, d, pasta):
+        """`pasta` com um trabalho dentro e modo 000; o modo volta no fim, para a limpeza do teste."""
+        p = d / pasta
+        p.mkdir(parents=True, exist_ok=True)
+        (p / "trabalho.txt").write_text("trabalho\n")
+        self.envelhecer(d)  # antes do modo: o uso recente não esconde o motivo
+        p.chmod(0)
+        self.addCleanup(lambda: p.exists() and p.chmod(0o755))
+        return p
+
+    def test_s1_s3_pasta_sem_leitura_segura_com_o_motivo(self):
+        pastas = (".forge/run/sub", ".forge/pareceres", "dados")
+        for i, pasta in enumerate(pastas):
+            self.negar(self.com_registros(f"c{i}", ignora=".forge\ndados\n"), pasta)
+        linhas = self.varrer()
+        for i, pasta in enumerate(pastas):
+            with self.subTest(pasta=pasta):
+                self.assertFica(linhas, f"c{i}", AVISO)
+                self.assertIn(pasta, linhas[f"c{i}"])
+                self.segura(self.wt / f"c{i}", AVISO)
+
+    def test_s2_o_varrer_apagar_nao_perde_o_trabalho_quando_a_permissao_volta(self):
+        d = self.com_registros("c1")
+        sub = self.negar(d, ".forge/run/sub")
+        for modo, motivo in ((0, AVISO), (0o755, PRESA)):
+            sub.chmod(modo)
+            r = self.copia("varrer", "--apagar")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(motivo, r.stdout)
+            self.assertTrue(d.is_dir(), r.stdout)
+        self.assertEqual((sub / "trabalho.txt").read_text(), "trabalho\n")
+
+    def test_copia_sem_registros_com_pasta_sem_leitura_segura(self):
+        d = self.novo("c1")
+        (d / ".git" / "info" / "exclude").write_text("dados\n")
+        self.negar(d, "dados")
+        self.assertFica(self.varrer(), "c1", AVISO)
+        self.segura(d, AVISO)
+
+    def test_pasta_de_registros_sem_leitura_segura_so_a_copia_dela(self):
+        presa, livre = self.com_registros("a-presa"), self.com_registros("b-livre")
+        self.negar(presa, ".forge/run")
+        linhas = self.varrer()
+        self.assertFica(linhas, "a-presa", "que não consegui ler")
+        self.assertTrue(linhas["b-livre"].startswith("sairia "), linhas["b-livre"])
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((presa.is_dir(), livre.exists()), (True, False), r.stdout)
 
 
 if __name__ == "__main__":

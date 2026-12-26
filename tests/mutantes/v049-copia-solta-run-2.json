@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-copia-solta-run-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "COPIA-LIMPAR-PYCACHE: o aviso do git status com rc 0 segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "            if aviso:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_forge_copia_gerados.LeituraNegada.test_s2_o_varrer_apagar_nao_perde_o_trabalho_quando_a_permissao_volta"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-VARRER-APAGAR (A5): a pasta .forge/run sem leitura segura só a cópia dela",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        return True\n    return rc != 0 or time.time()",
+      "para": "    except FileNotFoundError:\n        return True\n    return rc != 0 or time.time()",
+      "testes": [
+        "tests.test_forge_copia_gerados.LeituraNegada.test_pasta_de_registros_sem_leitura_segura_so_a_copia_dela"
+      ]
+    }
+  ]
+}

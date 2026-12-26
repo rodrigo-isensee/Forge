@@ -1,2 +1,3 @@
 ### Alterado
 - forge-copia limpar e varrer: a cópia de item terminado em que só restam os registros que o Forge grava em .forge/run/ (testes.log, erros.log, pesado.json, .trava, comandos.jsonl e .gitignore, ignorados e com o caminho exato) volta a sair, e o conteúdo deles se perde com ela (decisão do dono de 26/12 12:53); outro nome, subpasta, .env, mudança, commit não enviado e stash seguem segurando (COPIA-LIMPAR-PYCACHE, COPIA-LEVE-DISCO corte 1, v049 E1.3986)
+- forge-copia limpar e varrer: a pasta que o git não consegue ler segura a cópia, com o aviso do git na tela, em vez de a deixar sair com o trabalho dentro; e a .forge/run sem leitura segura só a cópia dela, sem derrubar o varrer inteiro (COPIA-LIMPAR-PYCACHE, v049 E1.4020)
