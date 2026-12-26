@@ -2,6 +2,7 @@
 no `forge-testes --vermelho` e no `forge-mutante`, e não a saída 1 de "teste que não prova". O estouro é injetado no
 `subprocess.run` do `rev-parse` da referência: nenhum teste espera o prazo de verdade."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,8 @@ from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
 COBRE = ("bin/forge-testes", "bin/forge-mutante")
 RAIZ = Path(__file__).resolve().parent.parent
 # Roda a ferramenta com o `rev-parse` de `alvo` falhando com `erro`; os outros comandos do git rodam de verdade.
+# A ferramenta é compilada do texto do arquivo: o `.pyc` vale por segundo e tamanho, e o do controle servia ao mutante de
+# mesmo tamanho gravado no mesmo segundo (o `-I` ignora o `PYTHONPYCACHEPREFIX` do forge-mutante).
 MOTORISTA = """
 import importlib.machinery, importlib.util, subprocess, sys
 caminho, alvo, erro, *argv = sys.argv[1:]
@@ -25,7 +28,7 @@ def run(cmd, *args, **kwargs):
 subprocess.run = run
 carregador = importlib.machinery.SourceFileLoader("ferramenta", caminho)
 modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("ferramenta", carregador))
-carregador.exec_module(modulo)
+exec(compile(carregador.get_source("ferramenta"), caminho, "exec"), modulo.__dict__)
 sys.exit(modulo.main(argv))
 """
 MOTIVO = "git rev-parse: não rodou (TimeoutExpired)"
@@ -47,12 +50,26 @@ class Base(unittest.TestCase):
         self.spec.write_text(json.dumps({"pedido": "p", "mutantes": [mutante]}), encoding="utf-8")
 
     def rodar(self, ferramenta, argv, alvo="", erro="prazo"):
-        return subprocess.run([sys.executable, "-I", "-c", MOTORISTA, str(RAIZ / "bin" / ferramenta), alvo, erro, *argv],
+        return subprocess.run([sys.executable, "-I", "-B", "-c", MOTORISTA, str(RAIZ / "bin" / ferramenta), alvo, erro, *argv],
                               cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
 
     def sem_veredito(self, r, prefixo):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertEqual(r.stderr.splitlines(), [f"{prefixo}: {MOTIVO}; sem veredito."])
+
+
+class Carga(Base):
+    def test_compilado_velho_de_mesmo_tamanho_e_mtime_nao_vale(self):
+        ferramenta = self.repo.parent / "ferramenta"
+        ferramenta.write_text("def main(argv):\n    return 2\n", encoding="utf-8")
+        compilar = "import importlib.machinery as m, sys; m.SourceFileLoader('ferramenta', sys.argv[1]).get_code('ferramenta')"
+        subprocess.run([sys.executable, "-I", "-c", compilar, str(ferramenta)], check=True, timeout=60)
+        self.assertTrue(list(ferramenta.parent.glob("__pycache__/ferramenta*.pyc")), "sem compilado o teste não prova nada")
+        mtime = ferramenta.stat().st_mtime_ns
+        ferramenta.write_text("def main(argv):\n    return 1\n", encoding="utf-8")
+        os.utime(ferramenta, ns=(mtime, mtime))
+        r = self.rodar(ferramenta, [])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
 
 class ForgeTestes(Base):
