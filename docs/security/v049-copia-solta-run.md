@@ -3,63 +3,63 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-solta-run
-commit: 676dc7ceaf4ffc8f91a21040f44ade49260b9919
+commit: 0c32f373dd56b14906a4a15f9e37f125ec188e93
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-26
 ---
-# Review de segurança: v049, cópia terminada só com os registros do Forge (PR 1824, E1.4016)
+# Review de segurança: v049, cópia terminada só com os registros do Forge (PR 1824, E1.4029, volta por delta)
 
-**Reprovado por um achado.** A lista fechada dos seis nomes está certa e resiste aos ataques de nome, pasta e troca. Falta a leitura negada: com uma pasta ilegível ao lado dos registros, a cópia que a base segurava passa a sair, e o trabalho dentro dela se perde em duas rodadas da limpeza.
+**Reprovado por um achado novo da mesma família.** O A1 anterior está corrigido: S1, S2 e S3 agora seguram a cópia. Mas ainda há leitura que falha sem texto na saída de erro: um repositório aninhado com o `.git` ilegível some do status em silêncio, e a cópia sai.
 
-- ci: 676dc7ceaf4ffc8f91a21040f44ade49260b9919 verde
+- ci: 0c32f373dd56b14906a4a15f9e37f125ec188e93 verde
 
-Os checks do head estão verdes, com o job de mutação das specs do diff; pendentes só os que esperam o parecer.
+Checks do head verdes, com a mutação das duas specs do diff; pendente só o que espera o parecer.
 
 ## Gatilhos
 Gatilhos: nenhum item da lista da R-SEGURANCA; parecer pedido pelo brief, por afrouxar a guarda COPIA-LIMPAR-PYCACHE de uma remoção fora do sandbox.
 
 ## Achados
-- A1 (bloqueante) bin/forge-copia:1176 · Pasta ilegível ao lado dos seis registros: o status sai com rc 0 e só avisa no erro padrão, que o `ler` descarta. A base segurava pelos registros; agora a cópia vai ao .lixo e a rodada seguinte apaga o trabalho sem conferir. Reproduzido (S1 a S3).
+- A2 (bloqueante) bin/forge-copia:1209 · Repositório aninhado só com o `.git`, e ele (ou HEAD, ou objects) ilegível: status com rc 0, nada na lista e nada no erro padrão. A base segurava pelos registros; agora a cópia sai e a 2ª rodada apaga os commits dali. Reproduzido (S4 a S6).
 
 ## Sondas
-- S1 · seis registros e `.forge/run/sub/trabalho.txt`, `sub` com modo 000; `varrer --seco` · espera: fica, como na base · obtido: sairia
-- S2 · a mesma cópia; `varrer --apagar`, `sub` volta a 755, `varrer --apagar` · espera: a cópia e o trabalho.txt ficam, como na base · obtido: 1ª rodada a move ao .lixo e falha; a 2ª apaga o trabalho.txt
-- S3 · o mesmo com a pasta 000 em `.forge/pareceres` e em `dados/` ignorada na raiz · espera: fica, como na base · obtido: o trabalho.txt some nas duas
+- S4 · seis registros e `dados/` ignorada, repositório com um commit e sem arquivo na árvore, `dados/.git` com modo 000; `varrer --seco` · espera: fica, como na base · obtido: sairia
+- S5 · a mesma cópia; `varrer --apagar`, `dados/.git` volta a 755, `varrer --apagar` · espera: a cópia e o commit ficam, como na base · obtido: 1ª rodada a move ao .lixo e falha; a 2ª apaga tudo
+- S6 · o mesmo com modo 000 só em `dados/.git/HEAD`, só em `dados/.git/objects`, e com `dados/` não ignorada · espera: fica, como na base · obtido: sairia nas três
+
+## Delta lido e achado anterior
+Delta de 676dc7ceaf4ffc8f91a21040f44ade49260b9919 ao head, pelo `forge-check parecer delta`: só `bin/forge-copia` no domínio.
+
+- **A1 anterior (pasta ilegível ao lado dos registros): corrigido.** Repeti S1, S2 e S3 com sonda minha, no `limpar`, no `varrer --seco` e no `varrer --apagar` em duas rodadas: a cópia e o trabalho ficam nas três pastas.
+- **`.forge/run` ilegível:** segura só a cópia dela, pelo teste do PR, que rodei verde.
+
+## Respostas ao brief
+**Ainda há leitura que falha sem aviso e solta a cópia?** Sim, a do A2. As outras que sondei seguram:
+
+| Leitura negada | Resultado no head |
+|---|---|
+| Pasta que lista os nomes, mas não abre a subpasta (modo 444) | segura, pelo aviso |
+| Pasta de bytecode com modo 000 | segura, pelo aviso |
+| Arquivo versionado, mudado e com modo 000 | segura, pela mudança |
+| Ref do stash ilegível, com e sem o log dela | o `stash list` cala com rc 0, mas o `rev-list` falha e segura |
+| Ref de outra branch com commit local, com o log ou a pasta de logs ilegível | segura: o `rev-list` falha |
+| Repositório aninhado legível, ou com `.git` ilegível e arquivo na árvore | segura, pela lista do status |
+| Repositório aninhado só com o `.git`, ilegível | **solta: achado A2** |
+
+**O texto do git vai à tela sem caractere de controle?** Sim. Com uma pasta ilegível cujo nome tem escape de terminal, campainha, quebra de linha, controle de 8 bits e inversão de texto, nenhum saiu cru, no `varrer` e no `limpar`. O código imprime só a primeira linha e a escapa.
 
 ## Detalhe dos achados
-**A1: a leitura negada solta a cópia.** Severidade média; esforço P; dono: o autor do corte 1 (E1.3986).
+**A2: o repositório aninhado que não se lê some do status.** Severidade baixa a média; esforço P; dono: o autor do corte 1 (E1.4020).
 
-- **Evidência:** `sujeira()` lê o status em `bin/forge-copia:1201` e só olha o código de saída e a saída padrão (`:1207`); `ler()` descarta a saída de erro (`:1123`). Para a pasta que não abre, o git escreve `could not open directory`, sai com 0 e não lista nada. `terminar_lixo` apaga a sobra sem conferir (`:1693`).
-- **Caminho:** um processo com outro usuário (um contêiner, por exemplo) ou um agente com erro deixa numa pasta ignorada da cópia uma subpasta que o dono da limpeza não lê. O item acaba e a limpeza automática roda. A cópia vai para o `.lixo`, o apagar falha na pasta ilegível, e o trabalho fica fora do lugar. Quando a permissão volta, a rodada seguinte o apaga.
-- **O que é novo:** o buraco da leitura já existe na base para a cópia **sem** registros (sondado: `sairia` nas duas versões). Com os registros, a base segurava. É essa trava, acidental, que o PR tira. O brief exige que a leitura negada siga segurando, e a decisão do dono só cobre a cópia em que "só restam" os registros.
-- **Correção mínima:** na `sujeira()`, o status que escreve qualquer coisa na saída de erro segura a cópia, mesmo com código 0, sem procurar o texto do aviso, que muda com o idioma. Fecha também o caso da base. É proposta, não testei: o autor confere que o status de uma cópia legítima não escreve nada ali.
-- **Teste e mutante:** as entradas S1 a S3, no `limpar` e no `varrer --apagar`, com a cópia e o arquivo no lugar no fim; um mutante que ignora a saída de erro. O superusuário lê a pasta 000: o teste precisa rodar sem esse privilégio ou simular o aviso.
-
-## Ataques do corte 1 no código entregue
-Rodados na base e no head, em repositórios temporários. IDs do modelo de ameaças da E1.3985.
-
-| Ataque | Resultado no head |
-|---|---|
-| A1, só os seis registros | sai, como decidido (na base, ficava) |
-| A6, nome desconhecido: dez formas (retorno de carro, quebra de linha, espaço antes e depois, maiúsculas, byte fora do UTF-8, `violacoes.jsonl`, `agentes.json`, `erros.log.1`, `pesado.fila/a`) | todas seguram |
-| A8, pasta com cada um dos seis nomes e uma nota dentro; repositório aninhado sem commit | todos seguram |
-| Pasta vazia com nome de registro | sai, sem conteúdo a perder |
-| Registro posto no índice à força; arquivo versionado chamado `!! .forge/run/testes.log` | seguram |
-| A4, nota ou pasta posta entre a conferência e o apagar, no `limpar` e no `varrer --apagar` | seguram: a releitura pega |
-| A2, link no lugar de `.forge` ou de `.forge/run` | segura, pelo teste T6 do PR, que rodei verde; sem sonda minha |
-| Leitura negada na pasta | **solta: achado A1** |
-| Leitura negada só no arquivo de registro | sai; é um dos seis, perda decidida |
-
-## Cabe na decisão do dono?
-- **Os seis nomes:** sim. A decisão de 2026-12-26 12:53 aceita a perda deles, e o código solta só esses, ignorados e com o caminho exato. Entre eles está o `comandos.jsonl`, que guarda recusas dos hooks: some junto, dentro do decidido.
-- **A pasta ilegível:** não. Ali não se sabe o que resta (A1).
-- **Afrouxado além do texto da decisão:** a regra vale em todos os modos do `varrer`. O `--entregues` e o `--enviadas` soltam por estar tudo num ramo vivo do origin, não pelo fim do item, e o `--entregues` sai com PR aberto e sem a trava de uso recente. A perda é a mesma, dos seis registros, e o uso por processo vivo segue conferido (`em_uso`). Não bloqueia; o Jarvis confirma com o dono se "cópia terminada" inclui a entregue.
-- Mudança, commit não enviado e stash seguem segurando (teste T5 do PR, verde). Pareceres não mudam neste corte.
+- **Evidência:** a `sujeira()` só segura se o status escreve na saída de erro (`bin/forge-copia:1209`). Sem conseguir ler o `.git` aninhado, o git deixa de tratar a pasta como repositório e pula o `.git` sem avisar.
+- **Caminho:** um contêiner com outro usuário, ou um agente com erro, deixa numa subpasta da cópia um repositório cujo `.git` o dono da limpeza não lê, com commits e a árvore vazia (clone sem checkout, por exemplo). O item acaba, a limpeza roda e, quando a permissão volta, os commits somem.
+- **Limite:** é mais estreito que o A1. Um só arquivo na árvore do repositório aninhado já segura a cópia.
+- **Por que bloqueia:** a perda está reproduzida, a base segurava essa cópia e a decisão do dono só cobre aquela em que "só restam" os registros. Sem registros o head também solta; nesse caso a comparação com a base não foi conclusiva.
+- **Correção mínima:** segurar a cópia com qualquer entrada `.git` abaixo da raiz (pasta, arquivo ou link), achada por uma varredura própria da árvore que também segura quando uma pasta não abre. Não depende do aviso do git. O repositório aninhado legível já segura hoje, então a regra não deve prender cópia legítima nova. É proposta, não testei: o autor mede o tempo numa árvore grande.
+- **Teste e mutante:** S4 a S6 no `limpar` e no `varrer --apagar`, e um mutante que desliga a varredura.
 
 ## Riscos aceitos e ferramentas
-- **Aceito pelo dono (2026-12-26 12:53):** o conteúdo dos seis registros se perde com a cópia, também se alguém escreveu trabalho num deles.
-- **Condição de instalação, não deste merge:** o A12 do modelo de ameaças (guardar o `varrer --seco` da versão nova e conferir uma amostra no origin, com `FORGE_LIMPEZA=0` até lá).
-- **Não sondado:** link no arquivo de registro e link trocado no meio da conferência. O hook recusou a chamada com a sonda de link, e não a refiz por outro meio. Pela leitura, a releitura usa a mesma `sujeira()` que o T6 prova, e o link no arquivo sai com o alvo intacto, como o A2 do modelo já declara.
-- **Mutação:** pelo job do CI, verde no head; não a rodei aqui.
-- **Ferramentas:** leitura do diff, os 7 testes novos (verdes) e sondas locais. Nenhuma varredura de dependência ou segredo: o diff não traz nenhum dos dois.
+- **Aceito pelo dono (2026-12-26 12:53):** a perda do conteúdo dos seis registros.
+- **Condição de instalação, não deste merge:** o A12 do modelo de ameaças.
+- **Não sondado:** erro de disco no meio da listagem de uma pasta e sistema de arquivos que não informa o tipo da entrada.
+- **Ferramentas:** leitura do delta, os 11 testes do arquivo do PR (verdes) e sondas em repositórios temporários, sem o privilégio que ignora a permissão. Mutação só pelo CI. Nenhuma varredura de dependência ou segredo: o delta não traz nenhum dos dois.
