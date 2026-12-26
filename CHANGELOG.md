@@ -4,6 +4,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.50.8] - 2026-12-26
+### Alterado
+- Nota que faltou na 0.50.7: desde ela, o `forge-testes` e o `forge-mutante` leem o git com limite de 60 s por leitura. Em máquina muito carregada, a leitura pode falhar por prazo: rode de novo com a máquina livre (v049 E1.3733).
+### Corrigido
+- a falta do `forge-abrir-pr` por conteúdo fora do UTF-8 diz o nome do arquivo do diff (até 5).
+- a falta do `forge-abrir-pr` por teste de oráculo diz que ele é do portão e só entra declarado no brief.
+- Os quatro agentes que dão parecer (tech-lead, qa-engineer, security-engineer, devops-engineer) mandam parar no commit e relatar a cópia, como a receita envio-de-parecer.md, no lugar de enviar o parecer (v052 E900.287)
+- O `forge atualizar` que dá certo passa a mostrar o aviso de submódulo em outro commit, antes de um `forge salvar` gravar o commit antigo.
+- `forge atualizar` e `forge-upgrade`: quando um arquivo guardado por filtro do projeto pode ter mudado só a data, a recusa manda rodar `git status` e repetir antes de falar em salvar ou guardar, e não sugere mais `forge desfazer` (v052 E900.288).
+- O `forge atualizar` mostra escapados os caracteres de controle dos nomes de arquivo que lista, e os nomes trazidos da develop saem inteiros, com acento.
+- forge-enviar-pareceres: com a pasta de rebase sem head-name, a recusa manda rebase --quit, que o git aceita, em vez de rebase --continue; o envio segue recusado (v052 E900.300)
+- skill esperar-estado: no CI longo, a regra 6 manda o `forge-vigiar-ci` em segundo plano, no lugar do laço sem teto, e diz o que fazer quando o CI não nasce (`fim=erro: nenhum check depois de 20 leituras`) (v052 E900.254)
+- skill esperar-estado: os dois laços do PR saem com `fim=checks:3` quando só resta pendente o agregador `bateria (suíte verde, falta parecer)` ou `catraca (conferência verde, falta rótulo)`, e os nomes de espera da `bateria` passam a valer só pelo nome exato (v052 E900.298)
+- Os comandos de conferência que a limpeza do forge-fechar manda copiar rodam sem paginador, sem trava opcional, sem fsmonitor, sem busca preguiçosa e sem entrar em submódulo; com filtro na config da cópia, no lugar do status sai a leitura dos filtros (v052 E900.295).
+- O `forge-init` passa a escolher pelo lockfile o comando de instalar da stack: com package-lock.json, o do npm, e não o do pnpm. Ele ainda não aparece no projeto: falta o dono aplicar no modelo o patch de `docs/propostas/k152-pre-push.md` (E900.293).
+- o `forge-mutante` dá uma data própria a cada mutante e a cada restauração que grava, para o filho `python3 -I` não rodar o compilado anterior.
+- `forge-testes --vermelho` e `forge-mutante`: quando o prazo do git estoura ao resolver a base ou o head, saem com código 2 e uma linha com o motivo, e não mais com erro cru de saída 1 (v052 E900.331).
+- No Actions, a descoberta dos testes em suite-partes.py --parte tem o prazo da parte: presa num import, a parte sai vermelha e a anotação diz o arquivo de tests/ (E900.253).
+- No estouro do prazo de suite-partes.py --parte com o /proc ilegível, os grupos dos filhos são encerrados e a anotação sai, com uma linha dizendo que os demais descendentes não foram lidos (E900.296).
+- forge-vigiar-ci: no clone com manifesto de plugin que não se lê como objeto JSON, sai fim=erro e código 2 em vez de vigiar sem o piso do Forge (v052 E900.297)
+- forge-vigiar-ci: manifesto do plugin que existe e não é arquivo comum legível (pipe, pasta, atalho quebrado) sai fim=erro, código 2, com o caminho, a causa e o próximo passo, em vez de prender a leitura ou vigiar sem o piso do Forge (v052 E900.453)
+- forge-vigiar-ci: PR aberto cuja lista de checks só tem os status de espera do espera.yml, num destino sem check exigido, não sai mais fim=verde; é lido como a lista vazia e sai com erro e código 2 depois de 20 leituras; com um check do CI ao lado, segue como antes (v052 E900.249)
+- forge voltar-versao: a conferência de mudanças não salvas não roda o filtro do git definido pelo projeto (mesma leitura do forge-upgrade); arquivo guardado por filtro com só a data mudada passa a ser recusado, como na atualização (v052 E900.290)
+- `forge voltar-versao`: registra a volta mesmo quando o checkout esparso, ligado depois da atualização, deixa uma pasta de dentro do `.forge/` fora do cone; antes parava no `git add` (v052 E900.330).
+- `forge voltar-versao`: registra só o conteúdo que o projeto tinha antes da atualização; o que difere dele, o arquivo marcado para o git não acompanhar e o ponto de retorno sem o commit de antes ficam fora do registro, no disco, e são citados na mensagem (v052 E900.373, E900.395).
+- `forge voltar-versao` não copia mais por cima do arquivo marcado para o git não acompanhar (`skip-worktree`, `assume-unchanged`) que tem mudança sua: ele fica como está e é listado.
+
 ## [0.50.7] - 2026-12-25
 ### Adicionado
 - Teste do forge-init: o que ele cria fora do modelo é comparado com a lista dos destinos que confere antes de gravar (E900.218).
