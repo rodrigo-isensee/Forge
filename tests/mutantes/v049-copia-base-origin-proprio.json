@@ -82,12 +82,5 @@
         "tests.test_forge_copia_base.AtaquesProprio.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
       ]
     }
-  ],
-  "isentas": [
-    {
-      "arquivo": "bin/forge-copia",
-      "trecho": "not URL_DA_BASE.fullmatch(url)",
-      "motivo": "a condição foi para modo_da_base e segue provada lá e nos dois usos: CLB5, CLB6 e CLB36 (v049-copia-leve-1 e -6)"
-    }
   ]
 }

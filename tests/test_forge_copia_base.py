@@ -5,6 +5,7 @@ O git remoto é falso (AR-4): o `subprocess.run` do módulo troca a URL https do
 e no fetch, e grava o comando como o módulo o montou; nada vai à rede. O ambiente do teste é limpo (sem GIT_*, sem
 SANDBOX_RUNTIME herdado) e a pasta de estado é temporária. O modo local (origin fora do GitHub, v049 E1.3983) roda de verdade,
 com o git e o com_teto do módulo; os ataques A1 a A14 são os de docs/security/ameacas/v049-copia-base-origin-proprio.md."""
+import contextlib
 import fcntl
 import hashlib
 import io
@@ -964,14 +965,25 @@ class Principal(Proprio):
             self.assertTrue(marca.exists(), "o programa do remoto não funciona, e o teste não prova nada")
 
     def vivos(self):
-        """As linhas de comando dos processos que citam a pasta do teste (o próprio teste não a cita)."""
+        """As linhas de comando dos processos que citam a pasta deste teste (o próprio teste não a cita)."""
         achados = []
         for p in Path("/proc").glob("[0-9]*/cmdline"):
-            try:
+            with contextlib.suppress(OSError):
                 achados.append(p.read_bytes())
-            except OSError:
-                continue
         return [linha for linha in achados if str(self.tmp).encode() in linha]
+
+    def fifo(self):
+        """O FIFO que prende o git. No fim, solta o git que a falha do teste deixaria preso (ele seguraria a saída de quem o roda):
+        abrir a outra ponta acorda o leitor, sem kill, porque no sandbox o /proc mostra pids de outro namespace."""
+        caminho = self.principal / ".git" / "objects" / "info" / "alternates"
+
+        def soltar():
+            if caminho.exists():
+                ponta = os.open(caminho, os.O_RDWR | os.O_NONBLOCK)
+                caminho.unlink()
+                os.close(ponta)
+        self.addCleanup(soltar)
+        return caminho
 
     def assertNenhumVivo(self):
         fim = time.monotonic() + 10
@@ -980,18 +992,53 @@ class Principal(Proprio):
         self.assertEqual(self.vivos(), [])
 
     def test_fifo_no_principal_para_no_teto_sem_deixar_processo(self):
-        """A9: o git preso num FIFO sai com o grupo inteiro."""
-        os.mkfifo(self.principal / ".git" / "objects" / "info" / "alternates")
+        """A9: o git preso num FIFO sai com o grupo inteiro. O FIFO nasce no fetch: há versão do git que já para nele no rev-parse."""
+        fifo = self.fifo()
+        self.antes_do_git = lambda cmd: os.mkfifo(fifo) if "fetch" in cmd else None
         with mock.patch.object(MOD, "TETO_BASE_S", 1):
             self.assertSemBase(*self.rodar("base", "--atualizar"), "124")
         self.assertNenhumVivo()
 
+    def test_leitura_da_raiz_que_prende_para_no_teto_e_recusa(self):
+        """A9: o rev-parse no principal também tem teto; sem a raiz, nada roda."""
+        real = self.falso
+
+        def preso(cmd, *a, **kw):
+            if "--show-toplevel" not in cmd:
+                return real(cmd, *a, **kw)
+            return REAL(["sleep", "30"], **kw)
+        self.falso, inicio = preso, time.monotonic()
+        with mock.patch.object(MOD, "TETO_BASE_S", 1):
+            rc, err = self.rodar("base", "--atualizar")
+        self.assertEqual(rc, 2, err)
+        self.assertIn("não disse a raiz", err)
+        self.assertLess(time.monotonic() - inicio, 20)
+        self.assertEqual(self.escritas(), [])
+        self.assertFalse(self.estado.exists())
+
     def test_corte_do_atalho_nao_deixa_o_git_vivo(self):
         """A9: o `timeout` do atalho manda SIGTERM ao script (o terminal que fecha, SIGHUP); o git, em sessão própria, sai com ele."""
-        os.mkfifo(self.principal / ".git" / "objects" / "info" / "alternates")
+        fifo = self.fifo()
+        fora = tempfile.TemporaryDirectory()  # o vivos() procura a pasta do teste na linha de comando, e o script não conta
+        self.addCleanup(fora.cleanup)
+        script = Path(fora.name) / "corte.py"
+        script.write_text(f"""import os, signal, sys
+from importlib.machinery import SourceFileLoader
+MOD = SourceFileLoader("forge_copia_corte", {str(BIN)!r}).load_module()
+for s in (signal.SIGTERM, signal.SIGHUP):
+    signal.signal(s, signal.SIG_DFL)  # quem roda o teste pode ignorar o SIGHUP
+real = MOD.com_teto
+def com_teto(cmd, teto):
+    if "fetch" in cmd and not os.path.exists({str(fifo)!r}):
+        os.mkfifo({str(fifo)!r})
+    return real(cmd, teto)
+MOD.com_teto = com_teto
+sys.exit(MOD.main(["base", "--atualizar"]))
+""")
         for sinal in (signal.SIGTERM, signal.SIGHUP):
             with self.subTest(sinal=sinal):
-                p = subprocess.Popen([sys.executable, "-I", str(BIN), "base", "--atualizar"], cwd=self.principal, env=self.env,
+                fifo.unlink(missing_ok=True)
+                p = subprocess.Popen([sys.executable, "-B", "-I", str(script)], cwd=self.principal, env=self.env,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.addCleanup(p.wait)
                 self.addCleanup(p.kill)
@@ -1003,6 +1050,21 @@ class Principal(Proprio):
                 self.assertEqual(p.wait(30), 128 + sinal)
                 self.assertNenhumVivo()
                 self.assertFalse(os.path.lexists(self.base))
+
+    def test_sinal_dentro_do_popen_ainda_mata_o_grupo(self):
+        """A9: o sinal que chega antes de o Popen devolver o pid não deixa o git órfão."""
+        real, criados = subprocess.Popen, []
+
+        def popen(*a, **kw):
+            criados.append(real(*a, **kw))
+            os.kill(os.getpid(), signal.SIGTERM)
+            return criados[0]
+        inicio = time.monotonic()
+        with mock.patch.object(MOD.subprocess, "Popen", popen), self.assertRaises(SystemExit) as saida:
+            COM_TETO(["sleep", "30"], 60)
+        self.assertEqual(saida.exception.code, 128 + signal.SIGTERM)
+        self.assertEqual(criados[0].returncode, -signal.SIGKILL)
+        self.assertLess(time.monotonic() - inicio, 20)
 
     def test_sinal_ignorado_segue_ignorado_e_o_tratador_de_antes_volta(self):
         antes = signal.signal(signal.SIGHUP, signal.SIG_IGN)  # o nohup

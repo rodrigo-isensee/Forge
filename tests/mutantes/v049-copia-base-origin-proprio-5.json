@@ -6,8 +6,8 @@
       "id": "K33",
       "guarda": "A9: no teto, o grupo inteiro morre",
       "arquivo": "bin/forge-copia",
-      "de": "except BaseException as motivo:\n                with contextlib.suppress(ProcessLookupError):\n                    os.killpg(p.pid, signal.SIGKILL)",
-      "para": "except BaseException as motivo:\n                with contextlib.suppress(ProcessLookupError):\n                    p.kill()",
+      "de": "os.killpg(g, signal.SIGKILL)",
+      "para": "os.kill(g, signal.SIGKILL)",
       "testes": [
         "tests.test_forge_copia_base.Principal.test_fifo_no_principal_para_no_teto_sem_deixar_processo"
       ]
@@ -16,7 +16,7 @@
       "id": "K34",
       "guarda": "A9: o SIGTERM e o SIGHUP levam o git junto",
       "arquivo": "bin/forge-copia",
-      "de": "        signal.signal(s, sair)",
+      "de": "        signal.signal(s, matar)",
       "para": "        pass",
       "testes": [
         "tests.test_forge_copia_base.Principal.test_corte_do_atalho_nao_deixa_o_git_vivo"
@@ -34,12 +34,12 @@
     },
     {
       "id": "K36",
-      "guarda": "A9: o corte de fora sai com o código do sinal, não como teto",
+      "guarda": "A9: o teto vira rc 124, não exceção",
       "arquivo": "bin/forge-copia",
-      "de": "if isinstance(motivo, subprocess.TimeoutExpired):",
+      "de": "if not isinstance(motivo, subprocess.TimeoutExpired):",
       "para": "if True:",
       "testes": [
-        "tests.test_forge_copia_base.Principal.test_corte_do_atalho_nao_deixa_o_git_vivo"
+        "tests.test_forge_copia_base.Principal.test_fifo_no_principal_para_no_teto_sem_deixar_processo"
       ]
     },
     {

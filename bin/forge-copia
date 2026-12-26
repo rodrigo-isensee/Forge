@@ -1109,11 +1109,13 @@ def selar_esperas(casa, specs, seco):
     return 0
 
 
-def ler(cmd, cwd=None):
+def ler(cmd, cwd=None, teto=None):
     """(rc, saída) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
-    caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8)."""
+    caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8). Passou do `teto` (em segundos), rc 124."""
     try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="surrogateescape")
+        r = subprocess.run(cmd, cwd=cwd, timeout=teto, capture_output=True, text=True, errors="surrogateescape")
+    except subprocess.TimeoutExpired:
+        return 124, ""
     except OSError:
         return 127, ""
     return r.returncode, r.stdout
@@ -1950,24 +1952,34 @@ def cruza_o_sandbox(*topos, copias=None):
 def com_teto(cmd, teto):
     """O rc do comando em sessão própria, ou 124 no teto (M7): no teto e no SIGTERM ou SIGHUP (o `timeout` do atalho, que não alcança
     a outra sessão), o grupo inteiro morre, com o git neto preso num FIFO. O sinal já ignorado ou tratado por outro fica como está."""
-    def sair(sinal, _):
-        sys.exit(128 + sinal)
+    grupo, sinais = [], []
+
+    def matar(sinal=None, _=None):
+        sinais.extend([sinal] if sinal else [])
+        with contextlib.suppress(ProcessLookupError):  # sem grupo, o sinal veio dentro do Popen: morre logo depois dele
+            for g in grupo:
+                os.killpg(g, signal.SIGKILL)
     nossos = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) == signal.SIG_DFL]
     for s in nossos:
-        signal.signal(s, sair)
+        signal.signal(s, matar)
     try:
         with subprocess.Popen(cmd, start_new_session=True) as p:
+            grupo.append(p.pid)
+            if sinais:
+                matar()
             try:
-                return p.wait(teto)
+                rc = p.wait(teto)
             except BaseException as motivo:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(p.pid, signal.SIGKILL)
-                if isinstance(motivo, subprocess.TimeoutExpired):
-                    return 124
-                raise
+                matar()
+                if not isinstance(motivo, subprocess.TimeoutExpired):
+                    raise
+                rc = 124
     finally:
         for s in nossos:
             signal.signal(s, signal.SIG_DFL)
+    if sinais:
+        sys.exit(128 + sinais[0])
+    return rc
 
 
 def git_fora(*args, protocolo="https"):
@@ -2012,7 +2024,10 @@ def base_de_objetos(desligar):
     if os.environ.get("SANDBOX_RUNTIME"):
         return recusa("a base de objetos só se escreve fora do sandbox, pelo atalho (jarvis-forge ou jarvis)")
     g = ["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO]
-    topo, comum = (ler([*g, "rev-parse", "--path-format=absolute", x])[1].strip() for x in ("--show-toplevel", "--git-common-dir"))
+    topo, comum = (ler([*g, "rev-parse", "--path-format=absolute", x], teto=TETO_BASE_S)[1].strip()
+                   for x in ("--show-toplevel", "--git-common-dir"))
+    if not topo:  # fora de repositório, ou o .git prende o git (M7: um FIFO em objects/info/alternates)
+        return recusa("o git não disse a raiz do repositório: rode no repositório principal (num .git que se lê)")
     if livre := cruza_o_sandbox(topo):
         return recusa(f"a pasta de estado {os.path.realpath(estado())} e {livre}, que o sandbox deixa o agente escrever, se cruzam")
     dele = git_da_pasta(topo)  # COPIA-BASE-LOCAL (M2): antes de ler a URL, que sai do mesmo .git
