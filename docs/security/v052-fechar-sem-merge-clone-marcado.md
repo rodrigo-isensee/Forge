@@ -3,41 +3,46 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-fechar-sem-merge-clone-marcado
-commit: 4a8124e89c9f1f9eb01f67826fa448f8f2aa4fd9
+commit: 885df3ce69a42b0df6284059644f20a7d0bace75
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-26
 ---
-# Review de segurança: v052, limpeza sem merge aponta a marca do clone (E900.489, PR 1819)
+# Review de segurança: v052, limpeza sem merge aponta a marca do clone (PR 1819, revalidação E900.506)
 
-Aprovado, com dois recomendados. A mudança não apaga nada a mais e não abre execução de comando. Os dois achados são sobre a linha sugerida, que em dois casos ainda não mostra tudo o que se perderia.
+Aprovado. A1 e A2 fecharam, e nada a mais é apagado. Ficam dois recomendados novos, de severidade baixa, em linhas fora do delta: viram cartão.
 
-Gatilhos: nenhum da lista da R-SEGURANCA; parecer pedido pelo brief (E900.502), por ser caminho que apaga cópia de trabalho.
+Gatilhos: todo PR fora da promoção exige os três pareceres (E14.727), o único que o `forge-check classe` aponta.
 
-- ci: 4a8124e89c9f1f9eb01f67826fa448f8f2aa4fd9 verde
+- ci: 885df3ce69a42b0df6284059644f20a7d0bace75 verde
+
+O vermelho da `catraca` é só o pedido de rótulo, tratado abaixo; a `bateria` espera este parecer.
 
 ## Achados
-- A1 (recomendado) bin/forge-fechar:1367 · clone com marca e também arquivo novo: a pendência traz só o `ls-files -v`, que não lista o arquivo novo; antes saía o `status`, que o lista. Com marca, imprimir as duas conferências (mesmo achado do review)
-- A2 (recomendado) bin/forge-fechar:1365 · clone preso só por arquivo ignorado: o `status` sugerido sai sem `--ignored` e volta limpo (reproduzido); já era assim antes do PR. Passar `--ignored`, como o `limpar_clones` faz
+- A3 (recomendado) bin/forge-fechar:962 · com `status.showUntrackedFiles=no` na config, o status sugerido volta limpo mesmo com arquivo novo na cópia (reproduzido); já era assim antes do PR. Passar `--untracked-files=normal` em `status_sugerido`
+- A4 (recomendado) bin/forge-fechar:1103 · na limpeza com merge, o clone marcado ainda recebe só o `ls-files -v`, sem o status que mostra o arquivo novo ou ignorado (por leitura); é o A1 no outro caminho. Imprimir as duas conferências
 
 ## Sondas
 
+## Delta lido
+De 4a8124e89c9f1f9eb01f67826fa448f8f2aa4fd9 a 885df3ce69a42b0df6284059644f20a7d0bace75, pelo `forge-check parecer delta` e pelo diff das duas specs de mutação.
+
+- **A1: fechado.** O status sai sempre e o `ls-files -v` se soma a ele quando há marca (`bin/forge-fechar:1364-1367`). Prova: `test_marca_com_arquivo_novo_e_no_stage_sai_com_as_duas`, que cola as duas linhas num shell.
+- **A2: fechado.** O status sugerido leva `--ignored` (`bin/forge-fechar:1365`). Prova: `test_clone_preso_so_por_ignorado_recebe_a_que_o_mostra`.
+- **Nada a mais é apagado.** A única chamada que apaga segue sendo o `forge-copia limpar` (`bin/forge-fechar:1362`), que o delta não toca. O trecho mudado só roda depois da recusa dele e só monta texto. `test_clone_apagado_nao_entra_na_pendencia` cobre o caso da cópia apagada.
+- **Execução pela linha sugerida.** Com filtro na config e marca no índice, saem a leitura da config e o `ls-files -v`; coladas, nenhuma rodou o filtro. Com substituição de comando e crase no nome da pasta, as duas linhas saem escapadas e nada embutido rodou.
+
+## A linha trocada em `tests/test_fechar_limpar_clone.py`
+**afrouxamento real: não.** A linha 592 passa a esperar `--ignored` no comando sugerido. A comparação segue exata, do prefixo protegido até a quebra de linha, e a prova de que o fsmonitor e o paginador não rodam continua no mesmo teste. `--ignored` só acrescenta arquivos à listagem: não liga programa externo nem desliga proteção. A troca acompanha a correção de A2. O rótulo que a `catraca` pede é decisão do dono.
+
 ## Detalhe dos achados
-- **A1.** Reproduzido: com a marca em `a` e um arquivo `novo`, o comando colado lista `S a` e não cita `novo`. Caminho: quem fecha o item resolve a marca, dá a cópia por conferida e a apaga à mão, perdendo o arquivo novo. Severidade baixa: a ferramenta não apaga, e o erro do `forge-copia` na mesma saída diz "tem mudança ou arquivo novo (ou ignorado)". Esforço P. Dono: autor do PR.
-- **A2.** Reproduzido: com um único arquivo ignorado (caso típico de configuração local ou credencial), o comando colado devolve só a linha da branch. Caminho e severidade iguais aos de A1, com o mesmo aviso no erro. O caminho com merge já usa `--ignored` (`status_sugerido "$d" --ignored`, em `limpar_clones`). Esforço P. Dono: autor do PR.
-
-## O que o brief pediu para conferir
-1. **Índice ilegível ou adulterado.** Com o índice trocado por lixo, a cópia fica, o código é 3 e a pendência é o `ls-files -v`, com o aviso de que o índice não se lê. Sem o arquivo de índice, a cópia fica e sai o `status`. Com o fim do índice cortado em 10 bytes, num clone sem mudança, o git ainda o leu e o `forge-copia` apagou a cópia; essa decisão é dele e o PR não a toca.
-2. **Nome de pasta hostil.** Com substituição de comando, crase, aspas, `;`, `&`, quebra de linha e sequência de controle do terminal, a linha sugerida sai escapada (`conferencia`, `bin/forge-fechar:955`). Colada no terminal, ela só leu o índice da pasta certa, e nenhum comando embutido no nome rodou. O nome cru ainda aparece no texto do aviso do erro, que já existia e não é linha de comando.
-3. **Configuração hostil no clone.** Com filtro e fsmonitor definidos na configuração da cópia, nem o script nem a linha colada rodaram os programas.
-4. **Nada a mais é apagado.** A única chamada que apaga segue sendo o `forge-copia limpar`, com os mesmos argumentos (`bin/forge-fechar:1362`). O código novo só roda depois da recusa dele, lê o índice e escolhe o texto.
-
-**afrouxamento real: não.** Nenhuma recusa saiu. A troca na spec de mutação anterior só acompanha o texto novo da linha, com a mesma guarda e o mesmo teste.
+- **A3.** Caminho: quem fecha o item cola a linha, vê a cópia limpa e a apaga à mão, perdendo o arquivo novo. Exige essa opção na config da cópia ou do usuário, e a ferramenta não apaga. Severidade baixa, esforço P, dono: autor do PR. A função é comum aos dois caminhos de limpeza e está fora do delta.
+- **A4.** Mesmo caminho e mesma severidade. O aviso no erro já cita mudança, arquivo ignorado e stash. Esforço P, dono: autor do PR. Fora do delta.
 
 ## Provas
-- Sete sondas em clones temporários do ambiente de teste, com as linhas sugeridas de quatro delas coladas num shell: resultados descritos acima.
-- `tests.test_fechar_sem_merge_marcado`: 4 testes, `OK`, na cópia de revisão.
+- `tests.test_fechar_sem_merge_marcado` e `ComandoSugeridoSemMergeProtegido`: 9 testes, `OK`, na cópia de revisão.
+- Três sondas em clones temporários do ambiente de teste, com as linhas sugeridas coladas num shell: opção de A3, filtro com marca e nome de pasta hostil.
 - Suíte e mutação das duas specs do diff: verdes no CI do commit revisado.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, as sondas e os testes do diff. Varredura de segredos não rodada à parte: o diff não traz configuração nem credencial.
+Nenhum risco aceito. Ferramentas: leitura do delta, as sondas e os testes do delta. Varredura de segredos não rodada à parte: o delta não traz configuração nem credencial.
