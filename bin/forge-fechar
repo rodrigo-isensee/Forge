@@ -1359,8 +1359,12 @@ limpar_copias_sem_merge() {
   done
   [ "${#copias[@]}" != 0 ] || die "parou no --limpar: sem prova de merge: nenhum PR MERGED em $alvo para $ref e nenhuma cópia dela; nada foi apagado"
   for d in "${copias[@]}"; do
-    if python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge-copia" "$blob_copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
-$(status_sugerido "$d")"; fi
+    if python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge-copia" "$blob_copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); continue; fi
+    g=(git -c core.fsmonitor= --no-optional-locks -C "$d")
+    pend="$pend
+$(status_sugerido "$d" --ignored)"
+    indice_sem_marca || pend="$pend
+$(conferencia "$d" ls-files -v)"  # o status não mostra a marca, e o ls-files não lista o arquivo novo, no stage ou ignorado
   done
   echo "limpeza: sem merge, cópias apagadas=$apagadas; a branch local e a remota de $ref ficam"
   [ -z "$pend" ] || { printf 'pendente, confira:%s\n' "$pend"; exit 3; }
