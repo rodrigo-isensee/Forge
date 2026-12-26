@@ -55,7 +55,12 @@ Sondas em repositório de brinquedo com `gh` falso. Em todas as linhas com falta
 
 ## Provas
 - `python3 -m unittest tests.test_forge_abrir_pr tests.test_ambiente_git.LeituraEstatica` no head: `Ran 88 tests`, `OK`.
-- Vermelho: `bin/forge-testes --vermelho 032904b6` ficou **sem veredito** aqui (CPU estrangulada no cgroup; encerrado pelo prazo sem resultado). No lugar, à mão: cópia do head por `git archive` no rascunho, com o `bin/forge-abrir-pr` da base, rodando `FaltaForaDoUtf8`: `FFFFE`. Os 4 `FAIL` são a falta sem o nome; o `ERROR` é só a assinatura nova, e a prova daquele teste é o mutante da linha 127.
+- Vermelho: `bin/forge-testes --vermelho 032904b6bd0737f12b19efc3385f52b2bb3cd9c8 --modulos test_forge_abrir_pr`, saída 0:
+  `vermelho: base=032904b6bd07 head=5768fca3eabb módulos=test_forge_abrir_pr (restrito por --modulos)`
+  `revertidos à base: bin/forge-abrir-pr, changelog.d/v052-abrir-pr-falta-diz-arquivo.md`
+  `mantidos no HEAD: tests/mutantes/v052-abrir-pr-falta-diz-arquivo.json, tests/test_forge_abrir_pr.py`
+  `contagem: não prova (passa na base)=72; prova (asserção)=4; prova (exceção)=1`
+  Os 4 por asserção são a falta sem o nome. O de exceção (`test_sem_arquivo_achado_a_falta_continua`) cai na base só pela assinatura nova; a prova dele é o mutante da linha 127.
 - Mutantes: a rodada local não executou (máquina acima do teto). Vale o check `mutação (specs do diff)` do CI, verde no head.
 - Cobertura dos mutantes conferida contra o diff: a procura na base (`bin/forge-abrir-pr:112`), o nome escapado (115), o corte (116) e as duas formas da linha 127 têm mutante declarado em `tests/mutantes/v052-abrir-pr-falta-diz-arquivo.json`. `bin/forge-mutante --conferir`: trechos no lugar.
 - Acessibilidade e E2E: não se aplicam (mensagem de linha de comando).
