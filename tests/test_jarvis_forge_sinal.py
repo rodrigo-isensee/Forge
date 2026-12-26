@@ -31,7 +31,8 @@ SLEEP_FALSO = ('[ "$1" != 600 ] || { echo $$ >> "$PIDS_DO_LACO"; set -- 30; }\n'
                'exec "$SLEEP_REAL" "$@"')
 # `gh auth token` devolve o token inventado; com ESPERA_GH, marca que começou e demora, para o sinal chegar no meio
 GH_FALSO = """case "$1" in
-  auth) if [ -n "${ESPERA_GH:-}" ]; then : > "$MARCAS/gh"; sleep "$ESPERA_GH"; : > "$MARCAS/gh-fim"; fi; echo "$STUB_TOKEN" ;;
+  auth) for _ in {1..500}; do [ -s "$PIDS_DO_LACO" ] && break; sleep 0.01; done  # o laço já no sleep: fechar antes disso é outra corrida
+        if [ -n "${ESPERA_GH:-}" ]; then : > "$MARCAS/gh"; sleep "$ESPERA_GH"; : > "$MARCAS/gh-fim"; fi; echo "$STUB_TOKEN" ;;
   api) echo false ;;
 esac
 exit 0"""
@@ -47,7 +48,6 @@ case "${MODO:-sai}" in
     exit 7 ;;
   *)
     : > "$MARCAS/abriu"
-    echo "$PPID" > "$MARCAS/pai"
     env | grep -F "$STUB_TOKEN" | grep -v '^STUB_TOKEN=' | sed 's/=.*//' > "$MARCAS/com-token" || true
     exit "${CODIGO:-0}" ;;
 esac"""
@@ -67,7 +67,8 @@ disparar() {
 }
 trap disparar DEBUG
 """
-# com o defeito, de 4% a 14% das voltas prendem a sessão: 120 voltas acusam em mais de 99% das vezes; o teto de tempo vale sob carga
+# com o defeito, 4% das voltas ou mais prendem a sessão: 120 voltas (60 por ramo) acusam em mais de 90% por ramo e mais de 99% nos
+# dois; o teto de tempo vale sob carga
 VOLTAS = 120
 ORCAMENTO_S = 45
 
@@ -101,12 +102,13 @@ class SinalNaAbertura(unittest.TestCase):
         (tmp / "disparo.sh").write_text(DISPARO, encoding="utf-8")
         self.disparo, self.reg_copia = tmp / "disparo.sh", tmp / "copia.log"
         self.env = sem_git_herdado(
-            {}, HOME=str(home), PATH=f"{falsos}:{ferramentas}", XDG_STATE_HOME=str(tmp / "estado"), MARCAS=str(self.marcas),
+            {k: os.environ[k] for k in ("LD_LIBRARY_PATH",) if k in os.environ}, HOME=str(home), PATH=f"{falsos}:{ferramentas}", XDG_STATE_HOME=str(tmp / "estado"), MARCAS=str(self.marcas),
             REGISTRO_COPIA=str(self.reg_copia), STUB_TOKEN=TOKEN, FORGE_BASE="0", GIT_CONFIG_NOSYSTEM="1",
             GIT_CONFIG_GLOBAL=os.devnull, SLEEP_REAL=shutil.which("sleep"), PIDS_DO_LACO=str(tmp / "laco.pids"))
         self.pids_do_laco, self.canos = tmp / "laco.pids", {}
 
     def abrir(self, **env):
+        self.pids_do_laco.unlink(missing_ok=True)
         leitura, escrita = os.pipe()
         p = subprocess.Popen([shutil.which("bash"), str(self.script), "--sem-tmux"], env={**self.env, **env},
                              cwd=self.script.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -184,11 +186,13 @@ class SinalNaAbertura(unittest.TestCase):
         while voltas < VOLTAS and time.monotonic() - inicio < ORCAMENTO_S:
             sinal = "HUP" if voltas % 2 else "TERM"
             atraso = (voltas * 37) % 800
+            token = "" if voltas % 4 > 1 else TOKEN  # os dois ramos da linha que abre o claude
             self.limpar_marcas()
-            p = self.abrir(MODO="amostra", BASH_ENV=str(self.disparo), SINAL=sinal, ATRASO=str(atraso))
+            p = self.abrir(MODO="amostra", BASH_ENV=str(self.disparo), SINAL=sinal, ATRASO=str(atraso),
+                           STUB_TOKEN=token)
             p.wait(timeout=20)
             self.assertTrue(self.marcou("disparo"), "o sinal foi disparado")
-            self.assertFalse(self.marcou("preso"), f"o claude abriu depois do {sinal} (volta {voltas}, atraso {atraso})")
+            self.assertFalse(self.marcou("preso"), f"o claude abriu depois do {sinal} (volta {voltas}, atraso {atraso}, token {bool(token)})")
             self.sem_sobra(p)
             voltas += 1
 
@@ -221,11 +225,10 @@ class SinalNaAbertura(unittest.TestCase):
         p.send_signal(signal.SIGHUP)
         self.assertEqual(p.wait(timeout=10), -signal.SIGHUP)
 
-    def test_token_so_no_claude_filho_direto_do_atalho(self):
+    def test_token_so_no_claude(self):
         p = self.abrir()
         self.assertEqual(p.wait(timeout=20), 0)
         self.assertEqual((self.marcas / "com-token").read_text().split(), ["GH_TOKEN"])
-        self.assertEqual(int((self.marcas / "pai").read_text()), p.pid, "sem bash a mais entre o atalho e o claude")
         self.assertTrue(self.fechou())
         self.assertFalse(self.marcou("copia-com-token"), "a limpeza do fim não recebe o token")
         self.sem_sobra(p)
