@@ -96,8 +96,8 @@
       "id": "M10",
       "guarda": "E900.295: o status do fechamento sem merge sai pela linha protegida",
       "arquivo": "bin/forge-fechar",
-      "de": "$(status_sugerido \"$d\")\"; fi",
-      "para": "git -C $(printf '%q' \"$d\") status --short --branch\"; fi",
+      "de": "$(status_sugerido \"$d\")\"\n    else pend",
+      "para": "git -C $(printf '%q' \"$d\") status --short --branch\"\n    else pend",
       "testes": [
         "tests.test_fechar_limpar_clone.ComandoSugeridoSemMergeProtegido.test_filtro_troca_o_status_pela_leitura_da_config"
       ]
