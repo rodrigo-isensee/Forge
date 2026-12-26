@@ -155,10 +155,11 @@ class Recusadas(Promocao):
 
     def test_substituicao_de_objeto_nao_esconde_a_versao_na_homolog(self):
         self.pronta()
-        self.marcar()
         antiga = self.git("rev-parse", "origin/homolog")
         self.git("push", "-q", "origin", "develop:homolog")
         self.git("fetch", "-q", "origin")
+        self.avancar()  # a marca é outro commit: a troca do commit da homolog não muda a leitura dela
+        self.marcar()
         self.git("replace", self.git("rev-parse", "origin/homolog"), antiga)
         self.recusa(PRONTO, "não é a marca")
 
