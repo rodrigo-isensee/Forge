@@ -54,8 +54,8 @@
       "id": "U7",
       "guarda": "o clone de outro origin sai do laço antes das checagens que apagam",
       "arquivo": "bin/forge-fechar",
-      "de": "git -C $(printf '%q' \"$d\") remote -v\"\n      continue\n",
-      "para": "git -C $(printf '%q' \"$d\") remote -v\"\n",
+      "de": "$(conferencia \"$d\" remote -v)\"\n      continue\n",
+      "para": "$(conferencia \"$d\" remote -v)\"\n",
       "testes": ["tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_clone_de_outro_origin_fica_pendente_e_avisa"]
     }
   ]
