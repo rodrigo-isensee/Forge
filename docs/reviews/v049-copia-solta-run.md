@@ -3,52 +3,39 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-solta-run
-commit: 8451a40f4e02bccdaf5bbfb0c030c13d8452cbff
+commit: 389e4629c66be680300a9c82d55cd2dd21756cea
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-26
 ---
-# Review: v049, os registros de `.forge/run/` não seguram a cópia terminada (PR 1824, E1.4040)
-
-## Achados
-- A5 (recomendado) bin/forge-copia:1208 · link sem alvo dentro do `.git` da cópia (sondei `.git/hooks/pre-commit`) segura a cópia, que antes saía, e a tela diz "arquivo sem leitura" e "devolva a permissão", o que não resolve. Reproduzido. Sugestão: mensagem que cite o link sem alvo
+# Review: v049, os registros de `.forge/run/` não seguram a cópia terminada (PR 1824, E1.4047)
 
 ## Parecer
-Aprovado. O A4 e o A3 da rodada anterior fecharam. O A5 é novo, erra para o lado seguro (a cópia fica) e não apareceu em nenhuma cópia real. Quem revisou não escreveu o código.
+Aprovado, sem achado aberto. O A5 fechou, e clone e worktree limpos seguem saindo. Quem revisou não escreveu o código.
 
-**Delta lido:** de 0c32f373dd56b14906a4a15f9e37f125ec188e93 a 8451a40f4e02bccdaf5bbfb0c030c13d8452cbff, em `bin/forge-copia`, nos testes, nas specs de mutantes e no fragmento.
+**Delta lido:** de 8451a40f4e02bccdaf5bbfb0c030c13d8452cbff a 389e4629c66be680300a9c82d55cd2dd21756cea, em `bin/forge-copia`, nos testes, nas specs de mutantes e no fragmento.
 
-**A4 fechado.** Repeti as duas sondas sem o privilégio que ignora a permissão: `varrer --apagar`, devolver a permissão, `varrer --apagar` de novo.
+Sondei o `limpar` do commit anterior e o de agora, sem o privilégio que ignora a permissão, em cópias com os seis registros:
 
-| Sonda | Commit anterior | Agora |
+| Cópia | Commit anterior | Agora |
 |---|---|---|
-| `dados/.git` sem leitura | vai ao `.lixo`, a 2ª rodada termina e o commit some | fica nas duas rodadas, commit intacto |
-| `dados/.git/HEAD` sem leitura | apagada na 1ª rodada, o commit some | fica nas duas rodadas, commit intacto |
+| link sem alvo em `.git/hooks/pre-commit` (A5) | fica, e a tela diz "arquivo sem leitura" e "devolva a permissão" | fica, e a tela diz "link sem alvo" e "apague o link ou refaça o alvo" |
+| a mesma, com o link apagado como a tela manda | sai | sai |
+| link com alvo que abre, no mesmo lugar | sai | sai |
+| arquivo comum do `.git` sem leitura | fica, "devolva a permissão" | igual |
+| clone limpo e worktree limpa | saem | saem |
+| clone com worktree ligada de `gitdir` vazio ou ausente | **apagado** | fica, "registro de worktree ligada" |
 
-**A3 fechado.** Com padrão negativo no `.gitattributes` versionado, a cópia segue presa, mas a tela agora diz para corrigir o que o aviso aponta, cita o `.gitattributes` como exemplo e manda repetir a limpeza.
+Com o `varrer --apagar` de agora, o clone limpo e a worktree limpa também saíram, e os clones de `gitdir` vazio e ausente ficaram.
 
-**A varredura prende cópia comum que hoje sai?** Não nos casos de projeto com dependências ou ambiente virtual. Comparei o `varrer --seco` do commit anterior com o de agora, em cópias que têm os seis registros:
+**Efeito nas cópias reais.** Rodei só a parte nova, em leitura, nas 69 cópias de `~/.forge-contrib/wt`, todas clones. A varredura não segurou nenhuma. A guarda de `worktrees` pegou uma, a `base`, que o `git worktree list` já segura por ter worktrees ligadas de verdade. Tempo: 1,77 s no total, 0,10 s na mais lenta.
 
-| Cópia | Antes | Agora |
-|---|---|---|
-| limpa; só com bytecode; com pasta vazia; com `node_modules` só de pastas vazias e ignorada | sai | sai |
-| `node_modules` ignorada com arquivo, com pacote que traz `.git`, ou como link | fica, por arquivo ignorado | igual |
-| `.venv` ignorada, com e sem pacote editável que traz `.git` | fica, por arquivo ignorado | igual |
-| `.git` aninhado legível ao lado de arquivo versionado | sai | **fica**, custo declarado no PR |
-| link sem alvo dentro do `.git` da cópia | sai | **fica** (A5) |
+**Leitura do código.** A guarda nova lê a pasta `worktrees` direto do git do clone, sem depender do `worktree list`, e repete a forma da guarda de `modules`. A administração de uma worktree não tem essa pasta, por isso a guarda não prende a worktree limpa. A varredura agora cobre também essa administração, que a rodada anterior deixou como não verificada. O veredito sobre o A3 e o A4 da segurança é dela.
 
-A cópia com dependências instaladas já ficava antes, por ter arquivo ignorado; este PR não muda isso. Nas 59 cópias reais de `~/.forge-contrib/wt`, só lendo, a varredura nova não segurou nenhuma.
+**Testes.** Verdes na minha cópia: os 7 de `WorktreeLigadaCalada`, os de `GitAninhado` e o `test_s2_submodulo_depois_da_leitura_do_indice`. No CI deste commit passaram os quatro jobs de mutação, um por spec `tests/mutantes/v049-copia-solta-run*.json`, inclusive a nova. Dois mutantes antigos, os da chamada da varredura e do percurso do `.git`, tiveram só o trecho atualizado; a guarda e o teste são os mesmos.
 
-**Tempo.** Com a máquina carregada (carga perto de 30), numa árvore sintética de 200 mil arquivos: 0,17 a 0,19 s, contra 0,53 a 0,70 s do `git status` na mesma árvore. As 59 cópias reais somaram 1,08 s; a mais lenta levou 0,19 s. A árvore sintética tinha acabado de ser criada, com o disco em memória; a frio não medi. A `sujeira()` roda mais de uma vez por cópia apagada, e o custo se repete.
-
-**Valor esperado trocado num teste antigo.** Em `test_s2_submodulo_depois_da_leitura_do_indice`, a troca está certa: o teste ainda exige que o filtro do submódulo não rode e que a cópia fique, e só mudou qual guarda a segura. A conferência posterior, que ele citava, segue exigida pelos testes do filtro, do include e da worktree na mesma classe.
-
-**Testes.** Verdes na minha cópia: os 16 de `tests.test_forge_copia_gerados` e o teste antigo trocado (17 no total). No CI deste commit, os 20 mutantes das três specs `tests/mutantes/v049-copia-solta-run*.json` morreram, inclusive os das guardas novas (bin/forge-copia:1199, 1203, 1206, 1208, 1211 e 1272).
-
-**Tamanho.** 57 adições e 13 remoções em `bin/forge-copia` no PR inteiro, dentro do limite de 150.
-
-**Não verificado.** Na cópia que é worktree, a pasta de administração dela fica fora da varredura; o PR declara isso, e não sondei.
+**Tamanho.** No PR inteiro, 71 adições e 13 remoções em `bin/forge-copia`, o único arquivo de código: 84 linhas, dentro do limite de 150.
 
 **Afrouxamento.** O rótulo `afrouxa-regra` espera as três revisões. Guardar e conferir a saída do `varrer --seco` novo segue como condição da instalação, não deste merge.
 
-- ci: 8451a40f4e02bccdaf5bbfb0c030c13d8452cbff verde
+- ci: 389e4629c66be680300a9c82d55cd2dd21756cea verde
