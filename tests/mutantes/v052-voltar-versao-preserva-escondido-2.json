@@ -1,0 +1,54 @@
+{
+  "pedido": "v052-voltar-versao-preserva-escondido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M15",
+      "guarda": "voltar-versao: o caractere de controle é o que se escapa",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if unicodedata.category(c) in (\"Cc\", \"Cf\", \"Zl\", \"Zp\") else c",
+      "para": "if False else c",
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_nome_com_controle_sai_escapado"]
+    },
+    {
+      "id": "M16",
+      "guarda": "voltar-versao: o campo vazio do ls-files não é entrada",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "for e in saida.split(\"\\0\") if e)",
+      "para": "for e in saida.split(\"\\0\") if True)",
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_sem_mudanca_volta"]
+    },
+    {
+      "id": "M17",
+      "guarda": "voltar-versao: o skip-worktree (S) também é marca",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "campos[0] == \"S\" or campos[0].islower()",
+      "para": "campos[0].islower()",
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_com_mudanca_fica_byte_a_byte_e_e_listado"]
+    },
+    {
+      "id": "M18",
+      "guarda": "voltar-versao: só o arquivo marcado é comparado com o índice",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if nome in marcas and mudou_no_disco",
+      "para": "if mudou_no_disco",
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_sem_mudanca_volta"]
+    },
+    {
+      "id": "M19",
+      "guarda": "voltar-versao: marcas ilegíveis param antes da cópia",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if escondidos is None:",
+      "para": "if False:",
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcas_que_nao_se_leem_nao_copiam_nada"]
+    },
+    {
+      "id": "M20",
+      "guarda": "voltar-versao: o disco igual ao índice não é mudança",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "git(projeto, \"hash-object\", *cru, \"--\", nome)[1] != objeto for",
+      "para": "True for",
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcado_sem_mudanca_volta"]
+    }
+  ]
+}
