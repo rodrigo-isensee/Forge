@@ -1191,12 +1191,13 @@ def gerado(entrada):
     return partes[-1].endswith(".pyc")
 
 
-def fora_da_vista(real):
-    """COPIA-GIT-ANINHADO: o que o git pode calar com rc 0 e sem aviso, ou None: `.git` abaixo da raiz, pasta que não abre e, dentro do
-    .git da raiz (reflog, worktree ligada), arquivo sem leitura. Varredura própria, que não segue link; erro de leitura segura."""
-    pilha = [real]
+def fora_da_vista(real, dele):
+    """COPIA-GIT-ANINHADO: o que o git pode calar com rc 0 e sem aviso, ou None: `.git` abaixo da raiz, pasta que não abre e, dentro da
+    pasta do git da cópia (`dele`: reflog, worktree ligada), arquivo sem leitura ou link sem alvo. Na worktree, `dele` é a administração
+    dela no principal e entra à parte. Varredura própria, que não segue link; erro de leitura segura."""
+    pilha = [real] if dele == f"{real}/.git" else [real, dele]
     for pasta in pilha:  # a lista cresce com as subpastas achadas
-        no_git = f"{pasta}/".startswith(f"{real}/.git/")
+        no_git = f"{pasta}/".startswith(f"{dele}/")
         try:
             with os.scandir(pasta) as achados:
                 for achado in achados:
@@ -1206,6 +1207,8 @@ def fora_da_vista(real):
                     if achado.is_dir(follow_symlinks=False):
                         pilha.append(achado.path)
                     elif no_git and not os.access(achado.path, os.R_OK):
+                        if achado.is_symlink():
+                            return f"link sem alvo (ou com alvo que não abre) no .git: {achado.path!r}", "apague o link ou refaça o alvo"
                         return f"arquivo sem leitura no .git: {achado.path!r}", "devolva a permissão de leitura"
         except OSError as e:
             return f"pasta que não abre: {pasta!r} ({e.strerror})", "devolva a permissão de leitura"
@@ -1220,7 +1223,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
     projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
     COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
-    COPIA-GIT-ANINHADO: por fim, o fora_da_vista."""
+    COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre."""
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
@@ -1269,8 +1272,19 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     if sobra:
         return (f"a cópia {real} tem sobra de submódulo em {modulos!r} (não vazia, link ou ilegível), que o `git status` não "
                 "mostra; ela fica (confira commit local e stash de cada submódulo ali e apague à mão)")
-    if oculto := fora_da_vista(real):  # por último: a varredura só roda na cópia que já sairia
+    dele = dele.removesuffix("\n")
+    if oculto := fora_da_vista(real, dele):  # por último: a varredura só roda na cópia que já sairia
         return f"a cópia {real} tem {oculto[0]}; ela fica ({oculto[1]} e repita a limpeza)"
+    registros = os.path.join(dele, "worktrees")  # o `worktree list` pula, com rc 0, o registro de `gitdir` vazio ou ausente
+    try:
+        ligadas = os.path.islink(registros) or bool(os.listdir(registros))
+    except FileNotFoundError:
+        ligadas = False
+    except OSError:  # não abre, ou não é pasta
+        ligadas = True
+    if ligadas:
+        return (f"o clone {real} tem registro de worktree ligada em {registros!r} (não vazia, link ou ilegível), que o `git worktree list` "
+                "pode não mostrar; ele fica (confira os commits dessa worktree, tire o registro e repita a limpeza)")
     return None
 
 

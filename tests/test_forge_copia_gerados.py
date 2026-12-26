@@ -3,6 +3,8 @@ E1.3986, corte 1 do COPIA-LEVE-DISCO). Seis nomes exatos, lista fechada; qualque
 test_forge_copia_varrer (sem rede, R-CUSTO)."""
 import ctypes
 import os
+import resource
+import shutil
 import subprocess
 import sys
 import unittest
@@ -10,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+from ambiente_git import sem_manutencao  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 SEIS = ("testes.log", "erros.log", "pesado.json", ".trava", "comandos.jsonl", ".gitignore")
@@ -288,6 +291,112 @@ class GitAninhado(BaseSemLeitura):
                 self.envelhecer(d)
                 self.fechar(d / ".git" / parte.format(f"ligada-{d.name}"))
                 self.segura(d, motivo)
+
+
+class WorktreeLigadaCalada(BaseSemLeitura):
+    """O registro de worktree que o git pula com rc 0 e a administração da worktree sem leitura (segurança A3 e A4 e review A5 do PR 1824)."""
+
+    def ligar(self, d):
+        """Worktree ligada ao clone `d`, em --detach e com um commit que só ela tem; devolve (a pasta dela, o registro)."""
+        alvo = self.fora / f"ligada-{d.name}"
+        self.git(d, "worktree", "add", "-q", "--detach", str(alvo))
+        self.commit(alvo)
+        self.envelhecer(d)
+        return alvo, d / ".git" / "worktrees" / alvo.name
+
+    def calada(self, d):
+        """O git de agora não lista a ligada nem o commit dela."""
+        self.assertEqual(self.git(d, "worktree", "list", "--porcelain").stdout.count("worktree "), 1)
+        self.assertEqual(self.git(d, "rev-list", "--all", "--reflog", "--not", "--remotes").stdout, "")
+
+    def test_s7_move_sem_espaco_deixa_gitdir_vazio_e_o_clone_fica(self):
+        d = self.com_registros("c1")
+        alvo, registro = self.ligar(d)
+        movida = self.fora / "movida"
+        subprocess.run(["git", "worktree", "move", str(alvo), str(movida)], cwd=d, env=sem_manutencao(self.env), capture_output=True,
+                       preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0)))  # nada se grava, como no disco cheio
+        self.assertEqual((registro / "gitdir").stat().st_size, 0)
+        self.calada(d)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("registro de worktree ligada", r.stdout)
+        self.assertEqual(self.git(movida, "log", "-1", "--format=%s").stdout, "c\n")
+
+    def test_s8_gitdir_vazio_ou_ausente_segura_o_clone(self):
+        for nome, estragar in (("vazio", lambda g: g.write_text("")), ("ausente", lambda g: g.unlink())):
+            with self.subTest(gitdir=nome):
+                d = self.com_registros(nome)
+                estragar(self.ligar(d)[1] / "gitdir")
+                self.calada(d)
+                self.assertFica(self.varrer(), nome, "registro de worktree ligada")
+                self.segura(d, "registro de worktree ligada")
+
+    def test_worktrees_que_e_link_ou_arquivo_segura_e_a_pasta_vazia_nao(self):
+        (self.fora / "vazia").mkdir()
+        for nome, por in (("link", lambda w: w.symlink_to(self.fora / "vazia")), ("arquivo", lambda w: w.write_text("x\n"))):
+            with self.subTest(nome=nome):
+                d = self.com_registros(nome)
+                por(d / ".git" / "worktrees")
+                self.segura(d, "registro de worktree ligada")
+        d = self.com_registros("vazia")
+        (d / ".git" / "worktrees").mkdir()
+        r = self.copia("limpar", str(d))
+        self.assertEqual((r.returncode, d.exists()), (0, False), r.stderr)
+
+    def test_clone_com_a_ligada_removida_sai(self):
+        d = self.com_registros("c1")
+        alvo = self.fora / "ligada"
+        self.git(d, "worktree", "add", "-q", "--detach", str(alvo))
+        self.git(d, "worktree", "remove", str(alvo))
+        self.envelhecer(d)
+        r = self.copia("limpar", str(d))
+        self.assertEqual((r.returncode, d.exists()), (0, False), r.stderr)
+
+    def test_git_que_e_link_para_pasta_de_fora_tambem_e_conferido(self):
+        d = self.com_registros("c1")
+        fora = self.fora / "git-c1"
+        shutil.move(d / ".git", fora)
+        (d / ".git").symlink_to(fora)
+        self.fechar(fora / "logs")
+        self.segura(d, "pasta que não abre")
+
+    def test_a5_link_sem_alvo_no_git_diz_que_e_link(self):
+        d = self.com_registros("c1")
+        (d / ".git" / "hooks").mkdir(exist_ok=True)
+        (d / ".git" / "hooks" / "pre-commit").symlink_to("/nao/existe")
+        self.segura(d, "link sem alvo")
+        self.segura(d, "apague o link ou refaça o alvo")
+
+    def worktree(self, nome, solto=False):
+        """Worktree do principal, com os registros; com `solto`, um commit feito em --detach que só o reflog dela guarda."""
+        w = self.wt / nome
+        self.assertEqual(self.copia("worktree", str(w), "--branch", f"melhoria/{nome}").returncode, 0)
+        (self.origem / ".git" / "info" / "exclude").write_text(".forge\n")
+        (w / ".forge" / "run").mkdir(parents=True, exist_ok=True)
+        for n in SEIS:
+            (w / ".forge" / "run" / n).write_text("x\n")
+        if solto:
+            self.git(w, "switch", "-q", "--detach")
+            self.commit(w)
+            self.git(w, "switch", "-q", f"melhoria/{nome}")
+        return self.envelhecer(w), Path(self.git(w, "rev-parse", "--absolute-git-dir").stdout.strip())
+
+    def test_s9_administracao_da_worktree_sem_leitura_segura(self):
+        (self.home.parent / "falsos" / "gh").write_text(test_forge_copia_varrer.GH_ENVIADAS)
+        (self.home.parent / "abertos").write_text("")
+        self.env["GH_ABERTOS"] = str(self.home.parent / "abertos")
+        self.worktree("w-legivel", solto=True)
+        self.worktree("w-limpa")
+        for nome, parte in (("w-arquivo", "logs/HEAD"), ("w-pasta", "logs")):
+            self.fechar(self.worktree(nome, solto=True)[1] / parte)
+        r = self.copia("varrer", "--enviadas", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        linhas = {lin.split("'")[1]: lin for lin in r.stdout.splitlines() if "'" in lin}
+        for nome, motivo in (("w-legivel", "commit fora dos ramos vivos"), ("w-arquivo", "arquivo sem leitura"),
+                             ("w-pasta", "pasta que não abre")):
+            self.assertFica(linhas, nome, motivo)
+            self.assertTrue((self.wt / nome / ".git").is_file())
+        self.assertFalse((self.wt / "w-limpa").exists(), r.stdout)
 
 
 if __name__ == "__main__":

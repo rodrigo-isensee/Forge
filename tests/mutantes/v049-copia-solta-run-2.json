@@ -26,7 +26,7 @@
       "id": "M11",
       "guarda": "COPIA-GIT-ANINHADO: a varredura roda na cópia que já sairia",
       "arquivo": "bin/forge-copia",
-      "de": "    if oculto := fora_da_vista(real):",
+      "de": "    if oculto := fora_da_vista(real, dele):",
       "para": "    if oculto := None:",
       "testes": [
         "tests.test_forge_copia_gerados.GitAninhado.test_repositorio_aninhado_ilegivel_fica_nas_duas_rodadas_e_o_commit_sobrevive"

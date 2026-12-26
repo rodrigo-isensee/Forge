@@ -36,8 +36,8 @@
       "id": "M20",
       "guarda": "COPIA-GIT-ANINHADO: o .git da raiz é percorrido até o fundo",
       "arquivo": "bin/forge-copia",
-      "de": "        no_git = f\"{pasta}/\".startswith(f\"{real}/.git/\")",
-      "para": "        no_git = pasta == f\"{real}/.git\"",
+      "de": "        no_git = f\"{pasta}/\".startswith(f\"{dele}/\")",
+      "para": "        no_git = pasta == dele",
       "testes": [
         "tests.test_forge_copia_gerados.GitAninhado.test_git_da_copia_sem_leitura_segura"
       ]
