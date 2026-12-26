@@ -3,61 +3,60 @@ tipo: qa
 contrato: 1
 pedido: release-0.50.8
 branch: melhoria/release-0.50.8
-commit: 60e9574f87da562cc9ce6bbffd1feefb722b6901
-parecer: reprovado
-escopo: completo
+commit: 087f5a47435f5d1d1606ec68f4440d272d2dae3f
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
+bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-26
 ---
 # QA: release-0.50.8 (leva contra a main)
 
-**Reprovado por uma entrada de texto.** O código passou: projeto novo, atualização da 0.50.7 e volta funcionaram neste head. Mas a seção 0.50.8 do CHANGELOG promete um comportamento do `forge-init` que nenhum projeto recebe (A1), e o corpo do PR 1814 repete a promessa em "Para quem atualiza". O conserto é de texto, sem mudar código.
+**Aprovado. O A1 está fechado.** A entrada do #1785 no CHANGELOG e a linha dele no corpo do PR 1814 agora dizem o que o projeto recebe: o `forge-init` sabe escolher o comando pelo lockfile, mas o comando ainda não aparece em projeto nenhum, até o dono aplicar o patch no modelo. Nesta volta mudou só uma linha de texto; os ensaios de `60e9574f87da562cc9ce6bbffd1feefb722b6901` seguem valendo e não foram repetidos.
 
 afrouxamento real: não
 
-- ci: 60e9574f87da562cc9ce6bbffd1feefb722b6901 verde
+- ci: 087f5a47435f5d1d1606ec68f4440d272d2dae3f verde
 
-Run 51940592178 do head revisado: concluído com sucesso, 20 jobs verdes e 5 pulados (os de push na develop).
+Run 51943243122 do head revisado: no `gh pr checks 1814`, 23 jobs verdes, 5 pulados (os de push na develop e a cobertura informativa) e pendente só o `bateria (espera parecer)`.
 
 ## Achados
-- A1 (bloqueante) CHANGELOG.md:21 · Reproduzido: o forge-init deste head, com package-lock.json, não grava comando de instalar no pre-push.local; o modelo não tem o marcador (patch K152 não aplicado). Reescrever a entrada e a linha do #1785 no corpo do PR 1814.
-- A2 (recomendado) docs/propostas/k152-pre-push.md:1 · o patch do modelo, que só o dono aplica, segue pendente; sem ele, a escolha do comando pelo lockfile (#1785) não tem efeito em projeto nenhum.
+- A2 (recomendado) docs/propostas/k152-pre-push.md:1 · o patch do modelo, que só o dono aplica, segue pendente; sem ele, a escolha do comando pelo lockfile (#1785) não tem efeito em projeto nenhum. O CHANGELOG e o corpo do PR 1814 já declaram isso.
 
-### A1: passos, esperado e obtido
-- **Passos:** pasta nova com `git init`, `package.json` e `package-lock.json`; `bin/forge-init` deste head; abrir `.githooks/pre-push.local`.
-- **Esperado, pelo CHANGELOG:** o arquivo grava o comando de instalar do npm.
-- **Obtido:** o arquivo não tem a linha `instalar=` nem comando de instalar algum. `grep -c 'instalar\|INSTALAR' templates/projeto/.githooks/pre-push.local` dá 0.
-- **Por que os testes passam:** `tests/test_prepush_k152.py` aplica o patch da proposta numa cópia do modelo antes de rodar o `forge-init`.
-- **Texto sugerido:** "O `forge-init` passa a escolher pelo lockfile o comando de instalar da stack. Ele ainda não aparece no projeto: falta o dono aplicar no modelo o patch de `docs/propostas/k152-pre-push.md`." No corpo do PR, a mesma ressalva no lugar de "O `pre-push.local` mostra o comando".
-- **Dono do conserto:** `tech-lead` (texto da marca).
+## Delta desta volta
+`forge-check parecer delta` lista `60e9574f87da562cc9ce6bbffd1feefb722b6901..087f5a47435f5d1d1606ec68f4440d272d2dae3f` e, no domínio, só o `CHANGELOG.md` (uma linha).
+
+| Conferência | Resultado |
+|---|---|
+| `CHANGELOG.md:21`: diz que o `forge-init` escolhe pelo lockfile e que o comando ainda não aparece no projeto, citando o patch | passou |
+| O patch citado existe (`docs/propostas/k152-pre-push.md`) e o modelo `templates/projeto/.githooks/pre-push.local` segue sem o comando de instalar (contagem 0), como o texto diz | passou |
+| Corpo do PR 1814, "Para quem atualiza": mesma ressalva, e vale para projeto iniciado a partir da versão que levar o patch | passou |
+| Corpo do PR 1814, "Regras afrouxadas na versão": o #1785 aparece como "ainda sem efeito nos projetos" | passou |
+| A promessa antiga ("grava no pre-push.local o comando") saiu do `CHANGELOG.md` e de `changelog.d/` | passou |
+| `scripts/conferir-release.py --base origin/main`: base 0.50.7, release 0.50.8, sem fragmento pendente; `forge-check docs --base develop`: ok | passou |
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| E2.2-1: a leva contra a main, os 21 PRs juntos | CT-01 | dois PRs no mesmo arquivo | passou |
-| E2.2-2: a seção 0.50.8 diz só o que foi entregue | CT-02 | promessa sem efeito no projeto | **falhou (A1)** |
-| E2.2-3: projeto novo | CT-03 | lockfile do npm | passou (fora o A1) |
-| E2.2-4: atualização da 0.50.7 | CT-04, CT-05 | filtro do git, só a data mudada | passou |
-| E2.2-5: a volta | CT-06 a CT-08 | mesclada ou não, escondido, esparso | passou |
-| E2.2-6: falta algo para quem atualiza | CT-09 | notas publicadas | ressalva: A1 |
-| Regras afrouxadas declaradas | CT-10 | contra a main | passou |
+| E2.2-1: a leva contra a main, os 21 PRs juntos | CT-01 | dois PRs no mesmo arquivo | passou (volta anterior) |
+| E2.2-2: a seção 0.50.8 diz só o que foi entregue | CT-02, CT-11 | promessa sem efeito no projeto | passou (A1 fechado) |
+| E2.2-3: projeto novo | CT-03 | lockfile do npm | passou (volta anterior) |
+| E2.2-4: atualização da 0.50.7 | CT-04, CT-05 | filtro do git, só a data mudada | passou (volta anterior) |
+| E2.2-5: a volta | CT-06 a CT-08 | mesclada ou não, escondido, esparso | passou (volta anterior) |
+| E2.2-6: falta algo para quem atualiza | CT-09, CT-11 | notas publicadas | passou |
+| Regras afrouxadas declaradas | CT-10 | contra a main | passou (volta anterior) |
 
 ## Cenários e resultado real
-Os ensaios rodaram em repositórios, `HOME` e Forge publicado descartáveis, com as tags `v0.50.7` e `v0.50.8` (no head revisado). Como nos testes do repositório, a recusa dentro do Claude, o terminal e o comando `claude` foram trocados por dublês; o resto é o `main` dos comandos.
+CT-01 a CT-10 rodaram em `60e9574f87da562cc9ce6bbffd1feefb722b6901`, em repositórios, `HOME` e Forge publicado descartáveis, com dublês para a recusa dentro do Claude, o terminal e o comando `claude`. Resumo:
 
-- CT-01: `git diff --stat 6d5ad1f58 60e9574f8` mostra só versões, `CHANGELOG.md`, `changelog.d/` e a spec de mutante. A junção do #1784 com o #1810 em `bin/forge-voltar-versao` foi exercida nos CT-06 a CT-08.
-- CT-02: os fragmentos somam 22 entradas, todas na seção; a 23ª é a nota do limite de 60 s, declarada no corpo. Nenhuma perdida e nenhuma repetida da 0.50.7. A entrada do #1785 não corresponde ao que o projeto recebe (A1).
-- CT-03: `forge-init` do head cria o projeto na 0.50.8, e o `forge-upgrade` sai 0 em seguida.
-- CT-04: projeto criado pela 0.50.7, `forge atualizar --sim` da 0.50.7: saída 0, ponto de retorno e marca criados, plugin trocado para `v0.50.8` pelo dublê, branch `forge/upgrade-0.50.8`, árvore limpa. Igual com filtro `required` do git.
-- CT-05: no head, projeto com filtro e só a data mudada: `forge-upgrade` sai 2 e `forge atualizar` sai 1, ambos mandando rodar `git status`, sem sugerir desfazer.
-- CT-06: volta da 0.50.8 sem mesclar (com e sem filtro): saída 0, branch `develop`, versão 0.50.7, árvore limpa. Mesclada (com e sem filtro): saída 0, branch `forge/voltar-0.50.8`, árvore limpa.
-- CT-07: volta com `.forge/config.json` em `skip-worktree` e alterado: o arquivo fica como estava e é listado. Com checkout esparso (`.forge` no cone): saída 0.
-- CT-08: volta com filtro e só a data mudada: recusa (1), com a mensagem "Salve ou desfaça"; depois de `git status`, sai 0. É o que o corpo descreve.
-- CT-09: sem migração: a atualização só muda `.forge/versao`.
-- CT-10: `tests/catraca.py --modo regras --base b189aec35` sai 0; aponta 18 testes com valor esperado trocado, os mesmos grupos da tabela do corpo. `hooks/`, `.github/`, `.githooks/`, `docs/regras/`, `tests/config.json` e `templates/` não mudam.
+- CT-01 e CT-02: a marca traz só versões, `CHANGELOG.md`, `changelog.d/` e a spec de mutante; nenhuma entrada perdida ou repetida.
+- CT-03 a CT-05: projeto novo, atualização da 0.50.7 (com e sem filtro do git) e recusa quando só a data mudou.
+- CT-06 a CT-08: volta mesclada ou não, com arquivo escondido, checkout esparso e filtro.
+- CT-09: sem migração.
+- CT-10: `tests/catraca.py --modo regras --base b189aec35` saiu 0, com os 18 testes de valor esperado trocado da tabela do corpo.
+- CT-11 (esta volta): as conferências de texto da tabela "Delta desta volta".
 
 ## Regras afrouxadas na versão (contra a main)
 Nenhuma regra protegida afrouxada. Mudam o que uma ferramenta aceita:
@@ -71,18 +70,12 @@ Nenhuma regra protegida afrouxada. Mudam o que uma ferramenta aceita:
 Os demais apertam ou mudam só texto.
 
 ## Mutação e testes
-- Nenhum teste novo na marca; o mutante `bin/forge-voltar-versao:150` usa teste que já existia.
-- `bin/forge-mutante` local: três tentativas sem execução (CPU estrangulada no cgroup). Saída do job de mutação do CI no head revisado (job 160590189660):
-
-```
-base=6d5ad1f587a8bd61a0df55a56929cb14d860bcd3 mb=6d5ad1f587a8bd61a0df55a56929cb14d860bcd3 rev=cd154f8bc5116e83cad001d862a57c236590ae7a
-forge-mutante: pedido=release-0.50.8 rev=cd154f8bc511 spec=863ddcd077d661caf75494eb11cdbc5613f6eceba661f00c6459124e25962708
-M1 · morreu · bin/forge-voltar-versao:150
-```
-
-- `scripts/conferir-release.py --base origin/main`: base 0.50.7, release 0.50.8, sem fragmento pendente. `forge-check docs --base develop`: ok.
+- Nenhum teste nem código novo nesta volta.
+- `tests/mutantes/release-0.50.8.json` (`bin/forge-voltar-versao:150`): o job `mutação (specs do diff)` do run 51943243122 passou no head revisado; a saída com o mutante morto, lida na volta anterior, era do job 160590189660.
 
 ## Limites
 - Não rodado aqui: suíte e mutação completas (valem as do CI), sessão real do Claude com o plugin trocado, skills e agentes mudados em uso, pasta de `.forge/` fora do cone esparso (coberta pelos testes do CI).
+- Nesta volta não apliquei o patch K152 nem rodei o `forge-init` de novo: o código e o modelo não mudaram.
+- Os corpos dos PRs de promoção e para a `main` não foram conferidos; esta etapa cobre o do PR 1814.
 - O nome com caractere de controle cru na lista da volta já é o A1 dos pareceres de review e de segurança desta leva; não repito como achado meu.
 - Acessibilidade: não se aplica (ferramenta de terminal).
