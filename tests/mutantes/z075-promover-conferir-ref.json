@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "compara com a origin/homolog, nao com a develop",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "\"origin/homolog^{commit}\"",
-      "para": "\"origin/develop^{commit}\"",
+      "de": "sha_da_ref(\"origin/homolog\")",
+      "para": "sha_da_ref(\"origin/develop\")",
       "testes": [
         "tests.test_promover_homolog.ConferirRef.test_parecer_reprovado_fora_da_homolog_da_rc_1_com_a_linha"
       ]

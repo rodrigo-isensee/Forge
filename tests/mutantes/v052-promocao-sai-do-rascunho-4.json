@@ -1,0 +1,118 @@
+{
+  "pedido": "v052-promocao-sai-do-rascunho-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M50",
+      "guarda": "a homolog dada vale no lugar da local",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if base is None:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_dada_vale_no_lugar_da_ref_local"
+      ]
+    },
+    {
+      "id": "M51",
+      "guarda": "a homolog local se lê pelo nome inteiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "base = sha_da_ref(\"origin/homolog\")",
+      "para": "base = git(\"rev-parse\", \"origin/homolog\").stdout.strip()",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_conferir_ref_com_ref_de_mesmo_nome_curto_le_a_remota"
+      ]
+    },
+    {
+      "id": "M52",
+      "guarda": "develop e homolog do passo 1 se leem pelo nome inteiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "shas = [sha_da_ref(r) for r in (ref, base)]",
+      "para": "shas = [git(\"rev-parse\", r).stdout.strip() for r in (ref, base)]",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_dry_run_com_ref_de_mesmo_nome_curto_le_a_remota"
+      ]
+    },
+    {
+      "id": "M53",
+      "guarda": "a homolog dada é um commit",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        exigir_commit(\"--homolog\", homolog)\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa"
+      ]
+    },
+    {
+      "id": "M55",
+      "guarda": "sem a origin/homolog para com o motivo",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if not base:\n",
+      "para": "    if base == 0:\n",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_sem_a_origin_homolog_recusa"
+      ]
+    },
+    {
+      "id": "M56",
+      "guarda": "o script lê sem substituição",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "env={**herdado, **SEM_SUBSTITUICAO})",
+      "para": "env=None)",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_substituicao_nao_esconde_o_parecer_reprovado"
+      ]
+    },
+    {
+      "id": "M57",
+      "guarda": "release com substituição recusa",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if git(\"for-each-ref\", \"--count=1\", \"refs/replace/\").stdout.strip():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_release_com_substituicao_recusa_nos_dois_modos",
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_substituicao_de_objeto_recusa_a_release"
+      ]
+    },
+    {
+      "id": "M58",
+      "guarda": "a conferência de substituição roda no --conferir-ref",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "passos.append((conferir_sem_substituicao,))",
+      "para": "pass",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_release_com_substituicao_recusa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M59",
+      "guarda": "a conferência de substituição roda na promoção",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        conferir_sem_substituicao()\n",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_release_com_substituicao_recusa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M54",
+      "guarda": "--homolog só recusa quando dada",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "args.homolog is not None and ",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.DryRun.test_dry_run_nunca_mescla",
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    },
+    {
+      "id": "M60",
+      "guarda": "--homolog com --conferir-ref vale",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": " and args.conferir_ref is None",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_dada_vale_no_lugar_da_ref_local"
+      ]
+    }
+  ]
+}

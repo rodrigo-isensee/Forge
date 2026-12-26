@@ -1,0 +1,83 @@
+{
+  "pedido": "v052-promocao-sai-do-rascunho-5",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M61",
+      "guarda": "comando que não é texto não muda o prazo",
+      "arquivo": "hooks/_comum.py",
+      "de": "if isinstance(comando, str) and prazo_longo",
+      "para": "if prazo_longo",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_comando_que_nao_e_texto_nao_muda_o_prazo"
+      ]
+    },
+    {
+      "id": "M62",
+      "guarda": "origin que não é endereço recusa pelo motivo",
+      "arquivo": "hooks/parecer.py",
+      "de": "not meu or ",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_origin_que_nao_e_o_forge"
+      ]
+    },
+    {
+      "id": "M63",
+      "guarda": "origin/x é a ref remota",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if nome.startswith(\"origin/\")",
+      "para": "if not nome",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    },
+    {
+      "id": "M64",
+      "guarda": "ref ausente para com o nome dela",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        if not sha:\n",
+      "para": "        if sha == 0:\n",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_sem_a_origin_homolog_recusa"
+      ]
+    },
+    {
+      "id": "M65",
+      "guarda": "conta o que a develop tem a mais",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "f\"{shas[1]}..{shas[0]}\"",
+      "para": "f\"{shas[0]}..{shas[1]}\"",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    },
+    {
+      "id": "M66",
+      "guarda": "a homolog vazia também se confere",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if homolog is not None:",
+      "para": "if homolog:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa"
+      ]
+    },
+    {
+      "id": "M67",
+      "guarda": "a ref se pede pelo nome inteiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "inteiro, ok_vazio=True",
+      "para": "nome, ok_vazio=True",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/promover-homolog.py",
+      "trecho": "git(\"rev-parse\", \"--verify\", \"-q\", f\"{r}^{{commit}}\", ok_vazio=True).returncode",
+      "motivo": "trocada por `if not sha` sobre sha_da_ref, com a mesma recusa e mensagem (M64 a cobre)"
+    }
+  ]
+}
