@@ -36,8 +36,8 @@
       "id": "SDP-M27",
       "guarda": "E1.4039: guardado e limpo é sucesso, mesmo com o erro do git",
       "arquivo": "bin/forge-desfazer",
-      "de": "if [ \"$rc\" -ne 0 ] && [ \"$(git",
-      "para": "if false && [ \"$(git",
+      "de": "if [ \"$rc\" -ne 0 ] && [ \"$depois\"",
+      "para": "if false && [ \"$depois\"",
       "testes": [
         "tests.test_salvar_desfazer.DesfazerProtegido.test_guarda_sem_nada_a_gravar_nao_abre_o_aninhado"
       ]
@@ -46,8 +46,8 @@
       "id": "SDP-M28",
       "guarda": "E1.4039: sem material guardado, a falha é dita",
       "arquivo": "bin/forge-desfazer",
-      "de": "[ \"$(git rev-parse -q --verify refs/stash || true)\" != \"$antes\" ]",
-      "para": "true",
+      "de": "&& [ \"$depois\" != \"$antes\" ] \\",
+      "para": "&& true \\",
       "testes": [
         "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_real_ao_guardar_e_dita"
       ]
@@ -56,8 +56,8 @@
       "id": "SDP-M29",
       "guarda": "E1.4039: com mudança ainda na pasta, a falha é dita",
       "arquivo": "bin/forge-desfazer",
-      "de": "&& [ -z \"$(estado --porcelain ${fora[@]+\"${fora[@]}\"})\" ]",
-      "para": "&& true",
+      "de": "&& [ -z \"$resto\" ]; then",
+      "para": "&& true; then",
       "testes": [
         "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_real_ao_guardar_e_dita"
       ]

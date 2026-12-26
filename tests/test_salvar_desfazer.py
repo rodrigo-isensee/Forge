@@ -572,6 +572,42 @@ class Iscas(Base):
         self.git("rm", "-q", "-f", "isca.txt")
         self.limpa()
 
+    def le_em_toda_configuracao(self, sub, **kw):
+        """A leitura do estado vale em toda configuração."""
+        pasta = self.aninha(self.proj)
+        self.git("push", "-q", "origin", "trabalho/x")
+        self.arma_aninhado(self.proj, pasta)
+        limpo, texto = dict(self.env), '[submodule "%s"]\n\tpath = sub\n\tignore = none\n'
+        for nome, env in ((b"s\xff", {"LC_ALL": "C.UTF-8"}),
+                          (b"sub", {"GIT_CONFIG_PARAMETERS": "'submodule.sub.ignore'='none'"})):
+            with self.subTest(nome):
+                (self.proj / ".gitmodules").write_bytes(texto.encode() % nome)
+                self.git("add", ".gitmodules")
+                self.git("commit", "-q", "-m", "gitmodules")
+                self.env = {**limpo, **env}
+                self.git("status", "--porcelain")
+                self.assertEqual(self.rodaram(), ["aninhado"], "a isca não dispara no git comum")
+                self.limpa()
+                self.ok(self.forge(sub, **kw))
+                self.env = dict(limpo)
+
+    def quebra_gitmodules(self):
+        """O git não consegue ler o estado: o comando para e explica, sem a linha em inglês."""
+        self.aninha(self.proj)
+        self.escrever(".gitmodules", '[submodule "sub"]\n\tpath = sub\n\tignore\n')
+        self.escrever("LEIA.md", "dois\n")
+
+    def para_sem_mudar(self, r, topo):
+        self.assertEqual(r.returncode, 1, self.saida(r))
+        self.assertIn("não consegui conferir o que mudou na pasta", r.stderr)
+        self.assertNotRegex(r.stderr, "(?m)^(fatal|error):")
+        self.assertEqual(self.git("rev-parse", "HEAD"), topo)
+        self.assertEqual((self.proj / "LEIA.md").read_text(encoding="utf-8"), "dois\n")
+
+    def sem_linha_do_git(self, r):
+        self.ok(r)
+        self.assertNotRegex(self.saida(r), "(?m)^(fatal|error):")
+
     def ok(self, r, *rodaram):
         self.assertEqual(r.returncode, 0, self.saida(r))
         self.assertEqual(self.rodaram(), sorted(rodaram))
@@ -663,6 +699,21 @@ class SalvarProtegido(Iscas):
         self.limpa()
         self.ok(self.forge("salvar", "m"))
         self.assertNotIn(".gitmodules", self.git("ls-tree", "--name-only", "HEAD").split())
+
+    def test_leitura_do_estado_vale_em_toda_configuracao(self):
+        self.le_em_toda_configuracao("salvar")
+
+    def test_falha_ao_ler_o_estado_para_o_comando(self):
+        self.quebra_gitmodules()
+        topo = self.git("rev-parse", "HEAD")
+        r = self.forge("salvar", "m")
+        self.para_sem_mudar(r, topo)
+        self.assertIn("não salvei nada", r.stderr)
+
+    def test_gitmodules_quebrado_sem_linha_do_git(self):
+        self.escrever(".gitmodules", "quebrado [\n")
+        self.sem_linha_do_git(self.forge("salvar", "m"))
+        self.assertEqual(self.git("show", "HEAD:.gitmodules"), "quebrado [")
 
     def test_aviso_mostra_o_nome_da_pasta_como_a_pessoa_o_ve(self):
         self.aninha(self.proj, "código antigo")
@@ -778,7 +829,36 @@ class DesfazerProtegido(Iscas):
         self.assertEqual(self.git("show", "stash@{0}^2:LEIA.md"), "dois")  # a versão preparada ficou guardada
         self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
         self.limpa()
-        self.ok(self.forge("desfazer", entrada="sim\n"))
+        self.nada_guardado(self.git("rev-parse", "refs/stash"))  # e não manda recuperar o guardado antigo
+
+    def nada_guardado(self, antes):
+        r = self.forge("desfazer", entrada="sim\n")
+        self.assertEqual((r.returncode, self.rodaram()), (1, []), self.saida(r))
+        self.assertIn("não guardei nada, e a pasta segue como estava", r.stderr)
+        self.assertNotIn("Pronto", r.stdout)
+        self.assertEqual(self.git("for-each-ref", "--format=%(objectname)", "refs/stash"), antes)
+
+    def test_sem_nada_guardado_explica_em_vez_de_dizer_pronto(self):
+        pasta = self.aninha(self.proj)
+        self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
+        self.nada_guardado("")
+        pasta.rename(self.tmp / "fora")
+        self.nada_guardado("")
+
+    def test_leitura_do_estado_vale_em_toda_configuracao(self):
+        self.le_em_toda_configuracao("desfazer", entrada="não\n")
+
+    def test_falha_ao_ler_o_estado_para_o_comando(self):
+        self.quebra_gitmodules()
+        topo = self.git("rev-parse", "HEAD")
+        r = self.forge("desfazer", entrada="sim\n")
+        self.para_sem_mudar(r, topo)
+        self.assertNotIn("Desfaço?", r.stderr)
+
+    def test_gitmodules_quebrado_sem_linha_do_git(self):
+        self.escrever(".gitmodules", "quebrado [\n")
+        self.sem_linha_do_git(self.forge("desfazer", entrada="sim\n"))
+        self.assertFalse((self.proj / ".gitmodules").exists())
 
     def test_guarda_o_novo_preparado_e_apagado_e_o_tirado_do_preparado(self):
         self.arma_aninhado(self.proj, self.aninha(self.proj))
@@ -804,7 +884,9 @@ class DesfazerProtegido(Iscas):
         """Só vale como guardado o que ficou guardado E saiu da pasta."""
         self.aninha(self.proj)
         casos = {"nada": ":", "guardou e não limpou": 'git stash store -m x "$(git stash create)"',
-                 "limpou e não guardou": "git checkout -q -- LEIA.md"}
+                 "limpou e não guardou": "git checkout -q -- LEIA.md",
+                 "guardou e o estado ficou ilegível": 'git stash store -m x "$(git stash create)"; git checkout -q -- LEIA.md; '
+                                                      'printf "[submodule \\"sub\\"]\\npath = sub\\nignore\\n" > .gitmodules'}
         for nome, corpo in casos.items():
             with self.subTest(nome):
                 self.escrever("LEIA.md", "dois\n")

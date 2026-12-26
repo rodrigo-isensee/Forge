@@ -6,8 +6,8 @@
       "id": "SDP-M13",
       "guarda": "E1.4024: a leitura do estado não abre o aninhado",
       "arquivo": "bin/forge-desfazer",
-      "de": "[ -n \"$(estado --porcelain)\" ]",
-      "para": "[ -n \"$(git status --porcelain)\" ]",
+      "de": "mudancas=\"$(estado --porcelain)\"",
+      "para": "mudancas=\"$(git status --porcelain)\"",
       "testes": [
         "tests.test_salvar_desfazer.DesfazerProtegido.test_guarda_e_recupera_sem_abrir_o_aninhado"
       ]

@@ -24,14 +24,16 @@ estado() (
   while IFS= read -r -d '' e; do
     if [ "${e#*$'\n'}" = all ]; then poe "${e%%$'\n'*}" all; else poe "${e%%$'\n'*}" dirty; fi
   done < <(
+    export LC_ALL=C
     chave='^(submodule\..*\.ignore|diff\.ignoresubmodules)$'
-    if [ -e .gitmodules ]; then git config -z -f .gitmodules --get-regexp "$chave" || true; else  # sem o arquivo, o git lê o registrado
+    if [ -e .gitmodules ]; then git config -z -f .gitmodules --get-regexp "$chave" 2>/dev/null || true; else  # sem o arquivo, o git lê o registrado
       for b in HEAD: :; do git config -z --blob "$b.gitmodules" --get-regexp "$chave" 2>/dev/null || true; done
     fi
     git config -z --get-regexp "$chave" || true
   )
   export GIT_CONFIG_COUNT="$i"
-  git status "$@"
+  unset GIT_CONFIG_PARAMETERS  # a leitura vale em toda configuração
+  git status "$@" 2>/dev/null  # quem chama diz a falha, em português
 )
 confirmar() { # confirmar "pergunta" -> 0 só com sim; fim da entrada conta como não
   local resp=""
@@ -77,7 +79,9 @@ fi
 
 ramo="$(git branch --show-current)"
 
-if [ -n "$(estado --porcelain)" ]; then
+mudancas="$(estado --porcelain)" \
+  || die "não consegui conferir o que mudou na pasta (pode ser um erro no arquivo .gitmodules). Nada foi alterado. Peça ajuda ao Jarvis: o comando 'git status' mostra o motivo."
+if [ -n "$mudancas" ]; then
   echo "Estes arquivos têm mudanças que ainda não foram salvas:" >&2
   estado --short | sed 's/^/  /' >&2
   echo "Vou guardá-los de lado e a pasta volta ao último ponto salvo. Nada é apagado: 'forge desfazer --recuperar' traz tudo de volta." >&2
@@ -90,10 +94,12 @@ if [ -n "$(estado --porcelain)" ]; then
   rc=0
   erro="$(git stash push -q -u -m "desfeito $(date +%Y%m%d-%H%M%S)" ${fora[@]+"${fora[@]}"} 2>&1)" || rc=$?
   # com exclusão e a pasta já igual ao último registro, o git guarda, limpa e ainda sai com erro: vale o que ficou guardado e limpo
-  if [ "$rc" -ne 0 ] && [ "$(git rev-parse -q --verify refs/stash || true)" != "$antes" ] \
-    && [ -z "$(estado --porcelain ${fora[@]+"${fora[@]}"})" ]; then rc=0; erro=""; fi
+  depois="$(git rev-parse -q --verify refs/stash || true)"
+  if [ "$rc" -ne 0 ] && [ "$depois" != "$antes" ] \
+    && resto="$(estado --porcelain ${fora[@]+"${fora[@]}"})" && [ -z "$resto" ]; then rc=0; erro=""; fi
   [ -z "$erro" ] || printf '%s\n' "$erro" >&2
   [ "$rc" -eq 0 ] || die "não consegui guardar tudo de lado (veja a mensagem acima). Confira a pasta e peça ajuda ao Jarvis antes de tentar de novo; se algo chegou a ser guardado, 'forge desfazer --recuperar' traz de volta."
+  [ "$depois" != "$antes" ] || die "não guardei nada, e a pasta segue como estava: o que mudou não é arquivo que eu consiga guardar de lado (em geral, é um repositório à parte dentro do projeto). Cuide dele separadamente, ou registre a mudança com 'forge salvar', e rode de novo."
   echo "Pronto: a pasta voltou ao último ponto salvo. Para trazer de volta: forge desfazer --recuperar"
   exit 0
 fi

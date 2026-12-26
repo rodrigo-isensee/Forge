@@ -25,14 +25,16 @@ estado() (
   while IFS= read -r -d '' e; do
     if [ "${e#*$'\n'}" = all ]; then poe "${e%%$'\n'*}" all; else poe "${e%%$'\n'*}" dirty; fi
   done < <(
+    export LC_ALL=C
     chave='^(submodule\..*\.ignore|diff\.ignoresubmodules)$'
-    if [ -e .gitmodules ]; then git config -z -f .gitmodules --get-regexp "$chave" || true; else  # sem o arquivo, o git lê o registrado
+    if [ -e .gitmodules ]; then git config -z -f .gitmodules --get-regexp "$chave" 2>/dev/null || true; else  # sem o arquivo, o git lê o registrado
       for b in HEAD: :; do git config -z --blob "$b.gitmodules" --get-regexp "$chave" 2>/dev/null || true; done
     fi
     git config -z --get-regexp "$chave" || true
   )
   export GIT_CONFIG_COUNT="$i"
-  git status "$@"
+  unset GIT_CONFIG_PARAMETERS  # a leitura vale em toda configuração
+  git status "$@" 2>/dev/null  # quem chama diz a falha, em português
 )
 uso() { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; }
 
@@ -57,7 +59,8 @@ aninhados | while IFS= read -r -d '' arq; do
 done
 
 ramo="$(git branch --show-current)"
-mudancas="$(estado --porcelain)"
+mudancas="$(estado --porcelain)" \
+  || die "não salvei nada: não consegui conferir o que mudou na pasta (pode ser um erro no arquivo .gitmodules). Nada se perdeu. Peça ajuda ao Jarvis: o comando 'git status' mostra o motivo."
 
 pendentes() { # quantos registros ainda não foram enviados ao GitHub
   if git show-ref --verify --quiet "refs/remotes/origin/$ramo"; then
