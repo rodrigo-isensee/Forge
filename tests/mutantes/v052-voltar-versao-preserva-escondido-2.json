@@ -38,8 +38,8 @@
       "id": "M19",
       "guarda": "voltar-versao: marcas ilegíveis param antes da cópia",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "if escondidos is None:",
-      "para": "if False:",
+      "de": "if escondidos is None else recusa_de_destino(projeto, ponto, escondidos))",
+      "para": "if False else recusa_de_destino(projeto, ponto, escondidos or {}))\n    escondidos = escondidos or {}",
       "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcas_que_nao_se_leem_nao_copiam_nada"]
     },
     {
