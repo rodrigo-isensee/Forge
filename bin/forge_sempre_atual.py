@@ -197,10 +197,21 @@ def processos_de_interesse():
     return achados
 
 
+def comum_dos_hooks():
+    """`hooks/_comum.py` desta cópia do Forge: a leitura do `.git` pelo disco é a mesma dos hooks."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
+    try:
+        import _comum  # noqa: PLC0415
+    finally:
+        sys.path.pop(0)
+    return _comum
+
+
 class Rodada:
     def __init__(self, gatilho, projeto=None, orcamento=ORCAMENTO_PADRAO):
         self.gatilho = gatilho
         self.projeto = os.path.realpath(projeto) if projeto and os.path.isdir(projeto) else None
+        self.raiz = None  # a raiz da cópia de trabalho que contém `projeto`, achada pelo disco em `modelo`
         self.fim = time.monotonic() + float(orcamento)
         self.casa = fv.casa()
         self.env = ambiente_dos_filhos()
@@ -295,18 +306,18 @@ class Rodada:
     def restante(self):
         return self.fim - time.monotonic()
 
-    def rodar(self, argv, cwd, cap, extra=None):
+    def rodar(self, argv, cwd, cap, extra=None, so_resposta=False):
         """(rc, saída). rc None: passou do prazo do passo (o filho foi morto); -1: não deu para iniciar. O prazo geral esgotado
         levanta `Prazo`. A saída vai para um arquivo, para um neto vivo nunca prender a leitura. `extra`: variáveis a somar ao
-        ambiente dos filhos (só as da própria ferramenta, como `SEM_HOOKS`)."""
+        ambiente dos filhos (só as da própria ferramenta, como `SEM_HOOKS`). `so_resposta`: a saída de erro fica de fora."""
         restante = self.restante()
         if restante <= 0:
             raise Prazo()
         limite = min(cap, restante)
         with tempfile.TemporaryFile() as saida:
             try:
-                p = subprocess.Popen(argv, cwd=cwd, env={**self.env, **(extra or {})}, stdin=subprocess.DEVNULL, stdout=saida, stderr=subprocess.STDOUT,
-                                     start_new_session=True)
+                p = subprocess.Popen(argv, cwd=cwd, env={**self.env, **(extra or {})}, stdin=subprocess.DEVNULL, stdout=saida,
+                                     stderr=subprocess.DEVNULL if so_resposta else subprocess.STDOUT, start_new_session=True)
             except OSError as erro:
                 return -1, str(erro)
             try:
@@ -849,23 +860,24 @@ class Rodada:
 
     # Arquivos do modelo no projeto (seção 6) ------------------------------------------------------
     def git_do_projeto(self, args, cap=PRAZO_REDE):
-        return self.rodar(["git", "-C", self.projeto, "-c", f"core.hooksPath={os.devnull}", *args], self.neutro, cap)
+        """git na raiz conferida (`self.raiz`). Na leitura local a saída é a resposta: o aviso do git não se mistura a ela."""
+        return self.rodar(["git", "-C", str(self.raiz), "-c", f"core.hooksPath={os.devnull}", *args], self.neutro, cap,
+                          so_resposta=cap == PRAZO_LEITURA)
 
     def projeto_recusado(self):
         """Por que o repositório do projeto não serve à branch automática, ou None (v049 E1.4023): o `.git` tem de se resolver pelo
-        disco (`_comum.diretorio_comum`), o git tem de chegar ao mesmo repositório, e a config dele não pode definir filtro. O filtro
-        não é zerado: a cópia sairia com outro conteúdo. O da config do usuário vale como sempre."""
-        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
-        try:
-            import _comum  # noqa: PLC0415
-        finally:
-            sys.path.pop(0)
-        comum = _comum.diretorio_comum(self.projeto)
+        disco (`_comum.diretorio_comum`) e o git tem de chegar ao mesmo repositório."""
+        comum = comum_dos_hooks().diretorio_comum(self.raiz)
         if comum is None:
             return "o .git do projeto não se resolve pelo disco"
         rc, saida = self.git_do_projeto(["rev-parse", "--path-format=absolute", "--git-common-dir"], PRAZO_LEITURA)
         if rc != 0 or os.path.realpath(saida) != str(comum):
             return "o git não chega ao .git do projeto"
+        return None
+
+    def config_recusada(self):
+        """Por que a config do repositório não serve, ou None: ela não pode definir filtro. O filtro não é zerado: a cópia sairia com
+        outro conteúdo. O da config do usuário vale como sempre."""
         rc, saida = self.git_do_projeto(["config", "--show-scope", "--name-only", "--get-regexp", "^filter[.]"], PRAZO_LEITURA)
         if rc not in (0, 1):  # 1 é "nenhuma chave"
             return "a config do projeto não pôde ser lida"
@@ -887,12 +899,17 @@ class Rodada:
         install = self.instalacao(e["install"])
         if not (isinstance(bom, dict) and bom.get("versao") == e["versao"]) or versao is None or install is None:
             return
-        if not os.path.lexists(os.path.join(self.projeto, ".git")):  # pasta sem repositório: nada a preparar
+        self.raiz = comum_dos_hooks().copia_de_trabalho(self.projeto)  # a subpasta vale pela raiz: a conferida é a que o git usa
+        if self.raiz is None:  # pasta sem repositório: nada a preparar
             return
         recusa = self.projeto_recusado()
+        if not recusa:
+            if self.git_do_projeto(["remote", "get-url", "origin"], PRAZO_LEITURA)[0] != 0:
+                return
+            recusa = self.config_recusada()
         if recusa:
-            return self.extra_modelo(recusa)
-        if self.git_do_projeto(["remote", "get-url", "origin"], PRAZO_LEITURA)[0] != 0:
+            if os.path.isfile(os.path.join(self.raiz, ".forge", "versao")):  # fora de projeto do Forge não há o que registrar
+                self.extra_modelo(recusa)
             return
         rc, saida = self.git_do_projeto(["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "origin", "develop"])
         if rc != 0:

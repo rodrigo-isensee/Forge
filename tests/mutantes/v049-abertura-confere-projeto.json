@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "v049 E1.4023: pasta sem repositório sai sem nenhum git",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if not os.path.lexists(os.path.join(self.projeto, \".git\")):",
+      "de": "if self.raiz is None:",
       "para": "if False:",
       "testes": [
         "tests.test_sempre_atual.ConfereOProjeto.test_pasta_sem_repositorio_segue_sem_registro_de_falha"
@@ -14,10 +14,10 @@
     },
     {
       "id": "M2",
-      "guarda": "v049 E1.4023: a recusa registra o motivo e para",
+      "guarda": "v049 E1.4023: a recusa para antes da branch",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "        if recusa:\n            return self.extra_modelo(recusa)",
-      "para": "        if False:\n            return self.extra_modelo(recusa)",
+      "de": "        if recusa:\n            if os.path.isfile(",
+      "para": "        if False:\n            if os.path.isfile(",
       "testes": [
         "tests.test_sempre_atual.ConfereOProjeto.test_git_que_nao_se_resolve_pelo_disco_e_recusado_sem_nenhum_git"
       ]
