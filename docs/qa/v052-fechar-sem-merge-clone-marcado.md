@@ -3,68 +3,68 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-fechar-sem-merge-clone-marcado
-commit: 4a8124e89c9f1f9eb01f67826fa448f8f2aa4fd9
-parecer: reprovado
-escopo: completo
+commit: 885df3ce69a42b0df6284059644f20a7d0bace75
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
-bugs_medios: 1
-bugs_baixos: 0
+bugs_altos: 0
+bugs_medios: 0
+bugs_baixos: 1
 data: 2026-12-26
 ---
 # QA: v052 (PR 1819, limpeza sem merge de clone marcado)
 
-Reprovado. Com só a marca no índice, o comando sugerido aponta o arquivo marcado. Com marca e mais arquivo novo ou no stage, o comando sugerido esconde o que antes aparecia.
+Aprovado. A1, A2 e A3 fecharam no delta de `4a8124e89` a `885df3ce6`. Fica um achado baixo, anterior ao PR.
 
-- ci: 4a8124e89c9f1f9eb01f67826fa448f8f2aa4fd9 verde
+- ci: 885df3ce69a42b0df6284059644f20a7d0bace75 verde
 
-Check-runs do sha lidos por `gh api`: todos concluídos com sucesso, fora os pulados de push na develop.
+Lido por `gh pr checks 1819`: verdes fora `catraca`, `catraca (conferência)` e `bateria (espera parecer)`. A catraca acusa só o valor esperado trocado em `test_o_status_sai_protegido_e_o_paginador_e_o_fsmonitor_nao_rodam`: a troca acrescenta `--ignored` à linha esperada, não afrouxa, e pede o rótulo `afrouxa-regra` do dono.
 
 ## Achados
 
-- A1 (bloqueante) bin/forge-fechar:1367 · Clone com marca e arquivo novo (ou no stage): sai só `ls-files -v`, que não lista o novo; na base o status o mostrava. Quem confere e apaga perde o arquivo. Imprimir as duas leituras e testar o caso misto.
-- A2 (bloqueante) bin/forge-fechar:1362 · O `continue` é linha de guarda mudada sem mutante declarado. Sem ele, o teste do clone limpo cai (conferido à mão); falta declarar o mutante na spec do pedido.
-- A3 (recomendado) bin/forge-fechar:1365 · Anterior ao PR: clone só com arquivo ignorado fica, e o status sugerido (sem `--ignored`) sai limpo. Mesma classe de perda; o caminho com merge já usa `--ignored`.
+- A4 (recomendado) bin/forge-fechar:962 · (negocio) Anterior ao PR: com `status.showUntrackedFiles=no` na config do clone, o status sugerido sai limpo e esconde o arquivo novo que segura a cópia (igual na base). Fixar `--untracked-files=normal` na linha sugerida.
+
+## Achados anteriores
+| Achado | Estado | Prova |
+|---|---|---|
+| A1, caso misto | fechado | sonda com marca, arquivo novo e no stage: saem o status (`?? novo`, `A  no-stage`) e o `ls-files -v` (`S a` ou `h a`) |
+| A2, `continue` sem mutante | fechado | guarda em `bin/forge-fechar:1362` declarada na spec; morreu no CI |
+| A3, só ignorado | fechado | sonda: saem `!! segredo.local` e `!! ig/`; na base o status saía limpo |
 
 ## Critério → teste → resultado
-| Critério (E900.503 e PR) | Teste | Fronteira protegida | Resultado |
+| Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Clone com marca: o sugerido mostra a mudança escondida | sonda skip-worktree, assume-unchanged, worktree ligada | os dois bits; clone e worktree | passou: sai o arquivo com `S` ou `h` (o nome, não o conteúdo) |
-| Clone sem marca: igual a antes | sonda limpo e modificado | sem marca | passou: o limpo é apagado; o modificado sai com o status |
-| Índice ilegível | sonda com o índice truncado | erro de leitura | passou: o sugerido falha com `index file smaller than expected`, como na base |
-| Arquivo novo | sonda arquivo novo | sem marca | passou: `?? novo` |
-| Arquivo novo ou no stage em clone marcado | sonda mista, no head e na base | marca e mudança visível | falhou (A1) |
-| Só arquivo ignorado | sonda ignorado | ignorado | falhou, anterior ao PR (A3) |
+| Marca com arquivo novo ou no stage (A1) | `test_marca_com_arquivo_novo_e_no_stage_sai_com_as_duas` e sonda | marca e mudança visível | passou |
+| Cópia apagada fora da pendência (A2) | `test_clone_apagado_nao_entra_na_pendencia` | clone limpo | passou |
+| Só ignorado (A3) | `test_clone_preso_so_por_ignorado_recebe_a_que_o_mostra` | ignorado | passou |
+| Os dois bits de marca | testes de `skip-worktree` e `assume-unchanged` | pasta com espaço | passou |
+| Índice ilegível | sonda com o índice truncado | erro de leitura | passou: as duas linhas falham com `index file smaller than expected` |
+| Sem marca | sonda limpo e modificado | sem marca | passou: o limpo é apagado; o modificado sai só com o status |
 
-## Cenários e resultado real
-Só cópias de brinquedo, com HOME temporário e `gh` falso; a limpeza não rodou sobre cópia real.
+Sondas em cópias de brinquedo, com HOME temporário e `gh` falso; a limpeza não rodou sobre cópia real.
 
-Caso misto (clone com `skip-worktree` em `a` e o arquivo `novo`):
+Caso do A4, no head e na base `001483881`: a cópia fica (rc=3), e o status sugerido imprime só `## melhoria/x...origin/melhoria/x`, com o arquivo `novo` no disco.
+
+## Testes e vermelho antes do verde
+`test_fechar_sem_merge_marcado` e `ComandoSugeridoSemMergeProtegido`: `Ran 9 tests`, `OK`.
 
 ```
-base 001483881: ... -C <clone> status --short --branch --ignore-submodules=dirty
-                ## melhoria/x...origin/melhoria/x
-                ?? novo
-head 4a8124e89: ... -C <clone> ls-files -v
-                H .claude-plugin/plugin.json
-                S a
-                H b
-```
-
-Nos dois, o `forge-copia` recusa com "tem mudança ou arquivo novo (ou ignorado)", sem citar a marca. Com `assume-unchanged` e arquivo no stage, o mesmo: o `ls-files -v` lista o novo como `H`, sem distinção.
-
-Correção sugerida (dono: autor do PR): no ramo da marca, imprimir o `status_sugerido` e também a conferência `ls-files -v`. Por leitura, o caminho com merge (`limpar_clones`) tem o inverso, anterior ao PR: com mudança visível, sai o status e a marca não aparece.
-
-## Vermelho antes do verde
-```
-vermelho: base=001483881105 head=4a8124e89c9f módulos=test_fechar_sem_merge_marcado (restrito por --modulos)
-revertidos à base: bin/forge-fechar, changelog.d/v052-fechar-sem-merge-clone-marcado.md
+vermelho: base=4a8124e89c9f head=885df3ce69a4 módulos=test_fechar_sem_merge_marcado (restrito por --modulos)
+revertidos à base: bin/forge-fechar, changelog.d/v052-fechar-sem-merge-clone-marcado.md, docs/qa/, docs/reviews/, docs/security/ (os três pareceres)
 test_assume_unchanged_em_pasta_com_espaco_sai_com_o_ls_files · H=ok · B=falha · prova (asserção)
 test_cada_clone_e_julgado_pelo_indice_dele · H=ok · B=falha · prova (asserção)
-test_clone_sujo_comum_segue_com_o_status · H=ok · B=ok · não prova (passa na base)
+test_clone_apagado_nao_entra_na_pendencia · H=ok · B=ok · não prova (passa na base)
+test_clone_preso_so_por_ignorado_recebe_a_que_o_mostra · H=ok · B=falha · prova (asserção)
+test_clone_sujo_comum_segue_com_o_status · H=ok · B=falha · prova (asserção)
+test_marca_com_arquivo_novo_e_no_stage_sai_com_as_duas · H=ok · B=erro · prova (exceção)
 test_skip_worktree_sai_com_o_ls_files · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=1; prova (asserção)=3
+contagem: não prova (passa na base)=1; prova (asserção)=5; prova (exceção)=1
 ```
 
+O que passa na base guarda o `continue`, que já existia; quem o prova é o mutante.
+
 ## Mutação
-A do CI no mesmo sha: os dois check-runs `mutação (specs do diff)` com sucesso (`tests/mutantes/v052-fechar-sem-merge-clone-marcado.json` e `tests/mutantes/v052-fechar-comando-sugerido-protegido.json`). `forge-mutante --cobertura --base 001483881` não aponta linha descoberta; A2 vem da leitura do diff. A suíte não rodou localmente.
+A do CI no head, nos dois check-runs `mutação (specs do diff)`: todos os mutantes morreram, 10 em `tests/mutantes/v052-fechar-comando-sugerido-protegido.json` e 7 em `tests/mutantes/v052-fechar-sem-merge-clone-marcado.json` (o da guarda do status com marca morreu por erro do teste, com o controle verde). `forge-mutante --cobertura` com base `001483881` e com base `4a8124e89`: rc=0. A suíte não rodou localmente.
+
+## Fora do veredito
+O corpo do PR 1819 ficou para trás: ainda diz que o clone marcado sai só com o `ls-files -v` e não cita o `--ignored` (dono: autor do PR).
