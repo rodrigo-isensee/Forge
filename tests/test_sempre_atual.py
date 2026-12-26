@@ -1025,7 +1025,9 @@ class ConfereOProjeto(Dentro):
     def test_pasta_sem_repositorio_segue_sem_registro_de_falha(self):
         p = self.home / "solta"
         p.mkdir()
-        self.abrir(p)
+        with mock.patch.object(fsa.Rodada, "projeto_recusado") as conferencia:
+            self.abrir(p)
+        conferencia.assert_not_called()  # um erro dentro da conferência não apareceria: a rodada nunca cai
         self.assertEqual((self.gits, self.upgrades()), ([], []))
         self.assertFalse([r for r in self.resultados() if r.startswith("falhou")])
 
