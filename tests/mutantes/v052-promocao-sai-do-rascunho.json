@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "sem a conferência da marca",
       "arquivo": "hooks/parecer.py",
-      "de": "\"--conferir-ref\", sha],",
+      "de": "\"--conferir-ref\", sha, \"--homolog\", homolog],",
       "para": "\"--help\"],",
       "testes": [
         "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_marca_sem_parecer",
@@ -51,26 +51,6 @@
       "para": "    if dados is None:\n        sys.exit(0)\n    if not isinstance(dados, tipo):\n",
       "testes": [
         "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_leitura_que_falha_recusa"
-      ]
-    },
-    {
-      "id": "M6",
-      "guarda": "o merge não olha os checks",
-      "arquivo": "hooks/parecer.py",
-      "de": "    if mescla:\n",
-      "para": "    if not mescla:\n",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
-      ]
-    },
-    {
-      "id": "M7",
-      "guarda": "check obrigatório ausente passa",
-      "arquivo": "hooks/parecer.py",
-      "de": "exigidos - verdes or ",
-      "para": "",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
       ]
     },
     {
@@ -114,33 +94,13 @@
       ]
     },
     {
-      "id": "M12",
-      "guarda": "opção fora da lista passa",
-      "arquivo": "hooks/parecer.py",
-      "de": "sub == [\"merge\"] and OPCOES_DO_MERGE_DA_PROMOCAO.fullmatch(resto)",
-      "para": "sub == [\"merge\"]",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_formas_do_comando_fora_das_aceitas"
-      ]
-    },
-    {
       "id": "M13",
       "guarda": "a promoção volta ao parecer no ready",
       "arquivo": "hooks/parecer.py",
-      "de": "return promocao(hook, raiz, alvo, mescla=False)",
+      "de": "return promocao(hook, raiz, alvo)",
       "para": "pass",
       "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Aprovada.test_marca_aprovada_sai_do_rascunho_e_e_mesclada"
-      ]
-    },
-    {
-      "id": "M14",
-      "guarda": "a promoção volta ao parecer no merge",
-      "arquivo": "hooks/parecer.py",
-      "de": "return promocao(hook, raiz, alvo, mescla=True)",
-      "para": "pass",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Aprovada.test_marca_aprovada_sai_do_rascunho_e_e_mesclada"
+        "tests.test_hook_promocao_sai_do_rascunho.Aprovada.test_marca_aprovada_sai_do_rascunho"
       ]
     },
     {
@@ -150,7 +110,7 @@
       "de": "prazo_longo.search(comando) == PROMOCAO",
       "para": "prazo_longo.search(comando) != PROMOCAO",
       "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_os_dois_comandos_da_promocao_ganham_40_s"
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_o_ready_da_promocao_ganha_40_s"
       ]
     },
     {
@@ -160,7 +120,7 @@
       "de": "        if linha_de_promocao(simples):\n            return PROMOCAO",
       "para": "        if simples:\n            return PROMOCAO",
       "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_os_dois_comandos_da_promocao_ganham_40_s"
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_o_ready_da_promocao_ganha_40_s"
       ]
     }
   ]

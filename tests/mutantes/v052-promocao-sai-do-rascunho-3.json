@@ -26,20 +26,10 @@
       "id": "M35",
       "guarda": "o ready só desvia com o nome exato",
       "arquivo": "hooks/parecer.py",
-      "de": "if RAMO_DE_PROMOCAO.fullmatch(alvo or \"\"):\n        return promocao(hook, raiz, alvo, mescla=False)",
-      "para": "if RAMO_DE_PROMOCAO.match(alvo or \"\"):\n        return promocao(hook, raiz, alvo, mescla=False)",
+      "de": "if RAMO_DE_PROMOCAO.fullmatch(alvo or \"\"):\n        return promocao(hook, raiz, alvo)",
+      "para": "if RAMO_DE_PROMOCAO.match(alvo or \"\"):\n        return promocao(hook, raiz, alvo)",
       "testes": [
         "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_nome_parecido_segue_pelo_parecer"
-      ]
-    },
-    {
-      "id": "M36",
-      "guarda": "o merge só desvia no clone do Forge",
-      "arquivo": "hooks/parecer.py",
-      "de": "if e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO",
-      "para": "if RAMO_DE_PROMOCAO",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_no_projeto_a_promocao_segue_pelo_parecer"
       ]
     },
     {
@@ -73,13 +63,93 @@
       ]
     },
     {
-      "id": "M40",
-      "guarda": "o merge só desvia com o nome exato",
+      "id": "M41",
+      "guarda": "o merge não é linha de promoção",
       "arquivo": "hooks/parecer.py",
-      "de": "e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO.fullmatch(alvo or \"\")",
-      "para": "e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO.match(alvo or \"\")",
+      "de": " or sub != [\"ready\"]",
+      "para": "",
       "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_nome_parecido_segue_pelo_parecer"
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "o ready da promoção vai sem opção",
+      "arquivo": "hooks/parecer.py",
+      "de": " or resto:",
+      "para": ":",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Forma.test_so_a_forma_exata_e_linha_de_promocao"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "o origin é conferido",
+      "arquivo": "hooks/parecer.py",
+      "de": "    conferir_origin(raiz)\n",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_origin_que_nao_e_o_forge"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "origin de outro repositório passa",
+      "arquivo": "hooks/parecer.py",
+      "de": " or meu.groups() != do_forge.groups()",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_origin_que_nao_e_o_forge"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "o que falta sai inteiro",
+      "arquivo": "hooks/parecer.py",
+      "de": "{motivo[:TETO_DO_QUE_FALTA]}",
+      "para": "{motivo[:170]}",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_a_recusa_diz_tudo_o_que_falta"
+      ]
+    },
+    {
+      "id": "M46",
+      "guarda": "o que falta sai sem controle",
+      "arquivo": "hooks/parecer.py",
+      "de": "not in INVISIVEIS)",
+      "para": "is not None)",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.OQueFalta.test_sai_sem_caractere_de_controle"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "a versão da homolog é lida sem substituição",
+      "arquivo": "hooks/parecer.py",
+      "de": "plugin.json\", ambiente=SEM_SUBSTITUICAO)",
+      "para": "plugin.json\")",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_substituicao_de_objeto_nao_esconde_a_versao_na_homolog"
+      ]
+    },
+    {
+      "id": "M48",
+      "guarda": "pai enxertado não conta",
+      "arquivo": "hooks/parecer.py",
+      "de": "\"GIT_GRAFT_FILE\": os.devnull}",
+      "para": "\"GIT_SEM_ENXERTO\": os.devnull}",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_pai_enxertado_nao_poe_o_commit_na_develop"
+      ]
+    },
+    {
+      "id": "M49",
+      "guarda": "o prazo da promoção se escolhe antes da saída pela carga",
+      "arquivo": "hooks/_comum.py",
+      "de": "prazo_longo.search(comando) == PROMOCAO:",
+      "para": "prazo_longo.search(comando) == PROMOCAO and hook.prazo_s < PRAZO_DO_MERGE_S:",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_40_s_tambem_com_a_maquina_carregada"
       ]
     }
   ]

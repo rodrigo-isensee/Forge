@@ -537,7 +537,7 @@ class ContraMain(Promover):
         self.pronta()
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("forge-check pr release-0.2.0 --ref origin/develop --base main", r.stdout)
+        self.assertIn(f"forge-check pr release-0.2.0 --ref {self.git('rev-parse', 'refs/remotes/origin/develop')} --base main", r.stdout)
         self.assertIn("valem contra a main", r.stdout)
 
     def test_parecer_da_release_desatualizado_para_antes_de_abrir_o_pr(self):
@@ -833,6 +833,69 @@ class ConferirVersaoListaUnica(Promover):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("é menor que a da homolog", r.stderr)
         self.assertNotIn("changelog.d/novo.md", r.stderr)
+
+class RefsPeloNomeInteiro(Promover):
+    """E900.398: as refs se leem pelo nome inteiro e os objetos sem substituição; `--homolog` é o commit lido do remoto."""
+
+    def reprovado(self):
+        self.pronta()
+        self.avancar(docs__qa__ruim_md=PARECER.format(p="ruim", v="reprovado"))
+        return self.git("rev-parse", "HEAD")
+
+    def recusa(self, r, motivo):
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(motivo, r.stderr)
+
+    def test_conferir_ref_com_ref_de_mesmo_nome_curto_le_a_remota(self):
+        sha = self.reprovado()
+        for ref in ("refs/heads/origin/homolog", "refs/tags/origin/homolog"):
+            self.git("update-ref", ref, sha)
+            with self.subTest(ref=ref):
+                self.recusa(self.roda("--conferir-ref", sha), "docs/qa/ruim.md")
+            self.git("update-ref", "-d", ref)
+
+    def test_dry_run_com_ref_de_mesmo_nome_curto_le_a_remota(self):
+        sha = self.reprovado()
+        base = self.git("rev-parse", "refs/remotes/origin/homolog")
+        for ref, alvo in (("refs/heads/origin/homolog", sha), ("refs/tags/origin/homolog", sha),
+                          ("refs/heads/origin/develop", base), ("refs/tags/origin/develop", base)):
+            self.git("update-ref", ref, alvo)
+            with self.subTest(ref=ref):
+                self.recusa(self.roda("--dry-run"), "docs/qa/ruim.md")
+            self.git("update-ref", "-d", ref)
+
+    def test_homolog_dada_vale_no_lugar_da_ref_local(self):
+        sha = self.reprovado()
+        homolog = self.git("rev-parse", "refs/remotes/origin/homolog")
+        self.git("update-ref", "refs/remotes/origin/homolog", sha)
+        self.recusa(self.roda("--conferir-ref", sha, "--homolog", homolog), "docs/qa/ruim.md")
+
+    def test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa(self):
+        self.pronta()
+        sha = self.git("rev-parse", "HEAD")
+        for valor in ("origin/homolog", "0" * 40, ""):
+            with self.subTest(valor=valor):
+                self.recusa(self.roda("--conferir-ref", sha, f"--homolog={valor}"), "--homolog quer o sha")
+        self.recusa(self.roda("--dry-run", "--homolog", sha), "--homolog só vale com --conferir-ref")
+
+    def test_sem_a_origin_homolog_recusa(self):
+        self.pronta()
+        self.git("update-ref", "-d", "refs/remotes/origin/homolog")
+        self.recusa(self.roda("--conferir-ref", self.git("rev-parse", "HEAD")), "não achei a ref origin/homolog")
+
+    def test_substituicao_nao_esconde_o_parecer_reprovado(self):
+        sha = self.reprovado()
+        self.git("replace", sha, self.git("rev-parse", "refs/remotes/origin/homolog"))
+        self.recusa(self.roda("--conferir-ref", sha), "docs/qa/ruim.md")
+
+    def test_release_com_substituicao_recusa_nos_dois_modos(self):
+        self.pronta()
+        sha = self.git("rev-parse", "HEAD")
+        self.git("replace", self.git("rev-parse", "HEAD~1"), self.git("rev-parse", "refs/remotes/origin/homolog"))
+        for args in (("--conferir-ref", sha), ("--dry-run",)):
+            with self.subTest(args=args):
+                self.recusa(self.roda(*args), "substituição de objeto")
+
 
 class ConferirRefSaida(unittest.TestCase):
     """C-3: no --conferir-ref, erro de opção e exceção saem com 1; fora dele, nada muda."""

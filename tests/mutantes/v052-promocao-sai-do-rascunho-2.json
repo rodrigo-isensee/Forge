@@ -9,7 +9,7 @@
       "de": "if not isinstance(comando, str) or not prazo_longo",
       "para": "if isinstance(comando, str) or not prazo_longo",
       "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_os_dois_comandos_da_promocao_ganham_40_s"
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_o_ready_da_promocao_ganha_40_s"
       ]
     },
     {
@@ -86,50 +86,10 @@
       "id": "M26",
       "guarda": "a marca reprovada é dita como tal",
       "arquivo": "hooks/parecer.py",
-      "de": "if SCRIPT_DA_PROMOCAO in comando else",
-      "para": "if not comando else",
+      "de": "if SCRIPT_DA_PROMOCAO in comando:",
+      "para": "if not comando:",
       "testes": [
         "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_marca_com_parecer_reprovado"
-      ]
-    },
-    {
-      "id": "M27",
-      "guarda": "só os checks do PR",
-      "arquivo": "hooks/parecer.py",
-      "de": "if c[\"event\"] == \"pull_request\"]",
-      "para": "if c]",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
-      ]
-    },
-    {
-      "id": "M28",
-      "guarda": "obrigatório pulado não vale",
-      "arquivo": "hooks/parecer.py",
-      "de": "if bucket == \"pass\"}",
-      "para": "if bucket in (\"pass\", \"skipping\")}",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
-      ]
-    },
-    {
-      "id": "M29",
-      "guarda": "lista de obrigatórios vazia recusa",
-      "arquivo": "hooks/parecer.py",
-      "de": "not exigidos or ",
-      "para": "",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_lista_de_checks_obrigatorios_vazia_recusa"
-      ]
-    },
-    {
-      "id": "M30",
-      "guarda": "check vermelho fora dos obrigatórios recusa",
-      "arquivo": "hooks/parecer.py",
-      "de": " or any(bucket not in (\"pass\", \"skipping\") for _, bucket in estados)",
-      "para": "",
-      "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_check_pendente_vermelho_ou_ausente_recusa_o_merge"
       ]
     },
     {

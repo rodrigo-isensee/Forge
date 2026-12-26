@@ -24,8 +24,8 @@ O `gh pr create` fora do rascunho decide pelo resultado que o `forge-check pr` g
 (PR-HOOK-PRAZO, `verificar` com `gravado`): sem o aprovado, recusa e diz o comando a rodar antes. O `gh pr ready` e o
 `gh pr merge` usam o mesmo resultado como atalho (E2.117): o aprovado do mesmo head e base decide sem refazer a checagem, o
 reprovado recusa e, sem ele, a conferência de hoje decide como antes (o prazo vencido diz o comando que grava o resultado).
-No clone do Forge, `gh pr ready` e `gh pr merge` de `promocao/<versão>` não pedem parecer com o nome da branch: decidem
-pela conferência da promoção (`promocao`, E900.398), com prazo próprio.
+No clone do Forge, o `gh pr ready` de `promocao/<versão>` não pede parecer com o nome da branch: decide pela conferência
+da promoção (`promocao`, E900.398), com prazo próprio. O `gh pr merge` dela não muda: segue pedindo o parecer.
 Falha fechado nas ações críticas (ADR 0009, seção 7), também no clone do Forge.
 """
 import ast
@@ -37,10 +37,11 @@ import re
 import shlex
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
-from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_TETO, INTEGRACAO, OPACO, OPCAO_DE_REAVALIACAO, PLUGIN,
+from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_TETO, INTEGRACAO, INVISIVEIS, OPACO,OPCAO_DE_REAVALIACAO, PLUGIN,
                     PROFUNDIDADE, PROMOCAO, SHELLS_DA_REAVALIACAO, LancadorDemais, TextoDivididoAberto, bloquear,
                     contorno_da_reavaliacao, conteudos_de_crase, copia_de_trabalho, formas_que_o_shell_le, corpo_so_lido, depois_das_atribuicoes, e_clone_do_forge,
                     excede_o_teto, executar,
@@ -54,23 +55,21 @@ PREFILTRO = re.compile(rf"\bgh\b.*\bpr\b.*\b(create|{MERGE}|ready)\b|\bgh\b.*\ba
 # TRAVA-PR-READY-PRAZO-3S (v049 E1.1161): o `gh pr ready` decide pelo mesmo `verificar` do merge, com o mesmo atalho do resultado
 # gravado, e a decisão leva cerca de 3 s de CPU com a máquina folgada (erros.log de 09/12: carga 1,7 em 12 núcleos, `passo=decisao`)
 COMANDOS_DO_PRAZO_LONGO = frozenset({("gh", "pr", "merge"), ("gh", "pr", "ready")})
-# E900.398: a promoção só na forma exata (lista do que se aceita): branch `promocao/X.Y.Z` logo depois do subcomando,
-# no `merge` só estas opções, e nada na linha além dela e de `cd` literal
+# E900.398: a promoção só na forma exata (lista do que se aceita): `gh pr ready promocao/X.Y.Z`, sem opção, e nada na
+# linha além dela e de `cd` literal
 RAMO_DE_PROMOCAO = re.compile(r"promocao/(\d+\.\d+\.\d+)")
-OPCOES_DO_MERGE_DA_PROMOCAO = re.compile(r"(?:(?:--merge|-m|--delete-branch|-d|--match-head-commit[ =][0-9a-f]{40})(?: |$))*")
 
 
 def linha_de_promocao(simples):
-    """True se os comandos simples da linha são só `cd <literal>` e um `gh pr ready|merge promocao/<versão>` na forma exata
-    (as palavras como escritas: atribuição, lançador, alias, aspas, variável e opção fora da lista não passam)."""
+    """True se os comandos simples da linha são só `cd <literal>` e um `gh pr ready promocao/<versão>` na forma exata
+    (as palavras como escritas: atribuição, lançador, alias, aspas, variável e opção não passam)."""
     achadas = 0
     for comando in simples:
         cruas = [p.cru for p in comando.palavras]
         if len(cruas) == 2 and cruas[0] == "cd" and not set("$`") & set(cruas[1]):
             continue
-        sub, ramo, resto = cruas[2:3], cruas[3:4], " ".join(cruas[4:])
-        if tuple(cruas[:2]) != ("gh", "pr") or not ramo or not RAMO_DE_PROMOCAO.fullmatch(ramo[0]) or not (
-                sub == ["ready"] and not resto or sub == ["merge"] and OPCOES_DO_MERGE_DA_PROMOCAO.fullmatch(resto)):
+        sub, ramo, resto = cruas[2:3], cruas[3:4], cruas[4:]
+        if tuple(cruas[:2]) != ("gh", "pr") or not ramo or not RAMO_DE_PROMOCAO.fullmatch(ramo[0]) or sub != ["ready"] or resto:
             return False
         achadas += 1
     return achadas == 1
@@ -996,21 +995,38 @@ def pull_request(hook, pasta, base, head, rascunho):
 PRAZO_DA_LEITURA_S = 8  # cada leitura do remoto (git e gh); sem resposta, recusa
 PRAZO_DA_CONFERENCIA_S = 30  # o `--conferir-ref` (14,6 a 15,5 s sob carga); o vigia de 40 s cobre a soma
 SCRIPT_DA_PROMOCAO = str(PLUGIN / "scripts" / "promover-homolog.py")  # o do plugin, nunca o da cópia conferida
+TETO_DO_QUE_FALTA = 2000  # o que a conferência diz que falta, na cauda da recusa (o corte de `mensagem` não a alcança)
+# os objetos como o remoto os tem: sem `git replace` nem pai enxertado
+SEM_SUBSTITUICAO = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull}
 
 
 def rodar_na_promocao(raiz, comando, oque, timeout):
-    """A saída de `comando` em `raiz`, sem `GIT_*` herdado nem `git replace`; falha, código diferente de 0 ou prazo recusam."""
+    """A saída de `comando` em `raiz`, sem `GIT_*` herdado nem substituição de objeto; falha, código diferente de 0 ou prazo
+    recusam."""
     ambiente = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    ambiente.update(GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
+    ambiente.update(SEM_SUBSTITUICAO, GIT_TERMINAL_PROMPT="0")
     try:
         r = subprocess.run(comando, cwd=raiz, env=ambiente, capture_output=True, text=True, timeout=timeout)
     except (OSError, ValueError, subprocess.SubprocessError) as erro:
         bloquear("R-FLUXO", f"promoção: não li {oque} ({type(erro).__name__}); tente de novo")
     if r.returncode:
-        motivo = " ".join((r.stderr + r.stdout).split())[:170]  # o stderr primeiro: o 1º problema que o script diz
-        bloquear("R-FLUXO", f"promoção: marca não promovível: {motivo}" if SCRIPT_DA_PROMOCAO in comando else
-                            f"promoção: não li {oque}: {motivo}")
+        motivo = "".join(c for c in " ".join((r.stderr + r.stdout).split())  # o stderr primeiro: os problemas do script
+                         if unicodedata.category(c) not in INVISIVEIS)
+        if SCRIPT_DA_PROMOCAO in comando:
+            bloquear("R-FLUXO", "promoção: marca não promovível; o que falta:", f" {motivo[:TETO_DO_QUE_FALTA]}")
+        bloquear("R-FLUXO", f"promoção: não li {oque}: {motivo[:170]}")
     return r.stdout
+
+
+def conferir_origin(raiz):
+    """As refs do `origin` só valem como as do remoto se ele é o repositório do manifesto do plugin que roda."""
+    remoto = forge_check().modulo_do_bin("forge_pareceres").REMOTO
+    url = rodar_na_promocao(raiz, ["git", "remote", "get-url", "origin"], "o origin", timeout=PRAZO_DA_LEITURA_S)
+    meu = remoto.fullmatch(url.strip().lower())
+    manifesto = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    do_forge = remoto.fullmatch(str(manifesto.get("repository")).lower())
+    if not meu or not do_forge or meu.groups() != do_forge.groups():
+        bloquear("R-FLUXO", "promoção: o origin desta cópia não é o repositório do Forge")
 
 
 def lido_como_json(raiz, comando, oque, tipo, timeout):
@@ -1025,39 +1041,24 @@ def lido_como_json(raiz, comando, oque, tipo, timeout):
 
 def versao_no_commit(raiz, sha):
     try:
-        return json.loads(git(raiz, "show", f"{sha}:.claude-plugin/plugin.json")[1])["version"]
+        return json.loads(git(raiz, "show", f"{sha}:.claude-plugin/plugin.json", ambiente=SEM_SUBSTITUICAO)[1])["version"]
     except (ValueError, KeyError, TypeError):
         return None
 
 
-def conferir_marca(raiz, sha):
-    rodar_na_promocao(raiz, [sys.executable, "-I", SCRIPT_DA_PROMOCAO, "--conferir-ref", sha], "a conferência",
-                      timeout=PRAZO_DA_CONFERENCIA_S)
+def conferir_marca(raiz, sha, homolog):
+    rodar_na_promocao(raiz, [sys.executable, "-I", SCRIPT_DA_PROMOCAO, "--conferir-ref", sha, "--homolog", homolog],
+                      "a conferência", timeout=PRAZO_DA_CONFERENCIA_S)
 
 
-def checks_verdes(raiz, ramo):
-    """Só libera com todo check do PR em pass ou skipping e os obrigatórios (`CHECKS_EXIGIDOS` do forge-fechar) em pass."""
-    lidos = lido_como_json(raiz, ["gh", "pr", "checks", ramo, "--json", "name,bucket,event"], "os checks do PR", list,
-                           timeout=PRAZO_DA_LEITURA_S)
-    try:
-        texto = (PLUGIN / "bin" / "forge-fechar").read_text(encoding="utf-8")
-        linha = re.search(r"^readonly CHECKS_EXIGIDOS=\((.*)\)$", texto, re.M).group(1)
-        exigidos = {par.split("/", 1)[-1] for par in re.findall(r'"([^"]+)"', linha)}
-        estados = [(c["name"], c["bucket"]) for c in lidos if c["event"] == "pull_request"]
-    except (OSError, AttributeError, KeyError, TypeError):
-        bloquear("R-FLUXO", "promoção: não li os checks obrigatórios do PR; tente de novo")
-    verdes = {nome for nome, bucket in estados if bucket == "pass"}
-    if not exigidos or exigidos - verdes or any(bucket not in ("pass", "skipping") for _, bucket in estados):
-        bloquear("R-FLUXO", f"merge da promoção com check pendente, vermelho ou ausente: veja gh pr checks {ramo}")
-
-
-def promocao(hook, raiz, ramo, mescla):
+def promocao(hook, raiz, ramo):
     """E900.398: no lugar do parecer com o nome da branch, a conferência da promoção sobre o commit da branch. Passa só com
-    o commit igual no remoto e na develop dele, o PR aberto para a homolog e o `--conferir-ref` aprovado; o `merge` pede
-    também os checks verdes. Qualquer falha ou leitura que não se faz recusa."""
+    o `origin` do Forge, o commit igual no remoto e na develop dele, o PR aberto para a homolog e o `--conferir-ref`
+    aprovado contra a homolog lida do remoto. Qualquer falha ou leitura que não se faz recusa."""
     comando = hook.campo("tool_input", "command")
     if not linha_de_promocao(palavras_do_texto(tirar_heredocs(comando)[0]).simples):
-        bloquear("R-FLUXO", f"rode sozinho (só cd antes): gh pr ready {ramo}, ou gh pr merge {ramo} --merge")
+        bloquear("R-FLUXO", f"rode sozinho (só cd antes): gh pr ready {ramo}")
+    conferir_origin(raiz)
     refs = ["refs/heads/develop", "refs/heads/homolog", "refs/heads/main", f"refs/heads/{ramo}"]
     lidas = rodar_na_promocao(raiz, ["git", "ls-remote", "origin", *refs], "o remoto", timeout=PRAZO_DA_LEITURA_S)
     remotas = {ref: sha for sha, _, ref in (linha.partition("\t") for linha in lidas.splitlines())}
@@ -1069,7 +1070,7 @@ def promocao(hook, raiz, ramo, mescla):
             bloquear("R-FLUXO", f"promoção: origin/{nome} local difere do remoto; rode git fetch origin")
     if existe(raiz, f"refs/heads/{ramo}") and git(raiz, "rev-parse", f"refs/heads/{ramo}")[1] != sha:
         bloquear("R-FLUXO", f"promoção: o commit local de {ramo} difere do remoto")
-    if git(raiz, "merge-base", "--is-ancestor", sha, develop, ambiente={"GIT_NO_REPLACE_OBJECTS": "1"})[0]:
+    if git(raiz, "merge-base", "--is-ancestor", sha, develop, ambiente=SEM_SUBSTITUICAO)[0]:
         bloquear("R-FLUXO", f"promoção: o commit de {ramo} não está na develop (ou falta git fetch origin)")
     versao = RAMO_DE_PROMOCAO.fullmatch(ramo).group(1)
     if versao_no_commit(raiz, sha) != versao or versao_no_commit(raiz, homolog) == versao:
@@ -1078,9 +1079,7 @@ def promocao(hook, raiz, ramo, mescla):
                         "o PR", dict, timeout=PRAZO_DA_LEITURA_S)
     if [pr.get(k) for k in ("baseRefName", "headRefOid", "state", "isCrossRepository")] != ["homolog", sha, "OPEN", False]:
         bloquear("R-FLUXO", f"PR de {ramo}: tem de estar aberto, deste repositório, com base homolog e head {sha[:12]}")
-    conferir_marca(raiz, sha)
-    if mescla:
-        checks_verdes(raiz, ramo)
+    conferir_marca(raiz, sha, homolog)
 
 
 def pronto_de_pr(hook, pasta, alvo, desfaz):
@@ -1089,7 +1088,7 @@ def pronto_de_pr(hook, pasta, alvo, desfaz):
     if not raiz or not e_clone_do_forge(raiz) or desfaz:
         return  # nos projetos, nada muda; `--undo` volta o PR para rascunho
     if RAMO_DE_PROMOCAO.fullmatch(alvo or ""):
-        return promocao(hook, raiz, alvo, mescla=False)
+        return promocao(hook, raiz, alvo)
     branch = branch_do_pr(raiz, alvo)
     if not branch:
         bloquear("R-CONTRIB", "PR indicado só por número, sem branch. Corrigir: use o nome da branch "
@@ -1356,9 +1355,6 @@ def merge_de_pr(hook, pasta, repo, alvo, metodos=frozenset()):
                            "aberto e peça ao usuário que o mescle.")
     if branch in INTEGRACAO:
         return so_merge_commit(branch, base, metodos)  # promoção entre branches de integração
-    if e_clone_do_forge(raiz) and RAMO_DE_PROMOCAO.fullmatch(alvo or ""):
-        so_merge_commit(alvo, "homolog", metodos)  # squash e rebase recusam antes da conferência, que é lenta
-        return promocao(hook, raiz, alvo, mescla=True)
     ref = next((r for r in (branch, f"origin/{branch}") if existe(raiz, r)), None)
     if ref is None:
         bloquear("R-REVIEW", f"branch `{branch}` não existe localmente, sem parecer a conferir. Corrigir: "

@@ -2893,7 +2893,7 @@ PRAZO_DA_DECISAO_S = 3.0
 # O `gh pr ready` ganha o mesmo prazo: decide pelo mesmo `verificar` (TRAVA-PR-READY-PRAZO-3S, v049 E1.1161).
 # 7,5 s (A5 da segurança no #888): somado aos dois vigias abaixo, deixa 1,5 s de parede para a saída do processo.
 PRAZO_DO_MERGE_S = 7.5
-# E900.398: o `ready` e o `merge` de `promocao/<versão>` rodam a conferência da promoção inteira (14,6 a 15,5 s medidos sob
+# E900.398: o `ready` de `promocao/<versão>` roda a conferência da promoção inteira (14,6 a 15,5 s medidos sob
 # carga); só essa linha (`PROMOCAO`, o que o `prazo_longo` devolve) ganha este prazo, abaixo do `timeout` do parecer (45 s)
 PRAZO_DA_PROMOCAO_S = 40.0
 PROMOCAO = "promocao"
@@ -3065,18 +3065,20 @@ def prazo_vencido(hook, critico, bruto, clone_do_forge, regra, armar=getattr(sig
 
 def estender_prazo(hook, prazo_longo, inicio, relogio, armar):
     """Com o vigia armado (quem chama confere) e a linha da entrada casando `prazo_longo` (regex), troca o prazo por
-    `PRAZO_DO_MERGE_S` (`PRAZO_DA_PROMOCAO_S` se o `search` devolve `PROMOCAO`) contado de `inicio` no
-    `relogio`, rearmando por `armar`; nunca o encurta. Lê a entrada direto, sem
-    `Hook.campo` (o marcador é a 1.a leitura do hook)."""
+    `PRAZO_DO_MERGE_S` (`PRAZO_DA_PROMOCAO_S` se o `search` devolve `PROMOCAO`, também quando a carga já alongou o prazo
+    além do `PRAZO_DO_MERGE_S`) contado de `inicio` no `relogio`, rearmando por `armar`; nunca o encurta. Lê a entrada
+    direto, sem `Hook.campo` (o marcador é a 1.a leitura do hook)."""
     entrada = hook.entrada.get("tool_input")
     comando = entrada.get("command") if isinstance(entrada, dict) else None
+    # E900.398: antes da saída abaixo, porque a carga já pode ter levado o prazo ao do merge
+    if isinstance(comando, str) and prazo_longo.search(comando) == PROMOCAO:
+        hook.prazo_s = PRAZO_DA_PROMOCAO_S
+        armar(signal.ITIMER_REAL, max(PRAZO_DA_PROMOCAO_S - (relogio() - inicio), 0.001))
+        return
     if not isinstance(comando, str) or not prazo_longo.search(comando) or PRAZO_DO_MERGE_S <= hook.prazo_s:
         return
     hook.prazo_s = PRAZO_DO_MERGE_S
     armar(signal.ITIMER_REAL, max(PRAZO_DO_MERGE_S - (relogio() - inicio), 0.001))
-    if prazo_longo.search(comando) == PROMOCAO:  # E900.398
-        hook.prazo_s = PRAZO_DA_PROMOCAO_S
-        armar(signal.ITIMER_REAL, max(PRAZO_DA_PROMOCAO_S - (relogio() - inicio), 0.001))
 
 
 def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=None, prazo_longo=None, prazo_do_hook=None, *,

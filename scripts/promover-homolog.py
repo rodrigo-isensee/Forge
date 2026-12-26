@@ -21,7 +21,10 @@ Passos, em ordem; para no primeiro erro:
      tech-lead, preso ao head e sem merge automático (proibido em qualquer PR, decisão do dono); pendente ou ausente não
      imprime merge nenhum. O script NÃO mescla: o rótulo segue com o dono.
 --conferir-ref <sha40> (PROMOVER-CONFERIR, Z6 e SP4): só leitura, sem fetch e sem gh; roda os passos 2 e 3 do commit
-contra a origin/homolog local (a ref de commit pode ser qualquer uma, não só a develop); rc 0 promovível, 1 não (sempre 0 ou 1).
+contra a origin/homolog local, ou contra o commit de `--homolog <sha40>` (o que o hook leu do remoto; a ref de commit pode
+ser qualquer uma, não só a develop); rc 0 promovível, 1 não (sempre 0 ou 1).
+As refs se leem pelo nome inteiro (`refs/remotes/origin/...`, `show-ref --verify`) e os objetos sem substituição; na
+release, com `git replace` no clone a conferência recusa, porque o forge-check não o ignora.
 --dry-run: roda só as leituras locais dos passos 1 a 3, o forge-check pr inclusive (nenhum fetch, nenhum gh, nenhum PR, nenhuma escrita) e descreve 4 a 7.
 Sem --dry-run, antes do passo 1 roda `git fetch origin` (atualiza as refs remotas; é a única escrita local).
 Código de saída: 0 pronta para o merge direto (checks obrigatórios verdes; ou dry-run sem problema); 1 parou (inclui
@@ -54,6 +57,7 @@ FORGE_FECHAR = Path(__file__).resolve().parent.parent / "bin" / "forge-fechar"  
 PENDENTE = 4  # checks pendentes ou ainda sem check: nada a mesclar
 PARECERES_DA_LEVA = ("docs/devops", "docs/security")  # com --base main, os gatilhos leem a leva inteira (P-N3)
 OK = {"pass", "skipping"}
+SEM_SUBSTITUICAO = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull}  # os objetos como o remoto os tem
 SHA40 = re.compile(r"[0-9a-f]{40}")
 
 
@@ -65,7 +69,8 @@ def parar(msg, codigo=1):
 def git(*args, ok_vazio=False, cru=False):
     """`cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436)."""
     try:
-        r = subprocess.run(["git", *args], capture_output=True, text=not cru, timeout=120)
+        r = subprocess.run(["git", *args], capture_output=True, text=not cru, timeout=120,
+                           env={**os.environ, **SEM_SUBSTITUICAO})
     except subprocess.TimeoutExpired:
         parar(f"git {' '.join(args)} passou de 120 s")
     if cru:
@@ -73,6 +78,14 @@ def git(*args, ok_vazio=False, cru=False):
     if r.returncode and not ok_vazio:
         parar(f"git {' '.join(args)}: {r.stderr.strip() or r.stdout.strip()}")
     return r
+
+
+def sha_da_ref(nome):
+    """O commit da ref de nome inteiro (`origin/x` é a remota, `x` a local), ou None: tag ou branch de mesmo nome curto
+    não toma o lugar dela."""
+    inteiro = f"refs/remotes/{nome}" if nome.startswith("origin/") else f"refs/heads/{nome}"
+    r = git("show-ref", "--verify", "--hash", inteiro, ok_vazio=True)
+    return r.stdout.strip() if r.returncode == 0 else None
 
 
 def mostrar(ref, caminho, cru=False):
@@ -133,13 +146,15 @@ def conferir_refs(ref, base):
         parar("a main é só do dono (R-MAIN); este script só promove develop -> homolog (R-FLUXO)")
     if ref not in ("origin/develop", "develop") or base not in ("origin/homolog", "homolog"):
         parar(f"par fora do fluxo ({ref} -> {base}); só origin/develop -> origin/homolog (R-FLUXO)")
-    for r in (ref, base):
-        if git("rev-parse", "--verify", "-q", f"{r}^{{commit}}", ok_vazio=True).returncode:
+    shas = [sha_da_ref(r) for r in (ref, base)]
+    for r, sha in zip((ref, base), shas):
+        if not sha:
             parar(f"não achei a ref {r}; rode git fetch origin (ou tire o --dry-run)")
-    n = int(git("rev-list", "--count", f"{base}..{ref}").stdout.strip() or 0)
+    n = int(git("rev-list", "--count", f"{shas[1]}..{shas[0]}").stdout.strip() or 0)
     if n == 0:
         parar(f"nada a promover: {ref} não tem commit que {base} não tenha")
     print(f"refs: {ref} está {n} commit(s) à frente de {base}")
+    return shas
 
 
 def conferir_pareceres(ref, base):
@@ -211,6 +226,13 @@ def conferir_contra_main(ref, versao):
     print(f"forge-check pr: pareceres de review e QA de {pedido} valem contra a main")
 
 
+def conferir_sem_substituicao():
+    """O forge-check roda o git sem as variáveis GIT_*, e com ref de `git replace` leria outro objeto no lugar do commit."""
+    if git("for-each-ref", "--count=1", "refs/replace/").stdout.strip():
+        parar("há substituição de objeto (git replace) neste clone, que o forge-check não ignora; a release não se confere "
+              "com ela (veja git replace -l)")
+
+
 def conferir_retro_de_erros(versao):
     """Regra 1 dos erros (E14.1058): a release só passa com a retro dos erros da versão completa na pasta de controle
     (~/.forge-contrib). Falha fechada: sem o módulo, sem a retro ou com erro da janela fora dela, para."""
@@ -228,17 +250,27 @@ def conferir_retro_de_erros(versao):
     print(f"retro dos erros: {versao} com todo erro da janela classificado")
 
 
-def conferir_ref(sha):
-    """PH-1 (PROMOVER-CONFERIR): os passos 2 e 3 do sha contra a homolog local, sem fetch, sem gh e sem conferir_refs."""
+def exigir_commit(opcao, sha):
     if not SHA40.fullmatch(sha) or git("rev-parse", "--verify", "-q", f"{sha}^{{commit}}", ok_vazio=True).returncode:
-        parar(f"--conferir-ref quer o sha de 40 hex de um commit que exista: {sha!r}")
-    base = git("rev-parse", "--verify", "origin/homolog^{commit}").stdout.strip()  # um sha só para todas as leituras
+        parar(f"{opcao} quer o sha de 40 hex de um commit que exista: {sha!r}")
+
+
+def conferir_ref(sha, homolog=None):
+    """PH-1 (PROMOVER-CONFERIR): os passos 2 e 3 do sha contra a homolog (`homolog`, ou a origin/homolog local), sem fetch,
+    sem gh e sem conferir_refs."""
+    exigir_commit("--conferir-ref", sha)
+    if homolog is not None:
+        exigir_commit("--homolog", homolog)
+    base = homolog or sha_da_ref("origin/homolog")  # um sha só para todas as leituras
+    if not base:
+        parar("não achei a ref origin/homolog; rode git fetch origin")
     # FECHAR-1C-LISTA-UNICA: cada conferência é um passo isolado; o parar dela (já dito no stderr) conta 1 falha e o passo
     # seguinte roda (toda saída de um passo conta: nenhum sai com 0). A release é decidida pela versão do sha, não pelo
     # retorno de conferir_versao: CHANGELOG quebrado não esconde a retro nem o forge-check pr contra a main.
     versao = versao_de(sha)
     passos = [(conferir_pareceres, sha, base), (conferir_versao, sha, base)]
     if versao_de(base) != versao:
+        passos.append((conferir_sem_substituicao,))
         passos += [(conferir_retro_de_erros, versao), (conferir_contra_main, sha, versao)]  # PH-1: o portão do passo 3
     falhas = 0
     for conferencia, *argumentos in passos:
@@ -316,24 +348,25 @@ def ler_checks(gh, numero):
 
 
 def conferir_ref_e_versao(args):
-    """Passos 1 a 3: refs, pareceres, versão e CHANGELOG (e o forge-check pr contra a main). Devolve a versão."""
+    """Passos 1 a 3: refs, pareceres, versão e CHANGELOG (e o forge-check pr contra a main). Devolve a versão e o sha."""
     ref, base = args.ref, args.base
     if args.dry_run:
         print("promover-homolog --dry-run: nada será escrito (sem fetch, sem gh, sem PR); passos 1 a 3 leem as refs locais.")
     else:
         git("fetch", "origin")
-    conferir_refs(ref, base)
+    ref, base = conferir_refs(ref, base)  # daqui em diante, o sha de cada ref: o mesmo em todas as leituras
     print("[1] refs conferidas")
     conferir_pareceres(ref, base)
     print("[2] pareceres na ref")
     versao = conferir_versao(ref, base)
     if versao != versao_de(base):
+        conferir_sem_substituicao()
         conferir_retro_de_erros(versao)  # passo 3: a retro dos erros antes da release
         conferir_contra_main(ref, versao)
     else:
         print("forge-check pr: sem versão nova, sem pedido de release; não roda contra a main")
     print("[3] versão, CHANGELOG e forge-check pr contra a main")
-    return versao
+    return versao, ref
 
 
 def simular_passos_do_pr(comando_merge):
@@ -438,8 +471,7 @@ def decidir_pelos_checks(gh, numero, sha, comando_merge):
 
 
 def promover(args):
-    versao = conferir_ref_e_versao(args)
-    sha = git("rev-parse", args.ref).stdout.strip()
+    versao, sha = conferir_ref_e_versao(args)
     comando_merge = f"gh pr merge develop --merge --match-head-commit {sha}"
     if args.dry_run:
         return simular_passos_do_pr(comando_merge)
@@ -470,7 +502,10 @@ def principal():
     ap.add_argument("--ref", default="origin/develop")
     ap.add_argument("--base", default="origin/homolog")
     ap.add_argument("--conferir-ref", metavar="SHA40")
+    ap.add_argument("--homolog", metavar="SHA40")
     args = ap.parse_args()
+    if args.homolog is not None and args.conferir_ref is None:
+        parar("--homolog só vale com --conferir-ref")
     topo = git("rev-parse", "--show-toplevel", ok_vazio=True)
     if topo.returncode:
         parar("rode dentro do repositório do Forge")
@@ -481,7 +516,7 @@ def principal():
         nome = None
     if nome != "forge":
         parar("este não é o repositório do Forge (sem .claude-plugin/plugin.json com name forge); a promoção é do tech-lead no Forge (R-CONTRIB)")
-    sys.exit(conferir_ref(args.conferir_ref) if args.conferir_ref is not None else promover(args))
+    sys.exit(conferir_ref(args.conferir_ref, args.homolog) if args.conferir_ref is not None else promover(args))
 
 
 if __name__ == "__main__":
