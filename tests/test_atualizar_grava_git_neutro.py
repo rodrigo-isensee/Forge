@@ -451,9 +451,17 @@ class Voltar(Aninhado):
         """A atualização já está na `develop`, que versiona os `versionados` com o texto "novo" (à força, se `regra` os ignora); o ponto
         de retorno guarda os arquivos de `ponto`."""
         self.git("switch", "-q", "develop")
+        antes = {**dict.fromkeys(versionados, "antigo\n"), **ponto}  # o que o ponto guarda já esteve no git
+        for nome, texto in antes.items():
+            (self.proj / ".forge" / nome).write_text(texto, encoding="utf-8")
+        self.git("add", "-f", ".forge")
+        self.git("commit", "-q", "--allow-empty", "-m", "antes")
+        for nome in antes:
+            if nome not in versionados:
+                (self.proj / ".forge" / nome).unlink()
         for nome in versionados:
             (self.proj / ".forge" / nome).write_text("novo\n", encoding="utf-8")
-        self.git("add", "-f", ".forge")
+        self.git("add", "-f", "-A", ".forge")
         self.git("commit", "-q", "-m", "atualizado")
         with open(self.proj / ".git" / "info" / "exclude", "a", encoding="utf-8") as f:
             f.write(regra + "\n")
