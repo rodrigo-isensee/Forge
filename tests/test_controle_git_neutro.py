@@ -371,7 +371,7 @@ class DuranteASuite(Base):
     """O que muda entre as duas leituras da árvore reprova, também no que o `git status` protegido não vê, e nenhum programa roda.
     Os casos de submódulo são os que o `git status` cru reprova, medidos lado a lado com ele."""
 
-    ILEGIVEL = ["a árvore de trabalho não foi conferida: a leitura dos arquivos falhou"]
+    ILEGIVEL = "a árvore de trabalho não foi conferida: a leitura dos arquivos falhou em "
     STATUS = f"{SUB}/(git status)"
 
     def conferir(self, mudar=lambda: None, raiz=None):
@@ -384,6 +384,9 @@ class DuranteASuite(Base):
             erros = self.suite.conferir_arvore(antes, self.suite.estado_da_arvore())
         self.assertFalse(self.rodou())
         return erros
+
+    def ilegivel(self, onde, motivo):
+        return [f"{self.ILEGIVEL}{onde} ({motivo}); conserte esse caminho e rode de novo"]
 
     @staticmethod
     def mudou(*caminhos):
@@ -566,7 +569,7 @@ class DuranteASuite(Base):
             (alvo / ".git").rename(self.tmp / "saiu")
             self.escrever(alvo / ".git", "gitdir: /nao/existe\n")
 
-        self.reprova_em_cada(self.ILEGIVEL[0], {
+        self.reprova_em_cada(self.ILEGIVEL + SUB, {
                 "HEAD": lambda alvo: self.escrever(alvo / ".git" / "HEAD"),
                 "índice": lambda alvo: self.escrever(alvo / ".git" / "index"),
                 "objetos": lambda alvo: shutil.rmtree(alvo / ".git" / "objects"),
@@ -578,8 +581,9 @@ class DuranteASuite(Base):
         sh_git("config", "core.worktree", "../../sub", cwd=sub)  # a volta à própria pasta, como o `git submodule add` grava
         self.assertEqual(self.conferir(), [])
         (self.tmp / "desvio").mkdir()
-        self.assertEqual(self.conferir(lambda: sh_git("config", "core.worktree", str(self.tmp / "desvio"), cwd=sub)), self.ILEGIVEL)
-        self.assertEqual(self.conferir(), self.ILEGIVEL)
+        ilegivel = self.ilegivel(SUB, "submódulo sem repositório legível nele")
+        self.assertEqual(self.conferir(lambda: sh_git("config", "core.worktree", str(self.tmp / "desvio"), cwd=sub)), ilegivel)
+        self.assertEqual(self.conferir(), ilegivel)
 
     def test_worktree_ligada_dentro_do_submodulo(self):
         sub = self.armado()
@@ -703,7 +707,8 @@ class DuranteASuite(Base):
         objeto = sh_git("rev-parse", "HEAD:velho", cwd=sub).stdout.strip()
         sh_git("mv", "velho", "novo", cwd=sub)
         self.commitar_so_no_indice(sub / "novo", texto + "a\n")
-        self.assertEqual(self.conferir((sub / ".git" / "objects" / objeto[:2] / objeto[2:]).unlink), self.ILEGIVEL)
+        self.assertEqual(self.conferir((sub / ".git" / "objects" / objeto[:2] / objeto[2:]).unlink),
+                         self.ilegivel(SUB, "git status falhou no submódulo"))
 
     def commitar_so_no_indice(self, arquivo, texto):
         self.escrever(arquivo, texto)
@@ -761,6 +766,27 @@ class DuranteASuite(Base):
                 [erro] = self.conferir(lambda mudar=mudar, arquivo=arquivo: mudar(arquivo))
                 self.assertIn(f"{SUB}/{onde}" if com_submodulo else onde, erro)
 
+    def test_falha_ou_resposta_do_filtro_com_a_config_igual_nao_e_vista(self):
+        """O que se perde por não rodar o filtro: a leitura crua o acusa, e aqui passa, sem perder mudança do arquivo."""
+        for nome in ("processo que não responde", "dado de fora que muda"):
+            with self.subTest(caso=nome):
+                self.setUp()
+                chave = self.tmp / "chave"
+                self.escrever(chave, "b-z\n")
+                programa = self.programa(self.tmp / "filtro", f'read -r para < "{chave}"\ntr a-y "$para"')
+                arquivo = self.filtrado(programa=str(programa))
+                cru = lambda: subprocess.run(["git", "status", "--porcelain"], cwd=self.rep, env=sem_git_herdado(),  # noqa: E731
+                                             capture_output=True, text=True, check=False).stdout
+                if nome.startswith("processo"):  # o git cru às vezes falha aqui, às vezes não: depende de quem termina antes
+                    sh_git("config", "filter.x.process", str(self.programa(self.tmp / "processo", "exit 0")), cwd=self.rep)
+                    self.assertEqual(self.conferir(), [])
+                else:
+                    self.assertEqual(cru(), "")
+                    self.envelhecer(self.rep)  # o git cru gravou a data de agora no índice
+                    self.assertEqual(self.conferir(lambda: self.escrever(chave, "c-zz\n") or self.envelhecer(self.rep)), [])
+                    self.assertEqual(cru(), " M KANBAN.md\n")
+                self.assertEqual(self.conferir(lambda: self.escrever(arquivo, "mudado\n")), self.mudou("KANBAN.md"))
+
     def test_atributo_trocado_depois_do_primeiro_lote_reprova(self):
         self.suite.LOTE = 1
         self.filtrado()
@@ -802,13 +828,16 @@ class DuranteASuite(Base):
         self.armado()
         real = self.suite._git
         self.assertEqual(self.conferir(), [])
-        for passo, onde in (("config", self.rep), ("ls-files", self.rep), ("check-attr", self.rep), ("rev-parse", self.rep / SUB),
-                            ("status", self.rep / SUB)):
+        for passo, onde, motivo in (("config", self.rep, "git config falhou"), ("ls-files", self.rep, "git ls-files falhou"),
+                                    ("check-attr", self.rep, "git check-attr falhou"),
+                                    ("hash-object", self.rep, "git hash-object falhou"),
+                                    ("rev-parse", self.rep / SUB, "git rev-parse falhou"),
+                                    ("status", self.rep / SUB, "git status falhou no submódulo")):
             def falha(raiz, *args, passo=passo, onde=onde):
                 return (1, b"") if args[0] == passo and str(raiz) == str(onde) else real(raiz, *args)
 
             with self.subTest(passo=passo), mock.patch.object(self.suite, "_git", falha):
-                self.assertEqual(self.conferir(), self.ILEGIVEL)
+                self.assertEqual(self.conferir(), self.ilegivel(os.path.relpath(onde, self.rep), motivo))
 
     def test_topo_do_repositorio_ilegivel_reprova(self):
         real = self.suite._git
@@ -818,9 +847,73 @@ class DuranteASuite(Base):
     def test_leitura_que_so_falha_antes_da_suite_reprova(self):
         with mock.patch.object(self.suite, "RAIZ", self.rep):
             depois = self.suite.estado_da_arvore()
-            with mock.patch.object(self.suite, "ler_do_git", side_effect=OSError):
+            with mock.patch.object(self.suite, "ler_do_git", side_effect=OSError(5, "erro de leitura")):  # sem o caminho
                 antes = self.suite.estado_da_arvore()
-            self.assertEqual(self.suite.conferir_arvore(antes, depois), self.ILEGIVEL)
+            self.assertEqual(self.suite.conferir_arvore(antes, depois), self.ilegivel(".", "erro de leitura"))
+
+    def tirar(self, sub, como):
+        """O submódulo cheio, com a pasta vazia ou com ela apagada."""
+        if como != "cheio":
+            shutil.rmtree(sub)
+        if como == "vazio":
+            sub.mkdir()
+
+    def test_gitmodules_que_o_git_nao_le_reprova_com_submodulo(self):
+        """Como na leitura crua: só com submódulo no índice, e também quando o erro é de valor, não de sintaxe."""
+        ruins = {"sintaxe": "[z\n", "valor": f'[submodule "s"]\n\tpath = {SUB}\n\tshallow = talvez\n'}
+        for (nome, texto), como in itertools.product(ruins.items(), ("cheio", "vazio", "apagado")):
+            with self.subTest(erro=nome, submodulo=como):
+                self.setUp()
+                self.commitar(".gitmodules", texto)
+                self.assertEqual(self.conferir(), [])
+                sub = self.submodulo()
+                self.isca(sub, "monitor")
+                self.isca_viva("-C", SUB, "status")  # na cópia, o git cru para no `.gitmodules` antes de o rodar
+                self.tirar(sub, como)
+                self.assertEqual(self.conferir(), self.ilegivel(".gitmodules", "o git não consegue ler as regras de submódulo"))
+
+    def test_gitmodules_do_submodulo_que_o_git_nao_le_reprova(self):
+        neto = self.alvo("aninhado")
+        shutil.rmtree(neto)
+        self.escrever(self.rep / SUB / ".gitmodules", "[z\n")
+        self.assertEqual(self.conferir(), self.ilegivel(f"{SUB}/.gitmodules", "o git não consegue ler as regras de submódulo"))
+
+    def test_submodulo_vazio_ou_apagado_que_passa_a_ser_escondido_reprova(self):
+        """A pasta já faltava antes da suíte; durante ela, a config, o `.gitmodules` ou a marca do índice passa a esconder isso."""
+        def commit(regra):
+            self.escrever(self.rep / ".gitmodules", regra)
+            sh_git("add", ".gitmodules", cwd=self.rep)
+            sh_git(*QUEM, "commit", "-q", "-m", "regra", "--", ".gitmodules", cwd=self.rep)
+
+        def so_no_indice(regra):  # sem commit: o HEAD não o tem
+            self.escrever(self.rep / ".gitmodules", regra)
+            sh_git("add", ".gitmodules", cwd=self.rep)
+            (self.rep / ".gitmodules").unlink()
+
+        def so_no_head(regra):
+            commit(regra)
+            (self.rep / ".gitmodules").unlink()
+            sh_git("update-index", "--force-remove", ".gitmodules", cwd=self.rep)
+
+        regra = f'[submodule "s"]\n\tpath = {SUB}\n\turl = ./s\n'
+        esconder = regra + "\tignore = all\n"
+        casos = {"config": (lambda: None, lambda: self.do_usuario("diff.ignoreSubmodules", "all"), "(git config)"),
+                 "commit do .gitmodules": (lambda: commit(regra), lambda: commit(esconder), ".gitmodules"),
+                 ".gitmodules só no índice": (lambda: so_no_indice(regra), lambda: so_no_indice(esconder), "(índice)"),
+                 ".gitmodules só no HEAD": (lambda: so_no_head(regra), lambda: so_no_head(esconder), "(índice)"),
+                 "marca": (lambda: None, lambda: sh_git("update-index", "--assume-unchanged", SUB, cwd=self.rep), "")}
+        for (nome, (preparar, mudar, onde)), como in itertools.product(casos.items(), ("vazio", "apagado")):
+            with self.subTest(caso=nome, submodulo=como):
+                self.setUp()
+                self.tirar(self.submodulo(), como)
+                preparar()
+                self.assertEqual(self.conferir(), [])
+                [erro] = self.conferir(mudar)
+                self.assertIn(onde, erro)
+
+    def test_submodulo_apagado_e_parado_aceita_o_commit_de_outro_arquivo(self):
+        self.tirar(self.submodulo(), "vazio")
+        self.assertEqual(self.conferir(lambda: self.commitar("novo.txt", "n\n")), [])
 
     def test_mudanca_que_o_status_mostra_sai_uma_vez_so(self):
         self.assertEqual(self.conferir(lambda: self.escrever(self.rep / "novo.md", "n\n")),

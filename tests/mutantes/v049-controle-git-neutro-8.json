@@ -51,6 +51,16 @@
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_copia_em_subpasta_confere_o_repositorio_inteiro"
       ]
+    },
+    {
+      "id": "CGN-M97",
+      "guarda": "a falha com caminho aponta o caminho dela, não o topo",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "erro.filename or topo",
+      "para": "None or topo",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
+      ]
     }
   ]
 }

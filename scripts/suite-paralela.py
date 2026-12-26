@@ -44,6 +44,7 @@ A última linha é `OK` (ou `OK (skipped=N)`) ou `FAILED (...)`, como no `unitte
 """
 import collections
 import datetime
+import errno
 import fcntl
 import functools
 import hashlib
@@ -515,8 +516,19 @@ def ler_do_git(pasta, *args):
     """O texto de uma leitura do git protegido em `pasta`; OSError se ele falhar."""
     codigo, saida = _git(pasta, *args)
     if codigo != 0:
-        raise OSError(f"git {args[0]} falhou")
+        raise OSError(errno.EIO, f"git {args[0]} falhou", pasta)
     return os.fsdecode(saida)
+
+
+def regras_dos_submodulos(pasta, submodulos):
+    """O que o git pode ignorar dos `submodulos` do índice, também o de pasta vazia ou apagada: as marcas e o `.gitmodules` do índice e do
+    HEAD, que valem sem o arquivo. OSError se o git não consegue ler o `.gitmodules`: a comparação com a árvore vazia o lê como o
+    `git status` cru, sem abrir submódulo."""
+    vazia = ler_do_git(pasta, "hash-object", "-t", "tree", os.devnull).strip()
+    if _git(pasta, "diff-index", "--cached", "--name-only", vazia)[0] != 0:
+        raise OSError(errno.EIO, "o git não consegue ler as regras de submódulo", os.path.join(pasta, ".gitmodules"))
+    do_head = os.fsdecode(_git(pasta, "rev-parse", "-q", "--verify", "HEAD:.gitmodules")[1])  # sem ele no HEAD, vazio
+    return ler_do_git(pasta, "ls-files", "-v", "-z", "--", *submodulos) + ler_do_git(pasta, "ls-files", "-s", "-z", "--", ".gitmodules") + do_head
 
 
 def listados(saida):
@@ -540,8 +552,9 @@ def retrato_do_repositorio(pasta, saida, fechados, submodulo=False):
         nomes += filtrados
         for i in range(0, len(filtrados), LOTE):
             indice += ler_do_git(pasta, "check-attr", "-z", "filter", "--", *filtrados[i:i + LOTE])
-    if fechados:
-        indice += ler_do_git(pasta, "ls-files", "-v", "-z", "--", *fechados)
+    submodulos = [item.partition("\t")[2] for item in ler_do_git(pasta, "ls-files", "-s", "-z").split("\0") if item.startswith("160000 ")]
+    if submodulos:
+        indice += regras_dos_submodulos(pasta, submodulos)
         nomes.append(".gitmodules")  # diz o que o git ignora de cada submódulo
     retrato = {os.path.join(pasta, nome): resumo_do_caminho(os.path.join(pasta, nome)) for nome in nomes}
     if submodulo or indice:
@@ -552,10 +565,10 @@ def retrato_do_repositorio(pasta, saida, fechados, submodulo=False):
             continue
         # com o repositório dele quebrado ou a pasta de trabalho desviada, o git responderia por outra pasta
         if ler_do_git(dentro, "rev-parse", "--show-toplevel") != dentro + "\n":
-            raise OSError("submódulo sem repositório legível nele")
+            raise OSError(errno.EIO, "submódulo sem repositório legível nele", dentro)
         codigo, saida, aninhados = status_da_arvore(dentro, "-z")
         if codigo != 0:
-            raise OSError("git status falhou no submódulo")
+            raise OSError(errno.EIO, "git status falhou no submódulo", dentro)
         saida = os.fsdecode(saida)
         retrato |= {os.path.join(dentro, "(git status)"): saida} | retrato_do_repositorio(dentro, saida, aninhados, True)
     return retrato
@@ -563,30 +576,30 @@ def retrato_do_repositorio(pasta, saida, fechados, submodulo=False):
 
 def estado_da_arvore():
     """((código, `git status --porcelain`), texto do `.git/config` comum, retrato): a suíte não pode mudar nenhum dos três. A leitura é a do
-    git protegido, do topo do repositório; sem conseguir ler algo do `retrato_do_repositorio`, o retrato é None."""
+    git protegido, do topo do repositório; sem conseguir ler algo do `retrato_do_repositorio`, o retrato é o texto que diz onde e por quê."""
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402 - módulo de apoio da própria suíte
     codigo, topo = _git(RAIZ, "rev-parse", "--show-toplevel")
     topo = os.fsdecode(topo).removesuffix("\n")
-    texto, retrato = "", None
+    texto, retrato = "", ". (o git não achou o topo do repositório)"
     if codigo == 0:
         codigo, saida, fechados = status_da_arvore(topo, "-z")
         texto = os.fsdecode(saida)
         try:
             retrato = retrato_do_repositorio(topo, texto, fechados)
-        except OSError:
-            pass  # sem retrato, a conferência reprova
+        except OSError as erro:  # sem retrato, a conferência reprova
+            retrato = f"{neutro(os.path.relpath(erro.filename or topo, os.path.realpath(RAIZ)))} ({erro.strerror})"
     return (codigo, texto.replace("\0", "\n")), guarda_git.ler(guarda_git.config_comum(RAIZ)), retrato
 
 
 def conferir_arvore(antes, depois):
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402
-    erros = []
+    erros, falhas = [], [retrato for retrato in (depois[2], antes[2]) if isinstance(retrato, str)]
     if depois[0][0] != 0:
         erros.append("a árvore de trabalho não foi conferida: o git status falhou")
-    elif None in (antes[2], depois[2]):
-        erros.append("a árvore de trabalho não foi conferida: a leitura dos arquivos falhou")
+    elif falhas:
+        erros.append(f"a árvore de trabalho não foi conferida: a leitura dos arquivos falhou em {falhas[0]}; conserte esse caminho e rode de novo")
     elif antes[0] == depois[0] and antes[2] != depois[2]:
         mudados = sorted(c for c in antes[2].keys() | depois[2].keys() if antes[2].get(c) != depois[2].get(c))
         nomes = [neutro(os.path.relpath(c, os.path.realpath(RAIZ))) for c in mudados[:5]]

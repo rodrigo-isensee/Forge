@@ -36,8 +36,8 @@
       "id": "CGN-M36",
       "guarda": "a leitura que falha reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "            pass  # sem retrato",
-      "para": "            retrato = {}  # sem retrato",
+      "de": "            retrato = f\"{neutro(os.path.relpath(erro.filename or topo, os.path.realpath(RAIZ)))} ({erro.strerror})\"",
+      "para": "            retrato = {}",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
       ]

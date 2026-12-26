@@ -16,8 +16,8 @@
       "id": "CGN-M49",
       "guarda": "a leitura do git que falha reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    if codigo != 0:\n        raise OSError(f\"git {args[0]} falhou\")",
-      "para": "    if False:\n        raise OSError(f\"git {args[0]} falhou\")",
+      "de": "    if codigo != 0:\n        raise OSError(errno.EIO, f\"git {args[0]} falhou\", pasta)",
+      "para": "    if False:\n        raise OSError(errno.EIO, f\"git {args[0]} falhou\", pasta)",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_falha_reprova"
       ]
@@ -26,8 +26,8 @@
       "id": "CGN-M50",
       "guarda": "o retrato que falta em qualquer das duas leituras reprova",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    elif None in (antes[2], depois[2]):",
-      "para": "    elif depois[2] is None:",
+      "de": "for retrato in (depois[2], antes[2])",
+      "para": "for retrato in (depois[2],)",
       "testes": [
         "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_so_falha_antes_da_suite_reprova"
       ]
