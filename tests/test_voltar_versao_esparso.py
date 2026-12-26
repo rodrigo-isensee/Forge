@@ -140,6 +140,79 @@ class VoltaEsparsa(unittest.TestCase):
         self.assertEqual(len(adds), 1, adds)
         self.assertNotIn(":(literal).forge/local", adds[0])
         self.assertIn(":(literal).forge/versao", adds[0])
+        self.assertIn("  - .forge/local", dito)
+
+    def escondido(self, nome, texto="PESSOAL\n"):
+        """A marca já valia na atualização: o ponto de retorno copiou do disco o texto da pessoa."""
+        self.git("update-index", "--skip-worktree", nome)
+        self.escrever(self.proj / nome, texto)
+        self.escrever(self.ponto / "forge" / nome.removeprefix(".forge/"), texto)
+
+    def sem_o_texto_no_registro(self, nome, dito):
+        self.assertNotIn("PESSOAL", self.git("diff", "develop", "HEAD"))
+        self.assertIn("fora do registro", dito)
+        self.assertIn(f"  - {nome}", dito)
+
+    def test_escondido_com_o_esparso_ligado_depois_e_fora_do_cone_nao_entra_no_registro(self):
+        self.escondido(".forge/fora/muda")
+        self.esparso()
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), ["A\t.forge/fora/velho", "M\t.forge/versao"])
+        self.sem_o_texto_no_registro(".forge/fora/muda", dito)
+
+    def test_escondido_dentro_do_cone_e_ausente_do_disco_nao_entra_no_registro(self):
+        self.esparso()
+        self.escondido(".forge/local")
+        (self.proj / ".forge" / "local").unlink()
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.sem_o_texto_no_registro(".forge/local", dito)
+
+    def test_sem_arquivo_escondido_a_mensagem_nao_muda(self):
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.assertNotIn("fora do registro", dito)
+
+    def test_sem_nada_a_registrar_e_com_arquivo_de_fora_a_mensagem_o_cita(self):
+        self.git("revert", "--no-edit", "HEAD")
+        self.escrever(self.ponto / "forge" / "local", "PESSOAL\n")
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.git("branch", "--show-current"), "develop")
+        self.assertIn("Não há o que registrar", dito)
+        self.assertNotIn("já estão como eram", dito)
+        self.assertIn("  - .forge/local", dito)
+
+    def test_fim_de_linha_do_windows_so_no_disco_entra_no_registro(self):
+        self.git("config", "core.autocrlf", "true")
+        (self.ponto / "forge" / "fora" / "muda").write_bytes(b"a\r\n")
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.assertNotIn("fora do registro", dito)
+
+    def test_fim_de_linha_do_windows_gravado_no_git_entra_no_registro(self):
+        """O git guarda `\\r\\n` e o `core.autocrlf` é ligado depois: o conteúdo lido pelos filtros seria outro."""
+        (self.proj / ".forge" / "local").write_bytes(b"a\r\n")
+        self.git("commit", "-q", "-am", "com crlf")
+        (self.ponto / "forge" / "local").write_bytes(b"a\r\n")
+        self.git("config", "core.autocrlf", "true")
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertNotIn("fora do registro", dito)
+
+    def test_atalho_versionado_nao_e_citado(self):
+        os.symlink("local", self.proj / ".forge" / "atalho")
+        self.git("add", ".forge/atalho")
+        self.git("commit", "-q", "-m", "atalho")
+        self.escrever(self.ponto / "forge" / "atalho", "a\n")
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
+        self.assertEqual(self.registrados(), self.ESPERADO)
+        self.assertNotIn("fora do registro", dito)
 
     def test_git_add_que_falha_sai_1_sem_registro(self):
         self.esparso()

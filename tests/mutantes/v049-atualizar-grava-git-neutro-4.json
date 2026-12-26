@@ -46,8 +46,8 @@
       "id": "M29",
       "guarda": "voltar-versao: o arquivo com skip-worktree fica fora do registro e não faz a volta falhar",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "if f\"S {n}\" not in marcas]",
-      "para": "if True]",
+      "de": "f\"S {n}\" in marcas or ",
+      "para": "",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_que_a_pessoa_mandou_o_git_nao_olhar_fica_fora_do_registro"]
     }
   ]
