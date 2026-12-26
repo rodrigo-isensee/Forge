@@ -14,7 +14,7 @@
 # Na abertura, uma vez, atualiza a base de objetos do origin (forge-copia base --atualizar do plugin, teto de 120 s; a falha só
 # avisa, com os segundos; FORGE_BASE=0 desliga).
 # Com a sessão aberta, a cada FORGE_SOLTAR_S (60 a 3600 s, padrão 600) e uma vez no fechar, solta as cópias entregues
-# (forge-copia varrer --apagar --entregues do plugin; FORGE_LIMPEZA=0 desliga); saída em soltar-<projeto>.log.
+# (forge-copia varrer --apagar --entregues do plugin; FORGE_LIMPEZA=0 desliga); saída em soltar-<projeto>.log. Nas mesmas passadas, promove a modelo as dependências em espera já conferidas (deps --selar; promover-<projeto>.log).
 set -euo pipefail
 sem_tmux=0
 posicionais=()
@@ -183,6 +183,8 @@ varrer_ao_fechar() {
   resto=$((10#$teto_limpeza - (SECONDS - inicio)))  # base 10: 080 e 010 não são octais
   [ "$resto" -gt 0 ] || return 124  # o `timeout 0` não corta nada
   timeout "$resto" python3 -I "$1" varrer --apagar --enviadas || rc=$?
+  resto=$((10#$teto_limpeza - (SECONDS - inicio)))
+  if [ "$resto" -gt 0 ]; then promover_esperas "$resto"; fi  # K4: por último, só com o que sobrou do teto
   return "$rc"
 }
 # As guardas do fechar, também da passada de fundo: dão a ferramenta do plugin em $ferramenta_copia ou falham.
@@ -209,6 +211,19 @@ soltar_entregues() {
   ( umask 077 && mkdir -p "$(dirname "$registro")" &&
     timeout --foreground "$1" python3 -I "$ferramenta_copia" varrer --apagar --entregues </dev/null > "$registro" 2>&1 ) || true
 }
+# COPIA-LEVE-DISCO (corte K4, docs/arquitetura/copia-leve-disco-2612.md): a espera de dependências conferida vira o modelo que as
+# cópias seguintes reaproveitam (deps --selar da mesma ferramenta, com teto), só com .forge/deps-espera pasta de verdade e
+# com alguma espera (o `ls` sem -A não conta o .gitignore dela) e no plugin que tem o modo; senão, nada roda nem avisa. Ela mesma
+# recusa a espera em escrita e a rodada com outra limpeza na trava: fica para a próxima. A falha vai só ao registro, como rc=<n>.
+promover_esperas() {
+  local teto=$1 esperas=.forge/deps-espera registro
+  registro="${XDG_STATE_HOME:-$HOME/.local/state}/forge/promover-${projeto//[^A-Za-z0-9._-]/_}.log"
+  if [ ! -d "$esperas" ] || [ -L "$esperas" ] || [ -L "$registro" ]; then return 0; fi
+  [ -n "$(ls "$esperas" 2>/dev/null)" ] || return 0
+  grep -qF 'def selar(' "$ferramenta_copia" 2>/dev/null || return 0
+  ( umask 077 && mkdir -p "$(dirname "$registro")" &&
+    { timeout --foreground "$teto" python3 -I "$ferramenta_copia" deps --selar </dev/null > "$registro" 2>&1 || echo "rc=$?" >> "$registro"; } ) 2>/dev/null || true
+}
 # O laço é um só por atalho: nasce antes do primeiro claude e atravessa as reaberturas do LACO-SUPERVISOR. Fica num grupo de
 # processos próprio (set -m; o timeout --foreground não sai dele), e o fechar ou o EXIT mandam o sinal ao grupo inteiro e
 # esperam o fim antes da passada final. Sem o atalho vivo (morto sem trap), o laço sai na volta seguinte.
@@ -216,7 +231,7 @@ laco_soltar=""
 iniciar_soltar() {
   pode_limpar || return 0
   set -m
-  ( while sleep "$intervalo_soltar" && kill -0 $$ 2>/dev/null; do soltar_entregues 300 || :; done ) </dev/null >/dev/null 2>&1 &
+  ( while sleep "$intervalo_soltar" && kill -0 $$ 2>/dev/null; do soltar_entregues 300 || :; promover_esperas 300; done ) </dev/null >/dev/null 2>&1 &
   laco_soltar=$!
   set +m
 }

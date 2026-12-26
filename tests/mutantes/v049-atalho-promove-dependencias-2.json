@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-atalho-promove-dependencias-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.3984: a promoção tem teto",
+      "arquivo": "scripts/jarvis",
+      "de": "timeout --foreground \"$teto\" python3 -I \"$ferramenta_copia\" deps --selar",
+      "para": "python3 -I \"$ferramenta_copia\" deps --selar",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_teto_estourado_no_fechar_corta_e_nao_muda_o_codigo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.3984: a promoção fica no grupo do laço, que o fechar mata",
+      "arquivo": "scripts/jarvis",
+      "de": "timeout --foreground \"$teto\" python3 -I \"$ferramenta_copia\" deps --selar",
+      "para": "timeout \"$teto\" python3 -I \"$ferramenta_copia\" deps --selar",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_fechar_mata_a_promocao_em_curso"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.3984: a ferramenta roda isolada (python3 -I, AR-5)",
+      "arquivo": "scripts/jarvis",
+      "de": "timeout --foreground \"$teto\" python3 -I \"$ferramenta_copia\" deps --selar",
+      "para": "timeout --foreground \"$teto\" python3 \"$ferramenta_copia\" deps --selar",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_promove_a_cada_passada_e_no_fechar_depois_da_limpeza"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.3984: a falha da promoção fica dita no registro (AR-6)",
+      "arquivo": "scripts/jarvis",
+      "de": " || echo \"rc=$?\" >> \"$registro\"; }",
+      "para": "; }",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_falha_da_promocao_fica_no_registro_e_o_laco_segue"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E1.3984: o registro da promoção é só do dono",
+      "arquivo": "scripts/jarvis",
+      "de": "( umask 077 && mkdir -p \"$(dirname \"$registro\")\" &&\n    { timeout",
+      "para": "( mkdir -p \"$(dirname \"$registro\")\" &&\n    { timeout",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_falha_da_promocao_fica_no_registro_e_o_laco_segue"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E1.3984: a falha sem registro não derruba o laço",
+      "arquivo": "scripts/jarvis",
+      "de": ">> \"$registro\"; } ) 2>/dev/null || true",
+      "para": ">> \"$registro\"; } ) 2>/dev/null",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_estado_sem_escrita_nao_muda_o_codigo"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.3984: FORGE_LIMPEZA=0 desliga também a promoção",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ \"$limpeza\" = 1 ] || return 1\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_forge_limpeza_0_desliga"
+      ]
+    }
+  ]
+}
