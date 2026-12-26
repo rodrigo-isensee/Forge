@@ -31,8 +31,8 @@ afrouxamento real: não. O `limpar` passa a segurar mais cópias, e nada que fic
 - **Fechamento:** a worktree cujo principal tem chave fora da lista fica, com a limpeza pendente (código 3). É o lado seguro; o custo está declarado no PR.
 
 ## Detalhe dos achados
-- A1: severidade média, esforço P, dono `python-backend`. A saída do `limpar` e do `forge-fechar` vai para a tela, para o registro da sessão e para relatórios. Na worktree, a chave pode ser a do principal. A correção em `config_da_copia` cobre os dois comandos; as chaves sem endereço, como `filter.f.clean`, seguem inteiras.
-- A2: severidade baixa, esforço P, dono `python-backend`. Não é regressão: na develop o `limpar` não lia a config em momento nenhum.
+- A1: severidade média, esforço P, dono o autor. A saída do `limpar` e do `forge-fechar` vai para a tela, para o registro da sessão e para relatórios. Na worktree, a chave pode ser a do principal. A correção em `config_da_copia` cobre os dois comandos; as chaves sem endereço, como `filter.f.clean`, seguem inteiras.
+- A2: severidade baixa, esforço P, dono o autor. Não é regressão: na develop o `limpar` não lia a config em momento nenhum.
 
 ## Provas e ferramentas
 - CI do head: suíte (10 partes), mutação da spec do PR, instalação e catraca verdes; só `bateria` espera o parecer.
