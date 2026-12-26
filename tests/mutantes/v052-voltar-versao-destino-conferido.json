@@ -1,0 +1,110 @@
+{
+  "pedido": "v052-voltar-versao-destino-conferido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "voltar-versao: o destino é conferido antes de trocar o plugin",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if ja_mesclada(projeto, meta) else \"\"",
+      "para": "if False else \"\"",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_pasta_do_destino_fora_da_forge_recusa_sem_mudar_nada"]
+    },
+    {
+      "id": "M2",
+      "guarda": "voltar-versao: o destino é conferido de novo na branch nova, antes da cópia",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if escondidos is None else recusa_de_destino(projeto, ponto, escondidos))",
+      "para": "if escondidos is None else \"\")",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_atalho_so_na_develop_recusa_antes_de_copiar"]
+    },
+    {
+      "id": "M3",
+      "guarda": "voltar-versao: o próprio arquivo de destino é resolvido, não só a pasta-mãe",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "os.path.realpath(destino).startswith(pasta)",
+      "para": "os.path.join(os.path.realpath(destino.parent), destino.name).startswith(pasta)",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_arquivo_de_destino_fora_da_forge_recusa_exista_ou_nao"]
+    },
+    {
+      "id": "M4",
+      "guarda": "voltar-versao: a .forge que leva para outro lugar também está fora",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "pasta = os.path.join(os.path.realpath(projeto), \".forge\", \"\")",
+      "para": "pasta = os.path.join(os.path.realpath(os.path.join(projeto, \".forge\")), \"\")",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_a_propria_pasta_forge_fora_do_projeto_recusa"]
+    },
+    {
+      "id": "M5",
+      "guarda": "voltar-versao: pasta vizinha de nome parecido não é a .forge",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "pasta = os.path.join(os.path.realpath(projeto), \".forge\", \"\")",
+      "para": "pasta = os.path.join(os.path.realpath(projeto), \".forge\")",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_pasta_do_destino_fora_da_forge_recusa_sem_mudar_nada"]
+    },
+    {
+      "id": "M6",
+      "guarda": "voltar-versao: o caminho recusado sai escapado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "f\"  - {mostrar(n)}\\n\" for n in fora",
+      "para": "f\"  - {n}\\n\" for n in fora",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_nome_recusado_sai_escapado"]
+    },
+    {
+      "id": "M7",
+      "guarda": "voltar-versao: atualização não mesclada não copia e não é recusada",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if ja_mesclada(projeto, meta) else \"\"",
+      "para": "if True else \"\"",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_atualizacao_nao_mesclada_nao_copia_e_nao_confere"]
+    },
+    {
+      "id": "M8",
+      "guarda": "voltar-versao: a branch nova some mesmo quando a branch de antes não contém a base",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "git(projeto, \"switch\", \"-q\", base)  #",
+      "para": "git(projeto, \"switch\", \"-q\", atual)  #",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_atalho_so_na_develop_recusa_antes_de_copiar"]
+    },
+    {
+      "id": "M9",
+      "guarda": "voltar-versao: sem destino fora não há recusa",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if not fora:",
+      "para": "if False:",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_o_que_nao_seria_copiado_nao_faz_recusar"]
+    },
+    {
+      "id": "M10",
+      "guarda": "voltar-versao: a recusa na branch nova só com motivo",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if recusa:\n        git(projeto",
+      "para": "if True:\n        git(projeto",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_o_que_nao_seria_copiado_nao_faz_recusar"]
+    },
+    {
+      "id": "M11",
+      "guarda": "voltar-versao: depois da recusa volta à branch de antes",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "atual)  # de volta",
+      "para": "base)  # de volta",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_atalho_so_na_develop_recusa_antes_de_copiar"]
+    },
+    {
+      "id": "M12",
+      "guarda": "voltar-versao: marcas ilegíveis não derrubam a conferência",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "{} if marcas is None else marcas",
+      "para": "{} if False else marcas",
+      "testes": ["tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcas_que_nao_se_leem_nao_copiam_nada"]
+    },
+    {
+      "id": "M13",
+      "guarda": "voltar-versao: a recusa para antes de trocar o plugin",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if recusa:\n        print(f\"Não mudei",
+      "para": "if False:\n        print(f\"Não mudei",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_pasta_do_destino_fora_da_forge_recusa_sem_mudar_nada"]
+    }
+  ]
+}
