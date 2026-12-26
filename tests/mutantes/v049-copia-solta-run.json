@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-solta-run",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-LIMPAR-PYCACHE: o registro que o git não ignora (??) segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entrada in REGISTROS_DO_FORGE:",
+      "para": "    if entrada.replace(\"?? \", \"!! \", 1) in REGISTROS_DO_FORGE:",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t4_registro_que_o_git_nao_ignora_segura"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-LIMPAR-PYCACHE: lista fechada: outro nome em .forge/run/ segura, sem prefixo da pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entrada in REGISTROS_DO_FORGE:",
+      "para": "    if entrada.startswith(\"!! .forge/run/\"):",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t2_t3_outro_nome_ou_outra_pasta_segura"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-LIMPAR-PYCACHE: o caminho inteiro: o nome final em outra pasta segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entrada in REGISTROS_DO_FORGE:",
+      "para": "    if \"!! .forge/run/\" + entrada.rsplit(\"/\", 1)[-1] in REGISTROS_DO_FORGE:",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t2_t3_outro_nome_ou_outra_pasta_segura"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-LIMPAR-PYCACHE: os seis registros não seguram a cópia terminada",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entrada in REGISTROS_DO_FORGE:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t1_so_com_os_seis_registros_a_copia_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-LIMPAR-PYCACHE: a entrada inteira: a quebra de linha no fim do nome segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entrada in REGISTROS_DO_FORGE:",
+      "para": "    if entrada.strip() in REGISTROS_DO_FORGE:",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t2_t3_outro_nome_ou_outra_pasta_segura"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-LIMPAR-PYCACHE: o repositório aninhado com nome de registro (barra final) segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entrada in REGISTROS_DO_FORGE:",
+      "para": "    if entrada.rstrip(\"/\") in REGISTROS_DO_FORGE:",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t3_pasta_ou_repositorio_com_nome_de_registro_segura"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-LIMPAR-PYCACHE: a pasta com nome de registro segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if entrada in REGISTROS_DO_FORGE:",
+      "para": "    if entrada in REGISTROS_DO_FORGE or entrada.startswith(\"!! .forge/run/testes.log/\"):",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t3_pasta_ou_repositorio_com_nome_de_registro_segura"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-LIMPAR-PYCACHE: só os seis nomes: o autoria.jsonl segura",
+      "arquivo": "bin/forge-copia",
+      "de": "\"comandos.jsonl\", \".gitignore\"))",
+      "para": "\"comandos.jsonl\", \".gitignore\", \"autoria.jsonl\"))",
+      "testes": [
+        "tests.test_forge_copia_gerados.RegistrosDoForge.test_t2_t3_outro_nome_ou_outra_pasta_segura"
+      ]
+    }
+  ]
+}
