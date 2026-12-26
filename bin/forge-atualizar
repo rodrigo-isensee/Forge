@@ -39,6 +39,11 @@ def confirmar(pergunta, principal=False):
 git = fv.git  # FILA-31 F3: o mesmo dos dois scripts mora em bin/forge_versoes.py
 
 
+def git_em_bytes(projeto, *args):
+    """Como `git`, sem decodificar: a saída pode trazer nome de arquivo que não é UTF-8, e ler como texto estouraria."""
+    return subprocess.run(["git", "-C", str(projeto), *fv.SEM_FSMONITOR, "-c", "submodule.recurse=false", *args], capture_output=True)
+
+
 def pasta_no_path(pasta):
     """`pasta` está no PATH do processo, comparada pelo caminho real (barra no fim e link contam); entrada vazia, `.` ou relativa
     não conta, porque depende da pasta atual e não vale no terminal da pessoa."""
@@ -308,7 +313,8 @@ def integrar_develop(projeto, nova):
     if not buscar_develop(projeto) or git(projeto, "merge-base", "--is-ancestor", "origin/develop", "HEAD")[0] == 0:
         return True
     _, antes = git(projeto, "rev-parse", "HEAD")
-    if git(projeto, "merge", "--no-edit", "-m", "chore(forge): traz a develop para a atualização", "origin/develop")[0] == 0:
+    # em bytes: o merge escreve nomes na saída, e um fora do UTF-8 estouraria aqui, com a mesclagem aberta
+    if git_em_bytes(projeto, "merge", "--no-edit", "-m", "chore(forge): traz a develop para a atualização", "origin/develop").returncode == 0:
         print("A develop do projeto avançou durante a atualização: fiz um merge local de origin/develop na branch do upgrade (nada foi enviado).")
         trazidos(projeto, antes)
         return True
@@ -344,8 +350,10 @@ def desfazer_mesclagem(projeto, nova, antes):
 
 
 def resolver_conflito(projeto, nova, antes):
-    _, texto = git(projeto, "diff", "--name-only", "--diff-filter=U", "--ignore-submodules=dirty")
-    conflitos = texto.splitlines()
+    r = git_em_bytes(projeto, "diff", "-z", "--name-only", "--diff-filter=U", "--ignore-submodules=dirty")
+    if r.returncode != 0:  # sem a lista não há o que decidir: quem chama desfaz a mesclagem
+        raise RuntimeError(f"o git não listou os arquivos em conflito (código {r.returncode})")
+    conflitos = [n.decode("utf-8", "backslashreplace") for n in r.stdout.split(b"\0") if n]
     if conflitos == [".forge/versao"]:
         da_develop, nossa = versoes_do_conflito(projeto)
         print("A develop do projeto avançou durante a atualização e mudou o arquivo .forge/versao, que também mudou aqui (conflito).")
@@ -368,7 +376,7 @@ def resolver_conflito(projeto, nova, antes):
         print("Desfiz a mesclagem: a branch ficou como estava, sem a develop nova. Resolva `.forge/versao` à mão e traga a develop depois.")
         return False
     git(projeto, "merge", "--abort")
-    print("A develop do projeto avançou durante a atualização e deu conflito em: " + (", ".join(conflitos) or "(arquivos)") +
+    print("A develop do projeto avançou durante a atualização e deu conflito em: " + (", ".join(map(mostrar, conflitos)) or "(arquivos)") +
           ". Desfiz a mesclagem; resolva à mão na branch do upgrade, que ficou como estava.")
     return False
 

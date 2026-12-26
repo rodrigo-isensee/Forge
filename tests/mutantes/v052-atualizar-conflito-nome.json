@@ -1,0 +1,54 @@
+{
+  "pedido": "v052-atualizar-conflito-nome",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "conflitos: o nome é lido com -z",
+      "arquivo": "bin/forge-atualizar",
+      "de": "\"diff\", \"-z\", \"--name-only\",",
+      "para": "\"diff\", \"--name-only\",",
+      "testes": ["tests.test_atualizar_conflito_nome.Conflito.test_acento_sai_como_e"]
+    },
+    {
+      "id": "M2",
+      "guarda": "conflitos: nome fora do UTF-8 não derruba a leitura",
+      "arquivo": "bin/forge-atualizar",
+      "de": "conflitos = [n.decode(\"utf-8\", \"backslashreplace\")",
+      "para": "conflitos = [n.decode(\"utf-8\")",
+      "testes": ["tests.test_atualizar_conflito_nome.Conflito.test_byte_invalido_sem_quote_path_nao_estoura"]
+    },
+    {
+      "id": "M3",
+      "guarda": "conflitos: o nome sai escapado",
+      "arquivo": "bin/forge-atualizar",
+      "de": "\", \".join(map(mostrar, conflitos))",
+      "para": "\", \".join(conflitos)",
+      "testes": ["tests.test_atualizar_conflito_nome.Conflito.test_marca_de_direcao_sai_escapada"]
+    },
+    {
+      "id": "M4",
+      "guarda": "a saída do merge não é decodificada",
+      "arquivo": "bin/forge-atualizar",
+      "de": "git_em_bytes(projeto, \"merge\", \"--no-edit\", \"-m\", \"chore(forge): traz a develop para a atualização\", \"origin/develop\").returncode == 0",
+      "para": "git(projeto, \"merge\", \"--no-edit\", \"-m\", \"chore(forge): traz a develop para a atualização\", \"origin/develop\")[0] == 0",
+      "testes": ["tests.test_atualizar_conflito_nome.Conflito.test_byte_invalido_sem_quote_path_nao_estoura"]
+    },
+    {
+      "id": "M5",
+      "guarda": "falha na leitura da lista desfaz a mesclagem",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if r.returncode != 0:  # sem a lista",
+      "para": "if False:  # sem a lista",
+      "testes": ["tests.test_atualizar_conflito_nome.Conflito.test_falha_na_leitura_da_lista_desfaz_a_mesclagem"]
+    },
+    {
+      "id": "M6",
+      "guarda": "conflitos: a entrada vazia do fim da saída com -z não vira arquivo",
+      "arquivo": "bin/forge-atualizar",
+      "de": "conflitos = [n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout.split(b\"\\0\") if n]",
+      "para": "conflitos = [n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout.split(b\"\\0\") if True]",
+      "testes": ["tests.test_atualizar_conflito_nome.Conflito.test_so_o_arquivo_de_versao_segue_perguntando"]
+    }
+  ]
+}
