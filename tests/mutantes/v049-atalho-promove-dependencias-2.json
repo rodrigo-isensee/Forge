@@ -36,8 +36,8 @@
       "id": "M12",
       "guarda": "E1.3984: a falha da promoção fica dita no registro (AR-6)",
       "arquivo": "scripts/jarvis",
-      "de": " || echo \"rc=$?\" >> \"$registro\"; }",
-      "para": "; }",
+      "de": "deps --selar </dev/null >> \"$registro\" 2>&1 || rc=$?",
+      "para": "deps --selar </dev/null >> \"$registro\" 2>&1 || :",
       "testes": [
         "tests.test_jarvis_promove_dependencias.Atalho.test_falha_da_promocao_fica_no_registro_e_o_laco_segue"
       ]
@@ -46,8 +46,8 @@
       "id": "M13",
       "guarda": "E1.3984: o registro da promoção é só do dono",
       "arquivo": "scripts/jarvis",
-      "de": "( umask 077 && mkdir -p \"$(dirname \"$registro\")\" &&\n    { timeout",
-      "para": "( mkdir -p \"$(dirname \"$registro\")\" &&\n    { timeout",
+      "de": "( umask 077 && mkdir -p \"$(dirname \"$registro\")\" && printf",
+      "para": "( mkdir -p \"$(dirname \"$registro\")\" && printf",
       "testes": [
         "tests.test_jarvis_promove_dependencias.Atalho.test_falha_da_promocao_fica_no_registro_e_o_laco_segue"
       ]
@@ -70,6 +70,16 @@
       "para": "",
       "testes": [
         "tests.test_jarvis_promove_dependencias.Atalho.test_forge_limpeza_0_desliga"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.3997: a promoção do laço tem teto de 60 s, para não prender a trava de limpeza (segurança A1)",
+      "arquivo": "scripts/jarvis",
+      "de": "; promover_esperas 60; done",
+      "para": "; promover_esperas 300; done",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_toda_promocao_tem_teto"
       ]
     }
   ]

@@ -4,12 +4,12 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E1.3984: o laço promove a cada passada",
+      "guarda": "E1.3984, E1.3997: o laço promove, com a forge-copia de verdade",
       "arquivo": "scripts/jarvis",
-      "de": "; promover_esperas 300; done",
+      "de": "; promover_esperas 60; done",
       "para": "; done",
       "testes": [
-        "tests.test_jarvis_promove_dependencias.Atalho.test_promove_a_cada_passada_e_no_fechar_depois_da_limpeza"
+        "tests.test_jarvis_promove_dependencias.DePontaAPonta.test_o_laco_promove_com_a_sessao_ainda_aberta"
       ]
     },
     {

@@ -86,7 +86,7 @@ class Atalho(unittest.TestCase):
         self.ate_selar(FORGE_LIMPEZA_TETO="40")
         tetos = [linha.split()[:2] for linha in self.linhas(self.reg_teto) if linha.endswith(SELAR)]
         self.assertEqual(len(tetos), len(self.selos()))
-        self.assertEqual({tuple(t) for t in tetos[:-1]}, {("--foreground", "300")})
+        self.assertEqual({tuple(t) for t in tetos[:-1]}, {("--foreground", "60")})
         self.assertEqual(tetos[-1][0], "--foreground")
         self.assertTrue(30 <= int(tetos[-1][1]) <= 40, f"o fechar fica dentro do FORGE_LIMPEZA_TETO: {tetos[-1]}")
 
@@ -133,7 +133,7 @@ class Atalho(unittest.TestCase):
         r = self.sessao(1, FORGE_LIMPEZA_TETO="2", STUB_DORME="30", STUB_VOLTAS="1", STUB_SELAR_SONO="25")
         self.assertLess(time.monotonic() - inicio, 15, "a promoção passou do teto")
         self.assertEqual(len(self.selos()), 1)
-        self.assertEqual(self.linhas(self.registro)[-1], "rc=124")
+        self.assertRegex(self.linhas(self.registro)[-1], r"^passada \S+ teto=[12] segundos=[1-9]\d* rc=124$")
         self.assertNotIn("passou do teto", r.stderr, "a limpeza terminou; só a promoção foi cortada")
 
     def test_limpeza_que_come_o_teto_nao_deixa_promover_sem_teto(self):
@@ -155,10 +155,21 @@ class Atalho(unittest.TestCase):
         r = self.ate_selar(2, STUB_SELAR_RC="2")
         self.assertGreaterEqual(len(self.selos()), 3, "a passada seguinte tenta de novo")
         texto = self.linhas(self.registro)
-        self.assertEqual(texto, ["SAIDA-DA-COPIA", "SAIDA-DA-COPIA-ERRO", "rc=2"])
+        self.assertEqual(texto[-3:-1], ["SAIDA-DA-COPIA", "SAIDA-DA-COPIA-ERRO"])
+        self.assertEqual({linha.split()[-1] for linha in [*texto[:-3], texto[-1]]}, {"rc=2"})
         self.assertNotIn("SAIDA-DA-COPIA", r.stdout + r.stderr)
         self.assertNotIn("aviso: a limpeza", r.stderr, "a falha da promoção não é a da limpeza")
         self.assertEqual(self.registro.stat().st_mode & 0o077, 0, "o registro é só do dono")
+
+    def test_registro_guarda_data_e_duracao_das_20_ultimas_passadas(self):
+        self.com_espera()
+        velhas = [f"passada 2026-01-01T00:00:{n:02}Z teto=60 segundos=60 rc=124" for n in range(30)]
+        self.registro.parent.mkdir(parents=True)
+        self.registro.write_text("\n".join(["saída de antes", *velhas]) + "\n", encoding="utf-8")
+        self.sessao(1, STUB_DORME="30", STUB_VOLTAS="1")  # só o fechar promove
+        texto = self.linhas(self.registro)
+        self.assertEqual(texto[:-1], [*velhas[-19:], "SAIDA-DA-COPIA", "SAIDA-DA-COPIA-ERRO"])
+        self.assertRegex(texto[-1], r"^passada \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ teto=\d+ segundos=\d+ rc=0$")
 
     def test_registro_que_e_link_nao_e_seguido(self):
         self.com_espera()
@@ -217,6 +228,15 @@ class DePontaAPonta(tfc.Base):
         self.assertTrue(self.modelo.is_file())
         self.assertFalse(self.e.exists())
 
+    def test_o_laco_promove_com_a_sessao_ainda_aberta(self):
+        visto = self.fora / "visto"
+        # o claude falso sai no 2.º sono, com a 1.ª passada completa, e na saída anota se o modelo já existe (o fechar vem depois)
+        tjs.Mundo.escrever(self.fora / "fbin" / "claude",
+                           f"trap '[ ! -f \"{self.modelo}\" ] || touch \"{visto}\"' EXIT\n{tjs.CLAUDE_FALSO}")
+        self.env.update(STUB_N="2", STUB_VOLTAS="500")
+        self.sessao()
+        self.assertTrue(visto.exists(), "o modelo não existia quando a sessão saiu: só o fechar promoveu")
+
     def test_espera_em_escrita_fica_e_vira_modelo_quando_termina(self):
         (self.e / "registro.json").rename(self.fora / "registro.json")
         self.sessao()
@@ -233,7 +253,7 @@ class DePontaAPonta(tfc.Base):
             fcntl.flock(t, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.sessao()
         self.assertIn("outra limpeza em curso", self.dito())
-        self.assertEqual(self.dito().splitlines()[-1], "rc=2")
+        self.assertRegex(self.dito().splitlines()[-1], "^passada .* rc=2$")
         self.assertTrue(self.e.is_dir())
         self.assertFalse(self.modelo.exists())
         self.sessao()
