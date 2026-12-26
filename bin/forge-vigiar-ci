@@ -12,7 +12,7 @@ fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> nã
 ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto há check pendente ou, com
 algum check do CI no rollup, falta um exigido. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
 nasceu; um check qualquer zera a conta, menos os status do espera.yml, que não são do CI): `fim=erro: nenhum check depois
-de N leituras` e 2 (v052 E900.143 e E900.180).
+de N leituras` e 2, também sem exigido (v052 E900.143, E900.180 e E900.249).
 O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
 O nome de espera do agregador sem o parecer ou o rótulo (`bateria (suíte verde, falta parecer)`, lido do `espera=` do ci.yml
 e do catraca.yml) nunca cobre o exigido: com ele no rollup e o exigido ausente, `fim=espera: <nomes>` e 3; o status pendente
@@ -210,8 +210,9 @@ def checks_do_pr(pr):
 
 
 def veredito(pr, exigidos):
-    """(linha, código) quando o PR terminou; None enquanto o rollup está vazio, há check pendente ou falta um exigido sem a
-    variante de espera dele no rollup (a variante, concluída ou pendente, dá `fim=espera`, nunca verde). `exigidos` é None só com o PR fora de OPEN."""
+    """(linha, código) quando o PR terminou; None enquanto o rollup está vazio ou só tem os SINAIS, há check
+    pendente ou falta um exigido sem a variante de espera dele no rollup (a variante, concluída ou pendente, dá `fim=espera`,
+    nunca verde). `exigidos` é None só com o PR fora de OPEN."""
     estado = pr.get("state")
     if estado not in ("OPEN", "MERGED", "CLOSED"):
         return f"fim=erro: estado desconhecido do PR: {escapar(estado)}", 2
@@ -227,7 +228,7 @@ def veredito(pr, exigidos):
     if not ESPERA:
         return "fim=erro: nomes de espera não lidos de .github/workflows", 2
     espera = [e + ESPERA[e] for e in ausentes if e in ESPERA and e + ESPERA[e] in nomes]
-    if not checks or len(espera) < len(ausentes):
+    if all(nome(c) in SINAIS for c in checks) or len(espera) < len(ausentes):  # só sinal, ou vazia: o CI não nasceu
         return None
     if any((c.get("status") or c.get("state")) in PENDENTE and nome(c) not in SINAIS
            and nome(c) not in espera for c in checks):
