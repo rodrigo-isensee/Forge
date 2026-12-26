@@ -12,11 +12,6 @@ import test_atualizar_grava_git_neutro as grava  # noqa: E402
 
 
 class FiltroDoProjeto(grava.Aninhado):
-    upgrade_com_migracao, sub_em_outro_commit = grava.Gravar.upgrade_com_migracao, grava.Gravar.sub_em_outro_commit
-    RAMO = grava.Voltar.RAMO
-    voltar, recusa = grava.Voltar.voltar, grava.Voltar.recusa
-    upgrade_com_o_sub_pendente, so_o_sub_pendente = grava.Voltar.upgrade_com_o_sub_pendente, grava.Voltar.so_o_sub_pendente
-
     def setUp(self):
         """O upgrade feito num projeto que guarda o `a.dat` pelo filtro da própria config, e o índice com data velha (o git relê tudo)."""
         super().setUp()
@@ -67,6 +62,12 @@ class FiltroDoProjeto(grava.Aninhado):
                 (pasta / "solto.txt").write_text("x", encoding="utf-8")
                 self.recusa("Há mudanças não salvas")
                 (pasta / "solto.txt").unlink()
+
+
+# Empresta de `Voltar` tudo o que não é teste: método emprestado que passe a ler outro atributo dela não quebra aqui.
+for _nome, _valor in vars(grava.Voltar).items():
+    if not _nome.startswith(("test_", "__")) and _nome not in vars(FiltroDoProjeto):
+        setattr(FiltroDoProjeto, _nome, _valor)
 
 
 if __name__ == "__main__":
