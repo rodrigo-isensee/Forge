@@ -6,8 +6,9 @@ A cada volta, um `gh pr view --json state,statusCheckRollup,baseRefName,mergeabl
 zero, R-CUSTO).
 Exigidos (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 V1): os contextos de checks do ruleset e da proteção clássica da branch de
 destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. No clone do Forge (o `e_o_forge` do
-`forge-check` sobre a cópia em uso), soma também o PISO_DO_FORGE, mesmo com o ruleset e a proteção vazios; com manifesto de
-plugin e o git sem resposta, `fim=erro` e 2. Fora do Forge, só o que foi lido. Ruleset que não é lista JSON, regra
+`forge-check` sobre a cópia em uso), soma também o PISO_DO_FORGE, mesmo com o ruleset e a proteção vazios; com o manifesto do
+plugin que não se lê como objeto JSON, ou com manifesto e o git sem resposta, `fim=erro` e 2. Fora do Forge, só o que foi
+lido. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
 ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto há check pendente ou, com
 algum check do CI no rollup, falta um exigido. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
@@ -160,12 +161,22 @@ def forge_check():
 
 
 def piso_da_copia():
-    """PISO_DO_FORGE se a cópia de trabalho em uso é um clone do Forge; vazio fora dele; None se ela tem manifesto de plugin e
-    o git não responde (não dá para saber). Sem o manifesto não é o Forge, e o forge-check nem é carregado."""
+    """PISO_DO_FORGE se a cópia de trabalho em uso é um clone do Forge; vazio fora dele; None se não dá para saber: o manifesto
+    do plugin existe e não se lê como objeto JSON, ou o git não responde. Sem o manifesto não é o Forge, e o forge-check nem é
+    carregado."""
     pasta = Path.cwd()
     topo = next((p for p in (pasta, *pasta.parents) if (p / ".git").exists()), None)
-    if topo is None or not (topo / ".claude-plugin" / "plugin.json").is_file():
+    if topo is None:
         return frozenset()
+    manifesto = topo / ".claude-plugin" / "plugin.json"
+    try:
+        dados = json.loads(manifesto.read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        return frozenset()
+    except (OSError, ValueError):
+        return None
+    if not isinstance(dados, dict):
+        return None
     try:
         return PISO_DO_FORGE if forge_check().e_o_forge(topo) else frozenset()
     except (subprocess.SubprocessError, OSError):
@@ -270,7 +281,8 @@ def main(argv=None):
             exigidos |= set(a.exige)
             piso = piso_da_copia()
             if piso is None:
-                print("fim=erro: o git não respondeu; não dá para saber se esta cópia é o Forge", flush=True)
+                print("fim=erro: git sem resposta ou manifesto do plugin ilegível; não dá para saber se esta cópia é o Forge",
+                      flush=True)
                 return 2
             exigidos |= piso
         fim = veredito(pr, exigidos)
