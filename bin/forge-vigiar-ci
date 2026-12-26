@@ -7,8 +7,9 @@ zero, R-CUSTO).
 Exigidos (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 V1): os contextos de checks do ruleset e da proteção clássica da branch de
 destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. No clone do Forge (o `e_o_forge` do
 `forge-check` sobre a cópia em uso), soma também o PISO_DO_FORGE, mesmo com o ruleset e a proteção vazios; com o manifesto do
-plugin que não se lê como objeto JSON, ou com manifesto e o git sem resposta, `fim=erro` e 2. Fora do Forge, só o que foi
-lido. Ruleset que não é lista JSON, regra
+plugin que não se lê como objeto JSON, ou com manifesto e o git sem resposta, `fim=erro` e 2. Manifesto que existe e não é
+arquivo comum legível (pipe, pasta, atalho quebrado) sai `fim=erro` com o caminho, a causa e o próximo passo; o tipo é
+conferido antes de abrir. Fora do Forge, só o que foi lido. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
 ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto há check pendente ou, com
 algum check do CI no rollup, falta um exigido. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
@@ -29,10 +30,12 @@ estado ou com erro de escrita, nada é gravado e a saída não muda.
 Reversão: apagar este arquivo.
 """
 import argparse
+import errno
 import importlib.machinery
 import importlib.util
 import json
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -160,15 +163,40 @@ def forge_check():
     return modulo
 
 
+def topo_da_copia():
+    """A pasta com o `.git` a partir da atual, ou None fora de repositório."""
+    pasta = Path.cwd()
+    return next((p for p in (pasta, *pasta.parents) if (p / ".git").exists()), None)
+
+
+def caminho_do_manifesto(topo):
+    return topo / ".claude-plugin" / "plugin.json"
+
+
+def defeito_do_manifesto(manifesto):
+    """A causa que impede ler o manifesto, ou None se ele falta ou é arquivo comum legível. O tipo é conferido antes da
+    leitura: a de um pipe sem escritor não volta."""
+    try:
+        if not stat.S_ISREG(manifesto.stat().st_mode):
+            return "não é arquivo comum"
+        manifesto.read_bytes()
+    except OSError as erro:
+        if erro.errno not in (errno.ENOENT, errno.ENOTDIR):
+            return f"não se lê ({erro.strerror})"
+        return "atalho quebrado" if manifesto.is_symlink() else None
+    return None
+
+
 def piso_da_copia():
     """PISO_DO_FORGE se a cópia de trabalho em uso é um clone do Forge; vazio fora dele; None se não dá para saber: o manifesto
-    do plugin existe e não se lê como objeto JSON, ou o git não responde. Sem o manifesto não é o Forge, e o forge-check nem é
-    carregado."""
-    pasta = Path.cwd()
-    topo = next((p for p in (pasta, *pasta.parents) if (p / ".git").exists()), None)
+    do plugin existe e não é arquivo comum legível com um objeto JSON, ou o git não responde. Sem o manifesto não é o Forge, e
+    o forge-check nem é carregado."""
+    topo = topo_da_copia()
     if topo is None:
         return frozenset()
-    manifesto = topo / ".claude-plugin" / "plugin.json"
+    manifesto = caminho_do_manifesto(topo)
+    if defeito_do_manifesto(manifesto):
+        return None
     try:
         dados = json.loads(manifesto.read_text(encoding="utf-8"))
     except (FileNotFoundError, NotADirectoryError):
@@ -281,7 +309,11 @@ def main(argv=None):
             exigidos |= set(a.exige)
             piso = piso_da_copia()
             if piso is None:
-                print("fim=erro: git sem resposta ou manifesto do plugin ilegível; não dá para saber se esta cópia é o Forge",
+                manifesto = caminho_do_manifesto(topo_da_copia())  # o piso só é None dentro de um repositório
+                causa = defeito_do_manifesto(manifesto)
+                print(f"fim=erro: manifesto do plugin {escapar(manifesto)}: {causa}; deixe ali um arquivo comum legível, "
+                      "ou nada se a cópia não é um plugin, e rode o vigia de novo" if causa else
+                      "fim=erro: git sem resposta ou manifesto do plugin ilegível; não dá para saber se esta cópia é o Forge",
                       flush=True)
                 return 2
             exigidos |= piso

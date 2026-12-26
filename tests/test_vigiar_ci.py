@@ -649,7 +649,9 @@ class VigiarCi(ComGhFalso):
                          (2, ERRO_DA_COPIA), r.stderr)
 
     def test_manifesto_do_plugin_ilegivel_sai_erro_2(self):
-        """Manifesto que existe e não se lê como objeto JSON: não dá para saber se a cópia é o Forge (v052 E900.297)."""
+        """Manifesto que existe e não se lê como objeto JSON: não dá para saber se a cópia é o Forge (v052 E900.297). O que não
+        é arquivo comum legível diz o caminho e a causa (v052 E900.453)."""
+        causas = {"pasta": "não é arquivo comum", "link em laço": "não se lê (Too many levels of symbolic links)"}
         casos = {"JSON quebrado": lambda m: m.write_text('{"name": "forge"', encoding="utf-8"),
                  "lista no lugar de objeto": lambda m: m.write_text('["forge"]', encoding="utf-8"),
                  "fora do UTF-8": lambda m: m.write_bytes(b'{"name": "\xff"}'),
@@ -662,7 +664,10 @@ class VigiarCi(ComGhFalso):
                 criar(self.cwd / ".claude-plugin" / "plugin.json")
                 self.respostas(pr(run("testes"), exigidos=False))
                 r = self.vigiar(timeout=30)
-                self.assertEqual((r.returncode, r.stdout), (2, ERRO_DA_COPIA), r.stderr)
+                erro = ERRO_DA_COPIA if caso not in causas else (
+                    f"fim=erro: manifesto do plugin {self.cwd.resolve() / '.claude-plugin' / 'plugin.json'}: {causas[caso]}; "
+                    "deixe ali um arquivo comum legível, ou nada se a cópia não é um plugin, e rode o vigia de novo\n")
+                self.assertEqual((r.returncode, r.stdout), (2, erro), r.stderr)
 
     def test_manifesto_sem_permissao_de_leitura_nao_e_piso_vazio(self):
         """A leitura negada é forjada: com root (e no contêiner) o chmod não nega nada."""
