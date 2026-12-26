@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-voltar-versao-esparso",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "voltar-versao: com o esparso ligado o git add leva --sparse, e o arquivo fora do cone entra no registro (nunca pôr)",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "[\"--sparse\"] if",
+      "para": "[] if",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_com_o_esparso_ligado_a_volta_registra_os_arquivos"]
+    },
+    {
+      "id": "M2",
+      "guarda": "voltar-versao: o arquivo marcado com skip-worktree não é passado ao git add",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "f\"S {n}\" in marcas or ",
+      "para": "",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_marca_posta_a_mao_fica_fora_do_git_add_e_do_registro"]
+    },
+    {
+      "id": "M3",
+      "guarda": "voltar-versao: o código de saída do git add não é ignorado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "codigo, _ = git(projeto, \"add\"",
+      "para": "codigo = 0; git(projeto, \"add\"",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_git_add_que_falha_sai_1_sem_registro"]
+    },
+    {
+      "id": "M4",
+      "guarda": "voltar-versao: sem o esparso o git add não leva --sparse (sempre pôr)",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if git(projeto, \"config\", \"--bool\", \"core.sparseCheckout\")[1] == \"true\" else []",
+      "para": "if True else []",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_o_esparso_registra_os_mesmos_arquivos"]
+    },
+    {
+      "id": "M5",
+      "guarda": "voltar-versao: a chave presente com valor falso é esparso desligado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "[1] == \"true\" else []",
+      "para": "[1] != \"\" else []",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_esparso_desligado_depois_de_ligado_nao_leva_sparse"]
+    },
+    {
+      "id": "M6",
+      "guarda": "voltar-versao: o valor é lido como booleano do git",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"config\", \"--bool\", \"core.sparseCheckout\"",
+      "para": "\"config\", \"core.sparseCheckout\"",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_esparso_escrito_de_outro_jeito_tambem_liga"]
+    },
+    {
+      "id": "M7",
+      "guarda": "voltar-versao: o conteúdo que não é o de antes da atualização fica fora, mesmo sem marca visível",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": " or not era_assim_antes(projeto, meta.get(\"head_antes\"), n)]",
+      "para": "]",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_escondido_com_o_esparso_ligado_depois_e_fora_do_cone_nao_entra_no_registro"]
+    },
+    {
+      "id": "M8",
+      "guarda": "voltar-versao: o atalho versionado não é citado",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if (projeto / nome).is_symlink():",
+      "para": "if False:",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_atalho_versionado_nao_e_citado"]
+    },
+    {
+      "id": "M9",
+      "guarda": "voltar-versao: conteúdo diferente do de antes não vale",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "[1] == antigo for",
+      "para": "[1] == antigo or True for",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_escondido_dentro_do_cone_e_ausente_do_disco_nao_entra_no_registro"]
+    },
+    {
+      "id": "M10",
+      "guarda": "voltar-versao: o conteúdo é lido também com os filtros do git",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "([], [\"--no-filters\"])",
+      "para": "([\"--no-filters\"],)",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_fim_de_linha_do_windows_so_no_disco_entra_no_registro"]
+    },
+    {
+      "id": "M11",
+      "guarda": "voltar-versao: o arquivo deixado de fora não vai ao git add",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if n not in fora",
+      "para": "if True",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_escondido_dentro_do_cone_e_ausente_do_disco_nao_entra_no_registro"]
+    },
+    {
+      "id": "M12",
+      "guarda": "voltar-versao: sem arquivo de fora, a mensagem é a de antes",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if fora:\n        aviso",
+      "para": "if True:\n        aviso",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_arquivo_escondido_a_mensagem_nao_muda"]
+    },
+    {
+      "id": "M13",
+      "guarda": "voltar-versao: a volta registrada cita o que ficou de fora",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": ".{aviso}\")\n    if novos",
+      "para": ".\")\n    if novos",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_escondido_dentro_do_cone_e_ausente_do_disco_nao_entra_no_registro"]
+    },
+    {
+      "id": "M14",
+      "guarda": "voltar-versao: a volta sem registro cita o que ficou de fora",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "só o plugin voltou.{aviso}\"",
+      "para": "só o plugin voltou.\"",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_nada_a_registrar_e_com_arquivo_de_fora_a_mensagem_o_cita"]
+    },
+    {
+      "id": "M15",
+      "guarda": "voltar-versao: com arquivo de fora, não diz que está tudo como antes",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "\"Não há o que registrar\" if fora else",
+      "para": "\"Não há o que registrar\" if False else",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_nada_a_registrar_e_com_arquivo_de_fora_a_mensagem_o_cita"]
+    },
+    {
+      "id": "M16",
+      "guarda": "voltar-versao: o conteúdo é lido também byte a byte",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "([], [\"--no-filters\"])",
+      "para": "([],)",
+      "testes": ["tests.test_voltar_versao_esparso.VoltaEsparsa.test_fim_de_linha_do_windows_gravado_no_git_entra_no_registro"]
+    }
+  ]
+}
