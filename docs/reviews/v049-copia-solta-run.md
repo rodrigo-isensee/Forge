@@ -3,38 +3,55 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-solta-run
-commit: 676dc7ceaf4ffc8f91a21040f44ade49260b9919
+commit: 0c32f373dd56b14906a4a15f9e37f125ec188e93
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-26
 ---
-# Review: v049, os registros de `.forge/run/` não seguram a cópia terminada (PR 1824, E1.4015)
+# Review: v049, os registros de `.forge/run/` não seguram a cópia terminada (PR 1824, E1.4028)
 
 ## Achados
-- A1 (bloqueante) bin/forge-copia:1201 · critério mudou: perda reproduzida e requisito do brief. Pasta com leitura negada ao lado dos registros não segura: o git só avisa no stderr, que `ler` descarta. A base recusa; aqui a cópia vai ao .lixo e, se a permissão volta, a rodada seguinte apaga o trabalho
-- A2 (recomendado) bin/forge-copia:1579 · `.forge/run` com leitura negada derruba o `varrer` inteiro com PermissionError, porque o `listdir` está fora do `try`. Reproduzido igual na base; nada é apagado
+- A4 (bloqueante) bin/forge-copia:1209 · repositório aninhado em pasta ignorada, com commit e árvore vazia, e `.git` ou `.git/HEAD` sem leitura: o status sai com rc 0, sem lista e sem aviso. A cópia com os seis registros sai e o commit se perde; a base a segurava. Reproduzido
+- A3 (recomendado) bin/forge-copia:1210 · aviso do git que não é de leitura também segura, e para sempre: um padrão negativo no `.gitattributes` versionado prende toda cópia do projeto (reproduzido). A tela mostra o aviso, mas não o arquivo nem o que fazer. Sugestão: dizer na mensagem como sair
+
+## Sondas
+- S1 · seis registros, `dados/` ignorada com repositório de um commit vazio, `dados/.git` em modo 000; `varrer --apagar` antes e depois de devolver a permissão · espera: fica e o commit sobrevive, como na base · obtido: vai ao .lixo, a 2ª rodada a apaga e o commit some
+- S2 · o mesmo, com modo 000 só em `dados/.git/HEAD` · espera: fica e o commit sobrevive, como na base · obtido: apagada já na 1ª rodada
 
 ## Parecer
-Reprovado por um achado (A1). No resto, o diff faz o que o corte 1 e a decisão do dono de 26/12 12:53 pedem.
+Reprovado por um achado novo (A4), na linha que o delta acrescentou. Os casos do A1 e do A2 da rodada anterior (parecer sobre 676dc7ceaf4ffc8f91a21040f44ade49260b9919, no commit 9f3aff04e) fecharam, mas o requisito por trás do A1, a leitura negada segura a cópia, ainda tem este furo. Quem revisou não escreveu o código.
 
-**Só os seis nomes.** `gerado()` compara a entrada inteira do status com um conjunto fechado de seis textos (bin/forge-copia:1167 e 1176): sem prefixo, expressão ou nome final. O conjunto é igual ao da decisão. A regra fica dentro da `sujeira()`, então `limpar` e `varrer` a usam nas duas conferências, antes e logo antes de apagar.
+**Correção deste parecer.** Publiquei antes, no PR, uma versão que aprovava este mesmo commit; ela não vale. Eu não tinha sondado o repositório aninhado. Mudei depois de ler os pareceres de segurança e QA, que bloqueiam por ele, e de reproduzir a perda com sonda minha, na branch e na base.
 
-**O que segue segurando**, por teste do PR ou sonda minha:
-- mudança, commit não enviado, stash e `.env`, com os seis registros ao lado;
-- nome desconhecido, subpasta, outra pasta, quebra de linha no nome, pasta ou repositório com nome de registro;
-- registro não ignorado; registro versionado e modificado, apagado ou só no índice (sonda); nome em caixa alta (sonda); `outro.txt` escondido pelo `.gitignore` de `.forge/run/` (sonda);
-- link no lugar de `.forge` ou de `.forge/run`, com o alvo intacto.
+**A4, correção sugerida.** Não depender só do aviso do git: segurar a cópia que tem `.git` abaixo da raiz, ou pasta que a própria limpeza não consegue percorrer. Com teste das duas sondas no `limpar` e no `varrer --apagar`, e um mutante da guarda nova. A ideia é da segurança; não a testei.
 
-**Link no lugar de um dos seis arquivos não segura.** O status o mostra como arquivo comum. Só o link some e o alvo fica; a segurança já aceitou isso no modelo de ameaças do corte (ataque A2 dele). Não rodei esse caso.
+**Delta lido:** de 676dc7ceaf4ffc8f91a21040f44ade49260b9919 a 0c32f373dd56b14906a4a15f9e37f125ec188e93, em `bin/forge-copia`, nos testes, na spec de mutantes e no fragmento.
 
-**Leitura negada não segura (A1).** A primeira versão deste parecer (commit dba9e4c77) aprovava, com o A1 como recomendado. Corrigi depois de ler o parecer de segurança, que bloqueia pelo mesmo ponto: o brief pede que a leitura negada segure, a decisão do dono só cobre a cópia em que só restam os registros, e a minha sonda também mostrou a perda. A primeira rodada do `varrer --apagar` move a cópia ao `.lixo` e falha; com a permissão de volta, a segunda apaga a nota. O buraco já existe na base para a cópia sem registros; com eles, a base segurava. Correção sugerida: na `sujeira()`, segurar quando o `git status` escrever no stderr, mesmo com rc 0, com teste no `limpar` e no `varrer --apagar` e um mutante. O teste precisa rodar sem o privilégio de root ou simular o aviso.
+**A1, casos relatados: fechados.** A `sujeira()` agora segura a cópia quando o `git status` escreve na saída de erro, mesmo com rc 0. Como ela serve ao `limpar` e ao `varrer`, antes e logo antes de apagar, a regra vale nos dois. Repeti a perda da rodada anterior com o programa da branch: na primeira rodada do `varrer --apagar`, com `.forge/run/sub` sem leitura, a cópia fica e a tela cita a pasta; com a permissão de volta, a segunda rodada também a segura, agora por arquivo ignorado. Também seguram: `.forge` inteira sem leitura, `.forge/run/sub` em modo 0444 e pasta vazia sem leitura.
 
-**Tamanho e escopo.** 15 linhas de código (12 adições e 3 remoções em `bin/forge-copia`), dentro do limite de 150, e um comportamento só. A linha mudada em `tests/test_testes_tocados.py` pertence a ele: o mapa esperado confere por igualdade os módulos que cobrem o `forge-copia`, e o módulo novo entra nessa lista.
+**A2 fechado.** O `listdir` entrou no `try`. Com duas cópias e `.forge/run` de uma delas sem leitura, o `varrer --seco` termina com rc 0, segura só essa e solta a outra.
 
-**Testes.** Rodei só o que o diff toca: `tests.test_forge_copia_gerados` (7), a classe `Mapa` de `tests.test_testes_tocados` (27) e os casos de bytecode de `tests.test_forge_copia` (3), todos verdes. Os oito mutantes de `tests/mutantes/v049-copia-solta-run.json` morreram no job de mutação do CI. Nenhuma spec antiga do `forge-copia` perdeu a linha que cita.
+**Aviso comum do git que prende cópia boa.** Existe, mas nas cópias reais lidas não apareceu, e o erro vai para o lado seguro: a cópia fica.
 
-**Sondas.** Rodadas com o programa da base e o da branch, em repositórios temporários e sem o poder de root de ignorar permissão.
+| Situação sondada | Resultado |
+|---|---|
+| padrão negativo no `.gitattributes` versionado | fica, enquanto a linha existir (A3) |
+| branch local chamada `HEAD` | fica |
+| `~/.config/git/ignore` sem leitura | fica |
+| `GIT_TRACE=1` no ambiente | fica, enquanto a variável existir |
+| `autocrlf` com `safecrlf`, `fsyncObjectFiles`, `commentChar=auto`, `safe.directory` relativo, `index.version` inválida, `excludesFile` ausente, `gc.auto=1` | sai |
+| `origin/HEAD` que aponta para ref apagada | sai |
 
-**Afrouxamento.** O título traz `[afrouxa-regra: COPIA-LIMPAR-PYCACHE]` e a decisão do dono está no pedido. O rótulo espera as três revisões. Guardar e conferir a saída do `varrer --seco` novo é condição da instalação, não deste merge.
+Das 58 cópias em `~/.forge-contrib/wt`, li as 25 primeiras: nenhuma tem aviso do `git status`.
 
-- ci: 676dc7ceaf4ffc8f91a21040f44ade49260b9919 verde
+**O motivo na tela.** Basta para a pasta sem leitura: diz a pasta e "Permission denied". Nos outros avisos, mostra o texto do git, sem dizer como sair (A3). No caso do A2, "uso recente (menos de 60 min) ou que não consegui ler" junta duas causas, e quem lê não sabe qual foi; aceitável, porque a cópia fica nos dois casos.
+
+**Testes.** `tests.test_forge_copia_gerados`: 11 testes, todos verdes na minha cópia. Os 10 mutantes das duas specs (`tests/mutantes/v049-copia-solta-run.json` e `tests/mutantes/v049-copia-solta-run-2.json`) morreram no job de mutação do CI, inclusive os dois das guardas novas (bin/forge-copia:1209 e 1590). Nenhum deles cobre o A4.
+
+**Tamanho.** 29 adições e 12 remoções em `bin/forge-copia` no PR inteiro, dentro do limite de 150.
+
+**Não verificado.** `.gitignore` ou `.gitattributes` versionado como link: não sondei, porque o hook `conformidade` recusou o comando. Pela regra nova, se o git avisar, a cópia fica.
+
+**Afrouxamento.** O rótulo `afrouxa-regra` espera as três revisões. Guardar e conferir a saída do `varrer --seco` novo segue como condição da instalação, não deste merge.
+
+- ci: 0c32f373dd56b14906a4a15f9e37f125ec188e93 verde
