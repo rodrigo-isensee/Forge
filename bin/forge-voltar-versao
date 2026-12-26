@@ -7,6 +7,8 @@ Lê o ponto de retorno guardado por `forge atualizar` (~/.local/state/forge/reto
    abriu um); já mesclada, cria a branch `forge/voltar-<versão>` com os arquivos de antes (só os de `.forge/` que estão no git), num commit.
 Nunca força nada, nem reescreve a história, nem apaga branch, arquivo ou trabalho: arquivos que a atualização criou só são listados.
 Arquivo marcado para o git não acompanhar (`skip-worktree`, `assume-unchanged`) e com mudança sua não é copiado por cima: é listado.
+Antes de copiar, cada destino é conferido: se algum ficaria fora da pasta `.forge/` do projeto, ou é uma pasta, a volta recusa sem
+copiar nada.
 Saída: 0 voltou (ou você recusou); 1 não deu para voltar; 2 sem terminal."""
 import os
 import shutil
@@ -60,12 +62,11 @@ def mudou_no_disco(projeto, nome, modo, objeto):
     return all(git(projeto, "hash-object", *cru, "--", nome)[1] != objeto for cru in (["--no-filters"], []))
 
 
-def restaurar_arquivos(projeto, ponto, marcas):
-    """Copia por cima os arquivos VERSIONADOS guardados no ponto. Nunca sobrescreve arquivo que o git não versiona (local, segredo,
-    ignorado) nem marcado de `marcas` com mudança no disco. Devolve os restaurados, os versionados novos que a atualização
-    criou (ficam) e os mantidos por essa marca."""
+def planejar(projeto, ponto, marcas):
+    """O que a volta faria, sem gravar: [(origem, destino, nome)] a copiar, os mantidos pela marca de `marcas`, os versionados
+    e os guardados no ponto. Arquivo que o git não versiona (local, segredo, ignorado) e que já existe fica fora."""
     versionados = set(fv.arquivos_versionados(projeto, ".forge"))
-    guardados, restaurados, mantidos = set(), [], []
+    guardados, copiar, mantidos = set(), [], []
     for origem in sorted(p for p in (ponto / "forge").rglob("*") if p.is_file()):
         relativo = origem.relative_to(ponto / "forge")
         guardados.add(str(Path(".forge") / relativo))
@@ -76,9 +77,34 @@ def restaurar_arquivos(projeto, ponto, marcas):
             continue
         if destino.exists() and str(Path(".forge") / relativo) not in versionados:
             continue
+        copiar.append((origem, destino, nome))
+    return copiar, mantidos, versionados, guardados
+
+
+def recusa_de_destino(projeto, ponto, marcas):
+    """Texto da recusa, sem o que fazer, quando algum destino a copiar, com os atalhos resolvidos, fica fora da `.forge/` do
+    projeto ou é uma pasta (a cópia iria para dentro dela, não para o lugar conferido); senão "".
+    A `.forge` não é resolvida: se ela mesma leva para outro lugar, o destino também está fora."""
+    pasta = os.path.join(os.path.realpath(projeto), ".forge", "")
+    fora = [n for _, destino, n in planejar(projeto, ponto, {} if marcas is None else marcas)[0]
+            if os.path.isdir(destino) or not os.path.realpath(destino).startswith(pasta)]
+    if not fora:
+        return ""
+    return ("a volta gravaria fora da pasta .forge/ do projeto, ou não no próprio arquivo, porque estes caminhos passam por um "
+            "atalho (link) que leva para outro lugar ou têm uma pasta no lugar do arquivo:\n"
+            + "".join(f"  - {mostrar(n)}\n" for n in fora))
+
+
+def restaurar_arquivos(projeto, ponto, marcas):
+    """Copia por cima os arquivos VERSIONADOS guardados no ponto, conforme `planejar`. Devolve os restaurados, os versionados
+    novos que a atualização criou (ficam) e os mantidos pela marca."""
+    copiar, mantidos, versionados, guardados = planejar(projeto, ponto, marcas)
+    restaurados = []
+    for origem, destino, nome in copiar:
         destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origem, destino)
-        restaurados.append(str(Path(".forge") / relativo))
+        shutil.copyfile(origem, destino)  # como o copy2, sem gravar dentro de `destino` quando ele é pasta
+        shutil.copystat(origem, destino)
+        restaurados.append(nome)
     return restaurados, sorted(a for a in versionados if a not in guardados and "run" not in Path(a).parts), mantidos
 
 
@@ -110,16 +136,19 @@ def voltar_projeto(projeto, ponto, meta):
     if existe_branch(projeto, nova):
         print(f"A branch {nova} já existe: veja se ela já faz o que você quer. Não mexi no projeto.")
         return 1
+    _, cabeca = git(projeto, "rev-parse", "HEAD")
     codigo, saida = git(projeto, "switch", "-q", "-c", nova, base)
     if codigo != 0:
         print(f"Não consegui criar a branch {nova}: {saida}. Não mexi no projeto.")
         return 1
     escondidos = marcados(projeto)  # antes da cópia: depois dela o que a pessoa mudou já se perdeu
-    if escondidos is None:
-        git(projeto, "switch", "-q", "-")  # de volta à branch de antes
+    recusa = ("não consegui ler quais estão marcados para o git não acompanhar. "
+              if escondidos is None else recusa_de_destino(projeto, ponto, escondidos))  # a branch nova pode trazer outro atalho
+    if recusa:
+        git(projeto, "switch", "-q", "--detach")  # solta a branch nova: o `-d` não depende de outra branch estar livre
         git(projeto, "branch", "-d", nova)
-        print("Não copiei nenhum arquivo: não consegui ler quais estão marcados para o git não acompanhar. Só o plugin voltou; "
-              "rode de novo ou peça ajuda ao Jarvis.")
+        git(projeto, "switch", "-q", *([atual] if atual else ["--detach", cabeca]))  # de volta à branch, ou ao commit, de antes
+        print("Não copiei nenhum arquivo: " + recusa + "Peça ajuda ao Jarvis. Só o plugin voltou.")
         return 1
     restaurados, novos, mantidos = restaurar_arquivos(projeto, ponto, escondidos)
     if mantidos:
@@ -194,6 +223,14 @@ def main():
         return 1
     if nao_salvas:
         print("Há mudanças não salvas neste projeto. Salve (forge salvar) ou desfaça (forge desfazer) e rode de novo. Não mudei nada.")
+        return 1
+    # antes de trocar o plugin; só a atualização já mesclada copia arquivo
+    recusa = recusa_de_destino(projeto, ponto, marcados(projeto)) if ja_mesclada(projeto, meta) else ""
+    if recusa:
+        outra = git(projeto, "branch", "--show-current")[1] != "develop" and existe_branch(projeto, "develop")
+        dica = " Se o problema só existe na branch em que você está, vá para a develop e rode de novo." if outra else ""
+        print(f"Não mudei nada: {recusa}Troque o atalho, ou a pasta, por uma pasta ou arquivo comum, salve (forge salvar) e rode "
+              f"de novo, ou peça ajuda ao Jarvis.{dica}")
         return 1
     antes, depois = meta["plugin_antes"], meta["plugin_depois"]
     print(f"Vou voltar o Forge da versão {depois} para a {antes}, com os arquivos do projeto como estavam (ponto de retorno {ponto.name}).")
