@@ -47,7 +47,7 @@
       "guarda": "conflitos: a entrada vazia do fim da saída com -z não vira arquivo",
       "arquivo": "bin/forge-atualizar",
       "de": "conflitos = [n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout.split(b\"\\0\") if n]",
-      "para": "conflitos = [n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout.split(b\"\\0\")]",
+      "para": "conflitos = [n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout.split(b\"\\0\") if True]",
       "testes": ["tests.test_atualizar_conflito_nome.Conflito.test_so_o_arquivo_de_versao_segue_perguntando"]
     }
   ]
