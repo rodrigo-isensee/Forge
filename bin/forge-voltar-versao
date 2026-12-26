@@ -7,7 +7,8 @@ Lê o ponto de retorno guardado por `forge atualizar` (~/.local/state/forge/reto
    abriu um); já mesclada, cria a branch `forge/voltar-<versão>` com os arquivos de antes (só os de `.forge/` que estão no git), num commit.
 Nunca força nada, nem reescreve a história, nem apaga branch, arquivo ou trabalho: arquivos que a atualização criou só são listados.
 Arquivo marcado para o git não acompanhar (`skip-worktree`, `assume-unchanged`) e com mudança sua não é copiado por cima: é listado.
-Antes de copiar, cada destino é conferido: se algum ficaria fora da pasta `.forge/` do projeto, a volta recusa sem copiar nada.
+Antes de copiar, cada destino é conferido: se algum ficaria fora da pasta `.forge/` do projeto, ou é uma pasta, a volta recusa sem
+copiar nada.
 Saída: 0 voltou (ou você recusou); 1 não deu para voltar; 2 sem terminal."""
 import os
 import shutil
@@ -81,15 +82,17 @@ def planejar(projeto, ponto, marcas):
 
 
 def recusa_de_destino(projeto, ponto, marcas):
-    """Texto da recusa quando algum destino a copiar, com os atalhos resolvidos, fica fora da `.forge/` do projeto; senão "".
+    """Texto da recusa, sem o que fazer, quando algum destino a copiar, com os atalhos resolvidos, fica fora da `.forge/` do
+    projeto ou é uma pasta (a cópia iria para dentro dela, não para o lugar conferido); senão "".
     A `.forge` não é resolvida: se ela mesma leva para outro lugar, o destino também está fora."""
     pasta = os.path.join(os.path.realpath(projeto), ".forge", "")
-    fora = [n for _, destino, n in planejar(projeto, ponto, {} if marcas is None else marcas)[0] if not os.path.realpath(destino).startswith(pasta)]
+    fora = [n for _, destino, n in planejar(projeto, ponto, {} if marcas is None else marcas)[0]
+            if os.path.isdir(destino) or not os.path.realpath(destino).startswith(pasta)]
     if not fora:
         return ""
-    return ("a volta gravaria fora da pasta .forge/ do projeto, porque estes caminhos passam por um atalho (link) que leva para "
-            "outro lugar:\n" + "".join(f"  - {mostrar(n)}\n" for n in fora) + "Troque o atalho por uma pasta ou arquivo comum, "
-            "salve (forge salvar) e rode de novo, ou peça ajuda ao Jarvis.")
+    return ("a volta gravaria fora da pasta .forge/ do projeto, ou não no próprio arquivo, porque estes caminhos passam por um "
+            "atalho (link) que leva para outro lugar ou têm uma pasta no lugar do arquivo:\n"
+            + "".join(f"  - {mostrar(n)}\n" for n in fora))
 
 
 def restaurar_arquivos(projeto, ponto, marcas):
@@ -99,7 +102,8 @@ def restaurar_arquivos(projeto, ponto, marcas):
     restaurados = []
     for origem, destino, nome in copiar:
         destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origem, destino)
+        shutil.copyfile(origem, destino)  # como o copy2, sem gravar dentro de `destino` quando ele é pasta
+        shutil.copystat(origem, destino)
         restaurados.append(nome)
     return restaurados, sorted(a for a in versionados if a not in guardados and "run" not in Path(a).parts), mantidos
 
@@ -132,18 +136,19 @@ def voltar_projeto(projeto, ponto, meta):
     if existe_branch(projeto, nova):
         print(f"A branch {nova} já existe: veja se ela já faz o que você quer. Não mexi no projeto.")
         return 1
+    _, cabeca = git(projeto, "rev-parse", "HEAD")
     codigo, saida = git(projeto, "switch", "-q", "-c", nova, base)
     if codigo != 0:
         print(f"Não consegui criar a branch {nova}: {saida}. Não mexi no projeto.")
         return 1
     escondidos = marcados(projeto)  # antes da cópia: depois dela o que a pessoa mudou já se perdeu
-    recusa = ("não consegui ler quais estão marcados para o git não acompanhar; rode de novo ou peça ajuda ao Jarvis."
+    recusa = ("não consegui ler quais estão marcados para o git não acompanhar. "
               if escondidos is None else recusa_de_destino(projeto, ponto, escondidos))  # a branch nova pode trazer outro atalho
     if recusa:
-        git(projeto, "switch", "-q", base)  # na base a branch nova, sem commit seu, se apaga com `-d`
+        git(projeto, "switch", "-q", "--detach")  # solta a branch nova: o `-d` não depende de outra branch estar livre
         git(projeto, "branch", "-d", nova)
-        git(projeto, "switch", "-q", atual)  # de volta à branch de antes
-        print("Não copiei nenhum arquivo: " + recusa + " Só o plugin voltou.")
+        git(projeto, "switch", "-q", *([atual] if atual else ["--detach", cabeca]))  # de volta à branch, ou ao commit, de antes
+        print("Não copiei nenhum arquivo: " + recusa + "Peça ajuda ao Jarvis. Só o plugin voltou.")
         return 1
     restaurados, novos, mantidos = restaurar_arquivos(projeto, ponto, escondidos)
     if mantidos:
@@ -222,7 +227,10 @@ def main():
     # antes de trocar o plugin; só a atualização já mesclada copia arquivo
     recusa = recusa_de_destino(projeto, ponto, marcados(projeto)) if ja_mesclada(projeto, meta) else ""
     if recusa:
-        print(f"Não mudei nada: {recusa}")
+        outra = git(projeto, "branch", "--show-current")[1] != "develop" and existe_branch(projeto, "develop")
+        dica = " Se o problema só existe na branch em que você está, vá para a develop e rode de novo." if outra else ""
+        print(f"Não mudei nada: {recusa}Troque o atalho, ou a pasta, por uma pasta ou arquivo comum, salve (forge salvar) e rode "
+              f"de novo, ou peça ajuda ao Jarvis.{dica}")
         return 1
     antes, depois = meta["plugin_antes"], meta["plugin_depois"]
     print(f"Vou voltar o Forge da versão {depois} para a {antes}, com os arquivos do projeto como estavam (ponto de retorno {ponto.name}).")

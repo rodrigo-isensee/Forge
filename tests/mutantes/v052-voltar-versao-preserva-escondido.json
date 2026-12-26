@@ -136,8 +136,8 @@
       "id": "M14",
       "guarda": "voltar-versao: sem marcas lidas, a branch vazia não fica",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "        git(projeto, \"branch\", \"-d\", nova)\n        git(projeto, \"switch\", \"-q\", atual)",
-      "para": "        git(projeto, \"switch\", \"-q\", atual)",
+      "de": "        git(projeto, \"branch\", \"-d\", nova)\n        git(projeto, \"switch\", \"-q\", *(",
+      "para": "        git(projeto, \"switch\", \"-q\", *(",
       "testes": [
         "tests.test_voltar_versao_escondido.VoltaComEscondido.test_marcas_que_nao_se_leem_nao_copiam_nada"
       ]

@@ -62,9 +62,9 @@
       "id": "M8",
       "guarda": "voltar-versao: a branch nova some mesmo quando a branch de antes não contém a base",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "git(projeto, \"switch\", \"-q\", base)  #",
-      "para": "git(projeto, \"switch\", \"-q\", atual)  #",
-      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_atalho_so_na_develop_recusa_antes_de_copiar"]
+      "de": "git(projeto, \"switch\", \"-q\", \"--detach\")  #",
+      "para": "git(projeto, \"switch\", \"-q\", base)  #",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_recusa_na_branch_nova_com_a_develop_em_outra_copia"]
     },
     {
       "id": "M9",
@@ -86,8 +86,8 @@
       "id": "M11",
       "guarda": "voltar-versao: depois da recusa volta à branch de antes",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "atual)  # de volta",
-      "para": "base)  # de volta",
+      "de": "if atual else [",
+      "para": "if False else [",
       "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_atalho_so_na_develop_recusa_antes_de_copiar"]
     },
     {
@@ -102,8 +102,8 @@
       "id": "M13",
       "guarda": "voltar-versao: a recusa para antes de trocar o plugin",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "if recusa:\n        print(f\"Não mudei",
-      "para": "if False:\n        print(f\"Não mudei",
+      "de": "if recusa:\n        outra =",
+      "para": "if False:\n        outra =",
       "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_pasta_do_destino_fora_da_forge_recusa_sem_mudar_nada"]
     }
   ]

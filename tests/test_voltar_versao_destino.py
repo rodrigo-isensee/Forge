@@ -5,6 +5,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_voltar_versao_esparso as base  # noqa: E402
@@ -111,6 +112,77 @@ class VoltaComDestinoConferido(unittest.TestCase):
         self.assertIn("Não copiei nenhum arquivo", dito)
         self.assertIn("Só o plugin voltou", dito)
         self.assertIn("  - .forge/fora/muda", dito)
+
+    def test_destino_que_e_pasta_recusa_sem_mudar_nada(self):
+        """Onde o ponto tem um arquivo e o projeto tem uma pasta, o lugar final da cópia seria outro."""
+        for alheio in (True, False):
+            with self.subTest(alheio=alheio):
+                self.recomecar()
+                externa = self.tmp / "alheia"
+                externa.mkdir()
+                self.escrever(self.ponto / "forge" / "item", "i\n")
+                self.escrever(self.proj / ".forge" / "d" / "outro", "o\n")
+                self.git("add", ".forge/d/outro")
+                self.git("commit", "-q", "-m", "pasta")
+                self.atalho(".forge/item", "d")
+                if alheio:
+                    self.atalho(".forge/d/item", externa / "item")
+                else:  # sem atalho para fora: um arquivo só da pessoa, que o git não versiona
+                    self.escrever(self.proj / ".git" / "info" / "exclude", ".forge/d/item\n")
+                    self.escrever(self.proj / ".forge" / "d" / "item", "so meu\n")
+                dentro = self.retrato(self.proj / ".forge")
+                self.recusou_sem_mudar(externa, ".forge/item")
+                self.assertEqual(self.retrato(self.proj / ".forge"), dentro)
+
+    def test_a_copia_nunca_grava_dentro_de_um_destino_que_e_pasta(self):
+        pasta = self.proj / ".forge" / "item"
+        pasta.mkdir()
+        self.escrever(self.ponto / "forge" / "item", "i\n")
+        self.escrever(self.proj / ".forge" / "item" / "outro", "o\n")
+        self.git("add", ".forge/item/outro")
+        self.git("commit", "-q", "-m", "pasta")
+        modulo = base.carregar()
+        plano = ([(self.ponto / "forge" / "item", pasta, ".forge/item")], [], set(), set())
+        with mock.patch.object(modulo, "planejar", return_value=plano), self.assertRaises(OSError):
+            modulo.restaurar_arquivos(self.proj, self.ponto, {})
+        self.assertEqual(self.retrato(pasta), {"outro": b"o\n"})
+
+    def test_recusa_fora_da_develop_sugere_ir_para_ela(self):
+        dica = "vá para a develop e rode de novo"
+        externa = self.tmp / "alheia"
+        externa.mkdir()
+        self.atalho(".forge/fora", externa)
+        self.assertNotIn(dica, self.voltar()[1])
+        self.git("switch", "-q", "-c", "outra")
+        self.assertIn(dica, self.voltar()[1])
+        self.git("branch", "-q", "-D", "develop")  # sem `develop`, a cópia parte da branch atual
+        self.assertNotIn(dica, self.voltar()[1])
+
+    def recusar_na_branch_nova(self, preparar):
+        """A branch de antes não tem o atalho e a `develop` tem; `preparar` roda já fora da `develop`."""
+        externa = self.tmp / "alheia"
+        externa.mkdir()
+        self.git("switch", "-q", "-c", "outra")
+        self.git("switch", "-q", "develop")
+        self.atalho(".forge/fora", externa)
+        self.git("switch", "-q", "outra")
+        preparar()
+        cabeca = self.git("rev-parse", "HEAD")
+        codigo, dito, adds = self.voltar()
+        self.assertEqual((codigo, adds), (1, []), dito)
+        self.assertEqual(self.retrato(externa), {})
+        self.assertEqual(self.git("rev-parse", "HEAD"), cabeca)
+        self.assertNotIn("forge/voltar", self.git("branch", "--format=%(refname:short)"))
+        self.assertIn("Peça ajuda ao Jarvis. Só o plugin voltou.", dito)
+        self.assertNotIn("rode de novo", dito)
+
+    def test_recusa_na_branch_nova_com_a_develop_em_outra_copia(self):
+        self.recusar_na_branch_nova(lambda: self.git("worktree", "add", "-q", str(self.tmp / "copia"), "develop"))
+        self.assertEqual(self.git("branch", "--show-current"), "outra")
+
+    def test_recusa_na_branch_nova_volta_ao_commit_de_antes_com_o_head_solto(self):
+        self.recusar_na_branch_nova(lambda: self.git("switch", "-q", "--detach"))
+        self.assertEqual(self.git("branch", "--show-current"), "")
 
     def test_atalho_que_fica_dentro_da_forge_volta(self):
         self.git("mv", ".forge/fora", ".forge/real")
