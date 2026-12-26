@@ -494,9 +494,10 @@ else
 fi
 # o claude toma a tela logo em seguida (tmux): com terminal, dá tempo de ler os avisos acima (A2 da segurança)
 if [ "$avisou_token" = 1 ] && [ -t 2 ]; then sleep 3; fi
-# Sem exec: quando o claude sai, limpa uma vez (só este processo abre o claude; o do tmux saiu pelo exec acima) e sai com o código dele.
+# Sem exec no atalho: quando o claude sai, limpa uma vez (só este processo abre o claude; o do tmux saiu pelo exec acima) e sai com o código dele.
+# Subshell com exec (JARVIS-FORGE-SINAL-NA-ABERTURA): o sinal que chega durante a abertura encerra antes de haver sessão; sem trap novo.
 rc=0
-if [ -n "$gh_token" ]; then GH_TOKEN="$gh_token" claude "${args[@]}" || rc=$?; else claude "${args[@]}" || rc=$?; fi
+if [ -n "$gh_token" ]; then ( GH_TOKEN="$gh_token" exec claude "${args[@]}" ) || rc=$?; else ( exec claude "${args[@]}" ) || rc=$?; fi
 unset gh_token
 parar_soltar
 limpar_ao_fechar || true

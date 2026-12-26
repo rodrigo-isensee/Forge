@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-jarvis-forge-sinal-na-abertura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "jarvis-forge: o claude abre num subshell; o sinal na criação do processo não fica para depois dele (E900.405; teste por amostra)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ) || rc=$?; else ( exec claude \"${args[@]}\" ) || rc=$?; fi\n",
+      "para": "if [ -n \"$gh_token\" ]; then GH_TOKEN=\"$gh_token\" claude \"${args[@]}\" || rc=$?; else claude \"${args[@]}\" || rc=$?; fi\n",
+      "testes": [
+        "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_hup_e_term_na_criacao_do_claude_nao_deixam_a_sessao_aberta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "jarvis-forge: sem trap de sinal mantido com o claude aberto: o Ctrl+C tratado pelo claude não encerra o atalho",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "trap parar_soltar EXIT\n",
+      "para": "trap parar_soltar EXIT\ntrap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM\n",
+      "testes": [
+        "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_int_com_o_claude_aberto_segue_a_sessao_e_fecha_como_antes"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "jarvis-forge: o código do claude é o do atalho e a limpeza do fim roda mesmo com erro (|| rc=$?)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ) || rc=$?; else ( exec claude \"${args[@]}\" ) || rc=$?; fi\n",
+      "para": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ); else ( exec claude \"${args[@]}\" ); fi\n",
+      "testes": [
+        "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_codigo_do_claude_e_o_do_atalho_com_e_sem_token"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "jarvis-forge: o token não é exportado: só o claude o recebe",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "gh_token=\"\"\navisou_token=0\n",
+      "para": "export gh_token=\"\"\navisou_token=0\n",
+      "testes": [
+        "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_token_so_no_claude_filho_direto_do_atalho"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "jarvis-forge: o EXIT derruba o laço de fundo quando o sinal encerra o atalho",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "trap parar_soltar EXIT\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_hup_e_term_durante_o_gh_saem_na_hora_sem_abrir_o_claude"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "jarvis-forge: exec dentro do subshell: o claude é filho direto do atalho",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ) || rc=$?; else ( exec claude \"${args[@]}\" ) || rc=$?; fi\n",
+      "para": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" claude \"${args[@]}\" ) || rc=$?; else ( claude \"${args[@]}\" ) || rc=$?; fi\n",
+      "testes": [
+        "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_token_so_no_claude_filho_direto_do_atalho"
+      ]
+    }
+  ]
+}
