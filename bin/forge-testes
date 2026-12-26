@@ -1761,6 +1761,9 @@ def main(argv=None):
         raiz = git("rev-parse", "--show-toplevel").strip()
         os.chdir(raiz)
     except RuntimeError as erro:
+        if isinstance(erro.__context__, subprocess.TimeoutExpired):  # v052 E900.488: falta de veredito, não "fora de repositório"
+            print(f"forge-testes: {erro}; sem veredito.", file=sys.stderr)
+            return 2
         sys.exit(f"forge-testes: fora de um repositório git ({erro})")
     if args.texto:
         return texto()

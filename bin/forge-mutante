@@ -2071,7 +2071,13 @@ def main(argv=None):
     sha = sha_de("--rev", args.rev)
     if sha is None:
         return 2
-    fora = specs_fora_do_commit(caminhos, specs, sha)
+    try:
+        fora = specs_fora_do_commit(caminhos, specs, sha)
+    except RuntimeError as erro:  # v052 E900.488: o prazo estourado é falta de veredito (2), não o erro cru de saída 1
+        if isinstance(erro.__context__, subprocess.TimeoutExpired):
+            print(f"forge-mutante: {erro}; sem veredito.", file=sys.stderr)
+            return 2
+        raise
     if fora and git("status", "--porcelain"):
         print(f"forge-mutante: árvore suja e spec diferente da do commit {sha[:12]} ({', '.join(fora)}): a rodada muta o "
               "commit, e a spec da árvore pode declarar o que ele não tem; commite a spec ou limpe a árvore. Nada foi "

@@ -1,0 +1,66 @@
+{
+ "pedido": "v052-prazo-do-git-vizinhos",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "V1",
+   "guarda": "forge-testes sem o tratamento no rev-parse --show-toplevel",
+   "arquivo": "bin/forge-testes",
+   "de": "if isinstance(erro.__context__, subprocess.TimeoutExpired):  # v052 E900.488",
+   "para": "if False:  # v052 E900.488",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_prazo_na_raiz_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "V2",
+   "guarda": "forge-mutante sem o tratamento no specs_fora_do_commit",
+   "arquivo": "bin/forge-mutante",
+   "de": "        if isinstance(erro.__context__, subprocess.TimeoutExpired):\n",
+   "para": "        if False:\n",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_prazo_na_leitura_da_spec_no_commit_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "V3",
+   "guarda": "forge-testes: saída 1 no lugar de 2 na raiz",
+   "arquivo": "bin/forge-testes",
+   "de": "            print(f\"forge-testes: {erro}; sem veredito.\", file=sys.stderr)\n            return 2\n",
+   "para": "            print(f\"forge-testes: {erro}; sem veredito.\", file=sys.stderr)\n            return 1\n",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_prazo_na_raiz_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "V4",
+   "guarda": "forge-mutante: saída 1 no lugar de 2 na leitura da spec",
+   "arquivo": "bin/forge-mutante",
+   "de": "            print(f\"forge-mutante: {erro}; sem veredito.\", file=sys.stderr)\n            return 2\n",
+   "para": "            print(f\"forge-mutante: {erro}; sem veredito.\", file=sys.stderr)\n            return 1\n",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_prazo_na_leitura_da_spec_no_commit_sai_2_com_o_motivo"
+   ]
+  },
+  {
+   "id": "V5",
+   "guarda": "forge-testes: só o prazo é sem veredito; outro erro segue como hoje",
+   "arquivo": "bin/forge-testes",
+   "de": "if isinstance(erro.__context__, subprocess.TimeoutExpired):  # v052 E900.488",
+   "para": "if True:  # v052 E900.488",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeTestes.test_outro_erro_e_fora_de_repositorio_na_raiz_como_hoje"
+   ]
+  },
+  {
+   "id": "V6",
+   "guarda": "forge-mutante: só o prazo é sem veredito; outro erro segue como hoje",
+   "arquivo": "bin/forge-mutante",
+   "de": "        if isinstance(erro.__context__, subprocess.TimeoutExpired):\n",
+   "para": "        if True:\n",
+   "testes": [
+    "tests.test_prazo_do_git_sem_veredito.ForgeMutante.test_outro_erro_na_leitura_da_spec_segue_como_hoje"
+   ]
+  }
+ ]
+}
