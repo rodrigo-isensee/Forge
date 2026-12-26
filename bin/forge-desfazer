@@ -100,6 +100,6 @@ confirmar "Desfaço?" || nada
 git revert --no-edit HEAD >/dev/null || { git revert --abort 2>/dev/null || true; die "não consegui desfazer sozinho (há conflito com outras mudanças). Nada foi alterado; peça ajuda ao Jarvis."; }
 echo "Pronto: o último registro foi desfeito."
 if [ "$enviado" -eq 1 ]; then
-  git push -q --no-recurse-submodules origin "$ramo" || die "desfeito aqui na pasta, mas não consegui enviar ao GitHub (rede ou permissão). Rode 'forge salvar' quando puder."
+  git push -q origin "$ramo" || die "desfeito aqui na pasta, mas não consegui enviar ao GitHub (rede ou permissão). Rode 'forge salvar' quando puder."
   echo "Enviado ao GitHub."
 fi

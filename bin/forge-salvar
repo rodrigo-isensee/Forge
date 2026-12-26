@@ -52,7 +52,7 @@ pendentes() { # quantos registros ainda não foram enviados ao GitHub
 
 nada_novo() { # nada a gravar: envia o que já estava salvo, se houver, e sai
   if ! protegida "$ramo" && [ "$(pendentes)" -gt 0 ]; then
-    git push -q --no-recurse-submodules -u origin "$ramo" || die "não consegui enviar ao GitHub (rede ou permissão). O trabalho continua salvo aqui na pasta; tente de novo mais tarde."
+    git push -q -u origin "$ramo" || die "não consegui enviar ao GitHub (rede ou permissão). O trabalho continua salvo aqui na pasta; tente de novo mais tarde."
     echo "Não havia mudanças novas, mas enviei ao GitHub o que já estava salvo aqui na branch $ramo."
     exit 0
   fi
@@ -89,8 +89,7 @@ while IFS= read -r -d '' arq; do fora+=("$arq"); done < <(aninhados)
 if [ "${#fora[@]}" -eq 0 ]; then git add -A; else
   git add -A -- . "${fora[@]}"
   for arq in "${fora[@]}"; do  # a troca de commit do aninhado segue salva, sem abri-lo
-    arq="${arq#*)}"
-    [ -z "$(git ls-files -m -- ":(top,literal)$arq")" ] || git update-index -- "$arq"
+    git update-index -- "${arq#*)}"
   done
 fi
 # v049 E1.4024: só registra se o que foi preparado difere do último registro
@@ -107,7 +106,7 @@ fi
 mensagem="${*:-Salva o trabalho em $(date '+%d/%m/%Y %H:%M')}"
 git commit -q -m "$mensagem" || die "não consegui registrar as mudanças (uma verificação do projeto recusou). Veja a mensagem acima."
 echo "Trabalho registrado: \"$mensagem\"."
-if ! erro="$(git push -q --no-recurse-submodules -u origin "$ramo" 2>&1)"; then
+if ! erro="$(git push -q -u origin "$ramo" 2>&1)"; then
   if printf '%s' "$erro" | command grep -qiE -- 'non-fast-forward|fetch first|stale info'; then
     die "o trabalho ficou salvo aqui na pasta (branch $ramo), mas alguém mudou o trabalho no GitHub depois da sua última cópia, e por isso não enviei (para não apagar o que há lá). Nada se perdeu. Peça ajuda ao Jarvis para juntar as duas versões e rode 'forge salvar' de novo."
   fi

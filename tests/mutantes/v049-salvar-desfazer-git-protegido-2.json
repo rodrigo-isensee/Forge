@@ -4,26 +4,6 @@
   "mutantes": [
     {
       "id": "SDP-M9",
-      "guarda": "E1.4024: salvar só registra se há o que gravar",
-      "arquivo": "bin/forge-salvar",
-      "de": "if git diff --cached --quiet --no-ext-diff --ignore-submodules=dirty; then nada_novo; fi",
-      "para": "if false; then nada_novo; fi",
-      "testes": [
-        "tests.test_salvar_desfazer.SalvarProtegido.test_mudanca_preparada_e_desfeita_nao_e_novidade"
-      ]
-    },
-    {
-      "id": "SDP-M10",
-      "guarda": "E1.4024: a comparação ao salvar não roda programa da config",
-      "arquivo": "bin/forge-salvar",
-      "de": "git diff --cached --quiet --no-ext-diff ",
-      "para": "git diff --cached --quiet ",
-      "testes": [
-        "tests.test_salvar_desfazer.SalvarProtegido.test_comparador_da_config_nao_roda"
-      ]
-    },
-    {
-      "id": "SDP-M11",
       "guarda": "E1.4024: a config da cópia não esconde a troca de commit do aninhado",
       "arquivo": "bin/forge-salvar",
       "de": "--no-ext-diff --ignore-submodules=dirty; then",
@@ -33,7 +13,7 @@
       ]
     },
     {
-      "id": "SDP-M12",
+      "id": "SDP-M10",
       "guarda": "E1.4024: com mudança na pasta, salvar segue até o registro",
       "arquivo": "bin/forge-salvar",
       "de": "[ -n \"$mudancas\" ] || nada_novo",
@@ -43,7 +23,7 @@
       ]
     },
     {
-      "id": "SDP-M13",
+      "id": "SDP-M11",
       "guarda": "E1.4024: o monitor da config não roda ao desfazer",
       "arquivo": "bin/forge-desfazer",
       "de": "-c core.fsmonitor= ",
@@ -53,7 +33,7 @@
       ]
     },
     {
-      "id": "SDP-M14",
+      "id": "SDP-M12",
       "guarda": "E1.4024: a leitura do registro não confere assinatura",
       "arquivo": "bin/forge-desfazer",
       "de": "-c log.showSignature=false ",
@@ -63,7 +43,7 @@
       ]
     },
     {
-      "id": "SDP-M15",
+      "id": "SDP-M13",
       "guarda": "E1.4024: a leitura do estado não abre o aninhado",
       "arquivo": "bin/forge-desfazer",
       "de": "git status --porcelain --ignore-submodules=dirty",
@@ -73,13 +53,33 @@
       ]
     },
     {
-      "id": "SDP-M16",
+      "id": "SDP-M14",
       "guarda": "E1.4024: a lista de mudanças não abre o aninhado",
       "arquivo": "bin/forge-desfazer",
       "de": "git status --short --ignore-submodules=dirty",
       "para": "git status --short",
       "testes": [
         "tests.test_salvar_desfazer.DesfazerProtegido.test_guarda_e_recupera_sem_abrir_o_aninhado"
+      ]
+    },
+    {
+      "id": "SDP-M15",
+      "guarda": "E1.4024: guardar de lado não abre o aninhado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "|| fora=(-- . \"${fora[@]}\")",
+      "para": "|| fora=()",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_guarda_e_recupera_sem_abrir_o_aninhado"
+      ]
+    },
+    {
+      "id": "SDP-M16",
+      "guarda": "E1.4024: só o aninhado com .git sai do que é guardado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "if [ -e \"${e#*$'\\t'}/.git\" ]",
+      "para": "if true",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_aninhado_apagado_volta_como_antes"
       ]
     }
   ]

@@ -36,8 +36,8 @@
       "id": "SDP-M4",
       "guarda": "E1.4024: a troca de commit do aninhado segue salva",
       "arquivo": "bin/forge-salvar",
-      "de": "|| git update-index -- \"$arq\"",
-      "para": "|| true",
+      "de": "    git update-index -- \"${arq#*)}\"\n",
+      "para": "    :\n",
       "testes": [
         "tests.test_salvar_desfazer.SalvarProtegido.test_troca_de_commit_do_aninhado_segue_salva"
       ]
@@ -54,32 +54,33 @@
     },
     {
       "id": "SDP-M6",
-      "guarda": "E1.4024: aninhado sem mudança de commit não é gravado",
+      "guarda": "E1.4024: o envio ao salvar não desce ao aninhado",
       "arquivo": "bin/forge-salvar",
-      "de": "[ -z \"$(git ls-files -m -- \":(top,literal)$arq\")\" ] ||",
-      "para": "false ||",
+      "de": "-c submodule.recurse=false ",
+      "para": "",
       "testes": [
-        "tests.test_salvar_desfazer.SalvarProtegido.test_aninhado_quebrado_ou_apagado_segue_como_antes"
+        "tests.test_salvar_desfazer.SalvarProtegido.test_envio_nao_desce_ao_aninhado",
+        "tests.test_salvar_desfazer.SalvarProtegido.test_envio_do_registro_novo_nao_desce_ao_aninhado"
       ]
     },
     {
       "id": "SDP-M7",
-      "guarda": "E1.4024: o envio do que já estava salvo não desce",
+      "guarda": "E1.4024: salvar só registra se há o que gravar",
       "arquivo": "bin/forge-salvar",
-      "de": "git push -q --no-recurse-submodules -u origin \"$ramo\" ||",
-      "para": "git push -q -u origin \"$ramo\" ||",
+      "de": "if git diff --cached --quiet --no-ext-diff --ignore-submodules=dirty; then nada_novo; fi",
+      "para": "if false; then nada_novo; fi",
       "testes": [
-        "tests.test_salvar_desfazer.SalvarProtegido.test_envio_nao_desce_ao_aninhado"
+        "tests.test_salvar_desfazer.SalvarProtegido.test_mudanca_preparada_e_desfeita_nao_e_novidade"
       ]
     },
     {
       "id": "SDP-M8",
-      "guarda": "E1.4024: o envio do registro novo não desce",
+      "guarda": "E1.4024: a comparação ao salvar não roda programa da config",
       "arquivo": "bin/forge-salvar",
-      "de": "git push -q --no-recurse-submodules -u origin \"$ramo\" 2>&1",
-      "para": "git push -q -u origin \"$ramo\" 2>&1",
+      "de": "git diff --cached --quiet --no-ext-diff ",
+      "para": "git diff --cached --quiet ",
       "testes": [
-        "tests.test_salvar_desfazer.SalvarProtegido.test_envio_do_registro_novo_nao_desce_ao_aninhado"
+        "tests.test_salvar_desfazer.SalvarProtegido.test_comparador_da_config_nao_roda"
       ]
     }
   ]

@@ -546,6 +546,7 @@ class Iscas(Base):
         self.git("commit", "-q", "--allow-empty", "-m", "n2", cwd=pasta)
         self.gancho(pasta, "pre-push")
         self.git("config", "submodule.recurse", "true")
+        self.git("config", "push.recurseSubmodules", "on-demand")  # a opção do comando vence as duas
 
     def arma_comparador(self):
         """Programa de comparação na config, que o git comum roda ao comparar o preparado com o último registro."""
