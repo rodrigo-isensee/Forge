@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-vigia-manifesto-ilegivel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o manifesto é lido antes de decidir (sem a leitura)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "json.loads(manifesto.read_text(encoding=\"utf-8\"))",
+      "para": "{}",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_manifesto_do_plugin_ilegivel_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "manifesto ilegível é dúvida, não piso vazio",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except (OSError, ValueError):\n        return None\n    if not",
+      "para": "    except (OSError, ValueError):\n        return frozenset()\n    if not",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_manifesto_do_plugin_ilegivel_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "JSON que não é objeto é dúvida",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    if not isinstance(dados, dict):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_manifesto_do_plugin_ilegivel_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "outro plugin segue vazio, sem erro",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "forge_check().e_o_forge(topo) else frozenset()",
+      "para": "forge_check().e_o_forge(topo) else None",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_piso_so_vale_no_clone_do_forge"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "arquivo no lugar da pasta do manifesto segue vazio",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "(FileNotFoundError, NotADirectoryError)",
+      "para": "FileNotFoundError",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_piso_so_vale_no_clone_do_forge"
+      ]
+    }
+  ]
+}
