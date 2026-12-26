@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M86",
+      "guarda": "sem submódulo, a definição do filtro mudada fora da cópia reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if submodulo or indice:",
+      "para": "    if submodulo:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_filtro_que_muda_sem_o_arquivo_mudar_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M87",
+      "guarda": "a árvore parada não reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    elif antes[0] == depois[0] and antes[2] != depois[2]:",
+      "para": "    elif antes[0] == depois[0]:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_arvore_suja_e_parada_nao_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M88",
+      "guarda": "a reprovação nomeia só o que mudou",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "antes[2].get(c) != depois[2].get(c)",
+      "para": "True",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_dentro_de_submodulo"
+      ]
+    },
+    {
+      "id": "CGN-M84",
+      "guarda": "sem o topo do repositório, a leitura não recai na pasta corrente",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if codigo == 0:\n        codigo, saida, fechados = status_da_arvore(topo",
+      "para": "    if True:\n        codigo, saida, fechados = status_da_arvore(topo",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_topo_do_repositorio_ilegivel_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M85",
+      "guarda": "o status e a listagem saem do topo do repositório, não da subpasta da cópia",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "topo = os.fsdecode(topo).removesuffix(\"\\n\")",
+      "para": "topo = str(RAIZ)",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_copia_em_subpasta_confere_o_repositorio_inteiro"
+      ]
+    },
+    {
+      "id": "CGN-M97",
+      "guarda": "a falha com caminho aponta o caminho dela, não o topo",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "erro.filename or topo",
+      "para": "None or topo",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
+      ]
+    }
+  ]
+}

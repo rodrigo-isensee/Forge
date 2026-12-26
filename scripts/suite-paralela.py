@@ -14,8 +14,8 @@ Chamado pelo `.githooks/pre-push` e pelo CI. Só biblioteca padrão; nada de red
 - Cada processo roda com `nice`, num grupo de processos próprio e com um TMPDIR próprio (modo 700), apagado ao fim.
 - Guarda de completude (falha fechada): a soma e a união (multiconjunto) dos IDs que os processos rodaram têm de
   ser iguais às do `discover` da suíte inteira; processo que sai com código diferente de 0, morre por sinal, roda
-  zero testes ou não deixa o relatório reprova. Também reprova se a árvore de trabalho (`git status`) ou o
-  `.git/config` comum mudarem durante a suíte.
+  zero testes ou não deixa o relatório reprova. Também reprova se a árvore de trabalho (`git status`, o
+  conteúdo do que ele já lista ou usa filtro e o mesmo em cada submódulo) ou o `.git/config` comum mudarem durante a suíte.
 - Tempo ao vivo: cada unidade que termina deixa no stderr, com flush, `suite-paralela: unidade <nome> <s> s (processo N)`;
   no SIGTERM/SIGINT/SIGHUP saem `suite-paralela: rodando <nome> há <s> s (processo N)` das que não terminaram (job cortado
   por timeout deixa evidência por módulo). Só informa: o veredito, a ordem e a saída final não mudam.
@@ -44,6 +44,7 @@ A última linha é `OK` (ou `OK (skipped=N)`) ou `FAILED (...)`, como no `unitte
 """
 import collections
 import datetime
+import errno
 import fcntl
 import functools
 import hashlib
@@ -419,10 +420,10 @@ def _git(raiz, *args):
         return 1, b""
 
 
-def status_da_arvore(raiz):
+def status_da_arvore(raiz, *opcoes):
     """(código, stdout, submódulos não conferidos) do `git status` sem abrir os submódulos; código 1 se faltou alguma das leituras."""
     try:
-        codigo, saida = _git(raiz, "status", "--porcelain", "--untracked-files=all", controle().SEM_ABRIR_SUBMODULO)
+        codigo, saida = _git(raiz, "status", "--porcelain", *opcoes, "--untracked-files=all", controle().SEM_ABRIR_SUBMODULO)
         fechados = controle().submodulos_nao_conferidos(raiz)
     except OSError:
         return 1, b"", []
@@ -493,24 +494,118 @@ def reuso(raiz, environ, python=None):
 
 # Orquestrador ---------------------------------------------------------------------------------------------------
 
+FILTRO_NO_INDICE = (".", ":(exclude,attr:!filter)", ":(exclude,attr:-filter)")  # o arquivo que tem o atributo `filter`
+LOTE = 500  # caminhos por `git check-attr`: a linha de comando tem limite
+
+
+def resumo_do_caminho(caminho):
+    """Modo e hash do conteúdo de um arquivo; de um atalho, o destino, sem o seguir; do resto (pasta, fila), só o modo."""
+    try:
+        modo = os.lstat(caminho).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return "ausente"
+    if stat.S_ISLNK(modo):
+        return f"atalho {os.readlink(caminho)}"
+    if not stat.S_ISREG(modo):
+        return f"{modo:o}"
+    with open(caminho, "rb") as arquivo:
+        return f"{modo:o} {hashlib.file_digest(arquivo, 'sha256').hexdigest()}"
+
+
+def ler_do_git(pasta, *args):
+    """O texto de uma leitura do git protegido em `pasta`; OSError se ele falhar."""
+    codigo, saida = _git(pasta, *args)
+    if codigo != 0:
+        raise OSError(errno.EIO, f"git {args[0]} falhou", pasta)
+    return os.fsdecode(saida)
+
+
+def regras_dos_submodulos(pasta, submodulos):
+    """O que o git pode ignorar dos `submodulos` do índice, também o de pasta vazia ou apagada: as marcas e o `.gitmodules` do índice e do
+    HEAD, que valem sem o arquivo. OSError se o git não consegue ler o `.gitmodules`: a comparação com a árvore vazia o lê como o
+    `git status` cru, sem abrir submódulo."""
+    vazia = ler_do_git(pasta, "hash-object", "-t", "tree", os.devnull).strip()
+    if _git(pasta, "diff-index", "--cached", "--name-only", vazia)[0] != 0:
+        raise OSError(errno.EIO, "o git não consegue ler as regras de submódulo", os.path.join(pasta, ".gitmodules"))
+    do_head = os.fsdecode(_git(pasta, "rev-parse", "-q", "--verify", "HEAD:.gitmodules")[1])  # sem ele no HEAD, vazio
+    return ler_do_git(pasta, "ls-files", "-v", "-z", "--", *submodulos) + ler_do_git(pasta, "ls-files", "-s", "-z", "--", ".gitmodules") + do_head
+
+
+def listados(saida):
+    """Os caminhos de um `git status --porcelain -z`; do renomeado, só o nome novo (o antigo vem no item seguinte)."""
+    nomes, itens = [], iter(saida.split("\0")[:-1])
+    for item in itens:
+        nomes.append(item[3:])
+        if set("RC") & set(item[:2]):
+            next(itens)
+    return nomes
+
+
+def retrato_do_repositorio(pasta, saida, fechados, submodulo=False):
+    """{caminho: resumo} do que o `git status` protegido (`saida`) de `pasta`, o topo de um repositório, não distingue: o conteúdo do que
+    ele lista e do arquivo com filtro, que não roda; e, dos submódulos (`fechados`), o mesmo status e o mesmo retrato, lidos na pasta de
+    cada um. Onde há um dos dois, também a config em vigor e o que o índice diz dele: a leitura protegida os ignora em parte."""
+    config, nomes, indice = ler_do_git(pasta, "config", "-z", "--list"), listados(saida), ""
+    if "\0filter." in "\0" + config:
+        indice = ler_do_git(pasta, "ls-files", "-s", "-v", "-z", "--", *FILTRO_NO_INDICE)
+        filtrados = [item.partition("\t")[2] for item in indice.split("\0")[:-1]]
+        nomes += filtrados
+        for i in range(0, len(filtrados), LOTE):
+            indice += ler_do_git(pasta, "check-attr", "-z", "filter", "--", *filtrados[i:i + LOTE])
+    submodulos = [item.partition("\t")[2] for item in ler_do_git(pasta, "ls-files", "-s", "-z").split("\0") if item.startswith("160000 ")]
+    if submodulos:
+        indice += regras_dos_submodulos(pasta, submodulos)
+        nomes.append(".gitmodules")  # diz o que o git ignora de cada submódulo
+    retrato = {os.path.join(pasta, nome): resumo_do_caminho(os.path.join(pasta, nome)) for nome in nomes}
+    if submodulo or indice:
+        retrato |= {os.path.join(pasta, "(git config)"): config, os.path.join(pasta, "(índice)"): indice}
+    for dentro in (os.path.join(pasta, nome) for nome in fechados):
+        # trocado por atalho, o status já o lista e o que há fora não é da árvore; sem `.git`, não é repositório, e o git não olha dentro
+        if os.path.realpath(dentro) != dentro or resumo_do_caminho(os.path.join(dentro, ".git")) == "ausente":
+            continue
+        # com o repositório dele quebrado ou a pasta de trabalho desviada, o git responderia por outra pasta
+        if ler_do_git(dentro, "rev-parse", "--show-toplevel") != dentro + "\n":
+            raise OSError(errno.EIO, "submódulo sem repositório legível nele", dentro)
+        codigo, saida, aninhados = status_da_arvore(dentro, "-z")
+        if codigo != 0:
+            raise OSError(errno.EIO, "git status falhou no submódulo", dentro)
+        saida = os.fsdecode(saida)
+        retrato |= {os.path.join(dentro, "(git status)"): saida} | retrato_do_repositorio(dentro, saida, aninhados, True)
+    return retrato
+
+
 def estado_da_arvore():
-    """(`git status --porcelain`, texto do `.git/config` comum): a suíte não pode mudar nenhum dos dois."""
+    """((código, `git status --porcelain`), texto do `.git/config` comum, retrato): a suíte não pode mudar nenhum dos três. A leitura é a do
+    git protegido, do topo do repositório; sem conseguir ler algo do `retrato_do_repositorio`, o retrato é o texto que diz onde e por quê."""
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402 - módulo de apoio da própria suíte
-    r = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=RAIZ, capture_output=True,
-                       text=True, env=guarda_git.sem_manutencao({k: v for k, v in os.environ.items()
-                                                                 if not k.startswith("GIT_")}))
-    return (r.returncode, r.stdout), guarda_git.ler(guarda_git.config_comum(RAIZ))
+    codigo, topo = _git(RAIZ, "rev-parse", "--show-toplevel")
+    topo = os.fsdecode(topo).removesuffix("\n")
+    texto, retrato = "", ". (o git não achou o topo do repositório)"
+    if codigo == 0:
+        codigo, saida, fechados = status_da_arvore(topo, "-z")
+        texto = os.fsdecode(saida)
+        try:
+            retrato = retrato_do_repositorio(topo, texto, fechados)
+        except OSError as erro:  # sem retrato, a conferência reprova
+            retrato = f"{neutro(os.path.relpath(erro.filename or topo, os.path.realpath(RAIZ)))} ({erro.strerror})"
+    return (codigo, texto.replace("\0", "\n")), guarda_git.ler(guarda_git.config_comum(RAIZ)), retrato
 
 
 def conferir_arvore(antes, depois):
     sys.path.insert(0, str(RAIZ / TESTES))
     import guarda_git  # noqa: E402
-    erros = []
+    erros, falhas = [], [retrato for retrato in (depois[2], antes[2]) if isinstance(retrato, str)]
     if depois[0][0] != 0:
         erros.append("a árvore de trabalho não foi conferida: o git status falhou")
+    elif falhas:
+        erros.append(f"a árvore de trabalho não foi conferida: a leitura dos arquivos falhou em {falhas[0]}; conserte esse caminho e rode de novo")
+    elif antes[0] == depois[0] and antes[2] != depois[2]:
+        mudados = sorted(c for c in antes[2].keys() | depois[2].keys() if antes[2].get(c) != depois[2].get(c))
+        nomes = [neutro(os.path.relpath(c, os.path.realpath(RAIZ))) for c in mudados[:5]]
+        erros.append(f"o conteúdo mudou durante a suíte: {', '.join(nomes)}")
     if antes[0] != depois[0]:
-        erros.append("a árvore de trabalho mudou durante a suíte (git status):\n" + depois[0][1])
+        erros.append("a árvore de trabalho mudou durante a suíte (git status):\n" + "\n".join(map(neutro, depois[0][1].split("\n"))))
     dif = guarda_git.diferenca(antes[1], depois[1])
     if dif:
         erros.append("o .git/config comum mudou durante a suíte:\n" + dif)

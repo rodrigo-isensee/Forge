@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M89",
+      "guarda": "o submódulo de pasta vazia ou apagada também entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if submodulos:",
+      "para": "    if fechados:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_vazio_ou_apagado_que_passa_a_ser_escondido_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M90",
+      "guarda": "o .gitmodules que o git não lê reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if _git(pasta, \"diff-index\", \"--cached\", \"--name-only\", vazia)[0] != 0:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_gitmodules_que_o_git_nao_le_reprova_com_submodulo"
+      ]
+    },
+    {
+      "id": "CGN-M91",
+      "guarda": "só o submódulo do índice conta, não o arquivo comum",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": " if item.startswith(\"160000 \")]",
+      "para": " if item]",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_config_que_a_leitura_protegida_troca_reprova_se_muda"
+      ]
+    },
+    {
+      "id": "CGN-M92",
+      "guarda": "o .gitmodules do índice, que vale sem o arquivo, entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": " + ler_do_git(pasta, \"ls-files\", \"-s\", \"-z\", \"--\", \".gitmodules\")",
+      "para": "",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_vazio_ou_apagado_que_passa_a_ser_escondido_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M93",
+      "guarda": "o .gitmodules do HEAD, que vale sem o arquivo e sem o do índice, entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "\"--\", \".gitmodules\") + do_head",
+      "para": "\"--\", \".gitmodules\")",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_submodulo_vazio_ou_apagado_que_passa_a_ser_escondido_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M94",
+      "guarda": "o retrato lido não passa por leitura que falhou",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "(depois[2], antes[2]) if isinstance(retrato, str)]",
+      "para": "(depois[2], antes[2]) if retrato]",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_arvore_suja_e_parada_nao_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M95",
+      "guarda": "a leitura que falhou reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    elif falhas:",
+      "para": "    elif False:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_so_falha_antes_da_suite_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M96",
+      "guarda": "a falha sem caminho aponta o topo do repositório",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "erro.filename or topo",
+      "para": "erro.filename or None",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_so_falha_antes_da_suite_reprova"
+      ]
+    }
+  ]
+}
