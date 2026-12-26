@@ -34,9 +34,9 @@ def ja_mesclada(projeto, meta):
 
 def restaurar_arquivos(projeto, ponto):
     """Copia por cima os arquivos VERSIONADOS guardados no ponto. Nunca sobrescreve arquivo que o git não versiona (local, segredo,
-    ignorado). Devolve a lista de arquivos versionados novos que a atualização criou (ficam)."""
+    ignorado). Devolve os arquivos restaurados e os versionados novos que a atualização criou (ficam)."""
     versionados = set(fv.arquivos_versionados(projeto, ".forge"))
-    guardados = set()
+    guardados, restaurados = set(), []
     for origem in sorted(p for p in (ponto / "forge").rglob("*") if p.is_file()):
         relativo = origem.relative_to(ponto / "forge")
         guardados.add(str(Path(".forge") / relativo))
@@ -45,7 +45,8 @@ def restaurar_arquivos(projeto, ponto):
             continue
         destino.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(origem, destino)
-    return sorted(a for a in versionados if a not in guardados and "run" not in Path(a).parts)
+        restaurados.append(str(Path(".forge") / relativo))
+    return restaurados, sorted(a for a in versionados if a not in guardados and "run" not in Path(a).parts)
 
 
 def voltar_projeto(projeto, ponto, meta):
@@ -53,7 +54,7 @@ def voltar_projeto(projeto, ponto, meta):
     _, atual = git(projeto, "branch", "--show-current")
     if not ja_mesclada(projeto, meta):
         if atual == ramo and existe_branch(projeto, antes):
-            codigo, saida = git(projeto, "switch", antes)
+            codigo, saida = git(projeto, "switch", "-q", antes)
             if codigo != 0:
                 print(f"Não consegui voltar para a branch {antes}: {saida}. A branch {ramo} continua como está.")
                 return 1
@@ -65,14 +66,20 @@ def voltar_projeto(projeto, ponto, meta):
     if existe_branch(projeto, nova):
         print(f"A branch {nova} já existe: veja se ela já faz o que você quer. Não mexi no projeto.")
         return 1
-    codigo, saida = git(projeto, "switch", "-c", nova, base)
+    codigo, saida = git(projeto, "switch", "-q", "-c", nova, base)
     if codigo != 0:
         print(f"Não consegui criar a branch {nova}: {saida}. Não mexi no projeto.")
         return 1
-    novos = restaurar_arquivos(projeto, ponto)
-    git(projeto, "add", "-A", "--", ".forge")
-    if not git(projeto, "status", "--porcelain")[1]:
-        git(projeto, "switch", atual or base)
+    restaurados, novos = restaurar_arquivos(projeto, ponto)
+    # por nome e com -f: a pasta ignorada faria o git add sair 1. O `skip-worktree` (S) fica fora: a mudança é só da pessoa
+    marcas = git(projeto, "ls-files", "-t", "-z", "--", ".forge")[1].split("\0")
+    nomes = [f":(literal){n}" for n in restaurados if f"S {n}" not in marcas]
+    codigo, _ = git(projeto, "add", "-f", "--", *nomes) if nomes else (0, "")
+    if codigo != 0:  # o índice ficou igual, e a comparação abaixo diria que não há nada a voltar
+        print(f"Não consegui registrar a volta: o git add falhou. Os arquivos ficaram restaurados na branch {nova}; revise com git status.")
+        return 1
+    if git(projeto, "diff", "--cached", "--quiet")[0] == 0:  # só o índice: submódulo em outro commit não entra neste registro
+        git(projeto, "switch", "-q", atual or base)
         git(projeto, "branch", "-d", nova)
         print("Os arquivos do projeto já estão como eram antes da atualização; só o plugin voltou.")
         return 0
@@ -113,7 +120,12 @@ def main():
     if ponto is None:
         print("Não encontrei nenhum ponto de retorno deste projeto (ele é criado pelo `forge atualizar`). Não mudei nada.")
         return 1
-    if git(projeto, "status", "--porcelain")[1]:
+    try:
+        nao_salvas = fv.nao_salvas_alem_do_commit_de_submodulo(projeto)
+    except fv.EstadoIlegivel as erro:
+        print(f"Não consegui conferir se há mudanças não salvas neste projeto ({erro}). Não mudei nada.")
+        return 1
+    if nao_salvas:
         print("Há mudanças não salvas neste projeto. Salve (forge salvar) ou desfaça (forge desfazer) e rode de novo. Não mudei nada.")
         return 1
     antes, depois = meta["plugin_antes"], meta["plugin_depois"]

@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-ci-falha-com-motivo",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M34", "guarda": "a linha da espera vale só na forma inteira", "arquivo": "scripts/anotar-motivo.py",
+     "de": "any(ESPERA.fullmatch(x)", "para": "any(ESPERA.match(x)",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_trecho_parecido_nao_vira_espera_do_rotulo"]},
+    {"id": "M35", "guarda": "o arquivo protegido vale só na forma inteira da catraca", "arquivo": "scripts/anotar-motivo.py",
+     "de": "(espera or protegida(x))", "para": "(espera or \"só passa com o rótulo\" in x)",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_trecho_parecido_nao_vira_espera_do_rotulo"]},
+    {"id": "M36", "guarda": "sem a catraca ao lado, o anotador ainda anota", "arquivo": "scripts/anotar-motivo.py",
+     "de": "except Exception:", "para": "except ImportError:",
+     "testes": ["tests.test_ci_falha_com_motivo.Catraca.test_sem_a_catraca_ao_lado_a_protegida_sai_como_erro"]},
+    {"id": "M37", "guarda": "o registro ilegível não some", "arquivo": "scripts/anotar-motivo.py",
+     "de": "linhas = []\n        deste = []", "para": "continue\n        deste = []",
+     "testes": ["tests.test_ci_falha_com_motivo.Mutacao.test_sem_motivo_no_registro_ainda_sai_um_erro"]},
+    {"id": "M38", "guarda": "registro sem linha de motivo diz isso", "arquivo": "scripts/anotar-motivo.py",
+     "de": "if not resto:", "para": "if False:",
+     "testes": ["tests.test_ci_falha_com_motivo.Mutacao.test_sem_motivo_no_registro_ainda_sai_um_erro"]},
+    {"id": "M39", "guarda": "a décima limpa o segredo antes de cortar", "arquivo": "scripts/anotar-motivo.py",
+     "de": "[fr.limpar(x, 150) for _, x in deste[9:]]", "para": "[x[:150] for _, x in deste[9:]]",
+     "testes": ["tests.test_ci_falha_com_motivo.Limites.test_a_decima_limpa_antes_de_cortar"]},
+    {"id": "M40", "guarda": "o que não cabe na décima é contado", "arquivo": "scripts/anotar-motivo.py",
+     "de": "if cabem < len(sobra) else []", "para": "if False else []",
+     "testes": ["tests.test_ci_falha_com_motivo.Limites.test_o_que_nao_cabe_na_decima_e_contado"]},
+    {"id": "M41", "guarda": "a contagem cabe no teto da anotação", "arquivo": "scripts/anotar-motivo.py",
+     "de": "cabem])) > 1900:", "para": "cabem])) > 99999:",
+     "testes": ["tests.test_ci_falha_com_motivo.Limites.test_o_que_nao_cabe_na_decima_e_contado"]}
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-doutor-apaga-abertura-antes-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "a pasta de estado que falha ao ser resolvida não segura o registro velho",
+      "arquivo": "hooks/doutor.py",
+      "de": "        pasta = hook.copia_principal() / \".forge\" / \"run\"",
+      "para": "        return",
+      "testes": [
+        "tests.test_doutor.AberturaPeloHook.test_pasta_de_estado_que_falha_ao_ser_resolvida_nao_segura_o_registro_velho"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o registro velho é anulado antes da leitura dos caminhos da sessão",
+      "arquivo": "hooks/doutor.py",
+      "de": "        anular_abertura(hook)  # antes de tudo: o erro em qualquer passo abaixo não deixa valer o registro velho (E1.3735)\n        caminhos_na_sessao(hook, raiz)\n",
+      "para": "        caminhos_na_sessao(hook, raiz)\n        anular_abertura(hook)\n",
+      "testes": [
+        "tests.test_doutor.AberturaPeloHook.test_erro_nos_caminhos_da_sessao_nao_segura_o_registro_velho"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a falha só no registro de abertura não derruba o diagnóstico",
+      "arquivo": "hooks/doutor.py",
+      "de": "        except OSError as erro:  # a trava que falha não derruba o diagnóstico",
+      "para": "        except ValueError as erro:  # a trava que falha não derruba o diagnóstico",
+      "testes": [
+        "tests.test_doutor.AberturaPeloHook.test_falha_so_no_registro_de_abertura_nao_derruba_o_diagnostico"
+      ]
+    }
+  ]
+}

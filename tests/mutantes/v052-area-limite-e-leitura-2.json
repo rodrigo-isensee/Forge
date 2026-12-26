@@ -1,0 +1,82 @@
+{
+  "pedido": "v052-area-limite-e-leitura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E900.60: arquivo do tamanho exato do limite segue salvo",
+      "arquivo": "bin/forge-check",
+      "de": "in preparados if tamanho > 5 << 20]:",
+      "para": "in preparados if tamanho >= 5 << 20]:",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao"]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.60: o texto de dois bytes por letra é lido",
+      "arquivo": "bin/forge-check",
+      "de": "            textos = (l, re.sub(r\"(?<!\\0)\\0(?!\\0)\", \"\", l))",
+      "para": "            textos = (l,)",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_texto_de_dois_bytes_por_letra"]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.60: o caractere nulo que separa palavras não some",
+      "arquivo": "bin/forge-check",
+      "de": "re.sub(r\"(?<!\\0)\\0(?!\\0)\", \"\", l)",
+      "para": "l.replace(\"\\0\", \"\")",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_texto_de_dois_bytes_por_letra"]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.60: a linha como está segue lida",
+      "arquivo": "bin/forge-check",
+      "de": "            textos = (l, re.sub(",
+      "para": "            textos = (\"\", re.sub(",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_logo_depois_de_um_byte_nulo"]
+    },
+    {
+      "id": "M13",
+      "guarda": "E900.60: o arquivo acentuado apagado da raiz da área sai também do que é salvo",
+      "arquivo": "bin/forge-check",
+      "de": "_git_da_area(area, \"ls-files\", \"-z\", erros=\"surrogateescape\")[1].split(\"\\0\")",
+      "para": "_git_da_area(area, \"ls-files\", erros=\"surrogateescape\")[1].splitlines()",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_arquivos_comuns_apagados_e_renomeados_sao_salvos_como_estao"]
+    },
+    {
+      "id": "M14",
+      "guarda": "E900.60: a linha do aviso não muda com a preferência de juntar trechos",
+      "arquivo": "bin/forge-check",
+      "de": "                              \"--inter-hunk-context=0\",",
+      "para": "                             ",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_linha_do_aviso_nao_muda_com_a_preferencia_de_juntar_trechos"]
+    },
+    {
+      "id": "M15",
+      "guarda": "E900.60: o aviso de credencial diz o que fazer",
+      "arquivo": "bin/forge-check",
+      "de": "{_os_primeiros(segredos)}: abra o arquivo na linha indicada, apague a senha ou chave, troque-a no \"",
+      "para": "{_os_primeiros(segredos)}: \"",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_arquivo_com_nome_acentuado"]
+    },
+    {
+      "id": "M16",
+      "guarda": "E900.60: a credencial achada numa das duas leituras da linha é acusada",
+      "arquivo": "bin/forge-check",
+      "de": "if any(re.search(p, t) for t in textos)]",
+      "para": "if False]",
+      "testes": ["tests.test_area_git_neutro.AreaGitNeutro.test_credencial_em_texto_de_dois_bytes_por_letra"]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "preparados and _git_da_area(area, \"commit\"",
+      "motivo": "a mesma condição da base, só com o nome da variável trocado: sem arquivo preparado não há commit"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "segredos",
+      "motivo": "condição apagada: escolhia entre dois avisos; o de atalho e o de tamanho saem agora antes, provados por M7 e M8"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-init-lista-conferida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.218: arquivo novo fora do modelo não passa sem entrar na lista",
+      "arquivo": "bin/forge-init",
+      "de": "mkdir -p \"$destino/.forge/run\"\n",
+      "para": "mkdir -p \"$destino/.forge/run\"\n: > \"$destino/.forge/novo\"\n",
+      "testes": ["tests.test_forge_atualizar_extra_marketplaces.ForgeInitDestinosConferidos.test_o_criado_fora_do_modelo_e_a_lista_dos_destinos_conferidos"]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.218: conferência de destino removida",
+      "arquivo": "bin/forge-init",
+      "de": "recusar_link \".forge/versao\" 1",
+      "para": ":",
+      "testes": ["tests.test_forge_atualizar_extra_marketplaces.ForgeInitDestinosConferidos.test_cada_destino_da_lista_e_recusado_por_link_antes_de_gravar"]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.218: arquivo novo fora do projeto não passa",
+      "arquivo": "bin/forge-init",
+      "de": "mkdir -p \"$destino/.forge/run\"\n",
+      "para": "mkdir -p \"$destino/.forge/run\"\n: > \"$HOME/.forge-novo\"\n",
+      "testes": ["tests.test_forge_atualizar_extra_marketplaces.ForgeInitDestinosConferidos.test_o_criado_fora_do_modelo_e_a_lista_dos_destinos_conferidos"]
+    }
+  ]
+}

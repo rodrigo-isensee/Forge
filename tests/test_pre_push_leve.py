@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import ligar_git_neutro, sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -45,7 +45,7 @@ class EnvioLeve(unittest.TestCase):
         (self.repo / "bin").mkdir()
         (self.repo / "scripts").mkdir()
         (self.repo / "scripts" / "verificar-contribuicao.sh").write_text(VARREDURA)  # o hook lê o script da base
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):  # o opt-in `afetados` precisa da ferramenta na árvore
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):  # o opt-in `afetados` precisa da ferramenta na árvore
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
         (self.repo / ".gitignore").write_text("rodou\n__pycache__/\n")
         self.env = dict(AMBIENTE, XDG_RUNTIME_DIR=str(self.run_dir), HOME=str(base / "home"), FORGE_TRAVA_ESPERA="5")
@@ -141,6 +141,7 @@ class EnvioLeve(unittest.TestCase):
 
     def test_suite_inteira_com_processo_morto_nao_anota_prova_nem_carimbo(self):  # E137.4: o OOM killer no opt-in `1`
         shutil.copy(RAIZ / "scripts" / "suite-paralela.py", self.repo / "scripts" / "suite-paralela.py")
+        ligar_git_neutro(self.repo)
         for apoio in ("guarda_git.py", "ambiente_git.py"):  # apoios que a suíte paralela importa
             shutil.copy(RAIZ / "tests" / apoio, self.repo / "tests" / apoio)
         morto = "import os, signal, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        os.kill(os.getpid(), signal.SIGKILL)\n"

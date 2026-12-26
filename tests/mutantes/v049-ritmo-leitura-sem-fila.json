@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-ritmo-leitura-sem-fila",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA: o ritmo do disparo sai do config já lido, sem abrir o arquivo de novo",
+      "arquivo": "hooks/agentes.py",
+      "de": "ritmo=ritmo_do_projeto(hook.config()))",
+      "para": "ritmo=ritmo_do_projeto(json.loads((pasta_da_config(hook) / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))))",
+      "testes": [
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_trocado_por_fifo_depois_de_ler_nao_espera"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA: o ritmo do aviso de PR parado sai do config já lido, sem abrir o arquivo de novo",
+      "arquivo": "hooks/vigia.py",
+      "de": "ritmo=agentes.ritmo_do_projeto(config))[0]",
+      "para": "ritmo=agentes.ritmo_do_projeto(json.loads((raiz / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))))[0]",
+      "testes": [
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_vigia_segue_o_ritmo_do_config_ja_lido"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA (segurança G1): o config lido leva o ritmo escrito, e o econômico em link ou grande segue em 1 agente",
+      "arquivo": "hooks/_comum.py",
+      "de": "valor(\"ritmo\", lambda _v: True, None)",
+      "para": "valor(\"ritmo\", lambda _v: False, None)",
+      "testes": [
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_economico_em_link_ou_grande_mantem_o_limite_de_um_agente"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "TETO-RITMO-LEITURA-DUPLA (N1; dono 12/11 11:06): config em link ou grande sem o campo segue equilibrado, não econômico",
+      "arquivo": "hooks/agentes.py",
+      "de": "    teto, motivo = calcular_teto(hook.config(), ritmo=",
+      "para": "    config_do_ritmo = pasta_da_config(hook) / \".forge\" / \"config.json\"\n    teto, motivo = calcular_teto(hook.config(), ritmo=\"econômico\" if config_do_ritmo.is_symlink() or config_do_ritmo.stat().st_size > _maquina.TETO_DE_BYTES else ",
+      "testes": [
+        "tests.test_ritmo.RitmoDoConfigJaLido.test_fora_do_economico_o_teto_fica_em_link_ou_grande"
+      ]
+    }
+  ]
+}

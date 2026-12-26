@@ -1797,7 +1797,8 @@ class Hooks(unittest.TestCase):
         self.assertIsNone(hook.projeto(wt))  # sem o pedido, o hook segue só nos projetos
         self.assertEqual(hook.projeto(wt, clone_do_forge=True), wt)
         self.assertEqual(hook.copia_principal().resolve(), clone.resolve())  # o estado vai para a cópia principal
-        with mock.patch.dict(os.environ, clear=False):
+        # HOME próprio: com o TMPDIR sob o ~/.forge-contrib real, a pasta do teste seria vigiada
+        with mock.patch.dict(os.environ, {"HOME": str(tmp / "casa")}):
             os.environ.pop("CLAUDE_PROJECT_DIR", None)
             self.assertFalse(_comum.sessao_vigiada(hook))  # pasta corrente no clone, fora de ~/.forge-contrib
             self.assertTrue(_comum.sessao_vigiada(hook, clone_do_forge=True))
@@ -3292,6 +3293,12 @@ class Hooks(unittest.TestCase):
     def test_fixtures_do_n5(self):  # IMPL-FURO-HOOK-N, N5: a descrição abre com o item, para a mutação
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures if f.dados.get("descricao", "").startswith("N5 (")]
         self.assertGreaterEqual(len(lote), 34, "as fixtures do item")
+        self.assertEqual(self.executar_em_lote(lote), len(lote))
+
+    def test_fixtures_do_amend(self):  # AGENTE-NAO-EMENDA-ENVIADO: só as fixtures da emenda, para a mutação (o módulo inteiro passa do prazo)
+        lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
+                if f.dados.get("descricao", "").startswith("AGENTE-NAO-EMENDA-ENVIADO")]
+        self.assertGreaterEqual(len(lote), 5, "as fixtures do item")
         self.assertEqual(self.executar_em_lote(lote), len(lote))
 
     def test_fixtures_do_e350(self):  # E3.50: formas aceitas e a recusa ao lado de cada uma, para a mutação

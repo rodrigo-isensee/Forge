@@ -1,0 +1,87 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "NL-M9",
+      "guarda": "o lote que estoura o tempo cai na leitura um a um",
+      "arquivo": "bin/forge-check",
+      "de": "    except subprocess.TimeoutExpired:\n        return\n    lidos, pos = {}, 0",
+      "para": "    except ZeroDivisionError:\n        return\n    lidos, pos = {}, 0",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_lote_que_falha_ou_estoura_o_tempo_nao_entra_e_a_leitura_segue_um_a_um"
+      ]
+    },
+    {
+      "id": "NL-M10",
+      "guarda": "o bloco que não casa descarta o lote sem erro",
+      "arquivo": "bin/forge-check",
+      "de": "        if not bloco or bloco[1] != p.encode():",
+      "para": "        if bloco[1] != p.encode():",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_resposta_torta_do_diff_tree_nao_entra"
+      ]
+    },
+    {
+      "id": "NL-M11",
+      "guarda": "o bloco de outro commit descarta o lote",
+      "arquivo": "bin/forge-check",
+      "de": "        if not bloco or bloco[1] != p.encode():",
+      "para": "        if not bloco:",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_resposta_torta_do_diff_tree_nao_entra"
+      ]
+    },
+    {
+      "id": "NL-M12",
+      "guarda": "o registro de arquivo começa por `:`",
+      "arquivo": "bin/forge-check",
+      "de": "\\0((?::[^\\0]+\\0[^\\0]+\\0)*)\").match(lote, pos)",
+      "para": "\\0((?:[^\\0]+\\0[^\\0]+\\0)*)\").match(lote, pos)",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_resposta_torta_do_diff_tree_nao_entra",
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_lote_da_a_mesma_saida_e_so_guarda_commit_com_pai"
+      ]
+    },
+    {
+      "id": "NL-M13",
+      "guarda": "o diff-tree que falha não enche o cache, mesmo com saída inteira",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod or lote[pos:] != b\"fim\\n\":",
+      "para": "    if lote[pos:] != b\"fim\\n\":",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_lote_que_falha_ou_estoura_o_tempo_nao_entra_e_a_leitura_segue_um_a_um"
+      ]
+    },
+    {
+      "id": "NL-M14",
+      "guarda": "a saída cortada ou com sobra no fim descarta o lote",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod or lote[pos:] != b\"fim\\n\":",
+      "para": "    if cod:",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_resposta_torta_do_diff_tree_nao_entra"
+      ]
+    },
+    {
+      "id": "NL-M15",
+      "guarda": "o commit ausente não derruba o lote dos outros",
+      "arquivo": "bin/forge-check",
+      "de": "\"--parents\", \"--ignore-missing\", \"--stdin\",",
+      "para": "\"--parents\", \"--stdin\",",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_lote_da_a_mesma_saida_e_so_guarda_commit_com_pai"
+      ]
+    },
+    {
+      "id": "NL-M16",
+      "guarda": "o commit sem mudança entra com a lista vazia e não derruba o lote",
+      "arquivo": "bin/forge-check",
+      "de": "\"--raw\", \"--always\", \"--no-renames\",",
+      "para": "\"--raw\", \"--no-renames\",",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_lote_da_a_mesma_saida_e_so_guarda_commit_com_pai"
+      ]
+    }
+  ]
+}

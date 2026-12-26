@@ -156,7 +156,8 @@ class EscritaDoDestino(Base):
         plugin = self.tmp / "plugin"
         shutil.copytree(HOOKS, plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
         (plugin / "bin").mkdir()
-        shutil.copy2(HOOKS.parent / "bin" / "forge-check", plugin / "bin" / "forge-check")
+        for nome in ("forge-check", "forge_erros.py", "forge_pareceres.py"):  # v049 E1.3650: o teto do pedido vem do forge_erros; v052 E900.85: o `ls-remote` do `git()`, do forge_pareceres
+            shutil.copy2(HOOKS.parent / "bin" / nome, plugin / "bin" / nome)
         (plugin / "hooks" / "conformidade.json").write_text("{", encoding="utf-8")
         rc, saida = self.caso("forge-dev:aq", "docs/propostas/x.md", plugin=plugin)
         self.assertIn('escrita: não conferida "docs/propostas/x.md" (', saida)

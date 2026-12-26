@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GNG-M1",
+      "guarda": "E1.3619: o evento do gancho da config entra na lista zerada pelo git_sem_filtros",
+      "arquivo": "bin/forge-check",
+      "de": "|hook[.].*[.]event|",
+      "para": "|",
+      "testes": [
+        "tests.test_git_neutro.GanchoDaConfig.test_gancho_no_arquivo_do_include_vai_zerado"
+      ]
+    },
+    {
+      "id": "GNG-M2",
+      "guarda": "E1.3619: o fetch, que grava ref e dispara o gancho, lê a config antes de rodar",
+      "arquivo": "bin/forge-check",
+      "de": "\"remote\", \"ls-remote\", \"check-ref-format\"",
+      "para": "\"remote\", \"ls-remote\", \"fetch\", \"check-ref-format\"",
+      "testes": [
+        "tests.test_git_neutro.GanchoDaConfig.test_config_ilegivel_nao_roda_o_comando"
+      ]
+    },
+    {
+      "id": "GNG-M3",
+      "guarda": "E1.3619: a leitura da config em LC_ALL=C acha a chave com nome fora do UTF-8",
+      "arquivo": "bin/forge-check",
+      "de": "env={**env, \"LC_ALL\": \"C\"},",
+      "para": "env=env,",
+      "testes": [
+        "tests.test_git_neutro.GanchoDaConfig.test_filtro_com_nome_fora_do_utf8_nao_roda"
+      ]
+    },
+    {
+      "id": "GNG-M4",
+      "guarda": "E1.3619: só a opção que começa por merge ganha o false; o gancho que finge esse nome fica vazio",
+      "arquivo": "bin/forge-check",
+      "de": "(?<![^\\0])(--config-env=merge[.]",
+      "para": "(--config-env=merge[.]",
+      "testes": [
+        "tests.test_git_neutro.GanchoDaConfig.test_gancho_da_config_vai_zerado_em_cada_comando_que_o_dispara"
+      ]
+    },
+    {
+      "id": "GNG-M5",
+      "guarda": "E1.3658: a conferência da cópia já criada não abre o repositório aninhado",
+      "arquivo": "bin/forge-check",
+      "de": "git(caminho, \"status\", \"--porcelain\", SEM_ABRIR_SUBMODULO)",
+      "para": "git(caminho, \"status\", \"--porcelain\")",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_copia_ja_criada_nao_roda_a_isca_e_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M6",
+      "guarda": "E1.3658: a cópia já criada com submódulo não conferido, ou índice ilegível, é recusada",
+      "arquivo": "bin/forge-check",
+      "de": " and submodulos_nao_conferidos(caminho) == []",
+      "para": "",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_copia_ja_criada_nao_roda_a_isca_e_recusa",
+        "tests.test_git_neutro.RepositorioAninhado.test_indice_ilegivel_recusa_nas_duas"
+      ]
+    },
+    {
+      "id": "GNG-M7",
+      "guarda": "E1.3658: a conferência da worktree da entrega não abre o repositório aninhado",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-renames\", SEM_ABRIR_SUBMODULO, bruto=True)",
+      "para": "\"--no-renames\", bruto=True)",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_estado_da_worktree_nao_roda_a_isca_e_recusa"
+      ]
+    },
+    {
+      "id": "GNG-M8",
+      "guarda": "E1.3658: a worktree da entrega com submódulo não conferido é recusada",
+      "arquivo": "bin/forge-check",
+      "de": "if (fechados := submodulos_nao_conferidos(pasta)) != []:",
+      "para": "if (fechados := []) != []:",
+      "testes": [
+        "tests.test_git_neutro.RepositorioAninhado.test_estado_da_worktree_nao_roda_a_isca_e_recusa"
+      ]
+    }
+  ]
+}

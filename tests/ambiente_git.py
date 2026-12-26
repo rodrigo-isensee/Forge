@@ -11,6 +11,7 @@ criado por um teste chama `remoto_sem_manutencao()` logo depois do `init --bare`
 chaves no config dele; `test_ambiente_git.py` também confere isso."""
 import os
 import subprocess
+from pathlib import Path
 
 # Nomes que o doutor trata como sinal de custo (R-CUSTO): os testes de "tudo em ordem" não os herdam de quem roda a suíte.
 SINAIS_DE_CUSTO = ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
@@ -60,6 +61,15 @@ def sem_git_herdado(env=None, **extra):
     não herda o git de quem roda a suíte (um hook exporta `GIT_DIR`, que venceria o `cwd` e o `--raiz`; AR-4)."""
     base = os.environ if env is None else env
     return sem_manutencao({k: v for k, v in base.items() if not k.startswith("GIT_")} | extra)
+
+
+def ligar_git_neutro(arvore):
+    """Liga o bin/forge_controle.py real na árvore de brinquedo que copia o scripts/suite-paralela.py: sem ele, a suíte não lê o
+    git e reprova (v049 E1.3678). É link, não cópia: o forge-check que ele carrega é o do repositório, já compilado."""
+    destino = Path(arvore) / "bin" / "forge_controle.py"
+    destino.parent.mkdir(exist_ok=True)
+    destino.symlink_to(Path(__file__).resolve().parent.parent / "bin" / "forge_controle.py")
+
 
 def remoto_sem_manutencao(repositorio):
     """Grava as chaves de `CONFIGURACAO` no config local de `repositorio` (o que recebe push): o `receive-pack` não

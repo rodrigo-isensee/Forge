@@ -1,0 +1,158 @@
+{
+  "pedido": "v052-abrir-pr-nome-com-acento",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "os nomes do diff saem separados por NUL",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    nomes = fc.nomes_do_intervalo(raiz, mb, \"HEAD\", estrito=True)",
+      "para": "    nomes = fc.git(raiz, \"diff\", \"--name-only\", \"--no-renames\", f\"{mb}..HEAD\")[1].splitlines()",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b1_nome_declarado_com_acento_aspas_ou_barra_invertida_abre",
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b3_espaco_na_ponta_do_nome_nao_some"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "desligar as aspas do git não substitui a leitura por NUL",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    nomes = fc.nomes_do_intervalo(raiz, mb, \"HEAD\", estrito=True)",
+      "para": "    nomes = fc.git(raiz, \"-c\", \"core.quotePath=false\", \"diff\", \"--name-only\", \"--no-renames\", f\"{mb}..HEAD\")[1].splitlines()",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b3_espaco_na_ponta_do_nome_nao_some",
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b4_b5_separador_quebra_ou_tabulacao_nao_parte_o_nome"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o nome com caractere oculto é falta mesmo em pasta declarada",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if any(map(oculto, n))]",
+      "para": "if False]",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b6_b7_controle_em_pasta_declarada_parecer_ou_teste_e_falta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o byte fora do UTF-8 conta como oculto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "\"Zl\", \"Zp\", \"Cs\")",
+      "para": "\"Zl\", \"Zp\")",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b8_byte_fora_do_utf8_em_pasta_declarada_e_falta_legivel"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "os separadores Unicode contam como oculto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "\"Cf\", \"Zl\", \"Zp\", \"Cs\")",
+      "para": "\"Cf\", \"Cs\")",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b6_b7_controle_em_pasta_declarada_parecer_ou_teste_e_falta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o corpo do PR mostra o nome escapado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "f\"- `{mostrar(n)}`\"",
+      "para": "f\"- `{n}`\"",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_c1_a_c4_o_corpo_mostra_controle_e_crase_escapados_sem_linha_nova"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a crase do nome sai escapada",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": " or c == \"`\" else c",
+      "para": " else c",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_c1_a_c4_o_corpo_mostra_controle_e_crase_escapados_sem_linha_nova"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a falta mostra o nome recusado escapado, numa linha só",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "f\"brief: {mostrar(n)} tem caractere",
+      "para": "f\"brief: {n} tem caractere",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b4_b5_separador_quebra_ou_tabulacao_nao_parte_o_nome"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o git diff que falha sai com 2, sem gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "\"HEAD\", estrito=True)  # por NUL",
+      "para": "\"HEAD\")  # por NUL",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_g1_diff_que_falha_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a isenção do patch do dono percorre os nomes do diff",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    return {n for n in nomes\n",
+      "para": "    return {n for n in []\n",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_d1_patch_do_dono_em_nome_com_acento_isenta"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a catraca que não lê o nome fora do UTF-8 não esconde as outras faltas",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "except UnicodeDecodeError:  # nome ou",
+      "para": "except KeyError:  # nome ou",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b8_byte_fora_do_utf8_em_pasta_declarada_e_falta_legivel"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a categoria do caractere diz se ele é oculto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "in OCULTOS",
+      "para": "in ()",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b6_b7_controle_em_pasta_declarada_parecer_ou_teste_e_falta"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o caractere oculto sai escapado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if oculto(c) or c == \"`\"",
+      "para": "if c == \"`\"",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_c1_a_c4_o_corpo_mostra_controle_e_crase_escapados_sem_linha_nova"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a lista não lida para antes das conferências",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if nomes is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_g1_diff_que_falha_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o nome oculto sai numa falta só",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "x not in ocultos",
+      "para": "True",
+      "testes": [
+        "tests.test_forge_abrir_pr.NomesDoDiff.test_b4_b5_separador_quebra_ou_tabulacao_nao_parte_o_nome"
+      ]
+    }
+  ]
+}

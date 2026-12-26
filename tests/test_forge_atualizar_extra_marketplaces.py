@@ -18,6 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
 from test_atualizar import ATUALIZAR, Base  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -458,6 +459,76 @@ class ForgeInitRecusaLink(Base):
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Errno 40", r.stderr)  # ELOOP do open com O_NOFOLLOW, não outro erro do Python
         self.assertEqual(alvo.read_bytes(), b'{"hooks": {}}')
+
+
+class ForgeInitDestinosConferidos(unittest.TestCase):
+    """E900.218: o que o forge-init cria fora do modelo é a lista abaixo, e ele confere cada destino antes de gravar.
+
+    Destino novo fora do modelo entra aqui com o nó que, sendo link, faz o forge-init recusar. O `.git` fica fora da conta."""
+
+    # destino criado -> nó conferido (na pasta de estado a recusa é da pasta, comum aos quatro arquivos)
+    COMUNS = {".forge/versao": ".forge/versao",
+              **{f".forge/run/{n}": ".forge/run" for n in ("abertura", "agentes.json", "pesado.json", "versao-nova")}}
+    MODOS = (((), {**COMUNS, ".gitignore": ".gitignore"}),
+             (("--sem-versionar",), {**COMUNS, ".claude/settings.local.json": ".claude/settings.local.json"}))
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-init-destinos-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for pasta in ("home", "temporarios"):
+            (self.tmp / pasta).mkdir()
+        # AR-4: nada herdado além do PATH
+        self.env = sem_manutencao({"PATH": os.environ["PATH"], "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8",
+                                   "TMPDIR": str(self.tmp / "temporarios"), "GIT_CONFIG_NOSYSTEM": "1",
+                                   "GIT_CONFIG_GLOBAL": os.devnull})
+
+    def projeto_git(self, nome):
+        proj = self.tmp / nome
+        proj.mkdir()
+        subprocess.run(["git", "init", "-q", str(proj)], env=self.env, check=True, capture_output=True, timeout=30)
+        return proj
+
+    def init(self, proj, *args):
+        return subprocess.run(["bash", str(RAIZ / "bin/forge-init"), "--nome", "Demo", "--sem-sandbox", *args, str(proj)],
+                              env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+
+    def arquivos(self):
+        """Arquivos e links de toda a pasta do teste (projeto, HOME e o resto), sem o interior de `.git`."""
+        return {p.relative_to(self.tmp).as_posix() for p in self.tmp.rglob("*")
+                if (p.is_symlink() or p.is_file()) and ".git" not in p.relative_to(self.tmp).parts}
+
+    def test_o_criado_fora_do_modelo_e_a_lista_dos_destinos_conferidos(self):
+        modelo = RAIZ / "templates/projeto"
+        do_modelo = [p.relative_to(modelo).as_posix() for p in modelo.rglob("*") if p.is_file()]
+        for indice, (args, conferidos) in enumerate(self.MODOS):
+            with self.subTest(args=args):
+                proj = self.projeto_git(f"novo-{indice}")
+                antes = self.arquivos()
+                r = self.init(proj, *args)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                fora_do_modelo = self.arquivos() - antes - {f"{proj.name}/{rel}" for rel in do_modelo}
+                self.assertEqual(fora_do_modelo, {f"{proj.name}/{rel}" for rel in conferidos})
+
+    def test_cada_destino_da_lista_e_recusado_por_link_antes_de_gravar(self):
+        for indice, (args, conferidos) in enumerate(self.MODOS):
+            for numero, no in enumerate(sorted(set(conferidos.values()))):
+                with self.subTest(args=args, no=no):
+                    proj = self.projeto_git(f"link-{indice}-{numero}")
+                    fora = self.tmp / f"fora-{indice}-{numero}"
+                    if no == ".forge/run":
+                        fora.mkdir()
+                    else:
+                        fora.write_bytes(b"{}")
+                    (proj / no).parent.mkdir(parents=True, exist_ok=True)
+                    os.symlink(fora, proj / no)
+                    antes = self.arquivos()
+                    r = self.init(proj, *args)
+                    self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                    self.assertIn(f"{proj / no} é um link simbólico", r.stderr)
+                    self.assertIn("Nada foi mudado", r.stderr)
+                    self.assertEqual(self.arquivos(), antes)
+                    if fora.is_file():
+                        self.assertEqual(fora.read_bytes(), b"{}")
 
 
 class DeclaradaNaConfiguracaoGerenciada(unittest.TestCase):

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M65",
+      "guarda": "E1.3931: no envio, o destino conferido é o do envio",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$sub\" != push ] || { opcoes=",
+      "para": "  true || { opcoes=",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_destino_da_copia_fora_do_forge_nao_recebe"
+      ]
+    },
+    {
+      "id": "M66",
+      "guarda": "E1.3931: o destino que não se leu recusa",
+      "arquivo": "bin/forge-fechar",
+      "de": "origin 2>/dev/null)\" || destinos=\"\"",
+      "para": "origin 2>/dev/null)\" || return 0",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioConferido.test_conferencia_que_nao_le_recusa"
+      ]
+    }
+  ]
+}

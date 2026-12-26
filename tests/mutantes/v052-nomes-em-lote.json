@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "NL-M1",
+      "guarda": "os processos do git não crescem com as linhas `parecer conferido`, nem na primeira leitura",
+      "arquivo": "bin/forge-check",
+      "de": "    nomes_em_lote(raiz, [p for p, _ in linhas])\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_processos_do_git_iguais_com_3_e_com_30_linhas"
+      ]
+    },
+    {
+      "id": "NL-M2",
+      "guarda": "o lote pede só o que falta no cache",
+      "arquivo": "bin/forge-check",
+      "de": "(p for p in shas if (str(raiz), p) not in NOMES_DO_CONFERIDO)",
+      "para": "(p for p in shas if True)",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_o_lote_pede_so_o_que_falta_e_so_com_dois_ou_mais"
+      ]
+    },
+    {
+      "id": "NL-M3",
+      "guarda": "um só commit em falta não abre o lote",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(faltam) < 2:  # um só",
+      "para": "    if len(faltam) < 1:  # um só",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_o_lote_pede_so_o_que_falta_e_so_com_dois_ou_mais"
+      ]
+    },
+    {
+      "id": "NL-M4",
+      "guarda": "dois commits em falta já abrem o lote",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(faltam) < 2:  # um só",
+      "para": "    if len(faltam) < 3:  # um só",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_o_lote_pede_so_o_que_falta_e_so_com_dois_ou_mais"
+      ]
+    },
+    {
+      "id": "NL-M5",
+      "guarda": "o rev-list que falha não enche o cache, mesmo com saída bem formada",
+      "arquivo": "bin/forge-check",
+      "de": "        if cod:\n            return\n        pares = [",
+      "para": "        if False:\n            return\n        pares = [",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_lote_que_falha_ou_estoura_o_tempo_nao_entra_e_a_leitura_segue_um_a_um"
+      ]
+    },
+    {
+      "id": "NL-M6",
+      "guarda": "a linha do rev-list com texto antes do sha não vale",
+      "arquivo": "bin/forge-check",
+      "de": "re.findall(r\"^([0-9a-f]{40}) ([0-9a-f]{40})(?: ",
+      "para": "re.findall(r\"([0-9a-f]{40}) ([0-9a-f]{40})(?: ",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_linha_torta_do_rev_list_nao_entra"
+      ]
+    },
+    {
+      "id": "NL-M7",
+      "guarda": "a linha do rev-list cortada no meio de um pai não vale",
+      "arquivo": "bin/forge-check",
+      "de": "(?: [0-9a-f]{40})*$\", saida, re.M)",
+      "para": "(?: [0-9a-f]{40})*\", saida, re.M)",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_linha_torta_do_rev_list_nao_entra"
+      ]
+    },
+    {
+      "id": "NL-M8",
+      "guarda": "o commit que ninguém pediu não entra no cache",
+      "arquivo": "bin/forge-check",
+      "de": "*$\", saida, re.M) if p in faltam]",
+      "para": "*$\", saida, re.M) if True]",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.NomesEmLote.test_linha_torta_do_rev_list_nao_entra"
+      ]
+    }
+  ]
+}

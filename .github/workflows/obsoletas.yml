@@ -1,10 +1,10 @@
 name: Obsoletas
 
 # CI-NAO-CANCELA-ENVIO-SO-DE-PARECER (v0481 E22.1): em PR o ci.yml nao cancela por concorrencia (cada run tem o seu grupo); este
-# workflow cancela os runs anteriores do ci.yml no mesmo ramo, exceto quando o envio novo so traz docs/reviews/, docs/qa/ ou
-# docs/security/ (o parecer do portao), para a suite do head revisado terminar e a linha ci chegar ao revisor. Fica fora do
-# ci.yml de proposito: o actions: write nao divide arquivo com a suite (a guarda sem escrita no ci.yml segue valendo). Nao
-# e check exigido nem entra em agregador.
+# workflow cancela os runs anteriores do ci.yml no mesmo ramo, exceto quando o envio novo so traz docs/reviews/, docs/qa/,
+# docs/security/ ou o parecer de devops do ramo (docs/devops/<ultimo segmento do ramo>.md; o resto de docs/devops/ e documento),
+# para a suite do head revisado terminar e a linha ci chegar ao revisor. Fica fora do ci.yml de proposito: o actions: write nao
+# divide arquivo com a suite (a guarda sem escrita no ci.yml segue valendo). Nao e check exigido nem entra em agregador.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -39,7 +39,7 @@ jobs:
              [ "$(printf '%s\n' "$arquivos" | wc -l)" -lt 300 ]; then
             so_parecer=true
             while IFS= read -r f; do
-              case "$f" in docs/reviews/*|docs/qa/*|docs/security/*) ;; *) so_parecer=false ;; esac
+              case "$f" in "docs/devops/${HEAD_REF##*/}.md"|docs/reviews/*|docs/qa/*|docs/security/*) ;; *) so_parecer=false ;; esac
             done <<< "$arquivos"
           fi
           if [ "$so_parecer" = true ]; then

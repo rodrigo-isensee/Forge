@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "E14.875: a conferida que já está na base não é da branch",
       "arquivo": "bin/forge-check",
-      "de": "    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))",
-      "para": "    return any(e_ancestral(raiz, c, ref) for c in entregas_conferidas(pedido_txt))",
+      "de": "    return not trabalho_da_branch(raiz, ref, base_sha, base_ref).isdisjoint(entregas_conferidas(pedido_txt))",
+      "para": "    return not trabalho_da_branch(raiz, ref, None).isdisjoint(entregas_conferidas(pedido_txt))",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSemEntregaConferida.test_volta_sem_entrega_conferida_da_branch_recusa"
       ]
@@ -36,7 +36,7 @@
       "id": "M4",
       "guarda": "E14.875: a conferida de outra branch (fora da ref) não é da branch",
       "arquivo": "bin/forge-check",
-      "de": "    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))",
+      "de": "    return not trabalho_da_branch(raiz, ref, base_sha, base_ref).isdisjoint(entregas_conferidas(pedido_txt))",
       "para": "    return any(not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSemEntregaConferida.test_volta_sem_entrega_conferida_da_branch_recusa"

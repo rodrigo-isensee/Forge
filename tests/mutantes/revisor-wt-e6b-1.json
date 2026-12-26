@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "o P já ancestral da ref também vence a ref (só o de fora conta)",
       "arquivo": "bin/forge-check",
-      "de": "if not e_ancestral(raiz, p, ref) and (frontmatter_do_parecer(raiz, p, n) or {}).get(\"branch\") == branch}, None",
+      "de": "if p not in na_ref and (frontmatter_do_parecer(raiz, p, n) or {}).get(\"branch\") == branch}, None",
       "para": "if (frontmatter_do_parecer(raiz, p, n) or {}).get(\"branch\") == branch}, None",
       "testes": [
         "tests.test_revisor_wt.VoltaLeParecerConferido.test_o_ultimo_p_fora_da_ref_vence_a_ref_e_o_de_dentro_nao"
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "o P de outra branch do pedido entra na volta (E11)",
       "arquivo": "bin/forge-check",
-      "de": "if not e_ancestral(raiz, p, ref) and (frontmatter_do_parecer(raiz, p, n) or {}).get(\"branch\") == branch}, None",
-      "para": "if not e_ancestral(raiz, p, ref)}, None",
+      "de": "if p not in na_ref and (frontmatter_do_parecer(raiz, p, n) or {}).get(\"branch\") == branch}, None",
+      "para": "if p not in na_ref}, None",
       "testes": [
         "tests.test_revisor_wt.VoltaLeParecerConferido.test_p_de_outra_branch_nao_e_lido_e_o_de_outra_pasta_so_no_tipo_dele"
       ]

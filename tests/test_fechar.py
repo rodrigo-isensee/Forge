@@ -3,7 +3,9 @@
 `gh` e `forge-check` são falsos (FORGE_GH e FORGE_CHECK); cada chamada vai para um registro, para provar o que rodou.
 """
 import importlib.util
+import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -311,6 +313,23 @@ class AmbienteFechar:
     def chamadas(self):
         return self.registro.read_text().splitlines()
 
+    def destino_do_forge(self, env, arvore=None):
+        """Fora do modo de teste (E1.3699, E1.3715): o origin passa a ser o repositório do manifesto (de brinquedo, na `arvore` do script;
+        sem ela, o do Forge), e o ssh falso o serve da pasta de brinquedo, sem rede. Tudo pelo ambiente, que é a config do usuário."""
+        if arvore:
+            (arvore / ".claude-plugin").mkdir(exist_ok=True)
+            (arvore / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge",\n  "repository": "https://x.invalid/dono/repo"\n}\n',
+                                                                  encoding="utf-8")
+        manifesto = json.loads(((arvore or RAIZ) / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        host, caminho = manifesto["repository"].removeprefix("https://").split("/", 1)
+        ssh = self.tmp / "ssh"
+        ssh.write_text(f'#!/bin/sh\nfor c; do :; done  # o último argumento: git-<serviço> <caminho>\nexec git "$(expr "$c" : "git-\\([a-z-]*\\)")" "{self.remoto}"\n',
+                       encoding="utf-8")
+        ssh.chmod(0o755)
+        n = int(env.get("GIT_CONFIG_COUNT", "0"))
+        env.update({"GIT_CONFIG_COUNT": str(n + 1), f"GIT_CONFIG_KEY_{n}": f"url.git@{host}:{caminho}.insteadOf",
+                    f"GIT_CONFIG_VALUE_{n}": str(self.remoto), "GIT_SSH_COMMAND": shlex.quote(str(ssh)), "GIT_SSH_VARIANT": "ssh"})
+
     def sem_homolog_local(self):
         """O clone que nunca buscou a homolog: apaga a origin/homolog que o setUp criou."""
         self.git("update-ref", "-d", "refs/remotes/origin/homolog")
@@ -408,6 +427,7 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         self.git("commit", "-q", "-m", "chore: fechar")
         self.git("push", "-q", "origin", "develop")
         (self.proj / "scripts" / "promover-homolog.py").write_bytes(do_cwd)
+        self.destino_do_forge(env, fabrica.parent.parent)
         r = subprocess.run(["bash", str(fabrica), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env,
                            capture_output=True, text=True, timeout=60)
         self.assertIn("FORGE_PROMOVER só valem com FORGE_FECHAR_TESTE=1", r.stderr)
