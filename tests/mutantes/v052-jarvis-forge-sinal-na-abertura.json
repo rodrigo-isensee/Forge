@@ -4,7 +4,7 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "jarvis-forge: o claude abre num subshell; o sinal na criação do processo não fica para depois dele (E900.405; teste por amostra)",
+      "guarda": "jarvis-forge: o claude abre num subshell; o sinal na criação do processo não fica para depois dele (E900.405; sinal forçado)",
       "arquivo": "scripts/jarvis-forge",
       "de": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ) || rc=$?; else ( exec claude \"${args[@]}\" ) || rc=$?; fi\n",
       "para": "if [ -n \"$gh_token\" ]; then GH_TOKEN=\"$gh_token\" claude \"${args[@]}\" || rc=$?; else claude \"${args[@]}\" || rc=$?; fi\n",
@@ -54,10 +54,20 @@
     },
     {
       "id": "M6",
-      "guarda": "jarvis-forge: o ramo sem token também abre o claude num subshell (teste por amostra)",
+      "guarda": "jarvis-forge: o ramo sem token também abre o claude num subshell (sinal forçado)",
       "arquivo": "scripts/jarvis-forge",
       "de": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ) || rc=$?; else ( exec claude \"${args[@]}\" ) || rc=$?; fi\n",
       "para": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ) || rc=$?; else claude \"${args[@]}\" || rc=$?; fi\n",
+      "testes": [
+        "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_hup_e_term_na_criacao_do_claude_nao_deixam_a_sessao_aberta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "jarvis-forge: o ramo com token também abre o claude num subshell (sinal forçado)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ -n \"$gh_token\" ]; then ( GH_TOKEN=\"$gh_token\" exec claude \"${args[@]}\" ) || rc=$?; else ( exec claude \"${args[@]}\" ) || rc=$?; fi\n",
+      "para": "if [ -n \"$gh_token\" ]; then GH_TOKEN=\"$gh_token\" claude \"${args[@]}\" || rc=$?; else ( exec claude \"${args[@]}\" ) || rc=$?; fi\n",
       "testes": [
         "tests.test_jarvis_forge_sinal.SinalNaAbertura.test_hup_e_term_na_criacao_do_claude_nao_deixam_a_sessao_aberta"
       ]

@@ -2,9 +2,11 @@
 atalho sem deixar a sessão aberta. `gh` e `claude` são falsos, o token é inventado e o PATH só tem os falsos e as ferramentas
 listadas, para o `gh` e o `claude` reais nunca rodarem. Cada rodada é uma sessão nova do sistema, e a sobra é conferida por
 um cano que todo descendente herda (o fim de arquivo só chega quando o último sai), sem ler /proc: o sinal só alcança processo
-que o próprio teste abriu.
+que o próprio teste abriu. A criação do `claude` é forçada por ptrace (Linux) do atalho que o teste abriu: o sinal cai na
+entrada de cada chamada de sistema dele, uma por sessão, até a que cria o processo.
 Rodar: python3 -m unittest tests.test_jarvis_forge_sinal
 """
+import ctypes
 import os
 import select
 import shutil
@@ -12,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -36,11 +39,11 @@ GH_FALSO = """case "$1" in
   api) echo false ;;
 esac
 exit 0"""
-# Conforme MODO: `sai` anota o que recebeu e acaba com CODIGO; `amostra` fica 5 s no ar e marca se ninguém o derrubou;
+# Conforme MODO: `sai` anota o que recebeu e acaba com CODIGO; `no_ar` fica 3 s no ar e marca se ninguém o derrubou;
 # `segue` trata o INT (o Ctrl+C legítimo) e acaba com 7 quando o teste solta
 CLAUDE_FALSO = """[ "${1:-}" = plugin ] && exit 0
 case "${MODO:-sai}" in
-  amostra) sleep 5; : > "$MARCAS/preso" ;;
+  no_ar) sleep 3; : > "$MARCAS/preso" ;;
   segue)
     trap ': > "$MARCAS/int"' INT
     : > "$MARCAS/abriu"
@@ -58,30 +61,52 @@ COPIA_QUE_CONFERE = COPIA_FALSA.replace(
     "for k, v in os.environ.items():\n"
     "    if k != 'STUB_TOKEN' and os.environ.get('STUB_TOKEN') and os.environ['STUB_TOKEN'] in v:\n"
     "        open(os.environ['MARCAS'] + '/copia-com-token', 'a').write(k + '\\n')\n")
-# BASH_ENV do caso da criação do claude: na linha `rc=0`, logo antes dela, dispara o sinal no grupo com atraso variável
-DISPARO = """unset BASH_ENV
-disparar() {
+# BASH_ENV do caso da criação do claude: na linha `rc=0`, logo antes dela, avisa o teste, que passa a contar as chamadas
+PARAR = """unset BASH_ENV
+parar() {
   [[ $BASH_COMMAND == rc=0 ]] || return 0
   trap - DEBUG
-  ( for ((i = 0; i < ATRASO; i++)); do :; done; : > "$MARCAS/disparo"; kill -"$SINAL" -- -$$ ) &
+  kill -USR2 $$
 }
-trap disparar DEBUG
+trap parar DEBUG
 """
-# com o defeito, 4% das voltas ou mais prendem a sessão: 120 voltas (60 por ramo) acusam em mais de 90% por ramo e mais de 99% nos
-# dois; o teto de tempo vale sob carga
-VOLTAS = 120
-ORCAMENTO_S = 45
-# Restos raros da mesma abertura, que o atalho já tinha antes do subshell (E900.428, medido sob carga): o `claude` que sobrevive
-# ao atalho (antes 62 em 813 voltas; agora de 0 em 2324 a 5 em 1396) e o laço de fundo que fica sem o EXIT (antes 10 em 813;
-# agora de 2 em 1396 a 4 em 2324). Mais que isto de um deles numa rodada é defeito; o atalho que espera o claude não é tolerado.
+CRIAM_PROCESSO = {"x86_64": (56, 57, 58, 435), "aarch64": (220, 435)}  # clone, fork, vfork e clone3
+TRACEME, CONT, DETACH, SYSCALL, SETOPTIONS, GET_SYSCALL_INFO, TRACESYSGOOD = 0, 7, 17, 24, 0x4200, 0x420E, 1
+# as 2 primeiras chamadas depois do aviso ainda são do próprio trap do teste, que o script não tem
+PRIMEIRA_POSICAO = 2
+MINIMO_DE_POSICOES = 5
+# Restos raros da mesma abertura, que o atalho já tinha antes do subshell (E900.428): o `claude` que sobrevive ao atalho, só
+# com o sinal nas últimas chamadas, em que o bash segura os sinais para criar o processo (4 no bash 5.3), e o laço de fundo que
+# fica sem o EXIT. O atalho que espera o claude não é tolerado em posição alguma.
+JANELA_DO_FORK = 6
 TOLERADAS = 3
 LACO = "o laço de fundo (bash e sleep)"
+
+libc = ctypes.CDLL(None, use_errno=True)
+libc.ptrace.restype = ctypes.c_long
+libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
+
+
+class Chamada(ctypes.Structure):
+    """O `struct ptrace_syscall_info` do kernel: `op` 1 é a entrada da chamada e `nr` o número dela."""
+    _fields_ = [("op", ctypes.c_uint8), ("pad", ctypes.c_uint8 * 3), ("arch", ctypes.c_uint32), ("ip", ctypes.c_uint64),
+                ("sp", ctypes.c_uint64), ("nr", ctypes.c_uint64), ("args", ctypes.c_uint64 * 8)]
+
+
+def ptrace(pedido, pid, endereco=0, dado=0):
+    if libc.ptrace(pedido, pid, endereco, dado) == -1:
+        raise OSError(ctypes.get_errno(), f"ptrace {pedido:#x}")
 
 
 def sinais_no_padrao():
     """Quem roda a suíte em segundo plano entrega o INT ignorado, e o bash não o desfaz: volta ao padrão no filho."""
     for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
         signal.signal(s, signal.SIG_DFL)
+
+
+def rastreado():
+    sinais_no_padrao()
+    ptrace(TRACEME, 0)
 
 
 class SinalNaAbertura(unittest.TestCase):
@@ -104,20 +129,20 @@ class SinalNaAbertura(unittest.TestCase):
         self.claude = falsos / "claude"
         (vigente / "bin/forge-copia").write_text(COPIA_QUE_CONFERE, encoding="utf-8")
         (vigente / "bin/forge-copia").chmod(0o755)
-        (tmp / "disparo.sh").write_text(DISPARO, encoding="utf-8")
-        self.disparo, self.reg_copia = tmp / "disparo.sh", tmp / "copia.log"
+        (tmp / "parar.sh").write_text(PARAR, encoding="utf-8")
+        self.parar, self.reg_copia = tmp / "parar.sh", tmp / "copia.log"
         self.env = sem_git_herdado(
             {k: os.environ[k] for k in ("LD_LIBRARY_PATH",) if k in os.environ}, HOME=str(home), PATH=f"{falsos}:{ferramentas}", XDG_STATE_HOME=str(tmp / "estado"), MARCAS=str(self.marcas),
             REGISTRO_COPIA=str(self.reg_copia), STUB_TOKEN=TOKEN, FORGE_BASE="0", GIT_CONFIG_NOSYSTEM="1",
             GIT_CONFIG_GLOBAL=os.devnull, SLEEP_REAL=shutil.which("sleep"), PIDS_DO_LACO=str(tmp / "laco.pids"))
         self.pids_do_laco, self.canos = tmp / "laco.pids", {}
 
-    def abrir(self, **env):
+    def abrir(self, antes=sinais_no_padrao, **env):
         self.pids_do_laco.unlink(missing_ok=True)
         leitura, escrita = os.pipe()
         p = subprocess.Popen([shutil.which("bash"), str(self.script), "--sem-tmux"], env={**self.env, **env},
                              cwd=self.script.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True, preexec_fn=sinais_no_padrao, pass_fds=(escrita,))
+                             stderr=subprocess.DEVNULL, start_new_session=True, preexec_fn=antes, pass_fds=(escrita,))
         os.close(escrita)
         self.canos[p.pid] = leitura
         self.addCleanup(self.encerrar, p)
@@ -199,33 +224,65 @@ class SinalNaAbertura(unittest.TestCase):
         self.sem_sobra(p)
         self.assertFalse(self.marcou("abriu"))
 
-    # caso 3: por amostra. Sessão "presa" é o claude que ficou os 5 s no ar sem receber o sinal mandado ao grupo: com o
-    # atalho ainda esperando por ele (o defeito) ou já morto (sessão deixada aberta)
+    def sinal_na_chamada(self, p, sinal, posicao):
+        """Manda `sinal` ao grupo na entrada da chamada `posicao` do atalho depois do aviso e o solta. Verdadeiro se ela cria
+        o processo (a última posição). Os processos que o atalho cria não são rastreados."""
+        criam, contando, chamadas = CRIAM_PROCESSO[os.uname().machine], False, 0
+        vigia = threading.Timer(20, self.derrubar, [{p.pid}])
+        vigia.start()
+        try:
+            while True:
+                _, estado = os.waitpid(p.pid, 0)
+                self.assertTrue(os.WIFSTOPPED(estado), f"o atalho acabou antes da chamada {posicao} (estado {estado})")
+                parada, entregar = os.WSTOPSIG(estado), 0
+                if contando and parada == signal.SIGTRAP | 0x80:
+                    chamada = Chamada()
+                    ptrace(GET_SYSCALL_INFO, p.pid, ctypes.sizeof(chamada), ctypes.addressof(chamada))
+                    if chamada.op == 1:
+                        if chamadas == posicao:
+                            os.killpg(p.pid, sinal)
+                            ptrace(DETACH, p.pid)
+                            return chamada.nr in criam
+                        self.assertNotIn(chamada.nr, criam, f"o processo foi criado antes da chamada {posicao}")
+                        chamadas += 1
+                elif parada == signal.SIGUSR2 and not contando:
+                    contando = True
+                    ptrace(SETOPTIONS, p.pid, 0, TRACESYSGOOD)
+                elif parada != signal.SIGTRAP:  # o SIGTRAP é o do exec; os demais sinais seguem para o atalho
+                    entregar = parada
+                ptrace(SYSCALL if contando else CONT, p.pid, 0, entregar)
+        finally:
+            vigia.cancel()
+
+    # caso 3: forçado. Sessão "presa" é o claude que ficou os 3 s no ar sem receber o sinal mandado ao grupo: com o atalho
+    # ainda esperando por ele (o defeito) ou já morto (sessão deixada aberta)
     def test_hup_e_term_na_criacao_do_claude_nao_deixam_a_sessao_aberta(self):
-        inicio, voltas, abertas, lacos = time.monotonic(), 0, [], []
-        while voltas < VOLTAS and time.monotonic() - inicio < ORCAMENTO_S:
-            sinal = "HUP" if voltas % 2 else "TERM"
-            atraso = (voltas * 37) % 800
-            token = "" if voltas % 4 > 1 else TOKEN  # os dois ramos da linha que abre o claude
+        for token in (TOKEN, ""):  # os dois ramos da linha que abre o claude
+            for sinal in (signal.SIGHUP, signal.SIGTERM):
+                with self.subTest(sinal.name, token=bool(token)):
+                    self.varrer_a_criacao(token, sinal)
+
+    def varrer_a_criacao(self, token, sinal):
+        posicao, cria, abertas, lacos = PRIMEIRA_POSICAO, False, [], []
+        while not cria:
             self.limpar_marcas()
-            p = self.abrir(MODO="amostra", BASH_ENV=str(self.disparo), SINAL=sinal, ATRASO=str(atraso),
-                           STUB_TOKEN=token)
+            p = self.abrir(antes=rastreado, MODO="no_ar", BASH_ENV=str(self.parar), STUB_TOKEN=token)
+            cria = self.sinal_na_chamada(p, sinal, posicao)
             p.wait(timeout=20)
-            onde = f"volta {voltas}, {sinal}, atraso {atraso}, token {bool(token)}"
-            self.assertTrue(self.marcou("disparo"), f"o sinal foi disparado ({onde})")
-            self.assertFalse(self.marcou("preso"), f"o atalho esperou o claude aberto depois do sinal ({onde})")
+            self.assertFalse(self.marcou("preso"), f"o atalho esperou o claude aberto depois do sinal (chamada {posicao})")
             resto = self.sobra(p)
-            if self.marcou("preso"):  # o claude ficou os 5 s no ar depois de o atalho sair
-                abertas.append(onde)
-            elif resto not in (None, LACO):
-                self.fail(f"sobrou {resto} ({onde})")
-            if resto == LACO:
-                lacos.append(onde)
-            self.assertLessEqual(len(abertas), TOLERADAS, f"sobrou o claude, com o atalho já morto: {abertas}")
-            self.assertLessEqual(len(lacos), TOLERADAS, f"sobrou {LACO}: {lacos}")
-            voltas += 1
-        if abertas or lacos:
-            print(f"\nresto tolerado em {voltas} voltas: claude {abertas}; laço {lacos}", file=sys.stderr)
+            if self.marcou("preso"):  # o claude ficou os 3 s no ar depois de o atalho sair
+                abertas.append(posicao)
+            elif resto == LACO:
+                lacos.append(posicao)
+            else:
+                self.assertIsNone(resto, f"sobrou {resto} (chamada {posicao})")
+            posicao += 1
+        total, ultima = posicao - PRIMEIRA_POSICAO, posicao - 1
+        self.assertGreaterEqual(total, MINIMO_DE_POSICOES, "poucas posições forçadas antes de o claude ser criado")
+        cedo = [n for n in abertas if n <= ultima - JANELA_DO_FORK]
+        self.assertFalse(cedo, f"sobrou o claude, com o atalho já morto, fora da janela do fork: {cedo} de {ultima}")
+        self.assertLessEqual(len(lacos), TOLERADAS, f"sobrou {LACO}: {lacos} de {ultima}")
 
     # caso 5: o claude aberto trata o Ctrl+C; a sessão segue e o fim fica com a limpeza e o código dele
     def test_int_com_o_claude_aberto_segue_a_sessao_e_fecha_como_antes(self):
