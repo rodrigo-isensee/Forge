@@ -3,63 +3,70 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-solta-run
-commit: 0c32f373dd56b14906a4a15f9e37f125ec188e93
+commit: 8451a40f4e02bccdaf5bbfb0c030c13d8452cbff
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-26
 ---
-# Review de segurança: v049, cópia terminada só com os registros do Forge (PR 1824, E1.4029, volta por delta)
+# Review de segurança: v049, cópia terminada só com os registros do Forge (PR 1824, E1.4041, volta por delta)
 
-**Reprovado por um achado novo da mesma família.** O A1 anterior está corrigido: S1, S2 e S3 agora seguram a cópia. Mas ainda há leitura que falha sem texto na saída de erro: um repositório aninhado com o `.git` ilegível some do status em silêncio, e a cópia sai.
+**Reprovado por um caso novo da mesma família.** O A2 anterior está corrigido: S4, S5 e S6 agora seguram a cópia. Na busca pelas outras leituras caladas, achei duas que ainda soltam: o registro de worktree ligada com o `gitdir` vazio (A3, apaga commits) e a pasta de administração da worktree sem leitura (A4, tira o último nome do commit).
 
-- ci: 0c32f373dd56b14906a4a15f9e37f125ec188e93 verde
+- ci: 8451a40f4e02bccdaf5bbfb0c030c13d8452cbff verde
 
-Checks do head verdes, com a mutação das duas specs do diff; pendente só o que espera o parecer.
+Mutação das três specs verde no CI; pendente só `bateria (espera parecer)`.
 
 ## Gatilhos
 Gatilhos: nenhum item da lista da R-SEGURANCA; parecer pedido pelo brief, por afrouxar a guarda COPIA-LIMPAR-PYCACHE de uma remoção fora do sandbox.
 
 ## Achados
-- A2 (bloqueante) bin/forge-copia:1209 · Repositório aninhado só com o `.git`, e ele (ou HEAD, ou objects) ilegível: status com rc 0, nada na lista e nada no erro padrão. A base segurava pelos registros; agora a cópia sai e a 2ª rodada apaga os commits dali. Reproduzido (S4 a S6).
+- A3 (bloqueante) bin/forge-copia:1242 · explorável: S7 · Clone com worktree ligada cujo `gitdir` está vazio ou ausente: `worktree list` e `rev-list` a pulam com rc 0. A base segurava pelos registros; agora a cópia sai e os commits que só a ligada tem são apagados. Reproduzido (S7, S8).
+- A4 (recomendado) bin/forge-copia:1272 · A varredura não olha a administração da worktree, que fica no principal. Com `logs` ou `refs/bisect` dela sem leitura, o `--enviadas` a solta, embora a segure quando lê. O objeto fica no principal, sem ref nem reflog. Reproduzido (S9).
 
 ## Sondas
-- S4 · seis registros e `dados/` ignorada, repositório com um commit e sem arquivo na árvore, `dados/.git` com modo 000; `varrer --seco` · espera: fica, como na base · obtido: sairia
-- S5 · a mesma cópia; `varrer --apagar`, `dados/.git` volta a 755, `varrer --apagar` · espera: a cópia e o commit ficam, como na base · obtido: 1ª rodada a move ao .lixo e falha; a 2ª apaga tudo
-- S6 · o mesmo com modo 000 só em `dados/.git/HEAD`, só em `dados/.git/objects`, e com `dados/` não ignorada · espera: fica, como na base · obtido: sairia nas três
+- S7 · clone com os seis registros e worktree ligada em --detach com um commit; `git worktree move` sem espaço para gravar deixa `worktrees/<id>/gitdir` com 0 byte; `varrer --apagar` · espera: fica · obtido: apagada, e a ligada deixa de abrir
+- S8 · o mesmo clone com `gitdir` vazio e com `gitdir` ausente; `limpar` pela base e pelo head · espera: fica, como na base · obtido: base rc 2 e fica; head rc 0 e apaga nos dois casos
+- S9 · worktree com registro, commit feito em --detach e volta à branch, `logs/HEAD` da administração em modo 000; `varrer --enviadas --apagar` · espera: fica, como com o log legível · obtido: apagada; nenhuma ref nem reflog alcança o commit
 
 ## Delta lido e achado anterior
-Delta de 676dc7ceaf4ffc8f91a21040f44ade49260b9919 ao head, pelo `forge-check parecer delta`: só `bin/forge-copia` no domínio.
+Delta de 0c32f373dd56b14906a4a15f9e37f125ec188e93 ao head, pelo `forge-check parecer delta`: só `bin/forge-copia` no domínio.
 
-- **A1 anterior (pasta ilegível ao lado dos registros): corrigido.** Repeti S1, S2 e S3 com sonda minha, no `limpar`, no `varrer --seco` e no `varrer --apagar` em duas rodadas: a cópia e o trabalho ficam nas três pastas.
-- **`.forge/run` ilegível:** segura só a cópia dela, pelo teste do PR, que rodei verde.
+- **A2 anterior (repositório aninhado ilegível): corrigido.** S4 e S6 ficam nas seis combinações (`.git`, `HEAD` ou `objects` fechado, pasta ignorada ou não). Na S5, a cópia e o commit sobrevivem às duas rodadas do `varrer --apagar`.
+- **`.git` como arquivo e como link:** os cinco casos ficam: arquivo legível, arquivo sem leitura, link bom, link sem alvo e link para pasta fechada.
 
-## Respostas ao brief
-**Ainda há leitura que falha sem aviso e solta a cópia?** Sim, a do A2. As outras que sondei seguram:
+## Busca pela família inteira
+Li a `sujeira()`, a `conferida()`, a `enviada()`, o `uso_recente()` e o caminho até apagar no `limpar` e no `varrer`, e sondei o que podia calar:
 
-| Leitura negada | Resultado no head |
+| Leitura que falha ou vem incompleta | Resultado no head |
 |---|---|
-| Pasta que lista os nomes, mas não abre a subpasta (modo 444) | segura, pelo aviso |
-| Pasta de bytecode com modo 000 | segura, pelo aviso |
-| Arquivo versionado, mudado e com modo 000 | segura, pela mudança |
-| Ref do stash ilegível, com e sem o log dela | o `stash list` cala com rc 0, mas o `rev-list` falha e segura |
-| Ref de outra branch com commit local, com o log ou a pasta de logs ilegível | segura: o `rev-list` falha |
-| Repositório aninhado legível, ou com `.git` ilegível e arquivo na árvore | segura, pela lista do status |
-| Repositório aninhado só com o `.git`, ilegível | **solta: achado A2** |
+| Ref de branch vazia, com e sem reflog | segura |
+| Ref do stash vazia | segura, pelo `rev-list` |
+| Worktree ligada com `gitdir` vazio ou ausente | **solta: A3** |
+| Administração da worktree: `logs`, `logs/HEAD`, `refs/bisect` ou a ref dentro dela sem leitura, no `--enviadas` | **solta: A4** |
+| `.git/logs` trocado por link para pasta de fora, com o reflog fechado | solta; não vira achado, porque o git não cria esse link e não achei causa realista |
 
-**O texto do git vai à tela sem caractere de controle?** Sim. Com uma pasta ilegível cujo nome tem escape de terminal, campainha, quebra de linha, controle de 8 bits e inversão de texto, nenhum saiu cru, no `varrer` e no `limpar`. O código imprime só a primeira linha e a escapa.
+Por leitura, sem sonda: `gh`, `ls-remote`, `ls-files`, `rev-parse` e a config que falham seguram a cópia. O `--entregues` usa a mesma `enviada()`, então o A4 deve valer nele.
 
 ## Detalhe dos achados
-**A2: o repositório aninhado que não se lê some do status.** Severidade baixa a média; esforço P; dono: o autor do corte 1 (E1.4020).
+**A3: a worktree ligada que o git não lista.** Severidade média; esforço P; dono: o autor do corte 1 (E1.4032).
 
-- **Evidência:** a `sujeira()` só segura se o status escreve na saída de erro (`bin/forge-copia:1209`). Sem conseguir ler o `.git` aninhado, o git deixa de tratar a pasta como repositório e pula o `.git` sem avisar.
-- **Caminho:** um contêiner com outro usuário, ou um agente com erro, deixa numa subpasta da cópia um repositório cujo `.git` o dono da limpeza não lê, com commits e a árvore vazia (clone sem checkout, por exemplo). O item acaba, a limpeza roda e, quando a permissão volta, os commits somem.
-- **Limite:** é mais estreito que o A1. Um só arquivo na árvore do repositório aninhado já segura a cópia.
-- **Por que bloqueia:** a perda está reproduzida, a base segurava essa cópia e a decisão do dono só cobre aquela em que "só restam" os registros. Sem registros o head também solta; nesse caso a comparação com a base não foi conclusiva.
-- **Correção mínima:** segurar a cópia com qualquer entrada `.git` abaixo da raiz (pasta, arquivo ou link), achada por uma varredura própria da árvore que também segura quando uma pasta não abre. Não depende do aviso do git. O repositório aninhado legível já segura hoje, então a regra não deve prender cópia legítima nova. É proposta, não testei: o autor mede o tempo numa árvore grande.
-- **Teste e mutante:** S4 a S6 no `limpar` e no `varrer --apagar`, e um mutante que desliga a varredura.
+- **Caminho:** o disco enche durante um `git worktree move`. O git falha, mas já moveu a pasta e zerou o `gitdir`. A ligada segue abrindo e aceitando commits, e o clone deixa de listá-la. O item acaba, a limpeza apaga o clone e os commits da ligada vão junto. Disco cheio é o motivo deste cartão. Simulei a falta de espaço com o limite de tamanho de arquivo do processo.
+- **Por que bloqueia, mesmo fora das linhas do delta:** a perda está reproduzida, a base segurava essa cópia e a decisão do dono manda o commit não enviado segurar. Eu não vi este caso nas duas rodadas anteriores. Sem os registros, a conferência de sujeira da base também não o via.
+- **Correção mínima:** no clone, segurar quando a pasta `worktrees` do git dele não está vazia ou não abre, como a linha 1262 já faz com `modules`. Não depende do `worktree list`.
+
+**A4: a administração da worktree fica fora da varredura.** Severidade baixa; esforço P; mesmo dono.
+
+- **Caminho:** um contêiner com outro usuário deixa o reflog da worktree sem leitura. O `log -g` e o `for-each-ref` saem com rc 0 e sem a entrada, e o `--enviadas` conclui que tudo está no origin.
+- **Por que não bloqueia:** o objeto continua no principal até a coleta de lixo do git e dá para recuperá-lo.
+- **Limite do que o PR declara:** o corpo diz que esse commit já saía antes. Isso vale no `limpar` e no `varrer` comum (S16 do modelo de ameaças), não no `--enviadas`, que o segura quando consegue ler.
+- **Correção mínima:** começar a `fora_da_vista` também pela pasta do git da cópia, que a `sujeira()` já lê, e aplicar ali a regra de arquivo sem leitura.
+
+**As duas correções, testadas num rascunho fora da branch.** Todos os casos do A3 e do A4 passam a ficar, e o clone e a worktree limpos continuam saindo. Dos 151 testes dos dois arquivos de `forge-copia` do PR, falham 2 subcasos de `test_git_da_copia_sem_leitura_segura`, só pelo texto: a cópia fica, com o motivo da worktree ligada no lugar do de leitura. O autor ajusta a ordem ou o texto esperado.
+
+**Teste e mutante:** S7 a S9 no arquivo de testes do PR e um mutante para cada guarda nova.
 
 ## Riscos aceitos e ferramentas
 - **Aceito pelo dono (2026-12-26 12:53):** a perda do conteúdo dos seis registros.
 - **Condição de instalação, não deste merge:** o A12 do modelo de ameaças.
 - **Não sondado:** erro de disco no meio da listagem de uma pasta e sistema de arquivos que não informa o tipo da entrada.
-- **Ferramentas:** leitura do delta, os 11 testes do arquivo do PR (verdes) e sondas em repositórios temporários, sem o privilégio que ignora a permissão. Mutação só pelo CI. Nenhuma varredura de dependência ou segredo: o delta não traz nenhum dos dois.
+- **Ferramentas:** leitura do delta, os 16 testes de `tests/test_forge_copia_gerados.py` (verdes) e sondas em repositórios temporários, sem o privilégio que ignora a permissão. Nenhuma varredura de dependência ou segredo: o delta não traz nenhum dos dois.
