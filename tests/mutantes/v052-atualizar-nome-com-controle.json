@@ -54,16 +54,16 @@
       "id": "M7",
       "guarda": "trazidos: nome fora do UTF-8 não derruba o comando",
       "arquivo": "bin/forge-atualizar",
-      "de": "n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout",
-      "para": "n.decode(\"utf-8\") for n in r.stdout",
+      "de": "arquivos = [n.decode(\"utf-8\", \"backslashreplace\")",
+      "para": "arquivos = [n.decode(\"utf-8\")",
       "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_trazidos_saem_escapados_e_inteiros"]
     },
     {
       "id": "M8",
       "guarda": "trazidos: a entrada vazia do fim da saída com -z não vira arquivo",
       "arquivo": "bin/forge-atualizar",
-      "de": "r.stdout.split(b\"\\0\") if n]",
-      "para": "r.stdout.split(b\"\\0\") if True]",
+      "de": "arquivos = [n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout.split(b\"\\0\") if n]",
+      "para": "arquivos = [n.decode(\"utf-8\", \"backslashreplace\") for n in r.stdout.split(b\"\\0\") if True]",
       "testes": ["tests.test_atualizar_nome_na_recusa.Nomes.test_trazidos_saem_escapados_e_inteiros"]
     }
   ]
