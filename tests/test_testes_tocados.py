@@ -712,7 +712,7 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
     def test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa(self):
         self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_cobertura_por_operando", "test_ferramentas_git_neutro", "test_forge", "test_forge_mutante", "test_forge_mutante_log_branch",
                                                                                      "test_forge_mutante_teto", "test_indice_forge", "test_placar_duracao", "test_placar_recusa_folga",
-                                                                                     "test_mutante_vez_na_pasta", "test_pre_push_patch", "test_semaforo_carga", "test_semaforo_rodada"]))
+                                                                                     "test_mutante_compilado_velho", "test_mutante_vez_na_pasta", "test_prazo_do_git_sem_veredito", "test_pre_push_patch", "test_semaforo_carga", "test_semaforo_rodada"]))
 
 
 class Execucao(unittest.TestCase):

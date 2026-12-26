@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unicodedata
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
@@ -358,6 +359,9 @@ class BriefSelado(Repo):
         self.git("commit", "-qm", "arquivos")
         self.git("push", "-q", "origin", "melhoria/x")
 
+REMEDIO_DO_ORACULO = "; é o oráculo do portão e só entra declarado no brief"
+
+
 class ArquivosDoBrief(BriefSelado):
     """PR3: com --brief selado, o diff tem de caber na linha `arquivos:` do brief, fora testes, mutantes, fragmento, pareceres e
     derivados."""
@@ -385,7 +389,7 @@ class ArquivosDoBrief(BriefSelado):
         r = self.abrir("--brief", str(self.brief))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
-                         ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+                         [f"brief: tests/test_oraculo_x.py fora da linha arquivos: do brief{REMEDIO_DO_ORACULO}"])
         self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh(self):
@@ -723,7 +727,8 @@ class ForaDoBriefDireto(unittest.TestCase):
             ["tests/test_oraculo_x.py", "tests/test_a.py", "tests/test_oraculos.py"])
 
     def test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao(self):
-        self.assertEqual(self.faltas_dos_testes("lib.py"), ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+        self.assertEqual(self.faltas_dos_testes("lib.py"),
+                         [f"brief: tests/test_oraculo_x.py fora da linha arquivos: do brief{REMEDIO_DO_ORACULO}"])
 
     def test_oraculo_declarado_no_brief_passa(self):
         self.assertEqual(self.faltas_dos_testes("lib.py, tests/test_oraculo_x.py"), [])
@@ -753,6 +758,66 @@ class ForaDoBriefDireto(unittest.TestCase):
 
         self.assertEqual(aplicados_pelo_dono(FcFalso(ok), ".", "x", "", ["a.py", "b.py", "c.py"], "m", "origin/develop"), {"a.py", "b.py"})
         self.assertEqual(aplicados_pelo_dono(FcFalso(falhou), ".", "x", "", ["a.py", "b.py", "c.py"], "m", "origin/develop"), set())
+
+
+FALTA_UTF8 = "catraca regras: não li um nome ou arquivo do diff fora do UTF-8"
+LATIN1 = "# ação\n".encode("latin-1")
+
+
+class FaltaForaDoUtf8(Repo):
+    """v052 E900.299: a falta por conteúdo fora do UTF-8 diz qual arquivo do diff corrigir."""
+
+    def setUp(self):
+        super().setUp()
+        self.salvar("if x > 9:")
+
+    def commitar_bytes(self, conteudos):
+        for nome, conteudo in conteudos.items():
+            (self.dir / nome).write_bytes(conteudo)
+            self.git("add", nome)
+        self.git("commit", "-qm", "bytes")
+        self.git("push", "-q", "origin", "melhoria/x")
+
+    def falta(self):
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+        return [x for x in r.stdout.split("\n") if x.startswith(FALTA_UTF8)]
+
+    def test_arquivo_latin1_sai_nomeado_e_o_utf8_nao(self):
+        self.commitar_bytes({"latin.txt": LATIN1, "certo.txt": "ação\n".encode()})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: latin.txt"])
+
+    def test_nome_com_caractere_oculto_sai_escapado(self):
+        self.commitar_bytes({"a\u202eb.txt": LATIN1})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: a\\u202eb.txt"])
+
+    def test_latin1_apagado_que_so_existe_na_base_tambem_e_nomeado(self):
+        self.git("switch", "-q", "develop")
+        (self.dir / "agents").mkdir()
+        (self.dir / "agents" / "antigo.md").write_bytes(LATIN1)
+        self.git("add", "agents")
+        self.git("commit", "-qm", "latin-1 na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "--no-edit", "develop")
+        self.git("rm", "-q", "agents/antigo.md")
+        self.commitar_bytes({})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: agents/antigo.md"])
+
+    def test_a_lista_para_em_cinco_arquivos(self):
+        self.commitar_bytes({f"l{i}.txt": LATIN1 for i in range(7)})
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: l0.txt, l1.txt, l2.txt, l3.txt, l4.txt"])
+
+    def test_sem_arquivo_achado_a_falta_continua(self):
+        class Quebra:
+            def main(self, argv):
+                b"\xe7".decode("utf-8")
+
+        abrir = carregar("forge_abrir_pr", FERRAMENTA)
+        fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
+        with unittest.mock.patch.dict(os.environ):
+            faltas = abrir.rodar_catraca(Quebra(), "regras", self.dir, "HEAD", "", fc, ["lib.py"])
+        self.assertEqual(faltas, [FALTA_UTF8])
 
 
 class RotuloDepoisDoPr(Repo):

@@ -4,6 +4,7 @@ Tudo em repositório de brinquedo; a isca só grava o arquivo `rodou` na pasta t
 git comum roda a isca naquela montagem: sem isso, o teste não provaria nada."""
 import importlib.machinery
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -413,6 +414,80 @@ class FiltroDoProjeto(Base):
         self.confere([self.segredo.name])
         self.git("status")
         self.confere([])
+
+    def recusas(self):
+        """(forge atualizar, forge-upgrade): o que a pessoa lê, pelo `main` de cada um; nenhum roda o filtro."""
+        self.marca.unlink(missing_ok=True)
+        with mock.patch.object(sys, "argv", ["forge-atualizar", "--sim"]), mock.patch("sys.stdout", new_callable=io.StringIO) as saida, \
+                mock.patch.object(fv, "recusar_dentro_do_claude", return_value=None), \
+                mock.patch.object(fv, "url_do_forge", return_value="https://exemplo.test/forge"), \
+                mock.patch.object(self.atualizar, "raiz_do_projeto", return_value=self.proj):
+            self.assertEqual(self.atualizar.main(), 1)
+        with mock.patch.object(sys, "argv", ["forge-upgrade", str(self.proj)]), mock.patch("sys.stderr", new_callable=io.StringIO) as erro:
+            with self.assertRaises(SystemExit) as parada:
+                self.upgrade.main()
+        self.assertEqual(parada.exception.code, 2)
+        self.nao_rodou()
+        return saida.getvalue(), erro.getvalue()
+
+    def opcoes(self):
+        return self.atualizar.comando_forge("salvar"), self.atualizar.comando_forge("desfazer"), "git stash"
+
+    def recusa_de_hoje(self):
+        atualizar, upgrade = self.recusas()
+        self.assertIn("Há mudanças não salvas", atualizar)
+        for trecho in self.opcoes():
+            self.assertIn(trecho, atualizar)
+        self.assertIn("a cópia de trabalho não está limpa; commite ou guarde as mudanças antes", upgrade)
+        for texto in (atualizar, upgrade):
+            self.assertNotIn("só a data", texto)
+
+    def test_so_a_data_mudada_manda_reler_com_o_git_status_e_nao_desfazer(self):
+        """v052 E900.288: o projeto limpo lê primeiro o passo que resolve; salvar e guardar só valem se o git listar arquivo."""
+        os.utime(self.segredo, (1, 1))
+        atualizar, upgrade = self.recusas()
+        for texto, outras in ((atualizar, (self.atualizar.comando_forge("salvar"), "git stash")), (upgrade, ("commite", "guarde"))):
+            limpo, _, sujo = texto.partition("se listar arquivos")
+            self.assertIn("git status", limpo)
+            self.assertIn("se sair limpo, era só a data: rode de novo", limpo)
+            for outra in outras:
+                self.assertNotIn(outra, limpo)
+                self.assertIn(outra, sujo)
+            self.assertNotIn("desfazer", texto)
+        self.assertIn(f"  - {self.segredo.name}\n", atualizar)
+        self.git("status")
+        self.confere([])
+
+    def test_mudanca_real_segue_com_a_mensagem_de_hoje(self):
+        def no_indice():
+            self.segredo.write_text("ghijkl\n", encoding="utf-8")
+            self.git("add", self.segredo.name)
+
+        def junto_da_data():
+            os.utime(self.segredo, (1, 1))
+            (self.proj / "app.txt").write_text("outra coisa\n", encoding="utf-8")
+        casos = {"outro tamanho no filtrado": lambda: self.segredo.write_text("mudou bastante\n", encoding="utf-8"),
+                 "fora do filtro, mesmo tamanho": lambda: (self.proj / "app.txt").write_text("SALVO\n", encoding="utf-8"),
+                 "data junto de outra mudança": junto_da_data,
+                 "só o modo": lambda: self.segredo.chmod(0o755),
+                 "apagado": self.segredo.unlink,
+                 "arquivo novo": lambda: (self.proj / "solto.txt").write_text("x\n", encoding="utf-8"),
+                 "no índice": no_indice}
+        for caso, mudar in casos.items():
+            with self.subTest(caso):
+                mudar()
+                self.recusa_de_hoje()
+                self.git("reset", "-q", "--hard")
+                (self.proj / "solto.txt").unlink(missing_ok=True)
+                self.git("status")
+
+    def test_o_que_nao_se_le_nao_ganha_a_dica(self):
+        os.utime(self.segredo, (1, 1))
+        self.assertTrue(fv.pode_ser_so_a_data(self.proj))
+        with mock.patch.object(fv, "estado", side_effect=fv.EstadoIlegivel("não li")):
+            self.assertFalse(fv.pode_ser_so_a_data(self.proj))
+        with mock.patch.object(fv, "estado", return_value=[(" M", b"segredo-que-falta.txt")]):  # sumiu depois da leitura
+            self.assertFalse(fv.pode_ser_so_a_data(self.proj))
 
     def test_arquivo_fora_do_filtro_segue_a_leitura_do_git(self):
         """A folga é só do arquivo que passa pelo filtro do projeto: nos outros o git compara o conteúdo e a palavra é dele."""

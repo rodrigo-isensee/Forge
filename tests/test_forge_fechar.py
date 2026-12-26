@@ -107,7 +107,7 @@ class LimparClones(unittest.TestCase):
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertTrue(d.is_dir())
         self.assertTrue(self.resumo(r)[0].endswith(" clone=pendente"), r.stdout)
-        self.assertIn(f"git -C {d} status --short --branch", r.stdout)
+        self.assertIn(f"-c core.fsmonitor= -C {d} status --short --branch", r.stdout)
         self.assertNotIn("rm -rf", r.stdout)
 
     def test_clone_limpo_e_mesclado_e_apagado(self):
@@ -481,7 +481,7 @@ class LimparSemMerge(unittest.TestCase):
         r = self.limpar()
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertTrue(d.is_dir())
-        self.assertIn(f"git -C {d} status --short --branch", r.stdout)
+        self.assertIn(f"-c core.fsmonitor= -C {d} status --short --branch", r.stdout)
 
     def test_pr_aberto_para_sem_apagar(self):
         d = self.clone()

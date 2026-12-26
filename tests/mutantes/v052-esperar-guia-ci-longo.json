@@ -1,0 +1,37 @@
+{
+  "pedido": "v052-esperar-guia-ci-longo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a regra 6 manda o forge-vigiar-ci, não o laço sem teto",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "lance `forge-vigiar-ci 123` (`envio-longo.md`) com",
+      "para": "lance o laço sem teto de `envio-longo.md` com",
+      "testes": [
+        "tests.test_esperar_estado_ci_longo.RegraDoCiLongo.test_regra_manda_o_vigia_em_segundo_plano",
+        "tests.test_esperar_estado_ci_longo.RegraDoCiLongo.test_nenhuma_regra_manda_laco_sem_teto"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a regra 6 diz a saída do vigia no PR sem check e o passo seguinte",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": " No `fim=erro: nenhum check depois de 20 leituras`, o CI não nasceu: siga a linha `fim=sem-ci` e relance.",
+      "para": "",
+      "testes": [
+        "tests.test_esperar_estado_ci_longo.RegraDoCiLongo.test_regra_diz_a_saida_sem_check_e_o_passo_seguinte"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o número de leituras da regra 6 é o TETO_SEM_CHECK do vigia",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "nenhum check depois de 20 leituras",
+      "para": "nenhum check depois de 10 leituras",
+      "testes": [
+        "tests.test_esperar_estado_ci_longo.RegraDoCiLongo.test_regra_diz_a_saida_sem_check_e_o_passo_seguinte"
+      ]
+    }
+  ]
+}
