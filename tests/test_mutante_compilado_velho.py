@@ -27,6 +27,10 @@ TESTE = ("import subprocess\nimport sys\nimport unittest\n\n\nclass T(unittest.T
          "        self.assertEqual(saida.strip(), b'1')\n")
 MUTANTE = {"id": "M1", "guarda": "valor", "arquivo": "brinquedo.py", "de": "return 1", "para": "return 2",
            "testes": ["tests.test_brinquedo.T.test_valor"]}
+AMBIENTE = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+                           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                           "GIT_COMMITTER_EMAIL": "t@t"})
 
 
 def carregar():
@@ -63,11 +67,7 @@ class CompiladoVelho(unittest.TestCase):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
         self.pasta = Path(pasta.name)
-        limpo = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
-                                "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
-                                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-                                "GIT_COMMITTER_EMAIL": "t@t"})
-        ambiente = mock.patch.dict(os.environ, limpo, clear=True)
+        ambiente = mock.patch.dict(os.environ, AMBIENTE, clear=True)
         ambiente.start()
         self.addCleanup(ambiente.stop)
         self.m = carregar()
@@ -82,8 +82,8 @@ class CompiladoVelho(unittest.TestCase):
     def test_mutante_do_mesmo_tamanho_e_segundo_do_controle_morre(self):
         raiz = self.brinquedo()
         for args in (("init", "-q"), ("add", "."), ("commit", "-qm", "brinquedo")):
-            subprocess.run(["git", *args], cwd=raiz, check=True, capture_output=True, timeout=60)
-        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=raiz, text=True, timeout=60).strip()
+            subprocess.run(["git", *args], cwd=raiz, env=AMBIENTE, check=True, capture_output=True, timeout=60)
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=raiz, env=AMBIENTE, text=True, timeout=60).strip()
         trabalho = self.pasta / "trabalho"
         trabalho.mkdir()
         with mesmo_segundo():
