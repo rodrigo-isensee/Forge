@@ -6,24 +6,24 @@
       "id": "M8",
       "guarda": "voltar-versao: a leitura dos arquivos do projeto que falha recusa a volta",
       "arquivo": "bin/forge_versoes.py",
-      "de": "    if codigo != 0:\n        raise EstadoIlegivel(\"o git status falhou\")\n",
-      "para": "    if False:\n        raise EstadoIlegivel(\"o git status falhou\")\n",
+      "de": "    if r.returncode not in aceita:\n",
+      "para": "    if False:\n",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_status_que_falha_nao_vira_arvore_limpa"]
     },
     {
       "id": "M9",
       "guarda": "voltar-versao: arquivo mudado no projeto segue recusado",
       "arquivo": "bin/forge_versoes.py",
-      "de": "return arquivos or [nome",
-      "para": "return False or [nome",
+      "de": "nome not in registrados or _estado_do_submodulo(",
+      "para": "nome in registrados and _estado_do_submodulo(",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada"]
     },
     {
       "id": "M10",
       "guarda": "voltar-versao: submódulo já no índice, com outro commit ou retirado, segue recusado",
       "arquivo": "bin/forge_versoes.py",
-      "de": "if col != \" M\" or nome in registrados and",
-      "para": "if nome in registrados and",
+      "de": "if col != \" M\" or nome not in registrados or",
+      "para": "if nome not in registrados or",
       "testes": [
         "tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada",
         "tests.test_atualizar_grava_git_neutro.Voltar.test_submodulo_retirado_do_indice_segue_recusado"
@@ -33,16 +33,16 @@
       "id": "M11",
       "guarda": "voltar-versao: arquivo do projeto não é lido como submódulo",
       "arquivo": "bin/forge_versoes.py",
-      "de": "or nome in registrados and _estado_do_submodulo(",
+      "de": "or nome not in registrados or _estado_do_submodulo(",
       "para": "or _estado_do_submodulo(",
-      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_guardado_pelo_filtro_do_projeto_nao_e_mudanca"]
+      "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada"]
     },
     {
       "id": "M12",
       "guarda": "voltar-versao: submódulo com conteúdo mudado por dentro segue recusado",
       "arquivo": "bin/forge_versoes.py",
-      "de": "nome in registrados and _estado_do_submodulo(os.fsencode(topo), nome)]",
-      "para": "False]",
+      "de": " or _estado_do_submodulo(os.fsencode(topo), nome, \"-unormal\")]",
+      "para": "]",
       "testes": [
         "tests.test_atualizar_grava_git_neutro.Voltar.test_qualquer_outra_pendencia_segue_recusada",
         "tests.test_atualizar_grava_git_neutro.Voltar.test_submodulo_no_mesmo_commit_com_arquivo_mudado_segue_recusado"
@@ -52,8 +52,8 @@
       "id": "M13",
       "guarda": "voltar-versao: só o commit do submódulo registrado não impede a volta",
       "arquivo": "bin/forge_versoes.py",
-      "de": "nome in registrados and _estado_do_submodulo(os.fsencode(topo), nome)]",
-      "para": "nome in registrados]",
+      "de": "or _estado_do_submodulo(os.fsencode(topo), nome, \"-unormal\")]",
+      "para": "or True]",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_upgrade_seguido_da_volta_conclui_com_o_sub_em_outro_commit"]
     },
     {
@@ -68,8 +68,8 @@
       "id": "M15",
       "guarda": "voltar-versao: a leitura dos arquivos do projeto não entra no submódulo",
       "arquivo": "bin/forge_versoes.py",
-      "de": "\"--ignore-submodules=all\")",
-      "para": "\"--ignore-submodules=none\")",
+      "de": "\"--ignore-submodules=dirty\", *opcoes",
+      "para": "\"--ignore-submodules=none\", *opcoes",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_trocas_de_branch_da_volta_nao_entram_no_aninhado"]
     }
   ]
