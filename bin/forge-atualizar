@@ -518,6 +518,9 @@ def atualizar(projeto, url, atual, nova, forge_novo, no_usuario=False):
         print(saida)
         print("A atualização do projeto parou no meio (a branch de trabalho ficou como está, nada se perdeu).")
         return oferecer_voltar(atual)
+    # do resto da saída do forge-upgrade, só o aviso do submódulo passa; antes do doutor, para sair qualquer que seja o fim (E900.329)
+    for linha in [l for l in saida.splitlines() if l.strip().startswith("atenção  submódulo em outro commit")]:
+        print(linha)
     ramo = f"forge/upgrade-{nova}"
     criou_ramo = git(projeto, "branch", "--show-current")[1] == ramo
     if not integrar_develop(projeto, nova):
