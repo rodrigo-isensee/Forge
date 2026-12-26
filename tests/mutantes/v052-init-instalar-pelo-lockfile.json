@@ -1,0 +1,68 @@
+{
+  "pedido": "v052-init-instalar-pelo-lockfile",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "forge-init: o comando de por_lockfile vale no lugar de comandos",
+      "arquivo": "bin/forge-init",
+      "de": "spec.get(\"por_lockfile\", {}).get(lock) or ",
+      "para": "",
+      "testes": [
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_com_package_lock_grava_o_npm"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "forge-init: a ordem de detecta decide quando há mais de um lockfile",
+      "arquivo": "bin/forge-init",
+      "de": "spec.get(\"detecta\", []) if",
+      "para": "spec.get(\"detecta\", [])[::-1] if",
+      "testes": [
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_com_pnpm_lock_com_os_dois_e_sem_nenhum_grava_o_pnpm"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "forge-init: o lockfile é procurado na raiz do destino, nunca na pasta corrente",
+      "arquivo": "bin/forge-init",
+      "de": "os.path.join(sys.argv[1], f)",
+      "para": "f",
+      "testes": [
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_lockfile_da_pasta_corrente_nao_conta",
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_com_package_lock_grava_o_npm"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "forge-init: só arquivo conta como lockfile",
+      "arquivo": "bin/forge-init",
+      "de": "os.path.isfile(",
+      "para": "os.path.exists(",
+      "testes": [
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_pasta_com_nome_de_lockfile_e_lockfile_em_subpasta_nao_contam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "forge-init: sem lockfile ou sem a chave vale comandos",
+      "arquivo": "bin/forge-init",
+      "de": "or spec[\"comandos\"]",
+      "para": "or []",
+      "testes": [
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_com_pnpm_lock_com_os_dois_e_sem_nenhum_grava_o_pnpm",
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_stack_sem_por_lockfile_nao_muda"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "forge-init: instalar.json sem detecta segue gravando os comandos",
+      "arquivo": "bin/forge-init",
+      "de": "spec.get(\"detecta\", [])",
+      "para": "spec[\"detecta\"]",
+      "testes": [
+        "tests.test_prepush_k152.ForgeInitEscolheOComandoPeloLockfile.test_instalar_json_sem_detecta_grava_os_comandos"
+      ]
+    }
+  ]
+}
