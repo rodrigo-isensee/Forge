@@ -6,8 +6,8 @@
       "id": "M50",
       "guarda": "a homolog dada vale no lugar da local",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "homolog or ",
-      "para": "",
+      "de": "if base is None:",
+      "para": "if True:",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_dada_vale_no_lugar_da_ref_local"
       ]
@@ -16,8 +16,8 @@
       "id": "M51",
       "guarda": "a homolog local se lê pelo nome inteiro",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "sha_da_ref(\"origin/homolog\")  # um sha",
-      "para": "git(\"rev-parse\", \"origin/homolog\").stdout.strip()  # um sha",
+      "de": "base = sha_da_ref(\"origin/homolog\")",
+      "para": "base = git(\"rev-parse\", \"origin/homolog\").stdout.strip()",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_conferir_ref_com_ref_de_mesmo_nome_curto_le_a_remota"
       ]

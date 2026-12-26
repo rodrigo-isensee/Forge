@@ -6,8 +6,8 @@
       "id": "M61",
       "guarda": "comando que não é texto não muda o prazo",
       "arquivo": "hooks/_comum.py",
-      "de": "if isinstance(comando, str) and ",
-      "para": "if ",
+      "de": "if isinstance(comando, str) and prazo_longo",
+      "para": "if prazo_longo",
       "testes": [
         "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_comando_que_nao_e_texto_nao_muda_o_prazo"
       ]
@@ -60,6 +60,16 @@
       "para": "if homolog:",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa"
+      ]
+    },
+    {
+      "id": "M67",
+      "guarda": "a ref se pede pelo nome inteiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "inteiro, ok_vazio=True",
+      "para": "nome, ok_vazio=True",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
       ]
     }
   ]

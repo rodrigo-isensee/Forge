@@ -260,7 +260,9 @@ def conferir_ref(sha, homolog=None):
     exigir_commit("--conferir-ref", sha)
     if homolog is not None:
         exigir_commit("--homolog", homolog)
-    base = homolog or sha_da_ref("origin/homolog")  # um sha só para todas as leituras
+    base = homolog  # um sha só para todas as leituras
+    if base is None:
+        base = sha_da_ref("origin/homolog")
     if not base:
         parar("não achei a ref origin/homolog; rode git fetch origin")
     # FECHAR-1C-LISTA-UNICA: cada conferência é um passo isolado; o parar dela (já dito no stderr) conta 1 falha e o passo
