@@ -21,6 +21,66 @@
       "testes": [
         "tests.test_forge_copia_gerados.LeituraNegada.test_pasta_de_registros_sem_leitura_segura_so_a_copia_dela"
       ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-GIT-ANINHADO: a varredura roda na cópia que já sairia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if oculto := fora_da_vista(real):",
+      "para": "    if oculto := None:",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_repositorio_aninhado_ilegivel_fica_nas_duas_rodadas_e_o_commit_sobrevive"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-GIT-ANINHADO: a pasta que não abre segura",
+      "arquivo": "bin/forge-copia",
+      "de": "            return f\"pasta que não abre: {pasta!r} ({e.strerror})\", \"devolva a permissão de leitura\"",
+      "para": "            continue",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_git_da_copia_sem_leitura_segura"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-GIT-ANINHADO: o arquivo que se lê no .git da cópia não a segura",
+      "arquivo": "bin/forge-copia",
+      "de": "                    elif no_git and not os.access(achado.path, os.R_OK):",
+      "para": "                    elif no_git:",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_link_versionado_nao_e_seguido_e_a_copia_sai"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-GIT-ANINHADO: o .git da raiz não segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if achado.name == \".git\" and pasta != real:",
+      "para": "                    if achado.name == \".git\":",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_link_versionado_nao_e_seguido_e_a_copia_sai"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-GIT-ANINHADO: o .git arquivo ou link também segura",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if achado.name == \".git\" and pasta != real:",
+      "para": "                    if achado.name == \".git\" and pasta != real and achado.is_dir():",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_git_aninhado_legivel_que_o_status_nao_mostra_segura"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "COPIA-GIT-ANINHADO: a varredura não segue link",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if achado.is_dir(follow_symlinks=False):",
+      "para": "                    if achado.is_dir():",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_link_versionado_nao_e_seguido_e_a_copia_sai"
+      ]
     }
   ]
 }

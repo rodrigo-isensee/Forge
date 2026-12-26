@@ -553,7 +553,7 @@ class Apagar(BaseVarrer):
 
     def test_s2_submodulo_depois_da_leitura_do_indice(self):
         """O gitlink gravado entre a leitura do índice e o status da sombra: o status não desce (--ignore-submodules=all) e a
-        conferência depois do rename o vê."""
+        varredura do .git aninhado (COPIA-GIT-ANINHADO) segura a cópia antes do rename."""
         self.arquivo_na_base()
         d = self.novo("c1")
         feito = []
@@ -565,7 +565,7 @@ class Apagar(BaseVarrer):
         rc, saida, _ = self.no_processo(antes={"sujeira": grava})
         self.assertFalse(self.marca.exists(), saida)
         self.assertEqual(feito, [str(d)], saida)
-        self.assertIn("mudou no rename e voltou ao nome 'c1'", saida)
+        self.assertRegex(saida, "fica 'c1': .* tem repositório aninhado em .*mudou durante a conferência")
         self.assertTrue((d / "sub" / "f").is_file())
 
     def test_worktree_com_git_para_fora_do_principal_fica(self):

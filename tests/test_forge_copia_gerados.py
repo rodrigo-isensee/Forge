@@ -129,22 +129,29 @@ class RegistrosDoForge(BaseRegistros):
                 self.assertEqual(len([a for a in alvo.rglob("*") if a.is_file()]), len(SEIS))
 
 
-class LeituraNegada(BaseRegistros):
-    """O que a limpeza não consegue ler segura a cópia (review A1 e A2, segurança A1 e QA A1 do PR 1824)."""
-
+class BaseSemLeitura(BaseRegistros):
     def copia(self, *a, cwd=None):
         return subprocess.run([sys.executable, "-I", str(test_forge_copia_varrer.BIN), *a], cwd=cwd or self.origem, env=self.env,
                               capture_output=True, text=True, preexec_fn=sem_privilegio)
 
+    def fechar(self, p):
+        """Modo 000; o modo volta no fim, para a limpeza do teste."""
+        modo = p.stat().st_mode
+        p.chmod(0)
+        self.addCleanup(lambda: p.exists() and p.chmod(modo))
+        return p
+
+
+class LeituraNegada(BaseSemLeitura):
+    """O que a limpeza não consegue ler segura a cópia (review A1 e A2, segurança A1 e QA A1 do PR 1824)."""
+
     def negar(self, d, pasta):
-        """`pasta` com um trabalho dentro e modo 000; o modo volta no fim, para a limpeza do teste."""
+        """`pasta` com um trabalho dentro e modo 000."""
         p = d / pasta
         p.mkdir(parents=True, exist_ok=True)
         (p / "trabalho.txt").write_text("trabalho\n")
         self.envelhecer(d)  # antes do modo: o uso recente não esconde o motivo
-        p.chmod(0)
-        self.addCleanup(lambda: p.exists() and p.chmod(0o755))
-        return p
+        return self.fechar(p)
 
     def test_s1_s3_pasta_sem_leitura_segura_com_o_motivo(self):
         pastas = (".forge/run/sub", ".forge/pareceres", "dados")
@@ -184,6 +191,103 @@ class LeituraNegada(BaseRegistros):
         r = self.copia("varrer", "--apagar")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((presa.is_dir(), livre.exists()), (True, False), r.stdout)
+
+    def test_o_aviso_do_git_diz_o_que_fazer(self):
+        d = self.com_registros("c1", ignora=".forge\ndados\n")
+        self.negar(d, "dados")
+        self.segura(d, "corrija o que o aviso aponta")
+
+
+class GitAninhado(BaseSemLeitura):
+    """COPIA-GIT-ANINHADO: o que o git cala com rc 0 e sem aviso segura a cópia (review A4, segurança A2 e QA A3 do PR 1824)."""
+
+    def aninhar(self, d, pasta="dados"):
+        """Repositório com um commit e nenhum arquivo na árvore; devolve o .git dele."""
+        (d / pasta).mkdir(exist_ok=True)
+        self.git(d / pasta, "init", "-q")
+        self.commit(d / pasta)
+        return d / pasta / ".git"
+
+    def test_repositorio_aninhado_ilegivel_fica_nas_duas_rodadas_e_o_commit_sobrevive(self):
+        fechados = {}
+        for i, (parte, ignorada) in enumerate((p, ig) for p in ("", "HEAD", "objects") for ig in (True, False)):
+            d = self.com_registros(f"c{i}", ignora=".forge\ndados\n" if ignorada else ".forge\n")
+            alvo = self.aninhar(d) / parte
+            fechados[d] = alvo, alvo.stat().st_mode
+            self.fechar(alvo)
+        linhas = self.varrer()
+        for d in fechados:
+            self.assertFica(linhas, d.name, "repositório aninhado")
+            self.segura(d, "repositório aninhado")
+        for volta in (False, True):  # a 2ª rodada, com a permissão de volta, é a que terminaria o .lixo/
+            for alvo, modo in fechados.values():
+                alvo.chmod(modo if volta else 0)
+            r = self.copia("varrer", "--apagar")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual([d.name for d in fechados if not d.is_dir()], [], r.stdout)
+        for d in fechados:
+            self.assertEqual(self.git(d / "dados", "log", "--format=%s").stdout, "c\n")
+
+    def test_git_aninhado_legivel_que_o_status_nao_mostra_segura(self):
+        def rastreada(d):  # ao lado de arquivo versionado, o status pula o .git calado
+            self.aninhar(d, "pasta")
+
+        def arquivo(d):
+            (d / "pasta" / ".git").write_text("gitdir: /nao/existe\n")
+
+        def link(d):
+            (d / "pasta" / ".git").symlink_to("/nao/existe")
+
+        for caso in (rastreada, arquivo, link):
+            with self.subTest(caso=caso.__name__):
+                d = self.com_pasta(caso.__name__)
+                caso(d)
+                self.assertEqual(self.git(d, "status", "--porcelain", "-uall").stdout, "")
+                self.segura(d, "repositório aninhado")
+
+    def com_pasta(self, nome):
+        """Cópia com `pasta/a`, `atalho` (link para um repositório de fora) e `quebrado` (link sem alvo) versionados e enviados."""
+        if not (self.origem / "pasta").exists():
+            (self.fora / "outro").mkdir()
+            self.git(self.fora / "outro", "init", "-q")
+            (self.origem / "pasta").mkdir()
+            (self.origem / "pasta" / "a").write_text("a\n")
+            (self.origem / "atalho").symlink_to(self.fora / "outro")
+            (self.origem / "quebrado").symlink_to("/nao/existe")
+            self.git(self.origem, "add", "pasta", "atalho", "quebrado")
+            self.commit(self.origem)
+            self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        return self.com_registros(nome)
+
+    def test_link_versionado_nao_e_seguido_e_a_copia_sai(self):
+        d = self.com_pasta("c1")
+        self.assertTrue((d / "atalho" / ".git").is_dir())
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((d.exists(), (self.fora / "outro" / ".git").is_dir()), (False, True))
+
+    def test_git_da_copia_sem_leitura_segura(self):
+        """O commit só no reflog e a worktree ligada: sem ler a pasta ou o arquivo, o rev-list e o worktree list calam."""
+        def reflog(d):
+            novo = self.git(d, "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", "HEAD^{tree}", "-m", "c").stdout.strip()
+            self.git(d, "update-ref", "--create-reflog", "refs/heads/outra", novo)
+            self.git(d, "update-ref", "refs/heads/outra", "HEAD")  # só o reflog de `outra` guarda o commit
+
+        def ligada(d):
+            alvo = self.fora / f"ligada-{d.name}"
+            self.git(d, "worktree", "add", "-q", "--detach", str(alvo))
+            self.commit(alvo)
+
+        casos = ((reflog, "logs", "pasta que não abre"), (reflog, "logs/refs/heads", "pasta que não abre"),
+                 (reflog, "logs/refs/heads/outra", "arquivo sem leitura"), (ligada, "worktrees", "pasta que não abre"),
+                 (ligada, "worktrees/{}", "pasta que não abre"), (ligada, "worktrees/{}/gitdir", "arquivo sem leitura"))
+        for i, (suja, parte, motivo) in enumerate(casos):
+            with self.subTest(parte=parte):
+                d = self.com_registros(f"c{i}")
+                suja(d)
+                self.envelhecer(d)
+                self.fechar(d / ".git" / parte.format(f"ligada-{d.name}"))
+                self.segura(d, motivo)
 
 
 if __name__ == "__main__":
