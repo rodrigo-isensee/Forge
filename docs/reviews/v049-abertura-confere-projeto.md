@@ -3,51 +3,52 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-abertura-confere-projeto
-commit: bf6fa8b25d67f3da6ed82cb58fe9fd503135f795
-parecer: reprovado
+commit: fb85981ea1edade8bdbd643c170d057eeb04329c
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-26
 ---
-# Review: v049 (E1.4025, PR 1825, E1.4023)
+# Review: v049 (E1.4036, PR 1825, volta E1.4031)
 
-- ci: bf6fa8b25d67f3da6ed82cb58fe9fd503135f795 verde
+- ci: fb85981ea1edade8bdbd643c170d057eeb04329c verde
 
-Run 52000662950: suíte 10/10, instalação, mutação da spec do diff e teto de pulados; run 52000663066: catraca. Pendente só o check `bateria`, que espera o parecer.
+Run 52011201803: suíte 10/10, instalação, mutação das duas specs do diff e teto de pulados; run 52011201827: catraca. Pendente só o check `bateria`, que espera o parecer.
+
+Delta lido: de bf6fa8b25d67f3da6ed82cb58fe9fd503135f795 até o `commit:` acima, só código, testes, README e changelog.
 
 ## Achados
-- A1 (bloqueante) bin/forge_sempre_atual.py:890 · projeto aberto numa subpasta do repositório perde a branch automática sem linha no registro: o `.git` só é procurado na própria pasta. Reproduzido: na base prepara 1 branch, no head 0, com escopo de projeto e de usuário. Nem o PR nem o changelog declaram
-- A2 (recomendado) hooks/doutor.py:234 · a recusa fica como última linha do registro a cada abertura, e o aviso de versão parada passa a dizer "a atualização automática falhou (modelo)" no lugar da causa certa, abertura sem o atalho. Reproduzido. Pular as linhas do modelo ao ler a causa
-- A3 (recomendado) bin/forge_sempre_atual.py:894 · o motivo só vai ao registro.log: nada no terminal nem no forge-check diz a quem perdeu a branch que rode o forge-upgrade à mão. Dar uma linha no terminal quando o plugin sobe ou um aviso no forge-check com o modelo atrás
-- A4 (recomendado) README.md:91 · o texto ainda promete a branch automática em toda abertura com o plugin acima do modelo; falta dizer quais projetos ficam de fora e o comando à mão
+- A5 (recomendado) bin/forge_sempre_atual.py:902 · subpasta com um `.git` próprio que não é repositório (pasta vazia): a base preparava a branch pela raiz; o head recusa e nada registra, porque a subpasta não tem `.forge/versao`. Caso raro, reproduzido. Citar entre os limites do corpo do PR
 
 ## Parecer
-Reprovado por A1. O resto da conferência faz o que o cartão pede, é pequeno e tem teste de comportamento em cada recusa.
+Aprovado. O bloqueante da rodada anterior fechou, com prova, e o A5 não segura o PR.
 
-### A1: a subpasta
-A linha 890 trata como "pasta sem repositório" toda pasta sem `.git` próprio. A subpasta de um repositório também não tem, mas o git a atendia até aqui. O atalho passa a pasta corrente como está (`scripts/jarvis:63`), sem subir à raiz, então o caso chega à ferramenta.
-
-| Sonda (mundo dos testes, mesma entrada) | Base e7d5f2d2 | Head bf6fa8b2 |
+### Achados da rodada anterior
+| Achado | Estado | Prova |
 |---|---|---|
-| plugin no escopo do projeto, aberto na subpasta | 1 branch preparada | 0, sem `falhou:modelo` |
-| plugin no escopo do usuário que subiu, aberto na subpasta | 1 branch preparada | 0, sem `falhou:modelo` |
+| A1, subpasta sem a branch | fechado | a raiz vem de `copia_de_trabalho` e todo git do projeto roda nela; a sonda abaixo dá o mesmo na base e no head |
+| A2, causa errada no aviso de versão parada | fechado | `hooks/doutor.py:234` pula as linhas `falhou:modelo`; o teste novo cobre a causa sem falha e a falha real anterior à linha do modelo, e passou aqui |
+| A3, motivo só no registro | nas ideias | ABERTURA-DIZ-QUEM-FICA-SEM-BRANCH |
+| A4, README | fechado | o parágrafo de atualização diz quem fica sem a branch, onde está o motivo e o comando à mão |
 
-Bloqueia porque é regressão reproduzida e contraria o que o PR e o changelog afirmam: quem não passa tem o motivo no registro. No escopo do usuário a branch só é tentada na abertura em que o plugin sobe, então a tentativa daquela versão se perde.
+### Mesma abertura, base e head
+Sonda no mundo dos testes, com o plugin a subir da 0.47.0 à 0.47.2. Cada linha foi rodada com escopo de projeto e de usuário, na base e7d5f2d2 e no head.
 
-Conserto: achar a raiz da cópia de trabalho pelo disco (`copia_de_trabalho`, em `hooks/_comum.py`, já existe) e conferir essa raiz; só a pasta sem repositório nenhum acima sai calada. Se a escolha for recusar a subpasta, registre o motivo e declare o caso no PR e no changelog. Nos dois casos, um teste com a subpasta e o mutante da linha. O alcance da conferência na raiz é da segurança (E1.4026).
+| Pasta aberta | Base | Head |
+|---|---|---|
+| raiz | 1 branch, sem falha | igual |
+| subpasta | 1 branch, sem falha | igual |
+| worktree | 1 branch, sem falha | igual |
+| subpasta da worktree | 1 branch, sem falha | igual |
+| subpasta com `.git` vazio (A5) | 1 branch, sem falha | nenhuma, sem registro |
 
-### Pontos pedidos no brief
-| Ponto | Resultado |
-|---|---|
-| Projeto comum, worktree e filtro só do usuário | seguem como hoje quando a pasta aberta é a raiz da cópia de trabalho; os 3 testes passaram aqui. A exceção é A1 |
-| Tempo a mais por abertura | dois comandos git locais: mediana de 5 ms e máximo de 66 ms em 30 medidas, com a máquina carregada (carga 22 em 4 núcleos). Cabe |
-| Linha nova no registro | uma a mais por abertura, só no projeto recusado, também com o modelo em dia (reproduzido em 2 e 3 aberturas). O tamanho é limitado, porque o arquivo guarda as últimas 500 linhas. O efeito ruim é A2 |
-| Custo para quem perde a branch | cabe: o plugin continua subindo sozinho e o caminho à mão existe. Os casos estão no PR; o changelog cita a regra, sem listar os casos |
-| O aviso chega a quem precisa | não: só o registro e o changelog dizem (A3). Não bloqueia, porque o PR declara esse limite |
+### Limites no corpo do PR
+Estão claros: quem deixa de ganhar a branch, o comando à mão, a linha repetida a cada abertura e os dois casos em que o registro foge do esperado (ramo sem `.forge/versao` e `.git` que não se resolve sem `origin`). Os dois batem com a leitura do código. Falta só o caso do A5.
 
-### Checklist
-- Tamanho (H1): 27 linhas de código e um comportamento.
-- Reuso: usa `diretorio_comum`, sem regra paralela. A recusa é registrada pelo `extra_modelo` que já existia.
-- Testes: rodei `ConfereOProjeto` e a classe `Buscar` tocada pelo dublê, 11 testes, todos verdes. A mutação é a do CI.
-- O PR traz critério de reversão e "Por que o existente não basta". O fragmento do changelog existe.
+### Checklist do delta
+- Reuso: usa as duas regras de `hooks/_comum.py`, sem regra paralela.
+- A saída de erro fica fora só nas leituras locais; `fetch`, `ls-remote` e `worktree add` seguem com o texto do erro no registro.
+- Testes: rodei `ConfereOProjeto`, o teste novo de `test_doutor.py` e a classe `Buscar`, 16 testes, todos verdes. O dublê de `Buscar` só ganhou a conferência nova; nenhuma asserção mudou.
+- Mutação: a do CI, com as duas specs verdes. Cada condição nova tem mutante declarado.
+- O changelog e o README dizem o mesmo que o código.
 
-Não verificado: submódulo, pasta git separada e worktree com caminho relativo foram conferidos só pela leitura de `diretorio_comum`, sem sonda.
+Não verificado: submódulo, pasta git separada e worktree com caminho relativo, conferidos só pela leitura de `diretorio_comum`. O alcance da conferência é da segurança.
