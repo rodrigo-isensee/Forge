@@ -3,93 +3,79 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-controle-git-neutro-2
-commit: d3a4f9400c5fc2aa8e37fd8f42fa5ed0d23031ef
-parecer: reprovado
-escopo: completo
+commit: b1afe43697f3fb5ec207ca997c2408d9aa171c59
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 4
+bugs_baixos: 0
 data: 2026-12-26
 ---
-# QA: v049, estado da árvore antes e depois da suíte (PR 1742, E1.3978)
+# QA: v049, volta E1.3979 sobre o estado da árvore (PR 1742, E1.4010)
 
-- ci: d3a4f9400c5fc2aa8e37fd8f42fa5ed0d23031ef verde
+- ci: b1afe43697f3fb5ec207ca997c2408d9aa171c59 verde
 
-As dez partes da suíte, a mutação das quatro specs do diff, o teto de pulados, a instalação e a `catraca` concluíram com sucesso neste commit.
+Dez partes da suíte, mutação das cinco specs do diff, teto de pulados, instalação, `bateria (pareceres)` e `catraca` com sucesso neste commit.
 
 ## Parecer
-**Reprovado**, porque há afrouxamento que o PR não declara (A1 e A2). No uso comum o código faz o esperado, e a suíte real reprovou toda mudança que plantei e aceitou a árvore parada.
+**Aprovado.** A volta fechou os quatro achados do parecer anterior (`d3a4f9400`): A1 e A4 por código, A2 e A3 por declaração no corpo do PR. Não achei bloqueante novo no delta.
 
-**Afrouxamento real: sim.** Comparei a develop (`2ded76de5`) com este commit em repositório de brinquedo, nos 7 lugares do PR:
+As situações em que só a develop reprova seguem no PR, à espera da decisão do dono. A aceitação não é deste veredito, e o PR não pede rótulo nem merge (fora da 0.50.9).
 
-| Situação (a develop reprova, este commit não) | Lugares | No PR |
-|---|---|---|
-| Filtro obrigatório que já falhava | 7 | declarada, à espera do dono |
-| Filtro obrigatório que passa a falhar | 7 | declarada |
-| Programa do filtro muda | 7 | declarada |
-| Programa do filtro some | 7 | declarada |
-| Monitor deixa de esconder mudança anterior | 7 | declarada |
-| Filtro por processo, não obrigatório, que já falhava | 7 | **não (A2)** |
-| Resposta do filtro que muda por dado externo | 7 | **não (A2)** |
-| `.gitmodules` ilegível, com submódulo no índice | 7 | **não (A1)** |
-| Submódulo de pasta apagada, escondido por `diff.ignoreSubmodules` na config do usuário | cópia, worktree e subpasta | **não (A1)** |
-| `core.hooksPath` sem valor na config do usuário | cópia, worktree e subpasta (nos outros 4 o meu ensaio não montou) | **não (A3)** |
-| `core.quotePath` do usuário trocado, com nome acentuado | cópia, worktree e subpasta | **não (A3)** |
+## Achado por achado
+Sonda própria: o mesmo repositório de brinquedo, lido por `estado_da_arvore` e `conferir_arvore` da develop (`2ded76de5`), de `d3a4f9400` e de `b1afe4369`.
 
-A contagem do autor das cinco situações declaradas confere: 35 casos em 35. **Sobra situação fora das cinco.** A aceitação das cinco é do dono e não pesou neste veredito.
+| Achado anterior | Sonda | develop | `d3a4f9400` | `b1afe4369` | Situação |
+|---|---|---|---|---|---|
+| A1, `.gitmodules` ilegível | sintaxe quebrada já no HEAD; submódulo cheio, vazio e apagado | reprova | passa | reprova | fechado |
+| A1, mesmo caso, erro de valor | `shallow`, `update`, `fetchRecurseSubmodules` e `path` sem valor; cheio e vazio | reprova | n/d | reprova | igual à develop |
+| A1, submódulo apagado que a config passa a esconder | `diff.ignoreSubmodules=all` durante a suíte; cópia, worktree, subpasta | reprova | passa | reprova: `(git config)` | fechado |
+| A2, filtro por processo que já falhava | cópia com e sem submódulo, worktree, subpasta | reprova (não sempre) | passa | passa | fechado por declaração: 1.ª linha da tabela do PR |
+| A2, resposta do filtro muda por dado externo | chave fora do repositório; os mesmos lugares | reprova | passa | passa | fechado por declaração: 2.ª linha |
+| A3, `core.hooksPath` sem valor | antes e durante; sem submódulo nos três lugares, e com submódulo | reprova | passa (com submódulo, durante: reprova) | igual a `d3a4f9400` | fechado: declarado, com a causa e os lugares que medi |
+| A3, `core.quotePath` trocado | os mesmos | reprova | passa (com submódulo: reprova) | igual a `d3a4f9400` | fechado: idem |
+| A4, recado sem o caminho | `.git` do submódulo sem objetos e pasta de trabalho desviada | reprova | "a leitura dos arquivos falhou" | "falhou em d/sub (submódulo sem repositório legível nele); conserte esse caminho e rode de novo" | fechado |
 
-## Achados
-- A1 (bloqueante) scripts/suite-paralela.py:543 · `.gitmodules` ilegível, ou submódulo apagado que a config passa a esconder durante a suíte: a develop reprova, aqui passa, e o PR não declara. Corrigir ou declarar.
-- A2 (bloqueante) scripts/suite-paralela.py:537 · Filtro por processo não obrigatório que já falhava, e filtro cuja resposta muda por dado externo: a develop reprova, aqui passa (7 lugares cada), e o PR não declara. Declarar.
-- A3 (recomendado) scripts/suite-paralela.py:547 · `core.hooksPath` sem valor e `core.quotePath` trocado: só a develop reprova, e o PR diz que o que sobra vem de não rodar programa. Nenhum perde mudança da árvore; declarar com a causa certa.
-- A4 (recomendado) scripts/suite-paralela.py:589 · "a leitura dos arquivos falhou" não diz qual submódulo ou arquivo nem o que fazer; com o `.git` do submódulo estragado, quem lê não sabe onde olhar. Nomear o caminho e a ação.
+Bordas do delta, todas com o resultado esperado:
+
+| Caso | Resultado neste commit |
+|---|---|
+| Árvore parada: submódulo cheio, vazio, apagado e sem; subpasta e worktree | passa |
+| `.gitmodules` quebrado sem submódulo no índice | passa, como a develop |
+| Valor inválido que o git tolera (`ignore`, `active`) | passa, como a develop |
+| Conflito de merge no `.gitmodules`, submódulo vazio ou apagado, parado | passa, como a develop |
+| Programa plantado (monitor, filtro, `diff.external`, `textconv`), submódulo vazio ou apagado | não roda (na develop roda) |
+| Submódulo de nome com `:` ou `[]` e pasta apagada, parado | passa |
+
+Fora dos achados: um commit feito durante a suíte que só retira do índice um submódulo de pasta vazia, sem tocar em `.gitmodules`, reprova aqui e passa na develop. É recusa a mais, num commit que muda o conjunto de submódulos, e não abri achado. O corpo do PR conta 37 mutantes; são 38 (8, 8, 8, 6 e 8 nas specs `-5` a `-9`).
 
 ## Critério → teste → resultado
 Correção sem especificação de tela: os critérios são os itens do brief. Acessibilidade: n/a (sem interface).
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Commit durante a suíte é aceito | CT-01 suíte real | árvore limpa antes e depois | passou |
-| Mudança durante a suíte reprova | CT-02 arquivo solto, arquivo já sujo | arquivo novo e já listado | passou |
-| Submódulo limpo e sujo | CT-03 suíte real | parado aceita, mudado reprova | passou |
-| Submódulo aninhado | CT-04 suíte real | segundo nível | passou |
-| O recado diz o que fazer | CT-05 | leitura que falha | não passou em parte (A4) |
-| Contagem de 35 casos | CT-06 lado a lado | 7 lugares | passou |
-| Nada sobra fora das cinco situações | CT-07 lado a lado | filtro, `.gitmodules`, config do usuário | não passou (A1, A2, A3) |
-
-## Cenários e resultado real
-O orquestrador real (`scripts/suite-paralela.py`) deste commit, em cópia descartável cuja suíte tem um só módulo, que faz a ação durante a rodada:
-
-| Caso | Saída |
-|---|---|
-| Nada muda | OK |
-| Commit durante a suíte | OK |
-| Arquivo solto criado | reprova: a árvore de trabalho mudou, lista `novo.txt` |
-| Arquivo já sujo, editado de novo | reprova: o conteúdo mudou, `solto.txt` |
-| Submódulo limpo, parado / sujado | OK / reprova: `s/(git status)`, `s/a.txt` |
-| Submódulo já sujo, parado / editado | OK / reprova: `s/a.txt` |
-| Commit com submódulo parado | OK |
-| Aninhado limpo, parado / sujado | OK / reprova: `s/n/(git status)`, `s/n/a.txt` |
-| Aninhado já sujo, editado | reprova: `s/n/a.txt` |
-| `.git` do submódulo estragado | reprova: a leitura dos arquivos falhou |
-
-Nenhum dos recados de reprovação diz o passo seguinte; os que trazem o caminho bastam para achar a mudança.
+| A1 fechado | `test_gitmodules_que_o_git_nao_le_reprova_com_submodulo`, `test_submodulo_vazio_ou_apagado_que_passa_a_ser_escondido_reprova`, sonda | cheio, vazio, apagado | passou |
+| A2 fechado | `test_falha_ou_resposta_do_filtro_com_a_config_igual_nao_e_vista`, sonda, corpo do PR | filtro que não roda | passou |
+| A3 fechado | sonda, corpo do PR | config do usuário | passou |
+| A4 fechado | `test_leitura_que_falha_reprova`, sonda | leitura que falha, com e sem caminho | passou |
+| Árvore parada não reprova | `test_arvore_suja_e_parada_nao_reprova`, sonda | vazio, apagado, sem submódulo | passou |
 
 ## Testes, vermelho e mutantes
-- `tests.test_controle_git_neutro`: 66 testes, OK.
-- Vermelho, `forge-testes --vermelho 883c2bb21 --modulos test_controle_git_neutro`, rc=0:
+- `tests.test_controle_git_neutro`: 71 testes, OK.
+- Vermelho, `forge-testes --vermelho d3a4f9400 --modulos test_controle_git_neutro`, rc=0 (o `head` é a ponta da branch, que só soma parecer ao commit revisado):
 
 ```
-vermelho: base=883c2bb21b4a head=d3a4f9400c5f módulos=test_controle_git_neutro (restrito por --modulos)
-revertidos à base: changelog.d/v049-controle-git-neutro-2.md, scripts/suite-paralela.py
-contagem: não prova (passa na base)=46; prova (API ausente)=2; prova (asserção)=16; prova (exceção)=2
+vermelho: base=d3a4f9400c5f head=25c8e0a5b77e módulos=test_controle_git_neutro (restrito por --modulos)
+contagem: não prova (passa na base)=63; prova (asserção)=7; prova (exceção)=1
 ```
 
-- Mutantes: 29 declarados, sem equivalente. Os quatro jobs de mutação do CI neste commit passaram, e não rodei a mutação à mão (brief: vale o CI).
-- Cobertura, `forge-mutante --cobertura --base 2ded76de5`: nenhuma linha de guarda sem mutante; uma isenção, na linha que saiu de `estado_da_arvore`.
+- Dos cinco testes novos, três falham no código anterior, como o PR diz.
+- Mutantes: os cinco jobs de mutação do CI neste commit passaram; não rodei à mão (brief: vale o CI).
+- Cobertura, `forge-mutante --cobertura --base d3a4f9400`: toda condição mudada tem mutante declarado.
 
 ## Não verificado
 - A suíte completa (fica no CI).
-- Os 670 casos do autor: refiz as cinco situações e montei os casos de fora com ensaio meu.
+- O orquestrador inteiro em cópia descartável, feito na rodada anterior: nesta, sondei as duas funções da conferência.
+- Os 1400 casos do autor e os tempos de leitura do corpo do PR.
 - Mudança na config do git do sistema e gancho por `hook.<nome>.event` (git 2.53 aqui).
