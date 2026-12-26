@@ -1,0 +1,2 @@
+### Adicionado
+- jarvis: com a sessão aberta (no laço de FORGE_SOLTAR_S, 10 min) e uma vez no fechar, o atalho dos projetos promove a modelo as dependências em espera já conferidas (forge-copia deps --selar do plugin, num python3 -I, com teto), para as cópias seguintes as reaproveitarem; só com .forge/deps-espera pasta de verdade e com espera; saída em promover-<projeto>.log; FORGE_LIMPEZA=0 desliga; o código da sessão não muda (COPIA-LEVE-DISCO K4, v049 E1.3984)

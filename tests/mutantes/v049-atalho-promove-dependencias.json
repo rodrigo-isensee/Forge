@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-atalho-promove-dependencias",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.3984: o laço promove a cada passada",
+      "arquivo": "scripts/jarvis",
+      "de": "; promover_esperas 300; done",
+      "para": "; done",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_promove_a_cada_passada_e_no_fechar_depois_da_limpeza"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.3984: o fechar promove uma vez, depois da limpeza",
+      "arquivo": "scripts/jarvis",
+      "de": "  if [ \"$resto\" -gt 0 ]; then promover_esperas \"$resto\"; fi",
+      "para": "  :",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_promove_a_cada_passada_e_no_fechar_depois_da_limpeza"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.3984: a limpeza que come o teto não deixa promover com timeout 0",
+      "arquivo": "scripts/jarvis",
+      "de": "  if [ \"$resto\" -gt 0 ]; then promover_esperas \"$resto\"; fi",
+      "para": "  promover_esperas \"$resto\"",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_limpeza_que_come_o_teto_nao_deixa_promover_sem_teto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.3984: a espera que não é pasta não roda",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ ! -d \"$esperas\" ] || [ -L \"$esperas\" ]",
+      "para": "if [ -L \"$esperas\" ]",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_sem_espera_de_verdade_nao_chama_nem_avisa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.3984: a pasta de espera que é link não roda",
+      "arquivo": "scripts/jarvis",
+      "de": "[ ! -d \"$esperas\" ] || [ -L \"$esperas\" ] ||",
+      "para": "[ ! -d \"$esperas\" ] ||",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_sem_espera_de_verdade_nao_chama_nem_avisa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.3984: o registro que é link não é seguido",
+      "arquivo": "scripts/jarvis",
+      "de": "[ -L \"$esperas\" ] || [ -L \"$registro\" ]; then return 0; fi",
+      "para": "[ -L \"$esperas\" ]; then return 0; fi",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_registro_que_e_link_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.3984: a pasta sem espera nenhuma não roda",
+      "arquivo": "scripts/jarvis",
+      "de": "  [ -n \"$(ls \"$esperas\" 2>/dev/null)\" ] || return 0\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_sem_espera_de_verdade_nao_chama_nem_avisa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.3984: o plugin sem o modo não roda",
+      "arquivo": "scripts/jarvis",
+      "de": "  grep -qF 'def selar(' \"$ferramenta_copia\" 2>/dev/null || return 0\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_promove_dependencias.Atalho.test_plugin_sem_o_modo_nao_chama_nem_avisa"
+      ]
+    }
+  ]
+}
