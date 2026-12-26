@@ -214,15 +214,19 @@ soltar_entregues() {
 # COPIA-LEVE-DISCO (corte K4, docs/arquitetura/copia-leve-disco-2612.md): a espera de dependências conferida vira o modelo que as
 # cópias seguintes reaproveitam (deps --selar da mesma ferramenta, com teto), só com .forge/deps-espera pasta de verdade e
 # com alguma espera (o `ls` sem -A não conta o .gitignore dela) e no plugin que tem o modo; senão, nada roda nem avisa. Ela mesma
-# recusa a espera em escrita e a rodada com outra limpeza na trava: fica para a próxima. A falha vai só ao registro, como rc=<n>.
+# recusa a espera em escrita e a rodada com outra limpeza na trava: fica para a próxima. O registro tem a saída da
+# última passada e uma linha (data, teto, segundos, rc) de cada uma das 20 últimas.
 promover_esperas() {
-  local teto=$1 esperas=.forge/deps-espera registro
+  local teto=$1 esperas=.forge/deps-espera registro antes quando rc=0 inicio=$SECONDS
   registro="${XDG_STATE_HOME:-$HOME/.local/state}/forge/promover-${projeto//[^A-Za-z0-9._-]/_}.log"
   if [ ! -d "$esperas" ] || [ -L "$esperas" ] || [ -L "$registro" ]; then return 0; fi
   [ -n "$(ls "$esperas" 2>/dev/null)" ] || return 0
   grep -qF 'def selar(' "$ferramenta_copia" 2>/dev/null || return 0
-  ( umask 077 && mkdir -p "$(dirname "$registro")" &&
-    { timeout --foreground "$teto" python3 -I "$ferramenta_copia" deps --selar </dev/null > "$registro" 2>&1 || echo "rc=$?" >> "$registro"; } ) 2>/dev/null || true
+  quando="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  antes="$(grep '^passada ' "$registro" 2>/dev/null | tail -n 19)" || antes=""
+  ( umask 077 && mkdir -p "$(dirname "$registro")" && printf '%s' "${antes:+$antes$'\n'}" > "$registro" &&
+    { timeout --foreground "$teto" python3 -I "$ferramenta_copia" deps --selar </dev/null >> "$registro" 2>&1 || rc=$?
+      echo "passada $quando teto=$teto segundos=$((SECONDS - inicio)) rc=$rc" >> "$registro"; } ) 2>/dev/null || true
 }
 # O laço é um só por atalho: nasce antes do primeiro claude e atravessa as reaberturas do LACO-SUPERVISOR. Fica num grupo de
 # processos próprio (set -m; o timeout --foreground não sai dele), e o fechar ou o EXIT mandam o sinal ao grupo inteiro e
@@ -230,8 +234,9 @@ promover_esperas() {
 laco_soltar=""
 iniciar_soltar() {
   pode_limpar || return 0
+  # 60 s na promoção: ela segura a trava de limpeza comum aos projetos (segurança A1 do PR 1820)
   set -m
-  ( while sleep "$intervalo_soltar" && kill -0 $$ 2>/dev/null; do soltar_entregues 300 || :; promover_esperas 300; done ) </dev/null >/dev/null 2>&1 &
+  ( while sleep "$intervalo_soltar" && kill -0 $$ 2>/dev/null; do soltar_entregues 300 || :; promover_esperas 60; done ) </dev/null >/dev/null 2>&1 &
   laco_soltar=$!
   set +m
 }
