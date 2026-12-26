@@ -66,9 +66,13 @@ deteccao="$(sed -n 's/^Detecção: //p' "$raiz_forge/stacks/$stack/pronto.md" | 
 
 # K152: o comando que instala as dependências da stack (os argv de stacks/<stack>/instalar.json unidos por &&), que o
 # pre-push.local mostra quando falta ferramenta numa cópia nova. Sem o arquivo, ilegível ou com aspa simples: vazio.
-instalar="$(python3 -I -c 'import json, shlex, sys
-print(" && ".join(shlex.join(c) for c in json.load(open(sys.argv[1], encoding="utf-8"))["comandos"]))' \
-  "$raiz_forge/stacks/$stack/instalar.json" 2>/dev/null)" || instalar=""
+# E900.293: o primeiro arquivo de `detecta` na raiz do destino (subpasta não conta) escolhe o comando em `por_lockfile`;
+# sem nenhum, ou sem a chave, vale `comandos`. O projeto só escolhe qual; o texto é sempre o do instalar.json do Forge.
+instalar="$(python3 -I -c 'import json, os, shlex, sys
+spec = json.load(open(sys.argv[2], encoding="utf-8"))
+lock = next((f for f in spec.get("detecta", []) if os.path.isfile(os.path.join(sys.argv[1], f))), None)
+print(" && ".join(shlex.join(c) for c in spec.get("por_lockfile", {}).get(lock) or spec["comandos"]))' \
+  "$destino" "$raiz_forge/stacks/$stack/instalar.json" 2>/dev/null)" || instalar=""
 case "$instalar" in *"'"*) instalar="" ;; esac
 
 # C1 (E1.2106): cada valor entra no modelo como texto, numa passada só; um valor com outro marcador sai como digitado.

@@ -1,0 +1,106 @@
+{
+  "pedido": "v052-fechar-comando-sugerido-protegido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.295: a linha colada não abre paginador (pager.<subcomando>)",
+      "arquivo": "bin/forge-fechar",
+      "de": "git --no-pager --no-optional-locks",
+      "para": "git --no-optional-locks",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a2_paginador_do_subcomando_nao_roda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.295: a linha colada não roda o fsmonitor da config da cópia",
+      "arquivo": "bin/forge-fechar",
+      "de": "--no-optional-locks -c core.fsmonitor= -C %q %s",
+      "para": "--no-optional-locks -C %q %s",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a1_fsmonitor_nao_roda"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.295: a linha colada não regrava o índice (gancho post-index-change)",
+      "arquivo": "bin/forge-fechar",
+      "de": "git --no-pager --no-optional-locks",
+      "para": "git --no-pager",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a4_gancho_do_indice_nao_roda"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.295: a linha colada não busca no promisor",
+      "arquivo": "bin/forge-fechar",
+      "de": "GIT_NO_LAZY_FETCH=1 git --no-pager",
+      "para": "git --no-pager",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a8_clone_parcial_nao_busca"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.295: o status colado não entra no submódulo",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"${@:2}\" --ignore-submodules=dirty",
+      "para": "\"${@:2}\"",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a6_filtro_do_submodulo_nao_roda"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.295: com filtro na config da cópia, o status não é sugerido",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if copia_define '^filter[.]' -C \"$1\"; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a5_filtro_da_config_do_clone_troca_o_status_pela_leitura_da_config"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.295: sem filtro na config da cópia, o status segue sugerido",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if copia_define '^filter[.]' -C \"$1\"; then",
+      "para": "  if true; then",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_filtro_so_da_config_global_segue_com_o_status"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.295: o ls-files pendente sai pela linha protegida",
+      "arquivo": "bin/forge-fechar",
+      "de": "$(conferencia \"$d\" ls-files -v)\"\n      else",
+      "para": "git -C $(printf '%q' \"$d\") ls-files -v\"\n      else",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a1_fsmonitor_nao_roda"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E900.295: o status do clone pendente sai pela linha protegida",
+      "arquivo": "bin/forge-fechar",
+      "de": "$(status_sugerido \"$d\" --ignored)\"",
+      "para": "git -C $(printf '%q' \"$d\") status --short --branch --ignored\"",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoProtegido.test_a6_filtro_do_submodulo_nao_roda"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.295: o status do fechamento sem merge sai pela linha protegida",
+      "arquivo": "bin/forge-fechar",
+      "de": "$(status_sugerido \"$d\")\"; fi",
+      "para": "git -C $(printf '%q' \"$d\") status --short --branch\"; fi",
+      "testes": [
+        "tests.test_fechar_limpar_clone.ComandoSugeridoSemMergeProtegido.test_filtro_troca_o_status_pela_leitura_da_config"
+      ]
+    }
+  ]
+}

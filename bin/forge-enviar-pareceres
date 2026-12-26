@@ -41,6 +41,7 @@ SAIDA = {
     "rebase-apply": REBASE,  # com o arquivo `applying` dentro é o `git am`, não o rebase
     "applying": ("aplicação de patches parada: resolva, dê `git add` e rode `{git} am --continue`; `--abort` apagaria a resolução e os "
                  "patches já aplicados"),
+    "sem-head-name": "rebase parado sem `head-name`, que o git não continua: `{git} rebase --quit` o encerra e deixa os arquivos como estão",
 }
 DE_OUTRO_REPOSITORIO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                         "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")  # herdadas de um hook: venceriam a raiz
@@ -94,6 +95,8 @@ def sem_operacao_em_curso(raiz):
         marca = next(iter(achadas))  # só a primeira, na ordem de `EM_CURSO`: rodar de novo mostra a seguinte
         if marca == "rebase-apply" and os.path.lexists(os.path.join(raiz, achadas[marca], "applying")):
             marca = "applying"
+        elif SAIDA[marca] == REBASE and not os.path.lexists(os.path.join(raiz, achadas[marca], "head-name")):
+            marca = "sem-head-name"  # v052 E900.300: o `--continue` falha sem ele
         como = SAIDA[marca].format(git=f"git -C {shlex.quote(str(Path(raiz).resolve()))}")
         raise fp.Recusa(f"operação do git em curso na raiz ({', '.join(achadas)}): {como}; nada foi enviado")
 
