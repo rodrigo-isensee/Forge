@@ -459,11 +459,12 @@ class PrazoDaParte(unittest.TestCase):
 
     setUp, git, modulo = Brinquedo.setUp, Brinquedo.git, Brinquedo.modulo
 
-    def parte(self, prazo, actions=True, fluxo=None):
+    def parte(self, prazo, actions=True, fluxo=None, antes=""):
         codigo = ("import importlib.util, sys\n"
                   "spec = importlib.util.spec_from_file_location('sp', 'scripts/suite-partes.py')\n"
                   "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
                   f"m.PRAZO_DA_PARTE_S = {prazo}\n"
+                  f"{antes}"
                   "sys.exit(m.main(['--parte', '1/1']))\n")
         env = dict(AMBIENTE, MARCAS=str(self.marcas), HOME=str(self.home), CI="true", FORGE_SUITE_PROCS="2",
                    FORGE_SUITE_PULADOS=str(Path(self._t.name) / "pulados.json"),
@@ -578,6 +579,74 @@ class PrazoDaParte(unittest.TestCase):
         (linha,) = [l for l in r.stdout.splitlines() if l.startswith("::error")]
         self.assertIn("(último teste iniciado: test_a.T.test_a)", linha)
         self.assertIn("Rode esse teste sozinho para ver onde ele espera.", linha)
+
+    def test_modulo_preso_no_import_estoura_na_descoberta_e_e_nomeado(self):  # E900.253
+        trava = str(Path(self._t.name) / "do-import")  # presa enquanto o processo solto no import vive
+        sono = ("import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); "
+                "print(flush=True); time.sleep(60)")
+        meio = ("import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', "  # órfão: o pai sai antes do prazo
+                f"{sono!r}, sys.argv[1]], start_new_session=True, stdout=subprocess.PIPE, "
+                "stderr=subprocess.DEVNULL); p.stdout.readline()")  # sem o DEVNULL, a captura esperaria o órfão sair
+        (self.dir / "tests" / "ajuda.py").write_text("import time\ntry:\n    time.sleep(60)\nexcept BaseException:\n    pass\n")
+        with (self.dir / "tests" / "test_b.py").open("a") as f:
+            f.write("\nimport subprocess, sys\n"
+                    f"subprocess.run([sys.executable, '-c', {meio!r}, {trava!r}], check=True)\nimport ajuda\n")
+        r = self.parte(8)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "FAILED (prazo)")
+        (linha,) = [l for l in r.stdout.splitlines() if l.startswith("::error")]
+        causa = "prazo de 8 s da parte esgotado na descoberta dos testes, ao importar tests/test_b.py"
+        self.assertEqual(linha, f"::error title=forge-suite parte 1/1::{causa}")
+        self.assertIn(causa, r.stderr)
+        with open(trava) as f:
+            for _ in range(50):  # o KILL é assíncrono
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    time.sleep(0.1)
+            else:
+                self.fail("o processo solto no import segue vivo")
+
+    def test_o_alarme_e_desarmado_depois_de_descoberta_sa(self):  # E900.253
+        r = self.parte(8, antes="m.rodar = lambda *a, **k: print('descoberta sã') or __import__('time').sleep(9) or 0\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip(), "descoberta sã")
+
+    def test_a_parte_espera_o_alarme_que_disparou_e_a_causa_leva_o_arquivo(self):  # E900.326
+        with (self.dir / "tests" / "test_b.py").open("a") as f:  # sem check: morto o sono, o import termina
+            f.write("\nimport subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'])\n")
+        r = self.parte(6, antes=("import threading, time\nmatar = m.matar_tudo\n"
+                                 "def lento(filhos):\n    matar(filhos)\n"  # só o alarme demora a encerrar
+                                 "    if threading.current_thread() is not threading.main_thread(): time.sleep(3)\n"
+                                 "m.matar_tudo = lento\n"))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        linhas = [l for l in r.stdout.splitlines() if l.startswith("::error")]
+        causa = "prazo de 6 s da parte esgotado na descoberta dos testes, ao importar tests/test_b.py"
+        self.assertEqual(linhas, [f"::error title=forge-suite parte 1/1::{causa}"], r.stdout + r.stderr)
+
+    def test_a_descoberta_conta_no_mesmo_prazo_da_parte(self):  # E900.253
+        self.modulo("a")
+        with (self.dir / "tests" / "test_a.py").open("a") as f:
+            f.write("\nimport time\ntime.sleep(5)\n")  # 5 s na descoberta e 5 s no filho: só juntos passam de 8 s
+        r = self.parte(8)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "FAILED (prazo)")
+        self.assertIn("prazo de 8 s da parte esgotado; em curso: test_a", r.stderr)
+
+    def test_o_arquivo_em_importacao_so_sai_no_alfabeto_seguro(self):  # E900.253
+        sp = carregar()
+        base = self.dir / "tests"
+
+        def nomeado(arquivo):
+            escopo = {"sys": sys}
+            exec(compile("quadro = sys._getframe()", str(arquivo), "exec"), escopo)
+            return sp.arquivo_em_importacao(escopo["quadro"], base)
+
+        self.assertEqual(nomeado(base / "evals" / "test_x.py"), "tests/evals/test_x.py")
+        for ruim in (base / "test_x\n::error.py", base / "test_%.py", base / "test_ç.py", self.dir / "scripts" / "x.py"):
+            with self.subTest(ruim):
+                self.assertEqual(nomeado(ruim), "arquivo não identificado")
 
     def test_o_prazo_cabe_no_job_e_o_texto_so_leva_nome_seguro(self):
         sp = carregar()
