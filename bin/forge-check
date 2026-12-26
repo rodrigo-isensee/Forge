@@ -12429,6 +12429,10 @@ def url_do_origin(pasta):
     return git(pasta, "config", "--get", "remote.origin.url")[1].removesuffix("/").removesuffix(".git")  # sem ela, saída vazia
 
 
+# COPIA-LEVE-DISCO (v049 E1.3988, K5): a cópia nova reaproveita as dependências já conferidas
+DEPS_DA_COPIA = "as dependências vêm pelo --instalar: nunca as instale nem as copie à mão"
+
+
 def linha_da_copia_local(codigo_em, copia, branch, base, parecer):
     """A cópia no repositório do código, sem clone: a do autor cria a branch da base; a do parecer, `parecer` = (branch, Revisar-sha),
     cria a branch própria dele no sha revisado, onde cai o commit do parecer (E1.2342). Sha e `refs/heads/`: tag homônima não sombreia."""
@@ -12545,11 +12549,12 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          "sem criar outra; nunca a cópia de outro agente")
         elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino} --revisao` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
-                         "nunca a cópia de outro agente")
+                         f"--papel {papel_destino} --revisao --instalar` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
+                         f"{DEPS_DA_COPIA}; nunca a cópia de outro agente")
         elif copia and valor_de_shell_seguro("raiz", copia):  # CLONE-NOME-UNICO: dois agentes nunca na mesma cópia
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino}` e o --origem do repositório (no Forge, worktree no lugar de clone); nunca a cópia de outro agente")
+                         f"--papel {papel_destino} --instalar` e o --origem do repositório (no Forge, worktree no lugar de clone); "
+                         f"{DEPS_DA_COPIA}; nunca a cópia de outro agente")
         if revalidacao:
             saida.append(revalidacao)
         pasta = f"{sem_controle(pedido_id)}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
