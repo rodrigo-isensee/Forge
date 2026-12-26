@@ -82,6 +82,26 @@
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr"
       ]
+    },
+    {
+      "id": "M83",
+      "guarda": "o arquivo de estado local presente recusa",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if (comum / nome).exists():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado"
+      ]
+    },
+    {
+      "id": "M84",
+      "guarda": "os alternates são lidos da contagem",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if linha.startswith(\"alternate: \")",
+      "para": "if False",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado"
+      ]
     }
   ]
 }
