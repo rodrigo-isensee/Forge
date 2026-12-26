@@ -160,6 +160,8 @@ class VoltaEsparsa(unittest.TestCase):
     def sem_o_texto_no_registro(self, nome, dito):
         self.assertNotIn("PESSOAL", self.git("diff", "develop", "HEAD"))
         self.assertIn("fora do registro", dito)
+        self.assertIn("agora com a cópia de antes da atualização no lugar do que havia neles", dito)
+        self.assertNotIn("nada foi apagado", dito)
         self.assertIn(f"  - {nome}", dito)
 
     def test_escondido_com_o_esparso_ligado_depois_e_fora_do_cone_nao_entra_no_registro(self):

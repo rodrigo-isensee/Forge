@@ -92,8 +92,9 @@ def voltar_projeto(projeto, ponto, meta):
     aviso = "".join(f"\n  - {n}" for n in fora)
     if fora:
         aviso = ("\nFicaram fora do registro da volta: estes arquivos não estavam salvos assim no projeto antes da atualização, ou foram "
-                 "marcados para o git não acompanhar. Eles continuam no seu computador; nada foi apagado. Abra cada um antes de salvar: "
-                 "se for só seu, não o salve; se for do projeto ou você estiver em dúvida, peça ajuda ao Jarvis:" + aviso)
+                 "marcados para o git não acompanhar. Eles continuam no seu computador, "
+                 "agora com a cópia de antes da atualização no lugar do que havia neles. Abra cada um antes de salvar: se for só seu, "
+                 "não o salve; se for do projeto ou você estiver em dúvida, peça ajuda ao Jarvis:" + aviso)
     codigo, _ = git(projeto, "add", "-f", *esparso, "--", *nomes) if nomes else (0, "")
     if codigo != 0:  # o índice ficou igual, e a comparação abaixo diria que não há nada a voltar
         print(f"Não consegui registrar a volta: o git add falhou. Os arquivos ficaram restaurados na branch {nova}; revise com git status.")
