@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-esperar-nome-falta-parecer",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "laço com teto: o agregador da bateria sem parecer é espera",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "^bateria \\((espera|suíte verde, falta) parecer\\)$",
+      "para": "^bateria \\(espera parecer\\)$",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_so_parecer_ou_rotulo_pendente_encerra_o_laco"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "laço com teto: `bateria` como prefixo solto não é espera",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "^bateria \\((espera|suíte verde, falta) parecer\\)$",
+      "para": "^bateria",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_nome_parecido_com_o_de_espera_segura_o_laco"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "laço sem teto, à mão: corrigido junto (só um dos dois laços não basta)",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "^bateria \\((espera|suíte verde, falta) parecer\\)$|\\((espera|conferência verde, falta) rótulo\\)$",
+      "para": "\\(espera (parecer|rótulo)\\)$",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_so_parecer_ou_rotulo_pendente_encerra_o_laco"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "laço com teto: o agregador do rótulo é espera",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "\\((espera|conferência verde, falta) rótulo\\)$",
+      "para": "\\(espera rótulo\\)$",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_so_parecer_ou_rotulo_pendente_encerra_o_laco"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "laço sem teto, à mão: `bateria` como prefixo solto não é espera",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "^bateria \\((espera|suíte verde, falta) parecer\\)$",
+      "para": "^bateria",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_nome_parecido_com_o_de_espera_segura_o_laco"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "laço com teto: o nome da bateria começa no início da linha",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "^bateria \\((espera|suíte verde, falta) parecer\\)$",
+      "para": "bateria \\((espera|suíte verde, falta) parecer\\)$",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_nome_parecido_com_o_de_espera_segura_o_laco"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "laço com teto: o nome da bateria termina no parêntese",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "^bateria \\((espera|suíte verde, falta) parecer\\)$",
+      "para": "^bateria \\((espera|suíte verde, falta) parecer\\)",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_nome_parecido_com_o_de_espera_segura_o_laco"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "laço com teto: o nome do rótulo termina no parêntese",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "\\((espera|conferência verde, falta) rótulo\\)$",
+      "para": "\\((espera|conferência verde, falta) rótulo\\)",
+      "testes": [
+        "tests.test_esperar_estado.LacoDoPr.test_nome_parecido_com_o_de_espera_segura_o_laco"
+      ]
+    }
+  ]
+}
