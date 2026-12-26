@@ -3,78 +3,97 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-salvar-desfazer-git-protegido
-commit: 1e90805a043fb556f6d90c4eb2f6de61742a96b3
-parecer: reprovado
-escopo: completo
+commit: 7f6500b01200dd08f52510ed7db6584cc682dafd
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
-bugs_medios: 3
-bugs_baixos: 3
+bugs_altos: 0
+bugs_medios: 1
+bugs_baixos: 4
 data: 2026-12-26
 ---
-# QA: v049, salvar e desfazer com o git protegido (PR 1826, E1.4035)
+# QA: v049, salvar e desfazer com o git protegido (PR 1826, E1.4046)
 
-Reprovado por A1 e A2, as duas regressões em projeto com repositório aninhado. Projeto sem aninhado salvou e desfez como na develop nos cenários abaixo.
+Aprovado. A1, A2, A3 e A5 da rodada anterior (E1.4035) não se repetem. Projeto sem repositório aninhado salvou e desfez como na develop. Ficam abertos um médio e quatro baixos, sem bloqueio. Delta lido: `1e90805a043f..7f6500b01200`.
 
-- ci: 1e90805a043fb556f6d90c4eb2f6de61742a96b3 verde
+- ci: 7f6500b01200dd08f52510ed7db6584cc682dafd verde
 
 ## Achados
-- A1 (bloqueante) bin/forge-desfazer:62 · Aninhado com `ignore=all` e commit novo dentro dele: `desfazer` diz "Pronto", não guarda nada e nunca chega ao último registro; na develop ele é desfeito. `--ignore-submodules=dirty` passa por cima do `ignore=all`.
-- A2 (bloqueante) bin/forge-desfazer:71 · Aninhado aberto e arquivo preparado e desfeito: guarda de lado, mas sai com rc=1 e "error: No valid patches in input", sem "Pronto" nem como recuperar; na develop, rc=0. Nada se perde.
-- A3 (recomendado) bin/forge-salvar:43 · Com `ignore=all` e só o commit do aninhado mudado, `salvar` registra e envia essa troca; a develop diz "nada novo" (mas também a grava quando há outra mudança).
-- A4 (recomendado) bin/forge-desfazer:62 · Só o commit do aninhado mudou: diz "Pronto" sem guardar nada, o último registro fica inalcançável e `--recuperar` traz um guardado antigo. Igual na develop.
-- A5 (recomendado) bin/forge-salvar:37 · O aviso mostra o nome da pasta escapado para o shell: `código\ antigo`; sem locale, `$'c\303\263digo antigo'`. Quem não programa não reconhece a pasta.
-- A6 (recomendado) bin/forge-salvar:36 · Aninhado ainda não registrado: o primeiro `salvar` grava o ponteiro sem o aviso em português, só com o texto do git em inglês. A develop faz o mesmo.
-- A7 (recomendado) bin/forge-salvar:55 · Envio recusado pelo servidor, na segunda tentativa: diz "rede ou permissão" e mostra a saída crua do git. Igual na develop.
+- A4 (recomendado) bin/forge-desfazer:91 · Só o commit do aninhado mudou, sem `ignore=all`: diz "Pronto" sem guardar nada, o último registro fica inalcançável e `--recuperar` não acha nada. Igual na develop.
+- A6 (recomendado) bin/forge-salvar:54 · Aninhado ainda não registrado: o primeiro `salvar` grava o ponteiro sem o aviso em português. A develop faz o mesmo. Trecho sem mudança; não repetido.
+- A7 (recomendado) bin/forge-salvar:135 · Envio recusado pelo servidor, na segunda tentativa: diz "rede ou permissão" e mostra a saída crua do git. Igual na develop. Trecho sem mudança; não repetido.
+- A8 (recomendado) bin/forge-desfazer:91 · Commit do aninhado já preparado e outro arquivo mudado: diz "Pronto", mas o aninhado segue preparado e o próximo `desfazer` repete sem guardar nada. A develop o tira do preparado e também não passa daí.
+- A9 (recomendado) bin/forge-salvar:29 · `.gitmodules` quebrado, sem aninhado: `salvar` e `desfazer` agora mostram "fatal: bad config line" em inglês, e seguem com o mesmo resultado da develop.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| nada novo | CT-01 | vazio; preparado e desfeito; só conteúdo do aninhado | salvar passou |
+| nada novo | CT-01 | vazio; preparado e desfeito; `ignore=all` só com ponteiro | passou (A3 resolvido) |
 | mudança comum | CT-02 | nome com espaço; arquivo novo | passou |
-| repositório aninhado | CT-03 | `ignore=all`, só ponteiro, nome com acento, parênteses, colchetes, `.git` quebrado, listado no gitignore | reprovado (A1, A2) |
+| repositório aninhado | CT-03 | `ignore=all` no `.gitmodules`, e na config da cópia; ponteiro preparado; nomes com acento, parênteses e colchetes | passou, com A4 e A8 |
 | último registro vazio | CT-04 | registro sem arquivo | passou |
-| envio recusado | CT-05 | servidor recusa e depois aceita | passou, com A7 |
-| parar no meio | CT-06 | gancho recusa; sinal no gancho; envio recusado; A2 | passou: nada se perdeu |
-| mensagens para quem não programa | CT-07 | textos novos | parcial (A5) |
+| envio recusado | CT-05 | servidor recusa e depois aceita | passou, igual à develop |
+| parar no meio | CT-06 | gancho recusa; guardar e recuperar | passou: nada se perdeu |
+| mensagens para quem não programa | CT-07 | aviso com locale C e C.UTF-8 | passou (A5 resolvido), com A9 |
 
 ## Cenários e resultado real
-Repositórios de brinquedo com remoto local, git 2.53.0, cada cenário na develop (`e7d5f2d2b`) e no código do PR.
+Repositórios de brinquedo com remoto local, git 2.53.0, mesmo roteiro na develop (`e7d5f2d2b`) e no código do PR.
 
-| Cenário | Develop | PR |
+Repetição dos defeitos:
+
+| Achado | Antes (`1e90805a0`) | Agora |
 |---|---|---|
-| sem mudança | "nada novo" | igual |
-| salvar e desfazer mudança comum | registro e revert enviados | igual |
-| só conteúdo do aninhado; preparado e desfeito (salvar) | erro rc=1 | "Não há nada novo para salvar." |
-| último registro vazio | tenta o revert e falha | recusa com explicação |
-| envio recusado ao salvar e ao desfazer | trabalho fica na pasta e sobe depois | igual |
-| gancho recusa o commit na branch protegida | arquivos preparados, na branch nova | igual |
-| sinal no gancho do commit | arquivos preparados, sem trava deixada | igual |
-| guardar e recuperar com apagado, renomeado, pasta que vira arquivo, ignorados | ignorados intactos | igual |
-| A1: `ignore=all`, commit no aninhado, outro registro no topo | desfaz o registro | "Pronto", nada guardado, nada desfeito |
-| A2: aninhado, `a` alterado, preparado e voltado ao original | rc=0, "Pronto" | rc=1, erro em inglês |
+| A1: `ignore=all`, commit no aninhado, registro no topo | "Pronto" sem desfazer | desfaz o registro, como na develop (também com `ignore` na config da cópia e com outro arquivo mudado) |
+| A2: aninhado, arquivo preparado e voltado | rc=1, "No valid patches" | rc=0, "Pronto" e como recuperar, como na develop |
+| A3: `ignore=all`, só o commit do aninhado | registrava e enviava | "Não há nada novo para salvar", como na develop |
+| A5: nome da pasta no aviso | escapado para o shell | como a pessoa o vê, com C e C.UTF-8 |
 
-**Passos do A1.** Aninhado registrado como submódulo com `ignore=all` no `.gitmodules`; criar e registrar `b.txt` na branch de trabalho; fazer um commit dentro do aninhado; `forge desfazer` com "sim". Esperado: o registro de `b.txt` é desfeito. Obtido: "Pronto: a pasta voltou ao último ponto salvo", sem material guardado e com o registro intacto.
+Projeto sem aninhado, saída comparada linha a linha:
 
-**Mensagens.** A recusa do registro vazio é clara; como na develop, o `desfazer` não passa desse registro para o anterior. O aviso do aninhado se entende ("não a conferi, não é salvo nem enviado daqui"), com a ressalva de A5. "Nada novo" substitui com vantagem o erro que culpava uma verificação do projeto.
-
-**Parar no meio.** Nenhum trabalho se perdeu: os arquivos ficaram na pasta, preparados ou guardados de lado, e `--recuperar` trouxe o guardado do A2. Não foi testado matar o processo dentro do próprio guardar ou do revert.
+| Cenário | Resultado contra a develop |
+|---|---|
+| sem mudança; mudança comum salva e desfeita | igual |
+| guardar e recuperar com apagado, renomeado, novo, ignorado e pasta que vira arquivo | igual |
+| preparado e desfeito, no `desfazer` | igual |
+| preparado e desfeito, no `salvar` | develop falha com rc=1; PR diz "nada novo" |
+| último registro vazio | develop falha no revert; PR recusa com explicação |
+| envio recusado; gancho recusa o commit; salvar na `main` | igual |
+| projeto sem registro nem remoto; arquivo de segredo | igual |
+| modo de execução, atalho e nome com quebra de linha | igual |
+| `.gitmodules` vazio com `diff.ignoreSubmodules=all` global | igual |
+| `GIT_CONFIG_COUNT` já definido no ambiente | igual |
+| `.gitmodules` quebrado | mesmo resultado, com linhas "fatal" a mais (A9) |
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho e7d5f2d2bc35807db5c8f721c2b83a694889bce7 --modulos test_salvar_desfazer`, rc=0. O head `438beca7683b` difere do revisado só pelos pareceres de review e segurança.
+`bin/forge-testes --vermelho <base> --modulos test_salvar_desfazer`, rc=0 nas duas bases, 62 testes, todos com `H=ok`. O head `e256864a1cff` difere do revisado só pelos pareceres de review e segurança.
+
+Sobre o código da rodada anterior (o delta):
 
 ```
-vermelho: base=e7d5f2d2bc35 head=438beca7683b módulos=test_salvar_desfazer (restrito por --modulos)
-revertidos à base: bin/forge-desfazer, bin/forge-salvar, changelog.d/v049-salvar-desfazer-git-protegido.md, docs/reviews/v049-salvar-desfazer-git-protegido.md, docs/security/v049-salvar-desfazer-git-protegido.md
-contagem: não prova (passa na base)=40; prova (asserção)=15
+vermelho: base=1e90805a043f head=e256864a1cff módulos=test_salvar_desfazer (restrito por --modulos)
+revertidos à base: bin/forge-desfazer, bin/forge-salvar, changelog.d/v049-salvar-desfazer-git-protegido.md, docs/qa/v049-salvar-desfazer-git-protegido.md, docs/reviews/v049-salvar-desfazer-git-protegido.md, docs/security/v049-salvar-desfazer-git-protegido.md
+contagem: não prova (passa na base)=56; prova (asserção)=6
+DesfazerProtegido.test_aninhado_ignorado_pelo_projeto_nao_segura_o_ultimo_registro · H=ok · B=falha
+DesfazerProtegido.test_falha_real_ao_guardar_e_dita · H=ok · B=falha
+DesfazerProtegido.test_guarda_o_novo_preparado_e_apagado_e_o_tirado_do_preparado · H=ok · B=falha
+DesfazerProtegido.test_guarda_sem_nada_a_gravar_nao_abre_o_aninhado · H=ok · B=falha
+SalvarProtegido.test_aninhado_ignorado_pelo_projeto_nao_e_novidade · H=ok · B=falha
+SalvarProtegido.test_aviso_mostra_o_nome_da_pasta_como_a_pessoa_o_ve · H=ok · B=falha
 ```
 
-Os 55 passam no head. Nenhum deles cobre A1 nem pega o código de saída do A2.
+Sobre a base do PR:
 
-Carga (cgroup, 4 CPUs; `cpu.pressure` ausente), início e fim desta rodada: `usage_usec` 96631184614 e 96877062157; `throttled_usec` 38952530967 e 39053976395.
+```
+vermelho: base=e7d5f2d2bc35 head=e256864a1cff módulos=test_salvar_desfazer (restrito por --modulos)
+contagem: não prova (passa na base)=42; prova (asserção)=20
+```
+
+Carga (cgroup; `cpu.pressure` ausente), antes da primeira e depois da última rodada: `usage_usec` 123354457705 e 124135682780; `throttled_usec` ao fim 50413298642.
 
 ## Mutação
-Pela mutação do CI no head revisado (brief: máquina carregada), três specs em `tests/mutantes/v049-salvar-desfazer-git-protegido*.json`, `base=e7d5f2d2bc35807db5c8f721c2b83a694889bce7`: 18 de 18 com `morreu`, nenhum sobrevivente, em `bin/forge-salvar` (linhas 11, 16, 41, 62, 90, 92, 96) e `bin/forge-desfazer` (linhas 10, 15, 62, 64, 70, 85). As linhas de guarda mudadas têm mutante; o aviso do aninhado é mensagem e tem teste.
+Pela mutação do CI (brief: máquina carregada). Os quatro jobs das specs estão verdes no head revisado. Os logs lidos são os do run de `e256864a1cff` (merge `d801f7366`, base `91917c8cd`), mesmo código: os 30 mutantes das quatro specs `tests/mutantes/v049-salvar-desfazer-git-protegido*.json` com `morreu`, nenhum sobrevivente.
+
+`bin/forge-mutante --cobertura --base e7d5f2d2bc35807db5c8f721c2b83a694889bce7`, rc=0: nenhuma condição sem mutante; duas linhas "texto sem mutante" em `bin/forge-salvar` (54 e 72), que não decidem nada.
 
 ## Não verificado
-git diferente do 2.53.0; suíte completa local (vale a do CI, verde no head revisado).
+git diferente do 2.53.0; suíte completa local (vale a do CI, verde no head revisado); tempo com milhares de arquivos.
