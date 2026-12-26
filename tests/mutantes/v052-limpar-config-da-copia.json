@@ -47,10 +47,10 @@
     },
     {
       "id": "M5",
-      "guarda": "o motivo diz a chave e nunca o valor",
+      "guarda": "o motivo não repete o valor do core.hookspath",
       "arquivo": "bin/forge-copia",
-      "de": "{motivo.split(' = ')[0]}",
-      "para": "{motivo}",
+      "de": "'core.hookspath'\", None",
+      "para": "'core.hookspath' = {ganchos!r}\", None",
       "testes": [
         "tests.test_forge_copia_varrer.ConfigDaCopia.test_o_motivo_diz_a_chave_e_nunca_o_valor"
       ]
@@ -73,6 +73,49 @@
       "para": "or None  #",
       "testes": [
         "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_marca_posta_depois_do_ultimo_status_fica"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o motivo não repete o endereço no nome da chave",
+      "arquivo": "bin/forge-copia",
+      "de": "{sem_endereco(chave)!r}",
+      "para": "{chave!r}",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_o_motivo_esconde_o_endereco_no_nome_da_chave",
+        "tests.test_fechar_git_neutro.Teste.test_o_motivo_do_fechamento_esconde_o_endereco_no_nome_da_chave"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a config é relida antes da busca na rede feita na cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if rede == g and config_fora(g, real):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_no_clone",
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_na_worktree"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o status da cópia não roda o fsmonitor da janela nem o da config global",
+      "arquivo": "bin/forge-copia",
+      "de": "\"-c\", \"core.fsmonitor=false\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j4_fsmonitor_regressao",
+        "tests.test_fechar_git_neutro.Teste.test_worktree_sai_sem_rodar_o_fsmonitor_da_config_global"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o stash list da cópia não roda o gpg.program da janela",
+      "arquivo": "bin/forge-copia",
+      "de": "\"-c\", \"log.showSignature=false\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j5_assinatura_no_stash"
       ]
     }
   ]

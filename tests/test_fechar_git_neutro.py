@@ -88,6 +88,31 @@ class Teste(unittest.TestCase):
         """COPIA-LIMPAR-CONFIG: o forge-copia limpar deixa a worktree (limpeza pendente) e não roda o fsmonitor nem o gancho."""
         self.limpeza_com_gancho(com_worktree=True)
 
+    def worktree_na_pasta_das_copias(self):
+        wt = self.tmp / ".forge-contrib" / "wt" / "wt-x"  # WORKTREE-REMOVE-LIMPAR-E-FECHAR: a pasta das cópias do forge-copia
+        wt.parent.mkdir(parents=True)
+        self.git("worktree", "add", "-q", str(wt), "melhoria/x")
+        return wt
+
+    def test_worktree_sai_sem_rodar_o_fsmonitor_da_config_global(self):
+        """A config global passa pela conferência da config local: quem impede o fsmonitor no status do forge-copia limpar é o BLINDADO."""
+        wt = self.worktree_na_pasta_das_copias()
+        fsmonitor = self.script("fsmonitor", f"touch {self.marcas}/fsmonitor\nexit 1\n")
+        self.git("config", "--global", "core.fsmonitor", str(fsmonitor))
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(wt.exists())
+        self.assertFalse((self.marcas / "fsmonitor").exists(), "nenhum git do fechamento roda o fsmonitor")
+
+    def test_o_motivo_do_fechamento_esconde_o_endereco_no_nome_da_chave(self):
+        wt = self.worktree_na_pasta_das_copias()
+        self.git("config", "exemplo.https://u:SENHA-FALSA@h.invalid/.x", "1")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(wt.exists())
+        self.assertIn("'exemplo.***.x'", r.stderr + r.stdout)
+        self.assertNotIn("SENHA-FALSA", r.stdout + r.stderr)
+
     def limpeza_com_gancho(self, com_worktree):
         ganchos = self.tmp / "ganchos"
         ganchos.mkdir()

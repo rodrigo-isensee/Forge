@@ -616,7 +616,7 @@ class Apagar(BaseVarrer):
         só o BLINDADO."""
         self.arquivo_na_base()
         d = self.novo("c1")
-        rc, saida, _ = self.no_processo(antes={"uso_recente": lambda *_: grava(d)})
+        rc, saida, _ = self.no_processo(antes={"sujeira": lambda *_: grava(d)})
         self.assertFalse(self.marca.exists(), saida)
         self.assertIn("fica 'c1': ", saida)
         return d
@@ -753,7 +753,8 @@ class MarcaNoIndice(BaseVarrer):
         self.ficam(self.marcar("--split-index", "--skip-worktree"))
 
     def recortadas(self):
-        """Clones com `g` fora do recorte e editado, com a config que deixa o `git status` sem vê-lo."""
+        """(nome, clone) com `g` fora do recorte e editado, com a config que deixa o `git status` sem vê-lo."""
+        feitos = []
         for nome, config in (("s1", ("sparse.expectFilesOutsideOfPatterns", "true")), ("s2", ("core.sparseCheckout", "false"))):
             with self.subTest(nome):
                 d = self.novo(nome)
@@ -762,22 +763,25 @@ class MarcaNoIndice(BaseVarrer):
                 self.git(d, "config", "--worktree", *config)
                 (d / "g").write_text("só aqui\n")
                 self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
-                yield d
+                feitos.append((nome, d))
+        return feitos
 
     def test_c6_sparse_com_arquivo_fora_do_recorte_editado_fica(self):
-        for d in self.recortadas():
-            (d / ".git" / "config.worktree").unlink()  # a config do recorte, fora da lista, seguraria antes; a marca fica no índice
-            self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
-            self.limpar_fica(d, "g")
-            self.assertEqual((d / "g").read_text(), "só aqui\n")
+        for nome, d in self.recortadas():
+            with self.subTest(nome):
+                (d / ".git" / "config.worktree").unlink()  # a config do recorte, fora da lista, seguraria antes; a marca fica no índice
+                self.assertEqual(self.git(d, "status", "--porcelain").stdout, "")
+                self.limpar_fica(d, "g")
+                self.assertEqual((d / "g").read_text(), "só aqui\n")
 
     def test_c6_sparse_com_a_config_do_recorte_fica(self):
-        for d in self.recortadas():
-            r = self.copia("limpar", str(d))
-            self.assertEqual(r.returncode, 2, r.stderr)
-            self.assertIn("config local fora da lista permitida: 'core.sparsecheckout'", r.stderr)
-            self.assertEqual((d / "g").read_text(), "só aqui\n")
-            self.assertTrue((d / ".git").exists())
+        for nome, d in self.recortadas():
+            with self.subTest(nome):
+                r = self.copia("limpar", str(d))
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("config local fora da lista permitida: 'core.sparsecheckout'", r.stderr)
+                self.assertEqual((d / "g").read_text(), "só aqui\n")
+                self.assertTrue((d / ".git").exists())
 
     def test_c10_bit_no_submodulo_editado_fica(self):
         fonte = self.fora / "fonte"
@@ -1071,7 +1075,8 @@ class ConfigDaCopia(BaseVarrer):
             self.env.pop(n, None)
         self.remoto, self.gancho = self.home.parent / "remoto.git", self.home.parent / "gancho"
         (self.home.parent / "falsos" / "gh").write_text(  # o gancho roda na consulta do fim do item, entre a conferência e o apagar
-            GH_ESTADOS.replace("\n", f'\ncase "$*" in *"--state all"*) [ -f "{self.gancho}" ] && . "{self.gancho}" ;; esac\n', 1))
+            GH_ESTADOS.replace("\n", f'\ncase "$*" in *"--state all"*) [ -f "{self.gancho}" ] && . "{self.gancho}" ;; '
+                               f'*"--state merged"*) [ -f "{self.gancho}-busca" ] && . "{self.gancho}-busca" ;; esac\n', 1))
 
     def publicar(self, arquivos=()):
         for nome, texto in dict(arquivos).items():
@@ -1205,6 +1210,28 @@ class ConfigDaCopia(BaseVarrer):
     def test_g4_config_posta_durante_o_gh_na_worktree(self):
         self.g4("worktree")
 
+    def antes_da_busca(self, tipo):
+        """A config entra entre a consulta do PR mesclado ao gh e a busca na rede feita na cópia."""
+        self.publicar()
+        self.remotar()
+        d = self.criar(tipo)
+        self.mesclada(d)
+        programa = self.home.parent / "upload"
+        programa.write_text(f"#!/bin/sh\ntouch '{self.marca}'\nexec git-upload-pack \"$@\"\n")
+        programa.chmod(0o755)
+        escopo = ""
+        if tipo == "worktree":
+            self.git(self.origem, "config", "extensions.worktreeConfig", "true")
+            escopo = "--worktree "
+        Path(f"{self.gancho}-busca").write_text(f"git -C '{d}' config {escopo}remote.origin.uploadpack '{programa}'\n")
+        self.limpar_fica(d, "commit fora da origem")
+
+    def test_config_posta_antes_da_busca_no_clone(self):
+        self.antes_da_busca("clone")
+
+    def test_config_posta_antes_da_busca_na_worktree(self):
+        self.antes_da_busca("worktree")
+
     def g5(self, tipo):
         """O `.git` da cópia vira um arquivo que aponta para outro clone, com o filtro na config dele."""
         d = self.filtrada(tipo)
@@ -1283,10 +1310,31 @@ class ConfigDaCopia(BaseVarrer):
         self.remotar()
         d = self.criar("clone")
         self.git(d, "config", "core.hookspath", "valor-que-nao-sai")
+        self.motivo_sem(d, "'core.hookspath'", "valor-que-nao-sai")
+
+    def test_o_motivo_esconde_o_endereco_no_nome_da_chave(self):
+        self.publicar()
+        self.remotar()
+        d = self.criar("clone")
+        for chave in ("url.https://u:SENHA-FALSA@h.invalid/.insteadOf", "url.SENHA-FALSA@h.invalid:.insteadOf"):
+            with self.subTest(chave):
+                self.git(d, "config", chave, "https://h.invalid/")
+                self.motivo_sem(d, "'url.***.insteadof'", "SENHA-FALSA")
+                self.git(d, "config", "--unset", chave)
+
+    def motivo_sem(self, d, mostrada, oculto):
+        """O limpar e o varrer --seco dizem a chave e não repetem `oculto`; o limpar diz ainda que nada se perdeu."""
+        self.envelhecer(d)
         r = self.copia("limpar", str(d))
         self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("'core.hookspath'", r.stderr)
-        self.assertNotIn("valor-que-nao-sai", r.stdout + r.stderr)
+        self.assertIn(mostrada, r.stderr)
+        self.assertIn("Nada se perdeu", r.stderr)
+        self.assertNotIn(oculto, r.stdout + r.stderr)
+        self.envelhecer(d)
+        r = self.copia("varrer", "--seco")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(mostrada, r.stdout)
+        self.assertNotIn(oculto, r.stdout + r.stderr)
 
 
 class Enviadas(BaseVarrer):

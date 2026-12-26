@@ -69,7 +69,8 @@ COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia n
 haver commit local e stash de submódulo que o `git status` não mostra); vazia ou ausente, não. Custo aceito: a sobra sem trabalho
 próprio também segura. A conferência não entra no submódulo.
 COPIA-LIMPAR-CONFIG (limpar e varrer): a cópia com config local fora da lista permitida do varrer fica, lida antes do status e
-relida antes de apagar; a busca do PR mesclado não entra em submódulo.
+relida antes de apagar e antes da busca na rede feita na cópia; o motivo diz a chave, sem o valor e com `***` no lugar da
+parte que tenha endereço. A busca do PR mesclado não entra em submódulo.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -1139,6 +1140,8 @@ def head_do_pr_mesclado(g, real, branch, rede):
     for campos in (linha.split() for linha in saida.splitlines()):
         if len(campos) != 2 or not campos[0].isdigit() or campos[1] != "false":  # PR de fork com o mesmo nome não vale (A1)
             continue
+        if rede == g and config_fora(g, real):  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à busca na cópia
+            return None
         ref = f"refs/pull/{campos[0]}/head"
         sha = (ler([*rede, "ls-remote", "origin", ref])[1].split() or [""])[0]
         ler([*rede, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
@@ -1246,10 +1249,10 @@ def fora_do_fechamento(g, real, worktree, base):
 
 def config_fora(g, real):
     """COPIA-LIMPAR-CONFIG: o motivo para a cópia ficar se a config local tem chave fora da lista do varrer ou não se lê, senão None.
-    Vem antes de todo status e de todo git com rede na cópia; o motivo diz a chave, nunca o valor."""
+    Vem antes de todo status e de todo git com rede na cópia."""
     motivo = config_da_copia(g)[0]
-    return motivo and (f"a cópia {real} fica: {motivo.split(' = ')[0]} (veja de onde vem: git config --show-origin --list; numa "
-                       "worktree, pode ser a do principal)")
+    return motivo and (f"a cópia {real} fica: {motivo}. Nada se perdeu: ela segue como estava. O que fazer: na config dela (numa worktree, "
+                       "pode ser a do principal), tire o que o motivo aponta, se você não precisa dele, e repita a limpeza")
 
 
 def avaliar(destino, base, env=None, comum=None):
@@ -1560,6 +1563,12 @@ def uso_recente(g, real):
     return rc != 0 or time.time() - uso < RECENTE_S
 
 
+def sem_endereco(chave):
+    """A chave para imprimir: a subseção com endereço (`://`) ou usuário (`@`) vira `***`, porque pode levar credencial."""
+    partes = chave.split(".")
+    return f"{partes[0]}.***.{partes[-1]}" if re.search("://|@", ".".join(partes[1:-1])) else chave
+
+
 def config_da_copia(g):
     """COPIA-VARRER-SECO (A7, condição 3): (motivo para a cópia ficar, None) se a config local tem chave fora da lista permitida
     (sem seguir include; o core.hookspath só com um valor, o exato GANCHOS_DO_FORGE) ou é ilegível; senão (None, o origin dela normalizado)."""
@@ -1572,11 +1581,11 @@ def config_da_copia(g):
         if escopo in ("local", "worktree") and chave == "core.hookspath":
             ganchos.append(valor)  # nada roda: todo git do varrer leva core.hooksPath=/dev/null (BLINDADO)
         elif escopo in ("local", "worktree") and not CONFIG_PERMITIDA.fullmatch(chave):
-            return f"config local fora da lista permitida: {chave!r}", None
+            return f"config local fora da lista permitida: {sem_endereco(chave)!r}", None
         if escopo == "local" and chave == "remote.origin.url":
             dela = url_normal(valor)
     if ganchos and ganchos != [GANCHOS_DO_FORGE]:  # um valor só, o exato: outro, prefixo ou dois valores fazem a cópia ficar
-        return f"config local fora da lista permitida: 'core.hookspath' = {ganchos!r}", None
+        return f"config local fora da lista permitida: 'core.hookspath'", None
     return None, dela
 
 
