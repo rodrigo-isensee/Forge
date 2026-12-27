@@ -47,18 +47,23 @@ lado do `gh`). Troque `123` pelo número do PR:
 forge-vigiar-ci 123
 ```
 
-Ele relê o PR a cada 30 s e sai quando não resta check pendente e os exigidos já estão no rollup. Com um check do CI no
-rollup, a espera não tem teto. Sem nenhum (o status de espera não conta), ele para na 20.ª leitura seguida:
+Ele relê o PR a cada 30 s e sai quando não resta check pendente e os exigidos já estão no rollup. A espera tem
+prazo: `fim=incerto: <o que faltou>` (4, nunca é verde) na 40.ª leitura seguida com um exigido ausente e nenhum check em
+andamento, ou na 720.ª no total. Veja por que o check não nasceu ou não termina, corrija e lance de novo. Sem nenhum
+check (o status de espera não conta), ele para na 20.ª leitura seguida:
 `fim=erro: nenhum check depois de 20 leituras` (2). O CI não nasceu: veja se há conflito com a base
 (`gh pr view 123 --json mergeable`) e se o workflow disparou (`gh run list --branch <branch>`), corrija e lance de novo.
 
 Exigidos: os do ruleset e da proteção da branch de destino do PR, lidos uma vez, mais os de
-`--exige <check>`, que soma. Um exigido só conta em success. PR em conflito (`mergeable` CONFLICTING) sai antes do
+`--exige <check>`, que soma. Se o token não lê a proteção, o verde diz isso na linha (`fim=verde; a proteção de <base> não
+foi lida: ...`, 0): confira os exigidos dela. Sem ruleset nem `--exige`, ele vira `fim=incerto` (4): diga-os com `--exige`.
+Um exigido só conta em success. PR em conflito (`mergeable` CONFLICTING) sai antes do
 rollup, e o verde só vale com o PR MERGEABLE (UNKNOWN relê, até 10 leituras com o CI verde). O nome de espera
 (`bateria (espera parecer)`, `catraca (espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho:
 <checks>` (1, os reprovados, STALE inclusive, e o exigido pulado ou neutro), `fim=conflito` (1, o GitHub não roda o CI
 nem mescla o PR em conflito: traga a base e envie de novo), `fim=espera: <nomes>` (3, só falta o exigido que tem o
-nome de espera no rollup, concluído ou pendente: o parecer ou o rótulo; nunca é verde), `fim=MERGED` (0) ou
+nome de espera no rollup, concluído ou pendente: o parecer ou o rótulo; nunca é verde), `fim=incerto: <o que faltou>`
+(4, o prazo acabou ou ninguém disse os exigidos), `fim=MERGED` (0) ou
 `fim=CLOSED` (1) se o PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR, as regras do destino, o estado é
 desconhecido ou o `mergeable` não chega no teto. O aviso é a saída da tarefa. Só leitura (`gh pr view`, `gh api`), sem
 custo; nunca dentro de hook (ADR 0003).
