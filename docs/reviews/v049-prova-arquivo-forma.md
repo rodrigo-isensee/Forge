@@ -3,30 +3,29 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-prova-arquivo-forma
-commit: 3e1f58a8f629b15574c8832ac041db09e250d644
-parecer: aprovado
+commit: e67fa1efbeda030eaadf494a3270845b3f2639d2
+parecer: reprovado
 revisor: forge:tech-lead
-data: 2026-12-26
+data: 2026-12-27
 ---
-# Review: v049, prova de arquivo fora da forma (E1.4065, PR 1829)
+# Review: v049, prova de arquivo fora da forma (E1.4079, PR 1829)
 
-Diff inteiro lido contra a `develop` (merge-base 91917c8cd01416cb86b49a5623bd14e5f0d0a895): `bin/forge-check`, o fragmento do changelog, a spec de mutação e o teste novo. Revisor sem autoria no código.
+Revalidação. Lido só o delta de 6af5c0da6b4345f75fcef5aa83acf4740bf09970 até o `commit:`: `bin/forge-check`, o fragmento do changelog, as duas specs de mutação e o teste. Revisor sem autoria no código.
 
 ## Achados
-- A1 (recomendado) docs/regras/R-PROVA.md:13 · a regra lista o tipo `arquivo`, mas não diz a forma agora exigida (`test -e|-f|-d|-s <caminho>`, um caminho por PQ); quem escreve o brief à mão só a descobre na recusa. Acrescentar a forma ao lado da do PQ `cmd`.
+- A2 (bloqueante) bin/forge-check:13488 · a entrega passa a pular, calada, a linha com prova tipada que não começa pelo rótulo; o selo já a pulava. Prova falsa que antes reprovava na entrega agora cumpre, sem recusa no selo. Reproduzido nas duas versões. O selo deve recusar essa linha.
+
+## Sondas
 
 ## Parecer
-Aprovado.
+Reprovado, por um defeito provado no delta. O detalhe da reprodução foi só no relatório a quem coordena.
 
-1. **Mesma regra nos dois lugares.** O selo (`conferir_pq`) e a entrega (`prova_do_arquivo`) leem a forma só de `caminho_da_prova` e extraem o comando com a mesma expressão. Sonda sobre os 16168 briefs gravados, com 7036 provas `arquivo`: nenhuma divergência entre o selo e a entrega.
-2. **Mensagem.** As duas dão a forma certa e "um caminho por PQ"; a da entrega acrescenta corrigir a linha e selar de novo.
-3. **Gerador.** O único texto de prova `arquivo` que o `brief gerar` escreve é `test -e <caminho>`, inclusive para o papel sem Bash, e ele é aceito. O teste do PR prende isso para a etapa de código.
-4. **Brief antigo já selado.** Tem saída: a entrega reprova, corrige-se a linha, sela-se de novo e a entrega cumpre; o teste percorre o caminho inteiro. Na mesma sonda, 236 provas antigas estão fora da forma (caminho sem `test`, na maioria das lidas); elas só reprovam se a entrega for conferida de novo.
-5. **Afrouxa regra? Não.** O PR só aperta: o que saía como "não conferido", sem reprovar, passa a reprovar, e o caminho vazio, que era lido como a raiz do commit, também. Nenhuma forma recusada antes passa a ser aceita. As duas linhas `isentas` da spec cobrem a condição que mudou de função, provada pelos mutantes novos. A catraca pede o rótulo do dono porque o arquivo é de controle, não por afrouxamento.
-6. **Tamanho e testes.** 33 linhas mudadas em `bin/forge-check`, um comportamento só. `python3 -m unittest tests.test_prova_arquivo_forma`: 8 testes, OK. Mutação do diff no CI: os 8 mutantes de `tests/mutantes/v049-prova-arquivo-forma.json` morreram.
+1. **Afrouxa controle? Sim (A2).** Igualar as duas pontas é certo, mas o delta igualou pela mais frouxa: a linha que o selo ignora deixou de ser conferida também na entrega, em qualquer tipo de prova, e nada avisa. É o mesmo falso verde que o PR corrige. Nos 16181 briefs gravados não há linha assim, o que mede a frequência e não fecha a passagem.
+2. **Correção sugerida.** O selo reprova a linha do `Pronto quando` que traz prova com tipo fora do início e ensina a forma; a entrega também a reprova, para o brief já selado. As duas pontas seguem iguais, agora pela mais estrita. O teste `test_selo_e_entrega_leem_as_mesmas_linhas` hoje prende o comportamento frouxo e muda junto, com o mutante do ramo novo. O corpo do PR e o fragmento, que descrevem o texto corrido como não conferido, acompanham.
+3. **O A1 do parecer anterior sai.** O texto da regra está no teto de tamanho medido (`tests/fixtures/metricas-texto.json`), e a recusa do selo e a da entrega ensinam a forma certa. Não é pendência.
+4. **O resto do delta está certo.** O caminho que sempre existe e o segundo comando na mesma prova passam a reprovar nas duas pontas, pela mesma função. Nas 7047 provas `arquivo` gravadas, nenhuma muda de veredito entre as duas versões.
+5. **Testes.** `python3 -m unittest tests.test_prova_arquivo_forma`: 10 testes, OK. Os dois checks de mutação do diff, um por spec, estão verdes no CI; o registro deles não foi lido aqui.
 
-Limite que já existia e o PR declara: `-f`, `-d` e `-s` conferem só a existência do caminho, não o tipo nem o tamanho.
+CI do PR lido com `gh pr checks 1829`: verde fora os checks que esperam o parecer ou o rótulo. Ele não alcança o A2, porque o teste do delta espera esse comportamento.
 
-CI do PR lido com `gh pr checks 1829`: verde fora os checks que esperam o parecer ou o rótulo.
-
-- ci: 3e1f58a8f629b15574c8832ac041db09e250d644 verde
+- ci: e67fa1efbeda030eaadf494a3270845b3f2639d2 verde
