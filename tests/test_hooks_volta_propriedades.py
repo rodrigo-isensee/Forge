@@ -39,6 +39,21 @@ LANCADOR_MEDIDO = test_hooks.LANCADOR.replace(
     "finally:\n    open(os.environ['FORGE_MEDIDA_DO_HOOK'], 'w').write(repr(time.monotonic() - inicio_do_hook))").replace(
     "import runpy, sys, time", "import os, runpy, sys, time")
 
+# TESTES-INSTAVEIS-QUE-PARAM-ENTREGA: o teto do orçamento é relativo. A referência é a CPU do `parecer` sobre a mesma linha
+# crítica sem as palavras, na mesma máquina e rodada: a máquina lenta encarece os dois lados. Com a máquina livre, o dobro
+# dela (1,5 s) são os 3 s do prazo de produção.
+VEZES_A_REFERENCIA = 2
+TOMADAS_DO_ORCAMENTO = 3
+# O custo que cresce com o quadrado das palavras, posto de propósito no teto que os dois hooks conferem com o marcador.
+CUSTO_QUADRATICO = """
+teto = _comum.excede_o_teto
+def quadratico(texto):
+    palavras = texto.split()
+    sum(a is b for a in palavras for b in palavras)
+    return teto(texto)
+_comum.excede_o_teto = quadratico
+"""
+
 
 class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
 
@@ -133,19 +148,21 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
 
     def test_t_orcamento_por_numero_de_palavras(self):  # item 1 do critério de fim do bloco T (proposta caminho-rev10)
         """Para cada tipo de palavra de `TIPOS_DO_ORCAMENTO` e cada tamanho, os dois hooks reais, com o vigia de
-        produção, recusam a chamada com o marcador (código 2, com a regra) em menos de 3 s, e não deixam o timeout de
-        10 s do Claude Code liberá-la. O texto é `: <palavras>; <linha crítica direta>`.
+        produção, recusam a chamada com o marcador (código 2, com a regra) sem o número de palavras encarecer a decisão
+        além do teto (`acima_do_orcamento`). O texto é `: <palavras>; <linha crítica direta>`.
 
-        P3 da 0.43.1: os 3 s são de CPU do hook (`MedidaDeCpu`, filhos esperados), e não do relógio da chamada inteira,
-        que media 3,07 a 3,36 s no CI carregado sem o código mudar. O hook roda com o vigia de decisão largo (o dos
+        O custo é a CPU do hook (`MedidaDeCpu`, filhos esperados), e não o relógio (P3 da 0.43.1), e o teto é relativo à
+        referência da mesma rodada: em segundos fixos, o CI lento deu 4,38 s contra 4,2 s sem o diff tocar os hooks. O
+        custo que não depende das palavras não é deste teste: quem o conta é o `test_corpus_nos_dois_hooks`. O hook roda com o vigia de decisão largo (o dos
         testes, `producao=False`): com o de produção, a máquina carregada fazia o vigia de 3 s de relógio recusar antes
-        do teto, com outra mensagem. Caber em 3 s de CPU é a máquina livre decidir pelo teto antes do vigia; que o vigia
-        recusa antes dos 10 s do Claude Code, com carga, provam os `test_t_vigia_*`. A parede só vai à mensagem."""
+        do teto, com outra mensagem. Que o vigia recusa antes dos 10 s do Claude Code, com carga, provam os
+        `test_t_vigia_*`."""
         _comum, conformidade, parecer = modulos_dos_hooks()
         montados = self.modelos_montados()
         corpos = corpus_da_volta_unica()["corpos"]
         tamanhos = {"1 mil": 1000, "o teto": _comum.TETO_DE_PALAVRAS, "o teto + 1": _comum.TETO_DE_PALAVRAS + 1,
                     "o teto de caracteres": None}
+        referencia = min(self.referencia_de_cpu(montados) for _ in range(TOMADAS_DO_ORCAMENTO))
         pior = 0.0
         for tipo, (unidade, por_unidade, curta) in self.TIPOS_DO_ORCAMENTO.items():
             for nome, n in tamanhos.items():
@@ -156,15 +173,43 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
                 for hook in ("conformidade", "parecer"):
                     texto = f"{palavras}; {corpos[hook]}"
                     with self.subTest(tipo=tipo, tamanho=nome, hook=hook):
-                        codigo, erro, parede, cpu = self.decidir_medido(montados, hook, texto, producao=False)
+                        codigo, erro, _, cpu = self.decidir_medido(montados, hook, texto, producao=False)
                         pior = max(pior, cpu)
                         self.assertEqual(codigo, 2, f"{codigo}: {erro.strip()}")
                         self.assertRegex(erro, r"^R-[A-Z]+: ")
-                        medida = f"{len(texto)} caracteres: CPU {cpu:.2f} s, parede do hook {parede:.2f} s"
-                        self.assertLess(cpu, _comum.prazo_da_decisao(), medida)  # HOOK-PRAZO-SOB-CARGA: o de produção
+                        self.assertIsNone(self.acima_do_orcamento(montados, hook, texto, cpu, referencia))
                         if n != 1000:  # `:`, o corpo e as palavras passam de 5 mil: quem recusa é o teto, não a regra do corpo
                             self.assertRegex(erro, "o teto é|linha longa demais")  # o 2.o: o teto antigo do conformidade
-        print(f"\n[T] pior CPU de decisão: {pior:.2f} s", file=sys.stderr)
+        print(f"\n[T] pior CPU de decisão: {pior:.2f} s, referência {referencia:.2f} s", file=sys.stderr)
+
+    def test_t_orcamento_reprova_o_custo_quadratico(self):
+        """O teto relativo não é frouxo: com `CUSTO_QUADRATICO` no hook, a chamada de 20 mil palavras passa dele em todas
+        as tomadas; a mesma chamada sem ele cabe."""
+        montados = self.modelos_montados()
+        texto = f": {'x ' * 20_000}; {corpus_da_volta_unica()['corpos']['conformidade']}"
+        referencia = self.referencia_de_cpu(montados)
+        for antes, espera in (("", self.assertIsNone), (CUSTO_QUADRATICO, self.assertIsNotNone)):
+            with self.subTest(quadratico=bool(antes)):
+                codigo, erro, _, cpu = self.decidir_medido(montados, "conformidade", texto, producao=False, antes=antes)
+                self.assertEqual(codigo, 2, erro)
+                self.assertRegex(erro, "o teto é")
+                espera(self.acima_do_orcamento(montados, "conformidade", texto, cpu, referencia, antes=antes))
+
+    def referencia_de_cpu(self, montados):
+        """A CPU do `parecer` sobre a linha crítica dele sem as palavras: o custo de decidir, nesta máquina e agora."""
+        critica = corpus_da_volta_unica()["corpos"]["parecer"]
+        return self.decidir_medido(montados, "parecer", f": x; {critica}", producao=False)[3]
+
+    def acima_do_orcamento(self, montados, hook, texto, cpu, referencia, **como):
+        """None se `cpu` cabe em `VEZES_A_REFERENCIA` vezes a `referencia`, ou a medida (str). A que não cabe é tomada de
+        novo, com a referência ao lado: o pico de carga passa, e o custo do código volta em todas as tomadas."""
+        medidas = [(cpu, referencia)]
+        while medidas[-1][0] >= VEZES_A_REFERENCIA * medidas[-1][1]:
+            if len(medidas) == TOMADAS_DO_ORCAMENTO:
+                return f"{len(texto)} caracteres: CPU/referência, em s: " + ", ".join(f"{c:.2f}/{r:.2f}" for c, r in medidas)
+            referencia = self.referencia_de_cpu(montados)
+            medidas.append((self.decidir_medido(montados, hook, texto, producao=False, **como)[3], referencia))
+        return None
 
     def test_t_reconhecedor_da_reavaliacao_e_linear(self):  # item 2 do critério de fim do bloco T
         """`reavaliacao_das_palavras` e `separar_lancadores` sozinhas, com 50 mil palavras, rodam em menos de 2 s de CPU (a
@@ -180,13 +225,15 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
                     _comum.separar_lancadores([p or "" for p in palavras])
                 self.assertLess(medida.cpu, 2.0, f"{nome}: {medida.texto()}")
 
-    def decidir_medido(self, montados, hook, texto, subida=0, producao=True, **como):
+    def decidir_medido(self, montados, hook, texto, subida=0, producao=True, antes="", **como):
         """(código, stderr, parede do hook, CPU do processo) do hook real sobre `texto`: a parede vem de dentro do lançador
         (sem a subida do interpretador), a CPU, de `MedidaDeCpu`; sem o prazo de 10 s do Claude Code a matar o hook.
         `subida`: segundos de espera antes de o lançador começar, a fila da máquina carregada na subida do interpretador.
-        `producao`: o vigia de decisão de produção (3 s); False, o largo dos testes."""
+        `producao`: o vigia de decisão de produção (3 s); False, o largo dos testes.
+        `antes`: código que o lançador roda antes do hook, com o `_comum` já importado."""
         self.assertNotEqual(LANCADOR_MEDIDO, test_hooks.LANCADOR, "o lançador medido tem a medida")
         lancador = LANCADOR_MEDIDO.replace("import os, runpy, sys, time", f"import os, runpy, sys, time\ntime.sleep({float(subida)!r})")
+        lancador = lancador.replace("sys.argv = [sys.argv[2]]", f"{antes}\nsys.argv = [sys.argv[2]]")
         raiz, entrada, proc = montados[hook]
         entrada = json.loads(json.dumps(entrada))
         entrada["tool_input"]["command"] = texto
