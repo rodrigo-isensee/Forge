@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "so o PR cujo head contem o HEAD vale",
       "arquivo": "bin/forge-copia",
-      "de": "        if sha and ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", sha])[0] == 0:",
+      "de": "        if sha and ler_nos_dois(g, \"merge-base\", \"--is-ancestor\", \"HEAD\", sha)[0] == 0:",
       "para": "        if sha:",
       "testes": [
         "tests.test_forge_copia.Limpar.test_o_pr_mesclado_que_nao_contem_o_head_nao_vale"
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "sem PR mesclado que contenha o HEAD, a conferencia fica a de sempre",
       "arquivo": "bin/forge-copia",
-      "de": "ler([*g, *cmd, pr]) if pr else (rc, saida)",
-      "para": "ler([*g, *cmd, pr]) if True else (rc, saida)",
+      "de": "            if pr:  # depois do --not",
+      "para": "            if True:  # depois do --not",
       "testes": [
         "tests.test_forge_copia.Limpar.test_commit_fora_da_origem_fica"
       ]

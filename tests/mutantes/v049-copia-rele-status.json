@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-rele-status",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o histórico conferido vem dos objetos, não do índice de commits gravado",
+      "arquivo": "bin/forge-copia",
+      "de": "BLINDADO += (\"-c\", \"core.commitGraph=false\")",
+      "para": "BLINDADO += ()",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_indice_que_esconde_o_commit_local_nao_solta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o erro do índice, que já segurava, segue segurando (segunda leitura)",
+      "arquivo": "bin/forge-copia",
+      "de": "    return rc, saida + com_indice",
+      "para": "    return 0, saida + com_indice",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_erro_do_indice_segue_segurando"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o que a leitura sem o índice acusa segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    return rc, saida + com_indice",
+      "para": "    return rc, com_indice",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_indice_que_esconde_o_commit_local_nao_solta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o aviso do status sobre o índice danificado segura",
+      "arquivo": "bin/forge-copia",
+      "de": "ler_com_aviso([*g, *COM_INDICE, *cmd])",
+      "para": "ler_com_aviso([*g, *cmd])",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_indice_cortado_segura_pelo_aviso_e_sem_ele_a_copia_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o status é lido de novo depois da consulta do PR",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir += [conferir[0], ([*cmd, pr], motivo)]",
+      "para": "conferir += [([*cmd, pr], motivo)]",
+      "testes": [
+        "tests.test_forge_copia_rele_status.UltimaLeitura.test_limpar_clone",
+        "tests.test_forge_copia_rele_status.UltimaLeitura.test_varrer_worktree"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): os commits são lidos de novo depois da consulta do PR",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir += [conferir[0], ([*cmd, pr], motivo)]",
+      "para": "conferir += [conferir[0]]",
+      "testes": [
+        "tests.test_forge_copia_rele_status.UltimaLeitura.test_commit_na_ultima_consulta_segura"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): a config é conferida de novo antes do status relido",
+      "arquivo": "bin/forge-copia",
+      "de": "if fora := config_fora(g, real):  # antes do status, como",
+      "para": "if fora := None:  # antes do status, como",
+      "testes": [
+        "tests.test_forge_copia_rele_status.UltimaLeitura.test_config_posta_depois_da_rede_segura_antes_do_status"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o gitlink posto durante a consulta segura no varrer",
+      "arquivo": "bin/forge-copia",
+      "de": "if not sombra or consultou:",
+      "para": "if not sombra:",
+      "testes": [
+        "tests.test_forge_copia_rele_status.UltimaLeitura.test_varrer_clone"
+      ]
+    }
+  ]
+}

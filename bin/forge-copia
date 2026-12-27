@@ -58,6 +58,8 @@ por troca de nome para o .lixo/ e rmtree pelo fd, só se a pasta movida é a con
 sai 1), e a administração dela depois, pelo fd; travada (git worktree lock) fica com 1; nunca `git worktree remove` nem `prune`.
 COPIA-LIMPAR-PR-MESCLADO: com a branch remota apagada, o commit contido no refs/pull/<n>/head de um PR MERGED da branch (do próprio
 repositório, pelo gh com --state merged) conta como na origem; o resto da conferência fica igual.
+COPIA-LEVE-DISCO (v049 E1.4095): achado esse PR, a cópia é lida de novo depois da última consulta ao gh e à rede, e o escrito nesse
+intervalo segura; o histórico vem dos objetos, não do índice de commits (commit-graph) gravado, e o erro do índice segue segurando.
 FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pode ser link), conferido pelo caminho real; o limpar
 resolve o caminho e acha o clone por qualquer um dos dois. O limpar também apaga o clone em --detach do fechamento (o --d2, ou o
 da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), com o mesmo origin da pasta de onde roda, o HEAD contido
@@ -167,6 +169,8 @@ BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=fals
             "-c", "protocol.ext.allow=never")  # COPIA-VARRER-SECO (A7): todo git na cópia, sem hook, fsmonitor, lazy fetch nem ext::
 BLINDADO += ("-c", "log.showSignature=false", "-c", "core.untrackedCache=false")  # nem o gpg.program da cópia no `stash list` (J5)
 BLINDADO += ("--no-replace-objects",)  # COPIA-LIMPAR-PYCACHE: o `git replace` da cópia não troca a árvore nem o commit conferidos
+BLINDADO += ("-c", "core.commitGraph=false")  # COPIA-LEVE-DISCO (v049 E1.4095): o histórico vem dos objetos, não do índice de commits gravado
+COM_INDICE = ("-c", "core.commitGraph=true")  # depois do BLINDADO, religa o índice onde o erro dele já segurava: nada passa a sair por isso
 AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
@@ -1178,6 +1182,17 @@ def ler_com_aviso(cmd, cwd=None, teto=None):
     return r.returncode, r.stdout, r.stderr
 
 
+def ler_nos_dois(g, *cmd):
+    """COPIA-LEVE-DISCO (E1.4095, E1.4109): (rc, saída) de um comando em que o vazio com rc 0 solta a cópia, lido sem o índice de commits
+    e com ele: o erro de qualquer uma das duas segura e, sem erro, a saída é a soma delas. Quem já acusou na primeira também lê a
+    segunda: a releitura com o PR mesclado percorre menos histórico e pode não ver o erro do índice."""
+    rc, saida = ler([*g, *cmd])
+    if rc:  # o erro já segura
+        return rc, saida
+    rc, com_indice = ler([*g, *COM_INDICE, *cmd])
+    return rc, saida + com_indice
+
+
 def fim_do_item(copia, branch, base):
     """None se o item acabou (PR do próprio repositório MERGED ou CLOSED e nenhum OPEN; sem PR, `vazio: sim`); senão o motivo para a cópia ficar."""
     rc, saida = ler(["gh", "pr", "list", "--head", branch, "--state", "all", "--json", "state,isCrossRepository",
@@ -1213,8 +1228,8 @@ def head_do_pr_mesclado(g, real, branch, rede):
             return None
         ref = f"refs/pull/{campos[0]}/head"
         sha = (ler([*rede, "ls-remote", "origin", ref])[1].split() or [""])[0]
-        ler([*rede, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
-        if sha and ler([*g, "merge-base", "--is-ancestor", "HEAD", sha])[0] == 0:
+        ler([*rede, *COM_INDICE, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
+        if sha and ler_nos_dois(g, "merge-base", "--is-ancestor", "HEAD", sha)[0] == 0:
             return sha
     return None
 
@@ -1316,6 +1331,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
     projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
     COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
+    COPIA-LEVE-DISCO (E1.4095): achado o PR mesclado, a config, o status, os commits e o gitlink são lidos de novo: a última leitura vem
+    depois de toda consulta ao gh e à rede, e o que foi escrito durante ela segura a cópia.
     COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre."""
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
@@ -1323,9 +1340,12 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
-    for cmd, motivo in conferir:
-        rc, saida, aviso = ler_com_aviso([*g, *cmd])
-        if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
+    consultou = False
+    for cmd, motivo in conferir:  # a lista cresce uma vez, depois da consulta do PR
+        if cmd[0] != "status":
+            rc, saida = ler_nos_dois(g, *cmd)
+        else:  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
+            rc, saida, aviso = ler_com_aviso([*g, *COM_INDICE, *cmd])
             if aviso:  # a pasta sem leitura não entra na lista e o rc é 0: só o aviso a conta
                 return (f"a cópia {real} tem aviso do `git status`, que pode não ter lido tudo: {aviso.splitlines()[0]!r}; ela fica (corrija o "
                         "que o aviso aponta, como a permissão da pasta ou o padrão no .gitattributes, e repita a limpeza)")
@@ -1333,7 +1353,12 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
             saida = "\0".join(e for e in saida.split("\0") if not publicado(g, real, e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
-            rc, saida = ler([*g, *cmd, pr]) if pr else (rc, saida)  # depois do --not, o sha do PR também sai da conta
+            if pr:  # depois do --not, o sha do PR também sai da conta
+                if fora := config_fora(g, real):  # antes do status, como na primeira leitura
+                    return fora
+                pr_mesclado, consultou = False, True  # uma consulta só: nada de rede depois da releitura
+                conferir += [conferir[0], ([*cmd, pr], motivo)]
+                continue
         if rc or saida.strip():
             return f"a cópia {real} tem {motivo}; ela fica"
     if historico_trocado(g, real):
@@ -1349,7 +1374,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         return (f"a cópia {real} tem marca no índice que esconde mudança do `git status`: {marcada[2:]!r} (todas: `git ls-files -v`, letra "
                 "minúscula ou S; para tirar: `git update-index --no-assume-unchanged <arquivo>`, `git update-index --no-skip-worktree "
                 "<arquivo>` ou `git sparse-checkout disable`); ela fica")
-    if not sombra:  # depois da marca: o bit no próprio gitlink mantém o motivo dele
+    if not sombra or consultou:  # depois da marca: o bit no próprio gitlink mantém o motivo dele
         rc, indice = ler([*g, "ls-files", "--stage", "-z"])
         if rc:
             return f"a cópia {real} tem índice que não abre (git ls-files --stage falhou); ela fica"
@@ -1409,7 +1434,7 @@ def fora_do_fechamento(g, real, worktree, base):
     rc, locais = ler([*g, "for-each-ref", "--format=%(refname)", "refs/heads/"])
     if rc or any(b != padrao for b in locais.split()):  # o clone de item (--branch) posto em --detach não é o do fechamento
         return "a cópia não está numa branch e tem branch local além da padrão do clone (clone de item fica)"
-    if not any(ler([*g, "merge-base", "--is-ancestor", "HEAD", ref])[0] == 0 for ref in candidatas(base)):
+    if not any(ler_nos_dois(g, "merge-base", "--is-ancestor", "HEAD", ref)[0] == 0 for ref in candidatas(base)):
         return f"a cópia não está numa branch e o HEAD dela não está em {base}"
     return None
 
@@ -1567,7 +1592,7 @@ def enviada(g, real, worktree, branch, env):
     revs = ["HEAD", *([] if worktree else ["--exclude=refs/remotes/*", "--all"]), *reflog.split()]  # no clone, toda ref local (S1)
     rc_wt, refs = ler([*g, "for-each-ref", "--format=%(objectname)", "refs/worktree/", "refs/bisect/"])  # A1e: as refs só dela
     rc, revs = rc or rc_wt, revs + refs.split()
-    rc_rev, fora = ler([*g, "rev-list", "--ignore-missing", *revs, "--not", *vivos])  # o vivo que a cópia não tem não solta nada
+    rc_rev, fora = ler_nos_dois(g, "rev-list", "--ignore-missing", *revs, "--not", *vivos)  # o vivo que a cópia não tem não solta nada
     if rc or rc_rev or fora.strip():
         return "commit fora dos ramos vivos do origin (ls-remote de agora)", None
     return None, head
@@ -2247,7 +2272,7 @@ def conferir(g, repo):
     if os.path.lexists(os.path.join(repo, "objects", "info", "alternates")):
         print(f"forge-copia: aviso: {repo} depende de outro repositório (alternates); base não criada", file=sys.stderr)
         return 1
-    if rc := git_fora("--git-dir", repo, "fsck", "--full", "--no-dangling"):
+    if rc := git_fora("--git-dir", repo, *COM_INDICE, "fsck", "--full", "--no-dangling"):  # ele confere também o índice de commits
         print(f"forge-copia: aviso: objeto de {repo} não confere com o hash (fsck rc {rc}); recrie a base por --desligar", file=sys.stderr)
         return rc
     return git_fora("--git-dir", repo, "config", "--bool", "forge.conferida", "true")

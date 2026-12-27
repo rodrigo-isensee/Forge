@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "COPIA-SUBMODULO-NO-INDICE: a recusa vale no caminho sem a sombra (limpar e varrer --seco)",
       "arquivo": "bin/forge-copia",
-      "de": "    if not sombra:  # depois da marca",
-      "para": "    if sombra:  # depois da marca",
+      "de": "    if not sombra or consultou:  # depois da marca",
+      "para": "    if sombra or consultou:  # depois da marca",
       "testes": [
         "tests.test_forge_copia_varrer.Submodulo.test_c11_bit_dentro_do_submodulo_fica"
       ]
