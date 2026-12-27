@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SDP-M24",
+      "guarda": "E1.4039: o ignore=all do projeto vale",
+      "arquivo": "bin/forge-desfazer",
+      "de": "= all ]; then poe",
+      "para": "= nunca ]; then poe",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_aninhado_ignorado_pelo_projeto_nao_segura_o_ultimo_registro"
+      ]
+    },
+    {
+      "id": "SDP-M25",
+      "guarda": "E1.4039: a config do aninhado não manda abri-lo",
+      "arquivo": "bin/forge-desfazer",
+      "de": "else poe \"${e%%$'\\n'*}\" dirty; fi",
+      "para": "else :; fi",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_config_do_aninhado_nao_manda_abrir"
+      ]
+    },
+    {
+      "id": "SDP-M26",
+      "guarda": "E1.4039: sem o .gitmodules na pasta, vale o registrado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "if [ -e .gitmodules ]; then",
+      "para": "if true; then",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_config_do_aninhado_nao_manda_abrir"
+      ]
+    },
+    {
+      "id": "SDP-M27",
+      "guarda": "E1.4039: guardado e limpo é sucesso, mesmo com o erro do git",
+      "arquivo": "bin/forge-desfazer",
+      "de": "if [ \"$rc\" -ne 0 ] && [ \"$depois\"",
+      "para": "if false && [ \"$depois\"",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_guarda_sem_nada_a_gravar_nao_abre_o_aninhado"
+      ]
+    },
+    {
+      "id": "SDP-M28",
+      "guarda": "E1.4039: sem material guardado, a falha é dita",
+      "arquivo": "bin/forge-desfazer",
+      "de": "&& [ \"$depois\" != \"$antes\" ] \\",
+      "para": "&& true \\",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_real_ao_guardar_e_dita"
+      ]
+    },
+    {
+      "id": "SDP-M29",
+      "guarda": "E1.4039: com mudança ainda na pasta, a falha é dita",
+      "arquivo": "bin/forge-desfazer",
+      "de": "&& [ -z \"$resto\" ]; then",
+      "para": "&& true; then",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_real_ao_guardar_e_dita"
+      ]
+    },
+    {
+      "id": "SDP-M30",
+      "guarda": "E1.4039: a falha ao guardar encerra com erro",
+      "arquivo": "bin/forge-desfazer",
+      "de": "[ \"$rc\" -eq 0 ] || die \"não consegui guardar",
+      "para": "true || die \"não consegui guardar",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_real_ao_guardar_e_dita"
+      ]
+    },
+    {
+      "id": "SDP-M31",
+      "guarda": "E1.4039: a mensagem do git aparece na falha real",
+      "arquivo": "bin/forge-desfazer",
+      "de": "[ -z \"$erro\" ] || printf",
+      "para": "true || printf",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_real_ao_guardar_e_dita"
+      ]
+    }
+  ]
+}

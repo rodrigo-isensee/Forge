@@ -1438,7 +1438,8 @@ class BriefSugereACopia(BriefComum, unittest.TestCase):
         self.assertEqual(rc, 0, erros)
         copia = self.home / ".forge-contrib" / "wt" / "x-dev-exemplo"
         self.assertIn(f"- cópia só sua (novo) (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch melhoria/x "
-                      "--papel dev-exemplo` e o --origem do repositório (no Forge, worktree no lugar de clone); nunca a cópia de outro agente", saida.split("## Ler", 1)[1].split("\n## ", 1)[0])
+                      "--papel dev-exemplo --instalar` e o --origem do repositório (no Forge, worktree no lugar de clone); "
+                      "as dependências vêm pelo --instalar: nunca as instale nem as copie à mão; nunca a cópia de outro agente", saida.split("## Ler", 1)[1].split("\n## ", 1)[0])
 
     def test_brief_de_parecer_cria_o_clone_de_revisao(self):
         """COPIA-REVISAO (A1 do review do #889): o portão parte do head remoto da branch, pelo `--revisao`, sem git clone à mão."""
@@ -1448,7 +1449,7 @@ class BriefSugereACopia(BriefComum, unittest.TestCase):
                 saida, rc, erros = self.gerar(etapa=etapa)
                 self.assertEqual(rc, 0, erros)
                 ler = saida.split("## Ler", 1)[1].split("\n## ", 1)[0]
-                self.assertIn(f"`forge-copia clone {copia} --branch melhoria/x --papel dev-exemplo --revisao` e o --origem do repositório "
+                self.assertIn(f"`forge-copia clone {copia} --branch melhoria/x --papel dev-exemplo --revisao --instalar` e o --origem do repositório "
                               "(o head remoto da branch, nunca git clone à mão)", ler)
                 self.assertNotIn("worktree no lugar de clone", ler)
         self.assertNotIn("--revisao", self.gerar(etapa="codigo")[0])
@@ -1660,7 +1661,7 @@ class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
     def test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao(self):
         copia = self.worktree("x-dev-exemplo")
         ler = self.ler(etapa="review")
-        self.assertIn(f"`forge-copia clone {copia}-2 --branch melhoria/x --papel dev-exemplo --revisao`", ler)
+        self.assertIn(f"`forge-copia clone {copia}-2 --branch melhoria/x --papel dev-exemplo --revisao --instalar`", ler)
         self.assertNotIn("já criada", ler)
 
 

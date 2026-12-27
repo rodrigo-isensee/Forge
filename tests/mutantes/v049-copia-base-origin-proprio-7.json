@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K47",
+      "guarda": "a base que já existe anda",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir(g, base) or buscar_do_principal(g, local, base)",
+      "para": "conferir(g, base) or 0",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_de_novo_traz_o_commit_novo_sem_refazer_o_fsck"
+      ]
+    },
+    {
+      "id": "K48",
+      "guarda": "a base nova recebe os objetos",
+      "arquivo": "bin/forge-copia",
+      "de": "rc or buscar_do_principal(g, local, novo)",
+      "para": "rc or 0",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K49",
+      "guarda": "A9: o sinal dentro do Popen ainda mata o grupo",
+      "arquivo": "bin/forge-copia",
+      "de": "            if sinais:\n                matar()",
+      "para": "            if False:\n                matar()",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_sinal_dentro_do_popen_ainda_mata_o_grupo"
+      ]
+    },
+    {
+      "id": "K50",
+      "guarda": "A9: o corte de fora sai com o código do sinal, não como falha do git",
+      "arquivo": "bin/forge-copia",
+      "de": "    if sinais:\n        sys.exit(",
+      "para": "    if False:\n        sys.exit(",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_sinal_dentro_do_popen_ainda_mata_o_grupo"
+      ]
+    },
+    {
+      "id": "K51",
+      "guarda": "A9: o teto não conta como sinal",
+      "arquivo": "bin/forge-copia",
+      "de": "[sinal] if sinal else []",
+      "para": "[sinal] if True else []",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_fifo_no_principal_para_no_teto_sem_deixar_processo"
+      ]
+    },
+    {
+      "id": "K52",
+      "guarda": "A9: sem a raiz do repositório nada roda",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not topo:  # fora",
+      "para": "    if False:  # fora",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_leitura_da_raiz_que_prende_para_no_teto_e_recusa"
+      ]
+    },
+    {
+      "id": "K53",
+      "guarda": "A9: a leitura da raiz tem teto",
+      "arquivo": "bin/forge-copia",
+      "de": "teto=TETO_BASE_S)[1]",
+      "para": "teto=None)[1]",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_leitura_da_raiz_que_prende_para_no_teto_e_recusa"
+      ]
+    },
+    {
+      "id": "K54",
+      "guarda": "a base local grava a config sem gc",
+      "arquivo": "bin/forge-copia",
+      "de": "rc or git_fora(\"-C\", novo, \"config\", chave, valor)",
+      "para": "rc or 0",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "pedido": "v049-forge-init-destino-2",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M9", "guarda": "E1.4064: o repositório é procurado pelo caminho real", "arquivo": "bin/forge-init",
+     "de": "pasta=\"$(cd \"$1/\" && pwd -P)\"", "para": "pasta=\"$(cd \"$1/\" && pwd)\"",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_link_numa_subpasta_do_repositorio_aberta_por_atalho_e_recusado"]},
+    {"id": "M10", "guarda": "E1.4064: a conferência sobe por todas as pastas do caminho", "arquivo": "bin/forge-init",
+     "de": "  no=\"${no%/*}\"\ndone", "para": "  no=\"\"\ndone",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_destino_por_link_do_repositorio_e_recusado_com_o_caminho_real"]}
+  ]
+}

@@ -860,6 +860,178 @@ class Modelo(Dentro):
         self.assertEqual(self.upgrades(), [])
 
 
+class ConfereOProjeto(Dentro):
+    """v049 E1.4023 · a branch automática só nasce no projeto cujo repositório passa na conferência; a abertura segue normal."""
+
+    def abrir(self, p, dubles=None, escopo="project"):
+        """Abre `p` com o plugin a subir nesta rodada; guarda em `self.gits` os comandos de git feitos no projeto. `dubles`: a resposta
+        dada no lugar do git, por subcomando."""
+        self.gits, real = [], fsa.Rodada.git_do_projeto
+        self.instalar("0.47.0", escopo, p if escopo == "project" else None)
+        self.publicar("0.47.0")
+        self.publicar("0.47.2")
+        self.definir_ref("v0.47.0")
+
+        def anotado(rodada, args, *resto):
+            self.gits.append(args[0])
+            return (dubles or {}).get(args[0]) or real(rodada, args, *resto)
+
+        with mock.patch.object(fsa.Rodada, "git_do_projeto", anotado):
+            self.assertEqual(self.rodar_dentro(p), 0)
+        self.assertEqual(list(self.versoes().values()), ["0.47.2"])
+
+    def nasce(self, p, **opcoes):
+        self.abrir(p, **opcoes)
+        self.assertEqual(len(self.upgrades()), 1, self.resultados())
+        self.assertFalse([r for r in self.resultados() if r.startswith("falhou")])
+
+    def recusa(self, p, motivo, gits, **opcoes):
+        self.abrir(p, **opcoes)
+        self.assertEqual(self.gits, gits)
+        self.assertEqual(self.upgrades(), [])
+        self.assertIn("falhou:modelo:" + motivo, self.resultados())
+
+    def outro_repositorio(self):
+        outro = self.tmp / "outro"
+        git_real("init", "-q", str(outro), cwd=self.tmp)
+        return outro
+
+    def test_projeto_comum_recebe_a_branch(self):
+        self.nasce(self.projeto("p"))
+
+    def test_worktree_do_projeto_recebe_a_branch(self):
+        w = self.home / "w"
+        git_real("worktree", "add", "-q", str(w), "develop", cwd=self.projeto("p"))
+        self.nasce(w)
+
+    def test_subpasta_do_projeto_recebe_a_branch(self):
+        """A subpasta vale pela raiz: a mesma conferência, e os comandos de git na raiz conferida"""
+        for escopo in ("project", "user"):
+            with self.subTest(escopo):
+                m = self.outro()
+                p = m.projeto("p")
+                (p / "a" / "b").mkdir(parents=True)
+                m.nasce(p / "a" / "b", escopo=escopo)
+                self.assertEqual(str(m.rodada.raiz), str(p.resolve()))
+        with self.subTest("filtro na config da raiz"):
+            m = self.outro()
+            p = m.projeto("p")
+            (p / "a").mkdir()
+            git_real("config", "filter.f.clean", "cat", cwd=p)
+            m.recusa(p / "a", "a config do projeto define filtro", ["rev-parse", "remote", "config"])
+
+    def test_git_roda_na_raiz_conferida(self):
+        """Aberto pela subpasta, todo git do projeto roda na raiz que passou na conferência"""
+        p = self.projeto("p")
+        (p / "a").mkdir()
+        pastas, real = set(), fsa.Rodada.rodar
+
+        def anotado(rodada, argv, *resto, **opcoes):
+            if argv[:2] == ["git", "-C"] and "core.hooksPath=" + os.devnull in argv:
+                pastas.add(argv[2])
+            return real(rodada, argv, *resto, **opcoes)
+
+        with mock.patch.object(fsa.Rodada, "rodar", anotado):
+            self.nasce(p / "a")
+        self.assertEqual(pastas, {str(p.resolve())})
+
+    def test_aviso_do_git_nao_se_mistura_a_resposta(self):
+        """O git que escreve na saída de erro (aqui, o rastro dele) não estraga a resposta: a branch nasce"""
+        p, real = self.projeto("p"), fsa.Rodada.rodar
+
+        def com_aviso(rodada, argv, cwd, cap, extra=None, **opcoes):
+            if argv[:2] == ["git", "-C"]:
+                extra = {**(extra or {}), "GIT_TRACE": "1"}
+            return real(rodada, argv, cwd, cap, extra, **opcoes)
+
+        with mock.patch.object(fsa.Rodada, "rodar", com_aviso):
+            self.nasce(p)
+
+    def test_quem_nao_e_projeto_do_forge_com_origin_nao_vira_falha(self):
+        """Sem `origin` ou sem `.forge/versao` não haveria branch: a conferência não registra falha"""
+        for caso, gits in (("sem origin", ["rev-parse", "remote"]), ("sem versao", ["rev-parse", "remote", "config"])):
+            with self.subTest(caso):
+                m = self.outro()
+                p = m.projeto("p")
+                git_real("config", "filter.f.clean", "cat", cwd=p)
+                if caso == "sem origin":
+                    git_real("remote", "remove", "origin", cwd=p)
+                else:
+                    (p / ".forge" / "versao").unlink()
+                m.abrir(p)
+                self.assertEqual((m.gits, m.upgrades()), (gits, []))
+                self.assertFalse([r for r in m.resultados() if r.startswith("falhou")])
+
+    def test_filtro_so_na_config_do_usuario_recebe_a_branch(self):
+        p = self.projeto("p")
+        with (self.home / ".gitconfig").open("a") as config:
+            config.write('[filter "f"]\n\tclean = cat\n\tsmudge = cat\n')
+        self.nasce(p)
+
+    def test_git_que_nao_se_resolve_pelo_disco_e_recusado_sem_nenhum_git(self):
+        motivo = "o .git do projeto não se resolve pelo disco"
+        with self.subTest("commondir na cópia principal"):
+            p = self.projeto("p")
+            (p / ".git" / "commondir").write_text(str(self.outro_repositorio() / ".git") + "\n")
+            self.recusa(p, motivo, [])
+        with self.subTest("ligação simbólica"):
+            m = self.outro()
+            p = m.projeto("p")
+            (p / ".git").rename(m.tmp / "movido")
+            (p / ".git").symlink_to(m.tmp / "movido")
+            m.recusa(p, motivo, [])
+        with self.subTest("arquivo que aponta para outro repositório"):
+            m = self.outro()
+            p = m.projeto("p")
+            (p / ".git").rename(m.tmp / "movido")
+            (p / ".git").write_text(f"gitdir: {m.outro_repositorio() / '.git'}\n")
+            m.recusa(p, motivo, [])
+
+    def test_git_que_chega_a_outro_repositorio_e_recusado(self):
+        """O `.git` sem HEAD não é repositório para o git, que passa a procurar nas pastas de cima"""
+        motivo = "o git não chega ao .git do projeto"
+        with self.subTest("há outro repositório acima"):
+            p = self.projeto("p")
+            git_real("init", "-q", cwd=self.home)
+            (p / ".git" / "HEAD").unlink()
+            self.recusa(p, motivo, ["rev-parse"])
+        with self.subTest("não há nenhum"):
+            m = self.outro()
+            p = m.projeto("p")
+            (p / ".git" / "HEAD").unlink()
+            m.recusa(p, motivo, ["rev-parse"])
+
+    def test_git_que_falha_com_a_resposta_certa_e_recusado(self):
+        p = self.projeto("p")
+        self.recusa(p, "o git não chega ao .git do projeto", ["rev-parse"], dubles={"rev-parse": (None, str(p / ".git"))})
+
+    def test_filtro_na_config_do_projeto_e_recusado(self):
+        motivo = "a config do projeto define filtro"
+        with self.subTest("config do repositório"):
+            p = self.projeto("p")
+            git_real("config", "filter.f.clean", "cat", cwd=p)
+            self.recusa(p, motivo, ["rev-parse", "remote", "config"])
+        with self.subTest("config da cópia de trabalho"):
+            m = self.outro()
+            p = m.projeto("p")
+            git_real("config", "extensions.worktreeConfig", "true", cwd=p)
+            git_real("config", "--worktree", "filter.f.clean", "cat", cwd=p)
+            m.recusa(p, motivo, ["rev-parse", "remote", "config"])
+
+    def test_config_que_nao_se_le_e_recusada(self):
+        self.recusa(self.projeto("p"), "a config do projeto não pôde ser lida", ["rev-parse", "remote", "config"],
+                    dubles={"config": (None, "prazo do passo")})
+
+    def test_pasta_sem_repositorio_segue_sem_registro_de_falha(self):
+        p = self.home / "solta"
+        p.mkdir()
+        with mock.patch.object(fsa.Rodada, "projeto_recusado") as conferencia:
+            self.abrir(p)
+        conferencia.assert_not_called()  # um erro dentro da conferência não apareceria: a rodada nunca cai
+        self.assertEqual((self.gits, self.upgrades()), ([], []))
+        self.assertFalse([r for r in self.resultados() if r.startswith("falhou")])
+
+
 class ModeloComUpgradeDeVerdade(Dentro):
     """review A1 · a branch `forge/upgrade-<v>` nasce da `origin/develop`, com o `bin/forge-upgrade` de verdade na cópia instalada."""
 

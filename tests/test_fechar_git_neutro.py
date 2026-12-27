@@ -81,8 +81,39 @@ class Teste(unittest.TestCase):
         self.inicio = len(arq.read_text().splitlines()) if arq.exists() else 0
 
     def test_pre_push_roda_no_envio_e_leitura_sem_gancho_nem_fsmonitor(self):
-        """O push --delete da limpeza (com_teto) roda o pre-push da cópia; o branch -D e o forge-copia limpar (que tira a worktree)
-        não rodam gancho nem o fsmonitor da cópia."""
+        """O push --delete da limpeza (com_teto) roda o pre-push da cópia; o branch -D não roda gancho nem o fsmonitor da cópia."""
+        self.limpeza_com_gancho(com_worktree=False)
+
+    def test_worktree_de_principal_com_config_fora_da_lista_fica_sem_rodar_nada(self):
+        """COPIA-LIMPAR-CONFIG: o forge-copia limpar deixa a worktree (limpeza pendente) e não roda o fsmonitor nem o gancho."""
+        self.limpeza_com_gancho(com_worktree=True)
+
+    def worktree_na_pasta_das_copias(self):
+        wt = self.tmp / ".forge-contrib" / "wt" / "wt-x"  # WORKTREE-REMOVE-LIMPAR-E-FECHAR: a pasta das cópias do forge-copia
+        wt.parent.mkdir(parents=True)
+        self.git("worktree", "add", "-q", str(wt), "melhoria/x")
+        return wt
+
+    def test_worktree_sai_sem_rodar_o_fsmonitor_da_config_global(self):
+        """A config global passa pela conferência da config local: quem impede o fsmonitor no status do forge-copia limpar é o BLINDADO."""
+        wt = self.worktree_na_pasta_das_copias()
+        fsmonitor = self.script("fsmonitor", f"touch {self.marcas}/fsmonitor\nexit 1\n")
+        self.git("config", "--global", "core.fsmonitor", str(fsmonitor))
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(wt.exists())
+        self.assertFalse((self.marcas / "fsmonitor").exists(), "nenhum git do fechamento roda o fsmonitor")
+
+    def test_o_motivo_do_fechamento_esconde_o_endereco_no_nome_da_chave(self):
+        wt = self.worktree_na_pasta_das_copias()
+        self.git("config", "exemplo.https://u:SENHA-FALSA@h.invalid/.x", "1")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(wt.exists())
+        self.assertIn("'exemplo.***.x'", r.stderr + r.stdout)
+        self.assertNotIn("SENHA-FALSA", r.stdout + r.stderr)
+
+    def limpeza_com_gancho(self, com_worktree):
         ganchos = self.tmp / "ganchos"
         ganchos.mkdir()
         m = self.marcas
@@ -92,21 +123,24 @@ class Teste(unittest.TestCase):
             g.chmod(0o755)
         wt = self.tmp / ".forge-contrib" / "wt" / "wt-x"  # WORKTREE-REMOVE-LIMPAR-E-FECHAR: a pasta das cópias do forge-copia
         wt.parent.mkdir(parents=True)
-        self.git("worktree", "add", "-q", str(wt), "melhoria/x")
+        if com_worktree:
+            self.git("worktree", "add", "-q", str(wt), "melhoria/x")
         self.git("config", "core.hooksPath", str(ganchos))
         self.git("config", "core.fsmonitor", str(self.script("fsmonitor", f"touch {m}/fsmonitor\nexit 1\n")))
         (m / "refs").unlink(missing_ok=True)
         self.marcar_inicio()
         r = self.fechar("p1", "--ref", "melhoria/x")
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3 if com_worktree else 0, r.stderr + r.stdout)
         self.assertIn("origin", (m / "pre-push").read_text(), "o pre-push tem de rodar no envio (R-VERIFY)")
         self.assertNotIn("refs/heads/melhoria/x", (m / "refs").read_text() if (m / "refs").exists() else "",
                          "o branch -D não roda o reference-transaction da cópia")
         self.assertFalse((m / "fsmonitor").exists(), "nenhum git do script roda o fsmonitor da cópia")
-        self.assertFalse(wt.exists())
+        self.assertEqual(wt.exists(), com_worktree)
+        if com_worktree:
+            self.assertIn("config local fora da lista permitida: 'core.fsmonitor'", r.stderr + r.stdout)
         chamadas = self.chamadas_do_script()
         subs = {s for s, _ in chamadas}
-        self.assertTrue({"push", "ls-remote", "branch", "worktree"} <= subs, subs)
+        self.assertTrue({"push", "ls-remote", "worktree"} | (set() if com_worktree else {"branch"}) <= subs, subs)
         self.assertFalse(any(s == "worktree" and "remove" in a for s, a in self.chamadas_do_script(args=True)))
         for sub, cfg in chamadas:
             if sub == "config":

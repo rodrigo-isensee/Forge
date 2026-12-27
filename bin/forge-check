@@ -9565,10 +9565,43 @@ def le_head_sem_sha(fonte, linha):
     return (bool(HEAD_NO_PQ.search(fonte)) or git_que_le) and not SHA40_NA_LINHA.search(linha)
 
 
+FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
+COMANDO_TEST = re.compile(r"(?<![\w.-])test\s+(?:!\s*)?-")  # na linha da prova; `pytest -q` não conta
+PROVA_TIPADA = r"PQ-(\d+)[\s*_`]*\(([^),]*)"  # texto, compilado só no uso (os hooks carregam este módulo: custo do corpus)
+
+
+def prova_fora_do_comeco(linha):
+    """`PQ-n (<tipo>)` da 1.ª prova de tipo conhecido que não abre a linha (outro marcador, meio da prosa, 2.ª prova da linha), ou None: o
+    `conferir_pq` não a lê, e a entrega pode não ler. A menção sem tipo segue livre."""
+    for n, tipo in re.findall(PROVA_TIPADA, PQ_NO_INICIO.sub("", linha)):
+        if tipo.strip().lower() in TIPOS_PROVA:
+            return f"PQ-{n} ({tipo.strip().lower()})"
+    return None
+
+
+def caminho_da_prova(resto):
+    """PROVA-ARQUIVO-FORMA-SEM-CONFERIR: o caminho do PQ `arquivo` (`resto` é a linha depois do rótulo) na forma `test -e|-f|-d|-s
+    <caminho>`, a única que a entrega sabe conferir; None em qualquer outra. O selo e a entrega leem a forma só daqui."""
+    if len(COMANDO_TEST.findall(resto)) > 1:
+        return None  # só o primeiro seria conferido
+    comando = re.search(r"`([^`]+)`", resto)
+    try:
+        argv = shlex.split(comando.group(1) if comando else "")
+    except ValueError:
+        return None
+    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s"):
+        return None
+    if os.path.normpath(os.path.expanduser(argv[2])) in (".", "/", "//", os.path.expanduser("~")):
+        return None  # a raiz (e o caminho vazio, que vira `.`) e a pasta pessoal sempre existem: não provam nada
+    return argv[2]
+
+
 def conferir_pq(linhas_pq, tipo_brief=None):
     """Linhas do `Pronto quando` -> (linhas de saída com a marca de reprovação, tipos achados)."""
     saida, tipos, vistos = [], [], set()
     for linha in linhas_pq:
+        if fora := prova_fora_do_comeco(linha):
+            saida.append((f"forma: {fora} fora do começo da linha; escreva uma prova por linha, começando por `- PQ-n (<tipo>):` (R-PROVA)", True))
         m = PQ.search(linha)
         if not m or not re.match(r"^\s*(?:[-*]\s+)?(?:\*\*)?PQ-\d+", linha):
             continue
@@ -9590,6 +9623,8 @@ def conferir_pq(linhas_pq, tipo_brief=None):
             saida.append((f"aviso: PQ-{n} sha abreviado ({curto.group(0)[:12]}); use os 40 hex", False))
         espera = "não se aplica"
         verificador = "conferente"
+        if tipo == "arquivo" and caminho_da_prova(resto) is None:
+            saida.append((f"forma: PQ-{n} (arquivo) que a entrega não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}", True))
         if tipo == "cmd":
             comando = re.search(r"`([^`]+)`", resto)
             fonte = comando.group(1) if comando else ""
@@ -12429,6 +12464,10 @@ def url_do_origin(pasta):
     return git(pasta, "config", "--get", "remote.origin.url")[1].removesuffix("/").removesuffix(".git")  # sem ela, saída vazia
 
 
+# COPIA-LEVE-DISCO (v049 E1.3988, K5): a cópia nova reaproveita as dependências já conferidas
+DEPS_DA_COPIA = "as dependências vêm pelo --instalar: nunca as instale nem as copie à mão"
+
+
 def linha_da_copia_local(codigo_em, copia, branch, base, parecer):
     """A cópia no repositório do código, sem clone: a do autor cria a branch da base; a do parecer, `parecer` = (branch, Revisar-sha),
     cria a branch própria dele no sha revisado, onde cai o commit do parecer (E1.2342). Sha e `refs/heads/`: tag homônima não sombreia."""
@@ -12545,11 +12584,12 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          "sem criar outra; nunca a cópia de outro agente")
         elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino} --revisao` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
-                         "nunca a cópia de outro agente")
+                         f"--papel {papel_destino} --revisao --instalar` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
+                         f"{DEPS_DA_COPIA}; nunca a cópia de outro agente")
         elif copia and valor_de_shell_seguro("raiz", copia):  # CLONE-NOME-UNICO: dois agentes nunca na mesma cópia
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino}` e o --origem do repositório (no Forge, worktree no lugar de clone); nunca a cópia de outro agente")
+                         f"--papel {papel_destino} --instalar` e o --origem do repositório (no Forge, worktree no lugar de clone); "
+                         f"{DEPS_DA_COPIA}; nunca a cópia de outro agente")
         if revalidacao:
             saida.append(revalidacao)
         pasta = f"{sem_controle(pedido_id)}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
@@ -13310,16 +13350,12 @@ def le_a_pasta_de_casos(fonte, pasta):
     return False
 
 
-def prova_do_arquivo(raiz, head, comando):
+def prova_do_arquivo(raiz, head, resto):
     """(linha, reprova) do PQ `arquivo`: `test -e|-f|-d|-s <caminho>` relativo lido no head da branch (`git cat-file`), ou absoluto/`~`
-    lido no disco; outra forma sai como não conferida (sem reprovar)."""
-    try:
-        argv = shlex.split(comando or "")
-    except ValueError:
-        argv = []
-    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s"):
-        return "não conferido pela ferramenta (forma fora de `test -e <caminho>`); fica com o relatório do autor", False
-    caminho = argv[2]
+    lido no disco; outra forma reprova e a mensagem dá a saída do brief já selado (corrigir a linha e selar de novo)."""
+    caminho = caminho_da_prova(resto)
+    if caminho is None:
+        return f"forma que a ferramenta não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}: corrija a linha no brief e rode `forge-check brief selar` de novo", True
     if caminho.startswith(("/", "~")):
         existe = os.path.exists(os.path.expanduser(caminho))
     else:
@@ -13487,7 +13523,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
                 resultado, reprova = rodar_prova(script, argv, espera, pasta, lambda: prova_do_ci(raiz, branch, head))
                 saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "arquivo":
-            resultado, reprova = prova_do_arquivo(raiz, head, comando.group(1) if comando else "")
+            resultado, reprova = prova_do_arquivo(raiz, head, resto)
             saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "sha":
             shas = SHA40_NO_TEXTO.findall(resto)

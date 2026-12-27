@@ -1,0 +1,54 @@
+{
+  "pedido": "v052-voltar-versao-destino-conferido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M14",
+      "guarda": "voltar-versao: destino que é pasta recusa",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if os.path.isdir(destino) or not",
+      "para": "if not",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_destino_que_e_pasta_recusa_sem_mudar_nada"]
+    },
+    {
+      "id": "M15",
+      "guarda": "voltar-versao: com o HEAD solto volta ao commit de antes",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "else [\"--detach\", cabeca]))",
+      "para": "else [base]))",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_recusa_na_branch_nova_volta_ao_commit_de_antes_com_o_head_solto"]
+    },
+    {
+      "id": "M16",
+      "guarda": "voltar-versao: fora da develop a recusa a sugere",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "!= \"develop\" and existe_branch",
+      "para": "== \"develop\" and existe_branch",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_recusa_fora_da_develop_sugere_ir_para_ela"]
+    },
+    {
+      "id": "M17",
+      "guarda": "voltar-versao: sem develop não há sugestão",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "and existe_branch(projeto, \"develop\")\n        dica",
+      "para": "and True\n        dica",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_recusa_fora_da_develop_sugere_ir_para_ela"]
+    },
+    {
+      "id": "M18",
+      "guarda": "voltar-versao: a sugestão sai quando a recusa é fora da develop",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if outra else",
+      "para": "if False else",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_recusa_fora_da_develop_sugere_ir_para_ela"]
+    },
+    {
+      "id": "M19",
+      "guarda": "voltar-versao: a cópia não acrescenta nome ao destino",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "shutil.copyfile(origem, destino)",
+      "para": "shutil.copy(origem, destino)",
+      "testes": ["tests.test_voltar_versao_destino.VoltaComDestinoConferido.test_a_copia_nunca_grava_dentro_de_um_destino_que_e_pasta"]
+    }
+  ]
+}

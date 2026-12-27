@@ -231,6 +231,7 @@ def causa_da_parada(fv, raiz, carregada):
     if pasta is None:
         return "sem-atalho", ""
     registro = (fv._ler_limitado(pasta / "registro.log", 4 * LIMITE_ESTADO) or "").strip().splitlines()
+    registro = [linha for linha in registro if "\tfalhou:modelo:" not in linha]  # é da branch do modelo, não da atualização do plugin
     resultado = registro[-1].split("\t")[-1].split(":") if registro else [""]
     if resultado[0] == "falhou":
         etapa = resultado[1] if len(resultado) > 1 else ""
