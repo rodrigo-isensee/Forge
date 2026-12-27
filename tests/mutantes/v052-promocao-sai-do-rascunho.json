@@ -1,0 +1,127 @@
+{
+  "pedido": "v052-promocao-sai-do-rascunho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem exigir o commit na develop",
+      "arquivo": "hooks/parecer.py",
+      "de": "\"--is-ancestor\", sha, develop,",
+      "para": "\"--is-ancestor\", sha, sha,",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_commit_fora_da_develop"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem a conferência da marca",
+      "arquivo": "hooks/parecer.py",
+      "de": "\"--conferir-ref\", sha, \"--homolog\", homolog],",
+      "para": "\"--help\"],",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_marca_sem_parecer",
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_marca_com_parecer_reprovado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "aceita outra base",
+      "arquivo": "hooks/parecer.py",
+      "de": "!= [\"homolog\", sha, \"OPEN\", False]:",
+      "para": "!= [pr.get(\"baseRefName\"), sha, \"OPEN\", False]:",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_base_que_nao_e_a_homolog"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "erro de leitura do remoto ou do gh libera",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if r.returncode:\n        motivo",
+      "para": "    if r.returncode and SCRIPT_DA_PROMOCAO in comando:\n        motivo",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_leitura_que_falha_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "resposta ilegível do gh libera",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if not isinstance(dados, tipo):\n",
+      "para": "    if dados is None:\n        sys.exit(0)\n    if not isinstance(dados, tipo):\n",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_leitura_que_falha_recusa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "homolog e main locais sem conferir",
+      "arquivo": "hooks/parecer.py",
+      "de": "[1] != no_remoto:",
+      "para": "[1] != no_remoto and nome == \"\":",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_homolog_e_main_locais_atrasadas_ou_trocadas"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "commit local diferente passa",
+      "arquivo": "hooks/parecer.py",
+      "de": "git(raiz, \"rev-parse\", f\"refs/heads/{ramo}\")[1] != sha:",
+      "para": "git(raiz, \"rev-parse\", f\"refs/heads/{ramo}\")[1] == \"\":",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_commit_local_diferente_do_remoto"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "versão do nome sem conferir",
+      "arquivo": "hooks/parecer.py",
+      "de": "versao_no_commit(raiz, sha) != versao",
+      "para": "False",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_versao_do_nome_que_nao_e_a_da_marca"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "linha com dois comandos ou outro junto",
+      "arquivo": "hooks/parecer.py",
+      "de": "    return achadas == 1\n",
+      "para": "    return achadas >= 1\n",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_formas_do_comando_fora_das_aceitas"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a promoção volta ao parecer no ready",
+      "arquivo": "hooks/parecer.py",
+      "de": "return promocao(hook, raiz, alvo)",
+      "para": "pass",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Aprovada.test_marca_aprovada_sai_do_rascunho"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a promoção sem o prazo próprio",
+      "arquivo": "hooks/_comum.py",
+      "de": "prazo_longo.search(comando) == PROMOCAO",
+      "para": "prazo_longo.search(comando) != PROMOCAO",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_o_ready_da_promocao_ganha_40_s"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o prazo próprio vale para todo merge",
+      "arquivo": "hooks/parecer.py",
+      "de": "        if linha_de_promocao(simples):\n            return PROMOCAO",
+      "para": "        if simples:\n            return PROMOCAO",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_so_o_ready_da_promocao_ganha_40_s"
+      ]
+    }
+  ]
+}
