@@ -1273,6 +1273,14 @@ class VersaoParada(ap.Base):
         self.estado(registro="x\tabertura\t-\t-\t-\t-\tfalhou:lista\nx\tabertura\tuser\t-\t1\t2\tatualizado\n")
         self.assertIn("você usa a", self.parado_em(D2))
 
+    def test_branch_do_modelo_que_nao_nasceu_nao_e_a_causa(self):
+        """v049 E1.4031 · a linha do modelo é da branch automática: a causa vem da linha anterior a ela"""
+        modelo = "x\tatalho\tmodelo\t/p\t-\t-\tfalhou:modelo:a config do projeto define filtro\n"
+        self.estado(registro="x\tatalho\tuser\t-\t1\t1\tem_dia\n" + modelo)
+        self.assertIn("você usa a", self.parado_em(D2))
+        self.estado(registro="x\tabertura\t-\t-\t-\t-\tfalhou:lista\n" + modelo)
+        self.assertIn("a atualização automática falhou (lista)", self.stop(D3))
+
     def test_falha_sem_etapa_ou_com_etapa_estranha_nao_vai_ao_texto(self):
         self.estado(registro="x\tabertura\t-\t-\t-\t-\tfalhou\n")
         self.assertIn("a atualização automática falhou (?)", self.parado_em(D2))
