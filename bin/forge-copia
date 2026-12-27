@@ -113,6 +113,11 @@ entrega, lida pelo fd, até 64 KiB e 7 dias) saem, com PR aberto: inode e HEAD d
 agente e /proc relidos antes do rename; recusa no sandbox e com estado ou config do principal onde ele escreve; registro `entregue`.
 Só nele (M14 do A14, corte P5a), a branch de um autor retomável (`autores` do agentes.json, H2-AUTOR-FICA-ATE-O-MERGE: no prazo do
 `prazo_do_registro` e sem lápide) segura a cópia como o agente vigente; `autores` fora da forma segura todas.
+COPIA-TMP-PACK (varrer, v049 E1.3999): com a trava e antes da lista, o --apagar tira do .git/objects/pack do principal e das cópias
+(menos `dono-*`, `base`, `-*` e .lixo) a sobra de um git interrompido: nome exato tmp_pack_ e 6 letras ou números, arquivo comum, um
+link só, parado há mais de 24 h, que nenhum processo tem aberto (por dispositivo e inode; o que nega a leitura segura, e a rodada
+avisa). As pastas são abertas nível a nível, sem seguir link nem perguntar ao git. No sandbox não apaga e diz; o --seco diz o que
+tiraria e o tamanho. Falha só avisa: não muda o destino de cópia nem o código de saída. A base de objetos fica de fora.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
@@ -173,6 +178,7 @@ BLINDADO += ("-c", "core.commitGraph=false")  # COPIA-LEVE-DISCO (v049 E1.4095):
 COM_INDICE = ("-c", "core.commitGraph=true")  # depois do BLINDADO, religa o índice onde o erro dele já segurava: nada passa a sair por isso
 AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
+TMP_PACK, TMP_PACK_S = re.compile(r"tmp_pack_[A-Za-z0-9]{6}"), 86400  # COPIA-TMP-PACK: o nome inteiro (fullmatch) e a idade que solta
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
 URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*")  # COPIA-BASE-OBJETOS (AR-3)
 URL_PROPRIA = re.compile(  # COPIA-BASE-LOCAL (M5): sem usuário, `..`, `%`, `?`, `#` nem `-` no começo de um nome
@@ -2046,6 +2052,77 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     return None
 
 
+def aviso_tmp_pack(texto):
+    print(f"forge-copia: aviso: tmp_pack velho: {texto}", file=sys.stderr)
+
+
+def aberto(arquivo):
+    """COPIA-TMP-PACK (M2.1, M2.2): o motivo para o `arquivo` (dispositivo, inode) contar como aberto, ou None. O caminho não entra na
+    conta; o processo que saiu no meio não segura, e o que nega a leitura (ou o /proc que não serve) segura."""
+    try:
+        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+        if os.readlink("/proc/self") not in pids:  # o getpid() não serve: noutro namespace de pid, o número é de outro processo
+            return "o /proc não mostra os processos"
+        for pid in pids:
+            with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+                for n in os.listdir(f"/proc/{pid}/fd"):
+                    with contextlib.suppress(FileNotFoundError, ProcessLookupError):  # só este fd fechou: os outros ainda contam
+                        s = os.stat(f"/proc/{pid}/fd/{n}")
+                        if (s.st_dev, s.st_ino) == arquivo:
+                            return f"aberto pelo processo {pid}"
+    except OSError as e:
+        return f"não sei se está aberto ({e})"
+    return None
+
+
+def tirar_um_tmp_pack(nome, pack, onde, apagar, agora):
+    """COPIA-TMP-PACK: tira (ou, sem `apagar`, só diz) o `nome` do fd `pack`, relido logo antes do unlink; o que não serve fica."""
+    antes, s = identidade(nome, pack), os.stat(nome, dir_fd=pack, follow_symlinks=False)
+    if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or not agora - s.st_mtime > TMP_PACK_S:
+        return
+    motivo = aberto((s.st_dev, s.st_ino))
+    if identidade(nome, pack) != antes:
+        motivo = "mudou durante a conferência"
+    dito = f"{os.path.join(onde, nome)!r} ({s.st_size / 1e6:.1f} MB)"
+    if motivo:
+        aviso_tmp_pack(f"fica {dito}: {motivo}")
+        return
+    verbo = "tiraria"
+    if apagar:
+        os.unlink(nome, dir_fd=pack)
+        verbo = "tirei"
+    print(f"{verbo} o tmp_pack velho {dito}")
+
+
+def tirar_tmp_pack(topo, pasta, apagar, agora):
+    """COPIA-TMP-PACK: passa pelo principal (`topo`) e por cada cópia da `pasta`; a falha só avisa, e não há veredito a devolver."""
+    if apagar and "SANDBOX_RUNTIME" in os.environ:
+        aviso_tmp_pack("não tiro no sandbox (SANDBOX_RUNTIME)")
+        return
+    casas, fora = [(topo,)], (*PROTEGIDOS, LIXO, "-*")
+    with contextlib.suppress(OSError):  # sem a pasta das cópias, só o principal
+        casas += [(pasta, n) for n in sorted(os.listdir(pasta)) if not any(fnmatch.fnmatchcase(n, p) for p in fora)]
+    for casa in casas:
+        onde = os.path.join(*casa, ".git", "objects", "pack")
+        try:
+            pack = abrir_sem_link((*casa, ".git", "objects", "pack"))
+        except (FileNotFoundError, NotADirectoryError):  # worktree (.git é arquivo), link ou entrada que não é cópia
+            continue
+        except OSError as e:
+            aviso_tmp_pack(f"não abri {onde!r} ({e.strerror})")
+            continue
+        try:
+            for nome in sorted(filter(TMP_PACK.fullmatch, os.listdir(pack))):
+                try:
+                    tirar_um_tmp_pack(nome, pack, onde, apagar, agora)
+                except OSError as e:
+                    aviso_tmp_pack(f"não tirei {os.path.join(onde, nome)!r} ({e.strerror})")
+        except OSError as e:
+            aviso_tmp_pack(f"não li {onde!r} ({e.strerror})")
+        finally:
+            os.close(pack)
+
+
 def varrer(base, apagar=False, enviadas=False, entregues=False):
     """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Com
     `apagar` (COPIA-VARRER-APAGAR), tira as que sairiam e diz `apagada`. Devolve 0, 1 (falhou ao apagar) ou 2."""
@@ -2069,6 +2146,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     if apagar and lixo is None:
         return recusa(f"não abri {pasta!r} nem o {LIXO} dela sem seguir link (é link ou não é pasta)")
     falhas = terminar_lixo(lixo) if apagar else 0
+    tirar_tmp_pack(dados[0], pasta, apagar, time.time())
     wt_ok = principal_confiavel(dados[1])  # lida uma vez: o sandbox não escreve a config do principal
     try:
         nomes = sorted(n for n in os.listdir(pasta) if n != LIXO)
