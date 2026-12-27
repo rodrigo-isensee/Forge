@@ -56,25 +56,15 @@
       "id": "M22",
       "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): outro espaço de trocas no ambiente, mesmo vazio, segura",
       "arquivo": "bin/forge-copia",
-      "de": "if any(v in os.environ for v in TROCA_NO_AMBIENTE):",
-      "para": "if any(os.environ.get(v) for v in TROCA_NO_AMBIENTE):",
+      "de": "if \"GIT_REPLACE_REF_BASE\" in os.environ:",
+      "para": "if os.environ.get(\"GIT_REPLACE_REF_BASE\"):",
       "testes": [
         "tests.test_forge_copia_gerados.HistoricoTrocado.test_outro_espaco_de_trocas_no_ambiente_segura"
       ]
     },
     {
       "id": "M23",
-      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): o arquivo de enxertos do ambiente segura",
-      "arquivo": "bin/forge-copia",
-      "de": "(\"GIT_REPLACE_REF_BASE\", \"GIT_GRAFT_FILE\")",
-      "para": "(\"GIT_REPLACE_REF_BASE\",)",
-      "testes": [
-        "tests.test_forge_copia_gerados.HistoricoTrocado.test_enxerto_que_esconde_commit_nao_enviado_segura"
-      ]
-    },
-    {
-      "id": "M24",
-      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): o info/grafts segura",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): o enxerto, em info/grafts ou no arquivo do ambiente, segura",
       "arquivo": "bin/forge-copia",
       "de": "((\"info/grafts\", os.lstat), ",
       "para": "((\"info/grafts\", lambda p: 0), ",
