@@ -1,2 +1,2 @@
 ### Corrigido
-- O teste de orçamento de CPU dos hooks compara o custo com o dobro da CPU de uma decisão sem as palavras, medida na mesma máquina e rodada, e não com segundos fixos: a máquina lenta não o derruba, e um teste novo prova que o custo quadrático continua reprovando (v049 E1.4141)
+- O teste de orçamento de CPU dos hooks confere o crescimento (a mesma chamada com o dobro das palavras custa menos de 3 vezes a CPU), e não segundos fixos: a máquina lenta não o derruba, e um teste novo prova que o custo quadrático continua reprovando (v049 E1.4141)
