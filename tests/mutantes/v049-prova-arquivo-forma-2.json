@@ -54,32 +54,32 @@
     },
     {
       "id": "M14",
-      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): só a linha que começa pela prova é prova",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): o selo recusa a prova tipada fora do começo",
       "arquivo": "bin/forge-check",
-      "de": "    return PQ.search(linha) if PQ_NO_INICIO.match(linha) else None",
-      "para": "    return PQ.search(linha) if PQ.search(linha) else None",
+      "de": "        if fora := prova_fora_do_comeco(linha):",
+      "para": "        if (fora := prova_fora_do_comeco(linha)) == \"\":",
       "testes": [
-        "tests.test_prova_arquivo_forma.SeloEEntrega.test_selo_e_entrega_leem_as_mesmas_linhas"
+        "tests.test_prova_arquivo_forma.Selo.test_prova_tipada_fora_do_comeco_reprova_e_ensina_a_forma"
       ]
     },
     {
       "id": "M15",
-      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): a entrega pula a linha que não é prova",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): a entrega lê a prova com qualquer marcador, como a develop",
       "arquivo": "bin/forge-check",
-      "de": "        m = prova_da_linha(linha)\n        if not m or not m.group(2):",
-      "para": "        m = PQ.search(linha)\n        if not m or not m.group(2):",
+      "de": "        m = PQ.search(linha)\n        if not m or not m.group(2):",
+      "para": "        m = PQ.search(linha)\n        if not m or not PQ_NO_INICIO.match(linha) or not m.group(2):",
       "testes": [
-        "tests.test_prova_arquivo_forma.SeloEEntrega.test_selo_e_entrega_leem_as_mesmas_linhas"
+        "tests.test_prova_arquivo_forma.SeloEEntrega.test_a_entrega_le_a_prova_com_qualquer_marcador"
       ]
     },
     {
       "id": "M16",
-      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): o selo pula a linha que não é prova",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): a segunda prova da linha também é recusada",
       "arquivo": "bin/forge-check",
-      "de": "        m = prova_da_linha(linha)\n        if m is None:",
-      "para": "        m = prova_da_linha(linha)\n        if m == \"\":",
+      "de": "linha[inicio.end():] if inicio else linha",
+      "para": "\"\" if inicio else linha",
       "testes": [
-        "tests.test_prova_arquivo_forma.SeloEEntrega.test_selo_e_entrega_leem_as_mesmas_linhas"
+        "tests.test_prova_arquivo_forma.Selo.test_segunda_prova_na_mesma_linha_reprova"
       ]
     }
   ]

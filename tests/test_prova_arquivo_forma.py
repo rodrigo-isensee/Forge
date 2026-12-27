@@ -17,6 +17,9 @@ RECUSADAS = ("test -x bin/app", "test bin/app", "test -e bin/app KANBAN.md", "te
 SEMPRE_EXISTEM = ("./", "././", ".", "bin/..", "/", "//", "/./", "~", "~/", "~/.", str(Path.home()))
 DOIS_COMANDOS = ("`test -e bin/app` e `test -e bin/nada`", "`test -e bin/app` e test -f bin/nada", "`test -e bin/app` e `test ! -e bin/nada`")
 ENSINO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
+ENSINO_DO_COMECO = "fora do começo da linha; escreva uma prova por linha, começando por `- PQ-n (<tipo>):` (R-PROVA)"
+PROVA = "PQ-2 (arquivo): `test -e bin/nada`"
+FORA_DO_COMECO = [f"{marcador}{PROVA}" for marcador in ("1. ", "2) ", "+ ", "- [ ] ", "- [x] ", "> ", "> - ", "| ", "### ", "- `", "• ", "Ver ", "- a prova ")]
 
 
 class Selo(unittest.TestCase):
@@ -33,6 +36,24 @@ class Selo(unittest.TestCase):
             with self.subTest(prova):
                 self.assertEqual(self.reprovas(f"- PQ-1 (arquivo): {prova}"),
                                  [f"forma: PQ-1 (arquivo) que a entrega não sabe conferir; {ENSINO}"])
+
+    def test_prova_tipada_fora_do_comeco_reprova_e_ensina_a_forma(self):
+        for linha in FORA_DO_COMECO + ["1. **PQ-2** (arquivo): x", "__PQ-2 (arquivo)__: x", "Ver PQ-1 e PQ-2 (arquivo): x", "1. PQ-2 ( Arquivo , do autor): x"]:
+            with self.subTest(linha):
+                self.assertEqual(self.reprovas(linha), [f"forma: PQ-2 (arquivo) {ENSINO_DO_COMECO}", "forma: sem PQ"])
+        for tipo in fc.TIPOS_PROVA:
+            with self.subTest(tipo):
+                self.assertEqual(self.reprovas(f"1. PQ-2 ({tipo}): x")[0], f"forma: PQ-2 ({tipo}) {ENSINO_DO_COMECO}")
+
+    def test_segunda_prova_na_mesma_linha_reprova(self):
+        self.assertEqual(self.reprovas(f"- PQ-1 (arquivo): `test -e bin/app` · {PROVA.replace('test -e ', '')}"),
+                         [f"forma: PQ-2 (arquivo) {ENSINO_DO_COMECO}"])
+
+    def test_a_prova_no_comeco_e_a_mencao_sem_tipo_passam(self):
+        boa = "PQ-1 (arquivo): `test -e bin/app`"
+        for linhas in ([f"- {boa}"], [boa], [f"  * **{boa}"], [f"- {boa} · depois da PQ-2"], [f"- {boa}", "- a PQ-3 (do brief anterior) e a PQ-4 ficam com o QA"]):
+            with self.subTest(linhas):
+                self.assertEqual([t for t, reprova in fc.conferir_pq(linhas)[0] if reprova], [])
 
     def test_texto_depois_da_prova_nao_e_segundo_comando(self):
         for resto in ("`test -e bin/app` · com `commit:` e veredito", "`test -e bin/app` · o pytest -q e o unit-test -v ficam no CI"):
@@ -96,13 +117,36 @@ class SeloEEntrega(se.Repositorio):
                 self.assertTrue(reprova, linha)
                 self.assertIn(ENSINO, linha)
 
-    def test_selo_e_entrega_leem_as_mesmas_linhas(self):
-        for linha, le in ((self.BOA, True), ("  * **PQ-2 (arquivo)**: `test -e bin/app`", True),
-                          ("- a PQ-3 (arquivo) do brief anterior fica com o QA", False), ("Ver PQ-3 (arquivo): `test -e bin/nada`", False)):
+    def provas(self, linha):
+        return fc.conferir_provas(self.proj, f"## Pronto quando\n{linha}\n", "melhoria/x", self.base, None)
+
+    def test_a_entrega_le_a_prova_com_qualquer_marcador(self):
+        """Como na develop: a linha que o selo recusa hoje, num brief já selado, segue conferida."""
+        for linha in (self.BOA.replace("bin/app", "bin/nada"),) + tuple(FORA_DO_COMECO):
             with self.subTest(linha):
-                provas = fc.conferir_provas(self.proj, f"## Pronto quando\n{linha}\n", "melhoria/x", self.base, None)
-                self.assertEqual((fc.conferir_pq([linha])[1], provas),
-                                 (["arquivo"], [("prova: PQ-2 (arquivo): ok", False)]) if le else ([], []))
+                self.assertEqual([p for p in self.provas(linha) if p[1]], [('prova: PQ-2 (arquivo): "bin/nada" não existe', True)])
+
+    def test_sonda_s1_da_seguranca(self):
+        """brief com uma prova válida e outra, de arquivo ausente, em linha fora do formato (entrada literal no relatório)"""
+        for linha in FORA_DO_COMECO:
+            with self.subTest(linha):
+                arq = self.brief(pq_extra=linha.replace("PQ-2", "PQ-4") + "\n")
+                rc, saida = self.selar()
+                self.assertEqual(rc, 1, saida)
+                self.assertIn(f"forma: PQ-4 (arquivo) {ENSINO_DO_COMECO}", saida)
+                self.assertEqual(self.pedido(), se.PEDIDO)
+                arq.unlink()
+
+    def test_brief_ja_selado_com_a_prova_fora_do_comeco_nao_cumpre(self):
+        arq = self.brief(pq_extra="1. PQ-4 (arquivo): `test -e bin/nada` · existe\n")
+        selo = f"- 2026-01-01 10:00: brief selado docs/briefs/{arq.name} {hashlib.sha256(arq.read_bytes()).hexdigest()}\n"
+        self.gravar("docs/pedidos/exemplo.md", se.PEDIDO + selo)
+        self.entregar()
+        self.enviar()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('prova: PQ-4 (arquivo): "bin/nada" não existe', saida)
+        self.assertEqual(fc.entregas_conferidas(self.pedido()), [])
 
     def test_brief_antigo_ja_selado_reprova_e_sai_ao_corrigir_e_selar_de_novo(self):
         arq = self.brief_com("test -x bin/app")

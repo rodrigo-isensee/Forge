@@ -9567,11 +9567,17 @@ def le_head_sem_sha(fonte, linha):
 
 FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
 COMANDO_TEST = re.compile(r"(?<![\w.-])test\s+(?:!\s*)?-")  # na linha da prova; `pytest -q` não conta
+PROVA_TIPADA = r"PQ-(\d+)[\s*_`]*\(([^),]*)"  # texto, compilado só no uso (os hooks carregam este módulo: custo do corpus)
 
 
-def prova_da_linha(linha):
-    """O casamento de `PQ` na linha que começa pela prova, ou None: o texto corrido que cita um PQ não é prova, nem no selo nem na entrega."""
-    return PQ.search(linha) if PQ_NO_INICIO.match(linha) else None
+def prova_fora_do_comeco(linha):
+    """`PQ-n (<tipo>)` da 1.ª prova de tipo conhecido que não abre a linha (outro marcador, meio da prosa, 2.ª prova da linha), ou None: o
+    `conferir_pq` não a lê, e a entrega pode não ler. A menção sem tipo segue livre."""
+    inicio = PQ_NO_INICIO.match(linha)
+    for n, tipo in re.findall(PROVA_TIPADA, linha[inicio.end():] if inicio else linha):
+        if tipo.strip().lower() in TIPOS_PROVA:
+            return f"PQ-{n} ({tipo.strip().lower()})"
+    return None
 
 
 def caminho_da_prova(resto):
@@ -9595,8 +9601,10 @@ def conferir_pq(linhas_pq, tipo_brief=None):
     """Linhas do `Pronto quando` -> (linhas de saída com a marca de reprovação, tipos achados)."""
     saida, tipos, vistos = [], [], set()
     for linha in linhas_pq:
-        m = prova_da_linha(linha)
-        if m is None:
+        if fora := prova_fora_do_comeco(linha):
+            saida.append((f"forma: {fora} fora do começo da linha; escreva uma prova por linha, começando por `- PQ-n (<tipo>):` (R-PROVA)", True))
+        m = PQ.search(linha)
+        if not m or not re.match(r"^\s*(?:[-*]\s+)?(?:\*\*)?PQ-\d+", linha):
             continue
         n, rotulo = m.group(1), m.group(2)
         if n in vistos:
@@ -13485,7 +13493,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
     (o conferente), nenhum `cmd` roda: código da branch não se executa na sessão de quem confere."""
     script, saida = carregar_reexecutar_provas(), []
     for linha in secoes_por(texto, CABECALHO_BRIEF).get("Pronto quando", []):
-        m = prova_da_linha(linha)
+        m = PQ.search(linha)
         if not m or not m.group(2):
             continue
         n, tipo, resto = m.group(1), m.group(2).split(",")[0].strip().lower(), linha[m.end():]

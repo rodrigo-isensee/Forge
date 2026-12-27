@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_prova_arquivo_forma.SeloEEntrega.test_brief_antigo_ja_selado_reprova_e_sai_ao_corrigir_e_selar_de_novo"
       ]
+    },
+    {
+      "id": "M17",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): só o tipo conhecido é prova; a menção segue livre",
+      "arquivo": "bin/forge-check",
+      "de": "        if tipo.strip().lower() in TIPOS_PROVA:",
+      "para": "        if tipo.strip().lower():",
+      "testes": [
+        "tests.test_prova_arquivo_forma.Selo.test_a_prova_no_comeco_e_a_mencao_sem_tipo_passam"
+      ]
     }
   ],
   "isentas": [
