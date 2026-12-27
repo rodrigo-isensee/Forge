@@ -1,2 +1,0 @@
-### Corrigido
-- forge-copia limpar e varrer: achado o PR mesclado, a config, o status, os commits e o submódulo da cópia são lidos de novo depois da última consulta ao gh e à rede, e o que foi escrito nesse intervalo (ou o erro na leitura) segura a cópia; a conferência não confia mais no índice de commits (commit-graph) gravado na cópia, e o erro dele, que já segurava, segue segurando (COPIA-LEVE-DISCO, v049 E1.4095)
