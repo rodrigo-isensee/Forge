@@ -830,6 +830,23 @@ esperando_rotulo() {
   echo "forge-fechar: parou no passo $1 esperando o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12}: a catraca o pede e nada dela roda; nada foi mesclado (código 6). Depois do rótulo, rode o mesmo comando: com o head igual, retoma do PR aberto; o script nunca aplica rótulo" >&2
   exit 6
 }
+# item_pede_rotulo <título e corpo> (FECHAR-ROTULO-LE-NEGACAO, v049 E1.4059 e E1.4077): algum item marcado do corpo (`- [x]`, `* [X]`, `+ [x]`,
+# `1. [x]`, `1) [x]`) que cita o rótulo o pede? Só não pede o item inteiro igual à negação do modelo do PR: o texto dele, com ou sem `pedido ao
+# dono` e o parêntese de orientação, mais `: não se aplica`, com ou sem ponto. Qualquer outro texto pede, também na continuação: a linha seguinte
+# mais recuada, ou colada que não abra item `-`, `*` ou `+`. Falha de leitura dá contas diferentes e pede. A catraca (passo 4) não muda.
+item_pede_rotulo() {
+  local corpo citam negam
+  corpo="$(tail -n +2 <<<"$1")"
+  citam="$(grep -ciE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra' <<<"$corpo")" || true
+  # shellcheck disable=SC2016  # as crases e os $ são do awk
+  negam="$(LC_ALL=C awk '
+    { sub(/\r$/, ""); gsub(/\t/, "    "); recuo = match($0, /[^ ]/) }
+    !recuo { vazia = 1; next }
+    aberto { if (recuo <= aberto && (vazia || /^ *[-*+] +[^ ]/)) n++; aberto = 0 }
+    /^ *([-*+]|[0-9]+[.)]) +\[[xX]\] +Rótulo `afrouxa-regra`( pedido ao dono( \(marque só se a (mudança|leva) afrouxa regra protegida; o dono aplica o rótulo\))?)?: não se aplica\.? *$/ { aberto = recuo; vazia = 0 }
+    END { if (aberto) n++; print n + 0 }' <<<"$corpo")" || true
+  [ "$citam" != "$negam" ]
+}
 # catraca_parada_nos_runs <check-runs em tsv: nome, id, status, conclusão>: o check-run da conferência verde que espera o rótulo está no head e
 # nem `catraca` nem `catraca (conferência)` estão rodando (a execução do evento do rótulo ainda não existe).
 catraca_parada_nos_runs() {
@@ -3107,12 +3124,12 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
   rotulos="$(ler "$gh" pr view "$pr_n" --json labels --jq '.labels[].name')" || die "parou no passo 5: não consegui ler os rótulos do PR"
   texto="$(ler "$gh" pr view "$pr_n" --json title,body --jq '.title, .body')" || die "parou no passo 5: não consegui ler o título e o corpo do PR"
   # O título é o lugar oficial do sinal de afrouxamento (primeira linha do texto): citar o rótulo nele já para.
-  # No corpo, só a linha de item marcado (`- [x]`, `* [X]`, `+ [x]`, `1. [x]`, `1) [x]`) que cita o rótulo; texto que apenas o menciona não para.
+  # No corpo, só o item marcado que pede o rótulo (item_pede_rotulo); texto que apenas o menciona, caixa desmarcada e item que o nega não param.
   if ! printf '%s\n' "$rotulos" | grep -qx 'afrouxa-regra'; then
     gatilho=""
     if printf '%s\n' "$texto" | head -n 1 | grep -qi 'afrouxa-regra'; then
       gatilho="pelo título"
-    elif printf '%s\n' "$texto" | tail -n +2 | grep -qiE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra'; then
+    elif item_pede_rotulo "$texto"; then
       gatilho="por um item marcado do corpo"
     fi
     if [ -n "$gatilho" ]; then
@@ -3123,6 +3140,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       fi
       dica="; depois que o dono aplicar o rótulo, rode de novo com --esperar-rotulo"
       [ "$esperar" = 0 ] || dica=""
+      [ "$gatilho" = "pelo título" ] || dica="$dica; se o rótulo não se aplica, desmarque a caixa ou deixe o item só com \"- [x] Rótulo \`afrouxa-regra\`: não se aplica\" (o motivo vai em outro parágrafo do corpo) e rode de novo"
       die "parou no passo 5: o rótulo afrouxa-regra foi pedido $gatilho e o dono ainda não o aplicou; o script nunca aplica rótulo$dica"
     fi
   fi
