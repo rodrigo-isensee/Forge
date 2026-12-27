@@ -3,74 +3,61 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-vigiar-ci-piso-e-espera
-commit: e6e6d153d884625f748fc208ee49c9e5774e1edf
+commit: 80c2261e2fd261ce3a824571472ab7892bf485a2
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 1
+bugs_baixos: 0
 data: 2026-12-27
 ---
-# QA: v049 vigiar-ci-piso-e-espera (E1.4136, PR 1840)
+# QA: v049 vigiar-ci-piso-e-espera (E1.4153, PR 1840)
 
-- ci: e6e6d153d884625f748fc208ee49c9e5774e1edf verde
+- ci: 80c2261e2fd261ce3a824571472ab7892bf485a2 verde
 
-Run 52125701548 (headSha e6e6d153): `gh pr checks 1840` com 27 pass, 5 skipping e 2 pending (o status de espera e o exigido que esperam o parecer). Suíte e mutação são as do CI; local, só `tests/test_vigiar_ci*.py`.
+afrouxamento real: não. A única saída esperada que mudou em teste já aprovado passou de `fim=verde` para `fim=verde; a proteção de develop não foi lida: pode faltar um exigido`: o código de saída segue 0, a comparação segue sendo a saída inteira, e o texto novo é mais específico. A leitura verde com mergeable UNKNOWN deixou de somar na conta da parcial, mas o verde ainda exige MERGEABLE e os exigidos em success, com os tetos de 10 (UNKNOWN) e 720 (total).
 
-Aprovado: nenhum caso exercitado deu verde sem os obrigatórios conhecidos, e as esperas com lista vazia, parcial ou check preso terminaram. O A1 é defeito provado de severidade baixa (erra para o lado seguro, sequência rara): vira cartão (`R-QA`), não devolve. Não é item de negócio.
+Runs 52145619619 (CI) e 52145619641 (catraca), head 80c2261e: suíte, 4 pernas de mutação, python 3.14, instalação, teto de pulados e `bateria (pareceres)` em pass; pendente só o status de espera do parecer. Em fail estão `catraca` e o job dela, `catraca (conferência)`, por um motivo: `R-CONFORMIDADE`, valor esperado trocado em `VigiarCi.test_protecao_sem_permissao_avisa_e_segue` depois do head aprovado e6e6d153. Pede o rótulo `afrouxa-regra`, que é do dono; a linha acima é o insumo.
+
+Aprovado. Revalidado só o que mudou desde e6e6d153, sem o merge da develop. O achado A1 anterior (a parcial contava leitura com mergeable UNKNOWN) está corrigido.
 
 ## Achados
-- A1 (recomendado) bin/forge-vigiar-ci:365 · A conta da parcial soma leituras verdes com mergeable UNKNOWN e nada faltando: 31 com exigido ausente e 9 UNKNOWN dão `fim=incerto` sem faltante, apesar de o contrato dizer exigido ausente. Contar só com `faltam` não vazio. Reproduzido.
-- A2 (recomendado) bin/forge-vigiar-ci:157 · Sem ruleset, 404 `Required status checks not enabled` (proteção sem check exigido) conta como não lida: o verde vira `fim=incerto`. Reproduzido no gh falso; que o GitHub responde essa mensagem nesse caso não foi verificado ao vivo.
+- A2 (recomendado) bin/forge-vigiar-ci:158 · 404 `Required status checks not enabled` conta como proteção não lida: com ruleset, o verde sai com a dúvida; sem ruleset, `fim=incerto`. Vem da 1.ª rodada, reproduzido só no gh falso; a resposta real do GitHub nesse caso não foi verificada.
 
-## Critério → teste → resultado
+## Critério → teste → resultado (o que mudou)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Não diz verde sem a lista obrigatória | Incerto.test_exigidos_desconhecidos_nunca_dao_verde; sonda (403, 404, tudo SKIPPED) | ruleset vazio e proteção não lida | passou; vermelho na base |
-| Não espera sem fim com lista parcial | Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou | 40.ª leitura | passou; vermelho na base; ver A1 |
-| Não espera sem fim com check preso | Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo | 719 e 720 leituras | passou; vermelho na base |
-| Não espera sem fim com lista vazia | VigiarCi.test_lista_de_checks_vazia_ate_o_teto_sai_erro_2 | 20 leituras | passou (já estava na base) |
-| A conta da parcial zera | Incerto.test_check_em_andamento_ou_lista_vazia_zera_a_conta_da_parcial | 39 + 1 + 39 | passou |
-| Não afrouxa | diff de tests/test_vigiar_ci.py: só adições | n/a | passou |
+| UNKNOWN não conta como exigido ausente | Incerto.test_verde_com_mergeable_unknown_nao_conta_como_exigido_ausente; sonda | 39 + 1 + 39 leituras; 720.ª | passou; vermelho em e6e6d153 |
+| O verde diz a proteção não lida | VigiarCi.test_protecao_sem_permissao_avisa_e_segue | 403 e 404 com ruleset | passou; vermelho em e6e6d153 |
+| Sem ruleset nem `--exige` não há verde; com `--exige` há, com a dúvida | Incerto.test_exigidos_desconhecidos_nunca_dao_verde | ruleset vazio | passou; vermelho em e6e6d153 |
+| A lista parcial não usa o teto da vazia | VigiarCi.test_exigido_ausente_com_outro_check_nao_usa_o_teto_da_vazia | 25 leituras | passou (só o nome mudou) |
 
-## Cada fim, com o gh falso dos testes do PR
-| Caso | rc | Leituras | Saída |
+## Sondas (`main` em processo, PR falso, exigido `bateria`)
+| Leituras | rc | Total | Saída |
 |---|---|---|---|
-| verde | 0 | 1 | `fim=verde` |
-| vermelho | 1 | 1 | `fim=vermelho: testes` |
-| conflito | 1 | 1 | `fim=conflito` |
-| MERGED / CLOSED | 0 / 1 | 1 | `fim=MERGED` / `fim=CLOSED` |
-| espera do parecer | 3 | 1 | `fim=espera: bateria (suíte verde, falta parecer)` |
-| gh sem objeto; ruleset ilegível | 2 | 1 | `fim=erro: ...` |
-| nenhum check | 2 | 20 | `fim=erro: nenhum check depois de 20 leituras` |
-| mergeable UNKNOWN | 2 | 10 | `fim=erro: mergeable UNKNOWN ...` |
-| incerto, parcial | 4 | 40 | nomeia `bateria, catraca` |
-| incerto, prazo total | 4 | 720 | nomeia o em andamento e o que faltou |
-| 31 parciais + 9 UNKNOWN + MERGEABLE (A1) | 4 | 40 | `fim=incerto: 40 leituras seguidas sem check em andamento` |
-| 30 parciais + 9 UNKNOWN + MERGEABLE (controle) | 0 | 40 | `fim=verde` |
+| 31 parciais + 9 UNKNOWN + MERGEABLE | 0 | 41 | `fim=verde` (antes: 4 na 40.ª) |
+| 30 parciais + 9 UNKNOWN + MERGEABLE | 0 | 40 | `fim=verde` |
+| 31 parciais + 9 UNKNOWN + 40 parciais | 4 | 80 | incerto, `exigido que faltou: bateria` |
+| (39 parciais + 1 UNKNOWN) 9 vezes + 40 parciais | 4 | 400 | incerto, `exigido que faltou: bateria` |
+| 10 UNKNOWN | 2 | 10 | `fim=erro: mergeable UNKNOWN ...` |
+| 719 presas + 1 UNKNOWN + verde | 4 | 720 | `fim=incerto: 720 leituras sem terminar` |
+| 719 presas + verde | 0 | 720 | `fim=verde` |
+| 720 presas | 4 | 720 | incerto, com o em andamento e o que faltou |
 
-## Vigia real no PR 1840
-`bin/forge-vigiar-ci 1840` no head e6e6d153, 27/12 15:36 UTC: `fim=espera: bateria (suíte verde, falta parecer)`, rc=3, em 3 s. É o esperado sem o parecer. Os tetos de 40 e 720 não foram exercitados com PR real.
+O UNKNOWN zera a conta da parcial, no máximo 9 vezes; o teto total de 720 não zera.
 
-## Projeto sem ruleset
-| Proteção da branch de destino | Antes | Agora |
-|---|---|---|
-| `Branch not protected` | verde | verde (sem mudança, só com os checks que apareceram) |
-| 403 ou 404 `Not Found` (token sem admin) | aviso e verde | aviso e `fim=incerto` (4); `--exige` devolve o verde |
-| 404 `Required status checks not enabled` | aviso e verde | aviso e `fim=incerto` (A2) |
-| com contextos exigidos | pelos contextos | igual; a parcial agora tem teto |
-
-Vermelho continua vermelho nos casos sem lista. Nenhum script, hook ou workflow encontrado lê o código de saída do vigia.
-
-## skills/esperar-estado/envio-longo.md
-Mudança necessária e certa: o texto anterior dizia que a espera com check no rollup não tinha teto e não citava o incerto, o que passou a ser falso. Os tetos (40, 720, 20), o código 4 e o `--exige` conferem com o código. A frase do exigido ausente na 40.ª leitura só diverge no caso do A1, que é do código. Na lista `Saída:` do mesmo trecho o `fim=incerto` (4) não se repete; está nos dois parágrafos acima dela.
+## Texto
+A frase do verde confere entre o código, a docstring, o fragmento do changelog e `skills/esperar-estado/envio-longo.md`; a lista `Saída:` do guia agora traz o `fim=incerto` (4).
 
 ## Evidência
-- `python3 -m unittest tests.test_vigiar_ci tests.test_vigiar_ci_manifesto`: Ran 74 tests in 68.701s, OK.
-- Vermelho (`bin/forge-testes --vermelho 4609186391569abcc9a4f82e0c175447982ee6c3 --modulos test_vigiar_ci`), rc=0:
-  - `vermelho: base=460918639156 head=e6e6d153d884 módulos=test_vigiar_ci (restrito por --modulos)`
-  - `revertidos à base: bin/forge-vigiar-ci, changelog.d/v049-vigiar-ci-piso-e-espera.md, skills/esperar-estado/envio-longo.md`
-  - `contagem: não prova (passa na base)=63; prova (asserção)=3` (os três da classe Incerto)
-- Mutação: os jobs `mutação (specs do diff)` das três specs de `tests/mutantes/v049-vigiar-ci-piso-e-espera*.json` passaram; o log tem 23 linhas `morreu` e nenhum sobrevivente (8, 7 e 8), com `rev=1438f102527196240c52aa0c4620d0a1a4471dae` sobre `base=899c03fe04a756b113aa6693b7a466869828af98`.
-- `bin/forge-mutante --cobertura --base 4609186391569abcc9a4f82e0c175447982ee6c3`, rc=0: as linhas de condição mudadas saem `coberta`.
+- `python3 -m unittest tests.test_vigiar_ci tests.test_vigiar_ci_manifesto`: Ran 75 tests in 106.609s, OK. Carga no início (`/proc/loadavg`): 7.71 9.91 11.93.
+- Vermelho (`forge-testes --vermelho e6e6d153d884625f748fc208ee49c9e5774e1edf --modulos test_vigiar_ci`):
+  - `vermelho: base=e6e6d153d884 head=80c2261e2fd2 módulos=test_vigiar_ci (restrito por --modulos)`
+  - `revertidos à base:` `bin/forge-vigiar-ci`, o fragmento, o guia e os arquivos que vieram da develop (lista abreviada aqui)
+  - `Incerto.test_exigidos_desconhecidos_nunca_dao_verde · H=ok · B=falha · prova (asserção)`
+  - `Incerto.test_verde_com_mergeable_unknown_nao_conta_como_exigido_ausente · H=ok · B=falha · prova (asserção)`
+  - `VigiarCi.test_protecao_sem_permissao_avisa_e_segue · H=ok · B=falha · prova (asserção)`
+  - `contagem: não prova (passa na base)=64; prova (asserção)=3`
+- Mutação (CI): 31 linhas `morreu` (8, 8, 8 e 7) nas 3 specs do pedido e em `tests/mutantes/v052-vigia-rollup-vazio.json`, nenhum sobrevivente, `rev=8d65f6803551adc41432166673b46baf061a3cd5` sobre `base=e83d54cd57abccd1eb4a476bf0047c33490b4e6e`. A guarda nova (`bin/forge-vigiar-ci:367`) e a do verde (`:356` e `:358`) têm mutante que morreu.
+- `bin/forge-mutante --cobertura --base e6e6d153d884625f748fc208ee49c9e5774e1edf`, rc=0: as linhas de condição mudadas saem `coberta`.
