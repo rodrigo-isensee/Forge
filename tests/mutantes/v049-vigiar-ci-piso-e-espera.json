@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-vigiar-ci-piso-e-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a lista parcial tem teto",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "            if parciais >= TETO_PARCIAL:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "check em andamento zera a conta da parcial",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "parciais = parciais + 1 if not andamento and not vazias else 0",
+      "para": "parciais = parciais + 1 if not vazias else 0",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_em_andamento_ou_lista_vazia_zera_a_conta_da_parcial"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a lista vazia zera a conta da parcial",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "parciais = parciais + 1 if not andamento and not vazias else 0",
+      "para": "parciais = parciais + 1 if not andamento else 0",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_em_andamento_ou_lista_vazia_zera_a_conta_da_parcial"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a espera inteira tem prazo",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "            elif leituras >= TETO_DE_LEITURAS:\n",
+      "para": "            elif False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o prazo é a 720.ª leitura, não antes",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "elif leituras >= TETO_DE_LEITURAS:",
+      "para": "elif leituras >= TETO_DE_LEITURAS - 1:",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem saber os exigidos nunca é verde",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        if fim == VERDE and sem_lista and not exigidos:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_exigidos_desconhecidos_nunca_dao_verde"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "quem não sabe sai com 4, não com 0",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "\"; \".join(partes), 4",
+      "para": "\"; \".join(partes), 0",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "só o verde vira incerto; o vermelho fica",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "fim == VERDE and sem_lista",
+      "para": "sem_lista",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_exigidos_desconhecidos_nunca_dao_verde"
+      ]
+    }
+  ]
+}

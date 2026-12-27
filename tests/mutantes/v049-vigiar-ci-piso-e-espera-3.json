@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-vigiar-ci-piso-e-espera-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o status externo pendente entra pelo state",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "for c in checks if (c.get(\"status\") or c.get(\"state\")) in PENDENTE}",
+      "para": "for c in checks if c.get(\"status\") in PENDENTE}",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "lista lida e vazia não é lista desconhecida",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "sem_lista = NAO_LIDA in exigidos",
+      "para": "sem_lista = True",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_sinal_sem_exigido_com_check_verde_ao_lado_e_verde"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "só a lista desconhecida segura o verde",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if fim == VERDE and sem_lista and not exigidos:",
+      "para": "if fim == VERDE and not exigidos:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_sinal_sem_exigido_com_check_verde_ao_lado_e_verde"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "o prazo só conta sem veredito",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        if fim is None:  # o prazo",
+      "para": "        if True:  # o prazo",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pr_fora_de_open_encerra"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "o check run pendente entra pelo status",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "for c in checks if (c.get(\"status\") or c.get(\"state\")) in PENDENTE}",
+      "para": "for c in checks if c.get(\"state\") in PENDENTE}",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o check run entra pelo name",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "return c.get(\"name\") or c.get(\"context\") or \"?\"",
+      "para": "return c.get(\"context\") or \"?\"",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "o check sem nome aparece como ?",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "return c.get(\"name\") or c.get(\"context\") or \"?\"",
+      "para": "return c.get(\"name\") or c.get(\"context\")",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    }
+  ]
+}

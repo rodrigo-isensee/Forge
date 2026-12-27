@@ -1,7 +1,9 @@
 """bin/forge-vigiar-ci (O6-VIGIA-CI-POR-PR, PR-2 e PR-3): espera os checks do head do PR, avisa o resultado e grava o
 batimento `vigia-ci.json` ao lado do `agentes.json`."""
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 import re
@@ -475,6 +477,7 @@ class VigiarCi(ComGhFalso):
                 self.assertEqual(len(self.leituras_do_pr()), 1)
 
     def test_exigido_ausente_com_outro_check_segue_sem_teto(self):
+        """O teto da lista vazia não vale para a parcial, que tem o dela (test_lista_parcial_...)."""
         self.respostas(*[pr(run("testes"), exigidos=False)] * 25, pr(run("testes")))
         r = self.vigiar()
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
@@ -682,6 +685,72 @@ class VigiarCi(ComGhFalso):
         ferramenta = carregar_ferramenta()
         do_check = [c.split("/", 1)[1] for c in ferramenta.forge_check().CHECKS_EXIGIDOS_DO_FORGE]
         self.assertEqual((len(do_check), sorted(ferramenta.PISO_DO_FORGE)), (3, sorted(do_check)))
+
+
+class Incerto(ComGhFalso):
+    """VIGIAR-CI-PISO-E-ESPERA (v049 E1.4129): sem a lista obrigatória ou sem fim à vista, `fim=incerto` e 4, nunca verde."""
+
+    def test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou(self):
+        """Tudo concluído e um exigido que não nasce: para na 40.ª leitura seguida e nomeia só o ausente sem nome de espera."""
+        self.regras(ruleset("bateria", "catraca", "lint\nfim=verde"))
+        espera = run("bateria (suíte verde, falta parecer)")
+        sinal = {"context": "bateria (espera parecer)", "state": "PENDING"}
+        for caso, checks in {"um check": [run("catraca")], "com espera e sinal": [run("catraca"), espera, sinal]}.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(*[pr(*checks, exigidos=False)] * 40, pr(run("lint\nfim=verde")))  # a 41.ª, verde, não é lida
+                r = self.vigiar()
+                faltou = "lint\\u000afim=verde" if espera in checks else "bateria, lint\\u000afim=verde"
+                self.assertEqual((r.returncode, r.stdout), (4, "fim=incerto: 40 leituras seguidas sem check em andamento; "
+                                                          f"exigido que faltou: {faltou}\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 40)
+
+    def test_check_em_andamento_ou_lista_vazia_zera_a_conta_da_parcial(self):
+        parciais = [pr(run("testes"), exigidos=False)] * 39
+        for caso, meio in {"em andamento": pr(run("testes", "QUEUED", ""), exigidos=False), "vazia": pr(exigidos=False)}.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(*parciais, meio, *parciais, pr(run("testes")))
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 80)
+
+    def em_processo(self, leituras):
+        """(código, saída, leituras feitas) do `main` com o PR dado a cada volta: sem subprocesso, para as 720 leituras."""
+        ferramenta = carregar_ferramenta()
+        saida = io.StringIO()
+        with mock.patch.multiple(ferramenta, exigidos_do_destino=lambda _: {"bateria"}, piso_da_copia=frozenset,
+                                 caminho_do_batimento=lambda: None), \
+                mock.patch.object(ferramenta, "ler_pr", side_effect=leituras) as lido, contextlib.redirect_stdout(saida):
+            codigo = ferramenta.main(["123", "--intervalo", "0"])
+        return codigo, saida.getvalue(), lido.call_count
+
+    def test_check_que_nunca_termina_sai_incerto_4_no_prazo(self):
+        """O prazo é de 720 leituras (6 h no intervalo padrão) e a mensagem diz o que ficou em andamento e o que faltou."""
+        preso = pr(run("testes", "IN_PROGRESS", ""), {"context": "externo", "state": "EXPECTED"},
+                   {"state": "PENDING"}, exigidos=False)
+        verde = pr(run("testes"))
+        self.assertEqual(self.em_processo([preso] * 720 + [verde]),
+                         (4, "fim=incerto: 720 leituras sem terminar; em andamento: ?, externo, testes; "
+                             "exigido que faltou: bateria\n", 720))
+        self.assertEqual(self.em_processo([preso] * 719 + [verde]), (0, "fim=verde\n", 720))
+
+    def test_exigidos_desconhecidos_nunca_dao_verde(self):
+        """Ruleset vazio e proteção que o token não lê: ninguém disse quais são os obrigatórios. O vermelho e o --exige valem."""
+        for corpo in ({"message": "Must have admin rights", "status": "403"}, {"message": "Not Found", "status": "404"}):
+            for caso, conclusao, extra, esperado in (
+                    ("verde", "SUCCESS", (), (4, "fim=incerto: exigidos de develop desconhecidos (ruleset vazio e proteção não "
+                                                 "lida); diga quais com --exige\n")),
+                    ("vermelho", "FAILURE", (), (1, "fim=vermelho: testes\n")),
+                    ("com --exige", "SUCCESS", ("--exige", "testes"), (0, "fim=verde\n"))):
+                with self.subTest(corpo=corpo, caso=caso):
+                    (self.resp / "n").unlink(missing_ok=True)
+                    self.regras([], protecao=corpo)
+                    self.respostas(pr(run("testes", conclusao=conclusao), exigidos=False))
+                    r = self.vigiar("123", *extra, timeout=15)
+                    self.assertEqual((r.returncode, r.stdout), esperado, r.stderr)
 
 
 class Conflito(ComGhFalso):

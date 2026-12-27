@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-vigiar-ci-piso-e-espera-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "com exigido dito pelo --exige, o verde vale",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "and sem_lista and not exigidos:",
+      "para": "and sem_lista:",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_exigidos_desconhecidos_nunca_dao_verde"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a proteção não lida é marcada",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        exigidos.add(NAO_LIDA)\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_exigidos_desconhecidos_nunca_dao_verde"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o status de espera não conta como em andamento",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "for c in checks_do_pr(pr) if nome(c) not in SINAIS]",
+      "para": "for c in checks_do_pr(pr) if True]",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o exigido com nome de espera no rollup não é o que faltou",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": " and e + ESPERA.get(e, \"\") not in nomes}",
+      "para": "}",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "só pendente conta como em andamento",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "for c in checks if (c.get(\"status\") or c.get(\"state\")) in PENDENTE}",
+      "para": "for c in checks}",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o exigido presente não é o que faltou",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if e not in nomes and e + ESPERA",
+      "para": "if e + ESPERA",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a mensagem só traz a lista que tem nome",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "faltam)) if nomes]",
+      "para": "faltam)) if True]",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_lista_parcial_ate_o_teto_sai_incerto_4_e_diz_o_que_faltou"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o status externo entra pelo context",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "return c.get(\"name\") or c.get(\"context\") or \"?\"",
+      "para": "return c.get(\"name\") or \"?\"",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    }
+  ]
+}

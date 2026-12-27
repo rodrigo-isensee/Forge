@@ -11,8 +11,10 @@ plugin que não se lê como objeto JSON, ou com manifesto e o git sem resposta, 
 arquivo comum legível (pipe, pasta, atalho quebrado) sai `fim=erro` com o caminho, a causa e o próximo passo; o tipo é
 conferido antes de abrir. Fora do Forge, só o que foi lido. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
-ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto há check pendente ou, com
-algum check do CI no rollup, falta um exigido. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
+ou 404 que não é `Branch not protected`) só avisa em stderr, salvo se nada mais diz os exigidos (ruleset vazio, sem piso nem
+`--exige`): aí o verde vira `fim=incerto` e 4. Espera com prazo (v049 E1.4129), `fim=incerto: <o que faltou>` e 4: por
+TETO_PARCIAL leituras seguidas falta um exigido e nenhum check está em andamento, ou TETO_DE_LEITURAS no total, mesmo com
+check pendente. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
 nasceu; um check qualquer zera a conta, menos os status do espera.yml, que não são do CI): `fim=erro: nenhum check depois
 de N leituras` e 2, também sem exigido (v052 E900.143, E900.180 e E900.249).
 O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
@@ -68,6 +70,9 @@ ESPACOS = re.compile(r"\s*")  # entre as páginas do `gh api --paginate`
 BATIMENTO = "vigia-ci.json"
 VERDE = ("fim=verde", 0)
 TETO_MERGEABLE = 10  # leituras com o CI verde e o mergeable ainda não calculado pelo GitHub
+TETO_PARCIAL = 40  # leituras seguidas sem check em andamento e com exigido ausente (cerca de 20 min no intervalo padrão)
+TETO_DE_LEITURAS = 720  # a espera inteira (6 h no intervalo padrão, o limite de um job do GitHub Actions)
+NAO_LIDA = object()  # marca, entre os exigidos do destino, a proteção clássica que o token não lê
 TETO_SEM_CHECK = 20  # leituras seguidas do PR aberto sem check nenhum (cerca de 10 min no intervalo padrão)
 
 
@@ -131,7 +136,7 @@ def contextos_da_regra(regra):
 def exigidos_do_destino(destino):
     """Os contextos exigidos pelo ruleset e pela proteção clássica da branch `destino`, ou None se não lidos (lista positiva:
     o ruleset só como lista JSON de regras na forma; a proteção como objeto com `contexts` ou o 404 `Branch not protected`;
-    o 403 ou outro 404 da proteção, o token sem admin, só avisa)."""
+    o 403 ou outro 404 da proteção, o token sem admin, avisa e põe NAO_LIDA entre os contextos)."""
     if not isinstance(destino, str) or not DESTINO.fullmatch(destino):
         return None
     ruleset = gh_api(f"repos/{{owner}}/{{repo}}/rules/branches/{destino}?per_page=100", paginar=True)
@@ -152,6 +157,7 @@ def exigidos_do_destino(destino):
     if corpo.get("message") != "Branch not protected":
         print(f"forge-vigiar-ci: aviso: proteção clássica de {destino} não lida ({escapar(corpo.get('message'))[:120]}); "
               "valem o ruleset e o --exige", file=sys.stderr)
+        exigidos.add(NAO_LIDA)
     return exigidos
 
 
@@ -248,6 +254,11 @@ def checks_do_pr(pr):
     return [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
 
 
+def nome(c):
+    """O nome do check: check run tem name; status, context."""
+    return c.get("name") or c.get("context") or "?"
+
+
 def veredito(pr, exigidos):
     """(linha, código) quando o PR terminou; None enquanto o rollup está vazio ou só tem os SINAIS, há check
     pendente ou falta um exigido sem a variante de espera dele no rollup (a variante, concluída ou pendente, dá `fim=espera`,
@@ -260,7 +271,6 @@ def veredito(pr, exigidos):
     if pr.get("mergeable") == "CONFLICTING":  # o GitHub não roda o CI nem mescla: nem o verde de um head antigo vale
         return "fim=conflito", 1
     checks = checks_do_pr(pr)
-    nome = lambda c: c.get("name") or c.get("context") or "?"  # noqa: E731 - check run tem name; status, context
     conclusao = lambda c: c.get("conclusion") or c.get("state")  # noqa: E731
     nomes = {nome(c) for c in checks}
     ausentes = sorted(e for e in exigidos if e not in nomes)
@@ -282,6 +292,23 @@ def veredito(pr, exigidos):
     return VERDE
 
 
+def o_que_falta(pr, exigidos):
+    """(em andamento, faltam): os checks do CI ainda pendentes e os exigidos fora do rollup, sem o nome de espera deles; os dois
+    em ordem e escapados."""
+    checks = [c for c in checks_do_pr(pr) if nome(c) not in SINAIS]
+    nomes = {nome(c) for c in checks}
+    andamento = {escapar(nome(c)) for c in checks if (c.get("status") or c.get("state")) in PENDENTE}
+    faltam = {escapar(e) for e in exigidos if e not in nomes and e + ESPERA.get(e, "") not in nomes}
+    return sorted(andamento), sorted(faltam)
+
+
+def incerto(motivo, andamento, faltam):
+    """O fim de quem não sabe: `fim=incerto` com o motivo e o que ficou por terminar, e 4 (nunca verde)."""
+    partes = [motivo] + [f"{rotulo}: {', '.join(nomes)}" for rotulo, nomes in
+                         (("em andamento", andamento), ("exigido que faltou", faltam)) if nomes]
+    return "fim=incerto: " + "; ".join(partes), 4
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("alvo", help="número do PR ou nome da branch")
@@ -293,7 +320,8 @@ def main(argv=None):
         ap.error(f"PR ou branch inválido: {a.alvo!r}")
     batimento = caminho_do_batimento()
     exigidos = None
-    incertos = vazias = 0
+    incertos = vazias = parciais = leituras = 0
+    sem_lista = False
     while True:
         pr = ler_pr(a.alvo)
         if pr is None:
@@ -306,6 +334,8 @@ def main(argv=None):
             if exigidos is None:
                 print(f"fim=erro: regras de {escapar(pr.get('baseRefName'))} não lidas; exigidos não conferidos", flush=True)
                 return 2
+            sem_lista = NAO_LIDA in exigidos
+            exigidos = exigidos - {NAO_LIDA}
             exigidos |= set(a.exige)
             piso = piso_da_copia()
             if piso is None:
@@ -322,10 +352,21 @@ def main(argv=None):
             incertos += 1
             fim = None if incertos < TETO_MERGEABLE else (
                 f"fim=erro: mergeable {escapar(pr.get('mergeable'))} depois de {TETO_MERGEABLE} leituras com o CI verde", 2)
+        if fim == VERDE and sem_lista and not exigidos:
+            fim = incerto(f"exigidos de {escapar(pr.get('baseRefName'))} desconhecidos (ruleset vazio e proteção não lida); "
+                          "diga quais com --exige", [], [])
         if fim is None:  # leituras seguidas do PR aberto sem check nenhum: o CI dele não nasceu
             vazias = 0 if any((c.get("name") or c.get("context")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1
             if vazias >= TETO_SEM_CHECK:
                 fim = f"fim=erro: nenhum check depois de {TETO_SEM_CHECK} leituras", 2
+        if fim is None:  # o prazo da lista parcial e o da espera inteira
+            leituras += 1
+            andamento, faltam = o_que_falta(pr, exigidos)
+            parciais = parciais + 1 if not andamento and not vazias else 0
+            if parciais >= TETO_PARCIAL:
+                fim = incerto(f"{TETO_PARCIAL} leituras seguidas sem check em andamento", andamento, faltam)
+            elif leituras >= TETO_DE_LEITURAS:
+                fim = incerto(f"{TETO_DE_LEITURAS} leituras sem terminar", andamento, faltam)
         if fim is not None:
             print(fim[0], flush=True)
             return fim[1]

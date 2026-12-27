@@ -47,13 +47,16 @@ lado do `gh`). Troque `123` pelo número do PR:
 forge-vigiar-ci 123
 ```
 
-Ele relê o PR a cada 30 s e sai quando não resta check pendente e os exigidos já estão no rollup. Com um check do CI no
-rollup, a espera não tem teto. Sem nenhum (o status de espera não conta), ele para na 20.ª leitura seguida:
+Ele relê o PR a cada 30 s e sai quando não resta check pendente e os exigidos já estão no rollup. A espera tem
+prazo: `fim=incerto: <o que faltou>` (4, nunca é verde) na 40.ª leitura seguida com um exigido ausente e nenhum check em
+andamento, ou na 720.ª no total. Veja por que o check não nasceu ou não termina, corrija e lance de novo. Sem nenhum
+check (o status de espera não conta), ele para na 20.ª leitura seguida:
 `fim=erro: nenhum check depois de 20 leituras` (2). O CI não nasceu: veja se há conflito com a base
 (`gh pr view 123 --json mergeable`) e se o workflow disparou (`gh run list --branch <branch>`), corrija e lance de novo.
 
 Exigidos: os do ruleset e da proteção da branch de destino do PR, lidos uma vez, mais os de
-`--exige <check>`, que soma. Um exigido só conta em success. PR em conflito (`mergeable` CONFLICTING) sai antes do
+`--exige <check>`, que soma. Com o ruleset vazio e a proteção que o token não lê, o verde vira `fim=incerto` (4): diga os
+exigidos com `--exige`. Um exigido só conta em success. PR em conflito (`mergeable` CONFLICTING) sai antes do
 rollup, e o verde só vale com o PR MERGEABLE (UNKNOWN relê, até 10 leituras com o CI verde). O nome de espera
 (`bateria (espera parecer)`, `catraca (espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho:
 <checks>` (1, os reprovados, STALE inclusive, e o exigido pulado ou neutro), `fim=conflito` (1, o GitHub não roda o CI
