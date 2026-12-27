@@ -6,16 +6,16 @@
       "id": "M24",
       "guarda": "voltar-versao: registra por nome, e não a pasta, que pode estar ignorada",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "git(projeto, \"add\", \"-f\", \"--\", *nomes)",
-      "para": "git(projeto, \"add\", \"-A\", \"--\", \".forge\")",
+      "de": "git(projeto, \"add\", \"-f\", *esparso, \"--\", *nomes)",
+      "para": "git(projeto, \"add\", \"-A\", *esparso, \"--\", \".forge\")",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_forge_ignorada_com_arquivos_versionados_registra_a_volta"]
     },
     {
       "id": "M25",
       "guarda": "voltar-versao: o arquivo restaurado que saiu do git é registrado mesmo ignorado",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "git(projeto, \"add\", \"-f\", \"--\", *nomes)",
-      "para": "git(projeto, \"add\", \"--\", *nomes)",
+      "de": "git(projeto, \"add\", \"-f\", *esparso, \"--\", *nomes)",
+      "para": "git(projeto, \"add\", *esparso, \"--\", *nomes)",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_forge_ignorada_com_arquivos_versionados_registra_a_volta"]
     },
     {
@@ -46,8 +46,8 @@
       "id": "M29",
       "guarda": "voltar-versao: o arquivo com skip-worktree fica fora do registro e não faz a volta falhar",
       "arquivo": "bin/forge-voltar-versao",
-      "de": "if f\"S {n}\" not in marcas]",
-      "para": "if True]",
+      "de": "f\"S {n}\" in marcas or ",
+      "para": "",
       "testes": ["tests.test_atualizar_grava_git_neutro.Voltar.test_arquivo_que_a_pessoa_mandou_o_git_nao_olhar_fica_fora_do_registro"]
     }
   ]

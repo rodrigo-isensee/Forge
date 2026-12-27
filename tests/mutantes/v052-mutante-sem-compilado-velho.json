@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-mutante-sem-compilado-velho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o mutante gravado leva data própria",
+      "arquivo": "bin/forge-mutante",
+      "de": "gravar(alvo, novo.encode(\"utf-8\"))",
+      "para": "alvo.write_bytes(novo.encode(\"utf-8\"))",
+      "testes": [
+        "tests.test_mutante_compilado_velho.CompiladoVelho.test_mutante_do_mesmo_tamanho_e_segundo_do_controle_morre"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o original restaurado leva data própria",
+      "arquivo": "bin/forge-mutante",
+      "de": "gravar(alvo, original)",
+      "para": "alvo.write_bytes(original)",
+      "testes": [
+        "tests.test_mutante_compilado_velho.CompiladoVelho.test_original_restaurado_nao_usa_o_compilado_do_mutante"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a data não se repete entre as escritas",
+      "arquivo": "bin/forge-mutante",
+      "de": "data = next(DATAS)",
+      "para": "data = 1_000_000_000",
+      "testes": [
+        "tests.test_mutante_compilado_velho.CompiladoVelho.test_original_restaurado_nao_usa_o_compilado_do_mutante"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o terceiro ponto de escrita, o do trecho, usa a mesma gravação",
+      "arquivo": "bin/forge-mutante",
+      "de": "gravar(destino, ler(lido, arquivo))",
+      "para": "destino.write_bytes(ler(lido, arquivo))",
+      "testes": [
+        "tests.test_mutante_compilado_velho.CompiladoVelho.test_trecho_grava_pelo_mesmo_ponto"
+      ]
+    }
+  ]
+}

@@ -359,6 +359,9 @@ class BriefSelado(Repo):
         self.git("commit", "-qm", "arquivos")
         self.git("push", "-q", "origin", "melhoria/x")
 
+REMEDIO_DO_ORACULO = "; é o oráculo do portão e só entra declarado no brief"
+
+
 class ArquivosDoBrief(BriefSelado):
     """PR3: com --brief selado, o diff tem de caber na linha `arquivos:` do brief, fora testes, mutantes, fragmento, pareceres e
     derivados."""
@@ -386,7 +389,7 @@ class ArquivosDoBrief(BriefSelado):
         r = self.abrir("--brief", str(self.brief))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
-                         ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+                         [f"brief: tests/test_oraculo_x.py fora da linha arquivos: do brief{REMEDIO_DO_ORACULO}"])
         self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh(self):
@@ -724,7 +727,8 @@ class ForaDoBriefDireto(unittest.TestCase):
             ["tests/test_oraculo_x.py", "tests/test_a.py", "tests/test_oraculos.py"])
 
     def test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao(self):
-        self.assertEqual(self.faltas_dos_testes("lib.py"), ["brief: tests/test_oraculo_x.py fora da linha arquivos: do brief"])
+        self.assertEqual(self.faltas_dos_testes("lib.py"),
+                         [f"brief: tests/test_oraculo_x.py fora da linha arquivos: do brief{REMEDIO_DO_ORACULO}"])
 
     def test_oraculo_declarado_no_brief_passa(self):
         self.assertEqual(self.faltas_dos_testes("lib.py, tests/test_oraculo_x.py"), [])

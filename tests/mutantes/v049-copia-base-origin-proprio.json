@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K1",
+      "guarda": "A1: o upload-pack não troca o principal pelo .git/.git plantado",
+      "arquivo": "bin/forge-copia",
+      "de": "\"git upload-pack --strict\")",
+      "para": "\"git upload-pack\")",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_git_dentro_do_git_nao_e_servido"
+      ]
+    },
+    {
+      "id": "K2",
+      "guarda": "A2: o .git que é link não serve",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.islink(dele) or not os.path.isdir(dele) or os.path.lexists(os.path.join(dele, \"commondir\")):",
+      "para": "    if not os.path.isdir(dele) or os.path.lexists(os.path.join(dele, \"commondir\")):",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_git_com_commondir_link_ou_arquivo_recusa"
+      ]
+    },
+    {
+      "id": "K3",
+      "guarda": "A2: o .git que é arquivo não serve",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.islink(dele) or not os.path.isdir(dele) or os.path.lexists(os.path.join(dele, \"commondir\")):",
+      "para": "    if os.path.islink(dele) or os.path.lexists(os.path.join(dele, \"commondir\")):",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_git_com_commondir_link_ou_arquivo_recusa"
+      ]
+    },
+    {
+      "id": "K4",
+      "guarda": "A2: o .git com commondir não serve",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.islink(dele) or not os.path.isdir(dele) or os.path.lexists(os.path.join(dele, \"commondir\")):",
+      "para": "    if os.path.islink(dele) or not os.path.isdir(dele):",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_git_com_commondir_link_ou_arquivo_recusa"
+      ]
+    },
+    {
+      "id": "K5",
+      "guarda": "A2: a recusa vem antes de criar qualquer coisa",
+      "arquivo": "bin/forge-copia",
+      "de": "modo == \"local\" and not dele",
+      "para": "modo == \"local\" and False",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_git_com_commondir_link_ou_arquivo_recusa"
+      ]
+    },
+    {
+      "id": "K6",
+      "guarda": "A2: o .git é conferido de novo logo antes do fetch",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not dele:\n        print(",
+      "para": "    if False:\n        print(",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_commondir_que_aparece_depois_da_url_nao_chega_ao_fetch"
+      ]
+    },
+    {
+      "id": "K7",
+      "guarda": "A3: a base sem nenhuma ref não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc == 0 and not ler(",
+      "para": "    if False and not ler(",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_principal_raso_ou_sem_refs_do_origin_nao_vira_base_vazia"
+      ]
+    },
+    {
+      "id": "K8",
+      "guarda": "A3: o fetch que falha mantém o próprio motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc == 0 and not ler(",
+      "para": "    if not ler(",
+      "testes": [
+        "tests.test_forge_copia_base.AtaquesProprio.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+      ]
+    }
+  ]
+}

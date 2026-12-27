@@ -1,0 +1,37 @@
+{
+  "pedido": "v052-abrir-pr-oraculo-diz-remedio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a falta do oráculo diz o remédio",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "do brief{remedio(n)}",
+      "para": "do brief",
+      "testes": [
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só a falta do oráculo ganha o remédio",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if re.fullmatch(r\"tests/test_oraculo_[^/]*\\.py\", n) else \"\"",
+      "para": "if True else \"\"",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_teste_removido_fora_do_brief_e_falta",
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_sonda_s1_do_review"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o oráculo sem declaração no brief não é aceito",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "tests/test_(?!oraculo_)[^/]+\\.py|",
+      "para": "tests/test_[^/]+\\.py|",
+      "testes": [
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_oraculo_fora_do_brief_e_falta_e_outro_teste_nao"
+      ]
+    }
+  ]
+}

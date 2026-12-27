@@ -132,11 +132,16 @@ def descendentes():
 
 def matar_tudo(filhos):
     """KILL no grupo de cada filho e em todo descendente deste processo; a espera tem prazo (nunca `wait()` solto)."""
-    alvos = descendentes()  # antes de matar: morto o pai, o neto muda de dono
+    try:
+        alvos, falha = descendentes(), None  # antes de matar: morto o pai, o neto muda de dono
+    except OSError as e:  # /proc ilegível: os grupos ainda são encerrados e a anotação ainda sai
+        alvos, falha = [], type(e).__name__
     # o killpg pega o que nascer no grupo do filho depois da varredura, e vale se o /proc não listar o descendente
     for matar, pid in [(os.killpg, p.pid) for p in filhos] + [(os.kill, pid) for pid in alvos]:
         with contextlib.suppress(OSError):
             matar(pid, signal.SIGKILL)
+    if falha:  # no descritor, como na descoberta: o import pode ter trocado o sys.stderr
+        os.write(2, f"suite-partes: descendentes não lidos ({falha}); só os grupos dos filhos foram encerrados.\n".encode())
     limite = time.monotonic() + 10
     for p in filhos:
         with contextlib.suppress(subprocess.TimeoutExpired):

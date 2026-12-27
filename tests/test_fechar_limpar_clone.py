@@ -589,7 +589,7 @@ class ComandoSugeridoSemMergeProtegido(Isca, unittest.TestCase):
         d = self.sujo(self.clone())
         self.config(d, ("core.fsmonitor", self.isca(resto="exit 1")), ("pager.status", self.isca("pagina")))
         r = self.pendente(d)
-        self.assertIn(f"{PREFIXO}{d} status --short --branch --ignore-submodules=dirty\n", r.stdout)
+        self.assertIn(f"{PREFIXO}{d} status --short --branch --ignored --ignore-submodules=dirty\n", r.stdout)
         self.sem_rodar(r, "status")
 
     def test_filtro_troca_o_status_pela_leitura_da_config(self):

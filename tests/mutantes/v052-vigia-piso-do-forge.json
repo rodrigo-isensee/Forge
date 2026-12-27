@@ -30,8 +30,8 @@
       "id": "M4",
       "guarda": "fora de repositorio ou sem o manifesto nao ha piso nem leitura do git",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "if topo is None or not (topo / \".claude-plugin\" / \"plugin.json\").is_file():",
-      "para": "if topo is None:",
+      "de": "    except (FileNotFoundError, NotADirectoryError):\n        return frozenset()\n",
+      "para": "    except (FileNotFoundError, NotADirectoryError):\n        dados = {}\n",
       "testes": ["tests.test_vigiar_ci.Batimento.test_sem_git_no_path_nao_grava"]
     },
     {

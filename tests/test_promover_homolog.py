@@ -48,6 +48,7 @@ VERDES = (("bateria", "pass"), ("bateria (python 3.14)", "pass"), ("catraca", "p
 
 
 ESTADOS_LOCAIS = ("enxerto", "raso", "grafo", "grafo do alternate")
+COM_ACENTO = 'cópia "a".git'  # o git escreve este caminho entre aspas, com escape
 
 
 def dar_pai_no_grafo(arquivo, commit, pai):
@@ -173,7 +174,7 @@ class Promover(unittest.TestCase):
         grafo = objetos / "info" / "commit-graph"
         dar_pai_no_grafo(grafo, main, meio)
         if estado == "grafo do alternate":
-            outro = self.tmp / "outro.git"
+            outro = self.tmp / COM_ACENTO
             self.git("init", "-q", "--bare", str(outro), cwd=self.tmp)
             remoto_sem_manutencao(outro)
             grafo.replace(outro / "objects" / "info" / "commit-graph")
@@ -949,7 +950,6 @@ class RefsPeloNomeInteiro(Promover):
             with self.subTest(args=args):
                 self.recusa(self.roda(*args), "substituição de objeto")
 
-
     def test_estado_local_nao_salva_o_parecer_desatualizado(self):
         for estado in ESTADOS_LOCAIS:
             with self.subTest(estado=estado):
@@ -975,6 +975,20 @@ class RefsPeloNomeInteiro(Promover):
         self.git("commit-graph", "write", "--reachable")
         r = self.roda("--conferir-ref", self.git("rev-parse", "HEAD"))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_alternate_com_acento_e_aspas_no_caminho_nao_recusa(self):
+        self.pronta()
+        self.git("commit-graph", "write", "--reachable")
+        outro = self.tmp / COM_ACENTO
+        self.git("clone", "-q", "--bare", str(self.proj), str(outro), cwd=self.tmp)
+        remoto_sem_manutencao(outro)
+        self.git("commit-graph", "write", "--reachable", cwd=outro)
+        (self.proj / ".git" / "objects" / "info" / "alternates").write_text(f"{outro / 'objects'}\n", encoding="utf-8")
+        for valor in ("true", "false"):
+            self.git("config", "core.quotePath", valor)
+            with self.subTest(quotePath=valor):
+                r = self.roda("--conferir-ref", self.git("rev-parse", "HEAD"))
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr(self):
         self.pronta()

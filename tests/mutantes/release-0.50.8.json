@@ -1,0 +1,16 @@
+{
+  "pedido": "release-0.50.8",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a mensagem de nada a registrar olha os arquivos que ficaram fora do registro, não só os mantidos",
+      "arquivo": "bin/forge-voltar-versao",
+      "de": "if fora or mantidos else",
+      "para": "if mantidos else",
+      "testes": [
+        "tests.test_voltar_versao_esparso.VoltaEsparsa.test_sem_nada_a_registrar_e_com_arquivo_de_fora_a_mensagem_o_cita"
+      ]
+    }
+  ]
+}

@@ -46,7 +46,7 @@
       "id": "CLB5",
       "guarda": "COPIA-BASE-OBJETOS: origin fora da lista positiva recusa sem rodar git",
       "arquivo": "bin/forge-copia",
-      "de": "    if not URL_DA_BASE.fullmatch(url):\n        return recusa(f\"o origin",
+      "de": "    if not modo:\n        return recusa(f\"o origin",
       "para": "    if False:\n        return recusa(f\"o origin",
       "testes": [
         "tests.test_forge_copia_base.Ataques.test_url_fora_da_lista_positiva_recusa_sem_rodar_git"
@@ -56,8 +56,8 @@
       "id": "CLB6",
       "guarda": "COPIA-BASE-OBJETOS: a lista positiva casa a URL inteira, não o começo",
       "arquivo": "bin/forge-copia",
-      "de": "    if not URL_DA_BASE.fullmatch(url):\n        return recusa(f\"o origin",
-      "para": "    if not URL_DA_BASE.match(url):\n        return recusa(f\"o origin",
+      "de": "    if URL_DA_BASE.fullmatch(url):",
+      "para": "    if URL_DA_BASE.match(url):",
       "testes": [
         "tests.test_forge_copia_base.Ataques.test_url_fora_da_lista_positiva_recusa_sem_rodar_git"
       ]

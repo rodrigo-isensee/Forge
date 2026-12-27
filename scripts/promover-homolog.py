@@ -25,7 +25,7 @@ contra a origin/homolog local, ou contra o commit de `--homolog <sha40>` (o que 
 ser qualquer uma, não só a develop); rc 0 promovível, 1 não (sempre 0 ou 1).
 As refs se leem pelo nome inteiro (`refs/remotes/origin/...`, `show-ref --verify`) e os objetos sem substituição; na
 release, a conferência recusa o clone com `git replace`, pai enxertado, história rasa ou commit-graph que não confere,
-porque o forge-check não os ignora.
+porque o forge-check não os ignora. Só essas quatro formas: objeto adulterado à mão no clone não é detectado.
 --dry-run: roda só as leituras locais dos passos 1 a 3, o forge-check pr inclusive (nenhum fetch, nenhum gh, nenhum PR, nenhuma escrita) e descreve 4 a 7.
 Sem --dry-run, antes do passo 1 roda `git fetch origin` (atualiza as refs remotas; é a única escrita local).
 Código de saída: 0 pronta para o merge direto (checks obrigatórios verdes; ou dry-run sem problema); 1 parou (inclui
@@ -36,6 +36,7 @@ Para teste, com FORGE_PROMOVER_TESTE=1: FORGE_GH substitui o `gh` e FORGE_PROMOV
 repetidas; sem a variável, FORGE_GH é ignorada, com aviso.
 """
 import argparse
+import ast
 import importlib.util
 import json
 import os
@@ -228,10 +229,15 @@ def conferir_contra_main(ref, versao):
     print(f"forge-check pr: pareceres de review e QA de {pedido} valem contra a main")
 
 
+def sem_aspas(caminho):
+    """O caminho como está no disco: o git o escreve entre aspas, com escape de C, quando tem acento, aspas ou controle."""
+    return os.fsdecode(ast.literal_eval(f"b{caminho}")) if caminho.startswith('"') else caminho
+
+
 def conferir_sem_substituicao():
-    """O forge-check roda o git sem as variáveis GIT_*, e o estado local do clone que troca a história ou os objetos lidos
-    o faria julgar outra coisa que não o que o remoto tem: ref de `git replace`, pai enxertado, clone raso e commit-graph
-    que não confere com os objetos (o desta cópia e o de cada alternate)."""
+    """O forge-check roda o git sem as variáveis GIT_* e leria o estado local do clone no lugar do que o remoto tem. Recusa
+    só quatro formas: ref de `git replace`, pai enxertado, clone raso e commit-graph que não confere com os objetos (o desta
+    cópia e o de cada alternate). Não confere o conteúdo dos objetos: um adulterado à mão no clone passa."""
     recusa = "; a release não se confere com ele"
     if git("for-each-ref", "--count=1", "refs/replace/").stdout.strip():
         parar("há substituição de objeto (git replace) neste clone, que o forge-check não ignora" + recusa +
@@ -240,8 +246,8 @@ def conferir_sem_substituicao():
     for nome, remedio in (("info/grafts", "apague o arquivo"), ("shallow", "rode git fetch --unshallow")):
         if (comum / nome).exists():
             parar(f"há {comum / nome} neste clone, que muda a história que o forge-check lê{recusa} ({remedio})")
-    contagem = git("count-objects", "-v").stdout.splitlines()
-    alternados = [linha.partition(": ")[2] for linha in contagem if linha.startswith("alternate: ")]
+    contagem = git("-c", "core.quotePath=true", "count-objects", "-v").stdout.splitlines()
+    alternados = [sem_aspas(linha.partition(": ")[2]) for linha in contagem if linha.startswith("alternate: ")]
     for pasta in (str(comum / "objects"), *alternados):
         if git("commit-graph", "verify", "--no-progress", f"--object-dir={pasta}", ok_vazio=True).returncode:
             parar(f"o commit-graph de {pasta} não confere com os objetos{recusa} "

@@ -243,6 +243,7 @@ class Voltar(Aninhado):
     """O `forge voltar-versao` depois do upgrade (v049 E1.3935): só a troca do plugin é de mentira."""
     upgrade_com_migracao, sub_em_outro_commit = Gravar.upgrade_com_migracao, Gravar.sub_em_outro_commit
     RAMO = "forge/upgrade-0.0.1"
+    head_antes = "trabalho"  # o `head_antes` do ponto
 
     def voltar(self, versao_guardada="0.0.0\n"):
         """(código, o que disse, se trocou o plugin), com o ponto de retorno que guarda `.forge/versao` (com `None`, nenhum arquivo)."""
@@ -251,7 +252,8 @@ class Voltar(Aninhado):
         if versao_guardada is not None:
             (ponto / "forge").mkdir(parents=True, exist_ok=True)
             (ponto / "forge" / "versao").write_text(versao_guardada, encoding="utf-8")
-        meta = {"plugin_antes": "0.0.0", "plugin_depois": "0.0.1", "branch_antes": "trabalho", "branch_upgrade": self.RAMO}
+        meta = {"plugin_antes": "0.0.0", "plugin_depois": "0.0.1", "branch_antes": "trabalho", "branch_upgrade": self.RAMO,
+                "head_antes": self.head_antes}
         with mock.patch.multiple(v.fv, recusar_dentro_do_claude=lambda _: None, tem_terminal=lambda: True, marcar_usado=mock.DEFAULT,
                                  ultimo_ponto=lambda _: (ponto, meta), url_do_forge=lambda: "https://exemplo.test/x",
                                  fixar_plugin=mock.Mock(return_value=(True, "de mentira"))), \
@@ -341,8 +343,8 @@ class Voltar(Aninhado):
         self.git("rm", "-q", "--cached", "sub")
         self.recusa("Há mudanças não salvas")
 
-    def test_arquivo_guardado_pelo_filtro_do_projeto_nao_e_mudanca(self):
-        """Lido sem o filtro, o arquivo com o horário mudado pareceria outro; a volta conclui, como antes."""
+    def guardar_pelo_filtro(self):
+        """O upgrade feito num projeto que guarda o `a.dat` em maiúsculas pelo filtro da própria config."""
         self.git("switch", "-q", "develop")
         for chave, valor in (("clean", "tr a-z A-Z"), ("smudge", "tr A-Z a-z")):
             self.git("config", f"filter.m.{chave}", valor)
@@ -352,20 +354,41 @@ class Voltar(Aninhado):
         self.git("commit", "-q", "-m", "com filtro")
         self.git("switch", "-q", "trabalho")
         self.upgrade_com_o_sub_pendente()
-        os.utime(self.proj / "a.dat", (1, 1))
-        lidos, real = [], fv.estado
+
+    def test_arquivo_guardado_pelo_filtro_do_projeto_nao_e_mudanca(self):
+        """A conferência lê sem o filtro: relido por conteúdo (índice velho), o `a.dat` sai mudado do `git status`; como segue do
+        jeito que o git o gravou, a leitura o descarta e a volta conclui."""
+        self.guardar_pelo_filtro()
+        os.utime(self.proj / ".git" / "index", (1, 1))
+        do_git, lidos, git_neutro, real = [], [], fv._git_neutro, fv.estado
+
+        def espiar_git(pasta, *args, **opcoes):
+            saida = git_neutro(pasta, *args, **opcoes)
+            if args[0] == "status" and Path(pasta) == self.proj:
+                do_git.append(sorted((e[:2].decode(), e[3:]) for e in saida.split(b"\0") if e))
+            return saida
 
         def espiar(pasta, *opcoes):
             achados = real(pasta, *opcoes)
             if Path(pasta) == self.proj:
-                lidos.append(achados)
+                lidos.append(sorted(achados))
             return achados
-        # sem a trava opcional, o `git status` da volta não regrava o índice, e o `a.dat` chega à guarda
-        with mock.patch.dict(os.environ, GIT_OPTIONAL_LOCKS="0"), mock.patch.object(fv, "estado", espiar):
+        with mock.patch.object(fv, "_git_neutro", espiar_git), mock.patch.object(fv, "estado", espiar):
             codigo, dito, _ = self.voltar()
-        self.assertEqual([sorted(achados) for achados in lidos], [[(" M", b"a.dat"), (" M", b"sub")]])
+        self.assertEqual(do_git, [[(" M", b"a.dat"), (" M", b"sub")]])
+        self.assertEqual(lidos, [[(" M", b"sub")]])
         self.assertEqual(codigo, 0, dito)
         self.assertEqual(self.git("branch", "--show-current"), "trabalho")
+
+    def test_so_a_data_mudada_no_arquivo_do_filtro_e_recusada_com_o_que_fazer(self):
+        """Sem rodar o filtro, só a data mudada não se distingue de uma troca do mesmo tamanho: recusa, como no `forge-upgrade`.
+        O `git status` comum regrava o índice, e a volta conclui."""
+        self.guardar_pelo_filtro()
+        os.utime(self.proj / "a.dat", (1, 1))
+        self.recusa("Há mudanças não salvas neste projeto. Salve (forge salvar) ou desfaça (forge desfazer) e rode de novo.")
+        self.so_o_sub_pendente()
+        codigo, dito, _ = self.voltar()
+        self.assertEqual(codigo, 0, dito)
 
     def test_submodulo_no_mesmo_commit_com_arquivo_mudado_segue_recusado(self):
         self.upgrade_com_migracao()
@@ -384,8 +407,13 @@ class Voltar(Aninhado):
 
     def test_status_que_falha_nao_vira_arvore_limpa(self):
         self.upgrade_com_o_sub_pendente()
-        real = fv.git
-        with mock.patch.object(fv, "git", lambda projeto, *args: (128, "") if args[0] == "status" else real(projeto, *args)):
+        real = subprocess.run
+
+        def falha(cmd, *args, **kwargs):
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 128, b"", b"o git status falhou")
+            return real(cmd, *args, **kwargs)
+        with mock.patch.object(fv.subprocess, "run", falha):
             self.recusa("Não consegui conferir")
 
     def mesclar(self):
@@ -407,10 +435,12 @@ class Voltar(Aninhado):
     def test_volta_do_upgrade_mesclado_sem_nada_a_registrar_nao_deixa_branch(self):
         self.upgrade_com_o_sub_pendente()
         self.mesclar()
+        self.head_antes = "develop"  # o de antes já é o de agora
         codigo, dito, _ = self.voltar(versao_guardada="0.0.1\n")
         self.nao_rodou()
         self.assertEqual(codigo, 0, dito)
         self.assertIn("só o plugin voltou", dito)
+        self.assertNotIn("fora do registro", dito)
         self.assertEqual(self.git("branch", "--show-current"), "develop")
         self.assertEqual(self.git("branch", "--list", "forge/voltar-*"), "")
         self.so_o_sub_pendente()
@@ -451,9 +481,18 @@ class Voltar(Aninhado):
         """A atualização já está na `develop`, que versiona os `versionados` com o texto "novo" (à força, se `regra` os ignora); o ponto
         de retorno guarda os arquivos de `ponto`."""
         self.git("switch", "-q", "develop")
+        antes = {**dict.fromkeys(versionados, "antigo\n"), **ponto, "versao": "0.0.0\n"}  # o commit de antes tem o que o ponto guarda
+        for nome, texto in antes.items():
+            (self.proj / ".forge" / nome).write_text(texto, encoding="utf-8")
+        self.git("add", "-f", ".forge")
+        self.git("commit", "-q", "--allow-empty", "-m", "antes")
+        self.head_antes = self.git("rev-parse", "HEAD")
+        for nome in antes:
+            if nome not in versionados:
+                (self.proj / ".forge" / nome).unlink()
         for nome in versionados:
             (self.proj / ".forge" / nome).write_text("novo\n", encoding="utf-8")
-        self.git("add", "-f", ".forge")
+        self.git("add", "-f", "-A", ".forge")
         self.git("commit", "-q", "-m", "atualizado")
         with open(self.proj / ".git" / "info" / "exclude", "a", encoding="utf-8") as f:
             f.write(regra + "\n")
@@ -508,6 +547,7 @@ class Voltar(Aninhado):
         codigo, dito, _ = self.voltar()
         self.assertEqual(codigo, 0, dito)
         self.assertEqual(self.registrados(), [".forge/*.md", ".forge/versao"])
+        self.assertNotIn("local.md", dito)  # pulado pela restauração: nem entra no registro nem é citado como de fora
         self.assertEqual((self.proj / ".forge" / "local.md").read_text(encoding="utf-8"), "segredo\n")
 
     def test_arquivo_que_a_pessoa_mandou_o_git_nao_olhar_fica_fora_do_registro(self):

@@ -1,0 +1,78 @@
+{
+  "pedido": "v052-vigia-manifesto-nao-arquivo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o tipo e conferido antes de abrir (sem a conferencia de tipo)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        if not stat.S_ISREG(manifesto.stat().st_mode):\n",
+      "para": "        if not manifesto.stat():\n",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_pipe_no_lugar_do_manifesto_termina_em_erro"]
+    },
+    {
+      "id": "M2",
+      "guarda": "atalho quebrado nao e manifesto ausente",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if manifesto.is_symlink() else None",
+      "para": "if False else None",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_atalho_quebrado_nao_conta_como_manifesto_ausente"]
+    },
+    {
+      "id": "M3",
+      "guarda": "a mensagem diz o caminho",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "manifesto do plugin {escapar(manifesto)}: {causa}",
+      "para": "manifesto do plugin: {causa}",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_pasta_no_lugar_do_manifesto_sai_erro"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o caminho sai escapado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "{escapar(manifesto)}",
+      "para": "{manifesto}",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_caminho_com_quebra_de_linha_sai_escapado"]
+    },
+    {
+      "id": "M5",
+      "guarda": "ausente segue ausente (todo erro de leitura vira defeito)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        if erro.errno not in (errno.ENOENT, errno.ENOTDIR):\n",
+      "para": "        if True:\n",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_manifesto_ausente_segue_sem_piso"]
+    },
+    {
+      "id": "M6",
+      "guarda": "o caminho do alvo que passa por arquivo tambem e atalho quebrado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "(errno.ENOENT, errno.ENOTDIR)",
+      "para": "(errno.ENOENT,)",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_atalho_quebrado_nao_conta_como_manifesto_ausente"]
+    },
+    {
+      "id": "M7",
+      "guarda": "arquivo comum sem leitura e defeito (a leitura e conferida)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        manifesto.read_bytes()\n",
+      "para": "        pass\n",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_manifesto_sem_permissao_diz_o_caminho_e_a_causa"]
+    },
+    {
+      "id": "M8",
+      "guarda": "o piso nao segue com o manifesto com defeito",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    if defeito_do_manifesto(manifesto):\n        return None\n",
+      "para": "    if False:\n        return None\n",
+      "testes": ["tests.test_vigiar_ci_manifesto.Manifesto.test_atalho_quebrado_nao_conta_como_manifesto_ausente"]
+    },
+    {
+      "id": "M9",
+      "guarda": "sem defeito no manifesto a mensagem segue a do git sem resposta",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": " if causa else\n",
+      "para": " if True else\n",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_piso_com_o_git_sem_resposta_sai_erro_2"]
+    }
+  ]
+}
