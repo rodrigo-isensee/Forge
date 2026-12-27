@@ -6,6 +6,35 @@
 set -euo pipefail
 
 die() { echo "forge desfazer: $*" >&2; exit 1; }
+# v049 E1.4024, como o `git` de bin/forge_versoes.py: o monitor e a conferência de assinatura da config não rodam e o repositório aninhado não é aberto; o filtro e os ganchos do projeto, de uso normal, seguem
+git() { command git -c core.fsmonitor= -c submodule.recurse=false -c log.showSignature=false "$@"; }
+# caminhos de repositório aninhado aberto na pasta (com .git), já como exclusão, separados por NUL
+aninhados() {
+  local e
+  # o grep antes do laço: ler a lista inteira no bash deixa lento o projeto com milhares de arquivos
+  git ls-files -s -z | { LC_ALL=C command grep -az '^160000 ' || true; } | while IFS= read -r -d '' e; do
+    if [ -e "${e#*$'\t'}/.git" ]; then printf ':(exclude,top,literal)%s\0' "${e#*$'\t'}"; fi
+  done
+}
+# git status sem abrir o aninhado: da config do projeto vale o ignore=all (a troca de commit dele não é mudança); o resto vira dirty
+estado() (
+  i="${GIT_CONFIG_COUNT:-0}"
+  poe() { export "GIT_CONFIG_KEY_$i=$1" "GIT_CONFIG_VALUE_$i=$2"; i=$((i + 1)); }  # e não -c, que erra o nome com "="
+  poe diff.ignoreSubmodules dirty
+  while IFS= read -r -d '' e; do
+    if [ "${e#*$'\n'}" = all ]; then poe "${e%%$'\n'*}" all; else poe "${e%%$'\n'*}" dirty; fi
+  done < <(
+    export LC_ALL=C
+    chave='^(submodule\..*\.ignore|diff\.ignoresubmodules)$'
+    if [ -e .gitmodules ]; then git config -z -f .gitmodules --get-regexp "$chave" 2>/dev/null || true; else  # sem o arquivo, o git lê o registrado
+      for b in HEAD: :; do git config -z --blob "$b.gitmodules" --get-regexp "$chave" 2>/dev/null || true; done
+    fi
+    git config -z --get-regexp "$chave" || true
+  )
+  export GIT_CONFIG_COUNT="$i"
+  unset GIT_CONFIG_PARAMETERS  # a leitura vale em toda configuração
+  git status "$@" 2>/dev/null  # quem chama diz a falha, em português
+)
 confirmar() { # confirmar "pergunta" -> 0 só com sim; fim da entrada conta como não
   local resp=""
   printf '%s [sim/não; Enter = não] ' "$1" >&2
@@ -50,13 +79,27 @@ fi
 
 ramo="$(git branch --show-current)"
 
-if [ -n "$(git status --porcelain)" ]; then
+mudancas="$(estado --porcelain)" \
+  || die "não consegui conferir o que mudou na pasta (pode ser um erro no arquivo .gitmodules). Nada foi alterado. Peça ajuda ao Jarvis: o comando 'git status' mostra o motivo."
+if [ -n "$mudancas" ]; then
   echo "Estes arquivos têm mudanças que ainda não foram salvas:" >&2
-  git status --short | sed 's/^/  /' >&2
+  estado --short | sed 's/^/  /' >&2
   echo "Vou guardá-los de lado e a pasta volta ao último ponto salvo. Nada é apagado: 'forge desfazer --recuperar' traz tudo de volta." >&2
   confirmar "Guardo de lado?" || nada
   git rev-parse --verify -q HEAD >/dev/null || die "ainda não há nenhum ponto salvo para voltar neste projeto (nenhum registro feito). Seus arquivos continuam na pasta, nada foi alterado. Use 'forge salvar' para fazer o primeiro registro."
-  git stash push -q -u -m "desfeito $(date +%Y%m%d-%H%M%S)"
+  fora=()
+  while IFS= read -r -d '' arq; do fora+=("$arq"); done < <(aninhados)
+  [ "${#fora[@]}" -eq 0 ] || fora=(-- . "${fora[@]}")
+  antes="$(git rev-parse -q --verify refs/stash || true)"
+  rc=0
+  erro="$(git stash push -q -u -m "desfeito $(date +%Y%m%d-%H%M%S)" ${fora[@]+"${fora[@]}"} 2>&1)" || rc=$?
+  # com exclusão e a pasta já igual ao último registro, o git guarda, limpa e ainda sai com erro: vale o que ficou guardado e limpo
+  depois="$(git rev-parse -q --verify refs/stash || true)"
+  if [ "$rc" -ne 0 ] && [ "$depois" != "$antes" ] \
+    && resto="$(estado --porcelain ${fora[@]+"${fora[@]}"})" && [ -z "$resto" ]; then rc=0; erro=""; fi
+  [ -z "$erro" ] || printf '%s\n' "$erro" >&2
+  [ "$rc" -eq 0 ] || die "não consegui guardar tudo de lado (veja a mensagem acima). Confira a pasta e peça ajuda ao Jarvis antes de tentar de novo; se algo chegou a ser guardado, 'forge desfazer --recuperar' traz de volta."
+  [ "$depois" != "$antes" ] || die "não guardei nada, e a pasta segue como estava: o que mudou não é arquivo que eu consiga guardar de lado (em geral, é um repositório à parte dentro do projeto). Cuide dele separadamente, ou registre a mudança com 'forge salvar', e rode de novo."
   echo "Pronto: a pasta voltou ao último ponto salvo. Para trazer de volta: forge desfazer --recuperar"
   exit 0
 fi
@@ -69,6 +112,9 @@ esac
 n="$(git rev-list --parents -n1 HEAD | wc -w)"
 [ "$n" -ne 1 ] || die "este é o primeiro registro do projeto; não há ponto anterior para voltar."
 [ "$n" -le 2 ] || die "o último registro é uma mesclagem (junção de duas linhas de trabalho). Não desfaço isso sozinho; peça ajuda ao Jarvis."
+# v049 E1.4024: registro com os mesmos arquivos do anterior não tem o que reverter
+[ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse 'HEAD^^{tree}')" ] \
+  || die "o último registro não mudou nenhum arquivo; não há o que desfazer. Nada foi alterado."
 
 echo "O último registro foi: \"$(git log -1 --format=%s)\" ($(git log -1 --format=%cd --date=format:'%d/%m/%Y %H:%M'))." >&2
 echo "Arquivos que ele mexeu (voltam ao que eram antes):" >&2
