@@ -889,10 +889,12 @@ class DesfazerProtegido(Iscas):
                                                          'git checkout -q -- LEIA.md; : > "$0.falha"'}
         for nome, corpo in casos.items():
             with self.subTest(nome):
-                self.escrever("LEIA.md", "dois\n")
+                self.escrever("LEIA.md", f"{nome}\n")  # conteúdo próprio: igual e no mesmo segundo, o guardado seria o mesmo commit
+                antes = self.git("for-each-ref", "refs/stash")
                 self.git_falso(corpo)
                 r = self.forge("desfazer", entrada="sim\n")
                 (self.tmp / "bin/git").unlink()
+                self.assertEqual(self.git("for-each-ref", "refs/stash") != antes, nome.startswith("guardou"))
                 self.assertEqual(r.returncode, 1, self.saida(r))
                 self.assertIn("falhou", r.stderr)
                 self.assertIn("não consegui guardar tudo de lado", r.stderr)
