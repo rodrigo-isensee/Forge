@@ -107,7 +107,7 @@ jobs:
         run: |
           mais_novas=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/catraca.yml/runs?head_sha=$HEAD_SHA&per_page=100" --jq "[.workflow_runs[] | select(.head_sha == \"$HEAD_SHA\" and .id > $RUN_ID and .event == \"pull_request\" and .head_branch == env.HEAD_REF and .head_repository.full_name == env.HEAD_REPO)] | length") || { echo "a API não listou as rodadas do head; vermelho (falha fechada)"; exit 1; }
           [ "$mais_novas" = 0 ] || {
-            ultimo=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=catraca&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | if . == null then "nenhum" else .conclusion end') || { echo "a API não leu o check catraca do head; vermelho (falha fechada)"; exit 1; }
+            ultimo=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=catraca&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | if . == null then "nenhum" else .conclusion end') || { echo "a API não leu o último catraca do head (rodada superada); vermelho (falha fechada)"; exit 1; }
             case "$ultimo" in nenhum|failure|cancelled|timed_out|action_required|stale) ;; *) false;; esac || { echo "há $mais_novas rodada(s) mais nova(s) e o último catraca do head está '$ultimo'; esta não decide"; exit 1; }
             echo "superada= (rodada superada)" >> "$GITHUB_OUTPUT"
           }

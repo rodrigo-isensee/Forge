@@ -11,6 +11,9 @@
     {"id": "M3", "guarda": "E1.4144: a saída da superada chega ao nome do agregador", "arquivo": ".github/workflows/catraca.yml",
      "de": "steps.rodada.outputs.superada || steps.regras.outputs.espera", "para": "steps.regras.outputs.espera",
      "testes": ["tests.test_catraca_rodada_superada.RodadaSuperada.test_a_saida_do_job_e_o_nome_do_agregador_levam_o_sufixo"]},
+    {"id": "M5", "guarda": "E1.4144: a API que não lê o check deixa a superada vermelha", "arquivo": ".github/workflows/catraca.yml",
+     "de": "(rodada superada); vermelho (falha fechada)\"; exit 1; }", "para": "(rodada superada); vermelho (falha fechada)\"; ultimo=nenhum; }",
+     "testes": ["tests.test_catraca_rodada_superada.RodadaSuperada.test_verde_em_andamento_ou_api_fora_segue_vermelha"]},
     {"id": "M4", "guarda": "E1.4144: a rodada que vale não ganha o sufixo", "arquivo": ".github/workflows/catraca.yml",
      "de": "[ \"$mais_novas\" = 0 ] || {", "para": "false || {",
      "testes": ["tests.test_catraca_rodada_superada.RodadaSuperada.test_rodada_que_vale_segue_igual_e_nem_le_o_check"]}
