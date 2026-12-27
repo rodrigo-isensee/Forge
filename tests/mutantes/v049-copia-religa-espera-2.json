@@ -46,8 +46,8 @@
       "id": "M13",
       "guarda": "o modelo que nao sai guarda a sobra (M3.2)",
       "arquivo": "bin/forge-copia",
-      "de": "        if dito == APAGADA:\n            dito = apagar_espera(nome, ancoras)",
-      "para": "        if True:\n            dito += apagar_espera(nome, ancoras)",
+      "de": "        if dito == APAGADA:\n",
+      "para": "        if True:\n",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_a3_2_modelo_pela_metade_que_e_link_ou_que_nao_sai"
       ]

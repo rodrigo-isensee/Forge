@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "o --seco nao exige nem cria o .gitignore (M3.4)",
       "arquivo": "bin/forge-copia",
-      "de": "    if seco and not ha(\".gitignore\", fd):\n        return\n",
-      "para": "",
+      "de": "    if seco and not ha(\".gitignore\", fd):",
+      "para": "    if False:",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente"
       ]
