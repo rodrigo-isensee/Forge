@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-copia-religa-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o .gitignore de deps so vai na pasta do projeto, nunca nas ancoras",
+      "arquivo": "bin/forge-copia",
+      "de": "                if len(fds) == 2:",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_a3_4_espera_e_modelo_ficam_fora_do_git_do_projeto"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "a rodada pula so o .gitignore (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "for n in os.listdir(fd) if n != \".gitignore\")",
+      "para": "for n in os.listdir(fd))",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "arquivo de conferencia ausente nao promove (M3.5)",
+      "arquivo": "bin/forge-copia",
+      "de": "return conf is not None and (conf[1] == \"igual\" or",
+      "para": "return conf is None or (conf[1] == \"igual\" or",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_5_lockfile_que_nunca_promove_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "subconjunto-json sem ausentes nao promove (M3.5)",
+      "arquivo": "bin/forge-copia",
+      "de": "(conf[1] == \"igual\" or lockfile in modelo.get(\"ausentes\", {}))",
+      "para": "True",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_5_lockfile_que_nunca_promove_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "a sobra so sai com a trava na mao (M3.1)",
+      "arquivo": "bin/forge-copia",
+      "de": "return recusa(\"outra limpeza em curso (ou não abri a trava)\")",
+      "para": "pass",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_trava_ocupada_recusa_sem_mudar_nada"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-religa-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o --seco conta com o que a rodada tira (M3.1, M3.2)",
+      "arquivo": "bin/forge-copia",
+      "de": " and not pela_metade(chave, deps, ancoras) else None",
+      "para": " else None",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_8_morte_depois_do_rename_da_espera"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "modelo sem a sobra ao lado nao e pela metade (M3.2)",
+      "arquivo": "bin/forge-copia",
+      "de": "return ha(chave, deps) and ha(f\"{chave}.manifesto.novo\", ancoras) and not ha(f\"{chave}.manifesto\", ancoras)",
+      "para": "return ha(chave, deps) and True and not ha(f\"{chave}.manifesto\", ancoras)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_preve_o_que_ja_existe"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "modelo com ancora nunca sai (M3.2)",
+      "arquivo": "bin/forge-copia",
+      "de": "return ha(chave, deps) and ha(f\"{chave}.manifesto.novo\", ancoras) and not ha(f\"{chave}.manifesto\", ancoras)",
+      "para": "return ha(chave, deps) and ha(f\"{chave}.manifesto.novo\", ancoras)",
+      "testes": [
+        "tests.test_forge_copia_deps.AncoraOrfa.test_a3_2_modelo_com_ancora_fica_e_so_a_sobra_sai"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "so o nome exato e sobra (M3.1)",
+      "arquivo": "bin/forge-copia",
+      "de": "re.fullmatch(r\"[0-9a-f]{64}\\.manifesto\\.novo\", n)",
+      "para": "n.lower()[:64].isalnum() and \".manifesto.novo\" in n",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_a3_1_a_sobra_da_ancora_nova_nao_trava_a_chave"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o modelo que nao sai guarda a sobra (M3.2)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if dito == APAGADA:\n            dito = apagar_espera(nome, ancoras)",
+      "para": "        if True:\n            dito += apagar_espera(nome, ancoras)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_a3_2_modelo_pela_metade_que_e_link_ou_que_nao_sai"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a rodada tira a sobra (M3.1)",
+      "arquivo": "bin/forge-copia",
+      "de": "            tirar_sobras(*fds[1:])",
+      "para": "            pass",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_a3_1_a_sobra_da_ancora_nova_nao_trava_a_chave"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o --seco nao tira a sobra (M3.1)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not seco:\n            tirar_sobras",
+      "para": "        if True:\n            tirar_sobras",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_a3_1_a_sobra_da_ancora_nova_nao_trava_a_chave"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a sobra nunca vira ancora (M3.2)",
+      "arquivo": "bin/forge-copia",
+      "de": "            dito = apagar_espera(nome, ancoras)",
+      "para": "            os.rename(nome, nome[:-5], src_dir_fd=ancoras, dst_dir_fd=ancoras)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_8_morte_depois_do_rename_da_espera"
+      ]
+    }
+  ]
+}

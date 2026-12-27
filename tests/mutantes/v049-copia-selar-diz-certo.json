@@ -36,18 +36,8 @@
       "id": "M4",
       "guarda": "o seco preve o modelo que ja existe",
       "arquivo": "bin/forge-copia",
-      "de": ".manifesto.novo\"\n    if ha(chave, deps):",
-      "para": ".manifesto.novo\"\n    if False:",
-      "testes": [
-        "tests.test_forge_copia_deps.Promover.test_seco_preve_o_que_ja_existe"
-      ]
-    },
-    {
-      "id": "M5",
-      "guarda": "o seco preve a .novo que prende a chave",
-      "arquivo": "bin/forge-copia",
-      "de": "    if ha(novo, ancoras):",
-      "para": "    if False:",
+      "de": "    return JA_EXISTE if ha(chave, deps) and",
+      "para": "    return JA_EXISTE if False and",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_seco_preve_o_que_ja_existe"
       ]

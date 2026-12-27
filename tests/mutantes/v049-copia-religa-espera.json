@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-religa-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a escrita que falha nao deixa sobra (M3.1)",
+      "arquivo": "bin/forge-copia",
+      "de": "        with contextlib.suppress(OSError):\n            os.unlink(nome, dir_fd=dir_fd)\n        raise\n",
+      "para": "        raise\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_gravar_que_falha_nao_deixa_sobra_e_nao_apaga_o_que_havia"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o --seco nao exige nem cria o .gitignore (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "    if seco and not ha(\".gitignore\", fd):\n        return\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "so a execucao escreve o .gitignore",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not seco:\n        with contextlib.suppress(FileExistsError):\n            gravar(\".gitignore\"",
+      "para": "    if True:\n        with contextlib.suppress(FileExistsError):\n            gravar(\".gitignore\"",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o .gitignore de outro texto recusa (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if f.read(3) != b\"*\\n\":",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_4_sem_o_gitignore_nao_ha_espera"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o .gitignore que e link recusa (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "os.fdopen(abrir_regular(\".gitignore\", fd), \"rb\")",
+      "para": "os.fdopen(os.open(\".gitignore\", os.O_RDONLY, dir_fd=fd), \"rb\")",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_4_sem_o_gitignore_nao_ha_espera"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "lockfile sem conferencia ou ausentes nao cria espera (M3.5)",
+      "arquivo": "bin/forge-copia",
+      "de": "        elif not promovivel(modelo, dados[\"lockfile\"]):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_5_lockfile_que_nunca_promove_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a espera so nasce fora do git, antes do conteudo (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "            ignorar_no_git(fd)\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_a3_4_espera_e_modelo_ficam_fora_do_git_do_projeto"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "so o par modelo e ancora barra a espera (M3.3)",
+      "arquivo": "bin/forge-copia",
+      "de": "elif all(os.path.lexists(c)",
+      "para": "elif any(os.path.lexists(c)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_3_so_o_par_modelo_e_ancora_barra_a_espera"
+      ]
+    }
+  ]
+}
