@@ -3,73 +3,76 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-prova-arquivo-forma
-commit: e67fa1efbeda030eaadf494a3270845b3f2639d2
-parecer: reprovado
+commit: 89d3fa3cb8b540c479cbf0ae1359b5cec570e69e
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
+bugs_medios: 0
 bugs_baixos: 1
 data: 2026-12-27
 ---
-# QA: v049, forma da prova de arquivo (PR 1829, E1.4081)
+# QA: v049, forma da prova de arquivo (PR 1829, E1.4089)
 
-Reprovado, por um achado novo dentro do delta. O achado anterior da prosa (A1) fechou: a linha de texto corrido sela e a entrega não a reprova mais. Para fechá-lo, a entrega passou a reconhecer só a linha que começa pela prova em certos formatos, e itens em outros formatos, que ela conferia, agora ficam de fora sem o selo recusar. Isso afrouxa o controle.
+Aprovado. O A3 fechou nas duas pontas. O PR inteiro, contra a `develop`, **não afrouxa controle**: a entrega escolhe as linhas como a `develop` e só passa a recusar mais, e o selo só ganha recusas. O achado anterior A2 foi cortado e não foi reaberto.
 
-Delta lido: 6af5c0da6b4345f75fcef5aa83acf4740bf09970 até o `commit:`. Os checks do `commit:` estavam concluídos e verdes fora os que esperam o parecer ou o rótulo.
+Delta lido: e67fa1efbeda030eaadf494a3270845b3f2639d2 até o `commit:`. Os checks do `commit:` estavam concluídos e verdes fora os que esperam o parecer ou o rótulo.
 
-- ci: e67fa1efbeda030eaadf494a3270845b3f2639d2 verde
+- ci: 89d3fa3cb8b540c479cbf0ae1359b5cec570e69e verde
 
 ## Achados
-- A2 (recomendado) bin/forge-check:13355 · as opções de tipo e tamanho do `test` só conferem que o caminho existe no commit. Já era assim na base e o PR o declara; não reaberto.
-- A3 (bloqueante) bin/forge-check:9574 · prova em item de lista de outro formato, antes conferida na entrega, agora é ignorada; o selo não recusa se houver outra prova válida. Falso verde de `R-PROVA`, para qualquer tipo de prova.
+- A4 (recomendado) bin/forge-check:9604 · a recusa nova ensina a escrever a prova, mas não diz o que fazer quando a linha só cita um PQ de outro brief com o tipo: basta tirar o tipo da menção.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Brief com prova certa sela e cumpre | `test_as_quatro_formas_passam`, `test_a_entrega_confere_as_formas_aceitas` | formas aceitas | passou |
-| Prova errada reprova no selo e na entrega | `test_outra_forma_reprova_e_ensina_a_certa`, `test_a_entrega_reprova_as_outras_formas`, `test_o_selo_recusa_a_forma_e_nao_grava` | caminho que sempre existe, mais de um comando | passou |
-| Texto depois da prova não vira segundo comando | `test_texto_depois_da_prova_nao_e_segundo_comando` | palavra que termina em `test` | passou |
-| Brief já selado sai corrigindo e selando de novo | `test_brief_antigo_ja_selado_reprova_e_sai_ao_corrigir_e_selar_de_novo` | corrigir sem selar de novo | passou |
-| Texto corrido que cita prova não reprova a entrega (A1) | `test_selo_e_entrega_leem_as_mesmas_linhas` e sonda | menção no meio da linha | passou |
-| O que a entrega conferia segue conferido ou é recusado no selo | sonda base contra o `commit:` | formatos de item de lista | **falhou** (A3) |
-| O gerador só escreve forma aceita | `test_o_gerador_so_escreve_forma_aceita` | n/a | passou |
+| A3: o selo recusa a prova fora do começo da linha | `test_prova_tipada_fora_do_comeco_reprova_e_ensina_a_forma`, `test_segunda_prova_na_mesma_linha_reprova`, `test_sonda_s1_da_seguranca` e sonda | marcador, meio do texto, segunda prova | passou |
+| A3: brief já selado segue conferido na entrega | `test_a_entrega_le_a_prova_com_qualquer_marcador`, `test_brief_ja_selado_com_a_prova_fora_do_comeco_nao_cumpre` e sonda | os seis marcadores | passou |
+| Prova no começo e menção sem tipo passam | `test_a_prova_no_comeco_e_a_mencao_sem_tipo_passam` | menção sem tipo | passou |
+| Forma da prova de arquivo (critérios das voltas anteriores) | demais testes de `test_prova_arquivo_forma` | formas aceitas e recusadas | passou |
 
 ## Cenários e resultado real
 
-### Afrouxamento (A3)
-Sonda com as funções do selo e da entrega, na base 91917c8cd e no `commit:`, sobre uma prova de arquivo apontando para um caminho inexistente, ao lado de uma prova válida:
+### A3
+Sonda com as funções do selo e da entrega, sobre uma prova de arquivo apontando para um caminho inexistente, ao lado de uma prova válida. Os seis marcadores são lista numerada com ponto e com parêntese, sinal de mais, caixa, citação e tabela.
 
-| Linha | Base | `commit:` |
+| Versão | Selo | Entrega |
 |---|---|---|
-| Item no formato padrão | entrega reprova | entrega reprova |
-| Item em outros formatos de lista | entrega reprova | entrega ignora; selo passa |
+| `develop` (base do PR) | passa | reprova |
+| Head anterior do PR | passa | não reprova |
+| `commit:` | recusa | reprova |
 
-Esperado: o que era conferido segue conferido, ou o selo recusa a linha, e a menção em prosa continua fora. Os formatos exatos estão no relatório ao autor.
+O mesmo resultado nas variações de caixa marcada, título, crase, outros sinais de lista, recuo e meio do texto.
 
-Alcance nos briefs gravados: 16184 briefs e 46716 itens com tipo de prova, nenhum nos formatos que escapam. O defeito é latente, mas o brief escrito à mão o alcança.
+### O PR inteiro contra a `develop`
+- Entrega: a escolha da linha é a mesma da `develop`; na prova de arquivo, o que a `develop` reprovava segue reprovado, e a forma que ela dava como "não conferido" agora reprova.
+- Selo: a leitura anterior continua igual, e o diff só acrescenta recusas.
+- Os demais tipos de prova não mudaram na entrega.
 
-### Briefs recentes
-Nas 421 provas de arquivo dos últimos 2 dias, nenhuma passa a ser recusada em relação ao head anterior do PR.
+### Mensagem de recusa
+Basta para quem escreveu uma prova corrigir sozinho: dá o número do PQ, o tipo e o formato da linha. A exceção é a menção com tipo (A4). Em 32388 arquivos de brief lidos nas pastas locais (contando cópias), nenhuma linha cai na recusa nova, então o A4 não tem caso real hoje.
 
 ### Vermelho antes do verde
-`forge-testes --vermelho 6af5c0da6b4345f75fcef5aa83acf4740bf09970 --modulos test_prova_arquivo_forma`, rc=0:
+`forge-testes --vermelho e67fa1efbeda030eaadf494a3270845b3f2639d2 --modulos test_prova_arquivo_forma`:
 
 ```text
-vermelho: base=6af5c0da6b43 head=e67fa1efbeda módulos=test_prova_arquivo_forma (restrito por --modulos)
-revertidos à base: bin/forge-check, changelog.d/v049-prova-arquivo-forma.md
-Selo.test_outra_forma_reprova_e_ensina_a_certa · H=ok · B=falha · prova (asserção)
-SeloEEntrega.test_a_entrega_confere_as_formas_aceitas · H=ok · B=falha · prova (asserção)
-SeloEEntrega.test_o_gerador_so_escreve_forma_aceita · H=ok · B=falha · prova (asserção)
-SeloEEntrega.test_selo_e_entrega_leem_as_mesmas_linhas · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=6; prova (asserção)=4
+vermelho: base=e67fa1efbeda head=89d3fa3cb8b5 módulos=test_prova_arquivo_forma (restrito por --modulos)
+revertidos à base: bin/forge-check, changelog.d/v049-prova-arquivo-forma.md, docs/qa/v049-prova-arquivo-forma.md, docs/reviews/v049-prova-arquivo-forma.md, docs/security/v049-prova-arquivo-forma.md
+Selo.test_prova_tipada_fora_do_comeco_reprova_e_ensina_a_forma · H=ok · B=falha · prova (asserção)
+Selo.test_segunda_prova_na_mesma_linha_reprova · H=ok · B=falha · prova (asserção)
+SeloEEntrega.test_a_entrega_le_a_prova_com_qualquer_marcador · H=ok · B=falha · prova (asserção)
+SeloEEntrega.test_brief_ja_selado_com_a_prova_fora_do_comeco_nao_cumpre · H=ok · B=falha · prova (asserção)
+SeloEEntrega.test_sonda_s1_da_seguranca · H=ok · B=erro · prova (exceção)
+contagem: não prova (passa na base)=10; prova (asserção)=4; prova (exceção)=1
 ```
-Os 6 que passam no head anterior guardam o que não podia mudar; os 10 passam no `commit:`.
+Os 10 que passam no head anterior guardam o que não mudou nesta volta; os 15 passam no `commit:`.
 
 ### Mutação
-Jobs "mutação (specs do diff)" do CI no `commit:`: os 15 mutantes das specs `tests/mutantes/v049-prova-arquivo-forma.json` e `tests/mutantes/v049-prova-arquivo-forma-2.json` morreram. Um deles, o do selo que pula a linha que não é prova, morreu por erro do teste, que passa sem ele. `forge-mutante --cobertura --base 6af5c0da6b4345f75fcef5aa83acf4740bf09970`, rc=0: as linhas de condição mudadas saem cobertas.
+Jobs "mutação (specs do diff)" do CI no `commit:`: os 16 mutantes das specs `tests/mutantes/v049-prova-arquivo-forma.json` e `tests/mutantes/v049-prova-arquivo-forma-2.json` morreram.
+
+`forge-mutante --cobertura --base 91917c8cd01416cb86b49a5623bd14e5f0d0a895`, rc=0: as condições mudadas no PR saem cobertas ou isentas. Com `--base` no head anterior (reprovado), sai rc=1 por uma condição sem mutante, a que esta volta devolveu ao texto da `develop`; ela não muda contra a base do PR.
 
 ### Limites
 - A suíte inteira não rodou aqui; vale o CI do `commit:`.
-- A `develop` avançou e mexeu em `bin/forge-check`; a simulação de merge sai sem conflito, sem teste sobre a árvore mesclada.
+- A `develop` avançou; a simulação de merge sai sem conflito, sem teste sobre a árvore mesclada.
 - Acessibilidade e permissões de usuário: n/a (ferramenta de linha de comando).
