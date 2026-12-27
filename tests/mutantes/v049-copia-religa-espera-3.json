@@ -46,8 +46,8 @@
       "id": "M21",
       "guarda": "a sobra so sai com a trava na mao (M3.1)",
       "arquivo": "bin/forge-copia",
-      "de": "return recusa(\"outra limpeza em curso (ou não abri a trava)\")",
-      "para": "pass",
+      "de": "    if not seco and trava is None:\n        return recusa(\"outra limpeza em curso (ou não abri a trava)\")",
+      "para": "    if not seco and trava is None:\n        pass",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_trava_ocupada_recusa_sem_mudar_nada"
       ]
@@ -70,6 +70,16 @@
       "para": "if False else APAGADA",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_p2_8_morte_depois_do_rename_da_espera"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o --seco confere o .gitignore que ja existe (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "if seco and not ha(\".gitignore\", fd):",
+      "para": "if seco:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_a3_4_deps_com_gitignore_que_nao_serve_recusa"
       ]
     }
   ]
