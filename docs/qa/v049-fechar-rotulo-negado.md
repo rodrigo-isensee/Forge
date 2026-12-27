@@ -4,17 +4,17 @@ contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-rotulo-negado
 commit: 5a9e70c8b4c5d70fe90c439ca05d26fae80002e7
-parecer: aprovado
+parecer: reprovado
 escopo: completo
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 0
-bugs_baixos: 3
+bugs_medios: 1
+bugs_baixos: 2
 data: 2026-12-27
 ---
 # QA: v049, item que nega o rótulo não para o passo 5 (PR 1830, E1.4070)
 
-Aprovado, sem bloqueante. Três pontos recomendados, de severidade baixa, para cartão.
+Reprovado por um bloqueante (A3). Dois pontos recomendados, de severidade baixa, para cartão. Este texto substitui o "aprovado" do commit `20eeae84b`, em que o QA classificou A3 como recomendado sem rodar o caso até o merge.
 
 - ci: 5a9e70c8b4c5d70fe90c439ca05d26fae80002e7 verde
 
@@ -23,14 +23,15 @@ No commit revisado, as dez partes da suíte, a mutação das duas specs e a `cat
 ## Achados
 - A1 (recomendado) bin/forge-fechar:3137 · a parada por item marcado só manda esperar o rótulo; não diz que, se ele não se aplica, basta desmarcar a caixa ou escrever a forma que nega
 - A2 (recomendado) bin/forge-fechar:839 · com o texto do modelo intacto, marcado e seguido de ": não se aplica", o passo 5 ainda para; a forma que nega não aceita o parêntese de orientação antes dos dois-pontos
-- A3 (recomendado) bin/forge-fechar:840 · a lista de dúvida não cobre toda ressalva que o comentário da função promete; o passo 4 segue barrando pela catraca; detalhe no relatório
+- A3 (bloqueante) bin/forge-fechar:840 · critério mudou: reproduzido até o merge, contra o "na dúvida para" da entrega. Item que nega e depois diz que o dono ainda vai aplicar, na mesma linha ou na seguinte, mescla (rc 0); na develop parava
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
 | Caixa vazia do modelo não para | jornada; `test_caixa_desmarcada_segue` | caixa sem marca | passou |
 | Item marcado que nega, na forma do modelo, não para | jornada; os 4 testes `*_segue` de "não se aplica" | com e sem motivo, fim de linha CRLF | passou |
-| Item marcado que pede, sem rótulo, para | jornada; `test_na_duvida_para`, `test_outro_item_marcado_que_pede_vence_o_que_nega` | dúvida e dois itens | passou |
+| Item marcado que pede, sem rótulo, para | jornada; `test_na_duvida_para`, `test_outro_item_marcado_que_pede_vence_o_que_nega` | dois itens | passou |
+| Na dúvida, para | três sondas ponta a ponta | ressalva depois da negação, item em duas linhas | falhou (A3) |
 | Item que pede, com o rótulo posto, segue | jornada | rótulo aplicado | passou |
 | Título que cita o rótulo para | `test_titulo_que_cita_o_rotulo_vence_o_item_que_nega` | título | passou |
 | A catraca segue barrando o item que nega | `test_a_catraca_que_pede_o_rotulo_barra_o_item_que_nega` | catraca vermelha ou à espera | passou |
@@ -49,6 +50,17 @@ No repositório descartável dos testes, com `gh` falso. A base é `91917c8cd`.
 | marcada pedindo, sem rótulo, `--dry-run` | rc 0, nada mescla | rc 0, nada mescla |
 
 A mensagem da parada é a mesma nos dois lados: "o rótulo afrouxa-regra foi pedido por um item marcado do corpo e o dono ainda não o aplicou; o script nunca aplica rótulo; depois que o dono aplicar o rótulo, rode de novo com --esperar-rotulo". Ela diz o que fazer quando o rótulo é devido, não quando não é (A1).
+
+### Na dúvida (A3)
+Mesmo repositório descartável, `catraca` verde. Os três itens começam marcados e com "não se aplica", e depois dizem que o rótulo ainda falta: em outra frase, depois de um traço, e na linha de continuação.
+
+| Ressalva | `develop` | branch |
+|---|---|---|
+| outra frase na mesma linha | rc 1, sem merge | rc 0, merge |
+| depois de um traço | rc 1, sem merge | rc 0, merge |
+| na linha de continuação | rc 1, sem merge | rc 0, merge |
+
+Esperado: parar no passo 5, como descrevem o PR e `docs/fechamento-integrador.md`. O passo 4 continua barrando o que a catraca detecta. Dono da correção: o autor do PR. Sugestão: aceitar só uma forma fechada, lendo o item inteiro, e levar os três casos a `test_na_duvida_para`.
 
 ### Últimos 30 PRs mesclados
 Só leitura: a função da branch e a expressão da `develop` aplicadas ao título e ao corpo de cada um (1784 a 1824), em dois locales.
