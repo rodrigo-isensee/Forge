@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-religa-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o .gitignore de deps so vai na pasta do projeto, nunca nas ancoras",
+      "arquivo": "bin/forge-copia",
+      "de": "                if len(fds) == 2:",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.PorProjeto.test_a3_4_espera_e_modelo_ficam_fora_do_git_do_projeto"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "a rodada pula so o .gitignore (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "if n != \".gitignore\")",
+      "para": "if True)",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_promove_e_a_copia_nova_usa_o_modelo"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "arquivo de conferencia ausente nao promove (M3.5)",
+      "arquivo": "bin/forge-copia",
+      "de": "return conf is not None and",
+      "para": "return True and",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_5_lockfile_que_nunca_promove_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "subconjunto-json sem ausentes nao promove (M3.5)",
+      "arquivo": "bin/forge-copia",
+      "de": "or lockfile in modelo.get(\"ausentes\", {}))",
+      "para": "or True)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_5_lockfile_que_nunca_promove_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "a sobra so sai com a trava na mao (M3.1)",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not seco and trava is None:\n        return recusa(\"outra limpeza em curso (ou não abri a trava)\")",
+      "para": "    if not seco and trava is None:\n        pass",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_trava_ocupada_recusa_sem_mudar_nada"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "a conferencia `igual` dispensa ausentes (M3.5)",
+      "arquivo": "bin/forge-copia",
+      "de": "(conf[1] == \"igual\" or",
+      "para": "(False or",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_a3_5_lockfile_que_nunca_promove_nao_cria_espera"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "o modelo pela metade sai com a sobra (M3.2)",
+      "arquivo": "bin/forge-copia",
+      "de": "if pela_metade(nome[:64], deps, ancoras) else APAGADA",
+      "para": "if False else APAGADA",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_p2_8_morte_depois_do_rename_da_espera"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o --seco confere o .gitignore que ja existe (M3.4)",
+      "arquivo": "bin/forge-copia",
+      "de": "    elif not ha(\".gitignore\", fd):",
+      "para": "    elif True:",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_a3_4_deps_com_gitignore_que_nao_serve_recusa"
+      ]
+    }
+  ]
+}

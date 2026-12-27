@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "clone em --detach fora da base fica",
       "arquivo": "bin/forge-copia",
-      "de": "    if not any(ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref])[0] == 0",
-      "para": "    if False and not any(ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref])[0] == 0",
+      "de": "    if not any(ler_nos_dois(g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref)[0] == 0",
+      "para": "    if False and not any(ler_nos_dois(g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref)[0] == 0",
       "testes": [
         "tests.test_forge_copia.Limpar.test_head_solto_fica"
       ]

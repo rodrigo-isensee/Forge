@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-solta-parecer",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): o caminho inteiro casado (fullmatch): sobra depois do .md segura",
+      "arquivo": "bin/forge-copia",
+      "de": "PARECER.fullmatch(entrada)",
+      "para": "PARECER.match(entrada)",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p4_outro_nome_tipo_ou_pasta_segura"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): lista fechada de tipos: notas.md segura",
+      "arquivo": "bin/forge-copia",
+      "de": "((?:review|revisao-seguranca|revisao-devops|qa)\\.md)",
+      "para": "([a-z-]+\\.md)",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p4_outro_nome_tipo_ou_pasta_segura"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): nome do pedido: começo com - ou . segura",
+      "arquivo": "bin/forge-copia",
+      "de": "/([A-Za-z0-9][A-Za-z0-9._-]*)/((?:review",
+      "para": "/([^/]*)/((?:review",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p4_outro_nome_tipo_ou_pasta_segura"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): entrada que não é parecer segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not achado:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p4_outro_nome_tipo_ou_pasta_segura"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): nenhum nível é link",
+      "arquivo": "bin/forge-copia",
+      "de": "abrir_sem_link([real, \".forge\", \"pareceres\", achado[1]])",
+      "para": "os.open(os.path.join(real, \".forge\", \"pareceres\", achado[1]), os.O_RDONLY)",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p5_link_em_cada_nivel_segura_e_o_alvo_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): a leitura não espera FIFO",
+      "arquivo": "bin/forge-copia",
+      "de": "dados = ler_teto(achado[2], pasta, TETO_PARECER)",
+      "para": "dados = open(os.path.join(real, entrada[3:]), \"rb\").read()",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p5_fifo_posta_depois_do_status_segura_sem_pendurar"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): teto de 1 MiB",
+      "arquivo": "bin/forge-copia",
+      "de": "TETO_PARECER = 1024 * 1024",
+      "para": "TETO_PARECER = 2048 * 1024",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p5_acima_de_1_mib_segura"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): arquivo que não se lê segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    except (OSError, ValueError):\n        return False\n    sha = ",
+      "para": "    except (OSError, ValueError):\n        return True\n    sha = ",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p6_leitura_que_falha_segura"
+      ]
+    }
+  ]
+}

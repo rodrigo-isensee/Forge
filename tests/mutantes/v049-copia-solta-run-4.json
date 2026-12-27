@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-solta-run-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M21",
+      "guarda": "COPIA-GIT-ANINHADO: o registro de worktree ligada que o git não lista segura o clone",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ligadas:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_s8_gitdir_vazio_ou_ausente_segura_o_clone"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "COPIA-GIT-ANINHADO: worktrees que é link segura",
+      "arquivo": "bin/forge-copia",
+      "de": "        ligadas = os.path.islink(registros) or bool(os.listdir(registros))",
+      "para": "        ligadas = False or bool(os.listdir(registros))",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_worktrees_que_e_link_ou_arquivo_segura_e_a_pasta_vazia_nao"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "COPIA-GIT-ANINHADO: worktrees vazia não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "        ligadas = os.path.islink(registros) or bool(os.listdir(registros))",
+      "para": "        ligadas = os.path.islink(registros) or os.listdir(registros) is not None",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_worktrees_que_e_link_ou_arquivo_segura_e_a_pasta_vazia_nao"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "COPIA-GIT-ANINHADO: sem a pasta worktrees o clone sai",
+      "arquivo": "bin/forge-copia",
+      "de": "        ligadas = False\n",
+      "para": "        ligadas = True\n",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_clone_com_a_ligada_removida_sai"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "COPIA-GIT-ANINHADO: worktrees que não abre segura",
+      "arquivo": "bin/forge-copia",
+      "de": "        ligadas = True\n",
+      "para": "        ligadas = False\n",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_worktrees_que_e_link_ou_arquivo_segura_e_a_pasta_vazia_nao"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "COPIA-GIT-ANINHADO: a administração da worktree entra na varredura",
+      "arquivo": "bin/forge-copia",
+      "de": "    pilha = [real] if dele == f\"{real}/.git\" else [real, dele]",
+      "para": "    pilha = [real] if True else [real, dele]",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_s9_administracao_da_worktree_sem_leitura_segura"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "COPIA-GIT-ANINHADO: o arquivo sem leitura da administração da worktree segura",
+      "arquivo": "bin/forge-copia",
+      "de": "startswith(f\"{dele}/\")",
+      "para": "startswith(f\"{real}/.git/\")",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_s9_administracao_da_worktree_sem_leitura_segura"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "COPIA-GIT-ANINHADO: a mensagem cita o link sem alvo",
+      "arquivo": "bin/forge-copia",
+      "de": "                        if achado.is_symlink():",
+      "para": "                        if False:",
+      "testes": [
+        "tests.test_forge_copia_gerados.WorktreeLigadaCalada.test_a5_link_sem_alvo_no_git_diz_que_e_link"
+      ]
+    }
+  ]
+}

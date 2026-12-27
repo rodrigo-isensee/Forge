@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-solta-parecer-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): ls-tree que falha segura",
+      "arquivo": "bin/forge-copia",
+      "de": "return rc == 0 and any(e.",
+      "para": "return True and any(e.",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p6_leitura_que_falha_segura"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): os bytes iguais aos do blob",
+      "arquivo": "bin/forge-copia",
+      "de": "any(e.startswith((f\"100644 blob {sha}\\t\", f\"100755 blob {sha}\\t\"))",
+      "para": "any(e.startswith((\"100644 blob \", \"100755 blob \"))",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p2_um_byte_diferente_segura"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): só arquivo comum da árvore: o alvo de link não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "any(e.startswith((f\"100644 blob {sha}\\t\", f\"100755 blob {sha}\\t\"))",
+      "para": "any(f\" blob {sha}\\t\" in e",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p2_igual_ao_alvo_de_um_link_do_head_segura"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): o arquivo executável da árvore também vale",
+      "arquivo": "bin/forge-copia",
+      "de": ", f\"100755 blob {sha}\\t\"))",
+      "para": ",))",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p1_igual_a_arquivo_executavel_do_head_sai"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): o git replace da cópia não troca a árvore",
+      "arquivo": "bin/forge-copia",
+      "de": "BLINDADO += (\"--no-replace-objects\",)",
+      "para": "BLINDADO += ()",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_a9_arvore_trocada_por_git_replace_segura"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): o parecer igual ao enviado não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if not publicado(g, real, e))",
+      "para": "if True)",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p1_parecer_igual_ao_enviado_nao_segura"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): a prova refeita logo antes de apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "depois = config_fora(g, real) or sujeira(g, real, worktree, branch)",
+      "para": "depois = config_fora(g, real)",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p7_parecer_trocado_depois_da_conferencia_segura"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "COPIA-LIMPAR-PYCACHE (parecer enviado): o HEAD com o parecer tem de estar na origem",
+      "arquivo": "bin/forge-copia",
+      "de": "([\"rev-list\", \"--all\", \"--reflog\", \"--not\", \"--remotes\"], \"commit fora da origem\")",
+      "para": "([\"rev-list\", \"-n0\", \"HEAD\"], \"commit fora da origem\")",
+      "testes": [
+        "tests.test_forge_copia_gerados.ParecerPublicado.test_p3_igual_so_a_commit_nao_enviado_segura"
+      ]
+    }
+  ]
+}
