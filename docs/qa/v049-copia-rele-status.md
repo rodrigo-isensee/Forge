@@ -3,66 +3,69 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-rele-status
-commit: c88b351c464fb3451eaf14c8ec389027dccb3992
-parecer: reprovado
-escopo: completo
+commit: c6c9927cb24e5ff0ad77868a5799291eb3451fee
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-27
 ---
-# QA: PR 1833, a limpeza decide pelo estado da cópia no instante de apagar (v049 E1.4107)
+# QA: PR 1833, a limpeza decide pelo estado da cópia no instante de apagar (v049 E1.4112)
 
-Reprovado: a releitura funciona, mas há cópia que a develop (70998aba) segura e este head apaga, e o PR não tem rótulo. Nenhum trabalho se perdeu no cenário achado (o conteúdo estava no PR mesclado).
+Aprovado. O achado bloqueante da rodada anterior (head c88b351c) está resolvido: no cenário que reprovou, o head volta a segurar, como a develop. A cópia terminada e íntegra segue saindo. Volta conferida de 3a0767bf até c6c9927c.
 
-- ci: c88b351c464fb3451eaf14c8ec389027dccb3992 verde
+- ci: c6c9927cb24e5ff0ad77868a5799291eb3451fee verde
 
-Lido no head antes dos commits de parecer dos outros portões: tudo verde, só o `bateria (espera parecer)` pendente.
+Lido no head antes dos commits de parecer dos outros portões: tudo concluído e verde, só o `bateria (espera parecer)` pendente.
 
 ## Achados
 
-- A1 (bloqueante) bin/forge-copia:1189 · com o índice de commits danificado, a 1.ª leitura sem ele acusa e não lê com ele; após o PR mesclado, a develop segura e o head apaga (limpar e varrer, clone e worktree; reproduzido). Contraria o "só segura mais" do PR.
-- A2 (recomendado) tests/test_forge_copia_rele_status.py:1 · o `forge-testes --vermelho` deste módulo sai "sem veredito" (executor sem registro na base); o vermelho só foi visto rodando o módulo à mão numa cópia da base.
+- A2 (recomendado) tests/test_forge_copia_rele_status.py:1 · contra a base da develop, o `forge-testes --vermelho` deste módulo saiu "sem veredito" na 1.ª rodada (não repetido); contra o head anterior da volta, dá veredito.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Escrita durante a última consulta fica, nas duas vias | CT-01 | arquivo novo, mudado, commit, stash | passou |
-| Cópia terminada de verdade segue saindo | CT-02 | sem escrita | passou |
-| `varrer --seco` igual, entrada por entrada, e tempo | CT-03 | 116 linhas, limite de 20% do pedido | passou |
-| Nada que a develop segura passa a sair, com índice danificado | CT-04 | erro de leitura do histórico | falhou (A1) |
+| Nada que a develop segura passa a sair | CT-04 e CT-05 | erro de leitura do histórico, estado local | passou |
+| Cópia terminada e íntegra segue saindo | CT-02 | sem dano e sem escrita | passou |
+| Escrita durante a última consulta fica | módulo do pedido (CI e vermelho abaixo) | escrita no intervalo | passou |
+| `varrer --seco` igual e dentro do limite de tempo | CT-03 | 119 linhas, 20% do pedido | passou, margem curta |
 
 ## Cenários e resultado real
 
 Tudo que apaga rodou só em pasta descartável, com `gh` falso. Na cópia real, só `varrer --seco`.
 
-**CT-01 e CT-02.** Escrita posta logo depois de cada consulta ao `gh` ou à rede (9 no `limpar`, 13 no `varrer --apagar`), sem trocar função do programa.
-- Clone, nas duas vias: no head, arquivo novo, arquivo mudado, commit, commit em outra branch, stash e stash com arquivo novo ficam, em qualquer das consultas. Na develop, o arquivo novo e o mudado postos na última consulta são apagados.
-- Worktree, nas duas vias: arquivo novo, mudado e commit no HEAD ficam. Stash e commit em outra branch saem com a pasta, nas duas versões: ficam guardados no repositório principal (stash conferido lá depois de apagar).
-- Sem escrita, a cópia sai nas quatro combinações de tipo e via, nas duas versões.
+**CT-04.** A sonda da rodada anterior, em clone e worktree, no `limpar` e no `varrer --apagar`: a develop segura as quatro combinações, o head anterior apagava as quatro e este head segura as quatro.
 
-**CT-03.** Três rodadas alternadas, mesmas 116 linhas nas duas versões (34 sairiam, 81 ficam), nenhuma diferente.
+**CT-02.** Cópia terminada e íntegra, apagando de verdade: sai nas quatro combinações, na develop e no head.
+
+**CT-05.** Comparação develop x head, só em simulação (`limpar --seco`, `varrer --seco` e `varrer --enviadas --seco`), em clone e worktree, com a cópia íntegra, com o índice de commits alterado de várias formas e com trabalho local: 336 comparações, nenhuma em que a develop segura e o head solta. Resposta à pergunta do pedido: **não** achei cópia que a develop segura e este head solta; o PR só segura mais no que foi medido, e não pede rótulo. É o alcance das sondas, não uma prova para todo estado possível.
+
+**CT-03.** Três rodadas alternadas no repositório real, mesmas 119 linhas nas duas versões (34 sairiam, 84 ficam), nenhuma diferente.
 
 | Rodada | develop (total, CPU) | head (total, CPU) | Total |
 |---|---|---|---|
-| 1 | 105,1 s, 33,1 s | 110,8 s, 41,2 s | +5,4% |
-| 2 | 99,1 s, 32,7 s | 108,0 s, 40,6 s | +9,0% |
-| 3 | 105,6 s, 32,1 s | 110,5 s, 40,4 s | +4,6% |
+| 1 | 110,2 s, 33,6 s | 122,6 s, 49,0 s | +11,3% |
+| 2 | 102,7 s, 33,4 s | 122,4 s, 49,6 s | +19,2% |
+| 3 | 101,5 s, 34,0 s | 116,3 s, 49,0 s | +14,6% |
 
-Janela de carga da rodada 3, pelo `cpu.stat` do cgroup (o `cpu.pressure` não existe): `usage_usec` 213778834246 a 214001540944 na develop e 214001540944 a 214193712415 no head; `nr_periods` 650008 a 651064 e 651064 a 652170. A contagem de estrangulamento não foi lida no início.
+Julgamento dos +15%: aceito. A média medida aqui é +15,0%, e as três rodadas ficaram abaixo de 20%, uma delas a menos de 1 ponto do limite. A CPU subiu de 44% a 49%. A folga é curta: outra leitura a mais no mesmo caminho pede nova medida.
 
-**CT-04.** Índice de commits gravado e depois danificado num commit anterior à branch: a develop recusa com "tem commit fora da origem"; o head diz que sairia (`--seco`) e apaga (`limpar` e `varrer --apagar`), em clone e em worktree. Causa: `ler_nos_dois` devolve a leitura sem o índice quando ela já acusa, e o erro da leitura com o índice, que segurava na develop, não é visto; a releitura com o sha do PR percorre menos histórico e não chega ao dano. Os testes do PR simulam o erro em toda leitura, e por isso não veem o caso. Sugestão conferida numa cópia descartável do programa (as quatro combinações voltam a ficar): ler sempre das duas formas e segurar com o erro de qualquer uma. O dono é o autor do PR.
+Janela de carga, pelo `usage_usec` do `cpu.stat` do cgroup (início, fim da develop, fim do head): rodada 1, 216992170228, 217355548260, 217729583576; rodada 2, 217729699316, 217928798255, 218089949705; rodada 3, 218089977877, 218172793684, 218267546861. O estrangulamento não foi lido por rodada; o contador do cgroup já passava de 479 mil períodos estrangulados no começo da sessão.
+
+Na rodada de tempo, o sandbox relatou um destino de rede bloqueado, sem dizer qual. Nada foi liberado, e as listas das duas versões saíram iguais.
 
 ## Vermelho, testes afetados e mutantes
 
 ```
-vermelho: base=70998abab581 head=c88b351c464f módulos=test_forge_copia_rele_status (restrito por --modulos)
-revertidos à base: bin/forge-copia, changelog.d/v049-copia-rele-status.md
-test_forge_copia_rele_status · sem veredito (prazo, sinal ou executor sem registro em B)
-contagem: sem veredito=1
+vermelho: base=3a0767bf233c head=c6c9927cb24e módulos=test_forge_copia_rele_status (restrito por --modulos)
+revertidos à base: bin/forge-copia
+mantidos no HEAD: tests/mutantes/v049-copia-rele-status-2.json, tests/mutantes/v049-copia-rele-status.json, tests/test_forge_copia_rele_status.py
+test_erro_do_indice_so_na_primeira_lista_de_commits_segura · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=13; prova (asserção)=1
 ```
 
-- À mão, o módulo com o `bin/forge-copia` da base: `Ran 13 tests`, `FAILED (failures=10, errors=20)` (contagem por subteste; 7 métodos caem).
-- No head, `test_forge_copia_rele_status` e `test_testes_tocados`: `Ran 268 tests`, `OK (skipped=1)`.
-- Mutantes: não rodados aqui (máquina carregada); no CI do head, os checks `mutação (specs do diff)` estão verdes. `bin/forge-mutante --cobertura --base 70998aba` lista as condições mudadas como cobertas ("declarado, não provado").
+- No head, os 14 testes do módulo passam (coluna H acima).
+- Mutantes: não rodados aqui (máquina carregada, ordem do brief); no CI do head, os `mutação (specs do diff)` das duas specs do pedido estão verdes. `forge-mutante --cobertura --base 3a0767bf` dá a condição mudada como coberta ("declarado, não provado").
+- A segunda leitura (`bin/forge-copia:1192`) não tem mutante próprio. Conferido à mão numa cópia descartável: tirar dela o índice derruba 12 casos do módulo.
