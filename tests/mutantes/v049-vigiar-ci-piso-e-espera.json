@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "check em andamento zera a conta da parcial",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "parciais = parciais + 1 if not andamento and not vazias else 0",
-      "para": "parciais = parciais + 1 if not vazias else 0",
+      "de": "parciais = parciais + 1 if faltam and not andamento and not vazias else 0",
+      "para": "parciais = parciais + 1 if faltam and not vazias else 0",
       "testes": [
         "tests.test_vigiar_ci.Incerto.test_check_em_andamento_ou_lista_vazia_zera_a_conta_da_parcial"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "a lista vazia zera a conta da parcial",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "parciais = parciais + 1 if not andamento and not vazias else 0",
-      "para": "parciais = parciais + 1 if not andamento else 0",
+      "de": "parciais = parciais + 1 if faltam and not andamento and not vazias else 0",
+      "para": "parciais = parciais + 1 if faltam and not andamento else 0",
       "testes": [
         "tests.test_vigiar_ci.Incerto.test_check_em_andamento_ou_lista_vazia_zera_a_conta_da_parcial"
       ]
@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "sem saber os exigidos nunca é verde",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "        if fim == VERDE and sem_lista and not exigidos:\n",
+      "de": "        if fim == VERDE and sem_lista:\n",
       "para": "        if False:\n",
       "testes": [
         "tests.test_vigiar_ci.Incerto.test_exigidos_desconhecidos_nunca_dao_verde"

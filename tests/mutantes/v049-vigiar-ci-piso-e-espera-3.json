@@ -26,8 +26,8 @@
       "id": "M19",
       "guarda": "só a lista desconhecida segura o verde",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "if fim == VERDE and sem_lista and not exigidos:",
-      "para": "if fim == VERDE and not exigidos:",
+      "de": "if fim == VERDE and sem_lista:",
+      "para": "if fim == VERDE:",
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_sinal_sem_exigido_com_check_verde_ao_lado_e_verde"
       ]
@@ -70,6 +70,16 @@
       "para": "return c.get(\"name\") or c.get(\"context\")",
       "testes": [
         "tests.test_vigiar_ci.Incerto.test_check_que_nunca_termina_sai_incerto_4_no_prazo"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "a conta da parcial só anda com exigido ausente",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "parciais = parciais + 1 if faltam and not andamento and not vazias else 0",
+      "para": "parciais = parciais + 1 if not andamento and not vazias else 0",
+      "testes": [
+        "tests.test_vigiar_ci.Incerto.test_verde_com_mergeable_unknown_nao_conta_como_exigido_ausente"
       ]
     }
   ]

@@ -11,8 +11,9 @@ plugin que não se lê como objeto JSON, ou com manifesto e o git sem resposta, 
 arquivo comum legível (pipe, pasta, atalho quebrado) sai `fim=erro` com o caminho, a causa e o próximo passo; o tipo é
 conferido antes de abrir. Fora do Forge, só o que foi lido. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
-ou 404 que não é `Branch not protected`) só avisa em stderr, salvo se nada mais diz os exigidos (ruleset vazio, sem piso nem
-`--exige`): aí o verde vira `fim=incerto` e 4. Espera com prazo (v049 E1.4129), `fim=incerto: <o que faltou>` e 4: por
+ou 404 que não é `Branch not protected`) avisa em stderr e na linha do verde (`fim=verde; a proteção de <base> não foi
+lida: ...`, ainda 0), salvo se nada mais diz os exigidos (ruleset vazio, sem piso nem `--exige`): aí o verde vira
+`fim=incerto` e 4. Espera com prazo (v049 E1.4129), `fim=incerto: <o que faltou>` e 4: por
 TETO_PARCIAL leituras seguidas falta um exigido e nenhum check está em andamento, ou TETO_DE_LEITURAS no total, mesmo com
 check pendente. PR aberto sem check nenhum por TETO_SEM_CHECK leituras seguidas (o CI dele não
 nasceu; um check qualquer zera a conta, menos os status do espera.yml, que não são do CI): `fim=erro: nenhum check depois
@@ -352,9 +353,10 @@ def main(argv=None):
             incertos += 1
             fim = None if incertos < TETO_MERGEABLE else (
                 f"fim=erro: mergeable {escapar(pr.get('mergeable'))} depois de {TETO_MERGEABLE} leituras com o CI verde", 2)
-        if fim == VERDE and sem_lista and not exigidos:
-            fim = incerto(f"exigidos de {escapar(pr.get('baseRefName'))} desconhecidos (ruleset vazio e proteção não lida); "
-                          "diga quais com --exige", [], [])
+        if fim == VERDE and sem_lista:
+            base = escapar(pr.get("baseRefName"))
+            fim = (f"fim=verde; a proteção de {base} não foi lida: pode faltar um exigido", 0) if exigidos else incerto(
+                f"exigidos de {base} desconhecidos (ruleset vazio e proteção não lida); diga quais com --exige", [], [])
         if fim is None:  # leituras seguidas do PR aberto sem check nenhum: o CI dele não nasceu
             vazias = 0 if any((c.get("name") or c.get("context")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1
             if vazias >= TETO_SEM_CHECK:
@@ -362,7 +364,7 @@ def main(argv=None):
         if fim is None:  # o prazo da lista parcial e o da espera inteira
             leituras += 1
             andamento, faltam = o_que_falta(pr, exigidos)
-            parciais = parciais + 1 if not andamento and not vazias else 0
+            parciais = parciais + 1 if faltam and not andamento and not vazias else 0
             if parciais >= TETO_PARCIAL:
                 fim = incerto(f"{TETO_PARCIAL} leituras seguidas sem check em andamento", andamento, faltam)
             elif leituras >= TETO_DE_LEITURAS:

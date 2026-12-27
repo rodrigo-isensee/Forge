@@ -45,6 +45,7 @@ REGRAS = "api --paginate repos/{owner}/{repo}/rules/branches/develop?per_page=10
 PROTECAO = "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks"
 NAO_PROTEGIDA = {"message": "Branch not protected", "status": "404"}
 ERRO_DAS_REGRAS = "fim=erro: regras de develop não lidas; exigidos não conferidos\n"
+VERDE_COM_DUVIDA = "fim=verde; a proteção de develop não foi lida: pode faltar um exigido\n"
 ERRO_DA_COPIA = ("fim=erro: git sem resposta ou manifesto do plugin ilegível; "
                  "não dá para saber se esta cópia é o Forge\n")
 
@@ -348,14 +349,14 @@ class VigiarCi(ComGhFalso):
 
     def test_protecao_sem_permissao_avisa_e_segue(self):
         """D-a (Histórico 22:50): a proteção clássica que o token não lê (403, ou 404 que não é `Branch not protected`) só avisa
-        em stderr; valem o ruleset e o --exige."""
+        em stderr e na linha do verde; valem o ruleset e o --exige."""
         for corpo in ({"message": "Must have admin rights to Repository.", "status": "403"}, {"message": "Not Found", "status": "404"}):
             with self.subTest(corpo=corpo):
                 (self.resp / "n").unlink(missing_ok=True)
                 self.regras(ruleset("bateria", "catraca"), protecao=corpo)
                 self.respostas(pr(run("testes")))
                 r = self.vigiar(timeout=15)
-                self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+                self.assertEqual((r.returncode, r.stdout), (0, VERDE_COM_DUVIDA), r.stderr)
                 self.assertIn(f"aviso: proteção clássica de develop não lida ({corpo['message']})", r.stderr)
         (self.resp / "n").unlink()
         self.regras(ruleset("bateria", "catraca"))
@@ -476,7 +477,7 @@ class VigiarCi(ComGhFalso):
                 self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
                 self.assertEqual(len(self.leituras_do_pr()), 1)
 
-    def test_exigido_ausente_com_outro_check_segue_sem_teto(self):
+    def test_exigido_ausente_com_outro_check_nao_usa_o_teto_da_vazia(self):
         """O teto da lista vazia não vale para a parcial, que tem o dela (test_lista_parcial_...)."""
         self.respostas(*[pr(run("testes"), exigidos=False)] * 25, pr(run("testes")))
         r = self.vigiar()
@@ -737,6 +738,15 @@ class Incerto(ComGhFalso):
                              "exigido que faltou: bateria\n", 720))
         self.assertEqual(self.em_processo([preso] * 719 + [verde]), (0, "fim=verde\n", 720))
 
+    def test_verde_com_mergeable_unknown_nao_conta_como_exigido_ausente(self):
+        """Nada falta no verde que espera o mergeable: ele zera a conta da parcial, mas segue contando no prazo total."""
+        parcial, verde = pr(run("testes"), exigidos=False), pr(run("testes"))
+        sem_mergeable = pr(run("testes"), mergeable="UNKNOWN")
+        self.assertEqual(self.em_processo([parcial] * 39 + [sem_mergeable] + [parcial] * 39 + [verde]), (0, "fim=verde\n", 80))
+        preso = pr(run("testes", "IN_PROGRESS", ""), exigidos=False)
+        self.assertEqual(self.em_processo([preso] * 719 + [sem_mergeable, verde]),
+                         (4, "fim=incerto: 720 leituras sem terminar\n", 720))
+
     def test_exigidos_desconhecidos_nunca_dao_verde(self):
         """Ruleset vazio e proteção que o token não lê: ninguém disse quais são os obrigatórios. O vermelho e o --exige valem."""
         for corpo in ({"message": "Must have admin rights", "status": "403"}, {"message": "Not Found", "status": "404"}):
@@ -744,7 +754,7 @@ class Incerto(ComGhFalso):
                     ("verde", "SUCCESS", (), (4, "fim=incerto: exigidos de develop desconhecidos (ruleset vazio e proteção não "
                                                  "lida); diga quais com --exige\n")),
                     ("vermelho", "FAILURE", (), (1, "fim=vermelho: testes\n")),
-                    ("com --exige", "SUCCESS", ("--exige", "testes"), (0, "fim=verde\n"))):
+                    ("com --exige", "SUCCESS", ("--exige", "testes"), (0, VERDE_COM_DUVIDA))):
                 with self.subTest(corpo=corpo, caso=caso):
                     (self.resp / "n").unlink(missing_ok=True)
                     self.regras([], protecao=corpo)

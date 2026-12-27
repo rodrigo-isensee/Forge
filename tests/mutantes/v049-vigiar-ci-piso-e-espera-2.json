@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "M9",
-      "guarda": "com exigido dito pelo --exige, o verde vale",
+      "guarda": "com exigido dito, o verde vale e diz a dúvida",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "and sem_lista and not exigidos:",
-      "para": "and sem_lista:",
+      "de": "0) if exigidos else incerto(",
+      "para": "0) if False else incerto(",
       "testes": [
         "tests.test_vigiar_ci.Incerto.test_exigidos_desconhecidos_nunca_dao_verde"
       ]
