@@ -1,4 +1,4 @@
-"""O forge-init confere o destino inteiro antes de ler ou gravar (v049 E1.4060)."""
+"""O forge-init confere o destino inteiro antes de ler ou gravar (v049 E1.4060 e E1.4140)."""
 import os
 import shutil
 import subprocess
@@ -31,8 +31,8 @@ class ForgeInitDestino(unittest.TestCase):
         return subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@x", *args], cwd=self.proj, env=self.env,
                               capture_output=True, text=True, timeout=30)
 
-    def init(self, *args, destino=None, timeout=60):
-        return subprocess.run(["bash", str(RAIZ / "bin/forge-init"), "--nome", "Demo", *args, str(destino or self.proj)],
+    def init(self, *args, destino=None, timeout=60, cwd=None):
+        return subprocess.run(["bash", str(RAIZ / "bin/forge-init"), "--nome", "Demo", *args, str(destino or self.proj)], cwd=cwd,
                               env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=timeout)
 
     def confere_instalado(self, r, pasta):
@@ -107,6 +107,62 @@ class ForgeInitDestino(unittest.TestCase):
         self.confere_instalado(r, self.proj)
         self.assertNotIn("sandbox do Bash NÃO ligado", r.stdout)
         self.assertIn('"sandbox"', (self.proj / ".claude/settings.json").read_text())
+
+    def test_pasta_pessoal_como_destino_e_recusada_por_qualquer_caminho(self):
+        os.symlink("../home", self.proj / "sub")
+        os.symlink(self.proj / "sub", self.tmp / "atalho")
+        # "." sem PWD no ambiente: o bash só conhece a pasta real, e o link do caminho não aparece
+        for destino, cwd in ((self.home, None), (self.tmp / "atalho", None), (".", self.proj / "sub")):
+            with self.subTest(destino=str(destino)):
+                r = self.init(destino=destino, cwd=cwd)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("é a pasta pessoal ou a raiz do sistema", r.stderr)
+                self.assertEqual([str(p.relative_to(self.home)) for p in self.home.rglob("*")], [".claude"])
+
+    def test_raiz_do_sistema_como_destino_e_recusada(self):
+        r = self.init("--stack", "nao-existe", destino="/")  # stack inexistente: sem a recusa, para ali e nada é gravado em /
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("é a pasta pessoal ou a raiz do sistema", r.stderr)
+
+    def test_projeto_dentro_da_pasta_pessoal_instala(self):
+        (self.home / "projeto").mkdir()
+        self.confere_instalado(self.init(destino=self.home / "projeto"), self.home / "projeto")
+
+    def test_sem_home_no_ambiente_instala(self):
+        del self.env["HOME"]
+        self.confere_instalado(self.init("--sem-sandbox"), self.proj)
+
+    def exclude_por_link(self):
+        (self.fora / "ignorar").write_text("antes\n")
+        exclude = self.proj / ".git/info/exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        exclude.unlink(missing_ok=True)
+        os.symlink(self.fora / "ignorar", exclude)
+
+    def test_exclude_por_link_e_recusado_antes_de_mudar(self):
+        self.exclude_por_link()
+        r = self.init("--sem-versionar")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(f"{self.proj / '.git/info/exclude'} é um link simbólico", r.stderr)
+        self.assertEqual((self.fora / "ignorar").read_text(), "antes\n")
+        self.assertEqual([p.name for p in self.proj.iterdir()], [".git"])
+
+    def test_exclude_por_link_segue_aceito_quando_nada_e_gravado_nele(self):
+        self.exclude_por_link()
+        self.confere_instalado(self.init(), self.proj)
+        self.assertEqual((self.fora / "ignorar").read_text(), "antes\n")
+
+    def test_sem_versionar_grava_no_exclude_do_repositorio_e_da_worktree(self):
+        shutil.rmtree(self.proj / ".git/info", ignore_errors=True)
+        os.symlink(self.fora, self.proj / ".git/info")  # só a pasta por link segue aceita
+        self.git("commit", "--allow-empty", "-qm", "a")
+        self.assertEqual(self.git("worktree", "add", "-q", str(self.tmp / "wt")).returncode, 0)
+        for pasta in (self.proj, self.tmp / "wt"):
+            with self.subTest(pasta=pasta.name):
+                (self.fora / "exclude").unlink(missing_ok=True)
+                r = self.init("--sem-versionar", destino=pasta)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("/CLAUDE.md", (self.fora / "exclude").read_text().splitlines())
 
 
 if __name__ == "__main__":
