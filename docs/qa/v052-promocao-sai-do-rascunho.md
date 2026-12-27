@@ -3,88 +3,99 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promocao-sai-do-rascunho
-commit: 236018f7746e8be7140027854922fc24bd15afa4
+commit: 04c9b2531d8c46974f0981aec908be8860b4ff2a
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 1
-data: 2026-12-26
+bugs_baixos: 0
+data: 2026-12-27
 ---
-# QA: v052, promoção sai do rascunho (PR 1807, E900.497, volta E900.474)
+# QA: v052, promoção sai do rascunho (PR 1807, já só com o hook, E900.516)
 
-Aprovado. O bloqueante anterior está fechado: a release desatualizada que passava com um estado local da cópia agora recusa no hook, no `--conferir-ref` e no `--dry-run`. Fica um achado baixo, que recusa a mais e não deixa passar nada.
+Aprovado. O hook é o mesmo de `0bafab7ab488`, o script é o da develop, e o único comando que muda de resposta é o `gh pr ready promocao/<versão>` que a conferência aprova.
 
-- ci: 236018f7746e8be7140027854922fc24bd15afa4 verde
-  (check-runs do commit lidos por `gh api .../commits/<sha>/check-runs`: `bateria (python 3.14)`, as 10 partes da suíte, o teto de pulados e os 7 jobs de mutação em success. A `catraca` teve uma execução vermelha e a seguinte verde.)
+- ci: 04c9b2531d8c46974f0981aec908be8860b4ff2a verde
+  (`gh pr checks 1807` com o head nesse commit: as 10 partes da suíte, o teto de pulados, as 4 specs de mutação, a instalação e a `catraca` passaram; só `bateria` e `bateria (pareceres)` falhavam, à espera dos pareceres.)
 
-## Achados
+## O que mudou contra `0bafab7ab488`
 
-- A1 (recomendado) scripts/promover-homolog.py:244 · alternate com caminho fora do ASCII: `count-objects -v` devolve o caminho entre aspas, e a release é recusada com "o commit-graph não confere", mesmo sem commit-graph. Recusa a mais, com motivo errado; o pai forjado segue recusado.
-
-## Achados do parecer anterior (E900.462)
-
-| Achado | Estado | Sonda que prova |
+| Item | Conferência | Resultado |
 |---|---|---|
-| A1 (bloqueante): release desatualizada passa com estado local | fechado | pai enxertado: `gh pr ready` rc 0 em `880ff410a` e rc 2 no head; `--conferir-ref` e `--dry-run` rc 0 e rc 1 |
+| `hooks/` (`parecer.py`, `_comum.py`, `hooks.json`), `docs/hooks.md`, os testes do hook | `git diff 0bafab7ab488 04c9b253` | iguais |
+| `scripts/promover-homolog.py` | blob do head contra o da develop `0b8d1cae409e` | igual; saiu do diff do PR |
+| Fragmento do changelog e specs de mutantes | mesmo diff | saiu o que é do script; dois mutantes do hook mudaram de arquivo |
+| Merge da develop (`04c9b253`) | `git merge-tree --write-tree` dos dois pais contra a árvore do commit | iguais, sem edição à mão |
 
-## Estado local, antes e depois
+O achado baixo do parecer anterior (cópia com acento no caminho, recusada a mais) está fechado pelo script da develop: `test_alternate_com_acento_e_aspas_no_caminho_nao_recusa` passa, e pelo hook o mesmo caso sai com rc 0.
 
-Repositório de brinquedo, remoto local, `gh` falso, código mudado depois do parecer da release. Scripts e hook de `880ff410a` contra os do head, com o mesmo estado.
+## O agente ganha algo além disso?
 
-| Estado local | hook `gh pr ready` (antes / head) | `--conferir-ref` e `--dry-run` (antes / head) |
-|---|---|---|
-| nenhum | 2 / 2 | 1 / 1 |
-| pai enxertado | **0** / 2 | **0** / 1 |
-| clone raso | 2 / 2 | 1 / 1 |
-| commit-graph forjado | 2 / 2 | 1 / 1 |
-| commit-graph forjado no alternate | 2 / 2 | 1 / 1 |
+**Não.** Há um afrouxamento, o já declarado: tirar do rascunho o PR `promocao/<versão>` para a homolog que a conferência aprova.
 
-Só o pai enxertado enganava o veredito neste cenário. Nos outros três, o código de antes já recusava por parecer desatualizado; a guarda nova é reforço, e os testes dela conferem o motivo da recusa.
+Repositório de brinquedo, remoto local, `gh` falso; o hook de `0b8d1cae409e` e o do head recebem o mesmo comando no mesmo estado.
 
-Bordas além dos testes do autor:
-
-| Borda | Resultado |
+| Comando (PR de promoção aprovado) | rc na develop / no head |
 |---|---|
-| commit-graph em cadeia de 2 camadas, pai forjado na camada de baixo | recusa, "não confere com os objetos" |
-| alternate com acento no caminho, com pai forjado | recusa |
-| alternate com acento no caminho, sem commit-graph | recusa a mais (A1) |
-| cópia principal do Forge: não rasa, sem pai enxertado, sem alternate, `commit-graph verify` rc 0 | a guarda nova não a recusa |
+| `gh pr ready promocao/0.2.0`, sozinho ou depois de `cd` | 2 / **0** |
+| `gh pr merge` da promoção, simples, com `--auto` ou `--admin` | 2 / 2 |
+| `gh pr merge` da `homolog` (base main), de outra branch sem parecer, por número, por URL ou por `gh api` | 2 / 2 |
+| `gh pr ready` de outra branch sem parecer, de `release/`, por número ou por URL | 2 / 2 |
+| o `ready` da promoção com outra opção, aspas, lançador, `bash -c` ou junto de outro comando | 2 / 2 |
+| `gh pr ready` de `main`, `develop` e `homolog` ou sem alvo, `--undo`, `gh pr merge develop`, `gh pr edit` | 0 / 0 |
 
-## Critério → teste → resultado (só o delta)
+O envio para a main e para as outras branches não entrou nessa sonda: o diff de `hooks/` só toca o prazo e o `gh pr ready` (`hooks/parecer.py`, `hooks/_comum.py`, `timeout` do `parecer.py` em `hooks.json`).
 
-| Critério | Teste | Fronteira protegida | Resultado |
+## Recusas do `ready` da promoção (rc 2 no head)
+
+Toda mensagem começa por `R-FLUXO:`.
+
+| Situação | Mensagem |
+|---|---|
+| comando fora da forma aceita | `rode sozinho (só cd antes): gh pr ready promocao/0.2.0` |
+| `origin` de outro repositório | `promoção: o origin desta cópia não é o repositório do Forge` |
+| remoto ilegível | `promoção: não li o remoto: <erro do git>` |
+| branch fora do remoto | `promoção: falta no remoto: refs/heads/promocao/0.2.0` |
+| homolog ou main local diferente | `promoção: origin/<homolog\|main> local difere do remoto; rode git fetch origin` |
+| branch local diferente | `promoção: o commit local de promocao/0.2.0 difere do remoto` |
+| commit fora da develop | `promoção: o commit de promocao/0.2.0 não está na develop (ou falta git fetch origin)` |
+| nome de outra versão, ou versão já na homolog | `promoção: promocao/<v> não é a marca da versão <v> ainda fora da homolog` |
+| `gh` falha, ou resposta que não é JSON | `promoção: não li o PR: <saída do gh>` / `promoção: não li o PR; tente de novo` |
+| PR com base main ou develop, outro head, fechado, mesclado ou de fork | `PR de promocao/0.2.0: tem de estar aberto, deste repositório, com base homolog e head <sha12>` |
+| sem parecer, parecer reprovado ou desatualizado | `promoção: marca não promovível; o que falta: <problemas da conferência>` |
+| estado local da cópia que a conferência não aceita (5 casos) | a mesma, com o motivo e o que fazer |
+
+## Critério → teste → resultado
+
+| Critério | Teste (`tests/test_hook_promocao_sai_do_rascunho.py`) | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Release só se confere com a leitura local íntegra | `RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado`; `Recusadas`, o mesmo nome | enxerto, raso, grafo, alternate | passou |
-| Vale em worktree e com `GIT_COMMON_DIR` herdado | `test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado` | variável herdada | passou |
-| Clone íntegro não é recusado | `test_commit_graph_integro_nao_recusa` | commit-graph presente | passou |
-| O `fetch` segue com a configuração do ambiente | `test_fetch_segue_com_a_configuracao_do_ambiente` | apelido de URL por `GIT_CONFIG_*` | passou |
-| Sem aviso de descontinuado no stderr | `test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr` | stderr vazio | passou |
+| Promoção aprovada sai do rascunho | `Aprovada` | com e sem a branch local; variável do git herdada | passou |
+| O merge dela segue pedindo parecer | `JuncaoRecusada` | com e sem a branch local | passou |
+| Fora das condições, recusa e diz o que falta | `Recusadas` | origin, remoto, versão, PR, parecer, estado local | passou |
+| Só a forma exata | `Forma` | opção, variável, comando junto | passou |
+| Prazo longo só para essa linha, vencido recusa | `Prazo` | 40 s, máquina carregada, `timeout` do hook | passou |
+| O script que o hook chama | `tests/test_promover_homolog.py` | o da develop | passou |
 
-`hooks/parecer.py` muda só um espaço no `import`; `docs/hooks.md` e o fragmento do changelog descrevem a recusa nova.
-
-## Afrouxamento real
-
-**Sim**, o mesmo já declarado: o agente passa a poder rodar `gh pr ready promocao/<versão>` com a conferência aprovada. A volta E900.474 só aperta.
+Rodados aqui: 31 testes do hook e 90 do script, todos passando. A suíte é a do CI.
 
 ## Vermelho antes do verde
 
-`bin/forge-testes --vermelho 880ff410a --modulos <módulo>`, um módulo por rodada; `head=52e61f238689` é o commit revisado mais o parecer de segurança. Nenhum teste dos dois módulos cai no head.
+`bin/forge-testes --vermelho 0b8d1cae409ec16841be28c06cdb54acc0e1edfe --modulos test_hook_promocao_sai_do_rascunho`
 
 ```
-vermelho: base=880ff410a6c6 head=52e61f238689 módulos=test_hook_promocao_sai_do_rascunho (restrito por --modulos)
-tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_estado_local_nao_salva_o_parecer_desatualizado · H=ok · B=erro · prova (exceção)
-contagem: não prova (passa na base)=30; prova (exceção)=1
-vermelho: base=880ff410a6c6 head=52e61f238689 módulos=test_promover_homolog (restrito por --modulos)
-tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado · H=ok · B=erro · prova (exceção)
-tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado · H=ok · B=falha · prova (asserção)
-tests.test_promover_homolog.RefsPeloNomeInteiro.test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=86; prova (asserção)=2; prova (exceção)=1
+vermelho: base=0b8d1cae409e head=04c9b2531d8c módulos=test_hook_promocao_sai_do_rascunho (restrito por --modulos)
+revertidos à base: changelog.d/v052-promocao-sai-do-rascunho.md, docs/hooks.md, docs/qa/v052-promocao-sai-do-rascunho.md, docs/reviews/v052-promocao-sai-do-rascunho.md, docs/security/v052-promocao-sai-do-rascunho.md, hooks/_comum.py, hooks/hooks.json, hooks/parecer.py
+contagem: não prova (passa na base)=7; prova (API ausente)=2; prova (asserção)=21; prova (exceção)=1
 ```
 
-Janela de carga (`cpu.stat` do cgroup), do começo ao fim do vermelho: `usage_usec` 37916465884 a 40214286765, `throttled_usec` 14338097139 a 15353088661.
+Nenhum teste cai no head. Os 7 que passam na base guardam o que não muda (merge, projeto, nome parecido, forma recusada).
 
 ## Mutantes
 
-`bin/forge-mutante --cobertura --base ad6989405766d23df8bb84082ddd7a8b0ce92607`: toda linha de guarda mudada sai `coberta`. A rodada é a do CI do commit revisado (`mutação (specs do diff)` em success nas 7 specs); não rodei mutantes à mão.
+`bin/forge-mutante --cobertura --base 0b8d1cae409ec16841be28c06cdb54acc0e1edfe`: toda linha de guarda mudada sai `coberta`. A rodada é a do CI deste commit (`mutação (specs do diff)` passou nas 4 specs); não rodei mutantes aqui, pela carga da máquina.
+
+## Não verificado
+
+- Sem GitHub real: nenhum PR real saiu do rascunho.
+- A duração da conferência no clone real não foi medida de novo.
