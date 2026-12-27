@@ -9573,8 +9573,7 @@ PROVA_TIPADA = r"PQ-(\d+)[\s*_`]*\(([^),]*)"  # texto, compilado só no uso (os 
 def prova_fora_do_comeco(linha):
     """`PQ-n (<tipo>)` da 1.ª prova de tipo conhecido que não abre a linha (outro marcador, meio da prosa, 2.ª prova da linha), ou None: o
     `conferir_pq` não a lê, e a entrega pode não ler. A menção sem tipo segue livre."""
-    inicio = PQ_NO_INICIO.match(linha)
-    for n, tipo in re.findall(PROVA_TIPADA, linha[inicio.end():] if inicio else linha):
+    for n, tipo in re.findall(PROVA_TIPADA, PQ_NO_INICIO.sub("", linha)):
         if tipo.strip().lower() in TIPOS_PROVA:
             return f"PQ-{n} ({tipo.strip().lower()})"
     return None

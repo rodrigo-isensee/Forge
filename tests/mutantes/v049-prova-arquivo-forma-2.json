@@ -76,8 +76,8 @@
       "id": "M16",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): a segunda prova da linha também é recusada",
       "arquivo": "bin/forge-check",
-      "de": "linha[inicio.end():] if inicio else linha",
-      "para": "\"\" if inicio else linha",
+      "de": "PQ_NO_INICIO.sub(\"\", linha)",
+      "para": "\"\" if PQ_NO_INICIO.match(linha) else linha",
       "testes": [
         "tests.test_prova_arquivo_forma.Selo.test_segunda_prova_na_mesma_linha_reprova"
       ]
