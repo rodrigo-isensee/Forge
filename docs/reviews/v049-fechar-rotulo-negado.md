@@ -3,42 +3,44 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-rotulo-negado
-commit: 5a9e70c8b4c5d70fe90c439ca05d26fae80002e7
-parecer: reprovado
+commit: 1a3bb110a896941d809e52742582b413dd345ce3
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-27
 ---
-# Review: v049 (E1.4059, PR 1830, FECHAR-ROTULO-LE-NEGACAO)
+# Review: v049 (E1.4059 e E1.4077, PR 1830, FECHAR-ROTULO-LE-NEGACAO)
 
-Etapa E1.4068, por instância que não escreveu o código. Lido o diff inteiro contra a `develop` (`91917c8c..5a9e70c8`, 6 arquivos).
+Segunda rodada, etapa E1.4084, por instância que não escreveu o código. Lido só o delta `5a9e70c8..1a3bb110` (`forge-check parecer delta`: 6 arquivos no domínio). A primeira rodada (E1.4068) reprovou no `5a9e70c8`.
 
 ## Achados
-- A1 (bloqueante) bin/forge-fechar:840 · motivo que pede o rótulo passa: a lista de palavras de dúvida não tem "precisa", "deve", "contudo", "requer" nem "afrouxa". Reproduzido: 2 corpos assim foram ao merge (rc=0); na base, paravam no passo 5
-- A2 (bloqueante) bin/forge-fechar:841 · só a primeira linha do item é lida: motivo quebrado em duas linhas, com a ressalva na segunda, conta como negação limpa. Reproduzido: foi ao merge (rc=0), embora a primeira linha termine com o parêntese aberto
-- A3 (recomendado) bin/forge-fechar:839 · o padrão da negação não está preso ao início do item: `- [x] afrouxa-regra aplicar [x] rótulo afrouxa-regra: não se aplica` conta como negação. Reproduzido na função isolada; prender com `^` e o marcador
-- A4 (recomendado) bin/forge-fechar:840 · com LC_ALL=C o `[ée]` não casa o `é` de dois bytes, e "não se aplica, porém afrouxa" passa. Reproduzido na função isolada; usar `(é|e)` no lugar da classe
+- A5 (recomendado) bin/forge-fechar:839 · falha rara do shell ao entregar um corpo muito grande deixa as duas contas iguais e o item não conta como pedido; o comentário promete o contrário. Reproduzido só na função isolada; sair pedindo o rótulo quando a leitura do corpo falha
+
+## Achados da primeira rodada
+- A1, motivo que pede o rótulo passava: fechado. Só o item inteiro igual à negação do modelo deixa de pedir; não há mais lista de palavras.
+- A2, só a primeira linha era lida: fechado. A continuação recuada, colada ou depois de linha vazia faz o item pedir.
+- A3, negação fora do início do item: fechado. O padrão é preso ao início e ao fim da linha.
+- A4, leitura diferente com `LC_ALL=C`: fechado. A comparação é por bytes nos dois locales.
 
 ## Sondas
-- S1 · - [x] Rótulo `afrouxa-regra`: não se aplica; precisa do rótulo do dono · espera: para no passo 5, sem merge · obtido: rc=0, merge feito
-- S2 · - [x] Rótulo `afrouxa-regra`: não se aplica, contudo o dono deve aplicar · espera: para no passo 5, sem merge · obtido: rc=0, merge feito
-- S3 · - [x] Rótulo `afrouxa-regra`: não se aplica (motivo longo,<quebra de linha>  mas o dono deve aplicar o rótulo) · espera: para no passo 5, sem merge · obtido: rc=0, merge feito
+- S1 · - [x] Rótulo `afrouxa-regra`: não se aplica; precisa do rótulo do dono · espera: para no passo 5, sem merge · obtido: parou no passo 5, sem merge
+- S2 · - [x] Rótulo `afrouxa-regra`: não se aplica, contudo o dono deve aplicar · espera: para no passo 5, sem merge · obtido: parou no passo 5, sem merge
+- S3 · - [x] Rótulo `afrouxa-regra`: não se aplica (motivo longo,<quebra de linha>  mas o dono deve aplicar o rótulo) · espera: para no passo 5, sem merge · obtido: parou no passo 5, sem merge
 
 ## Verificação
-- Sondas: as três rodaram o `bin/forge-fechar` do head no repositório descartável de `tests/test_fechar.py`, com `gh` falso e a catraca verde; nada real foi juntado.
-- ci: 5a9e70c8b4c5d70fe90c439ca05d26fae80002e7 verde
-- `gh pr checks 1830`: suíte, instalação, catraca e as duas specs de mutação em `pass`; pendente só `bateria (espera parecer)`. O conteúdo do log da mutação não foi lido (o sandbox nega o host do log); vale a conclusão do job.
-- Testes do PR à mão, mais o do gatilho pelo item do corpo em `tests/test_fechar.py`: `Ran 10 tests`, `OK`.
+- ci: 1a3bb110a896941d809e52742582b413dd345ce3 verde
+- `gh pr checks 1830`: suíte, instalação, catraca e as três specs de mutação em `pass`; pendente só `bateria (espera parecer)`. Da mutação vale a conclusão do job; o log não foi lido.
+- Testes do delta à mão: `Ran 17 tests`, `OK`.
+- Função isolada, em `C` e `C.UTF-8`, comparada com a expressão da `develop`: 29 corpos que pedem, todos param; 5 que negam ou estão desmarcados, todos seguem.
+- Combinações de recuo, sufixo e continuação (135, em `C`): as 6 em que o resultado difere da `develop` têm o texto fora do item (parágrafo ou item irmão), como o guia descreve.
+- Com `LC_ALL=C`, 9 corpos no `bin/forge-fechar` do head até o passo 5 ou o merge, em repositório descartável com `gh` falso: 8 pararam e a negação exata do lote seguiu. Nada real foi juntado.
 
-## Os dois arquivos fora da lista do autor
-- `docs/fechamento-integrador.md`: necessário, descreve o passo 5 que mudou. Promete que "motivo com ressalva ou que fala em pedir ou exigir, para", e A1 e A2 mostram que o código não cumpre isso.
-- `tests/mutantes/fechar-esperar-rotulo.json`: necessário, o trecho antigo deixou de existir. A guarda e o teste são os mesmos, e o mutante novo desliga o mesmo ramo; não perde força.
+## O texto do lote
+A forma aceita também o texto que o próprio `forge-fechar` escreve no corpo do lote ("a leva" no lugar de "a mudança"). É segura: são duas frases literais, dentro do mesmo padrão preso ao início e ao fim. O lote nasce com a caixa desmarcada e sem a negação; marcado sem `: não se aplica`, ou com texto a mais, para.
 
 ## Afrouxa alguma regra?
-Nenhuma regra de `docs/regras/`, invariante, teste ou catraca é afrouxada: a catraca não muda, está verde sem o rótulo, e o passo 4 segue exigindo-a. O passo 5 do `forge-fechar`, porém, fica menos estrito: corpos que paravam passam a seguir. Para a negação limpa é o que o cartão pede; para A1 e A2 é um afrouxamento de fato, não pedido.
+Nenhuma regra de `docs/regras/`, invariante, teste ou catraca. O passo 5 deixa de parar só na negação exata, que é o pedido do cartão. A catraca não muda, está verde sem o rótulo, e o passo 4 segue exigindo-a, com teste próprio para o item que nega.
 
 ## Parecer
-Reprovado por A1 e A2. O cartão libera só a negação na forma do modelo e, na dúvida, manda parar; aqui um item que diz "precisa do rótulo do dono" vai ao merge. A catraca limita o dano, porque barra o que ela mesma detecta, mas o afrouxamento que ela não detecta dependia justamente desse item marcado.
+Aprovado. Fora da falha rara do A5, nenhum item que pede o rótulo e que a `develop` parava passou nas sondas, com continuação e com `LC_ALL=C`. O A5 não bloqueia: depende de falha do ambiente somada a corpo no limite de tamanho, e a catraca continua exigida; vira cartão.
 
-Causa comum: uma lista negativa sobre texto livre, que não fecha com mais palavras. Sugestão: inverter para uma forma fechada, presa ao início e ao fim do item, com o item inteiro lido (linhas de continuação incluídas). A mais simples aceita só `não se aplica`, sem motivo; se o motivo for mantido, o autor precisa de um critério que pare nas três sondas. As sondas entram em `test_na_duvida_para`, e o texto do `docs/fechamento-integrador.md` acompanha a forma escolhida.
-
-O restante está bom: um comportamento só, dentro do teto de tamanho, falha de leitura do `gh` continua parando, título vence o corpo, outro item que pede vence o que nega, e o fragmento do changelog está presente.
+O guia, a mensagem da parada e o fragmento do changelog descrevem a forma que o código aceita, e o teste lê o texto do modelo do PR do arquivo, então uma mudança no modelo aparece na suíte.
