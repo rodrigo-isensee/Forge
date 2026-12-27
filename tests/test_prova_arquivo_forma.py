@@ -14,6 +14,8 @@ fc = se.fc
 ACEITAS = ("test -e bin/app", "test -f ./bin/app", "test -d bin", "test -s bin/app", "test -e 'bin/app'")
 RECUSADAS = ("test -x bin/app", "test bin/app", "test -e bin/app KANBAN.md", "test -e bin/app, KANBAN.md", "ls -e bin/app", "bin/app",
              "test -e", "test -e ''", "test -e 'bin/app")
+SEMPRE_EXISTEM = ("./", "././", ".", "bin/..", "/", "//", "/./", "~", "~/", "~/.", str(Path.home()))
+DOIS_COMANDOS = ("`test -e bin/app` e `test -e bin/nada`", "`test -e bin/app` e test -f bin/nada", "`test -e bin/app` e `test ! -e bin/nada`")
 ENSINO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
 
 
@@ -27,10 +29,15 @@ class Selo(unittest.TestCase):
                 self.assertEqual(self.reprovas(f"- PQ-1 (arquivo): `{comando}` · existe"), [])
 
     def test_outra_forma_reprova_e_ensina_a_certa(self):
-        for prova in [f"`{c}`" for c in RECUSADAS] + ["bin/app sem crase"]:
+        for prova in [f"`{c}`" for c in RECUSADAS] + ["bin/app sem crase"] + [f"`test -e {c}`" for c in SEMPRE_EXISTEM] + list(DOIS_COMANDOS):
             with self.subTest(prova):
                 self.assertEqual(self.reprovas(f"- PQ-1 (arquivo): {prova}"),
                                  [f"forma: PQ-1 (arquivo) que a entrega não sabe conferir; {ENSINO}"])
+
+    def test_texto_depois_da_prova_nao_e_segundo_comando(self):
+        for resto in ("`test -e bin/app` · com `commit:` e veredito", "`test -e bin/app` · o pytest -q e o unit-test -v ficam no CI"):
+            with self.subTest(resto):
+                self.assertEqual(self.reprovas(f"- PQ-1 (arquivo): {resto}"), [])
 
     def test_a_forma_so_e_cobrada_da_prova_de_arquivo(self):
         for linha in ("- PQ-1 (cmd): `git rev-parse HEAD` · espera: rc=0", "- PQ-1 (push): `git ls-remote origin refs/heads/x` igual ao head local"):
@@ -52,7 +59,7 @@ class SeloEEntrega(se.Repositorio):
         return self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
 
     def prova(self, comando):
-        return fc.prova_do_arquivo(self.proj, self.base, comando)
+        return fc.prova_do_arquivo(self.proj, self.base, f": `{comando}` · existe")
 
     def test_o_gerador_so_escreve_forma_aceita(self):
         rc, saida = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:node-backend", "--branch", "melhoria/x",
@@ -60,7 +67,7 @@ class SeloEEntrega(se.Repositorio):
         self.assertEqual(rc, 0, saida)
         comandos = re.findall(r"PQ-N \(arquivo\): `([^`]+)`", saida)
         self.assertGreaterEqual(len(comandos), 1, saida)
-        self.assertEqual([c for c in comandos if fc.caminho_da_prova(c) is None], [])
+        self.assertEqual([c for c in comandos if fc.caminho_da_prova(f"`{c}`") is None], [])
 
     def test_o_selo_recusa_a_forma_e_nao_grava(self):
         self.brief_com("test -x bin/app")
@@ -78,11 +85,24 @@ class SeloEEntrega(se.Repositorio):
         self.assertEqual(self.prova("test -e bin/nada"), ('"bin/nada" não existe', True))
 
     def test_a_entrega_reprova_as_outras_formas(self):
-        for comando in RECUSADAS + ("",):
+        for comando in RECUSADAS + ("",) + tuple(f"test -e {c}" for c in SEMPRE_EXISTEM):
             with self.subTest(comando):
                 linha, reprova = self.prova(comando)
                 self.assertTrue(reprova, linha)
                 self.assertIn(ENSINO, linha)
+        for resto in DOIS_COMANDOS:
+            with self.subTest(resto):
+                linha, reprova = fc.prova_do_arquivo(self.proj, self.base, resto)
+                self.assertTrue(reprova, linha)
+                self.assertIn(ENSINO, linha)
+
+    def test_selo_e_entrega_leem_as_mesmas_linhas(self):
+        for linha, le in ((self.BOA, True), ("  * **PQ-2 (arquivo)**: `test -e bin/app`", True),
+                          ("- a PQ-3 (arquivo) do brief anterior fica com o QA", False), ("Ver PQ-3 (arquivo): `test -e bin/nada`", False)):
+            with self.subTest(linha):
+                provas = fc.conferir_provas(self.proj, f"## Pronto quando\n{linha}\n", "melhoria/x", self.base, None)
+                self.assertEqual((fc.conferir_pq([linha])[1], provas),
+                                 (["arquivo"], [("prova: PQ-2 (arquivo): ok", False)]) if le else ([], []))
 
     def test_brief_antigo_ja_selado_reprova_e_sai_ao_corrigir_e_selar_de_novo(self):
         arq = self.brief_com("test -x bin/app")

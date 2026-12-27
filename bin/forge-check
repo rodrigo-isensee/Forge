@@ -9566,17 +9566,28 @@ def le_head_sem_sha(fonte, linha):
 
 
 FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
+COMANDO_TEST = re.compile(r"(?<![\w.-])test\s+(?:!\s*)?-")  # na linha da prova; `pytest -q` não conta
 
 
-def caminho_da_prova(comando):
-    """PROVA-ARQUIVO-FORMA-SEM-CONFERIR: o caminho do PQ `arquivo` na forma `test -e|-f|-d|-s <caminho>`, a única que a entrega sabe
-    conferir; None em qualquer outra. O selo e a entrega leem a forma só daqui."""
+def prova_da_linha(linha):
+    """O casamento de `PQ` na linha que começa pela prova, ou None: o texto corrido que cita um PQ não é prova, nem no selo nem na entrega."""
+    return PQ.search(linha) if PQ_NO_INICIO.match(linha) else None
+
+
+def caminho_da_prova(resto):
+    """PROVA-ARQUIVO-FORMA-SEM-CONFERIR: o caminho do PQ `arquivo` (`resto` é a linha depois do rótulo) na forma `test -e|-f|-d|-s
+    <caminho>`, a única que a entrega sabe conferir; None em qualquer outra. O selo e a entrega leem a forma só daqui."""
+    if len(COMANDO_TEST.findall(resto)) > 1:
+        return None  # só o primeiro seria conferido
+    comando = re.search(r"`([^`]+)`", resto)
     try:
-        argv = shlex.split(comando)
+        argv = shlex.split(comando.group(1) if comando else "")
     except ValueError:
         return None
     if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s") or not argv[2]:
         return None  # o caminho vazio viraria `<head>:`, a raiz, que sempre existe
+    if os.path.normpath(os.path.expanduser(argv[2])) in (".", "/", "//", os.path.expanduser("~")):
+        return None  # a raiz e a pasta pessoal sempre existem: não provam nada
     return argv[2]
 
 
@@ -9584,8 +9595,8 @@ def conferir_pq(linhas_pq, tipo_brief=None):
     """Linhas do `Pronto quando` -> (linhas de saída com a marca de reprovação, tipos achados)."""
     saida, tipos, vistos = [], [], set()
     for linha in linhas_pq:
-        m = PQ.search(linha)
-        if not m or not re.match(r"^\s*(?:[-*]\s+)?(?:\*\*)?PQ-\d+", linha):
+        m = prova_da_linha(linha)
+        if m is None:
             continue
         n, rotulo = m.group(1), m.group(2)
         if n in vistos:
@@ -9605,11 +9616,11 @@ def conferir_pq(linhas_pq, tipo_brief=None):
             saida.append((f"aviso: PQ-{n} sha abreviado ({curto.group(0)[:12]}); use os 40 hex", False))
         espera = "não se aplica"
         verificador = "conferente"
-        comando = re.search(r"`([^`]+)`", resto)
-        fonte = comando.group(1) if comando else ""
-        if tipo == "arquivo" and caminho_da_prova(fonte) is None:
+        if tipo == "arquivo" and caminho_da_prova(resto) is None:
             saida.append((f"forma: PQ-{n} (arquivo) que a entrega não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}", True))
         if tipo == "cmd":
+            comando = re.search(r"`([^`]+)`", resto)
+            fonte = comando.group(1) if comando else ""
             if grep_c_sem_arquivo(fonte):  # L10
                 saida.append((f"aviso: PQ-{n} `grep -c` sem arquivo (lê o terminal, não o que se quer contar); passe o arquivo", False))
             if tipo_brief in ("review", "qa") and le_head_sem_sha(fonte, linha):  # E3: só informa
@@ -13332,10 +13343,10 @@ def le_a_pasta_de_casos(fonte, pasta):
     return False
 
 
-def prova_do_arquivo(raiz, head, comando):
+def prova_do_arquivo(raiz, head, resto):
     """(linha, reprova) do PQ `arquivo`: `test -e|-f|-d|-s <caminho>` relativo lido no head da branch (`git cat-file`), ou absoluto/`~`
     lido no disco; outra forma reprova e a mensagem dá a saída do brief já selado (corrigir a linha e selar de novo)."""
-    caminho = caminho_da_prova(comando)
+    caminho = caminho_da_prova(resto)
     if caminho is None:
         return f"forma que a ferramenta não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}: corrija a linha no brief e rode `forge-check brief selar` de novo", True
     if caminho.startswith(("/", "~")):
@@ -13474,7 +13485,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
     (o conferente), nenhum `cmd` roda: código da branch não se executa na sessão de quem confere."""
     script, saida = carregar_reexecutar_provas(), []
     for linha in secoes_por(texto, CABECALHO_BRIEF).get("Pronto quando", []):
-        m = PQ.search(linha)
+        m = prova_da_linha(linha)
         if not m or not m.group(2):
             continue
         n, tipo, resto = m.group(1), m.group(2).split(",")[0].strip().lower(), linha[m.end():]
@@ -13505,7 +13516,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
                 resultado, reprova = rodar_prova(script, argv, espera, pasta, lambda: prova_do_ci(raiz, branch, head))
                 saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "arquivo":
-            resultado, reprova = prova_do_arquivo(raiz, head, comando.group(1) if comando else "")
+            resultado, reprova = prova_do_arquivo(raiz, head, resto)
             saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "sha":
             shas = SHA40_NO_TEXTO.findall(resto)

@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): comando que o shlex não lê (aspa aberta) não tem caminho",
       "arquivo": "bin/forge-check",
-      "de": "        argv = shlex.split(comando)\n    except ValueError:\n        return None",
-      "para": "        argv = shlex.split(comando)\n    except ValueError:\n        return comando",
+      "de": "        argv = shlex.split(comando.group(1) if comando else \"\")\n    except ValueError:\n        return None",
+      "para": "        argv = shlex.split(comando.group(1) if comando else \"\")\n    except ValueError:\n        return resto",
       "testes": [
         "tests.test_prova_arquivo_forma.Selo.test_outra_forma_reprova_e_ensina_a_certa"
       ]
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): o selo reprova a forma que a entrega não confere",
       "arquivo": "bin/forge-check",
-      "de": "        if tipo == \"arquivo\" and caminho_da_prova(fonte) is None:",
-      "para": "        if tipo == \"arquivo\" and caminho_da_prova(fonte) == \"\":",
+      "de": "        if tipo == \"arquivo\" and caminho_da_prova(resto) is None:",
+      "para": "        if tipo == \"arquivo\" and caminho_da_prova(resto) == \"\":",
       "testes": [
         "tests.test_prova_arquivo_forma.SeloEEntrega.test_o_selo_recusa_a_forma_e_nao_grava"
       ]
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): no selo, a forma só é cobrada da prova de arquivo",
       "arquivo": "bin/forge-check",
-      "de": "        if tipo == \"arquivo\" and caminho_da_prova(fonte) is None:",
-      "para": "        if caminho_da_prova(fonte) is None:",
+      "de": "        if tipo == \"arquivo\" and caminho_da_prova(resto) is None:",
+      "para": "        if caminho_da_prova(resto) is None:",
       "testes": [
         "tests.test_prova_arquivo_forma.Selo.test_a_forma_so_e_cobrada_da_prova_de_arquivo"
       ]
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): a entrega reprova a forma que não sabe conferir",
       "arquivo": "bin/forge-check",
-      "de": "    caminho = caminho_da_prova(comando)\n    if caminho is None:",
-      "para": "    caminho = caminho_da_prova(comando)\n    if caminho == \"\":",
+      "de": "    caminho = caminho_da_prova(resto)\n    if caminho is None:",
+      "para": "    caminho = caminho_da_prova(resto)\n    if caminho == \"\":",
       "testes": [
         "tests.test_prova_arquivo_forma.SeloEEntrega.test_brief_antigo_ja_selado_reprova_e_sai_ao_corrigir_e_selar_de_novo"
       ]
