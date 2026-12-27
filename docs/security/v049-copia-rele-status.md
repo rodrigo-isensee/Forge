@@ -3,47 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-rele-status
-commit: c88b351c464fb3451eaf14c8ec389027dccb3992
-parecer: reprovado
+commit: c6c9927cb24e5ff0ad77868a5799291eb3451fee
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-27
 ---
-# Review de segurança: v049, a cópia é relida depois da última consulta (PR 1833, E1.4106)
+# Review de segurança: v049, a cópia é relida depois da última consulta (PR 1833, E1.4111)
 
-**Reprovado, por um bloqueante de correção pequena.** Os dois casos que o PR quer fechar estão fechados, no `limpar` e no `varrer`, em clone e em worktree. Mas o PR também solta uma cópia que a develop segura, com o índice de commits danificado, e declara que isso não acontece.
+**Aprovado, sem achado novo.** O bloqueante da rodada anterior está corrigido. Em nenhum dos casos sondados saiu uma cópia que a develop segura.
 
-- ci: c88b351c464fb3451eaf14c8ec389027dccb3992 verde
+- ci: c6c9927cb24e5ff0ad77868a5799291eb3451fee verde
 
 Só a `bateria` está pendente, à espera dos pareceres.
 
 ## Gatilhos
 Gatilhos: nenhum item da lista da R-SEGURANCA; parecer pedido pelo brief, por mudar a guarda de uma remoção de arquivos.
 
-## Achados
-- A1 (bloqueante) bin/forge-copia:1189 · defeito provado: a 1.ª leitura dos commits acusa sem o índice e não o lê; o erro dele se perde, e a releitura, que percorre menos commits, pode não o achar. Com PR mesclado, sai cópia que a develop segura. Correção: ler sempre das duas formas; o erro de qualquer uma segura
+## O que foi lido
+O delta de `3a0767bf233cae7d7fef5085ce78bf223189b538` até o head: `ler_nos_dois` em `bin/forge-copia`, um teste novo, um mutante novo e três realinhados.
 
-## Sondas
-- S1 · worktree, PR mesclado com o mesmo head, índice com pai inválido 5 commits abaixo do HEAD, `limpar` · espera: fica, como na develop · obtido: a cópia foi apagada, rc 0
-- S2 · a mesma worktree e o mesmo dano, `varrer --apagar` · espera: fica, como na develop · obtido: a cópia foi apagada, rc 0
-- S3 · clone, PR mesclado com o mesmo head, índice com pai inválido 16 commits abaixo do HEAD, `limpar` · espera: fica, como na develop · obtido: a cópia foi apagada, rc 0
+## Achado anterior
+- **A1, corrigido** (`bin/forge-copia:1185`). As duas leituras rodam sempre que a primeira não dá erro. O erro de qualquer uma segura, e sem erro vale a soma das duas saídas.
+- O teste que faltava existe: o erro do índice só na primeira lista de commits, em clone e em worktree, no `limpar` e no `varrer`. O mutante que volta à leitura única morre no CI.
 
-## Os dois casos fecharam?
-Sim. Repositórios temporários; olhei se a pasta seguia no disco.
+## Alguma cópia que a develop segura ainda sai?
+**Não, em nada do que sondei.** Repositórios temporários; olhei se a pasta seguia no disco.
 
-| Caso | develop | este head |
-|---|---|---|
-| Arquivo novo durante a última consulta (clone) | sai | fica |
-| Parecer trocado durante a última consulta (clone) | sai | fica |
-| Índice de commits que esconde um commit não enviado, com e sem parecer (clone e worktree) | sai | fica |
-| Controles: cópia limpa e parecer publicado | sai | sai |
-| Controles: parecer diferente e commit não enviado | fica | fica |
+As profundidades da rodada anterior, com o mesmo dano (pai inválido no commit indicado). Cada linha vale para o `limpar` e o `varrer --apagar`:
 
-Na worktree, a escrita durante a consulta está coberta pelos testes do PR, que rodei: 13 verdes.
-
-## Detalhe do A1
-Cada linha vale para o `limpar` e o `varrer --apagar`. O dano é um pai inválido no commit indicado; o item tem 13 commits.
-
-| Commit com o dano | Tipo | develop | este head | com a correção |
+| Commit com o dano | Tipo | develop | head anterior | este head |
 |---|---|---|---|---|
 | HEAD | clone e worktree | fica | fica | fica |
 | HEAD~3 | worktree | fica | fica | fica |
@@ -53,26 +41,24 @@ Cada linha vale para o `limpar` e o `varrer --apagar`. O dano é um pai inválid
 | HEAD~3, HEAD~5 e HEAD~9 | clone | sai | sai | sai |
 | HEAD~20 | clone e worktree | sai | sai | sai |
 
-- **Condição:** o head do PR já está na cópia, o caso comum. Se falta, a busca falha no mesmo dano e a cópia fica.
-- **Efeito:** nos casos provados nada se perde, porque os objetos mostram que tudo foi enviado. O que se perde é a guarda, que o PR diz manter.
-- **Caminho de ataque:** não há; o dano vem de falha de disco ou de gravação. Severidade baixa.
-- **Por que bloqueia:** é defeito provado e contraria a declaração de que a mudança só segura mais. O PR não tem o rótulo que um afrouxamento pede.
-- **Correção mínima, testada em cópia descartável:** em `ler_nos_dois`, voltar cedo só no erro; sem erro, ler também com o índice, devolver o rc dessa leitura e a saída de quem acusou. Os 13 testes do PR seguem verdes.
-- **Teste que falta:** o erro do índice só na primeira leitura dos commits. O teste atual simula o erro em todas, e por isso não vê o caso. Pede também um mutante.
-- **Esforço:** P. **Dono:** o autor do PR.
+Sem dano, a cópia terminada segue saindo nas duas versões.
 
-## O resto que a develop segura
-- **`--enviadas`:** o mesmo dano em cinco profundidades, em clone e em worktree, deu o mesmo resultado na develop e aqui.
-- **Outros danos:** árvore e data trocadas no índice, em HEAD~9, também não mudam o resultado.
-- **Cópias reais, só com `--seco`:** develop, este head e a versão corrigida deram a mesma lista: 34 sairiam e 81 ficam. Nada foi apagado.
+Amostra sorteada, com os dois programas sobre a mesma cópia, restaurada entre um e outro. São onze tipos de dano no índice (campos do commit, bytes trocados, cabeçalho, arquivo cortado e identificador), com e sem rascunho de parecer já publicado:
 
-## O instante que resta
-- **O que cabe:** a escrita feita depois da última leitura do status e antes do apagar ainda se perde, nos dois modos e nos dois tipos de cópia. Provei escrevendo na última varredura da pasta.
-- **Tamanho:** de 17 a 55 ms em cópia pequena, só com leitura local; cresce com o número de arquivos.
-- **Explorável?** Não. Quem escreve na cópia já pode apagá-la, e não ganha nada com a corrida. O risco é de perda acidental.
-- O limite é anterior ao PR, que o encurta e o declara. Não é achado.
+| Comando | Casos | A develop segura | Desses, saem neste head |
+|---|---|---|---|
+| `limpar` e `varrer --apagar` | 544 | 178 | 0 |
+| `varrer --enviadas --apagar` | 455 | 219 | 0 |
+
+- Nos 999 casos a decisão foi a mesma nas duas versões. Desses, 168 têm o dano no HEAD ou no commit anterior, onde importa o `log -g`, lido só sem o índice.
+- **Por leitura:** o `status`, a busca do PR e o `fsck` seguem com o índice ligado, como na develop; as listas de commits e o `merge-base` são lidos das duas formas.
+- **Cópias reais, só com `--seco`:** as duas versões deram a mesma lista, 34 sairiam e 84 ficam. Nada foi apagado.
+
+## Limites
+- É amostra, não prova de todos os danos possíveis.
+- O instante entre a última leitura e o apagar continua como na rodada anterior: vem de antes do PR, que o encurta e o declara. Não é achado.
 
 ## Riscos aceitos e ferramentas
 - **Riscos aceitos:** nenhum.
 - **Não sondado:** o `--entregues`, que se recusa dentro do sandbox; não contornei a recusa.
-- **Ferramentas:** leitura do diff, os 13 testes novos e as sondas acima. Suíte e mutação só pelo CI. Nenhuma varredura de dependência ou segredo: o diff não traz nenhum dos dois.
+- **Ferramentas:** leitura do diff, os 14 testes do módulo (verdes) e as sondas acima. Suíte e mutação só pelo CI. Nenhuma varredura de dependência ou segredo: o diff não traz nenhum dos dois.
