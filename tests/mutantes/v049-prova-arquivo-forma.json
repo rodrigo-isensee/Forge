@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): um caminho só por prova",
       "arquivo": "bin/forge-check",
-      "de": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\") or not argv[2]:",
-      "para": "    if len(argv) < 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\") or not argv[2]:",
+      "de": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\"):",
+      "para": "    if len(argv) < 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\"):",
       "testes": [
         "tests.test_prova_arquivo_forma.Selo.test_outra_forma_reprova_e_ensina_a_certa"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): só o comando test",
       "arquivo": "bin/forge-check",
-      "de": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\") or not argv[2]:",
-      "para": "    if len(argv) != 3 or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\") or not argv[2]:",
+      "de": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\"):",
+      "para": "    if len(argv) != 3 or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\"):",
       "testes": [
         "tests.test_prova_arquivo_forma.Selo.test_outra_forma_reprova_e_ensina_a_certa"
       ]
@@ -36,20 +36,10 @@
       "id": "M4",
       "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): só -e, -f, -d e -s",
       "arquivo": "bin/forge-check",
-      "de": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\") or not argv[2]:",
-      "para": "    if len(argv) != 3 or argv[0] != \"test\" or not argv[2]:",
+      "de": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\"):",
+      "para": "    if len(argv) != 3 or argv[0] != \"test\":",
       "testes": [
         "tests.test_prova_arquivo_forma.Selo.test_outra_forma_reprova_e_ensina_a_certa"
-      ]
-    },
-    {
-      "id": "M5",
-      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): caminho vazio não é a raiz do commit",
-      "arquivo": "bin/forge-check",
-      "de": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\") or not argv[2]:",
-      "para": "    if len(argv) != 3 or argv[0] != \"test\" or argv[1] not in (\"-e\", \"-f\", \"-d\", \"-s\"):",
-      "testes": [
-        "tests.test_prova_arquivo_forma.SeloEEntrega.test_a_entrega_reprova_as_outras_formas"
       ]
     },
     {
@@ -88,11 +78,6 @@
       "arquivo": "bin/forge-check",
       "trecho": "comando or \"\"",
       "motivo": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): os dois chamadores já passam texto (a prova sem crase é \"\"); o vazio é provado por test_a_entrega_reprova_as_outras_formas"
-    },
-    {
-      "arquivo": "bin/forge-check",
-      "trecho": "len(argv) != 3 or argv[0] != \"test\"",
-      "motivo": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4058): a condição mudou para caminho_da_prova, que o selo também lê, e ganhou o caminho vazio; provada pelos M2 a M5 desta spec"
     }
   ]
 }

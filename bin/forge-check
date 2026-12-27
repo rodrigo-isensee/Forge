@@ -9584,10 +9584,10 @@ def caminho_da_prova(resto):
         argv = shlex.split(comando.group(1) if comando else "")
     except ValueError:
         return None
-    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s") or not argv[2]:
-        return None  # o caminho vazio viraria `<head>:`, a raiz, que sempre existe
+    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s"):
+        return None
     if os.path.normpath(os.path.expanduser(argv[2])) in (".", "/", "//", os.path.expanduser("~")):
-        return None  # a raiz e a pasta pessoal sempre existem: não provam nada
+        return None  # a raiz (e o caminho vazio, que vira `.`) e a pasta pessoal sempre existem: não provam nada
     return argv[2]
 
 
