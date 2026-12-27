@@ -1,14 +1,19 @@
 """bin/forge-copia: os registros que o Forge grava em .forge/run/ não seguram a cópia terminada (COPIA-LIMPAR-PYCACHE, v049
-E1.3986, corte 1 do COPIA-LEVE-DISCO). Seis nomes exatos, lista fechada; qualquer outra coisa segue segurando. O gh é o falso do
-test_forge_copia_varrer (sem rede, R-CUSTO)."""
+E1.3986, corte 1 do COPIA-LEVE-DISCO). Seis nomes exatos, lista fechada; qualquer outra coisa segue segurando, salvo o
+parecer igual ao já enviado (E1.3987, corte 2). O gh é o falso do test_forge_copia_varrer (sem rede, R-CUSTO)."""
 import ctypes
+import io
 import os
 import resource
 import shutil
+import signal
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
@@ -397,6 +402,314 @@ class WorktreeLigadaCalada(BaseSemLeitura):
             self.assertFica(linhas, nome, motivo)
             self.assertTrue((self.wt / nome / ".git").is_file())
         self.assertFalse((self.wt / "w-limpa").exists(), r.stdout)
+
+
+class ParecerPublicado(BaseSemLeitura):
+    """COPIA-LEVE-DISCO, corte 2 (v049 E1.3987): o parecer de .forge/pareceres/<pedido>/<tipo>.md só deixa de segurar a cópia com os
+    mesmos bytes num arquivo comum da árvore do HEAD, que o resto da conferência já exige na origem."""
+    no_processo = test_forge_copia_varrer.Apagar.no_processo
+    ARQ = ".forge/pareceres/v1/review.md"
+    CORPO = b"parecer: aprovado\n"
+
+    def setUp(self):
+        super().setUp()
+        self.publicar("docs/reviews/v1.md", self.CORPO)
+
+    def publicar(self, nome, dados):
+        p = self.origem / nome
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(dados)
+        self.enviar(nome)
+
+    def enviar(self, nome):
+        self.git(self.origem, "add", nome)
+        self.commit(self.origem)
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+
+    def com_parecer(self, nome, dados=CORPO, arq=ARQ, ignora=".forge\n"):
+        d = self.com_registros(nome, ignora)
+        (d / arq).parent.mkdir(parents=True, exist_ok=True)
+        (d / arq).write_bytes(dados)
+        return d
+
+    def sai(self, d):
+        r = self.copia("limpar", str(d))
+        self.assertEqual((r.returncode, d.exists()), (0, False), r.stderr)
+
+    def direto(self, d, mod=None):
+        """A prova chamada direto, como se o arquivo mudasse depois do status; presa numa FIFO, o alarme reprova (nunca um OSError)."""
+        def preso(*_):
+            raise AssertionError("a leitura do parecer ficou presa")
+
+        mod = mod or SourceFileLoader("forge_copia_parecer", str(test_forge_copia_varrer.BIN)).load_module()
+        antes = signal.signal(signal.SIGALRM, preso)
+        signal.alarm(20)
+        try:
+            with mock.patch.dict(os.environ, self.env, clear=True):
+                return mod.publicado(["git", *mod.BLINDADO, "-C", str(d)], str(d), f"!! {self.ARQ}")
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, antes)
+
+    def test_p1_parecer_igual_ao_enviado_nao_segura(self):
+        for i, tipo in enumerate(("review", "revisao-seguranca", "revisao-devops", "qa")):
+            for ignora in (".forge\n", ".forge/run\n"):  # no projeto, a .forge/pareceres não é ignorada (`?? `)
+                with self.subTest(tipo=tipo, ignora=ignora):
+                    d = self.com_parecer(f"c{i}{len(ignora)}", arq=f".forge/pareceres/v1/{tipo}.md", ignora=ignora)
+                    self.assertTrue(self.varrer()[d.name].startswith("sairia "))
+                    self.sai(d)
+
+    def test_p1_o_varrer_apagar_tira_a_copia_pela_sombra(self):
+        igual, outro = self.com_parecer("igual"), self.com_parecer("outro", b"parecer: reprovado\n")
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((igual.exists(), outro.is_dir()), (False, True), r.stdout)
+
+    def test_p1_igual_a_arquivo_executavel_do_head_sai(self):
+        (self.origem / "exec").write_bytes(b"executavel\n")
+        (self.origem / "exec").chmod(0o755)
+        self.enviar("exec")
+        self.assertIn("100755 ", self.git(self.origem, "ls-tree", "HEAD", "exec").stdout)
+        self.sai(self.com_parecer("c1", b"executavel\n"))
+
+    def test_p2_um_byte_diferente_segura(self):
+        crlf = self.CORPO.replace(b"\n", b"\r\n")
+        for i, dados in enumerate((self.CORPO[:-1], self.CORPO + b"\n", b"", crlf)):
+            with self.subTest(dados=dados):
+                self.segura(self.com_parecer(f"c{i}", dados))
+        (self.home / ".gitconfig").write_text("[core]\n\tautocrlf = input\n")
+        self.segura(self.com_parecer("autocrlf", crlf))
+        self.publicar(".gitattributes", b"*.md text eol=lf\n")
+        self.segura(self.com_parecer("atributo", crlf))
+
+    def test_p2_igual_ao_alvo_de_um_link_do_head_segura(self):
+        (self.origem / "atalho").symlink_to("lido")
+        self.enviar("atalho")
+        self.segura(self.com_parecer("c1", b"lido"))
+
+    def test_p3_igual_so_a_commit_nao_enviado_segura(self):
+        d = self.com_parecer("c1", b"so aqui\n")
+        (d / "docs" / "reviews" / "v2.md").write_bytes(b"so aqui\n")
+        self.git(d, "add", "docs/reviews/v2.md")
+        self.commit(d)
+        self.assertTrue(self.direto(d))  # está no HEAD: quem segura é a conferência do commit
+        self.segura(d, "commit fora da origem")
+
+    def test_p4_outro_nome_tipo_ou_pasta_segura(self):
+        outros = (b"v1/notas.md", b"v1/sub/review.md", b"v1/review.md\n", b"v1/review.md\r", b"v1/review.md.bak", b"review.md",
+                  b"-v1/review.md", b".v1/review.md", b"v\xff/qa.md", b"v1\n/qa.md", b"../pareceres-x/v1/review.md", b"../../sub/v1/qa.md")
+        for i, outro in enumerate(outros):
+            with self.subTest(outro=outro):
+                d = self.com_parecer(f"c{i}", ignora=".forge\nsub\n")  # com o parecer certo ao lado
+                p = os.path.join(os.fsencode(d / ".forge" / "pareceres"), outro)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as f:
+                    f.write(self.CORPO)
+                self.segura(d)
+
+    def test_p4_parecer_no_indice_segura(self):
+        d = self.com_parecer("c1")
+        self.git(d, "add", "-f", self.ARQ)
+        self.assertEqual(self.git(d, "status", "--porcelain").stdout, f"A  {self.ARQ}\n")
+        self.segura(d)
+
+    def test_p5_link_em_cada_nivel_segura_e_o_alvo_fica(self):
+        for i, nivel in enumerate((".forge", ".forge/pareceres", ".forge/pareceres/v1", self.ARQ)):
+            with self.subTest(nivel=nivel):
+                d, alvo = self.com_parecer(f"c{i}"), self.fora / f"alvo{i}"
+                self.assertTrue(self.direto(d))
+                shutil.move(d / nivel, alvo)
+                (d / nivel).symlink_to(alvo)
+                self.assertEqual((d / self.ARQ).read_bytes(), self.CORPO)
+                self.assertFalse(self.direto(d))
+                self.segura(d)
+                self.assertEqual((d / self.ARQ).read_bytes(), self.CORPO)
+
+    def test_p5_fifo_posta_depois_do_status_segura_sem_pendurar(self):
+        d = self.com_parecer("c1")
+        (d / self.ARQ).unlink()
+        os.mkfifo(d / self.ARQ)
+        self.assertFalse(self.direto(d))
+
+    def test_p5_acima_de_1_mib_segura(self):
+        for tamanho in (1024 * 1024, 1024 * 1024 + 1):
+            with self.subTest(tamanho=tamanho):
+                dados = b"x" * tamanho
+                self.publicar(f"docs/{tamanho}.md", dados)
+                d = self.com_parecer(f"c{tamanho}", dados)
+                if tamanho > 1024 * 1024:
+                    self.segura(d)
+                else:
+                    self.sai(d)
+
+    def test_p6_leitura_que_falha_segura(self):
+        d = self.com_parecer("arquivo")
+        self.fechar(d / self.ARQ)
+        self.segura(d)
+        d = self.com_parecer("arvore")
+        mod = SourceFileLoader("forge_copia_ls_tree", str(test_forge_copia_varrer.BIN)).load_module()
+        ler = mod.ler
+        with mock.patch.object(mod, "ler", side_effect=lambda *a: (128, ler(*a)[1])):  # a árvore sai inteira, e o git diz que falhou
+            self.assertFalse(self.direto(d, mod))
+        self.git(d, "symbolic-ref", "HEAD", "refs/heads/nada")
+        self.assertFalse(self.direto(d))
+
+    def test_p7_parecer_trocado_depois_da_conferencia_segura(self):
+        def troca(d):
+            (Path(d) / self.ARQ).write_bytes(b"trabalho novo\n")
+
+        casos = {"limpar": {"apagar": lambda g, real, *_: troca(real)}, "antes": {"remover": lambda *a: troca(self.wt / a[2])},
+                 "depois": {"mesma": lambda dentro, *_: troca(dentro)}}  # o `mesma` roda logo depois da troca de nome para o .lixo
+        for nome, antes in casos.items():
+            with self.subTest(nome=nome):
+                d = self.com_parecer(nome)
+                argv = ("limpar", str(d)) if nome == "limpar" else ("varrer", "--apagar")
+                with redirect_stderr(io.StringIO()) as erro:
+                    rc, saida, _ = self.no_processo(antes, argv)
+                self.assertEqual(rc, 2 if nome == "limpar" else 0, saida)
+                self.assertIn("mudou", saida + erro.getvalue())
+                self.assertEqual((d / self.ARQ).read_bytes(), b"trabalho novo\n")
+                shutil.rmtree(d)
+
+    def test_a9_arvore_trocada_por_git_replace_segura(self):
+        d = self.com_parecer("c1", b"nunca enviado\n")
+        velha = self.git(d, "rev-parse", "HEAD:docs/reviews").stdout.strip()
+        (d / "docs" / "reviews" / "v2.md").write_bytes(b"nunca enviado\n")
+        self.git(d, "add", "docs/reviews/v2.md")
+        nova = self.git(d, "rev-parse", self.git(d, "write-tree").stdout.strip() + ":docs/reviews").stdout.strip()
+        self.git(d, "replace", velha, nova)
+        self.envelhecer(d)
+        self.assertIn("docs/reviews/v2.md", self.git(d, "ls-tree", "-r", "HEAD").stdout)
+        self.assertNotIn("v2.md", self.git(d, "status", "--porcelain").stdout)  # o git comum não vê nada
+        self.assertFalse(self.direto(d))
+        self.segura(d)
+
+
+class HistoricoTrocado(BaseSemLeitura):
+    """COPIA-LIMPAR-PYCACHE (v049 E1.4097): a cópia com qualquer entrada em refs/replace fica, no limpar e no varrer, em clone e em
+    worktree: a conferência lê o histórico real, e o objeto da troca pode só existir ali."""
+    no_processo = test_forge_copia_varrer.Apagar.no_processo
+    MOTIVO = "histórico trocado por `git replace`"
+
+    def nova(self, tipo, nome=None):
+        """A cópia terminada; na worktree, as refs/replace são do principal."""
+        nome = nome or tipo
+        if tipo == "clone":
+            return self.com_registros(nome)
+        d = self.wt / nome
+        r = self.copia("worktree", str(d), "--branch", f"melhoria/{nome}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return self.envelhecer(d)
+
+    def trocas(self, d):
+        return Path(os.path.join(d, self.git(d, "rev-parse", "--git-path", "refs/replace").stdout.removesuffix("\n")))
+
+    def trocar_arvore(self, d):
+        """A árvore do HEAD trocada por uma com um arquivo nunca enviado, e o índice igual ao HEAD real."""
+        velha = self.git(d, "rev-parse", "HEAD^{tree}").stdout.strip()
+        (d / "novo.md").write_text("nunca enviado\n")
+        self.git(d, "add", "novo.md")
+        nova = self.git(d, "write-tree").stdout.strip()
+        self.git(d, "rm", "-q", "-f", "--cached", "novo.md")
+        (d / "novo.md").unlink()
+        self.git(d, "replace", velha, nova)
+
+    def fica_nas_duas(self, d):
+        self.envelhecer(d)
+        self.assertFica(self.varrer(), d.name, self.MOTIVO)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(d.is_dir(), r.stdout)
+        (self.wt / ".lixo").rmdir()  # vazia: nada foi apagado
+        r = self.copia("limpar", str(d))
+        self.assertEqual((r.returncode, d.is_dir()), (2, True), r.stderr)
+        self.assertIn(self.MOTIVO, r.stderr)
+
+    def test_a_copia_com_a_arvore_do_head_trocada_fica_e_sem_a_troca_sai(self):
+        for tipo in ("clone", "worktree"):
+            for empacotada in (False, True):
+                with self.subTest(tipo=tipo, empacotada=empacotada):
+                    d = self.nova(tipo, f"{tipo}{empacotada:d}")
+                    self.trocar_arvore(d)
+                    self.assertEqual(self.git(d, "--no-replace-objects", "status", "--porcelain").stdout, "")
+                    if empacotada:
+                        self.git(d, "pack-refs", "--all", "--prune")
+                        self.assertFalse(self.trocas(d).exists() and os.listdir(self.trocas(d)))
+                    self.fica_nas_duas(d)
+                    self.git(d, "replace", "-d", self.git(d, "replace", "-l").stdout.strip())
+                    r = self.copia("limpar", str(d))
+                    self.assertEqual((r.returncode, d.exists()), (0, False), r.stderr)
+                    if tipo == "worktree":  # ela sai pelo .lixo, que a volta seguinte contaria
+                        (self.wt / ".lixo").rmdir()
+
+    def test_outro_espaco_de_trocas_no_ambiente_segura(self):
+        """v049 E1.4101: com o GIT_REPLACE_REF_BASE a troca mora fora de refs/replace; qualquer valor segura, mesmo o vazio."""
+        for tipo in ("clone", "worktree"):
+            for valor in ("refs/outra/", ""):
+                with self.subTest(tipo=tipo, valor=valor):
+                    d = self.nova(tipo, f"{tipo}{len(valor)}")
+                    self.trocar_arvore(d)
+                    velha = self.git(d, "replace", "-l").stdout.strip()
+                    self.git(d, "update-ref", f"refs/outra/{velha}", self.git(d, "rev-parse", f"refs/replace/{velha}").stdout.strip())
+                    self.git(d, "replace", "-d", velha)
+                    with mock.patch.dict(self.env, GIT_REPLACE_REF_BASE=valor):
+                        self.assertNotEqual(self.git(d, "status", "--porcelain").stdout, "")  # o git comum aceita a troca
+                        self.fica_nas_duas(d)
+                    self.git(d, "update-ref", "-d", f"refs/outra/{velha}")
+
+    def test_enxerto_que_esconde_commit_nao_enviado_segura(self):
+        """v049 E1.4101: o enxerto faz a origem parecer filha do commit local, e o parecer igual ao dele passaria por enviado."""
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="advice.graftFileDeprecated", GIT_CONFIG_VALUE_0="false")  # sem o aviso
+        for tipo in ("clone", "worktree"):
+            for via in ("arquivo", "ambiente"):
+                with self.subTest(tipo=tipo, via=via):
+                    d = self.nova(tipo, tipo + via)
+                    rascunho = d / ".forge" / "pareceres" / "v1" / "qa.md"
+                    rascunho.parent.mkdir(parents=True)
+                    for p in (d / "novo.md", rascunho):
+                        p.write_text("nunca enviado\n")
+                    self.git(d, "add", "novo.md")
+                    self.commit(d)
+                    padrao = Path(os.path.join(d, self.git(d, "rev-parse", "--git-path", "info/grafts").stdout.removesuffix("\n")))
+                    enxerto = padrao if via == "arquivo" else self.fora / tipo
+                    enxerto.write_text(self.git(d, "rev-parse", "origin/develop", "HEAD").stdout.replace("\n", " ").strip() + "\n")
+                    with mock.patch.dict(self.env, {} if via == "arquivo" else {"GIT_GRAFT_FILE": str(enxerto)}):
+                        self.assertEqual(self.git(d, "rev-list", "HEAD", "--not", "--remotes").stdout, "")  # o commit some da conta
+                        self.fica_nas_duas(d)
+                    enxerto.unlink()
+
+    def test_entrada_que_o_git_nao_lista_segura(self):
+        d = self.nova("worktree")  # no clone, o rev-list --all já falha com ela
+        p = self.trocas(d)
+        p.mkdir(parents=True, exist_ok=True)
+        (p / self.git(d, "rev-parse", "HEAD").stdout.strip()).write_text("quebrada\n")
+        self.assertEqual(self.git(d, "for-each-ref", "refs/replace/").stdout, "")
+        self.fica_nas_duas(d)
+
+    def test_pasta_das_trocas_sem_leitura_segura(self):
+        for tipo in ("clone", "worktree"):
+            with self.subTest(tipo=tipo):
+                d = self.nova(tipo)
+                p = self.trocas(d)
+                p.mkdir(parents=True, exist_ok=True)
+                self.fechar(p)  # o for-each-ref passa por ela com rc 0 e sem aviso
+                self.fica_nas_duas(d)
+                p.chmod(0o700)
+
+    def test_git_que_falha_ao_listar_as_trocas_segura(self):
+        self.nova("clone"), self.nova("worktree")
+        ler = SourceFileLoader("forge_copia_trocas", str(test_forge_copia_varrer.BIN)).load_module().ler_com_aviso
+
+        def falha(cmd, *a, **k):
+            return (128, "", "") if "refs/replace/" in cmd else ler(cmd, *a, **k)
+
+        rc, saida, _ = self.no_processo(ler_com_aviso=falha)
+        self.assertEqual(rc, 0, saida)
+        for tipo in ("clone", "worktree"):
+            self.assertTrue((self.wt / tipo).is_dir(), saida)
+            with redirect_stderr(io.StringIO()) as erro:
+                self.assertEqual(self.no_processo(argv=("limpar", str(self.wt / tipo)), ler_com_aviso=falha)[0], 2)
+            self.assertIn(self.MOTIVO, erro.getvalue())
 
 
 if __name__ == "__main__":
