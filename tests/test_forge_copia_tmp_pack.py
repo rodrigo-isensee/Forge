@@ -92,7 +92,9 @@ class BaseTmpPack(test_forge_copia_varrer.BaseVarrer):
             self.assertTrue(os.path.lexists(a), f"{a}: {saida}")
 
     def index_pack(self, repo):
-        """Um `git index-pack` de verdade, parado à espera do resto do pack: (processo, o tmp_pack dele, com 3 dias)."""
+        """Um `git index-pack` de verdade, parado à espera do resto do pack: (processo, o tmp_pack dele, com 3 dias). O arquivo nasce
+        vazio e a gravação do cabeçalho renova a hora: só envelhece depois dela, a última antes de o git parar."""
+        cabecalho = b"PACK\0\0\0\2\0\0\0\1"
         antes = set(os.listdir(self.pack(repo)))
         diz_o_pid = 'read pid _ < /proc/self/stat; echo "$pid"; exec git -C "$1" index-pack --stdin'  # o exec mantém o pid
         p = subprocess.Popen(["sh", "-c", diz_o_pid, "sh", str(repo)], env=sem_manutencao(self.env),
@@ -100,14 +102,15 @@ class BaseTmpPack(test_forge_copia_varrer.BaseVarrer):
         self.addCleanup(p.communicate)
         self.addCleanup(p.kill)
         self.pids.append(p.stdout.readline().decode().strip())
-        p.stdin.write(b"PACK\0\0\0\2\0\0\0\1")
+        p.stdin.write(cabecalho)
         p.stdin.flush()
         for _ in range(600):
             novos = [n for n in os.listdir(self.pack(repo)) if n not in antes and n.startswith("tmp_pack_")]
-            if novos:
+            gravados = [(self.pack(repo) / n).stat().st_size for n in novos]
+            if gravados == [len(cabecalho)]:
                 break
             time.sleep(0.05)
-        self.assertEqual(len(novos), 1)
+        self.assertEqual(gravados, [len(cabecalho)])
         arq = self.pack(repo) / novos[0]
         os.utime(arq, (time.time() - 3 * DIA,) * 2)
         return p, arq
