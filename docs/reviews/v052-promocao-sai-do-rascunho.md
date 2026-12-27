@@ -3,51 +3,48 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promocao-sai-do-rascunho
-commit: 236018f7746e8be7140027854922fc24bd15afa4
+commit: 04c9b2531d8c46974f0981aec908be8860b4ff2a
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-26
+data: 2026-12-27
 ---
-# Review: v052, E900.496 (PR 1807, volta E900.474)
+# Review: v052, E900.514 (PR 1807, só o hook)
 
-Aprovado, com um recomendado. O bloqueante anterior está fechado nos dois modos do script e no hook, com teste e mutante. O código está pronto; o tamanho, não: pela regra, o PR deve ser dividido.
+Aprovado, sem achados. O hook é o mesmo já aprovado, o script é o da develop, e a divisão pedida no parecer anterior foi feita.
 
-- ci: 236018f7746e8be7140027854922fc24bd15afa4 verde
+- ci: 04c9b2531d8c46974f0981aec908be8860b4ff2a verde
 
-## Achados
-- A1 (recomendado) scripts/promover-homolog.py:231 · o item passa do teto e a exceção do H1 não se aplica: o corpo diz que o script poderia entrar antes, e ele passa sozinho nos testes do seu módulo sobre a base. Correção: dividir em dois PRs, script e depois hook, ou o dono aceitar o PR inteiro.
+## O que mudou desde o commit aprovado
+Delta lido: `236018f77..04c9b2531`, por `forge-check parecer delta`, inteiro. Entre `236018f77` e `0bafab7ab488` só há pareceres.
 
-## Achados anteriores
-Delta lido: `ad6989405..236018f77`, por `forge-check parecer delta`, inteiro.
-
-| Achado de `49d066d55` | Estado | Prova |
+| Parte | Comparação | Resultado |
 |---|---|---|
-| A1, sondas S2 (`--conferir-ref`) e S3 (`--dry-run`) | fechado | `RefsPeloNomeInteiro.test_estado_local_nao_salva_o_parecer_desatualizado`: os dois modos recusam com pai enxertado, história rasa e commit-graph que não confere, da cópia e do alternate. |
-| A1, sonda S1 (`gh pr ready` pelo hook) | fechado | O teste de mesmo nome em `Recusadas`: recusa nas mesmas quatro formas. |
-| A2, motivo do `teto: excedido` | parcial | O corpo trocou o motivo falso pelo verdadeiro, mas o verdadeiro não é o que a exceção aceita. Segue no A1 acima. |
-| A3, espaço depois da vírgula | fechado | `hooks/parecer.py:44`. |
+| `hooks/` inteira, `docs/hooks.md`, `tests/test_hooks.py` e `tests/test_hook_promocao_sai_do_rascunho.py` | com `0bafab7ab488` | idênticos, pelo objeto do git |
+| `scripts/promover-homolog.py` e `tests/test_promover_homolog.py` | com a develop `0b8d1cae4` | idênticos; fora do diff do PR |
+| Mutantes do hook | com `0bafab7ab488` | os mesmos 40: 35 de `hooks/parecer.py`, 4 de `hooks/_comum.py` e 1 de `hooks/hooks.json` |
+| Mutantes do script | com `0bafab7ab488` | os 26 saíram daqui; a develop já os tem, em `v052-promocao-script-recusa*.json`, com mais 2 |
+| Changelog | com `0bafab7ab488` | saiu só a frase do script, que o PR 1827 já traz |
 
-## Tamanho: exceção ou divisão
-São 221 linhas de código, sem contar as 2 do `hooks/hooks.json`. A exceção do H1 vale só quando o corte deixa a suíte vermelha, e não é o caso:
+Nenhum teste nem mutante do hook saiu.
 
-- **Primeiro PR, o script:** 84 linhas. Com os testes dele, sobre a base `385cc24ba`, o módulo `tests.test_promover_homolog` passou nos 89 testes. A suíte inteira dessa parte não foi rodada.
-- **Segundo PR, o hook:** 137 linhas, mais as 2 do `hooks.json`, sobre o primeiro.
+## Achado anterior
+| Achado de `236018f77` | Estado | Prova |
+|---|---|---|
+| A1, dividir em dois PRs | fechado | O script entrou pelo PR 1827. Aqui ficam 139 linhas de código (`hooks/parecer.py` 123, `hooks/_comum.py` 14, `hooks/hooks.json` 2), dentro do teto de 150, sem exceção. |
 
-A minha recomendação é dividir. Há tempo, porque o PR está fora da 0.50.9. O custo é uma rodada nova de pareceres em cada parte. Manter inteiro é exceção a uma decisão do dono, e só ele a dá. Não reprova: o ponto já era recomendado na rodada anterior, a catraca aceita a linha declarada e o comportamento foi revisado inteiro.
+A pendência do corpo do PR, sobre o rótulo, também está corrigida.
 
-## O que o delta traz além do conserto
-- O script deixa de herdar as variáveis `GIT_*` nas leituras, como o `forge-check`; só o `fetch` as mantém. As duas pontas têm teste e mutante.
-- Commit-graph íntegro não recusa (`test_commit_graph_integro_nao_recusa`), e a guarda vale também em worktree.
-- A guarda nova só roda na release. Nenhum workflow de `.github/` chama o script, então a recusa da história rasa não alcança os checkouts rasos do CI.
-- A promessa do changelog sobre "os objetos lidos" é maior que a guarda: é o A1 da segurança (E900.495), recomendado, que não repito aqui.
+## O agente ganha algo além do mandado?
+**Não.** O único comando que passa a ser aceito é o `gh pr ready promocao/<versão>`, com a conferência aprovada e o PR de base homolog. É afrouxamento, declarado no título e no corpo, pela ordem do dono de 25/12, 22:14.
 
-## Há afrouxamento real?
-**afrouxamento real: sim, só o mandado.** O hook passa a aceitar do agente o `gh pr ready promocao/<versão>` com a conferência aprovada, pela ordem do dono de 25/12, 22:14. O título declara. O delta desta volta só acrescenta recusa.
+Comparei o hook da develop com o deste PR em 21 casos, no repositório de brinquedo e com `gh` falso. Só esse comando mudou de resultado. Seguem iguais:
 
-## Pendência no corpo do PR
-O corpo diz que o rótulo `afrouxa-regra` não foi pedido nem aplicado. Ele está no PR desde 26/12, 14:53 UTC, e o PR saiu do rascunho no mesmo minuto. Falta corrigir o texto, com a referência da autorização do rótulo.
+- o merge da promoção, em todas as formas testadas, inclusive na mesma linha do `ready`: recusado;
+- o merge para a main: recusado;
+- as outras branches, o PR só por número e a abertura de PR fora do rascunho: como na develop;
+- o PR da promoção com base main ou develop: o `ready` segue recusado.
 
 ## Provas
-- `tests.test_promover_homolog.RefsPeloNomeInteiro` e `tests.test_hook_promocao_sai_do_rascunho`: 43 testes, `OK`, na cópia de revisão.
-- CI do commit revisado, lido pelos check-runs: suíte, `bateria (python 3.14)`, instalação e mutação das sete specs do diff em sucesso. A `catraca` falhou uma vez e passou na execução seguinte.
+- `tests.test_hook_promocao_sai_do_rascunho`: 31 testes, `OK`, na cópia de revisão.
+- CI do commit revisado, lido pelos check-runs: suíte, `bateria (python 3.14)`, instalação e mutação das quatro specs do diff em sucesso. A `catraca` falhou uma vez e passou nas duas execuções seguintes.
 - O `gh` real não foi exercitado nesse comando.
