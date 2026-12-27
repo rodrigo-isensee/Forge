@@ -35,15 +35,16 @@ COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <
 sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
 <pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<id>/<chave>.manifesto (<id>: 16 hex do sha256 do caminho real da
 pasta que tem deps/ e wt/, um por projeto: E1.3429), marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
-C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
-falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existir a
-limpeza das esperas.
+C6b: para_espera leva a instalação própria da chave sem o par modelo e âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+falhou: só avisa. O --instalar a chama (ESPERA_AUTOMATICA, religada na E1.4000) para o lockfile que o `deps --selar` sabe conferir.
+A pasta das esperas e a dos modelos ficam fora do git do projeto por um .gitignore `*`, escrito antes do conteúdo; sem ele, recusa.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
 âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3743): só dá lugar à mesma árvore (sem o mtime) e só quando a
 nova entra, e diz; a que difere ou não se lê recusa, e fica. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
-quando o modelo ou a .novo da âncora já existe.
+quando o modelo já existe. A <chave>.manifesto.novo de uma rodada morta sai no início da seguinte, com a trava, depois do modelo
+sem âncora da chave; nenhum dos dois vira âncora (E1.4000).
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
 link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
 registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
@@ -606,9 +607,34 @@ def registro_valido(r, detecta):
 
 
 def gravar(nome, dados, dir_fd):
-    """Os bytes num arquivo novo de `dir_fd`, sem seguir link e sem sobrescrever (O_EXCL)."""
-    with os.fdopen(os.open(nome, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd), "wb") as f:
-        f.write(dados)
+    """Os bytes num arquivo novo de `dir_fd`, sem seguir link e sem sobrescrever (O_EXCL); a escrita que falha não deixa sobra."""
+    fd = os.open(nome, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd)  # fora do try: o que já existia fica
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(dados)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(nome, dir_fd=dir_fd)
+        raise
+
+
+def ignorar_no_git(fd, seco=False):
+    """M3.4 (E1.4000): a pasta do fd fica fora do git do projeto por um .gitignore só com `*`, criado se falta (com `seco`, não). O
+    que já existe não é tocado: link, outro tipo ou outro texto sobe OSError."""
+    if not seco:
+        with contextlib.suppress(FileExistsError):
+            gravar(".gitignore", b"*\n", fd)
+    elif not ha(".gitignore", fd):
+        return
+    with os.fdopen(abrir_regular(".gitignore", fd), "rb") as f:
+        if f.read(3) != b"*\n":
+            raise OSError("o .gitignore que já existe não é só `*`")
+
+
+def promovivel(modelo, lockfile):
+    """M3.5 (E1.4000): True se o `deps --selar` sabe conferir o lockfile; sem isso a espera nunca viraria modelo."""
+    conf = modelo.get("conferencia", {}).get(lockfile)
+    return conf is not None and (conf[1] == "igual" or lockfile in modelo.get("ausentes", {}))
 
 
 def completa(fd, chave):
@@ -622,24 +648,26 @@ def completa(fd, chave):
 
 
 def para_espera(copia, pasta, modelo, chave, dados, detecta):
-    """C6b (P1): sem modelo da chave, clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
+    """C6b (P1): sem o par modelo e âncora da chave (M3.3: com só um deles a espera nasce), clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
     (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
-    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa.
-    E1.3411: hoje só os testes a chamam; a criação automática no --instalar está desligada."""
+    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa."""
     casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
     esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
     registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
     try:
         if not registro_valido(registro, detecta):
             motivo = f"o registro sai do esquema ({json.dumps(registro)})"
-        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto"))):
-            motivo = "a chave já tem modelo ou âncora"
+        elif not promovivel(modelo, dados["lockfile"]):
+            return  # sem aviso: não é falha, e se repetiria em toda cópia do projeto
+        elif all(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto"))):
+            motivo = "a chave já tem modelo e âncora"
         elif uso_do_disco(casa) > LIMIAR_DISCO:
             motivo = f"disco acima de {LIMIAR_DISCO}%"
         else:
             with contextlib.suppress(FileExistsError):
                 os.mkdir(esperas, 0o755)
             fd = os.open(esperas, SEM_LINK)  # P1.4: deps-espera que é link sobe OSError
+            ignorar_no_git(fd)
             motivo = "já há uma espera completa da chave" if completa(fd, chave) else None
         if not motivo:
             os.mkdir(nome, 0o755, dir_fd=fd)
@@ -694,7 +722,7 @@ def stacks():
         yield nome, spec
 
 
-ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas; só o código a religa
+ESPERA_AUTOMATICA = True  # E1.4000: religada; False volta a cópia a só instalar a própria (reversão do corte K3)
 
 
 def instalar(copia):
@@ -968,7 +996,7 @@ def venceu(nome, ancoras, motivo, seco):
 
 
 def apagar_espera(nome, esperas):
-    """P4.1: apaga a espera pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
+    """P4.1: apaga a espera (ou a sobra do `tirar_sobras`) pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
     registro.json sai por último: sem ele, a rodada seguinte tomaria a sobra por espera em escrita e não a diria."""
     try:
         if not stat.S_ISDIR(os.lstat(nome, dir_fd=esperas).st_mode):  # link, arquivo ou FIFO: o unlink tira só o nome
@@ -988,14 +1016,24 @@ def apagar_espera(nome, esperas):
 
 
 def prever(chave, deps, ancoras):
-    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`. A
+    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat, contando com o que o `tirar_sobras` tiraria antes. A
     âncora sem modelo quem julga, nos dois modos, é o `conferir_orfa`."""
-    novo = f"{chave}.manifesto.novo"
-    if ha(chave, deps):
-        return JA_EXISTE
-    if ha(novo, ancoras):
-        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), novo)
-    return None
+    return JA_EXISTE if ha(chave, deps) and not pela_metade(chave, deps, ancoras) else None
+
+
+def pela_metade(chave, deps, ancoras):
+    """M3.2 (E1.4000): o modelo sem âncora ao lado da .manifesto.novo: a rodada morreu entre os dois rename do `promover`."""
+    return ha(chave, deps) and ha(f"{chave}.manifesto.novo", ancoras) and not ha(f"{chave}.manifesto", ancoras)
+
+
+def tirar_sobras(deps, ancoras):
+    """M3.1 e M3.2 (E1.4000): com a trava na mão, a <chave>.manifesto.novo é de rodada morta: sai o modelo pela metade e, só depois
+    dele, a sobra. Nenhum dos dois vira âncora: o modelo ficou ao alcance do agente. O que não sai só é dito, e a rodada segue."""
+    for nome in sorted(n for n in os.listdir(ancoras) if re.fullmatch(r"[0-9a-f]{64}\.manifesto\.novo", n)):
+        dito = apagar_espera(nome[:64], deps) if pela_metade(nome[:64], deps, ancoras) else APAGADA
+        if dito == APAGADA:
+            dito = apagar_espera(nome, ancoras)
+        print(f"forge-copia: deps --selar: sobra {nome}{dito}", file=sys.stderr)
 
 
 def marcar_uso(chave, ancoras):
@@ -1013,7 +1051,7 @@ def marcar_uso(chave, ancoras):
 def promover(nome, esperas, deps, ancoras, lista, orfa):
     """C7 (P2c): a espera vira <deps>/<chave>, com a âncora feita da `lista` que a conferência comparou, nunca de outro manifesto()
     (P2.4). Ordem do P2.8: a âncora .novo, o rename da espera, o rename da âncora; morto no meio, sobra modelo sem âncora final, que
-    ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). P4.5: a âncora de identidade `orfa` (`conferir_orfa`) só sai no
+    ninguém usa, ou o .novo, que ninguém reusa (os dois saem no `tirar_sobras`). P4.5: a âncora de identidade `orfa` (`conferir_orfa`) só sai no
     rename da nova por cima, no fim: o que falha ou morre antes a deixa, e a chave nunca fica sem âncora. Devolve None ou o motivo da
     recusa; erro do sistema sobe OSError."""
     chave, ancora = nome[:64], f"{nome[:64]}.manifesto"
@@ -1074,11 +1112,15 @@ def selar_esperas(casa, specs, seco):
         for niveis in ([*casa, "deps"], pasta_das_ancoras(os.path.join(*casa))):
             try:
                 fds.append(abrir(niveis))
+                if len(fds) == 2:  # `deps` fica no projeto; as âncoras, fora dele
+                    ignorar_no_git(fds[1], seco)
             except OSError as e:
-                print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ({e})")
+                print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ou não sai do git ({e})")
                 return 1
+        if not seco:
+            tirar_sobras(*fds[1:])
         fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
-        for nome in sorted(os.listdir(fd)):
+        for nome in sorted(n for n in os.listdir(fd) if n != ".gitignore"):
             valido, orfa = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome), None
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
