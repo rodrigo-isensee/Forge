@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-abertura-confere-projeto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "v049 E1.4031: a subpasta vale pela raiz da cópia de trabalho",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "comum_dos_hooks().copia_de_trabalho(self.projeto)",
+      "para": "Path(self.projeto) if os.path.lexists(os.path.join(self.projeto, \".git\")) else None",
+      "testes": [
+        "tests.test_sempre_atual.ConfereOProjeto.test_subpasta_do_projeto_recebe_a_branch"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "v049 E1.4031: o git roda na raiz conferida",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "\"-C\", str(self.raiz)",
+      "para": "\"-C\", self.projeto",
+      "testes": [
+        "tests.test_sempre_atual.ConfereOProjeto.test_git_roda_na_raiz_conferida"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "v049 E1.4031: recusado pelo disco, nenhum git roda",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if not recusa:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_sempre_atual.ConfereOProjeto.test_git_que_nao_se_resolve_pelo_disco_e_recusado_sem_nenhum_git"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "v049 E1.4031: sem origin, sai antes de conferir a config",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if self.git_do_projeto([\"remote\", \"get-url\", \"origin\"], PRAZO_LEITURA)[0] != 0:",
+      "para": "if self.git_do_projeto([\"remote\", \"get-url\", \"origin\"], PRAZO_LEITURA)[0] is None:",
+      "testes": [
+        "tests.test_sempre_atual.ConfereOProjeto.test_quem_nao_e_projeto_do_forge_com_origin_nao_vira_falha"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "v049 E1.4031: fora de projeto do Forge a recusa não é registrada",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if os.path.isfile(os.path.join(self.raiz, \".forge\", \"versao\")):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_sempre_atual.ConfereOProjeto.test_quem_nao_e_projeto_do_forge_com_origin_nao_vira_falha"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "v049 E1.4031: a leitura local pede só a resposta",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "so_resposta=cap == PRAZO_LEITURA",
+      "para": "so_resposta=False",
+      "testes": [
+        "tests.test_sempre_atual.ConfereOProjeto.test_aviso_do_git_nao_se_mistura_a_resposta"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "v049 E1.4031: a saída de erro fica fora da resposta",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "DEVNULL if so_resposta else",
+      "para": "DEVNULL if False else",
+      "testes": [
+        "tests.test_sempre_atual.ConfereOProjeto.test_aviso_do_git_nao_se_mistura_a_resposta"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "v049 E1.4031: a linha do modelo não é a causa da versão parada",
+      "arquivo": "hooks/doutor.py",
+      "de": "if \"\\tfalhou:modelo:\" not in linha]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_doutor.VersaoParada.test_branch_do_modelo_que_nao_nasceu_nao_e_a_causa"
+      ]
+    }
+  ]
+}

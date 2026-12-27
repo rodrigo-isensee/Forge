@@ -1,0 +1,30 @@
+{
+  "pedido": "v049-forge-init-destino",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M1", "guarda": "E1.4060: o repositório em volta do link é achado", "arquivo": "bin/forge-init",
+     "de": "until [ -e \"$pasta/.git\" ]; do", "para": "until false; do",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_destino_por_link_do_repositorio_e_recusado_com_o_caminho_real"]},
+    {"id": "M2", "guarda": "E1.4060: sem repositório em volta, o atalho segue aceito", "arquivo": "bin/forge-init",
+     "de": "[ -n \"$pasta\" ] || return 1", "para": "[ -n \"$pasta\" ] || return 0",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_atalho_fora_de_repositorio_instala"]},
+    {"id": "M3", "guarda": "E1.4060: subpasta comum do repositório segue aceita", "arquivo": "bin/forge-init",
+     "de": "if [ -L \"$no\" ] && em_repositorio", "para": "if em_repositorio",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_subpasta_comum_do_repositorio_instala"]},
+    {"id": "M4", "guarda": "E1.4060: hook ativo por link conta como ativo", "arquivo": "bin/forge-init",
+     "de": "find -L \"$pasta_hooks\"", "para": "find \"$pasta_hooks\"",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_hook_ativo_por_link_continua_ligado"]},
+    {"id": "M5", "guarda": "E1.4060: o settings local é conferido antes de lido", "arquivo": "bin/forge-init",
+     "de": "recusar_link \".claude/settings.local.json\" 1", "para": "sandbox_pronto || :\nrecusar_link \".claude/settings.local.json\" 1",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_settings_local_e_conferido_antes_de_lido"]},
+    {"id": "M6", "guarda": "E1.4060: o sandbox pronto continua reconhecido", "arquivo": "bin/forge-init",
+     "de": "if [ \"$sem_sandbox\" -eq 0 ] && sandbox_pronto; then", "para": "if false; then",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_settings_da_pessoa_por_link_segue_aceito"]},
+    {"id": "M7", "guarda": "E1.4060: projeto novo no Forge continua recebendo o sandbox", "arquivo": "bin/forge-init",
+     "de": "if [ \"$novo_no_forge\" -eq 1 ]; then", "para": "if false; then",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_settings_da_pessoa_por_link_segue_aceito"]},
+    {"id": "M8", "guarda": "E1.4060: com o sandbox pronto, ele entra na mescla", "arquivo": "bin/forge-init",
+     "de": "if [ \"$sandbox_ok\" -eq 1 ]; then sandbox_novo=1", "para": "if false; then sandbox_novo=1",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_settings_da_pessoa_por_link_segue_aceito"]}
+  ]
+}
