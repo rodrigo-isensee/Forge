@@ -4,52 +4,82 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E1.4059: o item marcado que nega o rótulo na forma do modelo não pede",
+      "guarda": "E1.4077: a negação exata do modelo não pede",
       "arquivo": "bin/forge-fechar",
-      "de": "  grep -qviE \"$nega\" <<<\"$itens\" ||",
-      "para": "  true ||",
+      "de": "  [ \"$citam\" != \"$negam\" ]\n",
+      "para": "  [ \"$citam\" != 0 ]\n",
       "testes": [
-        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_nao_se_aplica_segue"
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_negacao_exata_nao_pede"
       ]
     },
     {
       "id": "M2",
-      "guarda": "E1.4059: basta um item marcado fora da forma que nega para o corpo pedir",
+      "guarda": "E1.4077: item marcado fora da negação exata pede",
       "arquivo": "bin/forge-fechar",
-      "de": "  grep -qviE \"$nega\" <<<\"$itens\" ||",
-      "para": "  ! grep -qiE \"$nega\" <<<\"$itens\" ||",
+      "de": "  [ \"$citam\" != \"$negam\" ]\n",
+      "para": "  false\n",
       "testes": [
-        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_outro_item_marcado_que_pede_vence_o_que_nega"
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_outra_redacao_pede"
       ]
     },
     {
       "id": "M3",
-      "guarda": "E1.4059: motivo com ressalva, ou que fala em pedir ou exigir, é dúvida e para",
+      "guarda": "E1.4077: linha mais recuada é continuação do item, também depois de linha vazia",
       "arquivo": "bin/forge-fechar",
-      "de": " || grep -qiE \"$duvida\" <<<\"$itens\"",
-      "para": "",
+      "de": "if (recuo <= aberto && (vazia || /^ *[-*+] +[^ ]/)) n++; aberto = 0",
+      "para": "if ((vazia || /^ *[-*+] +[^ ]/)) n++; aberto = 0",
       "testes": [
-        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_na_duvida_para"
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_continuacao_recuada_pede"
       ]
     },
     {
       "id": "M4",
-      "guarda": "E1.4059: sem item marcado que cite o rótulo, o corpo não pede",
+      "guarda": "E1.4077: linha colada que não abre item é continuação",
       "arquivo": "bin/forge-fechar",
-      "de": "[[:space:]]+\\[x\\].*afrouxa-regra')\" || return 1",
-      "para": "[[:space:]]+\\[x\\].*afrouxa-regra')\" || return 0",
+      "de": "if (recuo <= aberto && (vazia || /^ *[-*+] +[^ ]/)) n++; aberto = 0",
+      "para": "n++; aberto = 0",
       "testes": [
-        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_caixa_desmarcada_segue"
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_continuacao_colada_pede"
       ]
     },
     {
       "id": "M5",
-      "guarda": "E1.4059: depois de `não se aplica` só vale pontuação ou o fim da linha",
+      "guarda": "E1.4077: item colado, no mesmo recuo, não é continuação",
       "arquivo": "bin/forge-fechar",
-      "de": "não se aplica[[:space:]]*([:;,.()].*)?$'",
-      "para": "não se aplica'",
+      "de": "if (recuo <= aberto && (vazia || /^ *[-*+] +[^ ]/)) n++; aberto = 0",
+      "para": "if (recuo <= aberto && vazia) n++; aberto = 0",
       "testes": [
-        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_na_duvida_para"
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_o_que_vem_depois_do_item_nao_conta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.4077: parágrafo depois da linha vazia não é continuação",
+      "arquivo": "bin/forge-fechar",
+      "de": "!recuo { vazia = 1; next }",
+      "para": "!recuo { next }",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_o_que_vem_depois_do_item_nao_conta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.4077: a linha vazia de antes do item não solta a continuação colada",
+      "arquivo": "bin/forge-fechar",
+      "de": "{ aberto = recuo; vazia = 0 }",
+      "para": "{ aberto = recuo }",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_continuacao_colada_pede"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.4077: o item no fim do corpo conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "END { if (aberto) n++; print",
+      "para": "END { print",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.ItemPedeRotulo.test_negacao_exata_nao_pede"
       ]
     }
   ]

@@ -830,16 +830,22 @@ esperando_rotulo() {
   echo "forge-fechar: parou no passo $1 esperando o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12}: a catraca o pede e nada dela roda; nada foi mesclado (código 6). Depois do rótulo, rode o mesmo comando: com o head igual, retoma do PR aberto; o script nunca aplica rótulo" >&2
   exit 6
 }
-# item_pede_rotulo <título e corpo> (FECHAR-ROTULO-LE-NEGACAO, v049 E1.4059): algum item marcado do corpo (`- [x]`, `* [X]`, `+ [x]`, `1. [x]`,
-# `1) [x]`) pede o rótulo? O que o nega na forma do modelo (`Rótulo afrouxa-regra [pedido ao dono]`, `:` ou `(`, `não se aplica`, com ou sem
-# motivo) não pede. Na dúvida pede: outra redação, ou motivo com ressalva ou que fala em pedir ou exigir. A catraca (passo 4) não muda.
+# item_pede_rotulo <título e corpo> (FECHAR-ROTULO-LE-NEGACAO, v049 E1.4059 e E1.4077): algum item marcado do corpo (`- [x]`, `* [X]`, `+ [x]`,
+# `1. [x]`, `1) [x]`) que cita o rótulo o pede? Só não pede o item inteiro igual à negação do modelo do PR: o texto dele, com ou sem `pedido ao
+# dono` e o parêntese de orientação, mais `: não se aplica`, com ou sem ponto. Qualquer outro texto pede, também na continuação: a linha seguinte
+# mais recuada, ou colada que não abra item `-`, `*` ou `+`. Falha de leitura dá contas diferentes e pede. A catraca (passo 4) não muda.
 item_pede_rotulo() {
-  local itens nega duvida
-  # shellcheck disable=SC2016  # as crases são o padrão a procurar, não uma expansão
-  nega='\[x\][[:space:]]+rótulo[[:space:]]+`?afrouxa-regra`?([[:space:]]+pedido ao dono)?[[:space:]]*[:(][[:space:]]*não se aplica[[:space:]]*([:;,.()].*)?$'
-  duvida='não se aplica.*(mas|por[ée]m|exceto|salvo|ped|exig|necess|catraca)'
-  itens="$(tail -n +2 <<<"$1" | grep -iE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra')" || return 1
-  grep -qviE "$nega" <<<"$itens" || grep -qiE "$duvida" <<<"$itens"
+  local corpo citam negam
+  corpo="$(tail -n +2 <<<"$1")"
+  citam="$(grep -ciE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra' <<<"$corpo")" || true
+  # shellcheck disable=SC2016  # as crases e os $ são do awk
+  negam="$(LC_ALL=C awk '
+    { sub(/\r$/, ""); gsub(/\t/, "    "); recuo = match($0, /[^ ]/) }
+    !recuo { vazia = 1; next }
+    aberto { if (recuo <= aberto && (vazia || /^ *[-*+] +[^ ]/)) n++; aberto = 0 }
+    /^ *([-*+]|[0-9]+[.)]) +\[[xX]\] +Rótulo `afrouxa-regra`( pedido ao dono( \(marque só se a (mudança|leva) afrouxa regra protegida; o dono aplica o rótulo\))?)?: não se aplica\.? *$/ { aberto = recuo; vazia = 0 }
+    END { if (aberto) n++; print n + 0 }' <<<"$corpo")" || true
+  [ "$citam" != "$negam" ]
 }
 # catraca_parada_nos_runs <check-runs em tsv: nome, id, status, conclusão>: o check-run da conferência verde que espera o rótulo está no head e
 # nem `catraca` nem `catraca (conferência)` estão rodando (a execução do evento do rótulo ainda não existe).
@@ -3134,6 +3140,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       fi
       dica="; depois que o dono aplicar o rótulo, rode de novo com --esperar-rotulo"
       [ "$esperar" = 0 ] || dica=""
+      [ "$gatilho" = "pelo título" ] || dica="$dica; se o rótulo não se aplica, desmarque a caixa ou deixe o item só com \"- [x] Rótulo \`afrouxa-regra\`: não se aplica\" (o motivo vai em outro parágrafo do corpo) e rode de novo"
       die "parou no passo 5: o rótulo afrouxa-regra foi pedido $gatilho e o dono ainda não o aplicou; o script nunca aplica rótulo$dica"
     fi
   fi
