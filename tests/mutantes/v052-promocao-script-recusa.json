@@ -1,0 +1,174 @@
+{
+  "pedido": "v052-promocao-script-recusa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a homolog dada vale no lugar da local",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if base is None:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_dada_vale_no_lugar_da_ref_local"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a homolog local se lê pelo nome inteiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "base = sha_da_ref(\"origin/homolog\")",
+      "para": "base = git(\"rev-parse\", \"origin/homolog\").stdout.strip()",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_conferir_ref_com_ref_de_mesmo_nome_curto_le_a_remota"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "develop e homolog do passo 1 se leem pelo nome inteiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "shas = [sha_da_ref(r) for r in (ref, base)]",
+      "para": "shas = [git(\"rev-parse\", r).stdout.strip() for r in (ref, base)]",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_dry_run_com_ref_de_mesmo_nome_curto_le_a_remota"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a homolog dada é um commit",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        exigir_commit(\"--homolog\", homolog)\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "sem a origin/homolog para com o motivo",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if not base:\n",
+      "para": "    if base == 0:\n",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_sem_a_origin_homolog_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o script lê sem substituição",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "env={**herdado, **SEM_SUBSTITUICAO})",
+      "para": "env=None)",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_substituicao_nao_esconde_o_parecer_reprovado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "release com substituição recusa",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if git(\"for-each-ref\", \"--count=1\", \"refs/replace/\").stdout.strip():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_release_com_substituicao_recusa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a conferência de substituição roda no --conferir-ref",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "passos.append((conferir_sem_substituicao,))",
+      "para": "pass",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_release_com_substituicao_recusa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a conferência de substituição roda na promoção",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        conferir_sem_substituicao()\n",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_release_com_substituicao_recusa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "--homolog só recusa quando dada",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "args.homolog is not None and ",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.DryRun.test_dry_run_nunca_mescla",
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "--homolog com --conferir-ref vale",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": " and args.conferir_ref is None",
+      "para": "",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_dada_vale_no_lugar_da_ref_local"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "origin/x é a ref remota",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if nome.startswith(\"origin/\")",
+      "para": "if not nome",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "ref ausente para com o nome dela",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        if not sha:\n",
+      "para": "        if sha == 0:\n",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_sem_a_origin_homolog_recusa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "conta o que a develop tem a mais",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "f\"{shas[1]}..{shas[0]}\"",
+      "para": "f\"{shas[0]}..{shas[1]}\"",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a homolog vazia também se confere",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if homolog is not None:",
+      "para": "if homolog:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_homolog_que_nao_e_commit_ou_sem_conferir_ref_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a ref se pede pelo nome inteiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "inteiro, ok_vazio=True",
+      "para": "nome, ok_vazio=True",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_parecer_aprovado_passa"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/promover-homolog.py",
+      "trecho": "git(\"rev-parse\", \"--verify\", \"-q\", f\"{r}^{{commit}}\", ok_vazio=True).returncode",
+      "motivo": "trocada por `if not sha` sobre sha_da_ref, com a mesma recusa e mensagem (M13 a cobre)"
+    }
+  ]
+}

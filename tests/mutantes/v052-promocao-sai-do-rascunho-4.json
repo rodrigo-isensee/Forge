@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-promocao-sai-do-rascunho-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M61",
+      "guarda": "comando que não é texto não muda o prazo",
+      "arquivo": "hooks/_comum.py",
+      "de": "if isinstance(comando, str) and prazo_longo",
+      "para": "if prazo_longo",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Prazo.test_comando_que_nao_e_texto_nao_muda_o_prazo"
+      ]
+    },
+    {
+      "id": "M62",
+      "guarda": "origin que não é endereço recusa pelo motivo",
+      "arquivo": "hooks/parecer.py",
+      "de": "not meu or ",
+      "para": "",
+      "testes": [
+        "tests.test_hook_promocao_sai_do_rascunho.Recusadas.test_origin_que_nao_e_o_forge"
+      ]
+    }
+  ]
+}

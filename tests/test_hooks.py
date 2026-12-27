@@ -1627,7 +1627,8 @@ class Hooks(unittest.TestCase):
                         self.assertEqual(h["command"], "python3", "forma exec, sem shell")
                         # 0.44.2: o pesado espera a vez no PreToolUse (orkastery 5, teto 240 s) e o meta roda as checagens no Stop (S4)
                         # D6 (a), v0481 E11.2: o salvar faz o commit na cópia no SubagentStop (prazo total de 50 s)
-                        espera = {("PreToolUse", "pesado.py"): 300, ("Stop", "meta.py"): 300, ("SubagentStop", "salvar.py"): 60}.get(
+                        espera = {("PreToolUse", "pesado.py"): 300, ("Stop", "meta.py"): 300, ("SubagentStop", "salvar.py"): 60,
+                                  ("PreToolUse", "parecer.py"): 45}.get(  # E900.398: a conferência da promoção
                             (evento, h["args"][-1].rsplit("/", 1)[-1]), 10)
                         self.assertEqual(h.get("timeout"), espera, "sem timeout, o padrão do Claude Code é 600 s")
                         # HOOK-ERRO-LIBERA (C6): sem o site do usuário (`usercustomize`, `.pth`) nem as PYTHON* do ambiente
