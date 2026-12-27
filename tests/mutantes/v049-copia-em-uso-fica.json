@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-copia-em-uso-fica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): quem entra depois da primeira conferência segura antes do rmtree",
+      "arquivo": "bin/forge-copia",
+      "de": "    sujou = sujou or em_uso(dentro)",
+      "para": "    sujou = sujou or None",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_quem_entra_depois_da_primeira_conferencia_segura"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): a sobra do .lixo em uso espera",
+      "arquivo": "bin/forge-copia",
+      "de": "        motivo = em_uso(os.path.join(onde, nome))\n        if motivo:",
+      "para": "        motivo = em_uso(os.path.join(onde, nome))\n        if False:",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_sobra_do_lixo_em_uso_espera"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): o arquivo aberto por outro nome segura pelo inode",
+      "arquivo": "bin/forge-copia",
+      "de": "        return (s.st_dev, s.st_ino) in dentro",
+      "para": "        return False",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_arquivo_aberto_segura_pelo_caminho_e_pelo_inode"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): a cópia que não dá para ler inteira segura",
+      "arquivo": "bin/forge-copia",
+      "de": "        return f\"não li a cópia inteira para saber se há processo nela ({e})\"",
+      "para": "        return None",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_copia_que_nao_da_para_ler_inteira_segura"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): o erro ao percorrer a cópia não é calado",
+      "arquivo": "bin/forge-copia",
+      "de": "    def erro(e):\n        raise e",
+      "para": "    def erro(e):\n        return",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_copia_que_nao_da_para_ler_inteira_segura"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): o cwd e o root também contam",
+      "arquivo": "bin/forge-copia",
+      "de": "segurado(nela, (\"cwd\", \"root\"))",
+      "para": "segurado(nela)",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_git_vivo_segura_no_apagar_e_no_enviadas_e_a_livre_sai"
+      ]
+    }
+  ]
+}

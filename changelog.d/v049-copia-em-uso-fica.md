@@ -1,0 +1,2 @@
+### Corrigido
+- forge-copia varrer --apagar: a cópia em que um programa ainda trabalha não sai mais, em nenhum dos modos que apagam (antes, só o --entregues olhava), nem a sobra dela no .lixo; o motivo diz o número do processo. O processo que nega a leitura conta como em uso: na máquina em que algum nega sempre (o comum para quem não é root), a limpeza automática não solta cópia, e cada linha diz por quê. O limpar, pedido à mão, não muda (COPIA-LEVE-DISCO, v049 E1.4118)
