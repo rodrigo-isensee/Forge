@@ -62,7 +62,12 @@ resolve o caminho e acha o clone por qualquer um dos dois. O limpar também apag
 da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), com o mesmo origin da pasta de onde roda, o HEAD contido
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
-não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
+não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura. Também não seguram os seis
+registros que o Forge grava em `.forge/run/`: `testes.log`, `erros.log`, `pesado.json`, `.trava`, `comandos.jsonl` e `.gitignore`,
+ignorados e com o caminho exato. Perda aceita pelo dono (2026-12-26 12:53): o conteúdo deles some com a cópia, sem conferência.
+O `git status` que escreve qualquer coisa na saída de erro segura a cópia, mesmo com rc 0: a pasta que ele não abre só aparece ali.
+COPIA-GIT-ANINHADO (limpar e varrer): `.git` abaixo da raiz (pasta, arquivo ou link), pasta que não abre ou arquivo sem leitura no
+.git da cópia a segura: nesses casos o git pode sair com rc 0 e sem aviso. Custo aceito: o `.git` aninhado sem trabalho também segura.
 COPIA-MARCA-NO-INDICE (limpar e varrer): entrada assume-unchanged ou skip-worktree no índice (também a do sparse-checkout) segura a
 cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tirar a marca. Não desce ao submódulo.
 COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia não vazia, link ou ilegível a segura (ali pode
@@ -1110,15 +1115,20 @@ def selar_esperas(casa, specs, seco):
 
 
 def ler(cmd, cwd=None, teto=None):
-    """(rc, saída) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
+    """O (rc, saída) do `ler_com_aviso`, sem a saída de erro."""
+    return ler_com_aviso(cmd, cwd, teto)[:2]
+
+
+def ler_com_aviso(cmd, cwd=None, teto=None):
+    """(rc, saída, saída de erro) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
     caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8). Passou do `teto` (em segundos), rc 124."""
     try:
         r = subprocess.run(cmd, cwd=cwd, timeout=teto, capture_output=True, text=True, errors="surrogateescape")
     except subprocess.TimeoutExpired:
-        return 124, ""
+        return 124, "", ""
     except OSError:
-        return 127, ""
-    return r.returncode, r.stdout
+        return 127, "", ""
+    return r.returncode, r.stdout, r.stderr
 
 
 def fim_do_item(copia, branch, base):
@@ -1162,16 +1172,47 @@ def head_do_pr_mesclado(g, real, branch, rede):
     return None
 
 
+REGISTROS_DO_FORGE = frozenset(f"!! .forge/run/{nome}" for nome in
+                               ("testes.log", "erros.log", "pesado.json", ".trava", "comandos.jsonl", ".gitignore"))
+
+
 def gerado(entrada):
     """COPIA-LIMPAR-PYCACHE: a entrada do status é o bytecode que o Python gera e o git ignora (o __pycache__ de um import ou do
     --dry-run do forge-fechar): refeito sozinho, não é trabalho e não segura a cópia; outro arquivo ignorado, mesmo no __pycache__, segura,
-    e o de nome que não é UTF-8 (o substituto do `ler`) também (COPIA-LIMPAR-NOME-NAO-UTF8)."""
+    e o de nome que não é UTF-8 (o substituto do `ler`) também (COPIA-LIMPAR-NOME-NAO-UTF8). O registro do Forge em .forge/run/ sai
+    da conta só com a entrada inteira igual a um dos seis textos: nunca por prefixo, expressão ou nome final."""
+    if entrada in REGISTROS_DO_FORGE:
+        return True
     if not entrada.startswith("!! ") or any("\udc80" <= c <= "\udcff" for c in entrada):  # nome não UTF-8: o Python não o gera
         return False
     partes = entrada[3:].split("/")
     if len(partes) < 2 or partes[-2] != "__pycache__":
         return False
     return partes[-1].endswith(".pyc")
+
+
+def fora_da_vista(real, dele):
+    """COPIA-GIT-ANINHADO: o que o git pode calar com rc 0 e sem aviso, ou None: `.git` abaixo da raiz, pasta que não abre e, dentro da
+    pasta do git da cópia (`dele`: reflog, worktree ligada), arquivo sem leitura ou link sem alvo. Na worktree, `dele` é a administração
+    dela no principal e entra à parte. Varredura própria, que não segue link; erro de leitura segura."""
+    pilha = [real] if dele == f"{real}/.git" else [real, dele]
+    for pasta in pilha:  # a lista cresce com as subpastas achadas
+        no_git = f"{pasta}/".startswith(f"{dele}/")
+        try:
+            with os.scandir(pasta) as achados:
+                for achado in achados:
+                    if achado.name == ".git" and pasta != real:
+                        return (f"repositório aninhado em {achado.path!r}, que o `git status` pode não mostrar",
+                                "confira commit e stash dele; sem trabalho ali, tire esse .git")
+                    if achado.is_dir(follow_symlinks=False):
+                        pilha.append(achado.path)
+                    elif no_git and not os.access(achado.path, os.R_OK):
+                        if achado.is_symlink():
+                            return f"link sem alvo (ou com alvo que não abre) no .git: {achado.path!r}", "apague o link ou refaça o alvo"
+                        return f"arquivo sem leitura no .git: {achado.path!r}", "devolva a permissão de leitura"
+        except OSError as e:
+            return f"pasta que não abre: {pasta!r} ({e.strerror})", "devolva a permissão de leitura"
+    return None
 
 
 def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False):
@@ -1181,7 +1222,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5).
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
     projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
-    COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura."""
+    COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
+    COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre."""
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
@@ -1189,8 +1231,11 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     for cmd, motivo in conferir:
-        rc, saida = ler([*g, *cmd])
-        if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o bytecode gerado sai da conta (COPIA-LIMPAR-PYCACHE)
+        rc, saida, aviso = ler_com_aviso([*g, *cmd])
+        if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
+            if aviso:  # a pasta sem leitura não entra na lista e o rc é 0: só o aviso a conta
+                return (f"a cópia {real} tem aviso do `git status`, que pode não ter lido tudo: {aviso.splitlines()[0]!r}; ela fica (corrija o "
+                        "que o aviso aponta, como a permissão da pasta ou o padrão no .gitattributes, e repita a limpeza)")
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
@@ -1227,6 +1272,19 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     if sobra:
         return (f"a cópia {real} tem sobra de submódulo em {modulos!r} (não vazia, link ou ilegível), que o `git status` não "
                 "mostra; ela fica (confira commit local e stash de cada submódulo ali e apague à mão)")
+    dele = dele.removesuffix("\n")
+    if oculto := fora_da_vista(real, dele):  # por último: a varredura só roda na cópia que já sairia
+        return f"a cópia {real} tem {oculto[0]}; ela fica ({oculto[1]} e repita a limpeza)"
+    registros = os.path.join(dele, "worktrees")  # o `worktree list` pula, com rc 0, o registro de `gitdir` vazio ou ausente
+    try:
+        ligadas = os.path.islink(registros) or bool(os.listdir(registros))
+    except FileNotFoundError:
+        ligadas = False
+    except OSError:  # não abre, ou não é pasta
+        ligadas = True
+    if ligadas:
+        return (f"o clone {real} tem registro de worktree ligada em {registros!r} (não vazia, link ou ilegível), que o `git worktree list` "
+                "pode não mostrar; ele fica (confira os commits dessa worktree, tire o registro e repita a limpeza)")
     return None
 
 
@@ -1562,13 +1620,13 @@ def retomaveis(agentes, estado, agora, prazo):
 
 def uso_recente(g, real):
     """COPIA-VARRER-APAGAR (A5): o último uso (HEAD, index, logs/HEAD e ORIG_HEAD da pasta git e os arquivos de .forge/run) foi há
-    menos de RECENTE_S, ou o HEAD não foi lido."""
+    menos de RECENTE_S, ou o HEAD ou a pasta .forge/run não foi lida."""
     rc, pasta_git = ler([*g, "rev-parse", "--absolute-git-dir"])
     caminhos = [os.path.join(pasta_git.strip(), n) for n in ("HEAD", "index", os.path.join("logs", "HEAD"), "ORIG_HEAD")]
     run = os.path.join(real, ".forge", "run")
-    if os.path.isdir(run) and not os.path.islink(run):
-        caminhos += [os.path.join(run, n) for n in os.listdir(run)]
     try:
+        if os.path.isdir(run) and not os.path.islink(run):
+            caminhos += [os.path.join(run, n) for n in os.listdir(run)]
         uso = max(os.lstat(c).st_mtime for c in caminhos if c == caminhos[0] or os.path.lexists(c))
     except OSError:
         return True
@@ -1631,7 +1689,7 @@ def conferir_entrada(caminho, dados, base, env=None, entregues=False):
         if real in travadas:
             return "worktree travada (git worktree lock)", None
     if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
-        return f"uso recente (menos de {RECENTE_S // 60} min)", None
+        return f"uso recente (menos de {RECENTE_S // 60} min) ou que não consegui ler", None
     motivo, copia = avaliar(real, base, env, comum if entregues else None)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None

@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-copia-solta-run-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "COPIA-GIT-ANINHADO: só o nome .git abaixo da raiz segura",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if achado.name == \".git\" and pasta != real:",
+      "para": "                    if pasta != real:",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_link_versionado_nao_e_seguido_e_a_copia_sai"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "COPIA-GIT-ANINHADO: o link sem alvo fora do .git não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "                    elif no_git and not os.access(achado.path, os.R_OK):",
+      "para": "                    elif not os.access(achado.path, os.R_OK):",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_link_versionado_nao_e_seguido_e_a_copia_sai"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "COPIA-GIT-ANINHADO: o arquivo sem leitura no .git da cópia segura",
+      "arquivo": "bin/forge-copia",
+      "de": "                    elif no_git and not os.access(achado.path, os.R_OK):",
+      "para": "                    elif False:",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_git_da_copia_sem_leitura_segura"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "COPIA-GIT-ANINHADO: o .git da raiz é percorrido até o fundo",
+      "arquivo": "bin/forge-copia",
+      "de": "        no_git = f\"{pasta}/\".startswith(f\"{dele}/\")",
+      "para": "        no_git = pasta == dele",
+      "testes": [
+        "tests.test_forge_copia_gerados.GitAninhado.test_git_da_copia_sem_leitura_segura"
+      ]
+    }
+  ]
+}
