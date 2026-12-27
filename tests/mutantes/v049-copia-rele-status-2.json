@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-copia-rele-status-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o erro do índice no PR mesclado segue segurando",
+      "arquivo": "bin/forge-copia",
+      "de": "if sha and ler_nos_dois(g, \"merge-base\", \"--is-ancestor\", \"HEAD\", sha)[0]",
+      "para": "if sha and ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", sha])[0]",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_erro_do_indice_segue_segurando"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o erro do índice na busca do PR segue segurando",
+      "arquivo": "bin/forge-copia",
+      "de": "ler([*rede, *COM_INDICE, \"fetch\"",
+      "para": "ler([*rede, \"fetch\"",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_erro_do_indice_segue_segurando"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o erro do índice no clone do fechamento segue segurando",
+      "arquivo": "bin/forge-copia",
+      "de": "if not any(ler_nos_dois(g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref)[0]",
+      "para": "if not any(ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref])[0]",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_erro_do_indice_segura_o_clone_do_fechamento"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o erro do índice no --enviadas segue segurando",
+      "arquivo": "bin/forge-copia",
+      "de": "ler_nos_dois(g, \"rev-list\", \"--ignore-missing\", *revs, \"--not\", *vivos)",
+      "para": "ler([*g, \"rev-list\", \"--ignore-missing\", *revs, \"--not\", *vivos])",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_erro_do_indice_segura_no_enviadas"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): a base com índice de commits danificado não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "git_fora(\"--git-dir\", repo, *COM_INDICE, \"fsck\"",
+      "para": "git_fora(\"--git-dir\", repo, \"fsck\"",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_base_de_objetos_com_indice_cortado_nao_vale"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-LEVE-DISCO (E1.4095): o rc da leitura sem o índice segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or saida.strip():  # já acusou",
+      "para": "    if saida.strip():  # já acusou",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_indice_que_poe_na_base_o_clone_de_fora_dela_nao_solta"
+      ]
+    }
+  ]
+}

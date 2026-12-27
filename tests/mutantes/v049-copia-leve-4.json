@@ -36,8 +36,8 @@
       "id": "CLB23",
       "guarda": "COPIA-BASE-OBJETOS (E1.2154): o fsck que acusa objeto falso barra a base",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc := git_fora(\"--git-dir\", repo, \"fsck\"",
-      "para": "    if rc := 0 and git_fora(\"--git-dir\", repo, \"fsck\"",
+      "de": "    if rc := git_fora(\"--git-dir\", repo, *COM_INDICE, \"fsck\"",
+      "para": "    if rc := 0 and git_fora(\"--git-dir\", repo, *COM_INDICE, \"fsck\"",
       "testes": [
         "tests.test_forge_copia_base.Veneno.test_objeto_trocado_no_principal_nao_chega_a_base"
       ]
