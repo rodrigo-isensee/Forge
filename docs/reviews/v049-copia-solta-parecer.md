@@ -3,47 +3,46 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-solta-parecer
-commit: abcec2f22aaccb2550cd903562a942e8f48e0619
+commit: 5090eab749499aba55348d33f9eeb6e49f9d17cc
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-27
 ---
-# Review: v049, o parecer já enviado não segura a cópia terminada (PR 1832, revalidação E1.4098)
-
-## Achados
-- A2 (recomendado) bin/forge-copia:1268 · a guarda nova só olha o lugar padrão das trocas; com o git de quem chama configurado para outro lugar, o caso do A1 ainda sai, e a base o segurava (reproduzido no limpar e no varrer). Segurar a cópia também nessa configuração, com teste
+# Review: v049, o parecer já enviado não segura a cópia terminada (PR 1832, terceira avaliação, E1.4102)
 
 ## Parecer
-Aprovado, com um achado recomendado. Li só o delta desde `5ca0eb4afe7f95423455db76c2725984c5c63835` e, para a pergunta do alcance, o diff de `bin/forge-copia` contra a develop. Quem revisou não escreveu o código.
+Aprovado, sem achados. Li só o delta desde `abcec2f22aaccb2550cd903562a942e8f48e0619` e, para a pergunta do alcance, o diff de `bin/forge-copia` contra a develop. Quem revisou não escreveu o código.
 
-- ci: abcec2f22aaccb2550cd903562a942e8f48e0619 verde
+- ci: 5090eab749499aba55348d33f9eeb6e49f9d17cc verde
 
-**O A1 do parecer anterior fechou.** A cópia com qualquer entrada em `refs/replace` fica, no `limpar` e no `varrer`, com motivo próprio. O corpo do PR agora diz que o efeito da opção vai nos dois sentidos.
+**O A2 do parecer anterior fechou.** A cópia fica quando o ambiente define outro lugar para as trocas, com qualquer valor. O enxerto, no lugar padrão ou no indicado pelo ambiente, também a segura. Os dois têm teste do ramo de falha e mutante declarado.
 
-**Sonda repetida nas duas vias, em pasta descartável.** Três programas, com a árvore completa de cada um: a base, o head anterior e este.
+**O PR inteiro, contra a develop, ainda solta algum caso fora da decisão do dono (26/12 12:53)? Não achei nenhum.** Nos casos testados, o que a develop segurava e agora sai é só a cópia com tudo enviado e parecer idêntico ao enviado, comum ou rasa.
 
-| Caso | base | head anterior | este head |
+**O clone raso com tudo enviado e parecer publicado está dentro da decisão? Sim.** Sem o parecer, a develop já o soltava. O que o segurava era o parecer, e a decisão libera o parecer idêntico ao enviado. Com commit não enviado, ele fica.
+
+**A letra da decisão e a do código.** O rascunho é comparado com qualquer arquivo enviado, não só com pareceres. O corpo do PR diz isso, e nenhum byte se perde. Leio como dentro da decisão, que protege o conteúdo não enviado.
+
+**Sonda própria, só em pasta descartável.** Três programas (develop, head anterior e este), em clone e em worktree, no `varrer --seco` e no `limpar`, sem parecer, com parecer publicado e com rascunho não enviado. Em cada linha da tabela, o resultado foi o mesmo em clone e em worktree e nas duas vias.
+
+| Caso | develop | head anterior | este head |
 |---|---|---|---|
-| cópia limpa (controle) | sai | sai | sai |
-| árvore trocada, índice do HEAD real (o A1) | fica | sai | fica |
-| o mesmo, com a troca empacotada | fica | sai | fica |
-| árvore trocada, índice da trocada, no `limpar` | sai | fica | fica |
-| árvore trocada, índice da trocada, no `varrer` | fica | fica | fica |
-| conteúdo de arquivo trocado | sai | sai | fica |
-| commit trocado | fica | fica | fica |
-| referência comum para objeto solto | sai | sai | sai |
-| troca fora do lugar padrão (o A2) | fica | sai | sai |
+| limpa, sem parecer | sai | sai | sai |
+| limpa, com parecer publicado | fica | sai | sai |
+| limpa, com rascunho não enviado | fica | fica | fica |
+| trocas em outro lugar, pelo ambiente (o A2), sem parecer ou com parecer publicado | fica | sai | fica |
+| enxerto com o aviso do git desligado, sem parecer | sai | sai | fica |
+| o mesmo, com parecer publicado ou rascunho não enviado | fica | sai | fica |
+| rasa, tudo enviado, sem parecer | sai | sai | sai |
+| rasa, tudo enviado, com parecer publicado | fica | sai | sai |
+| rasa, com commit não enviado | fica | fica | fica |
 
-Fora a linha do índice da trocada, o resultado foi o mesmo nas duas vias. A referência comum para objeto solto já saía na base: não é efeito deste PR.
+**A lista de formas do corpo do PR está completa?** Sim, para as trocas de histórico do git 2.53.0. Levantei à parte os nomes de variável, configuração e arquivo do programa e não achei forma fora dela. Também testei três variáveis que apontam o git para outra pasta ou outro índice, que não são trocas de histórico: nos casos testados, a cópia ficou nos três programas. Arquivo interno do git adulterado à mão segue fora, e o corpo do PR o diz.
 
-**O PR inteiro, contra a develop, ainda solta algum caso fora da decisão do dono (26/12 12:53)? Sim, um: o do A2.** Ele exige uma troca manual gravada fora do lugar padrão e uma configuração própria no ambiente de quem chama a limpeza. Com a configuração comum do git, não achei nenhum. O rascunho igual a um arquivo enviado que não é parecer também sai, como o parecer anterior já dizia, sem perda de bytes.
+**Leitura do delta.** O PR soma 55 linhas em `bin/forge-copia`, dentro do limite de 150. Todo erro de leitura segura a cópia. O texto do cabeçalho, o motivo impresso, o fragmento e o corpo do PR dizem o mesmo que o código.
 
-**Por que o A2 não bloqueia.** É o critério usado no A1: os arquivos da cópia são iguais aos do commit enviado, e o que se perde é um objeto só local, depois de comando manual. O alcance é menor que o do A1. O peso dele para o rótulo é de quem o aplica.
+**Testes.** Os 20 de `HistoricoTrocado` e `ParecerPublicado` passaram na minha cópia. No CI deste commit passaram a suíte e a mutação das três specs.
 
-**Leitura do delta.** 18 linhas em `bin/forge-copia`, 46 no PR inteiro, dentro do limite de 150. Todo erro de leitura segura a cópia, e a conferência entra na `sujeira()`, refeita antes de apagar. Custo aceito e escrito no corpo do PR: na worktree, uma troca no repositório principal segura todas as worktrees dele.
+**Cópias reais, só com `--seco`.** Às 03:50 de 27/12, em 111 entradas: 4 sairiam com o programa da develop e 31 com este. Nas 27 a mais há 27 pareceres, todos com os mesmos bytes de um arquivo do HEAD da cópia. Nenhuma ficou pelo motivo novo, e nada foi apagado.
 
-**Testes.** Os 18 de `HistoricoTrocado` e `ParecerPublicado` passaram na minha cópia. No CI deste commit passaram a suíte e a mutação das três specs. As guardas novas em `if` têm mutante declarado.
-
-**Cópias reais, só com `--seco`.** Às 02:51 de 27/12, com este head: 31 sairiam e 77 ficam, de 108 entradas. Nenhuma ficou pelo motivo novo, e nada foi apagado.
-
-**Afrouxamento.** O rótulo `afrouxa-regra` espera as três revisões neste head. Guardar e conferir a saída do `varrer --seco` novo segue como condição da instalação, não deste merge.
+**Afrouxamento.** Este review não pede mais nada para o rótulo `afrouxa-regra`, que ainda espera segurança e QA neste head. Guardar e conferir a saída do `varrer --seco` novo segue como condição da instalação, não deste merge.
