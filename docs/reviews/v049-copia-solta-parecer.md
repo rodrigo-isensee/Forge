@@ -3,35 +3,47 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-solta-parecer
-commit: 5ca0eb4afe7f95423455db76c2725984c5c63835
+commit: abcec2f22aaccb2550cd903562a942e8f48e0619
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-27
 ---
-# Review: v049, o parecer já enviado não segura a cópia terminada (PR 1832, E1.4092)
+# Review: v049, o parecer já enviado não segura a cópia terminada (PR 1832, revalidação E1.4098)
 
 ## Achados
-- A1 (recomendado) bin/forge-copia:167 · a opção nova solta também um caso raro sem relação com parecer, que a base segurava (reproduzido): objeto só local de um `git replace`. Segurar a cópia que tenha refs/replace, com teste, e corrigir no corpo do PR a frase de que a opção só aperta
+- A2 (recomendado) bin/forge-copia:1268 · a guarda nova só olha o lugar padrão das trocas; com o git de quem chama configurado para outro lugar, o caso do A1 ainda sai, e a base o segurava (reproduzido no limpar e no varrer). Segurar a cópia também nessa configuração, com teste
 
 ## Parecer
-Aprovado, com um achado recomendado. Li o diff inteiro contra a develop, com o desenho do corte 2 ao lado. Quem revisou não escreveu o código.
+Aprovado, com um achado recomendado. Li só o delta desde `5ca0eb4afe7f95423455db76c2725984c5c63835` e, para a pergunta do alcance, o diff de `bin/forge-copia` contra a develop. Quem revisou não escreveu o código.
 
-- ci: 5ca0eb4afe7f95423455db76c2725984c5c63835 verde
+- ci: abcec2f22aaccb2550cd903562a942e8f48e0619 verde
 
-**Um comportamento e tamanho.** 28 linhas novas em `bin/forge-copia`, o único arquivo de código, dentro do limite de 150. O comportamento é um só: o rascunho igual ao enviado sai da conta. A opção nova do git serve a essa prova.
+**O A1 do parecer anterior fechou.** A cópia com qualquer entrada em `refs/replace` fica, no `limpar` e no `varrer`, com motivo próprio. O corpo do PR agora diz que o efeito da opção vai nos dois sentidos.
 
-**Erro de leitura.** Todo erro segura a cópia: pasta ou arquivo que não abre, link em qualquer nível, arquivo que não é comum, tamanho acima do teto e `ls-tree` que falha. O aviso do `git status` é tratado antes e também segura.
+**Sonda repetida nas duas vias, em pasta descartável.** Três programas, com a árvore completa de cada um: a base, o head anterior e este.
 
-**O código solta algo além do parecer idêntico ao enviado? Sim, num caso raro, o do A1.** Pela função nova, não: só sai da conta o rascunho com os mesmos bytes de um arquivo da árvore do HEAD, e a conferência que exige o HEAD na origem não mudou. A comparação aceita qualquer arquivo comum da árvore, não só os das pastas de parecer, como o desenho pede; nenhum byte não enviado se perde por isso.
+| Caso | base | head anterior | este head |
+|---|---|---|---|
+| cópia limpa (controle) | sai | sai | sai |
+| árvore trocada, índice do HEAD real (o A1) | fica | sai | fica |
+| o mesmo, com a troca empacotada | fica | sai | fica |
+| árvore trocada, índice da trocada, no `limpar` | sai | fica | fica |
+| árvore trocada, índice da trocada, no `varrer` | fica | fica | fica |
+| conteúdo de arquivo trocado | sai | sai | fica |
+| commit trocado | fica | fica | fica |
+| referência comum para objeto solto | sai | sai | sai |
+| troca fora do lugar padrão (o A2) | fica | sai | sai |
 
-**Por que o A1 não bloqueia.** Os arquivos da cópia são iguais aos do commit enviado. O que se perde é um objeto que só existe no git local, depois de um comando manual, e a base já soltava outros objetos desse tipo. Nenhuma cópia real tem `refs/replace` hoje.
+Fora a linha do índice da trocada, o resultado foi o mesmo nas duas vias. A referência comum para objeto solto já saía na base: não é efeito deste PR.
 
-**A opção nova no `BLINDADO` muda outro comando?** Só na cópia com `git replace`, e só nos comandos que leem commit ou árvore: a conferência de limpeza do `limpar` e do `varrer`. Neles o efeito vai nos dois sentidos: segura um caso que a base soltava no `limpar` e solta o do A1. A leitura de config, de branch e de refs remotas não depende disso, e o git da sombra e o da base de objetos já rodavam assim, pelo ambiente.
+**O PR inteiro, contra a develop, ainda solta algum caso fora da decisão do dono (26/12 12:53)? Sim, um: o do A2.** Ele exige uma troca manual gravada fora do lugar padrão e uma configuração própria no ambiente de quem chama a limpeza. Com a configuração comum do git, não achei nenhum. O rascunho igual a um arquivo enviado que não é parecer também sai, como o parecer anterior já dizia, sem perda de bytes.
 
-**Sondas em pasta descartável.** Seis situações, no `limpar` e no `varrer --apagar`, com o programa da base e o do head: cópia limpa, quatro formas de `git replace` e uma ref para objeto solto. O resultado final só muda nas duas formas que trocam a árvore.
+**Por que o A2 não bloqueia.** É o critério usado no A1: os arquivos da cópia são iguais aos do commit enviado, e o que se perde é um objeto só local, depois de comando manual. O alcance é menor que o do A1. O peso dele para o rótulo é de quem o aplica.
 
-**Cópias reais, só com `--seco`.** Às 02:10 de 27/12, sobre 105 entradas: 3 sairiam com o programa da base e 30 com o do head. Conferi à parte os 27 pareceres dessas 30 cópias: todos estão, byte a byte, na árvore do HEAD, em pasta de parecer, e nenhuma tem outra entrada além dos registros do Forge e do bytecode.
+**Leitura do delta.** 18 linhas em `bin/forge-copia`, 46 no PR inteiro, dentro do limite de 150. Todo erro de leitura segura a cópia, e a conferência entra na `sujeira()`, refeita antes de apagar. Custo aceito e escrito no corpo do PR: na worktree, uma troca no repositório principal segura todas as worktrees dele.
 
-**Testes.** Os 14 de `ParecerPublicado` passaram na minha cópia. No CI deste commit passaram a suíte e a mutação das duas specs, com 16 mutantes.
+**Testes.** Os 18 de `HistoricoTrocado` e `ParecerPublicado` passaram na minha cópia. No CI deste commit passaram a suíte e a mutação das três specs. As guardas novas em `if` têm mutante declarado.
 
-**Afrouxamento.** O rótulo `afrouxa-regra` espera as três revisões. Guardar e conferir a saída do `varrer --seco` novo segue como condição da instalação, não deste merge.
+**Cópias reais, só com `--seco`.** Às 02:51 de 27/12, com este head: 31 sairiam e 77 ficam, de 108 entradas. Nenhuma ficou pelo motivo novo, e nada foi apagado.
+
+**Afrouxamento.** O rótulo `afrouxa-regra` espera as três revisões neste head. Guardar e conferir a saída do `varrer --seco` novo segue como condição da instalação, não deste merge.
