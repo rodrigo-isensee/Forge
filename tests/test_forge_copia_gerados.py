@@ -1,14 +1,19 @@
 """bin/forge-copia: os registros que o Forge grava em .forge/run/ não seguram a cópia terminada (COPIA-LIMPAR-PYCACHE, v049
-E1.3986, corte 1 do COPIA-LEVE-DISCO). Seis nomes exatos, lista fechada; qualquer outra coisa segue segurando. O gh é o falso do
-test_forge_copia_varrer (sem rede, R-CUSTO)."""
+E1.3986, corte 1 do COPIA-LEVE-DISCO). Seis nomes exatos, lista fechada; qualquer outra coisa segue segurando, salvo o
+parecer igual ao já enviado (E1.3987, corte 2). O gh é o falso do test_forge_copia_varrer (sem rede, R-CUSTO)."""
 import ctypes
+import io
 import os
 import resource
 import shutil
+import signal
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
@@ -397,6 +402,187 @@ class WorktreeLigadaCalada(BaseSemLeitura):
             self.assertFica(linhas, nome, motivo)
             self.assertTrue((self.wt / nome / ".git").is_file())
         self.assertFalse((self.wt / "w-limpa").exists(), r.stdout)
+
+
+class ParecerPublicado(BaseSemLeitura):
+    """COPIA-LEVE-DISCO, corte 2 (v049 E1.3987): o parecer de .forge/pareceres/<pedido>/<tipo>.md só deixa de segurar a cópia com os
+    mesmos bytes num arquivo comum da árvore do HEAD, que o resto da conferência já exige na origem."""
+    no_processo = test_forge_copia_varrer.Apagar.no_processo
+    ARQ = ".forge/pareceres/v1/review.md"
+    CORPO = b"parecer: aprovado\n"
+
+    def setUp(self):
+        super().setUp()
+        self.publicar("docs/reviews/v1.md", self.CORPO)
+
+    def publicar(self, nome, dados):
+        p = self.origem / nome
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(dados)
+        self.enviar(nome)
+
+    def enviar(self, nome):
+        self.git(self.origem, "add", nome)
+        self.commit(self.origem)
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+
+    def com_parecer(self, nome, dados=CORPO, arq=ARQ, ignora=".forge\n"):
+        d = self.com_registros(nome, ignora)
+        (d / arq).parent.mkdir(parents=True, exist_ok=True)
+        (d / arq).write_bytes(dados)
+        return d
+
+    def sai(self, d):
+        r = self.copia("limpar", str(d))
+        self.assertEqual((r.returncode, d.exists()), (0, False), r.stderr)
+
+    def direto(self, d, mod=None):
+        """A prova chamada direto, como se o arquivo mudasse depois do status; presa numa FIFO, o alarme reprova (nunca um OSError)."""
+        def preso(*_):
+            raise AssertionError("a leitura do parecer ficou presa")
+
+        mod = mod or SourceFileLoader("forge_copia_parecer", str(test_forge_copia_varrer.BIN)).load_module()
+        antes = signal.signal(signal.SIGALRM, preso)
+        signal.alarm(20)
+        try:
+            with mock.patch.dict(os.environ, self.env, clear=True):
+                return mod.publicado(["git", *mod.BLINDADO, "-C", str(d)], str(d), f"!! {self.ARQ}")
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, antes)
+
+    def test_p1_parecer_igual_ao_enviado_nao_segura(self):
+        for i, tipo in enumerate(("review", "revisao-seguranca", "revisao-devops", "qa")):
+            for ignora in (".forge\n", ".forge/run\n"):  # no projeto, a .forge/pareceres não é ignorada (`?? `)
+                with self.subTest(tipo=tipo, ignora=ignora):
+                    d = self.com_parecer(f"c{i}{len(ignora)}", arq=f".forge/pareceres/v1/{tipo}.md", ignora=ignora)
+                    self.assertTrue(self.varrer()[d.name].startswith("sairia "))
+                    self.sai(d)
+
+    def test_p1_o_varrer_apagar_tira_a_copia_pela_sombra(self):
+        igual, outro = self.com_parecer("igual"), self.com_parecer("outro", b"parecer: reprovado\n")
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((igual.exists(), outro.is_dir()), (False, True), r.stdout)
+
+    def test_p1_igual_a_arquivo_executavel_do_head_sai(self):
+        (self.origem / "exec").write_bytes(b"executavel\n")
+        (self.origem / "exec").chmod(0o755)
+        self.enviar("exec")
+        self.assertIn("100755 ", self.git(self.origem, "ls-tree", "HEAD", "exec").stdout)
+        self.sai(self.com_parecer("c1", b"executavel\n"))
+
+    def test_p2_um_byte_diferente_segura(self):
+        crlf = self.CORPO.replace(b"\n", b"\r\n")
+        for i, dados in enumerate((self.CORPO[:-1], self.CORPO + b"\n", b"", crlf)):
+            with self.subTest(dados=dados):
+                self.segura(self.com_parecer(f"c{i}", dados))
+        (self.home / ".gitconfig").write_text("[core]\n\tautocrlf = input\n")
+        self.segura(self.com_parecer("autocrlf", crlf))
+        self.publicar(".gitattributes", b"*.md text eol=lf\n")
+        self.segura(self.com_parecer("atributo", crlf))
+
+    def test_p2_igual_ao_alvo_de_um_link_do_head_segura(self):
+        (self.origem / "atalho").symlink_to("lido")
+        self.enviar("atalho")
+        self.segura(self.com_parecer("c1", b"lido"))
+
+    def test_p3_igual_so_a_commit_nao_enviado_segura(self):
+        d = self.com_parecer("c1", b"so aqui\n")
+        (d / "docs" / "reviews" / "v2.md").write_bytes(b"so aqui\n")
+        self.git(d, "add", "docs/reviews/v2.md")
+        self.commit(d)
+        self.assertTrue(self.direto(d))  # está no HEAD: quem segura é a conferência do commit
+        self.segura(d, "commit fora da origem")
+
+    def test_p4_outro_nome_tipo_ou_pasta_segura(self):
+        outros = (b"v1/notas.md", b"v1/sub/review.md", b"v1/review.md\n", b"v1/review.md\r", b"v1/review.md.bak", b"review.md",
+                  b"-v1/review.md", b".v1/review.md", b"v\xff/qa.md", b"v1\n/qa.md", b"../pareceres-x/v1/review.md", b"../../sub/v1/qa.md")
+        for i, outro in enumerate(outros):
+            with self.subTest(outro=outro):
+                d = self.com_parecer(f"c{i}", ignora=".forge\nsub\n")  # com o parecer certo ao lado
+                p = os.path.join(os.fsencode(d / ".forge" / "pareceres"), outro)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as f:
+                    f.write(self.CORPO)
+                self.segura(d)
+
+    def test_p4_parecer_no_indice_segura(self):
+        d = self.com_parecer("c1")
+        self.git(d, "add", "-f", self.ARQ)
+        self.assertEqual(self.git(d, "status", "--porcelain").stdout, f"A  {self.ARQ}\n")
+        self.segura(d)
+
+    def test_p5_link_em_cada_nivel_segura_e_o_alvo_fica(self):
+        for i, nivel in enumerate((".forge", ".forge/pareceres", ".forge/pareceres/v1", self.ARQ)):
+            with self.subTest(nivel=nivel):
+                d, alvo = self.com_parecer(f"c{i}"), self.fora / f"alvo{i}"
+                self.assertTrue(self.direto(d))
+                shutil.move(d / nivel, alvo)
+                (d / nivel).symlink_to(alvo)
+                self.assertEqual((d / self.ARQ).read_bytes(), self.CORPO)
+                self.assertFalse(self.direto(d))
+                self.segura(d)
+                self.assertEqual((d / self.ARQ).read_bytes(), self.CORPO)
+
+    def test_p5_fifo_posta_depois_do_status_segura_sem_pendurar(self):
+        d = self.com_parecer("c1")
+        (d / self.ARQ).unlink()
+        os.mkfifo(d / self.ARQ)
+        self.assertFalse(self.direto(d))
+
+    def test_p5_acima_de_1_mib_segura(self):
+        for tamanho in (1024 * 1024, 1024 * 1024 + 1):
+            with self.subTest(tamanho=tamanho):
+                dados = b"x" * tamanho
+                self.publicar(f"docs/{tamanho}.md", dados)
+                d = self.com_parecer(f"c{tamanho}", dados)
+                if tamanho > 1024 * 1024:
+                    self.segura(d)
+                else:
+                    self.sai(d)
+
+    def test_p6_leitura_que_falha_segura(self):
+        d = self.com_parecer("arquivo")
+        self.fechar(d / self.ARQ)
+        self.segura(d)
+        d = self.com_parecer("arvore")
+        mod = SourceFileLoader("forge_copia_ls_tree", str(test_forge_copia_varrer.BIN)).load_module()
+        ler = mod.ler
+        with mock.patch.object(mod, "ler", side_effect=lambda *a: (128, ler(*a)[1])):  # a árvore sai inteira, e o git diz que falhou
+            self.assertFalse(self.direto(d, mod))
+        self.git(d, "symbolic-ref", "HEAD", "refs/heads/nada")
+        self.assertFalse(self.direto(d))
+
+    def test_p7_parecer_trocado_depois_da_conferencia_segura(self):
+        def troca(d):
+            (Path(d) / self.ARQ).write_bytes(b"trabalho novo\n")
+
+        casos = {"limpar": {"apagar": lambda g, real, *_: troca(real)}, "antes": {"remover": lambda *a: troca(self.wt / a[2])},
+                 "depois": {"mesma": lambda dentro, *_: troca(dentro)}}  # o `mesma` roda logo depois da troca de nome para o .lixo
+        for nome, antes in casos.items():
+            with self.subTest(nome=nome):
+                d = self.com_parecer(nome)
+                argv = ("limpar", str(d)) if nome == "limpar" else ("varrer", "--apagar")
+                with redirect_stderr(io.StringIO()) as erro:
+                    rc, saida, _ = self.no_processo(antes, argv)
+                self.assertEqual(rc, 2 if nome == "limpar" else 0, saida)
+                self.assertIn("mudou", saida + erro.getvalue())
+                self.assertEqual((d / self.ARQ).read_bytes(), b"trabalho novo\n")
+                shutil.rmtree(d)
+
+    def test_a9_arvore_trocada_por_git_replace_segura(self):
+        d = self.com_parecer("c1", b"nunca enviado\n")
+        velha = self.git(d, "rev-parse", "HEAD:docs/reviews").stdout.strip()
+        (d / "docs" / "reviews" / "v2.md").write_bytes(b"nunca enviado\n")
+        self.git(d, "add", "docs/reviews/v2.md")
+        nova = self.git(d, "rev-parse", self.git(d, "write-tree").stdout.strip() + ":docs/reviews").stdout.strip()
+        self.git(d, "replace", velha, nova)
+        self.envelhecer(d)
+        self.assertIn("docs/reviews/v2.md", self.git(d, "ls-tree", "-r", "HEAD").stdout)
+        self.assertNotIn("v2.md", self.git(d, "status", "--porcelain").stdout)  # o git comum não vê nada
+        self.assertFalse(self.direto(d))
+        self.segura(d)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,2 @@
+### Alterado
+- forge-copia limpar e varrer: o rascunho de parecer em .forge/pareceres/<pedido>/ (review, revisao-seguranca, revisao-devops ou qa) com os mesmos bytes de um arquivo da árvore do HEAD já enviado não segura mais a cópia de item terminado (decisão do dono de 26/12 12:53); parecer diferente, outro nome, link, arquivo acima de 1 MiB e qualquer erro de leitura seguem segurando, e o git replace da cópia não muda a conferência (COPIA-LIMPAR-PYCACHE, COPIA-LEVE-DISCO corte 2, v049 E1.3987)
