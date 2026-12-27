@@ -3,57 +3,44 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-vigiar-ci-piso-e-espera
-commit: e6e6d153d884625f748fc208ee49c9e5774e1edf
+commit: 80c2261e2fd261ce3a824571472ab7892bf485a2
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-27
 ---
-# Review de segurança: v049, E1.4129 (PR 1840)
+# Review de segurança: v049, E1.4137 (PR 1840), revalidação
 
-Aprovado, com três recomendações que não abrem volta. O PR fecha os dois defeitos que se propôs a fechar: o verde com ruleset vazio e proteção não lida, e a espera sem fim. Restam três caminhos em que o vigia diz verde sem ter visto todos os obrigatórios; os três já existiam na develop, e em nenhum o verde libera o merge, que é o GitHub quem barra.
+Aprovado. Os ajustes estão certos: o verde sem a proteção lida agora diz a dúvida na própria linha, e o teste que mudou de valor esperado prova mais do que antes.
 
 Gatilhos: CI/CD (leitura do resultado dos checks exigidos; `bin/forge-vigiar-ci`).
 
-- ci: e6e6d153d884625f748fc208ee49c9e5774e1edf verde
+afrouxamento real: não. Nenhum check deixou de ser exigido, nenhum código de saída mudou para o mesmo caso, salvo o do `mergeable` explicado abaixo, e nenhuma asserção saiu. O rótulo é pedido só porque a catraca vê um valor esperado trocado; a decisão é do dono (`R-DECISAO`).
+
+- ci: 80c2261e2fd261ce3a824571472ab7892bf485a2 verde
 
 ## Achados
-- A1 (recomendado) bin/forge-vigiar-ci:355 · não explorável: o GitHub barra o merge sem o exigido. Ruleset preenchido e proteção não lida: `fim=verde` e 0, com a dúvida só em stderr (reproduzido); o guia não cita o caso. Correção: dizer na linha do verde que a proteção não foi lida, e no guia.
-- A2 (recomendado) bin/forge-vigiar-ci:332 · não explorável: o GitHub barra o merge pela base nova. Os exigidos são lidos uma vez: se a base do PR muda durante a espera, o verde sai pela lista da base antiga (reproduzido). Correção: reler os exigidos quando `baseRefName` muda.
-- A3 (recomendado) bin/forge-vigiar-ci:127 · não explorável: o GitHub barra o merge. Regra de ruleset que exige workflow (`workflows`) conta como regra sem exigido: com a proteção lida como inexistente, sai `fim=verde` (reproduzido). Correção: tratá-la como exigido desconhecido (`fim=incerto`).
+- A2 (recomendado) bin/forge-vigiar-ci:333 · não explorável: o GitHub barra o merge pela base nova. Os exigidos são lidos uma vez: se a base do PR muda durante a espera, o verde sai pela lista da base antiga. Correção: reler os exigidos quando `baseRefName` muda.
+- A3 (recomendado) bin/forge-vigiar-ci:128 · não explorável: o GitHub barra o merge. Regra de ruleset que exige workflow (`workflows`) conta como regra sem exigido: com a proteção lida como inexistente, sai `fim=verde`. Correção: tratá-la como exigido desconhecido (`fim=incerto`).
 
 ## Sondas
 
-## Detalhe dos achados
-Os três têm severidade baixa, esforço P e o autor do PR como dono. São anteriores a este PR.
+## Delta lido
+De e6e6d153 a 80c2261e, sem o que veio da develop: `bin/forge-vigiar-ci`, `skills/esperar-estado/envio-longo.md`, os testes, as specs de mutação e o fragmento. O merge da develop não traz edição à mão: a árvore dele é igual à do merge automático dos dois pais.
 
-**A1: é aceitável deixar só o aviso?** Sim, por três motivos:
-1. O vigia informa, não autoriza. Se a proteção clássica exige um check que ele não viu, o GitHub recusa o merge. O dano é uma tentativa perdida, não um merge indevido.
-2. Trocar por `fim=incerto` daria 4 em todo PR de projeto com ruleset e token sem admin, mesmo sem proteção clássica nenhuma: para esse token as duas situações podem ser iguais. Um alerta que sempre toca deixa de ser lido.
-3. No Forge o caso não ocorre: li hoje o ruleset da develop, que traz os três obrigatórios, e a proteção clássica responde `Branch not protected`.
+**A frase no verde (`bin/forge-vigiar-ci:358`).** Certa.
+- Sai só com o verde já decidido e o PR mesclável; vermelho, conflito, espera e erro não passam por ela.
+- Sem nenhum exigido conhecido, continua `fim=incerto` e 4. A guarda antiga não perdeu caso.
+- O nome da base sai escapado, sem como forjar outra linha `fim=`.
+- O código segue 0. Não achei script, hook nem workflow que compare a linha `fim=verde` ou leia o código de saída.
+- O guia diz a frase, o que conferir e o código 4.
 
-A ressalva é a visibilidade: quem lê só a linha `fim=` ou o código de saída não vê a dúvida. O mesmo vale para `--exige` com ruleset vazio e proteção não lida: o verde passa a depender de quem digitou a lista, como o guia pede.
+**A conta da lista parcial (`bin/forge-vigiar-ci:367`).** Agora só soma com exigido ausente. É a única mudança de resultado: um verde que esperava o `mergeable`, no meio de leituras parciais, podia sair `fim=incerto` cedo demais. Não reabre a espera sem fim: esse caso para na 10.ª leitura com `mergeable` desconhecido, e o total de 720 continua contando tudo.
 
-**A2.** O caminho é um PR com a base trocada enquanto o vigia roda. A sonda leu a base antiga na 1.ª leitura e outra na 2.ª, e saiu verde sem consultar as regras da nova.
+**O teste que mudou de valor (`tests/test_vigiar_ci.py:359`).** Prova mais. A comparação segue exata, com o mesmo código 0, os mesmos dois casos (403 e 404) e o mesmo aviso em stderr; a linha esperada ficou mais específica. Rodei o teste novo contra a ferramenta antiga: falha nos dois casos, porque o verde seco não passa mais. O outro caso com valor trocado (`--exige` com a proteção não lida) falha do mesmo jeito. O teste renomeado manteve o corpo, e o nome antigo tinha ficado falso.
 
-**A3.** Só afeta projeto que usa esse tipo de regra; a develop do Forge não usa.
-
-## Respostas às perguntas
-Sonda local, com as respostas do GitHub trocadas por falsas:
-
-| Caso | Resultado |
-|---|---|
-| ruleset vazio, proteção não lida (com ou sem regra de workflow) | `fim=incerto`, 4 |
-| ruleset preenchido, proteção não lida | `fim=verde`: A1 |
-| exigido repetido, um deles vermelho | `fim=vermelho`, 1 |
-| exigido ausente, nada em andamento | `fim=incerto`, 4, na 40.ª leitura |
-| exigido ausente, um check que não termina | `fim=incerto`, 4, na 720.ª |
-| alterna entre parado e em andamento, ou entre parado e vazio | `fim=incerto`, 4, na 720.ª |
-| `mergeable` sempre UNKNOWN | `fim=erro`, 2, na 10.ª |
-| nenhum check | `fim=erro`, 2, na 20.ª |
-
-1. **Ainda há espera sem fim?** Não achei. Toda volta sem veredito soma na conta total (`bin/forge-vigiar-ci:363`), que nada zera. As 6 h valem no intervalo padrão e com o `gh` rápido: cada leitura pode levar até 120 s a mais (`:83`), então o pior caso é maior, mas finito.
-2. **O guia `skills/esperar-estado/envio-longo.md`, fora dos arquivos do brief do autor:** a mudança é necessária e certa. O texto antigo dizia que a espera não tem teto, o que ficou falso com este PR, e é por esse guia que o vigia é lançado. Os números, o código 4 e o pedido de `--exige` batem com o código e com a sonda. Só falta o caso de A1.
-3. **Afrouxa algum controle?** Não. Nenhum check deixou de ser exigido, e a única saída trocada foi de verde para `fim=incerto`. Não achei script, hook nem workflow que leia o código de saída do vigia. O nome do check e o da base saem escapados na linha nova, sem como forjar uma linha `fim=`.
+## Achados anteriores
+- A1: corrigido na linha do verde e no guia.
+- A2 e A3: abertos, não exploráveis, anteriores a este PR; o corpo do PR os declara fora.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. CI lido no commit revisado: tudo o que rodou terminou verde, inclusive as 10 partes da suíte, a instalação e as três specs de mutação deste PR; o único pendente é o status que espera os pareceres. Aqui rodei só `tests/test_vigiar_ci.py` (66 testes) e `tests/test_vigiar_ci_manifesto.py` (8), todos verdes, e a sonda. A varredura de segredos não foi rodada por mim: o diff, lido inteiro, não traz credencial.
+Nenhum risco aceito. CI lido no commit revisado: suíte (10 partes), instalação e as quatro pernas de mutação verdes. Vermelhos, só `catraca` e o job que a alimenta, `catraca (conferência)`: o log traz uma recusa, a do valor esperado trocado no teste acima, que espera o rótulo. Pendente, só o status que espera os pareceres. Rodei aqui `tests/test_vigiar_ci.py` e `tests/test_vigiar_ci_manifesto.py`: 75 testes, todos verdes. Não rodei varredura de segredos; o delta, lido inteiro, não traz credencial.
