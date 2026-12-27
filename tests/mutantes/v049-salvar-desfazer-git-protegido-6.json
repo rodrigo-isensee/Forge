@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SDP-M40",
+      "guarda": "E1.4050: sem a linha em inglês na leitura do .gitmodules",
+      "arquivo": "bin/forge-desfazer",
+      "de": "--get-regexp \"$chave\" 2>/dev/null || true; else",
+      "para": "--get-regexp \"$chave\" || true; else",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_gitmodules_quebrado_sem_linha_do_git"
+      ]
+    },
+    {
+      "id": "SDP-M41",
+      "guarda": "E1.4050: sem a linha em inglês na leitura do estado",
+      "arquivo": "bin/forge-desfazer",
+      "de": "git status \"$@\" 2>/dev/null",
+      "para": "git status \"$@\"",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_ao_ler_o_estado_para_o_comando"
+      ]
+    },
+    {
+      "id": "SDP-M42",
+      "guarda": "E1.4050: guardar só é sucesso se a leitura do estado funcionou",
+      "arquivo": "bin/forge-desfazer",
+      "de": "&& resto=\"$(estado --porcelain ${fora[@]+\"${fora[@]}\"})\" && [",
+      "para": "&& { resto=\"$(estado --porcelain ${fora[@]+\"${fora[@]}\"})\" || true; } && [",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_real_ao_guardar_e_dita"
+      ]
+    },
+    {
+      "id": "SDP-M43",
+      "guarda": "E1.4050: sem nada guardado, explica em vez de dizer Pronto",
+      "arquivo": "bin/forge-desfazer",
+      "de": "[ \"$depois\" != \"$antes\" ] || die",
+      "para": "true || die",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_sem_nada_guardado_explica_em_vez_de_dizer_pronto"
+      ]
+    }
+  ]
+}

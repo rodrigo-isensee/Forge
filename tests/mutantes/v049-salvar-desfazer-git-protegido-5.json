@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SDP-M32",
+      "guarda": "E1.4050: a leitura do estado vale em toda configuração",
+      "arquivo": "bin/forge-salvar",
+      "de": "    export LC_ALL=C\n",
+      "para": "",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_leitura_do_estado_vale_em_toda_configuracao"
+      ]
+    },
+    {
+      "id": "SDP-M33",
+      "guarda": "E1.4050: a leitura do estado vale em toda configuração",
+      "arquivo": "bin/forge-salvar",
+      "de": "  unset GIT_CONFIG_PARAMETERS",
+      "para": "  :",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_leitura_do_estado_vale_em_toda_configuracao"
+      ]
+    },
+    {
+      "id": "SDP-M34",
+      "guarda": "E1.4050: a falha da leitura do estado para o comando",
+      "arquivo": "bin/forge-salvar",
+      "de": "mudancas=\"$(estado --porcelain)\" \\\n  || die ",
+      "para": "mudancas=\"$(estado --porcelain)\" \\\n  || true ",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_falha_ao_ler_o_estado_para_o_comando"
+      ]
+    },
+    {
+      "id": "SDP-M35",
+      "guarda": "E1.4050: sem a linha em inglês na leitura do .gitmodules",
+      "arquivo": "bin/forge-salvar",
+      "de": "--get-regexp \"$chave\" 2>/dev/null || true; else",
+      "para": "--get-regexp \"$chave\" || true; else",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_gitmodules_quebrado_sem_linha_do_git"
+      ]
+    },
+    {
+      "id": "SDP-M36",
+      "guarda": "E1.4050: sem a linha em inglês na leitura do estado",
+      "arquivo": "bin/forge-salvar",
+      "de": "git status \"$@\" 2>/dev/null",
+      "para": "git status \"$@\"",
+      "testes": [
+        "tests.test_salvar_desfazer.SalvarProtegido.test_falha_ao_ler_o_estado_para_o_comando"
+      ]
+    },
+    {
+      "id": "SDP-M37",
+      "guarda": "E1.4050: a leitura do estado vale em toda configuração",
+      "arquivo": "bin/forge-desfazer",
+      "de": "    export LC_ALL=C\n",
+      "para": "",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_leitura_do_estado_vale_em_toda_configuracao"
+      ]
+    },
+    {
+      "id": "SDP-M38",
+      "guarda": "E1.4050: a leitura do estado vale em toda configuração",
+      "arquivo": "bin/forge-desfazer",
+      "de": "  unset GIT_CONFIG_PARAMETERS",
+      "para": "  :",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_leitura_do_estado_vale_em_toda_configuracao"
+      ]
+    },
+    {
+      "id": "SDP-M39",
+      "guarda": "E1.4050: a falha da leitura do estado para o comando",
+      "arquivo": "bin/forge-desfazer",
+      "de": "mudancas=\"$(estado --porcelain)\" \\\n  || die ",
+      "para": "mudancas=\"$(estado --porcelain)\" \\\n  || true ",
+      "testes": [
+        "tests.test_salvar_desfazer.DesfazerProtegido.test_falha_ao_ler_o_estado_para_o_comando"
+      ]
+    }
+  ]
+}
