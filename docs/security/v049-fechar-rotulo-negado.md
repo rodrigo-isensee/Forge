@@ -3,53 +3,42 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-rotulo-negado
-commit: 5a9e70c8b4c5d70fe90c439ca05d26fae80002e7
+commit: 1a3bb110a896941d809e52742582b413dd345ce3
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-27
 ---
-# Review de segurança: v049, item que nega o rótulo não para o passo 5 (PR 1830, E1.4069)
+# Review de segurança: v049, item que nega o rótulo não para o passo 5 (PR 1830, E1.4085)
 
-Aprovado, sem bloqueante. Um ponto recomendado, de severidade baixa, na leitura do texto do item (`bin/forge-fechar:840`), foi entregue só no relatório, porque o repositório é público.
+Aprovado, sem bloqueante. Volta por delta: `5a9e70c8b..1a3bb110a` (E1.4077). O ponto recomendado da rodada anterior fechou. Fica um recomendado novo, de severidade baixa, com o detalhe só no relatório.
 
-Gatilhos: todo PR fora da promoção exige os três pareceres (E14.727), o único que o `forge-check classe` aponta.
+Gatilhos: todo PR fora da promoção exige os três pareceres (E14.727).
 
-- ci: 5a9e70c8b4c5d70fe90c439ca05d26fae80002e7 verde
+- ci: 1a3bb110a896941d809e52742582b413dd345ce3 verde
 
-Só a `bateria` está pendente, à espera do parecer. A `catraca` está verde neste head, sem pedir rótulo.
+Só a `bateria` está pendente, à espera do parecer. A `catraca` e a mutação das três specs do diff estão verdes neste head.
 
 ## Achados
+- A1 (recomendado) bin/forge-fechar:839 · não explorável: o comentário da função promete parar em toda falha de leitura, mas uma falha do ambiente local nessa leitura não está coberta; tratar a leitura vazia como pedido. A catraca segue exigida.
 
 ## Sondas
 
-## O que foi conferido
-- **A mudança só alcança o passo 5.** `item_pede_rotulo` tem uma única chamada (`bin/forge-fechar:3126`). O passo 4, a conferência dos exigidos antes do merge e a releitura do `--disparo` (`bin/forge-fechar:2860`) não mudaram.
-- **O corpo do PR não executa nada.** O texto entra por here-string entre aspas e só é lido por `grep`, com padrões fixos.
-- **O passo 5 não é a fronteira.** Ele lê o que o autor declarou. Quem não marca o item já passava por ele antes do PR, como `docs/fechamento-integrador.md` registra. Quem barra o afrouxamento é a `catraca`, que confere o diff com o script da base e não usa o item marcado do corpo para dispensar o rótulo.
+## Achado anterior
+- Leitura do texto do item (rodada em `5a9e70c8b`): **fechado**. A lista de palavras deu lugar à forma fechada (`bin/forge-fechar:846`): só o item inteiro igual à negação do modelo deixa de contar como pedido. Os 19 casos anotados param de novo, em quatro locales, como na `develop`.
 
-## A catraca segue barrando
-Sonda no repositório temporário dos testes, com `gh` falso: dois corpos que negam o rótulo, cada um com oito estados da `catraca`, sem e com `--esperar-rotulo`. Foram 32 rodadas, nenhuma com merge.
-
-| Estado da `catraca` | Sem a opção | Com `--esperar-rotulo` |
-|---|---|---|
-| vermelha | para, código 1 | para, código 1 |
-| cancelada | para, código 1 | para, código 1 |
-| à espera do rótulo (rodada ou status) | para, código 1 | para, código 6 |
-| rodando | para no prazo, código 1 | para no prazo, código 1 |
-| só a conferência verde, ou ainda sem rodar | para no prazo, código 1 | para no prazo, código 1 |
-| pulada | para, código 1 | para, código 1 |
-
-Controle: com a `catraca` verde, os mesmos corpos chegam ao merge, então a sonda mede a barreira, e não outra parada.
-
-## Leitura do item
-Comparação da função com a leitura da `develop` em 45 corpos e dois locales: maiúscula, acento composto e ausente, espaço e marca invisível, html, linha partida, fim de linha, dois itens e byte inválido. Nenhum corpo que parava na `develop` por outro item marcado, em linha própria, deixou de parar. O título que cita o rótulo segue parando.
+## O que foi conferido no delta
+- **Comparação com a `develop`:** 6000 corpos gerados (marcador, recuo, continuação, linha vazia, fim de linha, itens vizinhos), em `LC_ALL=C` e `C.UTF-8`, contra um oráculo escrito à parte: nenhuma divergência. Só deixou de parar o corpo em que todo item marcado que cita o rótulo é a negação exata, sem continuação.
+- **Contagem:** cada linha de negação aceita conta uma vez e também conta como citação, então uma negação não encobre o pedido de outro item.
+- **Ponta a ponta**, no repositório temporário dos testes, com `gh` falso, no locale padrão e em `LC_ALL=C`: a negação exata chega ao merge; oito redações com ressalva, continuação ou segundo pedido param no passo 5 sem merge; o título que cita o rótulo também para.
+- **A `catraca` segue barrando:** com a negação exata e a `catraca` vermelha, cancelada, pulada ou à espera do rótulo, o fechamento para no passo 4 sem merge.
+- **Texto do PR:** só é lido como dado, com padrões fixos; a mensagem nova da parada não o repete.
 
 ## Afrouxamento
-**afrouxamento real: não.** Nenhuma regra protegida, teste ou check exigido muda. O passo 5 para em menos casos, que é o objetivo do cartão, e o controle do rótulo continua na `catraca`. O mutante trocado em `tests/mutantes/fechar-esperar-rotulo.json` mantém a mesma guarda e o mesmo teste.
+**afrouxamento real: não.** O delta aperta a leitura da primeira versão. Nenhuma regra protegida, teste ou check exigido muda.
 
 ## Provas
-- `tests.test_fechar_rotulo_negado`: 9 testes, `OK`, na cópia de revisão.
-- Suíte e mutação das duas specs do diff: verdes no CI do commit revisado.
+- `tests.test_fechar_rotulo_negado`: 17 testes, `OK`, na cópia de revisão.
+- Suíte e mutação: verdes no CI do commit revisado.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, as duas sondas locais e os testes do PR. Varredura de segredos não rodada à parte: o diff não traz configuração nem credencial.
+Nenhum risco aceito. Ferramentas: leitura do diff, sondas locais e os testes do PR. Varredura de segredos não rodada à parte: o diff não traz configuração nem credencial.
