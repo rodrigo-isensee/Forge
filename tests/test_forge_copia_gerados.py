@@ -585,5 +585,96 @@ class ParecerPublicado(BaseSemLeitura):
         self.segura(d)
 
 
+class HistoricoTrocado(BaseSemLeitura):
+    """COPIA-LIMPAR-PYCACHE (v049 E1.4097): a cópia com qualquer entrada em refs/replace fica, no limpar e no varrer, em clone e em
+    worktree: a conferência lê o histórico real, e o objeto da troca pode só existir ali."""
+    no_processo = test_forge_copia_varrer.Apagar.no_processo
+    MOTIVO = "histórico trocado por `git replace`"
+
+    def nova(self, tipo, nome=None):
+        """A cópia terminada; na worktree, as refs/replace são do principal."""
+        nome = nome or tipo
+        if tipo == "clone":
+            return self.com_registros(nome)
+        d = self.wt / nome
+        r = self.copia("worktree", str(d), "--branch", f"melhoria/{nome}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return self.envelhecer(d)
+
+    def trocas(self, d):
+        return Path(os.path.join(d, self.git(d, "rev-parse", "--git-path", "refs/replace").stdout.removesuffix("\n")))
+
+    def trocar_arvore(self, d):
+        """A árvore do HEAD trocada por uma com um arquivo nunca enviado, e o índice igual ao HEAD real."""
+        velha = self.git(d, "rev-parse", "HEAD^{tree}").stdout.strip()
+        (d / "novo.md").write_text("nunca enviado\n")
+        self.git(d, "add", "novo.md")
+        nova = self.git(d, "write-tree").stdout.strip()
+        self.git(d, "rm", "-q", "-f", "--cached", "novo.md")
+        (d / "novo.md").unlink()
+        self.git(d, "replace", velha, nova)
+
+    def fica_nas_duas(self, d):
+        self.envelhecer(d)
+        self.assertFica(self.varrer(), d.name, self.MOTIVO)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(d.is_dir(), r.stdout)
+        (self.wt / ".lixo").rmdir()  # vazia: nada foi apagado
+        r = self.copia("limpar", str(d))
+        self.assertEqual((r.returncode, d.is_dir()), (2, True), r.stderr)
+        self.assertIn(self.MOTIVO, r.stderr)
+
+    def test_a_copia_com_a_arvore_do_head_trocada_fica_e_sem_a_troca_sai(self):
+        for tipo in ("clone", "worktree"):
+            for empacotada in (False, True):
+                with self.subTest(tipo=tipo, empacotada=empacotada):
+                    d = self.nova(tipo, f"{tipo}{empacotada:d}")
+                    self.trocar_arvore(d)
+                    self.assertEqual(self.git(d, "--no-replace-objects", "status", "--porcelain").stdout, "")
+                    if empacotada:
+                        self.git(d, "pack-refs", "--all", "--prune")
+                        self.assertFalse(self.trocas(d).exists() and os.listdir(self.trocas(d)))
+                    self.fica_nas_duas(d)
+                    self.git(d, "replace", "-d", self.git(d, "replace", "-l").stdout.strip())
+                    r = self.copia("limpar", str(d))
+                    self.assertEqual((r.returncode, d.exists()), (0, False), r.stderr)
+                    if tipo == "worktree":  # ela sai pelo .lixo, que a volta seguinte contaria
+                        (self.wt / ".lixo").rmdir()
+
+    def test_entrada_que_o_git_nao_lista_segura(self):
+        d = self.nova("worktree")  # no clone, o rev-list --all já falha com ela
+        p = self.trocas(d)
+        p.mkdir(parents=True, exist_ok=True)
+        (p / self.git(d, "rev-parse", "HEAD").stdout.strip()).write_text("quebrada\n")
+        self.assertEqual(self.git(d, "for-each-ref", "refs/replace/").stdout, "")
+        self.fica_nas_duas(d)
+
+    def test_pasta_das_trocas_sem_leitura_segura(self):
+        for tipo in ("clone", "worktree"):
+            with self.subTest(tipo=tipo):
+                d = self.nova(tipo)
+                p = self.trocas(d)
+                p.mkdir(parents=True, exist_ok=True)
+                self.fechar(p)  # o for-each-ref passa por ela com rc 0 e sem aviso
+                self.fica_nas_duas(d)
+                p.chmod(0o700)
+
+    def test_git_que_falha_ao_listar_as_trocas_segura(self):
+        self.nova("clone"), self.nova("worktree")
+        ler = SourceFileLoader("forge_copia_trocas", str(test_forge_copia_varrer.BIN)).load_module().ler_com_aviso
+
+        def falha(cmd, *a, **k):
+            return (128, "", "") if "refs/replace/" in cmd else ler(cmd, *a, **k)
+
+        rc, saida, _ = self.no_processo(ler_com_aviso=falha)
+        self.assertEqual(rc, 0, saida)
+        for tipo in ("clone", "worktree"):
+            self.assertTrue((self.wt / tipo).is_dir(), saida)
+            with redirect_stderr(io.StringIO()) as erro:
+                self.assertEqual(self.no_processo(argv=("limpar", str(self.wt / tipo)), ler_com_aviso=falha)[0], 2)
+            self.assertIn(self.MOTIVO, erro.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
