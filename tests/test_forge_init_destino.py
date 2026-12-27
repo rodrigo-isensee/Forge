@@ -67,6 +67,15 @@ class ForgeInitDestino(unittest.TestCase):
                 self.assertEqual([str(p.relative_to(self.fora)) for p in self.fora.rglob("*")], ["pacote"])
         self.confere_instalado(self.init(destino=self.fora / "pacote"), self.fora / "pacote")  # a orientação da recusa funciona
 
+    def test_link_numa_subpasta_do_repositorio_aberta_por_atalho_e_recusado(self):
+        (self.proj / "area").mkdir()
+        os.symlink("../../fora", self.proj / "area/sub")
+        os.symlink(self.proj / "area", self.tmp / "atalho")  # pelo atalho, só o caminho real mostra o repositório em volta
+        r = self.init(destino=self.tmp / "atalho/sub")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(f"rode de novo com o caminho dela: {self.fora}. Nada foi mudado", r.stderr)
+        self.assertEqual(list(self.fora.iterdir()), [])
+
     def test_hook_ativo_por_link_continua_ligado(self):
         (self.fora / "pre-commit").write_text("#!/bin/sh\nexit 1\n")
         (self.fora / "pre-commit").chmod(0o755)
