@@ -3,29 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-prova-arquivo-forma
-commit: e67fa1efbeda030eaadf494a3270845b3f2639d2
-parecer: reprovado
+commit: 89d3fa3cb8b540c479cbf0ae1359b5cec570e69e
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-27
 ---
-# Review: v049, prova de arquivo fora da forma (E1.4079, PR 1829)
+# Review: v049, prova de arquivo fora da forma (E1.4087, PR 1829)
 
-Revalidação. Lido só o delta de 6af5c0da6b4345f75fcef5aa83acf4740bf09970 até o `commit:`: `bin/forge-check`, o fragmento do changelog, as duas specs de mutação e o teste. Revisor sem autoria no código.
-
-## Achados
-- A2 (bloqueante) bin/forge-check:13488 · a entrega passa a pular, calada, a linha com prova tipada que não começa pelo rótulo; o selo já a pulava. Prova falsa que antes reprovava na entrega agora cumpre, sem recusa no selo. Reproduzido nas duas versões. O selo deve recusar essa linha.
+Revalidação. Lido só o delta de e67fa1efbeda030eaadf494a3270845b3f2639d2 até o `commit:`: `bin/forge-check`, o fragmento do changelog, as duas specs de mutação e o teste. Para a pergunta sobre afrouxamento, lido também o diff de `bin/forge-check` contra a `develop`. Revisor sem autoria no código.
 
 ## Sondas
 
 ## Parecer
-Reprovado, por um defeito provado no delta. O detalhe da reprodução foi só no relatório a quem coordena.
+Aprovado, sem achado aberto.
 
-1. **Afrouxa controle? Sim (A2).** Igualar as duas pontas é certo, mas o delta igualou pela mais frouxa: a linha que o selo ignora deixou de ser conferida também na entrega, em qualquer tipo de prova, e nada avisa. É o mesmo falso verde que o PR corrige. Nos 16181 briefs gravados não há linha assim, o que mede a frequência e não fecha a passagem.
-2. **Correção sugerida.** O selo reprova a linha do `Pronto quando` que traz prova com tipo fora do início e ensina a forma; a entrega também a reprova, para o brief já selado. As duas pontas seguem iguais, agora pela mais estrita. O teste `test_selo_e_entrega_leem_as_mesmas_linhas` hoje prende o comportamento frouxo e muda junto, com o mutante do ramo novo. O corpo do PR e o fragmento, que descrevem o texto corrido como não conferido, acompanham.
-3. **O A1 do parecer anterior sai.** O texto da regra está no teto de tamanho medido (`tests/fixtures/metricas-texto.json`), e a recusa do selo e a da entrega ensinam a forma certa. Não é pendência.
-4. **O resto do delta está certo.** O caminho que sempre existe e o segundo comando na mesma prova passam a reprovar nas duas pontas, pela mesma função. Nas 7047 provas `arquivo` gravadas, nenhuma muda de veredito entre as duas versões.
-5. **Testes.** `python3 -m unittest tests.test_prova_arquivo_forma`: 10 testes, OK. Os dois checks de mutação do diff, um por spec, estão verdes no CI; o registro deles não foi lido aqui.
+1. **O A2 fechou.** O selo recusa a prova com tipo que não abre a linha, em qualquer tipo de prova, e ensina a forma. A entrega voltou a ler a linha como a `develop` lê, então o brief já selado segue conferido.
+2. **A recusa da segunda prova na mesma linha fica.** Nenhuma ponta a lia, na `develop` também não: ela parecia conferida e não era. O custo é recusar a linha válida que cita outra prova com o tipo entre parênteses; a saída é citar só `PQ-n`, que segue livre. Nos 16194 briefs gravados, nenhuma linha cai nessa recusa.
+3. **O PR inteiro afrouxa algum controle? Não.** Comparadas a `develop` (91917c8cd01416cb86b49a5623bd14e5f0d0a895) e o `commit:` em 1800 linhas geradas, com marcadores, tipos e comandos variados: nenhuma que a `develop` reprova passa a ser aceita, nem no selo nem na entrega. Nenhuma prova de arquivo ausente passou nas duas pontas. No código, o laço da entrega é o da `develop`, e a conferência do arquivo só ganhou recusas.
+4. **Testes.** `python3 -m unittest tests.test_prova_arquivo_forma`: 15 testes, OK. O teste que prendia o comportamento frouxo saiu, e as duas specs de `tests/mutantes/` declaram os ramos novos. Os dois checks de mutação do diff, um por spec, estão verdes no CI; o registro deles não foi lido aqui.
 
-CI do PR lido com `gh pr checks 1829`: verde fora os checks que esperam o parecer ou o rótulo. Ele não alcança o A2, porque o teste do delta espera esse comportamento.
+CI do PR lido com `gh pr checks 1829`: verde fora os checks que esperam o parecer ou o rótulo.
 
-- ci: e67fa1efbeda030eaadf494a3270845b3f2639d2 verde
+- ci: 89d3fa3cb8b540c479cbf0ae1359b5cec570e69e verde
