@@ -3,16 +3,16 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-solta-parecer
-commit: abcec2f22aaccb2550cd903562a942e8f48e0619
+commit: 5090eab749499aba55348d33f9eeb6e49f9d17cc
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-27
 ---
-# Review de segurança: v049, parecer já enviado não segura a cópia terminada (PR 1832, E1.4099)
+# Review de segurança: v049, parecer já enviado não segura a cópia terminada (PR 1832, E1.4103)
 
-**Aprovado, com um achado recomendado, a corrigir antes do merge e do rótulo.** A correção segura o caso que o review reproduziu. Resta uma variante rara dele, que depende do ambiente de quem roda a limpeza.
+**Aprovado.** O A1 da rodada anterior e o enxerto estão fechados, no `limpar` e no `varrer`, em clone e em worktree. Resta um achado sem caminho de ataque, que pode virar cartão.
 
-- ci: abcec2f22aaccb2550cd903562a942e8f48e0619 verde
+- ci: 5090eab749499aba55348d33f9eeb6e49f9d17cc verde
 
 No run desse sha, as dez partes da suíte, a instalação, a catraca e a mutação das três specs estão verdes. Só a `bateria` está pendente, à espera dos pareceres.
 
@@ -20,46 +20,56 @@ No run desse sha, as dez partes da suíte, a instalação, a catraca e a mutaç�
 Gatilhos: nenhum item da lista da R-SEGURANCA; parecer pedido pelo brief, por afrouxar a guarda COPIA-LIMPAR-PYCACHE de uma remoção de arquivos.
 
 ## Achados
-- A1 (recomendado) bin/forge-copia:1269 · a conferência das trocas só olha o espaço de nomes padrão; com outro definido no ambiente, a cópia que a develop segurava sai (reproduzido). Segurar a cópia quando o ambiente define outro espaço, com teste
+- A1 (recomendado) bin/forge-copia:169 · não explorável: um arquivo interno do git adulterado à mão ainda faz um commit não enviado passar por enviado. A develop já tem o mesmo limite na cópia sem parecer. Correção de uma linha, testada: a conferência deixa de ler esse arquivo
 
 ## Sondas
 
 ## O PR inteiro solta algo fora da decisão do dono (2026-12-26 12:53)?
-**Sim, um caso: o do A1.** Não achei outro, nas sondas nem na leitura do diff inteiro contra a develop. O rótulo `afrouxa-regra` deve esperar a correção, porque a decisão não cobre esse caso.
+**Não, em nenhuma forma de uso normal do git que testei.** A ressalva é o dado interno do git forjado à mão:
+
+- São dois casos: o do A1 e o registro local de "já enviado" apontado à mão para um commit que nunca saiu.
+- Neles, com parecer igual a um arquivo do commit, a develop segura e este head solta. Quem segurava era o parecer, não a conferência do commit.
+- Sem parecer na cópia, a develop já solta os dois. O limite é anterior a este PR.
+
+**Clone raso com tudo enviado e parecer publicado: está dentro da decisão.** Só restam nele registros do Forge e parecer idêntico ao enviado. O mesmo clone raso com um commit não enviado segue ficando.
 
 ## Delta lido
-De `5ca0eb4a` a `abcec2f2`, em `bin/forge-copia`: a função `historico_trocado()` e a chamada dela na `sujeira()`. A função lista as trocas pelo git e lê a pasta à parte. Falha do git e pasta que não abre seguram a cópia. A chamada vale no `limpar` e no `varrer`, e se repete na segunda conferência, antes de apagar.
+De `abcec2f2` a `5090eab7`, em `bin/forge-copia`: a função `historico_trocado()` e a mensagem dela na `sujeira()`. Li também os testes e os mutantes do delta, e o diff inteiro de `bin/` contra a develop.
+
+- O outro espaço de trocas no ambiente segura a cópia com qualquer valor, mesmo vazio.
+- O enxerto é procurado no caminho que o próprio git informa, e por isso o arquivo indicado pelo ambiente entra na mesma conferência. Link, mesmo sem alvo, e erro de leitura seguram.
 
 ## O ataque refeito
-Repositórios temporários, com três programas: a develop, o head anterior e este head. Cada caso rodou em clone e em worktree, no `limpar` e no `varrer --apagar`, e olhei se a pasta seguia no disco.
+Repositórios temporários, com três programas. Cada caso rodou em clone e em worktree, no `limpar` e no `varrer --apagar`, e olhei se a pasta seguia no disco. "Em parte" quer dizer que saiu só no `limpar`.
 
 | Caso | develop | head anterior | este head |
 |---|---|---|---|
 | Controle: cópia limpa | sai | sai | sai |
-| Troca da árvore, ref solta | fica | sai | fica |
-| Troca da árvore, ref empacotada | fica | sai | fica |
-| Ref quebrada, clone | fica | fica | fica |
-| Ref quebrada, worktree | fica | sai | fica |
-| Trocas desligadas na config global | fica | sai | fica |
-| Pasta das trocas como link | fica | sai | fica |
-| Outro espaço definido no ambiente, ref solta ou empacotada | fica | sai | **sai (A1)** |
-| Outro espaço definido no ambiente, ref quebrada, clone | fica | fica | fica |
-| Outro espaço definido no ambiente, ref quebrada, worktree | fica | sai | **sai (A1)** |
-| Outro espaço no ambiente, troca no espaço padrão | sai | sai | fica |
-| Ref comum para objeto só local, sem ambiente mudado | sai | sai | sai |
+| Controle: parecer publicado | fica | sai | sai (a mudança do PR) |
+| Controle: parecer diferente | fica | fica | fica |
+| Controle: commit não enviado, com parecer | fica | fica | fica |
+| Outro espaço de trocas no ambiente, com valor ou vazio | fica | sai | fica |
+| Enxerto com parecer: no arquivo padrão, por link ou pelo ambiente (caminho absoluto, relativo ou com quebra de linha) | fica | sai em parte | fica |
+| Enxerto sem parecer: no arquivo padrão ou pelo ambiente (caminho com quebra de linha) | sai em parte | sai em parte | fica |
+| Clone raso, tudo enviado, parecer publicado | fica | sai | sai |
+| Clone raso, tudo enviado, sem parecer | sai | sai | sai |
+| Clone raso, commit não enviado, com parecer | fica | fica | fica |
+| Arquivo interno adulterado, com parecer | fica | sai | **sai (A1)** |
+| Arquivo interno adulterado, sem parecer | sai | sai | **sai (A1)** |
+| Registro local de "já enviado" forjado, com parecer | fica | sai | sai |
+| Registro local de "já enviado" forjado, sem parecer | sai | sai | sai |
 
 ## Detalhe do A1
-- **Caminho:** não há atacante. Quem usa a troca com outro espaço de nomes e roda a limpeza no mesmo ambiente perde, no clone, um objeto que só existia no git local. Na worktree, por leitura, o objeto fica no repositório principal.
-- **Severidade:** baixa. Os arquivos da cópia são iguais aos do commit enviado, e a develop já solta o mesmo objeto quando o ambiente não está mudado (última linha da tabela).
-- **Por que não bloqueia:** é a mesma natureza do achado do review, que foi recomendado; o critério não mudou.
-- **Correção mínima:** a `historico_trocado()` também segura quando o ambiente define outro espaço. Testei essa condição numa cópia descartável: os casos do A1 passaram a ficar, e o controle seguiu saindo. Esforço P, dono: o autor do PR.
+- **Caminho:** não há. O git não grava esse estado sozinho, e quem consegue escrever dentro do `.git` da cópia já pode apagá-la diretamente.
+- **Severidade:** informativa.
+- **Correção mínima:** desligar a leitura desse arquivo nas opções fixas da conferência. Numa cópia descartável, os casos do A1 passaram a ficar e os quatro controles não mudaram. Esforço P, dono: o autor do PR.
+- **O registro forjado** não tem correção local: só a consulta ao origin o desmente. Fica como limite conhecido, anterior ao PR.
 
 ## Achados anteriores
-- Segurança, no head `5ca0eb4a`: nenhum. A linha daquele parecer que dizia que a troca da árvore ficava não valia para o caso que o review reproduziu.
-- Review A1: corrigido no espaço padrão; o resto é o A1 deste parecer.
+- A1 da rodada anterior (outro espaço de trocas no ambiente): corrigido e provado nas duas vias.
 
 ## Riscos aceitos e ferramentas
-- **Cópias reais, só com `--seco`:** 108 entradas; 4 sairiam com a develop e 31 com este head, e nenhuma ficou por histórico trocado. Nada foi apagado.
+- **Cópias reais, só com `--seco`:** 111 entradas; 4 sairiam com a develop e 31 com este head, e nenhuma ficou por histórico trocado. Nada foi apagado.
 - **Condição de instalação, não deste merge:** guardar a saída do `varrer --seco` da versão nova e conferir uma amostra no origin.
 - **Não sondado:** os modos `--enviadas` e `--entregues`. O segundo se recusa dentro do sandbox, e não contornei a recusa.
-- **Ferramentas:** leitura do diff, os 4 testes novos de `HistoricoTrocado` (verdes) e as sondas acima. Mutação só pelo CI. Nenhuma varredura de dependência ou segredo: o diff não traz nenhum dos dois.
+- **Ferramentas:** leitura do diff, os 6 testes de `HistoricoTrocado` (verdes) e as sondas acima. Mutação só pelo CI. Nenhuma varredura de dependência ou segredo: o diff não traz nenhum dos dois.
