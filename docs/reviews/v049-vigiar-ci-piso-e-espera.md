@@ -3,41 +3,33 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-vigiar-ci-piso-e-espera
-commit: e6e6d153d884625f748fc208ee49c9e5774e1edf
+commit: 80c2261e2fd261ce3a824571472ab7892bf485a2
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-27
 ---
-# Review: v049-vigiar-ci-piso-e-espera (PR 1840, E1.4134)
+# Review: v049-vigiar-ci-piso-e-espera (PR 1840, E1.4151)
 
-1.ª rodada do code review no head e6e6d153, base 46091863 (develop), em cópia de revisão própria, por instância que não é a autora.
+Revalidação do que mudou desde `e6e6d153`, aprovado na 1.ª rodada (E1.4134), no head `80c2261e`, em cópia de revisão própria, por instância que não é a autora. O texto da 1.ª rodada está no histórico deste arquivo.
 
-- ci: e6e6d153d884625f748fc208ee49c9e5774e1edf verde
-- ci, detalhe: `gh pr checks 1840` com as 10 partes da suíte, as 3 pernas de mutação das specs do diff, passos, verificações longas, python 3.14, instalação, teto de pulados e catraca em `pass`; só `bateria (espera parecer)` pendente, que espera este parecer
-- testes do diff, rodados aqui: `tests/test_vigiar_ci.py`, 66 OK; `tests/test_vigiar_ci_manifesto.py`, 8 OK
-- mutantes: 23 declarados em três specs, conferidos por leitura contra as guardas mudadas; a execução é a do CI, não repeti
+- ci: 80c2261e2fd261ce3a824571472ab7892bf485a2 verde
+- ci, detalhe: no head, as 10 partes da suíte, as 4 pernas de mutação das specs do diff, passos, verificações longas, python 3.14, instalação e teto de pulados em `success`. Vermelhos só `bateria` e `bateria (pareceres)`, que esperam parecer, e `catraca` com a conferência dela, que espera o rótulo do dono
+- testes do diff, rodados aqui: `tests/test_vigiar_ci.py`, 67 OK; `tests/test_vigiar_ci_manifesto.py`, 8 OK
+- mutantes: as mudanças nas specs conferidas por leitura contra as guardas; a execução citada é a do CI, não repeti
 
-## Os dois tetos
-- **40 leituras sem check em andamento:** a conta só anda com algum check do CI no rollup e nenhum pendente; um check pendente ou a lista vazia a zera. A lista vazia segue com o teto dela, de 20 leituras.
-- **720 no total:** conta toda leitura sem veredito, e não zera. É o teto do check que não termina. As 6 h valem para o intervalo padrão; com `--intervalo` menor, os dois prazos encolhem na proporção.
-- **CI comum que demora a começar não vira incerto:** o job na fila aparece como QUEUED, que conta como em andamento. Na sonda, 60 leituras seguidas em QUEUED e depois verde deram `fim=verde`. No run 52125701548 deste PR, o maior vão sem job criado e por terminar foi de cerca de 1 s (15:00:31 a 15:00:32), contra 20 min do teto.
-- **O que ainda pode dar incerto cedo:** um workflow que só nasce mais de 20 min depois de os outros terminarem. O corpo do PR já o traz no critério de reversão, e a saída nunca é verde.
+## O delta lido
+`forge-check parecer delta`: o commit `993c9932`, nos arquivos `bin/forge-vigiar-ci`, `skills/esperar-estado/envio-longo.md`, `changelog.d/v049-vigiar-ci-piso-e-espera.md`, `tests/test_vigiar_ci.py` e quatro specs em `tests/mutantes/`. O merge da `develop` (`80c2261e`) não alterou o programa, o guia, o teste nem as specs. O critério é o mesmo da 1.ª rodada.
 
-## O código 4
-Busquei `vigiar-ci`, `vigiar_ci` e `fim=` em `bin/`, `hooks/`, `scripts/`, `.github/`, `.githooks/`, `agents/`, `skills/`, `stacks/` e `templates/`: nenhum programa roda o vigia nem lê o código de saída dele. `bin/forge_estado.py` só o cita num comentário sobre o batimento. Quem o lança é a sessão, pela regra 6 de `skills/esperar-estado/SKILL.md`, que lê a linha `fim=`. Nada quebra.
+## Os recomendados
+- **UNKNOWN fora da conta de exigido ausente (A1 do review e do QA): resolvido.** `bin/forge-vigiar-ci:367` só soma com `faltam` não vazio. Pela leitura de `veredito`, o verde à espera do `mergeable` é o único caso de releitura com check do CI no rollup, nada em andamento e nada faltando; os outros seguem contando. A espera continua com prazo: o UNKNOWN com CI verde encerra na 10.ª leitura e o total, em 720. O teste novo (linha 741) cobre a conta zerada e o prazo total, e um mutante declarado tira a guarda.
+- **Frase no verde com a proteção não lida (A1 da segurança): resolvido.** `bin/forge-vigiar-ci:356` põe a dúvida na linha `fim=verde; ...`, com código 0. Sem nenhum exigido conhecido, segue `fim=incerto` e 4. O nome da base passa por `escapar`. Busquei `fim=verde` e `vigiar-ci` em `bin/`, `hooks/`, `scripts/`, `.github/`, `.githooks/`, `agents/`, `skills/`, `stacks/` e `templates/`: nenhum programa compara a linha.
+- **Guia (A2 do review): resolvido.** A lista de saídas de `envio-longo.md` traz o `fim=incerto` (4), e o parágrafo dos exigidos explica o verde com dúvida. O texto bate com o programa.
+- **Nome do teste (A3 do review): resolvido.** O teste da linha 480 diz o que confere, e `tests/mutantes/v052-vigia-rollup-vazio.json` cita o nome novo. O antigo só resta em pareceres passados.
 
-## O guia fora do brief do autor
-A mudança em `skills/esperar-estado/envio-longo.md` é necessária: o texto dizia "a espera não tem teto", o que passa a ser falso com este código, e é ali que a sessão aprende o que fazer com a saída. Está certa: os números, o código 4 e o `--exige` batem com o programa. Falta só o item na lista de saídas (A2).
+Os demais recomendados do QA e da segurança ficaram fora, e o corpo do PR os declara.
 
-## Resto do checklist
-- Verde sem os obrigatórios: com ruleset vazio e proteção não lida, o verde vira `fim=incerto` na hora; o vermelho e o `--exige` seguem valendo, com teste. No clone do Forge o piso mantém a lista não vazia.
-- Tamanho: 51 linhas tocadas em `bin/`, um comportamento, dentro do H1. Fragmento em `changelog.d/` presente.
-- Neutralidade: nada de projeto nem dado pessoal no diff.
-
-## Achados
-- A1 (recomendado) bin/forge-vigiar-ci:365 · a conta da parcial também anda com tudo verde e `mergeable` UNKNOWN, sem exigido ausente: 39 parciais e 1 verde UNKNOWN saem `fim=incerto` e 4 sem dizer o que faltou (sonda). Contar só com `faltam` não vazio.
-- A2 (recomendado) skills/esperar-estado/envio-longo.md:61 · a lista "Saída:" traz os códigos 0, 1, 2 e 3 e não o `fim=incerto` (4), explicado só nos parágrafos de cima. Incluir o 4 na lista.
-- A3 (recomendado) tests/test_vigiar_ci.py:479 · o nome `..._segue_sem_teto` ficou falso, porque a lista parcial agora tem teto; a docstring já o corrige. Ao renomear, ajustar também `tests/mutantes/v052-vigia-rollup-vazio.json:35`.
+## Afrouxamento
+afrouxamento real: não. A catraca pede o rótulo porque `test_protecao_sem_permissao_avisa_e_segue` trocou o valor esperado, de `fim=verde` para a linha com a dúvida. A comparação segue exata, e o código 0 e o aviso em stderr seguem conferidos: a saída diz mais do que dizia. A conta da parcial anda em menos casos, mas isso só adia o `fim=incerto`, dentro dos tetos de 10 e de 720 leituras, e nunca produz verde. O rótulo segue sendo decisão do dono.
 
 ## Parecer
-Aprovado. O vigia deixa de dizer verde quando ninguém informou os obrigatórios e toda espera tem prazo, com teste de comportamento e CI do head verde fora do agregador que espera o parecer. O A1 exige que o exigido nasça já concluído depois de 31 a 39 leituras parciais seguidas, com o `mergeable` ainda não calculado; o efeito é um incerto a mais, nunca um verde falso. Os três viram cartão depois do merge.
+Aprovado, sem achado novo. Os ajustes pedidos pelas três revisões estão certos, com teste de comportamento e CI do head verde fora dos agregadores que esperam parecer ou rótulo.
