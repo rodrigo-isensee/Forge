@@ -621,11 +621,11 @@ def gravar(nome, dados, dir_fd):
 def ignorar_no_git(fd, seco=False):
     """M3.4 (E1.4000): a pasta do fd fica fora do git do projeto por um .gitignore só com `*`, criado se falta (com `seco`, não). O
     que já existe não é tocado: link, outro tipo ou outro texto sobe OSError."""
-    if seco and not ha(".gitignore", fd):
-        return
     if not seco:
         with contextlib.suppress(FileExistsError):
             gravar(".gitignore", b"*\n", fd)
+    elif not ha(".gitignore", fd):
+        return
     with os.fdopen(abrir_regular(".gitignore", fd), "rb") as f:
         if f.read(3) != b"*\n":
             raise OSError("o .gitignore que já existe não é só `*`")
@@ -658,7 +658,7 @@ def para_espera(copia, pasta, modelo, chave, dados, detecta):
         if not registro_valido(registro, detecta):
             motivo = f"o registro sai do esquema ({json.dumps(registro)})"
         elif not promovivel(modelo, dados["lockfile"]):
-            motivo = f"o instalar.json não declara como conferir {dados['lockfile']}"
+            return  # sem aviso: não é falha, e se repetiria em toda cópia do projeto
         elif all(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto"))):
             motivo = "a chave já tem modelo e âncora"
         elif uso_do_disco(casa) > LIMIAR_DISCO:

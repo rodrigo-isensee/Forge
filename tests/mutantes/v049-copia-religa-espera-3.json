@@ -76,8 +76,8 @@
       "id": "M24",
       "guarda": "o --seco confere o .gitignore que ja existe (M3.4)",
       "arquivo": "bin/forge-copia",
-      "de": "if seco and not ha(\".gitignore\", fd):",
-      "para": "if seco:",
+      "de": "    elif not ha(\".gitignore\", fd):",
+      "para": "    elif True:",
       "testes": [
         "tests.test_forge_copia_deps.Promover.test_a3_4_deps_com_gitignore_que_nao_serve_recusa"
       ]

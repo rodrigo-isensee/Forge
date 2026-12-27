@@ -14,12 +14,12 @@
     },
     {
       "id": "M2",
-      "guarda": "so o --seco dispensa o .gitignore que falta (M3.4)",
+      "guarda": "o --seco dispensa o .gitignore que falta (M3.4)",
       "arquivo": "bin/forge-copia",
-      "de": "if seco and not ha(\".gitignore\", fd):",
-      "para": "if not ha(\".gitignore\", fd):",
+      "de": "    elif not ha(\".gitignore\", fd):",
+      "para": "    elif False:",
       "testes": [
-        "tests.test_forge_copia_deps.PorProjeto.test_a3_4_espera_e_modelo_ficam_fora_do_git_do_projeto"
+        "tests.test_forge_copia_deps.Promover.test_seco_que_promoveria_nao_escreve_nem_le_a_pasta_corrente"
       ]
     },
     {

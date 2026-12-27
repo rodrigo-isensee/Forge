@@ -359,6 +359,15 @@ class Modelo(tfc.Base):
             MOD.para_espera(str(d), str(d), spec["modelo"], MOD.chave_de(dados), dados, spec["detecta"])
         return err.getvalue()
 
+    def test_instalar_nao_cria_espera(self):
+        """M3.5: com o lockfile sem `conferencia`, cada cópia instala a própria, sem espera, sem clone e sem falar dela, como na 0.50.4."""
+        for nome in ("a0", "a1"):
+            r = self.roda(self.wt / nome, "--instalar")
+            self.instalou_a_propria(self.wt / nome, r, "sem modelo de dependências da chave")
+            self.assertNotIn("espera", r.stderr)
+            self.assertFalse(os.path.lexists(self.pasta / "deps-espera"))
+        self.assertFalse(self.cp_log.exists(), "clonou a instalação própria")
+
     def com_conferencia(self):
         """O pacote cujo --instalar cria a espera (E1.4000)."""
         shutil.rmtree(self.fora / "raiz")
@@ -412,7 +421,7 @@ class Modelo(tfc.Base):
                 self.assertIn(f"{lock} em .", r.stderr)
                 self.assertTrue((d / "node_modules").is_dir())
                 self.assertEqual(len(self.esperas()), nascem, r.stderr)
-                self.assertEqual("não declara como conferir" in r.stderr, not nascem)
+                self.assertEqual("espera" in r.stderr, bool(nascem), r.stderr)
                 shutil.rmtree(self.pasta / "deps-espera", ignore_errors=True)
         confere = {"conferencia": {"a": ["x", "igual"], "b": ["x", "subconjunto-json:p"], "c": ["x", "subconjunto-json:p"]}, "ausentes": {"c": {}}}
         self.assertEqual([MOD.promovivel(confere, n) for n in "abcd"], [True, False, True, False])
