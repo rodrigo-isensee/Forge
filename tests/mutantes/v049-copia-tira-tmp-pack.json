@@ -1,0 +1,136 @@
+{
+  "pedido": "v049-copia-tira-tmp-pack",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-TMP-PACK (E1.3999): só as pastas de processo do /proc contam",
+      "arquivo": "bin/forge-copia",
+      "de": "pids = [p for p in os.listdir(\"/proc\") if p.isdigit()]\n        if os.readlink",
+      "para": "pids = [p for p in os.listdir(\"/proc\") if True]\n        if os.readlink",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Tira.test_sem_a_pasta_das_copias_o_principal_e_limpo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-TMP-PACK (E1.3999): o /proc que não mostra nem este processo segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.readlink(\"/proc/self\") not in pids:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Aberto.test_a2_1_proc_que_nao_mostra_nem_este_processo_segura"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-TMP-PACK (E1.3999): M2.1: a leitura negada segura o arquivo",
+      "arquivo": "bin/forge-copia",
+      "de": "        return f\"não sei se está aberto ({e})\"",
+      "para": "        return None",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Aberto.test_a2_1_processo_que_nega_a_leitura_segura_e_a_rodada_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-TMP-PACK (E1.3999): M2.2: compara dispositivo e inode do que está aberto",
+      "arquivo": "bin/forge-copia",
+      "de": "if (s.st_dev, s.st_ino) == arquivo:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Aberto.test_a2_7_git_vivo_com_mtime_velho_fica_e_morto_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-TMP-PACK (E1.3999): M2.2: a comparação não é pelo caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "if (s.st_dev, s.st_ino) == arquivo:",
+      "para": "if (s.st_dev, s.st_ino) == arquivo and \"/wt/\" in os.readlink(f\"/proc/{pid}/fd/{n}\"):",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Aberto.test_a2_2_aberto_por_outro_caminho_segura"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-TMP-PACK (E1.3999): o processo que saiu no meio não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "            with contextlib.suppress(FileNotFoundError, ProcessLookupError):\n                for n in",
+      "para": "            with contextlib.suppress():\n                for n in",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Aberto.test_a2_1_processo_que_saiu_no_meio_nao_segura"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-TMP-PACK (E1.3999): o fd que fechou no meio não esconde os outros do processo",
+      "arquivo": "bin/forge-copia",
+      "de": "with contextlib.suppress(FileNotFoundError, ProcessLookupError):  # só este fd",
+      "para": "with contextlib.suppress():  # só este fd",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Aberto.test_a2_1_fd_que_fechou_no_meio_nao_esconde_os_outros"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.5: só arquivo comum",
+      "arquivo": "bin/forge-copia",
+      "de": "if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or",
+      "para": "if s.st_nlink != 1 or",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_5_so_arquivo_comum_com_um_link"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.5: só com um link",
+      "arquivo": "bin/forge-copia",
+      "de": "if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or",
+      "para": "if not stat.S_ISREG(s.st_mode) or",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_5_so_arquivo_comum_com_um_link"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.8: exatamente 24 h fica",
+      "arquivo": "bin/forge-copia",
+      "de": "not agora - s.st_mtime > TMP_PACK_S",
+      "para": "not agora - s.st_mtime >= TMP_PACK_S",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.IdadeETroca.test_a2_8_so_acima_de_24_h_e_nunca_no_futuro"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.8: o mtime no futuro fica",
+      "arquivo": "bin/forge-copia",
+      "de": "not agora - s.st_mtime > TMP_PACK_S",
+      "para": "not abs(agora - s.st_mtime) > TMP_PACK_S",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.IdadeETroca.test_a2_8_so_acima_de_24_h_e_nunca_no_futuro"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.9: a identidade relida logo antes do unlink",
+      "arquivo": "bin/forge-copia",
+      "de": "if identidade(nome, pack) != antes:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.IdadeETroca.test_a2_9_troca_entre_a_conferencia_e_o_unlink_fica"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-TMP-PACK (E1.3999): o motivo segura o arquivo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        aviso_tmp_pack(",
+      "para": "    if False:\n        aviso_tmp_pack(",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Aberto.test_a2_7_git_vivo_com_mtime_velho_fica_e_morto_sai"
+      ]
+    }
+  ]
+}

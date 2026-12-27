@@ -4,22 +4,22 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "a instalacao da copia nao cria espera (chamada religada)",
+      "guarda": "o interruptor em False desliga a criacao (a reversao do corte)",
       "arquivo": "bin/forge-copia",
       "de": "        if chave and ESPERA_AUTOMATICA:\n",
       "para": "        if chave:\n",
       "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_instalar_nao_cria_espera"
+        "tests.test_forge_copia_deps.Modelo.test_sem_chave_nao_vai_a_espera_mesmo_ligada"
       ]
     },
     {
       "id": "M2",
-      "guarda": "a criacao automatica nasce desligada",
+      "guarda": "a criacao automatica nasce ligada",
       "arquivo": "bin/forge-copia",
-      "de": "ESPERA_AUTOMATICA = False  #",
-      "para": "ESPERA_AUTOMATICA = True  #",
+      "de": "ESPERA_AUTOMATICA = True  #",
+      "para": "ESPERA_AUTOMATICA = False  #",
       "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_instalar_nao_cria_espera"
+        "tests.test_forge_copia_deps.Modelo.test_instalar_cria_uma_espera_por_chave"
       ]
     }
   ]

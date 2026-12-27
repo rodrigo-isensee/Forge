@@ -36,8 +36,8 @@
       "id": "CLB23",
       "guarda": "COPIA-BASE-OBJETOS (E1.2154): o fsck que acusa objeto falso barra a base",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc := git_fora(\"--git-dir\", repo, \"fsck\"",
-      "para": "    if rc := 0 and git_fora(\"--git-dir\", repo, \"fsck\"",
+      "de": "    if rc := git_fora(\"--git-dir\", repo, *COM_INDICE, \"fsck\"",
+      "para": "    if rc := 0 and git_fora(\"--git-dir\", repo, *COM_INDICE, \"fsck\"",
       "testes": [
         "tests.test_forge_copia_base.Veneno.test_objeto_trocado_no_principal_nao_chega_a_base"
       ]
@@ -76,8 +76,8 @@
       "id": "CLB27",
       "guarda": "COPIA-BASE-OBJETOS (E1.2154): o git fora do sandbox roda com o teto (qa A1)",
       "arquivo": "bin/forge-copia",
-      "de": "*SEM_GC, *args], timeout=TETO_BASE_S).returncode",
-      "para": "*SEM_GC, *args]).returncode",
+      "de": "*SEM_GC, *args], TETO_BASE_S)",
+      "para": "*SEM_GC, *args], None)",
       "testes": [
         "tests.test_forge_copia_base.Atualizar.test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc"
       ]

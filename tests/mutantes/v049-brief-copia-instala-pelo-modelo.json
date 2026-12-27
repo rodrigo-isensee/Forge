@@ -1,0 +1,57 @@
+{
+  "pedido": "v049-brief-copia-instala-pelo-modelo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a frase proíbe instalar ou copiar as dependências à mão",
+      "arquivo": "bin/forge-check",
+      "de": "nunca as instale nem as copie à mão\"",
+      "para": "instale-as como quiser\"",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_codigo_traz_instalar_e_a_frase",
+        "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_parecer_traz_instalar_e_a_frase"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a cópia nova do parecer leva --instalar",
+      "arquivo": "bin/forge-check",
+      "de": "--revisao --instalar` e o --origem",
+      "para": "--revisao` e o --origem",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_parecer_traz_instalar_e_a_frase"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a linha do parecer leva a frase",
+      "arquivo": "bin/forge-check",
+      "de": "nunca git clone à mão); \"\n                         f\"{DEPS_DA_COPIA}; ",
+      "para": "nunca git clone à mão); \"\n                         f\"",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_parecer_traz_instalar_e_a_frase"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a cópia nova do código leva --instalar",
+      "arquivo": "bin/forge-check",
+      "de": "--papel {papel_destino} --instalar` e o",
+      "para": "--papel {papel_destino}` e o",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_codigo_traz_instalar_e_a_frase"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a linha do código leva a frase",
+      "arquivo": "bin/forge-check",
+      "de": "worktree no lugar de clone); \"\n                         f\"{DEPS_DA_COPIA}; ",
+      "para": "worktree no lugar de clone); \"\n                         f\"",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_codigo_traz_instalar_e_a_frase"
+      ]
+    }
+  ]
+}

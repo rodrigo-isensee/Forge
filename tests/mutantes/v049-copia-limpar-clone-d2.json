@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "o status conferido tira o bytecode gerado",
       "arquivo": "bin/forge-copia",
-      "de": "if cmd[0] == \"status\":",
-      "para": "if False:",
+      "de": "if cmd[0] != \"status\":",
+      "para": "if True:",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_com_pycache_gerado_e_apagado"
       ]

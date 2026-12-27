@@ -6,8 +6,8 @@
       "id": "CLB36",
       "guarda": "COPIA-CLONE-BASE (E1.2170): só o origin da lista positiva usa a base",
       "arquivo": "bin/forge-copia",
-      "de": "    if not URL_DA_BASE.fullmatch(url):\n        return None, f\"o origin {url!r} não é",
-      "para": "    if False:\n        return None, f\"o origin {url!r} não é",
+      "de": "    if not modo_da_base(url):",
+      "para": "    if False:",
       "testes": [
         "tests.test_forge_copia_base.Clone.test_origin_fora_da_lista_positiva_nao_usa_base_mesmo_com_a_marca"
       ]

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-tmp-pack-base",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): o origin fora da lista positiva não tem base",
+      "arquivo": "bin/forge-copia",
+      "de": "    if modo_da_base(url) is None:\n        return\n    objetos, base",
+      "para": "    if False:\n        return\n    objetos, base",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_origin_fora_da_lista_ou_git_com_commondir_nao_tem_base"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): o .git com commondir não diz de quem é a base",
+      "arquivo": "bin/forge-copia",
+      "de": "    dele = git_da_pasta(topo)\n    if dele is None:",
+      "para": "    dele = os.path.join(topo, \".git\")\n    if dele is None:",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_origin_fora_da_lista_ou_git_com_commondir_nao_tem_base"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): sem .git de verdade, a etapa acaba ali, sem erro",
+      "arquivo": "bin/forge-copia",
+      "de": "    if dele is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_origin_fora_da_lista_ou_git_com_commondir_nao_tem_base"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): o --seco não pede a trava",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not apagar:\n        tirar_do_pack(",
+      "para": "    if False:\n        tirar_do_pack(",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_seco_diz_sem_a_trava_e_no_sandbox_o_apagar_nao_tira"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): a trava aberta por link não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "os.open(p, f | os.O_NOFOLLOW)",
+      "para": "os.open(p, f)",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_trava_que_nao_abre_so_avisa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): a trava ocupada deixa a base para depois",
+      "arquivo": "bin/forge-copia",
+      "de": "            fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)\n            tirar_do_pack(",
+      "para": "            tirar_do_pack(",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_trava_ocupada_fica_para_a_proxima_passada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): a base ausente não avisa",
+      "arquivo": "bin/forge-copia",
+      "de": "    except FileNotFoundError:  # base ausente\n        pass\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_base_ausente_ou_desligada_nao_avisa_nem_cria_nada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-TMP-PACK-BASE (E1.4117): a trava que não abre só avisa",
+      "arquivo": "bin/forge-copia",
+      "de": "        aviso_tmp_pack(f\"não travei a base {base!r} ({e.strerror})\")",
+      "para": "        raise",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.BaseDeObjetos.test_trava_que_nao_abre_so_avisa"
+      ]
+    }
+  ]
+}

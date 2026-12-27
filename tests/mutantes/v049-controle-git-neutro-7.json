@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CGN-M76",
+      "guarda": "o git que responderia por outra pasta que não a do submódulo reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "        if ler_do_git(dentro, \"rev-parse\", \"--show-toplevel\") != dentro + \"\\n\":",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_pasta_de_trabalho_do_submodulo_desviada_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M77",
+      "guarda": "o git status que falha no submódulo reprova",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "        if codigo != 0:\n            raise OSError(errno.EIO, \"git status falhou no submódulo\", dentro)",
+      "para": "        if False:\n            raise OSError(errno.EIO, \"git status falhou no submódulo\", dentro)",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_leitura_que_falha_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M78",
+      "guarda": "a config em vigor no submódulo entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if submodulo or indice:",
+      "para": "    if indice:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_config_que_a_leitura_protegida_troca_reprova_se_muda"
+      ]
+    },
+    {
+      "id": "CGN-M79",
+      "guarda": "sem submódulo nem arquivo com filtro, a config do usuário não conta",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if submodulo or indice:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_config_que_a_leitura_protegida_troca_reprova_se_muda"
+      ]
+    },
+    {
+      "id": "CGN-M80",
+      "guarda": "o nome antigo do arquivo renomeado não passa por item do git status",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "        if set(\"RC\") & set(item[:2]):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_arquivo_renomeado_e_editado_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M81",
+      "guarda": "o atributo que escolhe o filtro entra na conferência em todos os lotes",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "range(0, len(filtrados), LOTE)",
+      "para": "range(0, 1, LOTE)",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_atributo_trocado_depois_do_primeiro_lote_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M82",
+      "guarda": "o que o índice e o .gitmodules mandam ignorar do submódulo entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if submodulos:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_marca_ou_regra_que_esconde_o_submodulo_sujo_reprova"
+      ]
+    },
+    {
+      "id": "CGN-M83",
+      "guarda": "o objeto do índice do arquivo com filtro entra na conferência",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "\"-s\", \"-v\", \"-z\", \"--\", *FILTRO",
+      "para": "\"-v\", \"-z\", \"--\", *FILTRO",
+      "testes": [
+        "tests.test_controle_git_neutro.DuranteASuite.test_filtro_que_muda_sem_o_arquivo_mudar_reprova"
+      ]
+    }
+  ]
+}

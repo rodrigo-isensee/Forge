@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K9",
+      "guarda": "A4: o github.com em outra escrita nunca vai ao modo local",
+      "arquivo": "bin/forge-copia",
+      "de": "    if re.match(r\"https://([^/]*\\.)?github\\.com[:/]\", url):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_url_fora_da_lista_nao_cria_nem_serve_base"
+      ]
+    },
+    {
+      "id": "K10",
+      "guarda": "A4: também o subdomínio do github.com",
+      "arquivo": "bin/forge-copia",
+      "de": "([^/]*\\.)?github\\.com[:/]",
+      "para": "github\\.com[:/]",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_url_fora_da_lista_nao_cria_nem_serve_base"
+      ]
+    },
+    {
+      "id": "K11",
+      "guarda": "A4: também o github.com com porta",
+      "arquivo": "bin/forge-copia",
+      "de": "github\\.com[:/]",
+      "para": "github\\.com/",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_url_fora_da_lista_nao_cria_nem_serve_base"
+      ]
+    },
+    {
+      "id": "K12",
+      "guarda": "A4: o GitHub segue pela rede",
+      "arquivo": "bin/forge-copia",
+      "de": "topo if modo == \"local\" else None",
+      "para": "topo if True else None",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_github_sem_rede_nao_cai_no_modo_local"
+      ]
+    },
+    {
+      "id": "K13",
+      "guarda": "A5: a forma da URL casa inteira",
+      "arquivo": "bin/forge-copia",
+      "de": "URL_PROPRIA.fullmatch(url)",
+      "para": "URL_PROPRIA.match(url)",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_url_fora_da_lista_nao_cria_nem_serve_base"
+      ]
+    },
+    {
+      "id": "K14",
+      "guarda": "A5: a URL tem ao menos dono e repositório",
+      "arquivo": "bin/forge-copia",
+      "de": "[A-Za-z0-9_.-]*){2,}",
+      "para": "[A-Za-z0-9_.-]*){1,}",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_url_fora_da_lista_nao_cria_nem_serve_base"
+      ]
+    },
+    {
+      "id": "K15",
+      "guarda": "A5: nenhum nome do caminho começa com ponto ou traço",
+      "arquivo": "bin/forge-copia",
+      "de": "(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*){2,}",
+      "para": "(?:/[A-Za-z0-9_.-]+){2,}",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_url_fora_da_lista_nao_cria_nem_serve_base"
+      ]
+    },
+    {
+      "id": "K16",
+      "guarda": "A5: a criação e o uso da base leem a mesma lista",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not modo_da_base(url):",
+      "para": "    if not url.startswith(\"https://\"):",
+      "testes": [
+        "tests.test_forge_copia_base.Lista.test_url_fora_da_lista_nao_cria_nem_serve_base"
+      ]
+    }
+  ]
+}

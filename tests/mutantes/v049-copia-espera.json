@@ -14,10 +14,10 @@
     },
     {
       "id": "M2",
-      "guarda": "chave com modelo ou ancora nao cria espera",
+      "guarda": "chave com o par modelo e ancora nao cria espera",
       "arquivo": "bin/forge-copia",
-      "de": "        elif any(os.path.lexists(c) for c in (os.path.join(casa, \"deps\", chave)",
-      "para": "        elif False and any(os.path.lexists(c) for c in (os.path.join(casa, \"deps\", chave)",
+      "de": "        elif all(os.path.lexists(c) for c in (os.path.join(casa, \"deps\", chave)",
+      "para": "        elif False and all(os.path.lexists(c) for c in (os.path.join(casa, \"deps\", chave)",
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_disco_acima_do_limiar_ou_chave_com_modelo_nao_cria_espera"
       ]
