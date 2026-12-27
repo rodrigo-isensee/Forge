@@ -642,6 +642,42 @@ class HistoricoTrocado(BaseSemLeitura):
                     if tipo == "worktree":  # ela sai pelo .lixo, que a volta seguinte contaria
                         (self.wt / ".lixo").rmdir()
 
+    def test_outro_espaco_de_trocas_no_ambiente_segura(self):
+        """v049 E1.4101: com o GIT_REPLACE_REF_BASE a troca mora fora de refs/replace; qualquer valor segura, mesmo o vazio."""
+        for tipo in ("clone", "worktree"):
+            for valor in ("refs/outra/", ""):
+                with self.subTest(tipo=tipo, valor=valor):
+                    d = self.nova(tipo, f"{tipo}{len(valor)}")
+                    self.trocar_arvore(d)
+                    velha = self.git(d, "replace", "-l").stdout.strip()
+                    self.git(d, "update-ref", f"refs/outra/{velha}", self.git(d, "rev-parse", f"refs/replace/{velha}").stdout.strip())
+                    self.git(d, "replace", "-d", velha)
+                    with mock.patch.dict(self.env, GIT_REPLACE_REF_BASE=valor):
+                        self.assertNotEqual(self.git(d, "status", "--porcelain").stdout, "")  # o git comum aceita a troca
+                        self.fica_nas_duas(d)
+                    self.git(d, "update-ref", "-d", f"refs/outra/{velha}")
+
+    def test_enxerto_que_esconde_commit_nao_enviado_segura(self):
+        """v049 E1.4101: o enxerto faz a origem parecer filha do commit local, e o parecer igual ao dele passaria por enviado."""
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="advice.graftFileDeprecated", GIT_CONFIG_VALUE_0="false")  # sem o aviso
+        for tipo in ("clone", "worktree"):
+            for via in ("arquivo", "ambiente"):
+                with self.subTest(tipo=tipo, via=via):
+                    d = self.nova(tipo, tipo + via)
+                    rascunho = d / ".forge" / "pareceres" / "v1" / "qa.md"
+                    rascunho.parent.mkdir(parents=True)
+                    for p in (d / "novo.md", rascunho):
+                        p.write_text("nunca enviado\n")
+                    self.git(d, "add", "novo.md")
+                    self.commit(d)
+                    padrao = Path(os.path.join(d, self.git(d, "rev-parse", "--git-path", "info/grafts").stdout.removesuffix("\n")))
+                    enxerto = padrao if via == "arquivo" else self.fora / tipo
+                    enxerto.write_text(self.git(d, "rev-parse", "origin/develop", "HEAD").stdout.replace("\n", " ").strip() + "\n")
+                    with mock.patch.dict(self.env, {} if via == "arquivo" else {"GIT_GRAFT_FILE": str(enxerto)}):
+                        self.assertEqual(self.git(d, "rev-list", "HEAD", "--not", "--remotes").stdout, "")  # o commit some da conta
+                        self.fica_nas_duas(d)
+                    enxerto.unlink()
+
     def test_entrada_que_o_git_nao_lista_segura(self):
         d = self.nova("worktree")  # no clone, o rev-list --all já falha com ela
         p = self.trocas(d)

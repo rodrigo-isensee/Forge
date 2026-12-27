@@ -68,7 +68,8 @@ registros que o Forge grava em `.forge/run/`: `testes.log`, `erros.log`, `pesado
 ignorados e com o caminho exato. Perda aceita pelo dono (2026-12-26 12:53): o conteúdo deles some com a cópia, sem conferência.
 Nem o parecer já enviado: `.forge/pareceres/<pedido>/<tipo>.md` (review, revisao-seguranca, revisao-devops ou qa), arquivo comum de até
 1 MiB, sem link em nenhum nível, com os mesmos bytes de um arquivo da árvore do HEAD, que tem de estar na origem; na dúvida, segura.
-A conferência lê o histórico real, sem o `git replace`, e a cópia com qualquer entrada em refs/replace fica.
+A conferência lê o histórico real, sem o `git replace`, e a cópia com qualquer entrada em refs/replace, com info/grafts ou com
+GIT_REPLACE_REF_BASE ou GIT_GRAFT_FILE no ambiente, mesmo vazias, fica.
 O `git status` que escreve qualquer coisa na saída de erro segura a cópia, mesmo com rc 0: a pasta que ele não abre só aparece ali.
 COPIA-GIT-ANINHADO (limpar e varrer): `.git` abaixo da raiz (pasta, arquivo ou link), pasta que não abre ou arquivo sem leitura no
 .git da cópia a segura: nesses casos o git pode sair com rc 0 e sem aviso. Custo aceito: o `.git` aninhado sem trabalho também segura.
@@ -1261,19 +1262,29 @@ def publicado(g, real, entrada):
     return rc == 0 and any(e.startswith((f"100644 blob {sha}\t", f"100755 blob {sha}\t")) for e in arvore.split("\0"))
 
 
+TROCA_NO_AMBIENTE = ("GIT_REPLACE_REF_BASE", "GIT_GRAFT_FILE")
+
+
 def historico_trocado(g, real):
     """COPIA-LIMPAR-PYCACHE: há entrada em refs/replace, solta ou empacotada (na worktree, as do principal), ou não deu para ler. A
     conferência lê o histórico real, e o objeto da troca pode só existir ali. A pasta é lida à parte: a ref quebrada e a pasta sem
-    leitura saem do for-each-ref com rc 0; o rev-parse que falha deixa a própria cópia no lugar dela, nunca vazia."""
+    leitura saem do for-each-ref com rc 0; o rev-parse que falha deixa a própria cópia no lugar dela, nunca vazia. O ambiente pode pôr
+    as trocas em outro espaço, e o enxerto (info/grafts ou o arquivo do ambiente), que o --no-replace-objects não desliga, pode
+    esconder o commit não enviado (E1.4101)."""
+    if any(v in os.environ for v in TROCA_NO_AMBIENTE):
+        return True
     rc, trocas = ler([*g, "for-each-ref", "--format=%(refname)", "refs/replace/"])
     if rc or trocas:
         return True
-    try:
-        return bool(os.listdir(os.path.join(real, ler([*g, "rev-parse", "--git-path", "refs/replace"])[1].removesuffix("\n"))))
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return True
+    for nome, olhar in (("info/grafts", os.lstat), ("refs/replace", os.listdir)):
+        try:
+            if olhar(os.path.join(real, ler([*g, "rev-parse", "--git-path", nome])[1].removesuffix("\n"))):
+                return True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True
+    return False
 
 
 def fora_da_vista(real, dele):
@@ -1329,7 +1340,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         if rc or saida.strip():
             return f"a cópia {real} tem {motivo}; ela fica"
     if historico_trocado(g, real):
-        return f"a cópia {real} tem histórico trocado por `git replace` (ou refs/replace que não abre); ela fica (veja com `git replace -l`)"
+        return (f"a cópia {real} tem histórico trocado por `git replace` ou enxerto (ou que não abre); ela fica (veja `git replace -l`, "
+                f"info/grafts e, no ambiente, {' e '.join(TROCA_NO_AMBIENTE)})")
     if not worktree and ler([*g, "worktree", "list", "--porcelain"])[1].count("worktree ") != 1:
         return f"o clone {real} tem worktree ligada; ele fica"
     rc, indice = ler([*g, "ls-files", "-v", "-z"])  # depois do status: o bit posto entre os dois ainda segura a cópia
