@@ -66,7 +66,7 @@
       "id": "M20",
       "guarda": "COPIA-TMP-PACK (E1.3999): A2.4: nenhum nível segue link",
       "arquivo": "bin/forge-copia",
-      "de": "pack = abrir_sem_link((*casa, \".git\", \"objects\", \"pack\"))",
+      "de": "pack = abrir_sem_link(niveis)",
       "para": "pack = os.open(onde, os.O_RDONLY)",
       "testes": [
         "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_4_nenhum_nivel_segue_link"
@@ -86,8 +86,8 @@
       "id": "M22",
       "guarda": "COPIA-TMP-PACK (E1.3999): a worktree e a entrada que não é cópia não avisam",
       "arquivo": "bin/forge-copia",
-      "de": "        except (FileNotFoundError, NotADirectoryError):  # worktree",
-      "para": "        except FileNotFoundError:  # worktree",
+      "de": "    except (FileNotFoundError, NotADirectoryError):  # worktree",
+      "para": "    except FileNotFoundError:  # worktree",
       "testes": [
         "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_4_git_arquivo_e_commondir_plantado"
       ]
@@ -96,8 +96,8 @@
       "id": "M23",
       "guarda": "COPIA-TMP-PACK (E1.3999): A2.12: a pasta que não abre só avisa",
       "arquivo": "bin/forge-copia",
-      "de": "            aviso_tmp_pack(f\"não abri {onde!r} ({e.strerror})\")\n            continue",
-      "para": "            raise",
+      "de": "        aviso_tmp_pack(f\"não abri {onde!r} ({e.strerror})\")\n        return",
+      "para": "        raise",
       "testes": [
         "tests.test_forge_copia_tmp_pack.SandboxEFalha.test_a2_12_falha_so_avisa_e_nao_muda_as_linhas_nem_o_rc"
       ]
@@ -106,8 +106,8 @@
       "id": "M24",
       "guarda": "COPIA-TMP-PACK (E1.3999): A2.12: a pasta que não lista só avisa",
       "arquivo": "bin/forge-copia",
-      "de": "            aviso_tmp_pack(f\"não li {onde!r} ({e.strerror})\")",
-      "para": "            raise",
+      "de": "        aviso_tmp_pack(f\"não li {onde!r} ({e.strerror})\")",
+      "para": "        raise",
       "testes": [
         "tests.test_forge_copia_tmp_pack.SandboxEFalha.test_a2_12_falha_so_avisa_e_nao_muda_as_linhas_nem_o_rc"
       ]
@@ -116,8 +116,8 @@
       "id": "M25",
       "guarda": "COPIA-TMP-PACK (E1.3999): A2.12: o arquivo que não sai só avisa e não para os outros",
       "arquivo": "bin/forge-copia",
-      "de": "                    aviso_tmp_pack(f\"não tirei {os.path.join(onde, nome)!r} ({e.strerror})\")",
-      "para": "                    raise",
+      "de": "                aviso_tmp_pack(f\"não tirei {os.path.join(onde, nome)!r} ({e.strerror})\")",
+      "para": "                raise",
       "testes": [
         "tests.test_forge_copia_tmp_pack.SandboxEFalha.test_a2_12_falha_so_avisa_e_nao_muda_as_linhas_nem_o_rc"
       ]
