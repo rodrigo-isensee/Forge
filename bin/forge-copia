@@ -117,7 +117,8 @@ COPIA-TMP-PACK (varrer, v049 E1.3999): com a trava e antes da lista, o --apagar 
 (menos `dono-*`, `base`, `-*` e .lixo) a sobra de um git interrompido: nome exato tmp_pack_ e 6 letras ou números, arquivo comum, um
 link só, parado há mais de 24 h, que nenhum processo tem aberto (por dispositivo e inode; o que nega a leitura segura, e a rodada
 avisa). As pastas são abertas nível a nível, sem seguir link nem perguntar ao git. No sandbox não apaga e diz; o --seco diz o que
-tiraria e o tamanho. Falha só avisa: não muda o destino de cópia nem o código de saída. A base de objetos fica de fora.
+tiraria e o tamanho. Falha só avisa: não muda o destino de cópia nem o código de saída. O mesmo vale na
+base de objetos do origin do principal (E1.4117), com a trava dela na mão: ocupada, fica para a próxima passada.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
@@ -2094,8 +2095,57 @@ def tirar_um_tmp_pack(nome, pack, onde, apagar, agora):
     print(f"{verbo} o tmp_pack velho {dito}")
 
 
+def tirar_do_pack(niveis, apagar, agora):
+    """COPIA-TMP-PACK: passa pela pasta de packs de `niveis`, aberta nível a nível; a falha só avisa."""
+    onde = os.path.join(*niveis)
+    try:
+        pack = abrir_sem_link(niveis)
+    except (FileNotFoundError, NotADirectoryError):  # worktree (.git é arquivo), link ou entrada que não é cópia
+        return
+    except OSError as e:
+        aviso_tmp_pack(f"não abri {onde!r} ({e.strerror})")
+        return
+    try:
+        for nome in sorted(filter(TMP_PACK.fullmatch, os.listdir(pack))):
+            try:
+                tirar_um_tmp_pack(nome, pack, onde, apagar, agora)
+            except OSError as e:
+                aviso_tmp_pack(f"não tirei {os.path.join(onde, nome)!r} ({e.strerror})")
+    except OSError as e:
+        aviso_tmp_pack(f"não li {onde!r} ({e.strerror})")
+    finally:
+        os.close(pack)
+
+
+def tirar_da_base(topo, apagar, agora):
+    """COPIA-TMP-PACK-BASE (E1.4117): o mesmo na base de objetos do origin de `topo`, com a trava do `base --atualizar` na mão e sem
+    esperar por ela. Nada é criado: a base nasce com a trava ao lado, e sem uma delas não há o que limpar. O --seco não trava."""
+    dele = git_da_pasta(topo)
+    if dele is None:
+        return
+    g = ["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO]
+    url = url_normal(ler([*g, "config", "--file", os.path.join(dele, "config"), "--get", "remote.origin.url"])[1])
+    if modo_da_base(url) is None:
+        return
+    objetos, base = objetos_da_url(url)
+    niveis = (*os.path.split(objetos), os.path.basename(base), "objects", "pack")
+    if not apagar:
+        tirar_do_pack(niveis, apagar, agora)
+        return
+    try:
+        with open(base + ".trava", "r+b", buffering=0, opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW)) as trava:
+            fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            tirar_do_pack(niveis, apagar, agora)
+    except FileNotFoundError:  # base ausente
+        pass
+    except BlockingIOError:
+        aviso_tmp_pack(f"não passei pela base {base!r}: a trava dela está ocupada; fica para a próxima passada")
+    except OSError as e:
+        aviso_tmp_pack(f"não travei a base {base!r} ({e.strerror})")
+
+
 def tirar_tmp_pack(topo, pasta, apagar, agora):
-    """COPIA-TMP-PACK: passa pelo principal (`topo`) e por cada cópia da `pasta`; a falha só avisa, e não há veredito a devolver."""
+    """COPIA-TMP-PACK: passa pelo principal (`topo`), por cada cópia da `pasta` e pela base de objetos; não há veredito a devolver."""
     if apagar and "SANDBOX_RUNTIME" in os.environ:
         aviso_tmp_pack("não tiro no sandbox (SANDBOX_RUNTIME)")
         return
@@ -2103,24 +2153,8 @@ def tirar_tmp_pack(topo, pasta, apagar, agora):
     with contextlib.suppress(OSError):  # sem a pasta das cópias, só o principal
         casas += [(pasta, n) for n in sorted(os.listdir(pasta)) if not any(fnmatch.fnmatchcase(n, p) for p in fora)]
     for casa in casas:
-        onde = os.path.join(*casa, ".git", "objects", "pack")
-        try:
-            pack = abrir_sem_link((*casa, ".git", "objects", "pack"))
-        except (FileNotFoundError, NotADirectoryError):  # worktree (.git é arquivo), link ou entrada que não é cópia
-            continue
-        except OSError as e:
-            aviso_tmp_pack(f"não abri {onde!r} ({e.strerror})")
-            continue
-        try:
-            for nome in sorted(filter(TMP_PACK.fullmatch, os.listdir(pack))):
-                try:
-                    tirar_um_tmp_pack(nome, pack, onde, apagar, agora)
-                except OSError as e:
-                    aviso_tmp_pack(f"não tirei {os.path.join(onde, nome)!r} ({e.strerror})")
-        except OSError as e:
-            aviso_tmp_pack(f"não li {onde!r} ({e.strerror})")
-        finally:
-            os.close(pack)
+        tirar_do_pack((*casa, ".git", "objects", "pack"), apagar, agora)
+    tirar_da_base(topo, apagar, agora)
 
 
 def varrer(base, apagar=False, enviadas=False, entregues=False):
@@ -2156,7 +2190,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     if entregues:
         pedidos = fila(casa)
         if pedidos is None:
-            return recusa(f"--entregues: a fila {FILA} é link, não é arquivo regular ou passa de {FILA_MAX} bytes; nada apagado")
+            return recusa(f"--entregues: a fila {FILA} é link, não é arquivo regular ou passa de {FILA_MAX} bytes; nenhuma cópia apagada")
         nomes = sorted(pedidos)
     conta = {"sairia": 0, "fica": 0, "apagada": 0}
     for nome in nomes:

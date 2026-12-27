@@ -1,8 +1,12 @@
-"""bin/forge-copia varrer: a sobra velha de um git interrompido (tmp_pack_ e 6 letras ou números) sai do principal e das cópias, e a de
-um git que ainda trabalha fica (COPIA-LEVE-DISCO, v049 E1.3999). Um teste por ataque (A2.1 a A2.12). O /proc mostrado ao programa é só o
-deste processo e o dos filhos do teste: a máquina que roda a suíte pode ter processo que nega a leitura, e aí nada sairia."""
+"""bin/forge-copia varrer: a sobra velha de um git interrompido (tmp_pack_ e 6 letras ou números) sai do principal, das cópias e da
+base de objetos do projeto, e a de um git que ainda trabalha fica (COPIA-LEVE-DISCO, v049 E1.3999 e E1.4117). Um teste por ataque
+(A2.1 a A2.12). O /proc mostrado ao programa é só o deste processo e o dos filhos do teste: a máquina que roda a suíte pode ter
+processo que nega a leitura, e aí nada sairia."""
+import fcntl
+import hashlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -14,7 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 DIA = 86400
@@ -142,7 +146,7 @@ class Tira(BaseTmpPack):
 
 
 class Aberto(BaseTmpPack):
-    """A2.1, A2.2, A2.7 e A2.10: git que trabalha segura."""
+    """A2.1, A2.2 e A2.7: git que trabalha segura (o A2.10, da base, está em BaseDeObjetos)."""
 
     def test_a2_1_processo_que_nega_a_leitura_segura_e_a_rodada_avisa(self):
         self.pids.append("4999999")
@@ -201,15 +205,6 @@ class Aberto(BaseTmpPack):
         saida = self.etapa()
         self.assertFalse(arq.exists(), saida)
         self.git(self.wt / "c1", "fsck", "--full")
-
-    def test_a2_10_a_base_de_objetos_fica_de_fora(self):
-        """A trava dela é outra: a passada não toca nela, com o arquivo aberto ou não."""
-        pasta = self.home.parent / "estado" / "forge" / "objetos" / "0123456789abcdef.git" / "objects" / "pack"
-        pasta.mkdir(parents=True)
-        aberto, fechado = self.velho(pasta / NOME), self.velho(pasta / "tmp_pack_fechad")
-        with open(aberto, "rb"):
-            _, saida, erro = self.roda()
-        self.fica(aberto, fechado, saida=saida + erro)
 
 
 class OndeENome(BaseTmpPack):
@@ -347,6 +342,159 @@ class SandboxEFalha(BaseTmpPack):
                 self.assertEqual((rc, [ln for ln in saida.splitlines() if not ln.startswith("tirei ")]), (rc0, linhas0.splitlines()))
                 self.fica(velho, saida=saida + erro)
                 self.assertEqual(segundo.exists(), "não tirei" not in texto)  # a falha num arquivo não para os outros
+
+
+class BaseDeObjetos(BaseTmpPack):
+    """E1.4117: a base de objetos do origin do principal, com a trava dela na mão."""
+
+    URL = "https://github.com/dono/repo"
+
+    def setUp(self):
+        super().setUp()
+        self.git(self.origem, "remote", "set-url", "origin", self.URL)
+        self.objetos = self.home.parent / "estado" / "forge" / "objetos"
+        self.base = self.da_url(self.URL)
+
+    def da_url(self, url):
+        return self.objetos / f"{hashlib.sha256(url.encode()).hexdigest()[:16]}.git"
+
+    def pack(self, copia):
+        return Path(copia) / "objects" / "pack" if Path(copia).name.endswith(".git") else super().pack(copia)
+
+    def trava(self, base):
+        return base.with_name(base.name + ".trava")
+
+    def com_base(self, url=URL):
+        """Uma base de verdade, com a trava que o `base --atualizar` deixa, e uma sobra velha nela."""
+        base = self.da_url(url)
+        self.objetos.mkdir(parents=True, exist_ok=True)
+        self.git(self.fora, "clone", "-q", "--bare", "--no-local", str(self.origem), str(base))
+        remoto_sem_manutencao(base)
+        self.trava(base).touch()
+        return self.sobra(base)
+
+    def travar(self):
+        fd = os.open(self.trava(self.base), os.O_RDWR)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+
+    def test_a_velha_sai_a_nova_fica_e_o_fsck_passa(self):
+        velha = self.com_base()
+        nova = self.sobra(self.base, "tmp_pack_nova00", 3600)
+        bons = sorted(set(os.listdir(self.pack(self.base))) - {velha.name})
+        self.assertGreaterEqual(len(bons), 3)
+        rc, saida, erro = self.roda()
+        self.assertEqual((rc, velha.exists(), nova.exists()), (0, False, True), saida + erro)
+        self.assertIn(f"tirei o tmp_pack velho {str(velha)!r} (2.0 MB)", saida)
+        self.assertEqual(sorted(os.listdir(self.pack(self.base))), bons)
+        nova.unlink()
+        self.git(self.base, "fsck", "--full")
+
+    def test_a2_10_aberta_por_git_vivo_fica(self):
+        self.com_base()
+        _, viva = self.index_pack(self.base)
+        saida = self.etapa()
+        self.fica(viva, saida=saida)
+        self.assertIn(f"aberto pelo processo {self.pids[1]}", saida)
+
+    def test_trava_ocupada_fica_para_a_proxima_passada(self):
+        velha = self.com_base()
+        fd = self.travar()
+        rc, saida, erro = self.roda()
+        self.assertEqual(rc, 0)
+        self.fica(velha, saida=saida + erro)
+        self.assertIn("a trava dela está ocupada; fica para a próxima passada", erro)
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        saida = self.etapa()
+        self.assertFalse(velha.exists(), saida)
+
+    def test_a_trava_fica_na_mao_so_durante_a_limpeza_da_base(self):
+        """O `base --atualizar` da abertura não espera o resto da varredura."""
+        velha, vistas = self.com_base(), []
+
+        def tenta(nome, pack, onde, *_):
+            if onde == str(velha.parent):
+                with self.assertRaises(BlockingIOError):
+                    self.travar()
+                vistas.append(nome)
+        rc, saida, erro = self.roda(antes={"tirar_um_tmp_pack": tenta, "principal_confiavel": lambda *_: vistas.append(self.travar())})
+        self.assertEqual((rc, vistas[:1], len(vistas)), (0, [velha.name], 2), saida + erro)
+
+    def test_nenhum_nivel_da_base_segue_link(self):
+        for i, nivel in enumerate(("objetos", "base", "objects", "pack")):
+            with self.subTest(nivel=nivel):
+                self.com_base()
+                troca = {"objetos": self.objetos, "base": self.base, "objects": self.base / "objects", "pack": self.pack(self.base)}[nivel]
+                alvo = self.fora / f"alvo-{i}"
+                troca.rename(alvo)
+                troca.symlink_to(alvo)
+                velha = self.pack(self.base) / NOME
+                self.assertTrue(velha.exists())  # quem segue o link chega lá
+                self.sobra(self.origem, CONTROLE)
+                self.fica(velha, saida=self.etapa())
+                troca.unlink()
+                shutil.rmtree(self.objetos, ignore_errors=True)
+
+    def test_trava_que_nao_abre_so_avisa(self):
+        """A trava como link: o alvo não é travado, a sobra fica e as linhas e o rc são os de sempre."""
+        (self.wt / "c1").mkdir()
+        rc0, linhas0, _ = self.roda()
+        velha, alvo = self.com_base(), self.fora / "alvo"
+        alvo.touch()
+        self.trava(self.base).unlink()
+        self.trava(self.base).symlink_to(alvo)
+        self.sobra(self.origem, CONTROLE)
+        rc, saida, erro = self.roda()
+        self.fica(velha, saida=saida + erro)
+        self.assertIn(f"não travei a base {str(self.base)!r}", erro)
+        self.assertEqual((rc, saida), (rc0, linhas0))
+
+    def test_so_a_base_do_proprio_projeto(self):
+        outra = self.com_base("https://github.com/dono/outro")
+        self.fica(outra, saida=self.etapa())
+
+    def test_origin_fora_da_lista_ou_git_com_commondir_nao_tem_base(self):
+        fora_da_lista = "http://exemplo.invalid/dono/repo"
+        velha = self.com_base(fora_da_lista)
+        self.git(self.origem, "remote", "set-url", "origin", fora_da_lista)
+        self.fica(velha, saida=self.etapa())
+        self.git(self.origem, "remote", "set-url", "origin", self.URL)
+        velha = self.com_base()
+        (self.origem / ".git" / "commondir").write_text(".\n")
+        self.sobra(self.origem, CONTROLE)
+        self.fica(velha, saida=self.etapa())
+
+    def test_base_ausente_ou_desligada_nao_avisa_nem_cria_nada(self):
+        saida = self.etapa()
+        self.assertFalse(self.objetos.exists())
+        self.com_base()
+        shutil.rmtree(self.base)  # o --desligar apaga a base e deixa a trava
+        saida += self.etapa()
+        self.assertNotIn("aviso", saida)
+        self.assertEqual(os.listdir(self.objetos), [self.trava(self.base).name])
+
+    def test_seco_diz_sem_a_trava_e_no_sandbox_o_apagar_nao_tira(self):
+        velha = self.com_base()
+        self.travar()  # o --seco não muda nada: não precisa dela
+        rc, saida, erro = self.roda("--seco")
+        self.assertEqual((rc, velha.exists()), (0, True), erro)
+        self.assertIn(f"tiraria o tmp_pack velho {str(velha)!r} (2.0 MB)\n", saida)
+        self.env["SANDBOX_RUNTIME"] = "1"
+        rc, saida, erro = self.roda()
+        self.assertEqual((rc, velha.exists()), (0, True), saida)
+        self.assertIn("não tiro no sandbox (SANDBOX_RUNTIME)", erro)
+
+
+class FilaRecusada(BaseTmpPack):
+    def test_nao_diz_que_nada_foi_apagado(self):
+        """E1.4117: a sobra já saiu quando a fila é lida."""
+        with redirect_stderr(io.StringIO()) as erro, self.proc():
+            rc, _, _ = self.no_processo(None, ("varrer", "--apagar", "--entregues"), fora_do_sandbox=lambda *_: None,
+                                        ramos_vivos=lambda *_: ["a" * 40], fila=lambda *_: None)
+        self.assertEqual((rc, self.controle.exists()), (2, False))
+        self.assertIn("nenhuma cópia apagada", erro.getvalue())
+        self.assertNotIn("nada apagado", erro.getvalue())
 
 
 if __name__ == "__main__":
