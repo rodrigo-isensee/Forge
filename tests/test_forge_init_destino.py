@@ -2,9 +2,13 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
 
 COBRE = ("bin/forge-init",)
 RAIZ = Path(__file__).resolve().parent.parent
@@ -19,8 +23,8 @@ class ForgeInitDestino(unittest.TestCase):
             p.mkdir(parents=True)
         (pasta_bin / "bwrap").write_text("#!/bin/sh\n")  # o forge-init só pergunta se o bwrap existe
         (pasta_bin / "bwrap").chmod(0o755)
-        self.env = {"PATH": f"{pasta_bin}:{os.environ['PATH']}", "HOME": str(self.home), "LANG": "C.UTF-8",
-                    "TMPDIR": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+        self.env = sem_manutencao({"PATH": f"{pasta_bin}:{os.environ['PATH']}", "HOME": str(self.home), "LANG": "C.UTF-8",
+                                   "TMPDIR": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull})
         self.git("init", "-q")
 
     def git(self, *args):
