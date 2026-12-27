@@ -56,10 +56,20 @@
       "id": "M14",
       "guarda": "COPIA-LEVE-DISCO (E1.4095): o rc da leitura sem o índice segura",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc or saida.strip():  # já acusou",
-      "para": "    if saida.strip():  # já acusou",
+      "de": "    if rc:  # o erro já segura",
+      "para": "    if False:  # o erro já segura",
       "testes": [
         "tests.test_forge_copia_rele_status.IndiceDeCommits.test_indice_que_poe_na_base_o_clone_de_fora_dela_nao_solta"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-LEVE-DISCO (E1.4109): quem já acusou também lê com o índice, e o erro só dele na primeira lista segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc:  # o erro já segura",
+      "para": "    if rc or saida.strip():  # o erro já segura",
+      "testes": [
+        "tests.test_forge_copia_rele_status.IndiceDeCommits.test_erro_do_indice_so_na_primeira_lista_de_commits_segura"
       ]
     }
   ]

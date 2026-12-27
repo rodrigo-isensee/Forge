@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "COPIA-LEVE-DISCO (E1.4095): o erro do índice, que já segurava, segue segurando (segunda leitura)",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc or saida.strip():  # já acusou",
-      "para": "    if True:  # já acusou",
+      "de": "    return rc, saida + com_indice",
+      "para": "    return 0, saida + com_indice",
       "testes": [
         "tests.test_forge_copia_rele_status.IndiceDeCommits.test_erro_do_indice_segue_segurando"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "COPIA-LEVE-DISCO (E1.4095): o que a leitura sem o índice acusa segura",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc or saida.strip():  # já acusou",
-      "para": "    if rc:  # já acusou",
+      "de": "    return rc, saida + com_indice",
+      "para": "    return rc, com_indice",
       "testes": [
         "tests.test_forge_copia_rele_status.IndiceDeCommits.test_indice_que_esconde_o_commit_local_nao_solta"
       ]

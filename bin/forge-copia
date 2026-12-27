@@ -1183,12 +1183,14 @@ def ler_com_aviso(cmd, cwd=None, teto=None):
 
 
 def ler_nos_dois(g, *cmd):
-    """COPIA-LEVE-DISCO (E1.4095): (rc, saída) de um comando em que o vazio com rc 0 solta a cópia, lido sem o índice de commits e, se
-    nada acusou, de novo com ele: o que uma das duas leituras acusa segura."""
+    """COPIA-LEVE-DISCO (E1.4095, E1.4109): (rc, saída) de um comando em que o vazio com rc 0 solta a cópia, lido sem o índice de commits
+    e com ele: o erro de qualquer uma das duas segura e, sem erro, a saída é a soma delas. Quem já acusou na primeira também lê a
+    segunda: a releitura com o PR mesclado percorre menos histórico e pode não ver o erro do índice."""
     rc, saida = ler([*g, *cmd])
-    if rc or saida.strip():  # já acusou
+    if rc:  # o erro já segura
         return rc, saida
-    return ler([*g, *COM_INDICE, *cmd])
+    rc, com_indice = ler([*g, *COM_INDICE, *cmd])
+    return rc, saida + com_indice
 
 
 def fim_do_item(copia, branch, base):

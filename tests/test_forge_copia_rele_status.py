@@ -34,11 +34,14 @@ class BaseRele(test_forge_copia_varrer.BaseVarrer):
             self.env.pop(n, None)
         self.remoto = self.home.parent / "remoto.git"
 
-    def terminada(self, tipo):
-        """A cópia c1 do item terminado, com o PR mesclado por squash, a branch remota apagada e um parecer já enviado."""
+    def terminada(self, tipo, ja_no_remoto=False):
+        """A cópia c1 do item terminado, com o PR mesclado por squash, a branch remota apagada e um parecer já enviado; com
+        `ja_no_remoto`, ela nasceu de branch que o remoto já tinha."""
         (self.origem / "docs").mkdir()
         self.publicar({"docs/v1.md": CORPO})
         self.remotar()
+        if ja_no_remoto:
+            self.git(self.remoto, "update-ref", "refs/heads/melhoria/x", "HEAD")
         d = self.criar(tipo)
         self.mesclada(d)
         self.comum = (d if tipo == "clone" else self.origem) / ".git"
@@ -152,13 +155,14 @@ class UltimaLeitura(BaseRele):
 class IndiceDeCommits(BaseRele):
     """O índice de commits gravado não solta a cópia, e o erro dele, que já segurava, segue segurando."""
 
-    def com_indice(self, trecho, rc):
-        """Com o índice ligado, o git que leva `trecho` no comando dá `rc` e saída vazia; desligado, responde pelos objetos."""
+    def com_indice(self, trecho, rc, fim=""):
+        """Com o índice ligado, o git que leva `trecho` no comando e termina em `fim` dá `rc` e saída vazia; desligado, responde
+        pelos objetos."""
         original = subprocess.run
 
         def run(cmd, *a, **k):
             ligado = [c for c in cmd if str(c).startswith("core.commitGraph=")][-1:] != ["core.commitGraph=false"]
-            if "git" in cmd and trecho in cmd and ligado:
+            if "git" in cmd and trecho in cmd and str(cmd[-1]).endswith(fim) and ligado:
                 return subprocess.CompletedProcess(cmd, rc, "", "")
             return original(cmd, *a, **k)
         return mock.patch.object(subprocess, "run", side_effect=run)
@@ -180,6 +184,18 @@ class IndiceDeCommits(BaseRele):
                     d = self.terminada("clone")
                     with self.com_indice(trecho, 128):
                         self.fica(d, modo, "commit fora da origem")
+
+    def test_erro_do_indice_so_na_primeira_lista_de_commits_segura(self):
+        """E1.4109: a releitura já desconta o PR mesclado, percorre menos histórico e não vê o erro; a primeira lista o vê."""
+        casos = [(tipo, modo, False) for tipo, modo in CASOS] + [("clone", modo, True) for modo in COMANDOS]
+        self.assertEqual(len(casos), 6)
+        for tipo, modo, ja_no_remoto in casos:
+            with self.subTest(tipo=tipo, modo=modo, ja_no_remoto=ja_no_remoto):
+                self.setUp()
+                d = self.terminada(tipo, ja_no_remoto)
+                with self.com_indice("rev-list", 128, "--remotes"):  # a releitura termina no sha do PR
+                    self.fica(d, modo, "commit fora da origem")
+                self.sai(d, modo)
 
     def test_erro_do_indice_segura_o_clone_do_fechamento(self):
         self.publicar()
