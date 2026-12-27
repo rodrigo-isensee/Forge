@@ -104,7 +104,7 @@ class BaseTmpPack(test_forge_copia_varrer.BaseVarrer):
         p.stdin.flush()
         for _ in range(600):
             novos = [n for n in os.listdir(self.pack(repo)) if n not in antes and n.startswith("tmp_pack_")]
-            if novos:
+            if novos and os.stat(self.pack(repo) / novos[0]).st_size:  # o git ainda grava o cabeçalho: a hora posta antes se perderia
                 break
             time.sleep(0.05)
         self.assertEqual(len(novos), 1)

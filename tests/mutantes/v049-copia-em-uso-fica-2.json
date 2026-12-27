@@ -44,22 +44,22 @@
     },
     {
       "id": "M11",
-      "guarda": "COPIA-EM-USO-FICA (E1.4118): no /proc dos testes, só o processo que nega sai da lista",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): no apoio dos testes, a negação do /proc vira processo que sumiu",
       "arquivo": "tests/proc_legivel.py",
-      "de": "if not n.isdigit() or legivel(n)]",
-      "para": "if legivel(n)]",
+      "de": "            if str(caminho).startswith(\"/proc/\"):",
+      "para": "            if False:",
       "testes": [
-        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_o_processo_que_nega_sai_da_lista"
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_a_negacao_do_proc_vira_processo_que_sumiu"
       ]
     },
     {
       "id": "M12",
-      "guarda": "COPIA-EM-USO-FICA (E1.4118): no /proc dos testes, o processo que nega sai da lista",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): no apoio dos testes, a negação de fora do /proc segue negação",
       "arquivo": "tests/proc_legivel.py",
-      "de": "if caminho == \"/proc\" else nomes",
-      "para": "if False else nomes",
+      "de": "            if str(caminho).startswith(\"/proc/\"):",
+      "para": "            if True:",
       "testes": [
-        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_o_processo_que_nega_sai_da_lista"
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_a_negacao_do_proc_vira_processo_que_sumiu"
       ]
     },
     {
@@ -70,16 +70,6 @@
       "para": "return motivo and None",
       "testes": [
         "tests.test_forge_copia_em_uso.EmUso.test_git_vivo_segura_no_apagar_e_no_enviadas_e_a_livre_sai"
-      ]
-    },
-    {
-      "id": "M14",
-      "guarda": "COPIA-EM-USO-FICA (E1.4118): no /proc dos testes, a leitura negada tira o processo",
-      "arquivo": "tests/proc_legivel.py",
-      "de": "if not n.isdigit() or legivel(n)]",
-      "para": "if not n.isdigit() or True]",
-      "testes": [
-        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_o_processo_que_nega_sai_da_lista"
       ]
     }
   ]

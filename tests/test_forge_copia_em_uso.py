@@ -155,14 +155,12 @@ class Negado(varrer.Entregues):
 
 
 class ProcLegivel(unittest.TestCase):
-    def test_so_o_processo_que_nega_sai_da_lista(self):
-        def listar(caminho):
-            if caminho == f"/proc/{OUTRO}/fd":
-                raise PermissionError(13, "Permission denied")
-            return ["self", "cpuinfo", OUTRO, "4999998"] if caminho == "/proc" else [OUTRO]
-        with mock.patch.object(varrer.proc_legivel, "_listar", listar):
-            self.assertEqual(varrer.proc_legivel.listar("/proc"), ["self", "cpuinfo", "4999998"])  # o 4999998 já saiu: não nega
-            self.assertEqual(varrer.proc_legivel.listar("/outra"), [OUTRO])
+    def test_so_a_negacao_do_proc_vira_processo_que_sumiu(self):
+        ler = varrer.proc_legivel.sem_negar(mock.Mock(side_effect=PermissionError(13, "Permission denied")))
+        with self.assertRaises(ProcessLookupError):
+            ler(f"/proc/{OUTRO}/fd")
+        with self.assertRaises(PermissionError):
+            ler("/outra")
 
 
 if __name__ == "__main__":
