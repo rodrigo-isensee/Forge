@@ -2342,9 +2342,7 @@ class PorProjeto(tfc.Base):
         p = self.projeto("a")
 
         def visto():
-            r = subprocess.run(["git", "-C", str(p), "status", "--porcelain", "-uall"], env=self.env, capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stderr)
-            return [n for n in r.stdout.splitlines() if "deps" in n]
+            return [n for n in self.git(p, "status", "--porcelain", "-uall").stdout.splitlines() if "deps" in n]
         self.espera_em(p)
         self.assertEqual(visto(), [])
         self.promove(p)
