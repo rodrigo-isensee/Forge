@@ -817,6 +817,13 @@ def so_a_versao_muda(raiz, de, ate, nome):
     return antes is not None and json.dumps(antes, sort_keys=True) == json.dumps(depois, sort_keys=True)
 
 
+def codigo_pelo_nome(nome):
+    """True se o `nome`, sozinho, já faz do arquivo `codigo` em qualquer intervalo do `classes_do_intervalo`; False: depende do conteúdo."""
+    return not (nome == PLUGIN_JSON or (
+        nome.endswith(SO_TEXTO_E_FORMA) and not nome.rpartition("/")[2].startswith("_")
+        and not livre(nome, SEMPRE_CODIGO) and (livre(nome, TEXTO) or not livre(nome, SEM_FORMA))))
+
+
 def classes_do_intervalo(raiz, de, ate, nomes):
     """{arquivo: texto|forma|codigo} dos `nomes` que mudam em `de`..`ate` (EST-M4). `codigo`: invariante, `_*.md`,
     SEMPRE_CODIGO, frontmatter (nos dois ramos, C-1), modo, link ou submódulo (C-5), e o que o git não leu. `forma`: `.md`/`.txt` fora de SEM_FORMA cujo diff
@@ -831,8 +838,8 @@ def classes_do_intervalo(raiz, de, ate, nomes):
         modo = modos.get(nome, ())
         seguro = (len(modo) == 2 and not set(modo) - {"000000", "100644"} and inv_de is not None and inv_ate is not None
                   and nome not in inv_de | inv_ate)
-        leve = (seguro and nome.endswith(SO_TEXTO_E_FORMA) and not nome.rpartition("/")[2].startswith("_")
-                and not livre(nome, SEMPRE_CODIGO) and not com_frontmatter(raiz, nome, (de, ate)))
+        leve = (seguro and nome.endswith(SO_TEXTO_E_FORMA) and not codigo_pelo_nome(nome)
+                and not com_frontmatter(raiz, nome, (de, ate)))
         if leve and livre(nome, TEXTO) and nome.endswith(".md"):
             classes[nome] = "texto"
         elif seguro and so_a_versao_muda(raiz, de, ate, nome):  # `seguro`: modo 100644 e fora dos invariantes
@@ -2136,6 +2143,22 @@ def conferencia_do_head(raiz, pedido, ref=None, base=None, branch=None, previo=F
     return linhas
 
 
+def conferidas_a_comparar(raiz, conferidas, head, base, livres):
+    """PREVIO-LENTO (v049 E1.4133): as `conferidas` sem as que já estão na `base`, se a branch muda, desde o merge-base, um arquivo fora
+    de `livres` que é `codigo` pelo nome. Para a conferida ancestral da base, o merge simulado do `commit_vale` é a própria árvore do
+    merge-base: o que diverge é o diff da branch, igual para todas, e esse arquivo já recusa cada uma. São três git no lugar de uma
+    centena por conferida. Sem head, sem base ou com o git que falha, ficam todas (o caminho inteiro)."""
+    if not head or not base:
+        return conferidas
+    cod, juncao = git(raiz, "merge-base", base, head)
+    mudados = [] if cod else nomes_do_intervalo(raiz, juncao, head)
+    if not any(desatualiza(n, livres) and codigo_pelo_nome(n) for n in mudados):
+        return conferidas
+    cod, saida = git(raiz, "rev-list", base, "--")
+    na_base = set() if cod else set(saida.split())
+    return [sha for sha in conferidas if sha not in na_base]
+
+
 def linhas_da_conferencia(raiz, pedido, ref=None, base=None, branch=None):
     """E7 (TEMPO-B2, D07 = A): a conferência de entrega corre junto com os portões, presa ao head. Vale só se o pedido é achado
     (`docs/pedidos/<pedido>.md`, ou o `Pedido:` dos briefs da branch: a da ref, a do `--pr` ou a única branch cujo head é o sha da ref),
@@ -2155,7 +2178,7 @@ def linhas_da_conferencia(raiz, pedido, ref=None, base=None, branch=None):
     if "Histórico" not in secoes_por(texto, CABECALHO_PEDIDO):
         return [f"{caminho_impresso(caminho)}: conferência: o pedido não tem ## Histórico; {regra}"]
     livres = LIVRES + ANEXOS_DO_PORTAO + (f"changelog.d/{pedido}.md", f"{ACEITES_DO_USUARIO[0]}{pedido}.md")  # E1g; E2.252
-    for sha in reversed(entregas_conferidas(texto)):
+    for sha in reversed(conferidas_a_comparar(raiz, entregas_conferidas(texto), head, base, livres)):
         if head and sha_do_commit(raiz, sha) == sha and e_ancestral(raiz, sha, head) and commit_vale(raiz, sha, head, base, livres) is None:
             return []
     return [f"{caminho_impresso(caminho)}: conferência: nenhuma linha `- <data> <hora>: entrega conferida <sha40>` do ## Histórico cobre o head "
