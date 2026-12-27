@@ -40,6 +40,7 @@ exec {CP_REAL} "$@"
 INSTALA = ["sh", "-c", "mkdir -p dm && echo propria > dm/propria"]
 SPEC = {"detecta": ["marca.lock"], "comandos": [INSTALA],
         "modelo": {"pasta": "dm", "versao": ["sh", "-c", "echo v20.11.1"], "config": [".cfg"]}}
+SPEC_CONFERE = {**SPEC, "modelo": {**SPEC["modelo"], "conferencia": {"marca.lock": ["propria", "igual"]}}}  # M3.5: sem ela, não há espera
 CHAVE = re.compile(r"sem modelo de dependências da chave ([0-9a-f]{64})")
 
 
@@ -345,11 +346,11 @@ class Modelo(tfc.Base):
     # C6b (P1 do docs/kanban/desenho-copia-leve-2112.md; ataques P1.1 a P1.7 e P4.1 de docs/kanban/ataques-copia-leve-l6a-2112.md)
     def esperas(self):
         e = self.pasta / "deps-espera"
-        return sorted(e.iterdir()) if e.is_dir() and not e.is_symlink() else []
+        return sorted(n for n in e.iterdir() if n.name != ".gitignore") if e.is_dir() and not e.is_symlink() else []
 
-    def direto(self, d, spec=SPEC, lock="marca.lock", **muda):
-        """para_espera no processo (o --instalar não a chama, E1.3411), com os dados da chave da cópia `d` (já instalada) trocados
-        por `muda`."""
+    def direto(self, d, spec=SPEC_CONFERE, lock="marca.lock", **muda):
+        """para_espera no processo, com os dados da chave da cópia `d` (já instalada) trocados por `muda`. O pacote destes testes é
+        o SPEC, sem `conferencia`: o --instalar dele não cria espera (M3.5), e só esta chamada cria."""
         cmds = spec.get("por_lockfile", {}).get(lock, spec["comandos"])
         err = io.StringIO()
         with mock.patch.dict(os.environ, self.env), redirect_stderr(err):
@@ -359,7 +360,7 @@ class Modelo(tfc.Base):
         return err.getvalue()
 
     def test_instalar_nao_cria_espera(self):
-        """E1.3411: com lockfile e sem modelo, cada cópia instala a própria, sem espera, sem clone e sem falar dela, como na 0.50.4."""
+        """M3.5: com o lockfile sem `conferencia`, cada cópia instala a própria, sem espera, sem clone e sem falar dela, como na 0.50.4."""
         for nome in ("a0", "a1"):
             r = self.roda(self.wt / nome, "--instalar")
             self.instalou_a_propria(self.wt / nome, r, "sem modelo de dependências da chave")
@@ -367,14 +368,114 @@ class Modelo(tfc.Base):
             self.assertFalse(os.path.lexists(self.pasta / "deps-espera"))
         self.assertFalse(self.cp_log.exists(), "clonou a instalação própria")
 
+    def com_conferencia(self):
+        """O pacote cujo --instalar cria a espera (E1.4000)."""
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote(SPEC_SELAR)
+        self.escreve("marca.lock", LOCK)
+
+    def test_instalar_cria_uma_espera_por_chave(self):
+        """E1.4000: a primeira cópia da chave deixa a espera completa; a segunda instala a própria e não cria outra."""
+        self.com_conferencia()
+        for nome, dito in (("a0", "foi à espera"), ("a1", "já há uma espera completa")):
+            r = self.roda(self.wt / nome, "--instalar")
+            self.instalou_a_propria(self.wt / nome, r, "sem modelo de dependências da chave")
+            self.assertIn(dito, r.stderr)
+            [e] = self.esperas()
+            self.assertTrue((e / "registro.json").is_file())
+
+    def test_a3_3_so_o_par_modelo_e_ancora_barra_a_espera(self):
+        """Só o modelo ou só a âncora: a espera nasce, e a chave não trava; com os dois no lugar, não nasce."""
+        self.com_conferencia()
+        self.env["CP_MODO"] = "falha"
+        dm, ancora = self.modelo(self.chave())
+        self.env.pop("CP_MODO")
+        guardado = self.fora / "guardado"
+        for nome, sai in (("so-modelo", ancora), ("so-ancora", dm.parent)):
+            with self.subTest(nome):
+                sai.rename(guardado)
+                r = self.roda(self.wt / nome, "--instalar")
+                self.instalou_a_propria(self.wt / nome, r, "falta o modelo ou a âncora")
+                [e] = self.esperas()
+                shutil.rmtree(e)
+                guardado.rename(sai)
+        (dm / "pacote.js").write_text("trocado\n")  # com o par no lugar e o modelo recusado
+        r = self.roda(self.wt / "par", "--instalar")
+        self.instalou_a_propria(self.wt / "par", r, "não bate com a âncora")
+        self.assertIn("já tem modelo e âncora", r.stderr)
+        self.assertEqual(self.esperas(), [])
+
+    def test_a3_5_lockfile_que_nunca_promove_nao_cria_espera(self):
+        """O instalar.json real do node-react, com pnpm e npm falsos: o package-lock.json cria a espera, o pnpm-lock.yaml não."""
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote(NODE_REACT)
+        for nome, corpo in (("node", "echo v20.11.1"), ("npm", "mkdir node_modules"), ("pnpm", "mkdir node_modules")):
+            (self.fora / "fbin" / nome).write_text(f"#!/bin/sh\n{corpo}\n")
+            (self.fora / "fbin" / nome).chmod(0o755)
+        for lock, nascem in (("package-lock.json", 1), ("pnpm-lock.yaml", 0)):  # o pnpm vem antes no `detecta`: ganha na segunda volta
+            with self.subTest(lock):
+                self.escreve(lock, "{}")
+                d = self.wt / lock[:4]
+                r = self.roda(d, "--instalar")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"{lock} em .", r.stderr)
+                self.assertTrue((d / "node_modules").is_dir())
+                self.assertEqual(len(self.esperas()), nascem, r.stderr)
+                self.assertEqual("espera" in r.stderr, bool(nascem), r.stderr)
+                shutil.rmtree(self.pasta / "deps-espera", ignore_errors=True)
+        confere = {"conferencia": {"a": ["x", "igual"], "b": ["x", "subconjunto-json:p"], "c": ["x", "subconjunto-json:p"]}, "ausentes": {"c": {}}}
+        self.assertEqual([MOD.promovivel(confere, n) for n in "abcd"], [True, False, True, False])
+
+    def test_a3_6_e_a3_9_a_espera_que_falha_so_avisa(self):
+        """Pelo --instalar, com `deps-espera` como link e com o clone de blocos que falha: rc 0, a própria instalada, nada do outro lado."""
+        self.com_conferencia()
+        (self.fora / "marcador").mkdir()
+        os.symlink(self.fora / "marcador", self.pasta / "deps-espera")
+        self.instalou_a_propria(self.wt / "a0", self.roda(self.wt / "a0", "--instalar"), "a espera falhou")
+        self.assertEqual(list((self.fora / "marcador").iterdir()), [])
+        (self.pasta / "deps-espera").unlink()
+        self.env["CP_MODO"] = "falha"
+        self.instalou_a_propria(self.wt / "a1", self.roda(self.wt / "a1", "--instalar"), "o clone de blocos falhou")
+        self.assertEqual(self.esperas(), [])
+
+    def test_a3_4_sem_o_gitignore_nao_ha_espera(self):
+        """O .gitignore de `deps-espera` que é link, ou que não é só `*`: recusa antes do conteúdo, e nem ele nem o alvo mudam."""
+        self.com_conferencia()
+        alvo, arq = self.fora / "alvo", self.pasta / "deps-espera" / ".gitignore"
+        alvo.write_text("*\n")  # o alvo serviria: quem recusa é o link
+        arq.parent.mkdir()
+        for i, (cria, motivo) in enumerate(((lambda: arq.symlink_to(alvo), "a espera falhou"), (lambda: arq.write_text("*\n!x\n"), "não é só `*`"),
+                                            (lambda: arq.write_text(""), "não é só `*`"))):
+            with self.subTest(i):
+                cria()
+                antes = arq.read_text()
+                self.instalou_a_propria(self.wt / f"g{i}", self.roda(self.wt / f"g{i}", "--instalar"), motivo)
+                self.assertEqual((arq.read_text(), alvo.read_text(), self.esperas()), (antes, "*\n", []))
+                arq.unlink()
+
+    def test_gravar_que_falha_nao_deixa_sobra_e_nao_apaga_o_que_havia(self):
+        fd = os.open(self.fora, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+
+        def cheio(aberto, *_):
+            os.close(aberto)
+            raise OSError("disco cheio")
+        with mock.patch("os.fdopen", cheio), self.assertRaisesRegex(OSError, "disco cheio"):
+            MOD.gravar("novo", b"x", fd)
+        self.assertFalse((self.fora / "novo").exists())
+        (self.fora / "havia").write_text("fica")
+        with self.assertRaises(FileExistsError):
+            MOD.gravar("havia", b"x", fd)
+        self.assertEqual((self.fora / "havia").read_text(), "fica")
+
     def test_sem_chave_nao_vai_a_espera_mesmo_ligada(self):
-        """Com a criação automática religada, só vai à espera a cópia que tem chave; versão ilegível não dá chave."""
+        """Versão ilegível não dá chave; ESPERA_AUTOMATICA em False (a reversão do corte) desliga a criação."""
         d = self.wt / "a0"
         self.assertEqual(self.roda(d).returncode, 0)
-        for versao, idas in ((SPEC["modelo"]["versao"], 1), (["false"], 0)):
+        for versao, ligada, idas in ((SPEC["modelo"]["versao"], True, 1), (["false"], True, 0), (SPEC["modelo"]["versao"], False, 0)):
             spec = {**SPEC, "modelo": {**SPEC["modelo"], "versao": versao}}
-            with self.subTest(versao=versao), mock.patch.dict(os.environ, self.env), redirect_stderr(io.StringIO()), \
-                    mock.patch.object(MOD, "ESPERA_AUTOMATICA", True), mock.patch.object(MOD, "stacks", return_value=[("falsa", spec)]), \
+            with self.subTest(versao=versao, ligada=ligada), mock.patch.dict(os.environ, self.env), redirect_stderr(io.StringIO()), \
+                    mock.patch.object(MOD, "ESPERA_AUTOMATICA", ligada), mock.patch.object(MOD, "stacks", return_value=[("falsa", spec)]), \
                     mock.patch.object(MOD, "para_espera") as espera:
                 self.assertEqual(MOD.instalar(str(d)), 0)
                 self.assertEqual(espera.call_count, idas)
@@ -440,7 +541,7 @@ class Modelo(tfc.Base):
         self.env["CP_MODO"] = "falha"
         d = self.wt / "a2"
         self.instalou_a_propria(d, self.roda(d, "--instalar"), "clone de blocos falhou")
-        self.assertIn("já tem modelo", self.direto(d))
+        self.assertIn("já tem modelo e âncora", self.direto(d))
         self.assertEqual(self.esperas(), [])
 
     def test_registro_fora_do_esquema_nao_cria_espera(self):
@@ -585,7 +686,7 @@ class ManifestoPorFd(unittest.TestCase):
 # C7, P2b (deps --selar --seco): docs/kanban/desenho-copia-leve-2112.md (seção 4, C7-chave e P2.11) e os ataques P2.* de
 # docs/kanban/ataques-copia-leve-l6a-2112.md. A espera nasce do P1 de verdade (a cópia instala a própria); o teste a altera.
 LOCK = json.dumps({"packages": {"": {"name": "r"}, "node_modules/nucleo": {"resolved": "pacotes/nucleo", "link": True}}})
-INSTALA_SELAR = ["sh", "-c", "mkdir -p dm/.bin dm/@x && echo propria > dm/propria && cp marca.lock dm/.marca"
+INSTALA_SELAR = ["sh", "-c", "mkdir -p dm/.bin dm/@x && echo propria > dm/propria && cat marca.lock > dm/.marca"
                  " && ln -s ../propria dm/.bin/x && ln -s ../../pacotes/nucleo dm/@x/y"]
 AUSENTES = {"raiz": "", "opcional": "optional", "nome_apos": "node_modules/", "citam": ["dependencies", "peerDependencies"],
             "plataforma": {"{0.sysname}-{0.machine}".format(os.uname()): {"os": ["linux", "any"], "cpu": ["x64", "any"],
@@ -610,8 +711,7 @@ class Selar(tfc.Base):
         shutil.rmtree(self.fora / "raiz")
         self.pacote(SPEC_SELAR)
         self.escreve("marca.lock", LOCK)
-        self.k = self.chave()
-        self.direto(self.wt / "a0", SPEC_SELAR)
+        self.k = self.chave()  # E1.4000: o --instalar deixa a espera
         [self.e] = self.esperas()
         self.registro = json.loads((self.e / "registro.json").read_text())
 
@@ -1172,7 +1272,6 @@ class Promover(tfc.Base):
         with mock.patch.dict(self.env, {"NODE_ENV": "production"}):
             self.assertFalse((self.copia_nova("p1")[0] / "node_modules" / "isarray").exists())
         self.env.pop("NODE_ENV", None)
-        self.direto(self.wt / "p1", NODE_REACT, "package-lock.json")
         [e] = self.esperas()
         self.k = e.name[:64]
         self.na_casa(self.pasta)
@@ -1181,7 +1280,7 @@ class Promover(tfc.Base):
         self.sem_modelo()
         self.assertTrue((self.copia_nova("p2")[0] / "node_modules" / "isarray").is_dir())
         self.assertFalse(e.exists())  # E1.3445: a recusada pelo conteúdo sai na rodada
-        self.direto(self.copia_nova("p3")[0], NODE_REACT, "package-lock.json")
+        self.assertEqual(len(self.esperas()), 1)  # a da p2, completa
         self.assertIn(f"promovida {self.k} ", self.selar("--selar").stdout)
         d, r = self.copia_nova("p4")
         self.assertIn("veio do modelo conferido", r.stderr)
@@ -1259,7 +1358,7 @@ class Promover(tfc.Base):
     def morre(self, passo):
         """O filho morre (os._exit) logo depois do passo: 1, a âncora .novo; 2, o rename da espera; 3, o rename da âncora."""
         if passo == 1:
-            codigo = "def g(*a):\n    gravar(*a)\n    os._exit(9)\nm.gravar = g"
+            codigo = "def g(n, *a):\n    gravar(n, *a)\n    if n.endswith('.novo'):\n        os._exit(9)\nm.gravar = g"
         else:
             codigo = (f"feitos = []\ndef r(*a, **k):\n    rename(*a, **k)\n    feitos.append(a)\n"
                       f"    if len(feitos) == {passo - 1}:\n        os._exit(9)\nos.rename = r")
@@ -1271,20 +1370,99 @@ class Promover(tfc.Base):
         self.assertEqual(json.loads(self.novo.read_text()), self.lista)
         self.assertTrue(self.e.is_dir())
         self.assertFalse(self.ancora.exists() or (self.deps / self.k).exists())
-        self.recusada(self.selar("--selar"), "")  # o .novo solto é do P4: nunca é reusado nem sobrescrito
-        self.assertFalse(self.ancora.exists() or (self.deps / self.k).exists())
+        self.novo.write_text("[]")  # nunca é reusado: a âncora vem da conferência desta rodada
+        self.promovida(self.selar("--selar"))
 
     def test_p2_8_morte_depois_do_rename_da_espera(self):
-        """O modelo sem âncora final não é usado, e a rodada seguinte nunca o ancora a partir dele."""
+        """O modelo sem âncora não é usado nem ancorado: a cópia seguinte deixa outra espera, e a rodada tira os dois e a promove."""
         self.morre(2)
-        self.assertTrue((self.deps / self.k / "dm").is_dir())
         self.assertFalse(self.ancora.exists() or self.e.exists())
-        r = self.selar("--selar")
-        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
-        self.assertFalse(self.ancora.exists())
+        (self.deps / self.k / "dm" / "propria").write_text("do agente\n")
         d, r = self.copia_nova()
         self.assertIn("falta o modelo ou a âncora", r.stderr)
         self.assertFalse((d / "dm" / ".forge-deps").exists())
+        [self.e] = self.esperas()
+        self.lista = json.loads((self.e / "manifesto.json").read_text())
+        antes = self.fotografia()
+        Selar.promove(self)
+        self.assertEqual(self.fotografia(), antes)
+        self.promovida(self.selar("--selar"))
+        self.assertEqual((self.deps / self.k / "dm" / "propria").read_text(), "propria\n")
+
+    def test_a3_2_sem_espera_nova_a_rodada_tira_os_dois_e_nada_vira_ancora(self):
+        self.morre(2)
+        r = self.selar("--selar")
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+        self.sem_modelo()
+
+    def test_a3_2_modelo_pela_metade_que_e_link_ou_que_nao_sai(self):
+        """O link sai só pelo nome; o modelo que não sai guarda a sobra, para a rodada seguinte tentar de novo."""
+        alvo = self.fora / "alvo"
+        alvo.mkdir()
+        (alvo / "fica").write_text("fica")
+        self.ancoras.mkdir(parents=True)
+        self.novo.write_text("[]")
+        (self.deps / self.k / "x").mkdir(parents=True)
+        r = self.gancho("def cai(*a, **k):\n    raise OSError(errno.EIO, 'disco')\nm.shutil.rmtree = cai")
+        self.recusada(r, "já existe")
+        self.assertIn(f"sobra {self.novo.name}; não consegui apagar", r.stderr)
+        self.assertTrue(self.novo.exists() and (self.deps / self.k / "x").is_dir())
+        shutil.rmtree(self.deps / self.k)
+        (self.deps / self.k).symlink_to(alvo)
+        self.promovida(self.selar("--selar"))
+        self.assertEqual((alvo / "fica").read_text(), "fica")
+
+    def test_a3_1_a_sobra_da_ancora_nova_nao_trava_a_chave(self):
+        """Truncada, íntegra, link e pasta: o --seco diz que promoveria e não a tira; a mesma rodada a tira e promove. Só o nome exato."""
+        self.ancoras.mkdir(parents=True)
+        (self.fora / "alvo").write_text("fica")
+        perto = [self.ancoras / n for n in (f"{self.k}.manifesto.novo.x", f"{'A' * 64}.manifesto.novo", f"{self.k}\n.manifesto.novo")]
+        for p in perto:
+            p.write_text("fica")
+        copia = self.fora / "guardada"
+        shutil.copytree(self.e, copia, symlinks=True)
+        for nome, cria in (("truncada", lambda: self.novo.write_text("[[")), ("íntegra", lambda: self.novo.write_text(json.dumps(self.lista))),
+                           ("link", lambda: self.novo.symlink_to(self.fora / "alvo")), ("pasta", self.novo.mkdir)):
+            with self.subTest(nome):
+                cria()
+                Selar.promove(self)
+                self.assertTrue(os.path.lexists(self.novo))
+                self.promovida(self.selar("--selar"))
+                self.ancora.unlink()
+                shutil.rmtree(self.deps / self.k)
+                shutil.copytree(copia, self.e, symlinks=True)
+        self.assertEqual({p.read_text() for p in (*perto, self.fora / "alvo")}, {"fica"})
+
+    def test_a3_1_a_ancora_que_nao_cabe_no_disco_nao_deixa_sobra(self):
+        self.recusada(self.gancho("import resource\nresource.setrlimit(resource.RLIMIT_FSIZE, (16, 16))"), "File too large")
+        self.sem_modelo()
+        self.promovida(self.selar("--selar"))
+
+    def test_a3_7_duas_copias_ao_mesmo_tempo_dao_um_modelo(self):
+        shutil.rmtree(self.e)
+        filhos = [subprocess.Popen([sys.executable, "-I", str(self.bin), "clone", str(self.wt / f"j{i}"), "--branch", "melhoria/i", "--origem",
+                                    str(self.origem), "--instalar"], cwd=self.origem, env=self.env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True) for i in range(2)]
+        saidas = [(f.communicate()[0], f.returncode) for f in filhos]
+        self.assertEqual([rc for _, rc in saidas], [0, 0], saidas)
+        self.assertIn(len(self.esperas()), (1, 2), saidas)
+        r = self.selar("--selar")
+        self.assertEqual(r.stdout.count("promovida "), 1, r.stdout)
+        self.assertEqual(self.esperas(), [])
+
+    def test_a3_4_deps_com_gitignore_que_nao_serve_recusa(self):
+        """O .gitignore de `deps` que é link ou outro texto: sai 1 nos dois modos, sem promover nem mudar o que havia."""
+        self.deps.mkdir()
+        arq, alvo = self.deps / ".gitignore", self.fora / "alvo"
+        alvo.write_text("*\n")
+        for cria in (lambda: arq.symlink_to(alvo), lambda: arq.write_text("nada\n")):
+            cria()
+            antes = arq.read_text()
+            self.preve("não sai do git", rc=1)
+            self.assertEqual((arq.read_text(), alvo.read_text()), (antes, "*\n"))
+            arq.unlink()
+        self.promovida(self.selar("--selar"))
+        self.assertEqual(arq.read_text(), "*\n")
 
     def test_p2_8_morte_depois_do_rename_da_ancora(self):
         self.morre(3)
@@ -1307,6 +1485,10 @@ class Promover(tfc.Base):
             self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
             self.assertIn("em curso", r.stderr)
             self.assertFalse(self.deps.exists() or self.ancoras.parent.exists())
+            self.ancoras.mkdir(parents=True)
+            self.novo.write_text("[]")  # A3.1: sem a trava, a .novo pode ser da outra rodada, viva
+            self.assertEqual(self.selar("--selar").returncode, 2)
+            self.assertTrue(self.novo.exists())
             Selar.promove(self)  # o --seco não escreve e não pede a trava
         self.promovida(self.selar("--selar"))
 
@@ -1336,7 +1518,7 @@ class Promover(tfc.Base):
                 link.unlink()
         self.ancoras.mkdir(exist_ok=True)
         self.novo.symlink_to(alvo / "x")
-        self.recusada(self.selar("--selar"), "ilegível")
+        self.promovida(self.selar("--selar"))
         self.assertEqual(list(alvo.iterdir()), [])
 
     def test_marca_de_uso_antiga_e_renovada(self):
@@ -1364,11 +1546,11 @@ class Promover(tfc.Base):
         self.assertFalse((self.ancoras / f"{self.k}.uso").exists())  # recusada não marca uso
 
     def test_seco_preve_o_que_ja_existe(self):
-        """O modelo, a âncora ou a .novo da chave, de qualquer tipo: a prévia recusa com o motivo da execução."""
+        """O modelo ou a âncora da chave, de qualquer tipo: a prévia recusa com o motivo da execução."""
         self.deps.mkdir()
         self.ancoras.mkdir(parents=True)
         (self.fora / "alvo").mkdir()
-        for alvo, motivo in ((self.deps / self.k, "já existe"), (self.ancora, "já existe"), (self.novo, "FileExistsError")):
+        for alvo, motivo in ((self.deps / self.k, "já existe"), (self.ancora, "já existe")):
             for tipo, cria in (("pasta vazia", alvo.mkdir), ("link", lambda a=alvo: a.symlink_to(self.fora / "alvo")),
                                ("link quebrado", lambda a=alvo: a.symlink_to(self.fora / "nada")), ("arquivo", lambda a=alvo: a.write_text("x"))):
                 with self.subTest(alvo=alvo.name, tipo=tipo):
@@ -1426,7 +1608,8 @@ class Promover(tfc.Base):
 
     def test_ancora_que_nao_grava_segue_recusada(self):
         """Antes da âncora nada muda: sem espaço para a .novo, recusa, e a espera fica."""
-        self.recusada(self.gancho("def g(*a):\n    raise OSError(errno.ENOSPC, 'disco cheio')\nm.gravar = g"), "disco cheio")
+        self.recusada(self.gancho("def g(n, *a):\n    if n.endswith('.novo'):\n        raise OSError(errno.ENOSPC, 'disco cheio')\n    gravar(n, *a)\n"
+                                  "m.gravar = g"), "disco cheio")
         self.sem_modelo()
 
 
@@ -2052,15 +2235,21 @@ class AncoraOrfa(tfc.Base):
         self.assertFalse(self.novo.exists() or (self.deps / self.k).exists())
         self.promovida(self.selar("--selar"))
 
-    def test_novo_preso_deixa_a_ancora_e_o_seco_diz_igual(self):
-        """Com a .novo presa e duas esperas da chave, nenhuma linha fala em apagar a âncora, nos dois modos, e ela fica."""
-        self.outra("f")
+    def test_novo_preso_sai_e_a_ancora_orfa_da_lugar(self):
+        """Com a .novo de uma rodada morta ao lado da âncora sem modelo, os dois modos dizem o mesmo, e a chave promove."""
         self.novo.write_text("[]")
-        seco, real = self.selar(), self.selar("--selar")
-        self.assertEqual((seco.returncode, seco.stdout.count("FileExistsError"), seco.stdout.count("órfã")), (0, 2, 0), seco.stdout)
-        self.assertEqual((real.returncode, real.stdout), (0, seco.stdout.replace("recusaria", "recusada")), real.stderr)
+        self.assertEqual(self.linha(self.selar(), self.e), f"promoveria {self.k} (espera {self.e.name}); apagaria a âncora órfã da chave")
         self.intacta()
-        self.assertEqual((self.novo.read_text(), len(self.esperas())), ("[]", 2))
+        self.promovida(self.selar("--selar"))
+
+    def test_a3_2_modelo_com_ancora_fica_e_so_a_sobra_sai(self):
+        (self.deps / self.k).mkdir(parents=True)
+        self.novo.write_text("[]")
+        self.assertRegex(self.linha(self.selar(), self.e), r"\Arecusaria .*já existe .*; apagaria\Z")
+        self.assertRegex(self.linha(self.selar("--selar"), self.e), r"\Arecusada .*já existe .*; apagada\Z")
+        self.intacta()
+        self.assertTrue((self.deps / self.k).is_dir())
+        self.assertFalse(self.novo.exists())
 
     def test_modelo_que_some_depois_da_olhada_nao_troca_a_ancora(self):
         """O agente tira deps/<chave> entre a procura da órfã e o `promover`: recusa, e a âncora e a espera ficam."""
@@ -2123,9 +2312,9 @@ class PorProjeto(tfc.Base):
 
     def espera_em(self, p, nome="c0"):
         """A cópia instala a própria, e a espera da chave nasce na casa do projeto."""
-        d, dito = self.copia_em(p, nome)
+        dito = self.copia_em(p, nome)[1]
         self.assertIn(f"sem modelo de dependências da chave {self.k}", dito)
-        self.assertIn("foi à espera", self.direto(d, SPEC_SELAR))
+        self.assertIn("foi à espera", dito)
 
     def ancora(self, casa):
         return self.estado / id_da_casa(casa) / f"{self.k}.manifesto"
@@ -2154,8 +2343,22 @@ class PorProjeto(tfc.Base):
         preso.parent.mkdir(parents=True)
         preso.write_text("[]")
         self.promove(b)
-        self.assertIn(f"recusada {self.k}: ", self.selar("--selar", cwd=a).stdout)
-        self.assertEqual(preso.read_text(), "[]")
+        self.assertEqual(preso.read_text(), "[]")  # a rodada de B só tira as sobras da pasta dela
+        self.promove(a)
+
+    def test_a3_4_espera_e_modelo_ficam_fora_do_git_do_projeto(self):
+        """O `git status -uall` do projeto não vê `deps-espera` com a espera nem `deps` com o modelo."""
+        p = self.projeto("a")
+
+        def visto():
+            return [n for n in self.git(p, "status", "--porcelain", "-uall").stdout.splitlines() if "deps" in n]
+        self.espera_em(p)
+        self.assertEqual(visto(), [])
+        self.promove(p)
+        self.assertTrue((p / ".forge" / "deps" / self.k / "dm" / "propria").is_file())
+        self.assertEqual(visto(), [])
+        (p / ".forge" / "deps" / ".gitignore").unlink()
+        self.assertNotEqual(visto(), [])  # o que o .gitignore esconde existe
 
     def test_ancora_sem_modelo_so_segura_a_espera_da_propria_casa(self):
         """A âncora de A (o modelo saiu) segura a espera de A e não a de B, e a rodada de B não a tira (E1.3550); a solta em
@@ -2167,7 +2370,7 @@ class PorProjeto(tfc.Base):
         self.espera_em(a)
         self.promove(a)
         shutil.rmtree(a / ".forge" / "deps" / self.k)
-        self.assertIn("já tem modelo ou âncora", self.direto(self.copia_em(a, "c1")[0], SPEC_SELAR))
+        self.espera_em(a, "c1")  # M3.3: só com a âncora, a espera nasce
         self.espera_em(b)
         antes = self.ancora(a / ".forge").read_text()
         self.promove(b)
@@ -2179,7 +2382,7 @@ class PorProjeto(tfc.Base):
         for p in (a, b):
             self.espera_em(p)
         self.promove(a)
-        [boa] = (b / ".forge" / "deps-espera").iterdir()
+        [boa] = (b / ".forge" / "deps-espera").glob(f"{self.k}-*")
         ruim = boa.with_name(f"{self.k}-{'f' * 16}")
         shutil.copytree(boa, ruim, symlinks=True)
         (ruim / "registro.json").write_text("{}")

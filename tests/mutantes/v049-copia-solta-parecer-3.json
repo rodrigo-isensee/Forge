@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-copia-solta-parecer-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): a cópia com entrada em refs/replace fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if historico_trocado(g, real):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_gerados.HistoricoTrocado.test_a_copia_com_a_arvore_do_head_trocada_fica_e_sem_a_troca_sai"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): for-each-ref que falha segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if rc or trocas:",
+      "para": "if trocas:",
+      "testes": [
+        "tests.test_forge_copia_gerados.HistoricoTrocado.test_git_que_falha_ao_listar_as_trocas_segura"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): a troca empacotada, sem arquivo na pasta, segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if rc or trocas:",
+      "para": "if rc:",
+      "testes": [
+        "tests.test_forge_copia_gerados.HistoricoTrocado.test_a_copia_com_a_arvore_do_head_trocada_fica_e_sem_a_troca_sai"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): a entrada quebrada, que o git não lista, segura",
+      "arquivo": "bin/forge-copia",
+      "de": "            if olhar(os.path.join(",
+      "para": "            if nome == \"info/grafts\" and olhar(os.path.join(",
+      "testes": [
+        "tests.test_forge_copia_gerados.HistoricoTrocado.test_entrada_que_o_git_nao_lista_segura"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): a pasta das trocas que não abre segura",
+      "arquivo": "bin/forge-copia",
+      "de": "            continue\n        except OSError:\n            return True\n    return False\n\n\ndef fora_da_vista(",
+      "para": "            continue\n        except OSError:\n            continue\n    return False\n\n\ndef fora_da_vista(",
+      "testes": [
+        "tests.test_forge_copia_gerados.HistoricoTrocado.test_pasta_das_trocas_sem_leitura_segura"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): outro espaço de trocas no ambiente, mesmo vazio, segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if \"GIT_REPLACE_REF_BASE\" in os.environ:",
+      "para": "if os.environ.get(\"GIT_REPLACE_REF_BASE\"):",
+      "testes": [
+        "tests.test_forge_copia_gerados.HistoricoTrocado.test_outro_espaco_de_trocas_no_ambiente_segura"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "COPIA-LIMPAR-PYCACHE (histórico trocado): o enxerto, em info/grafts ou no arquivo do ambiente, segura",
+      "arquivo": "bin/forge-copia",
+      "de": "((\"info/grafts\", os.lstat), ",
+      "para": "((\"info/grafts\", lambda p: 0), ",
+      "testes": [
+        "tests.test_forge_copia_gerados.HistoricoTrocado.test_enxerto_que_esconde_commit_nao_enviado_segura"
+      ]
+    }
+  ]
+}

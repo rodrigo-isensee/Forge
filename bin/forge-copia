@@ -35,15 +35,16 @@ COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <
 sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
 <pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<id>/<chave>.manifesto (<id>: 16 hex do sha256 do caminho real da
 pasta que tem deps/ e wt/, um por projeto: E1.3429), marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
-C6b: para_espera leva a instalação própria da chave sem modelo nem âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
-falhou: só avisa. DESLIGADA (E1.3411, ESPERA_AUTOMATICA): o --instalar não a chama, e nenhuma espera nasce sozinha, até existir a
-limpeza das esperas.
+C6b: para_espera leva a instalação própria da chave sem o par modelo e âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+falhou: só avisa. O --instalar a chama (ESPERA_AUTOMATICA, religada na E1.4000) para o lockfile que o `deps --selar` sabe conferir.
+A pasta das esperas e a dos modelos ficam fora do git do projeto por um .gitignore `*`, escrito antes do conteúdo; sem ele, recusa.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
 links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
 âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3743): só dá lugar à mesma árvore (sem o mtime) e só quando a
 nova entra, e diz; a que difere ou não se lê recusa, e fica. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
-quando o modelo ou a .novo da âncora já existe.
+quando o modelo já existe. A <chave>.manifesto.novo de uma rodada morta sai no início da seguinte, com a trava, depois do modelo
+sem âncora da chave; nenhum dos dois vira âncora (E1.4000).
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
 link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
 registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
@@ -57,12 +58,23 @@ por troca de nome para o .lixo/ e rmtree pelo fd, só se a pasta movida é a con
 sai 1), e a administração dela depois, pelo fd; travada (git worktree lock) fica com 1; nunca `git worktree remove` nem `prune`.
 COPIA-LIMPAR-PR-MESCLADO: com a branch remota apagada, o commit contido no refs/pull/<n>/head de um PR MERGED da branch (do próprio
 repositório, pelo gh com --state merged) conta como na origem; o resto da conferência fica igual.
+COPIA-LEVE-DISCO (v049 E1.4095): achado esse PR, a cópia é lida de novo depois da última consulta ao gh e à rede, e o escrito nesse
+intervalo segura; o histórico vem dos objetos, não do índice de commits (commit-graph) gravado, e o erro do índice segue segurando.
 FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pode ser link), conferido pelo caminho real; o limpar
 resolve o caminho e acha o clone por qualquer um dos dois. O limpar também apaga o clone em --detach do fechamento (o --d2, ou o
 da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), com o mesmo origin da pasta de onde roda, o HEAD contido
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
-não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
+não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura. Também não seguram os seis
+registros que o Forge grava em `.forge/run/`: `testes.log`, `erros.log`, `pesado.json`, `.trava`, `comandos.jsonl` e `.gitignore`,
+ignorados e com o caminho exato. Perda aceita pelo dono (2026-12-26 12:53): o conteúdo deles some com a cópia, sem conferência.
+Nem o parecer já enviado: `.forge/pareceres/<pedido>/<tipo>.md` (review, revisao-seguranca, revisao-devops ou qa), arquivo comum de até
+1 MiB, sem link em nenhum nível, com os mesmos bytes de um arquivo da árvore do HEAD, que tem de estar na origem; na dúvida, segura.
+A conferência lê o histórico real, sem o `git replace`, e a cópia com qualquer entrada em refs/replace, com enxerto (info/grafts ou o
+arquivo do GIT_GRAFT_FILE) ou com GIT_REPLACE_REF_BASE no ambiente, mesmo vazio, fica.
+O `git status` que escreve qualquer coisa na saída de erro segura a cópia, mesmo com rc 0: a pasta que ele não abre só aparece ali.
+COPIA-GIT-ANINHADO (limpar e varrer): `.git` abaixo da raiz (pasta, arquivo ou link), pasta que não abre ou arquivo sem leitura no
+.git da cópia a segura: nesses casos o git pode sair com rc 0 e sem aviso. Custo aceito: o `.git` aninhado sem trabalho também segura.
 COPIA-MARCA-NO-INDICE (limpar e varrer): entrada assume-unchanged ou skip-worktree no índice (também a do sparse-checkout) segura a
 cópia, mesmo sem mudança: o `git status` não a compara. A recusa diz como tirar a marca. Não desce ao submódulo.
 COPIA-SOBRA-DE-SUBMODULO (limpar e varrer): a pasta `modules` do git da cópia não vazia, link ou ilegível a segura (ali pode
@@ -101,6 +113,11 @@ entrega, lida pelo fd, até 64 KiB e 7 dias) saem, com PR aberto: inode e HEAD d
 agente e /proc relidos antes do rename; recusa no sandbox e com estado ou config do principal onde ele escreve; registro `entregue`.
 Só nele (M14 do A14, corte P5a), a branch de um autor retomável (`autores` do agentes.json, H2-AUTOR-FICA-ATE-O-MERGE: no prazo do
 `prazo_do_registro` e sem lápide) segura a cópia como o agente vigente; `autores` fora da forma segura todas.
+COPIA-TMP-PACK (varrer, v049 E1.3999): com a trava e antes da lista, o --apagar tira do .git/objects/pack do principal e das cópias
+(menos `dono-*`, `base`, `-*` e .lixo) a sobra de um git interrompido: nome exato tmp_pack_ e 6 letras ou números, arquivo comum, um
+link só, parado há mais de 24 h, que nenhum processo tem aberto (por dispositivo e inode; o que nega a leitura segura, e a rodada
+avisa). As pastas são abertas nível a nível, sem seguir link nem perguntar ao git. No sandbox não apaga e diz; o --seco diz o que
+tiraria e o tamanho. Falha só avisa: não muda o destino de cópia nem o código de saída. A base de objetos fica de fora.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
@@ -156,8 +173,12 @@ GANCHOS_DO_FORGE = ".githooks"  # COPIA-HOOK (v049 E1.1408): o único core.hooks
 BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
             "-c", "protocol.ext.allow=never")  # COPIA-VARRER-SECO (A7): todo git na cópia, sem hook, fsmonitor, lazy fetch nem ext::
 BLINDADO += ("-c", "log.showSignature=false", "-c", "core.untrackedCache=false")  # nem o gpg.program da cópia no `stash list` (J5)
+BLINDADO += ("--no-replace-objects",)  # COPIA-LIMPAR-PYCACHE: o `git replace` da cópia não troca a árvore nem o commit conferidos
+BLINDADO += ("-c", "core.commitGraph=false")  # COPIA-LEVE-DISCO (v049 E1.4095): o histórico vem dos objetos, não do índice de commits gravado
+COM_INDICE = ("-c", "core.commitGraph=true")  # depois do BLINDADO, religa o índice onde o erro dele já segurava: nada passa a sair por isso
 AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
+TMP_PACK, TMP_PACK_S = re.compile(r"tmp_pack_[A-Za-z0-9]{6}"), 86400  # COPIA-TMP-PACK: o nome inteiro (fullmatch) e a idade que solta
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
 URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*")  # COPIA-BASE-OBJETOS (AR-3)
 URL_PROPRIA = re.compile(  # COPIA-BASE-LOCAL (M5): sem usuário, `..`, `%`, `?`, `#` nem `-` no começo de um nome
@@ -601,9 +622,34 @@ def registro_valido(r, detecta):
 
 
 def gravar(nome, dados, dir_fd):
-    """Os bytes num arquivo novo de `dir_fd`, sem seguir link e sem sobrescrever (O_EXCL)."""
-    with os.fdopen(os.open(nome, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd), "wb") as f:
-        f.write(dados)
+    """Os bytes num arquivo novo de `dir_fd`, sem seguir link e sem sobrescrever (O_EXCL); a escrita que falha não deixa sobra."""
+    fd = os.open(nome, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd)  # fora do try: o que já existia fica
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(dados)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(nome, dir_fd=dir_fd)
+        raise
+
+
+def ignorar_no_git(fd, seco=False):
+    """M3.4 (E1.4000): a pasta do fd fica fora do git do projeto por um .gitignore só com `*`, criado se falta (com `seco`, não). O
+    que já existe não é tocado: link, outro tipo ou outro texto sobe OSError."""
+    if not seco:
+        with contextlib.suppress(FileExistsError):
+            gravar(".gitignore", b"*\n", fd)
+    elif not ha(".gitignore", fd):
+        return
+    with os.fdopen(abrir_regular(".gitignore", fd), "rb") as f:
+        if f.read(3) != b"*\n":
+            raise OSError("o .gitignore que já existe não é só `*`")
+
+
+def promovivel(modelo, lockfile):
+    """M3.5 (E1.4000): True se o `deps --selar` sabe conferir o lockfile; sem isso a espera nunca viraria modelo."""
+    conf = modelo.get("conferencia", {}).get(lockfile)
+    return conf is not None and (conf[1] == "igual" or lockfile in modelo.get("ausentes", {}))
 
 
 def completa(fd, chave):
@@ -617,24 +663,26 @@ def completa(fd, chave):
 
 
 def para_espera(copia, pasta, modelo, chave, dados, detecta):
-    """C6b (P1): sem modelo da chave, clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
+    """C6b (P1): sem o par modelo e âncora da chave (M3.3: com só um deles a espera nasce), clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
     (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
-    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa.
-    E1.3411: hoje só os testes a chamam; a criação automática no --instalar está desligada."""
+    registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa."""
     casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
     esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
     registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
     try:
         if not registro_valido(registro, detecta):
             motivo = f"o registro sai do esquema ({json.dumps(registro)})"
-        elif any(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto"))):
-            motivo = "a chave já tem modelo ou âncora"
+        elif not promovivel(modelo, dados["lockfile"]):
+            return  # sem aviso: não é falha, e se repetiria em toda cópia do projeto
+        elif all(os.path.lexists(c) for c in (os.path.join(casa, "deps", chave), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto"))):
+            motivo = "a chave já tem modelo e âncora"
         elif uso_do_disco(casa) > LIMIAR_DISCO:
             motivo = f"disco acima de {LIMIAR_DISCO}%"
         else:
             with contextlib.suppress(FileExistsError):
                 os.mkdir(esperas, 0o755)
             fd = os.open(esperas, SEM_LINK)  # P1.4: deps-espera que é link sobe OSError
+            ignorar_no_git(fd)
             motivo = "já há uma espera completa da chave" if completa(fd, chave) else None
         if not motivo:
             os.mkdir(nome, 0o755, dir_fd=fd)
@@ -689,7 +737,7 @@ def stacks():
         yield nome, spec
 
 
-ESPERA_AUTOMATICA = False  # E1.3411: desligada até haver a limpeza das esperas; só o código a religa
+ESPERA_AUTOMATICA = True  # E1.4000: religada; False volta a cópia a só instalar a própria (reversão do corte K3)
 
 
 def instalar(copia):
@@ -963,7 +1011,7 @@ def venceu(nome, ancoras, motivo, seco):
 
 
 def apagar_espera(nome, esperas):
-    """P4.1: apaga a espera pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
+    """P4.1: apaga a espera (ou a sobra do `tirar_sobras`) pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
     registro.json sai por último: sem ele, a rodada seguinte tomaria a sobra por espera em escrita e não a diria."""
     try:
         if not stat.S_ISDIR(os.lstat(nome, dir_fd=esperas).st_mode):  # link, arquivo ou FIFO: o unlink tira só o nome
@@ -983,14 +1031,24 @@ def apagar_espera(nome, esperas):
 
 
 def prever(chave, deps, ancoras):
-    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat; a .novo sobe o mesmo erro do O_EXCL do `gravar`. A
+    """C7, --seco: o que `promover` recusaria pelo que já existe, só com lstat, contando com o que o `tirar_sobras` tiraria antes. A
     âncora sem modelo quem julga, nos dois modos, é o `conferir_orfa`."""
-    novo = f"{chave}.manifesto.novo"
-    if ha(chave, deps):
-        return JA_EXISTE
-    if ha(novo, ancoras):
-        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), novo)
-    return None
+    return JA_EXISTE if ha(chave, deps) and not pela_metade(chave, deps, ancoras) else None
+
+
+def pela_metade(chave, deps, ancoras):
+    """M3.2 (E1.4000): o modelo sem âncora ao lado da .manifesto.novo: a rodada morreu entre os dois rename do `promover`."""
+    return ha(chave, deps) and ha(f"{chave}.manifesto.novo", ancoras) and not ha(f"{chave}.manifesto", ancoras)
+
+
+def tirar_sobras(deps, ancoras):
+    """M3.1 e M3.2 (E1.4000): com a trava na mão, a <chave>.manifesto.novo é de rodada morta: sai o modelo pela metade e, só depois
+    dele, a sobra. Nenhum dos dois vira âncora: o modelo ficou ao alcance do agente. O que não sai só é dito, e a rodada segue."""
+    for nome in sorted(n for n in os.listdir(ancoras) if re.fullmatch(r"[0-9a-f]{64}\.manifesto\.novo", n)):
+        dito = apagar_espera(nome[:64], deps) if pela_metade(nome[:64], deps, ancoras) else APAGADA
+        if dito == APAGADA:
+            dito = apagar_espera(nome, ancoras)
+        print(f"forge-copia: deps --selar: sobra {nome}{dito}", file=sys.stderr)
 
 
 def marcar_uso(chave, ancoras):
@@ -1008,7 +1066,7 @@ def marcar_uso(chave, ancoras):
 def promover(nome, esperas, deps, ancoras, lista, orfa):
     """C7 (P2c): a espera vira <deps>/<chave>, com a âncora feita da `lista` que a conferência comparou, nunca de outro manifesto()
     (P2.4). Ordem do P2.8: a âncora .novo, o rename da espera, o rename da âncora; morto no meio, sobra modelo sem âncora final, que
-    ninguém usa, ou o .novo, que ninguém reusa (os dois são do P4). P4.5: a âncora de identidade `orfa` (`conferir_orfa`) só sai no
+    ninguém usa, ou o .novo, que ninguém reusa (os dois saem no `tirar_sobras`). P4.5: a âncora de identidade `orfa` (`conferir_orfa`) só sai no
     rename da nova por cima, no fim: o que falha ou morre antes a deixa, e a chave nunca fica sem âncora. Devolve None ou o motivo da
     recusa; erro do sistema sobe OSError."""
     chave, ancora = nome[:64], f"{nome[:64]}.manifesto"
@@ -1069,11 +1127,15 @@ def selar_esperas(casa, specs, seco):
         for niveis in ([*casa, "deps"], pasta_das_ancoras(os.path.join(*casa))):
             try:
                 fds.append(abrir(niveis))
+                if len(fds) == 2:  # `deps` fica no projeto; as âncoras, fora dele
+                    ignorar_no_git(fds[1], seco)
             except OSError as e:
-                print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ({e})")
+                print(f"{recusou} {os.path.join(*niveis)!r}: não abre sem seguir link ou não sai do git ({e})")
                 return 1
+        if not seco:
+            tirar_sobras(*fds[1:])
         fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
-        for nome in sorted(os.listdir(fd)):
+        for nome in sorted(n for n in os.listdir(fd) if n != ".gitignore"):
             valido, orfa = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome), None
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
@@ -1110,15 +1172,31 @@ def selar_esperas(casa, specs, seco):
 
 
 def ler(cmd, cwd=None, teto=None):
-    """(rc, saída) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
+    """O (rc, saída) do `ler_com_aviso`, sem a saída de erro."""
+    return ler_com_aviso(cmd, cwd, teto)[:2]
+
+
+def ler_com_aviso(cmd, cwd=None, teto=None):
+    """(rc, saída, saída de erro) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
     caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8). Passou do `teto` (em segundos), rc 124."""
     try:
         r = subprocess.run(cmd, cwd=cwd, timeout=teto, capture_output=True, text=True, errors="surrogateescape")
     except subprocess.TimeoutExpired:
-        return 124, ""
+        return 124, "", ""
     except OSError:
-        return 127, ""
-    return r.returncode, r.stdout
+        return 127, "", ""
+    return r.returncode, r.stdout, r.stderr
+
+
+def ler_nos_dois(g, *cmd):
+    """COPIA-LEVE-DISCO (E1.4095, E1.4109): (rc, saída) de um comando em que o vazio com rc 0 solta a cópia, lido sem o índice de commits
+    e com ele: o erro de qualquer uma das duas segura e, sem erro, a saída é a soma delas. Quem já acusou na primeira também lê a
+    segunda: a releitura com o PR mesclado percorre menos histórico e pode não ver o erro do índice."""
+    rc, saida = ler([*g, *cmd])
+    if rc:  # o erro já segura
+        return rc, saida
+    rc, com_indice = ler([*g, *COM_INDICE, *cmd])
+    return rc, saida + com_indice
 
 
 def fim_do_item(copia, branch, base):
@@ -1156,22 +1234,99 @@ def head_do_pr_mesclado(g, real, branch, rede):
             return None
         ref = f"refs/pull/{campos[0]}/head"
         sha = (ler([*rede, "ls-remote", "origin", ref])[1].split() or [""])[0]
-        ler([*rede, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
-        if sha and ler([*g, "merge-base", "--is-ancestor", "HEAD", sha])[0] == 0:
+        ler([*rede, *COM_INDICE, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
+        if sha and ler_nos_dois(g, "merge-base", "--is-ancestor", "HEAD", sha)[0] == 0:
             return sha
     return None
+
+
+REGISTROS_DO_FORGE = frozenset(f"!! .forge/run/{nome}" for nome in
+                               ("testes.log", "erros.log", "pesado.json", ".trava", "comandos.jsonl", ".gitignore"))
 
 
 def gerado(entrada):
     """COPIA-LIMPAR-PYCACHE: a entrada do status é o bytecode que o Python gera e o git ignora (o __pycache__ de um import ou do
     --dry-run do forge-fechar): refeito sozinho, não é trabalho e não segura a cópia; outro arquivo ignorado, mesmo no __pycache__, segura,
-    e o de nome que não é UTF-8 (o substituto do `ler`) também (COPIA-LIMPAR-NOME-NAO-UTF8)."""
+    e o de nome que não é UTF-8 (o substituto do `ler`) também (COPIA-LIMPAR-NOME-NAO-UTF8). O registro do Forge em .forge/run/ sai
+    da conta só com a entrada inteira igual a um dos seis textos: nunca por prefixo, expressão ou nome final."""
+    if entrada in REGISTROS_DO_FORGE:
+        return True
     if not entrada.startswith("!! ") or any("\udc80" <= c <= "\udcff" for c in entrada):  # nome não UTF-8: o Python não o gera
         return False
     partes = entrada[3:].split("/")
     if len(partes) < 2 or partes[-2] != "__pycache__":
         return False
     return partes[-1].endswith(".pyc")
+
+
+PARECER = re.compile(r"(?:!!|\?\?) \.forge/pareceres/([A-Za-z0-9][A-Za-z0-9._-]*)/((?:review|revisao-seguranca|revisao-devops|qa)\.md)")
+TETO_PARECER = 1024 * 1024
+
+
+def publicado(g, real, entrada):
+    """COPIA-LIMPAR-PYCACHE: a entrada do status é um rascunho de parecer com os mesmos bytes de um arquivo comum da árvore do HEAD
+    (que a sujeira exige na origem). O sha do blob sai dos bytes do disco, lidos pelo fd sem seguir link, sem esperar FIFO e até
+    TETO_PARECER: filtro e atributo da cópia não entram. Qualquer erro dá False, e a cópia fica."""
+    achado = PARECER.fullmatch(entrada)
+    if not achado:
+        return False
+    try:
+        pasta = abrir_sem_link([real, ".forge", "pareceres", achado[1]])
+        try:
+            dados = ler_teto(achado[2], pasta, TETO_PARECER)
+        finally:
+            os.close(pasta)
+    except (OSError, ValueError):
+        return False
+    sha = hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
+    rc, arvore = ler([*g, "ls-tree", "-r", "-z", "--full-tree", "HEAD"])
+    return rc == 0 and any(e.startswith((f"100644 blob {sha}\t", f"100755 blob {sha}\t")) for e in arvore.split("\0"))
+
+
+def historico_trocado(g, real):
+    """COPIA-LIMPAR-PYCACHE: há entrada em refs/replace, solta ou empacotada (na worktree, as do principal), ou não deu para ler. A
+    conferência lê o histórico real, e o objeto da troca pode só existir ali. A pasta é lida à parte: a ref quebrada e a pasta sem
+    leitura saem do for-each-ref com rc 0; o rev-parse que falha deixa a própria cópia no lugar dela, nunca vazia. O ambiente pode pôr
+    as trocas em outro espaço, e o enxerto, que o --no-replace-objects não desliga, pode esconder o commit não enviado: o --git-path
+    do info/grafts já dá o arquivo do GIT_GRAFT_FILE, se ele existe no ambiente (E1.4101)."""
+    if "GIT_REPLACE_REF_BASE" in os.environ:
+        return True
+    rc, trocas = ler([*g, "for-each-ref", "--format=%(refname)", "refs/replace/"])
+    if rc or trocas:
+        return True
+    for nome, olhar in (("info/grafts", os.lstat), ("refs/replace", os.listdir)):
+        try:
+            if olhar(os.path.join(real, ler([*g, "rev-parse", "--git-path", nome])[1].removesuffix("\n"))):
+                return True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True
+    return False
+
+
+def fora_da_vista(real, dele):
+    """COPIA-GIT-ANINHADO: o que o git pode calar com rc 0 e sem aviso, ou None: `.git` abaixo da raiz, pasta que não abre e, dentro da
+    pasta do git da cópia (`dele`: reflog, worktree ligada), arquivo sem leitura ou link sem alvo. Na worktree, `dele` é a administração
+    dela no principal e entra à parte. Varredura própria, que não segue link; erro de leitura segura."""
+    pilha = [real] if dele == f"{real}/.git" else [real, dele]
+    for pasta in pilha:  # a lista cresce com as subpastas achadas
+        no_git = f"{pasta}/".startswith(f"{dele}/")
+        try:
+            with os.scandir(pasta) as achados:
+                for achado in achados:
+                    if achado.name == ".git" and pasta != real:
+                        return (f"repositório aninhado em {achado.path!r}, que o `git status` pode não mostrar",
+                                "confira commit e stash dele; sem trabalho ali, tire esse .git")
+                    if achado.is_dir(follow_symlinks=False):
+                        pilha.append(achado.path)
+                    elif no_git and not os.access(achado.path, os.R_OK):
+                        if achado.is_symlink():
+                            return f"link sem alvo (ou com alvo que não abre) no .git: {achado.path!r}", "apague o link ou refaça o alvo"
+                        return f"arquivo sem leitura no .git: {achado.path!r}", "devolva a permissão de leitura"
+        except OSError as e:
+            return f"pasta que não abre: {pasta!r} ({e.strerror})", "devolva a permissão de leitura"
+    return None
 
 
 def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False):
@@ -1181,22 +1336,40 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5).
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
     projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
-    COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura."""
+    COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
+    COPIA-LEVE-DISCO (E1.4095): achado o PR mesclado, a config, o status, os commits e o gitlink são lidos de novo: a última leitura vem
+    depois de toda consulta ao gh e à rede, e o que foi escrito durante ela segura a cópia.
+    COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre."""
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
-    for cmd, motivo in conferir:
-        rc, saida = ler([*g, *cmd])
-        if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o bytecode gerado sai da conta (COPIA-LIMPAR-PYCACHE)
+    consultou = False
+    for cmd, motivo in conferir:  # a lista cresce uma vez, depois da consulta do PR
+        if cmd[0] != "status":
+            rc, saida = ler_nos_dois(g, *cmd)
+        else:  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
+            rc, saida, aviso = ler_com_aviso([*g, *COM_INDICE, *cmd])
+            if aviso:  # a pasta sem leitura não entra na lista e o rc é 0: só o aviso a conta
+                return (f"a cópia {real} tem aviso do `git status`, que pode não ter lido tudo: {aviso.splitlines()[0]!r}; ela fica (corrija o "
+                        "que o aviso aponta, como a permissão da pasta ou o padrão no .gitattributes, e repita a limpeza)")
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
+            saida = "\0".join(e for e in saida.split("\0") if not publicado(g, real, e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
-            rc, saida = ler([*g, *cmd, pr]) if pr else (rc, saida)  # depois do --not, o sha do PR também sai da conta
+            if pr:  # depois do --not, o sha do PR também sai da conta
+                if fora := config_fora(g, real):  # antes do status, como na primeira leitura
+                    return fora
+                pr_mesclado, consultou = False, True  # uma consulta só: nada de rede depois da releitura
+                conferir += [conferir[0], ([*cmd, pr], motivo)]
+                continue
         if rc or saida.strip():
             return f"a cópia {real} tem {motivo}; ela fica"
+    if historico_trocado(g, real):
+        return (f"a cópia {real} tem histórico trocado por `git replace` ou enxerto (ou que não abre); ela fica (veja `git replace -l`, "
+                "info/grafts e, no ambiente, GIT_REPLACE_REF_BASE e GIT_GRAFT_FILE)")
     if not worktree and ler([*g, "worktree", "list", "--porcelain"])[1].count("worktree ") != 1:
         return f"o clone {real} tem worktree ligada; ele fica"
     rc, indice = ler([*g, "ls-files", "-v", "-z"])  # depois do status: o bit posto entre os dois ainda segura a cópia
@@ -1207,7 +1380,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         return (f"a cópia {real} tem marca no índice que esconde mudança do `git status`: {marcada[2:]!r} (todas: `git ls-files -v`, letra "
                 "minúscula ou S; para tirar: `git update-index --no-assume-unchanged <arquivo>`, `git update-index --no-skip-worktree "
                 "<arquivo>` ou `git sparse-checkout disable`); ela fica")
-    if not sombra:  # depois da marca: o bit no próprio gitlink mantém o motivo dele
+    if not sombra or consultou:  # depois da marca: o bit no próprio gitlink mantém o motivo dele
         rc, indice = ler([*g, "ls-files", "--stage", "-z"])
         if rc:
             return f"a cópia {real} tem índice que não abre (git ls-files --stage falhou); ela fica"
@@ -1227,6 +1400,19 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     if sobra:
         return (f"a cópia {real} tem sobra de submódulo em {modulos!r} (não vazia, link ou ilegível), que o `git status` não "
                 "mostra; ela fica (confira commit local e stash de cada submódulo ali e apague à mão)")
+    dele = dele.removesuffix("\n")
+    if oculto := fora_da_vista(real, dele):  # por último: a varredura só roda na cópia que já sairia
+        return f"a cópia {real} tem {oculto[0]}; ela fica ({oculto[1]} e repita a limpeza)"
+    registros = os.path.join(dele, "worktrees")  # o `worktree list` pula, com rc 0, o registro de `gitdir` vazio ou ausente
+    try:
+        ligadas = os.path.islink(registros) or bool(os.listdir(registros))
+    except FileNotFoundError:
+        ligadas = False
+    except OSError:  # não abre, ou não é pasta
+        ligadas = True
+    if ligadas:
+        return (f"o clone {real} tem registro de worktree ligada em {registros!r} (não vazia, link ou ilegível), que o `git worktree list` "
+                "pode não mostrar; ele fica (confira os commits dessa worktree, tire o registro e repita a limpeza)")
     return None
 
 
@@ -1254,7 +1440,7 @@ def fora_do_fechamento(g, real, worktree, base):
     rc, locais = ler([*g, "for-each-ref", "--format=%(refname)", "refs/heads/"])
     if rc or any(b != padrao for b in locais.split()):  # o clone de item (--branch) posto em --detach não é o do fechamento
         return "a cópia não está numa branch e tem branch local além da padrão do clone (clone de item fica)"
-    if not any(ler([*g, "merge-base", "--is-ancestor", "HEAD", ref])[0] == 0 for ref in candidatas(base)):
+    if not any(ler_nos_dois(g, "merge-base", "--is-ancestor", "HEAD", ref)[0] == 0 for ref in candidatas(base)):
         return f"a cópia não está numa branch e o HEAD dela não está em {base}"
     return None
 
@@ -1412,7 +1598,7 @@ def enviada(g, real, worktree, branch, env):
     revs = ["HEAD", *([] if worktree else ["--exclude=refs/remotes/*", "--all"]), *reflog.split()]  # no clone, toda ref local (S1)
     rc_wt, refs = ler([*g, "for-each-ref", "--format=%(objectname)", "refs/worktree/", "refs/bisect/"])  # A1e: as refs só dela
     rc, revs = rc or rc_wt, revs + refs.split()
-    rc_rev, fora = ler([*g, "rev-list", "--ignore-missing", *revs, "--not", *vivos])  # o vivo que a cópia não tem não solta nada
+    rc_rev, fora = ler_nos_dois(g, "rev-list", "--ignore-missing", *revs, "--not", *vivos)  # o vivo que a cópia não tem não solta nada
     if rc or rc_rev or fora.strip():
         return "commit fora dos ramos vivos do origin (ls-remote de agora)", None
     return None, head
@@ -1562,13 +1748,13 @@ def retomaveis(agentes, estado, agora, prazo):
 
 def uso_recente(g, real):
     """COPIA-VARRER-APAGAR (A5): o último uso (HEAD, index, logs/HEAD e ORIG_HEAD da pasta git e os arquivos de .forge/run) foi há
-    menos de RECENTE_S, ou o HEAD não foi lido."""
+    menos de RECENTE_S, ou o HEAD ou a pasta .forge/run não foi lida."""
     rc, pasta_git = ler([*g, "rev-parse", "--absolute-git-dir"])
     caminhos = [os.path.join(pasta_git.strip(), n) for n in ("HEAD", "index", os.path.join("logs", "HEAD"), "ORIG_HEAD")]
     run = os.path.join(real, ".forge", "run")
-    if os.path.isdir(run) and not os.path.islink(run):
-        caminhos += [os.path.join(run, n) for n in os.listdir(run)]
     try:
+        if os.path.isdir(run) and not os.path.islink(run):
+            caminhos += [os.path.join(run, n) for n in os.listdir(run)]
         uso = max(os.lstat(c).st_mtime for c in caminhos if c == caminhos[0] or os.path.lexists(c))
     except OSError:
         return True
@@ -1631,7 +1817,7 @@ def conferir_entrada(caminho, dados, base, env=None, entregues=False):
         if real in travadas:
             return "worktree travada (git worktree lock)", None
     if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
-        return f"uso recente (menos de {RECENTE_S // 60} min)", None
+        return f"uso recente (menos de {RECENTE_S // 60} min) ou que não consegui ler", None
     motivo, copia = avaliar(real, base, env, comum if entregues else None)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None
@@ -1866,6 +2052,77 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     return None
 
 
+def aviso_tmp_pack(texto):
+    print(f"forge-copia: aviso: tmp_pack velho: {texto}", file=sys.stderr)
+
+
+def aberto(arquivo):
+    """COPIA-TMP-PACK (M2.1, M2.2): o motivo para o `arquivo` (dispositivo, inode) contar como aberto, ou None. O caminho não entra na
+    conta; o processo que saiu no meio não segura, e o que nega a leitura (ou o /proc que não serve) segura."""
+    try:
+        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+        if os.readlink("/proc/self") not in pids:  # o getpid() não serve: noutro namespace de pid, o número é de outro processo
+            return "o /proc não mostra os processos"
+        for pid in pids:
+            with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+                for n in os.listdir(f"/proc/{pid}/fd"):
+                    with contextlib.suppress(FileNotFoundError, ProcessLookupError):  # só este fd fechou: os outros ainda contam
+                        s = os.stat(f"/proc/{pid}/fd/{n}")
+                        if (s.st_dev, s.st_ino) == arquivo:
+                            return f"aberto pelo processo {pid}"
+    except OSError as e:
+        return f"não sei se está aberto ({e})"
+    return None
+
+
+def tirar_um_tmp_pack(nome, pack, onde, apagar, agora):
+    """COPIA-TMP-PACK: tira (ou, sem `apagar`, só diz) o `nome` do fd `pack`, relido logo antes do unlink; o que não serve fica."""
+    antes, s = identidade(nome, pack), os.stat(nome, dir_fd=pack, follow_symlinks=False)
+    if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or not agora - s.st_mtime > TMP_PACK_S:
+        return
+    motivo = aberto((s.st_dev, s.st_ino))
+    if identidade(nome, pack) != antes:
+        motivo = "mudou durante a conferência"
+    dito = f"{os.path.join(onde, nome)!r} ({s.st_size / 1e6:.1f} MB)"
+    if motivo:
+        aviso_tmp_pack(f"fica {dito}: {motivo}")
+        return
+    verbo = "tiraria"
+    if apagar:
+        os.unlink(nome, dir_fd=pack)
+        verbo = "tirei"
+    print(f"{verbo} o tmp_pack velho {dito}")
+
+
+def tirar_tmp_pack(topo, pasta, apagar, agora):
+    """COPIA-TMP-PACK: passa pelo principal (`topo`) e por cada cópia da `pasta`; a falha só avisa, e não há veredito a devolver."""
+    if apagar and "SANDBOX_RUNTIME" in os.environ:
+        aviso_tmp_pack("não tiro no sandbox (SANDBOX_RUNTIME)")
+        return
+    casas, fora = [(topo,)], (*PROTEGIDOS, LIXO, "-*")
+    with contextlib.suppress(OSError):  # sem a pasta das cópias, só o principal
+        casas += [(pasta, n) for n in sorted(os.listdir(pasta)) if not any(fnmatch.fnmatchcase(n, p) for p in fora)]
+    for casa in casas:
+        onde = os.path.join(*casa, ".git", "objects", "pack")
+        try:
+            pack = abrir_sem_link((*casa, ".git", "objects", "pack"))
+        except (FileNotFoundError, NotADirectoryError):  # worktree (.git é arquivo), link ou entrada que não é cópia
+            continue
+        except OSError as e:
+            aviso_tmp_pack(f"não abri {onde!r} ({e.strerror})")
+            continue
+        try:
+            for nome in sorted(filter(TMP_PACK.fullmatch, os.listdir(pack))):
+                try:
+                    tirar_um_tmp_pack(nome, pack, onde, apagar, agora)
+                except OSError as e:
+                    aviso_tmp_pack(f"não tirei {os.path.join(onde, nome)!r} ({e.strerror})")
+        except OSError as e:
+            aviso_tmp_pack(f"não li {onde!r} ({e.strerror})")
+        finally:
+            os.close(pack)
+
+
 def varrer(base, apagar=False, enviadas=False, entregues=False):
     """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Com
     `apagar` (COPIA-VARRER-APAGAR), tira as que sairiam e diz `apagada`. Devolve 0, 1 (falhou ao apagar) ou 2."""
@@ -1889,6 +2146,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     if apagar and lixo is None:
         return recusa(f"não abri {pasta!r} nem o {LIXO} dela sem seguir link (é link ou não é pasta)")
     falhas = terminar_lixo(lixo) if apagar else 0
+    tirar_tmp_pack(dados[0], pasta, apagar, time.time())
     wt_ok = principal_confiavel(dados[1])  # lida uma vez: o sandbox não escreve a config do principal
     try:
         nomes = sorted(n for n in os.listdir(pasta) if n != LIXO)
@@ -2092,7 +2350,7 @@ def conferir(g, repo):
     if os.path.lexists(os.path.join(repo, "objects", "info", "alternates")):
         print(f"forge-copia: aviso: {repo} depende de outro repositório (alternates); base não criada", file=sys.stderr)
         return 1
-    if rc := git_fora("--git-dir", repo, "fsck", "--full", "--no-dangling"):
+    if rc := git_fora("--git-dir", repo, *COM_INDICE, "fsck", "--full", "--no-dangling"):  # ele confere também o índice de commits
         print(f"forge-copia: aviso: objeto de {repo} não confere com o hash (fsck rc {rc}); recrie a base por --desligar", file=sys.stderr)
         return rc
     return git_fora("--git-dir", repo, "config", "--bool", "forge.conferida", "true")
