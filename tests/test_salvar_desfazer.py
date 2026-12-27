@@ -874,10 +874,10 @@ class DesfazerProtegido(Iscas):
         self.assertEqual((self.proj / "LEIA.md").read_text(encoding="utf-8"), "um\n")
 
     def git_falso(self, corpo):
-        """`git` do PATH que troca só o guardar de lado por `corpo` e falha."""
+        """`git` do PATH que troca só o guardar de lado por `corpo` e falha; com `<git>.falha`, a leitura do estado também falha."""
         real, falso = shutil.which("git", path=self.env["PATH"]), self.tmp / "bin/git"
-        falso.write_text(f'#!/bin/bash\ngit() {{ "{real}" "$@"; }}\ncase " $* " in *" stash push "*) {corpo}; echo falhou >&2; exit 1 ;; esac\n'
-                         f'exec "{real}" "$@"\n', encoding="utf-8")
+        falso.write_text(f'#!/bin/bash\ngit() {{ "{real}" "$@"; }}\ncase " $* " in *" stash push "*) {corpo}; echo falhou >&2; exit 1 ;;\n'
+                         f'*" status "*) [ ! -e "$0.falha" ] || exit 128 ;; esac\nexec "{real}" "$@"\n', encoding="utf-8")
         falso.chmod(0o755)
 
     def test_falha_real_ao_guardar_e_dita(self):
@@ -885,8 +885,8 @@ class DesfazerProtegido(Iscas):
         self.aninha(self.proj)
         casos = {"nada": ":", "guardou e não limpou": 'git stash store -m x "$(git stash create)"',
                  "limpou e não guardou": "git checkout -q -- LEIA.md",
-                 "guardou e o estado ficou ilegível": 'git stash store -m x "$(git stash create)"; git checkout -q -- LEIA.md; '
-                                                      'printf "[submodule \\"sub\\"]\\npath = sub\\nignore\\n" > .gitmodules'}
+                 "guardou e a leitura do estado falhou": 'git stash store -m x "$(git stash create)"; '
+                                                         'git checkout -q -- LEIA.md; : > "$0.falha"'}
         for nome, corpo in casos.items():
             with self.subTest(nome):
                 self.escrever("LEIA.md", "dois\n")
