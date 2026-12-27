@@ -46,8 +46,8 @@
       "id": "Q2",
       "guarda": "o gatilho pelo item do corpo para o passo 5 (condição da linha 819)",
       "arquivo": "bin/forge-fechar",
-      "de": "elif printf '%s\\n' \"$texto\" | tail -n +2 | grep -qiE",
-      "para": "elif false && printf '%s\\n' \"$texto\" | tail -n +2 | grep -qiE",
+      "de": "elif item_pede_rotulo \"$texto\"; then",
+      "para": "elif false; then",
       "testes": ["tests.test_fechar.Fechar.test_mensagem_do_passo_5_diz_que_o_gatilho_foi_o_item_do_corpo"]
     },
     {

@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-fechar-rotulo-negado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.4059: o item marcado que nega o rótulo na forma do modelo não pede",
+      "arquivo": "bin/forge-fechar",
+      "de": "  grep -qviE \"$nega\" <<<\"$itens\" ||",
+      "para": "  true ||",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_nao_se_aplica_segue"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.4059: basta um item marcado fora da forma que nega para o corpo pedir",
+      "arquivo": "bin/forge-fechar",
+      "de": "  grep -qviE \"$nega\" <<<\"$itens\" ||",
+      "para": "  ! grep -qiE \"$nega\" <<<\"$itens\" ||",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_outro_item_marcado_que_pede_vence_o_que_nega"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.4059: motivo com ressalva, ou que fala em pedir ou exigir, é dúvida e para",
+      "arquivo": "bin/forge-fechar",
+      "de": " || grep -qiE \"$duvida\" <<<\"$itens\"",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_na_duvida_para"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.4059: sem item marcado que cite o rótulo, o corpo não pede",
+      "arquivo": "bin/forge-fechar",
+      "de": "[[:space:]]+\\[x\\].*afrouxa-regra')\" || return 1",
+      "para": "[[:space:]]+\\[x\\].*afrouxa-regra')\" || return 0",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_caixa_desmarcada_segue"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.4059: depois de `não se aplica` só vale pontuação ou o fim da linha",
+      "arquivo": "bin/forge-fechar",
+      "de": "não se aplica[[:space:]]*([:;,.()].*)?$'",
+      "para": "não se aplica'",
+      "testes": [
+        "tests.test_fechar_rotulo_negado.FecharRotuloNegado.test_na_duvida_para"
+      ]
+    }
+  ]
+}
