@@ -49,7 +49,7 @@
       "de": "    def erro(e):\n        raise e",
       "para": "    def erro(e):\n        return",
       "testes": [
-        "tests.test_forge_copia_em_uso.EmUso.test_copia_que_nao_da_para_ler_inteira_segura"
+        "tests.test_forge_copia_em_uso.EmUso.test_pasta_de_dentro_que_nega_a_leitura_segura"
       ]
     },
     {
@@ -61,6 +61,18 @@
       "testes": [
         "tests.test_forge_copia_em_uso.EmUso.test_git_vivo_segura_no_apagar_e_no_enviadas_e_a_livre_sai"
       ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "p.isdigit()",
+      "motivo": "E1.4118: as duas cópias do laço do /proc viraram uma, o segurado(); a que ficou tem o mutante M1 de v049-copia-tira-tmp-pack.json"
+    },
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "em_uso(real)",
+      "motivo": "E1.4118: a conferência saiu do antes_do_rename para o remover, em todo modo; o mutante M25 de v049-copia-apaga-ao-enviar-4.json a prova"
     }
   ]
 }

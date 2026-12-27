@@ -111,6 +111,17 @@ class EmUso(varrer.BaseVarrer):
     def test_copia_que_nao_da_para_ler_inteira_segura(self):
         self.assertIn("não li a cópia inteira", self.modulo().em_uso(str(self.wt / "sumiu")) or "")
 
+    def test_pasta_de_dentro_que_nega_a_leitura_segura(self):
+        (self.wt / "c1" / "sub").mkdir(parents=True)
+        abrir = os.open
+
+        def nega(caminho, *a, **k):
+            if caminho == "sub":
+                raise PermissionError(13, "Permission denied", "sub")
+            return abrir(caminho, *a, **k)
+        with mock.patch.object(os, "open", nega):
+            self.assertIn("não li a cópia inteira", self.modulo().em_uso(str(self.wt / "c1")) or "")
+
 
 class Negado(varrer.Entregues):
     """No --entregues, com o preparo do Entregues e sem os testes dele."""
@@ -141,6 +152,17 @@ class Negado(varrer.Entregues):
                     d, saida = self.rodar({nome: erro})
                     self.assertIn("apagada 'c1': entregue", saida)
                     self.assertFalse(d.exists())
+
+
+class ProcLegivel(unittest.TestCase):
+    def test_so_o_processo_que_nega_sai_da_lista(self):
+        def listar(caminho):
+            if caminho == f"/proc/{OUTRO}/fd":
+                raise PermissionError(13, "Permission denied")
+            return ["self", "cpuinfo", OUTRO, "4999998"] if caminho == "/proc" else [OUTRO]
+        with mock.patch.object(varrer.proc_legivel, "_listar", listar):
+            self.assertEqual(varrer.proc_legivel.listar("/proc"), ["self", "cpuinfo", "4999998"])  # o 4999998 já saiu: não nega
+            self.assertEqual(varrer.proc_legivel.listar("/outra"), [OUTRO])
 
 
 if __name__ == "__main__":

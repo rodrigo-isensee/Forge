@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-em-uso-fica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M7",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): o processo que tem a cópia segura",
+      "arquivo": "bin/forge-copia",
+      "de": "                        if serve(f\"/proc/{pid}/{n}\"):",
+      "para": "                        if False:",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_git_vivo_segura_no_apagar_e_no_enviadas_e_a_livre_sai"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): sem ninguém nela, a cópia sai",
+      "arquivo": "bin/forge-copia",
+      "de": "    return motivo and f\"processo com cwd,",
+      "para": "    return True and f\"processo com cwd,",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_git_vivo_segura_no_apagar_e_no_enviadas_e_a_livre_sai"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): o motivo do --entregues não se perde na conferência de uso",
+      "arquivo": "bin/forge-copia",
+      "de": "    motivo = motivo or em_uso(real)",
+      "para": "    motivo = None or em_uso(real)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Entregues.test_vigente_registrado_depois_da_primeira_leitura_fica"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): a sujeira vista depois do rename não se perde na conferência de uso",
+      "arquivo": "bin/forge-copia",
+      "de": "    sujou = sujou or em_uso(dentro)",
+      "para": "    sujou = None or em_uso(dentro)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_escrita_entre_a_conferencia_e_o_rename_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): no /proc dos testes, só o processo que nega sai da lista",
+      "arquivo": "tests/proc_legivel.py",
+      "de": "if not n.isdigit() or legivel(n)]",
+      "para": "if legivel(n)]",
+      "testes": [
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_o_processo_que_nega_sai_da_lista"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): no /proc dos testes, o processo que nega sai da lista",
+      "arquivo": "tests/proc_legivel.py",
+      "de": "if caminho == \"/proc\" else nomes",
+      "para": "if False else nomes",
+      "testes": [
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_o_processo_que_nega_sai_da_lista"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): o motivo chega a quem decide",
+      "arquivo": "bin/forge-copia",
+      "de": "return motivo and f\"processo com cwd, root ou fd nela, ou que não li: {motivo}\"",
+      "para": "return motivo and None",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_git_vivo_segura_no_apagar_e_no_enviadas_e_a_livre_sai"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): no /proc dos testes, a leitura negada tira o processo",
+      "arquivo": "tests/proc_legivel.py",
+      "de": "if not n.isdigit() or legivel(n)]",
+      "para": "if not n.isdigit() or True]",
+      "testes": [
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_o_processo_que_nega_sai_da_lista"
+      ]
+    }
+  ]
+}
