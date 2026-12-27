@@ -9565,6 +9565,21 @@ def le_head_sem_sha(fonte, linha):
     return (bool(HEAD_NO_PQ.search(fonte)) or git_que_le) and not SHA40_NA_LINHA.search(linha)
 
 
+FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
+
+
+def caminho_da_prova(comando):
+    """PROVA-ARQUIVO-FORMA-SEM-CONFERIR: o caminho do PQ `arquivo` na forma `test -e|-f|-d|-s <caminho>`, a única que a entrega sabe
+    conferir; None em qualquer outra. O selo e a entrega leem a forma só daqui."""
+    try:
+        argv = shlex.split(comando)
+    except ValueError:
+        return None
+    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s") or not argv[2]:
+        return None  # o caminho vazio viraria `<head>:`, a raiz, que sempre existe
+    return argv[2]
+
+
 def conferir_pq(linhas_pq, tipo_brief=None):
     """Linhas do `Pronto quando` -> (linhas de saída com a marca de reprovação, tipos achados)."""
     saida, tipos, vistos = [], [], set()
@@ -9590,9 +9605,11 @@ def conferir_pq(linhas_pq, tipo_brief=None):
             saida.append((f"aviso: PQ-{n} sha abreviado ({curto.group(0)[:12]}); use os 40 hex", False))
         espera = "não se aplica"
         verificador = "conferente"
+        comando = re.search(r"`([^`]+)`", resto)
+        fonte = comando.group(1) if comando else ""
+        if tipo == "arquivo" and caminho_da_prova(fonte) is None:
+            saida.append((f"forma: PQ-{n} (arquivo) que a entrega não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}", True))
         if tipo == "cmd":
-            comando = re.search(r"`([^`]+)`", resto)
-            fonte = comando.group(1) if comando else ""
             if grep_c_sem_arquivo(fonte):  # L10
                 saida.append((f"aviso: PQ-{n} `grep -c` sem arquivo (lê o terminal, não o que se quer contar); passe o arquivo", False))
             if tipo_brief in ("review", "qa") and le_head_sem_sha(fonte, linha):  # E3: só informa
@@ -13317,14 +13334,10 @@ def le_a_pasta_de_casos(fonte, pasta):
 
 def prova_do_arquivo(raiz, head, comando):
     """(linha, reprova) do PQ `arquivo`: `test -e|-f|-d|-s <caminho>` relativo lido no head da branch (`git cat-file`), ou absoluto/`~`
-    lido no disco; outra forma sai como não conferida (sem reprovar)."""
-    try:
-        argv = shlex.split(comando or "")
-    except ValueError:
-        argv = []
-    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s"):
-        return "não conferido pela ferramenta (forma fora de `test -e <caminho>`); fica com o relatório do autor", False
-    caminho = argv[2]
+    lido no disco; outra forma reprova e a mensagem dá a saída do brief já selado (corrigir a linha e selar de novo)."""
+    caminho = caminho_da_prova(comando)
+    if caminho is None:
+        return f"forma que a ferramenta não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}: corrija a linha no brief e rode `forge-check brief selar` de novo", True
     if caminho.startswith(("/", "~")):
         existe = os.path.exists(os.path.expanduser(caminho))
     else:
