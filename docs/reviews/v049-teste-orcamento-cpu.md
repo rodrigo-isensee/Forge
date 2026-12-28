@@ -3,44 +3,44 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-teste-orcamento-cpu
-commit: 925188b96330252612c73387776e4df95ef1e92b
+commit: ee2a83f460afdb4b202655e00f69524c4c37c209
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-27
+data: 2026-12-28
 ---
-# Review: v049, orçamento de CPU pelo crescimento (E1.4158, PR 1844)
+# Review: v049, teto absoluto somado ao crescimento (E1.4201, PR 1844)
 
-Lido o diff inteiro contra a base (`tests/test_hooks_volta_propriedades.py` e o fragmento do changelog). Revisor sem autoria no código.
-
-## Achados
-- A1 (recomendado) tests/test_hooks_volta_propriedades.py:185 · sem teto absoluto, a decisão de 12 s de CPU (linear ou fixa) passa, reproduzido nos dois hooks; somar ao crescimento um teto folgado abaixo de 10 s, por exemplo 8 s, sobre a menor CPU das tomadas
-- A2 (recomendado) tests/test_hooks_volta_propriedades.py:156 · a docstring diz que o corpus conta o custo que não depende das palavras, mas não diz que o custo linear por palavra também sai deste teste, nem que o trabalho dentro de uma chamada nativa fica fora do corpus; o corpo do PR diz
+Revalidação. Delta lido com `forge-check parecer delta`: de 925188b96330252612c73387776e4df95ef1e92b a ee2a83f460afdb4b202655e00f69524c4c37c209, só `tests/test_hooks_volta_propriedades.py` e o fragmento do changelog. Revisor sem autoria no código.
 
 ## Sondas
 
 ## Parecer
-Aprovado. O teste faz o que o item pede: a máquina lenta encarece os dois lados da comparação, e o custo quadrático reprova. O que ele perde está medido abaixo, é real e não muda nada na produção de hoje.
+Aprovado, sem achado novo. Os dois achados do parecer anterior estão resolvidos.
 
-Sonda local: custo de CPU posto no `excede_o_teto` dos hooks reais, com o vigia largo dos testes, palavras `x`. "Teto de 3 s" é o anterior, sem o alongamento pela carga.
+1. **A1, resolvido.** `TETO_DE_CPU_S` é o prazo de 10 s do Claude Code menos 2, e `acima_do_orcamento` confere os dois limites sobre a menor CPU de cada lado. O teste novo põe 9 s de CPU no `conformidade` real, fixos e proporcionais às palavras, e exige que a reprovação seja só pelo teto; sem o custo, a chamada cabe, também depois de uma tomada com pico.
+2. **A2, resolvido.** A docstring diz que o custo fixo e o linear abaixo do teto não são pegos, que o corpus conta só parte deles, e que o trabalho dentro de uma chamada nativa fica fora dos dois testes.
 
-| Hook | Custo posto | CPU da chamada e da menor | Razão | Crescimento (novo) | Teto de 3 s | Teto de 8 s |
-|---|---|---|---|---|---|---|
-| conformidade | nenhum | 0,26 s e 0,21 s | 1,24 | passa | passa | passa |
-| conformidade | linear, 12 s | 12,27 s e 6,23 s | 1,97 | passa | reprova | reprova |
-| conformidade | fixo, 12 s | 12,25 s e 12,24 s | 1,00 | passa | reprova | reprova |
-| conformidade | quadrático, 2 s em mil palavras | 2,24 s e 0,19 s | 11,86 | reprova | passa | passa |
-| parecer | nenhum | 0,19 s e 0,14 s | 1,34 | passa | passa | passa |
-| parecer | linear, 12 s | 12,20 s e 6,16 s | 1,98 | passa | reprova | reprova |
-| parecer | fixo, 12 s | 12,18 s e 12,14 s | 1,00 | passa | reprova | reprova |
-| parecer | quadrático, 2 s em mil palavras | 3,58 s e 1,60 s | 2,24 | passa | reprova | passa |
+**Sonda da função de julgamento**, com medidas falsas no lugar da CPU do hook (maior e metade, em segundos):
 
-1. **O autor está certo: o custo fixo e o linear saem deste teste.** Nos dois hooks, uma decisão de 12 s passa. O quadrático tem um ganho e uma perda: no `conformidade` o teste novo pega o que os 3 s não pegavam; no `parecer`, com mil palavras, o custo fixo de 1,6 s esconde um quadrático de 2 s.
-2. **Por que não bloqueia.** O diff não toca hook, vigia nem prazo. Em produção, o vigia recusa a decisão lenta antes dos 10 s, e os `test_t_vigia_*` seguem iguais. Sobram a plataforma sem `SIGALRM` (`hooks/_comum.py:2886`) e o passo nativo que o alarme não interrompe, que o parecer de segurança mediu. Os dois dependem de uma mudança futura nos hooks; o pior caso de hoje foi de 1,68 s aqui.
-3. **O teto absoluto folgado resolve? Em boa parte, sim (A1).** Com 8 s, a queda que motivou o PR (4,38 s) cabe com folga de 1,8 vez, e a menor de até três tomadas tira o pico de carga. Os quatro casos de 12 s da tabela voltam a reprovar. Não é garantia: um executor 1,8 vez mais lento que o pior já visto ainda o derrubaria. O aumento que fica entre 3 s e 8 s continua sem quem o pegue aqui.
-4. **Testes.** `test_t_orcamento_por_numero_de_palavras` (pior CPU de 1,68 s, maior crescimento de 1,71 vez, para o limite de 3) e `test_t_orcamento_reprova_o_custo_quadratico`: os dois OK em 252 s, com a máquina carregada.
+| Medidas | Resultado |
+|---|---|
+| 5 e 5; 7,9 e 4; 4,38 e 2,3 (a queda do CI; a metade é suposta) | cabe na primeira tomada |
+| 8 e 8; 8 e 4, nas três tomadas | reprova pelo teto |
+| 2,7 e 0,9, nas três tomadas | reprova pelo crescimento |
+| 9 e 2,2, nas três tomadas | reprova pelos dois |
+| pico de 9 em uma ou em duas tomadas, depois uma normal | cabe |
 
-afrouxamento real: sim. O teste deixa de reprovar o aumento do custo fixo e do linear, que o teto em segundos reprovava, e nenhum outro teste cobre toda essa faixa. Nenhum controle em produção muda. O A1 estreita a perda, mas não a zera: entre 3 s e 8 s ela fica. Pelo `R-DECISAO`, item (d), o PR pede o rótulo.
+**Testes.** Os três testes de orçamento OK em 362 s, com carga entre 27 e 40 em 4 núcleos: pior CPU de 1,55 s e maior crescimento de 1,74 vez, para os limites de 8 s e 3 vezes.
 
-CI lido com `gh pr checks 1844` no `commit:`: verde, com as dez partes da suíte; pendente só `bateria (espera parecer)`.
+**A faixa de 3 s a 8 s, contra o corte de 10 s.** A tabela do corpo está certa: o teto antigo ia de 3 s a 7,5 s conforme a carga (`prazo_da_decisao`), e o custo fixo ou linear nessa faixa agora passa.
 
-- ci: 925188b96330252612c73387776e4df95ef1e92b verde
+- O teto fica abaixo do corte, então a decisão que gasta 10 s de CPU na máquina do teste reprova.
+- A margem encolhe: de 3,3 vezes (3 s, máquina livre) para 1,25 vez. O corte conta relógio, e o teste conta CPU; uma decisão de 7,9 s aprovada aqui passaria de 10 s numa máquina 1,3 vez mais lenta ou carregada.
+- O que segura esse caso em produção é o vigia, que recusa entre 3 s e 7,5 s e que o diff não toca. Ficam de fora a plataforma sem `SIGALRM` e o passo nativo que o alarme não interrompe, e os dois exigem antes uma mudança futura nos hooks: o pior caso de hoje é de 1,55 s aqui e 4,38 s no CI.
+- A troca é aceitável: um teto mais baixo voltaria a reprovar PR que não toca os hooks, que é o defeito a corrigir. Um executor 1,8 vez mais lento que o pior já visto ainda derrubaria o teste, como o corpo declara.
+
+afrouxamento real: sim. O teste, que é controle da fábrica, deixa de reprovar o custo fixo e o linear entre 3 s e 8 s, e o quadrático pequeno que o custo fixo do `parecer` esconde em mil palavras; nenhum outro teste cobre toda essa faixa. Nenhum controle em produção fica mais fraco. A perda é menor que a da versão anterior, que deixava passar também de 8 s em diante. O PR pede o rótulo (`R-DECISAO`).
+
+CI lido com `gh pr checks 1844` no `commit:`: verde, com as dez partes da suíte e a mutação; pendente só `bateria (espera parecer)`.
+
+- ci: ee2a83f460afdb4b202655e00f69524c4c37c209 verde
