@@ -622,7 +622,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="git-programa-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.home, self.remoto, self.rep = self.tmp / "home", self.tmp / "remoto", self.tmp / "rep"
-        self.bin, self.isca = self.tmp / "bin", self.tmp / "isca"
+        self.bin, self.isca, self.confianca = self.tmp / "bin", self.tmp / "isca", ""
         self.home.mkdir()
         self.bin.mkdir()
         self.programa(self.isca, "isca")
@@ -872,7 +872,8 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         """O `origin` num servidor https local que sempre responde 401; devolve a lista com a `Authorization` de cada pedido."""
         chave, cert, pedidos = self.tmp / "chave.pem", self.tmp / "cert.pem", []
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
-                        "-subj", "/CN=127.0.0.1", "-keyout", str(chave), "-out", str(cert)], check=True, capture_output=True)
+                        "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", str(chave), "-out", str(cert)],
+                       check=True, capture_output=True)
 
         class Pede401(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
@@ -892,12 +893,14 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         threading.Thread(target=servidor.serve_forever, daemon=True).start()
         self.addCleanup(servidor.server_close)
         self.addCleanup(servidor.shutdown)
-        self.config(("http.sslVerify", "false"), ("remote.origin.url", f"https://127.0.0.1:{servidor.server_port}/r.git"))
+        self.config(("remote.origin.url", f"https://127.0.0.1:{servidor.server_port}/r.git"))
+        self.confianca = f"[http]\n\tsslCAInfo = {cert}\n"  # na config do usuário: a da cópia não vale (E1.4219)
+        (self.home / ".gitconfig").write_text(self.confianca, encoding="utf-8")
         return pedidos
 
     def ajudante(self, valor, chave="credential.helper"):
-        """A config global do usuário só com este ajudante de credencial."""
-        (self.home / ".gitconfig").unlink(missing_ok=True)
+        """A config global do usuário só com este ajudante de credencial e a confiança no servidor do teste."""
+        (self.home / ".gitconfig").write_text(self.confianca, encoding="utf-8")
         sh_git("config", "--file", str(self.home / ".gitconfig"), chave, valor, cwd=self.tmp)
 
     def senha_sem_isca(self, pedidos, camadas=("todas", "segunda")):
@@ -1003,7 +1006,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         with open(self.rep / ".git" / "config", "ab") as f:
             f.write(f'[alias "é"]\n\tcommand = "!{self.isca}"\n'.encode())
         for valor in ("!git 'é.command'", "!git é"):  # a chave lida na forma antiga e na nova
-            (self.home / ".gitconfig").write_text(f'[credential]\n\thelper = "{valor}"\n', encoding="utf-8")
+            (self.home / ".gitconfig").write_text(self.confianca + f'[credential]\n\thelper = "{valor}"\n', encoding="utf-8")
             for leitura in (("git_lido", "ls-remote", "origin", "refs/heads/develop"), ("git_lido", "fetch", "-q", "origin", "develop"),
                             ("lista_fechada",)):
                 with self.subTest(valor=valor, leitura=leitura):

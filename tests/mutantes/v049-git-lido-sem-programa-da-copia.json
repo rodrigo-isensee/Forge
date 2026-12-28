@@ -108,8 +108,8 @@
       "id": "GLP-M11",
       "guarda": "git_lido: fora do ls-remote e do fetch, nenhum protocolo (E1.3504)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "args[0] in OPCOES_DE_REDE",
-      "para": "True",
+      "de": "args[0] in OPCOES_DE_REDE else",
+      "para": "True else",
       "testes": [
         "tests.test_forge_pareceres.GitLidoSemProgramaDaCopia.test_fora_da_rede_nenhum_protocolo"
       ]

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RSH-M9",
+      "guarda": "E1.4219: o gancho que a cópia cita é desligado",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c, _ in copia if c.startswith(b\"hook.\"))]",
+      "para": "for c, _ in copia if False)]",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_gancho_desligado_pelo_nome_em_qualquer_git"
+      ]
+    },
+    {
+      "id": "RSH-M10",
+      "guarda": "E1.4219: o proxy por remoto da cópia não vale",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if c.endswith((b\".proxy\", b\".proxyauthmethod\")) or c.startswith(b\"http.\")\n",
+      "para": "if c.startswith(b\"http.\")\n",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    },
+    {
+      "id": "RSH-M11",
+      "guarda": "E1.4219: as chaves http da cópia não valem",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "b\".proxyauthmethod\")) or c.startswith(b\"http.\")\n",
+      "para": "b\".proxyauthmethod\"))\n",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    },
+    {
+      "id": "RSH-M12",
+      "guarda": "E1.4219: o proxy do ambiente é o do protocolo do endereço",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if endereco.startswith(b\"https:\") else",
+      "para": "if True else",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_ambiente_pelo_protocolo"
+      ]
+    },
+    {
+      "id": "RSH-M13",
+      "guarda": "E1.4219: o proxy do ambiente segue valendo",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    valem = HTTP_PADRAO | {b\"proxy\": os.fsencode(do_ambiente)} | valem",
+      "para": "    valem = HTTP_PADRAO | valem",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_ambiente_pelo_protocolo"
+      ]
+    },
+    {
+      "id": "RSH-M14",
+      "guarda": "E1.4219: a chave http do usuário é a que vale para o endereço",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c, valor in usuario if c.startswith(b\"remote.\")}",
+      "para": "for c, valor in usuario if True}",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    },
+    {
+      "id": "RSH-M15",
+      "guarda": "E1.4219: o gancho desligado fica fora do aviso",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c, _ in http if not c.startswith(b\"hook.\") and not",
+      "para": "for c, _ in http if not",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_gancho_desligado_pelo_nome_em_qualquer_git"
+      ]
+    },
+    {
+      "id": "RSH-M16",
+      "guarda": "E1.4219: o desvio http fica fora do aviso",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": " and not c.endswith(b\".followredirects\")]",
+      "para": "]",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
+      ]
+    }
+  ]
+}

@@ -41,9 +41,15 @@ PROGRAMAS_DA_COPIA = r"^alias[.]|^hook[.].*[.]event$|" + FILTROS_DA_COPIA
 OPCOES_DE_REDE = {"ls-remote": ("--upload-pack=git-upload-pack",),
                   "fetch": ("--upload-pack=git-upload-pack", "--no-recurse-submodules", "--no-auto-maintenance")}
 # E900.61: o que o `ls-remote` e o `fetch` do `git()` do forge-check rodam a partir da config; os ganchos são do `git_sem_filtros` de lá.
-# E900.101: mais a política de protocolo e o desvio http, que o `rede_do_usuario` lê junto
+# E900.101: mais a política de protocolo, que o `rede_do_usuario` lê junto. E1.4219: mais o http, que o `git_lido` também lê, e os ganchos
+HTTP_E_PROXY = r"^(http[.].*|remote[.].*[.]proxy(authmethod)?)$"
 PROGRAMAS_DE_REDE = (r"^(core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|alias[.].*|"
-                     r"remote[.].*[.]uploadpack|protocol[.](.*[.])?allow|http[.](.*[.])?followredirects)$")
+                     r"remote[.].*[.]uploadpack|protocol[.](.*[.])?allow|hook[.].*[.].*)$|" + HTTP_E_PROXY)
+# E1.4219: o padrão do git para a chave http que nem o usuário define; fora daqui vale o vazio, que o git lê como ausente ou recusa
+# (o comando falha com aviso, e a chave da cópia não vale)
+HTTP_PADRAO = {b"sslverify": b"true", b"followredirects": b"initial", b"emptyauth": b"auto", b"useragent": b"git/2",
+               b"postbuffer": b"1048576", b"maxrequests": b"5", b"minsessions": b"1", b"lowspeedlimit": b"0", b"lowspeedtime": b"0"}
+HTTP_SO_RESTRINGE = {b"sslverify": (b"true", b"yes", b"on", b"1"), b"followredirects": (b"false", b"no", b"off", b"0")}
 
 
 PASTAS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
@@ -370,14 +376,15 @@ def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
 
 
 def config_repassada(raiz, env):
-    """As chaves `credential.*` e `safe.directory` da config de sistema e da global, em `GIT_CONFIG_KEY_<n>` (escopo de comando,
-    que vale para o `safe.directory`): a credencial do `origin` https e a cópia de outro dono seguem lidas pelo `git_lido`, e o
+    """As chaves `credential.*`, `safe.directory` e, da `http.*`, só o proxy e a autoridade do TLS (E1.4219) da config de sistema e da
+    global, em `GIT_CONFIG_KEY_<n>` (escopo de comando, que vale para o `safe.directory`): seguem lidas pelo `git_lido`, e o
     `insteadOf` e o `include` delas ficam fora (A1 da segurança e do review de E1.721; lista positiva, AR-3). O `credential.helper`
     vazio, o primeiro par, zera os da config da cópia, lida antes, e mantém os do usuário, lidos depois (E1.3504). Para cada
     ajudante deles, por nome, o apelido `credential-<nome>` vale `!false`: sem o programa instalado, o git usaria o da cópia."""
     pares = [("credential.helper", "")]
     for escopo in ("--system", "--global"):
-        saida = subprocess.run(["git", "config", escopo, "--no-includes", "-z", "--get-regexp", r"^(credential\..*|safe\.directory)$"],
+        saida = subprocess.run(["git", "config", escopo, "--no-includes", "-z", "--get-regexp",
+                                r"^(credential\..*|safe\.directory|http\.(.*\.)?(proxy.*|sslca(info|path)))$"],
                                cwd=raiz, capture_output=True, text=True, timeout=30, env=env).stdout
         pares += [item.partition("\n")[::2] for item in saida.split("\0") if item]
     for ajudante in [v for chave, v in pares if chave.endswith(".helper") and v[:1] not in ("", "!", "/")]:
@@ -399,7 +406,8 @@ def git_lido(raiz, *args):
     `textconv` da config da cópia (zerados pelo nome; o `textconv` vazio é erro, não programa; E1.801), nem os apelidos (`!false`) e
     os ganchos (evento vazio) dela, zerados do mesmo modo, nem os programas que ela aponta para a rede: só o `ls-remote` e o
     `fetch` falam com o remoto, por https, ssh ou arquivo, sem busca preguiçosa do clone parcial nem pergunta no terminal
-    (E1.3504); sem `git`, sem resposta ou sem a leitura desses nomes: (128, "")."""
+    (E1.3504), com o http e o proxy do `http_do_usuario` (E1.4219); sem `git`, sem resposta ou sem a leitura desses nomes:
+    (128, "")."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
         env |= config_repassada(raiz, env) | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "FORGE_GIT_VAZIO": "",
@@ -413,6 +421,12 @@ def git_lido(raiz, *args):
             return 128, ""
         zerados = [b"--config-env=" + nome + (b"=FORGE_GIT_APELIDO" if nome.startswith(b"alias.") else b"=FORGE_GIT_VAZIO")
                    for nome in filtros.stdout.split(b"\0") if nome]  # em bytes: decodificar pode trocar o nome
+        if args[0] in OPCOES_DE_REDE:
+            lidas = por_escopo(raiz, SEM_CONFIG_DA_COPIA, HTTP_E_PROXY, env, 30)
+            if lidas is None:
+                return 128, ""
+            opcoes, valores = por_ambiente(http_do_usuario(raiz, SEM_CONFIG_DA_COPIA, args, env, 30, *lidas[:2]))
+            zerados, env = zerados + opcoes, env | valores
         args = (args[0], *OPCOES_DE_REDE.get(args[0], ()), *args[1:])
         r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env)
@@ -421,39 +435,90 @@ def git_lido(raiz, *args):
     return r.returncode, r.stdout
 
 
-def rede_do_usuario(raiz, neutro, opcoes, args, env, prazo):
-    """E900.61: (opções globais, argumentos, ambiente, nomes das chaves trocadas) do comando de rede do `git()` do forge-check; as
-    opções são None se a config não se lê (não rode). A rede é a do usuário e a do ambiente: cada chave de `PROGRAMAS_DE_REDE` da cópia
-    (escopo local ou worktree) vale o que o usuário definiu ou, sem isso, o padrão do git; `url.*`, `http.*` e proxy ficam como estão.
-    Ao contrário do `git_lido`, mantém a config global e as `GIT_CONFIG_*`. O valor vai por `--config-env`, o último escopo lido e fora
-    do argv; em bytes, porque decodificar pode trocar o nome. O ajudante de credencial vazio apaga também os do usuário, repostos em
-    seguida. Os nomes são para o aviso: só a parte fixa, porque a do meio pode trazer segredo, e sem os apelidos que a rede não chama
-    nem as chaves de protocolo e de desvio (`protocolos_de_rede`)."""
-    r = subprocess.run(["git", "-C", str(raiz), *neutro, "config", "-z", "--show-scope", "--get-regexp", PROGRAMAS_DE_REDE],
+def por_escopo(raiz, neutro, padrao, env, prazo):
+    """([(chave, valor)] do usuário e do ambiente, [(chave, valor)] da cópia, {chave: valor que vale}) das chaves de `padrao`, em
+    bytes; None se a config não se lê."""
+    r = subprocess.run(["git", "-C", str(raiz), *neutro, "config", "-z", "--show-scope", "--get-regexp", padrao],
                        capture_output=True, env=env | {"LC_ALL": "C"}, timeout=prazo, stdin=subprocess.DEVNULL)
     if r.returncode not in (0, 1):  # 1: nenhuma chave
-        return None, args, env, []
+        return None
     campos, usuario, copia, efetiva = r.stdout.split(b"\0"), [], [], {}
     for escopo, item in zip(campos[::2], campos[1::2]):
         chave, _, valor = item.partition(b"\n")
         (usuario if escopo in (b"system", b"global", b"command") else copia).append((chave, valor))
         efetiva[chave] = valor  # na ordem do git: a última leitura vale
+    return usuario, copia, efetiva
+
+
+def por_ambiente(pares):
+    """(opções `--config-env`, variáveis) dos `pares` (chave, valor): o valor fica fora do argv."""
+    return ([b"--config-env=%b=FORGE_GIT_REDE_%d" % (chave, i) for i, (chave, _) in enumerate(pares)],
+            {f"FORGE_GIT_REDE_{i}": valor for i, (_, valor) in enumerate(pares)})
+
+
+def http_do_usuario(raiz, neutro, args, env, prazo, usuario, copia):
+    """E1.4219, o ponto comum da leitura de rede: os pares (chave, valor) que fazem cada `http.*` e `remote.<nome>.proxy*` da cópia
+    valer o que o usuário definiu para o endereço do remoto ou, sem isso, o ambiente (proxy) ou o padrão do git, e que desligam cada
+    gancho que a cópia cita. Ficam a chave que só restringe (`HTTP_SO_RESTRINGE`) e o `extraheader`, onde o checkout do CI grava a
+    credencial dele."""
+    pares = [(evento, b"") for evento in dict.fromkeys(c.rpartition(b".")[0] + b".event" for c, _ in copia if c.startswith(b"hook."))]
+    chaves = [(c, nome) for c, valor in dict(copia).items() if c.endswith((b".proxy", b".proxyauthmethod")) or c.startswith(b"http.")
+              if (nome := c.rpartition(b".")[2]) != b"extraheader" and valor.lower() not in HTTP_SO_RESTRINGE.get(nome, ())]
+    if not chaves:
+        return pares
+    rodar = {"capture_output": True, "timeout": prazo, "stdin": subprocess.DEVNULL}
+    remoto = next((a for a in args[1:] if not a.startswith("-")), "origin")
+    endereco = subprocess.run(["git", "-C", str(raiz), *neutro, "ls-remote", "--get-url", remoto], env=env, **rodar).stdout.strip()
+    do_http = [(c, valor) for c, valor in usuario if c.startswith(b"http.")]
+    so_dele = env | {
+        "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": str(len(do_http)),
+        **{f"GIT_CONFIG_{n}_{i}": v for i, par in enumerate(do_http) for n, v in zip(("KEY", "VALUE"), par)}}
+    # o git escolhe, entre as chaves do usuário, a que vale para o endereço; o `--git-dir` deixa a cópia fora
+    lido = subprocess.run(["git", f"--git-dir={os.devnull}", "config", "-z", "--get-urlmatch", "http", endereco], env=so_dele, **rodar)
+    valem = {c.rpartition(b".")[2]: valor for c, _, valor in (i.partition(b"\n") for i in lido.stdout.split(b"\0")[:-1])}
+    nomes = ("https_proxy", "HTTPS_PROXY") if endereco.startswith(b"https:") else ("http_proxy",)  # os que o git lê, na ordem dele
+    do_ambiente = next((env[n] for n in (*nomes, "all_proxy", "ALL_PROXY") if n in env), "")
+    valem = HTTP_PADRAO | {b"proxy": os.fsencode(do_ambiente)} | valem
+    do_remoto = {c: valor for c, valor in usuario if c.startswith(b"remote.")}
+    for chave, nome in chaves:
+        if nome == b"curloptresolve":  # lista: o vazio apaga o que veio antes
+            pares += [(chave, b""), *((chave, valor) for c, valor in do_http if c.endswith(b".curloptresolve"))]
+        else:
+            pares.append((chave, do_remoto.get(chave, valem.get(nome, b""))))
+    return pares
+
+
+def rede_do_usuario(raiz, neutro, opcoes, args, env, prazo):
+    """E900.61: (opções globais, argumentos, ambiente, nomes das chaves trocadas) do comando de rede do `git()` do forge-check; as
+    opções são None se a config não se lê (não rode). A rede é a do usuário e a do ambiente: cada chave de `PROGRAMAS_DE_REDE` da cópia
+    (escopo local ou worktree) vale o que o usuário definiu ou, sem isso, o padrão do git (http, proxy e ganchos: `http_do_usuario`);
+    `url.*` fica como está.
+    Ao contrário do `git_lido`, mantém a config global e as `GIT_CONFIG_*`. O valor vai por `--config-env`, o último escopo lido e fora
+    do argv; em bytes, porque decodificar pode trocar o nome. O ajudante de credencial vazio apaga também os do usuário, repostos em
+    seguida. Os nomes são para o aviso: só a parte fixa, porque a do meio pode trazer segredo, e sem os ganchos, os apelidos que a rede
+    não chama nem as chaves de protocolo e de desvio (`protocolos_de_rede`)."""
+    lidas = por_escopo(raiz, neutro, PROGRAMAS_DE_REDE, env, prazo)
+    if lidas is None:
+        return None, args, env, []
+    usuario, copia, efetiva = lidas
     padrao = {b"core.sshcommand": b"ssh", b"core.alternaterefscommand": b"true",  # `true` não anuncia nenhum ref
               b"core.askpass": os.fsencode(env.get("SSH_ASKPASS", ""))}  # o que o git usa sem a chave
-    chaves = [c for c in dict(copia) if not c.startswith((b"protocol.", b"http."))]
-    pares =[(c, dict(usuario).get(c, padrao.get(c, b"!false"))) for c in chaves if c.startswith((b"core.", b"alias."))]
+    chaves = [c for c in dict(copia) if c.startswith((b"core.", b"alias.", b"credential.")) or c.endswith(b".uploadpack")]
+    pares = [(c, dict(usuario).get(c, padrao.get(c, b"!false"))) for c in chaves if c.startswith((b"core.", b"alias."))]
     if any(c.startswith(b"credential.") for c in chaves):
         pares += [(b"credential.helper", b""), *(p for p in usuario if p[0].startswith(b"credential."))]
     do_comando = OPCOES_DE_REDE[args[0]][0 if any(c.startswith(b"remote.") for c in chaves) else 1:]
+    http = http_do_usuario(raiz, neutro, args, env, prazo, usuario, copia)
+    pares += http
+    chaves += [c for c, _ in http if not c.startswith(b"hook.") and not c.endswith(b".followredirects")]
     protocolos, segue_desvio = protocolos_de_rede(dict(usuario), efetiva)
     if not segue_desvio:  # cada chave pelo nome: a de uma URL vence a geral
-        pares += [(c, b"false") for c in (b"http.followredirects", *efetiva) if c.startswith(b"http.")]
-    env = env | {"GIT_ALLOW_PROTOCOL": protocolos, "GIT_NO_LAZY_FETCH": "1"}
-    env |= {f"FORGE_GIT_REDE_{i}": valor for i, (_, valor) in enumerate(pares)}
+        pares += [(c, b"false") for c in (b"http.followredirects", *efetiva) if c.endswith(b".followredirects")]
+    da_rede, valores = por_ambiente(pares)
+    env = env | {"GIT_ALLOW_PROTOCOL": protocolos, "GIT_NO_LAZY_FETCH": "1"} | valores
     nomes = [re.sub(rb"[.].*[.]", b".(...).", c).decode("ascii", "backslashreplace") for c in chaves
              if not re.match(rb"alias[.](?!credential-|remote-)", c)]
-    return ([*opcoes, *(b"--config-env=%b=FORGE_GIT_REDE_%d" % (chave, i) for i, (chave, _) in enumerate(pares))],
-            (args[0], *do_comando, *args[1:]), env, list(dict.fromkeys(nomes)))
+    return [*opcoes, *da_rede], (args[0], *do_comando, *args[1:]), env, list(dict.fromkeys(nomes))
 
 
 def protocolos_de_rede(usuario, efetiva):

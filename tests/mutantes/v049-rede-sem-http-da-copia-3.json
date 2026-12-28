@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RSH-M17",
+      "guarda": "E1.4219: o endereço é o do remoto, não uma opção do comando",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for a in args[1:] if not a.startswith(\"-\")",
+      "para": "for a in args[1:] if True",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    },
+    {
+      "id": "RSH-M18",
+      "guarda": "E1.4219: só o proxy que o ambiente define",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"ALL_PROXY\") if n in env)",
+      "para": "\"ALL_PROXY\") if True)",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_ambiente_pelo_protocolo"
+      ]
+    },
+    {
+      "id": "RSH-M19",
+      "guarda": "E1.4219: na lista de endereços, só a do usuário",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in do_http if c.endswith(b\".curloptresolve\"))",
+      "para": "in do_http if True)",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    }
+  ]
+}
