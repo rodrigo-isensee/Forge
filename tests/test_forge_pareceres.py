@@ -101,6 +101,16 @@ def parecer(commit, veredito="aprovado", tipo="review", achados="", pedido=PEDID
             f"revisor: forge:tech-lead\ndata: 2026-11-24\n---\n# Review: {pedido}\n\n{achados}## Parecer\nSíntese.\n")
 
 
+def grafias(texto):
+    """E1.4222: {nome: o `texto` do parecer com branco sobrando no cabeçalho}, que o `ler_frontmatter` do `forge-check` aceita."""
+    linha, corpo = f"branch: {BRANCH}\n", "---\n# Review"
+    return {"espaço no fim": texto.replace(linha, f"branch: {BRANCH} \n"), "dois espaços": texto.replace(linha, f"branch:  {BRANCH}\n"),
+            "tab no fim": texto.replace(linha, f"branch: {BRANCH}\t\n"), "tab antes": texto.replace(linha, f"branch: \t{BRANCH}\n"),
+            "fecho com espaço": texto.replace(corpo, "--- \nbranch: citada\n---\n# Review"),
+            "fecho com tab": texto.replace(corpo, "---\t\nbranch: citada\n---\n# Review"),
+            "abertura com espaço": texto.replace("---\n", "--- \n", 1)}
+
+
 def autoria(caso, destino, conferido=None, arquivo=f"docs/reviews/{PEDIDO}.md"):
     """C3 (M9.3): o pedido `v9` na raiz de `caso.repo` com um brief selado de código da branch para `destino` e, com `conferido`
     (o texto de `arquivo`), a linha `parecer conferido <P>` de um commit P, filho de `caso.a`, que grava esse texto."""
@@ -288,6 +298,134 @@ class Publicar(GhFalso):
         os.environ["PATH"] = "/nada"
         with self.assertRaisesRegex(fp().Recusa, "sem resposta legível"):
             self.publicar()
+
+
+class VereditoTrocado(GhFalso):
+    """E1.4197: o `publicar` recusa, antes de comentar no PR, aprovar o commit que o mesmo papel já reprovou na mesma branch; o caminho
+    é o commit novo, revisado de novo. Reprovar nunca é recusado por isso, nem quando os statuses não se leem."""
+    PR = "https://github.com/dono/repo/pull/7"
+
+    def publicar(self, veredito="aprovado", sha=None, tipo="review"):
+        sha = sha or self.sha
+        return fp().publicar(str(self.repo), tipo, veredito, parecer(sha, veredito, tipo), sha, BRANCH, 0, 0, [tipo])
+
+    def status(self, veredito, n=400, branch=BRANCH, tipo="review", conta="dono", **mudar):
+        """O status de uma publicação anterior no commit, com o comentário `n` guardado no falso; `corpo` troca só o comentário."""
+        texto = parecer(self.sha, veredito, tipo).replace(f"branch: {BRANCH}", f"branch: {branch}")
+        url = f"{self.PR}#issuecomment-{n}"
+        comentario = {"id": n, "body": mudar.pop("corpo", texto), "html_url": url, "user": {"login": conta}}
+        self.estado(comentarios=self.estado().get("comentarios", {}) | {str(n): comentario})
+        return {"context": fp().CONTEXTOS[tipo], "state": fp().ESTADOS[veredito], "target_url": url, "creator": {"login": conta},
+                "description": fp().descricao(veredito, texto, 0, 0)} | mudar
+
+    def assert_recusado(self, veredito="aprovado", trecho="commit novo"):
+        antes, registro = self.estado()["statuses"], self.controle / "pareceres-publicados.jsonl"
+        linhas, feitas = registro.read_bytes() if registro.exists() else b"", len(self.chamadas())
+        with self.assertRaisesRegex(fp().Recusa, trecho):
+            self.publicar(veredito)
+        self.assertFalse([c for c in self.chamadas()[feitas:] if "POST" in c], "gravou no GitHub")
+        self.assertEqual(self.estado()["statuses"], antes)
+        self.assertEqual(registro.read_bytes() if registro.exists() else b"", linhas, "gravou no registro")
+
+    def test_reprovado_para_aprovado_nada_grava(self):
+        for segundo in ("aprovado", "riscos-aceitos"):
+            with self.subTest(segundo):
+                self.estado(statuses=[])
+                self.publicar("reprovado")
+                self.assert_recusado(segundo, "`reprovado`.*commit novo.*nova revisão nele")
+
+    def test_aprovado_para_reprovado_publica(self):
+        """O freio do revisor: o reprovado sai no commit aprovado, o status passa a falha e o commit não volta a aprovado."""
+        for primeiro in ("aprovado", "riscos-aceitos"):
+            with self.subTest(primeiro):
+                self.estado(statuses=[])
+                self.assertEqual(self.publicar(primeiro)[1][0], "success")
+                self.assertEqual(self.publicar("reprovado")[1], ("pending", "faltam: parecer-review"))
+                self.assertEqual([s["state"] for s in self.estado()["statuses"] if s["context"] == "parecer-review"],
+                                 ["failure", "success"])
+                self.assert_recusado()
+
+    def test_reprovado_publica_sem_ler_os_statuses(self):
+        """A leitura que falha não segura o reprovado: o status do papel fica em falha e o agregado, em `pending`."""
+        self.estado(statuses=[self.status("aprovado")], falha_em="--slurp")
+        with self.assertRaisesRegex(fp().Recusa, "já gravado: o comentário no PR #7, pareceres pending, parecer-review failure"):
+            self.publicar("reprovado")
+        self.assertEqual([s["state"] for s in self.estado()["statuses"][:2]], ["failure", "pending"])
+
+    def test_reprovado_antigo_sob_um_aprovado_mais_novo(self):
+        self.estado(statuses=[self.status("aprovado", 401), self.status("reprovado", 400)])
+        self.assert_recusado()
+
+    def test_troca_na_segunda_pagina(self):
+        self.estado(paginas=[[self.status("aprovado", 401)], [self.status("reprovado", 400)]])
+        self.assert_recusado()
+
+    def test_troca_da_conta_dona_em_outra_caixa(self):
+        self.estado(statuses=[self.status("reprovado", conta="Dono")])
+        self.assert_recusado()
+
+    def test_leitura_dos_statuses_que_falha_nao_aprova(self):
+        self.estado(falha_em="--slurp")
+        self.assert_recusado(trecho="saiu com 1")
+        self.estado(falha_em=None, paginas={"message": "erro"})
+        self.assert_recusado(trecho="ilegíveis")
+
+    def test_status_do_papel_que_nao_se_le(self):
+        for mudar in ({"description": "reprovado"}, {"description": None}, {"target_url": None}, {"target_url": 7}):
+            with self.subTest(mudar):
+                self.estado(statuses=[self.status("reprovado", branch="melhoria/outra", **mudar)])
+                self.assert_recusado()
+
+    def test_comentario_editado_para_outra_branch(self):
+        """O texto trocado depois do status não prova que a publicação era de outra branch."""
+        falso = parecer(self.sha, "reprovado").replace(BRANCH, "melhoria/outra")
+        self.estado(statuses=[self.status("reprovado", corpo=falso)])
+        self.assert_recusado()
+
+    def test_comentario_sem_branch(self):
+        texto = parecer(self.sha, "reprovado").replace(f"branch: {BRANCH}\n", "")
+        self.estado(statuses=[self.status("reprovado", corpo=texto, description=fp().descricao("reprovado", texto, 0, 0))])
+        self.assert_recusado()
+
+    def test_comentario_apagado_ou_que_nao_e_objeto(self):
+        self.estado(statuses=[self.status("reprovado")], comentarios={})
+        self.assert_recusado(trecho="saiu com 1")
+        self.estado(comentarios={"400": []})
+        self.assert_recusado(trecho="já gravado: nada$")
+
+    def test_mesmo_veredito_republica(self):
+        for veredito in ("aprovado", "reprovado"):
+            with self.subTest(veredito):
+                self.estado(statuses=[])
+                self.publicar(veredito), self.publicar(veredito)
+                do_papel = [s["state"] for s in self.estado()["statuses"] if s["context"] == "parecer-review"]
+                self.assertEqual(do_papel, [fp().ESTADOS[veredito]] * 2)
+
+    def test_commit_novo_muda_o_veredito(self):
+        """O caminho legítimo: o reprovado fica no commit antigo e o aprovado sai no novo, o head do PR."""
+        self.estado(por_commit={self.sha: [[self.status("reprovado")]]})
+        self.assert_recusado()
+        novo = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m",
+                               "volta"], cwd=self.repo, env=self.env, capture_output=True, text=True, check=True).stdout.strip()
+        self.estado(prs=[self.estado()["prs"][0] | {"headRefOid": novo}])
+        self.publicar(sha=novo)
+        self.assertEqual(self.estado()["statuses"][1]["state"], "success")
+        self.assertTrue(all(c[-3].endswith(f"/statuses/{novo}") for c in self.gravou_status()))
+
+    def test_outra_branch_outro_tipo_ou_outra_conta_nao_trocam(self):
+        """Fora da troca, como no `veredito_trocado`: o parecer do mesmo commit em outra branch e o de outro papel; e o status de
+        conta que a leitura ignora (M1.4)."""
+        for nome, extra in (("branch", {"branch": "melhoria/outra"}), ("tipo", {"tipo": "qa"}), ("conta", {"conta": "outra"})):
+            with self.subTest(nome):
+                self.estado(statuses=[self.status("reprovado", **extra)])
+                self.publicar()
+                self.assertEqual(self.estado()["statuses"][1]["state"], "success")
+
+    def test_outra_branch_com_espaco_sobrando_segue_de_outra(self):
+        texto = parecer(self.sha, "reprovado").replace(f"branch: {BRANCH}", "branch:  melhoria/outra \t")
+        self.estado(statuses=[self.status("reprovado", corpo=texto, description=fp().descricao("reprovado", texto, 0, 0))])
+        self.publicar()
+        self.assertEqual(self.estado()["statuses"][1]["state"], "success")
 
 
 class RemotoDoPr(GhFalso):
@@ -1323,6 +1461,19 @@ class Ler(GhFalso):
         texto = parecer(self.sha).replace("contrato: 1\n", "contrato: 1\nnota\n", 1)
         self.assertEqual(self.ler(self.publicado(texto=texto))["review"][0], "aprovado")
 
+    def test_cabecalho_com_branco_sobrando_vale_pelo_veredito_dele(self):
+        """E1.4222: o que o `forge-check` aceita ao publicar vale também na leitura (antes, M8.1); o reprovado segue reprovado."""
+        for veredito, estado in (("aprovado", "success"), ("reprovado", "failure")):
+            for nome, texto in grafias(parecer(self.sha, veredito)).items():
+                with self.subTest(f"{veredito}: {nome}"):
+                    self.assertEqual(self.ler(self.publicado(texto=texto, state=estado, veredito=veredito))["review"][0], veredito)
+
+    def test_branco_sobrando_nao_esconde_campo_diferente(self):
+        for de, para in ((f"branch: {BRANCH}", "branch:  melhoria/outra "), ("parecer: aprovado", "parecer:  reprovado\t"),
+                         (f"commit: {self.sha}", f"commit:  {'b' * 40} ")):
+            with self.subTest(para):
+                self.assertIn("M8.1", self.invalido(self.publicado(texto=parecer(self.sha).replace(de, para))))
+
     def test_item_da_pagina_que_nao_e_objeto_fica_de_fora(self):
         self.estado(paginas=[[5, "x", self.publicado(601)]])
         self.assertEqual(fp().ler(str(self.repo), BRANCH, self.sha, PEDIDO)["review"][0], "aprovado")
@@ -1613,6 +1764,20 @@ class Frontmatter(unittest.TestCase):
         self.assertEqual(f, {"separador": "---", "parecer": "aprovado"})
 
 
+    def test_mesma_leitura_do_forge_check(self):
+        """E1.4222: com branco sobrando, os campos são os do `ler_frontmatter`; sem o fecho ou a abertura, nenhum."""
+        lidas = grafias(parecer("a" * 40))
+        self.assertEqual(len(lidas), 7)
+        for nome, texto in lidas.items():
+            with self.subTest(nome):
+                self.assertNotEqual(texto, parecer("a" * 40))
+                campos, erros = fc().ler_frontmatter(texto)
+                self.assertEqual((fp().frontmatter(texto), erros), (campos, []))
+        for texto in ("---\nbranch: x\n", "--- x\nbranch: x\n---\n", "branch: x\n---\n", "---", ""):
+            with self.subTest(texto):
+                self.assertEqual(fp().frontmatter(texto), {})
+
+
 class Comando(GhFalso):
     """`forge-check parecer publicar`: a conferência do arquivo local antes de qualquer chamada ao `gh`."""
 
@@ -1645,6 +1810,33 @@ class Comando(GhFalso):
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"parecer publicado: parecer-review aprovado {self.sha[:7]} https://github.com/dono/repo/pull/7#issuecomment-501", saida)
         self.assertIn("agregado pareceres", saida)
+
+    def test_veredito_trocado_pelo_comando(self):
+        """E1.4197: o papel aprova, reprova no mesmo commit (rc 0) e não aprova de novo: rc 1, com o motivo e o caminho."""
+        self.assertEqual(self.roda(self.grava(parecer(self.sha)))[0], 0)
+        achados = "## Achados\n- A1 (bloqueante) bin/x:1 · defeito\n\n"
+        rc, saida = self.roda(self.grava(parecer(self.sha, veredito="reprovado", achados=achados)))
+        self.assertEqual(rc, 0, saida)
+        antes = self.estado()["statuses"]
+        self.assertEqual(antes[1]["state"], "failure")
+        rc, saida = self.roda(self.grava(parecer(self.sha)))
+        self.assertEqual(rc, 1, saida)
+        self.assertRegex(saida, "recusado: .*`reprovado`.*commit novo.*já gravado: nada")
+        self.assertEqual(self.estado()["statuses"], antes)
+
+    def test_branco_no_cabecalho_do_reprovado_nao_deixa_aprovar(self):
+        """E1.4222 (S1 a S4 da segurança, A1 do QA): o reprovado com branco sobrando publica, e o commit não recebe o aprovado."""
+        achados = "## Achados\n- A1 (bloqueante) bin/x:1 · defeito\n\n"
+        for nome, texto in grafias(parecer(self.sha, veredito="reprovado", achados=achados)).items():
+            with self.subTest(nome):
+                self.estado(statuses=[])
+                rc, saida = self.roda(self.grava(texto))
+                self.assertEqual(rc, 0, saida)
+                antes = self.estado()["statuses"]
+                rc, saida = self.roda(self.grava(parecer(self.sha)))
+                self.assertEqual(rc, 1, saida)
+                self.assertRegex(saida, "recusado: .*`reprovado`.*commit novo.*já gravado: nada")
+                self.assertEqual(self.estado()["statuses"], antes)
 
     def test_contagem_de_achados_na_descricao(self):
         achados = "## Achados\n- A1 (recomendado) bin/x:1 · um\n- A2 (recomendado) bin/x:2 · dois\n\n"
