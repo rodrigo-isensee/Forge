@@ -302,8 +302,11 @@ class DiffOmitido:
 
 def executar(ids, registro):
     """Roda os testes `ids` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste).
-    A asserção que falha não monta diff (`DiffOmitido`): a igualdade já foi decidida antes dele."""
-    sys.path.insert(0, os.getcwd())
+    A asserção que falha não monta diff (`DiffOmitido`): a igualdade já foi decidida antes dele. A pasta deste
+    script sai do `sys.path` (E1.4244): o módulo de `bin/` importado por nome vem da cópia mutada ou falha à vista. O que
+    o próprio script usa já foi carregado pelo arquivo."""
+    original = Path(__file__).resolve().parent
+    sys.path[:] = [os.getcwd()] + [p for p in sys.path if Path(p).resolve() != original]
     unittest.case.difflib = DiffOmitido
     resultado = Registro()
     unittest.defaultTestLoader.loadTestsFromNames(ids).run(resultado)
