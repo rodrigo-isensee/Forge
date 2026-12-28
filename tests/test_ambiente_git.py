@@ -4,8 +4,8 @@
 repositório que recebe push também fica sem manutenção (`remoto_sem_manutencao`); (3) uma leitura estática (ast) de
 todos os `tests/*.py` falha se uma chamada direta a `git` (subprocess) não receber, na própria chamada, um ambiente
 montado por ele; (4) os módulos de tests/ carregam também no modo dirigido (`python3 -m unittest tests.<módulo>`);
-(5) todo módulo que chama ferramenta (subprocesso ou módulo carregado) carrega o `ambiente_git`, que tira do processo o
-`GIT_DIR` e afins herdados: com ou sem `env=`, a chamada não os recebe (TESTE-HERDA-GIT-DO-AMBIENTE).
+(5) todo módulo de tests/, no modo dirigido, e os processos da suíte perdem o `GIT_DIR` herdado na carga: a chamada a
+ferramenta, com ou sem `env=`, não o recebe (TESTE-HERDA-GIT-DO-AMBIENTE).
 Origem: erros de tearDown por `maintenance.lock` só em worktree (S-9)."""
 import ast
 import concurrent.futures
@@ -26,7 +26,6 @@ from modelo_git import copiar_modelo  # noqa: E402
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 CHAMADAS = {"run", "Popen", "check_output", "check_call", "call"}
-CHAMADORES = {"subprocess", "importlib", "runpy"}
 PONTO_UNICO = "sem_manutencao"
 NOMES_DE_AMBIENTE = {"env", "ambiente", "AMBIENTE", "self.env"}
 METODOS_DE_PREPARO = {"setUp", "setUpClass", "__init__"}
@@ -173,26 +172,6 @@ def problemas(fonte, nome="<modulo>", pasta=AQUI):
         elif not leitura.vem(env):
             achados.append(f"{nome}:{no.lineno}: `{ast.unparse(env)}` não é montado com sem_manutencao")
     return achados
-
-
-def _importa(nos):
-    """Nomes dos módulos importados pelos `import` e `from ... import` de `nos`."""
-    return {nome for no in nos for nome in ([a.name for a in no.names] if isinstance(no, ast.Import) else
-                                            [no.module or ""] if isinstance(no, ast.ImportFrom) else [])}
-
-
-@functools.lru_cache(maxsize=None)
-def carrega_o_ambiente(fonte, pasta=AQUI, vistos=frozenset()):
-    """True se carregar o módulo carrega o `ambiente_git`: import no nível do módulo, direto ou por outro de tests/."""
-    nomes = _importa(ast.parse(fonte).body) - vistos
-    origens = [pasta / f"{nome.replace('.', '/')}.py" for nome in nomes]
-    return "ambiente_git" in nomes or any(
-        carrega_o_ambiente(o.read_text(encoding="utf-8"), pasta, vistos | nomes) for o in origens if o.is_file())
-
-
-def chama_ferramenta(fonte):
-    """True se o módulo pode rodar ferramenta: importa, em qualquer nível, `subprocess`, um carregador ou um `forge_*`."""
-    return any(nome.split(".")[0] in CHAMADORES or nome.startswith("forge_") for nome in _importa(ast.walk(ast.parse(fonte))))
 
 
 def bare_sem_remoto(fonte, nome="<modulo>"):
@@ -342,6 +321,16 @@ class RepositorioHerdado(unittest.TestCase):
                 self.assertEqual((set(r.stdout.split()), r.returncode), ({"-"}, 0), r.stderr)
                 self.assertEqual(self.retrato(isca), antes)
 
+    def test_a_suite_perde_o_repositorio_herdado_antes_de_lancar_os_processos(self):
+        """O `lancar` do suite-paralela (e do suite-partes) copia o `os.environ` depois do `estado_da_arvore`."""
+        r = self.filho("import importlib.util, os, sys\n"
+                       "spec = importlib.util.spec_from_file_location('sp', sys.argv[1])\n"
+                       "sp = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(sp)\n"
+                       "sp.retrato_do_repositorio = lambda *a: {}\n"
+                       "antes = 'GIT_DIR' in os.environ\nsp.estado_da_arvore()\nprint(antes, 'GIT_DIR' in os.environ)",
+                       RAIZ / "scripts" / "suite-paralela.py", GIT_DIR=str(self.tmp / "isca"))
+        self.assertEqual((r.stdout.split(), r.returncode), (["True", "False"], 0), r.stderr)
+
     def test_toda_variavel_de_repositorio_herdada_sai_e_a_configuracao_fica(self):
         r = self.filho(CARGA + "print(*[k for k in sem_manutencao(dict(os.environ)) if k in sys.argv])",
                        *REPOSITORIO, "GIT_CONFIG_GLOBAL", **{nome: "/nao/existe" for nome in REPOSITORIO})
@@ -386,30 +375,6 @@ class LeituraEstatica(unittest.TestCase):
         for modulo in modulos:
             with self.subTest(modulo=modulo.name):
                 self.assertEqual(problemas(modulo.read_text(encoding="utf-8"), modulo.name), [])
-
-    def test_todo_modulo_que_chama_ferramenta_carrega_o_ambiente(self):
-        lidos = [*modulos_lidos(), *sorted((AQUI / "evals").glob("*.py"))]
-        chamam = [m for m in lidos if chama_ferramenta(m.read_text(encoding="utf-8"))]
-        self.assertGreaterEqual(len(chamam), 400, "a leitura deveria alcançar os módulos que chamam ferramenta")
-        for modulo in chamam:
-            with self.subTest(modulo=modulo.name):
-                self.assertTrue(carrega_o_ambiente(modulo.read_text(encoding="utf-8")),
-                                "ponha `import ambiente_git` no nível do módulo: a chamada herdaria o GIT_DIR de quem roda a suíte")
-
-    def test_carga_do_ambiente_so_vale_no_nivel_do_modulo(self):
-        for fonte in ("import subprocess\n", "from subprocess import run\n", "def f():\n    import subprocess as s\n",
-                      "import importlib.util\n", "from importlib.machinery import SourceFileLoader\n", "import forge_git\n"):
-            with self.subTest(fonte):
-                self.assertTrue(chama_ferramenta(fonte))
-                self.assertFalse(carrega_o_ambiente(fonte))
-        self.assertFalse(chama_ferramenta("import json\n"))
-        self.assertTrue(carrega_o_ambiente("import ambiente_git\n"))
-        self.assertFalse(carrega_o_ambiente("def f():\n    import ambiente_git\n"))
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "apoio.py").write_text("from ambiente_git import sem_manutencao\n", encoding="utf-8")
-            (Path(d) / "volta.py").write_text("import volta\n", encoding="utf-8")
-            self.assertTrue(carrega_o_ambiente("from apoio import x\n", Path(d)))
-            self.assertFalse(carrega_o_ambiente("import volta\n", Path(d)))
 
     def test_ambiente_por_chamada_nao_por_modulo(self):
         monta = 'def a():\n    env = sem_manutencao({})\n    subprocess.run(["git", "init"], env=env)\n'
@@ -608,14 +573,22 @@ class ModoDirigido(unittest.TestCase):
     def test_todo_modulo_de_tests_carrega_como_tests_modulo(self):
         nomes = sorted(m.stem for m in AQUI.glob("*.py"))
         self.assertGreaterEqual(len(nomes), 15)
-        r = carregar_um_a_um(RAIZ, "tests", nomes)
+        # Com um GIT_DIR herdado, que todo módulo perde na carga: a chamada nova, com ou sem `env=`, não o recebe.
+        r = carregar_um_a_um(RAIZ, "tests", nomes, GIT_DIR="/nao/existe")
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
 
-    def _pacote(self, d, arquivos):
+    def test_modulo_que_fica_com_o_git_herdado_reprova(self):
+        limpa = "import os\nos.environ.pop('GIT_DIR', None)\n"
+        for m2, codigo in ((limpa, 0), ("import subprocess\n", 1)):
+            with self.subTest(m2=m2), tempfile.TemporaryDirectory() as d:
+                r = self._pacote(d, {"m1.py": limpa, "m2.py": m2}, GIT_DIR="/nao/existe")
+                self.assertEqual((r.returncode, "m2 carregado com o GIT_DIR herdado" in r.stderr), (codigo, bool(codigo)), r.stderr)
+
+    def _pacote(self, d, arquivos, **herdado):
         (Path(d) / "pac").mkdir()
         for nome, texto in arquivos.items():
             (Path(d) / "pac" / nome).write_text(texto, encoding="utf-8")
-        return carregar_um_a_um(d, "pac", sorted(Path(n).stem for n in arquivos if n.startswith("m")))
+        return carregar_um_a_um(d, "pac", sorted(Path(n).stem for n in arquivos if n.startswith("m")), **herdado)
 
     def test_modulo_que_nao_carrega_reprova(self):
         with tempfile.TemporaryDirectory() as d:

@@ -31,7 +31,7 @@ REPOSITORIO = (
 )
 # Saem do processo na carga do módulo, uma vez só: um hook exporta `GIT_DIR`, que venceria o `cwd`, e a chamada a git ou a
 # ferramenta do Forge sem `env=` (ou com uma cópia do `os.environ`) gravaria no repositório de quem roda a suíte. O que o
-# teste define depois (um ataque com `GIT_DIR`) fica. `test_ambiente_git.py` cobra que todo módulo que chama carregue este.
+# teste define depois (um ataque com `GIT_DIR`) fica. Quem o carrega para todo módulo: `tests/__init__.py` e `guarda_git.py`.
 for _nome in REPOSITORIO:
     os.environ.pop(_nome, None)
 
