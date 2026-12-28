@@ -39,7 +39,7 @@ class BuscaHead(Ancestral):
 
     def recusa_ausente(self, h):
         saida = self.recusa()
-        self.assertIn(f"o head {h[:7]} do PR {AUSENTE}", saida)
+        self.assertIn(f"o commit {self.x[:7]} não é o head do PR ({h[:7]}): o head {AUSENTE}", saida)
         self.assertIn("rode `git fetch origin` e", saida, "o comando sugerido é fixo")
         self.assertNotIn(REESCRITA, saida)
         self.assertNotIn(BRANCH, saida)

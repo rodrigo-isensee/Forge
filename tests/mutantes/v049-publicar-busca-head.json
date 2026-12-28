@@ -26,8 +26,8 @@
       "id": "PB3",
       "guarda": "aceito_no_publicar: o head que segue ausente recusa com o que fazer",
       "arquivo": "bin/forge-check",
-      "de": "            if not pareceres.tem_commit(raiz, head):\n                raise pareceres.Recusa(f\"o head",
-      "para": "            if False:\n                raise pareceres.Recusa(f\"o head",
+      "de": "            if not pareceres.tem_commit(raiz, head):\n                raise pareceres.Recusa(f\"o commit",
+      "para": "            if False:\n                raise pareceres.Recusa(f\"o commit",
       "testes": [
         "tests.test_publicar_busca_head.BuscaHead.test_busca_que_falha_diz_o_que_fazer"
       ]
