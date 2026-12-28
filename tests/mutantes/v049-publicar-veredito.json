@@ -4,12 +4,12 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E1.4177: o publicar confere a troca antes do comentário",
+      "guarda": "E1.4197: aprovar confere o reprovado anterior antes do comentário",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "        recusar_troca(raiz, repo, sha, tipo, veredito, branch)\n",
-      "para": "",
+      "de": "            recusar_troca(raiz, repo, sha, tipo, veredito, branch)\n",
+      "para": "            pass\n",
       "testes": [
-        "tests.test_forge_pareceres.VereditoTrocado.test_troca_depois_de_publicar_nada_grava"
+        "tests.test_forge_pareceres.VereditoTrocado.test_reprovado_para_aprovado_nada_grava"
       ]
     },
     {
@@ -34,9 +34,9 @@
     },
     {
       "id": "M4",
-      "guarda": "E1.4177: o mesmo veredito republica e outro recusa",
+      "guarda": "E1.4197: aprovar o já aprovado republica",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "        if antes != veredito and not de_outra_branch(raiz, repo, s, branch):\n",
+      "de": "        if ESTADOS.get(antes) != \"success\" and not de_outra_branch(raiz, repo, s, branch):\n",
       "para": "        if not de_outra_branch(raiz, repo, s, branch):\n",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_mesmo_veredito_republica"
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "E1.4177: o parecer do mesmo commit em outra branch não é troca",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "        if antes != veredito and not de_outra_branch(raiz, repo, s, branch):\n",
-      "para": "        if antes != veredito:\n",
+      "de": "        if ESTADOS.get(antes) != \"success\" and not de_outra_branch(raiz, repo, s, branch):\n",
+      "para": "        if ESTADOS.get(antes) != \"success\":\n",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_outra_branch_outro_tipo_ou_outra_conta_nao_trocam"
       ]
@@ -74,6 +74,17 @@
     },
     {
       "id": "M8",
+      "guarda": "E1.4197: reprovar não lê os statuses nem é recusado",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if ESTADOS[veredito] == \"success\":  # reprovar nunca espera a leitura nem é recusado pelo veredito anterior (E1.4197)\n",
+      "para": "        if True:\n",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_reprovado_publica_sem_ler_os_statuses",
+        "tests.test_forge_pareceres.VereditoTrocado.test_mesmo_veredito_republica"
+      ]
+    },
+    {
+      "id": "M9",
       "guarda": "E1.4177: o comentário sem branch conta como da mesma",
       "arquivo": "bin/forge_pareceres.py",
       "de": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\", branch) != branch",

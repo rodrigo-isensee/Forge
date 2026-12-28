@@ -522,18 +522,17 @@ def de_outra_branch(raiz, repo, status, branch):
 
 
 def recusar_troca(raiz, repo, sha, tipo, veredito, branch):
-    """E1.4177: Recusa se um status do contexto do `tipo` no `sha`, das contas aceitas e da mesma `branch`, tem outro veredito: a
-    conferência da entrega o recusaria depois (`veredito_trocado` do forge-check, que também olha todas as versões, não só a mais
-    nova). Mudar o veredito pede commit novo, revisado de novo; repetir o mesmo segue aceito."""
+    """E1.4197: Recusa aprovar o `sha` se um status do contexto do `tipo` nele, das contas aceitas e da mesma `branch`, não é de
+    aprovação (o reprovado ou o que não se lê). Olha todas as versões, não só a mais nova, como o `veredito_trocado` do forge-check.
+    O caminho é o commit novo, revisado de novo; aprovar o já aprovado segue aceito."""
     contas = contas_aceitas(raiz)
     for s in statuses_de(raiz, repo, sha):
         if s.get("context") != CONTEXTOS[tipo] or login(s.get("creator")) not in contas:
             continue
         antes = str(s.get("description")).split(" ")[0]
-        if antes != veredito and not de_outra_branch(raiz, repo, s, branch):
+        if ESTADOS.get(antes) != "success" and not de_outra_branch(raiz, repo, s, branch):
             raise Recusa(f"o commit {sha[:7]} já tem {CONTEXTOS[tipo]} `{antes}` publicado ({s.get('target_url')}) e não recebe "
-                         f"`{veredito}`: para mudar o veredito, revise e publique num commit novo; se o PR não pode ser juntado até "
-                         "lá, avise quem junta")
+                         f"`{veredito}`: para aprovar, faça um commit novo e publique a nova revisão nele")
 
 
 def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados, exigidos, aceito=None):
@@ -548,7 +547,8 @@ def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados
     if login(gh(raiz, ["api", "user"])) not in contas_aceitas(raiz):
         raise Recusa("a conta da sessão (`gh api user`) não é a dona do `origin`; nada gravado (M1.4)")
     try:
-        recusar_troca(raiz, repo, sha, tipo, veredito, branch)
+        if ESTADOS[veredito] == "success":  # reprovar nunca espera a leitura nem é recusado pelo veredito anterior (E1.4197)
+            recusar_troca(raiz, repo, sha, tipo, veredito, branch)
         criado = gh(raiz, ["api", "--hostname", repo[0], "-X", "POST", f"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments",
                            "--input", "-"], {"body": texto})
         gravado = f"o comentário no PR #{pr['number']}"

@@ -45,8 +45,6 @@ def sai(obj):
     json.dump(estado, open(os.path.join(d, "estado.json"), "w")); print(json.dumps(obj)); sys.exit(0)
 if estado.get("falha") or estado.get("falha_em") in a:
     sys.exit(1)
-if estado.get("cai_depois_do_papel") and "--slurp" in a and any(s["context"] != "pareceres" for s in estado["statuses"]):
-    sys.exit(1)
 if a[:2] == ["pr", "list"]:
     sai(estado["prs"])
 if a == ["api", "user"]:
@@ -184,7 +182,7 @@ class Publicar(GhFalso):
 
     def test_falha_entre_o_papel_e_o_agregado_nao_deixa_success(self):
         """QA A1 do #878 (sonda S2): o `pareceres` velho em `success`, a API cai depois do status do papel `reprovado`."""
-        self.estado(statuses=[{"context": "pareceres", "state": "success", "creator": {"login": "dono"}}], cai_depois_do_papel=True)
+        self.estado(statuses=[{"context": "pareceres", "state": "success", "creator": {"login": "dono"}}], falha_em="--slurp")
         with self.assertRaisesRegex(fp().Recusa, "já gravado: o comentário no PR #7, pareceres pending, parecer-review failure"):
             self.publicar(veredito="reprovado")
         agregados = [s for s in self.estado()["statuses"] if s["context"] == "pareceres"]
@@ -293,8 +291,8 @@ class Publicar(GhFalso):
 
 
 class VereditoTrocado(GhFalso):
-    """E1.4177: o `publicar` recusa, antes de comentar no PR, o veredito que o `veredito_trocado` da entrega recusaria depois: o mesmo
-    tipo, commit e branch com outro veredito já publicado. O caminho para mudar é o commit novo, revisado de novo."""
+    """E1.4197: o `publicar` recusa, antes de comentar no PR, aprovar o commit que o mesmo papel já reprovou na mesma branch; o caminho
+    é o commit novo, revisado de novo. Reprovar nunca é recusado por isso, nem quando os statuses não se leem."""
     PR = "https://github.com/dono/repo/pull/7"
 
     def publicar(self, veredito="aprovado", sha=None, tipo="review"):
@@ -319,14 +317,32 @@ class VereditoTrocado(GhFalso):
         self.assertEqual(self.estado()["statuses"], antes)
         self.assertEqual(registro.read_bytes() if registro.exists() else b"", linhas, "gravou no registro")
 
-    def test_troca_depois_de_publicar_nada_grava(self):
-        for primeiro, segundo in (("reprovado", "aprovado"), ("aprovado", "reprovado"), ("reprovado", "riscos-aceitos")):
-            with self.subTest(f"{primeiro} para {segundo}"):
+    def test_reprovado_para_aprovado_nada_grava(self):
+        for segundo in ("aprovado", "riscos-aceitos"):
+            with self.subTest(segundo):
                 self.estado(statuses=[])
-                self.publicar(primeiro)
-                self.assert_recusado(segundo, f"`{primeiro}`.*commit novo")
+                self.publicar("reprovado")
+                self.assert_recusado(segundo, "`reprovado`.*commit novo.*nova revisão nele")
 
-    def test_troca_antiga_sob_o_mesmo_veredito_mais_novo(self):
+    def test_aprovado_para_reprovado_publica(self):
+        """O freio do revisor: o reprovado sai no commit aprovado, o status passa a falha e o commit não volta a aprovado."""
+        for primeiro in ("aprovado", "riscos-aceitos"):
+            with self.subTest(primeiro):
+                self.estado(statuses=[])
+                self.assertEqual(self.publicar(primeiro)[1][0], "success")
+                self.assertEqual(self.publicar("reprovado")[1], ("pending", "faltam: parecer-review"))
+                self.assertEqual([s["state"] for s in self.estado()["statuses"] if s["context"] == "parecer-review"],
+                                 ["failure", "success"])
+                self.assert_recusado()
+
+    def test_reprovado_publica_sem_ler_os_statuses(self):
+        """A leitura que falha não segura o reprovado: o status do papel fica em falha e o agregado, em `pending`."""
+        self.estado(statuses=[self.status("aprovado")], falha_em="--slurp")
+        with self.assertRaisesRegex(fp().Recusa, "já gravado: o comentário no PR #7, pareceres pending, parecer-review failure"):
+            self.publicar("reprovado")
+        self.assertEqual([s["state"] for s in self.estado()["statuses"][:2]], ["failure", "pending"])
+
+    def test_reprovado_antigo_sob_um_aprovado_mais_novo(self):
         self.estado(statuses=[self.status("aprovado", 401), self.status("reprovado", 400)])
         self.assert_recusado()
 
@@ -338,7 +354,7 @@ class VereditoTrocado(GhFalso):
         self.estado(statuses=[self.status("reprovado", conta="Dono")])
         self.assert_recusado()
 
-    def test_leitura_dos_statuses_que_falha(self):
+    def test_leitura_dos_statuses_que_falha_nao_aprova(self):
         self.estado(falha_em="--slurp")
         self.assert_recusado(trecho="saiu com 1")
         self.estado(falha_em=None, paginas={"message": "erro"})
@@ -1752,14 +1768,17 @@ class Comando(GhFalso):
         self.assertIn(f"parecer publicado: parecer-review aprovado {self.sha[:7]} https://github.com/dono/repo/pull/7#issuecomment-501", saida)
         self.assertIn("agregado pareceres", saida)
 
-    def test_veredito_trocado_recusa_pelo_comando(self):
-        """E1.4177: o papel publica o aprovado e, no mesmo commit, o reprovado: rc 1, com o motivo e o caminho."""
+    def test_veredito_trocado_pelo_comando(self):
+        """E1.4197: o papel aprova, reprova no mesmo commit (rc 0) e não aprova de novo: rc 1, com o motivo e o caminho."""
         self.assertEqual(self.roda(self.grava(parecer(self.sha)))[0], 0)
-        antes = self.estado()["statuses"]
         achados = "## Achados\n- A1 (bloqueante) bin/x:1 · defeito\n\n"
         rc, saida = self.roda(self.grava(parecer(self.sha, veredito="reprovado", achados=achados)))
+        self.assertEqual(rc, 0, saida)
+        antes = self.estado()["statuses"]
+        self.assertEqual(antes[1]["state"], "failure")
+        rc, saida = self.roda(self.grava(parecer(self.sha)))
         self.assertEqual(rc, 1, saida)
-        self.assertRegex(saida, "recusado: .*`aprovado`.*commit novo.*já gravado: nada")
+        self.assertRegex(saida, "recusado: .*`reprovado`.*commit novo.*já gravado: nada")
         self.assertEqual(self.estado()["statuses"], antes)
 
     def test_contagem_de_achados_na_descricao(self):
