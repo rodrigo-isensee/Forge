@@ -39,9 +39,12 @@ LANCADOR_MEDIDO = test_hooks.LANCADOR.replace(
     "finally:\n    open(os.environ['FORGE_MEDIDA_DO_HOOK'], 'w').write(repr(time.monotonic() - inicio_do_hook))").replace(
     "import runpy, sys, time", "import os, runpy, sys, time")
 
-# TESTES-INSTAVEIS-QUE-PARAM-ENTREGA: o teto do orçamento é o crescimento, e não segundos. Com o dobro das palavras, o
-# custo linear no máximo dobra e o quadrático quadruplica; o limite fica no meio, e a máquina lenta encarece os dois lados.
+# TESTES-INSTAVEIS-QUE-PARAM-ENTREGA: o orçamento tem dois limites. O crescimento: com o dobro das palavras, o custo linear
+# no máximo dobra e o quadrático quadruplica; o limite fica no meio, e a máquina lenta encarece os dois lados. O teto, em
+# segundos de CPU, pega o custo fixo e o linear, que o crescimento não vê: fica abaixo do corte do Claude Code e folgado
+# para a máquina lenta (o pior caso visto no CI foi de 4,38 s).
 CRESCIMENTO_MAXIMO = 3
+TETO_DE_CPU_S = PRAZO_DO_CLAUDE_CODE_S - 2
 TOMADAS_DO_ORCAMENTO = 3
 # O custo que cresce com o quadrado das palavras, posto de propósito no teto que os dois hooks conferem com o marcador.
 CUSTO_QUADRATICO = """
@@ -51,6 +54,16 @@ def quadratico(texto):
     sum(a is b for a in palavras for b in palavras)
     return teto(texto)
 _comum.excede_o_teto = quadratico
+"""
+# `{segundos}` de CPU a mais (expressão sobre o `texto`), postos no mesmo lugar: não dependem da velocidade da máquina.
+CUSTO_EM_SEGUNDOS = """
+teto = _comum.excede_o_teto
+def caro(texto):
+    fim = time.process_time() + {segundos}
+    while time.process_time() < fim:
+        pass
+    return teto(texto)
+_comum.excede_o_teto = caro
 """
 
 
@@ -147,13 +160,17 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
 
     def test_t_orcamento_por_numero_de_palavras(self):  # item 1 do critério de fim do bloco T (proposta caminho-rev10)
         """Para cada tipo de palavra de `TIPOS_DO_ORCAMENTO` e cada tamanho, os dois hooks reais, com o vigia de
-        produção, recusam a chamada com o marcador (código 2, com a regra) sem o número de palavras encarecer a decisão
-        além do teto (`acima_do_orcamento`). O texto é `: <palavras>; <linha crítica direta>`.
+        produção, recusam a chamada com o marcador (código 2, com a regra) dentro dos dois limites de
+        `acima_do_orcamento`: o crescimento com o número de palavras e o teto de `TETO_DE_CPU_S`. O texto é
+        `: <palavras>; <linha crítica direta>`.
 
         O custo é a CPU do hook (`MedidaDeCpu`, filhos esperados), e não o relógio (P3 da 0.43.1), comparada com a da
-        mesma chamada com metade das palavras; a de mil, que o hook lê inteira, com a chamada sem elas. Em segundos fixos,
-        o CI lento deu 4,38 s contra 4,2 s sem o diff tocar os hooks. O custo que não depende das palavras não é deste
-        teste: quem o conta é o `test_corpus_nos_dois_hooks`.
+        mesma chamada com metade das palavras; a de mil, que o hook lê inteira, com a chamada sem elas. Só com o teto
+        antigo, de 3 s alongados pela carga, o CI lento deu 4,38 s contra 4,2 s sem o diff tocar os hooks.
+
+        O que este teste não pega: o aumento do custo fixo, ou do linear por palavra, que fica abaixo de `TETO_DE_CPU_S`.
+        O `test_corpus_nos_dois_hooks` conta parte dele, em subprocessos e passos do interpretador, e não em segundos; o
+        trabalho dentro de uma única chamada nativa, abaixo do teto, fica fora dos dois.
 
         O hook roda com o vigia de decisão largo (o dos testes, `producao=False`): com o de produção, a máquina carregada
         fazia o vigia de 3 s de relógio recusar antes do teto, com outra mensagem. Que o vigia
@@ -193,23 +210,49 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
         montados = self.modelos_montados()
         critica = corpus_da_volta_unica()["corpos"]["conformidade"]
         texto, menor = (f": {'x ' * n}; {critica}" for n in (20_000, 10_000))
-        for antes, espera in (("", self.assertIsNone), (CUSTO_QUADRATICO, self.assertIsNotNone)):
+        for antes in ("", CUSTO_QUADRATICO):
             with self.subTest(quadratico=bool(antes)):
                 codigo, erro, _, _ = self.decidir_medido(montados, "conformidade", menor, producao=False, antes=antes)
                 self.assertEqual(codigo, 2, erro)
                 self.assertRegex(erro, "o teto é")
-                espera(self.acima_do_orcamento(montados, "conformidade", texto, menor, antes=antes))
+                acima = self.acima_do_orcamento(montados, "conformidade", texto, menor, antes=antes)
+                if antes:
+                    self.assertRegex(acima or "coube", "^crescimento")
+                else:
+                    self.assertIsNone(acima)
 
-    def acima_do_orcamento(self, montados, hook, texto, menor, medidas=(), **como):
-        """None se a CPU de `texto` cabe em `CRESCIMENTO_MAXIMO` vezes a de `menor`, ou as medidas (str). `medidas`: os
-        pares já tomados. O par que não cabe é tomado de novo, e vale a menor CPU de cada lado: o pico de carga sai, e o
-        custo do código fica em todas as tomadas."""
+    def test_t_orcamento_reprova_o_custo_fixo_e_o_linear_acima_do_teto(self):
+        """O custo fixo e o linear por palavra acima de `TETO_DE_CPU_S` reprovam só pelo teto: o crescimento não os vê. A
+        mesma chamada sem eles cabe, também depois de uma tomada com pico de carga (vale a menor CPU). Uma tomada por
+        custo basta: a CPU posta é a mesma em todas."""
+        montados = self.modelos_montados()
+        critica = corpus_da_volta_unica()["corpos"]["conformidade"]
+        texto, menor = (f": {'x ' * n}; {critica}" for n in (20_000, 10_000))
+        caro = TETO_DE_CPU_S + 1
+        for custo, segundos in (("fixo", caro), ("linear", f"{caro} * len(texto.split()) / 20_000")):
+            with self.subTest(custo=custo):
+                acima = self.acima_do_orcamento(montados, "conformidade", texto, menor, tomadas=1,
+                                                antes=CUSTO_EM_SEGUNDOS.format(segundos=segundos))
+                self.assertRegex(acima or "coube", "^teto: ")
+        for medidas in ((), ((caro, caro),)):
+            with self.subTest(custo="nenhum", medidas=medidas):
+                self.assertIsNone(self.acima_do_orcamento(montados, "conformidade", texto, menor, medidas))
+
+    def acima_do_orcamento(self, montados, hook, texto, menor, medidas=(), tomadas=TOMADAS_DO_ORCAMENTO, **como):
+        """None se a CPU de `texto` cabe em `CRESCIMENTO_MAXIMO` vezes a de `menor` e em `TETO_DE_CPU_S`; senão, os limites
+        passados e as medidas (str). `medidas`: os pares já tomados. O par que não cabe é tomado de novo, até `tomadas`
+        pares, e vale a menor CPU de cada lado: o pico de carga sai, e o custo do código fica em todas as tomadas."""
         medidas = list(medidas)
-        while not medidas or min(m[0] for m in medidas) >= CRESCIMENTO_MAXIMO * min(m[1] for m in medidas):
-            if len(medidas) == TOMADAS_DO_ORCAMENTO:
-                return f"{len(texto)} e {len(menor)} caracteres, CPU em s: " + ", ".join(f"{a:.2f}/{b:.2f}" for a, b in medidas)
+        while True:
+            if medidas:
+                maior, metade = map(min, zip(*medidas))
+                passados = ["crescimento"] * (maior >= CRESCIMENTO_MAXIMO * metade) + ["teto"] * (maior >= TETO_DE_CPU_S)
+                if not passados:
+                    return None
+                if len(medidas) >= tomadas:
+                    return (f"{' e '.join(passados)}: {len(texto)} e {len(menor)} caracteres, CPU em s: "
+                            + ", ".join(f"{a:.2f}/{b:.2f}" for a, b in medidas))
             medidas.append(tuple(self.decidir_medido(montados, hook, t, producao=False, **como)[3] for t in (texto, menor)))
-        return None
 
     def test_t_reconhecedor_da_reavaliacao_e_linear(self):  # item 2 do critério de fim do bloco T
         """`reavaliacao_das_palavras` e `separar_lancadores` sozinhas, com 50 mil palavras, rodam em menos de 2 s de CPU (a

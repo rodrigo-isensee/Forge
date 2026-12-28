@@ -1,2 +1,2 @@
 ### Corrigido
-- O teste de orçamento de CPU dos hooks confere o crescimento (a mesma chamada com o dobro das palavras custa menos de 3 vezes a CPU), e não segundos fixos: a máquina lenta não o derruba, e um teste novo prova que o custo quadrático continua reprovando (v049 E1.4141)
+- O teste de orçamento de CPU dos hooks confere o crescimento (a mesma chamada com o dobro das palavras custa menos de 3 vezes a CPU) e um teto folgado de 8 s, abaixo do corte de 10 s do Claude Code, no lugar dos 3 s alongados pela carga: a máquina lenta não o derruba, e testes novos provam que o custo quadrático, e o fixo e o linear acima do teto, continuam reprovando (v049 E1.4141, E1.4181)
