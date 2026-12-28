@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "COPIA-UNE-BASE (E1.4194): no projeto, a base é a da pasta das cópias dele (U5)",
       "arquivo": "bin/forge-copia",
-      "de": "raiz(topo) if raiz_do_projeto(topo) else os.path.join(raiz(topo), \"wt\"), \"base\")",
-      "para": "raiz(topo) if False else os.path.join(raiz(topo), \"wt\"), \"base\")",
+      "de": "return raiz(topo) if raiz_do_projeto(topo) else os.path.join(raiz(topo), \"wt\")",
+      "para": "return raiz(topo) if False else os.path.join(raiz(topo), \"wt\")",
       "testes": [
         "tests.test_forge_copia_unir.NoClone.test_no_projeto_a_base_e_a_da_pasta_das_copias_dele"
       ]
