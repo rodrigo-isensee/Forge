@@ -1466,6 +1466,27 @@ mover_cartoes() {
   done
 }
 
+# sem_superada: tira dos check-runs da entrada a execução superada por outra mais nova do mesmo nome, da mesma entrada (PROMOCAO-P6-CANCELADO).
+sem_superada() {
+  awk -F'\t' -v p3="$p3_cancelado" 'NF >= 4 {k++; l[k] = $0; n[k] = $1; id[k] = $2 + 0; c[k] = $4
+      if (($4 == "success" || $4 == "skipped") && (!($1 in novo) || $2 + 0 > novo[$1])) novo[$1] = $2 + 0}
+      END {for (i = 1; i <= k; i++) {
+        superada = (n[i] in novo) && novo[n[i]] > id[i]
+        if (superada && c[i] != "success" && (c[i] == "cancelled" || p3 == 1)) continue
+        print l[i]}}'
+}
+
+# proximo_do_pr: o que fazer quando o PR pr_n não ficou pronto. Fechado, manda reabri-lo: repetir o comando abriria outro PR no mesmo commit, e com
+# dois PRs no commit a prova da rodada para sempre. Chame em $(...): relê o estado sem mudar as variáveis de quem chama.
+proximo_do_pr() {
+  estado_do_pr || true
+  if [ "$pr_estado" = CLOSED ]; then
+    echo "próximo passo: o PR #$pr_n está fechado: reabra-o (gh pr reopen $pr_n) e só depois repita o comando; repetir antes abre outro PR no mesmo commit, que trava a prova da rodada"
+  else
+    echo "próximo passo: acompanhe o PR #$pr_n (gh pr checks $pr_n) e, com os checks dele verdes, rode o mesmo comando para retomar; se nenhuma rodada dele nasceu, feche e reabra o mesmo PR para dispará-la"
+  fi
+}
+
 # checks_do_head_verdes <passo> <início> (6 e P6, FECHAR-CHECKS-ANTES-DO-MERGE e FECHAR-SEM-AUTO-MERGE): a conta do dono passa pelo bypass do
 # ruleset e mesclaria com check obrigatório vermelho ou rodando. Logo antes do merge, lê os check-runs do head conferido (gh api, só leitura) e,
 # por nome dos exigidos (CHECKS_EXIGIDOS, a catraca incluída, mais os do ruleset ou da proteção do destino que ler_exigidos_do_destino leu),
@@ -1480,45 +1501,44 @@ mover_cartoes() {
 # a develop andou, o run não prova nada e decide o CI do PR, como no P3). Caso real: o push cancelado da 0.48.4 (run 46491875052) deixou jobs
 # cancelled e a checagem rápida em failure; o PR de promoção trouxe os mesmos nomes em skipped. Falha ou cancelado sem execução mais nova do
 # mesmo nome em success ou skipped segue parando.
-# AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2): com o 3º argumento `prova` (passo 6), cada exigido só conta se o check-run é de uma suíte cuja
+# AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2): com o 3º argumento `prova` (passo 6 e, desde o v049 E1.4176, P6), cada exigido só conta se o check-run é de uma suíte cuja
 # rodada é do evento pull_request deste PR (pr_n) com a base $alvo, de ci.yml ou catraca.yml, deste repositório e deste head (actions/runs,
 # só leitura). Check de dispatch, de push ou de outro PR (outra base, PR já fechado) no mesmo sha fica sem rodada: espera e depois para.
-# Os demais check-runs (FECHAR-NUNCA-AUTO) seguem lidos sem esse filtro: ele só estreita o exigido, nunca afrouxa.
+# Os demais check-runs (FECHAR-NUNCA-AUTO) seguem lidos sem esse filtro: ele só estreita o exigido, nunca afrouxa. O filtro vem antes do descarte
+# da superada (v049 E1.4221): o verde de fora mais novo não tira da conta o vermelho do PR.
 checks_do_head_verdes() {
   local runs par nome ultima falta falta_q falta_e ini="$2" prova="${3:-}" suites="" exig outros
+  local releia="próximo passo: confira a rede e a credencial do gh (gh auth status) e repita o comando"
+  local conserte="próximo passo: leia o log do check (gh pr checks $pr_n ou a lista de checks do commit) e conserte a causa em outro commit (na promoção, marca nova); se foi falha de infraestrutura, rode de novo a rodada dele e repita o comando"
   while :; do
     runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-"), (.check_suite.id // "-")] | @tsv')" \
-      || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado"
+      || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado" "($releia)"
     if [ -n "$prova" ]; then
-      [[ "$pr_n" =~ ^[0-9]{1,9}$ && "$alvo" =~ ^[A-Za-z0-9._-]+$ ]] || die "parou no passo $1: sem o número do PR ou a base para provar a rodada dos checks; nada foi mesclado"
+      [[ "$pr_n" =~ ^[0-9]{1,9}$ && "$alvo" =~ ^[A-Za-z0-9._-]+$ ]] || die "parou no passo $1: sem o número do PR ou a base para provar a rodada dos checks; nada foi mesclado; próximo passo: repita o comando, que relê o PR"
       ref_enc="$(uri_enc "$ref")"
       suites="$(ler "$gh" api "repos/{owner}/{repo}/actions/runs?head_sha=$remoto_sha&event=pull_request&per_page=100" --jq ".workflow_runs[] | select(.event == \"pull_request\" and .head_sha == \"$remoto_sha\" and (.head_branch | @uri) == \"$ref_enc\" and (.path | test(\"^[.]github/workflows/(ci|catraca)[.]yml(@|\$)\")) and .head_repository.id == .repository.id and any(.pull_requests[]?; .number == $pr_n and .base.ref == \"$alvo\")) | .check_suite_id")" \
-        || die "parou no passo $1: não consegui ler as rodadas do head $remoto_sha; nada foi mesclado"
+        || die "parou no passo $1: não consegui ler as rodadas do head $remoto_sha; nada foi mesclado" "($releia)"
       # A1 da volta 1 (review, QA e segurança de 250f707): o pull_requests[] da rodada lista os PRs ABERTOS do mesmo head na hora da leitura, não só
       # o que a disparou; a rodada de um 2º PR (outra base, já fechado) lista também este e passaria no filtro acima. Outro PR com este sha, no
       # estado, recusa: a prova da rodada só vale com um único PR dono do head. Volta 2 (A1 de QA e segurança de c8f9e0d): commits/<sha>/pulls
       # não devolve PR fechado sem merge (sonda: o PR 1546, fechado, head 7771d4e6, devolve 0); a lista por branch (pulls?head=<dono>:<ref>&state=all)
       # devolve-o, e o sha do head do PR é conferido no --jq.
       outros="$(ler "$gh" api "repos/{owner}/{repo}/pulls?head={owner}:${ref_enc//%2F//}&state=all&per_page=100" --jq ".[] | select(.number != $pr_n and .head.sha == \"$remoto_sha\") | \"#\\(.number) (\\(.base.ref), \\(.state))\"")" \
-        || die "parou no passo $1: não consegui ler os PRs do head $remoto_sha; nada foi mesclado"
-      [ -z "$outros" ] || die "parou no passo $1: o head ${remoto_sha:0:12} é também de outro PR ($(printf '%s' "$outros" | tr '\n' ' ')); a rodada de um não prova o outro (AT2-CATRACA-OUTRA-BASE); nada foi mesclado"
+        || die "parou no passo $1: não consegui ler os PRs do head $remoto_sha; nada foi mesclado" "($releia)"
+      [ -z "$outros" ] || die "parou no passo $1: o head ${remoto_sha:0:12} é também de outro PR ($(printf '%s' "$outros" | tr '\n' ' ')); a rodada de um não prova o outro (AT2-CATRACA-OUTRA-BASE); nada foi mesclado; próximo passo: outro commit (commit novo na branch do item ou, na promoção, marca nova); repetir o comando, fechar ou reabrir PR não resolve, porque o PR fechado também conta"
     fi
-    runs="$(printf '%s\n' "$runs" | awk -F'\t' -v p3="$p3_cancelado" 'NF >= 4 {k++; l[k] = $0; n[k] = $1; id[k] = $2 + 0; c[k] = $4
-      if (($4 == "success" || $4 == "skipped") && (!($1 in novo) || $2 + 0 > novo[$1])) novo[$1] = $2 + 0}
-      END {for (i = 1; i <= k; i++) {
-        superada = (n[i] in novo) && novo[n[i]] > id[i]
-        if (superada && c[i] != "success" && (c[i] == "cancelled" || p3 == 1)) continue
-        print l[i]}}')"
     falta=""
     exig="$runs"
     [ -z "$prova" ] || exig="$(printf '%s\n' "$runs" | awk -F'\t' -v s="$suites" 'BEGIN {n = split(s, v, "\n"); for (i = 1; i <= n; i++) if (v[i] != "") ok[v[i]] = 1} $5 in ok')"
+    exig="$(printf '%s\n' "$exig" | sem_superada)"
+    runs="$(printf '%s\n' "$runs" | sem_superada)"
     for par in "${exigidos[@]}"; do
       nome="${par#*/}"
       ultima="$(printf '%s\n' "$exig" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {print e}')"
       if [ -z "$ultima" ] && [ -n "$prova" ] && printf '%s\n' "$runs" | awk -F'\t' -v n="$nome" '$1 == n && $4 != "skipped" {f = 1} END {exit !f}'; then ultima="check sem rodada de PR (#$pr_n, base $alvo)"; fi
       case "$ultima" in
         completed/success) ;;
-        completed/*) die "parou no passo $1: o check obrigatório $nome do head ${remoto_sha:0:12} terminou em ${ultima#completed/} na execução mais recente; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar)" ;;
+        completed/*) die "parou no passo $1: o check obrigatório $nome do head ${remoto_sha:0:12} terminou em ${ultima#completed/} na execução mais recente; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar); $conserte" ;;
         *) [ -n "$falta" ] || { falta="$nome" falta_q="check obrigatório" falta_e="${ultima:-ausente}"; } ;;
       esac
     done
@@ -1526,14 +1546,14 @@ checks_do_head_verdes() {
     while IFS=$'\t' read -r nome ultima; do
       case "$ultima" in
         ""|completed/success) ;;
-        completed/*) die "parou no passo $1: o check-run $nome do head ${remoto_sha:0:12} terminou em ${ultima#completed/} na execução mais recente; nada foi mesclado (FECHAR-NUNCA-AUTO: todo check-run do head, não só os obrigatórios, tem de estar verde)" ;;
+        completed/*) die "parou no passo $1: o check-run $nome do head ${remoto_sha:0:12} terminou em ${ultima#completed/} na execução mais recente; nada foi mesclado (FECHAR-NUNCA-AUTO: todo check-run do head, não só os obrigatórios, tem de estar verde); $conserte" ;;
         *) [ -n "$falta" ] || { falta="$nome" falta_q="check-run" falta_e="$ultima"; } ;;
       esac
     done < <(printf '%s\n' "$runs" | awk -F'\t' 'NF >= 4 && $4 != "skipped" && (!($1 in id) || $2 + 0 > id[$1]) {id[$1] = $2 + 0; e[$1] = $3 "/" $4} END {for (n in e) print n "\t" e[n]}' | LC_ALL=C sort)
     [ -n "$falta" ] || break
     if [ "$falta" = catraca ] && [ "$falta_e" = ausente ] && catraca_parada_nos_runs "$runs"; then esperando_rotulo "$1"; fi
     [ $((SECONDS - ini)) -lt "$espera" ] \
-      || die "parou no passo $1: o $falta_q $falta do head ${remoto_sha:0:12} não está verde (completed/success) na execução mais recente (lida: $falta_e) após ${espera}s; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar)"
+      || die "parou no passo $1: o $falta_q $falta do head ${remoto_sha:0:12} não está verde (completed/success) na execução mais recente (lida: $falta_e) após ${espera}s; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar); $(proximo_do_pr)"
     echo "check-runs do head ${remoto_sha:0:12}: espero $falta ($falta_e); releio em ${intervalo}s."
     dormir "$intervalo"
   done
@@ -2168,7 +2188,12 @@ Tempo do commit da marca até o PR para a main pronto, por versão (diretriz 27,
     passo P6 "check-runs obrigatórios da marca verdes e merge direto preso a ela (até ${espera}s)"
     ref="$ramo" remoto_sha="$sha"
     ler_exigidos_do_destino  # os obrigatórios a mais do ruleset ou da proteção da homolog (alvo=homolog), além de CHECKS_EXIGIDOS
-    checks_do_head_verdes P6 "$SECONDS"
+    checks_do_head_verdes P6 "$SECONDS" prova  # FECHAR-P6-SEM-PROVA: só a rodada do PR de promoção (pr_n, base $alvo, ramo $ref) prova o exigido
+    # A espera pode ser longa: relê o PR pelo número; a leitura que falha para aqui.
+    estado_do_pr || die "parou no passo P6: não consegui ler o PR #$pr_n antes do merge; nada foi mesclado; próximo passo: confira a rede e a credencial do gh (gh auth status) e repita o comando"
+    if ! { [ "$pr_base" = "$alvo" ] && [ "$pr_head" = "$sha" ]; }; then
+      die "parou no passo P6: o PR #$pr_n não é mais o de $ramo para a homolog no commit da marca (base ${pr_base:-não lida}, head ${pr_head:-não lido}); nada foi mesclado; próximo passo: se a base mudou, gh pr edit $pr_n --base homolog; se o head mudou, apague o ramo $ramo do origin; depois repita o comando"
+    fi
     if ! mesclar_direto --merge "$sha" --subject "chore(promoção): $versao para a homolog (#$pr_n)" \
       --body "Promoção da versão $versao para a homolog pelo commit da marca $sha (pedido $pedido)."; then echo "aviso: o gh pr merge devolveu erro; confiro o estado do PR." >&2; fi
     inicio=$SECONDS
@@ -2181,7 +2206,7 @@ Tempo do commit da marca até o PR para a main pronto, por versão (diretriz 27,
   fi
   estado_do_pr || true
   if ! { [ "$pr_estado" = MERGED ] && [ "$pr_head" = "$sha" ] && [ "$pr_base" = homolog ]; }; then
-    die "parou no passo P6: o PR #$pr_n não consta MERGED na homolog com o commit da marca (estado: ${pr_estado:-desconhecido}); rode o mesmo comando para retomar"
+    die "parou no passo P6: o PR #$pr_n não consta MERGED na homolog com o commit da marca (estado: ${pr_estado:-desconhecido}); $(proximo_do_pr)"
   fi
   echo "promovida: a homolog recebeu o commit da marca $sha (versão $versao), merge ${pr_merge:0:7}."
   echo "próximo, do tech-lead (só o dono mescla, R-MAIN): gh pr create --base main --head homolog --title 'release $versao'"
