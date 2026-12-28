@@ -5176,6 +5176,38 @@ def cmd_parecer_novo(raiz, a):
 PARECER_A_PUBLICAR = re.compile(r"\.forge/pareceres/([A-Za-z0-9][A-Za-z0-9._-]*)/([a-z-]+)\.md")  # ADR 0019, 1.2; a do hook `conformidade`
 
 
+def lista_de_termos(config):
+    """A `termos_proibidos_hash` do texto de um `tests/config.json`; ausente ou vazia: ValueError."""
+    lista = json.loads(config).get("termos_proibidos_hash")
+    if not lista:
+        raise ValueError("termos_proibidos_hash ausente ou vazia")
+    return lista
+
+
+def termos_no_publicar(raiz, texto):
+    """E1.4243 (R-NEUTRO): no Forge (`origin_do_forge`, que a branch não muda), a violação do `texto` com termo proibido, só com o
+    número das linhas, sem o termo. A lista e o detector são os da ferramenta que roda (`PLUGIN`), somada a lista da develop do
+    servidor, que segue valendo se a ferramenta roda da cópia revisada; da cópia, nada se lê. Ilegível: violação (falha fechada)."""
+    if not origin_do_forge(raiz):
+        return []
+    import importlib.util
+    try:
+        lista = lista_de_termos((PLUGIN / "tests" / "config.json").read_text(encoding="utf-8"))
+        if sha := sha_do_commit(raiz, BASE_PADRAO_PROCURADA):
+            cod, tem = git(raiz, "ls-tree", "--full-tree", "--name-only", sha, "--", "tests/config.json")
+            if cod:
+                raise ValueError("o git não leu a develop")
+            if tem:  # o `cat-file` que falha deixa a saída vazia: JSON ilegível
+                lista = lista + lista_de_termos(git(raiz, "cat-file", "blob", f"{sha}:tests/config.json")[1])
+        spec = importlib.util.spec_from_file_location("forge_neutralidade", PLUGIN / "tests" / "neutralidade.py")
+        detector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(detector)
+        return [f"termos: linha {n} do parecer com termo proibido; o PR é público: descreva sem o nome (R-NEUTRO)"
+                for n, linha in enumerate(texto.splitlines(), 1) if detector.termos_achados(linha, lista)]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, SyntaxError, subprocess.TimeoutExpired) as e:
+        return [f"termos: lista de termos proibidos ou detector dela ilegível ({type(e).__name__}); sem conferir, não publica (R-NEUTRO)"]
+
+
 def recusa_do_publicar(raiz, arquivo):
     """G2.1: (campos, texto, sha, violações) do `.forge/pareceres/<pedido>/<tipo>.md` igual ao frontmatter: contrato estrito e G1.2,
     aceite do dono (M14.1), autoria do papel com o sha256 do texto no último registro do mesmo caminho (sem registro, de outro
@@ -5190,6 +5222,8 @@ def recusa_do_publicar(raiz, arquivo):
     campos = ler_frontmatter(texto)[0] or {}
     if not m or campos.get("pedido") != m.group(1) or campos.get("tipo") != m.group(2) or m.group(2) not in PAPEL_DO_PARECER:
         return None, None, None, [f"{nome}: use .forge/pareceres/<pedido>/<tipo>.md, com `pedido:` e `tipo:` iguais ao caminho"]
+    if termos := termos_no_publicar(raiz, texto):  # sozinha: outra violação poderia citar o trecho com o termo
+        return None, None, None, termos
     rel = f"{CONTRATOS[campos['tipo']][0]}/{campos['pedido']}.md"
     saida = validar_documento(rel, texto, estrito=True)[1] + fora_do_delta(raiz, rel, texto, campos, None)
     sha = sha_do_commit(raiz, campos.get("commit"))
