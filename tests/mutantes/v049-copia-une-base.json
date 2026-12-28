@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-copia-une-base",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-UNE-BASE (E1.4194): a base trocada por link não é fonte (U1)",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.path.realpath(base) != base:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_base_ausente_link_ou_estragada_segue_so_com_o_principal_e_uma_linha"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-UNE-BASE (E1.4194): a base ausente é dita sem virar aviso",
+      "arquivo": "bin/forge-copia",
+      "de": "elif not os.path.lexists(base):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_base_ausente_link_ou_estragada_segue_so_com_o_principal_e_uma_linha"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-UNE-BASE (E1.4194): a base sem .git, ou com ele por link, não é cópia de verdade",
+      "arquivo": "bin/forge-copia",
+      "de": "elif not git_da_pasta(base):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_base_ausente_link_ou_estragada_segue_so_com_o_principal_e_uma_linha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-UNE-BASE (E1.4194): a base recém-criada não é fonte dela mesma",
+      "arquivo": "bin/forge-copia",
+      "de": "elif os.path.realpath(copia) == base:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_a_base_recem_criada_nao_e_fonte_dela_mesma"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-UNE-BASE (E1.4194): no projeto, a base é a da pasta das cópias dele (U5)",
+      "arquivo": "bin/forge-copia",
+      "de": "raiz(topo) if raiz_do_projeto(topo) else os.path.join(raiz(topo), \"wt\"), \"base\")",
+      "para": "raiz(topo) if False else os.path.join(raiz(topo), \"wt\"), \"base\")",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_no_projeto_a_base_e_a_da_pasta_das_copias_dele"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-UNE-BASE (E1.4194): o unido por inteiro na base não volta no principal",
+      "arquivo": "bin/forge-copia",
+      "de": "if sa[1:3] in conta[\"unidos\"]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_unir.DuasFontes.test_o_unido_na_base_nao_volta_e_so_o_que_faltou_vai_ao_principal"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-UNE-BASE (E1.4194): o que parou na base segue no aviso (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "\"; \".join(dict.fromkeys(filter(None, motivos)))",
+      "para": "motivos[-1]",
+      "testes": [
+        "tests.test_forge_copia_unir.DuasFontes.test_base_que_sumiu_ou_virou_link_nao_derruba_a_passada_nem_perde_o_aviso"
+      ]
+    }
+  ]
+}
