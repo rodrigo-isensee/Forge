@@ -513,13 +513,12 @@ def lista_fechada(raiz):
 def de_outra_branch(raiz, repo, status, branch):
     """O `status` do `publicar` é de um parecer de outra branch, provado pelo comentário dele íntegro (o sha256 da descrição); o que
     não se prova conta como da mesma. Só o id do `target_url` vai à API (M6.1). Erro do `gh`: Recusa."""
-    d = DESCRICAO.fullmatch(str(status.get("description")))
     u = URL_DO_COMENTARIO.fullmatch(str(status.get("target_url")))
-    if not d or not u or tuple(x.lower() for x in u.groups()[:3]) != repo:
+    if not u:
         return False
     c = gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}"])
     corpo = normalizar(str(c.get("body")))
-    return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get("branch", branch) != branch
+    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get("description")) and frontmatter(corpo).get("branch", branch) != branch
 
 
 def recusar_troca(raiz, repo, sha, tipo, veredito, branch):

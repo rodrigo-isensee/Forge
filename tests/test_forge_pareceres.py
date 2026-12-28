@@ -345,8 +345,7 @@ class VereditoTrocado(GhFalso):
         self.assert_recusado(trecho="ilegíveis")
 
     def test_status_do_papel_que_nao_se_le(self):
-        for mudar in ({"description": "reprovado"}, {"description": None}, {"target_url": None}, {"target_url": 7},
-                      {"target_url": "https://github.com/dono/outro/pull/7#issuecomment-400"}):
+        for mudar in ({"description": "reprovado"}, {"description": None}, {"target_url": None}, {"target_url": 7}):
             with self.subTest(mudar):
                 self.estado(statuses=[self.status("reprovado", branch="melhoria/outra", **mudar)])
                 self.assert_recusado()

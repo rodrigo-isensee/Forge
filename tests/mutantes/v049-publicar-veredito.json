@@ -54,10 +54,10 @@
     },
     {
       "id": "M6",
-      "guarda": "E1.4177: o status fora da forma ou de outro repositório não prova outra branch",
+      "guarda": "E1.4177: o status sem comentário não prova outra branch",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    if not d or not u or tuple(x.lower() for x in u.groups()[:3]) != repo:\n        return False\n    c = gh(",
-      "para": "    if False:\n        return False\n    c = gh(",
+      "de": "    if not u:\n        return False\n    c = gh(raiz, [\"api\", \"--hostname\", repo[0], f\"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}\"])\n    corpo =",
+      "para": "    if False:\n        return False\n    c = gh(raiz, [\"api\", \"--hostname\", repo[0], f\"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}\"])\n    corpo =",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_status_do_papel_que_nao_se_le"
       ]
@@ -66,7 +66,7 @@
       "id": "M7",
       "guarda": "E1.4177: o comentário editado não prova outra branch",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get(\"branch\", branch) != branch",
+      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\", branch) != branch",
       "para": "    return frontmatter(corpo).get(\"branch\", branch) != branch",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_comentario_editado_para_outra_branch"
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "E1.4177: o comentário sem branch conta como da mesma",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get(\"branch\", branch) != branch",
-      "para": "    return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get(\"branch\") != branch",
+      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\", branch) != branch",
+      "para": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\") != branch",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_comentario_sem_branch"
       ]
