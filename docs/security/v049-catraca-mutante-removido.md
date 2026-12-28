@@ -3,51 +3,53 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-mutante-removido
-commit: c5f08ffb70d9d69d742ed74e53ee455ca397ca8a
-parecer: reprovado
+commit: cf773ffdb3201833f056fb211a7efb906df8e69b
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-28
 ---
-# Review de segurança: v049 (PR 1897, E1.4252)
+# Review de segurança: v049 (PR 1897, revalidação E1.4278)
 
 Gatilhos: controle do Forge (catraca, check exigido do merge), analisador de entrada.
 
-Lido: o diff do head `c5f08ffb` contra a base `28756934`, as regras vizinhas de `tests/catraca.py` e a validação e a cobertura de `bin/forge-mutante`.
+Lido: só o delta `c5f08ffb..cf773ffd` (`forge-check parecer delta`): `tests/catraca.py` e `tests/test_catraca.py`. A rodada anterior, reprovada, está no git em `104c169e`.
 
-- ci: c5f08ffb70d9d69d742ed74e53ee455ca397ca8a verde
+- ci: cf773ffdb3201833f056fb211a7efb906df8e69b verde
 
-afrouxamento real: não. A regra só acrescenta recusa, e a leitura das specs aperta (a vazia no head passa a sair como inválida). O rótulo é pedido só porque `tests/catraca.py` é protegido. A reprovação é por a regra não cumprir o que promete, não por enfraquecer controle.
+afrouxamento real: não. A regra só acrescenta recusa. O delta aperta mais: tudo o que a versão nova aceita como cobertura a anterior já aceitava, e nenhuma outra regra mudou. O rótulo é pedido só porque `tests/catraca.py` é protegido.
 
-## Achados
-- A1 (bloqueante) tests/catraca.py:1201 · faixas só encostadas contam como o mesmo ponto: em `A and B`, o mutante de A sai e o de B, outra guarda, o "cobre". Passa com specs reais; o PR diz que não cobre outra guarda da mesma linha.
-- A2 (bloqueante) tests/catraca.py:1201 · o mesmo `de` cobre sem olhar o ponto trocado: sai o mutante de uma guarda e fica o de outra, que já estava na base. É o 1º limite declarado, e é explorável: 579 mutantes reais nessa situação.
-- A3 (recomendado) tests/catraca.py:1214 · mudar só um espaço ou comentário do trecho no alvo libera a retirada do mutante, com a guarda igual, e nenhuma outra regra acusa. Declarar o limite na docstring e no corpo do PR; fechar o caminho é cartão.
+## Achados anteriores
+- A1, fechado. `_mesmo_ponto` (`tests/catraca.py:1198`) exige sobreposição; encostar só vale quando uma das faixas é vazia (inserção). Teste: `test_troca_so_encostada_na_da_guarda_vizinha_nao_cobre`, nos dois sentidos.
+- A2, fechado no caso apontado. O mesmo trecho só cobre quando a troca não existia na base (`_coberta`, `tests/catraca.py:1204`), e a base inclui as specs fora do diff. Teste: `test_mesmo_trecho_com_a_troca_em_outra_guarda_que_ja_estava_na_base_nao_cobre`, com a vizinha na mesma spec, mudando de spec e fora do diff. Sobra o limite abaixo.
+- A3, fechado como pedido. O limite do espaço ou comentário está na docstring da regra e no corpo do PR.
 
-## Sondas
-- S1 · tests/mutantes/t6t3-mensagem.json sem o mutante da guarda "o worktree tem de ser absoluto", com bin/forge-check igual · espera: barra R-QA · obtido: nenhuma violação (fica só o da guarda "o worktree tem de existir")
-- S2 · tests/mutantes/lote-l08-e19.json sem o mutante da guarda "o tipo vem do brief", com bin/forge-check igual · espera: barra R-QA · obtido: nenhuma violação
-- S3 · tests/mutantes/est-m12-atributos.json sem o mutante da guarda "valor recusa ponto e virgula", com bin/forge-check igual · espera: barra R-QA · obtido: nenhuma violação (ficam os dos outros caracteres)
-- S4 · tests/mutantes/conferente-inconsistente.json sem o mutante da guarda "o nome do destino so de [a-z0-9-]+ (sem travessia)", com bin/forge-check igual · espera: barra R-QA · obtido: nenhuma violação
+**Sondas refeitas no head novo**, com as specs e o alvo reais, em repositório temporário. As quatro que passavam caladas agora barram com `R-QA`:
 
-## Detalhe dos achados
-**Caminho de ataque (A1 e A2).** Quem: o autor de um PR, pessoa ou agente. Como: apaga o mutante de uma das guardas da linha e deixa o da vizinha. O que ganha: a mutação do CI segue verde, a catraca não acusa, e um PR seguinte pode enfraquecer o teste daquela guarda sem mutante que o denuncie. O diff da spec mostra a retirada, mas é esse o silêncio que a regra existe para quebrar. Severidade: média nos dois. Dono: tech-lead. Esforço: P.
+| Mutante retirado | Antes | Agora |
+|---|---|---|
+| `t6t3-mensagem.json`, "o worktree tem de ser absoluto" | calado | barra |
+| `t6t3-mensagem.json`, "o worktree tem de existir" (o inverso) | não executado | barra |
+| `lote-l08-e19.json`, "o tipo vem do brief" | calado | barra |
+| `est-m12-atributos.json`, "valor recusa ponto e virgula" | calado | barra |
+| `conferente-inconsistente.json`, "o nome do destino so de [a-z0-9-]+" | calado | barra |
 
-**Tamanho.** Nas specs do head, retirei em memória um mutante por vez, com o código igual, e apliquei a comparação da regra. De 15361 mutantes avaliados (fora os `equivalente`), 804 (5,2%) sairiam sem acusação embora nenhum outro mutante não equivalente mude o mesmo ponto: 225 por A1 e 579 por A2. Os números são da comparação, não de 804 execuções da catraca; executei as quatro sondas acima, em repositório temporário.
+## O limite declarado: não bloqueia
+**O fato.** A substituta de mesmo trecho cobre sem que se julgue o ponto dela. Confirmei com dois casos reais (as duas últimas linhas da tabela): retirar o mutante e acrescentar um espaço no fim do `para` do vizinho faz a regra se calar. Na comparação em memória, 577 de 15368 mutantes avaliados têm um vizinho que permite isso. É, portanto, explorável por quem quer contornar.
 
-**Correção mínima.**
-- A1: exigir sobreposição de verdade, `a < d and c < b`; encostar (`<=`) só vale quando uma das duas faixas é vazia (inserção).
-- A2: o mesmo `de` só cobre quando o par (`de`, `para`) do head não estava nas specs da base, isto é, quando é substituto e não vizinho que já existia. A spec fora do diff já estava na base.
-- Testes: um par `A and B` com trocas encostadas, nos dois sentidos, e dois mutantes de mesmo `de` com pontos disjuntos, um retirado. `test_outra_guarda_da_mesma_linha_nao_cobre` usa trocas separadas por ` && ` e por isso não pega A1.
+**Por que basta declarado.**
+- A retirada simples, por descuido ou pressa, agora barra. Contornar pede um segundo ato, sem outra razão de ser: mexer no mutante de outra guarda.
+- Os dois atos aparecem juntos no diff das specs, que passa por review.
+- O PR não abre esse caminho: antes dele, toda retirada passava. O limite está no corpo do PR.
+- A regra implementa a correção mínima que este parecer pediu na rodada anterior.
 
-Ensaiei as duas juntas, em memória: S1, S3, S4 e o par inverso de S1 passam a barrar, e os 22 testes da classe nova seguem verdes, inclusive os de realinhamento. Só com a de A1, S2 barra. Não medi falso positivo da correção nos 60 merges que o autor usou: cabe a ele repetir a medida.
+Severidade: baixa. Quem: o autor de um PR, de propósito. O que ganha: a prova de uma guarda sai sem acusação da catraca.
 
-Manter A2 como limite aceito, em vez de corrigir, é decisão do usuário (`R-DECISAO`), não do PR.
+**Se for fechar**, em cartão próprio (dono: tech-lead, esforço P): a substituta cobre um retirado só, de modo que dois mutantes do mesmo trecho não possam virar um. O realinhamento de um para um continua passando. Não ensaiei nem medi falso positivo dessa ideia.
 
-## As perguntas do brief
-- **Um de dois mutantes no mesmo trecho:** explorável, é o A2. Quando os dois mudam o mesmo ponto, retirar um não tira a prova da guarda.
-- **Mutante que vira `equivalente`:** não é retirada calada. Ele continua na spec, com justificativa obrigatória de 20 ou mais caracteres, à vista no diff. Variante menor: um `equivalente` que já existia noutra spec também cobre; são 9 casos reais.
-- **Spec ilegível na base:** não achei saída calada. JSON quebrado, vazia, fora do UTF-8 e sem mutantes recusam, também quando o PR a conserta (`tests/test_catraca.py:1844`); falha do git levanta erro. A ilegível que o PR não toca não é acusada, e ele nada retira dela. No head, a ilegível não serve de cobertura.
-- **Outras formas:** spec com a extensão trocada barra; guarda de código de controle analisável que muda de arquivo barra pela regra vizinha. Em script de shell, mudar de arquivo passa, e um mutante largo cobre os finos: já estão nos achados do QA (`docs/qa/v049-catraca-mutante-removido.md`), e não os repito.
+Este parecer não aceita o risco em nome do usuário: conviver com o limite ou abrir o cartão é decisão dele (`R-DECISAO`).
+
+## Outros restos, menores
+Na mesma comparação, 63 mutantes ainda sairiam calados porque o único outro no ponto é uma inserção encostada ou um `equivalente`. São restos do desenho já conhecidos, sem mudança que os piore no delta. O mutante largo e a guarda que muda de arquivo seguem nos achados do QA e no corpo do PR.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Rodei só `tests.test_catraca.MutanteRemovido`: 22 testes, OK. Suíte e mutação valem pelo CI do head. Nenhuma ferramenta de varredura foi usada: a revisão foi leitura e sonda local.
+Nenhum risco aceito. Rodei só `tests.test_catraca.MutanteRemovido`: 26 testes, OK. Suíte e mutação valem pelo CI do head. Os números são da comparação em memória, um mutante por vez, não de execuções da catraca. Não refiz a medida de falso positivo do autor (60 e 25 merges). Nenhuma ferramenta de varredura foi usada: a revisão foi leitura e sonda local.
