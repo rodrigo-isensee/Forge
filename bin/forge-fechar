@@ -94,7 +94,8 @@
 # vêm da origin pelo sha40 e depois desta cópia git (só leitura, sem ref nova); os que faltam em todas saem num aviso. Valor vazio e
 # --principal com --promover, --lote ou --limpar (que não buscam pareceres) são erro de uso.
 # --dry-run imprime cada passo (e avisa se o diff toca caminho que a catraca protege) e roda de verdade só o 1c (FECHAR-DRY-RUN-1C: o
-# --conferir-ref, só leitura, contra a origin/homolog local, sem busca; recusa para com código 1); não roda forge-check nem git remoto, e do gh
+# --conferir-ref, só leitura, contra a origin/homolog local, sem busca; recusa para com código 1); do forge-check só lê se o pedido existe (o nome da
+# branch ou o pedido que não existe para com 1 antes do passo 1, sem escrever nada; FECHAR-DRYRUN-PEDIDO); não roda git remoto, e do gh
 # só lê, com a base andada sem conflito, a lista de PRs da branch e os rótulos do aberto: em melhoria/*, com o rótulo afrouxa-regra, para no 2b
 # com a frase e o código 1 da rodada real; leitura que falha para com 1 (FECHAR-DRYRUN-DIVERGE-DO-REAL).
 # Rodado da cópia principal na própria branch, o --dry-run para antes do passo 1 como a rodada real (FECHAR-DRYRUN-COPIA-CERTA).
@@ -2520,8 +2521,25 @@ parar_na_copia_da_branch() {
     die "parou antes do passo 1: a cópia $1 está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --origem \"\$(git remote get-url origin)\" --d2 --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
   fi
 }
+# conferir_pedido_do_ensaio (FECHAR-DRYRUN-PEDIDO, v049 E1.4242): o ensaio só segue com um pedido que o passo 1 real acharia: o arquivo dele nas
+# raízes de pedidos (`criterios`, só leitura, acha-o com a mesma busca do `pr` e recebe o --raiz-pedidos; aqui só conta se o arquivo abre) ou o
+# slug da própria branch, com um pedido só nos briefs dela. Nome com barra (a branch, um caminho) nenhum parecer leva. Resposta que não se lê recusa.
+conferir_pedido_do_ensaio() {
+  local saida="o nome tem barra ou caractere fora de letras, números, ponto, hífen e sublinhado" rc=0
+  if [[ "$pedido" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+    saida="$("$check" criterios "$pedido" "${raiz_check[@]}" 2>&1)" || rc=$?
+    case "$rc:$saida" in
+      0:*) return 0 ;;
+      *"(o arquivo do pedido não abre)"*) ;;
+      *"criterios: pedido "*) return 0 ;;
+    esac
+    if [ "$pedido" = "${ref#melhoria/}" ] && "$check" parecer pedido "$ref" "${raiz_check[@]}" >/dev/null 2>&1; then return 0; fi
+  fi
+  die "parou antes do passo 1 do --dry-run: $(printf '%q' "$pedido") não é um pedido que a rodada real acharia ($saida). Nada foi feito; rode de novo com o id do pedido (o nome de docs/pedidos/<id>.md) no lugar dele e a branch só no --ref: forge-fechar <id> --ref $ref --dry-run; se o pedido mora em outra pasta, acrescente --raiz-pedidos <pasta>"
+}
 if [ "$seco" = 1 ]; then
   parar_na_copia_da_branch "$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
+  conferir_pedido_do_ensaio
   echo "forge-fechar --dry-run: nada será executado além do 1c, que só lê (sem a branch local, ela nasce da origin/$ref só para o 1c e sai no fim)."
   # Só leitura local: o passo 1 real passa o nome da branch local (FECHAR-REF-POR-NOME), o número do PR só existe depois do passo 3 (o --dry-run não chama gh nem o servidor, salvo as leituras do 2b em ensaio_2b).
   # FECHAR-DRYRUN-SEM-BRANCH (v0481 E14.32): sem a branch local (clone separado), cria-a sem rastreio na origin/<branch> deste clone
