@@ -1822,6 +1822,48 @@ class MutanteRemovido(Base):
                 self.spec(fica)
                 self.barra(f"{self.SPEC} {sai['id']} ")
 
+    def duas_guardas(self, a, b, fonte="isabs x && isdir x || die\necho fim\n"):
+        """Base com os mutantes `a` e `b`, um de cada guarda da `fonte`: retirar qualquer um deles barra."""
+        self.repo.escreve(self.ALVO, fonte)
+        for fica, sai in ((a, b), (b, a)):
+            with self.subTest(sai=sai["id"]):
+                self.spec(a, b)
+                self.nova_base()
+                self.spec(fica)
+                self.barra(f"{self.SPEC} {sai['id']} ")
+
+    def test_troca_so_encostada_na_da_guarda_vizinha_nao_cobre(self):
+        self.duas_guardas(self.m("A", "isabs x && ", ""), self.m("B", "isdir x", "true"))
+
+    def test_mesmo_trecho_com_a_troca_em_outra_guarda_que_ja_estava_na_base_nao_cobre(self):
+        de = "isabs x && isdir x"
+        a, b = self.m("A", de, "true && isdir x"), self.m("B", de, "isabs x && true")
+        self.duas_guardas(a, b)
+        (self.repo.dir / self.SPEC).unlink()  # a vizinha só muda de spec: continua sendo a da base
+        self.spec(b, nome="tests/mutantes/q.json")
+        self.barra(f"{self.SPEC} A ")
+        self.spec(a, self.resto())  # a vizinha numa spec que o diff não toca
+        self.nova_base()
+        self.spec(self.resto())
+        self.barra(f"{self.SPEC} A ")
+
+    def test_insercao_encostada_na_troca_do_mesmo_ponto_cobre_e_a_distante_nao(self):
+        fim, comeco = self.m("FIM", "echo fim", "echo fim; true"), self.m("COMECO", self.A, "! " + self.A)
+        self.duas_guardas(fim, comeco, self.FONTE)
+        troca = self.m("TROCA", "fim\n", "nada\n")
+        for antes, depois in ((fim, troca), (troca, fim)):
+            with self.subTest(sai=antes["id"]):
+                self.spec(antes, comeco)
+                self.nova_base()
+                self.spec(depois, comeco)
+                self.passa()
+
+    def test_specs_fora_do_diff_sao_lidas_uma_vez_por_arquivo(self):
+        (self.repo.dir / self.SPEC).unlink()
+        with mock.patch.object(catraca, "_outras_specs", return_value=[]) as busca:
+            self.barra(f"{self.SPEC} M2 ")
+        self.assertEqual(busca.call_count, 1)
+
     def test_mutante_que_vira_equivalente_com_justificativa_passa(self):  # declarado no diff, não em silêncio
         self.spec(self.m("M1", self.A, "true || die", equivalente="o valor vazio já sai antes desta linha"), self.resto())
         self.passa()

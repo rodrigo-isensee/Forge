@@ -24,10 +24,10 @@
     },
     {
       "id": "M3",
-      "guarda": "CATRACA-DEFEITOS-TRIADOS: o mesmo trecho cobre, com a troca em outro ponto",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a substituta com o mesmo trecho cobre, com a troca em outro ponto",
       "arquivo": "tests/catraca.py",
-      "de": "any(de == troca[0] or any(",
-      "para": "any(False or any(",
+      "de": "any(de == troca[0] and (de, para)",
+      "para": "any(False and (de, para)",
       "testes": [
         "tests.test_catraca.MutanteRemovido.test_mesmo_trecho_com_a_troca_em_outro_ponto_passa"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "CATRACA-DEFEITOS-TRIADOS: a troca que vem antes do ponto não cobre",
       "arquivo": "tests/catraca.py",
-      "de": "any(a <= d and c <= b",
-      "para": "any(True and c <= b",
+      "de": "return a < d + vazia and",
+      "para": "return True and",
       "testes": [
         "tests.test_catraca.MutanteRemovido.test_outra_guarda_da_mesma_linha_nao_cobre"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "CATRACA-DEFEITOS-TRIADOS: a troca que vem depois do ponto não cobre",
       "arquivo": "tests/catraca.py",
-      "de": "any(a <= d and c <= b",
-      "para": "any(a <= d and True",
+      "de": "and c < b + vazia",
+      "para": "and True",
       "testes": [
         "tests.test_catraca.MutanteRemovido.test_outra_guarda_da_mesma_linha_nao_cobre"
       ]

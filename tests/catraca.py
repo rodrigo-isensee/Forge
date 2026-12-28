@@ -1195,11 +1195,18 @@ def _faixas_da_troca(texto, de, para):
     return [(m.start() + comum - sufixo, m.start() + len(de) - comum + prefixo) for m in re.finditer(f"(?={re.escape(de)})", texto)]
 
 
-def _coberta(texto, troca, trocas_do_head):
-    """A `troca` retirada segue provada: uma do head tem o mesmo trecho ou muda o mesmo ponto do `texto` (trecho realinhado)."""
+def _mesmo_ponto(a, b, c, d):
+    """As faixas (a, b) e (c, d) se sobrepõem; só encostadas são guardas vizinhas, salvo quando uma é vazia (inserção)."""
+    vazia = a == b or c == d
+    return a < d + vazia and c < b + vazia
+
+
+def _coberta(texto, troca, trocas_do_head, trocas_da_base):
+    """A `troca` retirada segue provada: uma do head muda o mesmo ponto do `texto` (trecho realinhado) ou é substituta, com o mesmo
+    trecho e ausente da base. A que já estava na base, com o mesmo trecho e outro ponto, prova outra guarda."""
     faixas = _faixas_da_troca(texto, *troca)
-    return any(de == troca[0] or any(a <= d and c <= b for a, b in faixas for c, d in _faixas_da_troca(texto, de, para))
-               for de, para in trocas_do_head)
+    return any(de == troca[0] and (de, para) not in trocas_da_base
+               or any(_mesmo_ponto(*x, *y) for x in faixas for y in _faixas_da_troca(texto, de, para)) for de, para in trocas_do_head)
 
 
 def _outras_specs(raiz, h, arq, mudadas):
@@ -1212,7 +1219,8 @@ def _outras_specs(raiz, h, arq, mudadas):
 
 def regra_mutante_removido(raiz, b, h):
     """CATRACA-DEFEITOS-TRIADOS: mutante que some de uma spec editada ou apagada, com o trecho dele ainda no arquivo do head e
-    sem outro mutante do head no mesmo ponto, barra. A spec ilegível na base também: não se sabe o que ela provava."""
+    sem outro mutante do head no mesmo ponto, barra. A spec ilegível na base também: não se sabe o que ela provava. Limite: o trecho
+    que muda no arquivo, mesmo só num espaço ou comentário, conta como guarda mudada."""
     specs = [a for a in alterados(raiz, b, h) if SPEC_DE_MUTANTES.fullmatch(a)]
     if not specs:
         return []
@@ -1224,9 +1232,14 @@ def regra_mutante_removido(raiz, b, h):
         f"spec de mutantes ilegível na base: {spec} ({motivo})", "deixe a spec como está"))
     textos, do_head, retirados = {}, _specs_do_diff(raiz, h, fm, specs)[0], []
 
-    def descoberto(m, mutantes):
-        trocas = [t for _, n in mutantes if n["arquivo"] == m["arquivo"] for t in fm.trocas(n)]
-        return not all(_coberta(textos[m["arquivo"]], t, trocas) for t in fm.trocas(m))
+    @functools.cache
+    def fora(arq):  # as specs fora do diff são iguais na base e no head
+        return _specs_do_diff(raiz, h, fm, _outras_specs(raiz, h, arq, specs))[0]
+
+    def descoberto(m, iguais):
+        no_head, na_base = ([t for _, n in ms + iguais if n["arquivo"] == m["arquivo"] for t in fm.trocas(n)]
+                            for ms in (do_head, antes))
+        return not all(_coberta(textos[m["arquivo"]], t, no_head, na_base) for t in fm.trocas(m))
 
     for spec, m in antes:
         arq = m["arquivo"]
@@ -1235,8 +1248,7 @@ def regra_mutante_removido(raiz, b, h):
             if dados is None:
                 raise ErroDeGit(msg_falha_git(f"o `git show` de {arq} em {h} falhou"))
             textos[arq] = dados.decode("utf-8", "replace")
-        if (all(de in textos[arq] for de, _ in fm.trocas(m)) and descoberto(m, do_head)
-                and descoberto(m, do_head + _specs_do_diff(raiz, h, fm, _outras_specs(raiz, h, arq, specs))[0])):
+        if all(de in textos[arq] for de, _ in fm.trocas(m)) and descoberto(m, []) and descoberto(m, fora(arq)):
             retirados.append(neutralizar(f"{spec} {m['id']} ({arq})"))
     if retirados:
         mais = f" e mais {len(retirados) - MOSTRADAS_POR_ARQUIVO}" if len(retirados) > MOSTRADAS_POR_ARQUIVO else ""

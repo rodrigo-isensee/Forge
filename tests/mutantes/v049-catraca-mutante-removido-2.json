@@ -46,8 +46,8 @@
       "id": "M15",
       "guarda": "CATRACA-DEFEITOS-TRIADOS: a troca dupla com um trecho mudado passa",
       "arquivo": "tests/catraca.py",
-      "de": "if (all(de in textos[arq]",
-      "para": "if (any(de in textos[arq]",
+      "de": "if all(de in textos[arq]",
+      "para": "if any(de in textos[arq]",
       "testes": [
         "tests.test_catraca.MutanteRemovido.test_troca_dupla_so_conta_com_os_dois_trechos_no_head"
       ]
@@ -56,8 +56,8 @@
       "id": "M16",
       "guarda": "CATRACA-DEFEITOS-TRIADOS: o trecho coberto no diff não procura outras specs",
       "arquivo": "tests/catraca.py",
-      "de": "and descoberto(m, do_head)\n",
-      "para": "and True\n",
+      "de": "and descoberto(m, []) and",
+      "para": "and True and",
       "testes": [
         "tests.test_catraca.MutanteRemovido.test_trecho_coberto_no_proprio_diff_nao_procura_outras_specs"
       ]
@@ -66,8 +66,8 @@
       "id": "M17",
       "guarda": "CATRACA-DEFEITOS-TRIADOS: a spec fora do diff também cobre",
       "arquivo": "tests/catraca.py",
-      "de": "and descoberto(m, do_head + _specs_do_diff(raiz, h, fm, _outras_specs(raiz, h, arq, specs))[0])",
-      "para": "and True",
+      "de": "and descoberto(m, fora(arq)):",
+      "para": "and True:",
       "testes": [
         "tests.test_catraca.MutanteRemovido.test_trecho_coberto_por_spec_que_o_diff_nao_toca_passa"
       ]
@@ -90,6 +90,76 @@
       "para": "if False else \"\"",
       "testes": [
         "tests.test_catraca.MutanteRemovido.test_muitos_retirados_mostram_os_primeiros_e_a_contagem"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a troca só encostada, da guarda vizinha, não cobre",
+      "arquivo": "tests/catraca.py",
+      "de": "return a < d + vazia and c < b + vazia",
+      "para": "return a <= d and c <= b",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_troca_so_encostada_na_da_guarda_vizinha_nao_cobre"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a inserção retirada, encostada na troca do head, é o mesmo ponto",
+      "arquivo": "tests/catraca.py",
+      "de": "vazia = a == b or c == d",
+      "para": "vazia = c == d",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_insercao_encostada_na_troca_do_mesmo_ponto_cobre_e_a_distante_nao"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a inserção do head, encostada na troca retirada, é o mesmo ponto",
+      "arquivo": "tests/catraca.py",
+      "de": "vazia = a == b or c == d",
+      "para": "vazia = a == b",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_insercao_encostada_na_troca_do_mesmo_ponto_cobre_e_a_distante_nao"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: o mesmo trecho que já estava na base com outra troca não cobre",
+      "arquivo": "tests/catraca.py",
+      "de": "and (de, para) not in trocas_da_base\n",
+      "para": "and True\n",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mesmo_trecho_com_a_troca_em_outra_guarda_que_ja_estava_na_base_nao_cobre"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a spec fora do diff conta como base",
+      "arquivo": "tests/catraca.py",
+      "de": "t, no_head, na_base)",
+      "para": "t, no_head, [t for _, n in antes for t in fm.trocas(n)])",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mesmo_trecho_com_a_troca_em_outra_guarda_que_ja_estava_na_base_nao_cobre"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: as specs fora do diff são lidas uma vez por arquivo",
+      "arquivo": "tests/catraca.py",
+      "de": "    @functools.cache\n    def fora(arq):",
+      "para": "    def fora(arq):",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_specs_fora_do_diff_sao_lidas_uma_vez_por_arquivo"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: o trecho realinhado no mesmo ponto cobre",
+      "arquivo": "tests/catraca.py",
+      "de": "or any(_mesmo_ponto(*x, *y) for x in faixas for y in _faixas_da_troca(texto, de, para))",
+      "para": "or False",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_trecho_com_mais_ou_menos_contexto_e_a_mesma_troca_passa"
       ]
     }
   ]
