@@ -800,7 +800,8 @@ class Execucao(unittest.TestCase):
     def test_arquivo_mapeado_renomeado_inclui_os_modulos_do_caminho_antigo(self):
         for modulo in ("test_forge_mutante", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto",
                        "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando",
-                       "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga", "test_ferramentas_git_neutro"):  # o mapa os cita
+                       "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga", "test_ferramentas_git_neutro",
+                       "test_forge_abrir_pr", "test_abrir_pr_create_sem_dica"):  # o mapa os cita
             (self.dir / "tests" / f"{modulo}.py").write_text("x = 1\n", encoding="utf-8")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "bin")
@@ -808,7 +809,7 @@ class Execucao(unittest.TestCase):
         git(self.dir, "mv", "bin/forge-sugerir", "bin/forge-mutante")
         r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "melhoria/x", "--listar"], cwd=self.dir,
                            env=AMBIENTE, capture_output=True, text=True)
-        self.assertIn("dirigido (test_cobertura_por_operando, test_ferramentas_git_neutro, test_forge, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
+        self.assertIn("dirigido (test_abrir_pr_create_sem_dica, test_cobertura_por_operando, test_ferramentas_git_neutro, test_forge, test_forge_abrir_pr, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
                       "test_placar_duracao, test_placar_recusa_folga, test_pre_push_patch, test_semaforo_carga, test_semaforo_rodada, test_sugerir)", r.stdout)  # test_sugerir vem do caminho antigo
 
     # FORGE-TESTES-CAMINHOS: classe "a ferramenta recusa a forma de chamada que os briefs mandam usar". Variantes:
