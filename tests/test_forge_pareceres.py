@@ -366,7 +366,7 @@ class VereditoTrocado(GhFalso):
         self.estado(statuses=[self.status("reprovado")], comentarios={})
         self.assert_recusado(trecho="saiu com 1")
         self.estado(comentarios={"400": []})
-        self.assert_recusado()
+        self.assert_recusado(trecho="já gravado: nada$")
 
     def test_mesmo_veredito_republica(self):
         for veredito in ("aprovado", "reprovado"):
@@ -1760,7 +1760,7 @@ class Comando(GhFalso):
         achados = "## Achados\n- A1 (bloqueante) bin/x:1 · defeito\n\n"
         rc, saida = self.roda(self.grava(parecer(self.sha, veredito="reprovado", achados=achados)))
         self.assertEqual(rc, 1, saida)
-        self.assertRegex(saida, "recusado: .*`aprovado`.*commit novo.*nada gravado")
+        self.assertRegex(saida, "recusado: .*`aprovado`.*commit novo.*já gravado: nada")
         self.assertEqual(self.estado()["statuses"], antes)
 
     def test_contagem_de_achados_na_descricao(self):

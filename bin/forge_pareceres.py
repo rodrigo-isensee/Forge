@@ -518,24 +518,23 @@ def de_outra_branch(raiz, repo, status, branch):
     if not d or not u or tuple(x.lower() for x in u.groups()[:3]) != repo:
         return False
     c = gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}"])
-    corpo = normalizar(str(c.get("body"))) if isinstance(c, dict) else ""
+    corpo = normalizar(str(c.get("body")))
     return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get("branch", branch) != branch
 
 
 def recusar_troca(raiz, repo, sha, tipo, veredito, branch):
     """E1.4177: Recusa se um status do contexto do `tipo` no `sha`, das contas aceitas e da mesma `branch`, tem outro veredito: a
     conferência da entrega o recusaria depois (`veredito_trocado` do forge-check, que também olha todas as versões, não só a mais
-    nova). Mudar o veredito pede commit novo, revisado de novo; repetir o mesmo segue aceito. Status que não se lê conta como outro."""
+    nova). Mudar o veredito pede commit novo, revisado de novo; repetir o mesmo segue aceito."""
     contas = contas_aceitas(raiz)
     for s in statuses_de(raiz, repo, sha):
         if s.get("context") != CONTEXTOS[tipo] or login(s.get("creator")) not in contas:
             continue
-        d = DESCRICAO.fullmatch(str(s.get("description")))
-        antes = d[1] if d else "ilegível"
+        antes = str(s.get("description")).split(" ")[0]
         if antes != veredito and not de_outra_branch(raiz, repo, s, branch):
             raise Recusa(f"o commit {sha[:7]} já tem {CONTEXTOS[tipo]} `{antes}` publicado ({s.get('target_url')}) e não recebe "
                          f"`{veredito}`: para mudar o veredito, revise e publique num commit novo; se o PR não pode ser juntado até "
-                         "lá, avise quem junta; nada gravado")
+                         "lá, avise quem junta")
 
 
 def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados, exigidos, aceito=None):
@@ -549,8 +548,8 @@ def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados
     repo = pr["repositorio"]  # a tupla conferida do `origin`, nunca o `{owner}/{repo}` do `gh` (M18.1 A2)
     if login(gh(raiz, ["api", "user"])) not in contas_aceitas(raiz):
         raise Recusa("a conta da sessão (`gh api user`) não é a dona do `origin`; nada gravado (M1.4)")
-    recusar_troca(raiz, repo, sha, tipo, veredito, branch)
     try:
+        recusar_troca(raiz, repo, sha, tipo, veredito, branch)
         criado = gh(raiz, ["api", "--hostname", repo[0], "-X", "POST", f"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments",
                            "--input", "-"], {"body": texto})
         gravado = f"o comentário no PR #{pr['number']}"

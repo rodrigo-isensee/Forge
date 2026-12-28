@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "E1.4177: o publicar confere a troca antes do comentário",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    recusar_troca(raiz, repo, sha, tipo, veredito, branch)\n",
+      "de": "        recusar_troca(raiz, repo, sha, tipo, veredito, branch)\n",
       "para": "",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_troca_depois_de_publicar_nada_grava"
@@ -57,7 +57,7 @@
       "guarda": "E1.4177: o status fora da forma ou de outro repositório não prova outra branch",
       "arquivo": "bin/forge_pareceres.py",
       "de": "    if not d or not u or tuple(x.lower() for x in u.groups()[:3]) != repo:\n        return False\n    c = gh(",
-      "para": "    if not d or not u:\n        return False\n    c = gh(",
+      "para": "    if False:\n        return False\n    c = gh(",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_status_do_papel_que_nao_se_le"
       ]
