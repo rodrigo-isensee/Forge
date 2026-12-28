@@ -70,8 +70,10 @@ class ImportDaCopia(unittest.TestCase):
     def test_modulo_de_bin_vem_da_copia_mutada(self):
         self.assertEqual(self.provar(COM_CAMINHO), ("morreu", 0))
 
-    def test_bin_original_no_pythonpath_tambem_sai(self):
-        self.assertEqual(self.provar(COM_CAMINHO, PYTHONPATH=str(self.pasta / "original" / "bin")), ("morreu", 0))
+    def test_bin_original_por_link_no_pythonpath_tambem_sai(self):
+        link = self.pasta / "atalho"
+        link.symlink_to(self.pasta / "original" / "bin")
+        self.assertEqual(self.provar(COM_CAMINHO, PYTHONPATH=str(link)), ("morreu", 0))
 
     def test_sem_a_bin_da_copia_no_caminho_o_import_falha_a_vista(self):
         self.assertEqual(self.provar(SEM_CAMINHO), ("controle vermelho", 2))
