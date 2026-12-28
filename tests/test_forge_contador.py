@@ -1,9 +1,13 @@
 """bin/forge-contador: linha da versão (fragmentos da develop, patch acima, teto) e visão do backlog."""
+import base64
+import http.server
 import json
 import os
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -209,8 +213,8 @@ class SemChangelog(Base):
         self.assertEqual(self.contador().stdout, "1.2.1: 0 de 20 (develop local, sem origin)\n")
 
 
-class DevelopDoOrigin(Base):
-    """DEVELOP-DO-GITHUB (v048 E14.1): sem --ref, conta pela develop do origin agora, nunca pela origin/develop local velha."""
+class ComOrigin(Base):
+    """Cópia com um origin local que já recebeu dois itens a mais."""
 
     def setUp(self):
         super().setUp()
@@ -229,6 +233,10 @@ class DevelopDoOrigin(Base):
             self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", nome, cwd=outra)
         self.git("push", "-q", "origin", "develop", cwd=outra)
         self.nova = self.git("rev-parse", "HEAD", cwd=outra).stdout.strip()
+
+
+class DevelopDoOrigin(ComOrigin):
+    """DEVELOP-DO-GITHUB (v048 E14.1): sem --ref, conta pela develop do origin agora, nunca pela origin/develop local velha."""
 
     def test_origin_develop_atrasada_conta_pela_do_origin(self):
         self.assertEqual(self.contador("--ref", "origin/develop").stdout, "0.1.1: 1 de 20\n")  # o número velho
@@ -294,6 +302,228 @@ class DevelopDoOrigin(Base):
         r = self.contador()
         self.assertEqual((r.returncode, r.stdout), (2, ""))
         self.assertIn("sem origin e sem develop", r.stderr)
+
+
+SERVE_UPLOAD = 'exec git-upload-pack "$@"\n'
+SERVE_SSH = 'for u; do :; done\nexec sh -c "$u"\n'  # faz o papel do ssh: roda aqui o comando pedido
+
+
+class ConfigDaCopia(ComOrigin):
+    """GIT-LIDO-CONFIG-DA-COPIA (v049 E1.4175): a config local da cópia não roda programa nem recebe credencial; a do usuário
+    segue valendo. O programa de teste só grava um marcador."""
+
+    def setUp(self):
+        super().setUp()
+        self.marca = self.dir / "marcador"
+        self.usuario = self.dir / "config-do-usuario"
+        self.usuario.write_text("", encoding="utf-8")
+        self.env.pop("SSH_ASKPASS", None)
+        self.env |= {"GIT_CONFIG_GLOBAL": str(self.usuario), "no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"}
+        self.contou = f"0.1.1: 3 de 20 (develop do origin em {self.nova[:12]})\n"
+
+    def programa(self, nome, corpo="", marca=True):
+        p = self.dir / nome
+        p.parent.mkdir(exist_ok=True)
+        p.write_text("#!/bin/sh\n" + (f'echo {p.name} >> "{self.marca}"\n' if marca else "") + corpo, encoding="utf-8")
+        p.chmod(0o755)
+        return str(p)
+
+    def copia(self, chave, valor):
+        self.git("config", chave, valor)
+
+    def do_usuario(self, chave, valor):
+        self.git("config", "--global", "--add", chave, valor)
+
+    def rodaram(self):
+        return set(self.marca.read_text(encoding="utf-8").split()) if self.marca.exists() else set()
+
+    def confere(self, r, rodou=()):
+        """A contagem certa, e só os programas de `rodou` no marcador."""
+        self.assertEqual((r.returncode, r.stdout), (0, self.contou), r.stderr)
+        self.assertEqual(self.rodaram(), set(rodou))
+
+    def recusa(self, r, texto):
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn(texto, r.stderr)
+        self.assertEqual(self.rodaram(), set())
+
+    def pelo_ssh(self):
+        self.git("remote", "set-url", "origin", f"ssh://descartavel.invalid{self.remoto}")
+        self.programa("bin/ssh", SERVE_SSH)
+        self.env["PATH"] = f"{self.dir / 'bin'}{os.pathsep}{self.env['PATH']}"
+
+    def pelo_https(self):
+        """origin https em 127.0.0.1 que pede senha, com o certificado aceito pela config do usuário."""
+        cert, chave, pasta = self.dir / "cert.pem", self.dir / "chave.pem", str(self.dir)
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=127.0.0.1",
+                        "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", str(chave), "-out", str(cert)],
+                       check=True, capture_output=True)
+        self.git("--git-dir", str(self.remoto), "update-server-info")
+        certo = "Basic " + base64.b64encode(b"u:p").decode()
+
+        class Servidor(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *a, **k):
+                super().__init__(*a, directory=pasta, **k)
+
+            def do_GET(self):
+                if self.headers.get("Authorization") == certo:
+                    return super().do_GET()
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="x"')
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
+        contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contexto.load_cert_chain(cert, chave)
+        servidor.socket = contexto.wrap_socket(servidor.socket, server_side=True)
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        self.git("remote", "set-url", "origin", f"https://127.0.0.1:{servidor.server_address[1]}/remoto.git")
+        self.do_usuario("http.sslCAInfo", str(cert))
+
+    def credencial_do_usuario(self):
+        self.do_usuario("credential.helper", self.programa(
+            "ajudante-do-usuario", '[ "$1" = get ] && printf "username=u\\npassword=p\\n"\nexit 0\n', marca=False))
+
+    def parcial(self):
+        """Troca a cópia por uma parcial (sem os arquivos) do origin."""
+        self.git("--git-dir", str(self.remoto), "config", "uploadpack.allowFilter", "true")
+        self.raiz = self.dir / "parcial"
+        self.git("clone", "-q", "--filter=blob:none", "--no-checkout", f"file://{self.remoto}", str(self.raiz), cwd=self.dir)
+
+    def test_t1_uploadpack_da_copia_nao_roda(self):
+        self.copia("remote.origin.uploadpack", self.programa("up", SERVE_UPLOAD))
+        self.confere(self.contador())  # o commit falta: ls-remote e fetch
+        self.confere(self.contador())  # o commit já veio: só o ls-remote
+
+    def test_t2_busca_do_commit_que_falta_nao_roda(self):
+        self.copia("remote.origin.promisor", "true")
+        self.copia("remote.origin.uploadpack", self.programa("up", SERVE_UPLOAD))
+        self.confere(self.contador())
+
+    def test_t3_ssh_da_copia_nao_roda(self):
+        self.pelo_ssh()
+        self.copia("core.sshCommand", self.programa("ssh-da-copia", SERVE_SSH))
+        self.confere(self.contador(), {"ssh"})
+
+    def test_t4_desvio_para_programa_nao_roda(self):
+        self.copia("protocol.ext.allow", "always")
+        self.copia(f"url.ext::{self.programa('ext')}.insteadOf", str(self.remoto))
+        self.recusa(self.contador(), "não li a develop do origin; conte por uma ref local com --ref")
+
+    def test_t5_credencial_da_copia_nao_roda_nem_recebe_a_senha(self):
+        self.pelo_https()
+        self.copia("credential.helper", self.programa("ajudante-da-copia"))
+        r = self.contador()
+        self.recusa(r, "não li a develop do origin")
+        self.assertIn("sem usar o que a config desta cópia define (credential.helper)", r.stderr)
+        self.credencial_do_usuario()
+        self.confere(self.contador())
+
+    def test_t6_askpass_da_copia_nao_roda(self):
+        self.pelo_https()
+        self.copia("core.askPass", self.programa("askpass"))
+        self.recusa(self.contador(), "não li a develop do origin")
+
+    def test_t7_gancho_da_copia_nao_roda(self):
+        self.programa("ganchos/reference-transaction", "cat > /dev/null\n")
+        self.copia("core.hooksPath", str(self.dir / "ganchos"))
+        self.confere(self.contador())
+
+    def test_busca_da_copia_parcial_nao_roda_a_manutencao_da_copia(self):
+        self.parcial()
+        self.env = {k: v for k, v in self.env.items() if k == "GIT_CONFIG_GLOBAL" or not k.startswith("GIT_CONFIG_")}
+        self.env["GIT_CONFIG_NOSYSTEM"] = "1"
+        for chave, valor in (("gc.auto", "1"), ("gc.autoPackLimit", "1"), ("gc.autoDetach", "false"),
+                             ("maintenance.autoDetach", "false"), ("gc.pruneExpire", "now"),
+                             ("gc.recentObjectsHook", self.programa("manutencao"))):
+            self.copia(chave, valor)
+        solto = self.dir / "solto"
+        for i in range(600):  # o git estima os objetos soltos por uma pasta só (objects/17)
+            solto.write_text(str(i), encoding="utf-8")
+            if self.git("hash-object", "-w", str(solto)).stdout.startswith("17") and i > 300:
+                break
+        r = self.contador("--ref", "origin/develop")
+        self.assertEqual((r.returncode, r.stdout), (0, "0.1.1: 3 de 20\n"), r.stderr)
+        self.assertEqual(self.rodaram(), set())
+
+    def test_leitura_do_log_nao_roda_o_gpg_da_copia(self):
+        self.copia("log.showSignature", "true")
+        self.copia("gpg.program", self.programa("gpg"))
+        cru = self.git("cat-file", "commit", "develop").stdout.replace(
+            "\n\n", "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n", 1)
+        sha = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=self.raiz, env=self.env, input=cru,
+                             capture_output=True, text=True, check=True).stdout.strip()
+        r = self.contador("--por-dia", "--ref", sha)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.rodaram(), set())
+
+    def test_l1_ssh_da_config_do_usuario_roda(self):
+        self.pelo_ssh()
+        self.do_usuario("core.sshCommand", self.programa("ssh-do-usuario", SERVE_SSH))
+        self.confere(self.contador(), {"ssh-do-usuario"})
+
+    def test_l2_https_com_a_credencial_e_o_certificado_do_usuario(self):
+        self.pelo_https()
+        self.credencial_do_usuario()
+        self.confere(self.contador())
+
+    def test_l3_apelido_de_url_do_usuario(self):
+        self.git("remote", "set-url", "origin", "apelido:remoto.git")
+        self.do_usuario(f"url.{self.dir}/.insteadOf", "apelido:")
+        self.confere(self.contador())
+
+    def test_l4_copia_parcial_le_a_versao_do_plugin_json(self):
+        self.parcial()
+        r = self.contador("--ref", "origin/develop")
+        self.assertEqual((r.returncode, r.stdout), (0, "0.1.1: 3 de 20\n"), r.stderr)
+        self.confere(self.contador())
+
+    def test_copia_parcial_nao_busca_pelo_programa_da_copia(self):
+        self.parcial()
+        self.copia("remote.origin.uploadpack", self.programa("up", SERVE_UPLOAD))
+        for args in ((), ("--ref", "origin/develop")):
+            with self.subTest(args=args):
+                r = self.contador(*args)
+                self.recusa(r, "não se lê nesta cópia; se ela é parcial, tire o remote.<nome>.uploadpack")
+                self.assertNotIn("sem usar o que a config desta cópia define", r.stderr)  # o aviso é só do comando de rede
+
+    def test_conferir_se_o_commit_existe_nao_busca_na_rede(self):
+        self.git("--git-dir", str(self.remoto), "branch", "-f", "develop", self.velha)
+        self.parcial()  # clonada antes dos dois itens: o commit da develop de agora falta nela
+        self.git("--git-dir", str(self.remoto), "branch", "-f", "develop", self.nova)
+        self.env["GIT_TRACE"] = str(self.dir / "rastro")
+        self.confere(self.contador())
+        rastro = (self.dir / "rastro").read_text(encoding="utf-8", errors="replace").splitlines()
+        buscas = [x for x in rastro if "run_command" in x and "negotiationAlgorithm=noop" in x]
+        self.assertEqual(len(buscas), 1, buscas)  # só a do plugin.json; a do commit é o fetch protegido
+
+    def test_copia_parcial_busca_pelo_ssh_do_usuario(self):
+        self.parcial()
+        self.pelo_ssh()
+        self.copia("core.sshCommand", self.programa("ssh-da-copia", SERVE_SSH))
+        r = self.contador("--ref", "origin/develop")
+        self.assertEqual((r.returncode, r.stdout), (0, "0.1.1: 3 de 20\n"), r.stderr)
+        self.assertEqual(self.rodaram(), {"ssh"})
+
+    def test_restricao_do_ambiente_de_quem_chama_segue_valendo(self):
+        self.parcial()
+        for nome, valor, args in (("GIT_ALLOW_PROTOCOL", "https", ()),
+                                  ("GIT_NO_LAZY_FETCH", "1", ("--ref", "origin/develop"))):
+            with self.subTest(nome):
+                self.env[nome] = valor
+                self.assertEqual(self.contador(*args).returncode, 2)
+                del self.env[nome]
+
+    def test_config_ilegivel_e_erro_claro(self):
+        with (self.raiz / ".git" / "config").open("a", encoding="utf-8") as f:
+            f.write("[quebrada\n")
+        self.recusa(self.contador(), "não li a config do git em")
 
 
 class RefAtrasada(Base):
@@ -528,9 +758,9 @@ class RitmoPorDia(Base):
         falso = self.dir / "falso"
         falso.mkdir()
         real = subprocess.run(["sh", "-c", "command -v git"], capture_output=True, text=True, check=True).stdout.strip()
-        # git falso: só o subcomando exato "log" (depois de -C <raiz>) mente na data; o resto vai ao git real
-        (falso / "git").write_text(f'#!/bin/sh\nif [ "$3" = log ]; then printf "abc1234def\\tontem\\tfeat: x (#9)\\n"; '
-                                   f'exit 0; fi\nexec {real} "$@"\n', encoding="utf-8")
+        # git falso: só o argumento exato "log" (depois das opções globais) mente na data; o resto vai ao git real
+        (falso / "git").write_text(f'#!/bin/sh\nfor a; do [ "$a" = log ] && printf "abc1234def\\tontem\\tfeat: x (#9)\\n" '
+                                   f'&& exit 0; done\nexec {real} "$@"\n', encoding="utf-8")
         (falso / "git").chmod(0o755)
         self.env["PATH"] = f"{falso}{os.pathsep}{self.env.get('PATH', '')}"
         r = self.contador("--por-dia", "--ref", "develop")
@@ -720,8 +950,8 @@ class InicioDevelop(Base):
         falso = self.dir / "falso"
         falso.mkdir()
         real = subprocess.run(["sh", "-c", "command -v git"], capture_output=True, text=True, check=True).stdout.strip()
-        (falso / "git").write_text(f'#!/bin/sh\nif [ "$3" = log ]; then printf "abc1234def\\ta b\\tontem\\tMerge pull '
-                                   f'request #9 from x/b\\n"; exit 0; fi\nexec {real} "$@"\n', encoding="utf-8")
+        (falso / "git").write_text(f'#!/bin/sh\nfor a; do [ "$a" = log ] && printf "abc1234def\\ta b\\tontem\\tMerge pull '
+                                   f'request #9 from x/b\\n" && exit 0; done\nexec {real} "$@"\n', encoding="utf-8")
         (falso / "git").chmod(0o755)
         self.env["PATH"] = f"{falso}{os.pathsep}{self.env.get('PATH', '')}"
         r = self.contador("--inicio", "--ref", "develop")
