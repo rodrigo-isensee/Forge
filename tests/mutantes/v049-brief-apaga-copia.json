@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-brief-apaga-copia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a frase proíbe apagar a cópia por rm",
+      "arquivo": "bin/forge-check",
+      "de": "`forge-copia limpar`, nunca por `rm`, que",
+      "para": "`forge-copia limpar` ou por `rm`, que",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefDizComoACopiaSai.test_copia_nova_do_codigo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a linha da cópia do repositório de código à parte leva a frase",
+      "arquivo": "bin/forge-check",
+      "de": "f\"repositório envia; {SAIDA_DA_COPIA}; nunca",
+      "para": "f\"repositório envia; nunca",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefDizComoACopiaSai.test_copia_do_repositorio_de_codigo_a_parte"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a linha da cópia já criada leva a frase",
+      "arquivo": "bin/forge-check",
+      "de": "f\"sem criar outra; nunca a cópia de outro agente; {SAIDA_DA_COPIA}\")",
+      "para": "f\"sem criar outra; nunca a cópia de outro agente\")",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefDizComoACopiaSai.test_copia_ja_criada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a linha da cópia nova do parecer leva a frase",
+      "arquivo": "bin/forge-check",
+      "de": "nunca git clone à mão); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}\")",
+      "para": "nunca git clone à mão); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente\")",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefDizComoACopiaSai.test_copia_nova_do_parecer"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a linha da cópia nova do código leva a frase",
+      "arquivo": "bin/forge-check",
+      "de": "worktree no lugar de clone); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}\")",
+      "para": "worktree no lugar de clone); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente\")",
+      "testes": [
+        "tests.test_brief_copia_instala.BriefDizComoACopiaSai.test_copia_nova_do_codigo"
+      ]
+    }
+  ]
+}
