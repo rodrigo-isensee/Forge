@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-vd3-prova-na-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "desenho: a consulta que falhou não grava prova",
+      "arquivo": "hooks/doutor.py",
+      "de": "defasada, atual, ultima = resultado[\"estado\"] == \"defasada\", ",
+      "para": "defasada, atual, ultima = resultado[\"estado\"] in (\"defasada\", \"falhou\"), ",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_em_dia_sem_tag_desligada_e_falhou_nao_tocam"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "desenho: em dia sem tag nenhuma não apaga a prova",
+      "arquivo": "hooks/doutor.py",
+      "de": "(resultado[\"estado\"] == \"em_dia\" and ultima)",
+      "para": "(resultado[\"estado\"] == \"em_dia\")",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_em_dia_sem_tag_desligada_e_falhou_nao_tocam"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "S5: com FORGE_REPO_URL o doutor não toca na máquina",
+      "arquivo": "hooks/doutor.py",
+      "de": "if \"FORGE_REPO_URL\" in os.environ or not (defasada",
+      "para": "if not (defasada",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_s5_com_forge_repo_url_nem_grava_nem_apaga"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "S9: a chave é a versão consultada, não uma fixa",
+      "arquivo": "hooks/doutor.py",
+      "de": "depois[atual] = {",
+      "para": "depois[\"versao\"] = {",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_defasada_grava_a_entrada_da_versao_atual"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "S17: a trava da máquina é pedida sem bloquear",
+      "arquivo": "hooks/doutor.py",
+      "de": "fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+      "para": "fcntl.flock(f, fcntl.LOCK_EX)",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_s17_trava_da_maquina_presa_nao_cala_o_doutor"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "S17: a espera pela trava da máquina tem prazo",
+      "arquivo": "hooks/doutor.py",
+      "de": "if time.monotonic() >= fim:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_s17_trava_da_maquina_presa_nao_cala_o_doutor"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a pasta ruim ou a trava presa não come o aviso nem a prova do projeto",
+      "arquivo": "hooks/doutor.py",
+      "de": "except Exception as erro:  # noqa: BLE001 - a pasta ruim",
+      "para": "except ValueError as erro:  # noqa: BLE001 - a pasta ruim",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_pasta_em_link_ou_aberta_ao_grupo_nao_derruba_o_aviso"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "S10: a releitura e a gravação ficam sob a trava da máquina",
+      "arquivo": "hooks/doutor.py",
+      "de": "with trava_da_maquina(_maquina.pasta() / \".trava\"):",
+      "para": "with contextlib.nullcontext(_maquina.pasta() / \".trava\"):",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_s10_duas_sessoes_juntas_deixam_as_duas_entradas"
+      ]
+    }
+  ]
+}
