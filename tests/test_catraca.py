@@ -1701,6 +1701,166 @@ class GuardasDosHooks(Base):
         self.assertIn("e mais 3", achada)
 
 
+class MutanteRemovido(Base):
+    """CATRACA-DEFEITOS-TRIADOS: o mutante que some de uma spec com o trecho dele ainda no arquivo do head barra."""
+    ALVO = "exemplos/x.sh"  # fora do código de controle: só esta regra fala
+    FONTE = '[ -n "$a" ] || die "sem a"\n[ -n "$b" ] && [ -n "$c" ] || die "sem b"\necho fim\n'
+    SPEC = "tests/mutantes/p.json"
+    ACUSA = "mutante retirado com o trecho ainda no código"
+    A = '[ -n "$a" ] || die'
+
+    def setUp(self):
+        super().setUp()
+        self.repo.escreve(self.ALVO, self.FONTE)
+        self.spec(self.m("M1", self.A, "true || die"), self.resto())
+        self.nova_base()
+
+    def nova_base(self):
+        self.repo.commit()
+        self.repo.git("tag", "-f", "base")
+
+    def m(self, ident, de, para, arquivo=None, **mais):
+        return {"id": ident, "guarda": "g", "arquivo": arquivo or self.ALVO, "de": de, "para": para, "testes": ["tests.test_x.T.test_a"]} | mais
+
+    def resto(self):
+        return self.m("M2", "echo fim", "echo nada")
+
+    def spec(self, *mutantes, nome=SPEC):
+        self.repo.escreve(nome, json.dumps({"pedido": "p", "mutantes": list(mutantes)}))
+
+    def test_mutante_que_some_com_o_trecho_no_head_barra(self):
+        self.spec(self.resto())
+        self.barra(f"{self.ACUSA}: {self.SPEC} M1 ({self.ALVO})", "R-QA")
+
+    def test_spec_apagada_barra_por_todos_os_mutantes_dela(self):
+        (self.repo.dir / self.SPEC).unlink()
+        self.barra(f"{self.SPEC} M1 ({self.ALVO})", "R-QA")
+        self.barra(f"{self.SPEC} M2 ({self.ALVO})", "R-QA")
+
+    def test_id_que_passa_a_mutar_outro_trecho_barra(self):
+        self.spec(self.m("M1", 'die "sem b"', "true"), self.resto())
+        self.barra(f"{self.SPEC} M1 ")
+
+    def test_mesmo_trecho_em_outro_arquivo_nao_cobre(self):
+        self.repo.escreve("exemplos/y.sh", self.FONTE)
+        self.spec(self.m("M1", self.A, "true || die", "exemplos/y.sh"), self.resto())
+        self.barra(f"{self.SPEC} M1 ")
+
+    def test_spec_do_head_que_ficou_ilegivel_ou_foi_para_subpasta_nao_cobre(self):
+        original = (self.repo.dir / self.SPEC).read_text(encoding="utf-8")
+        self.repo.escreve(self.SPEC, "{quebrado")
+        self.barra(f"{self.SPEC} M1 ")
+        (self.repo.dir / self.SPEC).unlink()
+        self.repo.escreve("tests/mutantes/sub/p.json", original)
+        self.barra(f"{self.SPEC} M1 ")
+
+    def test_trecho_que_mudou_saiu_ou_arquivo_apagado_passa(self):
+        self.spec(self.resto())
+        self.repo.escreve(self.ALVO, self.FONTE.replace('"$a"', '"${a:-}"'))
+        self.passa()
+        self.repo.escreve(self.ALVO, self.FONTE.split("\n", 1)[1])
+        self.passa()
+        (self.repo.dir / self.SPEC).unlink()
+        (self.repo.dir / self.ALVO).unlink()
+        self.passa()
+
+    def test_mutante_movido_de_spec_ou_com_id_novo_passa(self):
+        self.spec(self.resto())
+        self.spec(self.m("M9", self.A, ": || die"), nome="tests/mutantes/q.json")
+        self.passa()
+        (self.repo.dir / "tests/mutantes/q.json").unlink()
+        self.spec(self.m("OUTRO", self.A, "true || die"), self.resto())
+        self.passa()
+
+    def test_trecho_coberto_por_spec_que_o_diff_nao_toca_passa(self):
+        self.spec(self.m("Q1", self.A, ": || die"), nome="tests/mutantes/q.json")
+        self.nova_base()
+        self.spec(self.resto())
+        self.passa()
+
+    def test_realinhar_o_trecho_como_o_pr_1889_passa(self):
+        antes, depois = '    checks_do_head_verdes P6 "$SECONDS"', '    checks_do_head_verdes P6 "$SECONDS" prova'
+        self.repo.escreve(self.ALVO, antes + "\n")
+        self.spec(self.m("FCK-M7", antes + "\n", "    : " + antes.strip() + "\n"))
+        self.nova_base()
+        self.repo.escreve(self.ALVO, depois + "\n")
+        self.spec(self.m("FCK-M7", depois, "    : " + depois.strip()))
+        self.passa()
+
+    def test_trecho_com_mais_ou_menos_contexto_e_a_mesma_troca_passa(self):
+        self.spec(self.m("M1", self.A + ' "sem a"\n', 'true || die "sem a"\n'), self.resto())
+        self.passa()
+        self.spec(self.m("M1", '[ -n "$a" ]', "true"), self.resto())
+        self.passa()
+
+    def test_trecho_maior_que_so_muda_o_contexto_nao_cobre(self):
+        self.spec(self.m("M1", self.A + ' "sem a"\n', self.A + ' "outro"\n'), self.resto())
+        self.barra(f"{self.SPEC} M1 ")
+
+    def test_outra_guarda_da_mesma_linha_nao_cobre(self):
+        b, c = self.m("B", '[ -n "$b" ]', "true"), self.m("C", '[ -n "$c" ]', "true")
+        for fica, sai in ((b, c), (c, b)):
+            with self.subTest(sai=sai["id"]):
+                self.spec(b, c)
+                self.nova_base()
+                self.spec(fica)
+                self.barra(f"{self.SPEC} {sai['id']} ")
+
+    def test_mutante_que_vira_equivalente_com_justificativa_passa(self):  # declarado no diff, não em silêncio
+        self.spec(self.m("M1", self.A, "true || die", equivalente="o valor vazio já sai antes desta linha"), self.resto())
+        self.passa()
+
+    def test_troca_dupla_so_conta_com_os_dois_trechos_no_head(self):
+        self.spec(self.m("D", ['"$b"', '"$c"'], ['"x"', '"y"']))
+        self.nova_base()
+        self.spec(self.m("D", '"$b"', '"x"'))
+        self.barra(f"{self.SPEC} D ")
+        self.repo.escreve(self.ALVO, self.FONTE.replace('"$c"', '"$d"'))
+        self.passa()
+
+    def test_trecho_com_crlf_ao_lado_de_byte_fora_do_utf8_barra(self):
+        (self.repo.dir / self.ALVO).write_bytes(b"\xff\r\n[ x ]\r\necho fim\r\n")
+        self.spec(self.m("M1", "[ x ]\r\n", "true\r\n"), self.resto())
+        self.nova_base()
+        self.spec(self.resto())
+        self.barra(f"{self.SPEC} M1 ")
+
+    def test_spec_ilegivel_na_base_recusa_mesmo_consertada_ou_apagada(self):
+        for ruim in (b"{quebrado", b"", b"\xff{}", b'{"pedido": "p", "mutantes": []}'):
+            with self.subTest(ruim=ruim):
+                (self.repo.dir / self.SPEC).write_bytes(ruim)
+                self.nova_base()
+                self.spec(self.resto())
+                self.barra(f"spec de mutantes ilegível na base: {self.SPEC}", "R-QA")
+                if ruim.isascii():  # apagar arquivo fora do UTF-8 já para a catraca antes, em outra regra
+                    (self.repo.dir / self.SPEC).unlink()
+                    self.barra(f"spec de mutantes ilegível na base: {self.SPEC}")
+
+    def test_diff_sem_spec_nao_carrega_a_ferramenta_e_a_que_nao_carrega_barra(self):
+        with mock.patch.object(catraca, "forge_mutante", side_effect=OSError("sumiu")):
+            self.repo.escreve(self.ALVO, "echo outro\n")
+            self.passa()
+            self.spec(self.resto())
+            self.barra("não consegui carregar bin/forge-mutante para comparar as specs", "R-QA")
+
+    def test_falha_do_git_ao_ler_o_alvo_ou_procurar_outra_spec_barra(self):
+        self.spec(self.resto())
+        self.repo.commit()
+        with mock.patch.object(catraca, "ler_bytes", return_value=None):
+            self.assertTrue(any(f"o `git show` de {self.ALVO}" in v for v in self.repo.violacoes()))
+        real = catraca.git
+        with mock.patch.object(catraca, "git", side_effect=lambda r, *a: (128, "") if "grep" in a else real(r, *a)):
+            self.assertTrue(any("o `git grep` das specs" in v for v in self.repo.violacoes()))
+
+    def test_muitos_retirados_mostram_os_primeiros_e_a_contagem(self):
+        linhas = [f"echo linha{i}x" for i in range(8)]
+        self.repo.escreve(self.ALVO, "\n".join(linhas + ["echo fim"]) + "\n")
+        self.spec(*[self.m(f"L{i}", de, "true") for i, de in enumerate(linhas)], self.resto())
+        self.nova_base()
+        self.spec(self.resto())
+        self.barra("e mais 3")
+
+
 class Custo(Base):
     def test_github_token_passa(self):
         self.repo.escreve(".github/workflows/ci.yml", "env:\n  T: ${{ secrets.GITHUB_TOKEN }}\n")
