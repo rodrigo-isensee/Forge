@@ -3,102 +3,56 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-rede-sem-http-da-copia
-commit: f1a10286d69bce5bc90989b45b9badd06f917754
+commit: 8fb7ed7ec40f2f2263dcac1e3906f3294e063dad
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 1
+bugs_baixos: 0
 data: 2026-12-28
 ---
-# QA: v049 E1.4274, leitura de rede com a configuração http de quem roda (PR 1902)
+# QA: v049 E1.4291, revalidação da leitura de rede (PR 1902)
 
-Base do diff: `8ba91a49d5efc642403cbed43390a9b51f69afd5`. Ambiente local: Linux, git 2.53.0.
+Delta julgado: `f1a10286d69bce5bc90989b45b9badd06f917754..8fb7ed7ec40f2f2263dcac1e3906f3294e063dad` (`forge-check parecer delta`). Base do PR: `8ba91a49d5efc642403cbed43390a9b51f69afd5`. Ambiente local: Linux, git 2.53.0.
 
-afrouxamento real: não. As chaves de http, proxy e ganchos da cópia deixam de valer na leitura de rede. Da cópia seguem o que só restringe (verificação do TLS ligada, desvio desligado) e o cabeçalho de credencial do checkout do CI, como antes. A leitura interna passa a aceitar o proxy e a autoridade do TLS da configuração de quem roda, que não é a da cópia. No teste que já existia, só a montagem mudou, sem afirmação removida, e os três mutantes editados foram realinhados ao código novo. Nota: uma opção de TLS definida só na cópia, mesmo restritiva (versão mínima, cifras), também deixa de valer e fica a de quem roda.
+afrouxamento real: não. A chave numérica definida só na cópia continua sem valer: no lugar dela entra o padrão do git, e a leitura deixa de falhar. A chave sem valor passa a ter o sentido que o git lhe dá: a verificação do TLS gravada assim por quem roda fica ligada (antes desligava), e a da cópia segue por ser restrição. Outra chave que quem roda grave sem valor passa a ser lida como o git a lê, o que é respeitar a configuração dele. A leitura interna só ganha um aviso. No módulo de teste há só acréscimos.
 
-- ci: f1a10286d69bce5bc90989b45b9badd06f917754 verde
-<!-- gh pr checks 1902 no head: tudo verde, fora os dois checks de espera (parecer e rótulo), antes do parecer dos outros portões -->
+- ci: 8fb7ed7ec40f2f2263dcac1e3906f3294e063dad verde
+<!-- gh pr checks 1902 no head: tudo verde, fora os dois checks de espera (parecer e rótulo) -->
 
-## Achados
-
-- A1 (recomendado) bin/forge_pareceres.py:429 · quando a chave da cópia não vale e a leitura interna falha, ela só devolve o código, sem mensagem; o aviso sai no forge-check e no forge-contador. Quem cai no ref local por falha de rede segue calado, como antes
-- A2 (recomendado) bin/forge_pareceres.py:487 · chave numérica de keep-alive definida só na cópia faz as três leituras falharem (o git recusa o valor vazio posto no lugar); falha fechada, com aviso no forge-check e no forge-contador; tirar a chave da cópia resolve
-
-## Plano (cenários)
-
-| CT | Cenário | Como |
-|---|---|---|
-| CT-01 | a leitura funciona com a configuração de quem roda | testes do PR: proxy pela configuração e pelo ambiente, credencial, autoridade do TLS |
-| CT-02 | a configuração da cópia não vale | testes do PR: proxy, include e worktree, TLS, endereço resolvido, cookies, ganchos |
-| CT-03 | a falha avisa | teste do PR e sonda local das três leituras |
-| CT-04 | git anterior ao 2.54 | módulo novo na máquina local (2.53) e no CI (2.56.1) |
-| CT-05 | bordas: configuração ilegível, chave inofensiva, remoto fora do padrão | testes do PR e sonda local de 22 chaves http na cópia |
-
-Permissões e acessibilidade: sem tela; `n/a`.
+Os dois achados recomendados do parecer de `f1a10286` estão resolvidos neste head: a leitura interna avisa na falha, e a chave numérica só da cópia não derruba mais as leituras. Sem achado novo.
 
 ## Critério → teste → resultado
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Vale a configuração de quem roda | test_proxy_do_usuario, test_credencial_do_usuario, test_valor_de_cada_chave, test_proxy_do_ambiente_pelo_protocolo | endereço do remoto, ordem das variáveis de proxy | passou |
-| A configuração da cópia não vale | test_proxy_da_copia, test_proxy_da_copia_por_include_e_na_worktree, test_certificado_que_so_a_copia_aceita, test_endereco_resolvido_pela_copia, test_arquivo_de_cookies_da_copia, test_gancho_da_config_da_copia, test_gancho_desligado_pelo_nome_em_qualquer_git | escopo local, worktree e include | passou |
-| A falha avisa, não passa calada | test_certificado_que_so_a_copia_aceita, test_config_ilegivel_nao_roda, sonda local | falha fechada | passou no forge-check e no forge-contador; A1 |
-| Bordas | test_chave_inofensiva_da_copia_nao_quebra, sonda local | chave sem efeito na rede | passou nas chaves do teste; A2 |
+| Chave numérica só na cópia não derruba as três leituras | test_chave_inofensiva_da_copia_nao_quebra (onze chaves numéricas, nas três leituras) | chaves que o git 2.53 conhece e as três do 2.54 em diante | passou (local 2.53; as do 2.54, na suíte do CI) |
+| A leitura interna avisa a chave e o próximo passo | test_certificado_que_so_a_copia_aceita | chave geral e chave por endereço | passou |
+| Sem chave trocada, a leitura segue calada | test_certificado_que_so_a_copia_aceita (falha sem chave na cópia), test_chave_inofensiva_da_copia_nao_quebra (sucesso com chaves trocadas) | falha sem chave; sucesso com chave | passou |
+| Chave sem valor segue o sentido do git | test_chave_do_usuario_sem_valor | de quem roda e da cópia | passou |
 
-## Git novo e git antigo
-
-- O caso que depende do git 2.54 é o `test_gancho_da_config_da_copia`. Ele não é pulado: afirma que o gancho roda no git comum se e só se a versão for 2.54 ou mais nova.
-- No CI ele rodou: log da `suíte (python 3.12, parte 1/10)`, job 161928546873, com `suite-paralela: unidade test_rede_sem_http_da_copia 28.0 s`, `git version 2.56.1`, `0 pulado(s)`, `Ran 1583 tests` e `OK`.
-- Em git antigo (2.53, local) o caso passa: o gancho por configuração não existe ali e a leitura segue. Nessa versão o vermelho desse caso contra a base vem da falta da autoridade do TLS, não do gancho; o desligamento pelo nome é provado em qualquer versão pelo `test_gancho_desligado_pelo_nome_em_qualquer_git`.
-
-## Mensagens de falha
-
-Saída da sonda local, com uma chave de TLS só na cópia:
-
-- forge-check: `o git ls-remote falhou sem usar o que a config desta cópia define (http.sslcainfo); se você precisa disso, grave a chave na sua config (git config --global; para uma pasta só, um includeIf nela) e tire-a da cópia`
-- forge-contador: `não li a develop do origin; conte por uma ref local com --ref (...)`, seguido do erro do git e da mesma frase.
-- leitura interna: código 128, sem mensagem (A1).
-
-As duas mensagens dizem o que houve e o próximo passo, em termos neutros e sem o valor da chave da cópia. O teste do PR afirma a chave só na mensagem da última leitura (forge-contador); a do forge-check foi conferida pela sonda.
+Permissões e acessibilidade: sem tela; `n/a`.
 
 ## Resultado real
 
-- `python3 -m unittest tests.test_rede_sem_http_da_copia -v`: `Ran 13 tests in 52.471s`, `OK`.
-- `python3 -m unittest tests.test_forge_pareceres`: `Ran 250 tests in 192.110s`, `OK`.
+- `python3 -m unittest tests.test_rede_sem_http_da_copia`: `Ran 14 tests in 42.211s`, `OK`.
 - A suíte completa é a do CI do mesmo sha, não rodada aqui.
 
-Vermelho antes do verde (`bin/forge-testes --vermelho 8ba91a49d5efc642403cbed43390a9b51f69afd5 --modulos test_rede_sem_http_da_copia`):
+Vermelho antes do verde (`bin/forge-testes --vermelho f1a10286d69bce5bc90989b45b9badd06f917754 --modulos test_rede_sem_http_da_copia`), `rc=0`:
 
 ```
-vermelho: base=8ba91a49d5ef head=f1a10286d69b módulos=test_rede_sem_http_da_copia (restrito por --modulos)
-revertidos à base: bin/forge_pareceres.py, changelog.d/v049-rede-sem-http-da-copia.md
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_arquivo_de_cookies_da_copia · H=ok · B=falha · prova (asserção)
+vermelho: base=f1a10286d69b head=8fb7ed7ec40f módulos=test_rede_sem_http_da_copia (restrito por --modulos)
+revertidos à base: bin/forge_pareceres.py, changelog.d/v049-rede-sem-http-da-copia.md, docs/qa/v049-rede-sem-http-da-copia.md, docs/reviews/v049-rede-sem-http-da-copia.md, docs/security/v049-rede-sem-http-da-copia.md
+mantidos no HEAD: tests/mutantes/v049-rede-sem-http-da-copia-3.json, tests/test_rede_sem_http_da_copia.py
 tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_certificado_que_so_a_copia_aceita · H=ok · B=falha · prova (asserção)
+tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_do_usuario_sem_valor · H=ok · B=falha · prova (asserção)
 tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_inofensiva_da_copia_nao_quebra · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_config_ilegivel_nao_roda · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_credencial_do_usuario · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_endereco_resolvido_pela_copia · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_gancho_da_config_da_copia · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_gancho_desligado_pelo_nome_em_qualquer_git · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_da_copia · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_da_copia_por_include_e_na_worktree · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_ambiente_pelo_protocolo · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_usuario · H=ok · B=falha · prova (asserção)
-tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave · H=ok · B=falha · prova (asserção)
-contagem: prova (asserção)=13
+contagem: não prova (passa na base)=11; prova (asserção)=3
 ```
 
-Mutação: a do CI, por decisão do brief (não rodada aqui). Jobs `mutação (specs do diff)`, todos verdes:
+Os 11 que passam na base são os casos anteriores ao delta.
 
-| Spec em tests/mutantes/ | Mortos | Sobreviventes ou sem veredito |
-|---|---|---|
-| v049-rede-sem-http-da-copia.json | 8 | 0 |
-| v049-rede-sem-http-da-copia-2.json | 8 | 0 |
-| v049-rede-sem-http-da-copia-3.json | 3 | 0 |
-| v049-git-lido-sem-programa-da-copia.json | 16 | 0 |
-| v052-rede-do-forge-check-3.json | 8 | 0 |
-| v052-rede-do-forge-check-5.json | 2 | 0 |
+Mutação: a do CI, por decisão do brief (não rodada aqui). Os seis jobs `mutação (specs do diff)` estão verdes no head, entre eles o de `tests/mutantes/v049-rede-sem-http-da-copia-3.json`, com os quatro mutantes novos.
 
-`bin/forge-mutante --cobertura --base 8ba91a49d5efc642403cbed43390a9b51f69afd5`: `rc=0`, nenhuma linha de guarda mudada sem mutante declarado.
+`bin/forge-mutante --cobertura --base f1a10286d69bce5bc90989b45b9badd06f917754`: `rc=0`, as linhas de condição mudadas têm mutante declarado; o padrão das chaves numéricas, que não é condição, também tem o seu.
