@@ -9,7 +9,7 @@
       "de": "for a in args[1:] if not a.startswith(\"-\")",
       "para": "for a in args[1:] if True",
       "testes": [
-        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_ambiente_pelo_protocolo"
       ]
     },
     {

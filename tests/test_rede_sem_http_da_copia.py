@@ -218,15 +218,15 @@ class RedeSemHttpDaCopia(unittest.TestCase):
         self.confere()
         self.assertEqual(arquivo.read_text(encoding="utf-8"), "")
 
-    @unittest.skipIf(versao_do_git() < (2, 54), "o git só roda gancho definido na config da versão 2.54 em diante")
     def test_gancho_da_config_da_copia(self):
+        """O git comum só o roda da versão 2.54 em diante; antes dela, o caso confere que a leitura segue."""
         marca = self.tmp / "marca"
         self.copia("hook.g.event", "reference-transaction")
         self.copia("hook.g.command", f"touch {marca}")
         self.avancar()
         self.git_comum(*BUSCAR)
-        self.assertTrue(marca.exists(), "o git comum não rodou o gancho; o caso não prova nada")
-        marca.unlink()
+        self.assertEqual(marca.exists(), versao_do_git() >= (2, 54), "o git comum tem de rodar o gancho para o caso provar algo")
+        marca.unlink(missing_ok=True)
         self.confere()
         self.assertFalse(marca.exists())
 
@@ -290,9 +290,9 @@ class RedeSemHttpDaCopia(unittest.TestCase):
         self.confere()
         self.assertEqual({p["User-Agent"].split("/")[0] for p in self.pedidos}, {"git"})
 
-    def pares(self, **ambiente):
+    def pares(self, comando=BUSCAR, **ambiente):
         """[(chave, valor)] que o ponto comum põe no comando do forge-check e do forge-contador."""
-        opcoes, _, env, self.nomes = self.fp.rede_do_usuario(str(self.rep), (), [], BUSCAR, {**os.environ, **ambiente}, 30)
+        opcoes, _, env, self.nomes = self.fp.rede_do_usuario(str(self.rep), (), [], comando, {**os.environ, **ambiente}, 30)
         pares = (o.removeprefix(b"--config-env=").rpartition(b"=") for o in opcoes)
         return [(nome.decode(), os.fsdecode(env[variavel.decode()])) for nome, _, variavel in pares]
 
@@ -326,6 +326,8 @@ class RedeSemHttpDaCopia(unittest.TestCase):
         for tirar, espera in (((), "s"), (("https_proxy",), "S"), (("https_proxy", "HTTPS_PROXY"), "a")):
             with self.subTest(espera=espera):
                 self.assertEqual(self.pares(**{k: v for k, v in todos.items() if k not in tirar}), [("http.proxy", espera)])
+        self.copia("remote.outro.url", "http://exemplo.invalid/r")  # o remoto pedido, não o padrão da cópia
+        self.assertEqual(self.pares(("fetch", "-q", "outro", "develop"), **todos), [("http.proxy", "h")])
         self.git("config", "remote.origin.url", "http://exemplo.invalid/r", cwd=self.rep)
         self.assertEqual(self.pares(**todos), [("http.proxy", "h")])
         self.assertEqual(self.pares(), [("http.proxy", "")])
