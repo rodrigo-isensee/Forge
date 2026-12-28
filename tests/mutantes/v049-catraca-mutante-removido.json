@@ -1,0 +1,106 @@
+{
+  "pedido": "v049-catraca-mutante-removido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a regra roda entre as da catraca",
+      "arquivo": "tests/catraca.py",
+      "de": "+ regra_mutante_removido(raiz, b, head) ",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mutante_que_some_com_o_trecho_no_head_barra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a spec ausente na ref é pulada",
+      "arquivo": "tests/catraca.py",
+      "de": "        if not existe(raiz, ref, spec):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mutante_movido_de_spec_ou_com_id_novo_passa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a substituta com o mesmo trecho cobre, com a troca em outro ponto",
+      "arquivo": "tests/catraca.py",
+      "de": "any(de == troca[0] and (de, para)",
+      "para": "any(False and (de, para)",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mesmo_trecho_com_a_troca_em_outro_ponto_passa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a troca que vem antes do ponto não cobre",
+      "arquivo": "tests/catraca.py",
+      "de": "return a < d + vazia and",
+      "para": "return True and",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_outra_guarda_da_mesma_linha_nao_cobre"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a troca que vem depois do ponto não cobre",
+      "arquivo": "tests/catraca.py",
+      "de": "and c < b + vazia",
+      "para": "and True",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_outra_guarda_da_mesma_linha_nao_cobre"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: o git grep que falha não é nenhuma spec",
+      "arquivo": "tests/catraca.py",
+      "de": "    if cod > 1:  # 1 é",
+      "para": "    if False:  # 1 é",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_falha_do_git_ao_ler_o_alvo_ou_procurar_outra_spec_barra"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: o fim da lista do git grep não é nome",
+      "arquivo": "tests/catraca.py",
+      "de": "saida.split(\"\\0\") if n} - set(mudadas)",
+      "para": "saida.split(\"\\0\") if True} - set(mudadas)",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mutante_que_some_com_o_trecho_no_head_barra"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: arquivo que não é spec não entra na comparação nem carrega a ferramenta",
+      "arquivo": "tests/catraca.py",
+      "de": "specs = [a for a in alterados(raiz, b, h) if SPEC_DE_MUTANTES.fullmatch(a)]",
+      "para": "specs = [a for a in alterados(raiz, b, h) if True]",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_diff_sem_spec_nao_carrega_a_ferramenta_e_a_que_nao_carrega_barra"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: diff sem spec não carrega a ferramenta",
+      "arquivo": "tests/catraca.py",
+      "de": "    if not specs:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_diff_sem_spec_nao_carrega_a_ferramenta_e_a_que_nao_carrega_barra"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: mutante de outro arquivo não cobre",
+      "arquivo": "tests/catraca.py",
+      "de": "if n[\"arquivo\"] == m[\"arquivo\"] for t",
+      "para": "if True for t",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mesmo_trecho_em_outro_arquivo_nao_cobre"
+      ]
+    }
+  ]
+}
