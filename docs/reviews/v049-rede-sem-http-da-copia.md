@@ -3,38 +3,45 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-rede-sem-http-da-copia
-commit: f1a10286d69bce5bc90989b45b9badd06f917754
+commit: 8fb7ed7ec40f2f2263dcac1e3906f3294e063dad
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-28
 ---
-# Review: v049, PR 1902 (E1.4219, parecer da E1.4272)
+# Review: v049, PR 1902 (E1.4219, revalidação da E1.4289)
 
 ## Achados
-- A1 (recomendado) bin/forge_pareceres.py:487 · chave booleana de http que o usuário grava sem valor é repassada como vazia e perde o sentido (reproduzido em servidor local; na base o resultado é o mesmo). Repassar a chave sem valor como `true`, com um caso em `test_valor_de_cada_chave`.
+- A2 (recomendado) bin/forge_pareceres.py:54 · o padrão 10 de `http.retryAfter` é o da `master` do git; nas versões lançadas que têm a chave (lidas a 2.54.0 e a 2.56.1, a do CI) é 0. Só pesa se a cópia define a chave e o usuário liga a repetição. Usar 0 ou dizer no comentário de que versão vem o 10.
 
 ## Parecer
-Aprovado, com um achado recomendado. As três leituras de rede (`git_lido`, `git()` do `forge-check` e `forge-contador`) passam por um ponto só, `http_do_usuario`, e usam o http, o proxy e os ganchos de quem as roda. É um comportamento só, com 88 linhas novas em `bin/`, dentro do teto de 150.
+Aprovado, com um achado recomendado. Revalidação do parecer dado sobre f1a10286: lido só o delta até o head 8fb7ed7e (`forge-check parecer delta`), quatro arquivos no domínio do review. O que o parecer anterior concluiu sobre o resto do PR segue valendo.
 
-afrouxamento real: não. Nenhuma chave da cópia passou a valer, e as de http, de proxy e de gancho deixaram de valer. O que segue da cópia (a chave que só restringe e o cabeçalho do checkout do CI) já valia. A única leitura nova é a do `git_lido`, que aceita o proxy e a autoridade do TLS da configuração global de quem roda, a mesma fonte de onde já vinha a credencial.
+afrouxamento real: não. Nenhuma chave da cópia passou a valer com o delta. A chave que só restringe, gravada sem valor na cópia, agora é reconhecida como restrição e segue valendo; a que o usuário grava sem valor passa a ligar a verificação, em vez de perdê-la. O aviso novo do `git_lido` só escreve no stderr, na falha, com a parte fixa do nome da chave e nunca o valor; o código e a saída devolvidos são os mesmos.
 
-O A1 é o mesmo da revisão de segurança. Não reprova porque pede uma forma rara na configuração de quem roda, não piora nada em relação à base e não atinge o `git_lido`. Por ser também recomendado de segurança, é corrigido antes da junção (`R-REVIEW`).
+### O A1 fechou?
+Fechou. O `por_escopo` distingue a chave sem valor da vazia e a repassa como `true`, como o git a lê. O caso do achado, refeito em servidor local: o usuário grava `sslVerify` sem valor, a cópia grava `false`, e o certificado não é da confiança dele. Nas quatro combinações de chave geral e chave por endereço, dos dois lados, o valor repassado é `true`, as três leituras falham e nenhum pedido chega ao servidor.
 
-### As perguntas do brief
-**1. ssh, `file://` e o `insteadOf` de quem roda seguem?** Sim. Com chaves de http e de proxy na cópia, as três leituras passam por `file://`, `ssh://` e endereço curto de ssh. O `insteadOf` global segue no `forge-check` e no `forge-contador`. O `git_lido` não o lê, por decisão anterior (docstring de `config_repassada`), e a base dá os mesmos resultados nas mesmas sondas.
+### As três chaves de repetição
+Cabem no item. São numéricas como as de keep-alive, e o valor vazio no lugar delas derrubaria a leitura do mesmo modo; é uma linha de tabela, com caso no teste, que o CI (git 2.56) exercita. Os valores foram conferidos no código do git:
 
-**2. O CI autentica como antes?** Sim. O checkout do CI (v4.4.0) grava a credencial no cabeçalho extra de http da cópia, a única chave que `http_do_usuario` deixa sem olhar o valor. A sonda não gera troca para ela, e há mutante declarado para essa guarda, morto no CI.
+| Chave | Aqui | git 2.54.0 e 2.56.1 | `master` do git |
+|---|---|---|---|
+| `http.maxRetries` | 0 | 0 | 0 |
+| `http.maxRetryTime` | 300 | 300 | 300 |
+| `http.retryAfter` | 10 | 0 | 10 |
 
-**3. A montagem de `tests/test_forge_pareceres.py` prova menos?** Não. Só mudou de onde vem a confiança no servidor de teste: da cópia para a configuração do usuário, com o endereço no certificado. Os testes que usam esse servidor ainda exigem que o pedido chegue a ele, então falha de TLS os derruba em vez de passar em silêncio. Nenhuma afirmação saiu. O caso oposto, a cópia que afrouxa o TLS, ganhou teste próprio no módulo novo.
+As três de keep-alive (`-1`) batem com o código do git em 2.53.0, 2.54.0, 2.56.1 e na `master`. A diferença do `retryAfter` (A2) não reprova: a repetição vem desligada, então o valor só é usado se o usuário a liga e não define a espera, e o efeito é esperar 10 s antes de repetir.
 
-**4. A prova do CI basta sem os logs locais?** Basta. Lidos os logs do run 52353896982, tentativa 1, no head revisado: as dez partes da suíte em `OK` (uma com um teste pulado) e as seis specs do diff com os 45 mutantes mortos, entre eles os 19 novos. Dois dos novos morreram por erro do teste declarado, não por afirmação: o que tira a guarda da configuração ilegível e o que lê um proxy ausente do ambiente. Vale, porque sem a guarda o código quebra ali e, sem o mutante, o teste passa. O CI usa git 2.56, em que o gancho por configuração tem efeito; a máquina local, com 2.53, não o provaria.
+### Soma de linhas
+102 linhas novas em `bin/` (24 removidas) contra a base 8ba91a49d, todas em `bin/forge_pareceres.py`; no delta, 23 novas e 10 removidas. Dentro do teto de 150, e segue um comportamento só.
 
-**5. Os três mutantes antigos realinhados provam o mesmo?** Sim. Só o texto procurado acompanhou a linha nova; a guarda e o teste são os mesmos, e os três morreram no CI.
+### Observações sem achado
+- `http.proactiveAuth` definida só na cópia ainda faz a leitura falhar, com o aviso. Falha fechada, já prevista no comentário da tabela de padrões e anterior ao delta.
+- O repasse global do `git_lido` (`config_repassada`, fora do delta) ainda entrega vazia a chave booleana sem valor. Das chaves de http que ele repassa, só a que pede a senha do certificado do proxy é booleana; não toca a verificação do TLS.
 
 ### Provas
-- `python3 -m unittest tests.test_rede_sem_http_da_copia`: 13 testes, `OK`.
-- `python3 -m unittest tests.test_forge_pareceres`: 250 testes, `OK`.
-- Sondas das perguntas 1 e 2 e do A1 em pasta temporária, com servidores e repositórios locais; as da pergunta 1 também na base 8ba91a49d.
-- A suíte e a mutação não foram rodadas aqui.
+- `python3 -m unittest tests.test_rede_sem_http_da_copia`: 14 testes, `OK` (git 2.53).
+- Sondas em pasta temporária, com servidores e repositórios locais: o caso do A1 e doze chaves de http definidas só na cópia (onze seguem; a outra é a da primeira observação).
+- A suíte e a mutação são as do CI do head, verdes; não rodadas aqui. As quatro guardas do delta têm mutante declarado em `tests/mutantes/v049-rede-sem-http-da-copia-3.json`.
 
-- ci: f1a10286d69bce5bc90989b45b9badd06f917754 verde
+- ci: 8fb7ed7ec40f2f2263dcac1e3906f3294e063dad verde
