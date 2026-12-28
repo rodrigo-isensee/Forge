@@ -1,0 +1,2 @@
+### Alterado
+- forge-copia clone: depois de criada, a cópia divide com o repositório principal os blocos dos arquivos iguais e ocupa menos disco; o kernel compara antes de unir, nenhum byte muda, e escrever num arquivo separa o bloco. Vale onde o sistema de arquivos sabe fazer isso (xfs, btrfs); nos outros, sem o repositório principal na pasta corrente ou passados 60 s, sai um aviso e a cópia nasce como antes, com o mesmo código de saída (COPIA-LEVE-DISCO, v049 E1.4189)

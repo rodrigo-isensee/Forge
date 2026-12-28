@@ -141,6 +141,10 @@ COPIA-CLONE-BASE (clone, v049 E1.2170): o clone lê os objetos da base de objeto
 ela é a de estado() para o origin (nenhum argumento escolhe o caminho), o origin está na lista positiva, nem ela nem objetos/ é link
 e ela tem forge.conferida; senão clona como antes e avisa o motivo. A base corrompida não barra: o git busca no origin o que falta.
 A sombra do varrer --apagar lista a mesma base antes dos objetos da cópia: o alternates reescrito na cópia não muda o veredito.
+COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
+Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
+compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
+60 s e 200 mil entradas. Falha, teto, sistema sem suporte ou falta do principal: um aviso só, com o mesmo código de saída.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -158,6 +162,7 @@ import secrets
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -724,6 +729,114 @@ def para_espera(pasta, modelo, chave, dados, detecta):
         print(f"forge-copia: aviso: sem espera da chave {chave}: {motivo}", file=sys.stderr)
     else:
         print(f"forge-copia: a instalação própria foi à espera {nome}, para o deps --selar promover a modelo", file=sys.stderr)
+
+
+FIDEDUPERANGE, FAIXA = 0xC0189436, "=QQHHIqQQiI"  # COPIA-UNE-ARVORE (U2): o único ioctl que compara antes de unir, e a struct dele
+PASSO_UNIAO, TETO_UNIAO_S, TETO_UNIAO_ENTRADAS = 16 << 20, 60, 200_000  # U6: bytes por chamada, tempo e entradas vistas por passada
+FORA_DA_UNIAO, SEM_SUPORTE = (".git", ".env*", ".lixo"), (errno.EOPNOTSUPP, errno.ENOTTY, errno.EXDEV)  # U5 e U7
+
+
+def principal_da_uniao(topo):
+    """U5: a fonte da união sai do código: [a raiz do projeto ou, no Forge, o `topo` fora da pasta das cópias], ou []."""
+    principal = raiz_do_projeto(topo) or os.path.realpath(topo)
+    return [principal] if topo and not (principal + os.sep).startswith(raiz(topo) + os.sep) else []
+
+
+def abrir_dois(abrir, da_copia, da_fonte):
+    """Os fds da cópia e da fonte por `abrir`, os dois ou nenhum."""
+    fd = abrir(*da_copia)
+    try:
+        return fd, abrir(*da_fonte)
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def unir_arquivo(copia, fonte, tamanho, fim, conta):
+    """Pede ao kernel que o arquivo do fd `copia` divida os blocos iguais com o da `fonte`; o que difere fica como está (U2)."""
+    feito = 0
+    while feito < tamanho:
+        if time.monotonic() > fim:
+            raise TimeoutError
+        faixa = bytearray(struct.pack(FAIXA, feito, min(PASSO_UNIAO, tamanho - feito), 1, 0, 0, copia, feito, 0, 0, 0))
+        fcntl.ioctl(fonte, FIDEDUPERANGE, faixa)
+        unidos, status = struct.unpack(FAIXA, faixa)[7:9]
+        if status < 0:  # o erro também chega aqui, com o ioctl sem exceção
+            raise OSError(-status, os.strerror(-status))
+        if not unidos:  # difere (status 1), ou o kernel não avançou
+            return
+        feito += unidos
+        conta["bytes"] += unidos
+    conta["iguais"] += 1
+
+
+def unir_pastas(copia, fonte, fim, conta):
+    """Uma fonte da união: anda nas duas árvores juntas, um fd por nível de cada lado, sem seguir link (U1) e só para leitura (U4).
+    Devolve por que parou, ou None; o erro num item pula o item. OSError só se uma das duas raízes não abre."""
+    def entrar(abrir, *lados):
+        abertas.append((*abrir_dois(abrir, *lados), iter(())))  # na lista antes de ler a pasta: o finally fecha os dois
+        abertas[-1] = (*abertas[-1][:2], iter(os.listdir(abertas[-1][0])))
+
+    abertas = []
+    try:
+        entrar(abrir_sem_link, (copia,), (fonte,))  # cada uma, os níveis a abrir
+        while abertas:
+            a, b, nomes = abertas[-1]
+            if (nome := next(nomes, None)) is None:
+                abertas.pop()
+                os.close(a)
+                os.close(b)
+                continue
+            conta["vistas"] += 1
+            if conta["vistas"] > TETO_UNIAO_ENTRADAS:
+                return f"teto de {TETO_UNIAO_ENTRADAS} entradas"
+            if any(fnmatch.fnmatchcase(nome, fora) for fora in FORA_DA_UNIAO):
+                continue
+            try:
+                if time.monotonic() > fim:
+                    raise TimeoutError
+                sa = os.stat(nome, dir_fd=a, follow_symlinks=False)
+                try:
+                    sb = os.stat(nome, dir_fd=b, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue  # só a cópia o tem
+                if stat.S_ISDIR(sa.st_mode) and stat.S_ISDIR(sb.st_mode):
+                    entrar(lambda n, fd: os.open(n, SEM_LINK, dir_fd=fd), (nome, a), (nome, b))
+                elif stat.S_ISREG(sa.st_mode) and stat.S_ISREG(sb.st_mode) and sa.st_size == sb.st_size > 0:
+                    if sa.st_dev != sb.st_dev:
+                        raise OSError("outra montagem")
+                    fds = abrir_dois(abrir_regular, (nome, a), (nome, b))
+                    try:
+                        unir_arquivo(*fds, sa.st_size, fim, conta)
+                    finally:
+                        for fd in fds:
+                            os.close(fd)
+            except TimeoutError:
+                return f"teto de {TETO_UNIAO_S} s"
+            except OSError as e:
+                if e.errno in SEM_SUPORTE:
+                    return "sem suporte a dividir blocos"
+                conta["pulados"] += 1
+    finally:
+        for a, b, _ in abertas:
+            os.close(a)
+            os.close(b)
+
+
+def unir(copia, rel, fontes):
+    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes` dividem os blocos
+    com eles. Só poupa disco: nunca levanta nem devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7)."""
+    inicio, conta = time.monotonic(), dict.fromkeys(("vistas", "iguais", "bytes", "pulados"), 0)
+    motivo = None if fontes else "sem o repositório principal como fonte"
+    for fonte in fontes:
+        try:
+            motivo = unir_pastas([copia, *rel.split("/")], [fonte, *rel.split("/")], inicio + TETO_UNIAO_S, conta)
+        except OSError:
+            motivo = "a fonte ou a cópia não abre"
+    if conta["pulados"]:
+        motivo = f"{motivo}; {conta['pulados']} pulados" if motivo else f"{conta['pulados']} pulados"
+    print(f"forge-copia: {f'aviso: união parcial ({motivo})' if motivo else 'união de blocos'}: {conta['iguais']} arquivos, "
+          f"{conta['bytes'] / (1 << 20):.1f} MB iguais, {time.monotonic() - inicio:.1f} s", file=sys.stderr)
 
 
 def stacks():
@@ -2564,6 +2677,7 @@ def main(argv=None):
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
+    unir(real, ".", principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
     return instalar(real) if a.instalar else 0
 
 
