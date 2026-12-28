@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "E1.4197: reprovar não lê os statuses nem é recusado",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "        if ESTADOS[veredito] == \"success\":  # reprovar nunca espera a leitura nem é recusado pelo veredito anterior (E1.4197)\n",
-      "para": "        if True:\n",
+      "de": "ESTADOS[veredito] == \"success\"",
+      "para": "True",
       "testes": [
         "tests.test_forge_pareceres.VereditoTrocado.test_reprovado_publica_sem_ler_os_statuses",
         "tests.test_forge_pareceres.VereditoTrocado.test_mesmo_veredito_republica"
