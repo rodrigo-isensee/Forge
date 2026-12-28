@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-abrir-pr-papel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.4225 (v049): no projeto, o programa opaco numa linha sem a ferramenta não é desta regra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if nivel == 0 and FERRAMENTA_DE_PR in comando:",
+      "para": "        if nivel == 0:",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_ler_procurar_ou_citar_passa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.4225 (v049): na sessão do Forge, a linha que cita a ferramenta recusa o programa opaco",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if nivel == 0 and FERRAMENTA_DE_PR in sem_heredoc:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_sessao_do_forge_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.4225 (v049): na sessão do Forge, a palavra relida num nível de dentro é só texto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if nivel == 0 and FERRAMENTA_DE_PR in sem_heredoc:",
+      "para": "            if FERRAMENTA_DE_PR in sem_heredoc:",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_ler_procurar_ou_citar_passa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.4225 (v049): na sessão do Forge, o programa opaco numa linha sem a ferramenta não é desta regra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if nivel == 0 and FERRAMENTA_DE_PR in sem_heredoc:",
+      "para": "            if nivel == 0:",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_ler_procurar_ou_citar_passa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E1.4225 (v049): quem tem o papel segue abrindo pelo programa opaco",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.pode(\"pr_criar\"):\n            return\n        for palavras",
+      "para": "        if False:\n            return\n        for palavras",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_tech_lead_segue_abrindo_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E1.4225 (v049): o programa opaco atrás do `if` ou do `do` também conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                palavras = palavras[1:]\n            try:",
+      "para": "                break\n            try:",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.4225 (v049): o lançador que o hook não lê recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                rodam = [\"$\"]\n",
+      "para": "                rodam = []\n",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.4225 (v049): o programa vindo de substituição recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if any(\"$(\" in r or \"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "para": "            if any(\"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    }
+  ]
+}
