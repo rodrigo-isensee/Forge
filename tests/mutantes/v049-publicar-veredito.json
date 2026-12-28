@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-publicar-veredito",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.4177: o publicar confere a troca antes do comentário",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    recusar_troca(raiz, repo, sha, tipo, veredito, branch)\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_troca_depois_de_publicar_nada_grava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.4177: só o status do contexto do papel conta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if s.get(\"context\") != CONTEXTOS[tipo] or login(s.get(\"creator\")) not in contas:\n",
+      "para": "        if login(s.get(\"creator\")) not in contas:\n",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_outra_branch_outro_tipo_ou_outra_conta_nao_trocam"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.4177: só o status da conta aceita conta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if s.get(\"context\") != CONTEXTOS[tipo] or login(s.get(\"creator\")) not in contas:\n",
+      "para": "        if s.get(\"context\") != CONTEXTOS[tipo]:\n",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_outra_branch_outro_tipo_ou_outra_conta_nao_trocam"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.4177: o mesmo veredito republica e outro recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if antes != veredito and not de_outra_branch(raiz, repo, s, branch):\n",
+      "para": "        if not de_outra_branch(raiz, repo, s, branch):\n",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_mesmo_veredito_republica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.4177: o parecer do mesmo commit em outra branch não é troca",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if antes != veredito and not de_outra_branch(raiz, repo, s, branch):\n",
+      "para": "        if antes != veredito:\n",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_outra_branch_outro_tipo_ou_outra_conta_nao_trocam"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.4177: o status fora da forma ou de outro repositório não prova outra branch",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if not d or not u or tuple(x.lower() for x in u.groups()[:3]) != repo:\n        return False\n    c = gh(",
+      "para": "    if not d or not u:\n        return False\n    c = gh(",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_status_do_papel_que_nao_se_le"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.4177: o comentário editado não prova outra branch",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get(\"branch\", branch) != branch",
+      "para": "    return frontmatter(corpo).get(\"branch\", branch) != branch",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_comentario_editado_para_outra_branch"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.4177: o comentário sem branch conta como da mesma",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get(\"branch\", branch) != branch",
+      "para": "    return hashlib.sha256(corpo.encode()).hexdigest() == d[2] and frontmatter(corpo).get(\"branch\") != branch",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_comentario_sem_branch"
+      ]
+    }
+  ]
+}
