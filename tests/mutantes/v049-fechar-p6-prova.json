@@ -41,6 +41,46 @@
       "testes": [
         "tests.test_fechar_checks_do_head.PromocaoCheckDeOutraRodada.test_pr_que_mudou_de_base_ou_de_head_ou_ilegivel_nao_mescla"
       ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.4221: o filtro pelas rodadas provadas vem antes do descarte da superada",
+      "arquivo": "bin/forge-fechar",
+      "de": "    exig=\"$runs\"\n",
+      "para": "    runs=\"$(printf '%s\\n' \"$runs\" | sem_superada)\"\n    exig=\"$runs\"\n",
+      "testes": [
+        "tests.test_fechar_checks_do_head.PromocaoCheckDeOutraRodada.test_verde_de_fora_nao_esconde_o_vermelho_do_pr"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.4221: a releitura do PR que falha para com a causa certa",
+      "arquivo": "bin/forge-fechar",
+      "de": "estado_do_pr || die \"parou no passo P6: não consegui ler o PR",
+      "para": "estado_do_pr || : \"parou no passo P6: não consegui ler o PR",
+      "testes": [
+        "tests.test_fechar_checks_do_head.PromocaoCheckDeOutraRodada.test_pr_que_mudou_de_base_ou_de_head_ou_ilegivel_nao_mescla"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.4221: com o PR fechado, o próximo passo é reabri-lo, e não repetir o comando",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$pr_estado\" = CLOSED ]; then\n    echo \"próximo passo",
+      "para": "  if false; then\n    echo \"próximo passo",
+      "testes": [
+        "tests.test_fechar_checks_do_head.PromocaoCheckDeOutraRodada.test_cada_parada_sobre_a_rodada_diz_o_proximo_passo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.4221: o exigido descarta a execução superada por outra mais nova do próprio PR",
+      "arquivo": "bin/forge-fechar",
+      "de": "    exig=\"$(printf '%s\\n' \"$exig\" | sem_superada)\"\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_checks_do_head.FecharCheckDeOutraRodada.test_cancelado_superado_pelo_verde_ou_pulado_do_proprio_pr_mescla"
+      ]
     }
   ]
 }

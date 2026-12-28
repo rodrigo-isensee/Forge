@@ -163,6 +163,23 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
     def test_vermelho_da_rodada_do_pr_para_mesmo_com_verde_de_outra_suite_mais_novo(self):
         self.recusa([*VERDES[:2], "catraca\t13\tcompleted\tfailure\t77", "catraca\t30\tcompleted\tsuccess\t88"], "terminou em failure")
 
+    def test_verde_de_fora_nao_tira_da_conta_o_cancelado_do_pr(self):
+        # E1.4221 (A1 da segurança do PR 1889, S2): a prova vem antes do descarte da superada; o verde alheio (id 30) não esconde o cancelled do PR (id 20)
+        self.recusa([*VERDES, "bateria\t20\tcompleted\tcancelled\t77", "bateria\t30\tcompleted\tsuccess\t88"], "terminou em cancelled na execução mais recente")
+
+    def test_cancelado_superado_pelo_verde_ou_pulado_do_proprio_pr_mescla(self):
+        # os casos legítimos do passo 6: a execução superada por outra mais nova do próprio PR sai da conta; o cancelado e o pulado de fora não atrapalham
+        casos = {"verde": ["catraca\t7\tcompleted\tcancelled\t77"],
+                 "pulado": ["catraca\t20\tcompleted\tcancelled\t77", "catraca\t30\tcompleted\tskipped\t77"],
+                 "de fora": ["bateria\t1\tcompleted\tcancelled\t88", "bateria\t40\tcompleted\tskipped\t88"]}
+        for nome, linhas in casos.items():
+            with self.subTest(caso=nome):
+                self.setUp()
+                self.runs([*linhas, *VERDES_77])
+                r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                self.assertEqual(len(self.merges()), 1)
+
     def test_sem_nenhuma_rodada_de_pr_provada_recusa_os_tres(self):
         for suites in ("", "88\n"):
             with self.subTest(suites=suites):
@@ -347,6 +364,52 @@ class PromocaoCheckDeOutraRodada(lote.Ambiente):
         self.cenario(self.rodada(77, self.PR7), runs=["bateria\t11\tin_progress\t-\t77", "bateria\t50\tcompleted\tsuccess\t88", *VERDES_77[1:]])
         self.assert_parou("o check obrigatório bateria do head")
 
+    def test_verde_de_fora_nao_esconde_o_vermelho_do_pr(self):
+        # E1.4221 (A1 da segurança): S1, failure do PR com o push da marca cancelado; S2, cancelled do PR com o push verde. Nos dois há um verde
+        # velho do PR (id 11) e um verde alheio mais novo (id 30, suíte 88): vale o vermelho do PR (id 20, outra rodada dele)
+        for conclusao, push in (("failure", "cancelled"), ("cancelled", "success")):
+            with self.subTest(conclusao=conclusao):
+                self.setUp()
+                (self.estado / f"runs_{self.marca}").write_text(f"95\tcompleted\t{push}\n")
+                self.cenario(self.rodada(77, self.PR7), self.rodada(78, self.PR7),
+                             runs=[*VERDES_77, f"bateria\t20\tcompleted\t{conclusao}\t78", "bateria\t30\tcompleted\tsuccess\t88"])
+                self.assert_parou(f"o check obrigatório bateria do head {self.marca[:12]} terminou em {conclusao} na execução mais recente")
+
+    def test_cada_parada_sobre_a_rodada_diz_o_proximo_passo(self):
+        # E1.4221 (A1 do QA): a causa e o que fazer; com o PR fechado, reabri-lo, e não repetir o comando (que abriria outro PR no mesmo commit)
+        rodando = ["bateria\t11\tin_progress\t-\t77", *VERDES_77[1:]]
+        vermelha = ["bateria\t11\tcompleted\tfailure\t77", *VERDES_77[1:]]
+        alheia = [*VERDES_77, "lint\t40\tcompleted\tfailure\t88"]
+        leitura = "confira a rede e a credencial do gh (gh auth status) e repita o comando"
+        reabrir = "o PR #7 está fechado: reabra-o (gh pr reopen 7) e só depois repita o comando"
+        fechado = {"estado": "CLOSED"}
+        casos = {
+            "check-runs ilegíveis": ({"falha_check_runs": "3"}, VERDES_77, leitura),
+            "rodadas ilegíveis": ({"falha_rodadas": "3"}, VERDES_77, leitura),
+            "PRs ilegíveis": ({"falha_pulls": "3"}, VERDES_77, leitura),
+            "PR ilegível": ({"falha_estado": "3"}, VERDES_77, leitura),
+            "outro PR": ({"outro_pr": "5"}, VERDES_77, "repetir o comando, fechar ou reabrir PR não resolve"),
+            "rodando": ({}, rodando, "acompanhe o PR #7 (gh pr checks 7)"),
+            "vermelha": ({}, vermelha, "leia o log do check"),
+            "vermelha de fora": ({}, alheia, "leia o log do check"),
+            "PR fechado na espera": ({**fechado, "rodadas.json": '{"workflow_runs": []}'}, VERDES_77, reabrir),
+            "PR fechado no merge": ({**fechado, "merge_502": ""}, VERDES_77, reabrir),
+            "base trocada": ({"base_final": "develop"}, VERDES_77, "gh pr edit 7 --base homolog"),
+        }
+        for nome, (arquivos, runs, proximo) in casos.items():
+            with self.subTest(caso=nome):
+                self.setUp()
+                self.cenario(self.rodada(77, self.PR7), runs=runs)
+                for arquivo, valor in arquivos.items():
+                    (self.estado / arquivo).write_text(valor)
+                if "outro_pr" in arquivos:  # o PR de promoção fechado antes, no mesmo commit
+                    self.estado_json("pulls.json", [{"number": n, "state": e, "base": {"ref": "homolog"}, "head": {"sha": self.marca}, "merged_at": None}
+                                                    for n, e in ((5, "closed"), (7, "open"))])
+                r = self.promover("--espera", "0")
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertRegex(r.stderr, r"parou no passo P6: .*próximo passo: ")
+                self.assertIn(proximo, r.stderr.split("próximo passo: ", 1)[1])
+
     def test_segundo_pr_do_ramo_no_mesmo_sha_para(self):
         self.cenario(self.rodada(77, self.PR7, (9, "develop")))
         self.estado_json("pulls.json", [{"number": n, "state": e, "base": {"ref": b}, "head": {"sha": self.marca}, "merged_at": None}
@@ -361,11 +424,12 @@ class PromocaoCheckDeOutraRodada(lote.Ambiente):
                 self.assert_parou(texto)
 
     def test_pr_que_mudou_de_base_ou_de_head_ou_ilegivel_nao_mescla(self):
-        for arquivo, valor in {"base_final": "develop", "head_final": "0" * 40, "falha_estado": "3"}.items():
+        mudou = "não é mais o de promocao/0.9.0 para a homolog no commit da marca"
+        for arquivo, valor, texto in (("base_final", "develop", mudou), ("head_final", "0" * 40, mudou), ("falha_estado", "3", "não consegui ler o PR #7")):
             with self.subTest(arquivo=arquivo):
                 self.setUp()
                 (self.estado / arquivo).write_text(valor)
-                self.assert_parou("não é mais o de promocao/0.9.0 para a homolog no commit da marca")
+                self.assert_parou(texto)
 
     def test_push_cancelado_so_segue_com_os_verdes_do_pr(self):
         # ataque 8 e o caso de sempre: o cancelado e o failure superados do push saem da conta; os exigidos vêm só da rodada do PR
