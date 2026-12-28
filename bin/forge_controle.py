@@ -48,9 +48,8 @@ def _forge_check():
 def git_neutro(pasta, *args):
     """v049 E1.3678: (código, stdout em bytes) de uma leitura pelo `git()` do forge-check, que não roda programa definido na cópia
     lida; também a do forge_decisor e a da suite-paralela. (1, b"") se o git não roda ou passa do limite. Só leitura: ele ignora os
-    hooks, e o commit daqui não pode (R-VERIFY). A config é relida a cada chamada: pode ter mudado no meio da suíte."""
+    hooks, e o commit daqui não pode (R-VERIFY)."""
     try:
-        _forge_check().GIT_FILTROS_LIDOS.clear()
         return _forge_check().git(str(pasta), *args, bruto=True)
     except (OSError, subprocess.SubprocessError):
         return 1, b""

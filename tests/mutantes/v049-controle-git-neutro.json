@@ -13,16 +13,6 @@
       ]
     },
     {
-      "id": "CGN-M2",
-      "guarda": "a config é relida a cada leitura",
-      "arquivo": "bin/forge_controle.py",
-      "de": "        _forge_check().GIT_FILTROS_LIDOS.clear()\n",
-      "para": "        _forge_check()\n",
-      "testes": [
-        "tests.test_controle_git_neutro.ProgramaDaCopia.test_programa_definido_depois_da_primeira_leitura"
-      ]
-    },
-    {
       "id": "CGN-M3",
       "guarda": "o git que não roda vira código 1",
       "arquivo": "bin/forge_controle.py",

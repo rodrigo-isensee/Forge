@@ -1,0 +1,26 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GLC-M1",
+      "guarda": "E900.543: o git() relê os filtros da config a cada chamada",
+      "arquivo": "bin/forge-check",
+      "de": " else git_sem_filtros(raiz, env)",
+      "para": " else git.__dict__.setdefault(str(raiz), git_sem_filtros(raiz, env))",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_filtro_gravado_entre_duas_chamadas_nao_roda"
+      ]
+    },
+    {
+      "id": "GLC-M2",
+      "guarda": "E900.543: a releitura vale também para a saída em bytes, a do estado_da_worktree",
+      "arquivo": "bin/forge-check",
+      "de": " else git_sem_filtros(raiz, env)",
+      "para": " else git.__dict__.setdefault(str(raiz), git_sem_filtros(raiz, env)) if bruto else git_sem_filtros(raiz, env)",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_filtro_gravado_antes_do_estado_da_worktree_nao_roda"
+      ]
+    }
+  ]
+}

@@ -179,14 +179,12 @@ def _avisar_submodulos(raiz):
 
 def git_lido(*args, raiz="."):
     """v049 E1.3700: (código, stdout em bytes) do git em `raiz` pelo `git()` do forge-check, que não roda programa definido na
-    cópia lida. Git que não roda, que passa do limite ou forge-check ausente: RuntimeError, nunca o git sem proteção. A config é
-    relida a cada chamada: pode ter mudado no meio da rodada."""
+    cópia lida. Git que não roda, que passa do limite ou forge-check ausente: RuntimeError, nunca o git sem proteção."""
     i = next((i for i, a in enumerate(args) if not a.startswith("-")), 0)  # o subcomando, depois das opções globais
     extras = SEM_ABRIR_SUBMODULO.get(args[i], ())
     try:
         if extras:
             _avisar_submodulos(os.path.abspath(raiz))
-        _forge_check().GIT_FILTROS_LIDOS.clear()
         return _forge_check().git(str(raiz), *args[:i + 1], *extras, *args[i + 1:], bruto=True)
     except (OSError, subprocess.SubprocessError) as erro:
         raise RuntimeError(f"git {args[i]}: não rodou ({type(erro).__name__})") from None

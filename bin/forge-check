@@ -663,10 +663,9 @@ GIT_SEM_TRANSPORTE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}
 GIT_SEM_FILTRO = {"rev-parse", "rev-list", "merge-base", "cat-file", "show", "branch", "log", "ls-tree", "for-each-ref", "grep",
                   "config", "symbolic-ref", "remote", "ls-remote", "check-ref-format", "ls-files", "diff-tree", "show-ref",
                   "name-rev"}  # literal, sem chamada na carga do módulo (teto do corpus)
-GIT_FILTROS_LIDOS = {}  # (raiz, ambiente) -> opções: uma leitura por pasta no processo (o hook dura segundos)
 
 
-def git_sem_filtros(raiz, env, chave_do_cache):
+def git_sem_filtros(raiz, env):
     """`--config-env=<chave>=FORGE_GIT_VAZIO` para cada chave de filtro ou evento de gancho da config vista em `raiz` (vazio: sem
     filtro, nem obrigatório, nem gancho; no `textconv`, erro em vez do programa) e `=FORGE_GIT_FALHA` para cada driver de merge (`false`: conflito), ou None se a leitura falhar (o código
     1 é "nenhuma chave"; outro, o git do comando falharia igual: na dúvida, não roda). Sem laço em Python, só duas trocas
@@ -680,9 +679,7 @@ def git_sem_filtros(raiz, env, chave_do_cache):
         return None
     zerados = re.sub(r"([^\0]+)\0", rf"--config-env=\1={GIT_VAZIO}\0", r.stdout)
     # só no começo da opção: o gancho de nome `--config-env=merge.x` ganharia `false`, que não desfaz o evento
-    lidos = re.sub(rf"(?<![^\0])(--config-env=merge[.][^\0]*=){GIT_VAZIO}\0", rf"\1{GIT_FALHA}\0", zerados).split("\0")[:-1]
-    GIT_FILTROS_LIDOS[chave_do_cache] = lidos
-    return lidos
+    return re.sub(rf"(?<![^\0])(--config-env=merge[.][^\0]*=){GIT_VAZIO}\0", rf"\1{GIT_FALHA}\0", zerados).split("\0")[:-1]
 
 
 def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
@@ -695,9 +692,7 @@ def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     rede = bool(args) and args[0] in GIT_REDE
     env = ({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or (rede and GIT_CONFIG_DO_AMBIENTE.fullmatch(k))}
            | ({} if rede else GIT_SEM_TRANSPORTE) | (ambiente or {}) | GIT_VALORES)
-    chave = None if args and args[0] in GIT_SEM_FILTRO else (raiz, ambiente and tuple(ambiente.items()))  # sem chamada: teto do corpus
-    sem_filtros = ([] if chave is None else GIT_FILTROS_LIDOS[chave] if chave in GIT_FILTROS_LIDOS
-                   else git_sem_filtros(raiz, env, chave))
+    sem_filtros = [] if args and args[0] in GIT_SEM_FILTRO else git_sem_filtros(raiz, env)  # relida a cada chamada: a config pode ter mudado
     r, trocadas = None, ()
     if rede and sem_filtros is not None:  # E900.61: a rede e a credencial do usuário e do ambiente, não as da cópia (um processo a mais)
         sem_filtros, args, env, trocadas = modulo_do_bin("forge_pareceres").rede_do_usuario(raiz, GIT_NEUTRO, sem_filtros, args, env, GIT_TIMEOUT_S)

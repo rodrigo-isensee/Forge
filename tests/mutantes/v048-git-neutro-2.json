@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "SEG-GIT-NEUTRO-UNICO: subcomando fora da lista lê a config",
       "arquivo": "bin/forge-check",
-      "de": "    chave = None if args and args[0] in GIT_SEM_FILTRO else",
-      "para": "    chave = None if True else",
+      "de": "    sem_filtros = [] if args and args[0] in GIT_SEM_FILTRO else",
+      "para": "    sem_filtros = [] if True else",
       "testes": [
         "tests.test_git_neutro.GitNeutro.test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam"
       ]
@@ -16,30 +16,20 @@
       "id": "M10",
       "guarda": "SEG-GIT-NEUTRO-UNICO: subcomando da lista não lê a config (teto do corpus)",
       "arquivo": "bin/forge-check",
-      "de": "    sem_filtros = ([] if chave is None else",
-      "para": "    sem_filtros = ([] if False else",
+      "de": "    sem_filtros = [] if args and args[0] in GIT_SEM_FILTRO else",
+      "para": "    sem_filtros = [] if False else",
       "testes": [
-        "tests.test_git_neutro.GitNeutro.test_subcomando_da_lista_nao_le_e_a_leitura_vale_uma_vez_por_pasta"
-      ]
-    },
-    {
-      "id": "M11",
-      "guarda": "SEG-GIT-NEUTRO-UNICO: a leitura vale uma vez por pasta no processo (teto do corpus)",
-      "arquivo": "bin/forge-check",
-      "de": "GIT_FILTROS_LIDOS[chave] if chave in GIT_FILTROS_LIDOS",
-      "para": "GIT_FILTROS_LIDOS[chave] if False",
-      "testes": [
-        "tests.test_git_neutro.GitNeutro.test_subcomando_da_lista_nao_le_e_a_leitura_vale_uma_vez_por_pasta"
+        "tests.test_git_neutro.GitNeutro.test_subcomando_da_lista_nao_le_e_os_outros_leem_a_cada_chamada"
       ]
     },
     {
       "id": "M12",
-      "guarda": "SEG-GIT-NEUTRO-UNICO: a leitura guardada é por pasta e por ambiente",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: a leitura dos filtros recebe o ambiente da chamada",
       "arquivo": "bin/forge-check",
-      "de": "else (raiz, ambiente and tuple(ambiente.items()))",
-      "para": "else (raiz, None)",
+      "de": " else git_sem_filtros(raiz, env)",
+      "para": " else git_sem_filtros(raiz, {**env, \"GIT_CONFIG_GLOBAL\": os.devnull})",
       "testes": [
-        "tests.test_git_neutro.GitNeutro.test_leitura_guardada_e_por_ambiente"
+        "tests.test_git_neutro.GitNeutro.test_leitura_dos_filtros_usa_o_ambiente_da_chamada"
       ]
     }
   ]

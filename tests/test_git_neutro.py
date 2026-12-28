@@ -239,8 +239,33 @@ class GitNeutro(unittest.TestCase):
         self.assertEqual(cod, 0)
         self.assertTrue(saida.endswith("HEAD"), saida)
 
-    def test_leitura_guardada_e_por_ambiente(self):
-        """O `ambiente` da chamada muda a config vista (aqui, a global com o filtro): a leitura sem ele não vale com ele."""
+    def planta_filtro(self):
+        """Grava um filtro na config e muda `d/f` sem mudar o tamanho (senão o `status` não o chama); o git cru prova a isca."""
+        (self.rep / ".git" / "info").mkdir(exist_ok=True)
+        (self.rep / ".git" / "info" / "attributes").write_text("d/f filter=x\n", encoding="utf-8")
+        self.config("filter.x.clean", self.armadilha)
+        (self.rep / "d" / "f").write_text("y\n", encoding="utf-8")
+        sh_git("status", "--porcelain", cwd=self.rep)
+        self.assertTrue(self.marca.exists(), "a isca não rodou no git cru; o caso não prova nada")
+        self.marca.unlink()
+
+    def test_filtro_gravado_entre_duas_chamadas_nao_roda(self):
+        self.assertEqual(self.git_do_forge("status", "--porcelain"), (0, ""))
+        self.planta_filtro()
+        self.assertEqual(self.git_do_forge("status", "--porcelain"), (0, "M d/f"))
+        self.assertFalse(self.marca.exists())
+
+    def test_filtro_gravado_antes_do_estado_da_worktree_nao_roda(self):
+        head = sh_git("rev-parse", "HEAD", cwd=self.rep).stdout.strip()
+        self.assertEqual(self.fc.estado_da_worktree(self.rep, "x", head, self.rep)[0], self.rep)
+        self.planta_filtro()
+        pasta, linhas = self.fc.estado_da_worktree(self.rep, "x", head, self.rep)
+        self.assertFalse(self.marca.exists())
+        self.assertIsNone(pasta)
+        self.assertIn("com mudança fora do commit", linhas[0][0])
+
+    def test_leitura_dos_filtros_usa_o_ambiente_da_chamada(self):
+        """O `ambiente` da chamada muda a config vista (aqui, a global com o filtro): a leitura dos filtros o recebe."""
         self.assertEqual(self.fc.git(self.rep, "status", "--porcelain")[0], 0)
         global_ = self.tmp / "global"
         global_.write_text(f'[filter "x"]\n\tclean = {self.armadilha}\n', encoding="utf-8")
@@ -273,9 +298,9 @@ class GitNeutro(unittest.TestCase):
             self.assertEqual(self.fc.git(self.rep, "status")[0], 0)
         self.assertTrue(self.marca.exists())
 
-    def test_subcomando_da_lista_nao_le_e_a_leitura_vale_uma_vez_por_pasta(self):
-        """Custo (teto do corpus): `rev-parse` roda um processo só; opção global antes do subcomando lê; a 2.ª chamada
-        de fora da lista na mesma pasta usa a leitura guardada."""
+    def test_subcomando_da_lista_nao_le_e_os_outros_leem_a_cada_chamada(self):
+        """Custo (teto do corpus): `rev-parse` roda um processo só; opção global antes do subcomando lê; cada chamada de
+        fora da lista na mesma pasta lê de novo."""
         rodar = mock.Mock(wraps=subprocess.run)
         with mock.patch.object(self.fc.subprocess, "run", rodar):
             self.assertEqual(self.fc.git(self.rep, "rev-parse", "--is-inside-work-tree"), (0, "true"))
@@ -283,7 +308,7 @@ class GitNeutro(unittest.TestCase):
             self.assertEqual(self.fc.git(self.rep, "--literal-pathspecs", "status", "--porcelain")[0], 0)
             self.assertEqual(rodar.call_count, 3)
             self.assertEqual(self.fc.git(self.rep, "diff", "--name-only")[0], 0)
-            self.assertEqual(rodar.call_count, 4)
+            self.assertEqual(rodar.call_count, 5)
 
 
 def versao_do_git():
@@ -319,7 +344,6 @@ class GanchoDaConfig(GitNeutro):
             arquivo.write_bytes(texto)
             texto = b"[include]\n\tpath = %b\n" % bytes(arquivo)
         (self.rep / ".git" / "config").write_bytes(self.original + texto)
-        self.fc.GIT_FILTROS_LIDOS.clear()
 
     def rearma(self):
         """O índice velho (o `status` e o `diff` o regravam) e a ref por criar: cada comando volta a disparar o evento."""

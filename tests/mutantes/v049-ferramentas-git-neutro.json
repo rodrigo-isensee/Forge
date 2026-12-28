@@ -13,16 +13,6 @@
       ]
     },
     {
-      "id": "FGN-M2",
-      "guarda": "a config é relida a cada chamada",
-      "arquivo": "bin/forge_apoio_testes.py",
-      "de": "        _forge_check().GIT_FILTROS_LIDOS.clear()\n",
-      "para": "",
-      "testes": [
-        "tests.test_ferramentas_git_neutro.ProgramaDaCopia.test_programa_definido_depois_da_primeira_leitura"
-      ]
-    },
-    {
       "id": "FGN-M3",
       "guarda": "o status não abre o submódulo",
       "arquivo": "bin/forge_apoio_testes.py",

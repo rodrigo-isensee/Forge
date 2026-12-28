@@ -19,7 +19,7 @@
       "de": "    if rede and sem_filtros is not None:",
       "para": "    if sem_filtros is not None:",
       "testes": [
-        "tests.test_git_neutro.GitNeutro.test_subcomando_da_lista_nao_le_e_a_leitura_vale_uma_vez_por_pasta"
+        "tests.test_git_neutro.GitNeutro.test_subcomando_da_lista_nao_le_e_os_outros_leem_a_cada_chamada"
       ]
     },
     {
