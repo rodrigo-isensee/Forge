@@ -3,62 +3,52 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-promocao-prova-da-rodada
-commit: 7171db7a7449c3f9d126f608a0cc570c060d0b66
-parecer: reprovado
-escopo: completo
+commit: 4411676525d039ea7e730ebfee51d5e895672b5d
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
-bugs_baixos: 1
+bugs_medios: 0
+bugs_baixos: 2
 data: 2026-12-28
 ---
-# QA: v049 fechar-promocao-prova-da-rodada (E1.4200, PR 1889)
+# QA: v049 fechar-promocao-prova-da-rodada (E1.4232, PR 1889)
 
-- ci: 7171db7a7449c3f9d126f608a0cc570c060d0b66 verde
+- ci: 4411676525d039ea7e730ebfee51d5e895672b5d verde
 
-afrouxamento real: não. O P6 ficou mais estrito (exige a rodada `pull_request` do PR de promoção e relê base e head); o passo 6 não mudou; o `gh` falso de `tests/test_fechar.py` segue exigindo uma base por ramo (`homolog` em `promocao/`, `develop` nos demais); a spec antiga de mutantes só foi realinhada à linha mudada.
+afrouxamento real: não. O filtro pela rodada provada agora vem antes do descarte da execução superada: o conjunto julgado dos exigidos só ganha execuções fora de `success` que antes um verde de fora tirava da conta. A releitura do PR no P6 que falha para antes do merge. Nenhum caso que parava passou a mesclar.
 
-Reprovado por um critério: os caminhos de recusa param sem mesclar, mas a mensagem não diz o próximo passo (A1). A regra de promoção em si funciona.
+Delta julgado: `7171db7a..4411676` em `bin/forge-fechar`, testes, mutantes e changelog. Os dois achados do parecer anterior estão atendidos: as paradas sobre a rodada dizem o próximo passo, e a parada de dois PRs no commit não manda mais reabrir. Sobram duas combinações estreitas em que o passo indicado não basta; as duas param sem mesclar.
 
 ## Achados
-- A1 (bloqueante) bin/forge-fechar:2175 · A parada do P6 (base, head ou leitura do PR) diz a causa, não o próximo passo; idem a "sem rodada de PR", a "é também de outro PR" e as leituras de rodadas e PRs que falham. O critério de E1.4200 pede o próximo passo em cada uma.
-- A2 (recomendado) bin/forge-fechar:2162 · PR de promoção fechado sem merge: o P5 abre outro no mesmo commit e o P6 recusa sempre; reabrir o antigo não resolve, o novo fechado conta. Sonda no gh falso. Saída vista no código: marca em outro commit.
+- A1 (recomendado) bin/forge-fechar:1512 · PR de promoção fechado na espera, com check vermelho ou leitura falha: a parada manda repetir sem reabrir; o P5 abre outro PR no mesmo commit e a marca trava (só outra marca serve). Contraria o changelog. Visto no código; sem teste.
+- A2 (recomendado) bin/forge-fechar:1486 · Base trocada com check pendente ou ausente: o prazo estoura em "acompanhe o PR" e não manda corrigir a base; `gh pr edit --base` só sai na parada após a espera. Repetir para no P5, que mostra a base errada. Visto no código; sem teste.
+
+## Paradas e próximo passo
+| Parada | Passo indicado | Prova | Funciona |
+|---|---|---|---|
+| check-runs, rodadas, PRs ou PR ilegíveis | conferir `gh auth status` e repetir | `test_cada_parada_sobre_a_rodada_diz_o_proximo_passo` | sim com o PR aberto; A1 com o PR fechado |
+| head também de outro PR | outro commit; reabrir não resolve | o mesmo | sim |
+| exigido ou outro check vermelho | ler o log; outro commit, ou rodar de novo | o mesmo | sim com o PR aberto; A1 com o PR fechado |
+| prazo com check pendente ou sem rodada | acompanhar o PR; fechar e reabrir se não houve rodada | o mesmo | sim (`ci.yml` reage a `reopened`); A2 se a base mudou |
+| PR fechado, na espera ou no merge | reabrir antes de repetir | o mesmo | sim |
+| base ou head trocados após a espera | `gh pr edit --base homolog`, ou apagar o ramo | o mesmo (base); head só pela causa | sim, pela leitura do P4 e do P5 |
 
 ## Critério → teste → resultado
-Classe `PromocaoCheckDeOutraRodada` de `tests/test_fechar_checks_do_head.py`, com o `gh` falso.
-
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1 rodada do PR de promoção promove | test_rodada_do_pr_de_promocao_mescla | um merge, preso à marca | passou |
-| CA-2 rodada alheia para sem mesclar | test_verde_sem_rodada_do_pr_de_promocao_para; test_verde_de_fora_nao_cobre_o_do_pr_rodando; test_segundo_pr_do_ramo_no_mesmo_sha_para | sem rodada, push, dispatch, outra base, outro PR, outro ramo | passou; vermelho na base |
-| CA-3 base trocada para | test_pr_que_mudou_de_base_ou_de_head_ou_ilegivel_nao_mescla | base `develop` na releitura | passou; vermelho na base |
-| CA-4 head trocado para | o mesmo | head diferente da marca | passou; vermelho na base |
-| CA-5 leitura que falha para | o mesmo; test_leitura_da_prova_que_falha_para | PR, rodadas e PRs do head | passou; vermelho na base |
-| CA-6 a mensagem diz o próximo passo | leitura das mensagens e sonda | toda parada de CA-2 a CA-5 | **falhou** (A1) |
-| CA-7 push cancelado segue só com os verdes do PR | test_push_cancelado_so_segue_com_os_verdes_do_pr | suíte do PR e suíte alheia | passou; vermelho na base |
-| CA-8 sem promoção real, merge ou envio fora do parecer | execução só com o `gh` falso | n/a | cumprido |
+| verde de fora não esconde o vermelho do PR no P6 | `test_verde_de_fora_nao_esconde_o_vermelho_do_pr` | `failure` e `cancelled`, push cancelado ou verde | passou |
+| o mesmo no passo 6 | `test_verde_de_fora_nao_tira_da_conta_o_cancelado_do_pr` | `cancelled` do PR com verde alheio mais novo | passou |
+| superada pelo próprio PR segue saindo da conta | `test_cancelado_superado_pelo_verde_ou_pulado_do_proprio_pr_mescla` | superada por verde, por pulado, cancelado de fora | passou |
+| toda parada diz o próximo passo | `test_cada_parada_sobre_a_rodada_diz_o_proximo_passo` | 11 paradas | passou |
+| releitura do PR que falha tem causa própria | `test_pr_que_mudou_de_base_ou_de_head_ou_ilegivel_nao_mescla` | base, head, leitura | passou |
 
 ## Cenários e resultado real
-- Módulo no head: `Ran 38 tests in 459.009s`, `OK`.
-- CI do head: suíte, mutação das duas specs do diff, python 3.14, instalação, teto de pulados, `bateria (pareceres)` e `catraca` em pass; pendente só o status de espera do parecer.
-- `bin/forge-mutante --cobertura --base 7b55ce44`: as linhas de guarda mudadas (2171 e 2174) saem `coberta`. A rodada dos mutantes é a do CI.
-- A1, saída da sonda (o trecho depois da causa não traz ação): `parou no passo P6: o head ae96a4fe87fb é também de outro PR (#5 (homolog, closed)); a rodada de um não prova o outro (AT2-CATRACA-OUTRA-BASE); nada foi mesclado`. A linha 2175 termina em `nada foi mesclado`; com a leitura do PR falha, ela ainda afirma que o PR "não é mais o de" o ramo, quando ele só não foi lido (`base não lida, head não lido`). Correção esperada: cada parada dizer o que fazer (rodar de novo, esperar a rodada do PR, conferir o PR). Dono: autor do PR.
-- A2, sonda em duas voltas: (1) PR #5 fechado sem merge na lista, o script abre o #7 com os checks dele verdes e para em `é também de outro PR (#5 (homolog, closed))`; (2) com o antigo aberto e o que o script abriu fechado, para com o número do fechado. O corpo do PR declara a consequência e manda reabrir, mas o P5 abre o segundo PR sozinho na retomada. A mensagem de A1 para este caso não deve mandar só reabrir.
-
-## Vermelho antes do verde
-`bin/forge-testes --vermelho 7b55ce442df072f7db7e6b82c9b3e62ccc23ed94 --modulos test_fechar_checks_do_head`, `rc=0` (linhas copiadas; as 32 omitidas saem `não prova (passa na base)`):
-
-```
-vermelho: base=7b55ce442df0 head=7171db7a7449 módulos=test_fechar_checks_do_head (restrito por --modulos)
-revertidos à base: bin/forge-fechar, changelog.d/v049-fechar-promocao-prova-da-rodada.md
-...PromocaoCheckDeOutraRodada.test_leitura_da_prova_que_falha_para · H=ok · B=falha · prova (asserção)
-...PromocaoCheckDeOutraRodada.test_pr_que_mudou_de_base_ou_de_head_ou_ilegivel_nao_mescla · H=ok · B=falha · prova (asserção)
-...PromocaoCheckDeOutraRodada.test_push_cancelado_so_segue_com_os_verdes_do_pr · H=ok · B=falha · prova (asserção)
-...PromocaoCheckDeOutraRodada.test_segundo_pr_do_ramo_no_mesmo_sha_para · H=ok · B=falha · prova (asserção)
-...PromocaoCheckDeOutraRodada.test_verde_de_fora_nao_cobre_o_do_pr_rodando · H=ok · B=falha · prova (asserção)
-...PromocaoCheckDeOutraRodada.test_verde_sem_rodada_do_pr_de_promocao_para · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=32; prova (asserção)=6
-```
+- Testes da volta no head, pelo `unittest`, com o `gh` falso: `Ran 3 tests in 60.508s`, `OK` (promoção) e `Ran 2 tests in 21.476s`, `OK` (passo 6).
+- CI do head revisado: suíte nas 10 partes, `bateria (passos)`, `bateria (verificações longas)`, python 3.14, instalação, teto de pulados, `catraca` e a mutação das duas specs do diff em `success`; fora `bateria (pareceres)` e `bateria`, que esperam o parecer.
+- `forge-mutante --cobertura --base 7171db7a`: as linhas de guarda saem `coberta`; as demais linhas mudadas saem `texto sem mutante`.
 
 ## Não verificado
-Nenhuma promoção real nem leitura da plataforma com PR de promoção aberto: tudo foi medido no `gh` falso.
+- Vermelho antes do verde desta volta, localmente: `forge-testes --vermelho` não aceita `-k` e rodaria o módulo inteiro, e o brief limitou a rodada aos testes novos. A spec `tests/mutantes/v049-fechar-p6-prova.json`, verde no CI, cobre quatro dos cinco testes; para `test_verde_de_fora_nao_tira_da_conta_o_cancelado_do_pr` não há prova própria de vermelho aqui. O log do job de mutação não foi lido.
+- A1 e A2 saem da leitura do código, sem reprodução: nenhum teste do PR monta essas combinações.
+- Nenhuma promoção real. O `pull_requests[]` e a base das rodadas em um PR aberto de verdade não foram conferidos na plataforma.
