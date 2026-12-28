@@ -711,6 +711,7 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
 
     def test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa(self):
         self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_cobertura_por_operando", "test_ferramentas_git_neutro", "test_forge", "test_forge_mutante", "test_forge_mutante_log_branch",
+                                                                                     "test_abrir_pr_create_sem_dica", "test_forge_abrir_pr",
                                                                                      "test_forge_mutante_teto", "test_indice_forge", "test_placar_duracao", "test_placar_recusa_folga",
                                                                                      "test_mutante_compilado_velho", "test_mutante_vez_na_pasta", "test_prazo_do_git_sem_veredito", "test_pre_push_patch", "test_semaforo_carga", "test_semaforo_rodada"]))
 
@@ -975,6 +976,14 @@ class PlanoAfetados(unittest.TestCase):
         for caminho in ("bin/forge-sugerir", "scripts/ci-local", "docs/economia-de-tokens.md"):
             with self.subTest(caminho):
                 self.assertLessEqual(self.citam(caminho), set(self.plano(caminho)[0]))
+
+    def test_forge_mutante_leva_os_testes_que_o_rodam_pelo_forge_abrir_pr(self):  # v049 E1.4224: eles não citam o caminho
+        planos = {"dirigido": self.f.planejar(["bin/forge-mutante"], RAIZ)[1], "afetados": self.plano("bin/forge-mutante")[0],
+                  "corte local": self.f.corte_local(["bin/forge-mutante"], (), RAIZ)}
+        for nome, modulos in planos.items():
+            for modulo in ("test_forge_abrir_pr", "test_abrir_pr_create_sem_dica"):
+                with self.subTest(plano=nome, modulo=modulo):
+                    self.assertIn(modulo, modulos)
 
     def test_arquivos_de_controle_levam_todo_modulo_que_os_exercita(self):
         casos = {"hooks/_comum.py": ("_comum", "hooks/"), "bin/forge-check": ("forge-check", "forge_check"),
