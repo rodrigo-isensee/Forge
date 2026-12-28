@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 import test_fechar_espera_catraca as seq  # noqa: E402
+import test_fechar_lote as lote  # noqa: E402
 
 # a saída do --jq do script: nome, id, status, conclusão
 VERDES = ["bateria\t11\tcompleted\tsuccess", "bateria (python 3.14)\t12\tcompleted\tsuccess", "catraca\t13\tcompleted\tsuccess"]
@@ -286,6 +287,100 @@ class FecharCheckDeOutraRodada(unittest.TestCase):
         [rodadas] = [c for c in self.chamadas() if "/actions/runs?" in c]
         for trecho in ('.event == "pull_request"', '.number == 7 and .base.ref == "develop"', ".head_repository.id == .repository.id", "(ci|catraca)"):
             self.assertIn(trecho, rodadas)
+
+
+class PromocaoCheckDeOutraRodada(lote.Ambiente):
+    """FECHAR-P6-SEM-PROVA (v049 E1.4176): no P6 cada exigido só conta se é de rodada pull_request do PR de promoção (#7, base homolog, ramo
+    promocao/0.9.0). Ataques, escritos antes do código: (1) os três verdes de suíte sem rodada do PR; (2) o verde de push ou de dispatch no
+    mesmo sha com o do PR ainda rodando; (3) a rodada do mesmo ramo, mas de outra base ou de outro PR; (4) a rodada de outro ramo no mesmo sha;
+    (5) um 2º PR do ramo com o mesmo sha, já fechado, cuja rodada lista também o #7; (6) a leitura das rodadas ou dos PRs que falha; (7) o PR
+    que muda de base ou de head durante a espera, ou que não se deixa ler; (8) o push cancelado (p3_cancelado) com verde de fora do PR."""
+    promover = lote.Promover.promover
+    PR7 = (7, "homolog")
+
+    def setUp(self):
+        super().setUp()
+        (self.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge",\n  "version": "0.9.0"\n}\n')
+        self.git("commit", "-q", "-am", "chore(release): 0.9.0")
+        self.marca = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "develop")
+        (self.estado / "base_final").write_text("homolog")
+
+    def estado_json(self, nome, valor):
+        (self.estado / nome).write_text(json.dumps(valor))
+
+    def rodada(self, suite, *prs, evento="pull_request", ramo="promocao/0.9.0"):
+        return {"event": evento, "head_sha": self.marca, "head_branch": ramo, "path": ".github/workflows/ci.yml", "head_repository": {"id": 1},
+                "repository": {"id": 1}, "check_suite_id": suite, "pull_requests": [{"number": n, "base": {"ref": b}} for n, b in prs]}
+
+    def cenario(self, *rodadas, runs=VERDES_77):
+        (self.estado / "check_runs").write_text("".join(f"{l}\n" for l in runs))
+        self.estado_json("rodadas.json", {"workflow_runs": list(rodadas)})
+
+    def assert_parou(self, texto):
+        r = self.promover("--espera", "0")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo P6: ", r.stderr)
+        self.assertIn(texto, r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_rodada_do_pr_de_promocao_mescla(self):
+        self.cenario(self.rodada(77, self.PR7))
+        r = self.promover("--espera", "0")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_verde_sem_rodada_do_pr_de_promocao_para(self):
+        # ataques 1 a 4: o check-run é verde no sha da marca, mas a suíte dele não é de rodada do PR de promoção
+        casos = {"sem rodada": [], "outra suíte": [self.rodada(88, self.PR7)], "push": [self.rodada(77, self.PR7, evento="push")],
+                 "dispatch": [self.rodada(77, self.PR7, evento="workflow_dispatch")], "base develop": [self.rodada(77, (7, "develop"))],
+                 "outro PR": [self.rodada(77, (9, "homolog"))], "outro ramo": [self.rodada(77, self.PR7, ramo="melhoria/x")]}
+        for nome, rodadas in casos.items():
+            with self.subTest(caso=nome):
+                self.setUp()
+                for rodada in rodadas:
+                    rodada["head_sha"] = self.marca  # o setUp cria outra marca
+                self.cenario(*rodadas)
+                self.assert_parou("(lida: check sem rodada de PR (#7, base homolog))")
+
+    def test_verde_de_fora_nao_cobre_o_do_pr_rodando(self):
+        self.cenario(self.rodada(77, self.PR7), runs=["bateria\t11\tin_progress\t-\t77", "bateria\t50\tcompleted\tsuccess\t88", *VERDES_77[1:]])
+        self.assert_parou("o check obrigatório bateria do head")
+
+    def test_segundo_pr_do_ramo_no_mesmo_sha_para(self):
+        self.cenario(self.rodada(77, self.PR7, (9, "develop")))
+        self.estado_json("pulls.json", [{"number": n, "state": e, "base": {"ref": b}, "head": {"sha": self.marca}, "merged_at": None}
+                                        for n, e, b in ((7, "open", "homolog"), (9, "closed", "develop"))])
+        self.assert_parou("é também de outro PR (#9 (develop, closed))")
+
+    def test_leitura_da_prova_que_falha_para(self):
+        for arquivo, texto in {"falha_rodadas": "não consegui ler as rodadas do head", "falha_pulls": "não consegui ler os PRs do head"}.items():
+            with self.subTest(arquivo=arquivo):
+                self.setUp()
+                (self.estado / arquivo).write_text("3")
+                self.assert_parou(texto)
+
+    def test_pr_que_mudou_de_base_ou_de_head_ou_ilegivel_nao_mescla(self):
+        for arquivo, valor in {"base_final": "develop", "head_final": "0" * 40, "falha_estado": "3"}.items():
+            with self.subTest(arquivo=arquivo):
+                self.setUp()
+                (self.estado / arquivo).write_text(valor)
+                self.assert_parou("não é mais o de promocao/0.9.0 para a homolog no commit da marca")
+
+    def test_push_cancelado_so_segue_com_os_verdes_do_pr(self):
+        # ataque 8 e o caso de sempre: o cancelado e o failure superados do push saem da conta; os exigidos vêm só da rodada do PR
+        push = ["bateria\t1\tcompleted\tcancelled\t66", "checagem rápida\t2\tcompleted\tfailure\t66", "checagem rápida\t9\tcompleted\tskipped\t77"]
+        for suite, rc in ((77, 0), (88, 1)):
+            with self.subTest(suite_do_pr=suite):
+                self.setUp()
+                (self.estado / f"runs_{self.marca}").write_text("95\tcompleted\tcancelled\n")
+                self.cenario(self.rodada(suite, self.PR7), runs=[*push, *VERDES_77])
+                if rc:
+                    self.assert_parou("check sem rodada de PR (#7, base homolog)")
+                else:
+                    r = self.promover("--espera", "0")
+                    self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                    self.assertIn("decide o CI do PR de promoção", r.stderr)
 
 
 class PrazoUnico(unittest.TestCase):

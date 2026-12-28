@@ -1480,7 +1480,7 @@ mover_cartoes() {
 # a develop andou, o run não prova nada e decide o CI do PR, como no P3). Caso real: o push cancelado da 0.48.4 (run 46491875052) deixou jobs
 # cancelled e a checagem rápida em failure; o PR de promoção trouxe os mesmos nomes em skipped. Falha ou cancelado sem execução mais nova do
 # mesmo nome em success ou skipped segue parando.
-# AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2): com o 3º argumento `prova` (passo 6), cada exigido só conta se o check-run é de uma suíte cuja
+# AT2-CATRACA-OUTRA-BASE (v049 E1.2615, RB2): com o 3º argumento `prova` (passo 6 e, desde o v049 E1.4176, P6), cada exigido só conta se o check-run é de uma suíte cuja
 # rodada é do evento pull_request deste PR (pr_n) com a base $alvo, de ci.yml ou catraca.yml, deste repositório e deste head (actions/runs,
 # só leitura). Check de dispatch, de push ou de outro PR (outra base, PR já fechado) no mesmo sha fica sem rodada: espera e depois para.
 # Os demais check-runs (FECHAR-NUNCA-AUTO) seguem lidos sem esse filtro: ele só estreita o exigido, nunca afrouxa.
@@ -2168,7 +2168,12 @@ Tempo do commit da marca até o PR para a main pronto, por versão (diretriz 27,
     passo P6 "check-runs obrigatórios da marca verdes e merge direto preso a ela (até ${espera}s)"
     ref="$ramo" remoto_sha="$sha"
     ler_exigidos_do_destino  # os obrigatórios a mais do ruleset ou da proteção da homolog (alvo=homolog), além de CHECKS_EXIGIDOS
-    checks_do_head_verdes P6 "$SECONDS"
+    checks_do_head_verdes P6 "$SECONDS" prova  # FECHAR-P6-SEM-PROVA: só a rodada do PR de promoção (pr_n, base $alvo, ramo $ref) prova o exigido
+    # A espera pode ser longa: relê o PR pelo número; a leitura que falha deixa base e head vazios e para aqui.
+    estado_do_pr || true
+    if ! { [ "$pr_base" = "$alvo" ] && [ "$pr_head" = "$sha" ]; }; then
+      die "parou no passo P6: o PR #$pr_n não é mais o de $ramo para a homolog no commit da marca (base ${pr_base:-não lida}, head ${pr_head:-não lido}); nada foi mesclado"
+    fi
     if ! mesclar_direto --merge "$sha" --subject "chore(promoção): $versao para a homolog (#$pr_n)" \
       --body "Promoção da versão $versao para a homolog pelo commit da marca $sha (pedido $pedido)."; then echo "aviso: o gh pr merge devolveu erro; confiro o estado do PR." >&2; fi
     inicio=$SECONDS
