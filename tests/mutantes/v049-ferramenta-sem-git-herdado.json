@@ -32,5 +32,17 @@
         "tests.test_ambiente_git.ModoDirigido.test_modulo_que_fica_com_o_git_herdado_reprova"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/ambiente_git.py",
+      "trecho": "novo.get(nome) == valor",
+      "motivo": "a comparação saiu: a variável herdada sai do os.environ na carga, e os mutantes TGH1 e TGH2 cobrem a retirada e o valor do teste"
+    },
+    {
+      "arquivo": "tests/ambiente_git.py",
+      "trecho": "nome in os.environ",
+      "motivo": "o filtro da lista HERDADAS saiu com ela: o pop com padrão None aceita a variável ausente, e o TGH1 cobre a retirada"
+    }
   ]
 }
