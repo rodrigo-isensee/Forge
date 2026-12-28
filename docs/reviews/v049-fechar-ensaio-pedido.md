@@ -3,46 +3,45 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-ensaio-pedido
-commit: 126f4b82d34b16ecd5db0294eefeb47a984258a0
+commit: fe2856343fdff33883f947719f64c66b404e3c81
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-28
 ---
-# Review: v049, o ensaio do fechamento confere o pedido (PR 1906, E1.4292)
+# Review: v049, o ensaio do fechamento confere o pedido (PR 1906, E1.4315)
 
-Lido: o diff `8ba91a4..126f4b8` (um commit, sete arquivos) e, para comparar, as buscas do pedido em `bin/forge-check`.
-
-## Achados
-- A1 (recomendado) bin/forge-testes:185 · Registro redundante: `usam_o_forge_check` já inclui o módulo sozinho. O que falta é o mapa de `bin/forge-fechar`, cujo `--listar` não aponta o módulo novo. `COBRE = ("bin/forge-fechar",)` no teste resolve os dois e dispensa esta linha.
-- A2 (recomendado) bin/forge-fechar:2533 · A frase "(o arquivo do pedido não abre)" é buscada na saída inteira: pedido que existe, com um critério `C-n` que a cite, é recusado. Prender o ramo ao código de saída 2 evita isso, pois os critérios só são impressos com 0 ou 1.
-
-## Sondas
-- S1 · ensaio do pedido `real` com o item `- C-1: a mensagem (o arquivo do pedido não abre) aparece` · espera: rc=0, o pedido existe · obtido: rc=1, "não é um pedido que a rodada real acharia"
+Revalidação do parecer dado sobre `126f4b82` (E1.4292). Delta lido: `126f4b8..fe28563`, pelo `forge-check parecer delta`: `bin/forge-fechar`, `bin/forge-testes`, o fragmento, as duas specs de mutantes e `tests/test_fechar_dryrun_pedido.py`. O resto do intervalo são os três pareceres.
 
 ## Parecer
 
-**Aprovado.** Nenhum bloqueante; os dois recomendados não devolvem a entrega.
+**Aprovado.** Os dois recomendados da rodada anterior fecharam e o delta não traz achado novo.
 
-**A busca é a do `forge-check`, sem cópia da regra.** `conferir_pedido_do_ensaio` chama `criterios`, que acha o arquivo por `caminho_do_pedido`, e `parecer pedido`, que usa `etapas_dos_briefs_da_branch` e `escolha_dos_briefs`. São as mesmas funções que `pedido_da_conferencia` usa no passo 1 real, e as duas chamadas recebem o `--raiz-pedidos`. O script guarda só a forma do id (sem barra) e a leitura de duas mensagens do `criterios`. A segunda parte é um acoplamento a texto, e dele sai o A2. Mensagem que mude recusa, não aceita.
+**A1 fechou.** `bin/forge-testes` voltou ao texto da base, e o módulo declara `COBRE = ("bin/forge-fechar",)`. O `bin/forge-testes --listar` aponta o módulo tanto para `bin/forge-fechar` quanto para `bin/forge-check`.
 
-**Rodada real, `--lote`, `--promover` e `--limpar` seguem iguais.** A única chamada da função está no bloco `seco = 1` da branch, depois das saídas (`exit 0`) dos ensaios de `--lote`, `--promover` e `--limpar`. O `--laco` e o `--corte` saem antes. Nenhuma linha executável fora desse bloco mudou.
+**A2 fechou.** A decisão usa o código de saída e a linha `criterios: pedido ...`, lida do começo, no lugar da busca na saída inteira. O caso que provava o defeito (critério que cita a frase do erro) agora sai com 0, e virou teste.
 
-**Os dois arquivos fora da lista do brief:**
-- `docs/fechamento-integrador.md`: necessário e do mesmo comportamento. A frase dizia que o ensaio não executa o `forge-check`, o que deixou de ser verdade.
-- `bin/forge-testes`: do mesmo item e inofensivo, mas não necessário. Sem a linha, o módulo continua no `FORGE_CHECK` (conferido numa cópia sem ela). Ver A1; a alternativa com `COBRE` foi conferida numa cópia temporária e o módulo passa a sair nas duas listas.
+**O código 2 aceito só sem item `C-n` corresponde à rodada real.**
+- `cmd_criterios` devolve 2 em dois casos: o arquivo não abre ou o pedido abre e não tem item `C-n`. A linha de resposta separa os dois, e só o segundo é aceito. A recusa do `--raiz-pedidos` não traz essa linha.
+- A rodada real (`forge-check pr`, por `pedido_da_conferencia`) só abre o arquivo; ela não lê os critérios `C-n`, usados apenas pelo `criterios`. Pedido sem item `C-n` não é motivo de parada nela.
+- Executado em repositório temporário, com o `forge-check` real: a rodada real de um pedido sem item `C-n` parou no passo 1 porque o cenário não tem pareceres, sem citar critério.
 
-**Os dois limites do corpo do PR são aceitáveis:**
-- Id de outro pedido que existe passa no ensaio (reproduzido: rc=0). Já passava antes, e a rodada real continua a conferir os pareceres e a conferência da entrega no passo 1. O item pedia recusar o nome errado ou inexistente.
-- Item antigo que só aparece no `pedido:` dos pareceres é recusado no ensaio. O mesmo vale para `release-X.Y.Z` sem arquivo de pedido (reproduzido: rc=1). O erro cai para o lado seguro, só no ensaio, e a mensagem diz o motivo e o próximo passo. O fluxo da marca abre esse arquivo pela ferramenta.
+**Sondas do delta, no mesmo ambiente:**
 
-**Soma de linhas:** 244 adicionadas e 4 removidas, igual no `git diff --numstat` e no PR. Código: 20 adicionadas e 2 removidas (`bin/forge-fechar` 19 e 1, `bin/forge-testes` 1 e 1), abaixo do teto de 150. O resto é teste (134 e 1), spec de mutantes (87), documentação (1 e 1) e fragmento (2).
+| Entrada | Ensaio |
+|---|---|
+| pedido sem item `C-n`, sem a seção de critérios, com `id:` no cabeçalho ou vazio | 0 |
+| critério que cita a frase do erro; critério repetido | 0 |
+| pedido com bytes que não se leem | 1, com o motivo |
+| pasta recusada cujo nome traz uma quebra de linha e a frase da resposta aceita | 1, com o motivo |
 
-**Testes.** `python3 -m unittest tests.test_fechar_dryrun_pedido`: 14 testes, OK. Eles usam o `forge-check` real e conferem que nada é escrito na recusa. Há oito mutantes declarados, um por guarda, e a mutação do diff está verde no CI. O `forge-check` falso de `tests/test_fechar.py` responde ao `criterios` sem o registrar; a leitura nova é provada no módulo novo.
+**Soma de linhas:** no PR, 483 adicionadas e 3 removidas em dez arquivos, igual no `git diff --numstat` e no GitHub. Sem os três pareceres (154), são 329 e 3. Código: 22 adicionadas e 1 removida, só em `bin/forge-fechar`, abaixo do teto de 150. O resto é teste (152 e 1), specs de mutantes (152), documentação (1 e 1) e fragmento (2). O delta do autor soma 98 e 12.
+
+**Testes.** `python3 -m unittest tests.test_fechar_dryrun_pedido`: 17 testes, OK. As linhas de decisão mudadas têm mutante declarado, e a mutação das duas specs está verde no CI. Nenhuma asserção saiu no delta.
 
 - afrouxamento real: não
 
-Motivo: o ensaio só ganha uma recusa, e nenhuma conferência da rodada real, da catraca ou do merge muda.
+Motivo: a leitura ficou mais estrita. O único caso que passou a ser aceito é o pedido que existe e era recusado por engano; a rodada real, a catraca e o merge não mudam.
 
-- ci: 126f4b82d34b16ecd5db0294eefeb47a984258a0 verde
+- ci: fe2856343fdff33883f947719f64c66b404e3c81 verde
 
-Pelo `gh pr checks 1906`: tudo concluído e verde; pendente só `bateria (espera parecer)`, que espera este parecer.
+Pelo `gh pr checks 1906`: tudo concluído e verde; os pulados são os de push na develop e a cobertura informativa.
