@@ -3,50 +3,59 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-publicar-recusa-veredito-trocado
-commit: e00b2d345c6189eddb9ff766ef2984101b9d64fe
-parecer: reprovado
+commit: 3c5bf66d7781ee1125b06f735c572b87361cc881
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-28
 ---
-# Review de segurança: PR 1890, publicar recusa aprovar o commit já reprovado (E1.4217)
+# Review de segurança: PR 1890, revalidação depois da volta (E1.4228)
 
-**Veredito:** reprovado por um defeito provado. Um espaço a mais na linha `branch:` do parecer reprovado faz a guarda nova tratá-lo como de outra branch, e o aprovado sai no mesmo commit. A correção é pequena. Reprovar continua sempre possível.
+**Veredito:** aprovado. O A1 está resolvido: em 78 grafias do cabeçalho, nenhuma deixou o reprovado publicado virar aprovado no mesmo commit.
 
-afrouxamento real: não. A mudança só acrescenta uma recusa antes da gravação do aprovado. O reprovado segue o caminho de antes, e a leitura da conferência não muda. O defeito A1 deixa passar o que a `develop` já deixava. O rótulo é pedido só porque o arquivo é de controle.
+afrouxamento real: não. A leitura passa a aceitar o parecer com branco sobrando, mas pelo veredito que o revisor escreveu e que o `forge-check` já lia assim ao publicar. Nenhum controle sai nem fica mais fraco. O rótulo é pedido porque o arquivo é de controle.
+
+- ci: 3c5bf66d7781ee1125b06f735c572b87361cc881 verde
 
 ## Gatilhos
-Gatilhos: controle do Forge (`bin/forge_pareceres.py`, publicação do veredito dos portões).
+Gatilhos: controle do Forge (`bin/forge_pareceres.py`, leitura do cabeçalho do parecer publicado).
 
 ## Achados
-- A1 (bloqueante) bin/forge_pareceres.py:521 · o `branch:` do reprovado é lido sem tirar espaços, e o `forge-check` os tira: com espaço ou tab a mais, o reprovado publica, conta como de outra branch e o aprovado sai no mesmo commit (S1 a S4). Ler com a mesma regra do `ler_frontmatter` e testar as 4 grafias.
-- A2 (recomendado) bin/forge_pareceres.py:551 · sem trava entre a leitura e o status (linha 563): o reprovado publicado nesse intervalo fica sob o aprovado, e os dois saem com sucesso. Trava de arquivo na pasta de controle, só para aprovar, ou reler os statuses depois de gravar e regravar falha.
+- A2 (recomendado) bin/forge_pareceres.py:552 · não explorável: sem trava entre a leitura e o status (linha 564), duas publicações opostas do mesmo papel ao mesmo tempo ainda se cruzam. Já era assim na `develop` e pede a conta dona, que grava status sem o comando. Fora do delta; vira cartão.
 
-## Sondas
-- S1 · reprovado com `branch: <branch> ` (espaço no fim), depois aprovado normal, por `parecer publicar` · espera: aprovado rc=1 · obtido: aprovado rc=0, statuses success sobre failure
-- S2 · reprovado com `branch:  <branch>` (dois espaços), depois aprovado normal · espera: aprovado rc=1 · obtido: aprovado rc=0, statuses success sobre failure
-- S3 · reprovado com `branch: <branch>` e tab no fim, depois aprovado normal · espera: aprovado rc=1 · obtido: aprovado rc=0, statuses success sobre failure
-- S4 · reprovado com o fecho `--- ` (espaço no fim) e, no corpo, `branch: citada` antes de outro `---`, depois aprovado · espera: aprovado rc=1 · obtido: aprovado rc=0, statuses success sobre failure
+## Delta lido
+De e00b2d345c6189eddb9ff766ef2984101b9d64fe a 3c5bf66d7781ee1125b06f735c572b87361cc881, pelo `forge-check parecer delta`. No domínio, só a função `frontmatter` de `bin/forge_pareceres.py:220`. Li também os testes, as specs de mutação e o fragmento.
 
-## Detalhe dos achados
-**A1, severidade média, esforço P, dono: tech-lead (autor do PR).** Há dois leitores do frontmatter. O `ler_frontmatter` do `forge-check` (`bin/forge-check:267`) tira os espaços do valor e aceita o fecho `---` com espaço; é ele que valida o parecer e acha o PR. O `frontmatter` de `bin/forge_pareceres.py:220` não faz isso, e o `de_outra_branch` compara o valor cru com a branch.
+## Achados anteriores
+- **A1 (bloqueante): resolvido.** O valor perde o branco das pontas (`bin/forge_pareceres.py:226`) e a linha `---` com branco abre e fecha o cabeçalho (`bin/forge_pareceres.py:223`), como no `ler_frontmatter` (`bin/forge-check:267`). As quatro grafias das sondas anteriores agora recusam o aprovado com rc 1. Teste: `test_branco_no_cabecalho_do_reprovado_nao_deixa_aprovar`.
+- **A2 (recomendado): aberto**, declarado no PR em "Fora deste PR". Revi a gravidade: não há fronteira de confiança cruzada, por isso a marca.
 
-- Caminho: o revisor grava o reprovado com um espaço invisível na linha `branch:`. O comando publica com rc 0, e nada avisa. Depois o mesmo papel publica o aprovado no mesmo commit, sem revisão nova. O status mais novo do papel passa a sucesso, com o texto do aprovado bem formado. Não precisa de má-fé, só de um espaço.
-- Correção mínima: em `de_outra_branch`, ler o `branch` do comentário com as regras do `ler_frontmatter` (valor sem espaços nas pontas, fecho `---` com espaço aceito). Na sonda, trocar só esse leitor fez as quatro grafias recusarem com rc 1; o caso de controle e o `branch:` sem espaço já recusavam.
-- Não recusar o reprovado por causa da grafia: isso tiraria o freio do revisor.
+## Grafias sondadas
+Cada uma pelo `parecer publicar`, com o `gh` falso dos testes: o reprovado na grafia e, depois, o aprovado normal no mesmo commit.
 
-**A2, severidade baixa, esforço P, dono: tech-lead.** Sonda: o reprovado inteiro publicado entre a leitura do aprovado e o comentário dele. O resultado foi `success` sobre `failure` e o agregado `success` com só esse papel exigido. Pede duas sessões do mesmo papel, com vereditos opostos, no intervalo de poucas chamadas à API. A `develop` já permitia o mesmo, em qualquer ordem. Por isso não bloqueia. Se a escolha for a trava, o reprovado não pode esperar por ela sem prazo.
+| Grupo | O reprovado | O aprovado depois |
+|---|---|---|
+| espaço e tab (as quatro de antes e mais três) | publica | recusado |
+| outros brancos (não separável, largo, ideográfico, tab vertical, quebra de página, separadores de linha), no valor e nas linhas `---` | publica | recusado |
+| fim de linha do Windows, CR sozinho, CR dobrado | publica | recusado |
+| `branch:` sem espaço ou com tab no lugar dele | publica | recusado |
+| fecho `---` recuado, linha em branco no cabeçalho | publica | recusado |
+| campo repetido, igual ou diferente | recusado, sem status | aceito: não há reprovado publicado |
+| maiúscula no campo ou no valor, aspas, campo recuado | recusado, sem status | aceito, idem |
+| caractere invisível que não é branco (largura zero, marca de ordem de bytes, nulo) | recusado, sem status | aceito, idem |
 
-## O que foi conferido e está certo
-- **Status antigo sob outro mais novo:** a guarda percorre todos os statuses do papel. Teste `test_reprovado_antigo_sob_um_aprovado_mais_novo`.
-- **Mais de uma página:** a leitura pede todas as páginas. Teste `test_troca_na_segunda_pagina`.
-- **`riscos-aceitos` depois de reprovado:** recusado como o aprovado.
-- **Leitura que falha, status ilegível, comentário apagado ou editado:** o aprovado é recusado sem gravar nada.
-- **Reprovar sempre:** a guarda só roda para veredito de aprovação. Se a leitura dos statuses falha, o status do papel fica em falha, o agregado em `pending`, e o comando sai com recusa depois de gravar.
-- **Publicação interrompida antes do status:** a linha do registro é gravada antes (linha 560). Pela leitura do código, a conferência do PR recusa o registro sem status (M4.1). Não rodei esse caso.
-- **Mesmo commit em outra branch:** segue aceito, como declara o PR e como já faz a conferência da entrega. No PR reprovado, o status vindo do outro PR não vale, porque o comentário é de outro PR (M6.1); visto no código, não rodado.
+Total: 48 publicaram o reprovado e recusaram o aprovado; 30 nem publicaram o reprovado, e o comando avisou com rc 1.
+
+Comparei ainda os dois leitores em 86.309 cabeçalhos gerados que o `forge-check` aceita: `branch` e `afrouxa` nunca saíram com valor diferente. A única diferença é o campo ausente quando falta o espaço depois dos dois pontos, e aí a guarda conta como a mesma branch e recusa.
+
+## É afrouxamento?
+- **O que passa a valer:** o status de um parecer com branco sobrando, antes descartado por M8.1. Conta, registro, sha256 do comentário, commit, branch, pedido, tipo e veredito seguem conferidos (`bin/forge_pareceres.py:251`). Campo de fato diferente segue recusado, com ou sem branco. Teste: `test_branco_sobrando_nao_esconde_campo_diferente`.
+- **`afrouxa: não` na catraca (`tests/catraca.py:1503`):** comparei o leitor antigo e o novo em 18 casos. Mudaram quatro. Três passam a dispensar o rótulo: espaço no fim, dois espaços e tab no fim, todos com `não` escrito pelo revisor. Um deixa de dispensar: a linha no corpo, depois de um fecho `---` com espaço.
+- **Seguem pedindo o rótulo:** `sim`, com ou sem espaço; campo ausente, repetido ou recuado; sem acento; com maiúscula; com ressalva; parecer reprovado; outra conta; outro commit.
+- **Sem ganho para quem ataca:** quem consegue publicar o texto com espaço já consegue publicá-lo sem o espaço.
 
 ## Provas e ferramentas
-- CI de e00b2d345c6189eddb9ff766ef2984101b9d64fe: na leitura do PR nesse head, os jobs de suíte, mutação, bateria e instalação estavam concluídos e verdes. Depois entrou só o parecer do review (9bc0138b6), e o CI desse head ainda rodava.
-- Testes novos do PR rodados aqui: 15, todos verdes. As sondas usam o `gh` falso dos testes; nada foi publicado no GitHub por elas.
+- CI do head 3c5bf66d7781ee1125b06f735c572b87361cc881: suíte, mutação, bateria e instalação concluídas e verdes; esperam só o parecer e o rótulo.
+- Rodados aqui: os 5 testes novos da volta e outros 2 da mesma classe, verdes. A suíte inteira e a mutação são as do CI.
+- Nada foi testado no GitHub real; as sondas usam o `gh` falso.
 - Faltam no PATH a ferramenta de segredos, o SAST e o linter de segurança de workflows; a lacuna fica com os passos do CI.
 - Riscos aceitos: nenhum.
