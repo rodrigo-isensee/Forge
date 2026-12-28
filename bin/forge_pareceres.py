@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 CONTEXTOS = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca": "parecer-seguranca",
@@ -48,7 +49,9 @@ PROGRAMAS_DE_REDE = (r"^(core[.](sshcommand|askpass|alternaterefscommand)|creden
 # E1.4219: o padrão do git para a chave http que nem o usuário define; fora daqui vale o vazio, que o git lê como ausente ou recusa
 # (o comando falha com aviso, e a chave da cópia não vale)
 HTTP_PADRAO = {b"sslverify": b"true", b"followredirects": b"initial", b"emptyauth": b"auto", b"useragent": b"git/2",
-               b"postbuffer": b"1048576", b"maxrequests": b"5", b"minsessions": b"1", b"lowspeedlimit": b"0", b"lowspeedtime": b"0"}
+               b"postbuffer": b"1048576", b"maxrequests": b"5", b"minsessions": b"1", b"lowspeedlimit": b"0", b"lowspeedtime": b"0",
+               b"keepaliveidle": b"-1", b"keepaliveinterval": b"-1", b"keepalivecount": b"-1",  # o -1 deixa o do curl
+               b"maxretries": b"0", b"retryafter": b"10", b"maxretrytime": b"300"}
 HTTP_SO_RESTRINGE = {b"sslverify": (b"true", b"yes", b"on", b"1"), b"followredirects": (b"false", b"no", b"off", b"0")}
 
 
@@ -406,8 +409,9 @@ def git_lido(raiz, *args):
     `textconv` da config da cópia (zerados pelo nome; o `textconv` vazio é erro, não programa; E1.801), nem os apelidos (`!false`) e
     os ganchos (evento vazio) dela, zerados do mesmo modo, nem os programas que ela aponta para a rede: só o `ls-remote` e o
     `fetch` falam com o remoto, por https, ssh ou arquivo, sem busca preguiçosa do clone parcial nem pergunta no terminal
-    (E1.3504), com o http e o proxy do `http_do_usuario` (E1.4219); sem `git`, sem resposta ou sem a leitura desses nomes:
-    (128, "")."""
+    (E1.3504), com o http e o proxy do `http_do_usuario` (E1.4219; se falha, o stderr diz as chaves trocadas); sem `git`, sem
+    resposta ou sem a leitura desses nomes: (128, "")."""
+    trocadas = []
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
         env |= config_repassada(raiz, env) | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "FORGE_GIT_VAZIO": "",
@@ -425,13 +429,16 @@ def git_lido(raiz, *args):
             lidas = por_escopo(raiz, SEM_CONFIG_DA_COPIA, HTTP_E_PROXY, env, 30)
             if lidas is None:
                 return 128, ""
-            opcoes, valores = por_ambiente(http_do_usuario(raiz, SEM_CONFIG_DA_COPIA, args, env, 30, *lidas[:2]))
-            zerados, env = zerados + opcoes, env | valores
+            http = http_do_usuario(raiz, SEM_CONFIG_DA_COPIA, args, env, 30, *lidas[:2])
+            opcoes, valores = por_ambiente(http)
+            zerados, env, trocadas = zerados + opcoes, env | valores, nomes_trocados([], http)
         args = (args[0], *OPCOES_DE_REDE.get(args[0], ()), *args[1:])
         r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env)
     except (OSError, subprocess.TimeoutExpired):
         return 128, ""
+    if r.returncode and trocadas:
+        print(aviso_de_rede(args[0], trocadas), file=sys.stderr)
     return r.returncode, r.stdout
 
 
@@ -444,7 +451,8 @@ def por_escopo(raiz, neutro, padrao, env, prazo):
         return None
     campos, usuario, copia, efetiva = r.stdout.split(b"\0"), [], [], {}
     for escopo, item in zip(campos[::2], campos[1::2]):
-        chave, _, valor = item.partition(b"\n")
+        chave, com_valor, valor = item.partition(b"\n")
+        valor = valor if com_valor else b"true"  # a chave sem `=`: para o git, a booleana ligada; a vazia é outra coisa
         (usuario if escopo in (b"system", b"global", b"command") else copia).append((chave, valor))
         efetiva[chave] = valor  # na ordem do git: a última leitura vale
     return usuario, copia, efetiva
@@ -495,8 +503,7 @@ def rede_do_usuario(raiz, neutro, opcoes, args, env, prazo):
     `url.*` fica como está.
     Ao contrário do `git_lido`, mantém a config global e as `GIT_CONFIG_*`. O valor vai por `--config-env`, o último escopo lido e fora
     do argv; em bytes, porque decodificar pode trocar o nome. O ajudante de credencial vazio apaga também os do usuário, repostos em
-    seguida. Os nomes são para o aviso: só a parte fixa, porque a do meio pode trazer segredo, e sem os ganchos, os apelidos que a rede
-    não chama nem as chaves de protocolo e de desvio (`protocolos_de_rede`)."""
+    seguida. Os nomes são para o aviso (`nomes_trocados`), sem as chaves de protocolo (`protocolos_de_rede`)."""
     lidas = por_escopo(raiz, neutro, PROGRAMAS_DE_REDE, env, prazo)
     if lidas is None:
         return None, args, env, []
@@ -510,15 +517,21 @@ def rede_do_usuario(raiz, neutro, opcoes, args, env, prazo):
     do_comando = OPCOES_DE_REDE[args[0]][0 if any(c.startswith(b"remote.") for c in chaves) else 1:]
     http = http_do_usuario(raiz, neutro, args, env, prazo, usuario, copia)
     pares += http
-    chaves += [c for c, _ in http if not c.startswith(b"hook.") and not c.endswith(b".followredirects")]
     protocolos, segue_desvio = protocolos_de_rede(dict(usuario), efetiva)
     if not segue_desvio:  # cada chave pelo nome: a de uma URL vence a geral
         pares += [(c, b"false") for c in (b"http.followredirects", *efetiva) if c.endswith(b".followredirects")]
     da_rede, valores = por_ambiente(pares)
     env = env | {"GIT_ALLOW_PROTOCOL": protocolos, "GIT_NO_LAZY_FETCH": "1"} | valores
+    return [*opcoes, *da_rede], (args[0], *do_comando, *args[1:]), env, nomes_trocados(chaves, http)
+
+
+def nomes_trocados(chaves, http):
+    """Os nomes, para o `aviso_de_rede`, das `chaves` e dos pares `http`: só a parte fixa, porque a do meio pode trazer segredo, e sem
+    os ganchos, os apelidos que a rede não chama nem as chaves de desvio."""
+    chaves = chaves + [c for c, _ in http if not c.startswith(b"hook.") and not c.endswith(b".followredirects")]
     nomes = [re.sub(rb"[.].*[.]", b".(...).", c).decode("ascii", "backslashreplace") for c in chaves
              if not re.match(rb"alias[.](?!credential-|remote-)", c)]
-    return [*opcoes, *da_rede], (args[0], *do_comando, *args[1:]), env, list(dict.fromkeys(nomes))
+    return list(dict.fromkeys(nomes))
 
 
 def protocolos_de_rede(usuario, efetiva):

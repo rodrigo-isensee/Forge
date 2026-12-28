@@ -31,6 +31,46 @@
       "testes": [
         "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
       ]
+    },
+    {
+      "id": "RSH-M20",
+      "guarda": "E1.4283: a chave sem valor não é a vazia",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "valor if com_valor else b\"true\"",
+      "para": "valor if True else b\"true\"",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_do_usuario_sem_valor"
+      ]
+    },
+    {
+      "id": "RSH-M21",
+      "guarda": "E1.4283: o aviso da leitura interna só na falha",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if r.returncode and trocadas:\n        print(aviso_de_rede(args[0]",
+      "para": "    if trocadas:\n        print(aviso_de_rede(args[0]",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_inofensiva_da_copia_nao_quebra"
+      ]
+    },
+    {
+      "id": "RSH-M22",
+      "guarda": "E1.4283: o aviso da leitura interna só com chave trocada",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if r.returncode and trocadas:\n        print(aviso_de_rede(args[0]",
+      "para": "    if r.returncode:\n        print(aviso_de_rede(args[0]",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_certificado_que_so_a_copia_aceita"
+      ]
+    },
+    {
+      "id": "RSH-M23",
+      "guarda": "E1.4283: o padrão da chave numérica que só a cópia define",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "b\"keepaliveidle\": b\"-1\"",
+      "para": "b\"keepaliveidle\": b\"\"",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_inofensiva_da_copia_nao_quebra"
+      ]
     }
   ]
 }

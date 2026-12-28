@@ -150,6 +150,8 @@ class RedeSemHttpDaCopia(unittest.TestCase):
             with contextlib.redirect_stderr(erro):
                 lido, busca = git(str(self.rep), *LER), git(str(self.rep), *BUSCAR)
             self.erro = erro.getvalue()
+            if nome == "git_lido":
+                self.erro_do_lido = self.erro
             yield nome, (lido[0], lido[1].split("\t")[0], busca[0]) == (0, self.novo, 0)
         self.avancar()
         r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-contador"), "--raiz", str(self.rep)], capture_output=True,
@@ -189,6 +191,8 @@ class RedeSemHttpDaCopia(unittest.TestCase):
         outro = self.certificado("outro")
         endereco = f"https://127.0.0.1:{self.servir(outro)}"
         self.git("config", "remote.origin.url", f"{endereco}/r.git", cwd=self.rep)
+        self.confere(certo=False)
+        self.assertEqual(self.erro_do_lido, "")  # sem chave da cópia, não há o que avisar
         for chave, valor in (("http.sslVerify", "false"), (f"http.{endereco}.sslVerify", "false"), ("http.sslCAInfo", outro)):
             with self.subTest(chave=chave):
                 self.copia(chave, valor)
@@ -198,8 +202,28 @@ class RedeSemHttpDaCopia(unittest.TestCase):
                 self.pedidos.clear()
                 self.confere(certo=False)
                 self.assertEqual(self.pedidos, [])
-                self.assertRegex(self.erro, r"http\.(\(\.\.\.\)\.)?ssl")  # o erro diz a chave que não valeu
+                for erro in (self.erro, self.erro_do_lido):  # o erro diz a chave que não valeu e o próximo passo
+                    self.assertRegex(erro, r"http\.(\(\.\.\.\)\.)?ssl")
+                    self.assertIn("grave a chave na sua config", erro)
                 self.git("config", "--unset", chave, cwd=self.rep)
+
+    def test_chave_do_usuario_sem_valor(self):
+        """A chave booleana gravada sem valor vale `true`, para o usuário e para a cópia."""
+        self.git("config", "remote.origin.url", f"https://127.0.0.1:{self.servir(self.certificado('outro'))}/r.git", cwd=self.rep)
+        base = self.usuario.read_text(encoding="utf-8")
+        self.usuario.write_text(f"{base}[http]\n\tsslVerify\n", encoding="utf-8")
+        self.copia("http.sslVerify", "false")
+        self.assertEqual(self.pares(), [("http.sslverify", "true")])
+        self.git_comum(*LER)
+        self.assertTrue(self.pedidos, "o git comum não chegou ao servidor; o caso não prova nada")
+        self.pedidos.clear()
+        self.confere(certo=False)
+        self.assertEqual(self.pedidos, [])
+        self.git("config", "--unset", "http.sslVerify", cwd=self.rep)
+        local = self.rep / ".git" / "config"
+        local.write_text(local.read_text(encoding="utf-8") + "[http]\n\tsslVerify\n", encoding="utf-8")
+        self.usuario.write_text(f"{base}[http]\n\tsslVerify = false\n", encoding="utf-8")
+        self.assertEqual(self.pares(), [])
 
     def test_endereco_resolvido_pela_copia(self):
         self.git("config", "remote.origin.url", f"https://exemplo.invalid:{self.porta}/r.git", cwd=self.rep)
@@ -287,11 +311,13 @@ class RedeSemHttpDaCopia(unittest.TestCase):
         self.confere()
 
     def test_chave_inofensiva_da_copia_nao_quebra(self):
-        for nome in ("postBuffer", "maxRequests", "minSessions", "lowSpeedLimit", "lowSpeedTime"):
+        for nome in ("postBuffer", "maxRequests", "minSessions", "lowSpeedLimit", "lowSpeedTime", "keepAliveIdle", "keepAliveInterval",
+                     "keepAliveCount", "maxRetries", "retryAfter", "maxRetryTime"):  # as três últimas, só no git 2.54 ou mais novo
             self.copia(f"http.{nome}", "7")
         self.copia("http.userAgent", "outro")
         self.copia("http.version", "HTTP/1.1")
         self.confere()
+        self.assertEqual(self.erro_do_lido, "")
         self.assertEqual({p["User-Agent"].split("/")[0] for p in self.pedidos}, {"git"})
 
     def pares(self, comando=BUSCAR, **ambiente):
