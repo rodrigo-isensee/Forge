@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-publicar-busca-head",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PB1",
+      "guarda": "aceito_no_publicar: o head ausente na cópia é buscado",
+      "arquivo": "bin/forge-check",
+      "de": "        if not pareceres.tem_commit(raiz, head):\n            with contextlib",
+      "para": "        if False:\n            with contextlib",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_head_trazido_publica_no_commit_revisado"
+      ]
+    },
+    {
+      "id": "PB2",
+      "guarda": "aceito_no_publicar: o prazo vencido na busca vira recusa",
+      "arquivo": "bin/forge-check",
+      "de": "with contextlib.suppress(subprocess.TimeoutExpired):  # o prazo vencido recusa",
+      "para": "with contextlib.suppress():  # o prazo vencido recusa",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_prazo_vencido_recusa_do_mesmo_modo"
+      ]
+    },
+    {
+      "id": "PB3",
+      "guarda": "aceito_no_publicar: o head que segue ausente recusa com o que fazer",
+      "arquivo": "bin/forge-check",
+      "de": "            if not pareceres.tem_commit(raiz, head):\n                raise pareceres.Recusa(f\"o head",
+      "para": "            if False:\n                raise pareceres.Recusa(f\"o head",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_busca_que_falha_diz_o_que_fazer"
+      ]
+    },
+    {
+      "id": "PB4",
+      "guarda": "aceito_no_publicar: a branch vai à busca como ref completa",
+      "arquivo": "bin/forge-check",
+      "de": "\"--refmap=\", \"origin\", f\"refs/heads/{branch}\")",
+      "para": "\"--refmap=\", \"origin\", branch)",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_branch_vai_como_ref_completa"
+      ]
+    },
+    {
+      "id": "PB5",
+      "guarda": "aceito_no_publicar: a busca leva a config de rede do ambiente",
+      "arquivo": "bin/forge-check",
+      "de": "git(raiz, \"fetch\", \"-q\", \"--no-tags\", \"--no-write-fetch-head\", \"--refmap=\", \"origin\", f\"refs/heads/{branch}\")",
+      "para": "pareceres.git_lido(raiz, \"fetch\", \"-q\", \"--no-tags\", \"--no-write-fetch-head\", \"--refmap=\", \"origin\", f\"refs/heads/{branch}\")",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_busca_usa_a_config_de_rede_do_ambiente"
+      ]
+    },
+    {
+      "id": "PB6",
+      "guarda": "aceito_no_publicar: a cópia rasa não fala em história reescrita",
+      "arquivo": "bin/forge-check",
+      "de": "if not e_ancestral(raiz, x, head) and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1] == \"true\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_copia_rasa_recusa_sem_falar_em_historia_reescrita"
+      ]
+    },
+    {
+      "id": "PB7",
+      "guarda": "aceito_no_publicar: a cópia rasa só muda o motivo com x fora da história",
+      "arquivo": "bin/forge-check",
+      "de": "if not e_ancestral(raiz, x, head) and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1] == \"true\":",
+      "para": "if True and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1] == \"true\":",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_copia_rasa_com_codigo_no_intervalo_aponta_o_commit"
+      ]
+    },
+    {
+      "id": "PB8",
+      "guarda": "aceito_no_publicar: a cópia inteira mantém o texto da história reescrita",
+      "arquivo": "bin/forge-check",
+      "de": "if not e_ancestral(raiz, x, head) and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1] == \"true\":",
+      "para": "if not e_ancestral(raiz, x, head) and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1]:",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_historia_reescrita_mantem_o_texto"
+      ]
+    }
+  ]
+}
