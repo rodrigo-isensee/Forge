@@ -10,7 +10,7 @@ os arquivos do diff; `Sem teste` só entra se dada. Faltando o texto de `Projeto
 Ordem fixa: (1) `forge-mutante --conferir --base <merge-base>` nas specs da branch; (2) a catraca no computador, modo
 `regras` e modo `pr-texto` sobre o corpo dado; (3) só com tudo verde, `gh pr create --draft`: sempre rascunho, nunca
 pronto. Se faltar algo, sai com 1 e uma linha por falta (`mutante: ...`, `catraca regras: ...`, `catraca pr-texto: ...`),
-sem chamar o gh. A catraca cujas violações são todas "mudança em <arquivo protegido>" (`arquivo_da_violacao` da catraca) ou
+sem chamar o gh. O prazo estourado do (1) também é falta `mutante: ...`, e as outras conferências seguem. A catraca cujas violações são todas "mudança em <arquivo protegido>" (`arquivo_da_violacao` da catraca) ou
 "o teste <módulo>::<nome> foi apagado ou renomeado" (refeita igual pelo `_msg_afrouxado`; E1.1974), mais as quedas das somas
 que só aparecem junto de um teste apagado (a de `test_*` em até um por teste apagado), não é falta: o rótulo `afrouxa-regra`
 do dono só existe com o PR, que abre em rascunho com um aviso, e a catraca do CI segue
@@ -58,6 +58,9 @@ CARTAO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")  # a mesma forma que o `
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1, como o forge-status
 OCULTOS = ("Cc", "Cf", "Zl", "Zp", "Cs")  # controle, formato, separadores Unicode e o byte fora do UTF-8 (surrogate)
+PRAZO_MUTANTES = 300  # segundos da conferência de mutantes; fixo, sem opção nem variável de ambiente
+AJUDA_PRAZO = ("A abertura pode passar de 120 s: chame com prazo de 600 s. Se a chamada for cortada, veja se o PR já existe "
+               "antes de repetir.")
 APAGADO = "foi apagado ou renomeado"  # a perda do teste sem cópia nem gêmeo no `perdas_dos_testes` da catraca
 TESTE_APAGADO = re.compile(r"R-CONFORMIDADE: o teste (.+?)::(.+?) foi apagado ou renomeado\. Por quê: .*")
 QUEDA = re.compile(r"R-CONFORMIDADE: (testes `test_\*`(?: que o `discover` da suíte vê)?|asserções em tests/) caíram de (\d+) "
@@ -72,8 +75,11 @@ def carregar(nome, caminho):
 
 
 def conferir_mutantes(raiz, mb):
-    r = subprocess.run([sys.executable, "-I", str(AQUI / "forge-mutante"), "--conferir", "--base", mb, "--rev", "HEAD"], cwd=raiz,
-                       capture_output=True, text=True, timeout=300)
+    try:
+        r = subprocess.run([sys.executable, "-I", str(AQUI / "forge-mutante"), "--conferir", "--base", mb, "--rev", "HEAD"], cwd=raiz,
+                           capture_output=True, text=True, timeout=PRAZO_MUTANTES)
+    except subprocess.TimeoutExpired:  # nada da exceção sai: a saída parcial pode parecer aprovação ou nem ser texto
+        return [f"mutante: a conferência passou de {PRAZO_MUTANTES} s e foi interrompida: nada foi conferido"]
     if r.returncode == 0:
         return []
     return [f"mutante: forge-mutante --conferir saiu com {r.returncode}"] + [f"mutante: {x}" for x in (r.stdout + r.stderr).splitlines()]
@@ -249,7 +255,7 @@ def montar_corpo(modelo, a, nomes, dadas):
 
 
 def argumentos(argv):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], epilog=AJUDA_PRAZO)
     ap.add_argument("pedido")
     ap.add_argument("--corpo", help="arquivo com o corpo pronto do PR (o --body-file do gh)")
     ap.add_argument("--secoes", help="arquivo com as seções `## Título` que preenchem o modelo do PR")
