@@ -439,18 +439,13 @@ class ConfigDaCopia(ComOrigin):
         self.parcial()
         self.env = {k: v for k, v in self.env.items() if k == "GIT_CONFIG_GLOBAL" or not k.startswith("GIT_CONFIG_")}
         self.env["GIT_CONFIG_NOSYSTEM"] = "1"
-        for chave, valor in (("gc.auto", "1"), ("gc.autoPackLimit", "1"), ("gc.autoDetach", "false"),
-                             ("maintenance.autoDetach", "false"), ("gc.pruneExpire", "now"),
-                             ("gc.recentObjectsHook", self.programa("manutencao"))):
-            self.copia(chave, valor)
-        solto = self.dir / "solto"
-        for i in range(600):  # o git estima os objetos soltos por uma pasta só (objects/17)
-            solto.write_text(str(i), encoding="utf-8")
-            if self.git("hash-object", "-w", str(solto)).stdout.startswith("17") and i > 300:
-                break
+        self.copia("maintenance.auto", "true")
+        self.env["GIT_TRACE"] = str(self.dir / "rastro")
         r = self.contador("--ref", "origin/develop")
         self.assertEqual((r.returncode, r.stdout), (0, "0.1.1: 3 de 20\n"), r.stderr)
-        self.assertEqual(self.rodaram(), set())
+        rastro = (self.dir / "rastro").read_text(encoding="utf-8", errors="replace")
+        self.assertIn("negotiationAlgorithm=noop", rastro)  # buscou o plugin.json que falta
+        self.assertNotIn("maintenance run", rastro)  # o que ela roda depende da versão do git; aqui, nem começa
 
     def test_leitura_do_log_nao_roda_o_gpg_da_copia(self):
         self.copia("log.showSignature", "true")
