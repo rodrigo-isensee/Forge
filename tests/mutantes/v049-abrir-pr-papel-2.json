@@ -56,28 +56,28 @@
       "id": "M14",
       "guarda": "E1.4225 (v049): o programa opaco atrás do `if` ou do `do` também conta",
       "arquivo": "hooks/conformidade.py",
-      "de": "                palavras = palavras[1:]\n            try:",
-      "para": "                break\n            try:",
+      "de": "            while palavras and palavras[0] in CORPO_DE_LACO:\n                palavras = palavras[1:]\n            try:",
+      "para": "            while False:\n                palavras = palavras[1:]\n            try:",
       "testes": [
         "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
       ]
     },
     {
       "id": "M15",
-      "guarda": "E1.4225 (v049): o lançador que o hook não lê recusa",
+      "guarda": "E1.4225 (v049): a parte vazia do subshell não derruba a conferência da linha",
       "arquivo": "hooks/conformidade.py",
-      "de": "                rodam = [\"$\"]\n",
-      "para": "                rodam = []\n",
+      "de": "            while palavras and palavras[0] in CORPO_DE_LACO:\n                palavras = palavras[1:]\n            try:",
+      "para": "            while palavras[0] in CORPO_DE_LACO:\n                palavras = palavras[1:]\n            try:",
       "testes": [
         "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
       ]
     },
     {
       "id": "M16",
-      "guarda": "E1.4225 (v049): o programa vindo de substituição recusa",
+      "guarda": "E1.4225 (v049): o lançador que o hook não lê recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if any(\"$(\" in r or \"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
-      "para": "            if any(\"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "de": "                rodam = [\"$\"]\n",
+      "para": "                rodam = []\n",
       "testes": [
         "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
       ]

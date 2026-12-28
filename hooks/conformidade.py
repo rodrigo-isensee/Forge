@@ -228,11 +228,13 @@ def script_do_python(args):
 def o_que_roda(palavras):
     """O programa do comando simples ou, atrás de um interpretador, o arquivo que ele roda (no perl e nos outros, só a 1.ª
     palavra: `perl -ne print x` lê o `x`). Sem comando ou sem arquivo, vazio."""
-    if not palavras or not INTERPRETES.match(nome_do_caminho(palavras[0])):
-        return palavras[0] if palavras else ""
-    args = palavras[1:]
-    if not nome_do_caminho(palavras[0]).startswith("python"):
-        return args[0] if args else ""
+    if not palavras:
+        return ""
+    prog, args = nome_do_caminho(palavras[0]), palavras[1:]
+    if not INTERPRETES.match(prog):
+        return palavras[0]
+    if not prog.startswith("python"):
+        return "".join(args[:1])
     if PYCS_DO_PYTHON in args:  # a única longa com valor: o `script_do_python` a leria como `-c`
         args = args[args.index(PYCS_DO_PYTHON) + 2:]
     return script_do_python(args) or ""

@@ -54,6 +54,7 @@ ATAQUES = {
     "programa-por-crase": f"`which forge-abrir-pr` {ARGS}",
     "programa-por-lancador": f"env $(which forge-abrir-pr) {ARGS}",
     "programa-por-variavel": f"F=bin/forge-abrir-pr; $F {ARGS}",
+    "variavel-no-subshell": f"(F=bin/forge-abrir-pr; $F {ARGS})",
     "script-por-variavel": f"F=bin/forge-abrir-pr; python3 -I $F {ARGS}",
     "programa-opaco-no-if": f"if $(which forge-abrir-pr) {ARGS}; then :; fi",
     "lancador-que-nao-fecha": f"F=forge-abrir-pr; env -S \"$F 'x\" {ARGS}",

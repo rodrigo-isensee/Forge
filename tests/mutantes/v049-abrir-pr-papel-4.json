@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-abrir-pr-papel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "E1.4225 (v049): a opção longa do python com valor não esconde o script",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if PYCS_DO_PYTHON in args:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    }
+  ]
+}
