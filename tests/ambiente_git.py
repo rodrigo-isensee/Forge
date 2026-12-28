@@ -29,18 +29,17 @@ REPOSITORIO = (
     "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_NAMESPACE", "GIT_NO_REPLACE_OBJECTS", "GIT_OBJECT_DIRECTORY",
     "GIT_PREFIX", "GIT_REPLACE_REF_BASE", "GIT_SHALLOW_FILE", "GIT_WORK_TREE",
 )
-# Lidas na carga do módulo: só o valor de quem roda a suíte sai; o que o teste define depois (um ataque com `GIT_DIR`) fica.
-HERDADAS = {nome: os.environ[nome] for nome in REPOSITORIO if nome in os.environ}
+# Saem do processo na carga do módulo, uma vez só: um hook exporta `GIT_DIR`, que venceria o `cwd`, e a chamada a git ou a
+# ferramenta do Forge sem `env=` (ou com uma cópia do `os.environ`) gravaria no repositório de quem roda a suíte. O que o
+# teste define depois (um ataque com `GIT_DIR`) fica. `test_ambiente_git.py` cobra que todo módulo que chama carregue este.
+for _nome in REPOSITORIO:
+    os.environ.pop(_nome, None)
 
 
 def sem_manutencao(env=None):
     """Cópia de `env` (padrão: `os.environ`) com as chaves de `CONFIGURACAO` juntadas às que já houver em
-    `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`: nenhuma chave do chamador se perde. Sem as `HERDADAS`: um
-    hook exporta `GIT_DIR`, que venceria o `cwd` e gravaria no repositório real."""
+    `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`: nenhuma chave do chamador se perde."""
     novo = dict(os.environ if env is None else env)
-    for nome, valor in HERDADAS.items():
-        if novo.get(nome) == valor:
-            del novo[nome]
     existentes = []
     for i in range(int(novo.get("GIT_CONFIG_COUNT") or 0)):
         chave = novo.pop(f"GIT_CONFIG_KEY_{i}", None)

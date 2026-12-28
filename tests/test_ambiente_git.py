@@ -3,7 +3,9 @@
 `ambiente_git.sem_manutencao` é o ponto único. Aqui: (1) ele junta as chaves em vez de sobrescrevê-las; (2) o
 repositório que recebe push também fica sem manutenção (`remoto_sem_manutencao`); (3) uma leitura estática (ast) de
 todos os `tests/*.py` falha se uma chamada direta a `git` (subprocess) não receber, na própria chamada, um ambiente
-montado por ele; (4) os módulos de tests/ carregam também no modo dirigido (`python3 -m unittest tests.<módulo>`).
+montado por ele; (4) os módulos de tests/ carregam também no modo dirigido (`python3 -m unittest tests.<módulo>`);
+(5) todo módulo que chama ferramenta (subprocesso ou módulo carregado) carrega o `ambiente_git`, que tira do processo o
+`GIT_DIR` e afins herdados: com ou sem `env=`, a chamada não os recebe (TESTE-HERDA-GIT-DO-AMBIENTE).
 Origem: erros de tearDown por `maintenance.lock` só em worktree (S-9)."""
 import ast
 import concurrent.futures
@@ -24,6 +26,7 @@ from modelo_git import copiar_modelo  # noqa: E402
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 CHAMADAS = {"run", "Popen", "check_output", "check_call", "call"}
+CHAMADORES = {"subprocess", "importlib", "runpy"}
 PONTO_UNICO = "sem_manutencao"
 NOMES_DE_AMBIENTE = {"env", "ambiente", "AMBIENTE", "self.env"}
 METODOS_DE_PREPARO = {"setUp", "setUpClass", "__init__"}
@@ -172,6 +175,26 @@ def problemas(fonte, nome="<modulo>", pasta=AQUI):
     return achados
 
 
+def _importa(nos):
+    """Nomes dos módulos importados pelos `import` e `from ... import` de `nos`."""
+    return {nome for no in nos for nome in ([a.name for a in no.names] if isinstance(no, ast.Import) else
+                                            [no.module or ""] if isinstance(no, ast.ImportFrom) else [])}
+
+
+@functools.lru_cache(maxsize=None)
+def carrega_o_ambiente(fonte, pasta=AQUI, vistos=frozenset()):
+    """True se carregar o módulo carrega o `ambiente_git`: import no nível do módulo, direto ou por outro de tests/."""
+    nomes = _importa(ast.parse(fonte).body) - vistos
+    origens = [pasta / f"{nome.replace('.', '/')}.py" for nome in nomes]
+    return "ambiente_git" in nomes or any(
+        carrega_o_ambiente(o.read_text(encoding="utf-8"), pasta, vistos | nomes) for o in origens if o.is_file())
+
+
+def chama_ferramenta(fonte):
+    """True se o módulo pode rodar ferramenta: importa, em qualquer nível, `subprocess`, um carregador ou um `forge_*`."""
+    return any(nome.split(".")[0] in CHAMADORES or nome.startswith("forge_") for nome in _importa(ast.walk(ast.parse(fonte))))
+
+
 def bare_sem_remoto(fonte, nome="<modulo>"):
     """Funções que criam repositório bare (`--bare`) sem chamar `remoto_sem_manutencao` na mesma função."""
     achados = []
@@ -215,16 +238,19 @@ class SemManutencao(unittest.TestCase):
         self.assertEqual(sem_manutencao()["PATH"], os.environ["PATH"])
 
 
-CARGA = f"""import os, subprocess, sys
+CAMINHO = f"""import os, subprocess, sys
 sys.path.insert(0, {str(AQUI)!r})
-from ambiente_git import sem_manutencao
 """
+CARGA = CAMINHO + "from ambiente_git import sem_manutencao\n"
 COMMIT = CARGA + """
 for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
     subprocess.run(["git", *args], cwd=sys.argv[1], env=sem_manutencao(), check=True, timeout=60)
 """
+# A chamada nova que esqueceu o `env=`: só a carga do `ambiente_git` a protege.
+COMMIT_SEM_ENV = COMMIT.replace(", env=sem_manutencao()", "").replace('["git", *args]', '["git", "-c", "maintenance.auto=false", *args]')
 # Roda o teste de `argv[1]` e imprime o `GIT_DIR` que cada ferramenta (python) chamada por ele recebeu, "-" se nenhum.
-ESPIA = CARGA + """import unittest
+# Não carrega o `ambiente_git`: quem o carrega é o módulo do teste.
+ESPIA = CAMINHO + """import unittest
 real, vistos = subprocess.run, []
 def espia(argv, *a, **k):
     if argv[0] == sys.executable:
@@ -260,7 +286,7 @@ class RepositorioHerdado(unittest.TestCase):
     def retrato(self, pasta):
         return {str(p.relative_to(pasta)): p.read_bytes() if p.is_file() else None for p in pasta.rglob("*")}
 
-    def conferir_commit(self, **alvos):
+    def conferir_commit(self, codigo=COMMIT, **alvos):
         """Com as variáveis de `alvos` (nome=caminho dentro da isca) herdadas, o commit cai no repositório do teste e a
         isca fica igual, byte a byte."""
         isca, repo = self.tmp / "isca", self.tmp / "repo"
@@ -269,7 +295,7 @@ class RepositorioHerdado(unittest.TestCase):
             (pasta / arquivo).write_text("x\n", encoding="utf-8")
         self.git("init", "-q", "-b", "main", cwd=isca)
         antes = self.retrato(isca)
-        r = self.filho(COMMIT, repo, **{nome: str(isca / alvo) for nome, alvo in alvos.items()})
+        r = self.filho(codigo, repo, **{nome: str(isca / alvo) for nome, alvo in alvos.items()})
         self.assertEqual(self.retrato(isca).keys() - antes.keys(), set(), r.stderr)
         self.assertEqual(self.retrato(isca), antes)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -292,6 +318,14 @@ class RepositorioHerdado(unittest.TestCase):
 
     def test_git_common_dir_herdado_nao_recebe_ref(self):
         self.conferir_commit(GIT_COMMON_DIR=".git")
+
+    def test_chamada_sem_env_nao_grava_na_isca(self):
+        self.assertNotIn("env=", COMMIT_SEM_ENV)
+        for alvos in ({"GIT_DIR": ".git"}, {"GIT_INDEX_FILE": ".git/index"}, {"GIT_WORK_TREE": "."},
+                      {"GIT_COMMON_DIR": ".git"}, {"GIT_OBJECT_DIRECTORY": ".git/objects"}):
+            with self.subTest(alvos), tempfile.TemporaryDirectory() as d:
+                self.tmp = Path(d)
+                self.conferir_commit(COMMIT_SEM_ENV, **alvos)
 
     def test_ferramenta_chamada_pelo_teste_nao_recebe_o_repositorio_herdado(self):
         """TESTE-HERDA-GIT-DO-AMBIENTE (E1.3599): as quatro chamadas a ferramenta do Forge que não passavam `env=`."""
@@ -352,6 +386,30 @@ class LeituraEstatica(unittest.TestCase):
         for modulo in modulos:
             with self.subTest(modulo=modulo.name):
                 self.assertEqual(problemas(modulo.read_text(encoding="utf-8"), modulo.name), [])
+
+    def test_todo_modulo_que_chama_ferramenta_carrega_o_ambiente(self):
+        lidos = [*modulos_lidos(), *sorted((AQUI / "evals").glob("*.py"))]
+        chamam = [m for m in lidos if chama_ferramenta(m.read_text(encoding="utf-8"))]
+        self.assertGreaterEqual(len(chamam), 400, "a leitura deveria alcançar os módulos que chamam ferramenta")
+        for modulo in chamam:
+            with self.subTest(modulo=modulo.name):
+                self.assertTrue(carrega_o_ambiente(modulo.read_text(encoding="utf-8")),
+                                "ponha `import ambiente_git` no nível do módulo: a chamada herdaria o GIT_DIR de quem roda a suíte")
+
+    def test_carga_do_ambiente_so_vale_no_nivel_do_modulo(self):
+        for fonte in ("import subprocess\n", "from subprocess import run\n", "def f():\n    import subprocess as s\n",
+                      "import importlib.util\n", "from importlib.machinery import SourceFileLoader\n", "import forge_git\n"):
+            with self.subTest(fonte):
+                self.assertTrue(chama_ferramenta(fonte))
+                self.assertFalse(carrega_o_ambiente(fonte))
+        self.assertFalse(chama_ferramenta("import json\n"))
+        self.assertTrue(carrega_o_ambiente("import ambiente_git\n"))
+        self.assertFalse(carrega_o_ambiente("def f():\n    import ambiente_git\n"))
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "apoio.py").write_text("from ambiente_git import sem_manutencao\n", encoding="utf-8")
+            (Path(d) / "volta.py").write_text("import volta\n", encoding="utf-8")
+            self.assertTrue(carrega_o_ambiente("from apoio import x\n", Path(d)))
+            self.assertFalse(carrega_o_ambiente("import volta\n", Path(d)))
 
     def test_ambiente_por_chamada_nao_por_modulo(self):
         monta = 'def a():\n    env = sem_manutencao({})\n    subprocess.run(["git", "init"], env=env)\n'
