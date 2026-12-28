@@ -74,12 +74,12 @@
     },
     {
       "id": "M8",
-      "guarda": "CATRACA-DEFEITOS-TRIADOS: só as specs de tests/mutantes/ são comparadas",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: arquivo que não é spec não entra na comparação nem carrega a ferramenta",
       "arquivo": "tests/catraca.py",
       "de": "specs = [a for a in alterados(raiz, b, h) if SPEC_DE_MUTANTES.fullmatch(a)]",
       "para": "specs = [a for a in alterados(raiz, b, h) if True]",
       "testes": [
-        "tests.test_catraca.MutanteRemovido.test_trecho_que_mudou_saiu_ou_arquivo_apagado_passa"
+        "tests.test_catraca.MutanteRemovido.test_diff_sem_spec_nao_carrega_a_ferramenta_e_a_que_nao_carrega_barra"
       ]
     },
     {
