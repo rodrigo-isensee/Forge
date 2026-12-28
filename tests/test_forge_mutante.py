@@ -142,6 +142,19 @@ class Veredito(unittest.TestCase):
         self.assertEqual(self.f.veredito([A, B, "tests.m.T.c"], [{"id": A, "res": "falha"}, pulado]),
                          ("inválido", "teste declarado que não rodou: tests.m.T.c"))  # a morte não cobre o que não rodou
 
+    def test_marcado_so_quando_o_declarado_nao_tem_outro_resultado(self):  # E1.4179
+        A, B, C = "tests.m.T.a", "tests.m.T.b", "tests.m.T.c"
+        ok, marcado = {"id": A, "res": "ok"}, {"id": B, "res": "falha esperada"}
+        self.assertEqual(self.f.marcados_de([B], [marcado]), [B])
+        self.assertEqual(self.f.marcados_de([A, B], [ok, marcado]), [B])
+        self.assertEqual(self.f.marcados_de(["tests.m.T"], [marcado]), ["tests.m.T"])  # a classe em que todos são marcados
+        self.assertEqual(self.f.marcados_de([B, C], [marcado, {"id": C, "res": "pulado"}]), [B])
+        self.assertEqual(self.f.marcados_de(["tests.m.T"], [ok, marcado]), [])  # outro teste da classe dá o veredito
+        self.assertEqual(self.f.marcados_de([A], [ok, marcado]), [])
+        for res in ("falha", "erro"):  # o controle vermelho de verdade não se esconde atrás do aviso
+            self.assertEqual(self.f.marcados_de([A, B], [{"id": A, "res": res}, marcado]), [], res)
+        self.assertEqual(self.f.marcados_de([B, C], [marcado]), [])  # C não rodou: segue controle vermelho
+
     def test_registro_marca_o_erro_de_carga(self):  # MUTANTE-ERRO-INVALIDO
         class Falso:
             def __init__(self, ident):
@@ -903,6 +916,26 @@ class Execucao(unittest.TestCase):
                 self.assertTrue(linhas[-2].startswith(motivo), linhas)
                 self.assertEqual(linhas[-1], f"rc={128 + sinal}")
                 self.assertEqual([x.name for x in self.tmp.iterdir()], [log.name], "sobrou cópia em $TMPDIR")
+
+    def test_expected_failure_sai_2_com_aviso_proprio_e_o_sucesso_inesperado_segue_falha(self):  # E1.4179
+        marca = "\n    @unittest.expectedFailure\n    def "
+        self.gravar("tests/test_lib.py", TESTE + marca + "test_marcado(self):\n        self.assertEqual(lib.limite(11), 0)\n"
+                    + marca + "test_passa(self):\n        self.assertEqual(lib.limite(11), 2)\n")
+        self.salvar()
+        nome = "tests.test_lib.T.test_marcado"
+        aviso = f"M1 · sem veredito · lib.py · teste declarado marcado expectedFailure: {nome} (a falha é esperada"
+        equivalente = {**mutante(testes=[nome]), "equivalente": "o teste marcado não confirma isto"}
+        # com x >= 100, o marcado passaria (sucesso inesperado): nem assim conta como morte
+        for m in (mutante(testes=[nome]), mutante(testes=["tests.test_lib.T.test_borda", nome]), equivalente):
+            with self.subTest(m=m):
+                r = self.rodar(self.spec(m))
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(aviso, r.stdout)
+                self.assertNotIn("controle vermelho", r.stdout)
+        r = self.rodar(self.spec(mutante(testes=["tests.test_lib.T.test_passa"])))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("M1 · controle vermelho · lib.py", r.stdout)
+        self.assertNotIn("expectedFailure", r.stdout)
 
     def test_teste_pulado_sai_2_sem_veredito_e_o_sobrevivente_segue_1(self):  # DEFEITO-MUTANTE-PULADO-SOBREVIVE
         self.gravar("tests/test_lib.py", TESTE + "\n    def test_pula(self):\n        self.skipTest('sandbox')\n")
