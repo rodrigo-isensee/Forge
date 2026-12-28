@@ -3,49 +3,57 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-ensaio-pedido
-commit: 126f4b82d34b16ecd5db0294eefeb47a984258a0
+commit: fe2856343fdff33883f947719f64c66b404e3c81
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-28
 ---
-# QA: PR 1906, o ensaio do fechamento confere o pedido (E1.4294)
+# QA: PR 1906, o ensaio decide pela resposta do forge-check (revalidação, E1.4317)
 
-- ci: 126f4b82d34b16ecd5db0294eefeb47a984258a0 verde
-  `gh pr checks 1906` no head: suíte (10 partes), mutação (specs do diff), verificações longas, instalação e catraca verdes; só `bateria (espera parecer)` pendente, à espera do parecer.
+- ci: fe2856343fdff33883f947719f64c66b404e3c81 verde
+  `gh pr checks 1906` nesse head: suíte (10 partes), mutação (as duas specs do diff), verificações longas, instalação e catraca verdes; `bateria (suíte verde, falta parecer)` à espera do parecer.
 
-afrouxamento real: não · o ensaio ganha uma recusa (sai com 1 onde saía com 0) e a rodada real não muda. A única troca em teste existente é o `forge-check` falso de `tests/test_fechar.py`, que passa a responder à leitura `criterios` sem anotá-la; nenhuma asserção saiu, as que barram `gh` e `forge-check pr` no ensaio seguem, e a leitura nova é provada em `tests/test_fechar_dryrun_pedido.py` com o `forge-check` real.
+afrouxamento real: não · contra a `develop`, o ensaio só ganha uma recusa e a rodada real não muda. Contra o head do parecer anterior (`126f4b82`), a leitura ficou mais estreita: o código 1 só vale com a linha de resposta no começo, o código 2 só com o motivo de pedido sem item `C-n`, e outro código diferente de 0 recusa. O único aceite novo é o do pedido válido cujo texto cita a frase do erro, recusa que era indevida. Nenhuma asserção saiu.
+
+## O que mudou desde o parecer anterior
+`bin/forge-fechar` (a leitura da resposta), `bin/forge-testes` (o módulo sai da lista escrita à mão e entra pela descoberta automática e pelo `COBRE` do teste), o fragmento do changelog, as duas specs de mutantes e três testes novos.
 
 ## Critério → teste → resultado
+Todos em `tests/test_fechar_dryrun_pedido.py`, com o `forge-check` real salvo onde o teste o troca.
+
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Pedido certo passa o ensaio | CT-01 | pedido com arquivo, com e sem critério provado; slug da branch com um pedido nos briefs | passou |
-| Nome da branch é recusado | CT-02 | nome com barra | passou |
-| Caminho de arquivo é recusado | CT-03 | caminho relativo, absoluto e nome terminado em `.md` | passou |
-| Pedido inexistente é recusado | CT-04 | id que não existe, sem a branch local | passou |
-| Teste novo falha na base | CT-05 | n/a | passou |
-| Rodada real não muda | CT-06 | n/a | passou |
-| Ensaio não recusa o que a rodada real aceita | CT-07 | slug sem brief e com dois pedidos nos briefs | passou |
+| Pedido certo passa o ensaio | `pedido_que_existe`, `criterio_ainda_sem_prova`, `slug_..._um_pedido_nos_briefs` | sem item `C-n`, critério sem prova, slug | passou |
+| Nome da branch é recusado | `nome_da_branch_no_lugar_do_pedido` | nome com barra | passou |
+| Caminho de arquivo é recusado | `caminho_do_arquivo_no_lugar_do_id` | caminho relativo | passou |
+| Pedido inexistente é recusado | `pedido_que_nao_existe` | sem a branch local, nada escrito | passou |
+| Rodada real não muda | `a_rodada_real_tambem_para` | n/a | passou |
+| Slug: ensaio como o passo 1 | `slug_..._sem_brief_ou_com_dois`, `nome_errado_com_brief` | zero e dois pedidos | passou |
+| O texto do pedido não decide (caso da segurança) | `criterio_que_cita_a_frase_do_erro` | frase do erro no critério | passou |
+| O nome da pasta não decide (caso da segurança) | `pasta_recusada_com_o_nome_da_resposta` | pasta recusada com o texto da resposta | passou |
+| A resposta vale no começo da linha e com o código dela | `resposta_so_vale_no_comeco_da_linha` | texto no meio da linha; código 3 | passou |
 
-## Cenários e resultado real
-Ensaios só em repositório temporário (`gh` falso, `forge-check` real), fora da cópia do autor.
+## Resultado real
+No head, `python3 -m unittest tests.test_fechar_dryrun_pedido`: `Ran 17 tests`, `OK`. Carga da máquina no início: `27.29 25.24 23.71`.
 
-- **CT-01:** `real --ref melhoria/x --dry-run` sai com 0 e imprime os passos. No repositório temporário mudam só o log da execução e o estado do `promover-homolog` falso (o passo 1c, que só lê).
-- **CT-02 a CT-04:** `melhoria/x`, `docs/pedidos/real.md`, um caminho absoluto, `real.md` e `reel` saem com 1, com `parou antes do passo 1 do --dry-run`, o motivo e o próximo passo (`rode de novo com o id do pedido ... --ref melhoria/x --dry-run; ... --raiz-pedidos <pasta>`). Comparados os arquivos do repositório, do `.git`, da origem e da pasta de pedidos antes e depois: o único arquivo novo é o log da execução, na pasta de logs, que o script já criava antes deste diff.
-- **CT-05:** `bin/forge-testes --vermelho 8ba91a49d5efc642403cbed43390a9b51f69afd5 --modulos test_fechar_dryrun_pedido`. No head, `python3 -m unittest tests.test_fechar_dryrun_pedido`: `Ran 14 tests`, `OK`.
+Os três testes novos falham no head anterior (`bin/forge-testes --vermelho 126f4b82d34b16ecd5db0294eefeb47a984258a0 --modulos test_fechar_dryrun_pedido`, em cópias descartáveis):
 
 ```
-vermelho: base=8ba91a49d5ef head=126f4b82d34b módulos=test_fechar_dryrun_pedido (restrito por --modulos)
-revertidos à base: bin/forge-fechar, bin/forge-testes, changelog.d/v049-fechar-ensaio-pedido.md, docs/fechamento-integrador.md
-mantidos no HEAD: tests/mutantes/v049-fechar-ensaio-pedido.json, tests/test_fechar.py, tests/test_fechar_dryrun_pedido.py
-contagem: não prova (passa na base)=5; prova (asserção)=9
+vermelho: base=126f4b82d34b head=fe2856343fdf módulos=test_fechar_dryrun_pedido (restrito por --modulos)
+revertidos à base: bin/forge-fechar, bin/forge-testes, changelog.d/v049-fechar-ensaio-pedido.md, docs/qa/v049-fechar-ensaio-pedido.md, docs/reviews/v049-fechar-ensaio-pedido.md, docs/security/v049-fechar-ensaio-pedido.md
+mantidos no HEAD: tests/mutantes/v049-fechar-ensaio-pedido-2.json, tests/mutantes/v049-fechar-ensaio-pedido.json, tests/test_fechar_dryrun_pedido.py
+test_criterio_que_cita_a_frase_do_erro_nao_recusa_o_pedido · H=ok · B=falha · prova (asserção)
+test_pasta_recusada_com_o_nome_da_resposta_nao_passa · H=ok · B=falha · prova (asserção)
+test_resposta_so_vale_no_comeco_da_linha_e_com_o_codigo_dela · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=14; prova (asserção)=3
 ```
 
-  Os 9 que provam são os de recusa (nome da branch, caminho, inexistente, nome errado com brief, slug sem brief ou ambíguo, `forge-check` que quebra, três de `--raiz-pedidos`). Os 5 que passam na base guardam o que não podia mudar: aceitação do pedido certo (três), rodada real e `--limpar`.
-- **CT-06:** em `bin/forge-fechar` o diff traz comentário, a função `conferir_pedido_do_ensaio` e uma chamada dela dentro do bloco do `--dry-run`; a função não tem outro chamador. O teste da rodada real com os nomes errados passa na base e no head.
-- **CT-07:** com o slug e parecer `pedido: x`: um pedido nos briefs, ensaio 0 e rodada real 0; sem brief, ensaio 1 e rodada real 1 no passo 1; dois pedidos nos briefs, ensaio 1 e rodada real 1 no passo 1. O `forge-check criterios v049`, sobre o pedido real sem item `C-n`, cai na resposta que o ensaio aceita.
+Os 14 que passam na base guardam o comportamento que não podia mudar. Os casos do parecer anterior e os dois da segurança foram repetidos por esses testes. Não repetidos nesta volta: o caminho absoluto, o nome terminado em `.md` e a rodada real aceitando o slug com um pedido nos briefs, que passaram no head anterior. Uma sonda avulsa para eles foi recusada por um hook e não foi refeita por outro meio.
 
-Mutação: a do CI (`mutação (specs do diff)`, verde no head, spec `tests/mutantes/v049-fechar-ensaio-pedido.json`), sem repetição local por ordem do brief. Conferida a lista contra o diff: cada linha de decisão nova da função tem mutante.
+Por leitura, sem execução: a recusa da pasta passa por `nome_seguro`, que escapa a quebra de linha, então o nome de uma pasta não abre uma linha nova de resposta.
+
+Mutação: a do CI, verde nas duas specs, sem repetição local por ordem do brief. `bin/forge-mutante --cobertura --base 126f4b82d34b16ecd5db0294eefeb47a984258a0` sai com 0; a única linha sem mutante é `bin/forge-fechar:2530`, a declaração de variáveis locais, que não decide nada.
