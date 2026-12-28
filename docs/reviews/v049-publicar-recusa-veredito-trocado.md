@@ -3,34 +3,29 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-publicar-recusa-veredito-trocado
-commit: e00b2d345c6189eddb9ff766ef2984101b9d64fe
+commit: 3c5bf66d7781ee1125b06f735c572b87361cc881
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-28
 ---
-# Review: v049 (E1.4216, PR 1890, código da E1.4197)
+# Review: v049 (E1.4227, PR 1890, revalidação depois da volta E1.4222)
 
-- ci: e00b2d345c6189eddb9ff766ef2984101b9d64fe verde
+- ci: 3c5bf66d7781ee1125b06f735c572b87361cc881 verde
 
-Base 28756934 (Base-sha do brief). Diff lido inteiro, quatro arquivos: `bin/forge_pareceres.py`, `tests/test_forge_pareceres.py`, `tests/mutantes/v049-publicar-veredito.json` e o fragmento de `changelog.d/`. No CI do head, os checks estão concluídos e verdes, inclusive as dez partes da suíte e a mutação da spec do diff; esperam só `bateria (espera parecer)` e `catraca (espera rótulo)`.
-
-## Achados
-- A1 (recomendado) tests/mutantes/v049-publicar-veredito.json:87 · a spec tem 9 mutantes; a regra das guardas do diff (agents/tech-lead.md:27) manda abrir a `-2.json` quando passa de 8.
-- A2 (recomendado) docs/adr/0019-parecer-como-status.md:30 · a ADR lista o que o `publicar` confere antes de gravar e não cita a recusa nova (aprovar o commit que o mesmo papel já reprovou na branch). Uma frase nesse item basta.
+Delta lido: de e00b2d345c6189eddb9ff766ef2984101b9d64fe a 3c5bf66d7781ee1125b06f735c572b87361cc881, pelo `forge-check parecer delta`: `bin/forge_pareceres.py`, `tests/test_forge_pareceres.py`, três specs em `tests/mutantes/` e o fragmento de `changelog.d/`, mais o corpo do PR. No CI do head, as dez partes da suíte e a mutação das três specs estão verdes; esperam só `bateria (espera parecer)` e `catraca (espera rótulo)`.
 
 ## Parecer
-Aprovado. O PR faz o que a E1.4197 pede, num comportamento só, com 27 linhas somadas em `bin/`.
+Aprovado, sem achado novo. Nenhuma grafia do cabeçalho que o `publicar` aceita deixa um reprovado virar aprovado no mesmo commit.
 
-- **Reprovado para aprovado:** recusado antes do comentário, sem comentário, status nem registro gravado (`bin/forge_pareceres.py:550`, dentro do `try`, com `já gravado: nada`). Olha todas as versões e todas as páginas, então um aprovado mais novo não esconde o reprovado antigo.
-- **Aprovado para reprovado:** aceito. A condição da linha 550 deixa o reprovado fora da leitura, e o caminho dele é o mesmo da `develop`. O status do papel passa a falha, o agregado a `pending`, e o commit não volta a aprovado.
-- **Leitura de status que falha:** aprovar é recusado (erro do `gh` ou resposta fora da forma). O reprovado grava o comentário e o status em falha; o erro só aparece depois, no cálculo do agregado, que já era assim, e o comando sai com rc 1 dizendo o que ficou gravado.
-- **Outro papel:** não conta, porque o contexto do status é o do papel.
-- **Outra branch no mesmo commit:** não conta só quando o comentário íntegro (sha256 da descrição) prova a outra branch. Sem prova (comentário editado, sem `branch:`, sem `target_url`), conta como a mesma e recusa. Se o comentário foi apagado, a leitura falha e também recusa.
-- **`riscos-aceitos`:** segue a regra do aprovado nos dois sentidos: não sai depois de um reprovado, e o reprovado sai depois dele.
-- **Mensagem da recusa:** nomeia o commit, o papel, o veredito anterior com o link e o caminho certo (commit novo, com a nova revisão publicada nele). O caminho é provado por `test_commit_novo_muda_o_veredito`.
-- **Teste antigo:** voltou à forma da `develop`. A primeira versão do PR mudava uma linha dele; o diff atual do arquivo de testes não remove nem altera linha nenhuma, só soma.
-- **Corpo do PR:** bate com o código, inclusive nos limites declarados (a conferência da entrega segue recusando os dois sentidos; não há trava entre a leitura e a gravação). Traz medida e critério de reversão.
+- **Por que fecha a classe, e não só as grafias achadas:** o `publicar` só grava com o `branch:` que o `forge-check` lê igual ao nome do PR. O leitor de `bin/forge_pareceres.py:220` agora corta o cabeçalho na mesma linha e apara o valor do mesmo modo. Então, para um reprovado publicado, ele lê a mesma branch ou não lê nenhuma, e sem `branch:` a recusa conta como da mesma.
+- **Prova por sorteio:** 400 mil cabeçalhos com brancos comuns e Unicode, aberturas e fechos variados e `branch:` falso no cabeçalho e no corpo; 112.290 passam no `ler_frontmatter` com a branch, o tipo e o veredito certos. Lidos como de outra branch: 14.777 com o leitor anterior, nenhum com o novo. A sonda compara os leitores; o caminho pelo comando é o dos testes, com o `gh` falso.
+- **Parecer hoje aceito que passa a recusado:** confirmado, e só no caso construído que o corpo descreve. No sorteio, cinco casos, todos com o fecho `---` com branco sobrando e o campo certo no corpo antes de outro `---`. Neles o campo do cabeçalho não era lido (sem espaço comum depois dos dois pontos), o que também é não bater com o status. O erro é para o lado seguro, e republicar com o cabeçalho limpo resolve.
+- **Parecer hoje descartado que passa a valer:** só o que difere por branco. No sorteio, nenhum deles tinha commit, branch, pedido, tipo ou veredito que o `forge-check` lesse diferente do status. O reprovado com branco sobrando também passa a valer como reprovado.
+- **Testes:** as sete grafias passam pelo comando, pela leitura e pela comparação direta com o `ler_frontmatter`, com a contagem afirmada; há teste de que campo de fato diferente segue recusado e de que outra branch com branco sobrando segue sendo outra.
+- **Spec de outro pedido (`tests/mutantes/v0481-f1-parecer-fora-2.json`):** a troca do `pedido` não tira prova de ninguém. Os oito mutantes, as guardas e os testes são os mesmos; só o trecho da linha mudada foi realinhado, com a mesma troca. Com o `pedido` antigo, os ids dela repetiam os de quatro outras specs, e a conferência recusa id repetido na spec que o diff toca. O nome novo é o do arquivo, e a mutação dela passou no CI. As duas specs irmãs seguem com o `pedido` antigo, intactas.
+- **Spec nova (`tests/mutantes/v049-publicar-veredito-2.json`):** leva o mutante que passava de oito, sem alteração (resolve o A1 da rodada anterior), e cobre as duas partes da leitura mudada. `forge-mutante --conferir` acha todos os trechos no lugar.
+- **Corpo do PR:** bate com o código. O A2 da rodada anterior (frase na ADR 0019) era recomendado e está declarado em "Fora deste PR".
 
-afrouxamento real: não. Em relação à `develop`, a mudança só acrescenta uma recusa ao aprovar; o caminho do reprovado, a leitura dos pareceres e a conferência da entrega não mudam. O rótulo é pedido só porque `bin/forge_pareceres.py` é arquivo de controle.
+afrouxamento real: não. Aprovar um commit reprovado fica mais difícil. A leitura (`ler`, `vigentes` e a catraca) passa a aceitar branco sobrando no cabeçalho, inclusive em `afrouxa: não`, mas o sha256 do comentário, a conta, o registro e a igualdade de cada campo seguem exigidos: só deixa de contar o branco, que não muda o que o revisor escreveu. O rótulo é pedido porque `bin/forge_pareceres.py` é arquivo de controle.
 
-Testes rodados aqui, um módulo por vez: `tests.test_forge_pareceres.VereditoTrocado` (14 testes, OK) e `tests.test_forge_pareceres.Comando.test_veredito_trocado_pelo_comando` (1 teste, OK). A suíte e a mutação são as do CI; não rodei mutante à mão. Nenhuma publicação real testou a recusa: a prova é com o `gh` falso.
+Testes rodados aqui, só em `tests/test_forge_pareceres.py`: as classes `VereditoTrocado` e `Frontmatter`, o teste do comando com as sete grafias e três da leitura; 22 testes, OK. A suíte e a mutação são as do CI. Nenhuma publicação real testou a recusa.
