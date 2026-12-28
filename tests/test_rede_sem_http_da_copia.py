@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
 from test_forge import carregar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -30,7 +30,8 @@ SENHA = "Basic " + base64.b64encode(b"u:DONO").decode()
 
 
 def versao_do_git():
-    return tuple(int(n) for n in re.findall(r"\d+", subprocess.run(["git", "--version"], capture_output=True, text=True).stdout)[:2])
+    texto = subprocess.run(["git", "--version"], capture_output=True, text=True, env=sem_git_herdado()).stdout
+    return tuple(int(n) for n in re.findall(r"\d+", texto)[:2])
 
 
 class RedeSemHttpDaCopia(unittest.TestCase):
@@ -52,6 +53,7 @@ class RedeSemHttpDaCopia(unittest.TestCase):
         self.git("init", "-q", "-b", "develop", str(self.autor))
         self.commitar()
         self.git("clone", "-q", "--bare", str(self.autor), str(self.nu))
+        remoto_sem_manutencao(self.nu)
         self.git("clone", "-q", str(self.nu), str(self.rep))
         self.pedidos, self.estranho = [], []
         self.cert = self.certificado("dono")
@@ -64,11 +66,13 @@ class RedeSemHttpDaCopia(unittest.TestCase):
     # montagem
 
     def git(self, *args, cwd=None):
-        return subprocess.run(["git", *args], cwd=cwd or self.tmp, check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", *args], cwd=cwd or self.tmp, check=True, capture_output=True, text=True,
+                              env=sem_manutencao()).stdout.strip()
 
     def git_comum(self, *args):
         """O comando sem proteção, na cópia: o caso só prova algo se ali a chave vale."""
-        return subprocess.run(["git", *args], cwd=self.rep, capture_output=True, stdin=subprocess.DEVNULL, timeout=60).returncode
+        return subprocess.run(["git", *args], cwd=self.rep, capture_output=True, stdin=subprocess.DEVNULL, timeout=60,
+                              env=sem_manutencao()).returncode
 
     def commitar(self):
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "c", cwd=self.autor)
