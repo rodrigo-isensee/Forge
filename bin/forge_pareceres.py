@@ -9,8 +9,10 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+ESPERAS = (1, 2, 4, 8, 15)  # segundos entre as leituras do comentário recém-criado que dá 404 (E900.556): 30 s ao todo
 CONTEXTOS = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca": "parecer-seguranca",
              "revisao-devops": "parecer-devops"}  # lista fechada, sem barra (ADR 0019, seção 2; M2.1)
 AGREGADO = "pareceres"
@@ -61,6 +63,10 @@ SUBPASTAS_RECUSADAS = ("ameacas", "aceites")  # de docs/security/, pelo começo 
 
 class Recusa(Exception):
     pass
+
+
+class NaoAchado(Recusa):
+    """O `gh` respondeu HTTP 404 (E900.556); quem captura `Recusa` segue recusando na hora."""
 
 
 def e_parecer(caminho, raiz=None):
@@ -160,16 +166,40 @@ def registrar(pasta, sha, contexto, sha256, comentario):
         raise Recusa(f"registro de publicação não gravado ({type(e).__name__}) (M4.1)") from None
 
 
+def chamada(args):
+    """O nome da chamada na mensagem de erro: `gh api <método> <rota>` com rota `repos/`; sem ela, os dois primeiros argumentos."""
+    rota = next((a for a in args if a.startswith("repos/")), None) if args[0] == "api" else None
+    return f"gh api {'POST' if 'POST' in args else 'GET'} {rota}" if rota else f"gh {' '.join(args[:2])}"
+
+
 def gh(raiz, args, corpo=None):
-    """O JSON da saída de `gh <args>`, com `corpo` em JSON na entrada (`--input -`); falha, sem `gh` ou ilegível: Recusa."""
+    """O JSON da saída de `gh <args>`, com `corpo` em JSON na entrada (`--input -`); falha, sem `gh` ou ilegível: Recusa, e
+    `NaoAchado` no HTTP 404."""
     try:
         r = subprocess.run(["gh", *args], cwd=raiz, capture_output=True, text=True, timeout=60,
                            input="" if corpo is None else json.dumps(corpo))
         if r.returncode:
-            raise Recusa(f"gh {' '.join(args[:2])} saiu com {r.returncode}: {r.stderr.strip()[:200]}")
+            erro = NaoAchado if "(HTTP 404)" in r.stderr else Recusa
+            raise erro(f"{chamada(args)} saiu com {r.returncode}: {r.stderr.strip()[:200]}")
         return json.loads(r.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-        raise Recusa(f"gh {' '.join(args[:2])} sem resposta legível ({type(e).__name__})") from None
+        raise Recusa(f"{chamada(args)} sem resposta legível ({type(e).__name__})") from None
+
+
+def reler(raiz, args):
+    """O `gh` da releitura no `publicar`, só dela: no 404, o servidor pode ainda não mostrar o comentário recém-criado, e a leitura
+    se repete depois de cada espera de `ESPERAS`. Outro erro, ou o 404 depois da última: Recusa. Nas outras leituras o 404 pode ser
+    comentário apagado, e no POST repetir duplica: por isso a espera não mora no `gh`."""
+    for espera in ESPERAS:
+        try:
+            return gh(raiz, args)
+        except NaoAchado:
+            time.sleep(espera)
+    try:
+        return gh(raiz, args)
+    except NaoAchado as e:
+        raise Recusa(f"{e}; {len(ESPERAS) + 1} leituras em {sum(ESPERAS)} s; rode o mesmo comando de novo, o comentário será "
+                     "aproveitado") from None
 
 
 def repositorio_do_remoto(raiz):
@@ -614,9 +644,28 @@ def recusar_troca(raiz, repo, sha, tipo, veredito, branch):
                          f"`{veredito}`: para aprovar, faça um commit novo e publique a nova revisão nele")
 
 
+def sem_status(raiz, repo, pr, sha, texto):
+    """E900.556: o comentário que uma publicação interrompida deixou no PR: da conta aceita, com o `texto`, a URL deste PR e nenhum
+    status do `sha` apontado para ele (dois status no mesmo comentário não valem: `repetido`). Sem nenhum, ou com a lista ou os
+    statuses ilegíveis: None, e o `publicar` cria outro; esta busca nunca segura um reprovado."""
+    try:
+        paginas = gh(raiz, ["api", "--hostname", repo[0], "--paginate", "--slurp",
+                            f"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments?per_page=100"])
+        iguais = [c for p in paginas for c in p
+                  if login(c.get("user")) in contas_aceitas(raiz)
+                  and normalizar(str(c.get("body"))) == normalizar(texto)
+                  and c.get("html_url") == f"{pr['url']}#issuecomment-{int(c['id'])}"]
+        alvos = [URL_DO_COMENTARIO.fullmatch(str(s.get("target_url"))) for s in statuses_de(raiz, repo, sha)] if iguais else []
+        usados = {int(u[5]) for u in alvos if u}
+        return next((c for c in iguais if int(c["id"]) not in usados), None)
+    except (Recusa, KeyError, TypeError, AttributeError, ValueError):
+        return None
+
+
 def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados, exigidos, aceito=None):
-    """Comentário no PR, releitura do corpo, o agregado em `pending`, o status do contexto do papel e o agregado recalculado:
-    falha em qualquer passo nunca deixa um `success` velho no agregado. Recusa depois do PR diz o que já ficou gravado.
+    """Comentário no PR (o que ficou `sem_status`, ou um novo), releitura do corpo (`reler`), o agregado em `pending`, o status do
+    contexto do papel e o agregado recalculado: falha em qualquer passo nunca deixa um `success` velho no agregado. Recusa depois
+    do PR diz o que já ficou gravado.
     `aceito` vai ao `pr_aberto`; o status e o agregado ficam em `sha`, o código revisado. Devolve (url do comentário, agregado)."""
     if tipo not in CONTEXTOS or veredito not in ESTADOS or not re.fullmatch(r"[0-9a-f]{40}", sha or ""):
         raise Recusa(f"tipo `{tipo}`, veredito `{veredito}` ou commit fora da lista")
@@ -628,10 +677,12 @@ def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados
     try:
         if ESTADOS[veredito] == "success":  # reprovar nunca espera a leitura nem é recusado pelo veredito anterior (E1.4197)
             recusar_troca(raiz, repo, sha, tipo, veredito, branch)
-        criado = gh(raiz, ["api", "--hostname", repo[0], "-X", "POST", f"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments",
-                           "--input", "-"], {"body": texto})
+        criado = sem_status(raiz, repo, pr, sha, texto)
+        if criado is None:
+            criado = gh(raiz, ["api", "--hostname", repo[0], "-X", "POST",
+                               f"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments", "--input", "-"], {"body": texto})
         gravado = f"o comentário no PR #{pr['number']}"
-        lido = gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{int(criado['id'])}"])
+        lido = reler(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{int(criado['id'])}"])
         if normalizar(str(lido.get("body"))) != normalizar(texto):
             raise Recusa("o corpo devolvido pela API difere do arquivo local; status não gravado (M5.3)")
         if (url := lido.get("html_url")) != f"{pr['url']}#issuecomment-{int(criado['id'])}":
