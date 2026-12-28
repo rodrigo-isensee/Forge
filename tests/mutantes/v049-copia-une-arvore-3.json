@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-une-arvore",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta trocada por link depois do lstat não é seguida (U1)",
+      "arquivo": "bin/forge-copia",
+      "de": "entrar(lambda n, fd: os.open(n, SEM_LINK, dir_fd=fd), (nome, a), (nome, b))",
+      "para": "entrar(lambda n, fd: os.open(n, os.O_RDONLY, dir_fd=fd), (nome, a), (nome, b))",
+      "testes": [
+        "tests.test_forge_copia_unir.U1SemLink.test_pasta_trocada_por_link_entre_a_conferencia_e_a_abertura"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): só arquivo comum na cópia (U1)",
+      "arquivo": "bin/forge-copia",
+      "de": "elif stat.S_ISREG(sa.st_mode) and stat.S_ISREG(sb.st_mode) and",
+      "para": "elif stat.S_ISREG(sb.st_mode) and",
+      "testes": [
+        "tests.test_forge_copia_unir.U1SemLink.test_link_do_tamanho_do_arquivo_nao_e_aberto"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): só arquivo comum na fonte (U1)",
+      "arquivo": "bin/forge-copia",
+      "de": "elif stat.S_ISREG(sa.st_mode) and stat.S_ISREG(sb.st_mode) and",
+      "para": "elif stat.S_ISREG(sa.st_mode) and",
+      "testes": [
+        "tests.test_forge_copia_unir.U1SemLink.test_link_do_tamanho_do_arquivo_nao_e_aberto"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): só o mesmo tamanho",
+      "arquivo": "bin/forge-copia",
+      "de": "and sa.st_size == sb.st_size > 0:",
+      "para": "and sa.st_size > 0:",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_o_que_falta_na_fonte_o_vazio_e_o_de_outro_tamanho_nao_sao_abertos_nem_viram_aviso"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o vazio não é aberto",
+      "arquivo": "bin/forge-copia",
+      "de": "and sa.st_size == sb.st_size > 0:",
+      "para": "and sa.st_size == sb.st_size:",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_o_que_falta_na_fonte_o_vazio_e_o_de_outro_tamanho_nao_sao_abertos_nem_viram_aviso"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): só a mesma montagem (U1)",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if sa.st_dev != sb.st_dev:",
+      "para": "                    if False:",
+      "testes": [
+        "tests.test_forge_copia_unir.U1SemLink.test_arquivo_de_outra_montagem_e_pulado_sem_abrir"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o arquivo trocado por link depois do lstat não é seguido, e nada abre para escrita (U1, U4)",
+      "arquivo": "bin/forge-copia",
+      "de": "abrir_dois(abrir_regular, (nome, a), (nome, b))",
+      "para": "abrir_dois(lambda n, d: os.open(n, os.O_RDWR, dir_fd=d), (nome, a), (nome, b))",
+      "testes": [
+        "tests.test_forge_copia_unir.U1SemLink.test_arquivo_trocado_por_link_entre_a_conferencia_e_a_abertura",
+        "tests.test_forge_copia_unir.U4SoLeitura.test_arquivo_0444_e_unido_e_nada_abre_para_escrita"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): os fds fecham a cada arquivo (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "                        for fd in fds:\n                            os.close(fd)\n",
+      "para": "                        pass\n",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_os_iguais_sao_unidos_em_todo_nivel_e_a_linha_conta"
+      ]
+    }
+  ]
+}

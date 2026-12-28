@@ -1,0 +1,27 @@
+{
+  "pedido": "v049-mutante-import-da-copia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a pasta do script original sai do sys.path do executor",
+      "arquivo": "bin/forge-mutante",
+      "de": "Path(p).resolve() != original",
+      "para": "True",
+      "testes": [
+        "tests.test_mutante_import_da_copia.ImportDaCopia.test_modulo_de_bin_vem_da_copia_mutada",
+        "tests.test_mutante_import_da_copia.ImportDaCopia.test_sem_a_bin_da_copia_no_caminho_o_import_falha_a_vista"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a pasta sai de qualquer posição do sys.path e por link",
+      "arquivo": "bin/forge-mutante",
+      "de": "Path(p).resolve() != original",
+      "para": "Path(p) != original",
+      "testes": [
+        "tests.test_mutante_import_da_copia.ImportDaCopia.test_bin_original_por_link_no_pythonpath_tambem_sai"
+      ]
+    }
+  ]
+}

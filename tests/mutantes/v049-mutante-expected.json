@@ -1,0 +1,96 @@
+{
+  "pedido": "v049-mutante-expected",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "MEF-M1",
+      "guarda": "o expectedFailure fica no registro",
+      "arquivo": "bin/forge-mutante",
+      "de": "self.anotar(teste, \"falha esperada\")",
+      "para": "pass",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_expected_failure_sai_2_com_aviso_proprio_e_o_sucesso_inesperado_segue_falha"
+      ]
+    },
+    {
+      "id": "MEF-M2",
+      "guarda": "declarado sem registro segue controle vermelho",
+      "arquivo": "bin/forge-mutante",
+      "de": "if not all(resultados) or any(",
+      "para": "if any(",
+      "testes": [
+        "tests.test_forge_mutante.Veredito.test_marcado_so_quando_o_declarado_nao_tem_outro_resultado"
+      ]
+    },
+    {
+      "id": "MEF-M3",
+      "guarda": "falha ou erro no controle não se esconde atrás do aviso",
+      "arquivo": "bin/forge-mutante",
+      "de": "if not all(resultados) or any(e[\"res\"] in (\"falha\", \"erro\") for e in registro):",
+      "para": "if not all(resultados):",
+      "testes": [
+        "tests.test_forge_mutante.Veredito.test_marcado_so_quando_o_declarado_nao_tem_outro_resultado"
+      ]
+    },
+    {
+      "id": "MEF-M4",
+      "guarda": "só o declarado com falha esperada é marcado",
+      "arquivo": "bin/forge-mutante",
+      "de": "if \"falha esperada\" in res and \"ok\" not in res]",
+      "para": "if \"ok\" not in res]",
+      "testes": [
+        "tests.test_forge_mutante.Veredito.test_marcado_so_quando_o_declarado_nao_tem_outro_resultado"
+      ]
+    },
+    {
+      "id": "MEF-M5",
+      "guarda": "o ok de outro teste da classe dá o veredito",
+      "arquivo": "bin/forge-mutante",
+      "de": "if \"falha esperada\" in res and \"ok\" not in res]",
+      "para": "if \"falha esperada\" in res]",
+      "testes": [
+        "tests.test_forge_mutante.Veredito.test_marcado_so_quando_o_declarado_nao_tem_outro_resultado"
+      ]
+    },
+    {
+      "id": "MEF-M6",
+      "guarda": "o controle marcado para antes do mutante",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if marcados:\n            return f\"{MARCADO}",
+      "para": "        if False:\n            return f\"{MARCADO}",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_expected_failure_sai_2_com_aviso_proprio_e_o_sucesso_inesperado_segue_falha"
+      ]
+    },
+    {
+      "id": "MEF-M7",
+      "guarda": "a linha do mutante leva o aviso próprio",
+      "arquivo": "bin/forge-mutante",
+      "de": "if estado.startswith(MARCADO):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_expected_failure_sai_2_com_aviso_proprio_e_o_sucesso_inesperado_segue_falha"
+      ]
+    },
+    {
+      "id": "MEF-M8",
+      "guarda": "o aviso sai 2, nunca 0",
+      "arquivo": "bin/forge-mutante",
+      "de": "· {estado}\", 2, False",
+      "para": "· {estado}\", 0, False",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_expected_failure_sai_2_com_aviso_proprio_e_o_sucesso_inesperado_segue_falha"
+      ]
+    },
+    {
+      "id": "MEF-M9",
+      "guarda": "só conta o resultado que o declarado cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "[{e[\"res\"] for e in registro if cobre(d, e[\"id\"])}",
+      "para": "[{e[\"res\"] for e in registro if True}",
+      "testes": [
+        "tests.test_forge_mutante.Veredito.test_marcado_so_quando_o_declarado_nao_tem_outro_resultado"
+      ]
+    }
+  ]
+}

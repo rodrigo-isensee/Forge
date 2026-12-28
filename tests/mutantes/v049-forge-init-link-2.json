@@ -1,0 +1,27 @@
+{
+  "pedido": "v049-forge-init-link-2",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M1", "guarda": "E1.4140: a pasta pessoal é recusada como destino", "arquivo": "bin/forge-init",
+     "de": "if [ \"$destino\" -ef \"${HOME:-/}\" ] ||", "para": "if false ||",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_pasta_pessoal_como_destino_e_recusada_por_qualquer_caminho"]},
+    {"id": "M2", "guarda": "E1.4140: a raiz do sistema é recusada como destino", "arquivo": "bin/forge-init",
+     "de": "|| [ \"$destino\" -ef / ]; then", "para": "|| false; then",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_raiz_do_sistema_como_destino_e_recusada"]},
+    {"id": "M3", "guarda": "E1.4140: a recusa da pasta pessoal para o comando", "arquivo": "bin/forge-init",
+     "de": "rode de novo. Nada foi mudado.\\n' \"$destino\" >&2\n  exit 2", "para": "rode de novo. Nada foi mudado.\\n' \"$destino\" >&2\n  :",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_pasta_pessoal_como_destino_e_recusada_por_qualquer_caminho"]},
+    {"id": "M4", "guarda": "E1.4140: sem HOME no ambiente, o projeto comum instala", "arquivo": "bin/forge-init",
+     "de": "\"${HOME:-/}\"", "para": "\"$HOME\"",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_sem_home_no_ambiente_instala"]},
+    {"id": "M5", "guarda": "E1.4140: o exclude por link é recusado", "arquivo": "bin/forge-init",
+     "de": "if [ -L \"$exclude\" ]; then", "para": "if false; then",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_exclude_por_link_e_recusado_antes_de_mudar"]},
+    {"id": "M6", "guarda": "E1.4140: a recusa do exclude para o comando", "arquivo": "bin/forge-init",
+     "de": "\"$exclude\" >&2\n    exit 2", "para": "\"$exclude\" >&2\n    :",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_exclude_por_link_e_recusado_antes_de_mudar"]},
+    {"id": "M7", "guarda": "E1.4140: na worktree, o exclude é o comum do repositório", "arquivo": "bin/forge-init",
+     "de": "--git-common-dir)/info/exclude", "para": "--git-dir)/info/exclude",
+     "testes": ["tests.test_forge_init_destino.ForgeInitDestino.test_sem_versionar_grava_no_exclude_do_repositorio_e_da_worktree"]}
+  ]
+}

@@ -119,7 +119,10 @@ do módulo, erro de fixture de classe, teste que não rodou, sintaxe quebrada, e
 "morreu": são inválido ou sem veredito (saída 2). Teste declarado pulado (o `skipTest`, também num subTest) sem
 morte é `sem veredito · <arq>:<linha> · teste declarado pulado: <ids>` (saída 2), nunca "sobreviveu"; o teste
 que passa do `--prazo`, no controle ou no mutante, sai `sem veredito · <arq>[:<linha>] · prazo de N s estourado`; o erro
-também sem o mutante é controle vermelho (saída 2). No executor `unittest`, a asserção que falha não monta o diff do `difflib` (o `assertEqual` de texto ou sequência grande estourava o prazo):
+também sem o mutante é controle vermelho (saída 2). Teste declarado que só dá a falha esperada do `expectedFailure` no
+controle é `sem veredito · <arq> · teste declarado marcado expectedFailure: <ids>` (saída 2), e o mutante não roda;
+o sucesso inesperado segue como falha.
+No executor `unittest`, a asserção que falha não monta o diff do `difflib` (o `assertEqual` de texto ou sequência grande estourava o prazo):
 só o veredito conta, e ele não depende do diff.
 
 Saída: 0 = todos morreram (ou são equivalentes declarados) e algum teste rodou; 1 = algum sobreviveu e nenhum é
@@ -248,7 +251,8 @@ resolver = apoio.resolver
 
 # --- leitor de veredito do `unittest` (a stack do próprio Forge) ----------------------------------------------------
 class Registro(unittest.TestResult):
-    """Um resultado por teste (`ok`, `falha` por asserção, `erro`, `pulado`), em vez do código de saída do processo."""
+    """Um resultado por teste (`ok`, `falha` por asserção, `erro`, `pulado`, `falha esperada`), em vez do código de
+    saída do processo."""
 
     def __init__(self):
         super().__init__()
@@ -273,6 +277,9 @@ class Registro(unittest.TestResult):
     def addSkip(self, teste, motivo):
         self.anotar(teste, "pulado")
 
+    def addExpectedFailure(self, teste, err):
+        self.anotar(teste, "falha esperada")
+
     def addUnexpectedSuccess(self, teste):
         self.anotar(teste, "falha")
 
@@ -295,8 +302,11 @@ class DiffOmitido:
 
 def executar(ids, registro):
     """Roda os testes `ids` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste).
-    A asserção que falha não monta diff (`DiffOmitido`): a igualdade já foi decidida antes dele."""
-    sys.path.insert(0, os.getcwd())
+    A asserção que falha não monta diff (`DiffOmitido`): a igualdade já foi decidida antes dele. A pasta deste
+    script sai do `sys.path` (E1.4244): o módulo de `bin/` importado por nome vem da cópia mutada ou falha à vista. O que
+    o próprio script usa já foi carregado pelo arquivo."""
+    original = Path(__file__).resolve().parent
+    sys.path[:] = [os.getcwd()] + [p for p in sys.path if Path(p).resolve() != original]
     unittest.case.difflib = DiffOmitido
     resultado = Registro()
     unittest.defaultTestLoader.loadTestsFromNames(ids).run(resultado)
@@ -372,6 +382,16 @@ def pulado_de(declarados, registro):
             and any(cobre(d, e["id"]) or e["id"].startswith(d + " ") for d in declarados)]
 
 
+def marcados_de(declarados, registro):
+    """Os declarados que só deram a falha esperada do `expectedFailure`, sem teste que passe (E1.4179). Vazio com
+    falha, erro ou declarado sem registro: esse controle é vermelho de verdade, e o aviso não o esconde."""
+    resultados = [{e["res"] for e in registro if cobre(d, e["id"])} for d in declarados]
+    if not all(resultados) or any(e["res"] in ("falha", "erro") for e in registro):
+        return []
+    return [d for d, res in zip(declarados, resultados) if "falha esperada" in res and "ok" not in res]
+
+
+MARCADO = "teste declarado marcado expectedFailure: "
 MORREU_POR_ERRO = "(erro) o teste declarado deu erro sob o mutante e passa sem ele"
 
 
@@ -1626,9 +1646,14 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
         resultado = None if registro is None else veredito(m["testes"], registro)
         if resultado is None:
             return "sem veredito"
+        marcados = marcados_de(m["testes"], registro)  # sob o mutante, passar viraria falha e contaria como morte
+        if marcados:
+            return f"{MARCADO}{', '.join(marcados)} (a falha é esperada: não mata nem deixa sobreviver)"
         return "ok" if resultado[0] in ("sobreviveu", "sem veredito") else "vermelho"  # o pulo decide-se no mutante
 
     estado = controles.obter(tuple(m["testes"]), controle)
+    if estado.startswith(MARCADO):
+        return f"{m['id']} · sem veredito · {m['arquivo']} · {estado}", 2, False
     if estado != "ok":
         fora = [t for t in m["testes"] if not teste_no_commit(sha, t)] if estado == "vermelho" else []
         aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""

@@ -19,6 +19,7 @@ from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proc_legivel  # noqa: E402
 import test_forge_copia  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from test_forge_copia import BIN, GH_ESTADOS, Base  # noqa: E402
@@ -1759,10 +1760,11 @@ class Entregues(Base):
         self.assertTrue((d / "novo").exists())
 
     def test_proc_ilegivel_conta_como_em_uso(self):
-        mod = self.modulo()
+        mod, ninguem = self.modulo(), self.fora / "ninguem"
+        ninguem.mkdir()
         with mock.patch.object(mod.os, "listdir", side_effect=OSError):
-            self.assertTrue(mod.em_uso(str(self.wt / "c1")))
-        self.assertFalse(mod.em_uso(str(self.fora / "ninguem")))
+            self.assertIn("não sei se está aberto", mod.em_uso(str(ninguem)) or "")
+        self.assertIsNone(mod.em_uso(str(ninguem)))
 
     def test_commit_so_numa_ref_da_worktree_fica(self):
         """A1e: o commit que só refs/worktree/* da worktree guarda (fora do HEAD e do reflog dele) segura a cópia."""
@@ -2066,7 +2068,7 @@ class Entregues(Base):
 
     def copia(self, *a, cwd=None):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = ("import sys\nfrom importlib.machinery import SourceFileLoader\n"
+        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
                  f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=cwd or self.origem, env=self.env,
@@ -2111,6 +2113,7 @@ class Autores(unittest.TestCase):
     nu local, o principal fica fora da pasta das cópias, o gh é um falso que não pode rodar, sem SANDBOX_RUNTIME nem token herdado
     e com HOME e XDG_STATE_HOME temporários (AR-4)."""
     def setUp(self):
+        proc_legivel.ligar(self)
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
         fora = Path(t.name).resolve()
@@ -2140,7 +2143,7 @@ class Autores(unittest.TestCase):
 
     def copia(self, *a):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = ("import sys\nfrom importlib.machinery import SourceFileLoader\n"
+        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
                  f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=self.principal, env=self.env,

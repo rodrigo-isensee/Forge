@@ -218,11 +218,12 @@ def agregado(raiz, sha, exigidos):
 
 
 def frontmatter(texto):
-    """Os campos `chave: valor` do bloco entre a primeira linha `---` e a seguinte; sem o bloco, {}."""
-    linhas = normalizar(texto).split("\n")
+    """Os campos `chave: valor` do bloco entre a primeira linha `---` e a seguinte; sem o bloco, {}. O branco nas pontas do valor e
+    das linhas `---` não conta, como no `ler_frontmatter` do forge-check, que confere o parecer antes de publicar (E1.4222)."""
+    linhas = ["---" if x.strip() == "---" else x for x in normalizar(texto).split("\n")]
     if linhas[0] != "---" or "---" not in linhas[1:]:
         return {}
-    return dict(x.split(": ", 1) for x in linhas[1:linhas.index("---", 1)] if ": " in x)
+    return {c: v.strip() for c, v in (x.split(": ", 1) for x in linhas[1:linhas.index("---", 1)] if ": " in x)}
 
 
 def conferir(raiz, repo, pr, pedido, tipo, status, contas, registro):
@@ -510,6 +511,31 @@ def lista_fechada(raiz):
     return frozenset(numeros)
 
 
+def de_outra_branch(raiz, repo, status, branch):
+    """O `status` do `publicar` é de um parecer de outra branch, provado pelo comentário dele íntegro (o sha256 da descrição); o que
+    não se prova conta como da mesma. Só o id do `target_url` vai à API (M6.1). Erro do `gh`: Recusa."""
+    u = URL_DO_COMENTARIO.fullmatch(str(status.get("target_url")))
+    if not u:
+        return False
+    c = gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}"])
+    corpo = normalizar(str(c.get("body")))
+    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get("description")) and frontmatter(corpo).get("branch", branch) != branch
+
+
+def recusar_troca(raiz, repo, sha, tipo, veredito, branch):
+    """E1.4197: Recusa aprovar o `sha` se um status do contexto do `tipo` nele, das contas aceitas e da mesma `branch`, não é de
+    aprovação (o reprovado ou o que não se lê). Olha todas as versões, não só a mais nova, como o `veredito_trocado` do forge-check.
+    O caminho é o commit novo, revisado de novo; aprovar o já aprovado segue aceito."""
+    contas = contas_aceitas(raiz)
+    for s in statuses_de(raiz, repo, sha):
+        if s.get("context") != CONTEXTOS[tipo] or login(s.get("creator")) not in contas:
+            continue
+        antes = str(s.get("description")).split(" ")[0]
+        if ESTADOS.get(antes) != "success" and not de_outra_branch(raiz, repo, s, branch):
+            raise Recusa(f"o commit {sha[:7]} já tem {CONTEXTOS[tipo]} `{antes}` publicado ({s.get('target_url')}) e não recebe "
+                         f"`{veredito}`: para aprovar, faça um commit novo e publique a nova revisão nele")
+
+
 def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados, exigidos, aceito=None):
     """Comentário no PR, releitura do corpo, o agregado em `pending`, o status do contexto do papel e o agregado recalculado:
     falha em qualquer passo nunca deixa um `success` velho no agregado. Recusa depois do PR diz o que já ficou gravado.
@@ -522,6 +548,8 @@ def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados
     if login(gh(raiz, ["api", "user"])) not in contas_aceitas(raiz):
         raise Recusa("a conta da sessão (`gh api user`) não é a dona do `origin`; nada gravado (M1.4)")
     try:
+        if ESTADOS[veredito] == "success":  # reprovar nunca espera a leitura nem é recusado pelo veredito anterior (E1.4197)
+            recusar_troca(raiz, repo, sha, tipo, veredito, branch)
         criado = gh(raiz, ["api", "--hostname", repo[0], "-X", "POST", f"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments",
                            "--input", "-"], {"body": texto})
         gravado = f"o comentário no PR #{pr['number']}"

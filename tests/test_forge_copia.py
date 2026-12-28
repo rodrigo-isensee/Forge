@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proc_legivel  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
@@ -20,6 +21,7 @@ BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
 
 class Base(unittest.TestCase):
     def setUp(self):
+        proc_legivel.ligar(self)
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
         self.home = Path(t.name).resolve() / "home"
@@ -38,7 +40,7 @@ class Base(unittest.TestCase):
         return subprocess.run(["git", *a], cwd=cwd, env=self.env, capture_output=True, text=True, check=True)
 
     def copia(self, *a, cwd=None):
-        return subprocess.run(["python3", "-I", str(BIN), *a], cwd=cwd or self.origem, env=self.env, capture_output=True, text=True)
+        return subprocess.run(["python3", *proc_legivel.programa(BIN), *a], cwd=cwd or self.origem, env=self.env, capture_output=True, text=True)
 
     def branch_de(self, d):
         return self.git(d, "branch", "--show-current").stdout.strip()

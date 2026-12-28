@@ -1,0 +1,126 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PVL-M1",
+      "guarda": "sem head, ficam todas, sem git",
+      "arquivo": "bin/forge-check",
+      "de": "    if not head or not base:\n        return conferidas",
+      "para": "    if not base:\n        return conferidas",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_sem_head_sem_base_ou_com_o_git_que_falha_ficam_todas"
+      ]
+    },
+    {
+      "id": "PVL-M2",
+      "guarda": "sem base, ficam todas, sem git",
+      "arquivo": "bin/forge-check",
+      "de": "    if not head or not base:\n        return conferidas",
+      "para": "    if not head:\n        return conferidas",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_sem_head_sem_base_ou_com_o_git_que_falha_ficam_todas"
+      ]
+    },
+    {
+      "id": "PVL-M3",
+      "guarda": "merge-base que falha não filtra",
+      "arquivo": "bin/forge-check",
+      "de": "mudados = [] if cod else nomes_do_intervalo(raiz, juncao, head)",
+      "para": "mudados = [] if False else nomes_do_intervalo(raiz, juncao, head)",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_sem_head_sem_base_ou_com_o_git_que_falha_ficam_todas"
+      ]
+    },
+    {
+      "id": "PVL-M4",
+      "guarda": "arquivo livre não basta para filtrar",
+      "arquivo": "bin/forge-check",
+      "de": "any(desatualiza(n, livres) and codigo_pelo_nome(n) for n in mudados)",
+      "para": "any(codigo_pelo_nome(n) for n in mudados)",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_o_veredito_e_o_do_caminho_inteiro"
+      ]
+    },
+    {
+      "id": "PVL-M5",
+      "guarda": "só o arquivo que é codigo pelo nome filtra",
+      "arquivo": "bin/forge-check",
+      "de": "any(desatualiza(n, livres) and codigo_pelo_nome(n) for n in mudados)",
+      "para": "any(desatualiza(n, livres) for n in mudados)",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_o_veredito_e_o_do_caminho_inteiro"
+      ]
+    },
+    {
+      "id": "PVL-M6",
+      "guarda": "rev-list que falha não filtra",
+      "arquivo": "bin/forge-check",
+      "de": "na_base = set() if cod else set(saida.split())",
+      "para": "na_base = set() if False else set(saida.split())",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_sem_head_sem_base_ou_com_o_git_que_falha_ficam_todas"
+      ]
+    },
+    {
+      "id": "PVL-M7",
+      "guarda": "a conferida da base sai da comparação",
+      "arquivo": "bin/forge-check",
+      "de": "return [sha for sha in conferidas if sha not in na_base]",
+      "para": "return [sha for sha in conferidas if True]",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_o_numero_de_chamadas_ao_git_nao_cresce_com_as_conferidas_da_base"
+      ]
+    },
+    {
+      "id": "PVL-M8",
+      "guarda": "o manifesto pode ser leve pela versão",
+      "arquivo": "bin/forge-check",
+      "de": "return not (nome == PLUGIN_JSON or (",
+      "para": "return not (False or (",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_o_nome_que_nunca_e_leve"
+      ]
+    },
+    {
+      "id": "PVL-M9",
+      "guarda": "o normativo é codigo pelo nome",
+      "arquivo": "bin/forge-check",
+      "de": "and not livre(nome, SEMPRE_CODIGO) and (livre(nome, TEXTO)",
+      "para": "and (livre(nome, TEXTO)",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_o_nome_que_nunca_e_leve"
+      ]
+    },
+    {
+      "id": "PVL-M10",
+      "guarda": "a lista branca de texto vale antes da pasta de código",
+      "arquivo": "bin/forge-check",
+      "de": "(livre(nome, TEXTO) or not livre(nome, SEM_FORMA))",
+      "para": "(not livre(nome, SEM_FORMA))",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_o_nome_que_nunca_e_leve"
+      ]
+    },
+    {
+      "id": "PVL-M11",
+      "guarda": "a pasta de código é codigo pelo nome",
+      "arquivo": "bin/forge-check",
+      "de": "(livre(nome, TEXTO) or not livre(nome, SEM_FORMA))",
+      "para": "True",
+      "testes": [
+        "tests.test_previo_lento.ConferidasNaBase.test_o_nome_que_nunca_e_leve"
+      ]
+    },
+    {
+      "id": "PVL-M12",
+      "guarda": "a classe do intervalo usa o nome",
+      "arquivo": "bin/forge-check",
+      "de": "and not codigo_pelo_nome(nome)\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_reval_delta.Classes.test_texto_e_lista_branca_e_o_normativo_e_codigo"
+      ]
+    }
+  ]
+}

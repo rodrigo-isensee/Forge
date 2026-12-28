@@ -139,7 +139,9 @@ case "$1 $2" in
     # AT2-CATRACA-OUTRA-BASE (v049 E1.2615): as suítes das rodadas de PR provadas (a saída do --jq); `suites` (uma por linha), senão a 77. O --jq tem de
     # trazer o evento, o head, o repositório, o PR do passo 6 (pr_n, base develop) e só ci.yml ou catraca.yml: o registro guarda a chamada para os testes.
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/actions/runs\?head_sha=([0-9a-f]{40})\&event=pull_request\&per_page=100$ ]] || exit 64
-    [[ "$*" == *'.event == "pull_request"'*'.head_sha == "'"${BASH_REMATCH[1]}"'"'*'(ci|catraca)'*'.head_repository.id == .repository.id'*'.number == '*' and .base.ref == "develop"'* ]] || exit 64
+    # P6 (v049 E1.4176): a rodada do ramo promocao/<versão> tem de ser pedida com a base homolog; a de qualquer outro, com a develop
+    base_pr=develop; [[ "$*" != *'(.head_branch | @uri) == "promocao%2F'* ]] || base_pr=homolog
+    [[ "$*" == *'.event == "pull_request"'*'.head_sha == "'"${BASH_REMATCH[1]}"'"'*'(ci|catraca)'*'.head_repository.id == .repository.id'*'.number == '*' and .base.ref == "'"$base_pr"'"'* ]] || exit 64
     falha_n falha_rodadas && { echo "HTTP 502" >&2; exit 1; }
     # rodadas.json (volta 1, A2 do QA): rodadas fictícias com o campo pull_requests[] como o GitHub o devolve (os PRs ABERTOS do head); o --jq do script
     # roda de verdade sobre elas, e o efeito do filtro (não a forma da chamada) decide as suítes. Sem o arquivo, vale o `suites` pronto.
