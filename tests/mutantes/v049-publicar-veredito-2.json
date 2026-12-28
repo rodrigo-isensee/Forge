@@ -1,0 +1,37 @@
+{
+  "pedido": "v049-publicar-veredito",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.4177: o comentário sem branch conta como da mesma",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\", branch) != branch",
+      "para": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\") != branch",
+      "testes": [
+        "tests.test_forge_pareceres.VereditoTrocado.test_comentario_sem_branch"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.4222: o branco nas pontas do valor não conta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "return {c: v.strip() for c, v in (x.split",
+      "para": "return {c: v for c, v in (x.split",
+      "testes": [
+        "tests.test_forge_pareceres.Comando.test_branco_no_cabecalho_do_reprovado_nao_deixa_aprovar"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.4222: a linha `---` com branco sobrando abre e fecha o cabeçalho",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "x.strip() == \"---\"",
+      "para": "x == \"---\"",
+      "testes": [
+        "tests.test_forge_pareceres.Comando.test_branco_no_cabecalho_do_reprovado_nao_deixa_aprovar",
+        "tests.test_forge_pareceres.Frontmatter.test_mesma_leitura_do_forge_check"
+      ]
+    }
+  ]
+}

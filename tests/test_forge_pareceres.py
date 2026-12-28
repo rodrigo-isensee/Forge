@@ -101,6 +101,16 @@ def parecer(commit, veredito="aprovado", tipo="review", achados="", pedido=PEDID
             f"revisor: forge:tech-lead\ndata: 2026-11-24\n---\n# Review: {pedido}\n\n{achados}## Parecer\nSíntese.\n")
 
 
+def grafias(texto):
+    """E1.4222: {nome: o `texto` do parecer com branco sobrando no cabeçalho}, que o `ler_frontmatter` do `forge-check` aceita."""
+    linha, corpo = f"branch: {BRANCH}\n", "---\n# Review"
+    return {"espaço no fim": texto.replace(linha, f"branch: {BRANCH} \n"), "dois espaços": texto.replace(linha, f"branch:  {BRANCH}\n"),
+            "tab no fim": texto.replace(linha, f"branch: {BRANCH}\t\n"), "tab antes": texto.replace(linha, f"branch: \t{BRANCH}\n"),
+            "fecho com espaço": texto.replace(corpo, "--- \nbranch: citada\n---\n# Review"),
+            "fecho com tab": texto.replace(corpo, "---\t\nbranch: citada\n---\n# Review"),
+            "abertura com espaço": texto.replace("---\n", "--- \n", 1)}
+
+
 def autoria(caso, destino, conferido=None, arquivo=f"docs/reviews/{PEDIDO}.md"):
     """C3 (M9.3): o pedido `v9` na raiz de `caso.repo` com um brief selado de código da branch para `destino` e, com `conferido`
     (o texto de `arquivo`), a linha `parecer conferido <P>` de um commit P, filho de `caso.a`, que grava esse texto."""
@@ -410,6 +420,12 @@ class VereditoTrocado(GhFalso):
                 self.estado(statuses=[self.status("reprovado", **extra)])
                 self.publicar()
                 self.assertEqual(self.estado()["statuses"][1]["state"], "success")
+
+    def test_outra_branch_com_espaco_sobrando_segue_de_outra(self):
+        texto = parecer(self.sha, "reprovado").replace(f"branch: {BRANCH}", "branch:  melhoria/outra \t")
+        self.estado(statuses=[self.status("reprovado", corpo=texto, description=fp().descricao("reprovado", texto, 0, 0))])
+        self.publicar()
+        self.assertEqual(self.estado()["statuses"][1]["state"], "success")
 
 
 class RemotoDoPr(GhFalso):
@@ -1445,6 +1461,19 @@ class Ler(GhFalso):
         texto = parecer(self.sha).replace("contrato: 1\n", "contrato: 1\nnota\n", 1)
         self.assertEqual(self.ler(self.publicado(texto=texto))["review"][0], "aprovado")
 
+    def test_cabecalho_com_branco_sobrando_vale_pelo_veredito_dele(self):
+        """E1.4222: o que o `forge-check` aceita ao publicar vale também na leitura (antes, M8.1); o reprovado segue reprovado."""
+        for veredito, estado in (("aprovado", "success"), ("reprovado", "failure")):
+            for nome, texto in grafias(parecer(self.sha, veredito)).items():
+                with self.subTest(f"{veredito}: {nome}"):
+                    self.assertEqual(self.ler(self.publicado(texto=texto, state=estado, veredito=veredito))["review"][0], veredito)
+
+    def test_branco_sobrando_nao_esconde_campo_diferente(self):
+        for de, para in ((f"branch: {BRANCH}", "branch:  melhoria/outra "), ("parecer: aprovado", "parecer:  reprovado\t"),
+                         (f"commit: {self.sha}", f"commit:  {'b' * 40} ")):
+            with self.subTest(para):
+                self.assertIn("M8.1", self.invalido(self.publicado(texto=parecer(self.sha).replace(de, para))))
+
     def test_item_da_pagina_que_nao_e_objeto_fica_de_fora(self):
         self.estado(paginas=[[5, "x", self.publicado(601)]])
         self.assertEqual(fp().ler(str(self.repo), BRANCH, self.sha, PEDIDO)["review"][0], "aprovado")
@@ -1735,6 +1764,20 @@ class Frontmatter(unittest.TestCase):
         self.assertEqual(f, {"separador": "---", "parecer": "aprovado"})
 
 
+    def test_mesma_leitura_do_forge_check(self):
+        """E1.4222: com branco sobrando, os campos são os do `ler_frontmatter`; sem o fecho ou a abertura, nenhum."""
+        lidas = grafias(parecer("a" * 40))
+        self.assertEqual(len(lidas), 7)
+        for nome, texto in lidas.items():
+            with self.subTest(nome):
+                self.assertNotEqual(texto, parecer("a" * 40))
+                campos, erros = fc().ler_frontmatter(texto)
+                self.assertEqual((fp().frontmatter(texto), erros), (campos, []))
+        for texto in ("---\nbranch: x\n", "--- x\nbranch: x\n---\n", "branch: x\n---\n", "---", ""):
+            with self.subTest(texto):
+                self.assertEqual(fp().frontmatter(texto), {})
+
+
 class Comando(GhFalso):
     """`forge-check parecer publicar`: a conferência do arquivo local antes de qualquer chamada ao `gh`."""
 
@@ -1780,6 +1823,20 @@ class Comando(GhFalso):
         self.assertEqual(rc, 1, saida)
         self.assertRegex(saida, "recusado: .*`reprovado`.*commit novo.*já gravado: nada")
         self.assertEqual(self.estado()["statuses"], antes)
+
+    def test_branco_no_cabecalho_do_reprovado_nao_deixa_aprovar(self):
+        """E1.4222 (S1 a S4 da segurança, A1 do QA): o reprovado com branco sobrando publica, e o commit não recebe o aprovado."""
+        achados = "## Achados\n- A1 (bloqueante) bin/x:1 · defeito\n\n"
+        for nome, texto in grafias(parecer(self.sha, veredito="reprovado", achados=achados)).items():
+            with self.subTest(nome):
+                self.estado(statuses=[])
+                rc, saida = self.roda(self.grava(texto))
+                self.assertEqual(rc, 0, saida)
+                antes = self.estado()["statuses"]
+                rc, saida = self.roda(self.grava(parecer(self.sha)))
+                self.assertEqual(rc, 1, saida)
+                self.assertRegex(saida, "recusado: .*`reprovado`.*commit novo.*já gravado: nada")
+                self.assertEqual(self.estado()["statuses"], antes)
 
     def test_contagem_de_achados_na_descricao(self):
         achados = "## Achados\n- A1 (recomendado) bin/x:1 · um\n- A2 (recomendado) bin/x:2 · dois\n\n"

@@ -82,16 +82,6 @@
         "tests.test_forge_pareceres.VereditoTrocado.test_reprovado_publica_sem_ler_os_statuses",
         "tests.test_forge_pareceres.VereditoTrocado.test_mesmo_veredito_republica"
       ]
-    },
-    {
-      "id": "M9",
-      "guarda": "E1.4177: o comentário sem branch conta como da mesma",
-      "arquivo": "bin/forge_pareceres.py",
-      "de": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\", branch) != branch",
-      "para": "    return hashlib.sha256(corpo.encode()).hexdigest() in str(status.get(\"description\")) and frontmatter(corpo).get(\"branch\") != branch",
-      "testes": [
-        "tests.test_forge_pareceres.VereditoTrocado.test_comentario_sem_branch"
-      ]
     }
   ]
 }

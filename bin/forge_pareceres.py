@@ -218,11 +218,12 @@ def agregado(raiz, sha, exigidos):
 
 
 def frontmatter(texto):
-    """Os campos `chave: valor` do bloco entre a primeira linha `---` e a seguinte; sem o bloco, {}."""
-    linhas = normalizar(texto).split("\n")
+    """Os campos `chave: valor` do bloco entre a primeira linha `---` e a seguinte; sem o bloco, {}. O branco nas pontas do valor e
+    das linhas `---` não conta, como no `ler_frontmatter` do forge-check, que confere o parecer antes de publicar (E1.4222)."""
+    linhas = ["---" if x.strip() == "---" else x for x in normalizar(texto).split("\n")]
     if linhas[0] != "---" or "---" not in linhas[1:]:
         return {}
-    return dict(x.split(": ", 1) for x in linhas[1:linhas.index("---", 1)] if ": " in x)
+    return {c: v.strip() for c, v in (x.split(": ", 1) for x in linhas[1:linhas.index("---", 1)] if ": " in x)}
 
 
 def conferir(raiz, repo, pr, pedido, tipo, status, contas, registro):
