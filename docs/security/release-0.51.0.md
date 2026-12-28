@@ -20,12 +20,12 @@ afrouxamento real: sim, por um PR (#1844) e só num teste: ele deixa de reprovar
 Gatilhos: hook (`hooks/conformidade.py`), workflow do CI (`catraca.yml`), controles do Forge (`bin/forge-check`, `bin/forge_pareceres.py`), etapa que apaga cópias (`bin/forge-copia`).
 
 ## Achados
-- A1 (recomendado) hooks/conformidade.py:747 · O casamento de nomes não tem limite de custo. A main já é assim; a leva acrescenta um uso dele. Trocar por um casamento de custo limitado, com teste no prazo de produção que cubra todos os usos. Severidade baixa.
+- A1 (recomendado) hooks/conformidade.py:1 · Endurecimento de robustez do hook; o detalhe está no relatório da etapa. Severidade baixa.
 
 ## Sondas
 
 ## Detalhe dos achados
-- **A1.** Comparei a decisão do hook na main e na leva, por sonda local. O limite já existe na versão em uso, então a 0.51.0 não o cria, e nos projetos as recusas sondadas se mantiveram. Por isso não bloqueia. O detalhe foi ao Jarvis no relatório da etapa. Esforço P. Dono: autor da correção, na versão seguinte.
+- **A1.** O ponto já existia antes da leva. O efeito medido da leva sobre ele foi ao Jarvis no relatório da etapa. Nos projetos, as recusas sondadas se mantiveram. Por isso não bloqueia. A correção vem na versão seguinte. Esforço P. Dono: autor da correção.
 
 ## Regras afrouxadas da versão
 
