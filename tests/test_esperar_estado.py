@@ -234,6 +234,12 @@ class LacoDoPr(unittest.TestCase):
         teto = re.search(r"(?m)^\| `fim=teto` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)
         self.assertRegex(teto, r"Repita até \d+ vezes .*relate os pendentes.*já há falha")
 
+    def test_a_skill_manda_ler_o_estado_do_pr_antes_de_procurar_a_rodada(self):
+        """ESPERAR-ESTADO-ESPERA (v049 E1.4303): o PR em conflito não dispara o CI; o `fim=sem-ci` lê isso primeiro."""
+        linha = re.search(r"(?m)^\| `fim=sem-ci` \|.*$", SKILL.read_text(encoding="utf-8")).group(0)
+        self.assertRegex(linha, r"leia `gh pr view <n> --json mergeStateStatus`\. `DIRTY` \(conflito\): "
+                                r"traga a base e envie\. Senão, `gh run list --branch <branch>`")
+
 
 class LacoDoLog(unittest.TestCase):
     """BG-MORRE-TURNO: a linha de lançamento da skill, com `git` falso, grava `rc=` no log; o laço sai nele ou no teto."""
