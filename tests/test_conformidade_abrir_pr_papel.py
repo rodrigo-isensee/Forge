@@ -3,6 +3,8 @@ não vê; a chamada dele segue a política `pr_criar`, como a do `gh pr create`,
 
 Cada grafia é um ataque: recusada para quem não tem o papel e livre para quem tem. Ler, procurar ou citar o arquivo passa.
 Nenhum caso roda a ferramenta nem o `gh`: a decisão sai do hook, que só lê a linha."""
+import concurrent.futures
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -107,10 +109,8 @@ def caso(modo, papel, nome, comando, codigo):
 
 
 class AbrirPrPeloPapel(unittest.TestCase):
-    executar_em_lote = test_hooks.Hooks.executar_em_lote
     executar_fixture = test_hooks.Hooks.executar_fixture
     _pasta_temporaria = test_hooks.Hooks._pasta_temporaria
-    depende_de_pid_ou_trava = staticmethod(test_hooks.Hooks.depende_de_pid_ou_trava)
 
     def test_o_que_roda_sem_comando_ou_sem_arquivo_e_vazio(self):
         for palavras in ([], ["python3"], ["python3", "-c", "x"], ["python3", "-"], ["perl"]):
@@ -121,7 +121,12 @@ class AbrirPrPeloPapel(unittest.TestCase):
     def conferir(self, modo, papel, linhas, codigo):
         casos = [caso(modo, papel, nome, comando, codigo) for nome, comando in linhas.items()]
         self.assertGreaterEqual(len(casos), 3)
-        self.assertEqual(self.executar_em_lote(casos), len(casos))
+        pastas = [self._pasta_temporaria() for _ in casos]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+            futuros = [(nome, pool.submit(self.executar_fixture, f, pasta, os.getpid())) for (nome, f), pasta in zip(casos, pastas)]
+        for nome, futuro in futuros:
+            with self.subTest(fixture=nome):
+                futuro.result()
 
     def test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel(self):
         self.conferir("projeto", None, ATAQUES, 2)
