@@ -26,20 +26,19 @@
       "id": "M3",
       "guarda": "FECHAR-DRYRUN-PEDIDO: o pedido cujo arquivo não abre não conta como achado",
       "arquivo": "bin/forge-fechar",
-      "de": "      *\"(o arquivo do pedido não abre)\"*) ;;\n",
-      "para": "      *\"(o arquivo do pedido não abre)\"*) return 0 ;;\n",
+      "de": "      2:*\"(sem item \\`C-n\\` no \\`## Critério de pronto\\`)\") return 0 ;;\n",
+      "para": "      2:?*) return 0 ;;\n",
       "testes": [
         "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_pedido_que_nao_existe_e_recusado_e_nada_e_escrito"
       ]
     },
     {
       "id": "M4",
-      "guarda": "FECHAR-DRYRUN-PEDIDO: o pedido que abre passa mesmo sem critério C-n ou com critério ainda sem prova",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o pedido que abre passa mesmo com critério ainda sem prova (código 1)",
       "arquivo": "bin/forge-fechar",
-      "de": "      *\"criterios: pedido \"*) return 0 ;;\n",
-      "para": "      *\"criterios: pedido \"*) ;;\n",
+      "de": "      1:?*) return 0 ;;\n",
+      "para": "",
       "testes": [
-        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_pedido_que_existe_e_aceito",
         "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_pedido_com_criterio_ainda_sem_prova_e_aceito"
       ]
     },

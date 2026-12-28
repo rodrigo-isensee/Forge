@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 
+COBRE = ("bin/forge-fechar",)
 RECUSA = "parou antes do passo 1 do --dry-run"
 SEM_CRITERIO = "# pedido\n\n## Critério de pronto\n- tudo integrado\n\n## Histórico\n- 2026-12-28 08:00: aberto\n"
 
@@ -121,6 +122,23 @@ class FecharDryRunPedido(unittest.TestCase):
         r = self.ensaio("real")
         self.assert_recusado(r)
         self.assertIn("quebrou", r.stderr)
+
+    def test_criterio_que_cita_a_frase_do_erro_nao_recusa_o_pedido(self):  # o texto do pedido não é a resposta do forge-check
+        self.pedido(self.contrib, "real", SEM_CRITERIO.replace("- tudo", "- C-1: a mensagem (o arquivo do pedido não abre) aparece"))
+        self.assert_aceito(self.ensaio("real"))
+
+    def test_pasta_recusada_com_o_nome_da_resposta_nao_passa(self):  # o nome da pasta, citado na recusa, não é a resposta
+        fora = self.tmp / "criterios: pedido real"
+        self.pedido(fora, "real")
+        r = self.ensaio("real", "--raiz-pedidos", str(fora))
+        self.assert_recusado(r)
+        self.assertIn("fora de ~/.forge-contrib", r.stderr)
+
+    def test_resposta_so_vale_no_comeco_da_linha_e_com_o_codigo_dela(self):
+        for texto, codigo in (("  print(criterios: pedido real)", 1), ("criterios: pedido real · 1 critérios", 3)):
+            with self.subTest(texto=texto, codigo=codigo):
+                (self.tmp / "check").write_text(f"#!/usr/bin/env bash\necho '{texto}'\nexit {codigo}\n", encoding="utf-8")
+                self.assert_recusado(self.ensaio("real"))
 
     def test_limpar_no_ensaio_nao_confere_o_pedido(self):
         r = self.ensaio("reel", "--limpar")

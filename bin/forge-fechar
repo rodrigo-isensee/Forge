@@ -2524,14 +2524,17 @@ parar_na_copia_da_branch() {
 # conferir_pedido_do_ensaio (FECHAR-DRYRUN-PEDIDO, v049 E1.4242): o ensaio só segue com um pedido que o passo 1 real acharia: o arquivo dele nas
 # raízes de pedidos (`criterios`, só leitura, acha-o com a mesma busca do `pr` e recebe o --raiz-pedidos; aqui só conta se o arquivo abre) ou o
 # slug da própria branch, com um pedido só nos briefs dela. Nome com barra (a branch, um caminho) nenhum parecer leva. Resposta que não se lê recusa.
+# Decidem o código de saída e a linha `criterios: pedido ...`, lida do começo (E1.4301): 0, critérios com prova; 1, critério sem prova; 2, só o
+# pedido sem item `C-n`. O texto do pedido, o nome da pasta e os avisos, que saem em outras linhas, não contam.
 conferir_pedido_do_ensaio() {
-  local saida="o nome tem barra ou caractere fora de letras, números, ponto, hífen e sublinhado" rc=0
+  local saida="o nome tem barra ou caractere fora de letras, números, ponto, hífen e sublinhado" rc=0 resposta
   if [[ "$pedido" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
     saida="$("$check" criterios "$pedido" "${raiz_check[@]}" 2>&1)" || rc=$?
-    case "$rc:$saida" in
+    resposta="$(sed -n 's/^criterios: pedido //p' <<<"$saida")"
+    case "$rc:$resposta" in
       0:*) return 0 ;;
-      *"(o arquivo do pedido não abre)"*) ;;
-      *"criterios: pedido "*) return 0 ;;
+      1:?*) return 0 ;;
+      2:*"(sem item \`C-n\` no \`## Critério de pronto\`)") return 0 ;;
     esac
     if [ "$pedido" = "${ref#melhoria/}" ] && "$check" parecer pedido "$ref" "${raiz_check[@]}" >/dev/null 2>&1; then return 0; fi
   fi
