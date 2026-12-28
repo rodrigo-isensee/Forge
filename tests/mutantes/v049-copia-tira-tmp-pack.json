@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "COPIA-TMP-PACK (E1.3999): M2.2: compara dispositivo e inode do que está aberto",
       "arquivo": "bin/forge-copia",
-      "de": "if (s.st_dev, s.st_ino) == arquivo:",
-      "para": "if False:",
+      "de": "        return (s.st_dev, s.st_ino) == arquivo",
+      "para": "        return False",
       "testes": [
         "tests.test_forge_copia_tmp_pack.Aberto.test_a2_7_git_vivo_com_mtime_velho_fica_e_morto_sai"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "COPIA-TMP-PACK (E1.3999): M2.2: a comparação não é pelo caminho",
       "arquivo": "bin/forge-copia",
-      "de": "if (s.st_dev, s.st_ino) == arquivo:",
-      "para": "if (s.st_dev, s.st_ino) == arquivo and \"/wt/\" in os.readlink(f\"/proc/{pid}/fd/{n}\"):",
+      "de": "        return (s.st_dev, s.st_ino) == arquivo",
+      "para": "        return (s.st_dev, s.st_ino) == arquivo and \"/wt/\" in os.readlink(caminho)",
       "testes": [
         "tests.test_forge_copia_tmp_pack.Aberto.test_a2_2_aberto_por_outro_caminho_segura"
       ]
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "COPIA-TMP-PACK (E1.3999): o fd que fechou no meio não esconde os outros do processo",
       "arquivo": "bin/forge-copia",
-      "de": "with contextlib.suppress(FileNotFoundError, ProcessLookupError):  # só este fd",
-      "para": "with contextlib.suppress():  # só este fd",
+      "de": "with contextlib.suppress(FileNotFoundError, ProcessLookupError):  # só este sumiu",
+      "para": "with contextlib.suppress():  # só este sumiu",
       "testes": [
         "tests.test_forge_copia_tmp_pack.Aberto.test_a2_1_fd_que_fechou_no_meio_nao_esconde_os_outros"
       ]

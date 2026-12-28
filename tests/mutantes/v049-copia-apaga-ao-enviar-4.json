@@ -6,18 +6,18 @@
       "id": "M25",
       "guarda": "processo na copia segura antes do rename",
       "arquivo": "bin/forge-copia",
-      "de": "    if em_uso(real):",
-      "para": "    if False:",
+      "de": "    motivo = motivo or em_uso(real)",
+      "para": "    motivo = motivo or None",
       "testes": [
-        "tests.test_forge_copia_varrer.Entregues.test_processo_com_cwd_na_copia_fica"
+        "tests.test_forge_copia_em_uso.EmUso.test_git_vivo_segura_no_apagar_e_no_enviadas_e_a_livre_sai"
       ]
     },
     {
       "id": "M26",
       "guarda": "a releitura e so do --entregues",
       "arquivo": "bin/forge-copia",
-      "de": "antes_do_rename(topo, real, branch, head, pedido[0]) if pedido else None",
-      "para": "antes_do_rename(topo, real, branch, head, pedido[0]) if True else None",
+      "de": "antes_do_rename(topo, branch, head, pedido[0]) if pedido else None",
+      "para": "antes_do_rename(topo, branch, head, pedido[0]) if True else None",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
       ]

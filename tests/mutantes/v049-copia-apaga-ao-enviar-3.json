@@ -16,18 +16,18 @@
       "id": "M18",
       "guarda": "processo com cwd na copia segura",
       "arquivo": "bin/forge-copia",
-      "de": "                if os.path.commonpath([real, os.readlink(",
-      "para": "                if False and os.path.commonpath([real, os.readlink(",
+      "de": "        if (os.readlink(caminho) + os.sep).startswith(real + os.sep):",
+      "para": "        if False:",
       "testes": [
-        "tests.test_forge_copia_varrer.Entregues.test_processo_com_cwd_na_copia_fica"
+        "tests.test_forge_copia_em_uso.EmUso.test_arquivo_aberto_segura_pelo_caminho_e_pelo_inode"
       ]
     },
     {
       "id": "M19",
       "guarda": "/proc ilegivel conta como em uso",
       "arquivo": "bin/forge-copia",
-      "de": "    except OSError:\n        return True\n    for pid in pids:",
-      "para": "    except OSError:\n        return False\n    for pid in pids:",
+      "de": "        return f\"não sei se está aberto ({e})\"",
+      "para": "        return None",
       "testes": [
         "tests.test_forge_copia_varrer.Entregues.test_proc_ilegivel_conta_como_em_uso"
       ]
