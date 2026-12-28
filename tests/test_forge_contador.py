@@ -388,7 +388,7 @@ class ConfigDaCopia(ComOrigin):
 
     def credencial_do_usuario(self):
         self.do_usuario("credential.helper", self.programa(
-            "ajudante-do-usuario", '[ "$1" = get ] && printf "username=u\\npassword=p\\n"\nexit 0\n', marca=False))
+            "ajudante-do-usuario", '[ "$1" = get ] || exit 0\necho username=u; echo password=p; exit 0\n', marca=False))
 
     def parcial(self):
         """Troca a cópia por uma parcial (sem os arquivos) do origin."""
