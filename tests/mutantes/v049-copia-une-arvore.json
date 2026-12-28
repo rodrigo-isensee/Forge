@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-une-arvore",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): só o FIDEDUPERANGE, que compara (U2)",
+      "arquivo": "bin/forge-copia",
+      "de": "FIDEDUPERANGE, FAIXA = 0xC0189436,",
+      "para": "FIDEDUPERANGE, FAIXA = 0x4020940D,",
+      "testes": [
+        "tests.test_forge_copia_unir.U2SoComparando.test_um_byte_trocado_na_fonte_deixa_a_copia_como_esta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): no projeto, a fonte é a raiz dele (U5)",
+      "arquivo": "bin/forge-copia",
+      "de": "    principal = raiz_do_projeto(topo) or os.path.realpath(topo)\n",
+      "para": "    principal = os.path.realpath(topo)\n",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_no_projeto_a_fonte_e_a_raiz_dele_tambem_de_dentro_de_uma_copia"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): topo vazio: sem fonte (U5)",
+      "arquivo": "bin/forge-copia",
+      "de": "return [principal] if topo and not (",
+      "para": "return [principal] if not (",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_sem_principal_a_copia_nasce_igual_e_so_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta das cópias não é fonte (U5)",
+      "arquivo": "bin/forge-copia",
+      "de": "if topo and not (principal + os.sep).startswith(raiz(topo) + os.sep) else []",
+      "para": "if topo else []",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_sem_principal_a_copia_nasce_igual_e_so_avisa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a fonte que não abre fecha o fd da cópia (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "        return fd, abrir(*da_fonte)\n    except OSError:\n        os.close(fd)\n",
+      "para": "        return fd, abrir(*da_fonte)\n    except OSError:\n        pass\n",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_arquivo_ou_pasta_que_nao_abre_e_pulado_sem_deixar_fd"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o relógio vale no meio do arquivo (U6)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if time.monotonic() > fim:\n            raise TimeoutError\n        faixa",
+      "para": "        if False:\n            raise TimeoutError\n        faixa",
+      "testes": [
+        "tests.test_forge_copia_unir.U6Tetos.test_o_relogio_estoura_no_meio_de_um_arquivo"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): trechos de até 16 MiB (U6)",
+      "arquivo": "bin/forge-copia",
+      "de": "min(PASSO_UNIAO, tamanho - feito)",
+      "para": "tamanho - feito",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_o_arquivo_grande_vai_em_trechos_de_16_mib"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o status negativo é erro (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if status < 0:  # o erro",
+      "para": "        if False:  # o erro",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_erro_num_arquivo_pula_so_ele"
+      ]
+    }
+  ]
+}

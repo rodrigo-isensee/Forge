@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-copia-une-arvore",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): sem suporte encerra na primeira (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "                if e.errno in SEM_SUPORTE:",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_sistema_sem_suporte_encerra_na_primeira_chamada"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a parada no meio fecha as pastas (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "        for a, b, _ in pilha:\n            os.close(a)\n            os.close(b)\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_forge_copia_unir.U6Tetos.test_o_relogio_estoura_entre_dois_arquivos"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a raiz que não abre só avisa (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "        except OSError:\n            motivo = \"a fonte ou a cópia não abre\"\n",
+      "para": "        except ZeroDivisionError:\n            motivo = \"a fonte ou a cópia não abre\"\n",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_sem_fonte_ou_com_fonte_que_sumiu_so_avisa"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): sem fonte, avisa (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "    motivo = None if fontes else \"sem o repositório principal como fonte\"\n",
+      "para": "    motivo = None\n",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_sem_fonte_ou_com_fonte_que_sumiu_so_avisa"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o arquivo pulado vira aviso (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "    if conta[\"pulados\"]:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_erro_num_arquivo_pula_so_ele"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a parada e os pulados saem no mesmo aviso (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "pulados\" if motivo else f\"{conta['pulados']} pulados\"",
+      "para": "pulados\" if False else f\"{conta['pulados']} pulados\"",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_teto_e_pulado_na_mesma_linha"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o clone une a árvore depois do criei",
+      "arquivo": "bin/forge-copia",
+      "de": "    unir(real, \".\", principal_da_uniao(topo))",
+      "para": "    pass",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_no_forge_a_fonte_e_o_principal_nunca_o_origem_e_a_uniao_vem_depois_do_criei"
+      ]
+    }
+  ]
+}
