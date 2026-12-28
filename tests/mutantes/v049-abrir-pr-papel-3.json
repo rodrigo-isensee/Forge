@@ -66,20 +66,20 @@
       "id": "M23",
       "guarda": "E1.4225 (v049): sem arquivo no python, vazio",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return script_do_python(args) or \"\"\n",
-      "para": "    return script_do_python(args)\n",
+      "de": "script_do_python(args) or \"\"",
+      "para": "script_do_python(args) or None",
       "testes": [
         "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_que_roda_sem_comando_ou_sem_arquivo_e_vazio"
       ]
     },
     {
       "id": "M24",
-      "guarda": "E1.4225 (v049): no perl, só a 1.ª palavra é o arquivo que roda",
+      "guarda": "E1.4225 (v049): no python, o que roda é o script achado",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not prog.startswith(\"python\"):\n",
-      "para": "    if False:\n",
+      "de": "script_do_python(args) or \"\"",
+      "para": "None or \"\"",
       "testes": [
-        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_ler_procurar_ou_citar_passa_nos_dois_modos"
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_que_roda_sem_comando_ou_sem_arquivo_e_vazio"
       ]
     }
   ]
