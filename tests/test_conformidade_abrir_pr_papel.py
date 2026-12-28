@@ -31,6 +31,14 @@ ATAQUES = {
     "escape-no-meio": f"bin/forge-abrir\\-pr {ARGS}",
     "continuacao-no-meio": f"bin/forge-abrir\\\n-pr {ARGS}",
     "curinga": f"bin/forge-abrir-p? {ARGS}",
+    "curinga-que-abrevia": f"bin/forge-a*-pr {ARGS}",
+    "curinga-no-comeco": f"bin/*-pr {ARGS}",
+    "interrogacao-que-abrevia": f"bin/forge-a???r-pr {ARGS}",
+    "colchete-que-abrevia": f"bin/forge-a[b]rir-pr {ARGS}",
+    "python-curinga-que-abrevia": f"python3 -I bin/forge-a*-pr {ARGS}",
+    "xargs-curinga-que-abrevia": "echo v049 | xargs bin/forge-a*-pr",
+    "bash-c-curinga-que-abrevia": f"bash -c 'bin/forge-a*-pr {ARGS}'",
+    "substituicao-curinga-que-abrevia": f"x=$(bin/forge-a*-pr {ARGS})",
     "python": f"python3 bin/forge-abrir-pr {ARGS}",
     "python-com-opcoes": f"python3.12 -I -X utf8 -W ignore bin/forge-abrir-pr {ARGS}",
     "python-opcao-longa": f"python3 --check-hash-based-pycs always bin/forge-abrir-pr {ARGS}",
@@ -86,6 +94,11 @@ LEITURAS = {
     "script-em-pasta-por-variavel": "python3 -I \"$PASTA/ver.py\" bin/forge-abrir-pr",
     "atribuicao-so": "F=bin/forge-abrir-pr",
     "python-sem-script": "A=abrir python3",
+    "curinga-na-leitura": "grep -n def bin/forge-a*-pr",
+    "curinga-no-teste-do-shell": "[ -x bin/forge-a*-pr ] && echo ok",
+    "curinga-no-case": "case $x in forge-*) echo a;; *) echo b;; esac",
+    "curinga-na-lista": "a=(docs/* README.md); b=(* docs)",
+    "curinga-de-outro-programa": "bin/forge-ab*z v049",
 }
 
 
