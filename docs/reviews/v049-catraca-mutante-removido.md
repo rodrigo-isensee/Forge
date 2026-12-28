@@ -3,53 +3,43 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-mutante-removido
-commit: c5f08ffb70d9d69d742ed74e53ee455ca397ca8a
-parecer: reprovado
+commit: cf773ffdb3201833f056fb211a7efb906df8e69b
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-28
 ---
-# Review: v049, a catraca acusa o mutante retirado (PR 1897, E1.4251)
+# Review: v049, a catraca acusa o mutante retirado (PR 1897, E1.4277)
 
 ## Achados
-- A1 (bloqueante) tests/catraca.py:1201 · o `<=` faz duas trocas só encostadas contarem como o mesmo ponto: sai o mutante de uma guarda, fica o da guarda vizinha, e a regra se cala. Reproduzido com specs reais; contraria o requisito e o corpo do PR, que diz não cobrir outra guarda da mesma linha.
-- A2 (recomendado) tests/catraca.py:1201 · mesmo trecho com troca em outro ponto conta como cobertura: há 657 pares assim nas specs de hoje. A instrução do item aceita "mesmo arquivo e trecho" e o PR declara o limite, mas a prova da outra guarda some calada.
-- A3 (recomendado) tests/catraca.py:1239 · a busca nas specs fora do diff se repete a cada mutante descoberto: 515 specs citam bin/forge-check, e os merges com um acusado levaram de 71 a 101 s na máquina carregada; o job tem teto de 10 min. Guardar o resultado por arquivo resolve.
-
-## Sondas
-- S1 · t6t3-mensagem.json sem o mutante "o worktree tem de ser absoluto", bin/forge-check igual · espera: barra R-QA · obtido: nenhuma violação
-- S2 · lote-l08-e19.json sem o mutante "o tipo vem do brief", bin/forge-check igual · espera: barra R-QA · obtido: nenhuma violação
-- S3 · mp1311-pre-envio-fabrica.json sem o mutante "testes afetados só no codigo", bin/forge-check igual · espera: barra R-QA · obtido: nenhuma violação
+- A4 (recomendado) tests/catraca.py:1251 · a 1ª passada não vê as specs fora do diff como base: tirar o mutante de A e copiar para a spec editada o da vizinha B, de mesmo trecho e já declarado fora do diff, passa calado. Reproduzido. Nela, aceitar só o mesmo ponto; a substituta fica para a 2ª.
 
 ## Parecer
-Reprovado por um defeito, o A1. O resto do desenho está certo e o conserto é de uma linha, com teste. Quem revisou não escreveu o código.
+Aprovado. O bloqueante da primeira rodada fechou. Quem revisou não escreveu o código.
 
-- ci: c5f08ffb70d9d69d742ed74e53ee455ca397ca8a verde
+- ci: cf773ffdb3201833f056fb211a7efb906df8e69b verde
 
-**afrouxamento real: não.** A regra só acrescenta recusa. A leitura comum das specs também aperta: a ausente continua pulada e a vazia passa a sair como inválida. O rótulo é pedido só porque `tests/catraca.py` é arquivo protegido.
+Delta lido: de 761e04fe a cf773ffd, em `tests/catraca.py`, `tests/test_catraca.py` e nas duas specs do item.
 
-**A1, em detalhe.** Em `isabs(x) and isdir(x)`, um mutante tira `isabs(x) and ` e outro troca `isdir(x)`. A faixa do primeiro acaba onde a do segundo começa, e `a <= d and c <= b` aceita o encosto. Nas specs do head, 226 mutantes de 15420 sairiam calados só por isso.
+**afrouxamento real: não.** O delta só tira casos do que contava como cobertura, então a regra recusa mais do que antes. Nenhuma outra regra da catraca mudou.
 
-- Correção: com as duas faixas não vazias, exigir sobreposição (`a < d and c < b`); encostar só vale quando uma delas é vazia, que é a inserção.
-- Teste: duas guardas vizinhas com trocas encostadas, retirando uma de cada vez. O teste atual da mesma linha usa trocas separadas por ` && ` e não pega o caso.
-- Ensaio em memória: as três sondas passam a barrar e os 22 testes da classe nova seguem verdes.
+**Achados anteriores.**
 
-**A2 e o parecer de segurança.** A revisão de segurança (`docs/security/v049-catraca-mutante-removido.md`) achou o mesmo A1 e trata o A2 como bloqueante. Aqui ele é recomendado porque o PR cumpre a letra da instrução. A divergência é de gravidade, não de fato: o bloqueio da segurança vale, e manter o limite no lugar de corrigir é decisão do dono. As contagens diferem porque lá se contam mutantes e aqui, pares.
+| Achado | Estado | Prova |
+|---|---|---|
+| A1, trocas só encostadas | fechado | as três sondas do parecer anterior, com as mesmas specs reais, agora barram |
+| A2, mesmo trecho com troca em outra guarda | fechado, salvo a variante do A4 | as sondas da segurança com `est-m12-atributos.json` e `conferente-inconsistente.json` barram |
+| A3, busca repetida nas outras specs | fechado | a leitura fica guardada por arquivo, com teste que conta uma chamada |
 
-**Medida do autor, refeita.**
+**Por que o A4 não bloqueia.** Ele não dá poder novo: o PR já declara que uma substituta de mesmo trecho cobre sem que se julgue o ponto dela, e quem quisesse calar a regra faria isso com qualquer troca. A cópia aparece no diff da spec. Mas contraria a frase do PR de que a substituta é ausente da base.
 
-| Amostra | Regra | Merges | Acusados |
-|---|---|---|---|
-| 15 sorteados dos 60 mais recentes que editam ou apagam spec | do PR | 15 | 0 |
-| 25 sorteados dos 227 anteriores | do PR | 25 | 2 |
-| Os 60 mais recentes | com a correção do A1 | 60 | 0 |
-| Os mesmos 25 anteriores | com a correção do A1 | 25 | 2 |
+**Simplificação da condição.** O autor mediu com uma forma de `_mesmo_ponto` e depois a encurtou. As duas dão o mesmo resultado em 2025 pares de faixas, todos os possíveis com pontas de 0 a 8, e nas cinco sondas. Com pontas inteiras, `a < d + 1` é `a <= d`, então nenhum veredito muda.
 
-A medida do autor se confirma nos recentes, e a correção do A1 não criou acusação nova. Os dois acusados (PRs 1153 e 1598) são os mesmos nas duas regras: o mutante foi reapontado para outro ponto ou arquivo e o trecho antigo ficou no código. É o que a instrução manda acusar, mas os PRs eram manutenção de spec. O critério de reversão, dois PRs legítimos barrados, pode ser atingido; vale o autor citar isso no corpo.
+**Medida de falsos positivos.** O registro do autor confere com o corpo do PR: 85 merges, 2 acusados (PRs 1153 e 1598), nenhum entre os 60 mais recentes. Refiz nove deles com o código final, incluídos os dois acusados, e o resultado foi o mesmo.
 
-**Segunda spec: justificada.** `tests/mutantes/v049-catraca-mutante-removido-2.json` é arquivo novo, não realinhamento, e por isso saiu da lista literal da instrução. São 19 mutantes e a ferramenta aceita até 16 por spec; o nome com `-2` é a convenção do papel. Não esconde nem altera prova de outro item.
+**Tamanho: dentro do teto.** `tests/catraca.py` soma 88 linhas no PR (81 a mais, 7 a menos). O PR inteiro tem 748 a mais e 7 a menos; o resto é teste, spec, parecer e fragmento.
 
-**Tamanho: dentro do teto.** Um comportamento só. `tests/catraca.py` tem 69 linhas somadas e 7 retiradas, 76 no total mesmo contando a pasta de testes, que a regra deixa de fora.
+**Tempo no CI: deve caber.** O job da conferência tem teto de 10 min e levou 50 s neste PR, ainda com o script da base, sem a regra nova. Nos dois merges acusados a regra levou 73 e 81 s aqui, com carga acima de 20 em 4 núcleos; os processos do git usaram cerca de 4 s de CPU. Mesmo somando o pior tempo local, sobra folga.
 
-**Testes.** `tests.test_catraca.MutanteRemovido`: 22 testes, OK. A suíte e a mutação são as do CI deste commit.
+**Testes.** `tests.test_catraca.MutanteRemovido`: 26 testes, OK. A suíte e a mutação das duas specs são as do CI deste commit.
 
-**Não verificado.** A correção sugerida pela segurança para o A2 não foi medida contra os merges. O tempo do A3 é da máquina carregada, não do CI.
+**Não verificado.** O tempo da regra no próprio CI, que só a usa depois do merge, e uma promoção com centenas de specs. A amostra de 85 merges não foi refeita inteira.
