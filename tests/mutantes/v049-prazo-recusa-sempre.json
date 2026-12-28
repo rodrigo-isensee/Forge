@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-prazo-recusa-sempre",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.4311: na sessão do Forge, o prazo vencido recusa também a linha sem o marcador crítico",
+      "arquivo": "hooks/_comum.py",
+      "de": "    if critico is not None and e_clone_do_forge(raiz_declarada()):",
+      "para": "    if critico is not None and hook.marcado is not False and e_clone_do_forge(raiz_declarada()):",
+      "testes": [
+        "tests.test_hooks.PrazoVencidoNaSessaoDoForge.test_forge_recusa_em_todo_papel_ferramenta_e_pasta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.4311: depois da ferramenta, o prazo vencido nunca recusa",
+      "arquivo": "hooks/_comum.py",
+      "de": "    recusa = evento != \"PostToolUse\" and (critico is not None or evento == \"PreToolUse\")",
+      "para": "    recusa = critico is not None or evento == \"PreToolUse\"",
+      "testes": [
+        "tests.test_hooks.PrazoVencidoNaSessaoDoForge.test_depois_da_ferramenta_e_fora_do_forge_o_prazo_libera"
+      ]
+    }
+  ]
+}
