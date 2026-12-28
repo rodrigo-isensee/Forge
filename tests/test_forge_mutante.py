@@ -932,6 +932,10 @@ class Execucao(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
                 self.assertIn(aviso, r.stdout)
                 self.assertNotIn("controle vermelho", r.stdout)
+        r = self.rodar(self.spec(mutante(testes=[nome]), mutante("M2")))  # a morte do outro não vira saída 0
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(aviso, r.stdout)
+        self.assertIn("M2 · morreu · lib.py:2", r.stdout)
         r = self.rodar(self.spec(mutante(testes=["tests.test_lib.T.test_passa"])))
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("M1 · controle vermelho · lib.py", r.stdout)
