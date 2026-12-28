@@ -4,6 +4,16 @@
   "mutantes": [
     {
       "id": "M9",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o status negativo é erro (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if status < 0:  # o erro",
+      "para": "        if False:  # o erro",
+      "testes": [
+        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_erro_num_arquivo_pula_so_ele"
+      ]
+    },
+    {
+      "id": "M10",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): zero bytes encerra o arquivo (U2, U7)",
       "arquivo": "bin/forge-copia",
       "de": "        if not unidos:  # difere",
@@ -13,7 +23,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "M11",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): teto de entradas (U6)",
       "arquivo": "bin/forge-copia",
       "de": "            if conta[\"vistas\"] > TETO_UNIAO_ENTRADAS:",
@@ -23,7 +33,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "M12",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): .git, .env* e .lixo ficam fora (U5)",
       "arquivo": "bin/forge-copia",
       "de": "            if any(fnmatch.fnmatchcase(nome, fora) for fora in FORA_DA_UNIAO):",
@@ -33,7 +43,7 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "M13",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): o relógio vale entre os arquivos (U6)",
       "arquivo": "bin/forge-copia",
       "de": "                if time.monotonic() > fim:\n                    raise TimeoutError\n                sa",
@@ -43,7 +53,7 @@
       ]
     },
     {
-      "id": "M13",
+      "id": "M14",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): o que só a cópia tem não é falha",
       "arquivo": "bin/forge-copia",
       "de": "                except FileNotFoundError:\n                    continue  # só a cópia o tem\n",
@@ -53,7 +63,7 @@
       ]
     },
     {
-      "id": "M14",
+      "id": "M15",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta que é link na fonte não é aberta (U1)",
       "arquivo": "bin/forge-copia",
       "de": "if stat.S_ISDIR(sa.st_mode) and stat.S_ISDIR(sb.st_mode):",
@@ -63,23 +73,13 @@
       ]
     },
     {
-      "id": "M15",
+      "id": "M16",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta que é link na cópia não é aberta (U1)",
       "arquivo": "bin/forge-copia",
       "de": "if stat.S_ISDIR(sa.st_mode) and stat.S_ISDIR(sb.st_mode):",
       "para": "if stat.S_ISDIR(sb.st_mode):",
       "testes": [
         "tests.test_forge_copia_unir.U1SemLink.test_link_na_pasta_do_meio_em_cada_lado"
-      ]
-    },
-    {
-      "id": "M16",
-      "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta trocada por link depois do lstat não é seguida (U1)",
-      "arquivo": "bin/forge-copia",
-      "de": "entrar(lambda n, fd: os.open(n, SEM_LINK, dir_fd=fd), (nome, a), (nome, b))",
-      "para": "entrar(lambda n, fd: os.open(n, os.O_RDONLY, dir_fd=fd), (nome, a), (nome, b))",
-      "testes": [
-        "tests.test_forge_copia_unir.U1SemLink.test_pasta_trocada_por_link_entre_a_conferencia_e_a_abertura"
       ]
     }
   ]

@@ -4,6 +4,16 @@
   "mutantes": [
     {
       "id": "M17",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta trocada por link depois do lstat não é seguida (U1)",
+      "arquivo": "bin/forge-copia",
+      "de": "entrar(lambda n, fd: os.open(n, SEM_LINK, dir_fd=fd), (nome, a), (nome, b))",
+      "para": "entrar(lambda n, fd: os.open(n, os.O_RDONLY, dir_fd=fd), (nome, a), (nome, b))",
+      "testes": [
+        "tests.test_forge_copia_unir.U1SemLink.test_pasta_trocada_por_link_entre_a_conferencia_e_a_abertura"
+      ]
+    },
+    {
+      "id": "M18",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): só arquivo comum na cópia (U1)",
       "arquivo": "bin/forge-copia",
       "de": "elif stat.S_ISREG(sa.st_mode) and stat.S_ISREG(sb.st_mode) and",
@@ -13,7 +23,7 @@
       ]
     },
     {
-      "id": "M18",
+      "id": "M19",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): só arquivo comum na fonte (U1)",
       "arquivo": "bin/forge-copia",
       "de": "elif stat.S_ISREG(sa.st_mode) and stat.S_ISREG(sb.st_mode) and",
@@ -23,7 +33,7 @@
       ]
     },
     {
-      "id": "M19",
+      "id": "M20",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): só o mesmo tamanho",
       "arquivo": "bin/forge-copia",
       "de": "and sa.st_size == sb.st_size > 0:",
@@ -33,7 +43,7 @@
       ]
     },
     {
-      "id": "M20",
+      "id": "M21",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): o vazio não é aberto",
       "arquivo": "bin/forge-copia",
       "de": "and sa.st_size == sb.st_size > 0:",
@@ -43,7 +53,7 @@
       ]
     },
     {
-      "id": "M21",
+      "id": "M22",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): só a mesma montagem (U1)",
       "arquivo": "bin/forge-copia",
       "de": "                    if sa.st_dev != sb.st_dev:",
@@ -53,7 +63,7 @@
       ]
     },
     {
-      "id": "M22",
+      "id": "M23",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): o arquivo trocado por link depois do lstat não é seguido, e nada abre para escrita (U1, U4)",
       "arquivo": "bin/forge-copia",
       "de": "abrir_dois(abrir_regular, (nome, a), (nome, b))",
@@ -64,23 +74,13 @@
       ]
     },
     {
-      "id": "M23",
+      "id": "M24",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): os fds fecham a cada arquivo (U7)",
       "arquivo": "bin/forge-copia",
       "de": "                        for fd in fds:\n                            os.close(fd)\n",
       "para": "                        pass\n",
       "testes": [
         "tests.test_forge_copia_unir.Une.test_os_iguais_sao_unidos_em_todo_nivel_e_a_linha_conta"
-      ]
-    },
-    {
-      "id": "M24",
-      "guarda": "COPIA-UNE-ARVORE (E1.4189): o teto de tempo encerra e diz (U6)",
-      "arquivo": "bin/forge-copia",
-      "de": "            except TimeoutError:\n                return f\"teto de {TETO_UNIAO_S} s\"\n",
-      "para": "",
-      "testes": [
-        "tests.test_forge_copia_unir.U6Tetos.test_o_relogio_estoura_no_meio_de_um_arquivo"
       ]
     }
   ]

@@ -767,17 +767,16 @@ def unir_pastas(copia, fonte, fim, conta):
     """Uma fonte da união: anda nas duas árvores juntas, um fd por nível de cada lado, sem seguir link (U1) e só para leitura (U4).
     Devolve por que parou, ou None; o erro num item pula o item. OSError só se uma das duas raízes não abre."""
     def entrar(abrir, *lados):
-        pilha.append((*abrir_dois(abrir, *lados), iter(())))  # na pilha antes de listar: o finally fecha os dois
-        pilha[-1] = (*pilha[-1][:2], iter(os.listdir(pilha[-1][0])))
+        abertas.append((*abrir_dois(abrir, *lados), iter(())))  # na abertas antes de listar: o finally fecha os dois
+        abertas[-1] = (*abertas[-1][:2], iter(os.listdir(abertas[-1][0])))
 
-    pilha = []
+    abertas = []
     try:
         entrar(abrir_sem_link, (copia,), (fonte,))  # cada uma, os níveis a abrir
-        while pilha:
-            a, b, nomes = pilha[-1]
-            nome = next(nomes, None)
-            if nome is None:
-                pilha.pop()
+        while abertas:
+            a, b, nomes = abertas[-1]
+            if (nome := next(nomes, None)) is None:
+                abertas.pop()
                 os.close(a)
                 os.close(b)
                 continue
@@ -812,7 +811,7 @@ def unir_pastas(copia, fonte, fim, conta):
                     return "sem suporte a dividir blocos"
                 conta["pulados"] += 1
     finally:
-        for a, b, _ in pilha:
+        for a, b, _ in abertas:
             os.close(a)
             os.close(b)
 

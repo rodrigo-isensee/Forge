@@ -16,14 +16,24 @@
       "id": "M2",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): no projeto, a fonte é a raiz dele (U5)",
       "arquivo": "bin/forge-copia",
-      "de": "    principal = raiz_do_projeto(topo) or os.path.realpath(topo)\n",
-      "para": "    principal = os.path.realpath(topo)\n",
+      "de": "raiz_do_projeto(topo) or os.path.realpath(topo)",
+      "para": "None or os.path.realpath(topo)",
       "testes": [
         "tests.test_forge_copia_unir.NoClone.test_no_projeto_a_fonte_e_a_raiz_dele_tambem_de_dentro_de_uma_copia"
       ]
     },
     {
       "id": "M3",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): no Forge, a fonte é o topo git (U5)",
+      "arquivo": "bin/forge-copia",
+      "de": "raiz_do_projeto(topo) or os.path.realpath(topo)",
+      "para": "raiz_do_projeto(topo) or None",
+      "testes": [
+        "tests.test_forge_copia_unir.NoClone.test_no_forge_a_fonte_e_o_principal_nunca_o_origem_e_a_uniao_vem_depois_do_criei"
+      ]
+    },
+    {
+      "id": "M4",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): topo vazio: sem fonte (U5)",
       "arquivo": "bin/forge-copia",
       "de": "return [principal] if topo and not (",
@@ -33,7 +43,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "M5",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta das cópias não é fonte (U5)",
       "arquivo": "bin/forge-copia",
       "de": "if topo and not (principal + os.sep).startswith(raiz(topo) + os.sep) else []",
@@ -43,7 +53,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "M6",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): a fonte que não abre fecha o fd da cópia (U7)",
       "arquivo": "bin/forge-copia",
       "de": "        return fd, abrir(*da_fonte)\n    except OSError:\n        os.close(fd)\n",
@@ -53,7 +63,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "M7",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): o relógio vale no meio do arquivo (U6)",
       "arquivo": "bin/forge-copia",
       "de": "        if time.monotonic() > fim:\n            raise TimeoutError\n        faixa",
@@ -63,23 +73,13 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "M8",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): trechos de até 16 MiB (U6)",
       "arquivo": "bin/forge-copia",
       "de": "min(PASSO_UNIAO, tamanho - feito)",
       "para": "tamanho - feito",
       "testes": [
         "tests.test_forge_copia_unir.Une.test_o_arquivo_grande_vai_em_trechos_de_16_mib"
-      ]
-    },
-    {
-      "id": "M8",
-      "guarda": "COPIA-UNE-ARVORE (E1.4189): o status negativo é erro (U7)",
-      "arquivo": "bin/forge-copia",
-      "de": "        if status < 0:  # o erro",
-      "para": "        if False:  # o erro",
-      "testes": [
-        "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_erro_num_arquivo_pula_so_ele"
       ]
     }
   ]
