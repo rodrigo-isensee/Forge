@@ -64,12 +64,12 @@
     },
     {
       "id": "M39",
-      "guarda": "E1.4288 (v049): muitos curingas decidem dentro do prazo",
+      "guarda": "E1.4288 (v049): o curinga longo não muda a decisão da linha",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return re.fullmatch(fnmatch.translate(COLCHETE.sub(\"?\", padrao)), nome, re.I) is not None",
-      "para": "    regex = \"\".join(\".*\" if c == \"*\" else \".\" if c == \"?\" else re.escape(c) for c in COLCHETE.sub(\"?\", padrao))\n    return re.fullmatch(regex, nome, re.I) is not None",
+      "de": "    return re.compile(fnmatch.translate(COLCHETE.sub(\"?\", padrao[:fim]) + padrao[fim:].replace(\"[\", \"[[]\")), re.I)",
+      "para": "    return re.compile(\"\".join(\".*\" if c == \"*\" else \".\" if c == \"?\" else re.escape(c) for c in COLCHETE.sub(\"?\", padrao)), re.I)",
       "testes": [
-        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_muitos_curingas_decidem_dentro_do_prazo"
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_curinga_longo_nao_muda_a_decisao_da_linha"
       ]
     }
   ]

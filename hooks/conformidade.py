@@ -746,9 +746,17 @@ def valor_atribuido(texto, inicio):
     return texto[inicio:j]
 
 
+@lru_cache(maxsize=64)
+def curinga_preparado(padrao):
+    """O curinga do bash com `nocaseglob`, cada colchete lido como `?` (sobre-aproxima) e, depois do último `]`, literal:
+    ali nenhum fecha. Preparado uma vez por palavra, com custo limitado."""
+    fim = padrao.rfind("]") + 1
+    return re.compile(fnmatch.translate(COLCHETE.sub("?", padrao[:fim]) + padrao[fim:].replace("[", "[[]")), re.I)
+
+
 def glob_casa(padrao, nome):
-    """O curinga do bash com `nocaseglob`, cada colchete lido como `?` (sobre-aproxima). O custo é limitado."""
-    return re.fullmatch(fnmatch.translate(COLCHETE.sub("?", padrao)), nome, re.I) is not None
+    """O curinga `padrao` casa o `nome` inteiro."""
+    return curinga_preparado(padrao).fullmatch(nome) is not None
 
 
 def cita_o_dir_do_git(texto):

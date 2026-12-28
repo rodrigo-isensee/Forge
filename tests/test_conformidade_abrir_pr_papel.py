@@ -6,6 +6,7 @@ Nenhum caso roda a ferramenta nem o `gh`: a decisão sai do hook, que só lê a 
 import concurrent.futures
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -137,16 +138,38 @@ class AbrirPrPeloPapel(unittest.TestCase):
                              ("forge-a?-pr", False), ("*z", False), ("forge-[abrir-pr", False), ("", False)):
             with self.subTest(padrao=padrao):
                 self.assertIs(conformidade.glob_casa(padrao, conformidade.FERRAMENTA_DE_PR), casa)
-        self.assertTrue(conformidade.glob_casa("a[b*", "a[bc"))  # o colchete que não fecha é literal
+        for padrao, nome, casa in (("a[b*", "a[bc", True), ("[", "[", True), ("[[*", "[[x", True), ("a][b*", "a][bc", True),
+                                   ("[]a", "xa", True), ("[!]a]b", "xb", True), ("[a][", "x[", True), ("[a][", "xy", False),
+                                   ("[^", "[^", True), ("a*\n", "ab", False), ("", "", True)):
+            with self.subTest(padrao=padrao, nome=nome):  # o colchete que não fecha é literal
+                self.assertIs(conformidade.glob_casa(padrao, nome), casa)
 
-    def test_muitos_curingas_decidem_dentro_do_prazo(self):
-        usos = {"programa": f"bin/{'*' * 40}z docs", "alvo": f"mkfifo {'*' * 400}z", "origem": f"cp {'*' * 40}z \"$(echo docs)\""}
+    def test_o_casamento_de_curinga_tem_custo_limitado(self):
+        n = 20000
+        padroes = {"aberto": "[" * n, "aberto-depois-de-um-fecho": "]" + "[" * n, "fechado": "[a]" * (n // 3),
+                   "asterisco": "*" * n + "z", "alternado": "*a" * (n // 2), "interrogacao": "*?" * (n // 2) + "z"}
+        usos = {"nome": lambda p: conformidade.glob_casa(p, conformidade.FERRAMENTA_DE_PR),
+                "lista": conformidade.nome_da_c18, "texto": conformidade.cita_o_dir_do_git}
+        for nome, padrao in padroes.items():
+            for uso, casar in usos.items():
+                with self.subTest(padrao=nome, uso=uso):
+                    inicio = time.process_time()  # a CPU, e não o relógio, que a carga da máquina alonga
+                    self.assertIs(casar(padrao), False)
+                    self.assertLess(time.process_time() - inicio, 1)
+
+    def test_o_curinga_longo_nao_muda_a_decisao_da_linha(self):
+        longa = "*" * 120 + "z"
+        usos = {"programa": f"bin/{longa} docs", "alvo": f"mkfifo {longa}", "origem": f"cp {longa} \"$(echo docs)\"",
+                "lista": "ls " + " ".join(f"a{i}*z" for i in range(1000))}
         for modo in ("projeto", "forge"):
-            for uso, comando in usos.items():  # os três que chamam `glob_casa`
-                with self.subTest(modo=modo, uso=uso):
-                    _, f = caso(modo, None, f"muitos-curingas-{uso}", comando, 0)
-                    f.dados["prazo_de_producao"] = True
-                    self.executar_fixture(f, self._pasta_temporaria(), os.getpid())
+            for uso, comando in usos.items():  # os três que chamam `glob_casa` e muitas palavras com curinga
+                for fim, codigo in (("", 0), ("; git commit --no-verify -m x", 2)):
+                    with self.subTest(modo=modo, uso=uso, codigo=codigo):
+                        _, f = caso(modo, None, f"curinga-longo-{uso}-{codigo}", comando + fim, codigo)
+                        f.dados["prazo_de_producao"] = True
+                        if codigo:
+                            f.dados["esperado"]["stderr"] = "R-VERIFY: "
+                        self.executar_fixture(f, self._pasta_temporaria(), os.getpid())
 
     def conferir(self, modo, papel, linhas, codigo):
         casos = [caso(modo, papel, nome, comando, codigo) for nome, comando in linhas.items()]

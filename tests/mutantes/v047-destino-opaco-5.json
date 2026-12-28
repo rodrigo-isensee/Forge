@@ -76,8 +76,8 @@
       "id": "O35",
       "guarda": "A9, U1: `*` do curinga casa qualquer trecho (`.g*`)",
       "arquivo": "hooks/conformidade.py",
-      "de": "fnmatch.translate(COLCHETE.sub(\"?\", padrao))",
-      "para": "fnmatch.translate(COLCHETE.sub(\"?\", padrao).replace(\"*\", \"[*]\"))",
+      "de": "padrao[fim:].replace(\"[\", \"[[]\")",
+      "para": "padrao[fim:].replace(\"[\", \"[[]\").replace(\"*\", \"[*]\")",
       "testes": [
         "tests.test_hook_destino_opaco.HookDestinoOpaco.test_fixtures_opaco_sem_resto"
       ]
