@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RSH-M17",
+      "guarda": "E1.4219: o endereço é o do remoto, não uma opção do comando",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for a in args[1:] if not a.startswith(\"-\")",
+      "para": "for a in args[1:] if True",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_ambiente_pelo_protocolo"
+      ]
+    },
+    {
+      "id": "RSH-M18",
+      "guarda": "E1.4219: só o proxy que o ambiente define",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"ALL_PROXY\") if n in env)",
+      "para": "\"ALL_PROXY\") if True)",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_do_ambiente_pelo_protocolo"
+      ]
+    },
+    {
+      "id": "RSH-M19",
+      "guarda": "E1.4219: na lista de endereços, só a do usuário",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "in do_http if c.endswith(b\".curloptresolve\"))",
+      "para": "in do_http if True)",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    },
+    {
+      "id": "RSH-M20",
+      "guarda": "E1.4283: a chave sem valor não é a vazia",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "valor if com_valor else b\"true\"",
+      "para": "valor if True else b\"true\"",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_do_usuario_sem_valor"
+      ]
+    },
+    {
+      "id": "RSH-M21",
+      "guarda": "E1.4283: o aviso da leitura interna só na falha",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if r.returncode and trocadas:\n        print(aviso_de_rede(args[0]",
+      "para": "    if trocadas:\n        print(aviso_de_rede(args[0]",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_inofensiva_da_copia_nao_quebra"
+      ]
+    },
+    {
+      "id": "RSH-M22",
+      "guarda": "E1.4283: o aviso da leitura interna só com chave trocada",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if r.returncode and trocadas:\n        print(aviso_de_rede(args[0]",
+      "para": "    if r.returncode:\n        print(aviso_de_rede(args[0]",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_certificado_que_so_a_copia_aceita"
+      ]
+    },
+    {
+      "id": "RSH-M23",
+      "guarda": "E1.4283: o padrão da chave numérica que só a cópia define",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "b\"keepaliveidle\": b\"-1\"",
+      "para": "b\"keepaliveidle\": b\"\"",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_chave_inofensiva_da_copia_nao_quebra"
+      ]
+    }
+  ]
+}
