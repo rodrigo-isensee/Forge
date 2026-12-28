@@ -227,7 +227,7 @@ class PublicarDeClone(AutoriaDeClone):
         rc, saida = self.publicar(forjado, arq)
         self.assertEqual(rc, 1, saida)
         self.assertIn(f"o commit {sha[:7]} não é o head do PR (", saida)  # a recusa do `pr_aberto` com ancestral (PR 1412)
-        self.assertIn(f"o commit {sha[:7]} não é ancestral do head", saida)
+        self.assertIn(f"({self.sha[:7]}): o head não está nesta cópia e a busca não o trouxe", saida)  # E1.4308: o clone não o tem
         self.assertNotIn("autoria:", saida)
         self.assertEqual(self.postou(), [], "nada publicado")
 
