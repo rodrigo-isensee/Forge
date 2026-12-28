@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-publicar-busca-head",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PB9",
+      "guarda": "aceito_no_publicar: a decisão usa o sha do gh, não a ponta trazida",
+      "arquivo": "bin/forge-check",
+      "de": "        if motivo := fora_de_parecer(raiz, x, head):",
+      "para": "        if motivo := fora_de_parecer(raiz, x, \"FETCH_HEAD\"):",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_head_trazido_publica_no_commit_revisado"
+      ]
+    },
+    {
+      "id": "PB10",
+      "guarda": "aceito_no_publicar: a busca não grava FETCH_HEAD na cópia",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-tags\", \"--no-write-fetch-head\", \"--refmap=\"",
+      "para": "\"--no-tags\", \"--refmap=\"",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_head_trazido_publica_no_commit_revisado"
+      ]
+    },
+    {
+      "id": "PB11",
+      "guarda": "aceito_no_publicar: o head trazido passa pelo fora_de_parecer",
+      "arquivo": "bin/forge-check",
+      "de": "        if motivo := fora_de_parecer(raiz, x, head):",
+      "para": "        if motivo := None:",
+      "testes": [
+        "tests.test_publicar_busca_head.BuscaHead.test_head_trazido_passa_pela_mesma_conferencia"
+      ]
+    }
+  ]
+}

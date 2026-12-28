@@ -1,0 +1,2 @@
+### Adicionado
+- doutor: a consulta do dia que acha uma versão nova do Forge passa a guardar a prova de atraso também na pasta da máquina (`~/.forge/maquina/versao-nova.json`), uma entrada por versão do plugin; a versão em dia apaga só a própria entrada, e a consulta que falha, desligada ou com `FORGE_REPO_URL` não toca nela. A trava da máquina presa por outro processo não segura o doutor: ele desiste em 0,5 s, registra no `erros.log`, e o aviso e a prova do projeto saem como antes. Ninguém lê a prova da máquina ainda (VD3-GUARDA-SEM-PROVA-FORA-DE-WT, corte 1, v049 E1.4284).

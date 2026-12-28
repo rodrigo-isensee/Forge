@@ -1,2 +1,0 @@
-### Corrigido
-- forge-vigiar-ci: com um exigido que não nasce e nenhum check em andamento (40 leituras seguidas), ou sem terminar em 720 leituras, sai `fim=incerto` e 4 com o que faltou, em vez de esperar sem fim; e, com o ruleset vazio e a proteção da branch que o token não lê, não diz mais verde sem saber os obrigatórios: sai `fim=incerto` e pede o `--exige`; com o ruleset preenchido e a proteção não lida, segue verde e 0, mas a linha diz a dúvida (VIGIAR-CI-PISO-E-ESPERA, v049 E1.4129 e E1.4137)

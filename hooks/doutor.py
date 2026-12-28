@@ -12,7 +12,8 @@ No Stop, também os avisos do FORGE-SEMPRE-ATUAL (ADR 0017), lidos do estado da 
 adiamento repetido uma vez por contagem. E o aviso de versão parada (v0478 E69.3): 2 dias ou mais atrás da última versão vista,
 um por dia, com a causa e o comando que a pessoa roda; medida em `.forge/run/versao-parada.log`.
 Registro `.forge/run/abertura` (FORGE-VERSAO-NOVA-NAO-TRAVA-SESSAO, PR-1a): todo SessionStart o reescreve inteiro e o Stop marca
-`atras_desde` uma vez só, com o relógio do sistema em UTC; ninguém o lê ainda. Tudo em ordem: silêncio. Só avisa: o conserto é do comando `forge doutor`, num terminal, com "s".
+`atras_desde` uma vez só, com o relógio do sistema em UTC; ninguém o lê ainda. A consulta do dia também guarda na máquina
+a prova de atraso da versão do plugin (`gravar_prova_na_maquina`, v049 E1.4284); ninguém a lê ainda. Tudo em ordem: silêncio. Só avisa: o conserto é do comando `forge doutor`, num terminal, com "s".
 Erro interno: sai 0 e registra em `erros.log`. Só biblioteca padrão."""
 import contextlib
 import datetime
@@ -43,6 +44,8 @@ LIMITE_ESTADO = 1024 * 1024
 ADIADO_AVISA_A_PARTIR_DE = 2  # um adiamento só é a regra funcionando; o repetido não fica mudo (seção 3)
 PARADO_AVISA_A_PARTIR_DE = 2  # dias atrás da versão vista: um dia de sessão viva é normal; constante, o projeto não desliga (E69.3)
 NOME_DO_ESCOPO = {"user": "usuário", "project": "projeto", "local": "local"}
+PROVA_DA_MAQUINA = "versao-nova.json"  # em `~/.forge/maquina`: uma entrada por versão do plugin atrasada
+ESPERA_DA_MAQUINA = 0.5  # segundos pela trava da máquina: presa por outro processo, ela não gasta os 10 s do Stop (ataque S17)
 LIMITE_ABERTURA = 4096  # bytes do registro `abertura` que o Stop aceita ler; maior que isso vale como fora da forma (V1.2b)
 
 
@@ -108,6 +111,43 @@ def patch_sem_guarda_do_dia(hook, forge_versoes, resultado, limite):
     return marcado is True and erro is None
 
 
+@contextlib.contextmanager
+def trava_da_maquina(caminho):
+    """A mesma trava do `_maquina.trava`, mas com prazo: quem só lê a pasta também consegue segurá-la (ataque S17)."""
+    import fcntl
+    with open(caminho, "a", encoding="utf-8") as f:
+        fim = time.monotonic() + ESPERA_DA_MAQUINA
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= fim:
+                    raise TimeoutError(f"{caminho} presa por outro processo: a prova de versão da máquina não foi gravada") from None
+                time.sleep(0.02)
+        yield
+
+
+def gravar_prova_na_maquina(hook, resultado):
+    """A prova de atraso da consulta do dia em `~/.forge/maquina`, que a cópia do projeto não alcança (v049 E1.4284). Só o resultado em
+    memória, nunca o cache do projeto, e só na entrada da versão que consultou: `defasada` a grava, `em_dia` com tag a apaga, o resto
+    não toca. Com `FORGE_REPO_URL`, o endereço não é o do Forge publicado e não vale para a máquina. A falha não come o aviso."""
+    defasada, atual, ultima = resultado["estado"] == "defasada", resultado["atual"], resultado["ultima"]
+    if "FORGE_REPO_URL" in os.environ or not (defasada or (resultado["estado"] == "em_dia" and ultima)):
+        return
+    try:
+        import _maquina
+        with trava_da_maquina(_maquina.pasta() / ".trava"):
+            antes = _maquina.ler(PROVA_DA_MAQUINA)
+            depois = {versao: prova for versao, prova in antes.items() if versao != atual}
+            if defasada:
+                depois[atual] = {"defasado": True, "atual": atual, "ultima": ultima}
+            if depois != antes:
+                _maquina.gravar(PROVA_DA_MAQUINA, depois)
+    except Exception as erro:  # noqa: BLE001 - a pasta ruim ou a trava presa não come o aviso nem a prova do projeto
+        hook.registrar_erro(erro)
+
+
 def aviso_de_versao_nova(hook, superficie="projeto"):
     """Uma consulta por dia (cache `.forge/run/versao-nova`), FORA da trava; devolve a frase de aviso se saiu versão nova que ainda
     não foi dita (uma vez por versão, não por dia: o mesmo par `atual`/`ultima` já avisado em outro dia fica em silêncio); senão
@@ -131,6 +171,7 @@ def aviso_de_versao_nova(hook, superficie="projeto"):
     inicio = time.monotonic()
     resultado = forge_versoes.consultar_versao(LIMITE_REDE)
     sem_guarda = patch_sem_guarda_do_dia(hook, forge_versoes, resultado, LIMITE_REDE - (time.monotonic() - inicio))
+    gravar_prova_na_maquina(hook, resultado)
     with hook.trava():  # outra sessão pode ter consultado enquanto esta esperava a rede
         antigo = ler_cache_versao(hook)
         if resultado["estado"] == "falhou":

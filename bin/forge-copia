@@ -145,6 +145,11 @@ COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais ao
 Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
 compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
 60 s e 200 mil entradas. Falha, teto, sistema sem suporte ou falta do principal: um aviso só, com o mesmo código de saída.
+COPIA-UNE-BASE (clone, v049 E1.4194): antes do principal, a primeira fonte é a cópia `base` da pasta das cópias; o que ela uniu por
+inteiro não volta. Ausente, link ou sem .git: uma linha o diz, e só o principal vale. Os tetos somam as duas fontes.
+COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo divide os blocos com a da cópia irmã mais nova de mesmo
+lockfile (na pasta das cópias ou um nível abaixo) e, no que faltou, com a do principal, antes de ir à espera. Não dá confiança (U8): não
+põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -734,12 +739,86 @@ def para_espera(pasta, modelo, chave, dados, detecta):
 FIDEDUPERANGE, FAIXA = 0xC0189436, "=QQHHIqQQiI"  # COPIA-UNE-ARVORE (U2): o único ioctl que compara antes de unir, e a struct dele
 PASSO_UNIAO, TETO_UNIAO_S, TETO_UNIAO_ENTRADAS = 16 << 20, 60, 200_000  # U6: bytes por chamada, tempo e entradas vistas por passada
 FORA_DA_UNIAO, SEM_SUPORTE = (".git", ".env*", ".lixo"), (errno.EOPNOTSUPP, errno.ENOTTY, errno.EXDEV)  # U5 e U7
+FORA_DAS_IRMAS = (*PROTEGIDOS, "-*", LIXO)  # COPIA-UNE-DEPS: os nomes que não são cópia irmã, em cada nível
+
+
+def topo_corrente():
+    """O topo git da pasta corrente, lido sem ambiente nem config herdados; "" fora de um git."""
+    return ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()
+
+
+def pasta_da_uniao(topo):
+    """U5: a pasta das cópias, de onde saem a `base` e as irmãs: a do projeto ou, no Forge, a wt/ da pasta liberada."""
+    return raiz(topo) if raiz_do_projeto(topo) else os.path.join(raiz(topo), "wt")
 
 
 def principal_da_uniao(topo):
     """U5: a fonte da união sai do código: [a raiz do projeto ou, no Forge, o `topo` fora da pasta das cópias], ou []."""
     principal = raiz_do_projeto(topo) or os.path.realpath(topo)
     return [principal] if topo and not (principal + os.sep).startswith(raiz(topo) + os.sep) else []
+
+
+def base_da_uniao(topo, copia):
+    """COPIA-UNE-BASE (E1.4194): [a cópia `base` da pasta das cópias], a primeira fonte, também com o caminho saído do código (U5); ou
+    [], com uma linha que diz por quê: não ter a `base` é comum, e só a estragada ou trocada por link vira aviso."""
+    base = os.path.join(pasta_da_uniao(topo), "base")
+    if os.path.realpath(base) != base:
+        motivo = "aviso: a cópia `base` é um link"
+    elif not os.path.lexists(base):
+        motivo = "sem a cópia `base`"
+    elif not git_da_pasta(base):
+        motivo = "aviso: a cópia `base` está sem um .git que seja pasta dela"
+    elif os.path.realpath(copia) == base:
+        motivo = "a cópia nova é a própria `base`"
+    else:
+        return [base]
+    print(f"forge-copia: {motivo}: os blocos vêm só do repositório principal", file=sys.stderr)
+    return []
+
+
+def irma_da_uniao(topo, copia, rel, lockfile, fim):
+    """COPIA-UNE-DEPS (E1.4190): [os níveis da cópia irmã], a primeira fonte das dependências: entre as cópias da pasta delas, ou um nível
+    abaixo, que têm a pasta <rel>, a mais nova com o mesmo lockfile, byte a byte. Sem seguir link (U1) e até `fim` (U6); ou [], com um aviso."""
+    def lido(niveis):
+        fd = abrir_sem_link([*niveis, *rel.split("/")[:-1]])
+        try:
+            return ler_teto(lockfile, fd, TETO_ARQUIVO)
+        finally:
+            os.close(fd)
+
+    def no_prazo():
+        if time.monotonic() > fim or len(fila) > TETO_UNIAO_ENTRADAS:
+            raise TimeoutError
+
+    propria, fila, achadas, motivo = os.path.realpath(copia), [(pasta_da_uniao(topo),)], [], "sem cópia irmã de mesmo lockfile"
+    try:
+        meu = lido([propria])
+        for niveis in fila:  # cresce no laço: a pasta das cópias, o que há nela e, na pasta que não é cópia, o que há dentro
+            no_prazo()
+            if os.path.join(*niveis) == propria:
+                continue
+            with contextlib.suppress(OSError):
+                fd = abrir_sem_link(niveis)
+                try:
+                    if ha(".git", fd):
+                        s = os.stat(rel, dir_fd=fd, follow_symlinks=False)
+                        if stat.S_ISDIR(s.st_mode):
+                            achadas.append((s.st_mtime_ns, niveis))
+                    elif len(niveis) < 3:
+                        fila += [(*niveis, n) for n in os.listdir(fd) if not any(fnmatch.fnmatchcase(n, fora) for fora in FORA_DAS_IRMAS)]
+                finally:
+                    os.close(fd)
+        for _, niveis in sorted(achadas, reverse=True):
+            no_prazo()
+            with contextlib.suppress(OSError, ValueError):
+                if lido(niveis) == meu:
+                    return [niveis]
+    except TimeoutError:
+        motivo = "a busca da cópia irmã parou no teto"
+    except (OSError, ValueError):
+        pass  # o lockfile da própria cópia não se lê: nenhuma irmã se compara com ela
+    print(f"forge-copia: aviso: {motivo}: os blocos das dependências vêm só do repositório principal", file=sys.stderr)
+    return []
 
 
 def abrir_dois(abrir, da_copia, da_fonte):
@@ -768,6 +847,7 @@ def unir_arquivo(copia, fonte, tamanho, fim, conta):
         feito += unidos
         conta["bytes"] += unidos
     conta["iguais"] += 1
+    conta["unidos"].add(os.fstat(copia)[1:3])  # E1.4194: (inode, dispositivo) do que não volta na fonte seguinte
 
 
 def unir_pastas(copia, fonte, fim, conta):
@@ -796,6 +876,8 @@ def unir_pastas(copia, fonte, fim, conta):
                 if time.monotonic() > fim:
                     raise TimeoutError
                 sa = os.stat(nome, dir_fd=a, follow_symlinks=False)
+                if sa[1:3] in conta["unidos"]:
+                    continue  # a fonte anterior já o uniu por inteiro
                 try:
                     sb = os.stat(nome, dir_fd=b, follow_symlinks=False)
                 except FileNotFoundError:
@@ -823,20 +905,30 @@ def unir_pastas(copia, fonte, fim, conta):
             os.close(b)
 
 
-def unir(copia, rel, fontes):
-    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes` dividem os blocos
-    com eles. Só poupa disco: nunca levanta nem devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7)."""
-    inicio, conta = time.monotonic(), dict.fromkeys(("vistas", "iguais", "bytes", "pulados"), 0)
-    motivo = None if fontes else "sem o repositório principal como fonte"
+def unir(copia, rel, fontes, inicio=None):
+    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes`, na ordem, dividem
+    os blocos com eles; o unido por inteiro não volta na seguinte, e os tetos somam todas (E1.4194). Só poupa disco: nunca levanta nem
+    devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7). A fonte é o caminho ou os níveis dele, abertos um a
+    um sem seguir link; o `inicio` é o de quem já gastou tempo na escolha das fontes (E1.4190)."""
+    inicio, conta = time.monotonic() if inicio is None else inicio, dict.fromkeys(("vistas", "iguais", "bytes", "pulados"), 0)
+    conta["unidos"], motivos = set(), [] if fontes else ["sem o repositório principal como fonte"]
     for fonte in fontes:
         try:
-            motivo = unir_pastas([copia, *rel.split("/")], [fonte, *rel.split("/")], inicio + TETO_UNIAO_S, conta)
+            motivo = unir_pastas([copia, *rel.split("/")], [*([fonte] if isinstance(fonte, str) else fonte), *rel.split("/")], inicio + TETO_UNIAO_S, conta)
         except OSError:
             motivo = "a fonte ou a cópia não abre"
+        motivos.append(motivo)
+    motivo = "; ".join(dict.fromkeys(filter(None, motivos)))  # o que parou numa fonte segue dito com a outra inteira
     if conta["pulados"]:
         motivo = f"{motivo}; {conta['pulados']} pulados" if motivo else f"{conta['pulados']} pulados"
     print(f"forge-copia: {f'aviso: união parcial ({motivo})' if motivo else 'união de blocos'}: {conta['iguais']} arquivos, "
           f"{conta['bytes'] / (1 << 20):.1f} MB iguais, {time.monotonic() - inicio:.1f} s", file=sys.stderr)
+
+
+def unir_deps(copia, pasta, lockfile, modelo):
+    """COPIA-UNE-DEPS (E1.4190): a instalação própria se une à da irmã e à do principal. Não grava marca nem confere nada (U8)."""
+    inicio, topo, rel = time.monotonic(), topo_corrente(), os.path.relpath(os.path.join(pasta, modelo["pasta"]), os.path.realpath(copia))
+    unir(copia, rel, irma_da_uniao(topo, copia, rel, lockfile, inicio + TETO_UNIAO_S) + principal_da_uniao(topo), inicio)
 
 
 def stacks():
@@ -889,6 +981,8 @@ def instalar(copia):
             if rc:
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
+        if "modelo" in spec:
+            unir_deps(copia, pasta, lockfile, spec["modelo"])  # antes da espera, que nasce dos blocos já unidos
         if chave and ESPERA_AUTOMATICA:
             para_espera(pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
@@ -2659,7 +2753,7 @@ def main(argv=None):
     if motivo:
         return recusa(motivo)
     real = os.path.abspath(os.path.expanduser(a.destino))  # FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido, conferido acima pelo real
-    topo = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()  # "": a pasta corrente
+    topo = topo_corrente()  # "": a pasta corrente
     base, sem = base_conferida(origem, os.path.abspath(topo), *([a.origem] if os.path.isdir(a.origem) else []))
     if sem:
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
@@ -2677,7 +2771,7 @@ def main(argv=None):
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
-    unir(real, ".", principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
+    unir(real, ".", base_da_uniao(topo, real) + principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
     return instalar(real) if a.instalar else 0
 
 
