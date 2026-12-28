@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-autoria-modulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "a trava por link não é seguida",
+      "arquivo": "hooks/_autoria.py",
+      "de": "open(_abrir(\".trava\", pasta, os.O_WRONLY | os.O_CREAT), \"w\"",
+      "para": "open(os.open(\".trava\", os.O_WRONLY | os.O_CREAT, 0o600, dir_fd=pasta), \"w\"",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_trava_por_link_nao_e_seguida"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o FIFO não prende a leitura",
+      "arquivo": "hooks/_autoria.py",
+      "de": "flags | os.O_NOFOLLOW | os.O_NONBLOCK",
+      "para": "flags | os.O_NOFOLLOW",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_fifo_ou_pasta_no_lugar_do_arquivo_nao_trava"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "aberto a grupo e outros não vale",
+      "arquivo": "hooks/_autoria.py",
+      "de": " or info.st_mode & proibido:",
+      "para": ":",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_modo_aberto_ao_grupo_e_recusado"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "a ~/.forge com o modo padrão serve",
+      "arquivo": "hooks/_autoria.py",
+      "de": "0 if nome == NIVEIS[0]",
+      "para": "0 if False",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_ler_nao_cria_e_distingue_sem_pasta_de_sem_registro"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "o que não é arquivo regular não recebe linha",
+      "arquivo": "hooks/_autoria.py",
+      "de": "if not tipo(info.st_mode) or info.st_uid",
+      "para": "if info.st_uid",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_fifo_ou_pasta_no_lugar_do_arquivo_nao_trava"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o de outro dono não vale",
+      "arquivo": "hooks/_autoria.py",
+      "de": " or info.st_uid != os.getuid()",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_outro_dono_e_recusado"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "o módulo do registro é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_autoria.py\", \"hooks/_maquina.py\",  # o registro",
+      "para": "\"hooks/_maquina.py\",  # o registro",
+      "testes": [
+        "tests.test_catraca.PoliticaDeConformidade.test_hooks_e_validador_que_decidem_o_bloqueio_sao_protegidos"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o módulo da pasta da máquina é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_autoria.py\", \"hooks/_maquina.py\",  # o registro",
+      "para": "\"hooks/_autoria.py\",  # o registro",
+      "testes": [
+        "tests.test_catraca.PoliticaDeConformidade.test_hooks_e_validador_que_decidem_o_bloqueio_sao_protegidos"
+      ]
+    }
+  ]
+}

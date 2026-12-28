@@ -74,6 +74,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 
 | Arquivo | O que faz |
 | --- | --- |
+| `_autoria.py` | Registro de autoria dos pareceres na pasta da máquina: um lugar só para gravar e ler quem escreveu cada um. |
 | `_comum.py` | base comum dos hooks do plugin (ADR 0003). |
 | `_gh_api.py` | leitura única dos arquivos que o `gh api` envia (GH-API-LEITURA-UNICA, 0.47.8 E3.1). |
 | `_json_raso.py` | Teto de aninhamento comum aos leitores de JSON de controle (JSON-PROFUNDO-PY314). |
