@@ -122,7 +122,7 @@ class CorteLevaAsClassesDeFonte(Brinquedo):
 
     def test_diff_em_pasta_varrida_leva_cada_classe_do_test_forge(self):
         for caminho in ("bin/forge-eco", "scripts/jarvis", "skills/esperar-estado/SKILL.md", "docs/guia.md"):
-            plano = self.corte("README.md", caminho)  # basta um caminho do diff na pasta varrida
+            plano = self.corte("solto.txt", caminho)  # basta um caminho do diff na pasta varrida
             for classe in sorted(DA_FONTE):
                 with self.subTest(caminho=caminho, classe=classe):
                     self.assertIn(classe, plano)
@@ -132,12 +132,12 @@ class CorteLevaAsClassesDeFonte(Brinquedo):
     def test_diff_em_teste_ou_spec_leva_a_classe_do_mapa_do_forge_check(self):
         for caminho in ("tests/test_outro.py", "tests/mutantes/x.json"):
             with self.subTest(caminho=caminho):
-                plano = self.corte("README.md", caminho)
+                plano = self.corte("solto.txt", caminho)
                 self.assertIn(DO_MAPA, plano)
                 self.assertFalse(DA_FONTE & set(plano))
 
     def test_diff_fora_nao_traz_nenhuma(self):
-        for caminho in ("README.md", ".github/workflows/ci.yml", "tests/dados/x.txt"):
+        for caminho in ("solto.txt", ".github/workflows/ci.yml", "tests/dados/x.txt"):
             with self.subTest(caminho=caminho):
                 self.assertFalse((DA_FONTE | {DO_MAPA}) & set(self.corte(caminho)))
 
