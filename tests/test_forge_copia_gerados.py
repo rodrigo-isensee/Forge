@@ -139,7 +139,7 @@ class RegistrosDoForge(BaseRegistros):
 
 class BaseSemLeitura(BaseRegistros):
     def copia(self, *a, cwd=None):
-        return subprocess.run([sys.executable, "-I", str(test_forge_copia_varrer.BIN), *a], cwd=cwd or self.origem, env=self.env,
+        return subprocess.run([sys.executable, *test_forge_copia_varrer.proc_legivel.programa(test_forge_copia_varrer.BIN), *a], cwd=cwd or self.origem, env=self.env,
                               capture_output=True, text=True, preexec_fn=sem_privilegio)
 
     def fechar(self, p):

@@ -1,0 +1,49 @@
+{
+  "pedido": "v049-copia-casa-das-deps",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CCD1",
+      "guarda": "do_modelo acha o modelo pela casa do projeto, em qualquer nivel",
+      "arquivo": "bin/forge-copia",
+      "de": "    casa = os.path.join(*casa_das_deps())\n    deps, ancora",
+      "para": "    casa = os.path.dirname(os.path.dirname(topo))\n    deps, ancora",
+      "testes": [
+        "tests.test_forge_copia_deps.EmSubpasta.test_no_projeto_a_espera_da_subpasta_e_promovida_e_a_copia_seguinte_usa_o_modelo"
+      ]
+    },
+    {
+      "id": "CCD2",
+      "guarda": "para_espera poe a espera na casa que a selagem le, em qualquer nivel",
+      "arquivo": "bin/forge-copia",
+      "de": "    casa = os.path.join(*casa_das_deps())\n    esperas, nome",
+      "para": "    casa = os.path.dirname(os.path.dirname(os.path.realpath(pasta)))\n    esperas, nome",
+      "testes": [
+        "tests.test_forge_copia_deps.EmSubpasta.test_no_projeto_a_espera_da_subpasta_e_promovida_e_a_copia_seguinte_usa_o_modelo",
+        "tests.test_forge_copia_deps.EmSubpasta.test_subpasta_por_link",
+        "tests.test_forge_copia_deps.EmSubpasta.test_copia_fora_da_pasta_das_copias",
+        "tests.test_forge_copia_deps.EmSubpasta.test_subpasta_com_nome_de_controle"
+      ]
+    },
+    {
+      "id": "CCD3",
+      "guarda": "no Forge a casa e a pasta liberada, nao a wt dela",
+      "arquivo": "bin/forge-copia",
+      "de": "if projeto else [raiz(topo)]",
+      "para": "if projeto else [raiz(topo), \"wt\"]",
+      "testes": [
+        "tests.test_forge_copia_deps.EmSubpasta.test_no_forge_todo_nivel_da_pasta_das_copias_usa_a_mesma_casa"
+      ]
+    },
+    {
+      "id": "CCD4",
+      "guarda": "a selagem le a mesma casa das copias do projeto",
+      "arquivo": "bin/forge-copia",
+      "de": "    casa = casa_das_deps(topo)\n",
+      "para": "    casa = [copias]\n",
+      "testes": [
+        "tests.test_forge_copia_deps.EmSubpasta.test_no_projeto_a_espera_da_subpasta_e_promovida_e_a_copia_seguinte_usa_o_modelo"
+      ]
+    }
+  ]
+}

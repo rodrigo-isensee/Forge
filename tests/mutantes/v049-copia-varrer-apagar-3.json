@@ -46,8 +46,8 @@
       "id": "M22",
       "guarda": "COPIA-VARRER-APAGAR (A9): o --apagar termina o .lixo antigo",
       "arquivo": "bin/forge-copia",
-      "de": "    falhas = terminar_lixo(lixo) if apagar else 0\n",
-      "para": "    falhas = terminar_lixo(lixo) if False else 0\n",
+      "de": "    falhas = terminar_lixo(lixo, os.path.join(os.path.realpath(pasta), LIXO)) if apagar else 0\n",
+      "para": "    falhas = terminar_lixo(lixo, os.path.join(os.path.realpath(pasta), LIXO)) if False else 0\n",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia"
       ]

@@ -3,7 +3,9 @@
 `ambiente_git.sem_manutencao` é o ponto único. Aqui: (1) ele junta as chaves em vez de sobrescrevê-las; (2) o
 repositório que recebe push também fica sem manutenção (`remoto_sem_manutencao`); (3) uma leitura estática (ast) de
 todos os `tests/*.py` falha se uma chamada direta a `git` (subprocess) não receber, na própria chamada, um ambiente
-montado por ele; (4) os módulos de tests/ carregam também no modo dirigido (`python3 -m unittest tests.<módulo>`).
+montado por ele; (4) os módulos de tests/ carregam também no modo dirigido (`python3 -m unittest tests.<módulo>`);
+(5) todo módulo de tests/, no modo dirigido, e os processos da suíte perdem o `GIT_DIR` herdado na carga: a chamada a
+ferramenta, com ou sem `env=`, não o recebe (TESTE-HERDA-GIT-DO-AMBIENTE).
 Origem: erros de tearDown por `maintenance.lock` só em worktree (S-9)."""
 import ast
 import concurrent.futures
@@ -215,16 +217,19 @@ class SemManutencao(unittest.TestCase):
         self.assertEqual(sem_manutencao()["PATH"], os.environ["PATH"])
 
 
-CARGA = f"""import os, subprocess, sys
+CAMINHO = f"""import os, subprocess, sys
 sys.path.insert(0, {str(AQUI)!r})
-from ambiente_git import sem_manutencao
 """
+CARGA = CAMINHO + "from ambiente_git import sem_manutencao\n"
 COMMIT = CARGA + """
 for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
     subprocess.run(["git", *args], cwd=sys.argv[1], env=sem_manutencao(), check=True, timeout=60)
 """
+# A chamada nova que esqueceu o `env=`: só a carga do `ambiente_git` a protege.
+COMMIT_SEM_ENV = COMMIT.replace(", env=sem_manutencao()", "").replace('["git", *args]', '["git", "-c", "maintenance.auto=false", *args]')
 # Roda o teste de `argv[1]` e imprime o `GIT_DIR` que cada ferramenta (python) chamada por ele recebeu, "-" se nenhum.
-ESPIA = CARGA + """import unittest
+# Não carrega o `ambiente_git`: quem o carrega é o módulo do teste.
+ESPIA = CAMINHO + """import unittest
 real, vistos = subprocess.run, []
 def espia(argv, *a, **k):
     if argv[0] == sys.executable:
@@ -260,7 +265,7 @@ class RepositorioHerdado(unittest.TestCase):
     def retrato(self, pasta):
         return {str(p.relative_to(pasta)): p.read_bytes() if p.is_file() else None for p in pasta.rglob("*")}
 
-    def conferir_commit(self, **alvos):
+    def conferir_commit(self, codigo=COMMIT, **alvos):
         """Com as variáveis de `alvos` (nome=caminho dentro da isca) herdadas, o commit cai no repositório do teste e a
         isca fica igual, byte a byte."""
         isca, repo = self.tmp / "isca", self.tmp / "repo"
@@ -269,7 +274,7 @@ class RepositorioHerdado(unittest.TestCase):
             (pasta / arquivo).write_text("x\n", encoding="utf-8")
         self.git("init", "-q", "-b", "main", cwd=isca)
         antes = self.retrato(isca)
-        r = self.filho(COMMIT, repo, **{nome: str(isca / alvo) for nome, alvo in alvos.items()})
+        r = self.filho(codigo, repo, **{nome: str(isca / alvo) for nome, alvo in alvos.items()})
         self.assertEqual(self.retrato(isca).keys() - antes.keys(), set(), r.stderr)
         self.assertEqual(self.retrato(isca), antes)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -293,6 +298,14 @@ class RepositorioHerdado(unittest.TestCase):
     def test_git_common_dir_herdado_nao_recebe_ref(self):
         self.conferir_commit(GIT_COMMON_DIR=".git")
 
+    def test_chamada_sem_env_nao_grava_na_isca(self):
+        self.assertNotIn("env=", COMMIT_SEM_ENV)
+        for alvos in ({"GIT_DIR": ".git"}, {"GIT_INDEX_FILE": ".git/index"}, {"GIT_WORK_TREE": "."},
+                      {"GIT_COMMON_DIR": ".git"}, {"GIT_OBJECT_DIRECTORY": ".git/objects"}):
+            with self.subTest(alvos), tempfile.TemporaryDirectory() as d:
+                self.tmp = Path(d)
+                self.conferir_commit(COMMIT_SEM_ENV, **alvos)
+
     def test_ferramenta_chamada_pelo_teste_nao_recebe_o_repositorio_herdado(self):
         """TESTE-HERDA-GIT-DO-AMBIENTE (E1.3599): as quatro chamadas a ferramenta do Forge que não passavam `env=`."""
         isca = self.tmp / "isca"
@@ -307,6 +320,16 @@ class RepositorioHerdado(unittest.TestCase):
                 r = self.filho(ESPIA, teste, GIT_DIR=str(isca / ".git"), GIT_WORK_TREE=str(isca))
                 self.assertEqual((set(r.stdout.split()), r.returncode), ({"-"}, 0), r.stderr)
                 self.assertEqual(self.retrato(isca), antes)
+
+    def test_a_suite_perde_o_repositorio_herdado_antes_de_lancar_os_processos(self):
+        """O `lancar` do suite-paralela (e do suite-partes) copia o `os.environ` depois do `estado_da_arvore`."""
+        r = self.filho("import importlib.util, os, sys\n"
+                       "spec = importlib.util.spec_from_file_location('sp', sys.argv[1])\n"
+                       "sp = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(sp)\n"
+                       "sp.retrato_do_repositorio = lambda *a: {}\n"
+                       "antes = 'GIT_DIR' in os.environ\nsp.estado_da_arvore()\nprint(antes, 'GIT_DIR' in os.environ)",
+                       RAIZ / "scripts" / "suite-paralela.py", GIT_DIR=str(self.tmp / "isca"))
+        self.assertEqual((r.stdout.split(), r.returncode), (["True", "False"], 0), r.stderr)
 
     def test_toda_variavel_de_repositorio_herdada_sai_e_a_configuracao_fica(self):
         r = self.filho(CARGA + "print(*[k for k in sem_manutencao(dict(os.environ)) if k in sys.argv])",
@@ -550,14 +573,22 @@ class ModoDirigido(unittest.TestCase):
     def test_todo_modulo_de_tests_carrega_como_tests_modulo(self):
         nomes = sorted(m.stem for m in AQUI.glob("*.py"))
         self.assertGreaterEqual(len(nomes), 15)
-        r = carregar_um_a_um(RAIZ, "tests", nomes)
+        # Com um GIT_DIR herdado, que todo módulo perde na carga: a chamada nova, com ou sem `env=`, não o recebe.
+        r = carregar_um_a_um(RAIZ, "tests", nomes, GIT_DIR="/nao/existe")
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
 
-    def _pacote(self, d, arquivos):
+    def test_modulo_que_fica_com_o_git_herdado_reprova(self):
+        limpa = "import os\nos.environ.pop('GIT_DIR', None)\n"
+        for m2, codigo in ((limpa, 0), ("import subprocess\n", 1)):
+            with self.subTest(m2=m2), tempfile.TemporaryDirectory() as d:
+                r = self._pacote(d, {"m1.py": limpa, "m2.py": m2}, GIT_DIR="/nao/existe")
+                self.assertEqual((r.returncode, "m2 carregado com o GIT_DIR herdado" in r.stderr), (codigo, bool(codigo)), r.stderr)
+
+    def _pacote(self, d, arquivos, **herdado):
         (Path(d) / "pac").mkdir()
         for nome, texto in arquivos.items():
             (Path(d) / "pac" / nome).write_text(texto, encoding="utf-8")
-        return carregar_um_a_um(d, "pac", sorted(Path(n).stem for n in arquivos if n.startswith("m")))
+        return carregar_um_a_um(d, "pac", sorted(Path(n).stem for n in arquivos if n.startswith("m")), **herdado)
 
     def test_modulo_que_nao_carrega_reprova(self):
         with tempfile.TemporaryDirectory() as d:

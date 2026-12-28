@@ -5,12 +5,14 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge_copia import Base, BriefComum  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FRASE = "as dependências vêm pelo --instalar: nunca as instale nem as copie à mão"
+SAIDA = "a sua cópia sai só pelo `forge-copia limpar`, nunca por `rm`, que no sandbox deixa a pasta com o arquivo protegido"
 
 
 def linha_da_copia(saida):
@@ -39,6 +41,41 @@ class BriefMandaInstalar(BriefComum, unittest.TestCase):
                 linha = linha_da_copia(saida)
                 self.assertTrue(comando_da_copia(linha).endswith(" --papel dev-exemplo --revisao --instalar"), linha)
                 self.assertIn(f"; {FRASE}; nunca a cópia de outro agente", linha)
+
+
+class BriefDizComoACopiaSai(BriefComum, unittest.TestCase):
+    """v049 E1.4193 (COPIA-LEVE-DISCO, corte 6): nas quatro formas da linha, a cópia sai pelo `forge-copia limpar`; e, no brief
+    inteiro, `rm` só aparece nessa proibição."""
+
+    def confere(self, saida):
+        self.assertEqual(linha_da_copia(saida).count(SAIDA), 1, saida)
+        self.assertNotRegex(saida.replace(SAIDA, ""), r"\brm\b")
+
+    def test_copia_nova_do_codigo(self):
+        saida, rc, erros = self.gerar()
+        self.assertEqual(rc, 0, erros)
+        self.confere(saida)
+
+    def test_copia_nova_do_parecer(self):
+        for etapa in ("review", "seguranca", "qa"):
+            with self.subTest(etapa):
+                saida, rc, erros = self.gerar(etapa=etapa)
+                self.assertEqual(rc, 0, erros)
+                self.confere(saida)
+
+    def test_copia_ja_criada(self):
+        with mock.patch.object(self.fc, "copia_ja_criada", return_value=True):
+            saida, rc, erros = self.gerar()
+        self.assertEqual(rc, 0, erros)
+        self.assertIn("(já criada)", linha_da_copia(saida))
+        self.confere(saida)
+
+    def test_copia_do_repositorio_de_codigo_a_parte(self):
+        for parecer in (None, ("melhoria/x-parecer", "a" * 40)):
+            with self.subTest(parecer=parecer):
+                linha = self.fc.linha_da_copia_local("/codigo", "/copia", "melhoria/x", "develop", parecer)
+                self.assertIn("worktree add", linha)
+                self.confere(linha)
 
 
 class CopiaDoForgeComInstalar(Base):

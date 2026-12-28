@@ -46,6 +46,11 @@ conferir_python
 
 [ -d "$destino" ] || { echo "forge-init: diretório não existe: $destino" >&2; exit 2; }
 destino="$(cd "$destino" && pwd)"
+# A pasta pessoal e a raiz do sistema nunca são o projeto, como no `forge adotar`. O -ef compara a pasta real, seja qual for o caminho.
+if [ "$destino" -ef "${HOME:-/}" ] || [ "$destino" -ef / ]; then
+  printf 'forge-init: %q é a pasta pessoal ou a raiz do sistema; entre na pasta do projeto e rode de novo. Nada foi mudado.\n' "$destino" >&2
+  exit 2
+fi
 # O caminho do destino é conferido antes de ler ou gravar: link simbólico guardado num repositório git é recusado; o atalho
 # que a pessoa tem fora de repositório segue aceito. Procura o `.git` sem chamar o git, que falha em pasta de outro dono.
 em_repositorio() {
@@ -205,6 +210,12 @@ recusar_link ".forge/versao" 1
 recusar_link ".forge/run/agentes.json" 0
 if [ "$sem_versionar" -eq 1 ]; then
   recusar_link ".forge/config.json" 1
+  # Montado do --git-common-dir (vale em worktree): o --git-path devolve o caminho já resolvido, e o link não apareceria.
+  exclude="$(git -C "$destino" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
+  if [ -L "$exclude" ]; then
+    printf 'forge-init: %q é um link simbólico; não gravo por ele. Troque-o por um arquivo comum e rode de novo. Nada foi mudado.\n' "$exclude" >&2
+    exit 2
+  fi
 else
   recusar_link ".gitignore" 1
 fi
@@ -294,7 +305,6 @@ ignorados=('.forge/run/' '.forge/deps/' '.forge/wt/' '.forge/perfil' '.forge/nov
 if [ "$sem_versionar" -eq 1 ]; then
   # FILA-24 (D1 = B): o que o Forge criou fica fora do git pelo .git/info/exclude, que não é versionado; o .gitignore do
   # projeto não muda. Só entram os arquivos criados agora: o que o projeto já tinha continua como estava.
-  exclude="$(git -C "$destino" rev-parse --path-format=absolute --git-path info/exclude)"
   prefixo="$(git -C "$destino" rev-parse --show-prefix)"
   mkdir -p "$(dirname "$exclude")"
   for rel in "${ignorados[@]}" "${fora_do_git[@]}"; do

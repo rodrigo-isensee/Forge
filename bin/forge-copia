@@ -31,15 +31,15 @@ O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópi
 Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.json (lista de argv, sem shell; `por_lockfile` troca
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
-COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
+COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <casa>/deps/<chave>/<pasta> (casa: <projeto>/.forge ou, no Forge, ~/.forge-contrib, em qualquer nível que a cópia esteja; mesma montagem,
 sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
 <pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<id>/<chave>.manifesto (<id>: 16 hex do sha256 do caminho real da
 pasta que tem deps/ e wt/, um por projeto: E1.3429), marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
-C6b: para_espera leva a instalação própria da chave sem o par modelo e âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+C6b: para_espera leva a instalação própria da chave sem o par modelo e âncora, por blocos, a <casa>/deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
 falhou: só avisa. O --instalar a chama (ESPERA_AUTOMATICA, religada na E1.4000) para o lockfile que o `deps --selar` sabe conferir.
 A pasta das esperas e a dos modelos ficam fora do git do projeto por um .gitignore `*`, escrito antes do conteúdo; sem ele, recusa.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
-links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
+links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para <casa>/deps/<chave> e grava a
 âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3743): só dá lugar à mesma árvore (sem o mtime) e só quando a
 nova entra, e diz; a que difere ou não se lê recusa, e fica. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
@@ -102,6 +102,9 @@ janela: depois da consulta ao gh, a lista positiva é relida (o sinal) e todo gi
 nosso em ${XDG_STATE_HOME}/forge/sombra, com ambiente positivo e sem abrir a config nem o info/ da cópia; a rede do PR mesclado
 roda no principal;
 com include ou worktreeConfig na config do principal, nenhuma worktree sai.
+COPIA-EM-USO-FICA (v049 E1.4118): em todo modo do --apagar, antes do rename, de novo no .lixo/ antes do rmtree e na sobra do .lixo/, a
+cópia com processo vivo nela (cwd, root ou fd, pelo caminho ou pelo inode) fica, com o pid no motivo. O processo que nega a leitura conta
+como em uso: onde algum nega sempre (o de outro usuário, sem ser root), nenhuma cópia sai, e a linha dela diz. O limpar não confere uso.
 COPIA-VARRER-ENVIADAS (varrer --enviadas, v049 E1.2247, à mão): no lugar do fim do item (e do clone do fechamento), a cópia sai
 com o HEAD, as refs locais fora de refs/remotes (no clone: branches, tags, notas) e o reflog do HEAD contidos num ramo vivo do
 origin pelo ls-remote de agora (a ref remota velha da cópia e a base de objetos não contam), sem PR aberto da branch, do HEAD ou
@@ -110,7 +113,7 @@ no ${XDG_STATE_HOME}/forge/limpeza.jsonl o motivo `enviadas`, o caminho e o sha 
 gh pr list falho (sem credencial, sem rede): sai 2 antes de tudo, sem apagar nada.
 COPIA-APAGA-AO-ENVIAR (varrer --apagar --entregues, v049 E1.3035, corte A1 do desenho): só as cópias da fila .soltar.jsonl (dica da
 entrega, lida pelo fd, até 64 KiB e 7 dias) saem, com PR aberto: inode e HEAD da linha, tudo no ls-remote do principal sem gh (GitLab),
-agente e /proc relidos antes do rename; recusa no sandbox e com estado ou config do principal onde ele escreve; registro `entregue`.
+agente relido antes do rename; recusa no sandbox e com estado ou config do principal onde ele escreve; registro `entregue`.
 Só nele (M14 do A14, corte P5a), a branch de um autor retomável (`autores` do agentes.json, H2-AUTOR-FICA-ATE-O-MERGE: no prazo do
 `prazo_do_registro` e sem lápide) segura a cópia como o agente vigente; `autores` fora da forma segura todas.
 COPIA-TMP-PACK (varrer, v049 E1.3999): com a trava e antes da lista, o --apagar tira do .git/objects/pack do principal e das cópias
@@ -138,6 +141,10 @@ COPIA-CLONE-BASE (clone, v049 E1.2170): o clone lê os objetos da base de objeto
 ela é a de estado() para o origin (nenhum argumento escolhe o caminho), o origin está na lista positiva, nem ela nem objetos/ é link
 e ela tem forge.conferida; senão clona como antes e avisa o motivo. A base corrompida não barra: o git busca no origin o que falta.
 A sombra do varrer --apagar lista a mesma base antes dos objetos da cópia: o alternates reescrito na cópia não muda o veredito.
+COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
+Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
+compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
+60 s e 200 mil entradas. Falha, teto, sistema sem suporte ou falta do principal: um aviso só, com o mesmo código de saída.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -155,6 +162,7 @@ import secrets
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -212,6 +220,13 @@ def raiz(topo=None):
     if projeto:
         return os.path.join(projeto, MARCA.strip(os.sep))
     return os.path.realpath(os.path.join(os.path.expanduser("~"), PASTA))
+
+
+def casa_das_deps(topo=None):
+    """E1.4186: os níveis da casa das dependências (deps, deps-espera e o caminho que dá nome às âncoras), a mesma para a cópia em
+    qualquer nível da pasta das cópias e para o `deps --selar`: <projeto>/.forge ou, no Forge, a pasta liberada."""
+    projeto = raiz_do_projeto(topo)
+    return [projeto, ".forge"] if projeto else [raiz(topo)]
 
 
 def ignorar_no_projeto():
@@ -580,7 +595,7 @@ def pasta_das_ancoras(casa):
 
 
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
-    """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
+    """C6a: as dependências pelo modelo da chave em <casa>/deps/<chave>/<pasta>, com a âncora fora do sandbox.
     Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue."""
     try:
         dados, motivo = componentes(copia, pasta, lockfile, modelo, cmds)
@@ -588,7 +603,7 @@ def do_modelo(copia, pasta, lockfile, modelo, cmds):
         dados, motivo = None, f"chave ilegível ({e})"
     chave = chave_de(dados) if dados else None
     topo = os.path.realpath(copia)
-    casa = os.path.dirname(os.path.dirname(topo))
+    casa = os.path.join(*casa_das_deps())
     deps, ancora = os.path.join(casa, "deps"), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto")
     origem = os.path.join(deps, str(chave), modelo["pasta"])
     alvo = os.path.join(pasta, modelo["pasta"])
@@ -663,11 +678,11 @@ def completa(fd, chave):
     return any(re.fullmatch(chave + r"-[0-9a-f]{16}", n) and tem(n) for n in os.listdir(fd))
 
 
-def para_espera(copia, pasta, modelo, chave, dados, detecta):
-    """C6b (P1): sem o par modelo e âncora da chave (M3.3: com só um deles a espera nasce), clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
+def para_espera(pasta, modelo, chave, dados, detecta):
+    """C6b (P1): sem o par modelo e âncora da chave (M3.3: com só um deles a espera nasce), clona por blocos a instalação própria para <casa>/deps-espera/<chave>-<16 hex>
     (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
     registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa."""
-    casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
+    casa = os.path.join(*casa_das_deps())
     esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
     registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
     try:
@@ -714,6 +729,114 @@ def para_espera(copia, pasta, modelo, chave, dados, detecta):
         print(f"forge-copia: aviso: sem espera da chave {chave}: {motivo}", file=sys.stderr)
     else:
         print(f"forge-copia: a instalação própria foi à espera {nome}, para o deps --selar promover a modelo", file=sys.stderr)
+
+
+FIDEDUPERANGE, FAIXA = 0xC0189436, "=QQHHIqQQiI"  # COPIA-UNE-ARVORE (U2): o único ioctl que compara antes de unir, e a struct dele
+PASSO_UNIAO, TETO_UNIAO_S, TETO_UNIAO_ENTRADAS = 16 << 20, 60, 200_000  # U6: bytes por chamada, tempo e entradas vistas por passada
+FORA_DA_UNIAO, SEM_SUPORTE = (".git", ".env*", ".lixo"), (errno.EOPNOTSUPP, errno.ENOTTY, errno.EXDEV)  # U5 e U7
+
+
+def principal_da_uniao(topo):
+    """U5: a fonte da união sai do código: [a raiz do projeto ou, no Forge, o `topo` fora da pasta das cópias], ou []."""
+    principal = raiz_do_projeto(topo) or os.path.realpath(topo)
+    return [principal] if topo and not (principal + os.sep).startswith(raiz(topo) + os.sep) else []
+
+
+def abrir_dois(abrir, da_copia, da_fonte):
+    """Os fds da cópia e da fonte por `abrir`, os dois ou nenhum."""
+    fd = abrir(*da_copia)
+    try:
+        return fd, abrir(*da_fonte)
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def unir_arquivo(copia, fonte, tamanho, fim, conta):
+    """Pede ao kernel que o arquivo do fd `copia` divida os blocos iguais com o da `fonte`; o que difere fica como está (U2)."""
+    feito = 0
+    while feito < tamanho:
+        if time.monotonic() > fim:
+            raise TimeoutError
+        faixa = bytearray(struct.pack(FAIXA, feito, min(PASSO_UNIAO, tamanho - feito), 1, 0, 0, copia, feito, 0, 0, 0))
+        fcntl.ioctl(fonte, FIDEDUPERANGE, faixa)
+        unidos, status = struct.unpack(FAIXA, faixa)[7:9]
+        if status < 0:  # o erro também chega aqui, com o ioctl sem exceção
+            raise OSError(-status, os.strerror(-status))
+        if not unidos:  # difere (status 1), ou o kernel não avançou
+            return
+        feito += unidos
+        conta["bytes"] += unidos
+    conta["iguais"] += 1
+
+
+def unir_pastas(copia, fonte, fim, conta):
+    """Uma fonte da união: anda nas duas árvores juntas, um fd por nível de cada lado, sem seguir link (U1) e só para leitura (U4).
+    Devolve por que parou, ou None; o erro num item pula o item. OSError só se uma das duas raízes não abre."""
+    def entrar(abrir, *lados):
+        abertas.append((*abrir_dois(abrir, *lados), iter(())))  # na lista antes de ler a pasta: o finally fecha os dois
+        abertas[-1] = (*abertas[-1][:2], iter(os.listdir(abertas[-1][0])))
+
+    abertas = []
+    try:
+        entrar(abrir_sem_link, (copia,), (fonte,))  # cada uma, os níveis a abrir
+        while abertas:
+            a, b, nomes = abertas[-1]
+            if (nome := next(nomes, None)) is None:
+                abertas.pop()
+                os.close(a)
+                os.close(b)
+                continue
+            conta["vistas"] += 1
+            if conta["vistas"] > TETO_UNIAO_ENTRADAS:
+                return f"teto de {TETO_UNIAO_ENTRADAS} entradas"
+            if any(fnmatch.fnmatchcase(nome, fora) for fora in FORA_DA_UNIAO):
+                continue
+            try:
+                if time.monotonic() > fim:
+                    raise TimeoutError
+                sa = os.stat(nome, dir_fd=a, follow_symlinks=False)
+                try:
+                    sb = os.stat(nome, dir_fd=b, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue  # só a cópia o tem
+                if stat.S_ISDIR(sa.st_mode) and stat.S_ISDIR(sb.st_mode):
+                    entrar(lambda n, fd: os.open(n, SEM_LINK, dir_fd=fd), (nome, a), (nome, b))
+                elif stat.S_ISREG(sa.st_mode) and stat.S_ISREG(sb.st_mode) and sa.st_size == sb.st_size > 0:
+                    if sa.st_dev != sb.st_dev:
+                        raise OSError("outra montagem")
+                    fds = abrir_dois(abrir_regular, (nome, a), (nome, b))
+                    try:
+                        unir_arquivo(*fds, sa.st_size, fim, conta)
+                    finally:
+                        for fd in fds:
+                            os.close(fd)
+            except TimeoutError:
+                return f"teto de {TETO_UNIAO_S} s"
+            except OSError as e:
+                if e.errno in SEM_SUPORTE:
+                    return "sem suporte a dividir blocos"
+                conta["pulados"] += 1
+    finally:
+        for a, b, _ in abertas:
+            os.close(a)
+            os.close(b)
+
+
+def unir(copia, rel, fontes):
+    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes` dividem os blocos
+    com eles. Só poupa disco: nunca levanta nem devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7)."""
+    inicio, conta = time.monotonic(), dict.fromkeys(("vistas", "iguais", "bytes", "pulados"), 0)
+    motivo = None if fontes else "sem o repositório principal como fonte"
+    for fonte in fontes:
+        try:
+            motivo = unir_pastas([copia, *rel.split("/")], [fonte, *rel.split("/")], inicio + TETO_UNIAO_S, conta)
+        except OSError:
+            motivo = "a fonte ou a cópia não abre"
+    if conta["pulados"]:
+        motivo = f"{motivo}; {conta['pulados']} pulados" if motivo else f"{conta['pulados']} pulados"
+    print(f"forge-copia: {f'aviso: união parcial ({motivo})' if motivo else 'união de blocos'}: {conta['iguais']} arquivos, "
+          f"{conta['bytes'] / (1 << 20):.1f} MB iguais, {time.monotonic() - inicio:.1f} s", file=sys.stderr)
 
 
 def stacks():
@@ -767,7 +890,7 @@ def instalar(copia):
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
         if chave and ESPERA_AUTOMATICA:
-            para_espera(copia, pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
+            para_espera(pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
         print("forge-copia: nenhuma stack detectada na cópia (sem lockfile, `detecta` aponta o lockfile); nada a instalar", file=sys.stderr)
     return 0
@@ -1086,7 +1209,7 @@ def promover(nome, esperas, deps, ancoras, lista, orfa):
 
 
 def selar(seco):
-    """C7, deps --selar: fora do sandbox, confere cada espera completa de <pasta das cópias>/../deps-espera e promove a que bate; com
+    """C7, deps --selar: fora do sandbox, confere cada espera completa de <casa>/deps-espera e promove a que bate; com
     `seco`, só diz, sem escrever nada. 0 se leu todas, 1 se não leu, 2 se recusado (também com outra limpeza em curso)."""
     if os.environ.get("SANDBOX_RUNTIME") is not None:  # P2.12
         return recusa("o deps --selar só roda fora do sandbox, pelo atalho")
@@ -1099,8 +1222,7 @@ def selar(seco):
     specs = [s for _, s in stacks()]
     if None in specs:
         return 1
-    projeto = raiz_do_projeto(topo)  # a casa de para_espera: <casa>/wt/<cópia> ou <projeto>/.forge/wt/<cópia>
-    casa = [projeto, ".forge"] if projeto else [copias]
+    casa = casa_das_deps(topo)
     trava = None if seco else travar()
     if not seco and trava is None:
         return recusa("outra limpeza em curso (ou não abri a trava)")
@@ -1672,21 +1794,46 @@ def fora_do_sandbox(topo, comum):
         return "a config do principal fica onde o sandbox escreve"
 
 
-def em_uso(real):
-    """COPIA-APAGA-AO-ENVIAR (A9): algum processo tem cwd, root ou fd na cópia; o /proc ilegível conta como em uso."""
+def segurado(serve, extras=()):
+    """COPIA-TMP-PACK (M2.1, M2.2) e COPIA-EM-USO-FICA (E1.4118): o motivo para contar como em uso, ou None. `serve` recebe cada fd (e
+    cada nome de `extras`) de cada processo, como caminho do /proc; o processo ou o fd que sumiu no meio não segura, e o que nega a
+    leitura (ou o /proc que não serve) segura."""
     try:
         pids = [p for p in os.listdir("/proc") if p.isdigit()]
-    except OSError:
-        return True
-    for pid in pids:
-        fds = []
-        with contextlib.suppress(OSError):  # o processo saiu ou é de outro usuário
-            fds = [os.path.join("fd", f) for f in os.listdir(f"/proc/{pid}/fd")]
-        for n in ("cwd", "root", *fds):
-            with contextlib.suppress(OSError, ValueError):  # pipe:[n] e socket:[n] não são caminho
-                if os.path.commonpath([real, os.readlink(f"/proc/{pid}/{n}")]) == real:
-                    return True
-    return False
+        if os.readlink("/proc/self") not in pids:  # o getpid() não serve: noutro namespace de pid, o número é de outro processo
+            return "o /proc não mostra os processos"
+        for pid in pids:
+            with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+                for n in (*extras, *(f"fd/{f}" for f in os.listdir(f"/proc/{pid}/fd"))):
+                    with contextlib.suppress(FileNotFoundError, ProcessLookupError):  # só este sumiu: os outros ainda contam
+                        if serve(f"/proc/{pid}/{n}"):
+                            return f"aberto pelo processo {pid}"
+    except OSError as e:
+        return f"não sei se está aberto ({e})"
+    return None
+
+
+def em_uso(real):
+    """COPIA-APAGA-AO-ENVIAR (A9) e COPIA-EM-USO-FICA (E1.4118): o motivo se algum processo tem cwd, root ou fd na cópia, pelo caminho
+    ou pelo inode (o segundo nome de um arquivo dela, ou outra montagem), senão None; o que não deu para ler conta como em uso."""
+    def erro(e):
+        raise e
+
+    def nela(caminho):
+        if (os.readlink(caminho) + os.sep).startswith(real + os.sep):
+            return True
+        s = os.stat(caminho)
+        return (s.st_dev, s.st_ino) in dentro
+
+    dentro = set()
+    try:
+        for _, _, arquivos, fd in os.fwalk(real, onerror=erro):  # não segue link, nem o do próprio `real`
+            for s in (os.fstat(fd), *(os.stat(n, dir_fd=fd, follow_symlinks=False) for n in arquivos)):
+                dentro.add((s.st_dev, s.st_ino))
+    except OSError as e:  # algo sumiu ou negou no meio da leitura: alguém pode estar mexendo nela
+        return f"não li a cópia inteira para saber se há processo nela ({e})"
+    motivo = segurado(nela, ("cwd", "root"))
+    return motivo and f"processo com cwd, root ou fd nela, ou que não li: {motivo}"
 
 
 def marca_de(nome, dir_fd=None):
@@ -1859,13 +2006,17 @@ def abrir_pasta(pasta):
         return None, None
 
 
-def terminar_lixo(lixo):
+def terminar_lixo(lixo, onde):
     """COPIA-VARRER-APAGAR (A9): apaga pelo fd o que sobrou no .lixo de uma varredura interrompida (o rmtree por fd não segue
-    link); a sobra `fica-*` (sujou e não voltou ao nome, J9) nunca sai e é listada. Devolve o número de falhas."""
+    link); a sobra `fica-*` (sujou e não voltou ao nome, J9) nunca sai e é listada, e a em uso espera. Devolve o número de falhas."""
     falhas = 0
     for nome in sorted(os.listdir(lixo)):
         if nome.startswith("fica-"):
             print(f"fica {LIXO}/{nome!r}: sujou numa varredura e não voltou ao nome; confira e tire à mão")
+            continue
+        motivo = em_uso(os.path.join(onde, nome))
+        if motivo:
+            print(f"fica {LIXO}/{nome!r}: {motivo}")
             continue
         try:
             shutil.rmtree(nome, dir_fd=lixo)
@@ -1991,16 +2142,14 @@ def tirar_administracao(comum, ident):
                       f" forge-fechar: {erro.strerror}") from erro
 
 
-def antes_do_rename(topo, real, branch, head, esperado):
-    """COPIA-APAGA-AO-ENVIAR (A3, A9): o HEAD da linha, o agentes.json (com os autores, M14) e o /proc, relidos logo antes do
-    rename; o motivo ou None."""
+def antes_do_rename(topo, branch, head, esperado):
+    """COPIA-APAGA-AO-ENVIAR (A3): o HEAD da linha e o agentes.json (com os autores, M14), relidos logo antes do rename; o motivo
+    ou None."""
     vigentes = branches_vigentes(topo, autores=True)
     if head != esperado:
         return "o HEAD não é o da entrega na fila"
     if vigentes is None or branch in vigentes:
         return "agente vigente (ou não li o agentes.json)"
-    if em_uso(real):
-        return "processo com cwd, root ou fd nela (ou não li o /proc)"
 
 
 def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
@@ -2012,7 +2161,8 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     motivo, head = conferida(real, worktree, comum, branch, rede, env, not pedido)  # de novo, depois do gh (A1)
     if motivo:
         return f"{motivo} (mudou durante a conferência)"
-    motivo = antes_do_rename(topo, real, branch, head, pedido[0]) if pedido else None
+    motivo = antes_do_rename(topo, branch, head, pedido[0]) if pedido else None
+    motivo = motivo or em_uso(real)  # COPIA-EM-USO-FICA: em todo modo, antes de mexer no nome da pasta
     if motivo:
         return motivo
     if worktree and not wt_ok:
@@ -2030,6 +2180,7 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
         sujou, head = conferida(dentro, worktree, comum, branch, rede, env, not pedido)  # a escrita entre a conferência e o rename (A5)
     if pedido and not sujou and (head, marca_de(novo, lixo)) != pedido:
         sujou = "o HEAD ou o inode não é o da entrega na fila"
+    sujou = sujou or em_uso(dentro)  # COPIA-EM-USO-FICA: quem entrou depois da primeira conferência; pelo nome, ninguém mais entra
     entregue = {"head": pedido[0], "motivo": "entregue", "relido": head} if pedido else {"head": head}
     if not sujou and env and not registrar(real, **entregue, **({"desfecho": "tentativa"} if pedido else {})):
         sujou = "não gravei o limpeza.jsonl (registro do --enviadas)"
@@ -2058,22 +2209,11 @@ def aviso_tmp_pack(texto):
 
 
 def aberto(arquivo):
-    """COPIA-TMP-PACK (M2.1, M2.2): o motivo para o `arquivo` (dispositivo, inode) contar como aberto, ou None. O caminho não entra na
-    conta; o processo que saiu no meio não segura, e o que nega a leitura (ou o /proc que não serve) segura."""
-    try:
-        pids = [p for p in os.listdir("/proc") if p.isdigit()]
-        if os.readlink("/proc/self") not in pids:  # o getpid() não serve: noutro namespace de pid, o número é de outro processo
-            return "o /proc não mostra os processos"
-        for pid in pids:
-            with contextlib.suppress(FileNotFoundError, ProcessLookupError):
-                for n in os.listdir(f"/proc/{pid}/fd"):
-                    with contextlib.suppress(FileNotFoundError, ProcessLookupError):  # só este fd fechou: os outros ainda contam
-                        s = os.stat(f"/proc/{pid}/fd/{n}")
-                        if (s.st_dev, s.st_ino) == arquivo:
-                            return f"aberto pelo processo {pid}"
-    except OSError as e:
-        return f"não sei se está aberto ({e})"
-    return None
+    """COPIA-TMP-PACK: o motivo para o `arquivo` (dispositivo, inode) contar como aberto, ou None. O caminho não entra na conta."""
+    def ele(caminho):
+        s = os.stat(caminho)
+        return (s.st_dev, s.st_ino) == arquivo
+    return segurado(ele)
 
 
 def tirar_um_tmp_pack(nome, pack, onde, apagar, agora):
@@ -2179,7 +2319,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     casa, lixo = abrir_pasta(pasta) if apagar else (None, None)
     if apagar and lixo is None:
         return recusa(f"não abri {pasta!r} nem o {LIXO} dela sem seguir link (é link ou não é pasta)")
-    falhas = terminar_lixo(lixo) if apagar else 0
+    falhas = terminar_lixo(lixo, os.path.join(os.path.realpath(pasta), LIXO)) if apagar else 0
     tirar_tmp_pack(dados[0], pasta, apagar, time.time())
     wt_ok = principal_confiavel(dados[1])  # lida uma vez: o sandbox não escreve a config do principal
     try:
@@ -2537,6 +2677,7 @@ def main(argv=None):
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
+    unir(real, ".", principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
     return instalar(real) if a.instalar else 0
 
 

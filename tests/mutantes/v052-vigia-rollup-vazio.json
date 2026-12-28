@@ -32,7 +32,7 @@
       "arquivo": "bin/forge-vigiar-ci",
       "de": "vazias = 0 if any((c.get(\"name\") or c.get(\"context\")) not in SINAIS for c in checks_do_pr(pr)) else vazias + 1",
       "para": "vazias = 0 if False else vazias + 1",
-      "testes": ["tests.test_vigiar_ci.VigiarCi.test_exigido_ausente_com_outro_check_segue_sem_teto"]
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_exigido_ausente_com_outro_check_nao_usa_o_teto_da_vazia"]
     },
     {
       "id": "M5",

@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-publicar-termos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PT1",
+      "guarda": "parecer publicar: a violação de termo recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if termos := termos_no_publicar(raiz, texto):",
+      "para": "    if (termos := termos_no_publicar(raiz, texto)) and False:",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_t1_termo_recusa_sem_repetir"]
+    },
+    {
+      "id": "PT2",
+      "guarda": "termos_no_publicar: fora do Forge, nada muda",
+      "arquivo": "bin/forge-check",
+      "de": "    if not origin_do_forge(raiz):\n        return []\n    import",
+      "para": "    if False:\n        return []\n    import",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_t8_projeto_segue_como_hoje"]
+    },
+    {
+      "id": "PT3",
+      "guarda": "lista_de_termos: ausente ou vazia é ilegível",
+      "arquivo": "bin/forge-check",
+      "de": "    if not lista:\n        raise ValueError(\"termos_proibidos_hash",
+      "para": "    if False:\n        raise ValueError(\"termos_proibidos_hash",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_t7_lista_ilegivel_na_ferramenta"]
+    },
+    {
+      "id": "PT4",
+      "guarda": "termos_no_publicar: a lista da develop do servidor entra",
+      "arquivo": "bin/forge-check",
+      "de": "        if sha := sha_do_commit(raiz, BASE_PADRAO_PROCURADA):\n            cod, tem",
+      "para": "        if (sha := sha_do_commit(raiz, BASE_PADRAO_PROCURADA)) and False:\n            cod, tem",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_t3_ferramenta_da_copia_com_a_lista_encurtada"]
+    },
+    {
+      "id": "PT5",
+      "guarda": "termos_no_publicar: git que falha ao listar a develop recusa",
+      "arquivo": "bin/forge-check",
+      "de": "            if cod:\n                raise ValueError(\"o git não leu a develop",
+      "para": "            if False:\n                raise ValueError(\"o git não leu a develop",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_t7_git_falha_ao_ler_a_develop"]
+    },
+    {
+      "id": "PT6",
+      "guarda": "termos_no_publicar: develop sem o arquivo fica com a lista da ferramenta",
+      "arquivo": "bin/forge-check",
+      "de": "            if tem:  # o `cat-file`",
+      "para": "            if True:  # o `cat-file`",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_t3_develop_sem_o_arquivo_fica_a_da_ferramenta"]
+    },
+    {
+      "id": "PT7",
+      "guarda": "termos_no_publicar: a lista da ferramenta segue somada à da develop",
+      "arquivo": "bin/forge-check",
+      "de": "                lista = lista + lista_de_termos(git(",
+      "para": "                lista = lista_de_termos(git(",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_t3_lista_da_develop_nao_dispensa_a_da_ferramenta"]
+    },
+    {
+      "id": "PT8",
+      "guarda": "termos_no_publicar: só a linha com termo é violação",
+      "arquivo": "bin/forge-check",
+      "de": "enumerate(texto.splitlines(), 1) if detector.termos_achados(linha, lista)]",
+      "para": "enumerate(texto.splitlines(), 1) if True]",
+      "testes": ["tests.test_publicar_termos.PublicarTermos.test_controle_texto_neutro_publica"]
+    }
+  ]
+}

@@ -92,7 +92,7 @@ class Repositorio(unittest.TestCase):
         return arq
 
     def rodar(self, *args):
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.proj), *map(str, args)], capture_output=True,
+        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.proj), *map(str, args)], capture_output=True,
                            text=True, env=self.env, timeout=300)
         return r.returncode, r.stdout + r.stderr
 
@@ -163,6 +163,22 @@ class Gerar(Repositorio):
         self.assertEqual(antes, fc.hash_das_decisoes(cobradas(PEDIDO + "- 2026-01-02 10:00: brief selado docs/briefs/a.md " + "a" * 64 + "\n")))
         nova = PEDIDO.replace("## Histórico", 'DECISÃO DO DONO (2026-01-02 10:00): "nova".\n\n## Histórico')
         self.assertNotEqual(antes, fc.hash_das_decisoes(cobradas(nova)))
+
+
+class PythonDeQuemRoda(Repositorio):
+    def test_rodar_ignora_o_python_de_quem_roda(self):
+        """Um `json.py` alheio, no PYTHONPATH ou na pasta corrente (entrada vazia do PYTHONPATH), não entra no forge-check."""
+        alheia = self.tmp / "alheia"
+        alheia.mkdir()
+        (alheia / "json.py").write_text("raise SystemExit('json.py de quem roda')\n", encoding="utf-8")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(alheia)
+        for caminho in (str(alheia), os.pathsep):
+            with self.subTest(PYTHONPATH=caminho):
+                self.env["PYTHONPATH"] = caminho
+                rc, saida = self.rodar("classe", "--base", "origin/develop")
+                self.assertEqual(rc, 0, saida)
+                self.assertIn("classe:", saida)
 
 
 class Selar(Repositorio):
@@ -613,7 +629,7 @@ class Hook(Repositorio):
         entrada = {"hook_event_name": "PreToolUse", "tool_name": "Agent", "session_id": "s", "cwd": str(self.proj),
                    "tool_input": {"subagent_type": tipo, "description": f"d{self.n}", "prompt": prompt}}
         env = dict(self.env, FORGE_PROC=str(self.proc), FORGE_NPROC="8")
-        return subprocess.run([sys.executable, "-c", LANCADOR, str(HOOKS), str(HOOKS / "agentes.py")], input=json.dumps(entrada),
+        return subprocess.run([sys.executable, "-I", "-c", LANCADOR, str(HOOKS), str(HOOKS / "agentes.py")], input=json.dumps(entrada),
                               cwd=self.proj, env=env, capture_output=True, text=True, timeout=120)
 
     def test_especialista_so_com_brief_selado_e_intacto(self):

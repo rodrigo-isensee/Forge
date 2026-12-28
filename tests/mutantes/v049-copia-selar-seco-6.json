@@ -26,8 +26,8 @@
       "id": "M43",
       "guarda": "no projeto a espera fica em .forge",
       "arquivo": "bin/forge-copia",
-      "de": "[projeto, \".forge\"] if projeto else [copias]",
-      "para": "[projeto, \".forge\"] if False else [copias]",
+      "de": "[projeto, \".forge\"] if projeto else [raiz(topo)]",
+      "para": "[projeto, \".forge\"] if False else [raiz(topo)]",
       "testes": [
         "tests.test_forge_copia_deps.Selar.test_no_projeto_a_espera_fica_em_forge_do_projeto"
       ]

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-contador-rede-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: o plugin.json que está na ref e não se lê é erro, nunca a versão da marca",
+      "arquivo": "bin/forge-contador",
+      "de": "        if git(raiz, \"ls-tree\", \"--full-tree\", ref, \"--\", \".claude-plugin/plugin.json\"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_copia_parcial_nao_busca_pelo_programa_da_copia"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a falha da rede diz a chave da cópia que não valeu",
+      "arquivo": "bin/forge-contador",
+      "de": "if trocadas else \"\"",
+      "para": "if False else \"\"",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_t5_credencial_da_copia_nao_roda_nem_recebe_a_senha"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: o aviso da chave trocada é só do comando de rede",
+      "arquivo": "bin/forge-contador",
+      "de": "    return r, trocadas if rede else []",
+      "para": "    return r, trocadas if True else []",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_copia_parcial_nao_busca_pelo_programa_da_copia"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: o gancho da cópia não roda no fetch",
+      "arquivo": "bin/forge-contador",
+      "de": "\"core.hooksPath=/dev/null\"",
+      "para": "\"core.pager=cat\"",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_t7_gancho_da_copia_nao_roda"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a leitura do log não confere assinatura com o programa da cópia",
+      "arquivo": "bin/forge-contador",
+      "de": "\"log.showSignature=false\"",
+      "para": "\"core.pager=cat\"",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_leitura_do_log_nao_roda_o_gpg_da_copia"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a busca da cópia parcial não dispara a manutenção da cópia",
+      "arquivo": "bin/forge-contador",
+      "de": "\"maintenance.auto=false\"",
+      "para": "\"core.pager=cat\"",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_busca_da_copia_parcial_nao_roda_a_manutencao_da_copia"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: o ls-remote e o fetch passam pelo caminho de rede",
+      "arquivo": "bin/forge-contador",
+      "de": "    rede = args[0] in REDE",
+      "para": "    rede = False",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_t1_uploadpack_da_copia_nao_roda"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: o ls-remote recebe as opções dele, não as do fetch",
+      "arquivo": "bin/forge-contador",
+      "de": "args[0] if rede else \"fetch\"",
+      "para": "args[0] if False else \"fetch\"",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_l3_apelido_de_url_do_usuario"
+      ]
+    }
+  ]
+}

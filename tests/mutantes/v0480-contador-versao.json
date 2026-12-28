@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "git que falha vira erro (saída 2)",
       "arquivo": "bin/forge-contador",
-      "de": "    if r.returncode != 0:\n        raise Erro(f\"git",
-      "para": "    if False:\n        raise Erro(f\"git",
+      "de": "    if r.returncode != 0:\n        aviso = ",
+      "para": "    if False:\n        aviso = ",
       "testes": [
         "tests.test_forge_contador.LinhaDaVersao.test_ref_inexistente_e_erro"
       ]

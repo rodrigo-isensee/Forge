@@ -1,0 +1,48 @@
+{
+  "pedido": "v049-ferramenta-sem-git-herdado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FGH1",
+      "guarda": "o modo dirigido carrega o ambiente_git antes do modulo",
+      "arquivo": "tests/__init__.py",
+      "de": "from . import ambiente_git  # noqa: F401\n",
+      "para": "",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_todo_modulo_de_tests_carrega_como_tests_modulo"
+      ]
+    },
+    {
+      "id": "FGH2",
+      "guarda": "o modulo que fica com o GIT_DIR herdado reprova",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "assert 'GIT_DIR' not in os.environ, n",
+      "para": "assert True, n",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_fica_com_o_git_herdado_reprova"
+      ]
+    },
+    {
+      "id": "FGH3",
+      "guarda": "o GIT_DIR volta a cada modulo: o anterior nao limpa pelo seguinte",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "    if herdado:\\n",
+      "para": "    if False:\\n",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_fica_com_o_git_herdado_reprova"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/ambiente_git.py",
+      "trecho": "novo.get(nome) == valor",
+      "motivo": "a comparação saiu: a variável herdada sai do os.environ na carga, e os mutantes TGH1 e TGH2 cobrem a retirada e o valor do teste"
+    },
+    {
+      "arquivo": "tests/ambiente_git.py",
+      "trecho": "nome in os.environ",
+      "motivo": "o filtro da lista HERDADAS saiu com ela: o pop com padrão None aceita a variável ausente, e o TGH1 cobre a retirada"
+    }
+  ]
+}
