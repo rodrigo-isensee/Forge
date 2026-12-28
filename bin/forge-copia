@@ -31,15 +31,15 @@ O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópi
 Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.json (lista de argv, sem shell; `por_lockfile` troca
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
 nela; ordem fixa raiz, subpastas em ordem alfabética, ordem de `detecta`; só o primeiro; link não conta), com o ambiente sem credencial (GH_TOKEN e afins); sem stack detectada avisa e sai 0; comando ausente ou falho: sai 1 (a cópia fica).
-COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <pasta das cópias>/../deps/<chave>/<pasta> (mesma montagem,
+COPIA-DEPS-MODELO (C6a): com `modelo` no instalar.json, clona antes por blocos <casa>/deps/<chave>/<pasta> (casa: <projeto>/.forge ou, no Forge, ~/.forge-contrib, em qualquer nível que a cópia esteja; mesma montagem,
 sem link; chave: lockfile, config, versão maior, plataforma, argv, árvore git das dependências locais, pasta e nome do lockfile) para
 <pasta>.novo, confere contra a âncora ${XDG_STATE_HOME}/forge/deps/<id>/<chave>.manifesto (<id>: 16 hex do sha256 do caminho real da
 pasta que tem deps/ e wt/, um por projeto: E1.3429), marca .forge-deps e renomeia; falhou: apaga o .novo, avisa e instala a própria.
-C6b: para_espera leva a instalação própria da chave sem o par modelo e âncora, por blocos, a ../deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
+C6b: para_espera leva a instalação própria da chave sem o par modelo e âncora, por blocos, a <casa>/deps-espera/<chave>-<16 hex>, com manifesto.json, lockfile, config e, por último, registro.json (versao, arvores, pasta, lockfile);
 falhou: só avisa. O --instalar a chama (ESPERA_AUTOMATICA, religada na E1.4000) para o lockfile que o `deps --selar` sabe conferir.
 A pasta das esperas e a dos modelos ficam fora do git do projeto por um .gitignore `*`, escrito antes do conteúdo; sem ele, recusa.
 C7 (deps --selar, P2b e P2c): fora do sandbox, sem rodar programa, confere cada espera completa (esquema, chave, árvores, manifesto,
-links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para ../deps/<chave> e grava a
+links, o arquivo de `modelo.conferencia` e, por `modelo.ausentes`, o que falta do lockfile; sem eles recusa) e, com a trava da limpeza, renomeia a que bate para <casa>/deps/<chave> e grava a
 âncora com a lista conferida; modelo que já existe: recusa; âncora sem modelo (P4.5, E1.3743): só dá lugar à mesma árvore (sem o mtime) e só quando a
 nova entra, e diz; a que difere ou não se lê recusa, e fica. Imprime `promovida <chave>` (com um aviso, se só a marca
 `<chave>.uso` faltou) ou `recusada <chave>: <motivo>`; com --seco não escreve nada e diz `promoveria`, ou `recusaria` com o mesmo motivo
@@ -215,6 +215,13 @@ def raiz(topo=None):
     if projeto:
         return os.path.join(projeto, MARCA.strip(os.sep))
     return os.path.realpath(os.path.join(os.path.expanduser("~"), PASTA))
+
+
+def casa_das_deps(topo=None):
+    """E1.4186: os níveis da casa das dependências (deps, deps-espera e o caminho que dá nome às âncoras), a mesma para a cópia em
+    qualquer nível da pasta das cópias e para o `deps --selar`: <projeto>/.forge ou, no Forge, a pasta liberada."""
+    projeto = raiz_do_projeto(topo)
+    return [projeto, ".forge"] if projeto else [raiz(topo)]
 
 
 def ignorar_no_projeto():
@@ -583,7 +590,7 @@ def pasta_das_ancoras(casa):
 
 
 def do_modelo(copia, pasta, lockfile, modelo, cmds):
-    """C6a: as dependências pelo modelo da chave em <pasta das cópias>/../deps/<chave>/<pasta>, com a âncora fora do sandbox.
+    """C6a: as dependências pelo modelo da chave em <casa>/deps/<chave>/<pasta>, com a âncora fora do sandbox.
     Devolve (usou, chave, dados): usou é True se vieram do modelo; senão avisa e a instalação própria segue."""
     try:
         dados, motivo = componentes(copia, pasta, lockfile, modelo, cmds)
@@ -591,7 +598,7 @@ def do_modelo(copia, pasta, lockfile, modelo, cmds):
         dados, motivo = None, f"chave ilegível ({e})"
     chave = chave_de(dados) if dados else None
     topo = os.path.realpath(copia)
-    casa = os.path.dirname(os.path.dirname(topo))
+    casa = os.path.join(*casa_das_deps())
     deps, ancora = os.path.join(casa, "deps"), os.path.join(*pasta_das_ancoras(casa), f"{chave}.manifesto")
     origem = os.path.join(deps, str(chave), modelo["pasta"])
     alvo = os.path.join(pasta, modelo["pasta"])
@@ -666,11 +673,11 @@ def completa(fd, chave):
     return any(re.fullmatch(chave + r"-[0-9a-f]{16}", n) and tem(n) for n in os.listdir(fd))
 
 
-def para_espera(copia, pasta, modelo, chave, dados, detecta):
-    """C6b (P1): sem o par modelo e âncora da chave (M3.3: com só um deles a espera nasce), clona por blocos a instalação própria para <pasta das cópias>/../deps-espera/<chave>-<16 hex>
+def para_espera(pasta, modelo, chave, dados, detecta):
+    """C6b (P1): sem o par modelo e âncora da chave (M3.3: com só um deles a espera nasce), clona por blocos a instalação própria para <casa>/deps-espera/<chave>-<16 hex>
     (nome aleatório, nunca o pid do sandbox, que colide: P4.1), grava ao lado o manifesto, o lockfile e a config e, por último, o
     registro.json (.novo e rename no fd da espera), que marca a espera completa para o `deps --selar`. Falha só avisa."""
-    casa = os.path.dirname(os.path.dirname(os.path.realpath(copia)))
+    casa = os.path.join(*casa_das_deps())
     esperas, nome, origem = os.path.join(casa, "deps-espera"), f"{chave}-{secrets.token_hex(8)}", os.path.join(pasta, modelo["pasta"])
     registro, fd, criada = {k: dados[k] for k in ("versao", "arvores", "pasta", "lockfile")}, None, False
     try:
@@ -770,7 +777,7 @@ def instalar(copia):
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
         if chave and ESPERA_AUTOMATICA:
-            para_espera(copia, pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
+            para_espera(pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
         print("forge-copia: nenhuma stack detectada na cópia (sem lockfile, `detecta` aponta o lockfile); nada a instalar", file=sys.stderr)
     return 0
@@ -1089,7 +1096,7 @@ def promover(nome, esperas, deps, ancoras, lista, orfa):
 
 
 def selar(seco):
-    """C7, deps --selar: fora do sandbox, confere cada espera completa de <pasta das cópias>/../deps-espera e promove a que bate; com
+    """C7, deps --selar: fora do sandbox, confere cada espera completa de <casa>/deps-espera e promove a que bate; com
     `seco`, só diz, sem escrever nada. 0 se leu todas, 1 se não leu, 2 se recusado (também com outra limpeza em curso)."""
     if os.environ.get("SANDBOX_RUNTIME") is not None:  # P2.12
         return recusa("o deps --selar só roda fora do sandbox, pelo atalho")
@@ -1102,8 +1109,7 @@ def selar(seco):
     specs = [s for _, s in stacks()]
     if None in specs:
         return 1
-    projeto = raiz_do_projeto(topo)  # a casa de para_espera: <casa>/wt/<cópia> ou <projeto>/.forge/wt/<cópia>
-    casa = [projeto, ".forge"] if projeto else [copias]
+    casa = casa_das_deps(topo)
     trava = None if seco else travar()
     if not seco and trava is None:
         return recusa("outra limpeza em curso (ou não abri a trava)")

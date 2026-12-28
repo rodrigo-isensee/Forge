@@ -356,7 +356,7 @@ class Modelo(tfc.Base):
         with mock.patch.dict(os.environ, self.env), redirect_stderr(err):
             dados, _ = MOD.componentes(str(d), str(d), lock, spec["modelo"], cmds)
             dados.update(muda)
-            MOD.para_espera(str(d), str(d), spec["modelo"], MOD.chave_de(dados), dados, spec["detecta"])
+            MOD.para_espera(str(d), spec["modelo"], MOD.chave_de(dados), dados, spec["detecta"])
         return err.getvalue()
 
     def test_instalar_nao_cria_espera(self):
@@ -2438,6 +2438,98 @@ class PorProjeto(tfc.Base):
         (a / ".claude-plugin").rmdir()
         self.assertIn("falta o modelo ou a âncora", self.copia_em(a, "c1")[1])
         self.promove(a)
+
+
+class EmSubpasta(tfc.Base):
+    """E1.4186: a cópia em qualquer nível da pasta das cópias usa a casa (deps, deps-espera e âncoras) que o `deps --selar` lê."""
+    pacote, arquivos = tfc.Instalar.pacote, tfc.Subpasta.arquivos
+    roda, escreve, chave, esperas = tfc.Instalar.roda, Modelo.escreve, Modelo.chave, Modelo.esperas
+    preparar, direto, selar, preparar_espera = Modelo.preparar, Modelo.direto, Selar.selar, Selar.preparar_espera
+    projeto, copia_em, ancora = PorProjeto.projeto, PorProjeto.copia_em, PorProjeto.ancora
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.estado = self.fora / "estado" / "forge" / "deps"
+
+    def so_na_casa(self, casa):
+        """Nenhum `deps` nem `deps-espera` fora da casa: nem ao lado da cópia, nem na pasta das cópias, nem no HOME."""
+        achadas = {Path(d) / n for d, subs, _ in os.walk(self.home) for n in subs if n in ("deps", "deps-espera")}
+        self.assertEqual({a.parent for a in achadas}, {casa})
+
+    def usa(self, d, dito):
+        self.assertEqual((d / "dm" / ".forge-deps").read_text(), self.k, dito)
+
+    def no_projeto(self):
+        """Um projeto sem a espera que o preparo deixou na casa do Forge."""
+        shutil.rmtree(self.pasta / "deps-espera")
+        return self.projeto("a")
+
+    def test_no_projeto_a_espera_da_subpasta_e_promovida_e_a_copia_seguinte_usa_o_modelo(self):
+        p = self.no_projeto()
+        self.assertIn("foi à espera", self.copia_em(p, "n1/a")[1])
+        self.so_na_casa(p / ".forge")
+        self.assertIn("já há uma espera completa", self.copia_em(p, "raso")[1])
+        r = self.selar("--selar", cwd=p)
+        self.assertRegex(r.stdout, rf"\Apromovida {self.k} [^\n]*\n\Z", r.stderr)
+        self.assertTrue(self.ancora(p / ".forge").is_file())
+        for nome in ("n1/c", "n1/n2/c", "raso-2"):
+            with self.subTest(nome):
+                self.usa(*self.copia_em(p, nome))
+        self.so_na_casa(p / ".forge")
+
+    def test_no_forge_todo_nivel_da_pasta_das_copias_usa_a_mesma_casa(self):
+        shutil.rmtree(self.e)  # a espera do preparo, feita pela cópia no primeiro nível
+        d = self.wt / "n1" / "a"
+        self.assertIn("foi à espera", self.roda(d, "--instalar").stderr)
+        r = self.selar("--selar")
+        self.assertRegex(r.stdout, rf"\Apromovida {self.k} [^\n]*\n\Z", r.stderr)
+        for d in (self.wt / "n1" / "c", self.wt / "raso", self.pasta / "sem-wt"):
+            with self.subTest(d.name):
+                self.usa(d, self.roda(d, "--instalar").stderr)
+        self.so_na_casa(self.pasta)
+
+    def test_subpasta_por_link(self):
+        """O link para dentro da pasta das cópias usa a casa do projeto; o link para fora é recusado, e nada nasce do outro lado."""
+        p = self.no_projeto()
+        wt = p / ".forge" / "wt"
+        (wt / "real" / "fundo").mkdir(parents=True)
+        (wt / "dentro").symlink_to(wt / "real" / "fundo")
+        self.assertIn("foi à espera", self.copia_em(p, "dentro/a")[1])
+        self.so_na_casa(p / ".forge")
+        alvo = self.fora / "alvo" / "sub"
+        alvo.mkdir(parents=True)
+        (wt / "para-fora").symlink_to(alvo)
+        self.recusa_fora(p, wt / "para-fora" / "a")
+        self.assertEqual(list((self.fora / "alvo").rglob("*")), [alvo])
+
+    def recusa_fora(self, p, d):
+        r = subprocess.run([sys.executable, "-I", str(self.bin), "clone", str(d), "--branch", "melhoria/i", "--origem", str(self.origem),
+                            "--instalar"], cwd=p, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("o destino fica fora de", r.stderr)
+        self.assertFalse(d.exists())
+
+    def test_copia_fora_da_pasta_das_copias(self):
+        """O destino fora é recusado; e, chamada direto com uma cópia de fora, a espera não nasce dois níveis acima dela."""
+        p = self.no_projeto()
+        d = self.fora / "x" / "y" / "a"
+        self.recusa_fora(p, d)
+        self.assertFalse((self.fora / "x").exists() or (p / ".forge" / "deps-espera").exists())
+        self.git(self.home, "clone", "-q", str(self.origem), str(d))
+        (d / "dm").mkdir()
+        self.direto(d, SPEC_SELAR)
+        self.assertEqual([n.name for n in (self.fora / "x").iterdir()], ["y"])
+
+    def test_subpasta_com_nome_de_controle(self):
+        """`.lixo` e `dono-*` como subpasta: a casa é a de sempre, e a pasta de controle só ganha a cópia."""
+        p = self.no_projeto()
+        for sub, dito in ((".lixo", "foi à espera"), ("dono-x", "já há uma espera completa")):
+            with self.subTest(sub):
+                d, saida = self.copia_em(p, f"{sub}/a")
+                self.assertIn(dito, saida)
+                self.assertEqual(list(d.parent.iterdir()), [d])
+                self.so_na_casa(p / ".forge")
 
 
 if __name__ == "__main__":
