@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-parecer-atalho-do-forge",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a versão se lê sem substituição de objeto",
+      "arquivo": "hooks/parecer.py",
+      "de": "\".forge/versao\", ambiente=SEM_SUBSTITUICAO)",
+      "para": "\".forge/versao\")",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.VersaoNoGit.test_commit_substituido_e_lido_como_o_remoto_o_tem"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o commit conferido não traz a versão de projeto",
+      "arquivo": "hooks/parecer.py",
+      "de": "versao_no_git(raiz, ref or \"HEAD\", base)",
+      "para": "versao_no_git(raiz, base)",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.VersaoNoGit.test_versao_so_no_commit_conferido_refaz"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a base não traz a versão de projeto",
+      "arquivo": "hooks/parecer.py",
+      "de": "versao_no_git(raiz, ref or \"HEAD\", base)",
+      "para": "versao_no_git(raiz, ref or \"HEAD\")",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.VersaoNoGit.test_versao_so_na_base_refaz"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "só o aprovado do mesmo head libera",
+      "arquivo": "hooks/parecer.py",
+      "de": "if estado == \"aprovado\" and (gravado",
+      "para": "if True and (gravado",
+      "testes": [
+        "tests.test_pr_hook_rapido.AtalhoDoReadyEDoMerge.test_head_diferente_roda_de_novo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o gh pr create decide pelo gravado em todo lugar",
+      "arquivo": "hooks/parecer.py",
+      "de": "(gravado == EXIGE or atalho",
+      "para": "(False or atalho",
+      "testes": [
+        "tests.test_pr_hook_prazo.PrHookPrazo.test_aprovado_do_head_libera_so_lendo_dentro_do_prazo"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "sem o atalho, o aprovado gravado não libera",
+      "arquivo": "hooks/parecer.py",
+      "de": "or atalho and not versao_no_git",
+      "para": "or True and not versao_no_git",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_clone_fora_da_area_refaz"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "com a versão de projeto no git, o aprovado gravado não libera",
+      "arquivo": "hooks/parecer.py",
+      "de": "atalho and not versao_no_git(raiz, ref or \"HEAD\", base)",
+      "para": "atalho and True",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.VersaoNoGit.test_versao_so_no_commit_conferido_refaz"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "onde o atalho não vale, o prazo vencido diz de onde rodar o gh",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if gravado == ATALHO and not atalho and e_clone_do_forge(raiz):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_prazo_vencido_sem_o_atalho_diz_de_onde_rodar",
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_prazo_vencido_com_outro_destino_diz_de_onde_rodar"
+      ]
+    }
+  ]
+}
