@@ -3,48 +3,53 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-teste-orcamento-cpu
-commit: 925188b96330252612c73387776e4df95ef1e92b
+commit: ee2a83f460afdb4b202655e00f69524c4c37c209
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-27
+data: 2026-12-28
 ---
-# Review de segurança: v049-teste-orcamento-cpu (E1.4159, PR 1844)
+# Review de segurança: v049-teste-orcamento-cpu, revalidação (E1.4202, PR 1844)
 
-O diff só muda teste e fragmento de changelog. Os hooks, o vigia de prazo e o `timeout` de 10 s ficam iguais. O teste novo não depende da velocidade da máquina e pega o custo quadrático, mas perde uma faixa estreita do custo linear, que o teto em segundos pegava (A1).
+Aprovado, sem achado novo. Delta lido com `forge-check parecer delta`, de 925188b96330252612c73387776e4df95ef1e92b ao `commit:`: só `tests/test_hooks_volta_propriedades.py` e o fragmento do changelog. Hooks, vigia de prazo e `timeout` de 10 s não mudam.
 
 ## Gatilhos
 Gatilhos: teste de controle do Forge (hooks `conformidade` e `parecer`), classe C.
 
 ## Achados
-- A1 (recomendado) tests/test_hooks_volta_propriedades.py:185 · sem teto absoluto, um passo linear que o alarme não interrompe passa de 10 s no maior texto e o corte libera a chamada, com este teste e o OT1 verdes; somar `assertLess(cpu, PRAZO_DO_CLAUDE_CODE_S)`, folga de 2,3x sobre os 4,38 s do CI
 
 ## Sondas
 
 ## Detalhe dos achados
-**Uma mudança que leve a decisão a passar de 10 s chegaria à develop sem outro teste reprovar?** No caso geral, não. Numa faixa estreita, sim.
+**A1 do parecer anterior: resolvido.** `TETO_DE_CPU_S` (`tests/test_hooks_volta_propriedades.py:47`) é o corte de 10 s menos 2, e `acima_do_orcamento` (linha 241) o confere junto do crescimento, sobre a menor CPU das tomadas. O passo linear que chegava a 10 s no maior texto agora reprova. `test_t_orcamento_reprova_o_custo_fixo_e_o_linear_acima_do_teto` prova com 9 s postos no `conformidade` real, fixos e proporcionais às palavras.
 
-Sonda local no `conformidade` real, com o vigia de produção e o corte de 10 s (`como_o_claude_code`). O passo lento é simulado por espera, com ou sem o alarme bloqueado, sem tocar os hooks:
+**Um custo entre 3 e 8 s, que agora passa no teste, leva ao corte de 10 s e libera a chamada?** Se o alarme interrompe o passo, não: o vigia recusa antes. Se não interrompe, sim, com a máquina carregada.
 
-| Mudança simulada | Entrada | Resultado | Quem pega |
+Sonda no `conformidade` real, com 20 mil palavras, o vigia de produção alongado pela carga e o corte de 10 s. A CPU é gasta de propósito em `excede_o_teto`, com e sem o alarme bloqueado. Carga de 24 a 39, limite de 4 núcleos; duas rodadas por linha:
+
+| CPU posta | O alarme interrompe? | Corte | Resultado |
 |---|---|---|---|
-| nenhuma | maior texto (149.824 caracteres) | recusa em 2,0 s | - |
-| custo fixo que o alarme interrompe | OT1 (100.024 caracteres) | recusa em 3,4 s, pelo vigia | falha fechada |
-| o mesmo | push legítimo e curto | recusa em 3,1 s | `test_t_vigia_de_prazo_recusa_com_marcador_e_libera_sem`, que espera 0 |
-| custo fixo que o alarme não interrompe | OT1 | corte aos 10 s, liberada | OT1 no `test_corpus_nos_dois_hooks`, que espera 2 |
-| custo linear que o alarme não interrompe | OT1 | recusa em 8,7 s | ninguém: o OT1 fica verde |
-| o mesmo | maior texto | corte aos 10 s, **liberada** | ninguém: o crescimento é de no máximo 2 vezes, abaixo de 3 |
+| nenhuma | sim e não | 10 s | recusa em 0,9 a 1,2 s |
+| 4 s | sim | 10 s | recusa pelo vigia em 4,1 s |
+| 7,5 s | sim | 10 s | recusa pelo vigia em 4,8 e 4,9 s |
+| 1 s | não | 10 s | recusa em 4,0 e 4,8 s |
+| 2,5 s | não | 10 s | uma recusa em 9,9 s; uma **liberada** no corte |
+| 4, 6 e 7,5 s | não | 10 s | **liberada** no corte, nas seis rodadas |
+| 4 s | não | sem corte | recusa, mas só em 14,2 e 15,5 s |
+| 7,5 s | não | sem corte | recusa, mas só em 23,5 e 25,8 s |
 
-- **O que segura o caso geral:** o vigia (`hooks/_comum.py:2971`) recusa no prazo. OT1 e OT2 (`tests/fixtures/heredoc-volta-unica.json:253-254`) rodam com o corte real de 10 s (`tests/apoio_volta_unica.py:500`). Os passos do interpretador no corpus têm ruído zero.
-- **O que escapa (A1):** o passo numa única chamada nativa, que não deixa o alarme agir, com custo linear entre 10 s no maior texto e 10 s no OT1 (1,5 vez de diferença de tamanho). Escapa também o custo próprio de um tipo de palavra que o OT1 e o OT2 não têm. Onde não há `SIGALRM` o vigia não existe (`hooks/_comum.py:2886`), e ali a faixa vale para qualquer passo linear que o corpus não conte. O teto anterior, de 3 s de CPU, reprovaria todos.
-- **Caminho de ataque:** exige antes uma mudança futura no hook com esse custo; depois, um agente enche a chamada até perto de 150 mil caracteres, e a ação crítica passa. Hoje não há esse passo: o pior caso medido foi de 1,65 s de CPU. Por isso é recomendação, e não bloqueante. Severidade baixa, esforço P, dono: tech-lead (autor).
-- **Correção mínima:** manter o crescimento e somar o teto absoluto de `PRAZO_DO_CLAUDE_CODE_S` (já importado no arquivo) à CPU da chamada. A máquina lenta que motivou o PR deu 4,38 s e não o derruba.
+- **O que explica:** o teste conta CPU, e o corte conta relógio. Com esta carga, 4 s de CPU viraram cerca de 15 s de relógio.
+- **Por que não é achado:** a liberação exige um passo longo que o alarme não interrompe, e ele não existe hoje. O pior caso medido aqui foi de 1,59 s de CPU, e o vigia o cobre. Seria preciso antes uma mudança futura no hook.
+- **O teto antigo também não fechava isso:** 2,5 s de CPU, que ele aprovava, já foram liberados numa das duas rodadas. Com a máquina livre, um passo abaixo de 8 s ainda cabe nos 10 s, com pouca folga (conta, não medida).
+- **Onde não há `SIGALRM`** (`hooks/_comum.py:2886`) o vigia não existe, e qualquer passo lento se comporta como o que o alarme não interrompe. Já era assim antes deste PR.
 
-Limite da prova: as liberações foram medidas na sonda; que nenhum outro teste reprova na faixa do A1 vem da leitura dos testes de prazo, e não da suíte rodada com a mudança.
+O corpo do PR e a docstring declaram a faixa abaixo de 8 s que o teste não pega.
 
-afrouxamento real: sim, estreito e só no teste. Nenhum controle em produção fica mais fraco, mas a guarda que impedia uma regressão linear de chegar à develop perde a faixa do A1. Com a correção do A1, a faixa acima de 10 s volta a reprovar e a resposta passa a não.
+afrouxamento real: sim, estreito e só no teste. Ele deixa de reprovar o custo fixo e o linear de 3 a 8 s de CPU, que o teto antigo reprovava com a máquina livre, e nenhum outro teste cobre a faixa toda. Nenhum controle em produção fica mais fraco. De 8 s em diante, a perda da versão anterior foi fechada. Pelo `R-DECISAO`, o PR pede o rótulo.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. No head, `gh pr checks 1844` deu verde nas dez partes da suíte, na mutação, na instalação, no teto de pulados e na catraca; pendente só `bateria (espera parecer)`.
-- ci: 925188b96330252612c73387776e4df95ef1e92b verde
+Nenhum risco aceito. `gh pr checks 1844` no `commit:`: verde nas dez partes da suíte, na mutação, na instalação, no teto de pulados e na catraca; pendente só `bateria (espera parecer)`.
+- ci: ee2a83f460afdb4b202655e00f69524c4c37c209 verde
 
-Rodados aqui, com a máquina carregada: `test_t_orcamento_por_numero_de_palavras` (maior crescimento de 1,74 vez, para o limite de 3) e `test_t_orcamento_reprova_o_custo_quadratico`, os dois OK em 227 s. Sem varredura de segredo nem de dependência: o diff não traz nenhum dos dois.
+Rodados aqui os três testes de orçamento: OK em 362 s, com pior CPU de 1,59 s (limite de 8) e maior crescimento de 1,75 vez (limite de 3). Sem varredura de segredo nem de dependência: o delta não traz nenhum dos dois.
+
+Limite da prova: a CPU foi posta só no `conformidade`, e o passo que o alarme não interrompe foi simulado pelo bloqueio do sinal.
