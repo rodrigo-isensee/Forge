@@ -98,7 +98,7 @@ LEITURAS = {
     "curinga-no-teste-do-shell": "[ -x bin/forge-a*-pr ] && echo ok",
     "curinga-no-case": "case $x in forge-*) echo a;; *) echo b;; esac",
     "curinga-no-segundo-ramo-do-case": "case $x in a) echo a;; forge-*) echo b;; esac",
-    "curinga-na-lista": "a=(docs/* README.md); b=(* docs)",
+    "curinga-na-lista": "a=(docs/* LICENSE); b=(* docs)",
     "curinga-de-outro-programa": "bin/forge-ab*z v049",
 }
 
