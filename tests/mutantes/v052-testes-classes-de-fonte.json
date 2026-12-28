@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-testes-classes-de-fonte",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o diff fora das pastas varridas não traz as classes do test_forge",
+      "arquivo": "bin/forge-testes",
+      "de": "    if any(caminho.startswith(PASTAS_VARRIDAS) for caminho in caminhos):\n        classes.update(",
+      "para": "    if True:\n        classes.update(",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.CorteLevaAsClassesDeFonte.test_diff_fora_nao_traz_nenhuma"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "basta um caminho do diff numa pasta varrida",
+      "arquivo": "bin/forge-testes",
+      "de": "    if any(caminho.startswith(PASTAS_VARRIDAS) for caminho in caminhos):\n        classes.update(",
+      "para": "    if all(caminho.startswith(PASTAS_VARRIDAS) for caminho in caminhos):\n        classes.update(",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.CorteLevaAsClassesDeFonte.test_diff_em_pasta_varrida_leva_cada_classe_do_test_forge"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o diff sem teste nem spec não traz a classe do mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if any(map(TOCA_AS_VARREDURAS.fullmatch, caminhos)):\n        classes.update(",
+      "para": "    if True:\n        classes.update(",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.CorteLevaAsClassesDeFonte.test_diff_fora_nao_traz_nenhuma"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "basta um teste ou uma spec no diff",
+      "arquivo": "bin/forge-testes",
+      "de": "    if any(map(TOCA_AS_VARREDURAS.fullmatch, caminhos)):\n        classes.update(",
+      "para": "    if all(map(TOCA_AS_VARREDURAS.fullmatch, caminhos)):\n        classes.update(",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.CorteLevaAsClassesDeFonte.test_diff_em_teste_ou_spec_leva_a_classe_do_mapa_do_forge_check"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a classe não entra quando o módulo inteiro já está no plano",
+      "arquivo": "bin/forge-testes",
+      "de": "if c.split(\".\")[0] not in plano and contar_testes([c], raiz)}",
+      "para": "if contar_testes([c], raiz)}",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.CorteLevaAsClassesDeFonte.test_modulo_inteiro_no_plano_dispensa_a_classe"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a classe que o módulo não tem fica de fora",
+      "arquivo": "bin/forge-testes",
+      "de": "if c.split(\".\")[0] not in plano and contar_testes([c], raiz)}",
+      "para": "if c.split(\".\")[0] not in plano}",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.CorteLevaAsClassesDeFonte.test_classe_que_o_modulo_nao_tem_fica_de_fora"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o corte leva as classes que varrem a fonte",
+      "arquivo": "bin/forge-testes",
+      "de": "    plano |= classes_de_fonte(caminhos, plano, raiz)",
+      "para": "    plano |= set()",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.CorteLevaAsClassesDeFonte.test_as_quatro_existem_no_repositorio"
+      ]
+    }
+  ]
+}

@@ -104,6 +104,57 @@ class CorteLevaOBarato(Brinquedo):
         self.assertEqual(sorted(set(com) - {"test_ambiente_git"}), self.corte("bin/forge-fechar"))
 
 
+DA_FONTE = {"test_forge.NeutralidadeDoNucleo", "test_forge.SaidaSanitizada", "test_forge.TmpdirComRecuo"}
+DO_MAPA = "test_testes_tocados.MapaDoForgeCheck"
+
+
+class CorteLevaAsClassesDeFonte(Brinquedo):
+    """FORGE-TESTES-MAPA-E-EQUIVALENTE (v052 E900.544): o corte mantém as classes que varrem a fonte, sem o módulo inteiro;
+    8 falhas do CI de 24/12 a 28/12 estavam nelas e fora do plano local."""
+
+    def setUp(self):
+        super().setUp()
+        classes = "".join(f"\n\nclass {c.split('.')[1]}(unittest.TestCase):\n    def test_a(self):\n        pass\n"
+                          for c in sorted(DA_FONTE))
+        self.escrever({"tests/test_forge.py": modulo_com(700) + classes,
+                       "tests/test_testes_tocados.py": modulo_com(1).replace("class T(", "class MapaDoForgeCheck("),
+                       "tests/test_outro.py": modulo_com(1)})
+
+    def test_diff_em_pasta_varrida_leva_cada_classe_do_test_forge(self):
+        for caminho in ("bin/forge-eco", "scripts/jarvis", "skills/esperar-estado/SKILL.md", "docs/guia.md"):
+            plano = self.corte("README.md", caminho)  # basta um caminho do diff na pasta varrida
+            for classe in sorted(DA_FONTE):
+                with self.subTest(caminho=caminho, classe=classe):
+                    self.assertIn(classe, plano)
+            self.assertNotIn("test_forge", plano)
+            self.assertNotIn(DO_MAPA, plano)
+
+    def test_diff_em_teste_ou_spec_leva_a_classe_do_mapa_do_forge_check(self):
+        for caminho in ("tests/test_outro.py", "tests/mutantes/x.json"):
+            with self.subTest(caminho=caminho):
+                plano = self.corte("README.md", caminho)
+                self.assertIn(DO_MAPA, plano)
+                self.assertFalse(DA_FONTE & set(plano))
+
+    def test_diff_fora_nao_traz_nenhuma(self):
+        for caminho in ("README.md", ".github/workflows/ci.yml", "tests/dados/x.txt"):
+            with self.subTest(caminho=caminho):
+                self.assertFalse((DA_FONTE | {DO_MAPA}) & set(self.corte(caminho)))
+
+    def test_modulo_inteiro_no_plano_dispensa_a_classe(self):
+        plano = self.corte("bin/forge-eco", "tests/test_forge.py", "tests/test_testes_tocados.py")
+        self.assertLessEqual({"test_forge", "test_testes_tocados"}, set(plano))
+        self.assertFalse((DA_FONTE | {DO_MAPA}) & set(plano))
+
+    def test_classe_que_o_modulo_nao_tem_fica_de_fora(self):  # senão o unittest reprovaria por nome inexistente
+        self.escrever({"tests/test_forge.py": modulo_com(1), "tests/test_testes_tocados.py": modulo_com(1)})
+        self.assertFalse((DA_FONTE | {DO_MAPA}) & set(self.corte("bin/forge-eco", "tests/test_outro.py")))
+
+    def test_as_quatro_existem_no_repositorio(self):  # a classe renomeada sumiria do corte em silêncio
+        plano = set(self.f.corte_local(["skills/esperar-estado/SKILL.md", "tests/test_changelog.py"], (), RAIZ))
+        self.assertLessEqual(DA_FONTE | {DO_MAPA}, plano)
+
+
 class PeloComando(Brinquedo):
     """Ataque 6: o comando inteiro diz o limite e o que rodou, com o barato na lista do plano."""
 
