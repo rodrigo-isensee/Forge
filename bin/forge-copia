@@ -145,6 +145,8 @@ COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais ao
 Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
 compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
 60 s e 200 mil entradas. Falha, teto, sistema sem suporte ou falta do principal: um aviso só, com o mesmo código de saída.
+COPIA-UNE-BASE (clone, v049 E1.4194): antes do principal, a primeira fonte é a cópia `base` da pasta das cópias; o que ela uniu por
+inteiro não volta. Ausente, link ou sem .git: uma linha o diz, e só o principal vale. Os tetos somam as duas fontes.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -742,6 +744,24 @@ def principal_da_uniao(topo):
     return [principal] if topo and not (principal + os.sep).startswith(raiz(topo) + os.sep) else []
 
 
+def base_da_uniao(topo, copia):
+    """COPIA-UNE-BASE (E1.4194): [a cópia `base` da pasta das cópias], a primeira fonte, também com o caminho saído do código (U5); ou
+    [], com uma linha que diz por quê: não ter a `base` é comum, e só a estragada ou trocada por link vira aviso."""
+    base = os.path.join(raiz(topo) if raiz_do_projeto(topo) else os.path.join(raiz(topo), "wt"), "base")
+    if os.path.realpath(base) != base:
+        motivo = "aviso: a cópia `base` é um link"
+    elif not os.path.lexists(base):
+        motivo = "sem a cópia `base`"
+    elif not git_da_pasta(base):
+        motivo = "aviso: a cópia `base` está sem um .git que seja pasta dela"
+    elif os.path.realpath(copia) == base:
+        motivo = "a cópia nova é a própria `base`"
+    else:
+        return [base]
+    print(f"forge-copia: {motivo}: os blocos vêm só do repositório principal", file=sys.stderr)
+    return []
+
+
 def abrir_dois(abrir, da_copia, da_fonte):
     """Os fds da cópia e da fonte por `abrir`, os dois ou nenhum."""
     fd = abrir(*da_copia)
@@ -768,6 +788,7 @@ def unir_arquivo(copia, fonte, tamanho, fim, conta):
         feito += unidos
         conta["bytes"] += unidos
     conta["iguais"] += 1
+    conta["unidos"].add(os.fstat(copia)[1:3])  # E1.4194: (inode, dispositivo) do que não volta na fonte seguinte
 
 
 def unir_pastas(copia, fonte, fim, conta):
@@ -796,6 +817,8 @@ def unir_pastas(copia, fonte, fim, conta):
                 if time.monotonic() > fim:
                     raise TimeoutError
                 sa = os.stat(nome, dir_fd=a, follow_symlinks=False)
+                if sa[1:3] in conta["unidos"]:
+                    continue  # a fonte anterior já o uniu por inteiro
                 try:
                     sb = os.stat(nome, dir_fd=b, follow_symlinks=False)
                 except FileNotFoundError:
@@ -824,15 +847,18 @@ def unir_pastas(copia, fonte, fim, conta):
 
 
 def unir(copia, rel, fontes):
-    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes` dividem os blocos
-    com eles. Só poupa disco: nunca levanta nem devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7)."""
+    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes`, na ordem, dividem
+    os blocos com eles; o unido por inteiro não volta na seguinte, e os tetos somam todas (E1.4194). Só poupa disco: nunca levanta nem
+    devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7)."""
     inicio, conta = time.monotonic(), dict.fromkeys(("vistas", "iguais", "bytes", "pulados"), 0)
-    motivo = None if fontes else "sem o repositório principal como fonte"
+    conta["unidos"], motivos = set(), [] if fontes else ["sem o repositório principal como fonte"]
     for fonte in fontes:
         try:
             motivo = unir_pastas([copia, *rel.split("/")], [fonte, *rel.split("/")], inicio + TETO_UNIAO_S, conta)
         except OSError:
             motivo = "a fonte ou a cópia não abre"
+        motivos.append(motivo)
+    motivo = "; ".join(dict.fromkeys(filter(None, motivos)))  # o que parou numa fonte segue dito com a outra inteira
     if conta["pulados"]:
         motivo = f"{motivo}; {conta['pulados']} pulados" if motivo else f"{conta['pulados']} pulados"
     print(f"forge-copia: {f'aviso: união parcial ({motivo})' if motivo else 'união de blocos'}: {conta['iguais']} arquivos, "
@@ -2677,7 +2703,7 @@ def main(argv=None):
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
-    unir(real, ".", principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
+    unir(real, ".", base_da_uniao(topo, real) + principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
     return instalar(real) if a.instalar else 0
 
 
