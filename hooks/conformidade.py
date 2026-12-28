@@ -13,6 +13,7 @@ e a escrita no que roda fora do sandbox na raiz (`EM_VIGOR_NA_RAIZ`).
 """
 import collections
 import contextlib
+import fnmatch
 import functools
 import glob
 import hashlib
@@ -746,9 +747,8 @@ def valor_atribuido(texto, inicio):
 
 
 def glob_casa(padrao, nome):
-    """O curinga do bash com `nocaseglob`, cada colchete lido como `?` (sobre-aproxima)."""
-    regex = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in COLCHETE.sub("?", padrao))
-    return re.fullmatch(regex, nome, re.I) is not None
+    """O curinga do bash com `nocaseglob`, cada colchete lido como `?` (sobre-aproxima). O custo é limitado."""
+    return re.fullmatch(fnmatch.translate(COLCHETE.sub("?", padrao)), nome, re.I) is not None
 
 
 def cita_o_dir_do_git(texto):

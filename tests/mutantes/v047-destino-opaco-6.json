@@ -6,8 +6,8 @@
       "id": "O36",
       "guarda": "A9, U1: `?` do curinga casa um caractere (`.gi?`)",
       "arquivo": "hooks/conformidade.py",
-      "de": "\".\" if c == \"?\" else re.escape(c)",
-      "para": "\".\" if False else re.escape(c)",
+      "de": "fnmatch.translate(COLCHETE.sub(\"?\", padrao))",
+      "para": "fnmatch.translate(COLCHETE.sub(\"?\", padrao).replace(\"?\", \"[?]\"))",
       "testes": [
         "tests.test_hook_destino_opaco.HookDestinoOpaco.test_fixtures_opaco_sem_resto"
       ]
@@ -16,8 +16,8 @@
       "id": "O37",
       "guarda": "A9, U1: o curinga casa o nome inteiro",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return re.fullmatch(regex, nome, re.I) is not None",
-      "para": "    return re.fullmatch(regex, nome, re.I) is None",
+      "de": "padrao)), nome, re.I) is not None",
+      "para": "padrao)), nome, re.I) is None",
       "testes": [
         "tests.test_hook_destino_opaco.HookDestinoOpaco.test_fixtures_opaco_sem_resto"
       ]

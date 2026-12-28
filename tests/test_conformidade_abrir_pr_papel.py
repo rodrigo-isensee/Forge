@@ -132,6 +132,22 @@ class AbrirPrPeloPapel(unittest.TestCase):
                 self.assertEqual(conformidade.o_que_roda(palavras), "")
         self.assertEqual(conformidade.o_que_roda(["python3", "-I", "a.py", "b.py"]), "a.py")
 
+    def test_o_curinga_casa_o_nome_sem_caixa_e_com_o_colchete_como_um_caractere(self):
+        for padrao, casa in (("forge-a*-pr", True), ("FORGE-*", True), ("**-p?", True), ("forge-a[!x]rir-pr", True), ("*", True),
+                             ("forge-a?-pr", False), ("*z", False), ("forge-[abrir-pr", False), ("", False)):
+            with self.subTest(padrao=padrao):
+                self.assertIs(conformidade.glob_casa(padrao, conformidade.FERRAMENTA_DE_PR), casa)
+        self.assertTrue(conformidade.glob_casa("a[b*", "a[bc"))  # o colchete que não fecha é literal
+
+    def test_muitos_curingas_decidem_dentro_do_prazo(self):
+        usos = {"programa": f"bin/{'*' * 40}z docs", "alvo": f"mkfifo {'*' * 400}z", "origem": f"cp {'*' * 40}z \"$(echo docs)\""}
+        for modo in ("projeto", "forge"):
+            for uso, comando in usos.items():  # os três que chamam `glob_casa`
+                with self.subTest(modo=modo, uso=uso):
+                    _, f = caso(modo, None, f"muitos-curingas-{uso}", comando, 0)
+                    f.dados["prazo_de_producao"] = True
+                    self.executar_fixture(f, self._pasta_temporaria(), os.getpid())
+
     def conferir(self, modo, papel, linhas, codigo):
         casos = [caso(modo, papel, nome, comando, codigo) for nome, comando in linhas.items()]
         self.assertGreaterEqual(len(casos), 3)
