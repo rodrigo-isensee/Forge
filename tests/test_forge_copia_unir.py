@@ -154,7 +154,7 @@ class U1SemLink(BaseUnir):
         (self.fonte / "p").symlink_to(self.fora)
         self.grava(self.fonte, "q/x.py", b"igual")
         (self.copia / "q").symlink_to(self.fora)
-        self.unido_sem("x.py")
+        self.assertNotIn("aviso", self.unido_sem("x.py"))  # o link do repositório é comum: não é arquivo pulado
 
     def test_link_do_tamanho_do_arquivo_nao_e_aberto(self):
         """O lstat do link dá o tamanho do texto do alvo: com ele igual ao do arquivo, só o tipo segura."""
