@@ -1,0 +1,78 @@
+{
+  "pedido": "v049-abrir-pr-prazo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.4319 (v049): o prazo estourado é falta, não conferência feita",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        return [f\"mutante: a conferência passou de {PRAZO_MUTANTES} s e foi interrompida: nada foi conferido\"]",
+      "para": "        return []",
+      "testes": [
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t1_estouro_com_o_resto_verde_e_falta_com_o_prazo_e_sem_gh",
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t5_filho_que_sai_com_0_e_neto_que_segura_a_saida_e_falta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.4319 (v049): só o prazo estourado vira falta do prazo; outro erro sobe",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    except subprocess.TimeoutExpired:  # nada da exceção sai",
+      "para": "    except Exception:  # nada da exceção sai",
+      "testes": [
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t7_outro_erro_na_chamada_nao_conta_como_conferencia_feita"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.4319 (v049): a saída parcial não é lida nem mostrada",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    except subprocess.TimeoutExpired:  # nada da exceção sai: a saída parcial pode parecer aprovação ou nem ser texto\n        return [f\"mutante: a conferência passou de {PRAZO_MUTANTES} s e foi interrompida: nada foi conferido\"]",
+      "para": "    except subprocess.TimeoutExpired as e:\n        return [f\"mutante: a conferência passou de {PRAZO_MUTANTES} s e foi interrompida: nada foi conferido\"] + (e.stdout + e.stderr).decode().splitlines()",
+      "testes": [
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t4_estouro_mudo_em_bytes_e_com_caractere_cortado_dao_a_mesma_falta",
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t6_caractere_de_controle_da_saida_parcial_nao_aparece"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.4319 (v049): a chamada usa o prazo da constante",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "timeout=PRAZO_MUTANTES)",
+      "para": "timeout=None)",
+      "testes": [
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t1_estouro_com_o_resto_verde_e_falta_com_o_prazo_e_sem_gh"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.4319 (v049): o prazo é de 300 s",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "PRAZO_MUTANTES = 300  #",
+      "para": "PRAZO_MUTANTES = 600  #",
+      "testes": [
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t1_estouro_com_o_resto_verde_e_falta_com_o_prazo_e_sem_gh"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.4319 (v049): as outras conferências rodam depois do estouro",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    faltas += conferir_mutantes(raiz, mb)\n",
+      "para": "    faltas += conferir_mutantes(raiz, mb)\n    if faltas:\n        print(\"\\n\".join(faltas))\n        return 1\n",
+      "testes": [
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t2_as_outras_conferencias_rodam_e_aparecem"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.4319 (v049): o --help avisa a duração",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": ", epilog=AJUDA_PRAZO)",
+      "para": ")",
+      "testes": [
+        "tests.test_forge_abrir_pr_prazo.AbrirPrPrazo.test_t8_a_ajuda_avisa_a_duracao_e_o_prazo_da_chamada"
+      ]
+    }
+  ]
+}
