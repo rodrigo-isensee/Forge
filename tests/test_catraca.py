@@ -1737,6 +1737,22 @@ class MutanteRemovido(Base):
         self.barra(f"{self.SPEC} M1 ({self.ALVO})", "R-QA")
         self.barra(f"{self.SPEC} M2 ({self.ALVO})", "R-QA")
 
+    def test_mutantes_de_dois_arquivos_na_mesma_spec_barram_os_dois(self):
+        self.repo.escreve("exemplos/y.sh", self.FONTE)
+        self.spec(self.m("M1", self.A, "true || die"), self.m("Y1", self.A, "true || die", "exemplos/y.sh"), self.resto())
+        self.nova_base()
+        self.spec(self.resto())
+        self.barra(f"{self.SPEC} M1 ({self.ALVO}); {self.SPEC} Y1 (exemplos/y.sh)")
+
+    def test_mesmo_trecho_com_a_troca_em_outro_ponto_passa(self):
+        self.spec(self.m("M1", self.A, self.A.replace("die", "true")), self.resto())
+        self.passa()
+
+    def test_trecho_coberto_no_proprio_diff_nao_procura_outras_specs(self):
+        self.spec(self.m("OUTRO", self.A, "true || die"), self.resto())
+        with mock.patch.object(catraca, "_outras_specs", side_effect=AssertionError("procurou")):
+            self.passa()
+
     def test_id_que_passa_a_mutar_outro_trecho_barra(self):
         self.spec(self.m("M1", 'die "sem b"', "true"), self.resto())
         self.barra(f"{self.SPEC} M1 ")

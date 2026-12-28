@@ -1,0 +1,96 @@
+{
+  "pedido": "v049-catraca-mutante-removido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M11",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: na troca dupla, os dois trechos precisam de prova",
+      "arquivo": "tests/catraca.py",
+      "de": "return not all(_coberta(",
+      "para": "return not any(_coberta(",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_troca_dupla_so_conta_com_os_dois_trechos_no_head"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: cada arquivo é lido",
+      "arquivo": "tests/catraca.py",
+      "de": "        if arq not in textos:\n",
+      "para": "        if not textos:\n",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mutantes_de_dois_arquivos_na_mesma_spec_barram_os_dois"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: o arquivo apagado não é falha do git",
+      "arquivo": "tests/catraca.py",
+      "de": "if existe(raiz, h, arq) else b\"\"",
+      "para": "if True else b\"\"",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_trecho_que_mudou_saiu_ou_arquivo_apagado_passa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a leitura do alvo que falha barra",
+      "arquivo": "tests/catraca.py",
+      "de": "            if dados is None:\n                raise ErroDeGit(msg_falha_git(f\"o `git show` de {arq} em {h}",
+      "para": "            if False:\n                raise ErroDeGit(msg_falha_git(f\"o `git show` de {arq} em {h}",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_falha_do_git_ao_ler_o_alvo_ou_procurar_outra_spec_barra"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a troca dupla com um trecho mudado passa",
+      "arquivo": "tests/catraca.py",
+      "de": "if (all(de in textos[arq]",
+      "para": "if (any(de in textos[arq]",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_troca_dupla_so_conta_com_os_dois_trechos_no_head"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: o trecho coberto no diff não procura outras specs",
+      "arquivo": "tests/catraca.py",
+      "de": "and descoberto(m, do_head)\n",
+      "para": "and True\n",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_trecho_coberto_no_proprio_diff_nao_procura_outras_specs"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a spec fora do diff também cobre",
+      "arquivo": "tests/catraca.py",
+      "de": "and descoberto(m, do_head + _specs_do_diff(raiz, h, fm, _outras_specs(raiz, h, arq, specs))[0])",
+      "para": "and True",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_trecho_coberto_por_spec_que_o_diff_nao_toca_passa"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: sem mutante retirado, nada barra",
+      "arquivo": "tests/catraca.py",
+      "de": "    if retirados:\n",
+      "para": "    if True:\n",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_mutante_movido_de_spec_ou_com_id_novo_passa"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "CATRACA-DEFEITOS-TRIADOS: a contagem dos que não aparecem",
+      "arquivo": "tests/catraca.py",
+      "de": "if len(retirados) > MOSTRADAS_POR_ARQUIVO else \"\"",
+      "para": "if False else \"\"",
+      "testes": [
+        "tests.test_catraca.MutanteRemovido.test_muitos_retirados_mostram_os_primeiros_e_a_contagem"
+      ]
+    }
+  ]
+}
