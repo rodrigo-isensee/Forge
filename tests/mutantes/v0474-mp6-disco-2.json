@@ -37,8 +37,8 @@
       "id": "M13",
       "guarda": "clone com sha nao mesclado fica",
       "arquivo": "bin/forge-fechar",
-      "de": " ! sha_confere \"$sha_dela\"; }; then",
-      "para": " false; }; then",
+      "de": " ! sha_confere \"$sha_dela\"; }\n",
+      "para": " false; }\n",
       "testes": [
         "tests.test_forge_fechar.LimparClones.test_commit_enviado_e_nao_mesclado_fica"
       ]
@@ -47,8 +47,8 @@
       "id": "M14",
       "guarda": "rm que falha deixa o clone pendente com o comando",
       "arquivo": "bin/forge-fechar",
-      "de": "    elif rm -rf -- \"$d\"; then",
-      "para": "    elif rm -rf -- \"$d\" || true; then",
+      "de": "    if rm -rf -- \"$sobra\"; then",
+      "para": "    if rm -rf -- \"$sobra\" || true; then",
       "testes": [
         "tests.test_forge_fechar.LimparClones.test_rm_que_falha_fica_pendente_com_o_comando"
       ]

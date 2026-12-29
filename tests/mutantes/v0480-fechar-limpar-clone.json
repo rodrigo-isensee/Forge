@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "a origin e lida uma vez antes do primeiro clone (limpar_clones, antes do ancestral)",
       "arquivo": "bin/forge-fechar",
-      "de": "[ \"$lida\" = 1 ] || { origem_atual; lida=1; }\n    ancestral=1",
-      "para": "[ \"$lida\" = 0 ] || { origem_atual; lida=1; }\n    ancestral=1",
+      "de": "[ \"$lida\" = 1 ] || { origem_atual; lida=1; }\n  for h",
+      "para": "[ \"$lida\" = 0 ] || { origem_atual; lida=1; }\n  for h",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_head_mesclado_que_esta_copia_nao_le_e_buscado_e_o_clone_ancestral_sai"
       ]

@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-fechar-limpar-corrida-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a branch trocada durante a janela segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": " = \"refs/heads/$ref\" ] || return 0\n",
+      "para": " != \"\" ] || return 0\n",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_clone_mudado_na_janela_fica_e_o_intocado_sai"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o origin trocado durante a janela segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": " = \"$(url_normal \"$url_aqui\")\" ] || return 0\n  sha_dela=",
+      "para": " != \"\" ] || return 0\n  sha_dela=",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_clone_mudado_na_janela_fica_e_o_intocado_sai"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o clone que voltou do .lixo fica pendente, não conta como apagado",
+      "arquivo": "bin/forge-fechar",
+      "de": "tirar_pelo_lixo item_preso || rc=$?; }",
+      "para": "tirar_pelo_lixo item_preso || rc=0; }",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_clone_mudado_na_janela_fica_e_o_intocado_sai"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a remoção que falha não vira apagada: o comando pendente aponta a sobra",
+      "arquivo": "bin/forge-fechar",
+      "de": "    elif [ \"$rc\" = 0 ]; then",
+      "para": "    elif true; then",
+      "testes": [
+        "tests.test_forge_fechar.LimparClones.test_rm_que_falha_fica_pendente_com_o_comando"
+      ]
+    }
+  ]
+}
