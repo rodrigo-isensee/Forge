@@ -1,5 +1,6 @@
 """bin/forge-copia varrer: a cópia em que um programa ainda trabalha não sai, em nenhum modo que apaga, e a leitura negada conta como
 em uso (COPIA-EM-USO-FICA, v049 E1.4118). O /proc é o de proc_legivel; a negação é fingida num pid que não existe."""
+import errno
 import os
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from ambiente_git import sem_manutencao  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 OUTRO = "4999999"  # acima do maior pid do Linux: só o /proc fingido o mostra
+FUNDO = "import os, sys\nfor _ in range(25):\n    os.mkdir('p' * 200)\n    os.chdir('p' * 200)\nprint('pronto', flush=True)\nsys.stdin.read()"
 
 
 def vivo(teste, argv, cwd):
@@ -26,7 +28,7 @@ def vivo(teste, argv, cwd):
 
 
 def proc_com(erros):
-    """O /proc com o processo OUTRO a mais; `erros` diz o erro de cada nome dele (`fd`, `cwd`, `root`), e o resto aponta para fora."""
+    """O /proc com o processo OUTRO a mais; `erros` diz o erro de cada nome dele (`fd`, `fd/<n>`, `cwd`, `root`), e o resto aponta para fora."""
     listar, ler, olhar = os.listdir, os.readlink, os.stat
     dele = f"/proc/{OUTRO}/"
 
@@ -38,7 +40,7 @@ def proc_com(erros):
                 raise erros[str(caminho)[len(dele):]]
             return valor()
         return f
-    lista = falso(listar, lambda: [])
+    lista = falso(listar, lambda: [n[3:] for n in erros if n.startswith("fd/")])
     return mock.patch.multiple(os, listdir=lambda c=".": [*listar(c), OUTRO] if c == "/proc" else lista(c),
                                readlink=falso(ler, lambda: "/"), stat=falso(olhar, lambda: olhar("/")))
 
@@ -74,6 +76,17 @@ class EmUso(varrer.BaseVarrer):
                 p.wait()
                 self.assertIn("apagada 'c1'", self.rodar(*modo))
                 self.assertFalse(d.exists())
+
+    def test_vizinho_de_caminho_fundo_nao_para_a_limpeza(self):
+        """v052 E900.627: um processo de verdade, fora da cópia, num caminho acima de 4096 bytes, como o de outro teste ao lado."""
+        d = self.novo("c1")
+        p, pid = vivo(self, [sys.executable, "-I", "-c", FUNDO], self.fora)
+        self.assertEqual(p.stdout.readline(), b"pronto\n")
+        with self.assertRaises(ProcessLookupError) as c:
+            os.readlink(f"/proc/{pid}/cwd")
+        self.assertEqual(c.exception.__cause__.errno, errno.ENAMETOOLONG)
+        self.assertIn("apagada 'c1'", self.rodar())
+        self.assertFalse(d.exists())
 
     def test_quem_entra_depois_da_primeira_conferencia_segura(self):
         d = self.novo("c1")
@@ -145,6 +158,16 @@ class Negado(varrer.Entregues):
                 self.assertIn(f"fica 'c1': processo com cwd, root ou fd nela, ou que não li: não sei se está aberto ({erro})", saida)
                 d.rename(self.fora / f"vista{i}")
 
+    def test_caminho_longo_demais_segura_e_diz_qual(self):
+        """v052 E900.627: o comportamento de hoje da ferramenta, que o proc_legivel tira do caminho dos outros testes."""
+        for i, nome in enumerate(("fd/4", "cwd", "root")):
+            with self.subTest(nome=nome):
+                erro = OSError(errno.ENAMETOOLONG, "File name too long", f"/proc/{OUTRO}/{nome}")
+                d, saida = self.rodar({nome: erro})
+                self.assertTrue(d.is_dir(), saida)
+                self.assertIn(f"fica 'c1': processo com cwd, root ou fd nela, ou que não li: não sei se está aberto ({erro})", saida)
+                d.rename(self.fora / f"vista{i}")
+
     def test_processo_que_some_no_meio_nao_segura(self):
         for erro in (FileNotFoundError(2, "saiu"), ProcessLookupError(3, "saiu")):
             for nome in ("fd", "cwd"):
@@ -161,6 +184,14 @@ class ProcLegivel(unittest.TestCase):
             ler(f"/proc/{OUTRO}/fd")
         with self.assertRaises(PermissionError):
             ler("/outra")
+
+    def test_so_o_caminho_longo_do_proc_vira_processo_que_sumiu(self):
+        """E o erro de outro tipo segue como veio, também no /proc."""
+        for numero, caminho, sobe in ((errno.ENAMETOOLONG, f"/proc/{OUTRO}/cwd", errno.ESRCH), (errno.ENAMETOOLONG, "/outra", errno.ENAMETOOLONG),
+                                      (errno.EIO, f"/proc/{OUTRO}/cwd", errno.EIO)):
+            with self.subTest(numero=numero, caminho=caminho), self.assertRaises(OSError) as c:
+                varrer.proc_legivel.sem_negar(mock.Mock(side_effect=OSError(numero, "erro")))(caminho)
+            self.assertEqual(c.exception.errno, sobe)
 
 
 if __name__ == "__main__":
