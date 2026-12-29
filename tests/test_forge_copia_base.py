@@ -20,15 +20,15 @@ import time
 import unittest
 import zlib
 from contextlib import redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import remoto_sem_manutencao, sem_git_herdado  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
-MOD = SourceFileLoader("forge_copia_base", str(BIN)).load_module()
+MOD = carregar("forge_copia_base", BIN)
 URL = "https://github.com/dono/repo"
 ID = hashlib.sha256(URL.encode()).hexdigest()[:16]
 REAL, COM_TETO = subprocess.run, MOD.com_teto
@@ -1023,8 +1023,9 @@ class Principal(Proprio):
         self.addCleanup(fora.cleanup)
         script = Path(fora.name) / "corte.py"
         script.write_text(f"""import os, signal, sys
-from importlib.machinery import SourceFileLoader
-MOD = SourceFileLoader("forge_copia_corte", {str(BIN)!r}).load_module()
+sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})
+from apoio_carregar import carregar
+MOD = carregar("forge_copia_corte", {str(BIN)!r})
 for s in (signal.SIGTERM, signal.SIGHUP):
     signal.signal(s, signal.SIG_DFL)  # quem roda o teste pode ignorar o SIGHUP
 real = MOD.com_teto
