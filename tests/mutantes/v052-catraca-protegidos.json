@@ -1,0 +1,67 @@
+{
+  "pedido": "v052-catraca-protegidos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "PROTEGIDOS: bin/forge-mutante é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge-mutante\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "PROTEGIDOS: bin/forge_apoio_testes é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_apoio_testes\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "PROTEGIDOS: bin/forge_semaforo é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_semaforo\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo",
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_todo_modulo_que_a_catraca_carrega_e_protegido"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "PROTEGIDOS: bin/forge_erros é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_erros\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "PROTEGIDOS: bin/forge_pronto é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_pronto\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "PROTEGIDOS: bin/forge_run é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_run\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    }
+  ]
+}
