@@ -1332,7 +1332,7 @@ def mudancas_da_entrega(raiz, ref=None, base=None):
     mb = mb.split()[0] if not cod and mb else ""
     if not b or not SHA40.match(mb):
         return None, None
-    cod, saida = git(raiz, "diff-tree", "-r", "--raw", "-z", "--no-renames", "--end-of-options", mb, ref or "HEAD", "--", bruto=True)
+    cod, saida = git(raiz, "diff-tree", "-r", "--raw", "-z", "--no-renames", mb, ref or "HEAD", "--", bruto=True)
     cod_p, pastas = git(raiz, "ls-tree", "-r", "-d", "-z", "--name-only", mb, bruto=True)
     if cod or cod_p:
         return None, None

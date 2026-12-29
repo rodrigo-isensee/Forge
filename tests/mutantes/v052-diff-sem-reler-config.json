@@ -54,10 +54,10 @@
     },
     {
       "id": "DC-M6",
-      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): mudancas_da_entrega recusa opção no lugar da ref",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): linhas_do_diff recusa opção no lugar da ref",
       "arquivo": "bin/forge-check",
-      "de": "git(raiz, \"diff-tree\", \"-r\", \"--raw\", \"-z\", \"--no-renames\", \"--end-of-options\", mb, ref or \"HEAD\"",
-      "para": "git(raiz, \"diff-tree\", \"-r\", \"--raw\", \"-z\", \"--no-renames\", mb, ref or \"HEAD\"",
+      "de": "\"--end-of-options\", de, ate, \"--\", *nomes, bruto=True, ambiente={\"GIT_LITERAL_PATHSPECS\": \"1\"})",
+      "para": "de, ate, \"--\", *nomes, bruto=True, ambiente={\"GIT_LITERAL_PATHSPECS\": \"1\"})",
       "testes": [
         "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_opcao_no_lugar_da_ref_e_recusada"
       ]
@@ -66,18 +66,18 @@
       "id": "DC-M7",
       "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): mudancas_da_entrega não segue a config do usuário",
       "arquivo": "bin/forge-check",
-      "de": "git(raiz, \"diff-tree\", \"-r\", \"--raw\", \"-z\", \"--no-renames\", \"--end-of-options\", mb, ref or \"HEAD\"",
-      "para": "git(raiz, \"diff\", \"--raw\", \"-z\", \"--no-renames\", \"--end-of-options\", mb, ref or \"HEAD\"",
+      "de": "git(raiz, \"diff-tree\", \"-r\", \"--raw\", \"-z\", \"--no-renames\", mb, ref or \"HEAD\"",
+      "para": "git(raiz, \"diff\", \"--raw\", \"-z\", \"--no-renames\", mb, ref or \"HEAD\"",
       "testes": [
-        "tests.test_diff_entre_commits.SemAConfigDoUsuario.test_ignore_submodules"
+        "tests.test_diff_entre_commits.SemAConfigDoUsuario.test_relative"
       ]
     },
     {
       "id": "DC-M8",
       "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): sem ref, mudancas_da_entrega compara com o HEAD",
       "arquivo": "bin/forge-check",
-      "de": "\"--raw\", \"-z\", \"--no-renames\", \"--end-of-options\", mb, ref or \"HEAD\", \"--\", bruto=True)",
-      "para": "\"--raw\", \"-z\", \"--no-renames\", \"--end-of-options\", mb, ref or \"\", \"--\", bruto=True)",
+      "de": "\"--raw\", \"-z\", \"--no-renames\", mb, ref or \"HEAD\", \"--\", bruto=True)",
+      "para": "\"--raw\", \"-z\", \"--no-renames\", mb, ref or \"\", \"--\", bruto=True)",
       "testes": [
         "tests.test_diff_entre_commits.MesmaResposta.test_sem_ref_vale_o_head"
       ]
