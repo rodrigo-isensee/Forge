@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-autoria-pasta-da-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a pasta da máquina é estado dos hooks na sessão do Forge, para todo papel",
+      "arquivo": "hooks/conformidade.py",
+      "de": "CONFIG_DA_RAIZ, \"~/.forge/maquina/\")",
+      "para": "CONFIG_DA_RAIZ)",
+      "testes": [
+        "tests.test_autoria_pasta_da_maquina.PastaDaMaquina.test_a_escrita_na_pasta_e_recusada_para_todo_papel"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o erro interno com o alvo na pasta da máquina recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "|forge/run|forge/maquina|",
+      "para": "|forge/run|",
+      "testes": [
+        "tests.test_autoria_pasta_da_maquina.PastaDaMaquina.test_o_erro_interno_com_o_alvo_na_pasta_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a entrada é a da política, com a barra: outra grafia não casa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "CONFIG_DA_RAIZ, \"~/.forge/maquina/\")",
+      "para": "CONFIG_DA_RAIZ, \"~/.forge\")",
+      "testes": [
+        "tests.test_autoria_pasta_da_maquina.PastaDaMaquina.test_a_escrita_na_pasta_e_recusada_para_todo_papel"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só a pasta da máquina: os docs da área de trabalho seguem livres no erro interno",
+      "arquivo": "hooks/conformidade.py",
+      "de": "|forge/run|forge/maquina|",
+      "para": "|forge/run|\\.forge|",
+      "testes": [
+        "tests.test_autoria_pasta_da_maquina.PastaDaMaquina.test_a_leitura_e_os_docs_seguem_livres"
+      ]
+    }
+  ]
+}

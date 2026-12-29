@@ -26,8 +26,8 @@
       "id": "M10",
       "guarda": "o config da raiz entra no estado dos hooks",
       "arquivo": "hooks/conformidade.py",
-      "de": "ESTADO_DOS_HOOKS = (\".git/forge/\", CONFIG_DA_RAIZ)",
-      "para": "ESTADO_DOS_HOOKS = (\".git/forge/\",)",
+      "de": "ESTADO_DOS_HOOKS = (\".git/forge/\", CONFIG_DA_RAIZ, ",
+      "para": "ESTADO_DOS_HOOKS = (\".git/forge/\", ",
       "testes": [
         "tests.test_conformidade_verde.ConfigDoTetoNoClone.test_escrita_no_config_da_raiz_recusa_para_todo_papel"
       ]
