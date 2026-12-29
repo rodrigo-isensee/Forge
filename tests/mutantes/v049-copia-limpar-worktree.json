@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): a falha do rmtree pelo fd sai 1 e diz",
       "arquivo": "bin/forge-copia",
-      "de": "        except OSError as e:\n            print(f\"forge-copia: não consegui apagar {real}: {e}\"",
-      "para": "        except ValueError as e:\n            print(f\"forge-copia: não consegui apagar {real}: {e}\"",
+      "de": "    except OSError as e:\n        print(f\"forge-copia: não consegui apagar {real}: {e}\"",
+      "para": "    except ValueError as e:\n        print(f\"forge-copia: não consegui apagar {real}: {e}\"",
       "testes": [
         "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_link_trocado_durante_o_rmtree_nao_apaga_o_alvo"
       ]

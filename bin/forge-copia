@@ -88,6 +88,9 @@ próprio também segura. A conferência não entra no submódulo.
 COPIA-LIMPAR-CONFIG (limpar e varrer): a cópia com config local fora da lista permitida do varrer fica, lida antes do status e
 relida antes de apagar e antes da busca na rede feita na cópia; o motivo diz a chave, sem o valor e com `***` no lugar da
 parte que tenha endereço. A busca do PR mesclado não entra em submódulo.
+COPIA-LIMPAR-CORRIDA (limpar, v052 E900.719): o clone sai como a worktree, por troca de nome para o .lixo/ da mesma pasta, e é conferido
+de novo ali: o que foi escrito no meio o devolve ao nome (sai 1, com o motivo). Parado no meio, o varrer --apagar da pasta das cópias
+devolve ou termina a sobra. A cópia de outro origin que o da pasta de onde o limpar roda fica (sai 2).
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -1695,14 +1698,22 @@ def url_normal(url):
     return u.removesuffix(".git")
 
 
+OUTRO_ORIGIN = "o origin dela não é o desta pasta (rode o limpar no repositório dela)"
+
+
+def outro_origin(g):
+    """COPIA-LIMPAR-CORRIDA (I2312-0735): a cópia é de outro repositório (o origin não é o da pasta de onde o limpar roda) ou não se leu."""
+    aqui, dela = ler(["git", "remote", "get-url", "origin"]), ler([*g, "remote", "get-url", "origin"])
+    return bool(aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]))
+
+
 def fora_do_fechamento(g, real, worktree, base):
     """FORGE-COPIA-CAMINHO-REAL: None se a cópia em --detach é o clone do fechamento (o --d2, ou o da develop que o forge-fechar pede):
     clone, não worktree, do mesmo origin da pasta de onde o limpar roda, sem branch local além da padrão do clone e com o HEAD contido
     na base; senão o motivo para ela ficar."""
     if worktree:
         return "a cópia não está numa branch (só o clone em --detach do fechamento sai; a worktree fica)"
-    aqui, dela = ler(["git", "remote", "get-url", "origin"]), ler([*g, "remote", "get-url", "origin"])
-    if aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]):
+    if outro_origin(g):
         return "a cópia não está numa branch e o origin dela não é o desta pasta (clone de outro repositório fica)"
     padrao = "refs/heads/" + ler([*g, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"])[1].strip().removeprefix("refs/remotes/origin/")
     rc, locais = ler([*g, "for-each-ref", "--format=%(refname)", "refs/heads/"])
@@ -1748,6 +1759,8 @@ def avaliar(destino, base, env=None, comum=None):
     if motivo:
         return motivo, None
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
+    if outro_origin(g):
+        return f"a cópia {real} fica: {OUTRO_ORIGIN}", None
     antes = sujeira(g, real, worktree, branch)
     if antes:
         return antes, None
@@ -1763,55 +1776,66 @@ def avaliar(destino, base, env=None, comum=None):
 def apagar(g, real, worktree, branch, solto):
     """Apaga a cópia que o avaliar soltou, depois de conferir a sujeira de novo. Devolve 0, 1 ou 2."""
     try:
-        conferida_em = os.lstat(real)  # a pasta que a sujeira confere; a worktree só sai se a movida for ela (E1.2949)
+        conferida_em = os.lstat(real)  # a pasta que a sujeira confere; a cópia só sai se a movida for ela (E1.2949)
     except OSError:
         return recusa(f"a cópia {real} sumiu durante a consulta ao gh")
     depois = config_fora(g, real) or sujeira(g, real, worktree, branch)  # de novo, logo antes de apagar: a escrita feita durante a consulta ao gh não se perde (A2)
     if depois:
         return recusa(f"{depois} (mudou durante a consulta ao gh)")
-    if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)
-        try:
-            fica = tirar_worktree(g, real, (conferida_em.st_dev, conferida_em.st_ino), branch)
-        except OSError as e:
-            print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
-            return 1
-        if fica:
-            print(f"forge-copia: a worktree {real} fica: {fica}", file=sys.stderr)
-            return 1
-    else:
-        try:
-            shutil.rmtree(real)
-        except OSError as e:
-            print(f"forge-copia: não consegui apagar {real}: {e.strerror}", file=sys.stderr)
-            return 1
-    de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
+    marca = conferida_em.st_dev, conferida_em.st_ino
+    try:
+        if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)
+            fica = tirar_worktree(g, real, marca, branch)
+        else:
+            fica = pelo_lixo(real, marca, branch)
+    except OSError as e:
+        print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
+        return 1
+    if fica:
+        print(f"forge-copia: a cópia {real} fica: {fica}", file=sys.stderr)
+        return 1
+    de ="em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
     print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)")
     return 0
 
 
-def mudou_no_lixo(dentro, comum, ident, branch):
-    """COPIA-APAGA-AO-ENVIAR: o que mudou na worktree do limpar entre a última conferência e a troca de nome, ou None. O GIT_DIR vai
-    explícito: achado pelo .git, o git poderia regravar na administração o caminho do .lixo. Sem gh nem rede: o commit novo não se perde,
-    porque a branch fica; por isso basta o HEAD seguir nela."""
-    g = ["/usr/bin/env", f"GIT_DIR={os.path.join(comum, 'worktrees', ident)}", f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
+def mudou_no_lixo(dentro, admin, branch):
+    """COPIA-APAGA-AO-ENVIAR: o que mudou na cópia do limpar entre a última conferência e a troca de nome, ou None. O GIT_DIR vai
+    explícito: achado pelo .git, o git poderia regravar na administração (`admin`, None no clone) o caminho do .lixo. Na worktree, sem gh
+    nem rede: o commit novo não se perde, porque a branch fica; por isso basta o HEAD seguir nela. No clone (COPIA-LIMPAR-CORRIDA) o
+    commit sai com a pasta, e a conferência é a inteira. Em --detach, a `branch` é vazia, e o HEAD segue solto."""
+    dele = admin or os.path.join(dentro, ".git")
+    g = ["/usr/bin/env", f"GIT_DIR={dele}", f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
     if fora := config_fora(g, dentro):
         return fora
-    if ler([*g, "symbolic-ref", "-q", "HEAD"]) != (0, f"refs/heads/{branch}\n"):
+    if outro_origin(g):
+        return OUTRO_ORIGIN
+    if ler([*g, "symbolic-ref", "-q", "HEAD"]) != ((0, f"refs/heads/{branch}\n") if branch else (1, "")):
         return "a branch dela mudou"
-    return sujeira(g, dentro, True, branch, commits=False)
+    return sujeira(g, dentro, bool(admin), branch, commits=False)  # o commits=False só vale na worktree
 
 
 def tirar_worktree(g, real, marca, branch):
-    """WORKTREE-REMOVE-SEGUE-LINK no limpar (v049 E1.2949): a worktree sai como no remover do varrer --apagar, por troca de nome
-    para o .lixo/ e rmtree pelos fds abertos sem seguir link, e a administração <comum>/worktrees/<id> dela depois, pelo fd; nunca
-    `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. A pasta movida tem de ser a conferida
-    (`marca`: dispositivo e inode); senão volta ao nome. None se saiu, senão o motivo para ela ficar; OSError ao apagar sobe."""
+    """WORKTREE-REMOVE-SEGUE-LINK no limpar (v049 E1.2949): a worktree sai pelo_lixo, e a administração <comum>/worktrees/<id> dela
+    depois, pelo fd; nunca `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. None se saiu,
+    senão o motivo para ela ficar; OSError ao apagar sobe."""
     comum = os.path.realpath(ler([*g, "rev-parse", "--path-format=absolute", "--git-common-dir"])[1].strip())
     ident = administracao(real, comum)  # confere que <comum>/worktrees/<id> aponta para ela: o comum lido errado não passa
     if ident is None:
         return "a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)"
     if os.path.lexists(os.path.join(comum, "worktrees", ident, "locked")):
         return "worktree travada (git worktree lock)"
+    fica = pelo_lixo(real, marca, branch, os.path.join(comum, "worktrees", ident))
+    if not fica:
+        tirar_administracao(comum, ident)
+    return fica
+
+
+def pelo_lixo(real, marca, branch, admin=None):
+    """COPIA-LIMPAR-CORRIDA (v052 E900.719): a cópia do limpar, clone ou worktree (`admin`: a administração dela), sai como no remover do
+    varrer --apagar, por troca de nome para o .lixo/, nova conferência ali e rmtree pelos fds abertos sem seguir link: o que foi escrito
+    entre a conferência e a troca a devolve ao nome. A pasta movida tem de ser a conferida (`marca`: dispositivo e inode); senão volta
+    ao nome. None se saiu, senão o motivo para ela ficar; OSError ao apagar sobe."""
     casa, lixo = abrir_pasta(os.path.dirname(real))
     if lixo is None:
         return f"não abri a pasta dela nem o {LIXO} sem seguir link (é link ou não é pasta)"
@@ -1827,13 +1851,12 @@ def tirar_worktree(g, real, marca, branch):
             except OSError:
                 os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
-        if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), comum, ident, branch):
+        if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), admin, branch):
             return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
         shutil.rmtree(marcar(lixo, novo), dir_fd=lixo)
     finally:
         os.close(casa)
         os.close(lixo)
-    tirar_administracao(comum, ident)
     return None
 
 
