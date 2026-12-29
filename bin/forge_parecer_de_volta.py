@@ -1,0 +1,69 @@
+"""Forge: a recusa, no selo, do brief de portão que manda revalidar o parecer de outra branch.
+ENTREGA-RECUSA-PARECER-DE-VOLTA (v052 E900.890). Só biblioteca padrão; só leitura, pelas funções que o `forge-check` passa.
+
+A conferência da entrega só aceita como anexo do portão o parecer com `branch:` igual ao da branch conferida: o de outra branch,
+commitado antes da conferência, sai `fora do declarado` e trava a entrega. Aqui a recusa vem antes, na escrita do brief; a
+conferência não muda e segue sendo a barreira do que esta regra não vê (pasta inteira ou glob no `arquivos:`, o parecer editado
+sem o brief mandar, a branch ou o parecer que o git não lê).
+
+`ctx` traz do `forge-check` os nomes de `NOMES`: uma fonte só para o selo e para a entrega.
+"""
+import re
+from types import SimpleNamespace
+
+NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "arquivos_do_brief",
+         "cabecalho_do_brief", "caminho_impresso", "entregas_conferidas", "fora_de_parecer", "frontmatter_do_parecer", "grupo",
+         "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit", "trabalho_da_branch")
+ETAPAS_DE_PORTAO = ("review", "qa", "seguranca")
+BRANCH_NO_ENTREGAR = re.compile(r"\bbranch:\s*[`\"']?([^\s`\"']+)")  # o nome inteiro: `melhoria/x-outra` não é `melhoria/x`
+
+
+def recusas_do_selo(raiz, texto, pedido_txt, ctx):
+    """[(linha, True)] por parecer de outra branch que o brief de portão `texto` manda tocar antes da entrega conferida; [] quando a
+    regra não se aplica ou o head da branch não se lê. `raiz` é o repositório do código; `pedido_txt` traz o `## Histórico`."""
+    fc = SimpleNamespace(**ctx)
+    cabecalho = fc.cabecalho_do_brief(texto)
+    if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in ETAPAS_DE_PORTAO:
+        return []
+    branch, base, base_sha = (fc.grupo(fc.CABECALHO_DE_BRIEF_CAMPOS[c], cabecalho) for c in ("Branch", "Base", "Base-sha"))
+    head = fc.sha_do_commit(raiz, f"refs/heads/{branch}") or fc.sha_do_commit(raiz, f"refs/remotes/origin/{branch}")
+    if not head:
+        return []
+    citadas = branches_no_entregar(texto, fc)
+    alheios = [(nome, outra) for nome, outra in pareceres_de_outra_branch(raiz, head, texto, branch, fc)
+               if branch not in citadas or outra in citadas]
+    if conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):
+        return []
+    esta = fc.caminho_impresso(branch)
+    return [(f"parecer: {fc.caminho_impresso(nome)} é parecer da branch {fc.caminho_impresso(outra)}, e a entrega da {esta} o recusa; "
+             f"Corrigir: revalide só depois da entrega conferida ou, se ele passa a ser desta branch, escreva `branch: {esta}` no "
+             "Entregar", True) for nome, outra in alheios]
+
+
+def branches_no_entregar(texto, fc):
+    """Os nomes que o Entregar manda gravar em `branch:`, sem a pontuação do fim da frase."""
+    entregar = "\n".join(fc.secoes_por(texto, fc.CABECALHO_BRIEF).get("Entregar", []))
+    return {nome.rstrip(".,;:)") for nome in BRANCH_NO_ENTREGAR.findall(entregar)}
+
+
+def pareceres_de_outra_branch(raiz, head, texto, branch, fc):
+    """[(arquivo, branch dele)] dos caminhos exatos do `arquivos:` que, no `head`, são parecer da raiz de uma pasta de parecer com
+    `branch:` de outra. O que não existe no head, a pasta, o glob e o arquivo sem `branch:` ficam de fora."""
+    achados = []
+    for nome in dict.fromkeys(fc.arquivos_do_brief(texto)):
+        if not any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER):
+            continue
+        outra = (fc.frontmatter_do_parecer(raiz, head, nome) or {}).get("branch")
+        if outra and outra != branch:
+            achados.append((nome, outra))
+    return achados
+
+
+def conferida_cobre(raiz, head, base_sha, base_ref, pedido_txt, fc):
+    """Alguma `entrega conferida` do pedido é trabalho da própria branch (a herdada da base não conta) e é o head ou só tem pareceres
+    depois dela. Sem o Base-sha legível não há como separar a herdada: nenhuma vale."""
+    if not fc.sha_do_commit(raiz, base_sha):
+        return False
+    da_branch = fc.trabalho_da_branch(raiz, head, base_sha, base_ref)
+    return any(sha in da_branch and (sha == head or fc.fora_de_parecer(raiz, sha, head) is None)
+               for sha in fc.entregas_conferidas(pedido_txt))

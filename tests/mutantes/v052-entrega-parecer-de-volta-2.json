@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-entrega-parecer-de-volta-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "parecer de volta: o parecer é lido no head, não no Base-sha",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "pareceres_de_outra_branch(raiz, head, texto, branch, fc)\n               if",
+      "para": "pareceres_de_outra_branch(raiz, base_sha, texto, branch, fc)\n               if",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t9_parecer_lido_no_head_da_branch"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "parecer de volta: só o parecer da raiz da pasta",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_so_o_parecer_da_raiz_por_caminho_exato"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "parecer de volta: o caminho repetido sai uma vez",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "dict.fromkeys(fc.arquivos_do_brief(texto))",
+      "para": "fc.arquivos_do_brief(texto)",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_so_o_parecer_da_raiz_por_caminho_exato"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "parecer de volta: o arquivo sem frontmatter não quebra a regra",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.frontmatter_do_parecer(raiz, head, nome) or {}",
+      "para": "fc.frontmatter_do_parecer(raiz, head, nome) or None",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_o_que_nao_se_le_cala_a_regra"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "parecer de volta: o branch: vem do frontmatter do parecer",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.frontmatter_do_parecer(raiz, head, nome) or {}",
+      "para": "None or {}",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "parecer de volta: o arquivo sem branch não é de outra",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if outra and outra != branch:",
+      "para": "if outra != branch:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_o_que_nao_se_le_cala_a_regra"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "parecer de volta: o parecer da própria branch não é de outra",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if outra and outra != branch:",
+      "para": "if outra:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t2_so_o_proprio_ja_commitado_sela"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "parecer de volta: sem Base-sha legível nenhuma conferida vale",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not fc.sha_do_commit(raiz, base_sha):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t5_base_sha_ilegivel_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "parecer de volta: a conferida herdada da base não vale",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "sha in da_branch and (",
+      "para": "True and (",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t5_conferida_herdada_da_base_recusa"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "parecer de volta: a conferida do próprio head vale",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "sha == head or ",
+      "para": "",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t3_conferida_com_parecer_em_cima_ou_no_head_sela"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "parecer de volta: a conferida com só pareceres em cima vale",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": " or fc.fora_de_parecer(raiz, sha, head) is None)",
+      "para": ")",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t3_conferida_com_parecer_em_cima_ou_no_head_sela"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "parecer de volta: a conferida com código em cima não vale",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.fora_de_parecer(raiz, sha, head) is None",
+      "para": "True",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t4_conferida_com_codigo_em_cima_recusa"
+      ]
+    }
+  ]
+}
