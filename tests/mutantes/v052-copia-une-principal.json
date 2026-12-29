@@ -1,0 +1,27 @@
+{
+  "pedido": "v052-copia-une-principal",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-UNE-DEPS (E900.583): o principal é a primeira fonte das dependências, e a irmã só recebe o que sobrar",
+      "arquivo": "bin/forge-copia",
+      "de": "principal_da_uniao(topo) + irma_da_uniao(topo, copia, rel, lockfile, inicio + TETO_UNIAO_S), inicio)",
+      "para": "irma_da_uniao(topo, copia, rel, lockfile, inicio + TETO_UNIAO_S) + principal_da_uniao(topo), inicio)",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_o_principal_e_a_primeira_fonte_e_o_unido_nele_nao_volta_na_irma",
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_com_o_principal_igual_a_irma_nao_une_nada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-UNE-DEPS (E900.583): a irmã segue como fonte do que falta no principal",
+      "arquivo": "bin/forge-copia",
+      "de": "principal_da_uniao(topo) + irma_da_uniao(topo, copia, rel, lockfile, inicio + TETO_UNIAO_S), inicio)",
+      "para": "principal_da_uniao(topo), inicio)",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_o_principal_sem_as_dependencias_deixa_tudo_para_a_irma"
+      ]
+    }
+  ]
+}
