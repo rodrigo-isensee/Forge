@@ -1,5 +1,6 @@
 """bin/forge-copia base --desligar com cópia que ainda lê da base (COPIA-BASE-EM-USO, v052 E900.754).
 Só repositório, base e pasta de estado fictícios, em pasta temporária; o origin é falso e nada vai à rede."""
+import fcntl
 import os
 import sys
 import unittest
@@ -158,6 +159,21 @@ class BaseEmUso(base.Clone):
         self.assertDesliga()
         self.assertInteira(d)
         self.assertEqual(self.da_copia(d, "rev-parse", "HEAD").stdout.strip(), so_na_copia)
+
+    def test_a_trava_da_base_e_a_da_limpeza_nao_se_prendem(self):
+        d, procurar, vistas = self.clonar("wt/c1", None, "--d2")[2], MOD.dependentes, []  # sem branch, o limpar não consulta o gh
+        self.git(d, "remote", "set-url", "origin", base.URL)  # o clone falso deixa o file://, e o limpar confere o origin
+        with open(self.estado / "forge" / "limpeza.trava", "w") as limpeza:
+            fcntl.flock(limpeza, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertRecusa("(1)", repr(str(d)))  # com a limpeza geral em curso, o --desligar procura e responde
+
+        def limpar_e_procurar(*a):  # aqui o --desligar tem a trava da base na mão
+            vistas.append((*self.rodar("limpar", str(d)), d.exists()))
+            return procurar(*a)
+        with mock.patch.object(MOD, "dependentes", limpar_e_procurar):
+            rc, err = self.rodar("base", "--desligar")
+        self.assertEqual((vistas[0][0], vistas[0][2]), (0, False), vistas[0][1])
+        self.assertEqual((rc, os.path.lexists(self.base)), (0, False), err)
 
     def test_a_ajuda_diz_onde_procura_e_o_que_nao_ve(self):
         with mock.patch.dict(os.environ, {"COLUMNS": "1000"}), self.assertRaises(SystemExit), mock.patch("sys.stdout") as tela:
