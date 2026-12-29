@@ -7,7 +7,7 @@ Sem --corpo, o corpo sai de `.github/pull_request_template.md` sem os comentári
 (as seções `## ` do arquivo de --secoes; o --secao, repetível, vale por cima); `O que muda` ganha o pedido, a etapa e
 os arquivos do diff; `Sem teste` só entra se dada. Faltando o texto de `Projeto de origem`, `Situação observada` ou
 `Como medir`, sai com 1 e a lista delas, antes de qualquer conferência e sem chamar o gh.
-Ordem fixa: (1) `forge-mutante --conferir --base <merge-base>` nas specs da branch; (2) a catraca no computador, modo
+Ordem fixa: (1) `forge-mutante --conferir --base <merge-base>` nas specs do diff e nas de fora que vigiam arquivo dele; (2) a catraca no computador, modo
 `regras` e modo `pr-texto` sobre o corpo dado; (3) só com tudo verde, `gh pr create --draft`: sempre rascunho, nunca
 pronto. Se faltar algo, sai com 1 e uma linha por falta (`mutante: ...`, `catraca regras: ...`, `catraca pr-texto: ...`),
 sem chamar o gh. O prazo estourado do (1) também é falta `mutante: ...`, e as outras conferências seguem. A catraca cujas violações são todas "mudança em <arquivo protegido>" (`arquivo_da_violacao` da catraca) ou
@@ -32,6 +32,9 @@ pedido do brief, citado por `DECISÃO DO DONO`, com o blob igual no head; o git 
 (a renomeação lista a origem e o destino) e os nomes são lidos separados por NUL,
 como no `entrega` (o git que falha: 2). Com --brief, o nome com caractere de controle, de formato, separador Unicode ou byte fora do UTF-8
 é falta mesmo em pasta declarada; a falta e o corpo mostram esses caracteres e a crase como `\\uXXXX`.
+Sem --brief (ABRIR-PR-SEM-BRIEF-CONTORNA): se um brief de código (`Etapa: codigo`) desta `Branch:` tem selo no pedido dele, sai com 1
+antes das outras conferências e diz o --brief a passar (o do último selo primeiro); a pasta, o brief ou o pedido que não se lê
+também recusa (link, o que não é arquivo comum e o que passa do teto do `_ler_regular` não são lidos). Sem brief selado para a branch, segue como antes, com o aviso de que o escopo não foi conferido.
 Cada --cartao (QUADRO-ATUALIZADO-PELO-MERGE) vira uma linha `Cartão: <ID>` no corpo,
 a forma que o `forge-fechar` lê para mover o cartão depois do merge: pelo modelo, em `O que muda`, depois do pedido; com --corpo,
 no fim, se o corpo ainda não a tem. A linha `Rótulo:` que ainda é o marcador do modelo recebe o que a catraca do modo `regras`
@@ -252,6 +255,62 @@ def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset(), raiz=None
             if not (declarado(n) or aceito.fullmatch(n) and not teste_do_head(n) or n in derivados or n in do_dono)]
 
 
+def briefs_da_branch(fc, raiz, ramo):
+    """(selados, dúvidas) dos briefs de código cuja `Branch:` é `ramo`, nas raízes de brief do `forge-check`. Selado é o que tem linha
+    de selo no pedido dele, mesmo mudado depois (o --brief acusa a mudança); o do último selo vem primeiro. Dúvida é o que não se leu."""
+    selados, duvidas = [], []
+    raizes = (*fc.copias_de_estado(raiz), raiz, *fc.RAIZES_DE_BRIEF)
+    for pasta in dict.fromkeys(Path(os.path.realpath(r)) / "docs" / "briefs" for r in raizes):
+        if pasta.is_symlink():  # antes do listdir: o link quebrado passaria por projeto sem briefs
+            duvidas.append(f"{mostrar(str(pasta))}: é link simbólico")
+            continue
+        try:
+            nomes = sorted(n for n in os.listdir(pasta) if n.endswith(".md"))
+        except FileNotFoundError:  # projeto sem briefs
+            continue
+        except OSError as erro:
+            duvidas.append(f"{mostrar(str(pasta))}: {type(erro).__name__}")
+            continue
+        for arquivo in (pasta / n for n in nomes):
+            try:
+                texto, motivo = fc._ler_regular(arquivo)  # não segue link, não espera escritor e tem teto
+                if not motivo:
+                    cabecalho = fc.cabecalho_do_brief(texto)
+                    if fc.grupo(fc.CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho) != ramo:
+                        continue
+                    if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in (None, "codigo"):  # sem a linha, é codigo (`tipo_da_etapa`)
+                        continue
+                    caminho, _, motivo = fc.pedido_do_brief(arquivo, texto)
+                    selos = [] if motivo else fc.selos_do_pedido(fc.ler_pedido_do_selo(caminho))
+            except (OSError, ValueError) as erro:
+                motivo = type(erro).__name__
+            if motivo:
+                duvidas.append(f"{mostrar(str(arquivo))}: {motivo}")
+                continue
+            ordem = {rel: i for i, (rel, _) in enumerate(selos)}  # o último selo de cada brief
+            rel = f"docs/briefs/{fc.caminho_impresso(arquivo.name)}"
+            if rel in ordem:
+                selados.append((ordem[rel], mostrar(str(arquivo))))
+    return [nome for _, nome in sorted(selados, reverse=True)], duvidas
+
+
+def faltas_sem_brief(fc, raiz, ramo):
+    """As faltas de quem não passou o --brief; nenhuma se tudo foi lido e a branch não tem brief de código selado."""
+    selados, duvidas = briefs_da_branch(fc, raiz, ramo)
+    faltas = [f"brief: não consegui saber se {mostrar(ramo)} tem brief selado: {d}; corrija o caminho citado ou restaure o pedido do brief"
+              for d in duvidas]
+    if selados:
+        outros = f" (outros selados para ela: {', '.join(selados[1:])}; se o diff soma mais de um, sele um que declare todos os arquivos)" if selados[1:] else ""
+        faltas.append(f"brief: {mostrar(ramo)} tem brief selado: passe --brief {selados[0]}{outros}")
+    return faltas
+
+
+def recusar(pedido, faltas):
+    print(f"forge-abrir-pr: {pedido}: falta resolver antes do PR (nada foi criado):")
+    print("\n".join(faltas))
+    return 1
+
+
 def partes(texto):
     """[(título, texto)] de cada `## Título` do markdown; o que vem antes do primeiro cabeçalho fica de fora."""
     cortes = list(CABECALHO.finditer(texto)) + [None]
@@ -298,7 +357,8 @@ def argumentos(argv):
     ap.add_argument("--etapa", help="etapa do pedido citada em `O que muda`")
     ap.add_argument("--titulo", required=True)
     ap.add_argument("--base", default="develop")
-    ap.add_argument("--brief", help="brief selado: o diff tem de caber na linha `arquivos:` dele")
+    ap.add_argument("--brief", help="brief selado: o diff tem de caber na linha `arquivos:` dele; obrigatório quando a branch tem brief de "
+                                    "código selado (sem ele, recusa e diz qual passar)")
     ap.add_argument("--cartao", action="append", default=[], help="ID do cartão do quadro: linha `Cartão: ID` no corpo (repetível)")
     a = ap.parse_args(argv)
     if a.corpo == "-":
@@ -343,6 +403,8 @@ def main(argv=None):
     if nomes is None:
         print("forge-abrir-pr: o git não leu os arquivos do diff", file=sys.stderr)
         return 2
+    if brief is None and (faltas := faltas_sem_brief(fc, raiz, ramo)):
+        return recusar(a.pedido, faltas)
     sem_selo = fc.selo_do_brief(a.brief, brief) if brief is not None else None
     faltas = [f"brief: {sem_selo}"] if sem_selo else []
     if brief is not None and not sem_selo:
@@ -370,9 +432,9 @@ def main(argv=None):
     faltas += conferir_remoto(fc, raiz, ramo)
     faltas += conferir_conflito(fc, raiz, base)
     if faltas:
-        print(f"forge-abrir-pr: {a.pedido}: falta resolver antes do PR (nada foi criado):")
-        print("\n".join(faltas))
-        return 1
+        return recusar(a.pedido, faltas)
+    if brief is None:
+        print(f"forge-abrir-pr: aviso: nenhum brief selado de código para {mostrar(ramo)}; o escopo do diff não foi conferido")
     r = subprocess.run(["gh", "pr", "create", "--draft", "--base", a.base.removeprefix("origin/"), "--head", ramo,
                         "--title", a.titulo, "--body-file", "-"], cwd=raiz, input=corpo, text=True, capture_output=True)
     print(r.stdout, end="")  # a URL do PR, que o Jarvis lê
