@@ -617,17 +617,37 @@ def pelo_novo(topo, pasta, nome, origem, ancora):
             return None
     except OSError as e:
         motivo = f"o clone de blocos falhou ({e})"
-    with contextlib.suppress(OSError):
-        os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)
+    tirar_sobra(topo, novo, link=True)
     return motivo
+
+
+def tirar_sobra(topo, novo, link=False):
+    """COPIA-LUGAR-CERTO: apaga o `novo` pelo fd da pasta dele, aberta do `topo` até ela sem seguir link: a pasta trocada por link não
+    leva a remoção para fora. O `novo` que é link só sai com `link`, e o alvo dele nunca. False, com aviso, se a sobra ficou."""
+    *niveis, nome = os.path.relpath(novo, topo).split(os.sep)
+    try:
+        fd = abrir_sem_link([topo, *niveis])
+        try:
+            if link and stat.S_ISLNK(os.lstat(nome, dir_fd=fd).st_mode):
+                os.unlink(nome, dir_fd=fd)
+            else:
+                shutil.rmtree(nome, dir_fd=fd)
+        finally:
+            os.close(fd)
+    except FileNotFoundError:
+        pass  # não há sobra
+    except OSError as erro:
+        print(f"forge-copia: aviso: deixei a sobra {novo!r}: não a apaguei pelo caminho real ({erro})", file=sys.stderr)
+        return False
+    return True
 
 
 def sem_sobra(topo, novo):
     """C6a: True se não há o <pasta>.novo, depois de apagar o que um forge-copia morto no meio do clone deixou: o que não está no
-    git da cópia. O rmtree não segue link (o .novo que é link sobe OSError e fica); o versionado fica, e a cópia instala a própria."""
-    if ler(["git", "-C", topo, "ls-files", "--", novo]) == (0, ""):  # sem o .novo, o rmtree sobe OSError
-        with contextlib.suppress(OSError):
-            shutil.rmtree(novo)
+    git da cópia. O .novo que é link fica, como o que está atrás de link; o versionado fica, e a cópia instala a própria."""
+    if ler(["git", "-C", topo, "ls-files", "--", novo]) == (0, ""):
+        if not tirar_sobra(topo, novo):
+            return False  # também sem .novo no alvo do link: a instalação seguiria por ele
     return not os.path.lexists(novo)
 
 
@@ -2304,7 +2324,8 @@ def sombra(real, worktree, comum):
             f.write("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
         url = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(comum, "config"),
                    "--get", "remote.origin.url"])[1]
-        base = base_conferida(url, os.path.dirname(comum))[0]  # COPIA-CLONE-BASE: a base vem antes, pela pasta de estado, nunca pelo alternates da cópia
+        topos = {os.path.dirname(comum), topo_corrente()} - {""}  # COPIA-LUGAR-CERTO: com a pasta do git separada, só o segundo é o topo
+        base = base_conferida(url, *topos)[0]  # COPIA-CLONE-BASE: a base vem antes, pela pasta de estado, nunca pelo alternates da cópia
         with open(os.path.join(s, "objects", "info", "alternates"), "w", encoding="utf-8") as f:
             f.write("".join(f"{os.path.join(d, 'objects')}\n" for d in dict.fromkeys([*([base] if base else []), dados, comum])))
         for n in ("refs", "packed-refs", "logs", "worktrees", "shallow", os.path.join("info", "exclude")):
@@ -2316,10 +2337,14 @@ def sombra(real, worktree, comum):
 
 
 def principal_confiavel(comum):
-    """COPIA-VARRER-APAGAR (S-C): a config do principal (protegida) sem include, includeIf nem worktreeConfig, lida uma vez."""
-    rc, saida = ler(["git", "config", "--file", os.path.join(comum, "config"), "--no-includes", "--list"])
-    return rc == 0 and not any(c.startswith(("include.", "includeif.")) or c == "extensions.worktreeconfig=true"
-                               for c in saida.lower().splitlines())
+    """COPIA-VARRER-APAGAR (S-C): a config do principal (protegida) sem include, includeIf nem worktreeConfig, lida uma vez. Quem diz se
+    a worktreeConfig está ligada é o git (yes, on, 1, sem valor); o valor que ele não lê, ou um ligado entre vários, não é confiável."""
+    ver = ["git", "config", "--file", os.path.join(comum, "config"), "--no-includes"]
+    rc, saida = ler([*ver, "--list"])
+    if rc or any(c.startswith(("include.", "includeif.")) for c in saida.lower().splitlines()):
+        return False
+    rc, ligada = ler([*ver, "--type=bool", "--get-all", "extensions.worktreeConfig"])
+    return rc == 1 or rc == 0 and set(ligada.split()) == {"false"}  # 1: a chave não está lá
 
 
 def conferida(real, worktree, comum, branch, rede, env=None, pr_mesclado=True):
@@ -2821,7 +2846,27 @@ def base_conferida(url, *topos):
                  "--get", "forge.conferida"])[1]
     if marca.strip() != "true":
         return None, f"a base {base} não existe, não se lê ou não tem forge.conferida"
+    if os.environ.get("SANDBOX_RUNTIME") and (onde := gravavel(os.path.join(base, "objects"))):
+        return None, f"dentro do sandbox, a base só vale sem nada gravável, link nem pasta ilegível em objects/: {onde}"
     return base, None
+
+
+def gravavel(pasta):
+    """COPIA-LUGAR-CERTO: a `pasta`, ou o primeiro caminho abaixo dela, que o processo escreve, que é link ou que não se lê; ou None."""
+    if os.access(pasta, os.W_OK):
+        return pasta
+    pastas = [pasta]
+    try:
+        for atual in pastas:  # cresce no laço
+            with os.scandir(atual) as itens:
+                for i in itens:
+                    if i.is_symlink() or os.access(i.path, os.W_OK):
+                        return i.path
+                    if i.is_dir():
+                        pastas.append(i.path)
+    except OSError as erro:
+        return str(erro)
+    return None
 
 
 def conferir(g, repo):
