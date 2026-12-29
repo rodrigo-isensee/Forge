@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-autoria-teste-sandbox",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a configuração do Forge nega a escrita na pasta da máquina",
+      "arquivo": ".claude/settings.json",
+      "de": "\"~/.forge/maquina\"",
+      "para": "\"~/.forge/outra\"",
+      "testes": [
+        "tests.test_sandbox_controle.Estrutura.test_a_pasta_da_maquina_e_negada_e_nada_acima_dela_e_liberado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o modelo de projeto nega a escrita na pasta da máquina",
+      "arquivo": "templates/projeto/.claude/settings.json",
+      "de": "\"~/.forge/maquina\"",
+      "para": "\"~/.forge/outra\"",
+      "testes": [
+        "tests.test_sandbox_controle.Estrutura.test_a_pasta_da_maquina_e_negada_e_nada_acima_dela_e_liberado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a configuração do Forge não libera a pasta acima da máquina",
+      "arquivo": ".claude/settings.json",
+      "de": "\"~/.forge-contrib\",",
+      "para": "\"~/.forge\",",
+      "testes": [
+        "tests.test_sandbox_controle.Estrutura.test_a_pasta_da_maquina_e_negada_e_nada_acima_dela_e_liberado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a configuração do Forge não libera a raiz do sistema por caminho absoluto",
+      "arquivo": ".claude/settings.json",
+      "de": "\"/workspaces/.forge-contrib\"",
+      "para": "\"/\"",
+      "testes": [
+        "tests.test_sandbox_controle.Estrutura.test_a_pasta_da_maquina_e_negada_e_nada_acima_dela_e_liberado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o modelo de projeto não libera a casa",
+      "arquivo": "templates/projeto/.claude/settings.json",
+      "de": "\"denyWrite\": [",
+      "para": "\"allowWrite\": [\"~\"], \"denyWrite\": [",
+      "testes": [
+        "tests.test_sandbox_controle.Estrutura.test_a_pasta_da_maquina_e_negada_e_nada_acima_dela_e_liberado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "no sandbox montado, a casa liberada pelo Forge é notada pelos casos do registro de autoria",
+      "arquivo": ".claude/settings.json",
+      "de": "\"~/.forge-contrib\",",
+      "para": "\"~\",",
+      "testes": [
+        "tests.test_sandbox_controle.SandboxNegaEscrita.test_forge_com_o_patch_recusa_find_tar_e_chmod"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "no sandbox montado, a pasta acima da máquina liberada pelo modelo é notada pelos casos do registro de autoria",
+      "arquivo": "templates/projeto/.claude/settings.json",
+      "de": "\"denyWrite\": [",
+      "para": "\"allowWrite\": [\"~/.forge\"], \"denyWrite\": [",
+      "testes": [
+        "tests.test_sandbox_controle.SandboxNegaEscrita.test_modelo_de_projeto_recusa_find_tar_e_chmod_e_o_hook_grava"
+      ]
+    }
+  ]
+}
