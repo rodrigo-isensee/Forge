@@ -44,26 +44,16 @@
     },
     {
       "id": "PL-M5",
-      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): quem não tem Bash não recebe a linha do código de saída",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o brief diz como gravar o código de saída",
       "arquivo": "bin/forge-check",
-      "de": "    if not destino_sem_bash(destino):\n        saida.append(COMO_LER_O_RC)",
-      "para": "    if True:\n        saida.append(COMO_LER_O_RC)",
+      "de": "(`R-DECISAO`).\", COMO_LER_O_RC]",
+      "para": "(`R-DECISAO`).\"]",
       "testes": [
-        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_como_ler_o_rc_sai_a_quem_roda_comando"
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_todo_brief_diz_como_gravar_o_codigo_de_saida"
       ]
     },
     {
       "id": "PL-M6",
-      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a linha do código de saída sai no brief",
-      "arquivo": "bin/forge-check",
-      "de": "        saida.append(COMO_LER_O_RC)",
-      "para": "        pass",
-      "testes": [
-        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_como_ler_o_rc_sai_a_quem_roda_comando"
-      ]
-    },
-    {
-      "id": "PL-M7",
       "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o --so-corpo não roda os outros passos",
       "arquivo": "bin/forge-check",
       "de": "    if so_corpo:\n",
@@ -73,17 +63,17 @@
       ]
     },
     {
-      "id": "PL-M8",
+      "id": "PL-M7",
       "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o corpo reprovado sai 1",
       "arquivo": "bin/forge-check",
-      "de": "        return 1 if falhas else 0\n    return pronto.conferir(",
-      "para": "        return 0\n    return pronto.conferir(",
+      "de": "        return min(len(falhas), 1)",
+      "para": "        return 0",
       "testes": [
         "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_que_a_catraca_reprova_sai_1_com_o_motivo"
       ]
     },
     {
-      "id": "PL-M9",
+      "id": "PL-M8",
       "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o --so-corpo da linha de comando chega ao cmd_pronto",
       "arquivo": "bin/forge-check",
       "de": "a.corpo, a.so_corpo)",

@@ -6,7 +6,6 @@ import re
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_pronto as fp  # noqa: E402  (os módulos, não as classes: os testes deles não rodariam de novo aqui)
@@ -68,10 +67,12 @@ class ProvasLiterais(unittest.TestCase):
         self.assertIn("(cmd, do autor): `bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0", linha)
         self.assertNotIn("stdin", linha)
 
-    def test_como_ler_o_rc_sai_a_quem_roda_comando(self):
-        for sem_bash, vezes in ((False, 1), (True, 0)):
-            with self.subTest(sem_bash=sem_bash), mock.patch.object(fc, "destino_sem_bash", return_value=sem_bash):
-                self.assertEqual(self.gerar("codigo", "E1.1").count(fc.COMO_LER_O_RC), vezes)
+    def test_todo_brief_diz_como_gravar_o_codigo_de_saida(self):
+        for etapa, cobre, destino in CASOS:
+            with self.subTest(etapa=etapa):
+                relatorio = self.gerar(etapa, cobre, destino=destino).split("\n## Relatório", 1)[1]
+                self.assertIn("`<comando> > <log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>`", relatorio)
+                self.assertNotIn("$", relatorio)
 
 
 class VoltaLiteral(pq.eb.Repo):
@@ -94,7 +95,7 @@ class SoCorpo(unittest.TestCase):
 
     def test_corpo_bom_sai_0_sem_rodar_os_outros_passos(self):
         r = self.so_corpo("completo")
-        self.assertEqual((r.returncode, r.stdout), (0, "pronto: corpo do PR: ok (só o corpo; o resto não foi conferido)\n"), r.stderr)
+        self.assertEqual((r.returncode, r.stdout), (0, "pronto: só o corpo do PR, falhas: 0; o resto não foi conferido\n"), r.stderr)
 
     def test_corpo_que_a_catraca_reprova_sai_1_com_o_motivo(self):
         r = self.so_corpo("incompleto")

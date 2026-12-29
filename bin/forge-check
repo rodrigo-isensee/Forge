@@ -1412,8 +1412,8 @@ def cmd_pronto(raiz, base, corpo_arquivo=None, so_corpo=False):
     total = modulo_do_bin("forge_tamanho").linhas_de_codigo(numstat, e_codigo)
     if so_corpo:
         falhas = pronto.tamanho_e_corpo(raiz, ancora, total, corpo, titulo)
-        print("\n".join(f"pronto: {falha}" for falha in falhas) or "pronto: corpo do PR: ok (só o corpo; o resto não foi conferido)")
-        return 1 if falhas else 0
+        print(*falhas, f"pronto: só o corpo do PR, falhas: {len(falhas)}; o resto não foi conferido", sep="\n")
+        return min(len(falhas), 1)
     return pronto.conferir(raiz, base, ancora, total, titulo=titulo, corpo=corpo, sem_corpo=motivo)
 
 
@@ -12335,8 +12335,8 @@ COMO_GRAVAR_OS_LOGS = ("- logs do PQ da entrega: grave no caminho do `--mutantes
                        "<log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>`; o `--log` do `forge-mutante` grava outro nome (`forge-mutantes-<branch>.log`): "
                        "não o use aqui; diff só de teste ou de documento não precisa dos logs, a ferramenta não os lê")
 # BRIEF-PQ-SEM-VARIAVEL-NEM-RC (v052 E900.853): como provar o `rc=0` sem ler variável do shell, que a conformidade recusa na ação crítica
-COMO_LER_O_RC = ("- código de saída: a ferramenta o mostra quando não é 0; para gravá-lo, `<comando> > <log> 2>&1 && echo rc=0 >> <log> "
-                 "|| echo rc=1 >> <log>`, com o caminho do log por extenso, sem variável do shell")
+COMO_LER_O_RC = ("Código de saída: a ferramenta o mostra quando não é 0; para gravá-lo, `<comando> > <log> 2>&1 && echo rc=0 >> <log> "
+                 "|| echo rc=1 >> <log>`, com o caminho do log por extenso, sem variável do shell.")
 # Corte 1C: a prova do envio por etapa. O portão para no commit (`ENVIO_DO_PARECER`); o remoto só é prova quando o envio foi dele
 PQ_DO_PUSH = f"- PQ-N (push): `git ls-remote origin refs/heads/{{branch}}` igual ao head local · {PREENCHER}"
 PQ_DO_ENVIO = dict.fromkeys(ETAPAS_DE_PARECER, "- PQ-N (sha): `git log -1 --format=%H` na sua cópia, o commit só do parecer, sem push; "
@@ -12740,8 +12740,6 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     saida += ["", "## Pronto quando: formato das provas (`R-PROVA`; numere PQ-1, PQ-2… e apague o que não usar)",
               f"- PQ-N (cmd): `<comando>` · espera: rc=0 | contém '<t>' | igual '<t>' | linhas=N | linhas>=N · {PREENCHER}",
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
-    if not destino_sem_bash(destino):
-        saida.append(COMO_LER_O_RC)
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
         saida.append(PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH).format(branch=branch))
     saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
@@ -12778,7 +12776,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         saida += [f"- {rotulo}: `{cmd}`" if "\n" not in cmd else f"- {rotulo} ({forma_do_heredoc()}):\n```\n{cmd}\n```"
                   for rotulo, cmd in FORMAS_DE_COMMIT]
     saida += ["", "## Relatório",
-              "Até 8 linhas, resultado real; depois o bloco `Provas:`, uma linha por `PQ-n` com a saída copiada da ferramenta, ou \"não cumprido\" e o motivo. Última linha: `Melhoria vista:` com o problema e a evidência, ou `nenhuma` (`R-DECISAO`)."]
+              "Até 8 linhas, resultado real; depois o bloco `Provas:`, uma linha por `PQ-n` com a saída copiada da ferramenta, ou \"não cumprido\" e o motivo. Última linha: `Melhoria vista:` com o problema e a evidência, ou `nenhuma` (`R-DECISAO`).", COMO_LER_O_RC]
     return "\n".join(saida) + "\n", 0, []
 
 
