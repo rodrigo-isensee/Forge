@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-ameacas-nao-e-parecer",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "MA-M1",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o M2 não cobra o modelo de ameaças declarado",
+      "arquivo": "bin/forge-check",
+      "de": "        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_declarado_nao_e_cobrado_como_parecer"
+      ]
+    },
+    {
+      "id": "MA-M2",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): só o prefixo exato da pasta sai da cobrança",
+      "arquivo": "bin/forge-check",
+      "de": "    if not nome.startswith(PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):\n",
+      "para": "    if nome in ultimos or not (declarado and declarado(nome)):\n",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_nome_parecido_segue_cobrado"
+      ]
+    },
+    {
+      "id": "MA-M3",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o arquivo de um parecer conferido e reescrito segue superado",
+      "arquivo": "bin/forge-check",
+      "de": "PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):\n",
+      "para": "PASTAS_RECUSADAS_DE_PARECER) or not (declarado and declarado(nome)):\n",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_conferido_e_reescrito_segue_superado"
+      ]
+    },
+    {
+      "id": "MA-M4",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o modelo fora do brief segue recusado pelo M2",
+      "arquivo": "bin/forge-check",
+      "de": "nome in ultimos or not (declarado and declarado(nome)):\n",
+      "para": "nome in ultimos or not declarado:\n",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_fora_do_brief_segue_recusado"
+      ]
+    },
+    {
+      "id": "MA-M5",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): sem brief que declare, a recusa fica",
+      "arquivo": "bin/forge-check",
+      "de": "nome in ultimos or not (declarado and declarado(nome)):\n",
+      "para": "nome in ultimos or (declarado and not declarado(nome)):\n",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_leitura_sem_escopo_declarado_segue_recusada"
+      ]
+    },
+    {
+      "id": "MA-M6",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): link e executável seguem cobrados",
+      "arquivo": "bin/forge-check",
+      "de": "    if not entrada.startswith(\"100644 blob \"):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_link_e_executavel_seguem_cobrados"
+      ]
+    },
+    {
+      "id": "MA-M7",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o git que falha ao ler o texto não isenta",
+      "arquivo": "bin/forge-check",
+      "de": "f\"{head}:{nome}\", \"--\", ambiente={\"LC_ALL\": \"C\"})[0] == 1\n",
+      "para": "f\"{head}:{nome}\", \"--\", ambiente={\"LC_ALL\": \"C\"})[0] != 0\n",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_git_que_falha_segue_recusado"
+      ]
+    },
+    {
+      "id": "MA-M8",
+      "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o parecer de verdade gravado na pasta do modelo segue cobrado",
+      "arquivo": "bin/forge-check",
+      "de": "    return git(raiz, \"grep\", \"-q\", \"-a\", \"-i\", \"-E\", \"-e\", LINHA_DE_PARECER,",
+      "para": "    return True or git(raiz, \"grep\", \"-q\", \"-a\", \"-i\", \"-E\", \"-e\", LINHA_DE_PARECER,",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_parecer_na_pasta_do_modelo_segue_cobrado"
+      ]
+    }
+  ]
+}

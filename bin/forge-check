@@ -4605,6 +4605,21 @@ def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base
     return anteriores, lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)
 
 
+LINHA_DE_PARECER = "(^|[[:cntrl:]])[[:space:]]*parecer[[:space:]]*:"  # do `git grep -E`; o controle cobre o fim de linha só com CR
+
+
+def modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o `nome` é documento da pasta que nunca guarda parecer, não um parecer a
+    conferir: prefixo exato (sem normalizar caixa nem caminho), declarado no brief selado, fora dos pareceres conferidos (`ultimos`),
+    arquivo comum no head (100644; nem link, nem executável, nem apagado) e sem linha `parecer:` (o `git grep` só sai com 1 se leu e não achou). O git que falha não vale."""
+    if not nome.startswith(PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):
+        return False
+    entrada = git(raiz, "--literal-pathspecs", "ls-tree", "--full-tree", head, "--", nome)[1]
+    if not entrada.startswith("100644 blob "):
+        return False
+    return git(raiz, "grep", "-q", "-a", "-i", "-E", "-e", LINHA_DE_PARECER, f"{head}:{nome}", "--", ambiente={"LC_ALL": "C"})[0] == 1
+
+
 def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), declarado=None, ancoras=None, provas=None):
     """(rc, [(linha, reprova)]) do `cmd_entrega`, sem imprimir. Com `declarado` (0.43.1, P2: função nome -> rótulo ou None, o escopo
     declarado no brief selado), cada `escopo: confira` vira `ok (declarado no brief)` ou `fora do declarado no brief` (reprova).
@@ -4750,6 +4765,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):
             sobre_o_codigo = False  # E1.568 A1 (a do E50.6, A4): a barreira por papel não separa a instância autora da revisora
         isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo
+        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):  # não é parecer: só o escopo declarado o decide
+            isento = True
         if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
         elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):

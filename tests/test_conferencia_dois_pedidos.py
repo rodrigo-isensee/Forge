@@ -1170,5 +1170,129 @@ class AnexoDoBriefDoPortao(base.Conferencia):
         self.assert_fora(BUG_DO_QA)
 
 
+class ModeloDeAmeacasNaoEParecer(base.Conferencia):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (v052 E900.891; ataques em docs/arquitetura/v049-entrega-ameacas-ataques.md): com um
+    `parecer conferido` no Histórico, o modelo de ameaças declarado no brief não é cobrado como parecer. O brief declara inteiras as
+    pastas de segurança e de review: o que segue fora é pelo M2, não pela falta de declaração."""
+
+    conferido_no_historico = PareceresDaBranch.conferido_no_historico
+    MODELO = "# modelo de ameaças\n"
+    PARECER = "---\ntipo: revisao-seguranca\nparecer: aprovado\n---\n# parecer\n"
+
+    def preparar(self, arquivos="bin/app, docs/notas/, docs/security/, docs/reviews/"):
+        self.brief()
+        self.selar_copia("exemplo-node-backend-2.md", {"- arquivos: bin/app, docs/notas/": f"- arquivos: {arquivos}"}, selar=False)
+        self.entregar()
+
+    def por(self, *nomes, texto=MODELO, modo="100644"):
+        """Commita cada nome pelo índice (vale para link e para nome que o disco confundiria com outro) e liga o M2."""
+        blob = self.git("hash-object", "-w", str(self.gravar("solto.txt", texto)))
+        for nome in nomes:
+            self.git("update-index", "--add", "--cacheinfo", f"{modo},{blob},{nome}")
+        self.commit("docs: arquivos")
+        self.conferido_no_historico()
+
+    def assert_cobrado(self, *nomes):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        for nome in nomes:
+            with self.subTest(nome=nome):
+                self.assertIn(f"escopo: fora (parecer não conferido ou superado) {fc.nome_seguro(nome)}", saida.splitlines())
+
+    def test_modelo_declarado_nao_e_cobrado_como_parecer(self):
+        self.preparar()
+        self.por(AMEACA, "docs/security/ameacas/sub/x.md")
+        (self.proj / "solto.txt").unlink()
+        self.git("checkout-index", "-a", "-f")  # o disco igual ao commit: a conferência reprova a cópia com mudança
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("parecer não conferido", saida)
+        self.assertIn(f'"{AMEACA}"', saida)
+
+    def test_modelo_fora_do_brief_segue_recusado(self):
+        """A2: sem declaração, a recusa de antes fica."""
+        self.preparar("bin/app, docs/notas/")
+        self.por(AMEACA)
+        self.assert_cobrado(AMEACA)
+
+    def test_leitura_sem_escopo_declarado_segue_recusada(self):
+        """A3: sem brief que declare (`declarado` None), a recusa não vira `confira`."""
+        self.preparar()
+        self.por(AMEACA)
+        self.assertFalse(fc.modelo_de_ameacas_declarado(self.proj, "HEAD", AMEACA, None, {}))
+        self.assertTrue(fc.modelo_de_ameacas_declarado(self.proj, "HEAD", AMEACA, lambda nome: nome, {}))
+
+    def test_git_que_falha_segue_recusado(self):
+        """Falha fechada: sem o texto do arquivo (`git grep` que falha), não há como dizer que ele não é parecer."""
+        self.preparar()
+        self.por(AMEACA)
+        git_real = fc.git
+
+        def git_que_falha(raiz, *args, **kw):
+            return (128, "") if args[0] == "grep" else git_real(raiz, *args, **kw)
+        with mock.patch.object(fc, "git", git_que_falha):
+            self.assertFalse(fc.modelo_de_ameacas_declarado(self.proj, "HEAD", AMEACA, lambda nome: nome, {}))
+
+    def test_parecer_na_pasta_do_modelo_segue_cobrado(self):
+        """A1: o parecer de verdade gravado na pasta errada, com o frontmatter no topo, depois de uma linha a mais, com fim de linha só
+        com CR, em maiúsculas ou num arquivo que o git trata como binário."""
+        self.preparar()
+        textos = {AMEACA: self.PARECER, "docs/security/ameacas/n.md": "\n" + self.PARECER, "docs/security/ameacas/cr.md": self.PARECER.replace("\n", "\r"),
+                  "docs/security/ameacas/caixa.md": "---\n Parecer : aprovado\n---\n", "docs/security/ameacas/nulo.md": "\0\n" + self.PARECER}
+        for nome, texto in textos.items():
+            self.por(nome, texto=texto)
+        self.assert_cobrado(*textos)
+
+    def test_nome_parecido_segue_cobrado(self):
+        """A4, A5 e A8: caixa, falta da barra, letra parecida e `ameacas/` dentro de outra pasta."""
+        nomes = ("docs/security/Ameacas/p.md", "docs/security/AMEACAS/q.md", "docs/security/ameacas.md", "docs/security/ameacas-v049.md",
+                 "docs/security/ameacasx/p.md", "docs/security/ameacas /p.md", "docs/security/amea\u00e7as/p.md",
+                 "docs/security/ameac\u0327as/p.md", "docs/security/\u0430meacas/p.md", "docs/security/sub/ameacas/x.md",
+                 "docs/reviews/ameacas/x.md")
+        self.preparar()
+        self.por(*nomes)
+        self.assert_cobrado(*nomes)
+
+    def test_caminho_com_volta_de_pasta_nao_e_normalizado(self):
+        """A6: o git não grava `..`; o nome literal não acha arquivo na árvore e segue parecer."""
+        self.preparar()
+        self.por(AMEACA)
+        self.assertFalse(fc.modelo_de_ameacas_declarado(self.proj, "HEAD", "docs/security/ameacas/../ameacas/m.md", lambda nome: nome, {}))
+
+    def test_link_e_executavel_seguem_cobrados(self):
+        """A7: o link para um parecer e o executável não são o modelo."""
+        self.preparar()
+        self.por("docs/security/ameacas/l.md", texto="../x.md", modo="120000")
+        self.por("docs/security/ameacas/e.md", modo="100755")
+        self.assert_cobrado("docs/security/ameacas/l.md", "docs/security/ameacas/e.md")
+
+    def test_pasta_do_modelo_como_link_segue_cobrada(self):
+        """A7: a própria pasta como link para a pasta dos pareceres."""
+        self.preparar()
+        self.por("docs/security/ameacas", texto=".", modo="120000")
+        self.assert_cobrado("docs/security/ameacas")
+
+    def test_modelo_conferido_e_reescrito_segue_superado(self):
+        """O modelo que um `parecer conferido` trouxe e o autor reescreveu continua superado."""
+        self.preparar()
+        self.por(AMEACA)
+        pedido = self.proj / "docs/pedidos/exemplo.md"
+        conferido = f"- 2026-01-01 10:05: parecer conferido {self.git('rev-parse', 'HEAD')}\n"
+        pedido.write_text(pedido.read_text(encoding="utf-8") + conferido, encoding="utf-8")
+        self.por(AMEACA, texto="# sem a mitigação\n")
+        self.assert_cobrado(AMEACA)
+
+    def test_reprovado_movido_para_a_pasta_do_modelo_segue_a_vista(self):
+        """A9: mover o reprovado da raiz para a pasta do modelo não o tira da conferência."""
+        self.preparar()
+        reprovado = (f"---\ntipo: revisao-seguranca\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.base}\n"
+                     "parecer: reprovado\n---\n# parecer\n")
+        self.por("docs/security/x.md", texto=reprovado)
+        self.git("update-index", "--force-remove", "docs/security/x.md")
+        self.por(AMEACA, texto=reprovado)
+        self.assert_cobrado(AMEACA)
+        self.assertIn("escopo: fora (parecer reprovado de seguranca escondido:", self.conferir()[1])
+
+
 if __name__ == "__main__":
     unittest.main()
