@@ -49,6 +49,11 @@ def literal(comando):
 class ProvasLiterais(unittest.TestCase):
     setUp, gerar = base.Gerar.setUp, base.Gerar.gerar
 
+    def git(self, *args):
+        env = sem_manutencao({"PATH": os.environ["PATH"], "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=self.tmp, check=True,
+                              capture_output=True, text=True, env=env, timeout=60).stdout
+
     def test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita(self):
         achados = {}
         for forge in (True, False):
@@ -72,16 +77,13 @@ class ProvasLiterais(unittest.TestCase):
         comando = CRASE.search(linha).group(1)
         refs, prova = comando.split(" | ")
         self.assertEqual(prova, "FORGE_PREPUSH_SUITE=afetados .githooks/pre-push")
-        env = sem_manutencao({"PATH": os.environ["PATH"], "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
-
-        def git(*args):
-            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=self.tmp, check=True,
-                                  capture_output=True, text=True, env=env, timeout=60).stdout.strip()
-        git("init", "-q", "-b", "melhoria/x")
-        git("commit", "-q", "--allow-empty", "-m", "c")
-        git("branch", "melhoria/x-2")  # a vizinha de mesmo prefixo não entra
-        lidas = subprocess.run(shlex.split(refs), cwd=self.tmp, check=True, capture_output=True, text=True, env=env, timeout=60).stdout
-        self.assertEqual(lidas, f"refs/heads/melhoria/x {git('rev-parse', 'HEAD')} refs/heads/melhoria/x {'0' * 40}\n")  # a linha do git
+        programa, *args = shlex.split(refs)
+        self.assertEqual(programa, "git")
+        self.git("init", "-q", "-b", "melhoria/x")
+        self.git("commit", "-q", "--allow-empty", "-m", "c")
+        self.git("branch", "melhoria/x-2")  # a vizinha de mesmo prefixo não entra
+        head = self.git("rev-parse", "HEAD").strip()
+        self.assertEqual(self.git(*args), f"refs/heads/melhoria/x {head} refs/heads/melhoria/x {'0' * 40}\n")  # a linha que o git passa
 
     def test_branch_fora_da_forma_fica_com_o_marcador(self):
         with mock.patch.object(fc, "e_o_forge", return_value=True):
