@@ -676,6 +676,30 @@ class Apagar(BaseVarrer):
         self.assertIn("fica 'w1': config do principal com include ou worktreeConfig", r.stdout)
         self.assertTrue(w.is_dir())
 
+    def test_worktreeconfig_vale_como_o_git_le(self):
+        """I2312-0781: todo valor que o git lê como verdadeiro, e o que ele não entende, tira a confiança; um só entre vários basta."""
+        mod = carregar("forge_copia_config", BIN)
+        com = "[extensions]\n\tworktreeConfig"
+        casos = {**{f"{com} = {v}\n": False for v in ("true", "TRUE", "yes", "on", "1", "2", "talvez")},
+                 f"{com}\n": False, f"{com} = yes\n\tworktreeConfig = false\n": False,
+                 "[include]\n\tpath = x\n": False, '[includeIf "gitdir:/x/"]\n\tpath = x\n': False,
+                 **{f"{com} = {v}\n": True for v in ("false", "no", "off", "0", "")}, "[core]\n\tbare = false\n": True}
+        for texto, confia in casos.items():
+            with self.subTest(config=texto):
+                (self.fora / "config").write_text(texto)
+                self.assertIs(mod.principal_confiavel(str(self.fora)), confia)
+        self.assertFalse(mod.principal_confiavel(str(self.fora / "sem-config")))
+
+    def test_principal_com_worktreeconfig_yes_nao_remove_worktree(self):
+        self.git(self.origem, "config", "core.repositoryformatversion", "1")
+        self.git(self.origem, "config", "extensions.worktreeConfig", "yes")
+        w = self.wt / "w1"
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        self.envelhecer(w)
+        r = self.apagar()
+        self.assertIn("fica 'w1': config do principal com include ou worktreeConfig", r.stdout)
+        self.assertTrue(w.is_dir())
+
 
 GH_ENVIADAS = ('#!/bin/sh\n[ -f "$GH_FALHA" ] && exit 1\n'
                'case "$*" in "pr list --state open --limit 1000 --json headRefName,headRefOid --jq "*) cat "$GH_ABERTOS"; exit 0 ;; esac\n'

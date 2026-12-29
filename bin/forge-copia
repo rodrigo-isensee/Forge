@@ -2330,10 +2330,14 @@ def sombra(real, worktree, comum):
 
 
 def principal_confiavel(comum):
-    """COPIA-VARRER-APAGAR (S-C): a config do principal (protegida) sem include, includeIf nem worktreeConfig, lida uma vez."""
-    rc, saida = ler(["git", "config", "--file", os.path.join(comum, "config"), "--no-includes", "--list"])
-    return rc == 0 and not any(c.startswith(("include.", "includeif.")) or c == "extensions.worktreeconfig=true"
-                               for c in saida.lower().splitlines())
+    """COPIA-VARRER-APAGAR (S-C): a config do principal (protegida) sem include, includeIf nem worktreeConfig, lida uma vez.
+    O git diz se o worktreeConfig vale (`yes`, `on`, `1`); rc 1 é a chave ausente, e o valor que ele não entende não é confiável."""
+    g = ["git", "config", "--file", os.path.join(comum, "config"), "--no-includes"]
+    rc, saida = ler([*g, "--list"])
+    rc_wt, vale = ler([*g, "--type=bool", "--get-all", "extensions.worktreeConfig"])
+    if rc_wt not in (0, 1) or "true" in vale:
+        return False
+    return rc == 0 and not any(c.startswith(("include.", "includeif.")) for c in saida.lower().splitlines())
 
 
 def conferida(real, worktree, comum, branch, rede, env=None, pr_mesclado=True):
