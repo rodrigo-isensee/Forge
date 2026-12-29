@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_volta_por_delta as vv2  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 WT = "{tmp}/home/.forge-contrib/wt/v1-tech-lead-fix-qa-engineer"
 S1_1011 = (f"Write em `{WT}/hooks/x.py` (clone com .git), agent_type forge:tech-lead, agent_id a1, cwd wt/v1-tech-lead")
@@ -42,14 +43,14 @@ class SondaComWorktreeDeExemplo(vv2.BriefDeVolta):
         self.assertNotIn("EJ 34", saida)
 
     def test_sonda_ou_achado_com_texto_alterado_segue_recusado(self):
-        casos = {"sonda": (self.sonda, self.sonda.replace("agent_id a1", "agent_id a2")),
-                 "achado": (self.achado, self.achado.replace("gravável", "gravada"))}
+        casos = {"sonda": (self.sonda, trocar(self.sonda, "agent_id a1", "agent_id a2")),
+                 "achado": (self.achado, trocar(self.achado, "gravável", "gravada"))}
         for nome, (de, para) in casos.items():
             with self.subTest(nome):
-                self.recusado(self.texto.replace(de, para))
+                self.recusado(trocar(self.texto, de, para))
 
     def test_worktree_fora_da_linha_de_achado_ou_sonda_segue_recusada(self):
-        self.recusado(self.texto.replace(self.sonda, self.sonda + f"\n- rode em `{WT}`"))
+        self.recusado(trocar(self.texto, self.sonda, self.sonda + f"\n- rode em `{WT}`"))
 
     def test_sem_ref_ou_sem_volta_de_segue_recusado(self):
         sem_volta = "\n".join(l for l in self.texto.splitlines() if not l.startswith("Volta-de:")) + "\n"
@@ -91,14 +92,14 @@ class RecomendadoComCaminhoDeBriefs(vv2.BriefDeVolta):  # SELO-ESCRITA-RECOMENDA
         self.assertNotIn(BARRADA_BRIEFS, saida)
 
     def test_recomendado_com_texto_alterado_ou_caminho_na_decisao_segue_barrado(self):  # E1.2413: o achado só sai pareado
-        casos = {"texto": self.linha.replace("qualquer caminho", "todo caminho"), "decisão": self.linha + " em `docs/briefs`",
-                 "sem o separador": self.linha.replace(ENTRA, " entra")}
+        casos = {"texto": trocar(self.linha, "qualquer caminho", "todo caminho"), "decisão": self.linha + " em `docs/briefs`",
+                 "sem o separador": trocar(self.linha, ENTRA, " entra")}
         for nome, para in casos.items():
             with self.subTest(nome):
-                self.barrado(self.texto.replace(self.linha, para))
+                self.barrado(trocar(self.texto, self.linha, para))
 
     def test_caminho_fora_da_linha_do_achado_segue_barrado(self):
-        self.barrado(self.texto.replace(self.linha, self.linha + "\n- grave em `docs/briefs`"))
+        self.barrado(trocar(self.texto, self.linha, self.linha + "\n- grave em `docs/briefs`"))
 
 
 A1_1015 = ("o filtro de \"mesma base\" lê `.pull_requests[].base.sha` do run anterior, mas a API devolve o estado atual do PR, não a "
@@ -131,10 +132,10 @@ class SondaComShaDeOutroPr(vv2.BriefDeVolta):  # SELO-SHA-SONDA: a sonda S1 do p
         self.assertNotIn("citação: sha", saida)
 
     def test_sonda_com_espera_alterada_segue_conferida(self):
-        self.recusado(self.texto.replace(self.sonda, self.sonda.replace("no momento do run", "na hora do run")))
+        self.recusado(trocar(self.texto, self.sonda, trocar(self.sonda, "no momento do run", "na hora do run")))
 
     def test_sha_fora_da_linha_ou_sem_ref_segue_conferido(self):
-        self.recusado(self.texto.replace(self.sonda, self.sonda + "\n- compare com o head 4be9d81f"))
+        self.recusado(trocar(self.texto, self.sonda, self.sonda + "\n- compare com o head 4be9d81f"))
         self.recusado(self.texto, ref=None)
 
     def test_sonda_de_parecer_de_outro_pedido_segue_conferida(self):
@@ -150,7 +151,7 @@ class SondaComShaDeOutroPr(vv2.BriefDeVolta):  # SELO-SHA-SONDA: a sonda S1 do p
         linha = "- (revisao-seguranca 0123456 A1) visto no head 4be9d81f [x.py:1] · entra"
         conferidos = {("revisao-seguranca", "A1", "visto no head 4be9d81f [x.py:1]")}
         self.assertEqual(modulo.sem_citacao_conferida(linha, conferidos), "- (revisao-seguranca 0123456 A1)  · entra")
-        for nome, outra in {"texto": linha.replace("visto", "lido"), "id": linha.replace(" A1)", " A2)")}.items():
+        for nome, outra in {"texto": trocar(linha, "visto", "lido"), "id": trocar(linha, " A1)", " A2)")}.items():
             with self.subTest(nome):
                 self.assertIn("4be9d81f", modulo.sem_citacao_conferida(outra, conferidos))
 
