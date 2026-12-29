@@ -163,8 +163,27 @@ class LeituraDaPastaDosHooks(Hook):
     def test_leitura_passa(self):
         self.assert_rc([f"git config {K}", f"git config --local {K}", f"git config --global {K}", f"git -C /tmp config {K}",
                         "git config core.hookspath", f"git status -sb; git config {K}; git log --oneline -1",
-                        f"git config {K} 2>/dev/null || echo vazio", f'echo "$(git config {K})"',
-                        f"if git config {K}; then echo sim; fi"], 0)
+                        f"git config {K} 2>/dev/null || echo vazio", f"git config {K}; echo rc=$?", f"git config {K}\n",
+                        f"cd /tmp && git status -s; git ls-remote origin refs/heads/x; git config {K}; git remote get-url origin",
+                        f"cd /tmp && git config {K}; git log -1 --oneline; wc -l a/b.py; ls bin | grep -i 'x y' | tail -5",
+                        f'cd /tmp\ngit show --stat --format="%H %an" HEAD | head && git config user.name; git config {K}'], 0)
+
+    def test_linha_fora_da_lista_recusa(self):
+        """A leitura só vale numa linha feita inteira do que a lista aceita; no resto, a decisão e a mensagem de antes."""
+        self.recusa(f"alias git='echo x | xargs git'\ngit config {K}", f"alias git='xargs -a y git'; git config {K}",
+                    f"shopt -s expand_aliases\nalias git='env git'\ngit config {K}", f"hash -p /tmp/p/git git; git config {K}",
+                    f"PATH=/tmp/p git config {K}", f"export PATH=/tmp/p:/usr/bin; git config {K}", f"PATH=/tmp/p\ngit config {K}",
+                    f'git() ( command git "$@" x ); git config {K}', f'git() {{ command git "$@" x; }}\ngit config {K}',
+                    f". ./x; git config {K}", f"IFS=.; git config {K}", f"cp /tmp/x /tmp/p/git; git config {K}",
+                    f"echo x > /tmp/p/git; git config {K}", f"git diff --output=/tmp/p/git; git config {K}")
+
+    def test_programa_fora_do_nome_recusa(self):
+        self.recusa(f"/tmp/p/git config {K}", f"./git config {K}", f"/usr/bin/git config {K}", f"\\git config {K}",
+                    f"command git config {K}", f"env git config {K}")
+
+    def test_espaco_que_nao_e_o_comum_recusa(self):
+        self.recusa(*(f"git config {K} {c}" for c in ("\r", "\r\n", "\r;true", "\r\ngit status", "\x0b", "\x0c", "\xa0", "\u2003",
+                                                      "\x1c", "\x85")), f"git config --global {K} \r", f"git config {K}\r")
 
     def test_valor_na_linha_recusa(self):
         self.recusa(f"git config {K} /dev/null", f"git config {K} ''", f"git config {K} $X", f"git config {K} $(echo /dev/null)",
@@ -179,7 +198,7 @@ class LeituraDaPastaDosHooks(Hook):
     def test_acao_que_grava_recusa(self):
         self.recusa(f"git config --add {K} /tmp/h", f"git config --replace-all {K} /tmp/h", f"git config --unset {K}",
                     f"git config --unset-a {K}", f"git config unset {K}", f"git config set {K} /tmp/h", f"git config -e {K}",
-                    f"git outro-comando {K}")
+                    f"git outro-comando {K}", f"git log {K}")
 
     def test_opcao_do_git_ou_ambiente_recusa(self):
         self.recusa(f"git -c {K}=/dev/null config {K}", f"git -c {K}=/dev/null commit -m x",

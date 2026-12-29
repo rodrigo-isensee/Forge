@@ -1334,6 +1334,15 @@ PERGUNTAS = {
     "mover": "Isso move uma branch já publicada no GitHub para outro ponto; outras cópias deixam de bater. Confirma?",
 }
 DISPENSA_NA_COPIA = {"descartar", "limpar"}  # só atos sobre os arquivos da cópia; `rebase` e `arquivar` perguntam sempre
+# HOOK-CONFORMIDADE-FALSO-POSITIVO (R-VERIFY): a linha crua em que `git config [escopo] <chave>` só lê. É a lista do que se
+# aceita, e o que ela não prevê segue recusado: programas que não gravam nem mudam o shell, palavras literais, espaço comum.
+PALAVRA_LITERAL = r"""(?:[\w./:=@%+,^~-]|\$\?|'[ -&(-~]*'|"(?:[ #%-\[\]-_a-~]|\$\?)*")+"""
+GIT_QUE_LE = (r"config(?: +--(?:local|global|system|worktree|get))* +[a-z][\w.-]*|remote(?: +-v| +get-url +\w+)?"
+              r"|(?:status|log|diff|show|rev-parse|ls-remote|fetch)(?: +(?:-\w+|[\w.^/~][\w./:@^~-]*|--format=" + PALAVRA_LITERAL
+              + r"|--(?:oneline|stat|shortstat|numstat|short|staged|cached|name-only|name-status)))*")
+COMANDO_QUE_LE = (rf"(?:(?:cd|pwd|ls|cat|head|tail|wc|grep|cut|tr|echo)(?: +{PALAVRA_LITERAL})*"
+                  rf"|git(?: +-C +{PALAVRA_LITERAL})? +(?:{GIT_QUE_LE}))(?: +(?:2>&1|[12]?> ?/dev/null))*")
+LINHA_SO_DE_LEITURA = re.compile(rf"{COMANDO_QUE_LE}(?: *(?:;|&&|\|\|?|\n) *{COMANDO_QUE_LE})*[ \n]*", re.A)
 UM_ATO_SIMPLES = re.compile(r"\s*git\s+(reset|clean|checkout|restore)(\s+[^\s;&|`$()<>\\\n]+)*\s*")
 ATO_FORA_DA_COPIA = re.compile(r"(^|\s)(-C|--work-tree|--git-dir|--work-tree=\S*|--git-dir=\S*)(\s|$)|GIT_DIR|GIT_WORK_TREE|\b(cd|pushd)\b")
 REBASE_COM_VALOR = {"--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec", "-C"}
@@ -1801,12 +1810,6 @@ def config_so_le(args):
             nome_do_arquivo = a in ("-f", "--file")
     return (not any(p.startswith("-") for p in posicionais) and sum(o in LEITURA_DA_CONFIG for o in opcoes) == 1
             and all(o in LEITURA_DA_CONFIG or o in OPCOES_DA_LEITURA for o in opcoes))
-
-
-def config_so_a_chave(args):
-    """HOOK-CONFORMIDADE-FALSO-POSITIVO (R-VERIFY): `git config [escopo] core.hooksPath`, sem ação nem valor, só lê. Palavra
-    depois da chave é valor, também a de escopo: o git para de ler opções na chave (A2 de `config_so_le`)."""
-    return [a.lower() for a in args[-1:]] == ["core.hookspath"] and all(a in CONFIG_ESCOPO for a in args[:-1])
 
 
 def por_extenso(palavra):
@@ -3270,8 +3273,7 @@ class Guarda:
                     if not a.startswith("-") and a != "inplace" and not re.search(r"[\s{(;=]", a):
                         self.checar_escrita(a, pasta)
         elif prog == "git":
-            self.git(palavras, parte, pasta, ramos, self.da_atribuicao(atribuicoes, "GIT_DIR"), atribuicoes,
-                     direto=originais == palavras)
+            self.git(palavras, parte, pasta, ramos, self.da_atribuicao(atribuicoes, "GIT_DIR"), atribuicoes)
         elif prog == "gh":
             self.gh(palavras, parte, pasta, self.da_atribuicao(atribuicoes, "GH_REPO"), atras_do_xargs(originais, palavras),
                     self.da_atribuicao(atribuicoes, "GH_CONFIG_DIR"))
@@ -3549,7 +3551,7 @@ class Guarda:
         return [opcao for nome, opcao in PATHSPECS_NO_AMBIENTE.items()
                 if valores[nome] is not None and valores[nome].strip().lower() not in ("", "0", "false", "no", "off")]
 
-    def git(self, palavras, parte, pasta, ramos, git_dir=None, atribuicoes=(), alias=0, direto=False):
+    def git(self, palavras, parte, pasta, ramos, git_dir=None, atribuicoes=(), alias=0):
         i, pasta_git, opcoes = 1, self.caminho(pasta, git_dir) if git_dir else pasta, self.pathspecs_da_linha(atribuicoes)
         cwd = pasta  # cada `-C` é relativo ao anterior, como o git faz (`-C ~ -C .forge-contrib/proj`)
         troca = []  # `-c` que troca o destino do envio (GIT_CONFIG_* já é recusado para todos)
@@ -3581,7 +3583,7 @@ class Guarda:
             return
         args = [por_extenso(a) for a in args]  # AR-TRAVA-UMA-SINTAXE: `--no-verif` é `--no-verify` para o git
         leitura = sub == "config" and config_so_le(args)  # ler o caminho dos hooks não o troca; o `-c` antes do config, sim
-        leitura = leitura or direto and sub == "config" and config_so_a_chave(args)  # atrás de lançador pode vir um valor
+        leitura = leitura or sub == "config" and bool(LINHA_SO_DE_LEITURA.fullmatch(self.linha))  # a chave sem ação nem valor
         ativacao = sub == "config" and args == ["core.hooksPath", ".githooks"]  # R-CONTRIB: ativar o hook do repositório
         if any("core.hookspath" in p.lower() for p in (palavras[:i] if ativacao or leitura else palavras)):
             self.barrar("R-VERIFY", "core.hooksPath", "não desative nem troque o caminho dos hooks")

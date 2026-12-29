@@ -4,72 +4,82 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.646): a leitura com ação (--get, --list) segue valendo",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): a leitura com ação (--get, --list) segue valendo",
       "arquivo": "hooks/conformidade.py",
-      "de": "leitura = leitura or direto and sub == \"config\" and config_so_a_chave(args)",
-      "para": "leitura = False or direto and sub == \"config\" and config_so_a_chave(args)",
+      "de": "leitura = leitura or sub == \"config\" and bool(LINHA_SO_DE_LEITURA.fullmatch(self.linha))",
+      "para": "leitura = False or sub == \"config\" and bool(LINHA_SO_DE_LEITURA.fullmatch(self.linha))",
       "testes": [
         "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
       ]
     },
     {
       "id": "M2",
-      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.646): atrás de lançador, o valor pode chegar por fora",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): só o subcomando config lê a opção",
       "arquivo": "hooks/conformidade.py",
-      "de": "leitura = leitura or direto and sub == \"config\" and config_so_a_chave(args)",
-      "para": "leitura = leitura or sub == \"config\" and config_so_a_chave(args)",
-      "testes": [
-        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_valor_que_chega_por_fora_recusa"
-      ]
-    },
-    {
-      "id": "M3",
-      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.646): só o subcomando config lê a opção",
-      "arquivo": "hooks/conformidade.py",
-      "de": "leitura = leitura or direto and sub == \"config\" and config_so_a_chave(args)",
-      "para": "leitura = leitura or direto and config_so_a_chave(args)",
+      "de": "leitura = leitura or sub == \"config\" and bool(LINHA_SO_DE_LEITURA.fullmatch(self.linha))",
+      "para": "leitura = leitura or bool(LINHA_SO_DE_LEITURA.fullmatch(self.linha))",
       "testes": [
         "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_acao_que_grava_recusa"
       ]
     },
     {
-      "id": "M4",
-      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.646): com valor ou ação na linha, não é leitura",
+      "id": "M3",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): sem a linha na lista do que se aceita, não é leitura",
       "arquivo": "hooks/conformidade.py",
-      "de": "leitura = leitura or direto and sub == \"config\" and config_so_a_chave(args)",
-      "para": "leitura = leitura or direto and sub == \"config\"",
+      "de": "leitura = leitura or sub == \"config\" and bool(LINHA_SO_DE_LEITURA.fullmatch(self.linha))",
+      "para": "leitura = leitura or sub == \"config\"",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_valor_na_linha_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): a lista confere a linha inteira, não só o começo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "bool(LINHA_SO_DE_LEITURA.fullmatch(self.linha))",
+      "para": "bool(LINHA_SO_DE_LEITURA.match(self.linha))",
       "testes": [
         "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_valor_na_linha_recusa"
       ]
     },
     {
       "id": "M5",
-      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.646): a última palavra é a chave exata",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): entre as palavras, só o espaço comum",
       "arquivo": "hooks/conformidade.py",
-      "de": "return [a.lower() for a in args[-1:]] == [\"core.hookspath\"] and all(a in CONFIG_ESCOPO for a in args[:-1])",
-      "para": "return True and all(a in CONFIG_ESCOPO for a in args[:-1])",
+      "de": "{COMANDO_QUE_LE})*[ \\n]*\", re.A)",
+      "para": "{COMANDO_QUE_LE})*\\s*\", re.A)",
       "testes": [
-        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_chave_que_o_shell_completa_recusa"
+        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_espaco_que_nao_e_o_comum_recusa"
       ]
     },
     {
       "id": "M6",
-      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.646): antes da chave, só opção de escopo",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): os outros programas da linha vêm da lista",
       "arquivo": "hooks/conformidade.py",
-      "de": "return [a.lower() for a in args[-1:]] == [\"core.hookspath\"] and all(a in CONFIG_ESCOPO for a in args[:-1])",
-      "para": "return [a.lower() for a in args[-1:]] == [\"core.hookspath\"]",
+      "de": "(rf\"(?:(?:cd|pwd|ls|cat|head|tail|wc|grep|cut|tr|echo)(?: +",
+      "para": "(rf\"(?:(?:[\\w.]+)(?: +",
       "testes": [
-        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_acao_que_grava_recusa"
+        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_linha_fora_da_lista_recusa"
       ]
     },
     {
       "id": "M7",
-      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.646): o hook diz se o git foi escrito direto na linha",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): o git vem escrito só pelo nome",
       "arquivo": "hooks/conformidade.py",
-      "de": "direto=originais == palavras)",
-      "para": "direto=True)",
+      "de": "rf\"|git(?: +-C +",
+      "para": "rf\"|[\\w./]*git(?: +-C +",
       "testes": [
-        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_valor_que_chega_por_fora_recusa"
+        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_programa_fora_do_nome_recusa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "HOOK-CONFORMIDADE-FALSO-POSITIVO (E900.677): as opções longas do git na linha vêm da lista",
+      "arquivo": "hooks/conformidade.py",
+      "de": "r\"|--(?:oneline|stat|",
+      "para": "r\"|--(?:[\\w=/-]+|stat|",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.LeituraDaPastaDosHooks.test_linha_fora_da_lista_recusa"
       ]
     }
   ]
