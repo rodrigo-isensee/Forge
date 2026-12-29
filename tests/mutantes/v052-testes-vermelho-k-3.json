@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-testes-vermelho-k",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "a suíte dentro da suíte é percorrida, não tratada como teste",
+      "arquivo": "bin/forge-testes",
+      "de": "        if isinstance(item, unittest.BaseTestSuite):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_vale_na_suite_montada_a_mao"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a falha de carga não some pelo filtro",
+      "arquivo": "bin/forge-testes",
+      "de": "        if type(item).__module__ == \"unittest.loader\":",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_falha_de_carga_nao_some_pelo_filtro_nem_vira_filtro_sem_par"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "com falha de carga, nenhum filtro é dado como sem par",
+      "arquivo": "bin/forge-testes",
+      "de": "            sem_par.clear()\n            return True",
+      "para": "            return True",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_modulo_que_nao_carrega_na_base_nao_deixa_filtro_sem_par"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "só o filtro que casa com o teste conta como par",
+      "arquivo": "bin/forge-testes",
+      "de": " if fnmatch.fnmatchcase(item.id(), padrao)}",
+      "para": " if True}",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_sem_par_ao_lado_de_outro_que_casa_e_apontado"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "o filtro que casou sai da lista dos sem par",
+      "arquivo": "bin/forge-testes",
+      "de": "        sem_par.difference_update(casam)\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_casa_so_num_dos_modulos_tem_par"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "sem -k, o executor não filtra a suíte",
+      "arquivo": "bin/forge-testes",
+      "de": "    if filtros:\n        arquivo_sem_par(registro)",
+      "para": "    if True:\n        arquivo_sem_par(registro)",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_sem_filtro_a_saida_e_o_registro_seguem_como_eram"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o módulo sem registro não é lido nem deixa filtro sem par",
+      "arquivo": "bin/forge-testes",
+      "de": "                if lados[lado] is None:  # não se sabe",
+      "para": "                if False:  # não se sabe",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_modulo_sem_registro_nao_deixa_filtro_sem_par"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "o filtro sem par só é esquecido quando o módulo ficou sem registro",
+      "arquivo": "bin/forge-testes",
+      "de": "                if lados[lado] is None:  # não se sabe",
+      "para": "                if True:  # não se sabe",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_sem_par_ao_lado_de_outro_que_casa_e_apontado"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "o que o executor achou sem par é lido",
+      "arquivo": "bin/forge-testes",
+      "de": "                elif filtros:",
+      "para": "                elif False:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "sem -k, a lista dos sem par não é procurada",
+      "arquivo": "bin/forge-testes",
+      "de": "                elif filtros:",
+      "para": "                elif True:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_sem_filtro_a_saida_e_o_registro_seguem_como_eram"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "a linha do filtro sem par diz só a cópia em que ele não casou",
+      "arquivo": "bin/forge-testes",
+      "de": "for l in sem_par if filtro in sem_par[l])",
+      "para": "for l in sem_par if True)",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_so_casa_no_head_nao_vira_prova"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "filtro sem par deixa a rodada sem veredito",
+      "arquivo": "bin/forge-testes",
+      "de": " não casa com teste nenhum em {quem}\")\n            sem_veredito = True",
+      "para": " não casa com teste nenhum em {quem}\")",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_sem_par_ao_lado_de_outro_que_casa_e_apontado"
+      ]
+    }
+  ]
+}
