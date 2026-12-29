@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-abrir-pr-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "nada acusado e acusado dao linhas diferentes",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if not acusados:",
+      "para": "    if acusados:",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Abertura.test_arquivo_protegido_acusado_espera_o_dono"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem o marcador o corpo volta como veio, sem aviso",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if MARCADOR not in linhas:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Decisoes.test_sem_o_marcador_nem_muda_nem_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o caractere invisivel nao esconde a segunda linha",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if unicodedata.category(c) != \"Cf\")",
+      "para": "if True)",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Decisoes.test_segunda_linha_rotulo_disfarcada_deixa_o_corpo_e_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a forma decomposta conta como a composta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "for c in unicodedata.normalize(\"NFKC\", corpo)",
+      "para": "for c in corpo",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Decisoes.test_segunda_linha_rotulo_disfarcada_deixa_o_corpo_e_avisa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "so a linha Rotulo conta, nao qualquer linha",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "for x in visivel.splitlines() if ROTULO_NO_CORPO.match(x))",
+      "para": "for x in visivel.splitlines() if True)",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Decisoes.test_so_a_linha_inteira_do_marcador_muda"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "duas linhas Rotulo deixam o corpo como veio",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if ROTULO_NO_CORPO.match(x)) != 1:",
+      "para": "if ROTULO_NO_CORPO.match(x)) < 1:",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Abertura.test_linha_do_autor_e_corpo_ambiguo_ficam_como_vieram"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "so a linha igual ao marcador muda",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "linha if x == MARCADOR else x",
+      "para": "linha if MARCADOR in x else x",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Decisoes.test_so_a_linha_inteira_do_marcador_muda"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o nome hostil sai escapado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "[em_codigo(m) for m in motivos]",
+      "para": "[\"`\" + m + \"`\" for m in motivos]",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Abertura.test_nome_hostil_nao_esconde_o_corpo_nem_vira_decisao"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o que a catraca acusou chega a linha",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        if acusados is not None:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Abertura.test_arquivo_protegido_acusado_espera_o_dono"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "as quedas da contagem entram na linha",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "for m in motivos] + quedas_aceitas(saida.getvalue().splitlines())",
+      "para": "for m in motivos]",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.Abertura.test_teste_apagado_sai_com_as_quedas"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a catraca que falha nao vira sem afrouxamento",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if not das_regras:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.CatracaQueFalha.test_falha_da_catraca_nao_vira_sem_afrouxamento"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a falta do modo regras segue barrando",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    faltas += das_regras + rodar_catraca(",
+      "para": "    faltas += rodar_catraca(",
+      "testes": [
+        "tests.test_abrir_pr_rotulo_do_modelo.CatracaQueFalha.test_falha_da_catraca_nao_vira_sem_afrouxamento"
+      ]
+    }
+  ]
+}
