@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-testes-mapa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o forge-mutante leva o teste do prazo do diário",
+      "arquivo": "bin/forge-testes",
+      "de": "\"test_diario_mutantes_prazo\", \"test_suite_partes\",",
+      "para": "\"test_suite_partes\",",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.MapaLevaQuemLeOArquivo.test_forge_mutante_leva_o_prazo_do_diario_e_a_suite_em_partes"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o forge-mutante leva o teste da suíte em partes",
+      "arquivo": "bin/forge-testes",
+      "de": "\"test_diario_mutantes_prazo\", \"test_suite_partes\", ",
+      "para": "\"test_diario_mutantes_prazo\", ",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.MapaLevaQuemLeOArquivo.test_forge_mutante_leva_o_prazo_do_diario_e_a_suite_em_partes"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o forge-changelog leva o teste das contagens",
+      "arquivo": "bin/forge-testes",
+      "de": "\"test_predicado_parecer\", \"test_changelog_contagens\")",
+      "para": "\"test_predicado_parecer\")",
+      "testes": [
+        "tests.test_forge_testes_corte_barato.MapaLevaQuemLeOArquivo.test_forge_changelog_leva_as_contagens_da_release"
+      ]
+    }
+  ]
+}
