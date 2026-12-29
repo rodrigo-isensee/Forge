@@ -24,12 +24,12 @@ import threading
 import time
 import unittest
 import zlib
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from apoio_git_armadilha import ATRIBUTOS, QUEM, Armadilha, sh_git  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
@@ -85,8 +85,10 @@ sys.exit(1)
 # e o último comando do git, em bytes.
 LEITURA_FILHO = r'''
 import json, os, subprocess, sys
-from importlib.machinery import SourceFileLoader
-fp = SourceFileLoader("forge_pareceres_filho", sys.argv[1]).load_module()
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parents[1] / "tests"))
+from apoio_carregar import carregar
+fp = carregar("forge_pareceres_filho", sys.argv[1])
 chamadas, rodar = [], subprocess.run
 fp.subprocess.run = lambda args, **k: chamadas.append(args) or rodar(args, **k)
 lido = getattr(fp, sys.argv[2])(*sys.argv[3:])
@@ -97,12 +99,12 @@ print(json.dumps([sys.getfilesystemencoding(), lido, [os.fsencode(a).hex() for a
 @functools.lru_cache(maxsize=None)
 def fp():
     """bin/forge_pareceres.py carregado sob demanda: sem ele (a base), cada teste falha sozinho."""
-    return SourceFileLoader("forge_pareceres_teste", str(RAIZ / "bin" / "forge_pareceres.py")).load_module()
+    return carregar("forge_pareceres_teste", RAIZ / "bin" / "forge_pareceres.py")
 
 
 @functools.lru_cache(maxsize=None)
 def fc():
-    return SourceFileLoader("forge_check_pareceres", str(RAIZ / "bin" / "forge-check")).load_module()
+    return carregar("forge_check_pareceres", RAIZ / "bin" / "forge-check")
 
 
 def parecer(commit, veredito="aprovado", tipo="review", achados="", pedido=PEDIDO):
@@ -1922,7 +1924,7 @@ class Politica(unittest.TestCase):
     def test_caminho_por_papel_em_forge_pareceres(self):
         sys.path.insert(0, str(RAIZ / "hooks"))
         self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
-        hook = SourceFileLoader("conformidade_pareceres", str(RAIZ / "hooks" / "conformidade.py")).load_module()
+        hook = carregar("conformidade_pareceres", RAIZ / "hooks" / "conformidade.py")
         caminhos = json.loads((RAIZ / "hooks" / "conformidade.json").read_text(encoding="utf-8"))["caminhos"]
         for tipo, papel in fc().PAPEL_DO_PARECER.items():
             with self.subTest(tipo=tipo):

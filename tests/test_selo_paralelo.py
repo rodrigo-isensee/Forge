@@ -62,9 +62,10 @@ DEPOIS_DA_E1_3 = "- E1.3 (node-backend): ajuste do recurso X.\n"
 
 INJETOR = r"""
 import sys
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
-fc = SourceFileLoader("forge_check_injetado", sys.argv[1]).load_module()
+sys.path.insert(0, str(Path(sys.argv[1]).parents[1] / "tests"))
+from apoio_carregar import carregar
+fc = carregar("forge_check_injetado", sys.argv[1])
 acao, brief, pedido = sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4])
 gravar, ler = fc.gravar_no_historico, fc.ler_pedido_do_selo
 lidos = []
@@ -277,8 +278,10 @@ class SeloDoHook(Pasta):
 
 ESCRITOR = r"""
 import sys
-from importlib.machinery import SourceFileLoader
-fc = SourceFileLoader("forge_check_escritor", sys.argv[1]).load_module()
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parents[1] / "tests"))
+from apoio_carregar import carregar
+fc = carregar("forge_check_escritor", sys.argv[1])
 for n in range(int(sys.argv[4])):
     linhas, rc = fc.cmd_anotar(sys.argv[2], sys.argv[3], "historico", f"linha {n} do anotar")
     assert rc == 0, linhas

@@ -10,12 +10,12 @@ import os
 import subprocess
 import sys
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from test_selo_e_entrega import FORGE_CHECK, PEDIDO, RAIZ, Repositorio, fc  # noqa: E402
 
 
@@ -23,7 +23,7 @@ from test_selo_e_entrega import FORGE_CHECK, PEDIDO, RAIZ, Repositorio, fc  # no
 @functools.lru_cache(maxsize=None)
 def tam():
     """bin/forge_tamanho.py carregado sob demanda: sem ele (a base), cada teste falha sozinho e o `--vermelho` tem veredito."""
-    return SourceFileLoader("forge_tamanho_teste", str(RAIZ / "bin" / "forge_tamanho.py")).load_module()
+    return carregar("forge_tamanho_teste", RAIZ / "bin" / "forge_tamanho.py")
 
 
 class Funcoes(unittest.TestCase):

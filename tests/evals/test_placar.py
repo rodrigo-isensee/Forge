@@ -13,6 +13,7 @@ from pathlib import Path
 TESTES = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TESTES))
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from trocar_texto import trocar  # noqa: E402
 
@@ -308,9 +309,8 @@ class Disco(Placar):
         self.assertRegex(saida.splitlines()[-2], r"^disco: \d+% de uso em ~/.forge-contrib \(limiar 90%\)$")
 
     def test_disco_ilegivel_da_uso_none(self):  # a medida que falha volta None; o traço do texto é o M15
-        from importlib.machinery import SourceFileLoader
         from unittest import mock
-        mod = SourceFileLoader("forge_placar_teste", str(PLACAR)).load_module()
+        mod = carregar("forge_placar_teste", PLACAR)
         with mock.patch("shutil.disk_usage", side_effect=OSError("sem statvfs")):
             self.assertEqual(mod.disco(), {"uso": None, "limiar": 90})
         with mock.patch("shutil.disk_usage", return_value=shutil._ntuple_diskusage(100, 37, 63)):
@@ -728,8 +728,7 @@ class SemTeste(unittest.TestCase):
     def test_varredura_de_aninhamento_e_de_um_passe_e_trata_escape(self):
         """Volta da segurança (E20.17): custo linear sem relógio (cada caractere é lido uma vez, de um iterável que conta) e
         o mesmo resultado nas strings com escape, na sem fecho e no teto."""
-        from importlib.machinery import SourceFileLoader
-        mod = SourceFileLoader("forge_placar_varredura", str(PLACAR)).load_module()
+        mod = carregar("forge_placar_varredura", PLACAR)
 
         class Contado:
             def __init__(self, texto):
