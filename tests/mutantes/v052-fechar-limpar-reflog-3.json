@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-fechar-limpar-reflog",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E900.672: o conteúdo que só um merge do reflog traz segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "diff-tree --stdin -r -m --root --raw",
+      "para": "diff-tree --stdin -r --root --raw",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E900.672: o conteúdo do commit sem pai segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "diff-tree --stdin -r -m --root --raw",
+      "para": "diff-tree --stdin -r -m --raw",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E900.672: a versão com uma linha a mais que a do servidor segura o clone (o blob conta)",
+      "arquivo": "bin/forge-fechar",
+      "de": "{ l = $2 \" \" $4; sub(",
+      "para": "{ l = $2 \" \"; sub(",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E900.672: o modo do arquivo conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "{ l = $2 \" \" $4; sub(",
+      "para": "{ l = $4; sub(",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E900.672: o caminho do arquivo conta (o arquivo vazio com outro nome segura o clone)",
+      "arquivo": "bin/forge-fechar",
+      "de": "l = l $0 } !(l in v)",
+      "para": "} !(l in v)",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E900.718: o aviso da pasta de trabalho que não se escreve não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "ou o git não a diz; confira com $segura\" >&2\n  return 0\n",
+      "para": "ou o git não a diz; confira com $segura\" >&2\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_da_pasta_que_nao_se_escreve_nao_solta_o_clone"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E900.718: o aviso do reflog que não se escreve não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "ou o reflog não se lê; confira com $segura\" >&2\n  return 0\n",
+      "para": "ou o reflog não se lê; confira com $segura\" >&2\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_do_reflog_que_nao_se_escreve_nao_solta_o_clone"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "E900.718: o aviso do arquivo que o git não lê, quando não se escreve, não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "$(printf '%q' \"$ruim\"); confira com $segura\" >&2\n  return 0\n",
+      "para": "$(printf '%q' \"$ruim\"); confira com $segura\" >&2\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_do_arquivo_que_nao_se_escreve_nao_solta_o_clone"
+      ]
+    }
+  ]
+}

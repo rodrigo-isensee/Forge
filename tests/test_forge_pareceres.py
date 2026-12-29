@@ -53,14 +53,22 @@ if a == ["api", "user"]:
 corpo = json.loads(sys.stdin.read() or "{}") if "--input" in a else {}
 alvo = a[-3] if "--input" in a else a[-1]
 url = estado["prs"][0]["url"] if estado["prs"] else ""
-if alvo.endswith("/comments") and "POST" in a:
-    estado["comentario"] = corpo["body"] + estado.get("sujar", "")
-    sai({"id": 501, "html_url": url + "#issuecomment-501"})
+for queda in estado.get("quedas", []):  # [método, trecho da rota, vezes, código HTTP]: a primeira que casa e ainda tem vez
+    if queda[0] == ("POST" if "POST" in a else "GET") and queda[1] in alvo and queda[2]:
+        queda[2] -= 1
+        json.dump(estado, open(os.path.join(d, "estado.json"), "w"))
+        sys.exit(f"gh: erro do servidor (HTTP {queda[3]})")
+if alvo.endswith("/comments") and "POST" in a:  # um id por comentário, a partir do 501
+    n = 501 + estado.get("criados", 0)
+    estado["criados"] = n - 500
+    estado.setdefault("comentarios", {})[str(n)] = {
+        "id": n, "body": corpo["body"] + estado.get("sujar", ""), "user": {"login": estado["login"]},
+        "html_url": estado.get("url_lida", f"{url}#issuecomment-{n}")}
+    sai({"id": n, "html_url": f"{url}#issuecomment-{n}"})
+if "/comments?" in alvo and "--slurp" in a:  # a lista do PR, um comentário por página
+    sai([[c] for c in estado.get("comentarios", {}).values()])
 if "/issues/comments/" in alvo and alvo.rsplit("/", 1)[1] in estado.get("comentarios", {}):
     sai(estado["comentarios"][alvo.rsplit("/", 1)[1]])
-if alvo.endswith("/issues/comments/501"):
-    sai({"id": 501, "body": estado["comentario"], "html_url": estado.get("url_lida", url + "#issuecomment-501"),
-         "user": {"login": estado["login"]}})
 if "/statuses/" in alvo and "POST" in a:
     estado["statuses"].insert(0, corpo | {"creator": {"login": estado["login"]}}); sai(corpo)
 if a[:2] == ["pr", "view"]:

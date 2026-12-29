@@ -1,0 +1,48 @@
+{
+  "pedido": "v052-parecer-atalho-do-forge",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M41",
+      "guarda": "o GH_REPO exportado antes na linha não se lê",
+      "arquivo": "hooks/parecer.py",
+      "de": "elif \"GH_REPO\" in mexidas or remotos_incertos(",
+      "para": "elif False or remotos_incertos(",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_linha_que_pode_mudar_os_remotos_refaz"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "a linha que pode mudar os remotos não tem destino",
+      "arquivo": "hooks/parecer.py",
+      "de": "in mexidas or remotos_incertos(hook, resolvida, mexidas):",
+      "para": "in mexidas or False:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_linha_que_pode_mudar_os_remotos_refaz",
+        "tests.test_parecer_atalho_do_forge.Destino.test_pasta_que_o_hook_nao_resolve_refaz"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "um repositório do Forge entre outros não basta",
+      "arquivo": "hooks/parecer.py",
+      "de": "if repos == {slug_do_forge()} else",
+      "para": "if slug_do_forge() in repos else",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_sem_repositorio_indicado_todos_os_remotos_sao_o_forge",
+        "tests.test_parecer_atalho_do_forge.Destino.test_todo_repositorio_citado_tem_de_ser_o_forge"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "a cópia sem remoto não tem destino",
+      "arquivo": "hooks/parecer.py",
+      "de": "if repos == {slug_do_forge()} else",
+      "para": "if repos <= {slug_do_forge()} else",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_sem_repositorio_indicado_todos_os_remotos_sao_o_forge"
+      ]
+    }
+  ]
+}

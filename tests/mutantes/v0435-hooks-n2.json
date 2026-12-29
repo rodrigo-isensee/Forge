@@ -66,8 +66,8 @@
       "id": "N2-7",
       "guarda": "N2: git config que grava refs/replace ou core.useReplaceRefs recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "if grava and any(CITA_TROCA.search(c) for c in chaves):",
-      "para": "if grava and any(CITA_TROCA.search(c) for c in chaves[:0]):",
+      "de": "and opcoes) and any(CITA_TROCA.search(a) for a in args):",
+      "para": "and opcoes) and any(CITA_TROCA.search(a) for a in args[:0]):",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_n2"
       ]

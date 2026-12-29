@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-parecer-atalho-do-forge",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "no projeto, o prazo vencido segue dizendo o comando",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if gravado == ATALHO and not atalho and e_clone_do_forge(raiz):",
+      "para": "    if gravado == ATALHO and not atalho:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_prazo_vencido_no_projeto_segue_dizendo_o_comando"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o gh pr create segue exigindo o resultado gravado",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if gravado == ATALHO and not atalho and e_clone_do_forge(raiz):",
+      "para": "    if not atalho and e_clone_do_forge(raiz):",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_pr_create_segue_exigindo_o_gravado"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "onde o atalho vale, o prazo vencido segue dizendo o comando",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if gravado == ATALHO and not atalho and e_clone_do_forge(raiz):",
+      "para": "    if gravado == ATALHO and e_clone_do_forge(raiz):",
+      "testes": [
+        "tests.test_pr_hook_rapido.AtalhoDoReadyEDoMerge.test_head_diferente_com_prazo_vencido_recusa_e_diz_o_comando"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "sem o destino dito por quem chama, o atalho não vale",
+      "arquivo": "hooks/parecer.py",
+      "de": "destino=lambda: DESTINO_ILEGIVEL):",
+      "para": "destino=lambda: DESTINO_FORGE):",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_verificar_sem_o_destino_nao_usa_o_atalho"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "o repositório da URL se lê sem a consulta nem o fragmento",
+      "arquivo": "hooks/parecer.py",
+      "de": "FIM_DO_SLUG.search(re.split(r\"[?#]\", str(texto))[0])",
+      "para": "FIM_DO_SLUG.search(str(texto))",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_outro_repositorio_indicado_refaz"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o xargs acrescenta argumentos que o hook não lê",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if \"xargs\" in map(nome_do_caminho, palavras) or any(",
+      "para": "    if any(",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_palavra_que_o_hook_nao_le_refaz"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "a palavra com expansão não se lê",
+      "arquivo": "hooks/parecer.py",
+      "de": "any(expande(p) or set(\"*?[{\") & set(p) for p in palavras)",
+      "para": "any(set(\"*?[{\") & set(p) for p in palavras)",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_palavra_que_o_hook_nao_le_refaz"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "a palavra com curinga ou chave não se lê",
+      "arquivo": "hooks/parecer.py",
+      "de": "any(expande(p) or set(\"*?[{\") & set(p) for p in palavras)",
+      "para": "any(expande(p) for p in palavras)",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_palavra_que_o_hook_nao_le_refaz"
+      ]
+    }
+  ]
+}

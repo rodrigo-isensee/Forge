@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-copia-limpar-corrida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o clone do limpar sai pela troca de nome, não por rmtree no lugar",
+      "arquivo": "bin/forge-copia",
+      "de": "            fica = pelo_lixo(real, marca, branch)\n",
+      "para": "            fica = shutil.rmtree(real)\n",
+      "testes": [
+        "tests.test_copia_limpar_corrida.LimparCorrida.test_arquivo_escrito_na_janela_nao_se_perde"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o commit feito no clone durante a janela conta na conferência do .lixo",
+      "arquivo": "bin/forge-copia",
+      "de": "    return sujeira(g, dentro, admin != \".git\", branch, commits=False)",
+      "para": "    return sujeira(g, dentro, True, branch, commits=False)",
+      "testes": [
+        "tests.test_copia_limpar_corrida.LimparCorrida.test_commit_feito_na_janela_nao_se_perde"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o clone em --detach segue solto depois da troca de nome",
+      "arquivo": "bin/forge-copia",
+      "de": " if branch else (1, \"\")):",
+      "para": "):",
+      "testes": [
+        "tests.test_copia_limpar_corrida.LimparCorrida.test_clone_destacado_do_fechamento_sai_e_o_que_entra_numa_branch_na_janela_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o origin trocado durante a janela segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if outro_origin(g):\n        return OUTRO_ORIGIN",
+      "para": "    if False:\n        return OUTRO_ORIGIN",
+      "testes": [
+        "tests.test_copia_limpar_corrida.LimparCorrida.test_branch_config_ou_origin_trocados_na_janela_seguram"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a cópia de item de outro repositório fica no limpar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if outro_origin(g):\n        return f\"a cópia {real} fica",
+      "para": "    if False:\n        return f\"a cópia {real} fica",
+      "testes": [
+        "tests.test_copia_limpar_corrida.LimparCorrida.test_clone_de_outro_repositorio_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a administração da worktree que ficou não sai",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not fica:\n        tirar_administracao(comum, ident)",
+      "para": "    if True:\n        tirar_administracao(comum, ident)",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_limpar_reconfere_a_worktree_depois_da_troca_de_nome"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a remoção que falha diz onde está a sobra",
+      "arquivo": "bin/forge-copia",
+      "de": "        except OSError as erro:\n            raise OSError(erro.errno, f\"{erro.strerror}; a sobra",
+      "para": "        except ValueError as erro:\n            raise OSError(erro.errno, f\"{erro.strerror}; a sobra",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_rm_que_falha_sai_1_e_diz"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-parecer-atalho-do-forge",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "só o gh pr merge ou ready por extenso se lê",
+      "arquivo": "hooks/parecer.py",
+      "de": "lidas[\"\"][:2] not in ([\"pr\", \"merge\"], [\"pr\", \"ready\"]):",
+      "para": "False:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_alias_do_gh_refaz"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "só a atribuição do GH_REPO cita repositório",
+      "arquivo": "hooks/parecer.py",
+      "de": "for a in prefixos if a.startswith(\"GH_REPO=\")]",
+      "para": "for a in prefixos if True]",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "o GH_REPO de prefixo cita repositório",
+      "arquivo": "hooks/parecer.py",
+      "de": "for a in prefixos if a.startswith(\"GH_REPO=\")]",
+      "para": "for a in prefixos if False]",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_todo_repositorio_citado_tem_de_ser_o_forge",
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "a URL do PR cita repositório",
+      "arquivo": "hooks/parecer.py",
+      "de": "for s in lidas[\"\"] if \"://\" in s]",
+      "para": "for s in lidas[\"\"] if False]",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_todo_repositorio_citado_tem_de_ser_o_forge"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "só a URL, entre as palavras soltas, cita repositório",
+      "arquivo": "hooks/parecer.py",
+      "de": "for s in lidas[\"\"] if \"://\" in s]",
+      "para": "for s in lidas[\"\"] if True]",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "o comando que o hook não lê não tem destino",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if citados is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_palavra_que_o_hook_nao_le_refaz"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "sem repositório citado, decidem os remotos",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if citados:\n",
+      "para": "    if True:\n",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "com repositório citado, os remotos não decidem",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if citados:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_outro_repositorio_indicado_refaz"
+      ]
+    }
+  ]
+}

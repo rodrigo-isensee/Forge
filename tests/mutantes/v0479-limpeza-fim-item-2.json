@@ -46,8 +46,8 @@
       "id": "M13",
       "guarda": "LIMPEZA-AO-FIM-DO-ITEM: a worktree que não sai (travada) sai 1 (v049 E1.2949: o motivo do tirar_worktree)",
       "arquivo": "bin/forge-copia",
-      "de": "        if fica:\n            print(f\"forge-copia: a worktree {real} fica",
-      "para": "        if False:\n            print(f\"forge-copia: a worktree {real} fica",
+      "de": "    if fica:\n        print(f\"forge-copia: a cópia {real} fica",
+      "para": "    if False:\n        print(f\"forge-copia: a cópia {real} fica",
       "testes": [
         "tests.test_forge_copia.Limpar.test_worktree_travada_fica_com_codigo_1"
       ]
