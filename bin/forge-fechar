@@ -1847,12 +1847,12 @@ trazer_a_base() {
   exit "$rc"
 }
 
-# patch_de <de> <para>: o patch-id estável do diff entre as duas árvores (vazio sem diff); números de linha e espaços não contam, o
-# contexto conta. Falha de leitura sai com 1.
+# patch_de <de> <para>: o patch-id do diff entre as duas árvores (vazio sem diff); números de linha não contam; espaços, recuo e o
+# contexto contam (--verbatim, git 2.39 ou mais). Falha de leitura, ou git sem a opção, sai diferente de 0 (pipefail): quem chama para.
 patch_de() {
   local d
   d="$(git diff-tree -p --no-renames "$1" "$2")" || return 1
-  [ -z "$d" ] || printf '%s\n' "$d" | git patch-id --stable | awk '{print $1}'
+  [ -z "$d" ] || printf '%s\n' "$d" | git patch-id --verbatim | awk '{print $1}'
 }
 
 # arquivos_em_comum <head> <base> <merge> (regra do Controlador de 05/12 13h12, decisão 2a do dono): os arquivos que o merge mudou no head
