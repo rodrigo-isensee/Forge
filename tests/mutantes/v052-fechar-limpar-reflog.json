@@ -34,7 +34,7 @@
     },
     {
       "id": "M4",
-      "guarda": "E900.651: o commit que só o reflog guarda segura o clone",
+      "guarda": "E900.651: o conteúdo que só o reflog guarda segura o clone",
       "arquivo": "bin/forge-fechar",
       "de": "  then return 0; fi\n  so_no_reflog\n",
       "para": "  then return 0; fi\n  false\n",
@@ -44,40 +44,40 @@
     },
     {
       "id": "M5",
-      "guarda": "E900.651: erro do rev-list do reflog segura o clone",
+      "guarda": "E900.672: erro do git ao ler o reflog ou os commits dele segura o clone",
       "arquivo": "bin/forge-fechar",
-      "de": "--remotes --tags='arquivo/*' 2>/dev/null || echo erro)",
-      "para": "--remotes --tags='arquivo/*' 2>/dev/null || :)",
+      "de": "| mudancas \"${g[@]}\" || echo erro)",
+      "para": "| mudancas \"${g[@]}\" || :)",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_que_o_git_nao_le_fica"
       ]
     },
     {
       "id": "M6",
-      "guarda": "E900.651: sem commit no reflog fora das refs remotas, a conta com as pontas não roda e o clone sai",
+      "guarda": "E900.672: sem commit só do reflog, o servidor não é lido",
       "arquivo": "bin/forge-fechar",
-      "de": "  [ -z \"$restos\" ] || restos=",
-      "para": "  restos=",
+      "de": "  if [ -n \"$restos\" ]; then\n",
+      "para": "  if true; then\n",
       "testes": [
-        "tests.test_forge_fechar.LimparClones.test_clone_limpo_e_mesclado_e_apagado"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_sem_commit_so_no_reflog_o_servidor_nao_e_lido"
       ]
     },
     {
       "id": "M7",
-      "guarda": "E900.651: o commit que as pontas da origin alcançam não segura o clone",
+      "guarda": "E900.672: o conteúdo que as pontas da origin alcançam não segura o clone",
       "arquivo": "bin/forge-fechar",
-      "de": "printf '^%s\\n' $merged_heads $pontas; }",
-      "para": "printf '^%s\\n' $merged_heads; }",
+      "de": "printf '%s\\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git",
+      "para": "printf '%s\\n' $merged_heads | git rev-list --stdin 2>/dev/null | mudancas git",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_de_commit_que_a_origin_tem_sai"
       ]
     },
     {
       "id": "M8",
-      "guarda": "E900.651: o commit que o head mesclado alcança não segura o clone",
+      "guarda": "E900.672: o conteúdo que o head mesclado alcança não segura o clone",
       "arquivo": "bin/forge-fechar",
-      "de": "printf '^%s\\n' $merged_heads $pontas; }",
-      "para": "printf '^%s\\n' $pontas; }",
+      "de": "printf '%s\\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git",
+      "para": "printf '%s\\n' $pontas | git rev-list --stdin 2>/dev/null | mudancas git",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_de_commit_que_so_o_head_mesclado_alcanca_sai"
       ]

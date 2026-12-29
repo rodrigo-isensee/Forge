@@ -1092,7 +1092,7 @@ preso_na_copia() {
   then return 0; fi
   so_no_reflog
 }
-# LIMPAR-GIT-PONTOS-CEGOS (v052 E900.651), o critério do `forge-copia limpar` (avaliar e sujeira). Cada uma dá 0 (fica) com o aviso na tela e, em
+# LIMPAR-GIT-PONTOS-CEGOS (v052 E900.651), os dois casos que o `forge-copia limpar` já segura. Cada uma dá 0 (fica) com o aviso na tela e, em
 # `segura`, a leitura que mostra o motivo; erro do git também segura.
 # pasta_em_outro_lugar: a pasta de trabalho do git de "${g[@]}" não é "$d" (core.worktree): o status olha a outra, e o que está em "$d" sumiria calado.
 pasta_em_outro_lugar() {
@@ -1102,21 +1102,31 @@ pasta_em_outro_lugar() {
   segura="rev-parse --show-toplevel"
   echo "aviso: o clone $d tem a pasta de trabalho em outro lugar, ou o git não a diz; confira com $(conferencia "$d" "$segura")" >&2
 }
-# so_no_reflog: o reflog guarda commit (desfeito, emendado, de antes do rebase, stash antigo) que as pontas lidas agora e os heads mesclados não
-# alcançam (o da tag arquivo/* não conta, como no --all). Roda depois da conta do --all, que já provou na origem as refs remotas do clone. O git pula calado o reflog que não abre: o find o acha
-# (arquivo sem leitura ou link sem alvo no `.git`, como o fora_da_vista do forge-copia).
+# mudancas <git>: dos commits da entrada, uma linha por arquivo mudado contra cada pai, sem repetir: modo e blob finais (zeros: apagado) e caminho.
+mudancas() {
+  "$@" diff-tree --stdin -r -m --root --raw --no-abbrev --no-renames --no-commit-id 2>/dev/null \
+    | LC_ALL=C awk '{ l = $2 " " $4; sub(/^[^\t]*/, ""); l = l $0 } !(l in v) { v[l]; print l }'
+}
+# so_no_reflog (E900.672), o critério: um commit só do reflog segura se deixou algum arquivo como nenhum commit do servidor deixou (modo, blob e caminho).
+# Commit do servidor é o que as pontas lidas agora ou os heads mesclados alcançam, nunca "o objeto existe" (os objetos podem ser compartilhados).
+# Emendado, dividido ou refeito com os mesmos arquivos sai, como o commit vazio; versão intermediária não enviada fica. O da tag arquivo/* não conta,
+# como no --all. Roda depois da conta do --all, que já provou na origem as refs remotas do clone. Servidor lido pela metade só segura mais.
+# O git pula calado o reflog que não abre: o find o acha (arquivo sem leitura ou link sem alvo no `.git`, como o fora_da_vista do forge-copia).
 so_no_reflog() {
   local restos
-  restos="$("${g[@]}" rev-list --reflog --not --remotes --tags='arquivo/*' 2>/dev/null || echo erro)"
-  # shellcheck disable=SC2086  # um sha por palavra
-  [ -z "$restos" ] || restos="$({ printf '%s\n' $restos; printf '^%s\n' $merged_heads $pontas; } | git rev-list --stdin 2>/dev/null || echo erro)"
+  restos="$("${g[@]}" rev-list --reflog --not --remotes --tags='arquivo/*' 2>/dev/null | mudancas "${g[@]}" || echo erro)"
+  if [ -n "$restos" ]; then
+    # shellcheck disable=SC2086  # uma ponta por palavra
+    [ -n "$no_servidor" ] || no_servidor="$(printf '%s\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git)"
+    restos="$(LC_ALL=C awk 'NR == FNR { v[$0]; next } !($0 in v)' <(printf '%s\n' "$no_servidor") - <<<"$restos" || echo erro)"
+  fi
   restos="$restos$(find "$d/.git" ! -readable -print -quit 2>/dev/null || echo erro)"
   [ -n "$restos" ] || return 1
   segura="rev-list --oneline --reflog --not --remotes"
-  echo "aviso: o clone $d tem commit que só o reflog dele guarda, ou o reflog não se lê; confira com $(conferencia "$d" "$segura")" >&2
+  echo "aviso: o clone $d guarda só no reflog conteúdo que não está no servidor, ou o reflog não se lê; confira com $(conferencia "$d" "$segura")" >&2
 }
 limpar_clones() {
-  local d url_aqui url_dela sha_dela comum h ancestral marcado segura="" pontas="" lida=0
+  local d url_aqui url_dela sha_dela comum h ancestral marcado segura="" pontas="" no_servidor="" lida=0
   local -a g
   copia_st=""
   url_aqui="$(git remote get-url origin 2>/dev/null || true)"
@@ -1175,7 +1185,7 @@ rm -rf -- $(printf '%q' "$d")"
 # preso_na_copia e com a branch apagada no origin (ls-remote lido agora) ou o head mesclado (sha_confere; o destacado, só este). Worktree
 # (`.git` arquivo) e o repositório que roda ficam. Só registra: o que fica não é pendência do item.
 limpar_antigos() {
-  local d out heads="" br sha url_aqui comum segura="" pontas="" lida=0 soltos=0 clones=0
+  local d out heads="" br sha url_aqui comum segura="" pontas="" no_servidor="" lida=0 soltos=0 clones=0
   local -a g
   url_aqui="$(git remote get-url origin 2>/dev/null || true)"
   comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"

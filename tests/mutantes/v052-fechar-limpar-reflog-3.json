@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-fechar-limpar-reflog",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E900.672: o conteúdo que só um merge do reflog traz segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "diff-tree --stdin -r -m --root --raw",
+      "para": "diff-tree --stdin -r --root --raw",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E900.672: o conteúdo do commit sem pai segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "diff-tree --stdin -r -m --root --raw",
+      "para": "diff-tree --stdin -r -m --raw",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E900.672: a versão com uma linha a mais que a do servidor segura o clone (o blob conta)",
+      "arquivo": "bin/forge-fechar",
+      "de": "{ l = $2 \" \" $4; sub(",
+      "para": "{ l = $2 \" \"; sub(",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E900.672: o modo do arquivo conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "{ l = $2 \" \" $4; sub(",
+      "para": "{ l = $4; sub(",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E900.672: o caminho do arquivo conta (o arquivo vazio com outro nome segura o clone)",
+      "arquivo": "bin/forge-fechar",
+      "de": "l = l $0 } !(l in v)",
+      "para": "} !(l in v)",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
+      ]
+    }
+  ]
+}

@@ -4,12 +4,12 @@
   "mutantes": [
     {
       "id": "M9",
-      "guarda": "E900.651: o commit do reflog que esta cópia não lê segura o clone",
+      "guarda": "E900.672: a comparação com o servidor que falha segura o clone",
       "arquivo": "bin/forge-fechar",
-      "de": "$merged_heads $pontas; } | git rev-list --stdin 2>/dev/null || echo erro)",
-      "para": "$merged_heads $pontas; } | git rev-list --stdin 2>/dev/null || :)",
+      "de": "- <<<\"$restos\" || echo erro)",
+      "para": "- <<<\"$restos\" || :)",
       "testes": [
-        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_commit_so_no_reflog_fica"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_comparacao_com_o_servidor_que_falha_fica"
       ]
     },
     {
@@ -34,12 +34,12 @@
     },
     {
       "id": "M12",
-      "guarda": "E900.651: o reflog sem trabalho não segura o clone",
+      "guarda": "E900.672: o reflog sem conteúdo a guardar não segura o clone",
       "arquivo": "bin/forge-fechar",
       "de": "  [ -n \"$restos\" ] || return 1\n",
       "para": "",
       "testes": [
-        "tests.test_forge_fechar.LimparClones.test_clone_limpo_e_mesclado_e_apagado"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_com_o_mesmo_conteudo_sai"
       ]
     },
     {
@@ -69,7 +69,17 @@
       "de": "rev-list --reflog --not --remotes --tags='arquivo/*' 2>/dev/null",
       "para": "rev-list --reflog --not --remotes 2>/dev/null",
       "testes": [
-        "tests.test_forge_fechar.LimparClones.test_commit_so_em_tag_arquivo_nao_prende_o_clone"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_conteudo_so_na_tag_arquivo_nao_prende_o_clone"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E900.672: o servidor é lido uma vez para todos os clones",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ -n \"$no_servidor\" ] || no_servidor=",
+      "para": "    no_servidor=",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_o_servidor_e_lido_uma_vez_para_todos_os_clones"
       ]
     }
   ]
