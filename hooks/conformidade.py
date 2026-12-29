@@ -308,12 +308,16 @@ MERGE_OPCOES_QUE_MUDAM_O_RESULTADO = ("--strategy", "--strategy-option", "--squa
 CONFIG_LEITURA = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--show-origin", "--show-scope",
                   "--show-names", "--name-only", "--help", "-h"}
 CONFIG_ESCRITA = {"--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "-e",
-                  "--edit"}
+                  "--edit", "--all", "--append", "--fixed-value", "--comment", "--value"}
 CONFIG_ESCOPO = {"--local", "--global", "--system", "--worktree"}  # escolhem o arquivo, não são valor
 LEITURA_DA_CONFIG = {"--get", "--get-all", "--get-regexp", "--list", "-l"}  # HOOKSPATH-SO-LEITURA: as ações que só leem
 OPCOES_DA_LEITURA = CONFIG_ESCOPO | {"--file", "-f", "--show-origin", "--show-scope", "--name-only", "-z", "--null",
                                      "--includes", "--no-includes"}
-CONFIG_COM_VALOR = {"-f", "--file", "--blob", "--type", "--default", "--comment", "--value"}
+CONFIG_COM_VALOR = {"-f", "--file", "--blob", "-t", "--type", "--default", "--comment", "--value"}
+# Lista positiva do `git_config`: a ação que só lê e a opção que não grava sozinha; a que não está aqui conta como gravação
+CONFIG_ACAO_QUE_LE = LEITURA_DA_CONFIG | {"--get-urlmatch", "--get-color", "--get-colorbool", "--help", "-h"}
+CONFIG_NEUTRA = OPCOES_DA_LEITURA | {"--show-names", "--blob", "--default", "--type", "--bool", "--int", "--bool-or-int",
+                                     "--bool-or-str", "--path", "--expiry-date"}
 # IMPL-FURO-HOOK-N, N2 (L20b): objeto de troca (`refs/replace/*`) e enxerto fazem o `git show <ref>:<parecer>` do
 # forge-check ler outro conteúdo, sem diff nem cópia suja. As variáveis mudam onde o git os procura.
 AMBIENTE_DE_TROCA = re.compile(r"^(GIT_REPLACE_REF_BASE|GIT_GRAFT_FILE|GIT_ALTERNATE_OBJECT_DIRECTORIES"
@@ -3919,31 +3923,43 @@ class Guarda:
         """`git config` que grava identidade, `core.*`, assinatura, `include*`, alias ou `help.autocorrect` (A13): fora
         do papel de todos. Numa worktree, sem `--worktree` ele grava no `.git/config` comum a todas as cópias
         (R-CONFORMIDADE); o `help.autocorrect` e as chaves do merge, também com `--worktree`."""
-        if any(a in CONFIG_LEITURA or a.startswith(("--get", "--show-")) for a in args):
-            return
-        chaves, pulo, subcomando = [], False, False
-        for a in args:
+        chaves, opcoes, pulo, subcomando = [], [], False, False
+        for i, a in enumerate(args):  # como no git: as opções acabam na chave, e o que vem depois dela é valor
             if pulo:
                 pulo = False
-            elif not chaves and not subcomando and a in ("set", "unset"):  # git 2.46: `git config set <chave> <valor>` grava
+            elif a in ("set", "unset"):  # git 2.46: `git config set <chave> <valor>` grava
                 subcomando = True  # as opções dele (`--all`, `--append`, `--comment`) vêm antes da chave e não contam
             elif a in CONFIG_COM_VALOR:
                 pulo = True
+            elif a == "--" and i == 0:  # o git descarta o `--` que abre a linha e segue lendo opções
+                continue
             elif a == "--":  # depois do `--` tudo é chave ou valor, mesmo com `-` na frente (`mergeoptions -- --squash`)
-                chaves += args[args.index("--") + 1:]
+                chaves = args[i + 1:]
                 break
-            elif not a.startswith("-") or (chaves and a not in CONFIG_ESCOPO):  # depois da chave, toda palavra é valor
-                chaves.append(a)
-        grava = subcomando or len(chaves) > 1 or any(a in CONFIG_ESCRITA for a in args)  # só a chave é leitura
-        if grava and any(CITA_TROCA.search(c) for c in chaves):  # N2: refspec de troca ou core.useReplaceRefs, todo escopo
+            elif a.startswith("-"):
+                opcoes.append(a)
+            else:
+                chaves = args[i:]
+                break
+        if args[:1] == ["get"] and CONFIG_LEITURA & set(args):  # git 2.46: o `get` só lê e leva as opções depois do nome dele
+            return
+        duvida = any(o.split("=", 1)[0] not in CONFIG_ACAO_QUE_LE | CONFIG_NEUTRA | CONFIG_ESCRITA for o in opcoes)
+        grava = (subcomando or duvida or args.count("--") > 1 or any(a in CONFIG_ESCRITA for a in args)
+                 or len(chaves) > 1 and not CONFIG_ACAO_QUE_LE & set(opcoes))  # só a chave é leitura
+        # N2: refspec de troca ou core.useReplaceRefs, todo escopo
+        if (grava or args[:1] == ["--"] and opcoes) and any(CITA_TROCA.search(a) for a in args):
             self.barrar("R-REVIEW", "git config com refs/replace ou core.useReplaceRefs: objeto de troca faz o forge-check "
                                     "ler outro parecer", "não troque objetos do repositório")
+        if duvida:  # a opção desconhecida pode levar valor: a chave é qualquer palavra da linha, a protegida primeiro
+            chaves = sorted(args, key=lambda c: not CONFIG_PROTEGIDA.match(c))
         if not (grava and chaves[:1] and CONFIG_PROTEGIDA.match(chaves[0])):
             return
         do_merge = bool(CONFIG_DO_MERGE.match(chaves[0])) or chaves[0].lower().startswith("help.autocorrect")  # A13
-        if "--worktree" in args and not do_merge:  # as chaves do merge valem em toda worktree
+        if "--worktree" in opcoes and not do_merge and not duvida:  # as chaves do merge valem em toda worktree
             return
-        dica = "deixe ao usuário (R-DECISAO)" if do_merge else "use --worktree ou deixe ao usuário (R-DECISAO)"
+        dica = "deixe ao usuário (R-DECISAO)" if do_merge else "use --worktree antes da chave ou deixe ao usuário (R-DECISAO)"
+        if duvida:  # o motivo da recusa é a opção, não o escopo
+            dica = "opção que o hook não conhece conta como gravação; tire-a ou deixe ao usuário (R-DECISAO)"
         self.barrar("R-CONFORMIDADE", f"git config grava {chaves[0]} na configuração compartilhada do repositório", dica)
 
     def git_tag(self, args, pasta):
