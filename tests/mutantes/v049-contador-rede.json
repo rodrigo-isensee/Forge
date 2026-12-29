@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-contador-rede",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a config do git que não se lê é erro, sem rodar o comando",
+      "arquivo": "bin/forge-contador",
+      "de": "    if opcoes is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_config_ilegivel_e_erro_claro"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a lista de protocolos de quem chama segue valendo",
+      "arquivo": "bin/forge-contador",
+      "de": "    if \"GIT_ALLOW_PROTOCOL\" in os.environ:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_restricao_do_ambiente_de_quem_chama_segue_valendo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: o comando de rede leva as opções que vencem o uploadpack da cópia",
+      "arquivo": "bin/forge-contador",
+      "de": "    if rede:\n        args = ",
+      "para": "    if False:\n        args = ",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_t1_uploadpack_da_copia_nao_roda"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a conferência do commit (existe) não busca na rede",
+      "arquivo": "bin/forge-contador",
+      "de": "    elif not transporte or ",
+      "para": "    elif ",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_conferir_se_o_commit_existe_nao_busca_na_rede"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a leitura local não busca pelo uploadpack da cópia",
+      "arquivo": "bin/forge-contador",
+      "de": " or \"--upload-pack=git-upload-pack\" in do_comando:",
+      "para": ":",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_copia_parcial_nao_busca_pelo_programa_da_copia"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a GIT_NO_LAZY_FETCH de quem chama segue valendo",
+      "arquivo": "bin/forge-contador",
+      "de": "os.environ.get(\"GIT_NO_LAZY_FETCH\", \"0\")",
+      "para": "\"0\"",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_restricao_do_ambiente_de_quem_chama_segue_valendo"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: a cópia parcial legítima segue buscando o objeto que falta",
+      "arquivo": "bin/forge-contador",
+      "de": "os.environ.get(\"GIT_NO_LAZY_FETCH\", \"0\")",
+      "para": "\"1\"",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_l4_copia_parcial_le_a_versao_do_plugin_json"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA: as chaves da cópia trocadas (ssh, credencial) entram no comando",
+      "arquivo": "bin/forge-contador",
+      "de": "*NEUTRO, *opcoes, *args]",
+      "para": "*NEUTRO, *args]",
+      "testes": [
+        "tests.test_forge_contador.ConfigDaCopia.test_t3_ssh_da_copia_nao_roda"
+      ]
+    }
+  ]
+}

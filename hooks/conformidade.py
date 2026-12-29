@@ -13,6 +13,7 @@ e a escrita no que roda fora do sandbox na raiz (`EM_VIGOR_NA_RAIZ`).
 """
 import collections
 import contextlib
+import fnmatch
 import functools
 import glob
 import hashlib
@@ -203,6 +204,10 @@ CORRIGIR_PUBLICAR = "rode `forge-check parecer publicar <.forge/pareceres/<pedid
 MODULO_DE_PARECER = "forge_pareceres.py"
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"
 PASTAS_DE_ITEM = ("reviews", "qa", "security", "devops")
+# ABRIR-PR-PORTOES (v049 E1.4225): a ferramenta que abre PR por um `gh` de dentro do processo, que o hook não vê
+FERRAMENTA_DE_PR = "forge-abrir-pr"
+PYCS_DO_PYTHON = "--check-hash-based-pycs"
+SO_CURINGA = ("*", "/*")  # o fim da palavra que não abrevia nome nenhum
 
 
 def script_do_python(args):
@@ -220,6 +225,21 @@ def script_do_python(args):
                 break
         i += 1
     return None
+
+
+def o_que_roda(palavras):
+    """O programa do comando simples ou, atrás de um interpretador, o arquivo que ele roda (no perl e nos outros, só a 1.ª
+    palavra: `perl -ne print x` lê o `x`). Sem comando ou sem arquivo, vazio."""
+    if not palavras:
+        return ""
+    prog, args = nome_do_caminho(palavras[0]), palavras[1:]
+    if not INTERPRETES.match(prog):
+        return palavras[0]
+    if not prog.startswith("python"):
+        return "".join(args[:1])
+    if PYCS_DO_PYTHON in args:  # a única longa com valor: o `script_do_python` a leria como `-c`
+        args = args[args.index(PYCS_DO_PYTHON) + 2:]
+    return script_do_python(args) or ""
 
 
 def valores_da_opcao(args, longa, curta):
@@ -726,10 +746,17 @@ def valor_atribuido(texto, inicio):
     return texto[inicio:j]
 
 
+@lru_cache(maxsize=64)
+def curinga_preparado(padrao):
+    """O curinga do bash com `nocaseglob`, cada colchete lido como `?` (sobre-aproxima) e, depois do último `]`, literal:
+    ali nenhum fecha. Preparado uma vez por palavra, com custo limitado."""
+    fim = padrao.rfind("]") + 1
+    return re.compile(fnmatch.translate(COLCHETE.sub("?", padrao[:fim]) + padrao[fim:].replace("[", "[[]")), re.I)
+
+
 def glob_casa(padrao, nome):
-    """O curinga do bash com `nocaseglob`, cada colchete lido como `?` (sobre-aproxima)."""
-    regex = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in COLCHETE.sub("?", padrao))
-    return re.fullmatch(regex, nome, re.I) is not None
+    """O curinga `padrao` casa o `nome` inteiro."""
+    return curinga_preparado(padrao).fullmatch(nome) is not None
 
 
 def cita_o_dir_do_git(texto):
@@ -2969,6 +2996,8 @@ class Guarda:
                 self.checar_texto(corpo)
             self.h.corpos_pendentes -= 1
         self.nao_modelada(achado)
+        if nivel == 0 and FERRAMENTA_DE_PR in comando:  # num nível de dentro, a palavra relida é só texto
+            self.ferramenta_de_pr_opaca(lidas)
         if nivel == 0 and not self.leitura and envio_com_substituicao(comando):  # CONFORMIDADE-SUBSTITUICAO-NO-PROJETO
             self.barrar("R-CONFORMIDADE", "envio do git com o programa, o subcomando, a flag ou o destino vindos de "
                                           "substituição ($(…), crase, <(…)) ou da entrada (xargs, pipe para o shell): o hook não "
@@ -3157,6 +3186,10 @@ class Guarda:
             if nome in VARIAVEIS_DA_LINHA and valor or DIR_DO_GIT in valor:  # `d=$(git rev-parse --git-dir)` também
                 self.ambiente[nome] = valor  # vale para os comandos seguintes da linha
         for p in atribuicoes + palavras:  # substituição entre aspas: a palavra chega inteira (N1: também a atribuição)
+            # ABRIR-PR-PORTOES: só operadores, que não são chamada (custo do corpus). O curinga sozinho no comando é o
+            # padrão de um `case`: a ferramenta sem argumento não abre nada
+            if "abrir" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and ("*" in p or "?" in p or "[" in p):
+                self.abrir_pr_pela_ferramenta(escritas, palavras)
             if "`" in p:  # a palavra relida não é um nível do shell: o corpo da crase já conta o dele (PROFUNDIDADE-BASH-C)
                 self.releituras += 1
                 try:
@@ -4174,12 +4207,16 @@ class Guarda:
                 if CITA_ROTULO.search(comando):
                     self.exigir_dono()
                 return
+            if nivel == 0 and FERRAMENTA_DE_PR in sem_heredoc:
+                self.ferramenta_de_pr_opaca(lidas)
             for palavras, _, _ in (parte for partes in lidas.partes for parte in partes):  # ADR 0013: as duas leituras
                 while palavras and palavras[0] in CORPO_DE_LACO:
                     palavras = palavras[1:]
                 escritas = palavras
                 for palavras in sem_lancadores(escritas):  # a recusa é a união das leituras possíveis do lançador
                     for p in palavras:
+                        if "abrir" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and ("*" in p or "?" in p or "[" in p):
+                            self.abrir_pr_pela_ferramenta(escritas, palavras)
                         if "$(" in p.replace(OPACO["$"], ""):
                             self.rotulo_na_sessao_do_forge(p, pasta, nivel + 1)
                     prog = Path(palavras[0].lstrip("`")).name if palavras else ""
@@ -4235,6 +4272,34 @@ class Guarda:
         if parte and parte[0] == "prmerge" and not self.pode("pr_merge_integracao"):
             self.barrar("R-CONFORMIDADE", f"gh pr merge {self.so_de('pr_merge_integracao')} (papel: {self.papel})",
                         "peça ao tech-lead (bin/forge-fechar)")
+
+    def abrir_pr_pela_ferramenta(self, escritas, palavras):
+        """ABRIR-PR-PORTOES (v049 E1.4225): o `forge-abrir-pr` chamado por nome, por caminho (também com curinga) ou por
+        interpretador segue a política `pr_criar`, como o `gh pr create`. Ler, procurar (`command -v`) ou citar passa.
+        Limite: quando a linha não mostra a ferramenta como o programa que roda, a conferência não a reconhece; ela ajuda
+        a manter o fluxo e não substitui permissão no servidor."""
+        antes = " ".join(escritas[:len(escritas) - len(palavras)])
+        if (not self.pode("pr_criar") and glob_casa(nome_do_caminho(o_que_roda(palavras)), FERRAMENTA_DE_PR)
+                and not re.fullmatch(r"command( -p)* -p?[vV]( --)?", antes)):
+            self.recusar_a_ferramenta_de_pr()
+
+    def ferramenta_de_pr_opaca(self, lidas):
+        """Na linha que cita o `forge-abrir-pr`, o programa ou o script vindo de variável ou de substituição pode ser ele
+        (`F=forge-abrir-pr; $F v049`, `$(command -v forge-abrir-pr) v049`): na dúvida, recusa."""
+        if self.pode("pr_criar"):
+            return
+        for palavras, _, _ in (parte for partes in lidas.partes for parte in partes):
+            while palavras and palavras[0] in CORPO_DE_LACO:
+                palavras = palavras[1:]
+            try:
+                rodam = [o_que_roda(comando) for comando in sem_lancadores(palavras)]
+            except ValueError:  # o lançador que o hook não lê
+                rodam = ["$"]
+            if any("$(" in r or "`" in r or "$" in nome_do_caminho(r) for r in rodam):
+                self.recusar_a_ferramenta_de_pr()
+
+    def recusar_a_ferramenta_de_pr(self):
+        self.barrar("R-CONFORMIDADE", f"{FERRAMENTA_DE_PR} {self.so_de('pr_criar')} (papel: {self.papel})", "peça ao tech-lead")
 
     def gh_rotulo(self, palavras, pasta, por_xargs=False):
         """R-CONTRIB: na sessão do Forge, só a conta do dono do Forge aplica o rótulo `afrouxa-regra`; qualquer outra conta,

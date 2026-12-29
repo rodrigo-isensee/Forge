@@ -1,0 +1,136 @@
+{
+  "pedido": "v049-copia-tira-tmp-pack-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M14",
+      "guarda": "COPIA-TMP-PACK (E1.3999): o --seco não apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "    if apagar:\n        os.unlink(nome, dir_fd=pack)",
+      "para": "    if True:\n        os.unlink(nome, dir_fd=pack)",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Tira.test_seco_diz_o_que_tiraria_e_o_tamanho_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.11: não apaga no sandbox, nem com a variável vazia",
+      "arquivo": "bin/forge-copia",
+      "de": "if apagar and \"SANDBOX_RUNTIME\" in os.environ:",
+      "para": "if apagar and os.environ.get(\"SANDBOX_RUNTIME\"):",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.SandboxEFalha.test_a2_11_no_sandbox_nao_apaga_e_diz"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "COPIA-TMP-PACK (E1.3999): o --seco no sandbox ainda diz o que tiraria",
+      "arquivo": "bin/forge-copia",
+      "de": "if apagar and \"SANDBOX_RUNTIME\" in os.environ:",
+      "para": "if \"SANDBOX_RUNTIME\" in os.environ:",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Tira.test_seco_diz_o_que_tiraria_e_o_tamanho_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.3: pula o .lixo",
+      "arquivo": "bin/forge-copia",
+      "de": "(*PROTEGIDOS, LIXO, \"-*\")",
+      "para": "(*PROTEGIDOS, \"-*\")",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_3_nomes_que_a_varredura_nunca_toca"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.3: pula o nome que começa com hífen",
+      "arquivo": "bin/forge-copia",
+      "de": "(*PROTEGIDOS, LIXO, \"-*\")",
+      "para": "(*PROTEGIDOS, LIXO)",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_3_nomes_que_a_varredura_nunca_toca"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.3: pula os nomes protegidos",
+      "arquivo": "bin/forge-copia",
+      "de": "if not any(fnmatch.fnmatchcase(n, p) for p in fora)]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_3_nomes_que_a_varredura_nunca_toca"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.4: nenhum nível segue link",
+      "arquivo": "bin/forge-copia",
+      "de": "pack = abrir_sem_link(niveis)",
+      "para": "pack = os.open(onde, os.O_RDONLY)",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_4_nenhum_nivel_segue_link"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "COPIA-TMP-PACK (E1.3999): M2.5: o nome inteiro, sem a quebra de linha no fim",
+      "arquivo": "bin/forge-copia",
+      "de": "filter(TMP_PACK.fullmatch, os.listdir(pack))",
+      "para": "filter(re.compile(TMP_PACK.pattern + \"$\").match, os.listdir(pack))",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_6_so_o_nome_exato"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "COPIA-TMP-PACK (E1.3999): a worktree e a entrada que não é cópia não avisam",
+      "arquivo": "bin/forge-copia",
+      "de": "    except (FileNotFoundError, NotADirectoryError):  # worktree",
+      "para": "    except FileNotFoundError:  # worktree",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.OndeENome.test_a2_4_git_arquivo_e_commondir_plantado"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.12: a pasta que não abre só avisa",
+      "arquivo": "bin/forge-copia",
+      "de": "        aviso_tmp_pack(f\"não abri {onde!r} ({e.strerror})\")\n        return",
+      "para": "        raise",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.SandboxEFalha.test_a2_12_falha_so_avisa_e_nao_muda_as_linhas_nem_o_rc"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.12: a pasta que não lista só avisa",
+      "arquivo": "bin/forge-copia",
+      "de": "        aviso_tmp_pack(f\"não li {onde!r} ({e.strerror})\")",
+      "para": "        raise",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.SandboxEFalha.test_a2_12_falha_so_avisa_e_nao_muda_as_linhas_nem_o_rc"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "COPIA-TMP-PACK (E1.3999): A2.12: o arquivo que não sai só avisa e não para os outros",
+      "arquivo": "bin/forge-copia",
+      "de": "                aviso_tmp_pack(f\"não tirei {os.path.join(onde, nome)!r} ({e.strerror})\")",
+      "para": "                raise",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.SandboxEFalha.test_a2_12_falha_so_avisa_e_nao_muda_as_linhas_nem_o_rc"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "COPIA-TMP-PACK (E1.3999): sem a pasta das cópias, o principal ainda é limpo",
+      "arquivo": "bin/forge-copia",
+      "de": "    with contextlib.suppress(OSError):  # sem a pasta das cópias",
+      "para": "    with contextlib.suppress():  # sem a pasta das cópias",
+      "testes": [
+        "tests.test_forge_copia_tmp_pack.Tira.test_sem_a_pasta_das_copias_o_principal_e_limpo"
+      ]
+    }
+  ]
+}

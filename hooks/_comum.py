@@ -2893,6 +2893,10 @@ PRAZO_DA_DECISAO_S = 3.0
 # O `gh pr ready` ganha o mesmo prazo: decide pelo mesmo `verificar` (TRAVA-PR-READY-PRAZO-3S, v049 E1.1161).
 # 7,5 s (A5 da segurança no #888): somado aos dois vigias abaixo, deixa 1,5 s de parede para a saída do processo.
 PRAZO_DO_MERGE_S = 7.5
+# E900.398: o `ready` de `promocao/<versão>` roda a conferência da promoção inteira (14,6 a 15,5 s medidos sob
+# carga); só essa linha (`PROMOCAO`, o que o `prazo_longo` devolve) ganha este prazo, abaixo do `timeout` do parecer (45 s)
+PRAZO_DA_PROMOCAO_S = 40.0
+PROMOCAO = "promocao"
 # E7.23: com o prazo vencido, a decisão da sessão (leitura do disco) e, depois, o registro têm cada um este prazo, limitado
 # ao que resta do teto (prazo do hook + 0,5 + 0,5), e todos contam da partida do processo (`idade_do_processo`), e não de
 # depois do Python e dos imports: sob carga, essa parte passava da folga e o corte de 10 s liberava (A6 e A1 no #888).
@@ -2981,10 +2985,9 @@ def vigia_de_prazo(segundos, armar, ao_vencer=_vencer):
 
 
 def recusa_no_prazo(hook, critico, clone_do_forge):
-    """O prazo vencido recusa nesta sessão? Na vigiada, sim; na do Forge (raiz no clone), também a linha com o marcador
-    crítico ou sem ele calculado (E7.23: FIFO no `commondir` ou no `gitdir` liberava push na main, `--force` e
-    `--no-verify` pelo corte de 10 s)."""
-    if critico is not None and hook.marcado is not False and e_clone_do_forge(raiz_declarada()):
+    """O prazo vencido recusa nesta sessão? Na vigiada e na do Forge (raiz no clone), sim, toda linha, com ou sem o
+    marcador crítico (E7.23; v049 E1.4311)."""
+    if critico is not None and e_clone_do_forge(raiz_declarada()):
         return True
     return sessao_vigiada(hook, clone_do_forge)
 
@@ -3061,10 +3064,16 @@ def prazo_vencido(hook, critico, bruto, clone_do_forge, regra, armar=getattr(sig
 
 def estender_prazo(hook, prazo_longo, inicio, relogio, armar):
     """Com o vigia armado (quem chama confere) e a linha da entrada casando `prazo_longo` (regex), troca o prazo por
-    `PRAZO_DO_MERGE_S` contado de `inicio` no `relogio`, rearmando por `armar`; nunca o encurta. Lê a entrada direto, sem
-    `Hook.campo` (o marcador é a 1.a leitura do hook)."""
+    `PRAZO_DO_MERGE_S` (`PRAZO_DA_PROMOCAO_S` se o `search` devolve `PROMOCAO`, também quando a carga já alongou o prazo
+    além do `PRAZO_DO_MERGE_S`) contado de `inicio` no `relogio`, rearmando por `armar`; nunca o encurta. Lê a entrada
+    direto, sem `Hook.campo` (o marcador é a 1.a leitura do hook)."""
     entrada = hook.entrada.get("tool_input")
     comando = entrada.get("command") if isinstance(entrada, dict) else None
+    # E900.398: antes da saída abaixo, porque a carga já pode ter levado o prazo ao do merge
+    if isinstance(comando, str) and prazo_longo.search(comando) == PROMOCAO:
+        hook.prazo_s = PRAZO_DA_PROMOCAO_S
+        armar(signal.ITIMER_REAL, max(PRAZO_DA_PROMOCAO_S - (relogio() - inicio), 0.001))
+        return
     if not isinstance(comando, str) or not prazo_longo.search(comando) or PRAZO_DO_MERGE_S <= hook.prazo_s:
         return
     hook.prazo_s = PRAZO_DO_MERGE_S

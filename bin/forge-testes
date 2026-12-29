@@ -24,7 +24,8 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 arquivo mudado (o módulo de teste no diff e o test_<nome> sempre; a regra do MAPA só até o limite, sem o
                 test_forge; o BARATOS_DO_GIT se o arquivo de bin/, hooks/ ou scripts/ roda git, E1.983) e diz quantos
                 testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Se só o COBRE passa do limite, roda o plano
-                sem ele. As VARREDURAS não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
+                sem ele. As VARREDURAS e, no corte, as classes que varrem a fonte (CLASSES_DA_FONTE, CLASSES_DO_MAPA)
+                não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
                 teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
                 da catraca vermelha
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
@@ -77,6 +78,8 @@ sem `--modulos` é a exceção: usa os módulos de teste do diff mais o plano do
 A suíte completa sem `-k` (pedida ou vinda do plano) só roda pelo `.githooks/pre-push --suite` da cópia deste script
 (trava e fila, R-TETO; MAQ-I9): de outra cópia, ou sem o pre-push executável, sai 2, sem recuo para o `discover`; a
 que vem do plano sai 2 na hora com a suíte rodando (só a saída 1 do `--status` é livre).
+Como root (uid 0) e fora do CI, a rodada (dirigida ou completa, nunca o --listar) avisa uma vez no stderr que falha de
+permissão de arquivo não aparece; o CI roda sem root.
 Cada execução dirigida, ou completa com `-k`, anota uma linha em `.forge/run/testes.log` (ignorado pelo git):
 data UTC, modo, módulos, duração e código de saída.
 
@@ -205,7 +208,7 @@ FORGE_CHECK = ("test_anotar", "test_jarvis_forge_gh_token", "test_arquivar_histo
 REAPROVEITAM_O_LOTE = ("test_esperar_estado", "test_hook_ansi_c", "test_hook_git_comum", "test_hooks_fila27", "test_hooks_parecer_repo",
                        "test_hooks_parecer_pasta", "test_hook_destino_opaco", "test_hook_erro_libera",
                        "test_estado_ilegivel", "test_hooks_agentes_autor", "test_conformidade_vscode_container",
-                       "test_conformidade_pareceres", "test_hooks_desarma_auto", "test_fixtures_libera_velhas", "test_hook_conformidade_trecho") + VOLTA_UNICA
+                       "test_conformidade_pareceres", "test_hooks_desarma_auto", "test_fixtures_libera_velhas", "test_hook_conformidade_trecho", "test_hooks_lote_pid") + VOLTA_UNICA
 JUNTO_DO_MODULO = {"test_hooks": REAPROVEITAM_O_LOTE}
 # v052 E900.55: o módulo de teste novo que usa o forge-check entra sozinho no FORGE_CHECK, sem editar a lista acima. A regra é
 # a do teste `MapaDoForgeCheck`, que guarda a cópia dele e confere esta. `^\s*` e não a IMPORTA: só a linha de importação.
@@ -291,7 +294,8 @@ MAPA = [
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
     (r"scripts/anotar-motivo\.py", ("test_ci_falha_com_motivo", "test_forge", "test_testes_tocados")),
     (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato", "test_ferramentas_git_neutro")),
-    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando", "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga", "test_ferramentas_git_neutro")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real; E1.1382: a cobertura por operando; E1.2246: o falso do placar_duracao
+    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando", "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga", "test_ferramentas_git_neutro",
+                             "test_forge_abrir_pr", "test_abrir_pr_create_sem_dica")),  # v049 E1.4224: o forge-abrir-pr real roda o --conferir; v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real; E1.1382: a cobertura por operando; E1.2246: o falso do placar_duracao
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
     (r"bin/forge-contador", ("test_forge_contador", "test_contador_gitlab", "test_forge_status_estado", "test_forge", "test_hook_recibo")),  # S1a (v0481 E20.1): o status roda o contador; v049 E1.1054: o recibo lê a saída real num projeto novo; E1.1799: as junções do GitLab
     (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_deps", "test_forge_copia_base", "test_forge_copia_nome", "test_forge_copia_gc", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_limpar_worktree", "test_forge_copia_branch_padrao", "test_forge_copia_worktree_msg", "test_forge", "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia")),  # v049 E1.2949: o _limpar_worktree roda o script (WORKTREE-REMOVE-LIMPAR-E-FECHAR); v049 E1.2830: o _worktree_link roda o script (WORKTREE-REMOVE-SEGUE-LINK); v049 E1.1405: o _salvar_clone roda o script (SALVAR-RECUSA-CLONE-DO-FORGE-COPIA); v049 E1.1000: o _worktree_msg roda o script (I-247); v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO); v049 E1.591: o _gc (COPIA-GC-AUTO); v049 E1.2141: o _base (COPIA-BASE-OBJETOS); v049 E1.2382: o _deps (C6a)
@@ -522,6 +526,23 @@ def varreduras(caminhos, modulos, raiz=Path(".")):
     if not any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):
         return set()
     return {v for v in VARREDURAS if v.split(".")[0] not in modulos and arquivo_do_modulo(v.split(".")[0], raiz).is_file()}
+
+
+# FORGE-TESTES-MAPA-E-EQUIVALENTE (v052 E900.544): as classes que varrem a fonte e que o corte mantém, fora das vagas do
+# limite: 17 testes, uns 13 s com load 25; 8 falhas do CI de 24/12 a 28/12 estavam nelas e fora do plano local.
+CLASSES_DA_FONTE = ("test_forge.NeutralidadeDoNucleo", "test_forge.SaidaSanitizada", "test_forge.TmpdirComRecuo")
+CLASSES_DO_MAPA = ("test_testes_tocados.MapaDoForgeCheck",)
+
+
+def classes_de_fonte(caminhos, plano, raiz=Path(".")):
+    """As CLASSES_DA_FONTE, se o diff toca PASTAS_VARRIDAS, e as CLASSES_DO_MAPA, se toca teste ou spec; só a que existe
+    e cujo módulo não está inteiro em `plano`."""
+    classes = set()
+    if any(caminho.startswith(PASTAS_VARRIDAS) for caminho in caminhos):
+        classes.update(CLASSES_DA_FONTE)
+    if any(map(TOCA_AS_VARREDURAS.fullmatch, caminhos)):
+        classes.update(CLASSES_DO_MAPA)
+    return {c for c in classes if c.split(".")[0] not in plano and contar_testes([c], raiz)}
 
 
 def teste_do_indice(caminho, raiz=Path(".")):
@@ -1001,6 +1022,7 @@ def corte_local(caminhos, extra, raiz=Path(".")):
     if any(roda_git(caminho, raiz) for caminho in caminhos):  # depois da regra: não lhe tira vaga (E1.983)
         plano.update(m for m in BARATOS_DO_GIT if arquivo_do_modulo(m, raiz).is_file())
     plano |= varreduras(caminhos, plano, raiz)  # E1.1990: o corte as mantém (o módulo inteiro passaria do limite)
+    plano |= classes_de_fonte(caminhos, plano, raiz)  # v052 E900.544: idem, as que varrem a fonte
     return sorted(plano)
 
 
@@ -1674,6 +1696,17 @@ def pedir_a_vez(raiz):
         print("semáforo da máquina passou do teto ou falhou; a rodada segue sem a vez.", file=sys.stderr)
 
 
+SINAIS_DE_CI = ("CI", "GITHUB_ACTIONS")  # qualquer valor não vazio, como em tests/apoio_sandbox.py
+
+
+def avisar_root():
+    """SIMPLIFICA-CI (v052 E900.586): o root lê e grava apesar do modo do arquivo, e a falha de permissão só cai no CI. Só
+    aviso, no stderr (o stdout é o plano, que outra ferramenta lê); não muda o plano nem o código de saída."""
+    if os.geteuid() == 0 and not any(os.environ.get(sinal) for sinal in SINAIS_DE_CI):
+        print("forge-testes: aviso: rodada como root (uid 0): falha de permissão de arquivo não aparece aqui; o CI roda sem root.",
+              file=sys.stderr)
+
+
 def suite_na_trava(raiz, pedida):
     """`execv` de `pre-push --suite`; sem recuo para o `discover`. A completa que vem do plano só com o `--status` em 1
     (livre): com a suíte rodando, sai 2 na hora em vez de entrar na fila; a pedida (`--completa`) entra na fila."""
@@ -1860,6 +1893,7 @@ def main(argv=None):
             comandos[0] += ["-k", filtro]
     if args.listar:
         return 0
+    avisar_root()
     if modo == "completo" and not args.filtros:
         return suite_na_trava(raiz, args.completa)
     if modulos or modo == "completo":

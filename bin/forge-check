@@ -817,6 +817,13 @@ def so_a_versao_muda(raiz, de, ate, nome):
     return antes is not None and json.dumps(antes, sort_keys=True) == json.dumps(depois, sort_keys=True)
 
 
+def codigo_pelo_nome(nome):
+    """True se o `nome`, sozinho, já faz do arquivo `codigo` em qualquer intervalo do `classes_do_intervalo`; False: depende do conteúdo."""
+    return not (nome == PLUGIN_JSON or (
+        nome.endswith(SO_TEXTO_E_FORMA) and not nome.rpartition("/")[2].startswith("_")
+        and not livre(nome, SEMPRE_CODIGO) and (livre(nome, TEXTO) or not livre(nome, SEM_FORMA))))
+
+
 def classes_do_intervalo(raiz, de, ate, nomes):
     """{arquivo: texto|forma|codigo} dos `nomes` que mudam em `de`..`ate` (EST-M4). `codigo`: invariante, `_*.md`,
     SEMPRE_CODIGO, frontmatter (nos dois ramos, C-1), modo, link ou submódulo (C-5), e o que o git não leu. `forma`: `.md`/`.txt` fora de SEM_FORMA cujo diff
@@ -831,8 +838,8 @@ def classes_do_intervalo(raiz, de, ate, nomes):
         modo = modos.get(nome, ())
         seguro = (len(modo) == 2 and not set(modo) - {"000000", "100644"} and inv_de is not None and inv_ate is not None
                   and nome not in inv_de | inv_ate)
-        leve = (seguro and nome.endswith(SO_TEXTO_E_FORMA) and not nome.rpartition("/")[2].startswith("_")
-                and not livre(nome, SEMPRE_CODIGO) and not com_frontmatter(raiz, nome, (de, ate)))
+        leve = (seguro and nome.endswith(SO_TEXTO_E_FORMA) and not codigo_pelo_nome(nome)
+                and not com_frontmatter(raiz, nome, (de, ate)))
         if leve and livre(nome, TEXTO) and nome.endswith(".md"):
             classes[nome] = "texto"
         elif seguro and so_a_versao_muda(raiz, de, ate, nome):  # `seguro`: modo 100644 e fora dos invariantes
@@ -2136,6 +2143,22 @@ def conferencia_do_head(raiz, pedido, ref=None, base=None, branch=None, previo=F
     return linhas
 
 
+def conferidas_a_comparar(raiz, conferidas, head, base, livres):
+    """PREVIO-LENTO (v049 E1.4133): as `conferidas` sem as que já estão na `base`, se a branch muda, desde o merge-base, um arquivo fora
+    de `livres` que é `codigo` pelo nome. Para a conferida ancestral da base, o merge simulado do `commit_vale` é a própria árvore do
+    merge-base: o que diverge é o diff da branch, igual para todas, e esse arquivo já recusa cada uma. São três git no lugar de uma
+    centena por conferida. Sem head, sem base ou com o git que falha, ficam todas (o caminho inteiro)."""
+    if not head or not base:
+        return conferidas
+    cod, juncao = git(raiz, "merge-base", base, head)
+    mudados = [] if cod else nomes_do_intervalo(raiz, juncao, head)
+    if not any(desatualiza(n, livres) and codigo_pelo_nome(n) for n in mudados):
+        return conferidas
+    cod, saida = git(raiz, "rev-list", base, "--")
+    na_base = set() if cod else set(saida.split())
+    return [sha for sha in conferidas if sha not in na_base]
+
+
 def linhas_da_conferencia(raiz, pedido, ref=None, base=None, branch=None):
     """E7 (TEMPO-B2, D07 = A): a conferência de entrega corre junto com os portões, presa ao head. Vale só se o pedido é achado
     (`docs/pedidos/<pedido>.md`, ou o `Pedido:` dos briefs da branch: a da ref, a do `--pr` ou a única branch cujo head é o sha da ref),
@@ -2155,7 +2178,7 @@ def linhas_da_conferencia(raiz, pedido, ref=None, base=None, branch=None):
     if "Histórico" not in secoes_por(texto, CABECALHO_PEDIDO):
         return [f"{caminho_impresso(caminho)}: conferência: o pedido não tem ## Histórico; {regra}"]
     livres = LIVRES + ANEXOS_DO_PORTAO + (f"changelog.d/{pedido}.md", f"{ACEITES_DO_USUARIO[0]}{pedido}.md")  # E1g; E2.252
-    for sha in reversed(entregas_conferidas(texto)):
+    for sha in reversed(conferidas_a_comparar(raiz, entregas_conferidas(texto), head, base, livres)):
         if head and sha_do_commit(raiz, sha) == sha and e_ancestral(raiz, sha, head) and commit_vale(raiz, sha, head, base, livres) is None:
             return []
     return [f"{caminho_impresso(caminho)}: conferência: nenhuma linha `- <data> <hora>: entrega conferida <sha40>` do ## Histórico cobre o head "
@@ -4355,13 +4378,19 @@ def pareceres_do_pr(raiz, r, x, branch, pedido):
 
 def aceito_no_publicar(raiz, pareceres, x, branch):
     """E1.1593 (PR-3a do B1, portões em paralelo): o `aceito` do `publicar`. O head do PR diferente de `x` passa só com todo commit
-    de `x..head` só de parecer (`fora_de_parecer`). Head ausente na cópia: um `git fetch origin <branch>` sem a config da cópia
-    (`git_lido`, como a `lista_fechada`, M10.1); se segue ausente, o `fora_de_parecer` não o lê e recusa (falha fechada, nada gravado).
-    A recusa diz o motivo."""
+    de `x..head` só de parecer (`fora_de_parecer`). Head ausente na cópia: uma busca da branch pelo `git()`, que leva a config de rede do
+    usuário e do ambiente e não grava ref nem FETCH_HEAD (E1.4308); vale só o sha `head`, nunca a ponta trazida. Se ele segue ausente, ou o
+    prazo vence, recusa com o que fazer; na cópia rasa, `x` fora da história não prova reescrita, e a recusa diz isso. Nada é gravado."""
     def aceito(head):
         if not pareceres.tem_commit(raiz, head):
-            pareceres.git_lido(raiz, "fetch", "-q", "origin", branch)
+            with contextlib.suppress(subprocess.TimeoutExpired):  # o prazo vencido recusa logo abaixo, pelo head ausente
+                git(raiz, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", f"refs/heads/{branch}")
+            if not pareceres.tem_commit(raiz, head):
+                raise pareceres.Recusa(f"o commit {x[:7]} não é o head do PR ({head[:7]}): o head não está nesta cópia e a busca não o "
+                                       "trouxe; rode `git fetch origin` e publique de novo")
         if motivo := fora_de_parecer(raiz, x, head):
+            if not e_ancestral(raiz, x, head) and git(raiz, "rev-parse", "--is-shallow-repository")[1] == "true":
+                motivo = "a cópia é rasa e não mostra a história entre os dois; rode `git fetch --unshallow origin` e publique de novo"
             raise pareceres.Recusa(f"o commit {x[:7]} não é o head do PR ({head[:7]}): {motivo}")
         return True
     return aceito
@@ -5153,6 +5182,38 @@ def cmd_parecer_novo(raiz, a):
 PARECER_A_PUBLICAR = re.compile(r"\.forge/pareceres/([A-Za-z0-9][A-Za-z0-9._-]*)/([a-z-]+)\.md")  # ADR 0019, 1.2; a do hook `conformidade`
 
 
+def lista_de_termos(config):
+    """A `termos_proibidos_hash` do texto de um `tests/config.json`; ausente ou vazia: ValueError."""
+    lista = json.loads(config).get("termos_proibidos_hash")
+    if not lista:
+        raise ValueError("termos_proibidos_hash ausente ou vazia")
+    return lista
+
+
+def termos_no_publicar(raiz, texto):
+    """E1.4243 (R-NEUTRO): no Forge (`origin_do_forge`, que a branch não muda), a violação do `texto` com termo proibido, só com o
+    número das linhas, sem o termo. A lista e o detector são os da ferramenta que roda (`PLUGIN`), somada a lista da develop do
+    servidor, que segue valendo se a ferramenta roda da cópia revisada; da cópia, nada se lê. Ilegível: violação (falha fechada)."""
+    if not origin_do_forge(raiz):
+        return []
+    import importlib.util
+    try:
+        lista = lista_de_termos((PLUGIN / "tests" / "config.json").read_text(encoding="utf-8"))
+        if sha := sha_do_commit(raiz, BASE_PADRAO_PROCURADA):
+            cod, tem = git(raiz, "ls-tree", "--full-tree", "--name-only", sha, "--", "tests/config.json")
+            if cod:
+                raise ValueError("o git não leu a develop")
+            if tem:  # o `cat-file` que falha deixa a saída vazia: JSON ilegível
+                lista = lista + lista_de_termos(git(raiz, "cat-file", "blob", f"{sha}:tests/config.json")[1])
+        spec = importlib.util.spec_from_file_location("forge_neutralidade", PLUGIN / "tests" / "neutralidade.py")
+        detector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(detector)
+        return [f"termos: linha {n} do parecer com termo proibido; o PR é público: descreva sem o nome (R-NEUTRO)"
+                for n, linha in enumerate(texto.splitlines(), 1) if detector.termos_achados(linha, lista)]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, SyntaxError, subprocess.TimeoutExpired) as e:
+        return [f"termos: lista de termos proibidos ou detector dela ilegível ({type(e).__name__}); sem conferir, não publica (R-NEUTRO)"]
+
+
 def recusa_do_publicar(raiz, arquivo):
     """G2.1: (campos, texto, sha, violações) do `.forge/pareceres/<pedido>/<tipo>.md` igual ao frontmatter: contrato estrito e G1.2,
     aceite do dono (M14.1), autoria do papel com o sha256 do texto no último registro do mesmo caminho (sem registro, de outro
@@ -5167,6 +5228,8 @@ def recusa_do_publicar(raiz, arquivo):
     campos = ler_frontmatter(texto)[0] or {}
     if not m or campos.get("pedido") != m.group(1) or campos.get("tipo") != m.group(2) or m.group(2) not in PAPEL_DO_PARECER:
         return None, None, None, [f"{nome}: use .forge/pareceres/<pedido>/<tipo>.md, com `pedido:` e `tipo:` iguais ao caminho"]
+    if termos := termos_no_publicar(raiz, texto):  # sozinha: outra violação poderia citar o trecho com o termo
+        return None, None, None, termos
     rel = f"{CONTRATOS[campos['tipo']][0]}/{campos['pedido']}.md"
     saida = validar_documento(rel, texto, estrito=True)[1] + fora_do_delta(raiz, rel, texto, campos, None)
     sha = sha_do_commit(raiz, campos.get("commit"))
@@ -9565,10 +9628,43 @@ def le_head_sem_sha(fonte, linha):
     return (bool(HEAD_NO_PQ.search(fonte)) or git_que_le) and not SHA40_NA_LINHA.search(linha)
 
 
+FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
+COMANDO_TEST = re.compile(r"(?<![\w.-])test\s+(?:!\s*)?-")  # na linha da prova; `pytest -q` não conta
+PROVA_TIPADA = r"PQ-(\d+)[\s*_`]*\(([^),]*)"  # texto, compilado só no uso (os hooks carregam este módulo: custo do corpus)
+
+
+def prova_fora_do_comeco(linha):
+    """`PQ-n (<tipo>)` da 1.ª prova de tipo conhecido que não abre a linha (outro marcador, meio da prosa, 2.ª prova da linha), ou None: o
+    `conferir_pq` não a lê, e a entrega pode não ler. A menção sem tipo segue livre."""
+    for n, tipo in re.findall(PROVA_TIPADA, PQ_NO_INICIO.sub("", linha)):
+        if tipo.strip().lower() in TIPOS_PROVA:
+            return f"PQ-{n} ({tipo.strip().lower()})"
+    return None
+
+
+def caminho_da_prova(resto):
+    """PROVA-ARQUIVO-FORMA-SEM-CONFERIR: o caminho do PQ `arquivo` (`resto` é a linha depois do rótulo) na forma `test -e|-f|-d|-s
+    <caminho>`, a única que a entrega sabe conferir; None em qualquer outra. O selo e a entrega leem a forma só daqui."""
+    if len(COMANDO_TEST.findall(resto)) > 1:
+        return None  # só o primeiro seria conferido
+    comando = re.search(r"`([^`]+)`", resto)
+    try:
+        argv = shlex.split(comando.group(1) if comando else "")
+    except ValueError:
+        return None
+    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s"):
+        return None
+    if os.path.normpath(os.path.expanduser(argv[2])) in (".", "/", "//", os.path.expanduser("~")):
+        return None  # a raiz (e o caminho vazio, que vira `.`) e a pasta pessoal sempre existem: não provam nada
+    return argv[2]
+
+
 def conferir_pq(linhas_pq, tipo_brief=None):
     """Linhas do `Pronto quando` -> (linhas de saída com a marca de reprovação, tipos achados)."""
     saida, tipos, vistos = [], [], set()
     for linha in linhas_pq:
+        if fora := prova_fora_do_comeco(linha):
+            saida.append((f"forma: {fora} fora do começo da linha; escreva uma prova por linha, começando por `- PQ-n (<tipo>):` (R-PROVA)", True))
         m = PQ.search(linha)
         if not m or not re.match(r"^\s*(?:[-*]\s+)?(?:\*\*)?PQ-\d+", linha):
             continue
@@ -9590,6 +9686,8 @@ def conferir_pq(linhas_pq, tipo_brief=None):
             saida.append((f"aviso: PQ-{n} sha abreviado ({curto.group(0)[:12]}); use os 40 hex", False))
         espera = "não se aplica"
         verificador = "conferente"
+        if tipo == "arquivo" and caminho_da_prova(resto) is None:
+            saida.append((f"forma: PQ-{n} (arquivo) que a entrega não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}", True))
         if tipo == "cmd":
             comando = re.search(r"`([^`]+)`", resto)
             fonte = comando.group(1) if comando else ""
@@ -12429,13 +12527,19 @@ def url_do_origin(pasta):
     return git(pasta, "config", "--get", "remote.origin.url")[1].removesuffix("/").removesuffix(".git")  # sem ela, saída vazia
 
 
+# COPIA-LEVE-DISCO (v049 E1.3988, K5): a cópia nova reaproveita as dependências já conferidas
+DEPS_DA_COPIA = "as dependências vêm pelo --instalar: nunca as instale nem as copie à mão"
+# COPIA-LEVE-DISCO (v049 E1.4193, corte 6): o `rm` no sandbox não tira o arquivo que ele protege, e a pasta fica para trás
+SAIDA_DA_COPIA = "a sua cópia sai só pelo `forge-copia limpar`, nunca por `rm`, que no sandbox deixa a pasta com o arquivo protegido"
+
+
 def linha_da_copia_local(codigo_em, copia, branch, base, parecer):
     """A cópia no repositório do código, sem clone: a do autor cria a branch da base; a do parecer, `parecer` = (branch, Revisar-sha),
     cria a branch própria dele no sha revisado, onde cai o commit do parecer (E1.2342). Sha e `refs/heads/`: tag homônima não sombreia."""
     forma = f"--no-track -b {parecer[0]} {copia} {parecer[1]}" if parecer else f"--no-track -b {branch} {copia} refs/heads/{base}"
     return (f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada no repositório do código com `git -C {codigo_em} worktree add "
             f"{forma}` (o código fica fora do repositório de controle: sem envio nem clone); a entrega é o commit local, que o dono do "
-            "repositório envia; nunca a cópia de outro agente")
+            f"repositório envia; {SAIDA_DA_COPIA}; nunca a cópia de outro agente")
 
 
 def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, cobre=None, citar=None, contexto=None, codigo_em=None):
@@ -12542,14 +12646,15 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             saida.append(linha_da_copia_local(codigo_em, copia, branch, base, (ramo_do_parecer, revisar) if etapa in ETAPAS_DE_PARECER else None))
         elif copia and valor_de_shell_seguro("raiz", copia) and copia_ja_criada(copia, branch, raiz):  # BRIEF-COPIA-JA-CRIADA
             saida.append(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch {branch} e limpa; trabalhe nela, "
-                         "sem criar outra; nunca a cópia de outro agente")
+                         f"sem criar outra; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino} --revisao` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
-                         "nunca a cópia de outro agente")
+                         f"--papel {papel_destino} --revisao --instalar` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
+                         f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         elif copia and valor_de_shell_seguro("raiz", copia):  # CLONE-NOME-UNICO: dois agentes nunca na mesma cópia
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino}` e o --origem do repositório (no Forge, worktree no lugar de clone); nunca a cópia de outro agente")
+                         f"--papel {papel_destino} --instalar` e o --origem do repositório (no Forge, worktree no lugar de clone); "
+                         f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         if revalidacao:
             saida.append(revalidacao)
         pasta = f"{sem_controle(pedido_id)}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
@@ -13310,16 +13415,12 @@ def le_a_pasta_de_casos(fonte, pasta):
     return False
 
 
-def prova_do_arquivo(raiz, head, comando):
+def prova_do_arquivo(raiz, head, resto):
     """(linha, reprova) do PQ `arquivo`: `test -e|-f|-d|-s <caminho>` relativo lido no head da branch (`git cat-file`), ou absoluto/`~`
-    lido no disco; outra forma sai como não conferida (sem reprovar)."""
-    try:
-        argv = shlex.split(comando or "")
-    except ValueError:
-        argv = []
-    if len(argv) != 3 or argv[0] != "test" or argv[1] not in ("-e", "-f", "-d", "-s"):
-        return "não conferido pela ferramenta (forma fora de `test -e <caminho>`); fica com o relatório do autor", False
-    caminho = argv[2]
+    lido no disco; outra forma reprova e a mensagem dá a saída do brief já selado (corrigir a linha e selar de novo)."""
+    caminho = caminho_da_prova(resto)
+    if caminho is None:
+        return f"forma que a ferramenta não sabe conferir; {FORMA_DA_PROVA_DE_ARQUIVO}: corrija a linha no brief e rode `forge-check brief selar` de novo", True
     if caminho.startswith(("/", "~")):
         existe = os.path.exists(os.path.expanduser(caminho))
     else:
@@ -13487,7 +13588,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
                 resultado, reprova = rodar_prova(script, argv, espera, pasta, lambda: prova_do_ci(raiz, branch, head))
                 saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "arquivo":
-            resultado, reprova = prova_do_arquivo(raiz, head, comando.group(1) if comando else "")
+            resultado, reprova = prova_do_arquivo(raiz, head, resto)
             saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "sha":
             shas = SHA40_NO_TEXTO.findall(resto)

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-prova-arquivo-forma",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): um comando test só por prova",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(COMANDO_TEST.findall(resto)) > 1:",
+      "para": "    if len(COMANDO_TEST.findall(resto)) > 2:",
+      "testes": [
+        "tests.test_prova_arquivo_forma.SeloEEntrega.test_a_entrega_reprova_as_outras_formas"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): o que termina em test não é o comando",
+      "arquivo": "bin/forge-check",
+      "de": "(?<![\\w.-])test",
+      "para": "test",
+      "testes": [
+        "tests.test_prova_arquivo_forma.Selo.test_texto_depois_da_prova_nao_e_segundo_comando"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): a raiz e a pasta pessoal não provam nada",
+      "arquivo": "bin/forge-check",
+      "de": "    if os.path.normpath(os.path.expanduser(argv[2])) in (\".\", \"/\", \"//\", os.path.expanduser(\"~\")):",
+      "para": "    if os.path.normpath(os.path.expanduser(argv[2])) in ():",
+      "testes": [
+        "tests.test_prova_arquivo_forma.SeloEEntrega.test_a_entrega_reprova_as_outras_formas"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): a pasta pessoal não prova nada",
+      "arquivo": "bin/forge-check",
+      "de": "    if os.path.normpath(os.path.expanduser(argv[2])) in (\".\", \"/\", \"//\", os.path.expanduser(\"~\")):",
+      "para": "    if os.path.normpath(os.path.expanduser(argv[2])) in (\".\", \"/\", \"//\"):",
+      "testes": [
+        "tests.test_prova_arquivo_forma.Selo.test_outra_forma_reprova_e_ensina_a_certa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4071): o caminho é reduzido antes da comparação",
+      "arquivo": "bin/forge-check",
+      "de": "    if os.path.normpath(os.path.expanduser(argv[2])) in (\".\", \"/\", \"//\", os.path.expanduser(\"~\")):",
+      "para": "    if argv[2] in (\".\", \"/\", \"//\", os.path.expanduser(\"~\")):",
+      "testes": [
+        "tests.test_prova_arquivo_forma.Selo.test_outra_forma_reprova_e_ensina_a_certa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): o selo recusa a prova tipada fora do começo",
+      "arquivo": "bin/forge-check",
+      "de": "        if fora := prova_fora_do_comeco(linha):",
+      "para": "        if (fora := prova_fora_do_comeco(linha)) == \"\":",
+      "testes": [
+        "tests.test_prova_arquivo_forma.Selo.test_prova_tipada_fora_do_comeco_reprova_e_ensina_a_forma"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): a entrega lê a prova com qualquer marcador, como a develop",
+      "arquivo": "bin/forge-check",
+      "de": "        m = PQ.search(linha)\n        if not m or not m.group(2):",
+      "para": "        m = PQ.search(linha)\n        if not m or not PQ_NO_INICIO.match(linha) or not m.group(2):",
+      "testes": [
+        "tests.test_prova_arquivo_forma.SeloEEntrega.test_a_entrega_le_a_prova_com_qualquer_marcador"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "PROVA-ARQUIVO-FORMA-SEM-CONFERIR (E1.4083): a segunda prova da linha também é recusada",
+      "arquivo": "bin/forge-check",
+      "de": "PQ_NO_INICIO.sub(\"\", linha)",
+      "para": "\"\" if PQ_NO_INICIO.match(linha) else linha",
+      "testes": [
+        "tests.test_prova_arquivo_forma.Selo.test_segunda_prova_na_mesma_linha_reprova"
+      ]
+    }
+  ]
+}

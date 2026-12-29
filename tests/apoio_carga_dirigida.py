@@ -21,15 +21,20 @@ CARREGA_UM_A_UM = ("import importlib, os, sys, sysconfig\n"
                    "    real = os.path.realpath(origem)\n"
                    "    de_terceiro = '/site-packages/' in real or '/dist-packages/' in real\n"
                    "    return origem in ('built-in', 'frozen') or (real.startswith(biblioteca) and not de_terceiro)\n"
+                   "herdado = os.environ.get('GIT_DIR')\n"
                    "for n in sys.argv[2:]:\n"
+                   "    if herdado:\n"
+                   "        os.environ['GIT_DIR'] = herdado\n"
                    "    importlib.import_module(pacote + '.' + n)\n"
+                   "    assert 'GIT_DIR' not in os.environ, n + ' carregado com o GIT_DIR herdado'\n"
                    "    sys.path[:] = caminho\n"
                    "    for m in set(sys.modules) - modulos:\n"
                    "        if not da_biblioteca(sys.modules[m]):\n"
                    "            del sys.modules[m]\n")
 
 
-def carregar_um_a_um(raiz, pacote, nomes):
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+def carregar_um_a_um(raiz, pacote, nomes, **herdado):
+    """Com `GIT_DIR` em `herdado`, cada módulo é carregado como se um hook o exportasse, e o que não o tira reprova."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | herdado
     return subprocess.run([sys.executable, "-c", CARREGA_UM_A_UM, pacote, *nomes], cwd=raiz, env=env,
                           capture_output=True, text=True, timeout=120)

@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "DEVELOP-DO-GITHUB: existe() é o código 0 do git (invertido, a cópia com origin cairia na develop local)",
       "arquivo": "bin/forge-contador",
-      "de": "    return subprocess.run([\"git\", \"-C\", str(raiz), *args], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0",
-      "para": "    return subprocess.run([\"git\", \"-C\", str(raiz), *args], capture_output=True, stdin=subprocess.DEVNULL).returncode != 0",
+      "de": "    return rodar(raiz, args, transporte=False)[0].returncode == 0",
+      "para": "    return rodar(raiz, args, transporte=False)[0].returncode != 0",
       "testes": [
         "tests.test_forge_contador.DevelopDoOrigin.test_origin_develop_atrasada_conta_pela_do_origin"
       ]

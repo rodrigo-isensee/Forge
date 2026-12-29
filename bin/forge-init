@@ -46,6 +46,28 @@ conferir_python
 
 [ -d "$destino" ] || { echo "forge-init: diretório não existe: $destino" >&2; exit 2; }
 destino="$(cd "$destino" && pwd)"
+# A pasta pessoal e a raiz do sistema nunca são o projeto, como no `forge adotar`. O -ef compara a pasta real, seja qual for o caminho.
+if [ "$destino" -ef "${HOME:-/}" ] || [ "$destino" -ef / ]; then
+  printf 'forge-init: %q é a pasta pessoal ou a raiz do sistema; entre na pasta do projeto e rode de novo. Nada foi mudado.\n' "$destino" >&2
+  exit 2
+fi
+# O caminho do destino é conferido antes de ler ou gravar: link simbólico guardado num repositório git é recusado; o atalho
+# que a pessoa tem fora de repositório segue aceito. Procura o `.git` sem chamar o git, que falha em pasta de outro dono.
+em_repositorio() {
+  local pasta; pasta="$(cd "$1/" && pwd -P)"
+  until [ -e "$pasta/.git" ]; do
+    [ -n "$pasta" ] || return 1
+    pasta="${pasta%/*}"
+  done
+}
+no="$destino"
+while [ -n "$no" ]; do
+  if [ -L "$no" ] && em_repositorio "${no%/*}"; then
+    printf 'forge-init: %q é um link simbólico guardado num repositório; não preparo o projeto por ele. Se a pasta real é a que você quer, rode de novo com o caminho dela: %q. Nada foi mudado.\n' "$no" "$(cd "$destino" && pwd -P)" >&2
+    exit 2
+  fi
+  no="${no%/*}"
+done
 [ -n "$nome" ] || nome="$(basename "$destino")"
 
 [[ "$stack" =~ ^[a-z0-9-]+$ && -f "$raiz_forge/stacks/$stack/pronto.md" ]] || {
@@ -158,11 +180,6 @@ tem = lambda k: any(isinstance(e.get(k), str) and e.get(k).strip() for e in envs
 sys.exit(0 if tem("GH_TOKEN") and tem("GIT_CONFIG_COUNT") else 1)
 PY
 }
-sandbox_ok=0; sandbox_novo=0; sandbox_oferta=0
-if [ "$sem_sandbox" -eq 0 ] && sandbox_pronto; then sandbox_ok=1; fi
-if [ "$novo_no_forge" -eq 1 ]; then
-  if [ "$sandbox_ok" -eq 1 ]; then sandbox_novo=1; else sandbox_oferta=1; fi
-fi
 
 # V4.3 (review e680e4e A1, segurança A1/A2): link no caminho de gravação leva o forge-init (mesclar, preencher e o pop do sandbox)
 # para fora do projeto, até o settings do usuário. Recusa antes do laço, sem mudar nada: link em qualquer pasta do caminho;
@@ -193,8 +210,21 @@ recusar_link ".forge/versao" 1
 recusar_link ".forge/run/agentes.json" 0
 if [ "$sem_versionar" -eq 1 ]; then
   recusar_link ".forge/config.json" 1
+  # Montado do --git-common-dir (vale em worktree): o --git-path devolve o caminho já resolvido, e o link não apareceria.
+  exclude="$(git -C "$destino" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
+  if [ -L "$exclude" ]; then
+    printf 'forge-init: %q é um link simbólico; não gravo por ele. Troque-o por um arquivo comum e rode de novo. Nada foi mudado.\n' "$exclude" >&2
+    exit 2
+  fi
 else
   recusar_link ".gitignore" 1
+fi
+
+# Só depois das recusas acima: o sandbox_pronto lê o .claude/settings.local.json do projeto.
+sandbox_ok=0; sandbox_novo=0; sandbox_oferta=0
+if [ "$sem_sandbox" -eq 0 ] && sandbox_pronto; then sandbox_ok=1; fi
+if [ "$novo_no_forge" -eq 1 ]; then
+  if [ "$sandbox_ok" -eq 1 ]; then sandbox_novo=1; else sandbox_oferta=1; fi
 fi
 
 criados=0; mantidos=0; config_nova=0; fora_do_git=()
@@ -275,7 +305,6 @@ ignorados=('.forge/run/' '.forge/deps/' '.forge/wt/' '.forge/perfil' '.forge/nov
 if [ "$sem_versionar" -eq 1 ]; then
   # FILA-24 (D1 = B): o que o Forge criou fica fora do git pelo .git/info/exclude, que não é versionado; o .gitignore do
   # projeto não muda. Só entram os arquivos criados agora: o que o projeto já tinha continua como estava.
-  exclude="$(git -C "$destino" rev-parse --path-format=absolute --git-path info/exclude)"
   prefixo="$(git -C "$destino" rev-parse --show-prefix)"
   mkdir -p "$(dirname "$exclude")"
   for rel in "${ignorados[@]}" "${fora_do_git[@]}"; do
@@ -306,7 +335,7 @@ if [ "$em_git" -eq 1 ]; then
   ativos=""
   if [ -z "$atual" ]; then
     pasta_hooks="$(git -C "$destino" rev-parse --path-format=absolute --git-path hooks)"
-    ativos="$(find "$pasta_hooks" -maxdepth 1 -type f -perm -u+x ! -name '*.sample' -printf '%f ' 2>/dev/null | sed 's/ $//' || true)"
+    ativos="$(find -L "$pasta_hooks" -maxdepth 1 -type f -perm -u+x ! -name '*.sample' -printf '%f ' 2>/dev/null | sed 's/ $//' || true)"
   fi
   if [ -n "$atual" ] && [ "$atual" != ".githooks" ] && [ "$atual" != "$destino/.githooks" ]; then
     echo "  aviso    core.hooksPath=$atual é de outra ferramenta e fica como está; o pre-push do Forge (proteção da main)"

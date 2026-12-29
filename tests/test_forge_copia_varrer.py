@@ -19,6 +19,7 @@ from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proc_legivel  # noqa: E402
 import test_forge_copia  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from test_forge_copia import BIN, GH_ESTADOS, Base  # noqa: E402
@@ -399,18 +400,18 @@ class Apagar(BaseVarrer):
         self.assertEqual(self.lixo(), [])
 
     def test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia(self):
-        sobra = self.wt / ".lixo" / "c9-123"
+        sobra = self.wt / ".lixo" / "c9-123-ok"
         (sobra / "sub").mkdir(parents=True)
         (sobra / "sub" / "a").write_text("x\n")
-        (self.wt / ".lixo" / "link").symlink_to(self.fora)
+        (self.wt / ".lixo" / "link-ok").symlink_to(self.fora)
         (self.fora / "dado").write_text("x\n")
         seco = self.copia("varrer", "--seco")
         self.assertNotIn(".lixo", seco.stdout)
         self.assertTrue(sobra.is_dir())
         r = self.apagar(rc=1)  # o link no .lixo não é seguido: fica, e a varredura diz que falhou
-        self.assertIn("terminei .lixo/'c9-123'", r.stdout)
+        self.assertIn("terminei .lixo/'c9-123-ok'", r.stdout)
         self.assertNotIn("fica '.lixo'", r.stdout)
-        self.assertEqual(self.lixo(), ["link"])
+        self.assertEqual(self.lixo(), ["link-ok"])
         self.assertTrue((self.fora / "dado").is_file())
 
     def test_trava_segura_outra_varredura(self):
@@ -553,7 +554,7 @@ class Apagar(BaseVarrer):
 
     def test_s2_submodulo_depois_da_leitura_do_indice(self):
         """O gitlink gravado entre a leitura do índice e o status da sombra: o status não desce (--ignore-submodules=all) e a
-        conferência depois do rename o vê."""
+        varredura do .git aninhado (COPIA-GIT-ANINHADO) segura a cópia antes do rename."""
         self.arquivo_na_base()
         d = self.novo("c1")
         feito = []
@@ -565,7 +566,7 @@ class Apagar(BaseVarrer):
         rc, saida, _ = self.no_processo(antes={"sujeira": grava})
         self.assertFalse(self.marca.exists(), saida)
         self.assertEqual(feito, [str(d)], saida)
-        self.assertIn("mudou no rename e voltou ao nome 'c1'", saida)
+        self.assertRegex(saida, "fica 'c1': .* tem repositório aninhado em .*mudou durante a conferência")
         self.assertTrue((d / "sub" / "f").is_file())
 
     def test_worktree_com_git_para_fora_do_principal_fica(self):
@@ -1759,10 +1760,11 @@ class Entregues(Base):
         self.assertTrue((d / "novo").exists())
 
     def test_proc_ilegivel_conta_como_em_uso(self):
-        mod = self.modulo()
+        mod, ninguem = self.modulo(), self.fora / "ninguem"
+        ninguem.mkdir()
         with mock.patch.object(mod.os, "listdir", side_effect=OSError):
-            self.assertTrue(mod.em_uso(str(self.wt / "c1")))
-        self.assertFalse(mod.em_uso(str(self.fora / "ninguem")))
+            self.assertIn("não sei se está aberto", mod.em_uso(str(ninguem)) or "")
+        self.assertIsNone(mod.em_uso(str(ninguem)))
 
     def test_commit_so_numa_ref_da_worktree_fica(self):
         """A1e: o commit que só refs/worktree/* da worktree guarda (fora do HEAD e do reflog dele) segura a cópia."""
@@ -2066,7 +2068,7 @@ class Entregues(Base):
 
     def copia(self, *a, cwd=None):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = ("import sys\nfrom importlib.machinery import SourceFileLoader\n"
+        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
                  f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=cwd or self.origem, env=self.env,
@@ -2111,6 +2113,7 @@ class Autores(unittest.TestCase):
     nu local, o principal fica fora da pasta das cópias, o gh é um falso que não pode rodar, sem SANDBOX_RUNTIME nem token herdado
     e com HOME e XDG_STATE_HOME temporários (AR-4)."""
     def setUp(self):
+        proc_legivel.ligar(self)
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
         fora = Path(t.name).resolve()
@@ -2140,7 +2143,7 @@ class Autores(unittest.TestCase):
 
     def copia(self, *a):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = ("import sys\nfrom importlib.machinery import SourceFileLoader\n"
+        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
                  f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=self.principal, env=self.env,

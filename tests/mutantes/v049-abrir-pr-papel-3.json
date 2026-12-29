@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-abrir-pr-papel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E1.4225 (v049): o programa vindo de substituição recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if any(\"$(\" in r or \"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "para": "            if any(\"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E1.4225 (v049): o script vindo de crase recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if any(\"$(\" in r or \"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "para": "            if any(\"$(\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E1.4225 (v049): o programa vindo de variável recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if any(\"$(\" in r or \"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "para": "            if any(\"$(\" in r or \"`\" in r for r in rodam):",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E1.4225 (v049): a variável só na pasta do script não o torna opaco",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if any(\"$(\" in r or \"`\" in r or \"$\" in nome_do_caminho(r) for r in rodam):",
+      "para": "            if any(\"$(\" in r or \"`\" in r or \"$\" in r for r in rodam):",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_ler_procurar_ou_citar_passa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E1.4225 (v049): fora de um interpretador, o que roda é o programa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not INTERPRETES.match(prog):\n        return palavras[0]\n",
+      "para": "    if False:\n        return palavras[0]\n",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_projeto_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E1.4225 (v049): sem comando (só atribuição), nada roda",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not palavras:\n        return \"\"\n    prog",
+      "para": "    if False:\n        return \"\"\n    prog",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_que_roda_sem_comando_ou_sem_arquivo_e_vazio"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E1.4225 (v049): sem arquivo no python, vazio",
+      "arquivo": "hooks/conformidade.py",
+      "de": "script_do_python(args) or \"\"",
+      "para": "script_do_python(args) or None",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_que_roda_sem_comando_ou_sem_arquivo_e_vazio"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "E1.4225 (v049): no python, o que roda é o script achado",
+      "arquivo": "hooks/conformidade.py",
+      "de": "script_do_python(args) or \"\"",
+      "para": "None or \"\"",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_que_roda_sem_comando_ou_sem_arquivo_e_vazio"
+      ]
+    }
+  ]
+}

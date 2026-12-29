@@ -70,8 +70,8 @@
       "id": "FCK-M7",
       "guarda": "FECHAR-SEM-AUTO-MERGE: o P6 confere os check-runs da marca antes do merge direto",
       "arquivo": "bin/forge-fechar",
-      "de": "    checks_do_head_verdes P6 \"$SECONDS\"\n",
-      "para": "    : checks_do_head_verdes P6 \"$SECONDS\"\n",
+      "de": "    checks_do_head_verdes P6 \"$SECONDS\" prova",
+      "para": "    : checks_do_head_verdes P6 \"$SECONDS\" prova",
       "testes": [
         "tests.test_fechar_lote.Promover.test_check_da_marca_terminado_com_falha_para_sem_merge"
       ]

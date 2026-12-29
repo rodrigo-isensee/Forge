@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-copia-une-arvore",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): o arquivo termina no tamanho dele",
+      "arquivo": "bin/forge-copia",
+      "de": "    while feito < tamanho:",
+      "para": "    while True:",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_os_iguais_sao_unidos_em_todo_nivel_e_a_linha_conta"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a passada termina com a última pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "        while abertas:",
+      "para": "        while True:",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_os_iguais_sao_unidos_em_todo_nivel_e_a_linha_conta"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a pasta termina no último nome",
+      "arquivo": "bin/forge-copia",
+      "de": "if (nome := next(nomes, None)) is None:",
+      "para": "if (nome := next(nomes, None)) is False:",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_os_iguais_sao_unidos_em_todo_nivel_e_a_linha_conta"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "COPIA-UNE-ARVORE (E1.4189): a passada inteira não vira aviso",
+      "arquivo": "bin/forge-copia",
+      "de": "({motivo})' if motivo else 'união de blocos'}",
+      "para": "({motivo})' if True else 'união de blocos'}",
+      "testes": [
+        "tests.test_forge_copia_unir.Une.test_os_iguais_sao_unidos_em_todo_nivel_e_a_linha_conta"
+      ]
+    }
+  ]
+}

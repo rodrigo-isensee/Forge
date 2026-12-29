@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-autoria-modulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a recusa ao ler vira lista vazia",
+      "arquivo": "hooks/_autoria.py",
+      "de": "    except OSError:\n        return []",
+      "para": "    except OSError:\n        return None",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_link_em_qualquer_nivel_e_recusado"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a linha que não é objeto não volta",
+      "arquivo": "hooks/_autoria.py",
+      "de": "if isinstance(r, dict) and r.get",
+      "para": "if r and r.get",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_linha_ilegivel_nao_derruba_as_outras"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a linha de outra base não volta",
+      "arquivo": "hooks/_autoria.py",
+      "de": " and r.get(\"base\") == real]",
+      "para": "]",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_linha_de_outra_base_no_arquivo_nao_volta"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "sem o arquivo a leitura responde lista vazia",
+      "arquivo": "hooks/_autoria.py",
+      "de": "    except FileNotFoundError:\n        return []",
+      "para": "    except FileNotFoundError:\n        raise",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_ler_nao_cria_e_distingue_sem_pasta_de_sem_registro"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a linha ilegível não derruba as outras",
+      "arquivo": "hooks/_autoria.py",
+      "de": "except (ValueError, RecursionError):",
+      "para": "except RecursionError:",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_linha_ilegivel_nao_derruba_as_outras"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a leitura não cria pasta",
+      "arquivo": "hooks/_autoria.py",
+      "de": "            if criar:\n",
+      "para": "            if True:\n",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_ler_nao_cria_e_distingue_sem_pasta_de_sem_registro"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a pasta que já existe serve",
+      "arquivo": "hooks/_autoria.py",
+      "de": "contextlib.suppress(FileExistsError)",
+      "para": "contextlib.suppress(KeyError)",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_a_gravacao_acrescenta"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "link não é seguido, em nível nenhum",
+      "arquivo": "hooks/_autoria.py",
+      "de": "flags | os.O_NOFOLLOW | os.O_NONBLOCK",
+      "para": "flags | os.O_NONBLOCK",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_link_em_qualquer_nivel_e_recusado"
+      ]
+    }
+  ]
+}

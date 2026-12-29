@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-forge-testes-mapa-mutante",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a regra do forge-mutante leva o test_forge_abrir_pr",
+      "arquivo": "bin/forge-testes",
+      "de": "\"test_forge_abrir_pr\", \"test_abrir_pr_create_sem_dica\")),",
+      "para": "\"test_abrir_pr_create_sem_dica\")),",
+      "testes": [
+        "tests.test_testes_tocados.PlanoAfetados.test_forge_mutante_leva_os_testes_que_o_rodam_pelo_forge_abrir_pr"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a regra do forge-mutante leva o test_abrir_pr_create_sem_dica",
+      "arquivo": "bin/forge-testes",
+      "de": "\"test_forge_abrir_pr\", \"test_abrir_pr_create_sem_dica\")),",
+      "para": "\"test_forge_abrir_pr\")),",
+      "testes": [
+        "tests.test_testes_tocados.PlanoAfetados.test_forge_mutante_leva_os_testes_que_o_rodam_pelo_forge_abrir_pr"
+      ]
+    }
+  ]
+}

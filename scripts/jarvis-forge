@@ -467,6 +467,12 @@ iniciar_soltar  # antes de ler o token: o laço nunca o tem
 # só o claude o recebe, por prefixo de ambiente: nunca em argv, no ambiente do tmux, em arquivo nem em mensagem (A1-A3, A5, A9, A10).
 gh_token=""
 avisou_token=0
+# LACO-SANDBOX-RUNTIME-INERTE: com a variável herdada (até vazia), a forge-copia recusa cada passada do laço e a recusa só ia ao
+# registro; aqui é o ambiente da própria sessão (no tmux, o do servidor), uma vez por abertura e fora do laço.
+if [ "$limpeza" = 1 ] && [ -n "${SANDBOX_RUNTIME+x}" ]; then
+  avisou_token=1
+  echo "jarvis-forge: AVISO: a limpeza periódica das cópias entregues não vai funcionar nesta sessão: SANDBOX_RUNTIME veio no ambiente e a forge-copia só apaga fora do sandbox. Saia e rode 'jarvis-forge' num terminal fora do sandbox (no tmux, o servidor também precisa ter sido aberto fora dele)." >&2
+fi
 if [ "$token_herdado" = 1 ]; then
   avisou_token=1
   echo "jarvis-forge: AVISO: ignorei o GH_TOKEN do ambiente; uso o token do login do gh ('gh auth switch' troca a conta)." >&2

@@ -12,9 +12,12 @@ com os PRs e as junções do GitLab (o ramo entre aspas), desde a última marca 
 última marca vX.Y.Z que não contém a REF (4.9: a da homolog também), minutos do 1.º commit da branch (t0, data do autor)
 ao merge (t1, data do committer); squash, mais de 50 commits, merge da homolog/main na branch ou t1 antes de t0 saem
 "não medido" com o motivo; PR de homolog, main ou release-<versão> não é item. Resumo: P50 e P85 com 20 itens ou mais."""
-import argparse, json, math, os, re, statistics, subprocess, sys
+import argparse, functools, json, math, os, re, statistics, subprocess, sys
 import datetime as dt
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # com -I, a pasta do script não entra sozinha
+from forge_pareceres import aviso_de_rede, rede_do_usuario  # noqa: E402
 
 TETO_PADRAO = 20
 FECHADAS = {"Pronto", "Fechado sem entrega"}
@@ -32,16 +35,51 @@ class Erro(Exception):
     pass
 
 
+# GIT-LIDO-CONFIG-DA-COPIA (v049 E1.4175): a config local da cópia não roda programa nem recebe credencial. O NEUTRO vale em todo
+# comando e chega à busca preguiçosa da cópia parcial; ssh, credencial e afins vêm do usuário (`rede_do_usuario`).
+NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false",
+          "-c", "maintenance.auto=false")
+REDE = ("ls-remote", "fetch")
+SEM_TRANSPORTE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}  # o git antigo só conhece a primeira
+
+
+@functools.lru_cache(maxsize=None)
+def protecao(raiz, comando):
+    """(opções globais, opções do comando de rede, ambiente, chaves da cópia trocadas); uma leitura da config por comando."""
+    opcoes, args, env, trocadas = rede_do_usuario(raiz, NEUTRO, [], (comando,), os.environ | {"GIT_TERMINAL_PROMPT": "0"}, None)
+    if opcoes is None:
+        raise Erro(f"não li a config do git em {raiz}")
+    if "GIT_ALLOW_PROTOCOL" in os.environ:  # a lista de quem chama segue valendo
+        env["GIT_ALLOW_PROTOCOL"] = os.environ["GIT_ALLOW_PROTOCOL"]
+    return opcoes, args[1:], env, trocadas
+
+
+def rodar(raiz, args, transporte=True):
+    """(resultado, chaves da cópia trocadas). Fora da rede, a cópia parcial ainda busca o objeto que falta, menos se a config dela
+    define o `uploadpack`: nenhuma opção o vence nessa busca, então ela não sai e a leitura falha."""
+    rede = args[0] in REDE
+    opcoes, do_comando, env, trocadas = protecao(raiz, args[0] if rede else "fetch")
+    if rede:
+        args = (args[0], *do_comando, *args[1:])
+    elif not transporte or "--upload-pack=git-upload-pack" in do_comando:
+        env = env | SEM_TRANSPORTE
+    else:
+        env = env | {"GIT_NO_LAZY_FETCH": os.environ.get("GIT_NO_LAZY_FETCH", "0")}
+    r = subprocess.run(["git", "-C", str(raiz), *NEUTRO, *opcoes, *args], capture_output=True,  # bytes: o CR do assunto chega inteiro
+                       stdin=subprocess.DEVNULL, env=env)
+    return r, trocadas if rede else []
+
+
 def git(raiz, *args):
-    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True,  # bytes: o CR do assunto chega inteiro
-                       stdin=subprocess.DEVNULL, env=os.environ | {"GIT_TERMINAL_PROMPT": "0"})
+    r, trocadas = rodar(raiz, args)
     if r.returncode != 0:
-        raise Erro(f"git {' '.join(args)}: {r.stderr.decode(errors='replace').strip()}")
+        aviso = "; " + aviso_de_rede(args[0], trocadas).removeprefix("forge-check: aviso: ") if trocadas else ""
+        raise Erro(f"git {' '.join(args)}: {r.stderr.decode(errors='replace').strip()}{aviso}")
     return r.stdout.decode(errors="replace")
 
 
 def existe(raiz, *args):
-    return subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0
+    return rodar(raiz, args, transporte=False)[0].returncode == 0
 
 
 def ref_padrao(raiz):
@@ -95,7 +133,10 @@ def ultima_marca(raiz, ref):
 def versao_seguinte(raiz, ref):
     try:
         texto = json.loads(git(raiz, "show", f"{ref}:.claude-plugin/plugin.json")).get("version", "")
-    except Erro:
+    except Erro as e:
+        if git(raiz, "ls-tree", "--full-tree", ref, "--", ".claude-plugin/plugin.json"):  # está na ref: a marca daria outra versão
+            raise Erro(f"o plugin.json da {ref} não se lê nesta cópia; se ela é parcial, tire o remote.<nome>.uploadpack da "
+                       f"config dela ou conte por uma cópia completa ({e})") from e
         texto = ultima_marca(raiz, ref) or "0.0.0"
     except (ValueError, AttributeError) as e:
         raise Erro(f"versão ilegível: plugin.json da {ref} ({e})") from e

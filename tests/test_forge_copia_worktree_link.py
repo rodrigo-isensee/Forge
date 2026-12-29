@@ -50,16 +50,20 @@ class WorktreeSemSeguirLink(varrer.BaseVarrer):
         sentinela = self.fora / "sentinela"
         sentinela.mkdir()
         (sentinela / "segredo").write_text("fica\n")
-        original, feito = os.open, []
+        original, rmtree, apagando, feito = os.open, shutil.rmtree, [], []
+
+        def apagar(nome, **k):  # a conferência de uso também abre `sub/`, antes: a troca espera o rmtree pelo fd
+            apagando.extend([nome] if k.get("dir_fd") is not None else [])
+            return rmtree(nome, **k)
 
         def abrir(caminho, flags, mode=0o777, *, dir_fd=None):
-            if dir_fd is not None and caminho == "sub" and not feito:
+            if apagando and dir_fd is not None and caminho == "sub" and not feito:
                 sub = next((self.wt / ".lixo").glob("w1-*")) / "sub"
                 feito.append(sub)
                 os.rename(sub, sub.with_name("sub-movida"))
                 os.symlink(sentinela, sub)
             return original(caminho, flags, mode, dir_fd=dir_fd)
-        with mock.patch.object(os, "open", side_effect=abrir):
+        with mock.patch.object(os, "open", side_effect=abrir), mock.patch.object(shutil, "rmtree", side_effect=apagar):
             rc, saida, _ = self.no_processo()
         self.assertTrue(feito, saida)  # a remoção passou pelo rmtree do processo, não por um git que apaga pelo caminho
         self.assertEqual(rc, 1, saida)

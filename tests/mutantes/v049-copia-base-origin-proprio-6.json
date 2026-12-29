@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-copia-base-origin-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K41",
+      "guarda": "A2: só o modo local pede o .git de verdade; o GitHub na worktree segue",
+      "arquivo": "bin/forge-copia",
+      "de": "modo == \"local\" and not dele",
+      "para": "True and not dele",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_na_worktree_o_github_segue_pela_rede"
+      ]
+    },
+    {
+      "id": "K42",
+      "guarda": "a URL sai do .git comum quando a pasta não tem .git de verdade",
+      "arquivo": "bin/forge-copia",
+      "de": "dele or comum",
+      "para": "dele or topo",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_na_worktree_o_github_segue_pela_rede"
+      ]
+    },
+    {
+      "id": "K43",
+      "guarda": "A2: a URL sai do .git conferido, não do que o commondir deu antes",
+      "arquivo": "bin/forge-copia",
+      "de": "dele or comum",
+      "para": "None or comum",
+      "testes": [
+        "tests.test_forge_copia_base.Principal.test_commondir_que_some_antes_da_conferencia_nao_da_a_url"
+      ]
+    },
+    {
+      "id": "K44",
+      "guarda": "A3: a base com refs vale",
+      "arquivo": "bin/forge-copia",
+      "de": "rc == 0 and not ler(",
+      "para": "rc == 0 and ler(",
+      "testes": [
+        "tests.test_forge_copia_base.AtualizarProprio.test_cria_do_principal_sem_rede_e_sem_nada_dele_alem_dos_objetos"
+      ]
+    },
+    {
+      "id": "K45",
+      "guarda": "a base que já existe segue pela rede no GitHub",
+      "arquivo": "bin/forge-copia",
+      "de": "        if local:\n            rc = conferir(",
+      "para": "        if True:\n            rc = conferir(",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_de_novo_traz_o_commit_novo_do_origin"
+      ]
+    },
+    {
+      "id": "K46",
+      "guarda": "a base nova segue pela rede no GitHub",
+      "arquivo": "bin/forge-copia",
+      "de": "        if local:\n            rc = git_fora(",
+      "para": "        if True:\n            rc = git_fora(",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_de_novo_traz_o_commit_novo_do_origin"
+      ]
+    }
+  ]
+}

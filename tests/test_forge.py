@@ -4687,6 +4687,8 @@ class CopiaDoCacheSemGit(ap.ForgeFalso):
                 self.assertIn(f"{self.NAO_CONFERIDA} (a cópia em uso do forge-check não é um clone git)", r.stderr)
 
 class FerramentaDefasadaNoProjeto(ap.Base):
+    TRAVOU_S = 300  # folga contra travamento, não medida de tempo: o comando leva cerca de 1 s, e a carga da máquina não decide o teste
+
     def setUp(self):
         super().setUp()
         self.proj = self.tmp / "proj"
@@ -4704,7 +4706,14 @@ class FerramentaDefasadaNoProjeto(ap.Base):
 
     def check(self, *args):
         return subprocess.run([sys.executable, str(self.plugin / "bin" / "forge-check"), *args, "--raiz", str(self.proj)],
-                              env=self.env, capture_output=True, text=True, timeout=60)
+                              env=self.env, capture_output=True, text=True, timeout=self.TRAVOU_S)
+
+    def test_comando_travado_derruba_o_teste(self):  # v049 E1.4299: a folga é maior, mas continua a existir
+        self.assertLessEqual(self.TRAVOU_S, 300)
+        (self.plugin / "bin" / "forge-check").write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+        self.TRAVOU_S = 1
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.check("docs")
 
     def test_cache_com_atraso_bloqueia_pr_entrega_e_brief_gerar(self):
         self.cache({"data": ap.HOJE, "defasado": True, "atual": "0.20.0", "ultima": "0.22.0"})
