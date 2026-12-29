@@ -100,8 +100,10 @@ class BaseEmUso(base.Clone):
             dele.write_text(texto)
         with self.subTest("FIFO"):
             os.mkfifo(alternates)
-            self.assertRecusa("(1)", repr(str(d)), "não li")
-            alternates.unlink()
+            try:
+                self.assertRecusa("(1)", repr(str(d)), "não li")
+            finally:
+                alternates.unlink()  # o FIFO que fica prende a escrita do caso seguinte
         with self.subTest("caminho entre aspas"):
             alternates.write_text('"/tmp/a\\tb"\n')
             self.assertRecusa("(1)", "entre aspas")
