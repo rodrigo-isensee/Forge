@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_forge_copia_interrompida.Interrompida.test_limpar_reconfere_a_worktree_depois_da_troca_de_nome"
       ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a remoção que falha diz onde está a sobra",
+      "arquivo": "bin/forge-copia",
+      "de": "        except OSError as erro:\n            raise OSError(erro.errno, f\"{erro.strerror}; a sobra",
+      "para": "        except ValueError as erro:\n            raise OSError(erro.errno, f\"{erro.strerror}; a sobra",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_rm_que_falha_sai_1_e_diz"
+      ]
     }
   ]
 }

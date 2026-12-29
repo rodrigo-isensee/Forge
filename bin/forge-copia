@@ -1853,7 +1853,12 @@ def pelo_lixo(real, marca, branch, admin=None):
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
         if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), admin, branch):
             return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
-        shutil.rmtree(marcar(lixo, novo), dir_fd=lixo)
+        novo = marcar(lixo, novo)
+        try:
+            shutil.rmtree(novo, dir_fd=lixo)
+        except OSError as erro:
+            raise OSError(erro.errno, f"{erro.strerror}; a sobra, já conferida, está em {LIXO}/{novo!r}, e o varrer --apagar da pasta das "
+                          "cópias a termina") from erro
     finally:
         os.close(casa)
         os.close(lixo)
