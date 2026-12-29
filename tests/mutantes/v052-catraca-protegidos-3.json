@@ -4,9 +4,9 @@
   "mutantes": [
     {
       "id": "M13",
-      "guarda": "PROTEGIDOS: a pasta bin/forge_tamanho/ é protegida",
+      "guarda": "PROTEGIDOS: o nome bin/forge_tamanho vale para pasta e link",
       "arquivo": "tests/catraca.py",
-      "de": "\"bin/forge_tamanho/\",",
+      "de": "\"bin/forge_tamanho\",",
       "para": "",
       "testes": [
         "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
@@ -14,9 +14,9 @@
     },
     {
       "id": "M14",
-      "guarda": "PROTEGIDOS: a pasta bin/forge_pareceres/ é protegida",
+      "guarda": "PROTEGIDOS: o nome bin/forge_pareceres vale para pasta e link",
       "arquivo": "tests/catraca.py",
-      "de": "\"bin/forge_pareceres/\",",
+      "de": "\"bin/forge_pareceres\",",
       "para": "",
       "testes": [
         "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
@@ -24,9 +24,9 @@
     },
     {
       "id": "M15",
-      "guarda": "PROTEGIDOS: a pasta bin/forge_autorizacao/ é protegida",
+      "guarda": "PROTEGIDOS: o nome bin/forge_autorizacao vale para pasta e link",
       "arquivo": "tests/catraca.py",
-      "de": "\"bin/forge_autorizacao/\",",
+      "de": "\"bin/forge_autorizacao\",",
       "para": "",
       "testes": [
         "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
@@ -50,6 +50,26 @@
       "para": "\"bin/forge_\",",
       "testes": [
         "tests.test_catraca.ModulosQueDecidemVeredito.test_modulo_que_so_mede_e_comentario_seguem_sem_rotulo"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "PROTEGIDOS: o nome do módulo, sem barra, pega o link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_tamanho\",",
+      "para": "\"bin/forge_tamanho/\",",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "PROTEGIDOS: hooks/_gh_api.py é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_gh_api.py\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
       ]
     }
   ]

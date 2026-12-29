@@ -2800,10 +2800,10 @@ class PoliticaDeConformidade(Base):
 
 
 class ModulosQueDecidemVeredito(Base):
-    """v052 E900.623: os arquivos de bin/ que decidem um veredito, ou rodam no processo da catraca, pedem o rótulo ao mudar."""
+    """v052 E900.623: os arquivos que decidem um veredito, ou rodam no processo da catraca, pedem o rótulo ao mudar."""
     MODULOS = tuple(f"bin/forge_{n}.py" for n in ("apoio_testes", "semaforo", "erros", "pronto", "run", "dono", "decisor", "controle",
                                                   "repo_codigo", "git", "comparar"))
-    ARQUIVOS = ("bin/forge-mutante",) + MODULOS
+    ARQUIVOS = ("bin/forge-mutante", "hooks/_gh_api.py") + MODULOS
     JA_PROTEGIDOS = ("bin/forge_tamanho.py", "bin/forge_pareceres.py", "bin/forge_autorizacao.py")
     # Roda a catraca com um gancho de auditoria e imprime, no fim, todo arquivo de bin/ que o processo dela abriu.
     ESPIAO = ("import atexit, os, runpy, sys\n"
@@ -2841,11 +2841,20 @@ class ModulosQueDecidemVeredito(Base):
         self.pedem_o_rotulo(repo, self.ARQUIVOS)
 
     def test_pasta_com_o_nome_do_modulo_pede_o_rotulo(self):
-        """`bin/<módulo>/` pede o rótulo como `bin/<módulo>.py`."""
-        pacotes = [rel.removesuffix(".py") + "/__init__.py" for rel in self.MODULOS + self.JA_PROTEGIDOS]
-        for rel in pacotes:
-            self.repo.escreve(rel, "x = 1\n")
-        self.pedem_o_rotulo(self.repo, pacotes)
+        """O nome do módulo vale para arquivo, pasta e link."""
+        nomes = [rel.removesuffix(".py") for rel in self.MODULOS + self.JA_PROTEGIDOS]
+        with self.subTest(como="pasta"):
+            pacotes = [nome + "/__init__.py" for nome in nomes]
+            repo = self.com_base(())
+            for rel in pacotes:
+                repo.escreve(rel, "x = 1\n")
+            self.pedem_o_rotulo(repo, pacotes)
+        with self.subTest(como="link"):
+            repo = self.com_base(("docs/pacote/__init__.py",))
+            (repo.dir / "bin").mkdir(exist_ok=True)
+            for nome in nomes:
+                (repo.dir / nome).symlink_to("../docs/pacote")
+            self.pedem_o_rotulo(repo, nomes)
 
     def test_modulo_protegido_apagado_movido_ou_link_pede_o_rotulo(self):
         for como in ("apagado", "movido", "link"):
