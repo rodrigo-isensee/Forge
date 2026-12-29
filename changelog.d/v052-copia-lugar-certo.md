@@ -1,0 +1,2 @@
+### Corrigido
+- `forge-copia` confere o lugar certo antes de confiar ou apagar: a sobra de instalação interrompida só sai pelo caminho real (na dúvida, fica, com aviso); a `extensions.worktreeConfig` do principal é lida pelo git em toda forma que ele aceita como ligada; com a pasta do git separada, o `varrer --apagar` confere também o settings do topo do repositório; e, dentro do sandbox, a base de objetos só vale se nada em `objects/` nem abaixo dela é gravável (v052 E900.758).

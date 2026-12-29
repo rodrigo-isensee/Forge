@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-copia-lugar-certo-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M7",
+      "guarda": "o include do principal não é confiável",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or any(c.startswith((\"include.\"",
+      "para": "    if rc and any(c.startswith((\"include.\"",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_worktreeconfig_ausente_ou_desligada_e_confiavel_e_o_include_nao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a worktreeConfig ligada não é confiável",
+      "arquivo": "bin/forge-copia",
+      "de": "    return rc == 1 or rc == 0 and set(ligada.split()) == {\"false\"}",
+      "para": "    return rc == 1 or rc == 0",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_worktreeconfig_ligada_em_toda_forma_do_git_nao_e_confiavel"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "quem lê o valor é o git",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--type=bool\", \"--get-all\"",
+      "para": "\"--get-all\"",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_worktreeconfig_ausente_ou_desligada_e_confiavel_e_o_include_nao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "um valor ligado entre vários conta",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--type=bool\", \"--get-all\"",
+      "para": "\"--type=bool\", \"--get\"",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_worktreeconfig_ligada_em_toda_forma_do_git_nao_e_confiavel"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "com a pasta do git separada, o topo é o do repositório corrente",
+      "arquivo": "bin/forge-copia",
+      "de": "        topos = {os.path.dirname(comum), topo_corrente()} - {\"\"}",
+      "para": "        topos = {os.path.dirname(comum)}",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_com_a_pasta_do_git_separada_o_settings_do_principal_vale_na_sombra"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o topo ao lado da pasta do git segue conferido",
+      "arquivo": "bin/forge-copia",
+      "de": "        topos = {os.path.dirname(comum), topo_corrente()} - {\"\"}",
+      "para": "        topos = {topo_corrente()} - {\"\"}",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_de_fora_de_repositorio_o_topo_segue_o_da_pasta_do_git"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "fora de repositório não há topo corrente",
+      "arquivo": "bin/forge-copia",
+      "de": "        topos = {os.path.dirname(comum), topo_corrente()} - {\"\"}",
+      "para": "        topos = {os.path.dirname(comum), topo_corrente()}",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_de_fora_de_repositorio_o_topo_segue_o_da_pasta_do_git"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-copia-lugar-certo-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M14",
+      "guarda": "dentro do sandbox, objects/ é conferida",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and (onde := gravavel(",
+      "para": "    if False and (onde := gravavel(",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_objects_ou_algo_abaixo_gravavel_nao_vale"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "fora do sandbox, objects/ não é percorrida",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and (onde := gravavel(",
+      "para": "    if (onde := gravavel(",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_nada_gravavel_vale_e_fora_do_sandbox_nao_se_olha"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a própria objects/ gravável não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.access(pasta, os.W_OK):\n        return pasta",
+      "para": "    if False:\n        return pasta",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_objects_ou_algo_abaixo_gravavel_nao_vale"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "link abaixo de objects/ não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if i.is_symlink() or os.access(i.path, os.W_OK):",
+      "para": "                    if os.access(i.path, os.W_OK):",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_link_ou_pasta_que_nao_se_le_abaixo_de_objects_nao_vale"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o que se escreve abaixo de objects/ não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if i.is_symlink() or os.access(i.path, os.W_OK):",
+      "para": "                    if i.is_symlink():",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_objects_ou_algo_abaixo_gravavel_nao_vale"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o percurso desce nas pastas",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if i.is_dir():\n                        pastas.append(i.path)",
+      "para": "                    if False:\n                        pastas.append(i.path)",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_objects_ou_algo_abaixo_gravavel_nao_vale"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "o percurso só desce em pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if i.is_dir():\n                        pastas.append(i.path)",
+      "para": "                    if True:\n                        pastas.append(i.path)",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_nada_gravavel_vale_e_fora_do_sandbox_nao_se_olha"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "a pasta que não se lê não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "        return str(erro)\n    return None",
+      "para": "        return None\n    return None",
+      "testes": [
+        "tests.test_copia_lugar_certo.Objetos.test_link_ou_pasta_que_nao_se_le_abaixo_de_objects_nao_vale"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-copia-lugar-certo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a pasta da sobra é aberta sem seguir link",
+      "arquivo": "bin/forge-copia",
+      "de": "        fd = abrir_sem_link([topo, *niveis])\n        try:\n            if link",
+      "para": "        fd = os.open(os.path.dirname(novo), os.O_RDONLY)\n        try:\n            if link",
+      "testes": [
+        "tests.test_copia_lugar_certo.Sobra.test_pasta_trocada_por_link_na_janela_nao_apaga_o_alvo_e_avisa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o .novo que é link só sai na falha do próprio clone",
+      "arquivo": "bin/forge-copia",
+      "de": "            if link and stat.S_ISLNK(",
+      "para": "            if stat.S_ISLNK(",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_que_sobrou_de_um_forge_copia_morto_e_apagado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a sobra ausente não é aviso",
+      "arquivo": "bin/forge-copia",
+      "de": "    except FileNotFoundError:\n        pass  # não há sobra",
+      "para": "    except ZeroDivisionError:\n        pass  # não há sobra",
+      "testes": [
+        "tests.test_copia_lugar_certo.Sobra.test_a_sobra_na_pasta_certa_sai_sem_aviso_e_a_ausente_tambem"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a sobra que ficou é dita a quem chama",
+      "arquivo": "bin/forge-copia",
+      "de": "não a apaguei pelo caminho real ({erro})\", file=sys.stderr)\n        return False",
+      "para": "não a apaguei pelo caminho real ({erro})\", file=sys.stderr)\n        return True",
+      "testes": [
+        "tests.test_copia_lugar_certo.Sobra.test_pasta_que_e_link_sem_sobra_no_alvo_nao_vale"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a instalação não segue pela pasta que é link",
+      "arquivo": "bin/forge-copia",
+      "de": "            return False  # também sem .novo",
+      "para": "            pass  # também sem .novo",
+      "testes": [
+        "tests.test_copia_lugar_certo.Sobra.test_pasta_que_e_link_sem_sobra_no_alvo_nao_vale"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o clone de blocos que falha tira o .novo",
+      "arquivo": "bin/forge-copia",
+      "de": "    tirar_sobra(topo, novo, link=True)",
+      "para": "    pass",
+      "testes": [
+        "tests.test_copia_lugar_certo.Sobra.test_clone_que_falha_tira_o_novo_pasta_ou_link_sem_tocar_o_alvo"
+      ]
+    }
+  ]
+}

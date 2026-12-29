@@ -67,8 +67,8 @@
       "id": "M23",
       "guarda": ".novo que virou link sai sem seguir",
       "arquivo": "bin/forge-copia",
-      "de": "os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)",
-      "para": "os.unlink(novo) if False else shutil.rmtree(novo)",
+      "de": "            if link and stat.S_ISLNK(os.lstat(nome, dir_fd=fd).st_mode):",
+      "para": "            if False:",
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_novo_trocado_por_link_durante_o_clone_e_recusado"
       ]

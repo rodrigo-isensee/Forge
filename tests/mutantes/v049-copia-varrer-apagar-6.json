@@ -36,8 +36,8 @@
       "id": "M37",
       "guarda": "COPIA-VARRER-APAGAR (A7, J10): a config do principal com worktreeConfig não é confiável",
       "arquivo": "bin/forge-copia",
-      "de": "return rc == 0 and not any(",
-      "para": "return rc == 0 or not any(",
+      "de": "    return rc == 1 or rc == 0 and set(ligada.split()) == {\"false\"}",
+      "para": "    return rc == 1 or rc == 0",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_j10_principal_com_worktreeconfig_nao_remove_worktree"
       ]
