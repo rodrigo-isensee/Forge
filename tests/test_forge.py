@@ -6704,7 +6704,7 @@ class VoltaComRecomendacao(unittest.TestCase):
         self.pedido.write_text(PEDIDO + f"\n## Histórico\n- 2026-10-19 16:00: entrega conferida {self.c1}\n", encoding="utf-8")
         self.rel_anterior = "docs/briefs/pedido-sintetico-dev-exemplo-1.md"
         (self.repo / "docs" / "briefs").mkdir(parents=True)
-        anterior = trocar(self.ANTERIOR.read_text(encoding="utf-8"), "\n", "\nBranch: melhoria/x  Base: develop\nEtapa: codigo   Cobre: E1.1\n", 1)  # G1.1: o anterior é do item; E1.1495: e cobre a etapa
+        anterior = trocar(self.ANTERIOR.read_text(encoding="utf-8"), "\n", "\nBranch: melhoria/x   Base: develop\nEtapa: codigo   Cobre: E1.1\n", 1)  # G1.1: o anterior é do item; E1.1495: e cobre a etapa
         (self.repo / self.rel_anterior).write_text(anterior, encoding="utf-8")
         self.parecer(self.ACHADOS)
 
