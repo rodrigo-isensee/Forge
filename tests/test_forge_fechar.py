@@ -274,7 +274,7 @@ class LimparClones(unittest.TestCase):
         r = self.limpar()
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertTrue(self.resumo(r)[0].endswith(" clone=pendente"))
-        self.assertIn(f"rm -rf -- {d}", r.stdout)
+        self.assertRegex(r.stdout, rf"rm -rf -- {d.parent}/\.lixo/c1-\d+-ok\n")  # o nome que o terminar_lixo do forge-copia termina
 
 
 def envelhecer(p, dias=3):

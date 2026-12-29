@@ -58,8 +58,8 @@
       "id": "M6",
       "guarda": "limpar_clones pergunta ao preso_na_copia antes de apagar",
       "arquivo": "bin/forge-fechar",
-      "de": "    if preso_na_copia || {",
-      "para": "    if false || {",
+      "de": "  preso_na_copia || {",
+      "para": "  false || {",
       "testes": [
         "tests.test_forge_fechar.LimparClones.test_arquivo_novo_fica"
       ]

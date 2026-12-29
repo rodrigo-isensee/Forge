@@ -92,7 +92,7 @@ class Mapa(unittest.TestCase):
             "bin/forge-upgrade": ["test_atualizar", "test_atualizar_git_neutro", "test_atualizar_grava_git_neutro", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
             "bin/forge-copia": ["test_copia_limpar_corrida", "test_copia_limpar_trava", "test_forge", "test_forge_copia", "test_forge_copia_base", "test_forge_copia_deps", "test_forge_copia_em_uso", "test_forge_copia_branch_padrao", "test_forge_copia_gc", "test_forge_copia_gerados", "test_forge_copia_interrompida", "test_forge_copia_nome", "test_forge_copia_rele_status", "test_forge_copia_tmp_pack", "test_forge_copia_unir", "test_forge_copia_unir_deps",
                                 "test_forge_copia_limpar_worktree", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_worktree_msg",
-                                "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia"],  # v049 E1.2949: o _limpar_worktree; v049 E1.1405: o test_salvar_clone_forge_copia roda o forge-copia clone
+                                "test_fechar_limpar_corrida", "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia"],  # v049 E1.2949: o _limpar_worktree; v049 E1.1405: o test_salvar_clone_forge_copia roda o forge-copia clone
         }
         # v0478 (review A2): todo arquivo do primeiro nível de bin/, hooks/ e scripts/ leva também o teste do índice
         casos = {c: e + (["test_indice_forge"] if c.split("/")[0] in ("bin", "scripts") else []) for c, e in casos.items()}
