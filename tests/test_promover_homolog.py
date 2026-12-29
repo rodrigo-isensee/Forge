@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 import test_fechar_lote as lote  # noqa: E402  (o módulo: o ambiente do --promover do bin/forge-fechar, sem herdar os testes dele)
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "promover-homolog.py"
@@ -137,7 +138,7 @@ class Promover(unittest.TestCase):
         self.escrever(".claude-plugin/plugin.json", json.dumps({"name": "forge", "version": "0.2.0"}))
         self.avancar(CHANGELOG_md=CHANGELOG.format(np="", v="0.2.0") + "\n## [0.1.0] - 2026-10-21\n- y\n", **extra)
         sha = self.git("rev-parse", "HEAD")
-        self.escrever("docs/reviews/release-0.2.0.md", PARECER.format(p="release-0.2.0", v="aprovado").replace("abc", sha))
+        self.escrever("docs/reviews/release-0.2.0.md", trocar(PARECER.format(p="release-0.2.0", v="aprovado"), "abc", sha))
         self.escrever("docs/qa/release-0.2.0.md", QA.format(p="release-0.2.0", c=sha))
 
     def roda(self, *args, env=None):
@@ -246,7 +247,7 @@ class Pareceres(Promover):
         """Com frontmatter e sem o valor de `parecer`, para. O .md sem frontmatter deixou de ser parecer (E14.714): o
         caso está em test_documento_sem_frontmatter_nao_e_parecer_e_sai_da_conta."""
         self.pronta()
-        self.avancar(docs__security__d5b_md=PARECER.format(p="d5b", v="aprovado").replace("parecer: aprovado\n", ""))
+        self.avancar(docs__security__d5b_md=trocar(PARECER.format(p="d5b", v="aprovado"), "parecer: aprovado\n", ""))
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 1)
         self.assertIn("docs/security/d5b.md: parecer ''", r.stderr)
@@ -268,13 +269,13 @@ class Pareceres(Promover):
     def test_sem_frontmatter_fora_da_regra_livre_segue_parando(self):
         """E14.725 (A1 e A2 do review e da segurança do PR 1052): só o .md de docs/devops ou docs/security que não começa
         com `---` é documento livre; nas pastas de review e QA e com o `---` sem fechamento, para (sondas S1 a S4)."""
-        sem_fechamento = PARECER.format(p="s", v="reprovado").replace("---\n# R\n", "# R\n")
+        sem_fechamento = trocar(PARECER.format(p="s", v="reprovado"), "---\n# R\n", "# R\n")
         casos = {
             "docs/qa/s.md": "# QA reprovado\nparecer: reprovado\n",
             "docs/reviews/s.md": "# Review reprovado\nparecer: reprovado\n",
             "docs/reviews/f.md": sem_fechamento,
-            "docs/security/f.md": sem_fechamento.replace("tipo: review", "tipo: revisao-seguranca"),
-            "docs/devops/f.md": sem_fechamento.replace("tipo: review", "tipo: revisao-devops"),
+            "docs/security/f.md": trocar(sem_fechamento, "tipo: review", "tipo: revisao-seguranca"),
+            "docs/devops/f.md": trocar(sem_fechamento, "tipo: review", "tipo: revisao-devops"),
             "docs/reviews/bom.md": "\ufeff" + PARECER.format(p="s", v="reprovado"),
             "docs/reviews/branco.md": "\n" + PARECER.format(p="s", v="reprovado"),
         }
@@ -303,7 +304,7 @@ class Pareceres(Promover):
         self.pronta()
         for valor in ("reprovado", ""):
             with self.subTest(valor=valor):
-                self.avancar(docs__devops__antigo_md=ANTIGO.replace("pedido: velho", f"pedido: velho\nparecer: {valor}"))
+                self.avancar(docs__devops__antigo_md=trocar(ANTIGO, "pedido: velho", f"pedido: velho\nparecer: {valor}"))
                 r = self.roda("--dry-run")
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn(f"docs/devops/antigo.md: parecer '{valor}'", r.stderr)
@@ -312,9 +313,9 @@ class Pareceres(Promover):
         """E1.1685 A2 e A3: `contrato: 0` só no corpo não vale; `00`, `0 x` e `Contrato: 0` não são o `0` exato."""
         casos = {
             "corpo": "---\ntipo: review\ncontrato: 1\n---\ncontrato: 0\n",
-            "00": ANTIGO.replace("contrato: 0", "contrato: 00"),
-            "0 x": ANTIGO.replace("contrato: 0", "contrato: 0 x"),
-            "maiuscula": ANTIGO.replace("contrato: 0", "Contrato: 0"),
+            "00": trocar(ANTIGO, "contrato: 0", "contrato: 00"),
+            "0 x": trocar(ANTIGO, "contrato: 0", "contrato: 0 x"),
+            "maiuscula": trocar(ANTIGO, "contrato: 0", "Contrato: 0"),
         }
         self.pronta()
         for nome, texto in casos.items():
@@ -328,9 +329,9 @@ class Pareceres(Promover):
         """E1.2385: o `contrato: 0` só tira da conta o frontmatter sem erro pelo critério do forge-check (ler_frontmatter):
         chave indentada, chave com maiúscula (o `Parecer: reprovado` sumia) e chave repetida param a promoção."""
         casos = {
-            "indentada": ANTIGO.replace("contrato: 0", " contrato: 0"),
-            "maiuscula": ANTIGO.replace("pedido: velho", "pedido: velho\nParecer: reprovado"),
-            "repetida": ANTIGO.replace("contrato: 0", "contrato: 1\ncontrato: 0"),
+            "indentada": trocar(ANTIGO, "contrato: 0", " contrato: 0"),
+            "maiuscula": trocar(ANTIGO, "pedido: velho", "pedido: velho\nParecer: reprovado"),
+            "repetida": trocar(ANTIGO, "contrato: 0", "contrato: 1\ncontrato: 0"),
         }
         self.pronta()
         for nome, texto in casos.items():
@@ -346,7 +347,7 @@ class Pareceres(Promover):
         self.pronta()
         for sep in ("\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " "):
             with self.subTest(sep=repr(sep)):
-                self.avancar(docs__reviews__antigo_md=ANTIGO.replace("pedido: velho\n---", f"pedido: velho{sep}---\nparecer: reprovado\n---"))
+                self.avancar(docs__reviews__antigo_md=trocar(ANTIGO, "pedido: velho\n---", f"pedido: velho{sep}---\nparecer: reprovado\n---"))
                 r = self.roda("--dry-run")
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn("docs/reviews/antigo.md: parecer '", r.stderr)
@@ -354,7 +355,7 @@ class Pareceres(Promover):
     def test_contrato_zero_com_crlf_em_todas_as_linhas_segue_fora_da_conta(self):
         """E1.2436: com CRLF em toda linha os dois leitores concordam (cada linha é um pedaço só); segue fora da conta."""
         self.pronta()
-        self.avancar(docs__reviews__antigo_md=ANTIGO.replace("\n", "\r\n"))
+        self.avancar(docs__reviews__antigo_md=trocar(ANTIGO, "\n", "\r\n"))
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("fora da conta: docs/reviews/antigo.md", r.stdout)
@@ -362,7 +363,7 @@ class Pareceres(Promover):
     def test_contrato_zero_com_linha_em_branco_no_frontmatter_segue_fora_da_conta(self):
         """E1.2385: a linha em branco no frontmatter não é erro no forge-check; o documento antigo segue fora da conta."""
         self.pronta()
-        self.avancar(docs__reviews__antigo_md=ANTIGO.replace("pedido: velho", "\npedido: velho"))
+        self.avancar(docs__reviews__antigo_md=trocar(ANTIGO, "pedido: velho", "\npedido: velho"))
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("fora da conta: docs/reviews/antigo.md", r.stdout)
@@ -370,7 +371,7 @@ class Pareceres(Promover):
     def test_contrato_zero_fora_dos_pareceres_fica_como_hoje(self):
         """E1.1685 A4: o que não é `.md` ou começa com `_` segue ignorado, com ou sem `contrato: 0`."""
         self.pronta()
-        reprovado = ANTIGO.replace("pedido: velho", "pedido: velho\nparecer: reprovado")
+        reprovado = trocar(ANTIGO, "pedido: velho", "pedido: velho\nparecer: reprovado")
         self.escrever("docs/reviews/velho.txt", reprovado)
         self.avancar(docs__reviews___velho_md=reprovado)
         r = self.roda("--dry-run")
@@ -1127,11 +1128,11 @@ class LeitoresConcordam(unittest.TestCase):
         promover = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(promover)
         casos = {
-            "limpo": ANTIGO, "crlf": ANTIGO.replace("\n", "\r\n"), "branco": ANTIGO.replace("pedido: velho", "\npedido: velho"),
-            "lista": ANTIGO.replace("pedido: velho", "pedido: [a, b]"), "sem espaço": ANTIGO.replace("contrato: 0", "contrato:0"),
-            "indentada": ANTIGO.replace("contrato: 0", " contrato: 0"), "maiuscula": ANTIGO.replace("pedido", "Pedido"),
-            "repetida": ANTIGO.replace("contrato: 0", "contrato: 1\ncontrato: 0"), "digito": ANTIGO.replace("pedido", "1pedido"),
-            "lista sem ]": ANTIGO.replace("pedido: velho", "pedido: [a, b"), "lista sem [": ANTIGO.replace("pedido: velho", "pedido: a]"),
+            "limpo": ANTIGO, "crlf": trocar(ANTIGO, "\n", "\r\n"), "branco": trocar(ANTIGO, "pedido: velho", "\npedido: velho"),
+            "lista": trocar(ANTIGO, "pedido: velho", "pedido: [a, b]"), "sem espaço": trocar(ANTIGO, "contrato: 0", "contrato:0"),
+            "indentada": trocar(ANTIGO, "contrato: 0", " contrato: 0"), "maiuscula": trocar(ANTIGO, "pedido", "Pedido"),
+            "repetida": trocar(ANTIGO, "contrato: 0", "contrato: 1\ncontrato: 0"), "digito": trocar(ANTIGO, "pedido", "1pedido"),
+            "lista sem ]": trocar(ANTIGO, "pedido: velho", "pedido: [a, b"), "lista sem [": trocar(ANTIGO, "pedido: velho", "pedido: a]"),
             "sem fechamento": "---\ntipo: review\ncontrato: 0\n# corpo\n",
         }
         for nome, texto in casos.items():
