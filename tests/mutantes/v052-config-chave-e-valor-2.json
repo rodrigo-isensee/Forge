@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CCV-M9",
+      "guarda": "E900.724: o -- que abre a linha não encerra as opções",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a == \"--\" and i == 0:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_traco_duplo_inicial_nao_encerra_as_opcoes"
+      ]
+    },
+    {
+      "id": "CCV-M10",
+      "guarda": "E900.724: a opção fora da lista positiva conta como gravação",
+      "arquivo": "hooks/conformidade.py",
+      "de": "o.split(\"=\", 1)[0] not in CONFIG_ACAO_QUE_LE | CONFIG_NEUTRA | CONFIG_ESCRITA",
+      "para": "False",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_opcao_desconhecida_conta_como_gravacao"
+      ]
+    },
+    {
+      "id": "CCV-M11",
+      "guarda": "E900.724: a opção de gravação grava mesmo com só a chave",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or any(a in CONFIG_ESCRITA for a in args)\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_opcao_de_gravacao_vale_com_so_a_chave"
+      ]
+    },
+    {
+      "id": "CCV-M12",
+      "guarda": "E900.724: com o -- na frente e opções, o objeto de troca recusa também na leitura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if (grava or args[:1] == [\"--\"] and opcoes) and",
+      "para": "if grava and",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_depois_do_traco_duplo_nada_e_opcao"
+      ]
+    },
+    {
+      "id": "CCV-M13",
+      "guarda": "E900.724: com opção desconhecida, a chave é qualquer palavra da linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if duvida:  # a opção desconhecida pode levar valor",
+      "para": "        if False:  # a opção desconhecida pode levar valor",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_opcao_desconhecida_conta_como_gravacao"
+      ]
+    },
+    {
+      "id": "CCV-M14",
+      "guarda": "E900.724: o --worktree não libera a linha com opção desconhecida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and not do_merge and not duvida:",
+      "para": "and not do_merge:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_opcao_desconhecida_conta_como_gravacao"
+      ]
+    },
+    {
+      "id": "CCV-M15",
+      "guarda": "E900.724: a dica da opção desconhecida diz o motivo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if duvida:  # o motivo da recusa",
+      "para": "if False:  # o motivo da recusa",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_a_dica_diz_onde_vai_a_opcao"
+      ]
+    },
+    {
+      "id": "CCV-M16",
+      "guarda": "E900.724: a forma curta de --type leva valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"--blob\", \"-t\", \"--type\"",
+      "para": "\"--blob\", \"--type\"",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_opcao_com_valor_separado"
+      ]
+    }
+  ]
+}

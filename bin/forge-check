@@ -1055,7 +1055,8 @@ def commit_vale(raiz, commit, ate="HEAD", base=None, livres=LIVRES, estritos=(),
     cod, _ = git(raiz, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
     if cod:
         return "commit não existe no repositório"
-    cod, saida = git(raiz, "diff", "--name-only", "-z", "--no-renames", commit, ate, bruto=True)
+    cod, saida = git(raiz, "diff-tree", "-r", "--name-only", "-z", "--no-renames", SEM_IGNORAR_SUBMODULO, "--end-of-options",
+                     so_um_commit(commit), so_um_commit(ate), "--", bruto=True)
     if cod:
         return f"não foi possível comparar com {ate}"
     fora = [f for f in nomes_z(saida) if desatualiza(f, livres)]
@@ -1129,8 +1130,12 @@ def arquivos_da_entrega(raiz, ref=None, base=None, desde=None):
     b = base_da_entrega(raiz, base, so_a_pedida=True)  # uma só leitura da base: a falha no Base-sha dado nunca cai para as BASES (A6 da segurança)
     if not b:
         return None if base else []  # base dada que não lê é falha do git (C-1); sem base nenhuma não há como saber (o modo "estrita" do `pr`)
-    cod, saida = git(raiz, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
-                     f"{b}...{ref or 'HEAD'}", "--", bruto=True)
+    # v052 E900.581: `diff-tree`, que não relê a config nem segue as chaves `diff.*` do usuário (ordem, submódulo, pasta, algoritmo)
+    forma, fim = ("diff-tree", "-r", "--name-only", "-z", "--no-renames", SEM_IGNORAR_SUBMODULO), (so_um_commit(ref or "HEAD"), "--")
+    cod, saida = git(raiz, *forma, "--merge-base", "--end-of-options", b, *fim, bruto=True)
+    if cod:  # o `--merge-base` recusa várias bases comuns: vale a primeira, a do `base...ref`; sem nenhuma, sai vazia e o git falha
+        mb = git(raiz, "merge-base", "--end-of-options", b, fim[0])[1]
+        cod, saida = git(raiz, *forma, "--end-of-options", mb, *fim, bruto=True)
     if cod:
         return None
     nomes = nomes_z(saida)
@@ -1299,8 +1304,10 @@ def classe_das_mudancas(mudancas, catraca, contar):
 def linhas_do_diff(raiz, de, ate, nomes):
     """(linhas acrescentadas e removidas, tem binário) do diff `-U0` de `nomes` em `de`..`ate`; None se o git falha. Pelo patch, não
     pelo `--numstat`: as linhas de cabeçalho ficam antes do primeiro `@@` de cada arquivo, e o conteúdo sempre tem prefixo."""
-    cod, saida = git(raiz, "--literal-pathspecs", "diff", "-U0", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv",
-                     de, ate, "--", *nomes, bruto=True)
+    # o `--literal-pathspecs` vai pelo ambiente: a opção global antes do subcomando faria o `git()` reler a config
+    cod, saida = git(raiz, "diff-tree", "-r", "-U0", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv",
+                     SEM_IGNORAR_SUBMODULO, "--end-of-options", so_um_commit(de), so_um_commit(ate), "--", *nomes, bruto=True,
+                     ambiente={"GIT_LITERAL_PATHSPECS": "1"})
     if cod:
         return None
     total, binario, no_cabecalho = 0, False, True
@@ -1326,7 +1333,7 @@ def mudancas_da_entrega(raiz, ref=None, base=None):
     mb = mb.split()[0] if not cod and mb else ""
     if not b or not SHA40.match(mb):
         return None, None
-    cod, saida = git(raiz, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", mb, ref or "HEAD", "--", bruto=True)
+    cod, saida = git(raiz, "diff-tree", "-r", "--raw", "-z", "--no-renames", SEM_IGNORAR_SUBMODULO, mb, ref or "HEAD", "--", bruto=True)
     cod_p, pastas = git(raiz, "ls-tree", "-r", "-d", "-z", "--name-only", mb, bruto=True)
     if cod or cod_p:
         return None, None
@@ -2896,6 +2903,13 @@ def sha_do_commit(raiz, ref):
         return None
     cod, saida = git(raiz, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}")
     return saida if not cod and SHA40.match(saida) else None
+
+
+def so_um_commit(ref):
+    """`ref` na forma que o git só aceita para UM commit, sem o processo a mais do `sha_do_commit`. No `diff-tree`, `a..b`, `x^!` e `--`
+    dariam 0 e vazio, a diferença vazia que não houve. O `^{commit}` faz o git recusar o `x^!`, o `x^@`, o `--`, a opção e o nome de
+    arquivo; o intervalo ainda passaria, e o git o reconhece pelo `..`, que nome de ref não tem: vira a ref vazia, que ele recusa."""
+    return "" if ".." in ref else f"{ref}^{{commit}}"
 
 
 def e_ancestral(raiz, antigo, novo):

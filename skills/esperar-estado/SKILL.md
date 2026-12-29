@@ -5,7 +5,7 @@ description: Espera pelo estado (o PR, com saída em MERGED ou CLOSED; o envio e
 
 # Esperar pelo estado
 
-Espere o PR, não os checks: um laço sobre eles (`gh pr checks --watch`) não termina.
+Espere o PR, não os checks: `gh pr checks --watch` não termina. Uma rodada do CI: `envio-longo.md`.
 
 ## Regras
 1. **Espere o estado do objeto, não o processo.** O PR fica `MERGED` ou `CLOSED`; o envio grava `rc=` no log.
@@ -25,8 +25,8 @@ n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state -
 ## A saída do laço
 | Saída | O que fazer |
 |---|---|
-| `fim=MERGED` | Integrado: limpeza e relatório; não espere check. |
-| `fim=CLOSED` | Fechado: relate; não reabra sozinho. |
+| `fim=MERGED` | Limpeza e relatório; não espere check. |
+| `fim=CLOSED` | Relate; não reabra sozinho. |
 | `fim=checks:0` ou `3` | Testes verdes; no `3`, falta parecer ou rótulo: relate. |
 | `fim=checks:1` | Erro, sem `pass`, check reprovado ou desconhecido: leia `gh pr checks <n>`. |
 | `fim=sem-ci` | Sem rodada em 2 min: leia `gh pr view <n> --json mergeStateStatus`. `DIRTY` (conflito): traga a base e envie. Senão, `gh run list --branch <branch>`. |

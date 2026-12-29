@@ -22,8 +22,9 @@ que tem remoto desse repositório; sem ele, recusa (INCIDENTE-HOOK-PARECER-CONTO
 de projeto, GH_REPO exportado antes na linha recusa: o hook não lê o valor (GH-REPO-EXPORTADO).
 O `gh pr create` fora do rascunho decide pelo resultado que o `forge-check pr` gravou para o mesmo head, branch e base
 (PR-HOOK-PRAZO, `verificar` com `gravado`): sem o aprovado, recusa e diz o comando a rodar antes. O `gh pr ready` e o
-`gh pr merge` usam o mesmo resultado como atalho (E2.117): o aprovado do mesmo head e base decide sem refazer a checagem, o
-reprovado recusa e, sem ele, a conferência de hoje decide como antes (o prazo vencido diz o comando que grava o resultado).
+`gh pr merge` usam o mesmo resultado como atalho (E2.117): o aprovado do mesmo head e base decide sem refazer a checagem só
+quando a cópia, a sessão e o repositório de destino são do Forge (`no_forge`), o reprovado recusa e, nos outros casos, a
+conferência de hoje decide como antes (o prazo vencido diz o comando que grava o resultado ou de onde rodar o gh).
 No clone do Forge, o `gh pr ready` de `promocao/<versão>` não pede parecer com o nome da branch: decide pela conferência
 da promoção (`promocao`, E900.398), com prazo próprio. O `gh pr merge` dela não muda: segue pedindo o parecer.
 Falha fechado nas ações críticas (ADR 0009, seção 7), também no clone do Forge.
@@ -119,6 +120,10 @@ READY_COM_VALOR = {"-R", "--repo"}
 VERDADE = {"1", "t", "true"}  # o que o `gh` aceita como verdadeiro em `--draft=<valor>`
 MERGE_PR_COM_VALOR = {"-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email",
                       "--match-head-commit", "-R", "--repo"}
+# as do `gh pr merge` e do `gh pr ready` sem valor: a opção fora das duas listas o `repos_citados` não lê
+PR_SEM_VALOR = {"--merge", "-m", "--squash", "-s", "--rebase", "-r", "--auto", "--disable-auto", "--admin", "--delete-branch",
+                "-d", "--undo"}
+PALAVRA_DO_GH = re.compile(r"(--[^=]*|-.|)(=?)(.*)", re.S)  # (opção ou "", o `=`, o valor colado ou a palavra solta)
 API_COM_VALOR = {"-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "--input", "-q", "--jq",
                  "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
 ENDPOINT_MERGE = re.compile(r"pulls/\d+/merge\b")
@@ -181,8 +186,13 @@ BASES = ("develop", "origin/develop", "main", "origin/main", "master", "origin/m
 # com a branch e a base citadas para o shell; vai na cauda da recusa (`prazo_vencido`), depois do corte de 200 caracteres, inteiro.
 # E1.3110: o pedido único da branch vai citado; sem ele, e sem a base, marcadores sem `<>`, que colados no shell redirecionariam
 CONTORNO_DO_PRAZO = "rode antes {} pr {} --ref {} --base {}"
+# PARECER-ATALHO-DO-FORGE (v052): o do clone do Forge em que o atalho do resultado gravado não vale (`no_forge`)
+CONTORNO_DO_LUGAR = ("rode o gh de um clone em ~/.forge-contrib/wt/, numa sessão do Forge, sozinho na chamada (só o cd antes) "
+                     "ou com -R do Forge")
 # `gravado` do `verificar`: o `gh pr create` exige o resultado gravado; `gh pr ready` e `gh pr merge` o usam como atalho (E2.117)
 EXIGE, ATALHO = "exige", "atalho"
+# o repositório em que o `gh pr ready` ou `merge` vai agir (`destino_do_gh`)
+DESTINO_FORGE, DESTINO_OUTRO, DESTINO_ILEGIVEL = "forge", "outro", "ilegivel"
 
 
 def so_le_ou_espera(script):
@@ -926,23 +936,43 @@ def exigidos_sem_pedido(fc, raiz, ref, base):
     return fc.pareceres_exigidos(classe, infra, seguranca), classe
 
 
-def verificar(hook, raiz, branch, ref, base, dica="", gravado=None):
+def no_forge(fc, raiz, destino):
+    """PARECER-ATALHO-DO-FORGE (v052): a cópia, a sessão e o destino do `gh` são do Forge: `raiz` é clone dele, filho direto
+    da área (`area_do_forge`, pelo caminho real), a sessão (`CLAUDE_PROJECT_DIR`) também é clone dele e `destino()`
+    (`destino_do_gh`), lido por último porque roda git, é DESTINO_FORGE."""
+    return (e_clone_do_forge(raiz) and e_clone_do_forge(raiz_declarada())
+            and Path(os.path.realpath(raiz)).parent == fc.area_do_forge() and destino() == DESTINO_FORGE)
+
+
+def versao_no_git(raiz, *commits):
+    """Algum dos commits traz o `.forge/versao` (é de projeto), lido sem `git replace`? Commit que falta (None, a base que
+    não se resolve) e git que falha valem como sim."""
+    return None in commits or any(git(raiz, "ls-tree", "--full-tree", c, "--", ".forge/versao", ambiente=SEM_SUBSTITUICAO)
+                                  != (0, "") for c in commits)
+
+
+def verificar(hook, raiz, branch, ref, base, dica="", gravado=None, destino=lambda: DESTINO_ILEGIVEL):
     """Bloqueia se a branch não tem os pareceres exigidos aprovados e válidos. Os exigidos são os do `forge-check` (P5: a classe
     da entrega mais os gatilhos de segurança e devops; o review vale sempre). `dica` abre o motivo. `gravado` (PR-HOOK-PRAZO): o
     resultado que o `forge-check pr` gravou para o mesmo head, branch e base decide sem refazer a checagem (o aprovado libera, o
     reprovado recusa). Sem ele, a conferência de hoje decide e o prazo vencido diz o comando que o grava; com `EXIGE` (o
     `gh pr create`), a recusa vem mesmo sem violação; com `ATALHO` (`gh pr ready` e `gh pr merge`, E2.117), sem violação libera.
-    Fora do clone do Forge, o `ATALHO` só recusa pelo reprovado e nunca libera pelo aprovado: no Forge, o CI de pareceres é o
-    segundo portão; no projeto, não há outro, e a conferência de hoje decide."""
+    O `ATALHO` recusa pelo reprovado em todo lugar e só libera pelo aprovado quando a cópia, a sessão e o destino do `gh` são do
+    Forge (`no_forge`) e nem o commit conferido nem a base trazem o `.forge/versao` (`versao_no_git`): lá, o CI de pareceres é
+    o segundo portão. Nos outros casos, a conferência de hoje decide, e o prazo vencido diz de onde rodar o gh. `destino`:
+    função sem argumento que lê o destino do `gh`; sem ela, o atalho não vale."""
     fc = forge_check()
     guarda_de_versao(fc, raiz)
     pedida = base
     base, _ = fc.base_do_delta(raiz, base, ref) if base else (None, None)  # a mesma base do `forge-check pr` (K-164)
     estado, motivo = fc.resultado_gravado_do_pr(raiz, branch, ref, base, pedida) if gravado else (None, None)
-    if estado == "aprovado" and (gravado == EXIGE or e_clone_do_forge(raiz)):
-        return  # A1 da segurança (E2.142): no projeto, o aprovado gravado é forjável e o merge não tem outro portão
     if estado == "reprovado":
         bloquear("R-REVIEW", f"{dica}{motivo}")
+    atalho = no_forge(fc, raiz, destino)
+    if estado == "aprovado" and (gravado == EXIGE or atalho and not versao_no_git(raiz, ref or "HEAD", base)):
+        return  # A1 da segurança (E2.142): no projeto, o aprovado gravado não basta e o merge não tem outro portão
+    if gravado == ATALHO and not atalho and e_clone_do_forge(raiz):  # gravar o resultado não ajuda: o atalho não vale aqui
+        motivo, hook.contorno_do_prazo = None, CONTORNO_DO_LUGAR
     if motivo:  # sem o resultado gravado, o prazo vencido da conferência de hoje diz o comando que o grava (o resto: CONTORNO_DO_TETO)
         forge_check_do_plugin = Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or PLUGIN) / "bin" / "forge-check"
         citados = (shlex.quote(branch), shlex.quote(pedida) if pedida else "BASE")
@@ -1082,8 +1112,8 @@ def promocao(hook, raiz, ramo):
     conferir_marca(raiz, sha, homolog)
 
 
-def pronto_de_pr(hook, pasta, alvo, desfaz):
-    """`gh pr ready` no clone do Forge: tirar o PR do rascunho exige o mesmo parecer do merge."""
+def pronto_de_pr(hook, pasta, alvo, desfaz, destino):
+    """`gh pr ready` no clone do Forge: tirar o PR do rascunho exige o mesmo parecer do merge. `destino`: o do `verificar`."""
     raiz = hook.projeto(pasta, clone_do_forge=True)
     if not raiz or not e_clone_do_forge(raiz) or desfaz:
         return  # nos projetos, nada muda; `--undo` volta o PR para rascunho
@@ -1101,7 +1131,7 @@ def pronto_de_pr(hook, pasta, alvo, desfaz):
                              "git fetch e tente de novo.")
     base = base_do_pr(raiz, branch)
     verificar(hook, raiz, branch, ref, next((b for b in (base, f"origin/{base}") if existe(raiz, b)), None),
-              "PR sai do rascunho só com parecer: ", gravado=ATALHO)
+              "PR sai do rascunho só com parecer: ", gravado=ATALHO, destino=destino)
 
 
 def merge(hook, pasta, alvos, branches):
@@ -1254,7 +1284,7 @@ def repo_da_url(alvo):
 def slug(texto):
     """`dono/repo` minúsculo do fim de `-R` ([HOST/]DONO/REPO) ou da URL de um remoto (https, ssh, `git@host:`); senão
     None."""
-    achado = FIM_DO_SLUG.search(str(texto))
+    achado = FIM_DO_SLUG.search(re.split(r"[?#]", str(texto))[0])  # o gh não lê a consulta nem o fragmento da URL
     return f"{achado.group(1)}/{achado.group(2)}".lower() if achado else None
 
 
@@ -1298,6 +1328,45 @@ def remotos_incertos(hook, resolvida, mexidas):
     return None
 
 
+def repos_citados(palavras):
+    """Todo repositório que um `gh pr merge` ou `gh pr ready` cita, na ordem (`GH_REPO=` de prefixo ou de lançador, cada `-R` e
+    `--repo`, também em grupo, `-dR x`, e a URL do PR), sem os valores das outras opções; None se o hook não lê o comando com
+    certeza: outra coisa que não `gh pr merge` ou `ready` por extenso (alias), `xargs`, expansão, curinga, `--` ou opção que ele não
+    conhece."""
+    (comando, lancadas), *_ = separar_lancadores(palavras)
+    if "xargs" in map(nome_do_caminho, palavras) or any(expande(p) or set("*?[{") & set(p) for p in palavras):
+        return None
+    prefixos = palavras[:depois_das_atribuicoes(palavras)] + lancadas
+    lidas, fila = collections.defaultdict(list), comando[1:]  # opção -> os valores dela; em "", as palavras soltas
+    while fila:
+        nome, igual, valor = PALAVRA_DO_GH.fullmatch(fila.pop(0)).groups()
+        if nome in MERGE_PR_COM_VALOR and not igual + valor:
+            valor, fila = "".join(fila[:1]), fila[1:]
+        elif nome in PR_SEM_VALOR and not igual:  # o grupo de curtas: `-dR x` é `-d -R x` (sem resto, sobra um `-` solto)
+            fila.insert(0, f"-{valor}")
+        lidas[nome].append(valor)
+    if not set(lidas) <= PR_SEM_VALOR | MERGE_PR_COM_VALOR | {""} or lidas[""][:2] not in (["pr", "merge"], ["pr", "ready"]):
+        return None
+    return ([a.partition("=")[2] for a in prefixos if a.startswith("GH_REPO=")] + lidas["-R"] + lidas["--repo"]
+            + [repo_da_url(s) for s in lidas[""] if "://" in s])
+
+
+def destino_do_gh(hook, pasta, palavras, mexidas, resolvida):
+    """O repositório em que o `gh pr merge` ou `gh pr ready` vai agir: DESTINO_FORGE só se todo repositório citado
+    (`repos_citados`) é o Forge ou, sem nenhum, se todos os remotos da cópia o são e nada na linha os muda
+    (`remotos_incertos`); DESTINO_OUTRO; ou DESTINO_ILEGIVEL, que vale como outro."""
+    citados = repos_citados(palavras)
+    if citados is None:
+        return DESTINO_ILEGIVEL
+    if citados:
+        repos = set(map(slug, citados))
+    elif "GH_REPO" in mexidas or remotos_incertos(hook, resolvida, mexidas):
+        return DESTINO_ILEGIVEL
+    else:
+        repos = remotos(copia_de_trabalho(pasta))  # fora de cópia de trabalho, `pasta_do_gh` já recusou
+    return DESTINO_FORGE if repos == {slug_do_forge()} else DESTINO_OUTRO
+
+
 def pasta_do_gh(hook, pasta, repo, mexidas=frozenset(), resolvida=True):
     """INCIDENTE-HOOK-PARECER-CONTORNADO: a pasta em que o hook confere `gh pr create`, `ready` ou `merge`. Num clone do
     Forge ou num projeto, a do gh, como antes. Noutra pasta (fora de cópia de trabalho ou numa cópia alheia, que qualquer
@@ -1338,7 +1407,7 @@ def pasta_do_gh(hook, pasta, repo, mexidas=frozenset(), resolvida=True):
                          "do clone (cd <clone>)")
 
 
-def merge_de_pr(hook, pasta, repo, alvo, metodos=frozenset()):
+def merge_de_pr(hook, pasta, repo, alvo, metodos, destino):
     raiz = hook.projeto(pasta, clone_do_forge=True)
     if not raiz:
         return
@@ -1359,7 +1428,8 @@ def merge_de_pr(hook, pasta, repo, alvo, metodos=frozenset()):
     if ref is None:
         bloquear("R-REVIEW", f"branch `{branch}` não existe localmente, sem parecer a conferir. Corrigir: "
                              "git fetch e tente de novo.")
-    verificar(hook, raiz, branch, ref, next((b for b in (base, f"origin/{base}") if existe(raiz, b)), None), gravado=ATALHO)
+    verificar(hook, raiz, branch, ref, next((b for b in (base, f"origin/{base}") if existe(raiz, b)), None), gravado=ATALHO,
+              destino=destino)
     so_merge_commit(branch, base, metodos)  # depois do parecer: a recusa dele vem antes
 
 
@@ -1581,10 +1651,11 @@ def conferir(hook, partes, pasta, branches, ambiente=SEM_AMBIENTE, acompanhado=F
         elif parte[0] == "pr":
             pull_request(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[5], mexidas), *gh_na), parte[2], parte[3], parte[4])
         elif parte[0] == "prready":
-            pronto_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[3], mexidas), *gh_na), parte[1], parte[2])
+            pronto_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[3], mexidas), *gh_na), parte[1], parte[2],
+                         functools.partial(destino_do_gh, hook, raiz_gh, palavras, *gh_na))
         elif parte[0] == "prmerge":
             merge_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[1], mexidas), *gh_na), parte[1], parte[2],
-                        parte[3])
+                        parte[3], functools.partial(destino_do_gh, hook, raiz_gh, palavras, *gh_na))
         elif parte[0] == "api":
             api_depois_de_cd_sem_resolver(hook, raiz_gh, parte[1], pasta is not None)  # A13 da E3.34
             merge_por_api(hook, raiz_gh, parte[1])

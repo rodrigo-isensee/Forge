@@ -1,0 +1,95 @@
+{
+  "pedido": "v052-parecer-atalho-do-forge",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a cópia é clone do Forge, e não projeto",
+      "arquivo": "hooks/parecer.py",
+      "de": "(e_clone_do_forge(raiz) and e_clone_do_forge(raiz_declarada())",
+      "para": "(True and e_clone_do_forge(raiz_declarada())",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_projeto_na_area_refaz"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a sessão é clone do Forge",
+      "arquivo": "hooks/parecer.py",
+      "de": "e_clone_do_forge(raiz_declarada())\n",
+      "para": "True\n",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_sessao_que_nao_e_do_forge_refaz"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a cópia é filha direta da área do Forge",
+      "arquivo": "hooks/parecer.py",
+      "de": "Path(os.path.realpath(raiz)).parent == fc.area_do_forge()",
+      "para": "True",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_clone_fora_da_area_refaz",
+        "tests.test_parecer_atalho_do_forge.CopiaESessao.test_subpasta_da_area_refaz"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a área se compara pelo caminho real da cópia",
+      "arquivo": "hooks/parecer.py",
+      "de": "Path(os.path.realpath(raiz)).parent == fc.area_do_forge()",
+      "para": "Path(raiz).parent == fc.area_do_forge()",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_area_por_link_libera"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o destino do gh é o Forge",
+      "arquivo": "hooks/parecer.py",
+      "de": "destino() == DESTINO_FORGE)",
+      "para": "True)",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_outro_repositorio_indicado_refaz"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o destino que o hook não lê vale como outro",
+      "arquivo": "hooks/parecer.py",
+      "de": "destino() == DESTINO_FORGE)",
+      "para": "destino() != DESTINO_OUTRO)",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_palavra_que_o_hook_nao_le_refaz"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a base que não se resolve vale como a que traz a versão",
+      "arquivo": "hooks/parecer.py",
+      "de": "return None in commits or any(git(",
+      "para": "return False or any(git(",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.VersaoNoGit.test_base_que_nao_se_resolve_refaz"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o git que falha vale como o que acha a versão",
+      "arquivo": "hooks/parecer.py",
+      "de": "!= (0, \"\") for c in commits)",
+      "para": "[1] != \"\" for c in commits)",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.VersaoNoGit.test_git_que_falha_refaz"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/parecer.py",
+      "trecho": "(gravado == EXIGE or e_clone_do_forge(raiz))",
+      "linha_base": 942,
+      "motivo": "a condição ficou mais estrita na linha nova, provada pelos mutantes M12 a M15"
+    }
+  ]
+}
