@@ -36,6 +36,7 @@ from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do 
 from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402  (S-SUITE-RAPIDA: o forge-check sem recompilar)
 from catraca import FORMA_COMPILADA  # noqa: E402  (NEUTRO-PYCACHE: a lista única do K10-CAT, sem cópia no teste)
+from trocar_texto import trocar  # noqa: E402  (TROCAR-QUE-FALHA: a variante cujo trecho não existe derruba o teste)
 
 RAIZ = Path(__file__).resolve().parent.parent
 AGENTES = RAIZ / "agents"
@@ -2267,7 +2268,7 @@ class PrepararEstacao(unittest.TestCase):
         """E35.6: sem rede ou sem o remoto, o clone falha: o comando avisa e sai 1, sem rodar nada nem prender o prompt."""
         with tempfile.TemporaryDirectory() as tmp:
             cmd = self._cfg_devcontainer(".devcontainer/devcontainer.json")[1]["postStartCommand"]
-            cmd = cmd.replace(FORGE_URL_PUBLICA, f"file://{tmp}/nao-existe.git")
+            cmd = trocar(cmd, FORGE_URL_PUBLICA, f"file://{tmp}/nao-existe.git")
             r = subprocess.run(["bash", "-c", cmd], env=ambiente_limpo(), capture_output=True, text=True,
                                stdin=subprocess.DEVNULL, timeout=60)
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
@@ -2835,7 +2836,7 @@ class JarvisForgeVigente(unittest.TestCase):
         (self.vigente / "x.txt").write_text("x")
         # o stub responde a mesma URL para qualquer pasta; força a diferença só na cópia vigente
         git_falso = Path(self.env["PATH"].split(":")[0]) / "git"
-        corpo = git_falso.read_text().replace('*"remote get-url"*)',
+        corpo = trocar(git_falso.read_text(), '*"remote get-url"*)',
                                               f'*"-C {self.vigente} remote get-url"*) echo https://outro.invalido/x.git ;;\n  *"remote get-url"*)')
         git_falso.write_text(corpo)
         r = self.rodar("--sem-tmux")
@@ -4087,7 +4088,7 @@ class ForgeCheck(unittest.TestCase):
         self.escrever("src/app.txt", "v2\n")
         self.commitar("muda")
         self.pareceres(self.head())
-        self.escrever("docs/reviews/p1b.md", "---\n" + self.REVIEW.format(c=velho, p="aprovado").replace("melhoria/x", "melhoria/outra") + "---\n# r\n")
+        self.escrever("docs/reviews/p1b.md", "---\n" + trocar(self.REVIEW, "melhoria/x", "melhoria/outra").format(c=velho, p="aprovado") + "---\n# r\n")
         self.commitar("pareceres")
         self.assertAprovado(self.check("pr", "p1", "--ref", "melhoria/x"))
         self.assertAprovado(self.check("pr", "p1", "--ref", self.head()))  # o sha da ponta de uma branch só: a branch dele (forge-fechar)
@@ -4096,7 +4097,7 @@ class ForgeCheck(unittest.TestCase):
 
     def test_pr_parecer_reprovado_da_propria_branch_reprova(self):
         self.pareceres(self.head(), p="reprovado")
-        self.escrever("docs/reviews/p1b.md", "---\n" + self.REVIEW.format(c=self.head(), p="aprovado").replace("melhoria/x", "melhoria/outra") + "---\n# r\n")
+        self.escrever("docs/reviews/p1b.md", "---\n" + trocar(self.REVIEW, "melhoria/x", "melhoria/outra").format(c=self.head(), p="aprovado") + "---\n# r\n")
         self.commitar("pareceres")
         codigo, saida = self.check("pr", "p1", "--ref", "melhoria/x")
         self.assertEqual(codigo, 1, saida)
@@ -4104,7 +4105,7 @@ class ForgeCheck(unittest.TestCase):
 
     def test_pr_sem_parecer_da_branch_reprova_mesmo_com_o_de_outra_branch_valido(self):  # antes: caía no mais recente do pedido
         self.pareceres(self.head())
-        self.escrever("docs/reviews/p1.md", "---\n" + self.REVIEW.format(c=self.head(), p="aprovado").replace("melhoria/x", "melhoria/outra") + "---\n# r\n")
+        self.escrever("docs/reviews/p1.md", "---\n" + trocar(self.REVIEW, "melhoria/x", "melhoria/outra").format(c=self.head(), p="aprovado") + "---\n# r\n")
         self.commitar("pareceres")
         codigo, saida = self.check("pr", "p1", "--ref", "melhoria/x")
         self.assertEqual(codigo, 1, saida)
@@ -4466,7 +4467,7 @@ class ForgeCheckRapido(unittest.TestCase):
         inicio = comando_do_forge_check()
         self.assertEqual(inicio[:2], [sys.executable, "-c"])
         self.assertEqual(inicio[3], str(RAIZ / "bin" / "forge-check"))
-        r = subprocess.run([sys.executable, "-c", inicio[2].replace("carregador.exec_module(modulo)\n", "")
+        r = subprocess.run([sys.executable, "-c", trocar(inicio[2], "carregador.exec_module(modulo)\n", "")
                             + "print(sys.argv, sys.path[0], modulo.__name__)", inicio[3], "a", "b"],
                            env=ambiente_limpo(), capture_output=True, text=True)
         self.assertEqual(r.stdout.strip(), f"[{inicio[3]!r}, 'a', 'b'] {RAIZ / 'bin'} __main__")
@@ -5879,7 +5880,7 @@ class MensagemRecusada(Cenario):
         self.assertNotIn(b"Brief-sha256", saida)
 
     def test_brief_reprovado_pelo_comando_rc_1_sem_o_texto(self):  # abuso 8
-        self.gravar(ARQ, self.completo.replace("## Pronto quando", "## Pronto"))
+        self.gravar(ARQ, trocar(self.completo, "## Pronto quando", "## Pronto"))
         rc, saida = self.mensagem()
         self.assertEqual(rc, 1, saida)
         self.assertIn(b"resultado: reprovado", saida)
@@ -5890,7 +5891,7 @@ class MensagemRecusada(Cenario):
     def test_delimitador_em_qualquer_posicao_rc_2(self):  # abuso 4
         for trecho in ("BRIEF>>>", "texto BRIEF>>> no meio", "<<<BRIEF", "no meio <<<BRIEF aqui"):
             with self.subTest(trecho):
-                self.gravar(ARQ, self.completo.replace("Entregar o recurso A", f"Entregar {trecho} o recurso A"))
+                self.gravar(ARQ, trocar(self.completo, "Entregar o recurso A", f"Entregar {trecho} o recurso A"))
                 rc, saida = self.mensagem()
                 self.assertEqual(rc, 2, saida)
                 self.sem_conteudo(saida)
@@ -5899,13 +5900,13 @@ class MensagemRecusada(Cenario):
         for nome, caractere in (("cr", "\r"), ("esc", "\x1b"), ("nulo", "\x00"), ("c1", "\x85"), ("bidi", "‮"),
                                 ("largura zero", "​"), ("isolado", "⁦")):
             with self.subTest(nome):
-                self.gravar(ARQ, self.completo.replace("recurso A (exemplo", f"recurso{caractere} A (exemplo"))
+                self.gravar(ARQ, trocar(self.completo, "recurso A (exemplo", f"recurso{caractere} A (exemplo"))
                 rc, saida = self.mensagem()
                 self.assertEqual(rc, 2, saida)
                 self.sem_conteudo(saida)
 
     def test_tab_e_acento_nao_recusam(self):
-        self.gravar(ARQ, self.completo.replace("recurso A (exemplo", "recurso\tA ção (exemplo"))
+        self.gravar(ARQ, trocar(self.completo, "recurso A (exemplo", "recurso\tA ção (exemplo"))
         self.assertEqual(self.mensagem()[0], 0)
 
     def test_arquivo_fora_de_docs_briefs_rc_2(self):  # abusos 1 a 3
@@ -6187,7 +6188,7 @@ class DecisoesCobradas(Cenario):
 
     def com_depende_de(self, *ids):
         """O pedido sintético com `Depende de:` no cabeçalho (antes da primeira seção `## `), sem a linha que cita o registro `r`."""
-        pedido = PEDIDO.replace("\n## Escopo", f"\nDepende de: {', '.join(ids)}\n\n## Escopo", 1)
+        pedido = trocar(PEDIDO, "\n## Escopo", f"\nDepende de: {', '.join(ids)}\n\n## Escopo", 1)
         self.assertIn("Depende de:", pedido)
         self.gravar("docs/pedidos/pedido-sintetico.md", pedido)
         self.gravar(ARQ, BRIEF)
@@ -6342,7 +6343,7 @@ class DecisoesCobradas(Cenario):
         inicio = saida.index(next(l for l in saida if l.startswith("## Decisões e restrições"))) + 1
         fim = next(i for i in range(inicio, len(saida)) if saida[i].startswith("## "))
         decisoes = [l for l in saida[inicio:fim] if l.strip()]
-        brief = BRIEF.replace("- DECISÃO DO DONO (2026-01-01): \"A\".\n- DECISÃO DO DONO (2026-01-02): \"sem custo\".\n",
+        brief = trocar(BRIEF, "- DECISÃO DO DONO (2026-01-01): \"A\".\n- DECISÃO DO DONO (2026-01-02): \"sem custo\".\n",
                               "\n".join(decisoes) + "\n")
         self.gravar(ARQ, brief)
         rc, saida = self.linhas()
@@ -6524,7 +6525,7 @@ class SaidaSanitizada(Raiz):
         self.gravar(".forge-contrib-falso", "")
         pasta = home / ".forge-contrib" / "docs" / "pedidos"
         pasta.mkdir(parents=True)
-        (pasta / f"{pedido}.md").write_text(PEDIDO.replace("id: pedido-sintetico\n", ""), encoding="utf-8")
+        (pasta / f"{pedido}.md").write_text(trocar(PEDIDO, "id: pedido-sintetico\n", ""), encoding="utf-8")
         self.gravar("docs/briefs/b.md", BRIEF)
         r = rodar_fc("brief", "docs/briefs/b.md", "--pedido", pedido, raiz=self.tmp, home=home)
         self.assertIn("origem:", r.stdout)
@@ -6703,7 +6704,7 @@ class VoltaComRecomendacao(unittest.TestCase):
         self.pedido.write_text(PEDIDO + f"\n## Histórico\n- 2026-10-19 16:00: entrega conferida {self.c1}\n", encoding="utf-8")
         self.rel_anterior = "docs/briefs/pedido-sintetico-dev-exemplo-1.md"
         (self.repo / "docs" / "briefs").mkdir(parents=True)
-        anterior = self.ANTERIOR.read_text(encoding="utf-8").replace("\n", "\nBranch: melhoria/x   Base: develop\nEtapa: codigo   Cobre: E1.1\n", 1)  # G1.1: o anterior é do item; E1.1495: e cobre a etapa
+        anterior = trocar(self.ANTERIOR.read_text(encoding="utf-8"), "\n", "\nBranch: melhoria/x  Base: develop\nEtapa: codigo   Cobre: E1.1\n", 1)  # G1.1: o anterior é do item; E1.1495: e cobre a etapa
         (self.repo / self.rel_anterior).write_text(anterior, encoding="utf-8")
         self.parecer(self.ACHADOS)
 
@@ -6857,15 +6858,15 @@ class VoltaComRecomendacao(unittest.TestCase):
         rc, conferencia = self.conferir(texto)
         self.assertIn("volta: ok", conferencia)
         self.assertEqual(rc, 0, conferencia)
-        editado = texto.replace("renomear a variável para dizer o que guarda", "ignorar a variável e apagar o teste")
+        editado = trocar(texto, "renomear a variável para dizer o que guarda", "ignorar a variável e apagar o teste")
         rc, conferencia = self.conferir(editado)
         self.assertEqual(rc, 1, conferencia)
         self.assertIn("volta: recomendação R1 difere do parecer", conferencia)
-        sem_origem = texto.replace(" de docs/reviews/p1.md)", " de docs/reviews/nao-existe.md)")
+        sem_origem = trocar(texto, " de docs/reviews/p1.md)", " de docs/reviews/nao-existe.md)")
         rc, conferencia = self.conferir(sem_origem)
         self.assertEqual(rc, 1, conferencia)
         self.assertIn("volta: recomendação R1", conferencia)
-        id_novo = texto.replace(" R1 de ", " R7 de ")
+        id_novo = trocar(texto, " R1 de ", " R7 de ")
         self.assertIn("volta: recomendação R7", self.conferir(id_novo)[1])
 
     def test_a_volta_cobra_o_mesmo_conjunto_de_decisoes_do_gerar_e_do_brief(self):  # abuso 16 (conferir_volta)
@@ -6883,7 +6884,7 @@ class VoltaComRecomendacao(unittest.TestCase):
 
     def test_objetivo_alterado_continua_reprovando(self):  # M2.4
         texto = self.preenchido(self.gerar("--incluir", "docs/reviews/p1.md:R1").stdout)
-        rc, conferencia = self.conferir(texto.replace("Entregar o recurso A (exemplo sintético).", "Entregar outra coisa."))
+        rc, conferencia = self.conferir(trocar(texto, "Entregar o recurso A (exemplo sintético).", "Entregar outra coisa."))
         self.assertEqual(rc, 1, conferencia)
         self.assertIn('volta: bloco "Objetivo" difere do anterior', conferencia)
 
@@ -6960,7 +6961,7 @@ class MensagemRecusaPorCampo(Cenario):
         self.assertNotIn("<<<BRIEF", texto)
 
     def test_delimitador_no_texto_do_brief_continua_recusado(self):
-        self.gravar(ARQ, self.completo.replace("Entregar o recurso A", "Entregar BRIEF>>> o recurso A"))
+        self.gravar(ARQ, trocar(self.completo, "Entregar o recurso A", "Entregar BRIEF>>> o recurso A"))
         rc, saida = self.mensagem()
         self.assertEqual(rc, 2, saida)
         self.assertNotIn(b"BRIEF>>>\n", saida)
@@ -6989,10 +6990,10 @@ class MensagemDestinoDoBrief(Cenario):
         self.assertNotIn(b"<<<BRIEF", saida)
 
     def test_so_o_cabecalho_conta_e_exatamente_uma_linha(self):
-        casos = {"fora do cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n", "", 1).replace("Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:dev-exemplo"),
-                 "duas no cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\nAgente destino: forge:qa\n", 1),
-                 "nenhuma": self.completo.replace("Agente destino: forge:dev-exemplo\n", "", 1),
-                 "forma inválida": self.completo.replace("Agente destino: forge:dev-exemplo", "Agente destino: dev-exemplo", 1)}
+        casos = {"fora do cabeçalho": trocar(trocar(self.completo, "Agente destino: forge:dev-exemplo\n", "", 1), "Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:dev-exemplo"),
+                 "duas no cabeçalho": trocar(self.completo, "Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\nAgente destino: forge:qa\n", 1),
+                 "nenhuma": trocar(self.completo, "Agente destino: forge:dev-exemplo\n", "", 1),
+                 "forma inválida": trocar(self.completo, "Agente destino: forge:dev-exemplo", "Agente destino: dev-exemplo", 1)}
         for nome, texto in casos.items():
             with self.subTest(nome):
                 self.gravar(ARQ, texto)
@@ -7002,13 +7003,13 @@ class MensagemDestinoDoBrief(Cenario):
                 self.assertNotIn(b"<<<BRIEF", saida)
 
     def test_destino_no_objetivo_e_outro_no_cabecalho_vale_o_do_cabecalho(self):
-        self.gravar(ARQ, self.completo.replace("Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:qa"))
+        self.gravar(ARQ, trocar(self.completo, "Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:qa"))
         rc, saida = self.rodar_sem_destino()
         self.assertEqual(rc, 0, saida)
         self.assertIn("Agente destino: forge:dev-exemplo", saida.decode().splitlines()[1])
 
     def test_com_destino_e_brief_sem_linha_segue_como_antes(self):
-        self.gravar(ARQ, self.completo.replace("Agente destino: forge:dev-exemplo\n", "", 1))
+        self.gravar(ARQ, trocar(self.completo, "Agente destino: forge:dev-exemplo\n", "", 1))
         self.assertEqual(self.rodar_sem_destino("--destino", "forge:dev-exemplo")[0], 0)
 
     def test_o_nome_do_arquivo_de_outro_destino_ainda_reprova(self):  # M9.9: a checagem arquivo-caminho roda sempre
@@ -7490,7 +7491,7 @@ class BaseShaDoBrief(RepoComOrigem):
 
     def brief_com_base(self, sha, branch="melhoria/x"):
         cabecalho = f"Agente destino: forge:dev-exemplo\nBranch: {branch}   Base: develop   Base-sha: {sha}\n"
-        texto = BRIEF.replace("Agente destino: forge:dev-exemplo\n", cabecalho, 1)
+        texto = trocar(BRIEF, "Agente destino: forge:dev-exemplo\n", cabecalho, 1)
         arq = self.repo / "docs" / "briefs" / f"{ID}-dev-exemplo-1.md"
         arq.parent.mkdir(parents=True, exist_ok=True)
         arq.write_text(texto, encoding="utf-8")
@@ -7523,7 +7524,7 @@ class BaseShaDoBrief(RepoComOrigem):
         ponta = git("rev-parse", "refs/remotes/origin/develop", cwd=self.repo).stdout.strip()
         anterior = self.repo / "docs" / "briefs" / f"{ID}-dev-exemplo-1.md"
         anterior.parent.mkdir(parents=True, exist_ok=True)
-        anterior.write_text(BRIEF.replace("Agente destino: forge:dev-exemplo\n", f"Agente destino: forge:dev-exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {'1' * 40}\n", 1), encoding="utf-8")
+        anterior.write_text(trocar(BRIEF, "Agente destino: forge:dev-exemplo\n", f"Agente destino: forge:dev-exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {'1' * 40}\n", 1), encoding="utf-8")
         (self.repo / ".git" / "info" / "exclude").write_text("docs/briefs/\n", encoding="utf-8")
         from test_volta_por_delta import conferida, selar  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
         selar(self.pedido, anterior)
@@ -7637,7 +7638,7 @@ class EntregasParalelas(RepoDeSeguranca):
                  "~usuario": ("~outro/p1.md", {}, 1), "byte NUL": (f"{self.tmp}/a\x00b/p1.md", {}, 1), "caminho certo, outro Base-sha": (str(self.pedido), {"base_sha": outro_sha}, 1)}
         for nome, (valor, campos, rc_esperado) in casos.items():
             with self.subTest(nome):
-                (self.repo / "docs" / "briefs" / "p1-x-1.md").write_text(self.cabecalho(**campos).replace("docs/pedidos/p1.md", valor), encoding="utf-8")
+                (self.repo / "docs" / "briefs" / "p1-x-1.md").write_text(trocar(self.cabecalho(**campos), "docs/pedidos/p1.md", valor), encoding="utf-8")
                 rc, saida, erro = self.entrega("review", "--brief", ok, "--brief", "docs/briefs/p1-x-1.md")
                 self.assertEqual(rc, rc_esperado, saida)
                 self.assertNotIn("Traceback", erro)
@@ -7646,13 +7647,13 @@ class EntregasParalelas(RepoDeSeguranca):
         ok = self.brief("p1-tech-lead-1.md")
         for valor, rc_esperado in (("~/.forge-contrib/docs/pedidos/p1.md", 0), (f"~/{self.pedido}", 0), ("./p1.md", 1), ("../pedidos/p1.md", 1), ("~/outro/p1.md", 1)):
             with self.subTest(valor):
-                (self.repo / "docs" / "briefs" / "p1-y-1.md").write_text(self.cabecalho().replace("docs/pedidos/p1.md", valor), encoding="utf-8")
+                (self.repo / "docs" / "briefs" / "p1-y-1.md").write_text(trocar(self.cabecalho(), "docs/pedidos/p1.md", valor), encoding="utf-8")
                 rc, saida, _ = self.entrega("review", "--brief", ok, "--brief", "docs/briefs/p1-y-1.md", cwd=self.pedido.parent)
                 self.assertEqual(rc, rc_esperado, saida)
 
     def test_brief_sem_a_linha_pedido_reprova_com_linha_limpa(self):  # A1 (C-4): sem exceção, com veredito
         ok = self.brief("p1-tech-lead-1.md")
-        (self.repo / "docs" / "briefs" / "p1-y-1.md").write_text(self.cabecalho().replace("Pedido: docs/pedidos/p1.md\n", ""), encoding="utf-8")
+        (self.repo / "docs" / "briefs" / "p1-y-1.md").write_text(trocar(self.cabecalho(), "Pedido: docs/pedidos/p1.md\n", ""), encoding="utf-8")
         rc, saida, erro = self.entrega("review", "--brief", ok, "--brief", "docs/briefs/p1-y-1.md")
         self.assertEqual(rc, 1, saida + erro)
         self.assertNotIn("Traceback", erro)
@@ -8347,7 +8348,7 @@ class ConferenciaPresaAoHead(RepoComOrigem):
         cabecalho = "Pedido: {}\nBranch: melhoria/x   Base: develop\n\n## Objetivo\nx\n"
         (contrib / "briefs" / "real-tech-lead-1.md").write_text(cabecalho.format("real"), encoding="utf-8")
         (contrib / "briefs" / "real-REV-qa-engineer-1.md").write_text(cabecalho.format("real-REV"), encoding="utf-8")
-        (contrib / "briefs" / "alheio-tech-lead-1.md").write_text(cabecalho.format("alheio").replace("melhoria/x", "melhoria/y"), encoding="utf-8")
+        (contrib / "briefs" / "alheio-tech-lead-1.md").write_text(trocar(cabecalho.format("alheio"), "melhoria/x", "melhoria/y"), encoding="utf-8")
         rc, saida, _ = self.pr("--base", "develop")
         self.assertEqual(rc, 1, saida)
         self.assertIn("real.md: conferência: nenhuma linha", saida)
@@ -8597,7 +8598,7 @@ class CriterioDeParada(unittest.TestCase):
     def test_as_tres_formas_passam_e_sem_gatilho_bloqueia_ou_com_nova_e_erro(self):
         ler = self.fc.criterio_de_parada
         self.assertEqual(ler(self.DESENHO), ("defeito provado", {"travessia": "test_x", "gatilho": "test_g"}, []))
-        self.assertEqual(ler(self.DESENHO.replace("- gatilho", "- nova"))[2], ["linha 6 fora da forma", "sem gatilho"])
+        self.assertEqual(ler(trocar(self.DESENHO, "- gatilho", "- nova"))[2], ["linha 6 fora da forma", "sem gatilho"])
         self.assertEqual(ler(self.DESENHO + "- bloqueia: outra\n")[2], ["bloqueia: repetido"])
         self.assertEqual(ler("## Outra\n- bloqueia: x\n- gatilho · oráculo: t\n")[2], ["sem bloqueia:", "sem gatilho"])
 
@@ -8641,7 +8642,7 @@ class CriterioDeParada(unittest.TestCase):
             self.assertEqual(self.docs("x", f"docs/arquitetura/{nome}")[0], ["docs/reviews/p1.md: criterio: desenho de outro pedido (PAR-P2)"])
         self.desenho("p1-sem.md", "## Critério de parada\n- bloqueia: x\n")
         self.assertEqual(self.docs("x", "docs/arquitetura/p1-sem.md")[0], ["docs/reviews/p1.md: criterio: docs/arquitetura/p1-sem.md: sem gatilho (PAR-P2)"])
-        self.desenho("plano.md", "---\npedido: p1\n---\n" + self.DESENHO.replace("defeito provado", "defeito‮provado"))
+        self.desenho("plano.md", "---\npedido: p1\n---\n" + trocar(self.DESENHO, "defeito provado", "defeito‮provado"))
         v, _ = self.docs("x", "docs/arquitetura/plano.md")
         self.assertIn('Critério de parada: "defeito provado" nem', v[0])
         self.assertNotIn("travessia", v[0])
@@ -8662,7 +8663,7 @@ class CriterioDeParada(unittest.TestCase):
 
     def test_com_ref_o_desenho_vem_da_ref_e_nao_da_arvore_de_trabalho(self):  # C-3
         self.commitar_tudo()
-        self.desenho("p1-desenho.md", self.DESENHO.replace("defeito provado", "outra frase"))
+        self.desenho("p1-desenho.md", trocar(self.DESENHO, "defeito provado", "outra frase"))
         self.assertEqual(self.pr('Critério de parada: "defeito provado"'), ([], []))
         self.assertIn('não é Critério de parada: "defeito provado"', self.pr('Critério de parada: "outra frase"')[0][0])
         self.assertEqual(self.pr('Critério de parada: "outra frase"', ref=None), ([], []))  # sem ref, o disco, como no `docs`
@@ -8788,7 +8789,7 @@ class DocsPareceresPedidoECaminho(unittest.TestCase):
 
     def test_aviso_do_criterio_na_copia_de_fora_aponta_o_arquivo_dado(self):
         (self.raiz / "docs/arquitetura").mkdir()
-        texto = self.parecer().replace("data: 2026-11-14\n", "data: 2026-11-14\ncriterio: docs/arquitetura/p1-falta.md\n")
+        texto = trocar(self.parecer(), "data: 2026-11-14\n", "data: 2026-11-14\ncriterio: docs/arquitetura/p1-falta.md\n")
         for arq in (self.gravar(self.fora, "copia.md", texto), self.gravar(self.raiz, "docs/reviews/r.md", texto)):
             with self.subTest(arq=arq.name):  # como as violações: o caminho dado, não o `rel` virtual (docs/reviews/copia.md)
                 self.assertEqual(self.docs(arq), ([], f"aviso: {arq}: criterio: docs/arquitetura/p1-falta.md: ausente (PAR-P2)\n"))
@@ -9328,8 +9329,8 @@ class BugDoQaSemConferida(tse.Conferencia):
         """A18: só o brief com o selo no Histórico e o sha256 do arquivo."""
         r = self.git("rev-parse", "HEAD")
         texto = (self.proj / "docs/briefs/exemplo-node-backend-1.md").read_text(encoding="utf-8")
-        self.gravar("docs/briefs/exemplo-portao-sem-selo.md", texto.replace("Etapa: codigo", f"Revisar-sha: {r}\nEtapa: qa").replace(
-            "Agente destino: forge:node-backend", "Agente destino: forge:qa-engineer"))
+        self.gravar("docs/briefs/exemplo-portao-sem-selo.md", trocar(
+            trocar(texto, "Etapa: codigo", f"Revisar-sha: {r}\nEtapa: qa"), "Agente destino: forge:node-backend", "Agente destino: forge:qa-engineer"))
         self.selar_portao("qa", r, papel="qa-engineer")
         selado = self.proj / f"docs/briefs/exemplo-portao-{self.n_portao}.md"
         selado.write_text(selado.read_text(encoding="utf-8") + "\nadulterado\n", encoding="utf-8")
