@@ -2985,10 +2985,9 @@ def vigia_de_prazo(segundos, armar, ao_vencer=_vencer):
 
 
 def recusa_no_prazo(hook, critico, clone_do_forge):
-    """O prazo vencido recusa nesta sessão? Na vigiada, sim; na do Forge (raiz no clone), também a linha com o marcador
-    crítico ou sem ele calculado (E7.23: FIFO no `commondir` ou no `gitdir` liberava push na main, `--force` e
-    `--no-verify` pelo corte de 10 s)."""
-    if critico is not None and hook.marcado is not False and e_clone_do_forge(raiz_declarada()):
+    """O prazo vencido recusa nesta sessão? Na vigiada e na do Forge (raiz no clone), sim, toda linha, com ou sem o
+    marcador crítico (E7.23; v049 E1.4311)."""
+    if critico is not None and e_clone_do_forge(raiz_declarada()):
         return True
     return sessao_vigiada(hook, clone_do_forge)
 
