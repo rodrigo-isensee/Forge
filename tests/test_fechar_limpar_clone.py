@@ -15,6 +15,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_forge_fechar as ff  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
@@ -633,6 +634,8 @@ class LimparCloneNaoListado(unittest.TestCase):
             "autor sem o fim": lambda linha, sha: linha.replace(">", ""),
             "data zerada": lambda linha, sha: re.sub(r"> \d+ ", "> 0 ", linha),
             "última linha sem quebra": lambda linha, sha: linha.rstrip("\n"),
+            "sha do tamanho de outro formato": lambda linha, sha: linha.replace(sha, sha + "0" * 24),
+            "byte nulo no autor": lambda linha, sha: linha.replace(" <", "\0 <", 1),
         }
         clones = [self.clone(f"c{i}") for i in range(len(casos))]
         reflogs = [self.estragar_reflog(d, estrago) for d, estrago in zip(clones, casos.values())]
@@ -640,6 +643,39 @@ class LimparCloneNaoListado(unittest.TestCase):
         for caso, d, reflog in zip(casos, clones, reflogs):
             with self.subTest(caso=caso):
                 self.fica_pelo_arquivo(d, r, reflog)
+
+    # E900.733: zeros da 1.ª marca à última; o que sobra parece uma linha boa, sem o commit desfeito.
+    def zerar_reflog(self, d, inicio, fim):
+        sha = self.so_no_reflog(d).encode()
+        (d / ".git" / "logs" / "refs" / "heads" / "melhoria" / "x").unlink()
+        reflog = d / ".git" / "logs" / "HEAD"
+        texto = reflog.read_bytes()
+        i, f = texto.index(inicio) + len(inicio), texto.rindex(fim)
+        self.assertIn(sha, texto[i:f])
+        self.assertNotIn(sha, texto[:i] + texto[f:])
+        reflog.write_bytes(texto[:i] + b"\0" * (f - i) + texto[f:])
+        self.assertEqual(self.git("rev-list", "--reflog", "--not", "--remotes", cwd=d), "")
+        return reflog
+
+    def test_reflog_com_bloco_de_zeros_fica(self):
+        casos = {"do autor ao autor": (b" <", b"> "), "da mensagem à mensagem": (b"\t", b"\n")}
+        clones = [self.clone(f"c{i}") for i in range(len(casos))]
+        reflogs = [self.zerar_reflog(d, *marcas) for d, marcas in zip(clones, casos.values())]
+        r = self.limpar()
+        for caso, d, reflog in zip(casos, clones, reflogs):
+            with self.subTest(caso=caso):
+                self.fica_pelo_arquivo(d, r, reflog)
+
+    def test_clone_de_repositorio_sha256_sem_nada_unico_sai(self):
+        base = ff.fechar_base
+        sem_manutencao = base.sem_manutencao
+        with mock.patch.object(base, "sem_manutencao", lambda env: {**sem_manutencao(env), "GIT_DEFAULT_HASH": "sha256"}):
+            self.setUp()  # o mesmo ambiente, refeito em sha256
+        d = self.clone()
+        self.assertEqual(self.git("rev-parse", "--show-object-format", cwd=d), "sha256")
+        r = self.limpar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(d.exists())
 
     def test_reflog_que_cita_commit_ausente_fica(self):  # a linha tem forma boa: o git só avisa, com código 0
         d = self.clone()

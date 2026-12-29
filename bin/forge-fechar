@@ -1105,14 +1105,17 @@ pasta_em_outro_lugar() {
   return 0
 }
 # git_ilegivel (E900.718): o git pula calado o reflog que não abre e a linha dele que não entende (estragada, ou a última sem quebra de linha). O find
-# acha o primeiro arquivo do `.git` sem leitura ou link sem alvo (como o fora_da_vista do forge-copia) e o primeiro reflog com linha fora do formato.
+# acha o primeiro arquivo do `.git` sem leitura ou link sem alvo (como o fora_da_vista do forge-copia) e o primeiro reflog com linha fora do formato
+# ou com byte nulo (E900.733). O tamanho do sha é o do repositório; se o git não o diz, vale 40, e o reflog de sha256 não casa: fica.
 git_ilegivel() {
-  local ruim formato='^[0-9a-f]{40}([0-9a-f]{24})? [0-9a-f]{40}([0-9a-f]{24})? [^>]*> [1-9][0-9]* [+-][0-9]{4}'
+  local ruim n=40 formato
+  [ "$("${g[@]}" rev-parse --show-object-format 2>/dev/null)" != sha256 ] || n=64
+  formato="^[0-9a-f]{$n} [0-9a-f]{$n} [^>]*> [1-9][0-9]* [+-][0-9]{4}"
   ruim="$(find "$d/.git" ! -readable -print -quit 2>/dev/null)" || ruim="$d/.git"
   if [ -z "$ruim" ] && [ -e "$d/.git/logs" ]; then
     # shellcheck disable=SC2016  # $0 e $1 são do sh de dentro: o formato e o reflog; só o código 1 do grep prova que toda linha casa
     ruim="$(LC_ALL=C find "$d/.git/logs/" -xtype f ! -exec sh -c \
-      '[ ! -s "$1" ] || { [ "$(tail -c 1 "$1" | wc -l)" -eq 1 ] && { grep -qavE "$0" "$1"; [ "$?" -eq 1 ]; }; }' "$formato" {} \; \
+      '[ ! -s "$1" ] || { [ "$(tail -c 1 "$1" | wc -l)" -eq 1 ] && tr -d "\\000" <"$1" | cmp -s - "$1" && { grep -qavE "$0" "$1"; [ "$?" -eq 1 ]; }; }' "$formato" {} \; \
       -print -quit 2>/dev/null)" || ruim="$d/.git/logs"
   fi
   [ -n "$ruim" ] || return 1
