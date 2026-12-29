@@ -143,9 +143,14 @@ class NoInstalar(tfc.Base):
         rc, erro, fontes, foram = self.instala()
         self.assertEqual((rc, fontes), (0, [str(self.principal), str(a)]), erro)
         self.assertEqual(foram, ["dois.js", "um.js", "um.js"])
-        self.assertEqual((self.unidos_de(self.principal), self.unidos_de(a)), (["sub/dois.js", "um.js"], ["um.js"]))
         self.assertIn("união de blocos: 2 arquivos", erro)
         self.assertNotIn("cópia irmã", erro)
+
+    def test_so_o_que_difere_do_principal_vai_a_irma(self):
+        a = self.irma("a")
+        (self.principal / "web" / "dm" / "um.js").write_text("UM\n")
+        self.assertEqual(self.instala()[0], 0)
+        self.assertEqual((self.unidos_de(self.principal), self.unidos_de(a)), (["sub/dois.js", "um.js"], ["um.js"]))
 
     def test_com_o_principal_igual_a_irma_nao_une_nada(self):
         a = self.irma("a")
