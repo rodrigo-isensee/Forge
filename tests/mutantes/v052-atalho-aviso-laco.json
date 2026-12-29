@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-atalho-aviso-laco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "jarvis-forge: com a limpeza desligada não há laço, e o aviso não sai",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$limpeza\" = 1 ] && [ -n \"${SANDBOX_RUNTIME+x}\" ]; then",
+      "para": "if [ -n \"${SANDBOX_RUNTIME+x}\" ]; then",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_sem_sandbox_runtime_ou_com_a_limpeza_desligada_nao_avisa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "jarvis-forge: sem SANDBOX_RUNTIME no ambiente, nenhum aviso",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$limpeza\" = 1 ] && [ -n \"${SANDBOX_RUNTIME+x}\" ]; then",
+      "para": "if [ \"$limpeza\" = 1 ]; then",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_sem_sandbox_runtime_ou_com_a_limpeza_desligada_nao_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "jarvis-forge: a variável vazia também avisa, porque a forge-copia recusa pela presença dela",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "[ -n \"${SANDBOX_RUNTIME+x}\" ]",
+      "para": "[ -n \"${SANDBOX_RUNTIME:-}\" ]",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_sandbox_runtime_herdada_avisa_uma_vez_antes_da_sessao"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "jarvis-forge: com terminal, o aviso do laço tem a pausa de leitura antes de o claude tomar a tela",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$limpeza\" = 1 ] && [ -n \"${SANDBOX_RUNTIME+x}\" ]; then\n  avisou_token=1\n",
+      "para": "if [ \"$limpeza\" = 1 ] && [ -n \"${SANDBOX_RUNTIME+x}\" ]; then\n",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_com_terminal_o_aviso_tem_a_pausa_de_leitura"
+      ]
+    }
+  ]
+}
