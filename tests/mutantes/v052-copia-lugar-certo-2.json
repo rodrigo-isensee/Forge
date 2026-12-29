@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M7",
+      "id": "M8",
       "guarda": "o include do principal não é confiável",
       "arquivo": "bin/forge-copia",
       "de": "    if rc or any(c.startswith((\"include.\"",
@@ -13,17 +13,27 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "M9",
       "guarda": "a worktreeConfig ligada não é confiável",
       "arquivo": "bin/forge-copia",
-      "de": "    return rc == 1 or rc == 0 and set(ligada.split()) == {\"false\"}",
-      "para": "    return rc == 1 or rc == 0",
+      "de": "    return rc == 1 or set(ligada.split()) == {\"false\"}",
+      "para": "    return rc == 1 or True",
       "testes": [
         "tests.test_copia_lugar_certo.Principal.test_worktreeconfig_ligada_em_toda_forma_do_git_nao_e_confiavel"
       ]
     },
     {
-      "id": "M9",
+      "id": "M10",
+      "guarda": "sem a chave, o principal é confiável",
+      "arquivo": "bin/forge-copia",
+      "de": "    return rc == 1 or set(ligada.split()) == {\"false\"}",
+      "para": "    return set(ligada.split()) == {\"false\"}",
+      "testes": [
+        "tests.test_copia_lugar_certo.Principal.test_worktreeconfig_ausente_ou_desligada_e_confiavel_e_o_include_nao"
+      ]
+    },
+    {
+      "id": "M11",
       "guarda": "quem lê o valor é o git",
       "arquivo": "bin/forge-copia",
       "de": "\"--type=bool\", \"--get-all\"",
@@ -33,7 +43,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "M12",
       "guarda": "um valor ligado entre vários conta",
       "arquivo": "bin/forge-copia",
       "de": "\"--type=bool\", \"--get-all\"",
@@ -43,7 +53,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "M13",
       "guarda": "com a pasta do git separada, o topo é o do repositório corrente",
       "arquivo": "bin/forge-copia",
       "de": "        topos = {os.path.dirname(comum), topo_corrente()} - {\"\"}",
@@ -53,7 +63,7 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "M14",
       "guarda": "o topo ao lado da pasta do git segue conferido",
       "arquivo": "bin/forge-copia",
       "de": "        topos = {os.path.dirname(comum), topo_corrente()} - {\"\"}",
@@ -63,7 +73,7 @@
       ]
     },
     {
-      "id": "M13",
+      "id": "M15",
       "guarda": "fora de repositório não há topo corrente",
       "arquivo": "bin/forge-copia",
       "de": "        topos = {os.path.dirname(comum), topo_corrente()} - {\"\"}",

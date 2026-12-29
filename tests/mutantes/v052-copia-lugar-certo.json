@@ -46,14 +46,24 @@
       "id": "M5",
       "guarda": "a instalação não segue pela pasta que é link",
       "arquivo": "bin/forge-copia",
-      "de": "            return False  # também sem .novo",
-      "para": "            pass  # também sem .novo",
+      "de": "        if not tirar_sobra(topo, novo):",
+      "para": "        if tirar_sobra(topo, novo) and False:",
       "testes": [
         "tests.test_copia_lugar_certo.Sobra.test_pasta_que_e_link_sem_sobra_no_alvo_nao_vale"
       ]
     },
     {
       "id": "M6",
+      "guarda": "na falha do próprio clone, o .novo que é pasta sai inteiro",
+      "arquivo": "bin/forge-copia",
+      "de": "            if link and stat.S_ISLNK(os.lstat(nome, dir_fd=fd).st_mode):",
+      "para": "            if link:",
+      "testes": [
+        "tests.test_copia_lugar_certo.Sobra.test_clone_que_falha_tira_o_novo_pasta_ou_link_sem_tocar_o_alvo"
+      ]
+    },
+    {
+      "id": "M7",
       "guarda": "o clone de blocos que falha tira o .novo",
       "arquivo": "bin/forge-copia",
       "de": "    tirar_sobra(topo, novo, link=True)",

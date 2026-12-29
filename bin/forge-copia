@@ -2344,7 +2344,7 @@ def principal_confiavel(comum):
     if rc or any(c.startswith(("include.", "includeif.")) for c in saida.lower().splitlines()):
         return False
     rc, ligada = ler([*ver, "--type=bool", "--get-all", "extensions.worktreeConfig"])
-    return rc == 1 or rc == 0 and set(ligada.split()) == {"false"}  # 1: a chave não está lá
+    return rc == 1 or set(ligada.split()) == {"false"}  # 1: a chave não está lá; outro erro não imprime nada
 
 
 def conferida(real, worktree, comum, branch, rede, env=None, pr_mesclado=True):

@@ -106,7 +106,8 @@ class Principal(ComBase):
             return MOD.principal_confiavel(str(self.tmp))
 
     def test_worktreeconfig_ligada_em_toda_forma_do_git_nao_e_confiavel(self):
-        for valor in ("= true", "= TRUE", "= yes", "= on", "= 1", "= 2", "", "= talvez", "= true\n\tworktreeConfig = false"):
+        for valor in ("= true", "= TRUE", "= yes", "= on", "= 1", "= 2", "", "= talvez", "= true\n\tworktreeConfig = false",
+                      "= false\n\tworktreeConfig = talvez"):
             with self.subTest(valor=valor):
                 self.assertFalse(self.confiavel(f"[extensions]\n\tworktreeConfig {valor}\n"))
 

@@ -3,17 +3,17 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M14",
+      "id": "M16",
       "guarda": "dentro do sandbox, objects/ é conferida",
       "arquivo": "bin/forge-copia",
-      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and (onde := gravavel(",
-      "para": "    if False and (onde := gravavel(",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and (onde := gravavel(os.path.join(base, \"objects\"))):",
+      "para": "    if os.environ.get(\"SANDBOX_RUNTIME\") and False:",
       "testes": [
         "tests.test_copia_lugar_certo.Objetos.test_objects_ou_algo_abaixo_gravavel_nao_vale"
       ]
     },
     {
-      "id": "M15",
+      "id": "M17",
       "guarda": "fora do sandbox, objects/ não é percorrida",
       "arquivo": "bin/forge-copia",
       "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and (onde := gravavel(",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M16",
+      "id": "M18",
       "guarda": "a própria objects/ gravável não vale",
       "arquivo": "bin/forge-copia",
       "de": "    if os.access(pasta, os.W_OK):\n        return pasta",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M17",
+      "id": "M19",
       "guarda": "link abaixo de objects/ não vale",
       "arquivo": "bin/forge-copia",
       "de": "                    if i.is_symlink() or os.access(i.path, os.W_OK):",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M18",
+      "id": "M20",
       "guarda": "o que se escreve abaixo de objects/ não vale",
       "arquivo": "bin/forge-copia",
       "de": "                    if i.is_symlink() or os.access(i.path, os.W_OK):",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M19",
+      "id": "M21",
       "guarda": "o percurso desce nas pastas",
       "arquivo": "bin/forge-copia",
       "de": "                    if i.is_dir():\n                        pastas.append(i.path)",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M20",
+      "id": "M22",
       "guarda": "o percurso só desce em pasta",
       "arquivo": "bin/forge-copia",
       "de": "                    if i.is_dir():\n                        pastas.append(i.path)",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "M21",
+      "id": "M23",
       "guarda": "a pasta que não se lê não vale",
       "arquivo": "bin/forge-copia",
       "de": "        return str(erro)\n    return None",
