@@ -147,6 +147,62 @@ class RegrasDaLinhaSeguem(Hook):
                         P + "while echo $?; do git push origin main; done", P + "echo rc=$?\ngit push origin main"], 2)
 
 
+K = "core.hooksPath"
+
+
+class LeituraDaPastaDosHooks(Hook):
+    """`git config core.hooksPath` sem ação nem valor só lê e passa (v052 E900.646); o que grava segue recusado."""
+
+    def recusa(self, *comandos):
+        for comando in comandos:
+            with self.subTest(comando=comando):
+                r = self.conformidade(comando, "forge:tech-lead")
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("R-VERIFY: core.hooksPath", r.stderr)
+
+    def test_leitura_passa(self):
+        self.assert_rc([f"git config {K}", f"git config --local {K}", f"git config --global {K}", f"git -C /tmp config {K}",
+                        "git config core.hookspath", f"git status -sb; git config {K}; git log --oneline -1",
+                        f"git config {K} 2>/dev/null || echo vazio", f'echo "$(git config {K})"',
+                        f"if git config {K}; then echo sim; fi"], 0)
+
+    def test_valor_na_linha_recusa(self):
+        self.recusa(f"git config {K} /dev/null", f"git config {K} ''", f"git config {K} $X", f"git config {K} $(echo /dev/null)",
+                    f"git config {K} `echo x`", f"git config $A {K}", f"git config {K} \\\n/dev/null", f"git config {K} -- /dev/null",
+                    f"git config --local {K} /tmp/h", f"git config --worktree {K} /tmp/h", f"git config --global {K} /tmp/h",
+                    f"git config -f x {K} /tmp/h", f"timeout 5 git config {K} /dev/null", f"nohup git config {K} /dev/null",
+                    f"git config {K} '>x'", f"git config {K} 2 >x", f"git config {K} >y /tmp/h", f"git config {K} <(echo x)")
+
+    def test_chave_que_o_shell_completa_recusa(self):
+        self.recusa(f"git config {K}$X", f"git config {K}{{,\\ x}}", f"git config {{{K},/dev/null}}")
+
+    def test_acao_que_grava_recusa(self):
+        self.recusa(f"git config --add {K} /tmp/h", f"git config --replace-all {K} /tmp/h", f"git config --unset {K}",
+                    f"git config --unset-a {K}", f"git config unset {K}", f"git config set {K} /tmp/h", f"git config -e {K}",
+                    f"git outro-comando {K}")
+
+    def test_opcao_do_git_ou_ambiente_recusa(self):
+        self.recusa(f"git -c {K}=/dev/null config {K}", f"git -c {K}=/dev/null commit -m x",
+                    f"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0={K} GIT_CONFIG_VALUE_0=/dev/null git status")
+
+    def test_valor_que_chega_por_fora_recusa(self):
+        self.recusa(f"echo /dev/null | xargs git config {K}", f"echo /dev/null | xargs -n1 git config {K}",
+                    f"echo /dev/null | xargs -I{{}} git config {K} {{}}", f"printf '%s\\n' /dev/null | xargs env git config {K}",
+                    f"env -S 'git config {K}' /dev/null", f"env -S 'git config {K} /dev/null'",
+                    f"bash -c 'git config {K} \"$@\"' _ /dev/null", f"bash -c 'git config {K} $0' /dev/null",
+                    f"eval 'git config {K}' /dev/null", f"eval git config {K} /dev/null", f"c='git config {K}'; $c /dev/null",
+                    f"f(){{ git config {K} \"$@\"; }}; f /dev/null", f"find . -maxdepth 0 -exec git config {K} {{}} \\;",
+                    f"find . -maxdepth 0 -exec git config {K} {{}} +")
+
+    def test_escopo_depois_da_chave_e_valor(self):
+        """O git para de ler opções na chave: a palavra de escopo depois dela é gravada (conferido no git, chave neutra)."""
+        self.recusa(f"git config {K} --local", f"git config {K} --global")
+        subprocess.run(["git", "config", "sonda.chave", "--local"], cwd=self.raiz, env=self.ambiente(), capture_output=True)
+        lida = subprocess.run(["git", "config", "--get", "sonda.chave"], cwd=self.raiz, env=self.ambiente(), capture_output=True,
+                              text=True)
+        self.assertEqual(lida.stdout.strip(), "--local")
+
+
 class FormaPelaFuncao(unittest.TestCase):
     """`rc_so_impresso` sem subprocesso: o recorte da forma (R2 a R5), sem decidir a linha."""
 

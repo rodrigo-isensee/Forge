@@ -1803,6 +1803,12 @@ def config_so_le(args):
             and all(o in LEITURA_DA_CONFIG or o in OPCOES_DA_LEITURA for o in opcoes))
 
 
+def config_so_a_chave(args):
+    """HOOK-CONFORMIDADE-FALSO-POSITIVO (R-VERIFY): `git config [escopo] core.hooksPath`, sem ação nem valor, só lê. Palavra
+    depois da chave é valor, também a de escopo: o git para de ler opções na chave (A2 de `config_so_le`)."""
+    return [a.lower() for a in args[-1:]] == ["core.hookspath"] and all(a in CONFIG_ESCOPO for a in args[:-1])
+
+
 def por_extenso(palavra):
     """A opção longa de `LONGAS_VIGIADAS` que `palavra` abrevia (com o `=valor`, se houver), ou a própria palavra."""
     nome, igual, valor = palavra.partition("=")
@@ -3264,7 +3270,8 @@ class Guarda:
                     if not a.startswith("-") and a != "inplace" and not re.search(r"[\s{(;=]", a):
                         self.checar_escrita(a, pasta)
         elif prog == "git":
-            self.git(palavras, parte, pasta, ramos, self.da_atribuicao(atribuicoes, "GIT_DIR"), atribuicoes)
+            self.git(palavras, parte, pasta, ramos, self.da_atribuicao(atribuicoes, "GIT_DIR"), atribuicoes,
+                     direto=originais == palavras)
         elif prog == "gh":
             self.gh(palavras, parte, pasta, self.da_atribuicao(atribuicoes, "GH_REPO"), atras_do_xargs(originais, palavras),
                     self.da_atribuicao(atribuicoes, "GH_CONFIG_DIR"))
@@ -3542,7 +3549,7 @@ class Guarda:
         return [opcao for nome, opcao in PATHSPECS_NO_AMBIENTE.items()
                 if valores[nome] is not None and valores[nome].strip().lower() not in ("", "0", "false", "no", "off")]
 
-    def git(self, palavras, parte, pasta, ramos, git_dir=None, atribuicoes=(), alias=0):
+    def git(self, palavras, parte, pasta, ramos, git_dir=None, atribuicoes=(), alias=0, direto=False):
         i, pasta_git, opcoes = 1, self.caminho(pasta, git_dir) if git_dir else pasta, self.pathspecs_da_linha(atribuicoes)
         cwd = pasta  # cada `-C` é relativo ao anterior, como o git faz (`-C ~ -C .forge-contrib/proj`)
         troca = []  # `-c` que troca o destino do envio (GIT_CONFIG_* já é recusado para todos)
@@ -3574,6 +3581,7 @@ class Guarda:
             return
         args = [por_extenso(a) for a in args]  # AR-TRAVA-UMA-SINTAXE: `--no-verif` é `--no-verify` para o git
         leitura = sub == "config" and config_so_le(args)  # ler o caminho dos hooks não o troca; o `-c` antes do config, sim
+        leitura = leitura or direto and sub == "config" and config_so_a_chave(args)  # atrás de lançador pode vir um valor
         ativacao = sub == "config" and args == ["core.hooksPath", ".githooks"]  # R-CONTRIB: ativar o hook do repositório
         if any("core.hookspath" in p.lower() for p in (palavras[:i] if ativacao or leitura else palavras)):
             self.barrar("R-VERIFY", "core.hooksPath", "não desative nem troque o caminho dos hooks")
