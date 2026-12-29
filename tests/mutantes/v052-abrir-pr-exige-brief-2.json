@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "byte fora do UTF-8 nao esconde o selo",
       "arquivo": "bin/forge-abrir-pr",
-      "de": ".decode(\"utf-8\", \"replace\")\n                cabecalho",
-      "para": ".decode(\"utf-8\")\n                cabecalho",
+      "de": "fc._ler_regular(arquivo)",
+      "para": "fc._ler_regular(arquivo, estrito=True)",
       "testes": [
         "tests.test_abrir_pr_exige_brief.ExigeBrief.test_brief_com_byte_fora_do_utf8_nao_escapa"
       ]
@@ -50,6 +50,36 @@
       "para": "(faltas := [])",
       "testes": [
         "tests.test_abrir_pr_exige_brief.ExigeBrief.test_com_brief_selado_recusa_e_diz_qual_e_com_ele_abre"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "a pasta que e link recusa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if pasta.is_symlink():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_pasta_que_e_link_recusa_no_prazo"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "o brief que nao se leu fica como duvida, sem ser analisado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if not motivo:\n                    cabecalho",
+      "para": "if True:\n                    cabecalho",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_s1_entrada_especial_sem_escritor_recusa_no_prazo"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "a leitura do brief nao segue link nem le sem teto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "fc._ler_regular(arquivo)",
+      "para": "(arquivo.read_bytes().decode(\"utf-8\", \"replace\"), None)",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_s2_link_recusa_no_prazo_sem_ler_o_destino"
       ]
     }
   ]

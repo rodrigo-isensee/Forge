@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import io
 import os
+import resource
 import subprocess
 import sys
 import unittest
@@ -16,6 +17,10 @@ from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda d
 COBRE = ("bin/forge-abrir-pr",)
 AVISO = "aviso: nenhum brief selado de código para melhoria/x; o escopo do diff não foi conferido"
 DUVIDA = "brief: não consegui saber se melhoria/x tem brief selado: "
+REMEDIO = "; corrija o caminho citado ou restaure o pedido do brief"
+SOMA = "; se o diff soma mais de um, sele um que declare todos os arquivos)"
+PRAZO = 60  # segundos: a leitura que espera um escritor não volta nunca
+GIB = 1 << 30
 
 
 def brief(branch="melhoria/x", etapa="Etapa: codigo\n", pedido="x"):
@@ -73,9 +78,9 @@ class ExigeBrief(Repo):
     def test_o_do_ultimo_selo_vem_primeiro_e_os_outros_sao_citados(self):
         primeiro = self.gravar("x-tech-lead-9.md", brief())
         ultimo = self.gravar("x-tech-lead-10.md", brief(etapa=""))  # sem `Etapa:`, conta como codigo
-        self.recusado(f"brief: melhoria/x tem brief selado: passe --brief {ultimo} (outros selados para ela: {primeiro})")
+        self.recusado(f"brief: melhoria/x tem brief selado: passe --brief {ultimo} (outros selados para ela: {primeiro}{SOMA}")
         self.gravar("x-tech-lead-9.md", brief())  # selado de novo: passa a ser o último
-        self.recusado(f"brief: melhoria/x tem brief selado: passe --brief {primeiro} (outros selados para ela: {ultimo})")
+        self.recusado(f"brief: melhoria/x tem brief selado: passe --brief {primeiro} (outros selados para ela: {ultimo}{SOMA}")
 
     def test_brief_mudado_depois_do_selo_segue_recusando(self):
         arquivo = self.gravar("x-tech-lead-1.md", brief())
@@ -110,17 +115,69 @@ class ExigeBrief(Repo):
     def test_pedido_que_nao_se_le_recusa(self):
         arquivo = self.gravar("x-tech-lead-1.md", brief())
         (self.docs / "pedidos" / "x.md").write_bytes(b"\xff")
-        self.recusado(f"{DUVIDA}{arquivo}: UnicodeDecodeError")
+        self.recusado(f"{DUVIDA}{arquivo}: UnicodeDecodeError{REMEDIO}")
         (self.docs / "pedidos" / "x.md").unlink()
-        self.recusado(f"{DUVIDA}{arquivo}: o pedido x do brief não existe em docs/pedidos/ (ou é link)")
+        self.recusado(f"{DUVIDA}{arquivo}: o pedido x do brief não existe em docs/pedidos/ (ou é link){REMEDIO}")
 
     def test_pasta_ou_brief_que_nao_se_le_recusa(self):
         self.gravar("a.md", brief(branch="melhoria/y"))
-        (self.docs / "briefs" / "b.md").mkdir()  # ler dá erro também para o root, que ignora o modo do arquivo
-        self.recusado(f"{DUVIDA}{self.docs}/briefs/b.md: IsADirectoryError")
+        (self.docs / "briefs" / "b.md").mkdir()
+        self.recusado(f"{DUVIDA}{self.docs}/briefs/b.md: não é arquivo regular{REMEDIO}")
         (self.docs / "briefs").rename(self.docs / "guardados")
         (self.docs / "briefs").write_text("", encoding="utf-8")
-        self.recusado(f"{DUVIDA}{self.docs}/briefs: NotADirectoryError")
+        self.recusado(f"{DUVIDA}{self.docs}/briefs: NotADirectoryError{REMEDIO}")
+
+    def recusado_no_prazo(self, caminho, motivo):
+        """Recusa só com a dúvida, em até PRAZO segundos e com 1 GiB de memória: quem espera ou lê sem fim falha aqui."""
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "x", "--corpo", "corpo.md", "--titulo", "feat: x"], cwd=self.dir,
+                           env=self.env, capture_output=True, text=True, timeout=PRAZO,
+                           preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_AS, (GIB, GIB)))
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, [f"{DUVIDA}{caminho}: {motivo}{REMEDIO}"]), r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_s1_entrada_especial_sem_escritor_recusa_no_prazo(self):
+        self.gravar("b.md", brief(branch="melhoria/y"))
+        os.mkfifo(self.docs / "briefs" / "a.md")
+        self.recusado_no_prazo(self.docs / "briefs" / "a.md", "não é arquivo regular")
+
+    def test_s2_link_recusa_no_prazo_sem_ler_o_destino(self):
+        self.gravar("b.md", brief(branch="melhoria/y"))
+        link = self.docs / "briefs" / "a.md"
+        for destino in ("/dev/zero", "b.md", "nao-existe.md"):
+            with self.subTest(destino):
+                link.symlink_to(destino)
+                try:
+                    self.recusado_no_prazo(link, "é link simbólico")
+                finally:
+                    link.unlink()
+
+    def test_brief_acima_do_teto_recusa_no_prazo(self):
+        arquivo = self.gravar("a.md", brief())
+        os.truncate(arquivo, 4 * GIB)  # esparso: quase nada no disco
+        self.recusado_no_prazo(arquivo, "passa de 1048576 bytes")
+
+    def test_pasta_que_e_link_recusa_no_prazo(self):
+        self.gravar("a.md", brief(branch="melhoria/y"))
+        pasta = self.docs / "briefs"
+        pasta.rename(self.docs / "guardados")
+        for destino in ("guardados", "nao-existe"):
+            with self.subTest(destino):
+                pasta.symlink_to(destino)
+                try:
+                    self.recusado_no_prazo(pasta, "é link simbólico")
+                finally:
+                    pasta.unlink()
+
+    def test_erro_do_sistema_na_leitura_recusa(self):
+        arquivo = self.gravar("a.md", brief())
+        fc = carregar("forge_check", FERRAMENTA.with_name("forge-check"))
+        fc.RAIZES_DE_BRIEF, fc.copias_de_estado = (self.docs.parent,), lambda raiz: ()
+
+        def falha(_):
+            raise PermissionError
+        fc._ler_regular = falha
+        self.assertEqual(carregar("forge_abrir_pr", FERRAMENTA).faltas_sem_brief(fc, self.dir, "melhoria/x"),
+                         [f"{DUVIDA}{arquivo}: PermissionError{REMEDIO}"])
 
     def test_a_ajuda_diz_quando_o_brief_e_obrigatorio(self):
         saida = io.StringIO()

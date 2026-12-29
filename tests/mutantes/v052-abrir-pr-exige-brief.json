@@ -99,7 +99,7 @@
       "de": "except (OSError, ValueError) as erro:\n                motivo",
       "para": "except ValueError as erro:\n                motivo",
       "testes": [
-        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_pasta_ou_brief_que_nao_se_le_recusa"
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_erro_do_sistema_na_leitura_recusa"
       ]
     },
     {

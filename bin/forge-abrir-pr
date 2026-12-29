@@ -34,7 +34,7 @@ como no `entrega` (o git que falha: 2). Com --brief, o nome com caractere de con
 é falta mesmo em pasta declarada; a falta e o corpo mostram esses caracteres e a crase como `\\uXXXX`.
 Sem --brief (ABRIR-PR-SEM-BRIEF-CONTORNA): se um brief de código (`Etapa: codigo`) desta `Branch:` tem selo no pedido dele, sai com 1
 antes das outras conferências e diz o --brief a passar (o do último selo primeiro); a pasta, o brief ou o pedido que não se lê
-também recusa. Sem brief selado para a branch, segue como antes, com o aviso de que o escopo não foi conferido.
+também recusa (link, o que não é arquivo comum e o que passa do teto do `_ler_regular` não são lidos). Sem brief selado para a branch, segue como antes, com o aviso de que o escopo não foi conferido.
 Cada --cartao (QUADRO-ATUALIZADO-PELO-MERGE) vira uma linha `Cartão: <ID>` no corpo,
 a forma que o `forge-fechar` lê para mover o cartão depois do merge: pelo modelo, em `O que muda`, depois do pedido; com --corpo,
 no fim, se o corpo ainda não a tem. A linha `Rótulo:` que ainda é o marcador do modelo recebe o que a catraca do modo `regras`
@@ -261,6 +261,9 @@ def briefs_da_branch(fc, raiz, ramo):
     selados, duvidas = [], []
     raizes = (*fc.copias_de_estado(raiz), raiz, *fc.RAIZES_DE_BRIEF)
     for pasta in dict.fromkeys(Path(os.path.realpath(r)) / "docs" / "briefs" for r in raizes):
+        if pasta.is_symlink():  # antes do listdir: o link quebrado passaria por projeto sem briefs
+            duvidas.append(f"{mostrar(str(pasta))}: é link simbólico")
+            continue
         try:
             nomes = sorted(n for n in os.listdir(pasta) if n.endswith(".md"))
         except FileNotFoundError:  # projeto sem briefs
@@ -270,14 +273,15 @@ def briefs_da_branch(fc, raiz, ramo):
             continue
         for arquivo in (pasta / n for n in nomes):
             try:
-                texto = arquivo.read_bytes().decode("utf-8", "replace")
-                cabecalho = fc.cabecalho_do_brief(texto)
-                if fc.grupo(fc.CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho) != ramo:
-                    continue
-                if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in (None, "codigo"):  # sem a linha, é codigo (`tipo_da_etapa`)
-                    continue
-                caminho, _, motivo = fc.pedido_do_brief(arquivo, texto)
-                selos = [] if motivo else fc.selos_do_pedido(fc.ler_pedido_do_selo(caminho))
+                texto, motivo = fc._ler_regular(arquivo)  # não segue link, não espera escritor e tem teto
+                if not motivo:
+                    cabecalho = fc.cabecalho_do_brief(texto)
+                    if fc.grupo(fc.CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho) != ramo:
+                        continue
+                    if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in (None, "codigo"):  # sem a linha, é codigo (`tipo_da_etapa`)
+                        continue
+                    caminho, _, motivo = fc.pedido_do_brief(arquivo, texto)
+                    selos = [] if motivo else fc.selos_do_pedido(fc.ler_pedido_do_selo(caminho))
             except (OSError, ValueError) as erro:
                 motivo = type(erro).__name__
             if motivo:
@@ -293,9 +297,10 @@ def briefs_da_branch(fc, raiz, ramo):
 def faltas_sem_brief(fc, raiz, ramo):
     """As faltas de quem não passou o --brief; nenhuma se tudo foi lido e a branch não tem brief de código selado."""
     selados, duvidas = briefs_da_branch(fc, raiz, ramo)
-    faltas = [f"brief: não consegui saber se {mostrar(ramo)} tem brief selado: {d}" for d in duvidas]
+    faltas = [f"brief: não consegui saber se {mostrar(ramo)} tem brief selado: {d}; corrija o caminho citado ou restaure o pedido do brief"
+              for d in duvidas]
     if selados:
-        outros = f" (outros selados para ela: {', '.join(selados[1:])})" if selados[1:] else ""
+        outros = f" (outros selados para ela: {', '.join(selados[1:])}; se o diff soma mais de um, sele um que declare todos os arquivos)" if selados[1:] else ""
         faltas.append(f"brief: {mostrar(ramo)} tem brief selado: passe --brief {selados[0]}{outros}")
     return faltas
 
