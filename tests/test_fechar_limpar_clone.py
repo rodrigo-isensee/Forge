@@ -396,8 +396,110 @@ class LimparCloneNaoListado(unittest.TestCase):
             with self.subTest(marcas=marcas):
                 self.assertEqual(d.is_dir(), bool(marcas), r.stdout)
 
+    # LIMPAR-GIT-PONTOS-CEGOS (v052 E900.651): o commit que só o reflog do clone guarda e a pasta de trabalho em outro lugar seguram o clone,
+    # como no `forge-copia limpar`; o motivo sai na tela, com a leitura que o mostra.
+    NO_REFLOG = "rev-list --oneline --reflog --not --remotes"
 
-PREFIXO = "GIT_NO_LAZY_FETCH=1 git --no-pager --no-optional-locks -c core.fsmonitor= -C "
+    def so_no_reflog(self, d):  # o commit desfeito: nenhuma ref nem o status o mostram
+        self.git("commit", "-q", "--allow-empty", "-m", "trabalho desfeito", cwd=d)
+        sha = self.git("rev-parse", "HEAD", cwd=d)
+        self.git("reset", "-q", "--hard", "HEAD~1", cwd=d)
+        self.assertEqual(self.git("rev-list", "--all", "--not", "--remotes", cwd=d), "")
+        return sha
+
+    def pasta_em_outro_lugar(self, d, nome="fora"):  # o git olha a outra pasta, igual ao HEAD; o arquivo novo do clone não aparece no status
+        fora = self.tmp / nome
+        fora.mkdir()
+        self.git("--work-tree", str(fora), "checkout", "-q", "-f", "HEAD", "--", ".", cwd=d)
+        self.git("config", "core.worktree", str(fora), cwd=d)
+        (d / "novo").write_text("so aqui\n", encoding="utf-8")
+        self.assertEqual(self.git("status", "--porcelain", cwd=d), "")
+
+    def fica_com(self, d, r, leitura, motivo):
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(d.is_dir())
+        self.assertTrue(self.resumo(r)[0].endswith(" clone=pendente"), r.stdout)
+        self.assertIn(f"# confira o que segura o clone; só apague depois de decidir\n{PREFIXO}{d} {leitura}\n", r.stdout)
+        self.assertIn(f"aviso: o clone {d} {motivo}", r.stderr)
+        self.assertNotIn("rm -rf", r.stdout)
+
+    def test_commit_so_no_reflog_fica(self):
+        d = self.clone()
+        sha = self.so_no_reflog(d)
+        self.fica_com(d, self.limpar(), self.NO_REFLOG, "tem commit que só o reflog dele guarda")
+        self.assertEqual(self.git("cat-file", "-t", sha, cwd=d), "commit")
+
+    def test_reflog_de_commit_que_a_origin_tem_sai(self):  # desfeito aqui, mas enviado em outra branch, que a ref remota do clone não cobre
+        d = self.clone()
+        sha = self.so_no_reflog(d)
+        self.git("push", "-q", "origin", f"{sha}:refs/heads/outra", cwd=d)
+        self.git("update-ref", "-d", "refs/remotes/origin/outra", cwd=d)
+        self.sai(d)
+
+    def test_reflog_de_commit_que_so_o_head_mesclado_alcanca_sai(self):  # a branch saiu da origin; o clone voltou um commit
+        d = self.clone()
+        self.parecer_mesclado(d)
+        self.git("reset", "-q", "--hard", "HEAD~1", cwd=d)
+        self.assertNotEqual(self.git("rev-list", "--reflog", "--not", "--remotes", cwd=d), "")
+        self.sai(d)
+
+    def test_varredura_do_git_que_falha_fica(self):
+        d = self.clone()
+        embrulho = self.tmp / "bin2"
+        embrulho.mkdir()
+        (embrulho / "find").write_text('#!/usr/bin/env bash\ncase " $* " in *" ! -readable "*) exit 1 ;; esac\nPATH="${PATH#*:}" exec find "$@"\n',
+                                       encoding="utf-8")
+        (embrulho / "find").chmod(0o755)
+        self.env["PATH"] = f"{embrulho}{os.pathsep}{self.env['PATH']}"
+        self.fica_com(d, self.limpar(), self.NO_REFLOG, "tem commit que só o reflog dele guarda, ou o reflog não se lê")
+
+    def test_reflog_que_o_git_nao_le_fica(self):
+        d = self.clone()
+        self.git_que_falha("rev-list --reflog")
+        self.fica_com(d, self.limpar(), self.NO_REFLOG, "tem commit que só o reflog dele guarda, ou o reflog não se lê")
+
+    def test_reflog_que_nao_abre_fica(self):  # o git o pula com código 0 e sem aviso
+        d = self.clone()
+        self.so_no_reflog(d)
+        (d / ".git" / "logs" / "HEAD").unlink()
+        (d / ".git" / "logs" / "HEAD").symlink_to(self.tmp / "nao-existe")
+        (d / ".git" / "logs" / "refs" / "heads" / "melhoria" / "x").unlink()
+        self.assertEqual(self.git("rev-list", "--reflog", "--not", "--remotes", cwd=d), "")
+        self.fica_com(d, self.limpar(), self.NO_REFLOG, "tem commit que só o reflog dele guarda, ou o reflog não se lê")
+
+    def test_pasta_de_trabalho_em_outro_lugar_fica(self):
+        d = self.clone()
+        self.pasta_em_outro_lugar(d)
+        self.fica_com(d, self.limpar(), "rev-parse --show-toplevel", "tem a pasta de trabalho em outro lugar")
+        self.assertTrue((d / "novo").is_file())
+
+    def test_pasta_de_trabalho_que_o_git_nao_diz_fica(self):
+        d = self.clone()
+        self.git_que_falha("rev-parse --show-toplevel")
+        self.fica_com(d, self.limpar(), "rev-parse --show-toplevel", "tem a pasta de trabalho em outro lugar, ou o git não a diz")
+
+    def test_o_motivo_de_um_clone_nao_passa_ao_seguinte(self):
+        desfeito, mudado = self.clone("c1"), self.clone("c2")
+        self.so_no_reflog(desfeito)
+        (mudado / "a").write_bytes(b"so aqui\n")
+        r = self.limpar()
+        self.fica_com(desfeito, r, self.NO_REFLOG, "tem commit que só o reflog dele guarda")
+        self.fica(mudado, r)
+
+    def test_faxina_dos_antigos_poupa_o_reflog_e_a_pasta_em_outro_lugar(self):  # o clone antigo sem nada disso segue saindo
+        desfeito, fora, comum = (self.clone(nome, "develop") for nome in ("c1", "c2", "c3"))
+        for d in (desfeito, fora, comum):
+            self.git("switch", "-q", "-c", "melhoria/y", cwd=d)
+        self.so_no_reflog(desfeito)
+        self.pasta_em_outro_lugar(fora)
+        for d in (desfeito, fora, comum):
+            ff.envelhecer(d)
+        r = self.limpar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual([d.is_dir() for d in (desfeito, fora, comum)], [True, True, False], r.stderr + r.stdout)
+
+
+PREFIXO ="GIT_NO_LAZY_FETCH=1 git --no-pager --no-optional-locks -c core.fsmonitor= -C "
 COMANDO = re.compile(r"(?:GIT_NO_LAZY_FETCH=1 )?git [^\n]*")
 
 

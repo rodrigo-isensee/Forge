@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-fechar-limpar-reflog",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E900.651: o commit do reflog que esta cópia não lê segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "$merged_heads $pontas; } | git rev-list --stdin 2>/dev/null || echo erro)",
+      "para": "$merged_heads $pontas; } | git rev-list --stdin 2>/dev/null || :)",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_commit_so_no_reflog_fica"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.651: o reflog que não abre segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "find \"$d/.git\" ! -readable -print -quit",
+      "para": "find \"$d/.git\" ! -readable -quit",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_que_nao_abre_fica"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.651: a varredura do .git que falha segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "! -readable -print -quit 2>/dev/null || echo erro)",
+      "para": "! -readable -print -quit 2>/dev/null || :)",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_varredura_do_git_que_falha_fica"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.651: o reflog sem trabalho não segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -n \"$restos\" ] || return 1\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_fechar.LimparClones.test_clone_limpo_e_mesclado_e_apagado"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E900.651: a pendência traz a leitura do que segurou o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "      if [ -n \"$segura\" ]; then\n",
+      "para": "      if false; then\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_commit_so_no_reflog_fica"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E900.651: o motivo de um clone não passa ao seguinte",
+      "arquivo": "bin/forge-fechar",
+      "de": "  segura=\"\"\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_o_motivo_de_um_clone_nao_passa_ao_seguinte"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E900.651: o commit da tag arquivo/* no reflog não segura o clone, como na conta do --all",
+      "arquivo": "bin/forge-fechar",
+      "de": "rev-list --reflog --not --remotes --tags='arquivo/*' 2>/dev/null",
+      "para": "rev-list --reflog --not --remotes 2>/dev/null",
+      "testes": [
+        "tests.test_forge_fechar.LimparClones.test_commit_so_em_tag_arquivo_nao_prende_o_clone"
+      ]
+    }
+  ]
+}
