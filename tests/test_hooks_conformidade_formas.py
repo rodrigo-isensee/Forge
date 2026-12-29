@@ -162,6 +162,9 @@ class ConfigChaveEValor(Hook):
         self.assert_rc(["git config --comment --get user.name v", "git config --comment -- -- user.name v",
                         "git config --type -- -- core.useReplaceRefs"], 2)
 
+    def test_depois_do_traco_duplo_nada_e_opcao(self):
+        self.assert_rc(["git config -- --get core.useReplaceRefs"], 2)
+
     def test_worktree_so_vale_antes_da_chave(self):
         self.assert_rc(["git config user.name --worktree", "git config user.name v --worktree"], 2)
         self.assert_rc(["git config --worktree user.name v"], 0)

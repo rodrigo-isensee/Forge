@@ -49,7 +49,8 @@
       "de": "            elif a == \"--\":  # depois do `--`",
       "para": "            elif False:  # depois do `--`",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
+        "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a",
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_depois_do_traco_duplo_nada_e_opcao"
       ]
     },
     {
