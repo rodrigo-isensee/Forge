@@ -2920,20 +2920,23 @@ fi
 # FECHAR-BUSCA-PARECERES-CITADOS (v0478 E132.1): os commits de `parecer conferido <sha40>` do `## Histórico` do pedido (o de
 # ~/.forge-contrib, senão o da cópia principal deste repositório) que esta cópia não lê vêm só por leitura, sem ref nova nem FETCH_HEAD:
 # da origin pelo sha40, depois da cópia --principal (branch do parecer já apagada na origin). Os que faltam em todas viram aviso; o
-# veredito segue do forge-check pr (VOLTAS-REVISOR-WT).
+# veredito segue do forge-check pr (VOLTAS-REVISOR-WT). O pedido vem com as provas arquivadas (v052 E900.929); a parte que não confere para aqui.
 buscar_pareceres_citados() {
-  local d fonte falta=() fontes=(origin)
+  local d fonte texto="" falta=() fontes=(origin)
   if [ -n "$copia_principal" ]; then
     copia_principal="$(cd "$copia_principal" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)" \
       || die "parou antes do passo 1: --principal pede a pasta de uma cópia git (nada foi aberto nem buscado)"
     fontes+=("$copia_principal")
   fi
-  mapfile -t falta < <({ for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
+  for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
     [ -f "$d/docs/pedidos/$pedido.md" ] || continue
-    awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' "$d/docs/pedidos/$pedido.md" \
-      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p'
+    texto="$(python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge_check_provas.py" "$(blob_conferido bin/forge_check_provas.py)" \
+      "$d/docs/pedidos/$pedido.md")" || die "parou antes do passo 1: não li o pedido $pedido com as provas arquivadas (motivo acima); nada foi aberto nem buscado"
     break
-  done; commits_dos_pareceres "$sha_conferido"; } | sort -u | faltam)
+  done
+  mapfile -t falta < <({ awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' <<<"$texto" \
+      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p'
+    commits_dos_pareceres "$sha_conferido"; } | sort -u | faltam)
   buscar_pelos_prs "${falta[@]}"
   mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
   for fonte in "${fontes[@]}"; do

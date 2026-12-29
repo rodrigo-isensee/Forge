@@ -94,6 +94,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from forge_check_provas import ParteInvalida, expandir  # noqa: E402
 from forge_disco import LIMIAR_DISCO, uso_do_disco  # noqa: E402
 
 METRICAS = ("taxa_forma", "taxa_reprovacao", "erros_jarvis", "taxa_escape", "voltas_por_item", "pronto_ate_develop")
@@ -148,6 +149,14 @@ def ler(arq):
         raise SystemExit(f"forge-placar: não li {arq}: {type(erro).__name__}")
 
 
+def ler_pedido(arq):
+    """O pedido com as provas arquivadas (v052 E900.929); a parte que não confere para o placar, como o arquivo ilegível no `ler`."""
+    try:
+        return expandir(ler(arq) or "", arq)
+    except ParteInvalida as erro:
+        raise SystemExit(f"forge-placar: não li {arq}: {erro.strerror}") from None
+
+
 def conferencias(raiz):
     """Vereditos (dia, modo, negativo, classe) de docs/kanban/conferencias.md; linhas de 8 colunas (antigas) têm classe ''."""
     texto = ler(Path(raiz) / "docs" / "kanban" / "conferencias.md")
@@ -178,7 +187,7 @@ def historicos(raiz):
         return None
     pedidos = {}
     for arq in sorted(pasta.glob("*.md")):
-        texto = ler(arq) or ""
+        texto = ler_pedido(arq)
         partes = re.split(r"^## Histórico[ \t]*$", texto, maxsplit=1, flags=re.M)
         linhas = []
         for linha in (partes[1].split("\n## ", 1)[0] if len(partes) > 1 else "").splitlines():

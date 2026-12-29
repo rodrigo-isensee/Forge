@@ -4,7 +4,7 @@ Uma parte arquivada entra no `## Histórico` do pedido por uma linha de referên
 `Provas arquivadas: docs/pedidos/arquivo/<id>-historico-<n>.md <sha256> (<N> linhas)`
 `expandir` troca cada referência pelas linhas do `## Histórico` da parte, na mesma posição; sem referência, o texto volta como veio.
 Parte ou referência que não confere levanta `ParteInvalida`, com o motivo e o caminho do pedido: nunca vira "sem prova" (N3, N4).
-Só leitura."""
+Só leitura. Como script (`python3 -I`), o `main` dá o pedido inteiro ao `forge-fechar`."""
 import errno
 import hashlib
 import os
@@ -98,3 +98,19 @@ def expandir_com_aviso(texto, caminho):
     except ParteInvalida as erro:
         print(f"aviso: pedido {os.path.basename(erro.filename)!r} ilegível: {erro.strerror}", file=sys.stderr)
         raise
+
+
+def main(caminho):
+    """O pedido `caminho` com as partes em stdout, byte a byte; 1, com o motivo em stderr e nada em stdout, se ele ou uma parte não se lê."""
+    try:
+        with open(caminho, encoding="utf-8", errors="surrogateescape", newline="") as arquivo:
+            texto = expandir(arquivo.read(), caminho)
+    except OSError as erro:
+        print(f"pedido {os.path.basename(caminho)!r} ilegível: {erro.strerror}", file=sys.stderr)
+        return 1
+    sys.stdout.buffer.write(texto.encode("utf-8", "surrogateescape"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))

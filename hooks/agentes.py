@@ -1069,14 +1069,23 @@ def campo_do_brief(cabecalho, nome):
     return m.group(1) if m and REF_SEGURA.fullmatch(m.group(1)) and ".." not in m.group(1) else None
 
 
+def provas_arquivadas():
+    """bin/forge_check_provas.py, o leitor das partes (v052 E900.929), carregado pelo arquivo: o forge-check inteiro custaria mais."""
+    spec = importlib.util.spec_from_file_location("forge_check_provas", Path(__file__).resolve().parent.parent / "bin" / "forge_check_provas.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def ler_pedido(caminho):
-    """Texto do pedido: arquivo regular, sem seguir link, até LIMITE_DO_PEDIDO; senão None."""
+    """Texto do pedido com as provas arquivadas: arquivo regular, sem seguir link, até LIMITE_DO_PEDIDO; senão None. A parte que não
+    confere levanta `ParteInvalida` (OSError)."""
     descritor = os.open(caminho, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0))
     with os.fdopen(descritor, "rb") as arquivo:
         if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
             return None
         dados = arquivo.read(LIMITE_DO_PEDIDO + 1)
-    return dados.decode("utf-8") if len(dados) <= LIMITE_DO_PEDIDO else None
+    return provas_arquivadas().expandir(dados.decode("utf-8"), caminho) if len(dados) <= LIMITE_DO_PEDIDO else None
 
 
 def candidata_do_registro(hook, registro, pedidos):
@@ -1101,6 +1110,7 @@ def candidata_do_registro(hook, registro, pedidos):
                 continue
             caminho = pasta.parent.parent / "docs" / "pedidos" / f"{nome}.md"
             if caminho not in pedidos:
+                pedidos[caminho] = None  # a leitura que falha vai uma vez ao erros.log; os outros registros não a repetem
                 pedidos[caminho] = ler_pedido(caminho) if caminho.is_file() else None
             shas = conferidas_depois_do_selo(pedidos[caminho] or "", {(b["caminho"], b["sha256"])}, desde)
             if shas:

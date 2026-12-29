@@ -1,0 +1,2 @@
+### Adicionado
+- `voltas`, `metricas`, `forge-placar`, `forge-fechar` e o hook `agentes` também contam as provas do pedido que foram para arquivos de histórico; parte que falta ou foi trocada nunca vira prova, e cada um diz o motivo: `voltas` mostra `nao-medido`, `metricas` deixa o pedido de fora com aviso, o placar e o fechamento param e o hook mantém o agente ativo. Um teste acusa leitor novo que abra o pedido direto; sem parte arquivada, nada muda (v052 E900.929)

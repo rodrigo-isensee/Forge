@@ -1,0 +1,166 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AF1",
+      "guarda": "a parte que não confere para o fechamento",
+      "arquivo": "bin/forge-fechar",
+      "de": "\")\" || die \"parou antes do passo 1: não li o pedido",
+      "para": "\")\" || echo \"parou antes do passo 1: não li o pedido",
+      "testes": [
+        "tests.test_provas_arquivadas.NoFechamento.test_parte_trocada_ou_ausente_para_sem_abrir_nem_buscar"
+      ]
+    },
+    {
+      "id": "AF2",
+      "guarda": "o leitor das partes só roda igual ao da develop conferida",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$(blob_conferido bin/forge_check_provas.py)\"",
+      "para": "\"\"",
+      "testes": [
+        "tests.test_provas_arquivadas.NoFechamento.test_leitor_diferente_da_develop_conferida_nao_roda"
+      ]
+    },
+    {
+      "id": "AF3",
+      "guarda": "o fechamento lê o parecer citado na parte",
+      "arquivo": "bin/forge-fechar",
+      "de": "Histórico[[:space:]]*$/)} h' <<<\"$texto\"",
+      "para": "Histórico[[:space:]]*$/)} h' \"$d/docs/pedidos/$pedido.md\"",
+      "testes": [
+        "tests.test_provas_arquivadas.NoFechamento.test_parecer_citado_na_parte_e_buscado"
+      ]
+    },
+    {
+      "id": "AF4",
+      "guarda": "o placar lê as partes",
+      "arquivo": "bin/forge-placar",
+      "de": "return expandir(ler(arq) or \"\", arq)",
+      "para": "return ler(arq) or \"\"",
+      "testes": [
+        "tests.test_provas_arquivadas.ForaDoForgeCheck.test_placar"
+      ]
+    },
+    {
+      "id": "AF5",
+      "guarda": "o placar para na parte que não confere",
+      "arquivo": "bin/forge-placar",
+      "de": "raise SystemExit(f\"forge-placar: não li {arq}: {erro.strerror}\") from None",
+      "para": "return ler(arq) or \"\"",
+      "testes": [
+        "tests.test_provas_arquivadas.ForaDoForgeCheck.test_placar"
+      ]
+    },
+    {
+      "id": "AF6",
+      "guarda": "o modo script sai com 1 quando o pedido não se lê",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "ilegível: {erro.strerror}\", file=sys.stderr)\n        return 1",
+      "para": "ilegível: {erro.strerror}\", file=sys.stderr)\n        return 0",
+      "testes": [
+        "tests.test_provas_arquivadas.ModoScript.test_com_a_parte_sai_o_pedido_inteiro"
+      ]
+    },
+    {
+      "id": "AF7",
+      "guarda": "o modo script diz o motivo também do pedido que não abre",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    except OSError as erro:\n        print(f\"pedido",
+      "para": "    except ParteInvalida as erro:\n        print(f\"pedido",
+      "testes": [
+        "tests.test_provas_arquivadas.ModoScript.test_pedido_ausente_diz_o_motivo"
+      ]
+    },
+    {
+      "id": "AF8",
+      "guarda": "o modo script não troca os bytes do pedido",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "errors=\"surrogateescape\", newline=\"\")",
+      "para": "errors=\"surrogateescape\")",
+      "testes": [
+        "tests.test_provas_arquivadas.ModoScript.test_sem_referencia_sai_byte_a_byte"
+      ]
+    },
+    {
+      "id": "AF9",
+      "guarda": "a métrica deixa de fora o pedido com parte que não confere",
+      "arquivo": "bin/forge_governanca.py",
+      "de": "avisos.append(f\"pedido {nome!r} ilegível: {erro.strerror}\")\n            continue",
+      "para": "avisos.append(f\"pedido {nome!r} ilegível: {erro.strerror}\")",
+      "testes": [
+        "tests.test_provas_arquivadas.ForaDoForgeCheck.test_metricas"
+      ]
+    },
+    {
+      "id": "AF10",
+      "guarda": "a volta com parte que não confere é não medida, nunca sem selo",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "return dict.fromkeys((\"voltas\", *ORIGENS, \"selos\", \"sem-prova\"), NAO_MEDIDO)",
+      "para": "return None",
+      "testes": [
+        "tests.test_provas_arquivadas.ForaDoForgeCheck.test_voltas"
+      ]
+    },
+    {
+      "id": "AF11",
+      "guarda": "a volta diz o motivo da parte que não confere",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "texto = expandir_com_aviso(arquivo",
+      "para": "texto = expandir(arquivo",
+      "testes": [
+        "tests.test_provas_arquivadas.ForaDoForgeCheck.test_voltas"
+      ]
+    },
+    {
+      "id": "AF12",
+      "guarda": "a reversão levada para a parte é contada",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "expandir(Path(arquivo).read_text(encoding=\"utf-8\", errors=\"replace\"), arquivo)",
+      "para": "Path(arquivo).read_text(encoding=\"utf-8\", errors=\"replace\")",
+      "testes": [
+        "tests.test_provas_arquivadas.ForaDoForgeCheck.test_voltas"
+      ]
+    },
+    {
+      "id": "AF13",
+      "guarda": "o hook lê as partes",
+      "arquivo": "hooks/agentes.py",
+      "de": "provas_arquivadas().expandir(dados.decode(\"utf-8\"), caminho)",
+      "para": "dados.decode(\"utf-8\")",
+      "testes": [
+        "tests.test_provas_arquivadas.NoHook.test_conferida_na_parte_encerra_e_parte_invalida_mantem_o_agente"
+      ]
+    },
+    {
+      "id": "AF14",
+      "guarda": "o hook não passa do teto do pedido",
+      "arquivo": "hooks/agentes.py",
+      "de": "caminho) if len(dados) <= LIMITE_DO_PEDIDO else None",
+      "para": "caminho) if True else None",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_pedido_fora_do_limite_ou_nao_regular_nao_le"
+      ]
+    },
+    {
+      "id": "AF15",
+      "guarda": "o hook lê uma vez só o pedido com parte que não confere",
+      "arquivo": "hooks/agentes.py",
+      "de": "pedidos[caminho] = None  # a leitura que falha",
+      "para": "pass  # a leitura que falha",
+      "testes": [
+        "tests.test_provas_arquivadas.NoHook.test_conferida_na_parte_encerra_e_parte_invalida_mantem_o_agente"
+      ]
+    },
+    {
+      "id": "AF16",
+      "guarda": "o modo script roda quando o arquivo é chamado",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_provas_arquivadas.ModoScript.test_sem_referencia_sai_byte_a_byte"
+      ]
+    }
+  ]
+}

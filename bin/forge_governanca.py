@@ -25,6 +25,9 @@ import sys
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from forge_check_provas import ParteInvalida, expandir  # noqa: E402
+
 GIT_TIMEOUT_S = 10
 GH_TIMEOUT_S = 20
 ID_DE_PEDIDO = re.compile(r"[A-Za-z0-9._-]+")
@@ -698,6 +701,11 @@ def calcular(raiz, raiz_pedidos, pedidos=None, desde=None, ate=None, por="dia", 
         texto = ler_texto(pasta / f"{nome}.md") if ID_DE_PEDIDO.fullmatch(nome) and nome.strip(".") else None
         if texto is None:
             avisos.append(f"pedido {nome!r} ausente, fora de docs/pedidos/, link simbólico ou ilegível")
+            continue
+        try:
+            texto = expandir(texto, pasta / f"{nome}.md")
+        except ParteInvalida as erro:  # v052 E900.929: sem as provas arquivadas, o pedido não é medido pela metade
+            avisos.append(f"pedido {nome!r} ilegível: {erro.strerror}")
             continue
         doc = itens_do_pedido(nome, texto, fuso, chegadas, agora, usar_gh, janela)
         textos[nome] = texto
