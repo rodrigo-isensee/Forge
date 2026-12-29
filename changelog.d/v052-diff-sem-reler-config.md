@@ -1,0 +1,2 @@
+### Corrigido
+- forge-check: a lista de arquivos da entrega, a classe, a contagem de linhas e a validade do parecer comparam commits pelo `git diff-tree`, que não relê a configuração do git a cada leitura. As chaves `diff.ignoreSubmodules`, `diff.algorithm`, `diff.orderFile` e `diff.relative` do usuário deixam de mudar a resposta: a troca de commit de um submódulo que a primeira escondia volta a contar. Opção ou nome de arquivo no lugar da ref é recusado, nunca lido como diferença vazia (GIT-LIDO-CONFIG-DA-COPIA, v052 E900.581)
