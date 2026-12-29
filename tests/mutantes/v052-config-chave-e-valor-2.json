@@ -16,8 +16,8 @@
       "id": "CCV-M10",
       "guarda": "E900.724: a opção fora da lista positiva conta como gravação",
       "arquivo": "hooks/conformidade.py",
-      "de": "duvida = any(o.split(\"=\", 1)[0] not in CONFIG_ACAO_QUE_LE | CONFIG_NEUTRA | CONFIG_ESCRITA for o in opcoes)",
-      "para": "duvida = False",
+      "de": "o.split(\"=\", 1)[0] not in CONFIG_ACAO_QUE_LE | CONFIG_NEUTRA | CONFIG_ESCRITA",
+      "para": "False",
       "testes": [
         "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_opcao_desconhecida_conta_como_gravacao"
       ]
