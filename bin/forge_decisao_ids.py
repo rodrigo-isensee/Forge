@@ -18,11 +18,12 @@ FAIXA = (r"(?<![^\W_])(?<![-_.])([A-Za-z]+)([0-9]{1,9})\s*(?:\b(?:a|à|ao|até)\
 PRIMEIRO = re.compile(rf"{FAIXA}|({ID})", re.I)
 SEGUINTE = re.compile(rf"(?:\s*(?:[,;/+&]|\b(?:e|ou)\b))+\s*(?:{FAIXA}|({ID}))", re.I)
 SOBRA = re.compile(r"\s*(?:[,/+&…]|\.{2,}|\b(?:e|ou|a|à|ao|até|etc)\b)", re.I)  # depois do último ID: a lista continua e não se leu
+COM_NUMERO_OU_SIGLA = re.compile(r"[0-9]|^[A-Z]+(?:-[A-Z]+)+$")
 
 
 def e_id(palavra):
     """True se a palavra é ID de item: tem número, ou é sigla em maiúsculas com hífen; `R-*` e `ADR-*` não são."""
-    return not palavra.startswith(("R-", "ADR-")) and (any(c.isdigit() for c in palavra) or ("-" in palavra and palavra.isupper()))
+    return not palavra.startswith(("R-", "ADR-")) and COM_NUMERO_OU_SIGLA.search(palavra) is not None
 
 
 def ids_e_faixas(texto):
@@ -41,7 +42,7 @@ def ids_e_faixas(texto):
 def na_faixa(id_, faixas):
     """True se o ID simples (`op3`, e o subitem `op3.1`) está entre as pontas de uma das faixas do mesmo prefixo."""
     m = re.match(r"([a-z]+)([0-9]{1,9})(?:\.|$)", id_)
-    return bool(m) and any(m[1] == prefixo and de <= int(m[2]) <= ate for prefixo, de, ate in faixas)
+    return any(m[1] == prefixo and de <= int(m[2]) <= ate for prefixo, de, ate in faixas) if m else False
 
 
 def mesmo_item(a, b):
@@ -53,9 +54,12 @@ def em_duvida(resto):
     """True se a lista que segue `itens:` não se lê até o fim: não abre com ID, continua depois do último ID lido ou traz faixa
     invertida ou entre prefixos diferentes (`OP2 a DC4`)."""
     fim, m = 0, PRIMEIRO.match(resto)
-    while m and (m[5] is None or e_id(m[5])):
-        if m[5] is None and (m[3].casefold() not in ("", m[1].casefold()) or int(m[2]) > int(m[4])):
-            return True
+    while m:
+        if m[5] is None:  # casou a faixa, não o ID
+            if m[3].casefold() not in ("", m[1].casefold()) or int(m[2]) > int(m[4]):
+                return True
+        elif not e_id(m[5]):
+            break
         fim = m.end()
         m = SEGUINTE.match(resto, fim)
     return not fim or SOBRA.match(resto, fim) is not None

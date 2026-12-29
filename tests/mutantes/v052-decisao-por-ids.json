@@ -6,54 +6,64 @@
       "id": "M1",
       "guarda": "regra e ADR nao sao itens",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra) or (\"-\" in palavra and palavra.isupper()))",
-      "para": "return (any(c.isdigit() for c in palavra) or (\"-\" in palavra and palavra.isupper()))",
+      "de": "return not palavra.startswith((\"R-\", \"ADR-\")) and COM_NUMERO_OU_SIGLA.search(palavra) is not None",
+      "para": "return COM_NUMERO_OU_SIGLA.search(palavra) is not None",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_regra_e_adr_nao_sao_itens"
       ]
     },
     {
       "id": "M2",
+      "guarda": "palavra comum nao e ID",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "return not palavra.startswith((\"R-\", \"ADR-\")) and COM_NUMERO_OU_SIGLA.search(palavra) is not None",
+      "para": "return not palavra.startswith((\"R-\", \"ADR-\"))",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M3",
       "guarda": "palavra com numero e ID",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra) or (\"-\" in palavra and palavra.isupper()))",
-      "para": "return not palavra.startswith((\"R-\", \"ADR-\")) and ((\"-\" in palavra and palavra.isupper()))",
+      "de": "COM_NUMERO_OU_SIGLA = re.compile(r\"[0-9]|^[A-Z]+(?:-[A-Z]+)+$\")",
+      "para": "COM_NUMERO_OU_SIGLA = re.compile(r\"^[A-Z]+(?:-[A-Z]+)+$\")",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_todos_os_da_lista_valem"
       ]
     },
     {
-      "id": "M3",
+      "id": "M4",
       "guarda": "sigla com hifen e ID",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra) or (\"-\" in palavra and palavra.isupper()))",
-      "para": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra))",
+      "de": "COM_NUMERO_OU_SIGLA = re.compile(r\"[0-9]|^[A-Z]+(?:-[A-Z]+)+$\")",
+      "para": "COM_NUMERO_OU_SIGLA = re.compile(r\"[0-9]\")",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_forma_do_id_nao_esconde_o_item"
       ]
     },
     {
-      "id": "M4",
+      "id": "M5",
       "guarda": "palavra sem hifen nem numero nao e ID",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra) or (\"-\" in palavra and palavra.isupper()))",
-      "para": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra) or (palavra.isupper()))",
-      "testes": [
-        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra_com_palavra_em_maiusculas"
-      ]
-    },
-    {
-      "id": "M5",
-      "guarda": "palavra comum com hifen nao e ID",
-      "arquivo": "bin/forge_decisao_ids.py",
-      "de": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra) or (\"-\" in palavra and palavra.isupper()))",
-      "para": "return not palavra.startswith((\"R-\", \"ADR-\")) and (any(c.isdigit() for c in palavra) or (\"-\" in palavra))",
+      "de": "COM_NUMERO_OU_SIGLA = re.compile(r\"[0-9]|^[A-Z]+(?:-[A-Z]+)+$\")",
+      "para": "COM_NUMERO_OU_SIGLA = re.compile(r\"[0-9]|^[A-Z]+(?:-[A-Z]+)*$\")",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra_com_palavra_em_maiusculas"
       ]
     },
     {
       "id": "M6",
+      "guarda": "palavra comum com hifen nao e ID",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "COM_NUMERO_OU_SIGLA = re.compile(r\"[0-9]|^[A-Z]+(?:-[A-Z]+)+$\")",
+      "para": "COM_NUMERO_OU_SIGLA = re.compile(r\"[0-9]|^[A-Z]+(?:-[A-Z]+)+$\", re.I)",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra_com_palavra_em_maiusculas"
+      ]
+    },
+    {
+      "id": "M7",
       "guarda": "so palavra que e ID conta",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "re.findall(ID, texto) if e_id(p)}",
@@ -63,7 +73,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "M8",
       "guarda": "faixa so no mesmo prefixo",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "if outro in (\"\", prefixo):",
@@ -73,17 +83,17 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "M9",
       "guarda": "ID fora da forma simples nao esta na faixa",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "return bool(m) and any(m[1]",
-      "para": "return any(m[1]",
+      "de": "in faixas) if m else False",
+      "para": "in faixas) if True else False",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_faixa_vale_pelos_do_meio"
       ]
     },
     {
-      "id": "M9",
+      "id": "M10",
       "guarda": "faixa confere o prefixo",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "any(m[1] == prefixo and de <=",
@@ -93,7 +103,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "M11",
       "guarda": "faixa confere as pontas",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "and de <= int(m[2]) <= ate for",
@@ -103,7 +113,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "M12",
       "guarda": "o mesmo ID casa",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "return a == b or a.startswith(b + \".\")",
@@ -113,7 +123,7 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "M13",
       "guarda": "subitem da decisao casa com o item do brief",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "a == b or a.startswith(b + \".\") or",
@@ -123,7 +133,7 @@
       ]
     },
     {
-      "id": "M13",
+      "id": "M14",
       "guarda": "item da decisao casa com o subitem do brief",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": " or b.startswith(a + \".\")",
@@ -133,7 +143,7 @@
       ]
     },
     {
-      "id": "M14",
+      "id": "M15",
       "guarda": "ID inteiro, nao prefixo",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "or b.startswith(a + \".\")",
@@ -143,21 +153,11 @@
       ]
     },
     {
-      "id": "M15",
+      "id": "M16",
       "guarda": "a lista acaba",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "while m and (m[5] is None or e_id(m[5])):",
-      "para": "while (m[5] is None or e_id(m[5])):",
-      "testes": [
-        "tests.test_decisao_por_ids.Casamento.test_lista_que_se_le_ate_o_fim_nao_deixa_duvida"
-      ]
-    },
-    {
-      "id": "M16",
-      "guarda": "a faixa entra na lista",
-      "arquivo": "bin/forge_decisao_ids.py",
-      "de": "while m and (m[5] is None or e_id(m[5])):",
-      "para": "while m and (m[5] and e_id(m[5])):",
+      "de": "    while m:\n        if m[5]",
+      "para": "    while True:\n        if m[5]",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_lista_que_se_le_ate_o_fim_nao_deixa_duvida"
       ]
