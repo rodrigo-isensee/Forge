@@ -1,5 +1,6 @@
-"""bin/forge-copia --instalar: a instalação própria divide os blocos com a da cópia irmã de mesmo lockfile e, no que faltou, com a do
-repositório principal (COPIA-UNE-DEPS, v049 E1.4190). As defesas U1 a U7 rodam de novo com a irmã na frente; a U8 é a de que a união não
+"""bin/forge-copia --instalar: a instalação própria divide os blocos com a do repositório principal e, no que faltou, com a da cópia
+irmã de mesmo lockfile (COPIA-UNE-DEPS, v049 E1.4190; a ordem, v052 E900.583). As defesas U1 a U7 rodam de novo com a irmã na frente, o
+caso mais duro para elas: ali ela recebe a cópia inteira, e no --instalar, só o que sobrou do principal; a U8 é a de que a união não
 dá confiança. O `ioctl` é falso, como em test_forge_copia_unir; a rodada com o kernel de verdade vai colada no PR."""
 import errno
 import io
@@ -24,7 +25,8 @@ SEM_IRMA = "forge-copia: aviso: sem cópia irmã de mesmo lockfile: os blocos da
 
 
 class NaIrma(tfu.ComPrincipalDepois):
-    """A irmã chega à passada pelos níveis dela, e o principal vem atrás, sem nenhum dos arquivos."""
+    """A irmã chega à passada pelos níveis dela, e o principal vem atrás, sem nenhum dos arquivos: a ordem contrária à do --instalar, de
+    propósito, para toda chamada ao kernel sair da irmã."""
     def fontes(self):
         return [(str(self.t), "fonte"), str(self.t / "principal")]
 
@@ -73,6 +75,12 @@ class NoInstalar(tfc.Base):
         self.env = {k: v for k, v in self.env.items() if "TOKEN" not in k.upper()}  # AR-4
         self.env["XDG_STATE_HOME"] = str(self.fora / "estado")
         self.nucleo, self.mod, self.spec = tfu.Nucleo(), tfu.modulo(), SPEC
+        self.vieram, ioctl = [], self.nucleo.ioctl
+
+        def anota(fonte, *a):
+            self.vieram.append(os.readlink(f"/proc/self/fd/{fonte}"))
+            return ioctl(fonte, *a)
+        self.nucleo.ioctl = anota
         self.lockfile("lock 1\n")
         self.principal = self.fora / "principal"
         self.git(self.fora, "clone", "-q", str(self.origem), str(self.principal))
@@ -124,21 +132,62 @@ class NoInstalar(tfc.Base):
         os.chdir(volta)
         return rc, erro.getvalue(), *passadas.get("web/dm", (None, []))
 
-    def test_a_irma_e_a_primeira_fonte_e_o_unido_nela_nao_volta_no_principal(self):
+    def unidos_de(self, copia):
+        """Os arquivos das dependências que foram ao kernel com esta cópia como fonte."""
+        dm = f"{copia}/web/dm/"
+        return sorted(c.removeprefix(dm) for c in self.vieram if c.startswith(dm))
+
+    def test_o_principal_e_a_primeira_fonte_e_o_unido_nele_nao_volta_na_irma(self):
         a = self.irma("a")
-        (a / "web" / "dm" / "um.js").write_text("UM\n")  # difere: só ele vai ao principal
+        (self.principal / "web" / "dm" / "um.js").write_text("UM\n")  # difere: só ele vai à irmã
         rc, erro, fontes, foram = self.instala()
-        self.assertEqual((rc, fontes), (0, [str(a), str(self.principal)]), erro)
+        self.assertEqual((rc, fontes), (0, [str(self.principal), str(a)]), erro)
         self.assertEqual(foram, ["dois.js", "um.js", "um.js"])
         self.assertIn("união de blocos: 2 arquivos", erro)
         self.assertNotIn("cópia irmã", erro)
+
+    def test_so_o_que_difere_do_principal_vai_a_irma(self):
+        a = self.irma("a")
+        (self.principal / "web" / "dm" / "um.js").write_text("UM\n")
+        self.assertEqual(self.instala()[0], 0)
+        self.assertEqual((self.unidos_de(self.principal), self.unidos_de(a)), (["sub/dois.js", "um.js"], ["um.js"]))
+
+    def test_com_o_principal_igual_a_irma_nao_une_nada(self):
+        a = self.irma("a")
+        rc, erro, fontes, _ = self.instala()
+        self.assertEqual((rc, fontes), (0, [str(self.principal), str(a)]), erro)
+        self.assertEqual((self.unidos_de(self.principal), self.unidos_de(a)), (["sub/dois.js", "um.js"], []))
+
+    def test_o_principal_sem_as_dependencias_deixa_tudo_para_a_irma(self):
+        a = self.irma("a")
+        shutil.rmtree(self.principal / "web" / "dm")
+        rc, erro, fontes, _ = self.instala()
+        self.assertEqual((rc, fontes), (0, [str(self.principal), str(a)]), erro)
+        self.assertEqual((self.unidos_de(self.principal), self.unidos_de(a)), ([], ["sub/dois.js", "um.js"]))
+        self.assertEqual(erro.split("instalando", 1)[1].count("aviso: "), 1, erro)
+        self.assertIn("aviso: união parcial (a fonte ou a cópia não abre): 2 arquivos", erro)
+
+    def test_o_teto_estourado_no_principal_deixa_a_irma_sem_vez(self):
+        a, agora = self.irma("a"), [1000.0]
+        antes = tfu.foto(a / "web" / "dm")
+
+        def anda():
+            agora[0] += 61 if self.nucleo.chamadas[-1][0] != "marca.lock" else 0  # a da árvore não conta
+        self.nucleo.depois = anda
+        with mock.patch.object(self.mod.time, "monotonic", lambda: agora[0]):
+            rc, erro, fontes, foram = self.instala()
+        self.assertEqual((rc, fontes, len(foram)), (0, [str(self.principal), str(a)], 1), erro)
+        self.assertEqual((len(self.unidos_de(self.principal)), self.unidos_de(a)), (1, []))
+        self.assertIn("aviso: união parcial (teto de 60 s): 1 arquivos", erro)
+        for copia in (self.wt / "nova", self.principal, a):
+            self.assertEqual(tfu.foto(copia / "web" / "dm"), antes, copia)
 
     def test_a_irma_um_nivel_abaixo_serve_dos_dois_lados_e_dois_niveis_nao(self):
         funda = self.irma("n1/n2/funda", quando=9000)
         for nome, irma in (("n1/a", None), ("n3/b", self.wt / "n1" / "a"), ("c", self.wt / "n3" / "b")):
             with self.subTest(nome):
                 rc, erro, fontes, _ = self.instala(nome)
-                self.assertEqual((rc, fontes), (0, [*([str(irma)] if irma else []), str(self.principal)]), erro)
+                self.assertEqual((rc, fontes), (0, [str(self.principal), *([str(irma)] if irma else [])]), erro)
                 self.assertNotIn(str(funda), fontes)
                 self.assertEqual(erro.count(SEM_IRMA), 0 if irma else 1, erro)
 
@@ -152,18 +201,18 @@ class NoInstalar(tfc.Base):
             with self.subTest(cwd=cwd.name):
                 os.utime(a / "web" / "dm", (9e9, 9e9))
                 rc, erro, fontes, _ = self.instala(f"n27/{cwd.name}", cwd=cwd)
-                self.assertEqual((rc, fontes), (0, [str(a), str(self.principal)]), erro)
+                self.assertEqual((rc, fontes), (0, [str(self.principal), str(a)]), erro)
 
     def test_a_worktree_tambem_une_as_dependencias(self):
         a = self.irma("a")
         rc, erro, fontes, foram = self.instala(modo="worktree", base=("--base", "origin/develop"))
-        self.assertEqual((rc, fontes, foram), (0, [str(a), str(self.principal)], ["dois.js", "um.js"]), erro)
+        self.assertEqual((rc, fontes, foram), (0, [str(self.principal), str(a)], ["dois.js", "um.js"]), erro)
 
     def test_vale_a_mais_nova_de_mesmo_lockfile(self):
         self.irma("velha", quando=1000)
         nova = self.irma("do-meio", quando=2000)
         self.irma("outro-lock", lock="lock 2\n", quando=3000)
-        self.assertEqual(self.instala()[2], [str(nova), str(self.principal)])
+        self.assertEqual(self.instala()[2], [str(self.principal), str(nova)])
 
     def estragadas(self):
         """Cada jeito de uma irmã mais nova não servir: nome -> o que faz com a cópia já montada."""
@@ -193,7 +242,7 @@ class NoInstalar(tfc.Base):
                     self.assertEqual(erro.count(SEM_IRMA), 1, erro)
                     shutil.rmtree(self.wt / f"c-{nome}")  # ela também seria irmã
                     boa = self.irma("boa")
-                    self.assertEqual(self.instala(f"d-{nome}")[2], [str(boa), str(self.principal)], "a estragada escondeu a boa")
+                    self.assertEqual(self.instala(f"d-{nome}")[2], [str(self.principal), str(boa)], "a estragada escondeu a boa")
                     for p in self.wt.iterdir():
                         p.unlink() if p.is_symlink() else shutil.rmtree(p)
 
@@ -227,7 +276,7 @@ class NoInstalar(tfc.Base):
                     return achada
                 with mock.patch.object(self.mod, "irma_da_uniao", depois):
                     rc, erro, fontes, foram = self.instala(f"c-{nome}")
-                self.assertEqual((rc, fontes, foram), (0, [str(d), str(self.principal)], ["dois.js", "um.js"]), erro)
+                self.assertEqual((rc, fontes, foram), (0, [str(self.principal), str(d)], ["dois.js", "um.js"]), erro)
                 self.assertIn("aviso: união parcial (a fonte ou a cópia não abre): 2 arquivos", erro)
                 shutil.rmtree(self.wt / f"c-{nome}")
 

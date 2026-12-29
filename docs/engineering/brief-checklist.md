@@ -12,7 +12,7 @@ Um item por linha, no formato `- [ ] <item> (quando: <tipo de brief>) · <cartã
 - [ ] Entregar que toca `.github/workflows/` confere antes o escopo `workflow` da credencial; sem ele, o envio é ato do dono no brief (quando: código, devops) · WORKFLOW-SCOPE
 - [ ] Invariante novo em `tests/config.json` já nasce com a etapa de segurança no pedido (quando: código) · INVARIANTE-GATILHO
 - [ ] Brief que pede saída de hook cita a ADR 0003 (código 0 sem saída) (quando: código em `hooks/`) · HOOK-STDERR-ADR
-- [ ] `gh run view --log-failed` roda com `XDG_CACHE_HOME=$TMPDIR` no sandbox (quando: QA, devops, merge) · GH-LOG-CACHE
+- [ ] Falha do CI se lê pelas anotações (`skills/ci-cd/SKILL.md`); `gh run view --log-failed`, no sandbox, leva `XDG_CACHE_HOME=` com o caminho literal do scratchpad, sem variável (quando: QA, devops, merge) · GH-LOG-CACHE
 - [ ] Arquivo em `PROTEGIDOS` (`tests/catraca.py`) no diff: o brief avisa que a catraca vai pedir o rótulo `afrouxa-regra` do dono e diz se a mudança afrouxa de fato (quando: código, merge) · ROTULO-PROTEGIDOS
 - [ ] O Entregar do brief de implementação cobre cada ponto da opção escolhida pelo dono (quando: código) · BRIEF-OPCAO-COMPLETA
 - [ ] Release e promoção seguem o roteiro fixo: fragmentos de `changelog.d/` juntados por `bin/forge-changelog release`, versão nos dois `plugin.json`, os briefs de review, devops, segurança e QA, o PR `develop` → `homolog` por `scripts/promover-homolog.py` (`docs/promocao-integrador.md`), o rótulo pedido junto da abertura do PR e o reinício da cópia vigente só depois do "Concluído" (quando: release, promoção) · ROTEIRO-DA-RELEASE
