@@ -57,8 +57,8 @@
       "id": "BD2-M6",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, a prova pede o PREENCHER",
       "arquivo": "bin/forge-check",
-      "de": "    if corpo is None:  # a branch ou o caminho",
-      "para": "    if False:  # a branch ou o caminho",
+      "de": "    if corpo:\n        ramo, nota",
+      "para": "    if True:\n        ramo, nota",
       "testes": [
         "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
       ]

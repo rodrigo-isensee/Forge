@@ -12380,8 +12380,9 @@ def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
     corpo = corpo_do_pr(branch)
-    ramo, nota = branch, f"o corpo do `gh pr create --body-file {corpo}`"
-    if corpo is None:  # a branch ou o caminho fora da forma de shell: o brief fica com os marcadores
+    if corpo:
+        ramo, nota = branch, f"o corpo do `gh pr create --body-file {corpo}`"
+    else:  # a branch ou o caminho fora da forma de shell: o brief fica com os marcadores
         corpo, ramo, nota = "<corpo do PR>", "<branch>", f"{PREENCHER}: o corpo do `gh pr create --body-file`"
     linhas = [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo}` · espera: rc=0 · {nota}",
               f"- PQ-N (cmd, do autor): `python3 -m unittest {' '.join(TESTES_DE_TEXTO)}` · espera: rc=0 · tamanho de texto"]
