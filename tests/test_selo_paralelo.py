@@ -19,6 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_selo_confere_cobre as cobre  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 fc = cobre.harness.fc
 DESTINO = "forge:node-backend"
@@ -145,15 +146,15 @@ class Completar(unittest.TestCase):
 
     def test_titulo_parecido_nao_completa(self):
         """A3 e L6: só o título exato do `brief gerar`; parecido, sem `R-BRIEF` ou fora de linha própria não completa."""
-        for titulo in ("## Fora do escopo", fc.TITULO_DO_FORA + " ", fc.TITULO_DO_FORA.replace("; R-BRIEF", ""),
+        for titulo in ("## Fora do escopo", fc.TITULO_DO_FORA + " ", trocar(fc.TITULO_DO_FORA, "; R-BRIEF", ""),
                        "## Fora do escopo  (outras etapas do pedido, sem a marca; R-BRIEF)", "nota: " + fc.TITULO_DO_FORA):
             with self.subTest(titulo=titulo):
-                brief = BRIEF.replace(fc.TITULO_DO_FORA, titulo)
+                brief = trocar(BRIEF, fc.TITULO_DO_FORA, titulo)
                 self.assertEqual(completar(brief), (brief, [], None))
 
     def test_id_com_digito_unicode_nao_completa(self):
         """A5: `E1.٣` não é etapa nem citação; paridade das quatro formas de id da ferramenta."""
-        pedido = PEDIDO.replace("- E1.3 (qa-engineer)", "- E1.\u0663 (qa-engineer)")
+        pedido = trocar(PEDIDO, "- E1.3 (qa-engineer)", "- E1.\u0663 (qa-engineer)")
         self.assertNotIn("E1.\u0663", fc.ler_pedido_brief(pedido)["etapas"])
         self.assertEqual(completar(pedido=pedido)[1], [])
         for forma, unicode, ascii_ in ((fc.ETAPA_DO_PEDIDO.search, "E1.\u0663 (qa): x E\u0661.2 (qa): x", "E1.3 (qa): x"),
@@ -167,8 +168,8 @@ class Completar(unittest.TestCase):
     def test_etapa_com_digito_unicode_do_destino_reprova(self):
         """S2 da segurança (v049): `- E1.٤ (node-backend): x` não é etapa (S5), mas o corte reprova como na base, que a lia como
         etapa do destino fora do Entregar; com o id ASCII, o pedido não reprova por isso."""
-        pedido = PEDIDO.replace("- E1.4 (node-backend): outra do destino.\n", "- E1.\u0664 (node-backend): x\n")
-        brief = BRIEF.replace("- E1.2 · outras delegações", "- E1.2, E1.3 · outras delegações")
+        pedido = trocar(PEDIDO, "- E1.4 (node-backend): outra do destino.\n", "- E1.\u0664 (node-backend): x\n")
+        brief = trocar(BRIEF, "- E1.2 · outras delegações", "- E1.2, E1.3 · outras delegações")
         self.assertNotIn("E1.\u0664", fc.ler_pedido_brief(pedido)["etapas"])
         self.assertTrue(any("E1.\u0664" in linha and "dígito não ASCII" in linha for linha in corte(brief, pedido)))
         self.assertFalse(any("dígito não ASCII" in linha for linha in corte(brief)))
@@ -180,7 +181,7 @@ class Completar(unittest.TestCase):
 
     def test_item_de_escopo_com_digito_unicode_nao_sobrescreve(self):
         """A1 do review (v049): o item `E٣.` não sobrescreve o item real `E3.` do `## Escopo` e reprova no corte."""
-        pedido = PEDIDO.replace("- E1. Fazer o recurso X\n", "- E1. Fazer o recurso X\n- E3. Real\n- E\u0663. Falso\n")
+        pedido = trocar(PEDIDO, "- E1. Fazer o recurso X\n", "- E1. Fazer o recurso X\n- E3. Real\n- E\u0663. Falso\n")
         lido = fc.ler_pedido_brief(pedido)
         self.assertEqual(lido["escopo"][3], "E3. Real")
         self.assertEqual(lido["nao_ascii"], ["E\u0663."])
@@ -189,7 +190,7 @@ class Completar(unittest.TestCase):
     def test_completar_respeita_teto(self):
         """A6: acima de `IDS_POR_LINHA_DO_FORA` × 15 ids, ou do `TETO_DO_BRIEF` no texto completado, reprova sem completar; 5 mil
         etapas em menos de 2 s."""
-        pedido = PEDIDO.replace("## Etapas arquivadas", "".join(f"- E2.{n} (qa-engineer): x.\n" for n in range(1, 5001))
+        pedido = trocar(PEDIDO, "## Etapas arquivadas", "".join(f"- E2.{n} (qa-engineer): x.\n" for n in range(1, 5001))
                                 + "\n## Etapas arquivadas")
         inicio = time.monotonic()
         texto, ids, reprova = completar(pedido=pedido)
@@ -203,7 +204,7 @@ class Completar(unittest.TestCase):
 
     def test_item_novo_de_escopo_continua_reprovando(self):
         """A0: o item `E2` de `## Escopo` sem etapa não entra; o corte o reprova como antes."""
-        pedido = PEDIDO.replace("- E1. Fazer o recurso X\n", "- E1. Fazer o recurso X\n- E2. Outro recurso\n")
+        pedido = trocar(PEDIDO, "- E1. Fazer o recurso X\n", "- E1. Fazer o recurso X\n- E2. Outro recurso\n")
         texto, ids, _ = completar(pedido=pedido)
         self.assertNotIn("E2", ids)
         self.assertTrue(any('"E2"' in linha for linha in corte(texto, pedido)))
@@ -214,7 +215,7 @@ class Completar(unittest.TestCase):
 
     def test_junta_delegacoes_continua(self):
         """A0: a etapa nova citada só no Entregar não entra no Fora, e a junção de delegações reprova."""
-        brief = BRIEF.replace("- a função f (E1.1)\n", "- a função f (E1.1)\n- o teste (E1.3)\n")
+        brief = trocar(BRIEF, "- a função f (E1.1)\n", "- a função f (E1.1)\n- o teste (E1.3)\n")
         texto, ids, _ = completar(brief)
         self.assertEqual(ids, [])
         self.assertTrue(any("junta delegações" in linha for linha in corte(texto)))
@@ -337,7 +338,7 @@ class EscritaDoPedido(Pasta):
     def test_hook_durante_anotar_nao_barra(self):
         """L5 (S6): o selo do hook lido em laço durante 60 `anotar` de outro processo, sobre um pedido de 3 mil etapas: 0 falhas."""
         etapas = "".join(f"- E2.{n} (qa-engineer): {'x' * 150}.\n" for n in range(1, 3001))
-        self.pedido.write_text(PEDIDO.replace("## Etapas arquivadas", etapas + "\n## Etapas arquivadas"), encoding="utf-8")
+        self.pedido.write_text(trocar(PEDIDO, "## Etapas arquivadas", etapas + "\n## Etapas arquivadas"), encoding="utf-8")
         self.selar_com(self.brief, BRIEF.encode())
         escritor = subprocess.Popen([sys.executable, "-I", "-c", ESCRITOR, str(cobre.harness.FORGE_CHECK), str(self.raiz), "selopar", "60"],
                                     env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.raiz), "LANG": "C.UTF-8"},
@@ -426,19 +427,19 @@ class Selo(cobre.Base):
     def test_cobre_apagado_do_pedido_reprova(self):
         """A10: a etapa do Cobre some do `## Etapas` entre o `gerar` e o selo; a completação não a conserta."""
         arq = self.brief_da()
-        self.gravar("docs/pedidos/exemplo.md", self.pedido().replace("- E1.1 (node-backend): implementação do recurso X.\n", ""))
+        self.gravar("docs/pedidos/exemplo.md", trocar(self.pedido(), "- E1.1 (node-backend): implementação do recurso X.\n", ""))
         self.assert_reprovado(arq, "E1.1")
 
     def test_etapa_do_entregar_muda_de_papel_reprova(self):
         arq = self.brief_da()
-        self.gravar("docs/pedidos/exemplo.md", self.pedido().replace("- E1.1 (node-backend)", "- E1.1 (qa-engineer)"))
+        self.gravar("docs/pedidos/exemplo.md", trocar(self.pedido(), "- E1.1 (node-backend)", "- E1.1 (qa-engineer)"))
         self.assert_reprovado(arq, "E1.1")
 
     def test_arquivada_citada_continua_valendo(self):
         """A10 e L4: a E1.2, citada no Fora, é arquivada entre o `gerar` e o selo; o brief sela."""
         arq = self.brief_da()
-        texto = self.pedido().replace("- E1.2 (tech-lead): review do recurso X.\n", "")
-        self.gravar("docs/pedidos/exemplo.md", texto.replace("## Decisões", "## Etapas arquivadas\n- E1.2 (tech-lead)\n\n## Decisões", 1))
+        texto = trocar(self.pedido(), "- E1.2 (tech-lead): review do recurso X.\n", "")
+        self.gravar("docs/pedidos/exemplo.md", trocar(texto, "## Decisões", "## Etapas arquivadas\n- E1.2 (tech-lead)\n\n## Decisões", 1))
         self.assert_selado(arq)
 
     def test_brief_mudado_durante_o_selo_nao_sela(self):
@@ -498,7 +499,7 @@ class Selo(cobre.Base):
         primeiro = self.brief_da()
         self.acrescentar()
         segundo = self.proj / "docs/briefs/exemplo-node-backend-9.md"
-        segundo.write_text(primeiro.read_text(encoding="utf-8").replace("Fazer X (E1).", "Fazer X (E1), segunda via."), encoding="utf-8")
+        segundo.write_text(trocar(primeiro.read_text(encoding="utf-8"), "Fazer X (E1).", "Fazer X (E1), segunda via."), encoding="utf-8")
         comandos = [[sys.executable, "-I", str(cobre.harness.FORGE_CHECK), "--raiz", str(self.proj), "brief", "selar", "--arquivo",
                      f"docs/briefs/{arq.name}", "--pedido", "exemplo"] for arq in (primeiro, segundo)]
         dois = [subprocess.Popen(c, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for c in comandos]
