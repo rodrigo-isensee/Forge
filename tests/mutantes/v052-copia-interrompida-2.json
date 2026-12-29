@@ -56,7 +56,7 @@
       "id": "D14",
       "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): o HEAD fora da branch faz a worktree do limpar voltar",
       "arquivo": "bin/forge-copia",
-      "de": "    if ler([*g, \"symbolic-ref\", \"-q\", \"HEAD\"]) != (0, f\"refs/heads/{branch}\\n\"):",
+      "de": "    if ler([*g, \"symbolic-ref\", \"-q\", \"HEAD\"]) != ((0, f\"refs/heads/{branch}\\n\") if branch else (1, \"\")):",
       "para": "    if False:",
       "testes": [
         "tests.test_forge_copia_interrompida.Interrompida.test_limpar_reconfere_a_worktree_depois_da_troca_de_nome"

@@ -49,7 +49,8 @@
       "de": "            elif a == \"--\":  # depois do `--`",
       "para": "            elif False:  # depois do `--`",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
+        "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a",
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_depois_do_traco_duplo_nada_e_opcao"
       ]
     },
     {
@@ -116,7 +117,7 @@
       "id": "A3-m12",
       "guarda": "o subcomando set/unset do git 2.46 e reconhecido antes da chave",
       "arquivo": "hooks/conformidade.py",
-      "de": "elif not chaves and not subcomando and a in (\"set\", \"unset\"):",
+      "de": "elif a in (\"set\", \"unset\"):",
       "para": "elif False:",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
@@ -126,8 +127,8 @@
       "id": "A3-m13",
       "guarda": "a leitura de git config segue livre",
       "arquivo": "hooks/conformidade.py",
-      "de": "if any(a in CONFIG_LEITURA or a.startswith((\"--get\", \"--show-\")) for a in args):",
-      "para": "if False:",
+      "de": " and not CONFIG_ACAO_QUE_LE & set(opcoes))",
+      "para": ")",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
       ]
@@ -136,8 +137,8 @@
       "id": "A3-m14",
       "guarda": "depois da chave, a palavra com traco e valor, nao opcao",
       "arquivo": "hooks/conformidade.py",
-      "de": "elif not a.startswith(\"-\") or (chaves and a not in CONFIG_ESCOPO):",
-      "para": "elif not a.startswith(\"-\"):",
+      "de": "                chaves = args[i:]\n",
+      "para": "                chaves = [c for c in args[i:] if not c.startswith(\"-\")]\n",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
       ]
@@ -146,8 +147,8 @@
       "id": "A3-m15",
       "guarda": "o subcomando set/unset grava mesmo com so a chave",
       "arquivo": "hooks/conformidade.py",
-      "de": "grava = subcomando or len(chaves) > 1",
-      "para": "grava = len(chaves) > 1",
+      "de": "grava = (subcomando or duvida",
+      "para": "grava = (duvida",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
       ]

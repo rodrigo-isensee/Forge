@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M9",
+      "id": "PHP9",
       "guarda": "PR-HOOK-PRAZO: resultado gravado sem pedido da branch recusa (nenhum parecer)",
       "arquivo": "bin/forge-check",
       "de": "    if registros and not pedidos:\n",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "PHP10",
       "guarda": "PR-HOOK-PRAZO: o reprovado gravado recusa só lendo",
       "arquivo": "bin/forge-check",
       "de": "        if r.get(\"resultado\") == \"reprovado\":\n",
@@ -47,7 +47,7 @@
       "id": "M13",
       "guarda": "PR-HOOK-PRAZO: o aprovado gravado libera sem refazer a checagem",
       "arquivo": "hooks/parecer.py",
-      "de": "if estado == \"aprovado\" and (gravado == EXIGE or e_clone_do_forge(raiz)):\n        return",
+      "de": "if estado == \"aprovado\" and (gravado == EXIGE or atalho and not versao_no_git(raiz, ref or \"HEAD\", base)):\n        return",
       "para": "if False:\n        return",
       "testes": [
         "tests.test_pr_hook_prazo.PrHookPrazo.test_aprovado_do_head_libera_so_lendo_dentro_do_prazo"
