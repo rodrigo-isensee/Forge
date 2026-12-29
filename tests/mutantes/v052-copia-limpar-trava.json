@@ -57,6 +57,14 @@
       "de": "    pasta = pasta_das_copias()\n    casa = os.open(",
       "para": "    pasta = os.path.dirname(real)\n    casa = os.open(",
       "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_sobra_da_copia_aninhada_a_limpeza_geral_termina"]
+    },
+    {
+      "id": "M8",
+      "guarda": "a cópia aninhada que mudou na janela volta à pasta dela",
+      "arquivo": "bin/forge-copia",
+      "de": "        if fica := mudou_no_lixo(os.path.join(pasta, LIXO, novo), admin, branch):",
+      "para": "        if fica := None and mudou_no_lixo(os.path.join(pasta, LIXO, novo), admin, branch):",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_aninhada_que_mudou_na_janela_ou_noutra_particao_fica_na_pasta_dela"]
     }
   ]
 }
