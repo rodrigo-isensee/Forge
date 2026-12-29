@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-catraca-protegidos-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M7",
+      "guarda": "PROTEGIDOS: bin/forge_dono é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_dono\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "PROTEGIDOS: bin/forge_decisor é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_decisor\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "PROTEGIDOS: bin/forge_controle é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_controle\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "PROTEGIDOS: bin/forge_repo_codigo é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_repo_codigo\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "PROTEGIDOS: bin/forge_git é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_git\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "PROTEGIDOS: bin/forge_comparar é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_comparar\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    }
+  ]
+}
