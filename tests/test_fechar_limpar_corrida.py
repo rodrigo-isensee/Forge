@@ -12,7 +12,6 @@ import proc_legivel  # noqa: E402
 import test_fechar_limpar_clone as vizinho  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
 import test_forge_fechar as ff  # noqa: E402
 
-COBRE = ("bin/forge-fechar", "bin/forge-copia")
 COPIA = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
 # a leitura da conferência em que a janela abre, como padrão do bash: a última do clone e a do tempo de mudança da solta
 CLONE, SOLTA = ("git", r"-C\ {}\ rev-list\ --reflog\ "), ("find", r"\ {}\ -mmin\ ")
