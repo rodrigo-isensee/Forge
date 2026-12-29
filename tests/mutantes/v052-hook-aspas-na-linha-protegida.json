@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M908A",
+      "guarda": "E900.908 o old_string que não está tal e qual vale pelo trecho que casa com as aspas retas",
+      "arquivo": "hooks/conformidade.py",
+      "de": "[velho] if velho in depois else trechos_pelas_aspas(depois, velho)",
+      "para": "[velho] if True else trechos_pelas_aspas(depois, velho)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
+      ]
+    },
+    {
+      "id": "M908B",
+      "guarda": "E900.908 o texto literal vem antes da troca de aspas: a segunda edição literal na linha recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "[velho] if velho in depois else trechos_pelas_aspas(depois, velho)",
+      "para": "[velho] if False else trechos_pelas_aspas(depois, velho)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
+      ]
+    },
+    {
+      "id": "M908C",
+      "guarda": "E900.908 com replace_all, toda forma e toda ocorrência é trocada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "vezes = -1 if edicao.get(\"replace_all\") is True else 1",
+      "para": "vezes = -1 if False else 1",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "M908D",
+      "guarda": "E900.908 sem replace_all, só a primeira ocorrência é trocada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "vezes = -1 if edicao.get(\"replace_all\") is True else 1",
+      "para": "vezes = -1 if True else 1",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_fora_da_linha_seguem_livres"
+      ]
+    },
+    {
+      "id": "M908E",
+      "guarda": "E900.908 com replace_all, toda forma que casa é trocada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for trecho in trechos if vezes < 0 else trechos[:1]:",
+      "para": "for trecho in trechos if False else trechos[:1]:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
+      ]
+    },
+    {
+      "id": "M908F",
+      "guarda": "E900.908 sem replace_all, só a primeira forma que casa é trocada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for trecho in trechos if vezes < 0 else trechos[:1]:",
+      "para": "for trecho in trechos if True else trechos[:1]:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_fora_da_linha_seguem_livres"
+      ]
+    },
+    {
+      "id": "M908G",
+      "guarda": "E900.908 as aspas do old_string viram retas antes de casar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.finditer(re.escape(aspas_retas(velho)), aspas_retas(texto))",
+      "para": "re.finditer(re.escape(velho), aspas_retas(texto))",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
+      ]
+    },
+    {
+      "id": "M908H",
+      "guarda": "E900.908 as aspas do pedido viram retas antes de casar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.finditer(re.escape(aspas_retas(velho)), aspas_retas(texto))",
+      "para": "re.finditer(re.escape(aspas_retas(velho)), texto)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
+      ]
+    }
+  ]
+}
