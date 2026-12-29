@@ -51,11 +51,14 @@ class BaseEmUso(base.Clone):
         err = self.assertRecusa("(2)", repr(str(uma)), repr(str(funda)), "forge-copia limpar <cópia>", "repack -adq", "fetch --refetch origin")
         self.assertNotIn(str(solta), err)
         self.assertInteira(uma, "status")
+        self.assertEqual(self.rodar("base", "--atualizar")[0], 0, "só o --desligar confere quem depende")
 
     def test_sem_dependente_desliga_como_antes(self):
         self.repositorio(self.pasta / "wt/solta", "# comentário\n\n")
         outra = self.repositorio(self.tmp / "outra")
         self.repositorio(self.pasta / "wt/de-outra", f"{outra}/.git/objects\n")
+        (self.pasta / "wt/arquivo").write_text("x")
+        (self.pasta / "wt/volta").symlink_to(self.pasta, target_is_directory=True)
         self.assertDesliga()
 
     def test_sem_a_pasta_das_copias_desliga(self):

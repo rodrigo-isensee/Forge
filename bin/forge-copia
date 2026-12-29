@@ -2757,10 +2757,10 @@ def usa_a_base(objetos, base, vistas=()):
     real = os.path.realpath(objetos)
     if os.path.commonpath([base, real]) == base:
         return True
-    if real in vistas:
+    if real in vistas:  # o ciclo, e a linha vazia, que dá na própria pasta
         return False
     os.stat(real)  # a pasta que falta ou não se lê sobe OSError: o alternates ausente só vale "não usa" com ela no lugar
-    linhas = [x for x in conteudo(os.path.join(real, "info", "alternates")).split(b"\n") if x and not x.startswith(b"#")]
+    linhas = [x for x in conteudo(os.path.join(real, "info", "alternates")).split(b"\n") if not x.startswith(b"#")]
     if any(x.startswith(b'"') for x in linhas):
         raise OSError("alternates com caminho entre aspas")
     return any(usa_a_base(os.path.join(real, os.fsdecode(x)), base, (*vistas, real)) for x in linhas)
@@ -2790,7 +2790,7 @@ def dependentes(topo, comum, base):
         if ".git" in dentro:
             olhar(pasta, os.path.join(pasta, ".git"))
         if pasta == casa or not (".git" in dentro or os.path.islink(pasta)):
-            pilha += [os.path.join(pasta, n) for n, e_pasta in dentro.items() if e_pasta and n != ".git"]
+            pilha += [os.path.join(pasta, n) for n, e_pasta in dentro.items() if e_pasta]
     return sorted(achadas.values())
 
 

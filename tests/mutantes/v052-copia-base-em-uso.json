@@ -7,7 +7,15 @@
       "guarda": "o --desligar recusa com cópia dependente",
       "arquivo": "bin/forge-copia",
       "de": "        if desligar and (presas := dependentes(topo, comum, base)):",
-      "para": "        if False and (presas := dependentes(topo, comum, base)):",
+      "para": "        if desligar and (presas := []):",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue"]
+    },
+    {
+      "id": "M15",
+      "guarda": "só o --desligar recusa com cópia dependente",
+      "arquivo": "bin/forge-copia",
+      "de": "        if desligar and (presas := dependentes(topo, comum, base)):",
+      "para": "        if True and (presas := dependentes(topo, comum, base)):",
       "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue"]
     },
     {
@@ -30,16 +38,16 @@
       "id": "M4",
       "guarda": "a pasta de objetos da base é a dependência",
       "arquivo": "bin/forge-copia",
-      "de": "    if os.path.commonpath([base, real]) == base:\n        return True",
-      "para": "    if os.path.commonpath([base, real]) == base:\n        return False",
+      "de": "    if os.path.commonpath([base, real]) == base:",
+      "para": "    if False:",
       "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue"]
     },
     {
       "id": "M5",
       "guarda": "o alternates em ciclo termina",
       "arquivo": "bin/forge-copia",
-      "de": "    if real in vistas:\n        return False",
-      "para": "    if False:\n        return False",
+      "de": "    if real in vistas:  # o ciclo",
+      "para": "    if False:  # o ciclo",
       "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_alternates_em_ciclo_termina"]
     },
     {

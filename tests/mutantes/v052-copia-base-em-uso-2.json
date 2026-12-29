@@ -39,7 +39,7 @@
       "guarda": "sem a pasta das cópias, nada a procurar nela",
       "arquivo": "bin/forge-copia",
       "de": "    pilha = [casa] if os.path.lexists(casa) else []",
-      "para": "    pilha = [casa]",
+      "para": "    pilha = [casa] if True else []",
       "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_sem_a_pasta_das_copias_desliga"]
     },
     {

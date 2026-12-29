@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-copia-base-em-uso-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "o comentário do alternates não é caminho",
+      "arquivo": "bin/forge-copia",
+      "de": ".split(b\"\\n\") if not x.startswith(b\"#\")]",
+      "para": ".split(b\"\\n\") if True]",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_sem_dependente_desliga_como_antes"]
+    },
+    {
+      "id": "M17",
+      "guarda": "a cópia que não lê da base não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "            if usa_a_base(objetos_do_git(dele), base):",
+      "para": "            if True:",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_sem_dependente_desliga_como_antes"]
+    },
+    {
+      "id": "M18",
+      "guarda": "a procura percorre a pasta das cópias",
+      "arquivo": "bin/forge-copia",
+      "de": "    while pilha:\n        pasta = pilha.pop()\n        try:\n            with os.scandir(pasta) as itens:",
+      "para": "    while False:\n        pasta = pilha.pop()\n        try:\n            with os.scandir(pasta) as itens:",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue"]
+    },
+    {
+      "id": "M19",
+      "guarda": "a procura não desce em link: o laço de links termina",
+      "arquivo": "bin/forge-copia",
+      "de": "        if pasta == casa or not (\".git\" in dentro or os.path.islink(pasta)):",
+      "para": "        if pasta == casa or True:",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_sem_dependente_desliga_como_antes"]
+    },
+    {
+      "id": "M20",
+      "guarda": "o arquivo da pasta das cópias não é pasta que não abre",
+      "arquivo": "bin/forge-copia",
+      "de": "for n, e_pasta in dentro.items() if e_pasta]",
+      "para": "for n, e_pasta in dentro.items() if True]",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_sem_dependente_desliga_como_antes"]
+    }
+  ]
+}
