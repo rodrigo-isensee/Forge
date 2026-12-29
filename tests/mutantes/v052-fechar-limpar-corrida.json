@@ -80,7 +80,7 @@
       "de": "    if [ \"${d##*/}\" = .lixo ] || antigo_preso",
       "para": "    if antigo_preso",
       "testes": [
-        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_clone_mudado_na_janela_fica_e_o_intocado_sai"
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_faxina_nao_toma_o_lixo_velho_por_solta"
       ]
     }
   ]

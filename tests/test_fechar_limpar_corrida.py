@@ -89,6 +89,21 @@ class FecharLimparCorrida(unittest.TestCase):
                 self.assertEqual((d / "escrito").is_file(), not conferida)
                 shutil.rmtree(d, ignore_errors=True)
 
+    def test_faxina_nao_toma_o_lixo_velho_por_solta(self):
+        self.wt(".lixo").mkdir(parents=True)
+        self.wt(".lixo/fica-x").write_text("x\n")
+        ff.envelhecer(self.wt(""))
+        r = self.limpar()
+        self.assertEqual((r.returncode, self.wt(".lixo/fica-x").is_file()), (0, True), r.stderr)
+        self.assertNotIn(".lixo", r.stdout + r.stderr)  # sem a guarda, ela tenta levá-lo para dentro dele mesmo e avisa
+
+    def test_leitura_da_origin_que_falha_depois_de_imprimir_nao_solta(self):
+        d = self.clone()
+        vizinho.LimparCloneNaoListado.tag_com_ref_velha(self, d)
+        self.embrulhar("sort", 'if [ "$*" = -u ]; then PATH="${PATH#*:}" sort -u; exit 1; fi')
+        r = self.limpar()
+        self.assertEqual((r.returncode, d.is_dir()), (3, True), r.stderr)
+
     def test_lixo_que_e_link_nada_sai(self):
         d = self.clone()
         self.wt(".lixo").symlink_to(self.estado)

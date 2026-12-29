@@ -69,7 +69,8 @@
       "de": "| sort -u)\" || pontas=\"\"",
       "para": "| sort -u)\"",
       "testes": [
-        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_leitura_da_origin_que_falha_deixa_o_clone"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_leitura_da_origin_que_falha_deixa_o_clone",
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_leitura_da_origin_que_falha_depois_de_imprimir_nao_solta"
       ]
     },
     {

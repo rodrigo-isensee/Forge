@@ -58,7 +58,7 @@
       "guarda": "limpar_antigos: clone sem commit no HEAD fica",
       "arquivo": "bin/forge-fechar",
       "de": "  sha=\"$(\"${g[@]}\" rev-parse -q --verify HEAD 2>/dev/null)\" || return 0",
-      "para": "  sha=\"$(\"${g[@]}\" rev-parse -q --verify HEAD 2>/dev/null)\" || :",
+      "para": "  sha=\"$(\"${g[@]}\" rev-parse -q --verify HEAD 2>/dev/null)\" || return 1",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_sem_commit_no_head_fica"
       ]
