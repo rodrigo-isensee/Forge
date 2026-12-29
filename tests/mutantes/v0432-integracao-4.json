@@ -135,10 +135,10 @@
     },
     {
       "id": "I63",
-      "guarda": "hooks/conformidade.py:503 not re.search('(^|/)docs/pedidos/[^/]+\\\\.md$', alvo) (negada)",
+      "guarda": "hooks/conformidade.py not E_PEDIDO.search(alvo) (negada)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not re.search(r\"(^|/)docs/pedidos/[^/]+\\.md$\", alvo):",
-      "para": "    if not (not re.search(r\"(^|/)docs/pedidos/[^/]+\\.md$\", alvo)):",
+      "de": "    if not E_PEDIDO.search(alvo):",
+      "para": "    if not (not E_PEDIDO.search(alvo)):",
       "testes": [
         "tests.test_hooks"
       ]

@@ -26,8 +26,8 @@
       "id": "DM-M26",
       "guarda": "S9: a recusa do M1 à mão é trava, vale na sessão do Forge",
       "arquivo": "hooks/conformidade.py",
-      "de": "`forge-check entrega --pedido`\",\n                            trava=TRAVA, alvo=caminho)",
-      "para": "`forge-check entrega --pedido`\")",
+      "de": "`entrega --pedido` e `arquivar-historico`\",\n                            trava=TRAVA, alvo=caminho)",
+      "para": "`entrega --pedido` e `arquivar-historico`\")",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_linha_de_portao_a_mao_na_pasta_de_controle_bloqueia"
       ]

@@ -1,0 +1,116 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M920A",
+      "guarda": "E900.920 a parte em docs/pedidos/arquivo/ vale como pedido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "docs/pedidos/(?:arquivo/)?[^/]+\\.md$\")  # o pedido ou a parte",
+      "para": "docs/pedidos/[^/]+\\.md$\")  # o pedido ou a parte",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_parte_nao_sai_nao_muda_e_nao_se_forja"
+      ]
+    },
+    {
+      "id": "M920B",
+      "guarda": "E900.920 a referência não se escreve à mão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                             + REFERENCIA_DA_PARTE)",
+      "para": "                             + r\"(?!)\")",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_referencia_nao_sai_nao_muda_e_nao_se_escreve"
+      ]
+    },
+    {
+      "id": "M920C",
+      "guarda": "E900.920 a referência não sai nem muda",
+      "arquivo": "hooks/conformidade.py",
+      "de": "DECISÃO DO DONO\\b.*$|\" + REFERENCIA_DA_PARTE)",
+      "para": "DECISÃO DO DONO\\b.*$|\" + r\"(?!)\")",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_referencia_nao_sai_nao_muda_e_nao_se_escreve"
+      ]
+    },
+    {
+      "id": "M920D",
+      "guarda": "E900.920 a referência recuada também conta, como no leitor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "REFERENCIA_DA_PARTE = r\"^[^\\S\\n]*Provas",
+      "para": "REFERENCIA_DA_PARTE = r\"^Provas",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_referencia_nao_sai_nao_muda_e_nao_se_escreve"
+      ]
+    },
+    {
+      "id": "M920E",
+      "guarda": "E900.920 a linha do Bash que cita a referência inteira e escreve recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "r\"Provas arquivadas:\\s+\\S*docs/pedidos/arquivo/\\S+\\s+[0-9a-f]{64}\")",
+      "para": "r\"(?!)\")",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_referencia_pelo_bash_no_pedido_sem_linha_protegida"
+      ]
+    },
+    {
+      "id": "M920F",
+      "guarda": "E900.920 a parte em literal no programa do interpretador é conferida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "docs/pedidos/(?:arquivo/)?[^/\\s'\\\"()=,;]+\\.md\"",
+      "para": "docs/pedidos/[^/\\s'\\\"()=,;]+\\.md\"",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_parte_nao_sai_nao_muda_e_nao_se_forja"
+      ]
+    },
+    {
+      "id": "M920G",
+      "guarda": "E900.920 a escrita na pasta arquivo alcança as partes",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.search(r\"/docs/pedidos(?:/arquivo)?$\", str(alvo))",
+      "para": "re.search(r\"/docs/pedidos$\", str(alvo))",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_parte_nao_sai_nao_muda_e_nao_se_forja"
+      ]
+    },
+    {
+      "id": "M920H",
+      "guarda": "E900.920 a pasta dos pedidos leva as partes junto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    pastas += [pasta / \"arquivo\" for pasta in pastas]",
+      "para": "    pastas += []",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_pasta_dos_pedidos_leva_as_partes"
+      ]
+    },
+    {
+      "id": "M920I",
+      "guarda": "E900.920 a parte alcançada por outro nome vale como parte",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for sub in (\"\", \"arquivo\")):",
+      "para": "for sub in (\"\",)):",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_decisao_na_pasta_do_arquivo_por_link"
+      ]
+    },
+    {
+      "id": "M920J",
+      "guarda": "E900.920 a linha que só fica completa depois da edição recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(novas - antigas or linhas_de_portao(edicoes_em_ordem(antes, entrada)) - linhas_de_portao(antes))",
+      "para": "    return bool(novas - antigas or False)",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_linha_montada_em_trechos_recusa"
+      ]
+    },
+    {
+      "id": "M920K",
+      "guarda": "E900.920 as strings da edição seguem valendo quando o arquivo não mostra a linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(novas - antigas or linhas_de_portao(edicoes_em_ordem(antes, entrada)) - linhas_de_portao(antes))",
+      "para": "    return bool(False or linhas_de_portao(edicoes_em_ordem(antes, entrada)) - linhas_de_portao(antes))",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_strings_da_edicao_valem_sem_o_arquivo"
+      ]
+    }
+  ]
+}

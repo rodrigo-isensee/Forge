@@ -6,7 +6,7 @@
       "id": "HS-M1",
       "guarda": "só o arquivo de docs/pedidos/ é lido como pedido",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", str(alvo)):\n        return \"\"",
+      "de": "    if not E_PEDIDO.search(str(alvo)):\n        return \"\"",
       "para": "    if False:\n        return \"\"",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
@@ -26,8 +26,8 @@
       "id": "HS-M3",
       "guarda": "a escrita na pasta docs/pedidos alcança os pedidos dela",
       "arquivo": "hooks/conformidade.py",
-      "de": "pastas = [alvo] if (alvo.name, alvo.parent.name) == (\"pedidos\", \"docs\") else []",
-      "para": "pastas = [alvo] if (alvo.name, alvo.parent.name) != (\"pedidos\", \"docs\") else []",
+      "de": "pastas = [alvo] if re.search(r\"/docs/pedidos(?:/arquivo)?$\", str(alvo)) else []",
+      "para": "pastas = [alvo] if not re.search(r\"/docs/pedidos(?:/arquivo)?$\", str(alvo)) else []",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
       ]
