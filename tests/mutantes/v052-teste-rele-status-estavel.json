@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-teste-rele-status-estavel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "L1",
+      "guarda": "TESTES-INSTAVEIS-QUE-PARAM-ENTREGA (E900.627): no apoio dos testes, o caminho longo demais do /proc vira processo que sumiu",
+      "arquivo": "tests/proc_legivel.py",
+      "de": "        except OSError as e:\n            if not isinstance(e, PermissionError) and e.errno != errno.ENAMETOOLONG:",
+      "para": "        except OSError as e:\n            if not isinstance(e, PermissionError):",
+      "testes": [
+        "tests.test_forge_copia_em_uso.EmUso.test_vizinho_de_caminho_fundo_nao_para_a_limpeza"
+      ]
+    },
+    {
+      "id": "L2",
+      "guarda": "TESTES-INSTAVEIS-QUE-PARAM-ENTREGA (E900.627): no apoio dos testes, o erro de outro tipo segue como veio",
+      "arquivo": "tests/proc_legivel.py",
+      "de": "        except OSError as e:\n            if not isinstance(e, PermissionError) and e.errno != errno.ENAMETOOLONG:",
+      "para": "        except OSError as e:\n            if False:",
+      "testes": [
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_o_caminho_longo_do_proc_vira_processo_que_sumiu"
+      ]
+    },
+    {
+      "id": "L3",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): a ferramenta segura a cópia quando o caminho lido no /proc é longo demais",
+      "arquivo": "bin/forge-copia",
+      "de": "        return f\"não sei se está aberto ({e})\"",
+      "para": "        return None if e.errno == errno.ENAMETOOLONG else f\"não sei se está aberto ({e})\"",
+      "testes": [
+        "tests.test_forge_copia_em_uso.Negado.test_caminho_longo_demais_segura_e_diz_qual"
+      ]
+    },
+    {
+      "id": "L4",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): no apoio dos testes, a leitura negada do /proc segue virando processo que sumiu",
+      "arquivo": "tests/proc_legivel.py",
+      "de": "        except OSError as e:\n            if not isinstance(e, PermissionError) and e.errno != errno.ENAMETOOLONG:",
+      "para": "        except OSError as e:\n            if e.errno != errno.ENAMETOOLONG:",
+      "testes": [
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_a_negacao_do_proc_vira_processo_que_sumiu"
+      ]
+    }
+  ]
+}
