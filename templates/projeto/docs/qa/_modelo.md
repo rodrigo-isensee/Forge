@@ -26,6 +26,10 @@ Avisos (o pre-push e o `forge-check docs` barram): cite o ID da regra, sem copia
 
 Linha de prova do CI (no Forge, PARECER-LE-O-CI; fora dele, opcional): o `gh pr checks` do `commit:` verde, numa linha só, sem nada depois de `verde` (o `forge-check pr` a recusa); o comentário na linha de baixo.
 
+Run do `commit:` cancelado pelo envio de outro parecer: no lugar dela, `- ci: <sha40> verde via <sha40>` (o 2.º, do descendente que só acrescenta pareceres).
+
+O comentário não ressalva o verde: com check vermelho ou pendente, fora os que esperam o parecer ou o rótulo, não grave a linha.
+
 - ci: <sha40> verde
 
 ## Achados

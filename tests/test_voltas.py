@@ -425,6 +425,41 @@ class VoltasTempo(SemQueda, Raiz):
         self.assertTrue(linhas, linhas)
         self.assertFalse([l for l in linhas if " tempo: " in l], linhas)
 
+    def grande(self, fim, *args):
+        """As linhas `entrega:` e `grande:` da mãe GRD: a parte P1 abre às 08:00 e fecha às 08:30; a P2 chega à develop em `fim` (None: aberta)."""
+        movimentos = [("08:00", "GRD-P1", "Pronto para fazer", "Em andamento"), ("08:30", "GRD-P1", "Em andamento", "Pronto"),
+                      ("08:10", "GRD-P2", "Pronto para fazer", "Em andamento")]
+        movimentos += [(fim, "GRD-P2", "Em andamento", "Pronto")] if fim else []
+        self.gravar("docs/kanban/historico.md", "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n" + "".join(
+            f"| 2026-12-14T{hora}:00-03:00 | {cartao} | {de} | {para} | ok |\n" for hora, cartao, de, para in
+            [("08:00", "GRD", "Pronto para fazer", "Em andamento"), *movimentos]))
+        cod, linhas, erro = self.rodar("voltas", "--pedido", "GRD", *args)
+        self.assertEqual(cod, 0, erro)
+        return [l for l in linhas if " entrega: " in l or " grande: " in l]
+
+    def test_grande_compara_a_parede_com_a_meta_e_o_alvo_no_limite_e_acima(self):  # H10 (v052 E900.2)
+        for fim, minutos, dentro, no_alvo in (("08:59", 59, "sim", "sim"), ("09:00", 60, "sim", "sim"), ("09:01", 61, "sim", "nao"),
+                                              ("10:00", 120, "sim", "nao"), ("10:01", 121, "nao", "nao")):
+            with self.subTest(minutos=minutos):
+                self.assertEqual(self.grande(fim, "--tempo")[1:], [
+                    f"voltas: GRD grande: minutos={minutos} meta=120 alvo=60 dentro={dentro} no_alvo={no_alvo}"])
+
+    def test_grande_com_parte_aberta_e_nao_medido_e_nao_diz_dentro(self):  # H10 (v052 E900.2)
+        self.assertEqual(self.grande(None, "--tempo")[1:], [
+            "voltas: GRD grande: minutos=nao-medido:parte-aberta:GRD-P2 meta=120 alvo=60 dentro=- no_alvo=-"])
+
+    def test_grande_sai_depois_da_entrega_que_nao_muda_e_so_com_tempo(self):  # H10 (v052 E900.2): quem lê `entrega:` não quebra
+        linhas = self.grande("09:00", "--tempo")
+        self.assertEqual(len(linhas), 2, linhas)
+        self.assertEqual(linhas[0], "voltas: GRD entrega: partes=2 parede=60 esforco=80 autor=80 conferencia=0 review=0 qa=0 "
+                         "integracao=0 dono=0 ultima=GRD-P2")
+        self.assertEqual(self.grande("09:00"), [])
+
+    def test_grande_nao_sai_para_pedido_sem_parte(self):  # H10 (v052 E900.2)
+        _, linhas, _ = self.rodar("voltas", "--pedido", "cartao-a", "--tempo")
+        self.assertTrue([l for l in linhas if " tempo: " in l], linhas)
+        self.assertFalse([l for l in linhas if " grande: " in l], linhas)
+
 
 class PastasPadrao(Raiz):
     def test_acha_a_pasta_do_contrib_e_as_das_worktrees_sem_rede(self):

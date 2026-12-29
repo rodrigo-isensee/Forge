@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-copia-interrompida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D1",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a sobra sem a marca de conferida não é apagada",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not nome.endswith(CONFERIDA):\n            try:",
+      "para": "        if False:\n            try:",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t1_sinal_na_janela_com_escrita_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "D2",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a marca vale só no fim do nome",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not nome.endswith(CONFERIDA):\n            try:",
+      "para": "        if CONFERIDA not in nome:\n            try:",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t1_sinal_na_janela_com_escrita_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "D3",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a primeira troca de nome não dá a marca",
+      "arquivo": "bin/forge-copia",
+      "de": "    novo = f\"{nome}-{int(time.time())}\"\n    os.rename(nome, novo, src_dir_fd=casa",
+      "para": "    novo = f\"{nome}-{int(time.time())}-ok\"\n    os.rename(nome, novo, src_dir_fd=casa",
+      "testes": [
+        "tests.test_forge_copia_interrompida.InterrompidaEntregue.test_t2_sinal_na_janela_com_escrita_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "D4",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): o varrer dá a marca antes do rmtree",
+      "arquivo": "bin/forge-copia",
+      "de": "        novo = marcar(lixo, novo)\n",
+      "para": "        novo = str(novo)\n",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t7_sinal_no_meio_da_remocao_a_seguinte_termina"
+      ]
+    },
+    {
+      "id": "D5",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): o limpar dá a marca antes do rmtree",
+      "arquivo": "bin/forge-copia",
+      "de": "        shutil.rmtree(marcar(lixo, novo), dir_fd=lixo)",
+      "para": "        shutil.rmtree(novo, dir_fd=lixo)",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t7_sinal_no_meio_da_remocao_a_seguinte_termina"
+      ]
+    },
+    {
+      "id": "D6",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a cópia volta ao nome dela",
+      "arquivo": "bin/forge-copia",
+      "de": "    for volta in (nome, novo):",
+      "para": "    for volta in (novo,):",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t4_limpar_da_worktree_interrompido_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "D7",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): com o nome tomado, a cópia volta com a época",
+      "arquivo": "bin/forge-copia",
+      "de": "    for volta in (nome, novo):",
+      "para": "    for volta in (nome,):",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t5_nome_recriado_volta_com_a_epoca"
+      ]
+    },
+    {
+      "id": "D8",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a época sai do nome na volta",
+      "arquivo": "bin/forge-copia",
+      "de": "re.sub(r\"-[0-9]+\\Z\", \"\", nome)",
+      "para": "nome",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t3_disco_cheio_na_reconferencia_volta_ao_nome"
+      ]
+    }
+  ]
+}
