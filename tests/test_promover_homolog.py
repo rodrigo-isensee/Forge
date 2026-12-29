@@ -388,6 +388,33 @@ class Pareceres(Promover):
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_aprovado_com_cabecalho_malformado_para(self):
+        """v052 E900.913: o `aprovado` só conta com o cabeçalho sem erro pelo critério do forge-check."""
+        bom = PARECER.format(p="x", v="aprovado")
+        casos = {
+            "separador no campo": trocar(bom, "parecer: aprovado", "parecer: reprovado\rparecer: aprovado"),
+            "separador na primeira linha": "---\rparecer: aprovado\n---\n# R\n",
+            "repetida": trocar(bom, "parecer: aprovado", "parecer: reprovado\nparecer: aprovado"),
+            "indentada": trocar(bom, "parecer: aprovado", " parecer: aprovado"),
+        }
+        self.pronta()
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.avancar(docs__reviews__x_md=texto)
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("docs/reviews/x.md: cabeçalho malformado", r.stderr)
+
+    def test_aprovado_com_crlf_ou_linha_em_branco_no_cabecalho_passa(self):
+        """v052 E900.913: as formas que o forge-check aceita seguem aprovadas."""
+        bom = PARECER.format(p="x", v="aprovado")
+        self.pronta()
+        for nome, texto in {"crlf": trocar(bom, "\n", "\r\n"), "branco": trocar(bom, "parecer:", "\nparecer:")}.items():
+            with self.subTest(nome):
+                self.avancar(docs__reviews__x_md=texto)
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_parecer_reprovado_regravado_como_aprovado_vale_o_da_ref(self):
         self.pronta()
         self.avancar(docs__reviews__d5b_md=PARECER.format(p="d5b", v="reprovado"))
@@ -1134,6 +1161,7 @@ class LeitoresConcordam(unittest.TestCase):
             "repetida": trocar(ANTIGO, "contrato: 0", "contrato: 1\ncontrato: 0"), "digito": trocar(ANTIGO, "pedido", "1pedido"),
             "lista sem ]": trocar(ANTIGO, "pedido: velho", "pedido: [a, b"), "lista sem [": trocar(ANTIGO, "pedido: velho", "pedido: a]"),
             "sem fechamento": "---\ntipo: review\ncontrato: 0\n# corpo\n",
+            "separador na primeira linha": "---\rcontrato: 0\n---\n", "sem abertura": "contrato: 0\n---\n",
         }
         for nome, texto in casos.items():
             with self.subTest(nome):
