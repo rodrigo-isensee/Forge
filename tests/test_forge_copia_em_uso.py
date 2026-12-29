@@ -83,15 +83,15 @@ class EmUso(varrer.BaseVarrer):
         self.assertIn("mudou no rename e voltou ao nome 'c1'", saida)
 
     def test_sobra_do_lixo_em_uso_espera(self):
-        sobra = self.wt / ".lixo" / "c9-123"
+        sobra = self.wt / ".lixo" / "c9-123-ok"
         sobra.mkdir(parents=True)
         p, pid = vivo(self, ["sleep", "60"], sobra)
         saida = self.rodar()
         self.assertTrue(sobra.is_dir(), saida)
-        self.assertIn(f"fica .lixo/'c9-123': processo com cwd, root ou fd nela, ou que não li: aberto pelo processo {pid}\n", saida)
+        self.assertIn(f"fica .lixo/'c9-123-ok': processo com cwd, root ou fd nela, ou que não li: aberto pelo processo {pid}\n", saida)
         p.kill()
         p.wait()
-        self.assertIn("terminei .lixo/'c9-123'", self.rodar())
+        self.assertIn("terminei .lixo/'c9-123-ok'", self.rodar())
 
     def test_arquivo_aberto_segura_pelo_caminho_e_pelo_inode(self):
         """O já apagado só tem o caminho; o aberto por um segundo nome, de fora da cópia, só tem o inode."""

@@ -194,6 +194,7 @@ AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
 TMP_PACK, TMP_PACK_S = re.compile(r"tmp_pack_[A-Za-z0-9]{6}"), 86400  # COPIA-TMP-PACK: o nome inteiro (fullmatch) e a idade que solta
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
+CONFERIDA = "-ok"  # COPIA-APAGA-AO-ENVIAR: o fim do nome, no .lixo, da cópia já reconferida; o primeiro nome ali acaba sempre na época
 URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*")  # COPIA-BASE-OBJETOS (AR-3)
 URL_PROPRIA = re.compile(  # COPIA-BASE-LOCAL (M5): sem usuário, `..`, `%`, `?`, `#` nem `-` no começo de um nome
     r"https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*){2,}")
@@ -1546,11 +1547,12 @@ def fora_da_vista(real, dele):
     return None
 
 
-def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False):
+def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False, commits=True):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada, marca no índice) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
-    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5).
+    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5). Sem `commits` (só o mudou_no_lixo, na worktree), o commit
+    fora da origem não conta.
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
     projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
     COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
@@ -1560,7 +1562,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
-        conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
+        if commits:
+            conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     consultou = False
@@ -1720,7 +1723,7 @@ def apagar(g, real, worktree, branch, solto):
         return recusa(f"{depois} (mudou durante a consulta ao gh)")
     if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)
         try:
-            fica = tirar_worktree(g, real, (conferida_em.st_dev, conferida_em.st_ino))
+            fica = tirar_worktree(g, real, (conferida_em.st_dev, conferida_em.st_ino), branch)
         except OSError as e:
             print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
             return 1
@@ -1738,7 +1741,19 @@ def apagar(g, real, worktree, branch, solto):
     return 0
 
 
-def tirar_worktree(g, real, marca):
+def mudou_no_lixo(dentro, comum, ident, branch):
+    """COPIA-APAGA-AO-ENVIAR: o que mudou na worktree do limpar entre a última conferência e a troca de nome, ou None. O GIT_DIR vai
+    explícito: achado pelo .git, o git poderia regravar na administração o caminho do .lixo. Sem gh nem rede: o commit novo não se perde,
+    porque a branch fica; por isso basta o HEAD seguir nela."""
+    g = ["/usr/bin/env", f"GIT_DIR={os.path.join(comum, 'worktrees', ident)}", f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
+    if fora := config_fora(g, dentro):
+        return fora
+    if ler([*g, "symbolic-ref", "-q", "HEAD"]) != (0, f"refs/heads/{branch}\n"):
+        return "a branch dela mudou"
+    return sujeira(g, dentro, True, branch, commits=False)
+
+
+def tirar_worktree(g, real, marca, branch):
     """WORKTREE-REMOVE-SEGUE-LINK no limpar (v049 E1.2949): a worktree sai como no remover do varrer --apagar, por troca de nome
     para o .lixo/ e rmtree pelos fds abertos sem seguir link, e a administração <comum>/worktrees/<id> dela depois, pelo fd; nunca
     `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. A pasta movida tem de ser a conferida
@@ -1764,7 +1779,9 @@ def tirar_worktree(g, real, marca):
             except OSError:
                 os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
-        shutil.rmtree(novo, dir_fd=lixo)
+        if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), comum, ident, branch):
+            return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
+        shutil.rmtree(marcar(lixo, novo), dir_fd=lixo)
     finally:
         os.close(casa)
         os.close(lixo)
@@ -2100,13 +2117,43 @@ def abrir_pasta(pasta):
         return None, None
 
 
-def terminar_lixo(lixo, onde):
-    """COPIA-VARRER-APAGAR (A9): apaga pelo fd o que sobrou no .lixo de uma varredura interrompida (o rmtree por fd não segue
-    link); a sobra `fica-*` (sujou e não voltou ao nome, J9) nunca sai e é listada, e a em uso espera. Devolve o número de falhas."""
+def voltar(casa, lixo, novo, nome):
+    """COPIA-APAGA-AO-ENVIAR: devolve a cópia `novo` do .lixo ao `nome`; tomado, ao nome com a época; tomado também, ela vira `fica-*`,
+    que o terminar_lixo nunca apaga (J9). Nada é sobrescrito. Diz para onde foi; o OSError do último passo sobe."""
+    for volta in (nome, novo):
+        with contextlib.suppress(OSError):
+            os.rename(novo, volta, src_dir_fd=lixo, dst_dir_fd=casa)
+            return f"voltou ao nome {volta!r}"
+    os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)
+    return f"não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
+
+
+def marcar(lixo, novo):
+    """COPIA-APAGA-AO-ENVIAR: dá a marca de conferida à cópia `novo` do .lixo, só depois da reconferência e antes do rmtree: a remoção
+    parada no meio é terminada, nunca devolvida pela metade. Devolve o nome marcado."""
+    os.rename(novo, novo + CONFERIDA, src_dir_fd=lixo, dst_dir_fd=lixo)
+    return novo + CONFERIDA
+
+
+def terminar_lixo(casa, lixo, onde):
+    """COPIA-VARRER-APAGAR (A9): apaga pelo fd a sobra conferida (CONFERIDA) de uma varredura interrompida (o rmtree por fd não segue
+    link); a sem a marca volta ao nome, e a mesma passada a confere (COPIA-APAGA-AO-ENVIAR); a `fica-*` (sujou e não voltou ao nome, J9)
+    e o que não é pasta nunca saem e são listados, e a em uso espera. Devolve o número de falhas."""
     falhas = 0
     for nome in sorted(os.listdir(lixo)):
         if nome.startswith("fica-"):
             print(f"fica {LIXO}/{nome!r}: sujou numa varredura e não voltou ao nome; confira e tire à mão")
+            continue
+        if not nome.endswith(CONFERIDA):
+            try:
+                if stat.S_ISDIR(os.stat(nome, dir_fd=lixo, follow_symlinks=False).st_mode):
+                    volta = voltar(casa, lixo, nome, re.sub(r"-[0-9]+\Z", "", nome))
+                    print(f"{LIXO}/{nome!r}: remoção interrompida antes da reconferência; {volta}")
+                else:
+                    print(f"fica {LIXO}/{nome!r}: não é pasta; confira e tire à mão")
+            except OSError as e:
+                falhas += 1
+                print(f"fica {LIXO}/{nome!r}: não consegui devolver ao nome ({e})")
             continue
         motivo = em_uso(os.path.join(onde, nome))
         if motivo:
@@ -2279,13 +2326,9 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     if not sujou and env and not registrar(real, **entregue, **({"desfecho": "tentativa"} if pedido else {})):
         sujou = "não gravei o limpeza.jsonl (registro do --enviadas)"
     if sujou:
-        for volta in (nome, novo):
-            with contextlib.suppress(OSError):
-                os.rename(novo, volta, src_dir_fd=lixo, dst_dir_fd=casa)
-                return f"{sujou}; mudou no rename e voltou ao nome {volta!r}"
-        os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
-        return f"{sujou}; mudou no rename e não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
+        return f"{sujou}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
     try:
+        novo = marcar(lixo, novo)
         shutil.rmtree(novo, dir_fd=lixo)
     except OSError as erro:
         if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA): a tentativa ganha o par `falhou: <motivo>`; a sobra no .lixo sai depois (A4)
@@ -2413,7 +2456,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     casa, lixo = abrir_pasta(pasta) if apagar else (None, None)
     if apagar and lixo is None:
         return recusa(f"não abri {pasta!r} nem o {LIXO} dela sem seguir link (é link ou não é pasta)")
-    falhas = terminar_lixo(lixo, os.path.join(os.path.realpath(pasta), LIXO)) if apagar else 0
+    falhas = terminar_lixo(casa, lixo, os.path.join(os.path.realpath(pasta), LIXO)) if apagar else 0
     tirar_tmp_pack(dados[0], pasta, apagar, time.time())
     wt_ok = principal_confiavel(dados[1])  # lida uma vez: o sandbox não escreve a config do principal
     try:
