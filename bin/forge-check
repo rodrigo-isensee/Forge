@@ -2078,7 +2078,7 @@ def pedido_da_conferencia(raiz, pedido, branch):
         except PedidoFora:
             return None, None, "o pedido citado pelos briefs da branch fica fora das raízes"
     try:
-        return caminho, caminho.read_text(encoding="utf-8"), None
+        return caminho, ler_pedido_inteiro(caminho), None
     except (OSError, UnicodeDecodeError):
         return caminho, None, f"não consegui ler o pedido {caminho_impresso(caminho)}"
 
@@ -3924,7 +3924,7 @@ def pedidos_que_se_reconhecem(raiz, pedido_id, branch):
             continue
         try:
             caminho = caminho_do_pedido(raiz, outro)
-            pares.append((outro, caminho, caminho.read_text(encoding="utf-8")))
+            pares.append((outro, caminho, ler_pedido_inteiro(caminho)))
         except (PedidoFora, OSError, UnicodeDecodeError):
             continue
     return pares
@@ -4203,7 +4203,7 @@ def parecer_mandado_pelo_portao(raiz, base_sha, head, nome, tipo, branch, pedido
     for outro in sorted({pedido_id, *etapas_dos_briefs_da_branch(raiz, branch)}):
         try:
             caminho = caminho_do_pedido(raiz, outro)
-            texto = caminho.read_text(encoding="utf-8")
+            texto = ler_pedido_inteiro(caminho)
         except (PedidoFora, OSError, UnicodeDecodeError):
             continue
         for _, brief, _ in briefs_selados_da_entrega(raiz, caminho, texto, branch, ETAPA_DO_PORTAO.get(tipo, "")):
@@ -4236,7 +4236,7 @@ def anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id):
     for outro in sorted({pedido_id, *etapas_dos_briefs_da_branch(raiz, branch)}):
         try:
             caminho = caminho_do_pedido(raiz, outro)
-            texto = caminho.read_text(encoding="utf-8")
+            texto = ler_pedido_inteiro(caminho)
         except (OSError, UnicodeDecodeError, PedidoFora):  # o pedido ilegível não ancora
             continue
         for tipo in tipos:
@@ -4621,7 +4621,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
     filtros L08, G2 e E2 só tiram do escopo o commit da base ancorado neles ou no Base-sha (FILTROS-L08-G2-ORIGIN-LOCAL)."""
     caminho = caminho_do_pedido(raiz, pedido)
     try:
-        texto = caminho.read_text(encoding="utf-8")
+        texto = ler_pedido_inteiro(caminho)
     except (OSError, UnicodeDecodeError) as e:
         return 2, [(f"entrega: não consegui ler o pedido {caminho_impresso(caminho)}: {sem_controle(getattr(e, 'strerror', None) or e)}", True)]
     saida = [(origem, False)] if (origem := linha_de_origem(caminho)) else []
@@ -5130,6 +5130,8 @@ def commit_do_parecer_novo(raiz, pedido, branch, etapa):
     try:
         caminho = caminho_do_pedido(raiz, pedido)
         texto = ler_pedido_do_selo(caminho) if etapa and arquivo_existe(caminho) else ""
+    except modulo_do_bin("forge_check_provas").ParteInvalida as e:  # N3: sem as provas, o sha de reserva seria outro
+        return None, e.strerror
     except (PedidoFora, OSError, UnicodeDecodeError, ValueError):
         texto = ""
     achado = brief_selado_da_entrega(raiz, caminho, texto, branch, etapa) if texto else None
@@ -10286,7 +10288,7 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
     arquivo = caminho.parent / PASTA_DO_ARQUIVO / caminho.name
     with pedido_travado(caminho) as f:
         texto = f.read()
-        fechadas = etapas_fechadas(raiz, caminho, texto, protegidas)
+        fechadas = etapas_fechadas(raiz, caminho, com_as_partes(texto, caminho), protegidas)
         linhas = texto.split("\n")
         inicio = next((i for i, l in enumerate(linhas) if re.fullmatch(r"##\s+Etapas\s*", l)), None)
         if inicio is None:
@@ -10576,7 +10578,7 @@ def cmd_criterios(raiz, pedido):
     repetido ou `cobre:` de prova conferida fora dos critérios; 2 sem pedido legível ou sem critério `C-n`."""
     try:
         caminho = caminho_do_pedido(raiz, pedido)
-        pedido_txt = caminho.read_text(encoding="utf-8")
+        pedido_txt = ler_pedido_inteiro(caminho)
     except (PedidoFora, OSError, UnicodeDecodeError):
         return [f"criterios: pedido {nome_seguro(sem_controle(pedido))}: {NAO_VERIFICAVEL} (o arquivo do pedido não abre)"], 2
     pedido_id = (re.search(r"^id:\s*(\S+)", pedido_txt, re.M) or [None, caminho.stem])[1]
@@ -10611,7 +10613,7 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
         return [f"proximo: --etapa {nome_seguro(sem_controle(etapa))}: fora da forma E<n>.<m> (<n> até 3 dígitos, <m> até 5)"], 2
     caminho = caminho_do_pedido(raiz, pedido)
     try:
-        pedido_txt = caminho.read_text(encoding="utf-8")
+        pedido_txt = ler_pedido_inteiro(caminho)
     except (OSError, UnicodeDecodeError):
         return [f"proximo: pedido {nome_seguro(sem_controle(pedido))}: {NAO_VERIFICAVEL} (o arquivo do pedido não abre)"], 2
     pedido_id = (re.search(r"^id:\s*(\S+)", pedido_txt, re.M) or [None, caminho.stem])[1]
@@ -11755,7 +11757,7 @@ def cmd_brief_conferir(raiz, arquivo, pedido, destino, anterior=None, ref=None, 
         brief = achado if achado is not None and achado.is_file() else brief
     try:
         conteudo, identidade = ler_com_identidade(brief)
-        pedido_txt = caminho_pedido.read_text(encoding="utf-8")
+        pedido_txt = ler_pedido_inteiro(caminho_pedido)
         texto = conteudo.decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
         print(f"brief: não consegui ler {caminho_impresso(getattr(e, 'filename', None) or arquivo)}: {sem_controle(getattr(e, 'strerror', None) or e)}")
@@ -11853,7 +11855,7 @@ def mensagem_de_entrega(raiz, a, conteudo, texto, destino, etapa, arquivo, recus
         return recusar("--entrega exige --worktree <pasta absoluta existente> e não aceita --anterior, --ref nem --parecer")
     caminho_pedido = caminho_do_pedido(raiz, a.pedido)
     try:
-        texto_do_pedido = caminho_pedido.read_text(encoding="utf-8")
+        texto_do_pedido = ler_pedido_inteiro(caminho_pedido)
     except (OSError, UnicodeDecodeError):
         return recusar(f"não consegui ler o pedido {nome_seguro(sem_controle(a.pedido))}")
     bases = bases_do_pedido(texto_do_pedido)
@@ -11935,7 +11937,7 @@ def cmd_brief_mensagem(raiz, a):
             return recusar(f"--anterior {nome_seguro(sem_controle(a.anterior))}: fora de docs/briefs/ ou ilegível")
     caminho_pedido = caminho_do_pedido(raiz, a.pedido)
     try:
-        pedido_txt = caminho_pedido.read_text(encoding="utf-8")
+        pedido_txt = ler_pedido_inteiro(caminho_pedido)
     except (OSError, UnicodeDecodeError):
         return recusar(f"não consegui ler o pedido {nome_seguro(sem_controle(a.pedido))}")
     # E15: sem lembrete aqui; a saída inteira vai ao conferente e a primeira linha dela é `modo: brief`
@@ -12596,7 +12598,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     `bin/forge_check_brief_cache.py`, de uma chamada do `brief gerar`): as conferidas do K-166 uma vez por conteúdo do pedido."""
     caminho_pedido = caminho_do_pedido(raiz, pedido)
     try:
-        pedido_txt = caminho_pedido.read_text(encoding="utf-8")
+        pedido_txt = ler_pedido_inteiro(caminho_pedido)
     except OSError as e:
         return None, 2, [f"brief gerar: não consegui ler {caminho_impresso(e.filename)}: {sem_controle(e.strerror)}"]
     if volta is not None:
@@ -12815,7 +12817,7 @@ def gravar_brief(raiz_pedido, pedido_id, destino, texto, numero=None):
 def historico_do_pedido(raiz, pedido):
     """As linhas do `## Histórico` do pedido, ou [] se ele não se lê (o frescor então confere o Histórico relido inteiro)."""
     try:
-        return secoes_por(caminho_do_pedido(raiz, pedido).read_text(encoding="utf-8"), CABECALHO_PEDIDO).get("Histórico", [])
+        return secoes_por(ler_pedido_inteiro(caminho_do_pedido(raiz, pedido)), CABECALHO_PEDIDO).get("Histórico", [])
     except (OSError, UnicodeDecodeError, PedidoFora):
         return []
 
@@ -12842,7 +12844,7 @@ def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None
     if retomada:
         caminho_pedido = caminho_do_pedido(raiz, pedido)
         if caminho_pedido.is_file():
-            pedido_txt = caminho_pedido.read_text(encoding="utf-8")
+            pedido_txt = ler_pedido_inteiro(caminho_pedido)
             m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
             for linha in avisos_da_retomada(raiz, retomada, m.group(1) if m else caminho_pedido.stem, pedido_txt):
                 print(linha, file=sys.stderr)
@@ -12865,7 +12867,7 @@ def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None
         sys.stdout.write(gerados[0][1])
         return 0
     caminho_pedido = caminho_do_pedido(raiz, pedido)
-    pedido_txt = caminho_pedido.read_text(encoding="utf-8")
+    pedido_txt = ler_pedido_inteiro(caminho_pedido)
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_pedido.stem
     cobres = {grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)) for _, texto in gerados} - {None}
@@ -12970,7 +12972,17 @@ def ler_pedido_do_selo(caminho):
         bruto = f.read(TETO_DO_PEDIDO_NO_SELO + 1)
     if len(bruto) > TETO_DO_PEDIDO_NO_SELO:
         raise ValueError("o pedido passa do teto de leitura do selo")
-    return bruto.decode("utf-8")
+    return com_as_partes(bruto.decode("utf-8"), caminho)
+
+
+def com_as_partes(texto, caminho):
+    """O `texto` do pedido com as provas arquivadas no lugar da referência (v052 E900.907); a parte inválida avisa e levanta OSError."""
+    return modulo_do_bin("forge_check_provas").expandir_com_aviso(texto, caminho)
+
+
+def ler_pedido_inteiro(caminho):
+    """O pedido com as partes arquivadas: a leitura de quem procura prova (selo, entrega e parecer conferidos) no `## Histórico`."""
+    return com_as_partes(caminho.read_text(encoding="utf-8"), caminho)
 
 
 def selo_do_brief(arquivo, dados=None):
@@ -13290,7 +13302,7 @@ def cmd_brief_selar(raiz, a):
             raise SeloRecusado("o brief mudou durante o selo")
         if o_que_o_selo_le(ler_pedido_do_selo(caminho_pedido)) != o_que_o_selo_le(pedido_txt):  # o mesmo leitor da 1ª leitura
             raise SeloRecusado("o pedido mudou durante o selo; sele de novo")
-        return ultimo_selo(selos_do_pedido(atual), nome) == sha
+        return ultimo_selo(selos_do_pedido(com_as_partes(atual, caminho_pedido)), nome) == sha
     try:
         nova = gravar_no_historico(caminho_pedido, f"brief selado {nome} {sha}", conferir)
     except (SeloRecusado, OSError) as e:
@@ -14597,6 +14609,9 @@ def main():
         return 1
     except PedidoFora as e:  # C-2: entrada ilegível em todo chamador, nunca "sem pedido"
         print(f"forge-check: --pedido fora de docs/pedidos/ das raízes: {nome_seguro(sem_controle(e))}")
+        return 2
+    except modulo_do_bin("forge_check_provas").ParteInvalida as e:  # N4: o leitor sem tratamento próprio recusa, sem traceback
+        print(f"forge-check: pedido ilegível: {sem_controle(e.strerror)}")
         return 2
 
 

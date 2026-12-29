@@ -1,0 +1,78 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "APL17",
+      "guarda": "a pasta arquivo por link é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "os.open(pasta, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)",
+      "para": "os.open(pasta, os.O_RDONLY | os.O_DIRECTORY)",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_pasta_arquivo_por_link_recusa"]
+    },
+    {
+      "id": "APL18",
+      "guarda": "a parte por link é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "os.open(nome, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd_pasta)",
+      "para": "os.open(nome, os.O_RDONLY | os.O_NONBLOCK, dir_fd=fd_pasta)",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_link_fifo_ausente_ou_pasta_recusa"]
+    },
+    {
+      "id": "APL24",
+      "guarda": "a parte que não abre diz o motivo do sistema, sem o número do erro",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "motivo = erro.strerror if isinstance(erro, OSError) else erro",
+      "para": "motivo = erro.strerror if False else erro",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_link_fifo_ausente_ou_pasta_recusa"]
+    },
+    {
+      "id": "APL25",
+      "guarda": "a parte que não confere diz o motivo, nunca None",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "motivo = erro.strerror if isinstance(erro, OSError) else erro",
+      "para": "motivo = erro.strerror if True else erro",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_trocada_diz_o_sha256_esperado"]
+    },
+    {
+      "id": "APL19",
+      "guarda": "o motivo da parte inválida sai em stderr mesmo com o leitor que só pula o pedido",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        print(f\"aviso: pedido {os.path.basename(erro.filename)!r} ilegível: {erro.strerror}\", file=sys.stderr)\n        raise",
+      "para": "        raise",
+      "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_cada_leitor_da_o_mesmo_antes_e_depois_e_diz_a_parte_trocada"]
+    },
+    {
+      "id": "APL20",
+      "guarda": "o parecer novo não cai no sha de reserva com a parte inválida",
+      "arquivo": "bin/forge-check",
+      "de": "    except modulo_do_bin(\"forge_check_provas\").ParteInvalida as e:  # N3: sem as provas, o sha de reserva seria outro\n        return None, e.strerror\n",
+      "para": "",
+      "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_parecer_novo_com_a_parte_trocada_recusa_sem_o_sha_de_reserva"]
+    },
+    {
+      "id": "APL21",
+      "guarda": "a leitura sem tratamento próprio recusa no main, sem traceback",
+      "arquivo": "bin/forge-check",
+      "de": "    except modulo_do_bin(\"forge_check_provas\").ParteInvalida as e:  # N4: o leitor sem tratamento próprio recusa, sem traceback\n        print(f\"forge-check: pedido ilegível: {sem_controle(e.strerror)}\")\n        return 2\n",
+      "para": "",
+      "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_cada_leitor_da_o_mesmo_antes_e_depois_e_diz_a_parte_trocada"]
+    },
+    {
+      "id": "APL22",
+      "guarda": "o selo relido sob a trava conta a prova arquivada e não grava de novo",
+      "arquivo": "bin/forge-check",
+      "de": "ultimo_selo(selos_do_pedido(com_as_partes(atual, caminho_pedido)), nome) == sha",
+      "para": "ultimo_selo(selos_do_pedido(atual), nome) == sha",
+      "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_cada_leitor_da_o_mesmo_antes_e_depois_e_diz_a_parte_trocada"]
+    },
+    {
+      "id": "APL23",
+      "guarda": "o arquivamento de etapas conta a conferida arquivada",
+      "arquivo": "bin/forge-check",
+      "de": "etapas_fechadas(raiz, caminho, com_as_partes(texto, caminho), protegidas)",
+      "para": "etapas_fechadas(raiz, caminho, texto, protegidas)",
+      "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_cada_leitor_da_o_mesmo_antes_e_depois_e_diz_a_parte_trocada"]
+    }
+  ]
+}

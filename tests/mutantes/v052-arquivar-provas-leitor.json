@@ -1,0 +1,134 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "APL1",
+      "guarda": "o texto com referência não volta como veio",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if MARCA not in texto:",
+      "para": "if MARCA in texto:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_troca_a_referencia_pelas_linhas_na_mesma_posicao"]
+    },
+    {
+      "id": "APL2",
+      "guarda": "a parte que é FIFO ou outro não regular é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if not stat.S_ISREG(os.fstat(fd).st_mode):",
+      "para": "if False:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_link_fifo_ausente_ou_pasta_recusa"]
+    },
+    {
+      "id": "APL3",
+      "guarda": "a parte acima do teto é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if len(dados) > TETO_DA_PARTE:",
+      "para": "if False:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_no_teto_e_acima"]
+    },
+    {
+      "id": "APL4",
+      "guarda": "a parte com outro sha256 é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if hashlib.sha256(dados).hexdigest() != sha:",
+      "para": "if False:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_trocada_diz_o_sha256_esperado"]
+    },
+    {
+      "id": "APL5",
+      "guarda": "a seção dentro da parte é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if any(CABECALHO.match(linha) or linha.lstrip().startswith(MARCA) for linha",
+      "para": "if any(linha.lstrip().startswith(MARCA) for linha",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_um_nivel_so"]
+    },
+    {
+      "id": "APL6",
+      "guarda": "a referência dentro da parte é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if any(CABECALHO.match(linha) or linha.lstrip().startswith(MARCA) for linha",
+      "para": "if any(CABECALHO.match(linha) for linha",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_um_nivel_so"]
+    },
+    {
+      "id": "APL7",
+      "guarda": "a parte sem a seção Histórico é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if not corpo or len(linhas) != quantas:",
+      "para": "if len(linhas) != quantas:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_contagem_das_linhas"]
+    },
+    {
+      "id": "APL8",
+      "guarda": "a contagem diferente da referência é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if not corpo or len(linhas) != quantas:",
+      "para": "if not corpo:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_contagem_das_linhas"]
+    },
+    {
+      "id": "APL9",
+      "guarda": "o cabeçalho muda a seção em que a referência está",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if m := CABECALHO.match(linha):",
+      "para": "if m := None:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_troca_a_referencia_pelas_linhas_na_mesma_posicao"]
+    },
+    {
+      "id": "APL10",
+      "guarda": "o Histórico repetido não reabre a seção",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "secao = None if m.group(1) in secoes else m.group(1)",
+      "para": "secao = None if False else m.group(1)",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_referencia_fora_do_historico"]
+    },
+    {
+      "id": "APL11",
+      "guarda": "a referência com espaço na frente é recusada, não ignorada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if not linha.lstrip().startswith(MARCA):",
+      "para": "if not linha.startswith(MARCA):",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_referencia_fora_da_forma"]
+    },
+    {
+      "id": "APL12",
+      "guarda": "a referência fora da forma é recusada com motivo",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if not m or not nome_da_parte.fullmatch(m.group(1)):",
+      "para": "if not nome_da_parte.fullmatch(m.group(1)):",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_referencia_fora_da_forma"]
+    },
+    {
+      "id": "APL13",
+      "guarda": "a parte de outro pedido ou de nome inexato é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if not m or not nome_da_parte.fullmatch(m.group(1)):",
+      "para": "if not m:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_de_outro_pedido_ou_nome_inexato"]
+    },
+    {
+      "id": "APL14",
+      "guarda": "a referência fora do Histórico é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if secao != \"Histórico\":",
+      "para": "if False:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_referencia_fora_do_historico"]
+    },
+    {
+      "id": "APL15",
+      "guarda": "a parte repetida, pelo nome ou pelo conteúdo, é recusada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if usadas & {nome, sha}:",
+      "para": "if usadas & {nome}:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_parte_repetida"]
+    },
+    {
+      "id": "APL16",
+      "guarda": "o pedido com as partes acima do teto é recusado",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if total > TETO_DO_TOTAL:",
+      "para": "if False:",
+      "testes": ["tests.test_provas_arquivadas.Leitor.test_soma_das_partes_no_teto"]
+    }
+  ]
+}

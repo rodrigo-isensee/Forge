@@ -59,7 +59,7 @@
       "id": "SPQ14",
       "guarda": "o selo que não confere o próprio selo sob a trava grava duas linhas para o mesmo brief",
       "arquivo": "bin/forge-check",
-      "de": "        return ultimo_selo(selos_do_pedido(atual), nome) == sha\n",
+      "de": "        return ultimo_selo(selos_do_pedido(com_as_partes(atual, caminho_pedido)), nome) == sha\n",
       "para": "        return False\n",
       "testes": [
         "tests.test_selo_paralelo.Selo.test_dois_selos_do_mesmo_brief_um_so_grava",
