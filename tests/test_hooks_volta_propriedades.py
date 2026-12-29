@@ -26,17 +26,18 @@ from apoio_volta_unica import (  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 import test_hooks  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 # TESTE-T-VIGIA-PAREDE (L31): o teste do vigia mede a parede só do hook (de dentro do lançador, depois de subir o
 # interpretador e importar o `_comum`) e a CPU do processo (`MedidaDeCpu`); o teto segue o de sempre, e a fila da
 # máquina carregada não o estoura. Desde o E7.40 o prazo do hook conta da partida do processo (`idade_do_processo`);
 # aqui ele conta do mesmo ponto da medida, e a partida real sob atraso tem a prova de parede própria
 # (`PrazoVencidoNaSessaoDoForge.test_partida_lenta_recusa_o_merge_antes_do_corte`).
-LANCADOR_MEDIDO = test_hooks.LANCADOR.replace(
+LANCADOR_MEDIDO = trocar(trocar(test_hooks.LANCADOR,
     'runpy.run_path(sys.argv[0], run_name="__main__")',
     "inicio_do_hook = time.monotonic()\n_comum.idade_do_processo = lambda nome: time.monotonic() - inicio_do_hook\n"
     "try:\n    runpy.run_path(sys.argv[0], run_name='__main__')\n"
-    "finally:\n    open(os.environ['FORGE_MEDIDA_DO_HOOK'], 'w').write(repr(time.monotonic() - inicio_do_hook))").replace(
+    "finally:\n    open(os.environ['FORGE_MEDIDA_DO_HOOK'], 'w').write(repr(time.monotonic() - inicio_do_hook))"),
     "import runpy, sys, time", "import os, runpy, sys, time")
 
 # TESTES-INSTAVEIS-QUE-PARAM-ENTREGA: o orçamento tem dois limites. O crescimento: com o dobro das palavras, o custo linear
@@ -275,8 +276,8 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
         `producao`: o vigia de decisão de produção (3 s); False, o largo dos testes.
         `antes`: código que o lançador roda antes do hook, com o `_comum` já importado."""
         self.assertNotEqual(LANCADOR_MEDIDO, test_hooks.LANCADOR, "o lançador medido tem a medida")
-        lancador = LANCADOR_MEDIDO.replace("import os, runpy, sys, time", f"import os, runpy, sys, time\ntime.sleep({float(subida)!r})")
-        lancador = lancador.replace("sys.argv = [sys.argv[2]]", f"{antes}\nsys.argv = [sys.argv[2]]")
+        lancador = trocar(LANCADOR_MEDIDO, "import os, runpy, sys, time", f"import os, runpy, sys, time\ntime.sleep({float(subida)!r})")
+        lancador = trocar(lancador, "sys.argv = [sys.argv[2]]", f"{antes}\nsys.argv = [sys.argv[2]]")
         raiz, entrada, proc = montados[hook]
         entrada = json.loads(json.dumps(entrada))
         entrada["tool_input"]["command"] = texto

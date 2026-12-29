@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-diff-sem-reler-config-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DC-M9",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): arquivos_da_entrega só compara com um commit",
+      "arquivo": "bin/forge-check",
+      "de": "(so_um_commit(ref or \"HEAD\"), \"--\")",
+      "para": "(ref or \"HEAD\", \"--\")",
+      "testes": [
+        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_so_um_commit_vale_como_ref"
+      ]
+    },
+    {
+      "id": "DC-M10",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): linhas_do_diff só compara dois commits",
+      "arquivo": "bin/forge-check",
+      "de": "so_um_commit(de), so_um_commit(ate), \"--\", *nomes",
+      "para": "de, ate, \"--\", *nomes",
+      "testes": [
+        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_so_um_commit_vale_como_ref"
+      ]
+    },
+    {
+      "id": "DC-M11",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): commit_vale não segue o ignore do submódulo",
+      "arquivo": "bin/forge-check",
+      "de": "SEM_IGNORAR_SUBMODULO, \"--end-of-options\",\n                     so_um_commit(commit)",
+      "para": "\"--end-of-options\",\n                     so_um_commit(commit)",
+      "testes": [
+        "tests.test_diff_entre_commits.SemAConfigDoUsuario.test_ignore_do_submodulo_no_gitconfig"
+      ]
+    },
+    {
+      "id": "DC-M12",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): arquivos_da_entrega não segue o ignore do submódulo",
+      "arquivo": "bin/forge-check",
+      "de": "\"--no-renames\", SEM_IGNORAR_SUBMODULO), (so_um_commit(",
+      "para": "\"--no-renames\"), (so_um_commit(",
+      "testes": [
+        "tests.test_diff_entre_commits.SemAConfigDoUsuario.test_ignore_do_submodulo_no_gitmodules"
+      ]
+    },
+    {
+      "id": "DC-M13",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): linhas_do_diff não segue o ignore do submódulo",
+      "arquivo": "bin/forge-check",
+      "de": "SEM_IGNORAR_SUBMODULO, \"--end-of-options\", so_um_commit(de)",
+      "para": "\"--end-of-options\", so_um_commit(de)",
+      "testes": [
+        "tests.test_diff_entre_commits.SemAConfigDoUsuario.test_ignore_do_submodulo_no_gitconfig"
+      ]
+    },
+    {
+      "id": "DC-M14",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): mudancas_da_entrega não segue o ignore do submódulo",
+      "arquivo": "bin/forge-check",
+      "de": "\"--raw\", \"-z\", \"--no-renames\", SEM_IGNORAR_SUBMODULO, mb, ref",
+      "para": "\"--raw\", \"-z\", \"--no-renames\", mb, ref",
+      "testes": [
+        "tests.test_diff_entre_commits.SemAConfigDoUsuario.test_submodulo_apagado_com_ignore_segue_apagado"
+      ]
+    }
+  ]
+}

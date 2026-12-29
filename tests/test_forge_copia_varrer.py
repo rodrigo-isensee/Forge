@@ -74,7 +74,8 @@ class BaseVarrer(Base):
         self.assertFalse(self.marca.exists())
         self.assertIn("nada apagado", r.stdout)
         linhas = r.stdout.splitlines()
-        achadas = {n: [lin for lin in linhas if lin.startswith((f"fica {n!r}: ", f"sairia {n!r}: "))] for n in os.listdir(self.wt)}
+        achadas = {n: [lin for lin in linhas if lin.startswith((f"fica {n!r}: ", f"sairia {n!r}: "))] for n in os.listdir(self.wt)
+                   if n != ".lixo"}  # o .lixo que o limpar criou não é cópia
         self.assertEqual([n for n, ls in achadas.items() if len(ls) != 1], [])  # uma linha, e só uma, por entrada de wt/
         self.assertEqual(len(linhas), len(achadas) + 1)
         return {n: ls[0] for n, ls in achadas.items()}

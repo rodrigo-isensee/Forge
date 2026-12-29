@@ -31,6 +31,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
 from apoio_git_armadilha import ATRIBUTOS, QUEM, Armadilha, sh_git  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRANCH, PEDIDO = "melhoria/v9-publicar", "v9"
@@ -52,14 +53,22 @@ if a == ["api", "user"]:
 corpo = json.loads(sys.stdin.read() or "{}") if "--input" in a else {}
 alvo = a[-3] if "--input" in a else a[-1]
 url = estado["prs"][0]["url"] if estado["prs"] else ""
-if alvo.endswith("/comments") and "POST" in a:
-    estado["comentario"] = corpo["body"] + estado.get("sujar", "")
-    sai({"id": 501, "html_url": url + "#issuecomment-501"})
+for queda in estado.get("quedas", []):  # [método, trecho da rota, vezes, código HTTP]: a primeira que casa e ainda tem vez
+    if queda[0] == ("POST" if "POST" in a else "GET") and queda[1] in alvo and queda[2]:
+        queda[2] -= 1
+        json.dump(estado, open(os.path.join(d, "estado.json"), "w"))
+        sys.exit(f"gh: erro do servidor (HTTP {queda[3]})")
+if alvo.endswith("/comments") and "POST" in a:  # um id por comentário, a partir do 501
+    n = 501 + estado.get("criados", 0)
+    estado["criados"] = n - 500
+    estado.setdefault("comentarios", {})[str(n)] = {
+        "id": n, "body": corpo["body"] + estado.get("sujar", ""), "user": {"login": estado["login"]},
+        "html_url": estado.get("url_lida", f"{url}#issuecomment-{n}")}
+    sai({"id": n, "html_url": f"{url}#issuecomment-{n}"})
+if "/comments?" in alvo and "--slurp" in a:  # a lista do PR, um comentário por página
+    sai([[c] for c in estado.get("comentarios", {}).values()])
 if "/issues/comments/" in alvo and alvo.rsplit("/", 1)[1] in estado.get("comentarios", {}):
     sai(estado["comentarios"][alvo.rsplit("/", 1)[1]])
-if alvo.endswith("/issues/comments/501"):
-    sai({"id": 501, "body": estado["comentario"], "html_url": estado.get("url_lida", url + "#issuecomment-501"),
-         "user": {"login": estado["login"]}})
 if "/statuses/" in alvo and "POST" in a:
     estado["statuses"].insert(0, corpo | {"creator": {"login": estado["login"]}}); sai(corpo)
 if a[:2] == ["pr", "view"]:
@@ -104,11 +113,11 @@ def parecer(commit, veredito="aprovado", tipo="review", achados="", pedido=PEDID
 def grafias(texto):
     """E1.4222: {nome: o `texto` do parecer com branco sobrando no cabeçalho}, que o `ler_frontmatter` do `forge-check` aceita."""
     linha, corpo = f"branch: {BRANCH}\n", "---\n# Review"
-    return {"espaço no fim": texto.replace(linha, f"branch: {BRANCH} \n"), "dois espaços": texto.replace(linha, f"branch:  {BRANCH}\n"),
-            "tab no fim": texto.replace(linha, f"branch: {BRANCH}\t\n"), "tab antes": texto.replace(linha, f"branch: \t{BRANCH}\n"),
-            "fecho com espaço": texto.replace(corpo, "--- \nbranch: citada\n---\n# Review"),
-            "fecho com tab": texto.replace(corpo, "---\t\nbranch: citada\n---\n# Review"),
-            "abertura com espaço": texto.replace("---\n", "--- \n", 1)}
+    return {"espaço no fim": trocar(texto, linha, f"branch: {BRANCH} \n"), "dois espaços": trocar(texto, linha, f"branch:  {BRANCH}\n"),
+            "tab no fim": trocar(texto, linha, f"branch: {BRANCH}\t\n"), "tab antes": trocar(texto, linha, f"branch: \t{BRANCH}\n"),
+            "fecho com espaço": trocar(texto, corpo, "--- \nbranch: citada\n---\n# Review"),
+            "fecho com tab": trocar(texto, corpo, "---\t\nbranch: citada\n---\n# Review"),
+            "abertura com espaço": trocar(texto, "---\n", "--- \n", 1)}
 
 
 def autoria(caso, destino, conferido=None, arquivo=f"docs/reviews/{PEDIDO}.md"):
@@ -221,7 +230,7 @@ class Publicar(GhFalso):
         self.assertEqual(self.gravou_status(), [])
 
     def test_crlf_devolvido_vale(self):
-        self.publicar(texto=parecer(self.sha).replace("\n", "\r\n"))
+        self.publicar(texto=trocar(parecer(self.sha), "\n", "\r\n"))
         self.assertEqual(len(self.gravou_status()), 3)
 
     def test_comentario_de_outro_pr(self):
@@ -311,7 +320,7 @@ class VereditoTrocado(GhFalso):
 
     def status(self, veredito, n=400, branch=BRANCH, tipo="review", conta="dono", **mudar):
         """O status de uma publicação anterior no commit, com o comentário `n` guardado no falso; `corpo` troca só o comentário."""
-        texto = parecer(self.sha, veredito, tipo).replace(f"branch: {BRANCH}", f"branch: {branch}")
+        texto = trocar(parecer(self.sha, veredito, tipo), f"branch: {BRANCH}", f"branch: {branch}")
         url = f"{self.PR}#issuecomment-{n}"
         comentario = {"id": n, "body": mudar.pop("corpo", texto), "html_url": url, "user": {"login": conta}}
         self.estado(comentarios=self.estado().get("comentarios", {}) | {str(n): comentario})
@@ -378,12 +387,12 @@ class VereditoTrocado(GhFalso):
 
     def test_comentario_editado_para_outra_branch(self):
         """O texto trocado depois do status não prova que a publicação era de outra branch."""
-        falso = parecer(self.sha, "reprovado").replace(BRANCH, "melhoria/outra")
+        falso = trocar(parecer(self.sha, "reprovado"), BRANCH, "melhoria/outra")
         self.estado(statuses=[self.status("reprovado", corpo=falso)])
         self.assert_recusado()
 
     def test_comentario_sem_branch(self):
-        texto = parecer(self.sha, "reprovado").replace(f"branch: {BRANCH}\n", "")
+        texto = trocar(parecer(self.sha, "reprovado"), f"branch: {BRANCH}\n", "")
         self.estado(statuses=[self.status("reprovado", corpo=texto, description=fp().descricao("reprovado", texto, 0, 0))])
         self.assert_recusado()
 
@@ -422,7 +431,7 @@ class VereditoTrocado(GhFalso):
                 self.assertEqual(self.estado()["statuses"][1]["state"], "success")
 
     def test_outra_branch_com_espaco_sobrando_segue_de_outra(self):
-        texto = parecer(self.sha, "reprovado").replace(f"branch: {BRANCH}", "branch:  melhoria/outra \t")
+        texto = trocar(parecer(self.sha, "reprovado"), f"branch: {BRANCH}", "branch:  melhoria/outra \t")
         self.estado(statuses=[self.status("reprovado", corpo=texto, description=fp().descricao("reprovado", texto, 0, 0))])
         self.publicar()
         self.assertEqual(self.estado()["statuses"][1]["state"], "success")
@@ -816,7 +825,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         nome todo `alias.*` que a cópia tem; com `todas`, o código inteiro."""
         with self.subTest(camada=qual), contextlib.ExitStack() as troca:
             if qual == "segunda":
-                sem_apelido = fp().PROGRAMAS_DA_COPIA.replace("^alias[.]|", "")
+                sem_apelido = trocar(fp().PROGRAMAS_DA_COPIA, "^alias[.]|", "")
                 troca.enter_context(mock.patch.object(fp(), "PROGRAMAS_DA_COPIA", sem_apelido))
             yield
 
@@ -1461,7 +1470,7 @@ class Ler(GhFalso):
         self.assertIn("M6.1", self.invalido(sem_url))
 
     def test_linha_do_frontmatter_sem_chave_valor_fica_de_fora(self):
-        texto = parecer(self.sha).replace("contrato: 1\n", "contrato: 1\nnota\n", 1)
+        texto = trocar(parecer(self.sha), "contrato: 1\n", "contrato: 1\nnota\n", 1)
         self.assertEqual(self.ler(self.publicado(texto=texto))["review"][0], "aprovado")
 
     def test_cabecalho_com_branco_sobrando_vale_pelo_veredito_dele(self):
@@ -1475,7 +1484,7 @@ class Ler(GhFalso):
         for de, para in ((f"branch: {BRANCH}", "branch:  melhoria/outra "), ("parecer: aprovado", "parecer:  reprovado\t"),
                          (f"commit: {self.sha}", f"commit:  {'b' * 40} ")):
             with self.subTest(para):
-                self.assertIn("M8.1", self.invalido(self.publicado(texto=parecer(self.sha).replace(de, para))))
+                self.assertIn("M8.1", self.invalido(self.publicado(texto=trocar(parecer(self.sha), de, para))))
 
     def test_item_da_pagina_que_nao_e_objeto_fica_de_fora(self):
         self.estado(paginas=[[5, "x", self.publicado(601)]])
@@ -2077,7 +2086,7 @@ class PrPeloStatus(GhFalso):
 
     def com_criterio(self, commit, primeira):
         """O parecer aprovado de `commit` com `criterio:` no desenho do pedido e a 1.ª linha de `## Parecer` igual a `primeira`."""
-        return parecer(commit).replace("data:", "criterio: docs/arquitetura/v9.md\ndata:").replace("Síntese.", f"{primeira}\nSíntese.")
+        return trocar(trocar(parecer(commit), "data:", "criterio: docs/arquitetura/v9.md\ndata:"), "Síntese.", f"{primeira}\nSíntese.")
 
     def desenho(self):
         """O desenho do pedido com a frase do critério de parada (PAR-P2), num commit; devolve o sha."""
@@ -2135,7 +2144,7 @@ class PrPeloStatus(GhFalso):
         sem = self.pr(e, frozenset(), self.em(e, 1), chamar=chamar)
         self.assertEqual(len(sem), 1, sem)
         self.assertIn(f"status parecer-review de {e[:7]}: ci: o parecer aprovado traz a linha `- ci:", sem[0])
-        com = parecer(e).replace("Síntese.", f"Síntese.\n- ci: {e} verde")
+        com = trocar(parecer(e), "Síntese.", f"Síntese.\n- ci: {e} verde")
         self.limpo()
         self.assertEqual(self.pr(e, frozenset(), self.em(e, 2, texto=com), chamar=chamar), [])
 
@@ -2150,7 +2159,7 @@ class PrPeloStatus(GhFalso):
         for n, (extra, desatualiza) in enumerate((("", False), ("dominio_mais: [tests/]\n", True)), 1):
             with self.subTest(extra=extra):
                 self.limpo()
-                linhas = self.pr(e, frozenset(), self.em(self.d, n, texto=texto.replace("data:", f"{extra}data:"),
+                linhas = self.pr(e, frozenset(), self.em(self.d, n, texto=trocar(texto, "data:", f"{extra}data:"),
                                                          contexto="parecer-seguranca"), meio=(self.d,), pasta="docs/security")
                 self.assertEqual([x for x in linhas if "desatualizado: tests/test_tela.py mudou" in x] != [], desatualiza, linhas)
                 self.assertEqual(len(linhas), int(desatualiza), linhas)
@@ -2159,7 +2168,7 @@ class PrPeloStatus(GhFalso):
     def test_sonda_review_s1_o_parecer_que_decide_e_o_conferido(self):
         """Sonda S1 do review: `parecer:aprovado` sem espaço depois de `parecer: reprovado`: a `frontmatter()` do M8.1 lê
         `reprovado` e o `ler_frontmatter`, `aprovado`; os campos que chegam à `pendencias_do_texto` trazem o do M8.1."""
-        texto = parecer(self.a, "reprovado").replace("parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
+        texto = trocar(parecer(self.a, "reprovado"), "parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
         lidos, real = [], fc().pendencias_do_texto
         with mock.patch.object(fc(), "pendencias_do_texto", side_effect=lambda *a: lidos.append(a[5]) or real(*a)):
             self.pr(self.b, frozenset({7}), self.em(self.a, 1, texto=texto, state="failure", veredito="reprovado"))
@@ -2168,7 +2177,7 @@ class PrPeloStatus(GhFalso):
 
     def test_sonda_seguranca_s2_parecer_sem_espaco_nao_aprova_o_failure(self):
         """Sonda S2 da segurança: status `failure` `reprovado` com `parecer:aprovado` sem espaço no corpo barra (C0-1)."""
-        texto = parecer(self.a, "reprovado").replace("parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
+        texto = trocar(parecer(self.a, "reprovado"), "parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
         linhas = self.pr(self.b, frozenset({7}), self.em(self.a, 1, texto=texto, state="failure", veredito="reprovado"))
         self.assertEqual(len(linhas), 1, linhas)
         self.assertIn("parecer: o último parecer não é aprovado", linhas[0])
@@ -2178,8 +2187,8 @@ class PrPeloStatus(GhFalso):
         `tests/test_tela.py`, mudado em e e do `dominio_mais`, desatualiza o status de d."""
         autoria(self, "forge:dev")
         e = self.commitar({"tests/test_tela.py": "x = 1\n"})
-        texto = parecer(self.d, tipo="revisao-seguranca").replace("data:", "dominio_mais: [tests/]\ndata:").replace(
-            f"commit: {self.d}\n", f"commit: {self.d}\ncommit:{e}\n")
+        texto = trocar(trocar(parecer(self.d, tipo="revisao-seguranca"), "data:", "dominio_mais: [tests/]\ndata:"),
+                       f"commit: {self.d}\n", f"commit: {self.d}\ncommit:{e}\n")
         exigido = mock.patch.object(fc(), "exigidos_do_pr", return_value=(["revisao-seguranca"], ["gatilho"]))
         exigido.start(), self.addCleanup(exigido.stop)
         linhas = self.pr(e, frozenset(), self.em(self.d, 1, texto=texto, contexto="parecer-seguranca"), meio=(self.d,),
@@ -2491,7 +2500,7 @@ class Agregar(GhFalso):
         self.assertEqual((rc, saida, self.agregados()), (1, "", [("pending", "1 exigido(s) sem valer")]))
         self.assertIn("ci: o parecer aprovado traz a linha `- ci:", erro)
         PrPeloStatus.limpo(self)
-        rc, saida, _ = self.agregar(e, frozenset(), self.em(e, 2, texto=parecer(e).replace("Síntese.", f"Síntese.\n- ci: {e} verde")))
+        rc, saida, _ = self.agregar(e, frozenset(), self.em(e, 2, texto=trocar(parecer(e), "Síntese.", f"Síntese.\n- ci: {e} verde")))
         self.assertEqual((rc, self.agregados()[0]), (0, ("success", "todos os exigidos")))
 
     def test_m13_1_exigido_sem_status_fica_pending(self):
@@ -2648,9 +2657,9 @@ class SquashSemParecer(unittest.TestCase):
         """Segurança A2 (T16): fora da forma do M15.1 no bloco final (a linha solta do corpo do autor), o squash é acusado."""
         self.commitar("feat(ci): a virada (#1)", fc().modulo_do_bin("forge_pareceres").LISTA_FECHADA)
         boa = f"Parecer: parecer-review success {'a' * 40} sha256 {'b' * 64} https://github.com/o/r/pull/2#issuecomment-9"
-        for forjada in ("Parecer: review aprovado https://x origem " + "a" * 40, boa.replace("success", "failure"),
-                        boa.replace("parecer-review", "parecer-outro"), boa.replace("b" * 64, "b" * 12),
-                        boa.replace("#issuecomment-9", "#x"), boa + " resto", "Parecer: nenhum exigido em abc"):
+        for forjada in ("Parecer: review aprovado https://x origem " + "a" * 40, trocar(boa, "success", "failure"),
+                        trocar(boa, "parecer-review", "parecer-outro"), trocar(boa, "b" * 64, "b" * 12),
+                        trocar(boa, "#issuecomment-9", "#x"), boa + " resto", "Parecer: nenhum exigido em abc"):
             with self.subTest(forjada=forjada):
                 self.assertIn(self.commitar(f"feat: forjada (#6)\n\n{forjada}"), self.sem())
 

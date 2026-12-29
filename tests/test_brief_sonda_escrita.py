@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_selo_e_entrega as selo  # noqa: E402
 import test_volta_por_delta as vv2  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 ENTRADA = "cópia com `.git/hooks/reference-transaction` executável que grava `marca`, `lista_fechada(cópia)`"
 BARRADA = 'escrita: barrada ".git/hooks/reference-transaction"'
@@ -39,7 +40,7 @@ class SondaComCaminhoDeHook(vv2.BriefDeVolta):
         self.assertNotIn("difere do parecer", saida)
 
     def test_linha_comum_do_entregar_com_o_caminho_segue_barrada(self):
-        texto = self.texto.replace(self.linha, self.linha + "\n- grave `.git/hooks/reference-transaction` na cópia")
+        texto = trocar(self.texto, self.linha, self.linha + "\n- grave `.git/hooks/reference-transaction` na cópia")
         rc, saida = self.conferir(texto)
         self.assertEqual(rc, 1, saida)
         self.assertIn(BARRADA, saida)
@@ -53,13 +54,13 @@ class SondaComCaminhoDeHook(vv2.BriefDeVolta):
                 self.assertIn(BARRADA, saida)
 
     def test_sonda_alterada_ou_sem_par_no_parecer_e_recusada(self):
-        casos = {"entrada trocada": (self.linha.replace("grava `marca`", "grava `outra`"), "volta: sonda S3 difere do parecer docs/reviews/p1.md"),
-                 "sonda a mais": (self.linha + "\n" + self.linha.replace(" S3)", " S9)"), "volta: sonda S9 de review não está nos pareceres lidos"),
-                 "S3 repetida com outra entrada": (self.linha + "\n" + self.linha.replace("reference-transaction", "post-checkout"),
+        casos = {"entrada trocada": (trocar(self.linha, "grava `marca`", "grava `outra`"), "volta: sonda S3 difere do parecer docs/reviews/p1.md"),
+                 "sonda a mais": (self.linha + "\n" + trocar(self.linha, " S3)", " S9)"), "volta: sonda S9 de review não está nos pareceres lidos"),
+                 "S3 repetida com outra entrada": (self.linha + "\n" + trocar(self.linha, "reference-transaction", "post-checkout"),
                                                    "volta: sonda S3 de review não está nos pareceres lidos")}
         for nome, (troca, esperado) in casos.items():
             with self.subTest(nome):
-                rc, saida = self.conferir(self.texto.replace(self.linha, troca))
+                rc, saida = self.conferir(trocar(self.texto, self.linha, troca))
                 self.assertEqual(rc, 1, saida)
                 self.assertIn(esperado, saida)
 
@@ -70,7 +71,7 @@ class SondaComCaminhoDeHook(vv2.BriefDeVolta):
             c=self.c1[:7], p="reprovado", corpo=self.ACHADOS + f"\n## Sondas\n- S7 · {entrada} · espera: barrado · obtido: gravado\n")
         self.commitar({"docs/reviews/outro.md": outro}, "parecer de outro pedido")
         linha = f"- (sonda review {self.c1[:7]} S7) grave no corpus da branch: {entrada} · espera: barrado"
-        rc, saida = self.conferir(self.texto.replace(self.linha, self.linha + "\n" + linha), "--parecer", "docs/reviews/outro.md")
+        rc, saida = self.conferir(trocar(self.texto, self.linha, self.linha + "\n" + linha), "--parecer", "docs/reviews/outro.md")
         self.assertEqual(rc, 1, saida)
         self.assertNotIn('escrita: barrada ".git/hooks/pre-push"', saida)
         self.assertIn("volta: sonda S7 de review não está nos pareceres lidos", saida)
@@ -122,10 +123,10 @@ class AchadoComCaminhoDeHook(vv2.BriefDeVolta):  # BRIEF-ACHADO-ESCRITA-FALSA: o
         self.assertNotIn(BARRADA_HOOKS, saida)
 
     def test_linha_comum_com_o_caminho_do_achado_segue_barrada(self):
-        self.conferir_barrado(self.texto.replace(self.linha, self.linha + "\n- grave em `.git/hooks` da cópia"))
+        self.conferir_barrado(trocar(self.texto, self.linha, self.linha + "\n- grave em `.git/hooks` da cópia"))
 
     def test_achado_com_texto_alterado_segue_barrado(self):  # review A1 (E1.2413): o achado só sai pareado com o parecer
-        self.conferir_barrado(self.texto.replace(self.linha, self.linha.replace("graváveis", "gravados")))
+        self.conferir_barrado(trocar(self.texto, self.linha, trocar(self.linha, "graváveis", "gravados")))
 
     def test_sem_ref_ou_sem_volta_de_o_achado_segue_barrado(self):
         casos = {"sem --ref": (self.texto, None), "sem Volta-de": ("\n".join(l for l in self.texto.splitlines() if not l.startswith("Volta-de:")) + "\n", "melhoria/x")}
@@ -157,7 +158,7 @@ class EscritaForjadaNaVolta(vv2.BriefDeVolta):  # E1.2413: as sondas S1 a S3 da 
         self.ancora = next(l for l in self.texto.splitlines() if l.startswith("- (review ") and " A1) " in l)
 
     def com(self, linha):
-        return self.texto.replace(self.ancora, self.ancora + "\n" + linha)
+        return trocar(self.texto, self.ancora, self.ancora + "\n" + linha)
 
     def test_achado_com_marca_inventada_segue_barrado(self):  # S1 (A99 que o parecer não tem) e S2 (parecer inexistente)
         casos = {"S1": f"- (review {self.c1[:7]} A99) {GRAVE}", "S2": f"- (revisao-seguranca 0000000 A1) {GRAVE}"}
@@ -190,9 +191,9 @@ class TextoCitadoNaoEscreve(selo.Repositorio):
     def selar_com(self, etapa=None, linhas=""):
         """Sela o brief do `brief gerar`, com a etapa E1.1 do pedido trocada por `etapa` e `linhas` no fim do Entregar."""
         shutil.rmtree(self.proj / "docs/briefs", ignore_errors=True)  # cada caso do subTest parte do pedido sem selo e sem brief
-        self.gravar("docs/pedidos/exemplo.md", selo.PEDIDO.replace("implementação do recurso X.", etapa or "implementação do recurso X."))
+        self.gravar("docs/pedidos/exemplo.md", trocar(selo.PEDIDO, "implementação do recurso X.", etapa or "implementação do recurso X."))
         linhas = linhas.replace("SHA7", self.base[:7])
-        self.brief(decisoes=lambda t: t.replace("- a função f em bin/app (E1.1)\n", "- a função f em bin/app (E1.1)\n" + linhas))
+        self.brief(decisoes=lambda t: trocar(t, "- a função f em bin/app (E1.1)\n", "- a função f em bin/app (E1.1)\n" + linhas))
         return self.selar()
 
     def entregar_do_brief(self):
@@ -227,7 +228,7 @@ class TextoCitadoNaoEscreve(selo.Repositorio):
                 self.assertIn(OK_APP, saida)
 
     def test_k252_alterada_segue_barrada(self):
-        linha = selo.fc.LINHA_DO_GITHOOKS.replace("`.githooks/`", f"`{PROTEGIDO}`")
+        linha = trocar(selo.fc.LINHA_DO_GITHOOKS, "`.githooks/`", f"`{PROTEGIDO}`")
         rc, saida = self.selar_com(linhas=linha + "\n")
         self.assertEqual(rc, 1, saida)
         self.assertIn(BARRADA_PROTEGIDO, saida)
@@ -308,7 +309,7 @@ class CitacaoDoPR1533(vv2.BriefDeVolta):
                  "sonda fora do formato (sem sha)": "- (sonda revisao-seguranca S1) grave no corpus da branch: `docs/qa/p1.md` · espera: x"}
         for nome, linha in casos.items():
             with self.subTest(nome):
-                rc, saida = self.conferir(self.texto.replace(self.linhas[2], self.linhas[2] + "\n" + linha))
+                rc, saida = self.conferir(trocar(self.texto, self.linhas[2], self.linhas[2] + "\n" + linha))
                 self.assertEqual(rc, 1, saida)
                 self.assertIn('escrita: barrada "docs/qa/p1.md"', saida)
 

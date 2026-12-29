@@ -6,7 +6,7 @@
       "id": "PHR9",
       "guarda": "A1 da segurança (E2.142): fora do clone do Forge o aprovado gravado não libera o gh pr merge",
       "arquivo": "hooks/parecer.py",
-      "de": "    if estado == \"aprovado\" and (gravado == EXIGE or e_clone_do_forge(raiz)):",
+      "de": "    if estado == \"aprovado\" and (gravado == EXIGE or atalho and not versao_no_git(raiz, ref or \"HEAD\", base)):",
       "para": "    if estado == \"aprovado\":",
       "testes": [
         "tests.test_pr_hook_rapido.AtalhoNoProjeto.test_aprovado_forjado_nao_libera_o_merge_s3",

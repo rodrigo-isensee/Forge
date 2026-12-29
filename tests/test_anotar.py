@@ -8,15 +8,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")
-fc = SourceFileLoader("forge_check_anotar", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_anotar", FORGE_CHECK)
 
 COM_SECAO = """---
 id: exemplo

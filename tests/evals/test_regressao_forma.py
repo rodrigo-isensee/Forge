@@ -24,6 +24,7 @@ from ambiente_git import sem_git_herdado  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 import test_forge as tf  # noqa: E402  (módulo, não as classes: os testes dele não rodam de novo aqui)
 import test_volta_por_delta as tvd  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = TESTES.parent
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
@@ -88,7 +89,7 @@ class DecisaoDoDonoFaltando(RaizSintetica):
     """EJ 9-12, 25, 28, 42, 56, 62, 74 · C1 (a causa mais frequente: brief derivado sem a decisão nova do dono)."""
 
     def test_brief_sem_a_decisao_nova_reprova(self):
-        rc, saida = self.conferir(BRIEF.replace('- DECISÃO DO DONO (2026-01-02): "sem custo".\n', ""))
+        rc, saida = self.conferir(trocar(BRIEF, '- DECISÃO DO DONO (2026-01-02): "sem custo".\n', ""))
         self.assertBarra(rc, saida, 'decisões: falta "DECISÃO DO DONO (2026-01-02)')
 
 
@@ -96,13 +97,13 @@ class ResiduoDoMolde(RaizSintetica):
     """EJ 5, 13, 34, 39, 52, 69, 73 · C2 (molde ou gerador herdando texto de outro brief)."""
 
     def test_bloco_gerado_sem_preencher_reprova(self):
-        rc, saida = self.conferir(BRIEF.replace("em um commit (E1, E1.1).", "em um commit (E1, E1.1). PREENCHER"))
+        rc, saida = self.conferir(trocar(BRIEF, "em um commit (E1, E1.1).", "em um commit (E1, E1.1). PREENCHER"))
         self.assertBarra(rc, saida, "forma: bloco gerado sem preencher (PREENCHER)")
 
     def test_worktree_de_outra_branch_no_brief_reprova(self):
         """ERRO EJ 34 (resíduo de worktree de outra correção): o brief da melhoria/x manda trabalhar na worktree de outra branch."""
-        brief = BRIEF.replace("Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1)
-        brief = brief.replace("## Entregar\n", "## Entregar\n- Trabalhe em ~/.forge-contrib/wt/outra-correcao-antiga.\n", 1)
+        brief = trocar(BRIEF, "Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1)
+        brief = trocar(brief, "## Entregar\n", "## Entregar\n- Trabalhe em ~/.forge-contrib/wt/outra-correcao-antiga.\n", 1)
         self.assertBarra(*self.conferir(brief), "worktree: o brief da")
 
 
@@ -110,7 +111,7 @@ class ContradicaoComOPedido(RaizSintetica):
     """EJ 5, 52, 53 · C2 (Fora do escopo ou NÃO tocar herdado contradiz o desenho do pedido)."""
 
     def test_entregar_que_manda_o_que_o_pedido_exclui_reprova(self):
-        pedido = PEDIDO.replace("## Etapas", "## Fora do escopo\n- E2. a documentação fica para depois.\n\n## Etapas", 1)
+        pedido = trocar(PEDIDO, "## Etapas", "## Fora do escopo\n- E2. a documentação fica para depois.\n\n## Etapas", 1)
         rc, saida = self.conferir(pedido=pedido)
         self.assertBarra(rc, saida, "contradição: o Entregar manda E2")
 
@@ -119,7 +120,7 @@ class EtapaDeOutroPapel(RaizSintetica):
     """EJ 61 · C14 (etapa ou papel errado: brief de código que manda fazer a revisão)."""
 
     def test_entregar_com_etapa_de_outro_papel_reprova(self):
-        brief = BRIEF.replace("- Documentação do recurso A (E2).", "- Documentação do recurso A (E2).\n- Revisão de código da branch (E3.1).")
+        brief = trocar(BRIEF, "- Documentação do recurso A (E2).", "- Documentação do recurso A (E2).\n- Revisão de código da branch (E3.1).")
         rc, saida = self.conferir(brief)
         self.assertBarra(rc, saida, "etapa: papel errado E3.1")
 
@@ -142,8 +143,8 @@ class BranchDoBrief(RaizSintetica):
 
     def test_prefixo_melhoria_duplicado_reprova(self):
         """ERRO EJ 1/100 (branch com prefixo duplicado)."""
-        brief = BRIEF.replace("Agente destino: forge:dev-exemplo\n",
-                              "Agente destino: forge:dev-exemplo\n" + CABECALHO.replace("melhoria/x", "melhoria/melhoria/x"), 1)
+        brief = trocar(BRIEF, "Agente destino: forge:dev-exemplo\n",
+                              "Agente destino: forge:dev-exemplo\n" + trocar(CABECALHO, "melhoria/x", "melhoria/melhoria/x"), 1)
         self.assertBarra(*self.conferir(brief), "branch: prefixo duplicado")
 
 
@@ -152,7 +153,7 @@ class PareceresPresosAoHead(RaizSintetica):
 
     def test_brief_que_manda_gravar_commit_do_head_antes_do_commit_reprova(self):
         """ERRO EJ 84 (commit: do parecer lido do HEAD vivo numa sequência)."""
-        brief = BRIEF.replace("## Pronto quando\n", "## Pronto quando\n- PQ-4 (cmd): grave `commit:` com `git rev-parse HEAD` "
+        brief = trocar(BRIEF, "## Pronto quando\n", "## Pronto quando\n- PQ-4 (cmd): grave `commit:` com `git rev-parse HEAD` "
                               "antes do seu commit · espera: rc=0\n", 1)
         self.assertBarra(*self.conferir(brief), "parecer: `commit:` tirado de `rev-parse HEAD`")
 
@@ -162,17 +163,17 @@ class ProvasDoBrief(RaizSintetica):
 
     def test_recomendado_condicional_sem_decisao_reprova(self):
         """ERRO EJ 89 (recomendado incluído no brief sem decisão, "só se couber no teto")."""
-        brief = BRIEF.replace("- Documentação do recurso A (E2).", "- Documentação do recurso A (E2).\n- O A2 recomendado, só se couber no teto.")
+        brief = trocar(BRIEF, "- Documentação do recurso A (E2).", "- Documentação do recurso A (E2).\n- O A2 recomendado, só se couber no teto.")
         self.assertBarra(*self.conferir(brief), "escopo: recomendado condicional")
 
     def test_caminho_tmp_do_pq_fora_do_entregar_reprova(self):
         """ERRO EJ 96 (caminho do PQ diferente do criado no Entregar)."""
-        brief = BRIEF.replace("## Pronto quando\n", "## Pronto quando\n- PQ-4 (cmd): `cd /tmp/sec-neutro/repo && git status` · espera: rc=0\n", 1)
+        brief = trocar(BRIEF, "## Pronto quando\n", "## Pronto quando\n- PQ-4 (cmd): `cd /tmp/sec-neutro/repo && git status` · espera: rc=0\n", 1)
         self.assertBarra(*self.conferir(brief), "que o Entregar não cria (EJ 96)")
 
     def test_log_de_pq_com_nome_generico_reprova(self):
         """ERRO EJ 101 (log de PQ com nome genérico no scratch comum, sobrescrito por outro agente)."""
-        brief = BRIEF.replace("## Pronto quando\n", "## Pronto quando\n- PQ-4 (cmd): `python3 -m unittest tests.test_x > /tmp/pq4.log` · espera: rc=0\n", 1)
+        brief = trocar(BRIEF, "## Pronto quando\n", "## Pronto quando\n- PQ-4 (cmd): `python3 -m unittest tests.test_x > /tmp/pq4.log` · espera: rc=0\n", 1)
         self.assertBarra(*self.conferir(brief), "nome comum a todos os agentes")
 
 
@@ -194,7 +195,7 @@ class MensagemAoConferente(unittest.TestCase):
         self.assertIn("um brief por mensagem", self.hook.mensagem_sem_forma(MENSAGEM + "\n\n" + MENSAGEM))
 
     def test_hash_preencher_e_barrado(self):  # EJ 65
-        self.assertIn("Brief-sha256:", self.hook.mensagem_sem_forma(MENSAGEM.replace(HASH, "PREENCHER")))
+        self.assertIn("Brief-sha256:", self.hook.mensagem_sem_forma(trocar(MENSAGEM, HASH, "PREENCHER")))
 
     def test_nota_antes_do_cabecalho_e_barrada(self):  # EJ 64 (variante: texto antes do `modo:`)
         self.assertIsNotNone(self.hook.mensagem_sem_forma("Nota: rodada 2\n" + MENSAGEM))
@@ -222,7 +223,7 @@ class EtapaRedigitada(RaizSintetica):
     """EJ 23, 93 · C4 (Etapa redigitada na mensagem diferente da do brief)."""
 
     def test_etapa_diferente_da_do_brief_e_recusada(self):
-        self.conferir(BRIEF.replace("Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1))
+        self.conferir(trocar(BRIEF, "Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1))
         rc, saida = self.rodar("brief", "mensagem", "--arquivo", ARQ_BRIEF, "--pedido", "pedido-sintetico", "--etapa", "seguranca")
         self.assertEqual(rc, 2, saida)
 
@@ -274,7 +275,7 @@ class BaseShaForaDaBranch(tf.RepoComOrigem):
         pedido = self.home / ".forge-contrib" / "docs" / "pedidos" / "pedido-sintetico.md"
         pedido.parent.mkdir(parents=True, exist_ok=True)
         pedido.write_text(tf.PEDIDO, encoding="utf-8")
-        texto = tf.BRIEF.replace("Agente destino: forge:dev-exemplo\n",
+        texto = trocar(tf.BRIEF, "Agente destino: forge:dev-exemplo\n",
                                  f"Agente destino: forge:dev-exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {sha}\n", 1)
         arq = self.repo / "docs" / "briefs" / f"{tf.ID}-dev-exemplo-1.md"
         arq.parent.mkdir(parents=True, exist_ok=True)

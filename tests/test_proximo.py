@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
@@ -269,8 +270,8 @@ class ProximoDoItem(unittest.TestCase):
         self.commitar("parecer aprovado")
         self.assertEqual(self.item()[1], cabeca + ["proximo: passo-item portões da classe (faltam: qa) · dono coordenador",
                                                    "proximo: comando-item: forge-check classe --head melhoria/um"])  # só o review não integra
-        self.gravar("docs/qa/p1.md", PARECER.format(c=head[:7], p="aprovado", corpo="").replace("tipo: review", "tipo: qa")
-                    .replace("revisor: forge:tech-lead", "revisor: forge:qa-engineer"))
+        self.gravar("docs/qa/p1.md", trocar(trocar(PARECER.format(c=head[:7], p="aprovado", corpo=""), "tipo: review", "tipo: qa"),
+                                            "revisor: forge:tech-lead", "revisor: forge:qa-engineer"))
         self.commitar("parecer de QA")
         self.assertEqual(self.item()[1], cabeca + ["proximo: passo-item integrar na develop · dono forge:tech-lead",
                                                    "proximo: comando-item: forge-check pr p1 --ref melhoria/um"])
@@ -341,8 +342,8 @@ class ProximoPorEtapa(unittest.TestCase):
         self.assertEqual(linhas[-1], "proximo: etapa E1.9: não verificável (fora do `## Etapas` do pedido)")
 
     def test_etapa_com_4_e_5_digitos_no_m_esta_na_forma(self):  # ETAPA-4-DIGITOS: o pedido passa de E<n>.999
-        self.gravar("docs/pedidos/p1.md", PEDIDO.format(historico="- aberto\n").replace(
-            "- E1.3 (dono): validar", "- E1.3 (dono): validar\n- E14.1235 (forge:tech-lead): etapa longa"))
+        self.gravar("docs/pedidos/p1.md", trocar(
+            PEDIDO.format(historico="- aberto\n"), "- E1.3 (dono): validar", "- E1.3 (dono): validar\n- E14.1235 (forge:tech-lead): etapa longa"))
         rc, linhas = self.proximo("p1", "--etapa", "E14.1235")
         self.assertEqual(rc, 0, linhas)
         self.assertEqual([l for l in linhas if l.startswith("proximo: etapa")], ["proximo: etapa E14.1235 (tech-lead) · não verificável · etapa longa"])
@@ -394,10 +395,10 @@ class ProximoBranchMesclada(unittest.TestCase):
         self.git("merge", "-q", "--no-ff", "-m", "Merge pull request #7 from dono/melhoria/um", "melhoria/um")
         self.git("branch", "-q", "-D", "melhoria/um")
         self.git("switch", "-q", "-c", "melhoria/tres")
-        self.gravar("docs/reviews/p1-tres.md", PARECER.format(c="abc1234", p="aprovado", corpo="").replace("melhoria/p1", "melhoria/tres"))
+        self.gravar("docs/reviews/p1-tres.md", trocar(PARECER.format(c="abc1234", p="aprovado", corpo=""), "melhoria/p1","melhoria/tres"))
         self.commitar("parecer só na branch")
         self.git("switch", "-q", "develop")
-        self.gravar("docs/reviews/p1-dois.md", PARECER.format(c="abc1234", p="aprovado", corpo="").replace("melhoria/p1", "melhoria/dois"))
+        self.gravar("docs/reviews/p1-dois.md", trocar(PARECER.format(c="abc1234", p="aprovado", corpo=""), "melhoria/p1","melhoria/dois"))
         self.commitar("squash da melhoria/dois (#8)")
         self.assertEqual(self.estados(), {"E1.1": "feita (PR mesclado)", "E1.2": "feita (PR mesclado)", "E1.3": "em curso", "E1.4": "em curso"})
         rc, linhas = self.proximo()
@@ -406,21 +407,21 @@ class ProximoBranchMesclada(unittest.TestCase):
         self.assertIn("proximo: passo: E1.3 (tech-lead) · [branch melhoria/u] terceira", linhas)
 
     def test_nome_parecido_nao_conta_e_entregue_segue_entregue(self):
-        self.gravar("docs/pedidos/p1.md", PEDIDO_COM_BRANCH.replace("E1.4 delegadas", "E1.4 delegadas\n- 2026-10-19 11:00: E1.2 entregue"))
+        self.gravar("docs/pedidos/p1.md", trocar(PEDIDO_COM_BRANCH, "E1.4 delegadas","E1.4 delegadas\n- 2026-10-19 11:00: E1.2 entregue"))
         self.commitar("pedido")
         self.git("switch", "-q", "-c", "melhoria/um-dois")
         self.gravar("um.txt", "um\n")
         self.commitar("um-dois")
         self.git("switch", "-q", "develop")
         self.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from dono/melhoria/um-dois", "melhoria/um-dois")
-        self.gravar("docs/reviews/p1-x.md", PARECER.format(c="abc1234", p="aprovado", corpo="").replace("melhoria/p1", "melhoria/tres-b"))
-        self.gravar("docs/reviews/p1-y.md", PARECER.format(c="abc1234", p="aprovado", corpo="").replace("melhoria/p1", "melhoria/dois"))
+        self.gravar("docs/reviews/p1-x.md", trocar(PARECER.format(c="abc1234", p="aprovado", corpo=""), "melhoria/p1","melhoria/tres-b"))
+        self.gravar("docs/reviews/p1-y.md", trocar(PARECER.format(c="abc1234", p="aprovado", corpo=""), "melhoria/p1","melhoria/dois"))
         self.commitar("parecer de outra branch")
         self.assertEqual(self.estados(), {"E1.1": "em curso", "E1.2": "entregue", "E1.3": "em curso", "E1.4": "em curso"})
 
     def test_sem_develop_nada_sai_feito_e_nao_quebra(self):
         self.gravar("docs/pedidos/p1.md", PEDIDO_COM_BRANCH)
-        self.gravar("docs/reviews/p1-um.md", PARECER.format(c="abc1234", p="aprovado", corpo="").replace("melhoria/p1", "melhoria/um"))
+        self.gravar("docs/reviews/p1-um.md", trocar(PARECER.format(c="abc1234", p="aprovado", corpo=""), "melhoria/p1","melhoria/um"))
         self.commitar("pedido")
         self.git("branch", "-m", "develop", "main")
         self.assertEqual(set(self.estados().values()), {"em curso"})

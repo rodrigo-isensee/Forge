@@ -1,0 +1,20 @@
+{
+  "leia": "Uma forma de linha por item. de: a linha de partida, importada dos testes dos hooks; campos e anexo: o que muda nela (null tira o campo); o texto é o mesmo em todas e vem do teste. vigia: conta, registra ou nada; segundo_plano: termina ou nada. defeito: o resultado de hoje está guardado, mas parece errado.",
+  "formas": [
+    {"nome": "fala humana digitada", "de": "digitado", "campos": {}, "vigia": "conta", "segundo_plano": "nada"},
+    {"nome": "fala humana que esperou na fila e abriu o turno", "de": "digitado", "campos": {"promptSource": "queued"}, "vigia": "conta", "segundo_plano": "nada"},
+    {"nome": "isMeta do cliente, sem origin", "de": "digitado", "campos": {"isMeta": true, "origin": null, "promptSource": null, "turnOrigin": null}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "isMeta com mensagem de outro agente", "de": "digitado", "campos": {"isMeta": true, "origin": {"kind": "peer"}, "promptSource": "system", "turnOrigin": "peer"}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "sidechain: a tarefa que abre o subagente", "de": "digitado", "campos": {"isSidechain": true, "origin": null, "promptSource": null, "turnOrigin": null}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "sidechain: a chamada que grava o registro", "de": "vazio", "campos": {"type": "assistant", "isSidechain": true, "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01reg", "name": "Write", "input": {"file_path": "/projeto/docs/pedidos/x1.md", "content": "x"}}]}}, "vigia": "registra", "segundo_plano": "nada"},
+    {"nome": "aviso na fila: fala humana no meio do turno", "de": "anexo", "campos": {"isSidechain": false}, "anexo": {"commandMode": "prompt", "origin": {"kind": "human"}, "humanTurn": true}, "vigia": "nada", "segundo_plano": "nada", "defeito": "a fala do dono que chega no meio do turno não conta como entrada sem registro"},
+    {"nome": "aviso na fila: mensagem de outro agente", "de": "anexo", "campos": {"isSidechain": false}, "anexo": {"commandMode": "prompt", "origin": {"kind": "peer"}, "isMeta": true}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "aviso na fila: término de tarefa na sessão principal", "de": "anexo", "campos": {"isSidechain": false}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "aviso na fila: término de tarefa no subagente", "de": "anexo", "campos": {}, "vigia": "nada", "segundo_plano": "termina"},
+    {"nome": "registro da fila (queue-operation)", "de": "vazio", "campos": {"type": "queue-operation", "operation": "enqueue", "content": ""}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "notificação de tarefa na sessão principal", "de": "terminado", "campos": {"isSidechain": false, "isMeta": null, "promptSource": "system", "turnOrigin": "task_notification"}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "notificação de tarefa no subagente", "de": "terminado", "campos": {}, "vigia": "nada", "segundo_plano": "termina"},
+    {"nome": "resumo de compactação na sessão principal", "de": "digitado", "campos": {"isCompactSummary": true, "isVisibleInTranscriptOnly": true, "origin": null, "promptSource": null, "turnOrigin": null}, "vigia": "nada", "segundo_plano": "nada"},
+    {"nome": "resumo de compactação no subagente", "de": "digitado", "campos": {"isSidechain": true, "isCompactSummary": true, "isVisibleInTranscriptOnly": true, "origin": null, "promptSource": null, "turnOrigin": null}, "vigia": "nada", "segundo_plano": "nada"}
+  ]
+}

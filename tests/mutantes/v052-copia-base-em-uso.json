@@ -1,0 +1,70 @@
+{
+  "pedido": "v052-copia-base-em-uso",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o --desligar recusa com cópia dependente",
+      "arquivo": "bin/forge-copia",
+      "de": "        if desligar and (presas := dependentes(topo, comum, base)):",
+      "para": "        if desligar and (presas := []):",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue"]
+    },
+    {
+      "id": "M15",
+      "guarda": "só o --desligar recusa com cópia dependente",
+      "arquivo": "bin/forge-copia",
+      "de": "        if desligar and (presas := dependentes(topo, comum, base)):",
+      "para": "        if True and (presas := dependentes(topo, comum, base)):",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o .git que é arquivo leva ao gitdir da worktree",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not os.path.isdir(dele):\n        texto = conteudo(dele)",
+      "para": "    if False:\n        texto = conteudo(dele)",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_o_que_nao_se_le_conta_como_dependente"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o .git fora da forma conta como dependente, com o motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not texto.startswith(b\"gitdir: \"):",
+      "para": "        if False:",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_o_que_nao_se_le_conta_como_dependente"]
+    },
+    {
+      "id": "M4",
+      "guarda": "a pasta de objetos da base é a dependência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.commonpath([base, real]) == base:",
+      "para": "    if False:",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o alternates em ciclo termina",
+      "arquivo": "bin/forge-copia",
+      "de": "for x in lidas[real] if x not in vistas}",
+      "para": "for x in lidas[real] if True}",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_alternates_em_ciclo_termina"]
+    },
+    {
+      "id": "M6",
+      "guarda": "a pasta de objetos que falta conta como dependente",
+      "arquivo": "bin/forge-copia",
+      "de": "    os.stat(real)  # a pasta que falta",
+      "para": "    str(real)  # a pasta que falta",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_o_que_nao_se_le_conta_como_dependente"]
+    },
+    {
+      "id": "M7",
+      "guarda": "o caminho entre aspas, que não se interpreta, conta como dependente",
+      "arquivo": "bin/forge-copia",
+      "de": "    if any(x.startswith(b'\"') for x in linhas):",
+      "para": "    if False:",
+      "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_o_que_nao_se_le_conta_como_dependente"]
+    }
+  ]
+}

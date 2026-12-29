@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
 fc = SourceFileLoader("forge_check_portao", str(AQUI.parent / "bin" / "forge-check")).load_module()
@@ -47,7 +48,7 @@ class PortaoDiffProprio(unittest.TestCase):
 
     def parecer_no_ramo(self):
         """A branch troca a linha 15 e ganha uma entrada no changelog; devolve o commit do parecer."""
-        self.escreve("src.txt", CORPO.replace("linha 15\n", "linha 15 da branch\n"))
+        self.escreve("src.txt", trocar(CORPO, "linha 15\n", "linha 15 da branch\n"))
         self.escreve("CHANGELOG.md", "# Changelog\n\n## [Não publicado]\n- da branch\n\n## [1.0]\n")
         return self.commit("trabalho")
 
@@ -55,7 +56,7 @@ class PortaoDiffProprio(unittest.TestCase):
         """A develop avança: linhas novas no topo de src.txt (desloca tudo) e entrada própria no changelog; com
         `mexe_perto`, também altera a linha 12, a vizinha (a duas linhas) do trecho que a branch mexeu (a 15)."""
         self.git("switch", "-q", "develop")
-        corpo = CORPO.replace("linha 13\n", "linha 13 da base\n") if mexe_perto else CORPO
+        corpo = trocar(CORPO, "linha 13\n", "linha 13 da base\n") if mexe_perto else CORPO
         self.escreve("src.txt", "topo 1\ntopo 2\ntopo 3\n" + corpo)
         self.escreve("CHANGELOG.md", "# Changelog\n\n## [Não publicado]\n- da base\n\n## [1.0]\n")
         self.escreve("outro.txt", "novo\n")
@@ -84,7 +85,7 @@ class PortaoDiffProprio(unittest.TestCase):
         self.base_avanca()
         self.git("merge", "-q", "--no-edit", "-X", "theirs", "develop")
         self.escreve("CHANGELOG.md", self.CHANGELOG_DOS_DOIS)
-        self.escreve("src.txt", (self.dir / "src.txt").read_text().replace("linha 3\n", "linha 3 mudada\n"))
+        self.escreve("src.txt", trocar((self.dir / "src.txt").read_text(), "linha 3\n", "linha 3 mudada\n"))
         self.commit("mudança depois do parecer")
         motivo = self.vale(parecer)
         self.assertIn("desatualizado: src.txt mudou", motivo)
@@ -95,13 +96,13 @@ class PortaoDiffProprio(unittest.TestCase):
         self.base_avanca()
         self.git("merge", "--no-commit", "--no-edit", "-X", "theirs", "develop")
         self.escreve("CHANGELOG.md", self.CHANGELOG_DOS_DOIS)
-        self.escreve("src.txt", (self.dir / "src.txt").read_text().replace("linha 3\n", "linha 3 maligna\n"))
+        self.escreve("src.txt", trocar((self.dir / "src.txt").read_text(), "linha 3\n", "linha 3 maligna\n"))
         self.commit("merge com alteração escondida")
         self.assertIn("desatualizado: src.txt mudou", self.vale(parecer))
 
     def test_linha_removida_pela_branch_invalida(self):
         parecer = self.parecer_no_ramo()
-        self.escreve("src.txt", (self.dir / "src.txt").read_text().replace("linha 3\n", ""))
+        self.escreve("src.txt", trocar((self.dir / "src.txt").read_text(), "linha 3\n", ""))
         self.commit("remove")
         self.assertIn("desatualizado: src.txt", self.vale(parecer))
 
@@ -146,7 +147,7 @@ class PortaoDiffProprio(unittest.TestCase):
         self.escreve("changelog.d/ramo.md", "- Corrigido: y\n")
         self.commit("merge da base e o fragmento muda")
         self.assertEqual([l for l in fc.cmd_pr(self.dir, "ramo", "HEAD", "develop") if "desatualizado" in l], [])
-        self.escreve("src.txt", (self.dir / "src.txt").read_text().replace("linha 3\n", "linha 3 mudada\n"))
+        self.escreve("src.txt", trocar((self.dir / "src.txt").read_text(), "linha 3\n", "linha 3 mudada\n"))
         self.commit("código muda")
         self.assertIn("desatualizado: src.txt mudou", "\n".join(fc.cmd_pr(self.dir, "ramo", "HEAD", "develop")))
 
@@ -210,7 +211,7 @@ class PortaoDiffProprio(unittest.TestCase):
 
     def test_conflito_no_changelog_resolvido_com_linha_nova_invalida(self):
         self.assertIn("desatualizado: CHANGELOG.md mudou", self.resolve_conflito_do_changelog(
-            self.CHANGELOG_DOS_DOIS.replace("- da branch\n", "- da branch\n- payload\n")))
+            trocar(self.CHANGELOG_DOS_DOIS, "- da branch\n", "- da branch\n- payload\n")))
 
     def test_conflito_no_changelog_com_a_entrada_em_outro_ponto_vale(self):
         """Caso real (teste-abertura-feita): a resolução pôs a entrada da branch antes da da base."""
@@ -221,11 +222,11 @@ class PortaoDiffProprio(unittest.TestCase):
         """Falha fechada: em conflito fora do CHANGELOG.md a posição não é conferida, então a linha movida passaria."""
         parecer = self.parecer_no_ramo()
         self.git("switch", "-q", "develop")
-        self.escreve("src.txt", CORPO.replace("linha 15\n", "linha 15 da base\n"))
+        self.escreve("src.txt", trocar(CORPO, "linha 15\n", "linha 15 da base\n"))
         self.commit("base mexe na mesma linha")
         self.git("switch", "-q", "ramo")
         self.git("merge", "--no-commit", "--no-edit", "-X", "ours", "develop")
-        self.escreve("src.txt", CORPO.replace("linha 15\nlinha 16\n", "linha 16\nlinha 15 da branch\n"))
+        self.escreve("src.txt", trocar(CORPO, "linha 15\nlinha 16\n", "linha 16\nlinha 15 da branch\n"))
         self.commit("merge com a linha da branch uma posição abaixo")
         self.assertIn("desatualizado: src.txt mudou", self.vale(parecer))
 
@@ -236,7 +237,7 @@ class PortaoDiffProprio(unittest.TestCase):
         """Depois do parecer, uma linha da branch ganha `separador` + um falso cabeçalho git e um payload."""
         parecer = self.parecer_no_ramo()
         escondido = "linha 15 da branch" + separador + "index 0000..1111\n@@ -1 +1 @@\npayload"
-        self.escreve("src.txt", CORPO.replace("linha 15\n", escondido + "\n"))
+        self.escreve("src.txt", trocar(CORPO, "linha 15\n", escondido + "\n"))
         self.commit("conteúdo escondido")
         return self.vale(parecer)
 

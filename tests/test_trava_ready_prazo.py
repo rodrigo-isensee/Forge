@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 AQUI = Path(__file__).resolve().parent
@@ -36,14 +37,15 @@ def git(raiz, *args):
 
 class ReadyComPrazoLongo(unittest.TestCase):
     def setUp(self):
-        self.raiz = Path(tempfile.mkdtemp(prefix="forge-ready-prazo-"))
-        self.addCleanup(shutil.rmtree, self.raiz, ignore_errors=True)
+        self.casa = Path(tempfile.mkdtemp(prefix="forge-ready-prazo-"))
+        self.addCleanup(shutil.rmtree, self.casa, ignore_errors=True)
+        self.raiz = self.casa / ".forge-contrib" / "wt" / "clone"  # o clone do Forge na área de uma casa fictícia
+        (self.raiz / ".claude-plugin").mkdir(parents=True)
+        (self.raiz / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}\n', encoding="utf-8")
         git(self.raiz, "init", "-q", "-b", "develop")
         git(self.raiz, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base")
         git(self.raiz, "switch", "-q", "-c", BRANCH)
         git(self.raiz, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "item")
-        (self.raiz / ".forge").mkdir()
-        (self.raiz / ".forge" / "versao").write_text("0.0.0\n", encoding="utf-8")
         self.fc = _comum.forge_check()
         self.fc.avaliar_versao = lambda *_a: ("ok", "")
 
@@ -67,7 +69,7 @@ class ReadyComPrazoLongo(unittest.TestCase):
         def decisao(hook):
             relogio.dormir(demora)
             parecer.verificar(hook, self.raiz, BRANCH, BRANCH, "develop", "PR sai do rascunho só com parecer: ",
-                              gravado=parecer.ATALHO)
+                              gravado=parecer.ATALHO, destino=lambda: parecer.DESTINO_FORGE)
 
         entrada = {"tool_name": "Bash", "tool_input": {"command": comando}, "hook_event_name": "PreToolUse",
                    "cwd": str(self.raiz)}
@@ -76,7 +78,7 @@ class ReadyComPrazoLongo(unittest.TestCase):
                 mock.patch("sys.stdin", io.StringIO(json.dumps(entrada))), \
                 mock.patch.object(_comum, "carga_por_nucleo", lambda: 0.0), \
                 mock.patch.object(parecer, "forge_check", lambda: self.fc), \
-                mock.patch.object(parecer, "e_clone_do_forge", lambda _raiz: True), \
+                mock.patch("pwd.getpwuid", lambda _uid: SimpleNamespace(pw_dir=str(self.casa))), \
                 contextlib.redirect_stderr(io.StringIO()) as erro, self.assertRaises(SystemExit) as saida:
             _comum.executar("parecer", decisao, parecer.CriticoOuAlias, clone_do_forge=True, regra_do_prazo="R-REVIEW",
                             prazo_longo=parecer.MERGE_DE_PR, relogio=relogio, armar=relogio.armar, idade=0.0)

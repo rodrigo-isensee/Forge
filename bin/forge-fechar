@@ -1075,20 +1075,135 @@ indice_sem_marca() {
 # branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
 # (só do clone) faz o rev-list falhar: fica. Submódulo (gitlink no índice ou `.git/modules`): fica, porque o `status` não entra nele (o git
 # filho do submódulo leria os filtros da config dele, SEG-GIT-FORA-DO-SANDBOX). Usa `g`, `d`, `pontas` e `lida` de quem chama (limpar_clones,
-# limpar_antigos).
+# limpar_antigos). Antes de tudo, pasta_em_outro_lugar; por último, git_ilegivel e so_no_reflog: as três definem `segura` para quem chama.
 preso_na_copia() {
   local fora
+  segura=""
+  if pasta_em_outro_lugar; then return 0; fi
   [ "$lida" = 1 ] || { origem_atual; lida=1; }
   fora="$("${g[@]}" rev-list --exclude='refs/tags/arquivo/*' --all --not --remotes 2>/dev/null || echo erro)"
   [ "$fora" = erro ] || fora="$fora$("${g[@]}" for-each-ref --format=' %(objectname)' refs/remotes 2>/dev/null || echo ' erro')"
   # shellcheck disable=SC2086  # uma ponta por palavra
   [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
+  if
   [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
     || mudanca_na_copia || [ -n "$fora" ] \
     || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
+  then return 0; fi
+  if git_ilegivel; then return 0; fi
+  so_no_reflog
+}
+# LIMPAR-GIT-PONTOS-CEGOS (v052 E900.651, E900.718), os casos que o `forge-copia limpar` já segura e o reflog estragado. Cada uma dá 0 (fica) com o
+# aviso na tela e, em `segura`, a leitura que mostra o motivo; erro do git também segura. O `return 0` é explícito: aviso que não se escreve não solta.
+# pasta_em_outro_lugar: a pasta de trabalho do git de "${g[@]}" não é "$d" (core.worktree): o status olha a outra, e o que está em "$d" sumiria calado.
+pasta_em_outro_lugar() {
+  local topo
+  topo="$("${g[@]}" rev-parse --show-toplevel 2>/dev/null)" || topo=""
+  [ "$topo" != "$(cd "$d" && pwd -P)" ] || return 1
+  segura="$(conferencia "$d" rev-parse --show-toplevel)"
+  echo "aviso: o clone $d tem a pasta de trabalho em outro lugar, ou o git não a diz; confira com $segura" >&2
+  return 0
+}
+# git_ilegivel (E900.718): o git pula calado o reflog que não abre e a linha dele que não entende (estragada, ou a última sem quebra de linha). O find
+# acha o primeiro arquivo do `.git` sem leitura ou link sem alvo (como o fora_da_vista do forge-copia) e o primeiro reflog com linha fora do formato
+# ou com byte nulo (E900.733). O tamanho do sha é o do repositório; se o git não o diz, vale 40, e o reflog de sha256 não casa: fica.
+git_ilegivel() {
+  local ruim n=40 formato
+  [ "$("${g[@]}" rev-parse --show-object-format 2>/dev/null)" != sha256 ] || n=64
+  formato="^[0-9a-f]{$n} [0-9a-f]{$n} [^>]*> [1-9][0-9]* [+-][0-9]{4}"
+  ruim="$(find "$d/.git" ! -readable -print -quit 2>/dev/null)" || ruim="$d/.git"
+  if [ -z "$ruim" ] && [ -e "$d/.git/logs" ]; then
+    # shellcheck disable=SC2016  # $0 e $1 são do sh de dentro: o formato e o reflog; só o código 1 do grep prova que toda linha casa
+    ruim="$(LC_ALL=C find "$d/.git/logs/" -xtype f ! -exec sh -c \
+      '[ ! -s "$1" ] || { [ "$(tail -c 1 "$1" | wc -l)" -eq 1 ] && tr -d "\\000" <"$1" | cmp -s - "$1" && { grep -qavE "$0" "$1"; [ "$?" -eq 1 ]; }; }' "$formato" {} \; \
+      -print -quit 2>/dev/null)" || ruim="$d/.git/logs"
+  fi
+  [ -n "$ruim" ] || return 1
+  segura="ls -ld -- $(printf '%q' "$ruim")"
+  echo "aviso: o clone $d tem no .git o que o git não lê inteiro (link sem alvo, arquivo sem leitura ou reflog estragado): $(printf '%q' "$ruim"); confira com $segura" >&2
+  return 0
+}
+# mudancas <git>: dos commits da entrada, uma linha por arquivo mudado contra cada pai, sem repetir: modo e blob finais (zeros: apagado) e caminho.
+mudancas() {
+  "$@" diff-tree --stdin -r -m --root --raw --no-abbrev --no-renames --no-commit-id 2>/dev/null \
+    | LC_ALL=C awk '{ l = $2 " " $4; sub(/^[^\t]*/, ""); l = l $0 } !(l in v) { v[l]; print l }'
+}
+# so_no_reflog (E900.672), o critério: um commit só do reflog segura se deixou algum arquivo como nenhum commit do servidor deixou (modo, blob e caminho).
+# Commit do servidor é o que as pontas lidas agora ou os heads mesclados alcançam, nunca "o objeto existe" (os objetos podem ser compartilhados).
+# Emendado, dividido ou refeito com os mesmos arquivos sai, como o commit vazio; versão intermediária não enviada fica. O da tag arquivo/* não conta,
+# como no --all. Roda depois da conta do --all, que já provou na origem as refs remotas do clone. Servidor lido pela metade só segura mais.
+# O reflog que cita commit ausente só dá aviso, com código 0: o `2>&1` leva o aviso ao diff-tree, que repete a linha que não é sha, e ela segura.
+# Na comparação, `n` conta os restos lidos depois do servidor: com qualquer dos dois lados vazio, ele é zero e o awk sai com erro.
+so_no_reflog() {
+  local restos
+  restos="$("${g[@]}" rev-list --reflog --not --remotes --tags='arquivo/*' 2>&1 | mudancas "${g[@]}" || echo erro)"
+  if [ -n "$restos" ]; then
+    # shellcheck disable=SC2086  # uma ponta por palavra
+    [ -n "$no_servidor" ] || no_servidor="$(printf '%s\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git)"
+    restos="$(LC_ALL=C awk 'NR == FNR { v[$0]; next } { n++ } !($0 in v) { print } END { exit !n }' <(printf '%s\n' "$no_servidor") - <<<"$restos" || echo erro)"
+  fi
+  [ -n "$restos" ] || return 1
+  segura="$(conferencia "$d" rev-list --oneline --reflog --not --remotes)"
+  echo "aviso: o clone $d guarda só no reflog conteúdo que não está no servidor, ou o reflog não se lê; confira com $segura" >&2
+  return 0
+}
+# mudar_nome <de> <para> [<id>]: o rename que não sobrescreve nada; 0 só se <para> passou a ser o que <de> era (o `mv -n` que pula pode sair com 0).
+# Com o <id> (dispositivo e inode), 0 também se outro processo já tinha levado <de> para <para>.
+mudar_nome() {
+  local id="${3-}"
+  [ -n "$id" ] || id="$(stat -c %d:%i -- "$1" 2>/dev/null)" || return 1
+  mv -nT -- "$1" "$2" 2>/dev/null || true
+  [ "$(stat -c %d:%i -- "$2" 2>/dev/null || true)" = "$id" ]
+}
+# tirar_pelo_lixo <conferência> (LIMPAR-CORRIDA, v052 E900.752): o único caminho que apaga "$d", já conferida por quem chama. Como o pelo_lixo do
+# forge-copia, que não lê o reflog nem a solta: rename para o .lixo/ da mesma pasta, a mesma conferência (0: fica) ali e só então o rm; o que foi
+# escrito no meio a devolve ao nome. Os nomes são os do terminar_lixo do `forge-copia varrer`: `<nome>-<época>` volta, `-ok` (só pasta, conferida)
+# ele termina e `fica-` nunca sai. O link sai no lugar: nada se escreve nele. Devolve 0 (saiu), 1 (fica) ou 2 (o rm falhou; o resto está em `sobra`).
+tirar_pelo_lixo() {
+  local aqui="$d" casa="${d%/*}" nome volta ok="" id
+  if [ -L "$d" ]; then rm -f -- "$d"; return; fi
+  id="$(stat -c %d:%i -- "$d" 2>/dev/null)" || id=""
+  [ ! -d "$d" ] || ok=-ok
+  nome="${d##*/}-$(date +%s)"
+  sobra="$casa/.lixo/$nome"
+  mkdir -m 700 -- "$casa/.lixo" 2>/dev/null || true
+  if [ -L "$casa/.lixo" ] || ! mudar_nome "$d" "$sobra"; then
+    segura="ls -ld -- $(printf '%q' "$casa/.lixo")"
+    echo "aviso: não levei $d ao .lixo da mesma pasta para a última conferência; ela fica. Confira com $segura" >&2
+    return 1
+  fi
+  local d="$sobra"
+  local -a g=(git --no-optional-locks -c core.fsmonitor= -C "$d")
+  if ! "$@" 2>/dev/null && { [ -z "$ok" ] || mudar_nome "$sobra" "$sobra$ok"; }; then
+    sobra="$sobra$ok"
+    if rm -rf -- "$sobra"; then return 0; fi
+    echo "aviso: não consegui apagar $aqui; a sobra, já conferida, está em $sobra" >&2
+    return 2
+  fi
+  for volta in "$aqui" "$casa/$nome" "$casa/.lixo/fica-$nome" "$sobra"; do
+    if mudar_nome "$sobra" "$volta" "$id"; then break; fi  # o `varrer --apagar` ao mesmo tempo pode já a ter devolvido: diz onde ela está
+  done
+  segura="ls -ld -- $(printf '%q' "$volta")"
+  echo "aviso: $aqui mudou entre a conferência e a remoção, ou não se conferiu fora do nome; está em $volta" >&2
+  if [ "$volta" = "$aqui" ]; then  # de novo no nome: o motivo e a leitura sugerida saem com o caminho certo
+    d="$aqui" g=(git --no-optional-locks -c core.fsmonitor= -C "$aqui")
+    "$@" || true
+  fi
+  return 1
+}
+# item_preso: a conferência do limpar_clones: 0 (fica) se o clone "$d" saiu de $ref ou do origin, tem trabalho ou o HEAD não é o mesclado nem ancestral.
+item_preso() {
+  local h sha_dela ancestral=1
+  segura="" marcado=0
+  [ "$("${g[@]}" symbolic-ref -q HEAD 2>/dev/null || true)" = "refs/heads/$ref" ] || return 0
+  [ "$(url_normal "$("${g[@]}" remote get-url origin 2>/dev/null || true)")" = "$(url_normal "$url_aqui")" ] || return 0
+  sha_dela="$("${g[@]}" rev-parse -q --verify HEAD || true)"
+  [ "$lida" = 1 ] || { origem_atual; lida=1; }
+  for h in $merged_heads; do git merge-base --is-ancestor "$sha_dela" "$h" 2>/dev/null && ancestral=0; done
+  preso_na_copia || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }
 }
 limpar_clones() {
-  local d url_aqui url_dela sha_dela comum h ancestral marcado pontas="" lida=0
+  local d url_aqui url_dela comum marcado rc sobra="" segura="" pontas="" no_servidor="" lida=0
   local -a g
   copia_st=""
   url_aqui="$(git remote get-url origin 2>/dev/null || true)"
@@ -1109,13 +1224,17 @@ limpar_clones() {
 $(conferencia "$d" remote -v)"
       continue
     fi
-    sha_dela="$("${g[@]}" rev-parse -q --verify HEAD || true)"
-    [ "$lida" = 1 ] || { origem_atual; lida=1; }
-    ancestral=1 marcado=0
-    for h in $merged_heads; do git merge-base --is-ancestor "$sha_dela" "$h" 2>/dev/null && ancestral=0; done
-    if preso_na_copia || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
+    rc=1
+    item_preso || { rc=0; tirar_pelo_lixo item_preso || rc=$?; }
+    if [ "$rc" = 1 ]; then
       echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, arquivo ignorado, stash, commit não enviado ou não mesclado); não o apaguei." >&2
       copia_st=pendente
+      if [ -n "$segura" ]; then
+        pend_cmds="$pend_cmds
+# confira o que segura o clone; só apague depois de decidir
+$segura"
+        continue
+      fi
       if [ "$marcado" = 1 ]; then pend_cmds="$pend_cmds
 # confira a marca no índice, que o git status não mostra; só apague depois de decidir
 $(conferencia "$d" ls-files -v)"
@@ -1123,44 +1242,49 @@ $(conferencia "$d" ls-files -v)"
 # confira; só apague depois de decidir
 $(status_sugerido "$d" --ignored)"
       fi
-    elif rm -rf -- "$d"; then
+    elif [ "$rc" = 0 ]; then
       echo "registro: apaguei o clone $d da branch $ref (limpo, tudo na origem, mesclado)"
       copia_st="${copia_st:-ok}"
     else
-      echo "aviso: não consegui apagar o clone $d." >&2
       copia_st=pendente
       pend_cmds="$pend_cmds
-rm -rf -- $(printf '%q' "$d")"
+rm -rf -- $(printf '%q' "$sobra")"
     fi
   done
+}
+# antigo_preso: a conferência do limpar_antigos: 0 (fica) se a entrada "$d", solta ou clone, não é das que ele tira.
+antigo_preso() {
+  local out br sha
+  if ! out="$(find "$d" -mmin -2880 -print -quit 2>/dev/null)" || [ -n "$out" ]; then return 0; fi
+  if [ ! -e "$d/.git" ]; then  # a solta com repositório dentro (`.git` em qualquer nível, o link quebrado também) fica
+    ! out="$(find "$d" -name .git -print -quit 2>/dev/null)" || [ -n "$out" ]
+    return
+  fi
+  if [ ! -d "$d/.git" ] || [ "$(cd "$d/.git" && pwd -P)" = "$comum" ] || [ -z "$url_aqui" ] || [ -z "$heads" ]; then return 0; fi
+  [ "$(url_normal "$("${g[@]}" remote get-url origin 2>/dev/null || true)")" = "$(url_normal "$url_aqui")" ] || return 0
+  br="$("${g[@]}" symbolic-ref -q HEAD 2>/dev/null || true)"
+  sha="$("${g[@]}" rev-parse -q --verify HEAD 2>/dev/null)" || return 0
+  [ "$br" != "refs/heads/$ref" ] || return 0  # a da branch do item é do limpar_clones
+  if [ -n "$br" ] && ! grep -qxF -- "$br" <<<"$heads"; then :; elif ! sha_confere "$sha"; then return 0; fi
+  preso_na_copia
 }
 # limpar_antigos (LIMPEZA-MP6-NAO-DEU-CONTA, v048 E14.691): a faxina de 29/11 (docs/melhoria/faxina-wt-2911.tsv) apagou 1761 entradas de
 # ~/.forge-contrib/wt que o limpar_clones (só a branch do item) não vê: 1458 logs soltos, 215 clones de branch apagada no origin, 52 de branch
 # mesclada e 19 destacados. Aqui sai a entrada sem nada mudado há 2 dias (o dono aberto mexe nela; a busca que falha conta como mexida): a
 # solta (sem `.git` em nível algum: log, sonda, cache; do link sai só o link; `.git` quebrado fica) sempre; o clone (`.git` pasta, mesmo origin, outra branch) só solto pelo
 # preso_na_copia e com a branch apagada no origin (ls-remote lido agora) ou o head mesclado (sha_confere; o destacado, só este). Worktree
-# (`.git` arquivo) e o repositório que roda ficam. Só registra: o que fica não é pendência do item.
+# (`.git` arquivo), o .lixo e o repositório que roda ficam. Só registra: o que fica não é pendência do item.
 limpar_antigos() {
-  local d out heads="" br sha url_aqui comum pontas="" lida=0 soltos=0 clones=0
+  local d heads="" url_aqui comum clone sobra="" segura="" pontas="" no_servidor="" lida=0 soltos=0 clones=0
   local -a g
   url_aqui="$(git remote get-url origin 2>/dev/null || true)"
   comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
   heads="$(remoto_exato --nomes com_teto 10 2>/dev/null)" || heads=""
   while IFS= read -r -d '' d; do
-    if ! out="$(find "$d" -mmin -2880 -print -quit 2>/dev/null)" || [ -n "$out" ]; then continue; fi
-    if [ ! -e "$d/.git" ]; then  # a solta com repositório dentro (`.git` em qualquer nível, o link quebrado também) fica
-      if ! out="$(find "$d" -name .git -print -quit 2>/dev/null)" || [ -n "$out" ]; then continue; fi
-      if rm -rf -- "$d"; then soltos=$((soltos + 1)); fi
-      continue
-    fi
-    if [ ! -d "$d/.git" ] || [ "$(cd "$d/.git" && pwd -P)" = "$comum" ] || [ -z "$url_aqui" ] || [ -z "$heads" ]; then continue; fi
-    g=(git --no-optional-locks -c core.fsmonitor= -C "$d")
-    [ "$(url_normal "$("${g[@]}" remote get-url origin 2>/dev/null || true)")" = "$(url_normal "$url_aqui")" ] || continue
-    br="$("${g[@]}" symbolic-ref -q HEAD 2>/dev/null || true)"
-    sha="$("${g[@]}" rev-parse -q --verify HEAD 2>/dev/null)" || continue
-    [ "$br" != "refs/heads/$ref" ] || continue  # a da branch do item é do limpar_clones
-    if [ -n "$br" ] && ! grep -qxF -- "$br" <<<"$heads"; then :; elif ! sha_confere "$sha"; then continue; fi
-    if ! preso_na_copia && rm -rf -- "$d"; then clones=$((clones + 1)); fi
+    g=(git --no-optional-locks -c core.fsmonitor= -C "$d") clone=0
+    [ ! -e "$d/.git" ] || clone=1
+    if [ "${d##*/}" = .lixo ] || antigo_preso || ! tirar_pelo_lixo antigo_preso; then continue; fi
+    soltos=$((soltos + 1 - clone)) clones=$((clones + clone))
   done < <(find "${HOME:-}/.forge-contrib/wt/" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
   [ "$soltos$clones" = 00 ] || echo "registro: faxina de wt: apaguei $soltos soltas e $clones clones sem nada mudado há 2 dias (LIMPEZA-MP6-NAO-DEU-CONTA)"
 }

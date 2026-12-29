@@ -6,11 +6,11 @@ import sys
 import tempfile
 import time
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
@@ -98,7 +98,7 @@ CARTOES = """- 2026-11-06 09:33: DECISÃO DO DONO (2026-11-06 09:33): "A" — Ca
 - 2026-11-06 10:00: nota: DECISÃO DO DONO de ontem, Cartão MEIO-1
 - 2026-11-06 11:1x: DECISÃO DO DONO (2026-11-06 11:10): Cartão TORTO-1
 """
-fc = SourceFileLoader("forge_check_decisoes", FORGE_CHECK).load_module()
+fc = carregar("forge_check_decisoes", FORGE_CHECK)
 
 
 class SemCartao(unittest.TestCase):  # DECISAO-SEM-CARTAO: decisão do dono cruzada com o KANBAN.md e o histórico

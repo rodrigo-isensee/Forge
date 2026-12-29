@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-publicar-rele-404-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "R409",
+      "guarda": "E900.556 T9: só o comentário deste PR se aproveita",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "and c.get(\"html_url\") == f\"{pr['url']}#issuecomment-{int(c['id'])}\"]",
+      "para": "and True]",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t9_comentario_de_outro_pr"
+      ]
+    },
+    {
+      "id": "R410",
+      "guarda": "E900.556 T10: o comentário com status não se aproveita",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if int(c[\"id\"]) not in usados)",
+      "para": "if True)",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t10_parecer_ja_publicado_ganha_outro_comentario"
+      ]
+    },
+    {
+      "id": "R411",
+      "guarda": "E900.556 T11: a busca que falha não segura o reprovado",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    except (Recusa, KeyError, TypeError, AttributeError, ValueError):\n        return None",
+      "para": "    except (KeyError, TypeError, AttributeError, ValueError):\n        return None",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t11_busca_que_falha_nao_segura_o_reprovado"
+      ]
+    },
+    {
+      "id": "R412",
+      "guarda": "E900.556 T5 e T12: a repetição não mora no gh()",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if r.returncode:\n",
+      "para": "        if \"(HTTP 404)\" in r.stderr:\n            time.sleep(1)\n            return gh(raiz, args, corpo)\n        if r.returncode:\n",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t5_404_num_post_nao_repete",
+        "tests.test_publicar_releitura.Releitura.test_t12_comentario_apagado_na_leitura"
+      ]
+    },
+    {
+      "id": "R413",
+      "guarda": "E900.556 T3: só o HTTP 404 vira NaoAchado",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "NaoAchado if \"(HTTP 404)\" in r.stderr else Recusa",
+      "para": "NaoAchado if True else Recusa",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t3_outro_erro_nao_repete"
+      ]
+    },
+    {
+      "id": "R414",
+      "guarda": "E900.556 T5: fora do `gh api`, a branch `repos/...` não é rota",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": " if args[0] == \"api\" else None",
+      "para": " if True else None",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t5_chamada_sem_rota_do_repositorio"
+      ]
+    },
+    {
+      "id": "R415",
+      "guarda": "E900.556 T8: sem comentário igual, os statuses não se leem",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "statuses_de(raiz, repo, sha)] if iguais else []",
+      "para": "statuses_de(raiz, repo, sha)] if True else []",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t8_comentario_com_uma_letra_diferente"
+      ]
+    },
+    {
+      "id": "R416",
+      "guarda": "E900.556 T6: o status sem target_url não derruba a busca",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for u in alvos if u}",
+      "para": "for u in alvos if True}",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t6_o_comando_repetido_aproveita_o_comentario"
+      ]
+    }
+  ]
+}

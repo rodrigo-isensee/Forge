@@ -12,10 +12,10 @@ import time
 import unicodedata
 import unittest
 from unittest import mock
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from apoio_carregar import carregar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_hooks import Fixture, modulos_dos_hooks, rodar  # noqa: E402
 
@@ -297,8 +297,8 @@ class MesmoPredicadoDoLeitor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.hook = modulos_dos_hooks()[1]
-        cls.fc = SourceFileLoader("forge_check_decisao_a_mao", str(RAIZ / "bin" / "forge-check")).load_module()
-        cls.dono = SourceFileLoader("forge_dono_decisao_a_mao", str(RAIZ / "bin" / "forge_dono.py")).load_module()
+        cls.fc = carregar("forge_check_decisao_a_mao", RAIZ / "bin" / "forge-check")
+        cls.dono = carregar("forge_dono_decisao_a_mao", RAIZ / "bin" / "forge_dono.py")
 
     def decisao_do_dono(self, texto):
         """O que o `forge_dono` conta como decisão (`_falas`): alguma linha do `LINHA_DO_REGISTRO` com a frase."""

@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -286,7 +287,7 @@ class IndiceEPulos(Base):
         self.assertNotIn("hooks-fixtures", erro)
 
     def test_skip_novo_em_teste_reprova(self):
-        pulado = SUITE_VERDE.replace("        pass\n", '        self.skipTest("depois")\n')
+        pulado = trocar(SUITE_VERDE, "        pass\n", '        self.skipTest("depois")\n')
         for rotulo, hook, conserto in self.hooks():
             with self.subTest(rotulo):
                 codigo, erro = self.roda(hook, {"tests/test_a.py": pulado})
@@ -301,7 +302,7 @@ class IndiceEPulos(Base):
         for decorador in ("@unittest.skip('x')", "@unittest.skipIf(True, 'x')", "@unittest.skipUnless(False, 'x')",
                           "@unittest.expectedFailure"):
             with self.subTest(decorador):
-                texto = SUITE_VERDE.replace("    def test_a", f"    {decorador}\n    def test_a")
+                texto = trocar(SUITE_VERDE, "    def test_a", f"    {decorador}\n    def test_a")
                 self.assertEqual(self.roda(self.remendado, {"tests/test_a.py": texto})[0], 1)
 
     def test_pulo_so_citado_em_texto_ou_com_erro_de_sintaxe_nao_conta(self):
@@ -321,14 +322,14 @@ class IndiceEPulos(Base):
         self.assertNotIn("teste pulado", erro)
 
     def test_skip_novo_fora_de_tests_nao_barra(self):
-        fora = SUITE_VERDE.replace("        pass\n", '        self.skipTest("depois")\n')
+        fora = trocar(SUITE_VERDE, "        pass\n", '        self.skipTest("depois")\n')
         # um teste tocado (sem pulo) faz a conta rodar; o x.py e o bin/y.py com pulo, fora de tests/, não somam
         codigo, erro = self.roda(self.remendado, {"x.py": fora, "bin/y.py": fora, "tests/test_a.py": SUITE_VERDE + "# nota\n"})
         self.assertEqual(codigo, 0, erro)
         self.assertNotIn("teste pulado", erro)
 
     def test_catraca_ilegivel_e_so_aviso(self):
-        pulado = SUITE_VERDE.replace("        pass\n", '        self.skipTest("depois")\n')
+        pulado = trocar(SUITE_VERDE, "        pass\n", '        self.skipTest("depois")\n')
         codigo, erro = self.roda(self.remendado, {"tests/test_a.py": pulado, "tests/catraca.py": "raise RuntimeError(\"ilegível\")\n"})
         self.assertEqual(codigo, 0, erro)
         self.assertIn("aviso: a contagem de testes pulados não rodou (saída 2)", erro)

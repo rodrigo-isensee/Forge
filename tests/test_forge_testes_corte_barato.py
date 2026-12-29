@@ -155,6 +155,24 @@ class CorteLevaAsClassesDeFonte(Brinquedo):
         self.assertLessEqual(DA_FONTE | {DO_MAPA}, plano)
 
 
+class MapaLevaQuemLeOArquivo(unittest.TestCase):
+    """FORGE-TESTES-MAPA-E-EQUIVALENTE (v052 E900.801): os três módulos leem o arquivo mudado e faltavam no plano dele."""
+
+    def conferir(self, caminho, *modulos):
+        f = carregar()
+        planos = {"dirigido": f.planejar([caminho], RAIZ)[1], "corte local": f.corte_local([caminho], CUSTO, RAIZ)}
+        for nome, plano in planos.items():
+            for modulo in modulos:
+                with self.subTest(plano=nome, modulo=modulo):
+                    self.assertIn(modulo, plano)
+
+    def test_forge_mutante_leva_o_prazo_do_diario_e_a_suite_em_partes(self):
+        self.conferir("bin/forge-mutante", "test_diario_mutantes_prazo", "test_suite_partes")
+
+    def test_forge_changelog_leva_as_contagens_da_release(self):
+        self.conferir("bin/forge-changelog", "test_changelog_contagens")
+
+
 class PeloComando(Brinquedo):
     """Ataque 6: o comando inteiro diz o limite e o que rodou, com o barato na lista do plano."""
 
