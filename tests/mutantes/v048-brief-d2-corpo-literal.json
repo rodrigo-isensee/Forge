@@ -47,8 +47,8 @@
       "id": "BD2-M5",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, o comando da catraca fica com o marcador",
       "arquivo": "bin/forge-check",
-      "de": "--corpo {corpo or '<corpo do PR>'}`",
-      "para": "--corpo {corpo}`",
+      "de": "        corpo, ramo, nota = \"<corpo do PR>\", ",
+      "para": "        corpo, ramo, nota = None, ",
       "testes": [
         "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
       ]
@@ -57,8 +57,8 @@
       "id": "BD2-M6",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, a prova pede o PREENCHER",
       "arquivo": "bin/forge-check",
-      "de": "--body-file {corpo}`' if corpo else f'",
-      "para": "--body-file {corpo}`' if True else f'",
+      "de": "    if corpo is None:  # a branch ou o caminho",
+      "para": "    if False:  # a branch ou o caminho",
       "testes": [
         "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
       ]

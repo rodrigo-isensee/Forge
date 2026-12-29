@@ -12380,13 +12380,17 @@ def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
     corpo = corpo_do_pr(branch)
-    linhas = [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo or '<corpo do PR>'}` · "
-              f"espera: rc=0 · {f'o corpo do `gh pr create --body-file {corpo}`' if corpo else f'{PREENCHER}: o corpo do `gh pr create --body-file`'}",
+    ramo, nota = branch, f"o corpo do `gh pr create --body-file {corpo}`"
+    if corpo is None:  # a branch ou o caminho fora da forma de shell: o brief fica com os marcadores
+        corpo, ramo, nota = "<corpo do PR>", "<branch>", f"{PREENCHER}: o corpo do `gh pr create --body-file`"
+    linhas = [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo}` · espera: rc=0 · {nota}",
               f"- PQ-N (cmd, do autor): `python3 -m unittest {' '.join(TESTES_DE_TEXTO)}` · espera: rc=0 · tamanho de texto"]
     if (etapa or "codigo") == "codigo" and CAMINHO_DE_CODIGO.search(entregar):
-        linhas.append("- PQ-N (cmd, do autor): `bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0 · rode só "
-                      "os testes afetados para se guiar; a prova é o CI do PR no head · em segundo plano, log até `rc=` (esperar-estado) · as "
-                      "checagens baratas (sintaxe, shellcheck, neutralidade, changelog) o hook do envio roda no push")
+        # sem linha no stdin o pre-push sai 0 sem testar ("nada a enviar"): o for-each-ref a escreve como o git a passa
+        linhas.append(f"- PQ-N (cmd, do autor): `git for-each-ref --format='%(refname) %(objectname) %(refname) {'0' * 40}' refs/heads/{ramo} "
+                      "| FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · rode só os testes "
+                      "afetados para se guiar; a prova é o CI do PR no head · em segundo plano, log até `rc=` (esperar-estado); `nada a "
+                      "enviar` na saída: nenhum teste rodou, não é prova")
         linhas.append(f"- PQ-N (cmd, do autor): `python3 -m unittest {TESTE_DOS_ACHADOS}` · espera: rc=0 · achados recorrentes (AR-12, H3)")
     return linhas
 

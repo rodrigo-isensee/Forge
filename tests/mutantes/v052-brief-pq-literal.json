@@ -6,18 +6,18 @@
       "id": "PL-M1",
       "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a prova da descrição do PR não lê variável do shell",
       "arquivo": "bin/forge-check",
-      "de": "`bin/forge-check pronto --so-corpo --corpo {corpo or '<corpo do PR>'}`",
-      "para": "`PR_BODY=$(cat {corpo or '<corpo do PR>'}) python3 tests/catraca.py --modo pr-texto`",
+      "de": "`bin/forge-check pronto --so-corpo --corpo {corpo}`",
+      "para": "`PR_BODY=$(cat {corpo}) python3 tests/catraca.py --modo pr-texto`",
       "testes": [
         "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita"
       ]
     },
     {
       "id": "PL-M2",
-      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a prova dos afetados traz a base por extenso",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a prova dos afetados leva a linha das refs, como o git a passa",
       "arquivo": "bin/forge-check",
-      "de": "`bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera",
-      "para": "`bin/forge-testes --afetados` · espera",
+      "de": "%(refname) %(objectname) %(refname) {'0' * 40}'",
+      "para": "%(refname) %(refname) {'0' * 40}'",
       "testes": [
         "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_os_afetados_trazem_a_linha_pronta"
       ]
@@ -80,6 +80,16 @@
       "para": "a.corpo)",
       "testes": [
         "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_bom_sai_0_sem_rodar_os_outros_passos"
+      ]
+    },
+    {
+      "id": "PL-M9",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a branch fora da forma não vai ao shell",
+      "arquivo": "bin/forge-check",
+      "de": "\"<corpo do PR>\", \"<branch>\", f",
+      "para": "\"<corpo do PR>\", ramo, f",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_branch_fora_da_forma_fica_com_o_marcador"
       ]
     }
   ]

@@ -50,7 +50,7 @@ DECISÃO DO DONO (2026-01-01): "A".
 CATRACA = "bin/forge-check pronto --so-corpo --corpo "
 TEXTO = "`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo tests.test_metricas_texto " \
         "tests.test_orcamento_instrucao`"
-AFETADOS = "`bin/forge-testes --afetados --base refs/remotes/origin/develop`"
+AFETADOS = "| FORGE_PREPUSH_SUITE=afetados .githooks/pre-push`"
 ACHADOS = "`python3 -m unittest tests.test_forge_mutante.ConferirTodas`"
 
 
