@@ -13,12 +13,12 @@ import sys
 import tempfile
 import time
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 BIN = RAIZ / "bin" / "forge-vigia"
@@ -89,7 +89,7 @@ def parecer(commit, veredito):
 
 
 def vigia():
-    return SourceFileLoader("forge_vigia_teste", str(BIN)).load_module()
+    return carregar("forge_vigia_teste", BIN)
 
 
 class Cenario(unittest.TestCase):

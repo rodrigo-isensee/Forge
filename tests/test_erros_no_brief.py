@@ -8,16 +8,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
 from test_voltas import Raiz  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")  # fora da forma RAIZ / "...": o mapa do bin/forge-testes (fora desta entrega) ainda não lista este módulo
-fc = SourceFileLoader("forge_check_erros_no_brief", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_erros_no_brief", FORGE_CHECK)
 
 ARQ = "docs/kanban/conferencias.md"
 CAB10 = ("| data-hora | pedido | brief | modo | rodada | resultado | mérito (s/n/parcial) | nota | classe | autor |\n"
