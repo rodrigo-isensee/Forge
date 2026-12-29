@@ -1792,17 +1792,17 @@ def apagar(g, real, worktree, branch, solto):
     if fica:
         print(f"forge-copia: a cópia {real} fica: {fica}", file=sys.stderr)
         return 1
-    de ="em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
+    de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
     print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)")
     return 0
 
 
 def mudou_no_lixo(dentro, admin, branch):
     """COPIA-APAGA-AO-ENVIAR: o que mudou na cópia do limpar entre a última conferência e a troca de nome, ou None. O GIT_DIR vai
-    explícito: achado pelo .git, o git poderia regravar na administração (`admin`, absoluta; no clone, `.git`) o caminho do .lixo. Na worktree, sem gh
-    nem rede: o commit novo não se perde, porque a branch fica; por isso basta o HEAD seguir nela. No clone (COPIA-LIMPAR-CORRIDA) o
-    commit sai com a pasta, e a conferência é a inteira. Em --detach, a `branch` é vazia, e o HEAD segue solto."""
-    g = ["/usr/bin/env", f"GIT_DIR={os.path.join(dentro, admin)}",f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
+    explícito: achado pelo .git, o git poderia regravar na administração (`admin`, absoluta; no clone, `.git`) o caminho do .lixo. Na
+    worktree, sem gh nem rede: o commit novo não se perde, porque a branch fica; por isso basta o HEAD seguir nela. No clone
+    (COPIA-LIMPAR-CORRIDA) o commit sairia com a pasta, e a conferência é a inteira. Em --detach, a `branch` é vazia, e o HEAD segue solto."""
+    g = ["/usr/bin/env", f"GIT_DIR={os.path.join(dentro, admin)}", f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
     if fora := config_fora(g, dentro):
         return fora
     if outro_origin(g):
