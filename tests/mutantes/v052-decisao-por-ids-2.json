@@ -4,22 +4,22 @@
   "mutantes": [
     {
       "id": "M17",
-      "guarda": "palavra que nao e ID para a lista",
+      "guarda": "a faixa entra na lista",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "while m and (m[5] is None or e_id(m[5])):",
-      "para": "while m and (m[5] is None or True):",
+      "de": "if m[5] is None:  # casou",
+      "para": "if False:  # casou",
       "testes": [
-        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+        "tests.test_decisao_por_ids.Casamento.test_lista_que_se_le_ate_o_fim_nao_deixa_duvida"
       ]
     },
     {
       "id": "M18",
-      "guarda": "so a faixa confere as pontas",
+      "guarda": "palavra que nao e ID para a lista",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "if m[5] is None and (m[3]",
-      "para": "if (m[3]",
+      "de": "elif not e_id(m[5]):",
+      "para": "elif False:",
       "testes": [
-        "tests.test_decisao_por_ids.Casamento.test_lista_que_se_le_ate_o_fim_nao_deixa_duvida"
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
       ]
     },
     {
@@ -36,8 +36,8 @@
       "id": "M20",
       "guarda": "faixa invertida deixa duvida",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": " or int(m[2]) > int(m[4])):",
-      "para": "):",
+      "de": " or int(m[2]) > int(m[4]):",
+      "para": ":",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
       ]
