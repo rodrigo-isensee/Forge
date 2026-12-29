@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho ta
 from test_selo_e_entrega import PEDIDO as PEDIDO_DO_SELO, Repositorio  # noqa: E402
 from test_voltas import FORGE_CHECK, Raiz  # noqa: E402
 from test_decisor import commitar, parecer_da_seguranca  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 PERGUNTA = ('# p\n\n## Decisões do usuário (registro literal)\nPERGUNTA AO DONO (2026-11-09 10:00): duas questões → '
             '"1a) usar a fila [recomendada] [reversível] 1b) usar o banco 2a) arquivar a branch velha [recomendada] [irreversível] 2b) manter"\n')
@@ -83,7 +84,7 @@ class Resposta(Raiz):  # O4
                 self.assertIn("volta ao dono como pergunta", linhas[0])
 
     def test_sem_recomendada_unica_a_palavra_solta_nao_vale(self):
-        self.gravar("docs/pedidos/xpto.md", PERGUNTA.replace(" [recomendada] [reversível] 1b)", " 1b)"))
+        self.gravar("docs/pedidos/xpto.md", trocar(PERGUNTA, " [recomendada] [reversível] 1b)", " 1b)"))
         cod, linhas, _ = self.resposta("sim 2b")
         self.assertEqual(cod, 1)
         self.assertIn("a questão 1 não tem uma recomendada só", linhas[0])
@@ -121,7 +122,7 @@ class Fala(Raiz):  # S2
         self.assertEqual(cod, 0)
         self.assertIn("íntegra", linhas[0])
         self.assertEqual(linhas[1:3], ["> Pode fazer a fila,", "> mas sem apagar nada."])
-        falas[0].write_text(conteudo.replace("sem apagar", "apagando"), encoding="utf-8")
+        falas[0].write_text(trocar(conteudo, "sem apagar", "apagando"), encoding="utf-8")
         cod, linhas, _ = self.rodar("pedido", "fala", "--ler", "--pedido", "xpto")
         self.assertEqual(cod, 1)
         self.assertIn("ADULTERADA", linhas[0])
@@ -180,12 +181,12 @@ class Recado(Raiz):  # S8
         self.rodar("recado", "--para", str(self.outra), "--texto", "x")
         arq = next((self.outra / ".forge" / "recados").glob("recado-*.md"))
         texto = arq.read_text(encoding="utf-8")
-        arq.write_text(texto.replace(f"Versao: {VERSAO}", "Versao: 0.1.0"), encoding="utf-8")
+        arq.write_text(trocar(texto, f"Versao: {VERSAO}", "Versao: 0.1.0"), encoding="utf-8")
         cod, linhas, _ = self._rodar_em(self.outra, "recado", "--confirmar", arq.name)
         self.assertEqual(cod, 1)
         self.assertIn("versão defasada", linhas[0])
         self.assertNotIn("sessão errada", linhas[0])
-        arq.write_text(texto.replace("\n\nx\n", "\n\ny\n"), encoding="utf-8")
+        arq.write_text(trocar(texto, "\n\nx\n", "\n\ny\n"), encoding="utf-8")
         cod, linhas, _ = self._rodar_em(self.outra, "recado", "--confirmar", arq.name)
         self.assertEqual((cod, "texto adulterado" in linhas[0], "versão" in linhas[0]), (1, True, False))
 
@@ -291,7 +292,7 @@ class BaseCamadas(unittest.TestCase):
         self.arq.write_text(PEDIDO_CAMADAS, encoding="utf-8")
 
     def com_pergunta(self, literal):
-        self.arq.write_text(PEDIDO_CAMADAS.replace("\n\n## Histórico", "\n" + pergunta(literal) + "\n## Histórico"), encoding="utf-8")
+        self.arq.write_text(trocar(PEDIDO_CAMADAS, "\n\n## Histórico", "\n" + pergunta(literal) + "\n## Histórico"), encoding="utf-8")
 
     def sha(self):
         return hashlib.sha256(self.arq.read_bytes()).hexdigest()
@@ -332,11 +333,11 @@ class TravaDeOrigem(BaseCamadas):  # E6
         partes = CAMPOS.split(" · ")
         for i, nome in enumerate(("origem", "procurado", "seguir", "não seguir")):
             with self.subTest(falta=nome):
-                literal = CORTE_OK.replace(CAMPOS, " · ".join(partes[:i] + partes[i + 1:]))
+                literal = trocar(CORTE_OK, CAMPOS, " · ".join(partes[:i] + partes[i + 1:]))
                 self.assertIn(f"sem `{nome}:`", self.recusa("pergunta", literal))
 
     def test_campo_vazio_vale_como_ausente(self):  # M-E6-5
-        self.assertIn("sem `seguir:`", self.recusa("pergunta", CORTE_OK.replace("seguir: perde a recusa", "seguir: ")))
+        self.assertIn("sem `seguir:`", self.recusa("pergunta", trocar(CORTE_OK, "seguir: perde a recusa", "seguir: ")))
 
     def test_corte_com_os_quatro_campos_grava_a_linha_com_a_origem(self):  # CT-E6-01
         linhas, rc = self.anotar("pergunta", CORTE_OK)
@@ -344,16 +345,16 @@ class TravaDeOrigem(BaseCamadas):  # E6
         self.assertIn("origem: relatório do agente que corrigiu o CI da 0.45.4", self.ultima())
 
     def test_origem_nao_achada_pede_dois_lugares(self):  # CT-E6-03, CT-E6-12
-        um = CORTE_OK.replace("origem: relatório do agente que corrigiu o CI da 0.45.4", "origem: não achada").replace("docs/qa/, tests/", "docs/")
+        um = trocar(trocar(CORTE_OK, "origem: relatório do agente que corrigiu o CI da 0.45.4", "origem: não achada"), "docs/qa/, tests/", "docs/")
         self.assertIn("2 lugares", self.recusa("pergunta", um))
-        self.assertIn("2 lugares", self.recusa("pergunta", um.replace("procurado: docs/", "procurado: docs/, ;")))  # pedaço vazio não conta
-        linhas, rc = self.anotar("pergunta", um.replace("procurado: docs/", "procurado: docs/, tests/"))
+        self.assertIn("2 lugares", self.recusa("pergunta", trocar(um, "procurado: docs/", "procurado: docs/, ;")))  # pedaço vazio não conta
+        linhas, rc = self.anotar("pergunta", trocar(um, "procurado: docs/", "procurado: docs/, tests/"))
         self.assertEqual(rc, 0, linhas)
 
     def test_cada_forma_de_referencia_vale(self):  # CT-E6-05
         for ref in ("docs/x.md", "v0457:42", "FILA-27", "ERRO-JARVIS-103", "ADR 0009", "relatório v0457-tech-lead-19"):
             with self.subTest(ref=ref):
-                literal = CORTE_OK.replace("relatório do agente que corrigiu o CI da 0.45.4", ref)
+                literal = trocar(CORTE_OK, "relatório do agente que corrigiu o CI da 0.45.4", ref)
                 self.assertEqual(dono.recusa_de_corte(dono.opcoes_da_pergunta(literal)), [])
 
     def test_recomendada_sem_corte_passa_sem_campos(self):  # CT-E6-02, CT-E6-15
@@ -367,10 +368,10 @@ class TravaDeOrigem(BaseCamadas):  # E6
 
     def test_marca_corte_sem_verbo_do_lexico(self):  # CT-E6-04, CT-E6-13
         sem = "1a) pular o teste [recomendada] [corte] · 1b) seguir com ele"
-        linhas, rc = self.anotar("pergunta", sem.replace(" [corte]", ""))
+        linhas, rc = self.anotar("pergunta", trocar(sem, " [corte]", ""))
         self.assertEqual(rc, 0, linhas)  # sem verbo do léxico e sem a marca, não é corte
         self.recusa("pergunta", sem)
-        linhas, rc = self.anotar("pergunta", sem.replace("[corte]", f"[corte] · {CAMPOS}"))
+        linhas, rc = self.anotar("pergunta", trocar(sem, "[corte]", f"[corte] · {CAMPOS}"))
         self.assertEqual(rc, 0, linhas)
 
     def test_cada_raiz_do_lexico_com_acento_e_caixa(self):  # CT-E6-14, pelo `anotar`
@@ -440,7 +441,7 @@ class RecomendacaoRevertida(BaseCamadas):  # E7
                 self.assertEqual(dono.divergencia(dono.opcoes_da_pergunta(literal), {1: "b"}), {})
 
     def test_origem_copiada_nao_abre_atributo(self):  # `_valor`: a origem da pergunta não injeta chave na marca
-        self.com_pergunta(CORTE_OK.replace("relatório do agente que corrigiu o CI da 0.45.4", "a;b=c|d" + "x" * 200))
+        self.com_pergunta(trocar(CORTE_OK, "relatório do agente que corrigiu o CI da 0.45.4", "a;b=c|d" + "x" * 200))
         linhas, rc = self.anotar("decisao", "1a", confere="mede")
         self.assertEqual(rc, 0, linhas)
         atributos = dono.atributos_da_linha(self.ultima())
@@ -602,7 +603,7 @@ class SelarConfere(Repositorio):  # E8 no `brief selar`, numa raiz de projeto co
 
     def com_decisoes(self, *linhas, pedido=PEDIDO_DO_SELO):
         (self.proj / "docs" / "briefs" / "exemplo-node-backend-1.md").unlink(missing_ok=True)  # o brief seguinte nasce do pedido novo
-        return self.gravar("docs/pedidos/exemplo.md", pedido.replace("\n\n## Histórico", "\n" + "\n".join(linhas) + "\n\n## Histórico"))
+        return self.gravar("docs/pedidos/exemplo.md", trocar(pedido, "\n\n## Histórico", "\n" + "\n".join(linhas) + "\n\n## Histórico"))
 
     def test_nao_passa_sem_resposta_barra_e_a_resposta_libera(self):  # CT-E8-13, CT-E8-03
         self.com_decisoes(decisao("2030-01-01 10:00", "regra B", "nao-passa"))
@@ -686,7 +687,7 @@ class ModeloDeProjeto(SelarConfere):  # CT-E6-19, CT-E7-10, CT-E8-18: as três c
         arq = super().brief(**opcoes)
         texto = arq.read_text(encoding="utf-8")
         self.assertIn("- PREENCHER: demais leituras do destino", texto)
-        arq.write_text(texto.replace("- PREENCHER: demais leituras do destino (propostas, arquivos)\n", ""), encoding="utf-8")
+        arq.write_text(trocar(texto, "- PREENCHER: demais leituras do destino (propostas, arquivos)\n", ""), encoding="utf-8")
         return arq
 
     def anotar(self, tipo, literal, *extra):
@@ -783,7 +784,7 @@ class PerguntasAbertas(unittest.TestCase):  # diretriz 29 (FOCO-NAS-DECISOES, v0
         self.assertEqual((len(pergunta), pergunta[-1]), (200, "…"))
 
     def test_cartao_sem_data_sai_com_traco(self):
-        (self.raiz / "KANBAN.md").write_text(self.QUADRO.replace("2026-11-02T08:30-0300", "sem data"), encoding="utf-8")
+        (self.raiz / "KANBAN.md").write_text(trocar(self.QUADRO, "2026-11-02T08:30-0300", "sem data"), encoding="utf-8")
         self.assertEqual(self.abertas()[0].split(" | ")[2], "—")
 
     def test_link_e_arquivo_ilegivel_ficam_fora(self):
@@ -1107,11 +1108,11 @@ class BuscaAntesDePerguntar(BaseCamadas):  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v
         self.assertEqual(self.passa("#1047 de novo"), [])  # a última decisão (09:12, contradicao) é de #1046
 
     def test_ref_comum_com_tipo_diferente_passa_calado(self):
-        self.arq.write_text(PEDIDO_BUSCA.replace('"publicar relatorio', '"#1046: publicar relatorio'), encoding="utf-8")
+        self.arq.write_text(trocar(PEDIDO_BUSCA, '"publicar relatorio', '"#1046: publicar relatorio'), encoding="utf-8")
         self.assertEqual(self.passa("#1046 publicar relatorio semanal cliente", tipo="custo"), [])  # nem aviso de termos
 
     def test_etapa_com_ponto_e_ref(self):
-        self.arq.write_text(PEDIDO_BUSCA.replace("#1046 em CARTAO-UM", "E14.990 em CARTAO-UM"), encoding="utf-8")
+        self.arq.write_text(trocar(PEDIDO_BUSCA, "#1046 em CARTAO-UM", "E14.990 em CARTAO-UM"), encoding="utf-8")
         self.assertIn("(E14.990, tipo=contradicao)", self.bloqueada("a e14.990 de novo"))
 
     def test_citar_a_decisao_passa(self):
@@ -1124,15 +1125,15 @@ class BuscaAntesDePerguntar(BaseCamadas):  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v
         self.assertIn("09:12", self.bloqueada("#1046: revisa a decisão de 2026-11-29 09:12"))  # outro dia não cita
 
     def test_decisao_sem_hora_nao_bloqueia(self):
-        sem_hora = (PEDIDO_BUSCA.replace("(2026-11-30 08:24)", "(2026-11-29 08:24)").replace("(2026-11-30 09:12)", "(2026-11-30)")
-                    .replace("DECISÃO DO DONO (2026-11-30 08:09): \"#1046: manter.\" · atributos: confere=seguro\n", ""))
+        sem_hora = trocar(trocar(trocar(PEDIDO_BUSCA, "(2026-11-30 08:24)", "(2026-11-29 08:24)"), "(2026-11-30 09:12)", "(2026-11-30)"),
+                          "DECISÃO DO DONO (2026-11-30 08:09): \"#1046: manter.\" · atributos: confere=seguro\n", "")
         self.arq.write_text(sem_hora, encoding="utf-8")  # a decisão de 2026-11-30, sem hora, fecha a pergunta contradicao de #1046
         self.passa("#1046 de novo")  # sem hora não há como citá-la: não bloqueia
 
     def test_sem_tipo_nunca_bloqueia(self):
         texto = "# p\n\nDECISÃO DO DONO (2026-11-30 09:12): \"#1046: A.\"\n"
         self.assertEqual(dono.decisao_que_responde(texto, "#1046 de novo", None), (None, []))
-        self.assertIsNotNone(dono.decisao_que_responde(texto.replace(': "#1046', ': tipo=x · "#1046'), "#1046", "x")[0])
+        self.assertIsNotNone(dono.decisao_que_responde(trocar(texto, ': "#1046', ': tipo=x · "#1046'), "#1046", "x")[0])
 
     def test_pergunta_aberta_repetida_so_avisa(self):
         avisos = self.passa("#3000 de novo", tipo="custo")

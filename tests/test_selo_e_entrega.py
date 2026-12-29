@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
@@ -107,16 +108,16 @@ class Repositorio(unittest.TestCase):
         arq = self.proj / "docs" / "briefs" / "exemplo-node-backend-1.md"
         texto = arq.read_text(encoding="utf-8")
         texto = texto.split("\n", 1)[1]  # o comentário do gerador
-        texto = texto.replace("Cobre: E1.1\n", "Cobre: E1.1\n\n## Objetivo\nFazer X (E1).\n")
-        texto = texto.replace("- PREENCHER: o que esta etapa entrega, cada item citando o ID do pedido\n", "- a função f em bin/app (E1.1)\n")
-        texto = texto.replace("- arquivos: PREENCHER: caminhos, pastas/ ou globs que esta etapa toca, tirados do desenho", f"- arquivos: {arquivos}")
+        texto = trocar(texto, "Cobre: E1.1\n", "Cobre: E1.1\n\n## Objetivo\nFazer X (E1).\n")
+        texto = trocar(texto, "- PREENCHER: o que esta etapa entrega, cada item citando o ID do pedido\n", "- a função f em bin/app (E1.1)\n")
+        texto = trocar(texto, "- arquivos: PREENCHER: caminhos, pastas/ ou globs que esta etapa toca, tirados do desenho", f"- arquivos: {arquivos}")
         corte, pronto = texto.index("## Marca de corte"), texto.index("## Pronto quando")
         texto = texto[:corte] + texto[pronto:]
         pronto, autor = texto.index("## Pronto quando"), texto.index("- PQ-N (cmd, do autor)")
         texto = (texto[:pronto] + "## Pronto quando\n- PQ-1 (cmd): `git rev-parse HEAD` · espera: rc=0\n- PQ-2 (arquivo): `test -e bin/app` · existe\n"
                  + pq_extra + texto[autor:].replace("PQ-N", "PQ-3", 1))
         if base_sha:
-            texto = texto.replace(f"Base-sha: {self.base}", f"Base-sha: {base_sha}")
+            texto = trocar(texto, f"Base-sha: {self.base}", f"Base-sha: {base_sha}")
         if decisoes is not None:
             texto = decisoes(texto)
         arq.write_text(texto, encoding="utf-8")
@@ -151,7 +152,7 @@ class Gerar(Repositorio):
     def test_etapa_com_prefixo_do_plugin_e_do_mesmo_papel(self):
         """Pedido que escreve `(forge:tech-lead)` na etapa: o `--cobre` aceita o destino `forge:tech-lead` (antes: `é de forge:tech-lead,
         não de tech-lead`)."""
-        self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("E1.2 (tech-lead)", "E1.2 (forge:tech-lead, outra instância)"))
+        self.gravar("docs/pedidos/exemplo.md", trocar(PEDIDO, "E1.2 (tech-lead)", "E1.2 (forge:tech-lead, outra instância)"))
         rc, saida = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:tech-lead", "--cobre", "E1.2",
                                "--etapa", "review")
         self.assertEqual(rc, 0, saida)
@@ -161,7 +162,7 @@ class Gerar(Repositorio):
         cobradas = lambda t: fc.decisoes_cobradas(self.proj, self.proj / "docs/pedidos/exemplo.md", t)  # noqa: E731
         antes = fc.hash_das_decisoes(cobradas(PEDIDO))
         self.assertEqual(antes, fc.hash_das_decisoes(cobradas(PEDIDO + "- 2026-01-02 10:00: brief selado docs/briefs/a.md " + "a" * 64 + "\n")))
-        nova = PEDIDO.replace("## Histórico", 'DECISÃO DO DONO (2026-01-02 10:00): "nova".\n\n## Histórico')
+        nova = trocar(PEDIDO, "## Histórico", 'DECISÃO DO DONO (2026-01-02 10:00): "nova".\n\n## Histórico')
         self.assertNotEqual(antes, fc.hash_das_decisoes(cobradas(nova)))
 
 
@@ -190,7 +191,7 @@ class Selar(Repositorio):
         self.assertIn("sem selo", saida)
         self.assertIn(f"Base-sha: {self.base}", arq.read_text(encoding="utf-8"))
         self.assertEqual(fc.selos_do_pedido(self.pedido()), [])
-        arq.write_text(arq.read_text(encoding="utf-8").replace(f"Base-sha: {self.base}\n", ""), encoding="utf-8")
+        arq.write_text(trocar(arq.read_text(encoding="utf-8"), f"Base-sha: {self.base}\n", ""), encoding="utf-8")
         rc, saida = self.rodar("brief", "selar", "--sem-selar", "--arquivo", "docs/briefs/exemplo-node-backend-1.md", "--pedido", "exemplo")
         self.assertEqual(rc, 1, saida)
         self.assertIn("com reprovação (sem selo)", saida)
@@ -214,7 +215,7 @@ class Selar(Repositorio):
 
     def test_base_sha_digitado_errado_e_corrigido(self):
         arq = self.brief(base_sha="1" * 40)
-        texto = arq.read_text(encoding="utf-8").replace(f"--base-sha {self.base}", "--base-sha " + "2" * 40)
+        texto = trocar(arq.read_text(encoding="utf-8"), f"--base-sha {self.base}", "--base-sha " + "2" * 40)
         arq.write_text(texto, encoding="utf-8")
         rc, saida = self.selar()
         self.assertEqual(rc, 0, saida)
@@ -258,13 +259,13 @@ class Selar(Repositorio):
         self.assertEqual(fc.caminhos_do_entregar({"Entregar": [f"- arquivos: {fc.PREENCHER}: caminhos"]}), [])
 
     def test_aplicavel_ausente_e_outro_pedido_reprovam(self):
-        self.brief(decisoes=lambda t: t.replace('- DECISÃO DO DONO (2026-01-01 10:01): "na E1.1 use a função f".\n', ""))
+        self.brief(decisoes=lambda t: trocar(t, '- DECISÃO DO DONO (2026-01-01 10:01): "na E1.1 use a função f".\n', ""))
         rc, saida = self.selar()
         self.assertEqual(rc, 1, saida)
         self.assertIn("decisões: falta a aplicável", saida)
 
     def test_teto_de_caracteres(self):
-        self.brief(decisoes=lambda t: t.replace("Fazer X (E1).", "Fazer X (E1). " + "palavra " * 1300))
+        self.brief(decisoes=lambda t: trocar(t, "Fazer X (E1).", "Fazer X (E1). " + "palavra " * 1300))
         rc, saida = self.selar()
         self.assertEqual(rc, 1, saida)
         self.assertIn(f"teto {fc.TETO_DE_CARACTERES_DO_BRIEF}", saida)
@@ -703,7 +704,7 @@ class Hook(Repositorio):
         """D2: o brief para `forge-dev:aq` dispara o `forge-dev:aq` (o prefixo de fora do Forge fica no nome), não o `outro:aq`."""
         self.brief()
         arq = self.proj / "docs/briefs/exemplo-node-backend-1.md"
-        arq.write_text(arq.read_text(encoding="utf-8").replace("Agente destino: forge:node-backend", "Agente destino: forge-dev:aq"),
+        arq.write_text(trocar(arq.read_text(encoding="utf-8"), "Agente destino: forge:node-backend", "Agente destino: forge-dev:aq"),
                        encoding="utf-8")
         self.gravar("docs/pedidos/exemplo.md", self.pedido() + "- 2026-01-02 10:00: brief selado docs/briefs/exemplo-node-backend-1.md "
                     + hashlib.sha256(arq.read_bytes()).hexdigest() + "\n")
@@ -713,7 +714,7 @@ class Hook(Repositorio):
             r = self.lancar(prompt, tipo=tipo)
             self.assertEqual(r.returncode, 2, tipo)
             self.assertIn("o brief é para `forge-dev:aq`", r.stderr, tipo)
-        arq.write_text(arq.read_text(encoding="utf-8").replace("Agente destino: forge-dev:aq\n", ""), encoding="utf-8")
+        arq.write_text(trocar(arq.read_text(encoding="utf-8"), "Agente destino: forge-dev:aq\n", ""), encoding="utf-8")
         self.gravar("docs/pedidos/exemplo.md", self.pedido() + "- 2026-01-02 10:01: brief selado docs/briefs/exemplo-node-backend-1.md "
                     + hashlib.sha256(arq.read_bytes()).hexdigest() + "\n")
         r = self.lancar(prompt, tipo="forge-dev:aq")  # sem `Agente destino:`, nenhum tipo casa (falha fechada)
@@ -1167,7 +1168,7 @@ class JanelaDaEntrega(Conferencia):
 
     def test_desde_no_commit_revisado_pelo_portao_vale(self):
         head = self.entrega_revisada()
-        (self.proj / "docs/pedidos/exemplo.md").write_text(self.pedido().replace(f"entrega conferida {head}", "aberto"), encoding="utf-8")
+        (self.proj / "docs/pedidos/exemplo.md").write_text(trocar(self.pedido(), f"entrega conferida {head}", "aberto"), encoding="utf-8")
         self.volta()
         rc, saida = self.conferir_desde(head)
         self.assertEqual(rc, 0, saida)
@@ -2510,7 +2511,7 @@ class CicloDo878(Conferencia):
         if passo:
             self.git(*passo)
         else:
-            self.gravar(rel, (self.proj / rel).read_text(encoding="utf-8").replace("contrato: 1", "contrato: 0"))
+            self.gravar(rel, trocar((self.proj / rel).read_text(encoding="utf-8"), "contrato: 1", "contrato: 0"))
             self.git("add", rel)
         self.commit("docs(security): o reprovado sai da conta")
         self.assert_desde_de_sempre()
@@ -2683,7 +2684,7 @@ class SelarPremissas(Repositorio):
 
     def com_entregar(self, arq, linha):
         texto = arq.read_text(encoding="utf-8")
-        arq.write_text(texto.replace("- a função f em bin/app (E1.1)\n", f"- a função f em bin/app (E1.1)\n{linha}\n"), encoding="utf-8")
+        arq.write_text(trocar(texto, "- a função f em bin/app (E1.1)\n", f"- a função f em bin/app (E1.1)\n{linha}\n"), encoding="utf-8")
 
     def premissas(self, saida):
         return [linha for linha in saida.splitlines() if "premissa:" in linha]
@@ -2743,7 +2744,7 @@ class SelarPremissas(Repositorio):
         """S1 da segurança (aa2adc0): a `Branch:` do texto com hífen inicial não chega ao `gh` como opção; só avisa."""
         self.falso_gh(COM_PR)
         self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 9` · espera: rc=0\n",
-                   decisoes=lambda t: t.replace("Branch: melhoria/x", "Branch: --repo=o/r", 1))
+                   decisoes=lambda t: trocar(t, "Branch: melhoria/x", "Branch: --repo=o/r", 1))
         _, saida = self.selar()
         self.assertEqual(self.premissas(saida), ["aviso: premissa: PR #9 da prova não conferido com --repo=o/r (Branch inválida)"])
         chamadas = self.chamadas_do_gh.read_text(encoding="utf-8") if self.chamadas_do_gh.exists() else ""
@@ -2757,7 +2758,7 @@ class SelarPremissas(Repositorio):
         for prova in ("gh pr checks --required 9", "gh pr checks -R o/r 9", "gh pr view https://github.com/o/r/pull/9",
                       "gh pr checks --watch 9"):
             with self.subTest(prova=prova):
-                arq.write_text(modelo.replace("`PROVA`", f"`{prova}`"), encoding="utf-8")
+                arq.write_text(trocar(modelo, "`PROVA`", f"`{prova}`"), encoding="utf-8")
                 rc, saida = self.selar()
                 self.assertEqual(rc, 1, saida)
                 self.assertIn("premissa: a prova cita o PR #9, mas o PR da branch é #7 (melhoria/x)", saida)
@@ -2786,7 +2787,7 @@ class SelarPerguntaAberta(Repositorio):
     outra etapa (prefixo ou subetapa) e o pedido sem pergunta selam."""
 
     def com_falas(self, *linhas):
-        texto = self.pedido().replace("\n## Histórico\n", "".join(f"{l}\n" for l in linhas) + "\n## Histórico\n", 1)
+        texto = trocar(self.pedido(), "\n## Histórico\n", "".join(f"{l}\n" for l in linhas) + "\n## Histórico\n", 1)
         self.gravar("docs/pedidos/exemplo.md", texto)
 
     def premissas(self, saida):
@@ -2882,7 +2883,7 @@ class SeloDeBranchSoLocal(Repositorio):
         """O brief de código do `Repositorio` trocado para a `etapa`, com a entrega commitada só na branch local; devolve (arquivo, head)."""
         arq = self.brief()
         self.entregar()
-        arq.write_text(arq.read_text(encoding="utf-8").replace("Etapa: codigo", f"Etapa: {etapa}"), encoding="utf-8")
+        arq.write_text(trocar(arq.read_text(encoding="utf-8"), "Etapa: codigo", f"Etapa: {etapa}"), encoding="utf-8")
         return arq, self.git("rev-parse", "HEAD")
 
     def test_etapa_de_parecer_com_branch_so_local_sela_e_grava_a_ponta_local(self):
