@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-abrir-pr-exige-brief",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o ultimo selo vem primeiro",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "sorted(selados, reverse=True)",
+      "para": "sorted(selados)",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_o_do_ultimo_selo_vem_primeiro_e_os_outros_sao_citados"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "byte fora do UTF-8 nao esconde o selo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": ".decode(\"utf-8\", \"replace\")\n                cabecalho",
+      "para": ".decode(\"utf-8\")\n                cabecalho",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_brief_com_byte_fora_do_utf8_nao_escapa"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o projeto da area de copias e lido",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "(*fc.copias_de_estado(raiz), raiz, *fc.RAIZES_DE_BRIEF)",
+      "para": "(raiz, *fc.RAIZES_DE_BRIEF)",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_brief_do_projeto_vale_na_copia_da_area_dele"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "um selado so nao cita outros",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if selados[1:] else \"\"",
+      "para": "if True else \"\"",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_com_brief_selado_recusa_e_diz_qual_e_com_ele_abre"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "a falta achada na busca recusa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "(faltas := faltas_sem_brief(fc, raiz, ramo))",
+      "para": "(faltas := [])",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_com_brief_selado_recusa_e_diz_qual_e_com_ele_abre"
+      ]
+    }
+  ]
+}

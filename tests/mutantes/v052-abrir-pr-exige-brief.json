@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-abrir-pr-exige-brief",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem --brief com brief selado recusa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if brief is None and (faltas := faltas_sem_brief(fc, raiz, ramo)):",
+      "para": "if False and (faltas := faltas_sem_brief(fc, raiz, ramo)):",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_com_brief_selado_recusa_e_diz_qual_e_com_ele_abre"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "com --brief a busca nao recusa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if brief is None and (faltas := faltas_sem_brief(fc, raiz, ramo)):",
+      "para": "if (faltas := faltas_sem_brief(fc, raiz, ramo)):",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_com_brief_selado_recusa_e_diz_qual_e_com_ele_abre"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "projeto sem briefs segue abrindo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "except FileNotFoundError:  # projeto sem briefs",
+      "para": "except ZeroDivisionError:",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_sem_brief_selado_de_codigo_para_a_branch_abre_com_aviso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "pasta de briefs ilegivel recusa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "duvidas.append(f\"{mostrar(str(pasta))}: {type(erro).__name__}\")",
+      "para": "pass",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_pasta_ou_brief_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "so .md e brief",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if n.endswith(\".md\"))",
+      "para": "if True)",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_sem_brief_selado_de_codigo_para_a_branch_abre_com_aviso"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "brief de outra branch nao conta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if fc.grupo(fc.CABECALHO_DE_BRIEF_CAMPOS[\"Branch\"], cabecalho) != ramo:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_sem_brief_selado_de_codigo_para_a_branch_abre_com_aviso"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "brief de outra etapa nao conta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in (None, \"codigo\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_sem_brief_selado_de_codigo_para_a_branch_abre_com_aviso"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "brief sem Etapa conta como codigo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in (None, \"codigo\"):",
+      "para": "if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in (\"codigo\",):",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_o_do_ultimo_selo_vem_primeiro_e_os_outros_sao_citados"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "pedido que sumiu nao e lido",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "[] if motivo else fc",
+      "para": "[] if False else fc",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_pedido_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "brief que nao abre recusa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "except (OSError, ValueError) as erro:\n                motivo",
+      "para": "except ValueError as erro:\n                motivo",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_pasta_ou_brief_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "pedido fora do UTF-8 recusa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "except (OSError, ValueError) as erro:\n                motivo",
+      "para": "except OSError as erro:\n                motivo",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_pedido_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o que nao se leu vira duvida",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "            if motivo:\n                duvidas",
+      "para": "            if False:\n                duvidas",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_pedido_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "brief sem selo nao conta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if rel in ordem:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_sem_brief_selado_de_codigo_para_a_branch_abre_com_aviso"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "sem selado nao ha o que passar",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if selados:\n        outros",
+      "para": "    if True:\n        outros",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_sem_brief_selado_de_codigo_para_a_branch_abre_com_aviso"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o aviso so sai sem --brief",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if brief is None:\n        print(f\"forge-abrir-pr: aviso",
+      "para": "    if True:\n        print(f\"forge-abrir-pr: aviso",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_com_brief_selado_recusa_e_diz_qual_e_com_ele_abre"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a recusa sai com 1",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    print(\"\\n\".join(faltas))\n    return 1",
+      "para": "    print(\"\\n\".join(faltas))\n    return 0",
+      "testes": [
+        "tests.test_abrir_pr_exige_brief.ExigeBrief.test_com_brief_selado_recusa_e_diz_qual_e_com_ele_abre"
+      ]
+    }
+  ]
+}
