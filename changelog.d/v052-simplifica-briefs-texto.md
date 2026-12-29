@@ -1,0 +1,2 @@
+### Alterado
+- Esclarecimentos de texto em skills, agentes e docs: separador no parecer por nome ou código e de onde vem o `<pedido>` do caminho; módulo de teste do PQ tirado da listagem; as duas saídas da volta de achado de dimensão; correção de analisador conferida contra o leitor de referência; prova sem equivalente em leitura é `não cumprido`; e a leitura do log do CI com o caminho por extenso (v052 E900.582).
