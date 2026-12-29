@@ -3,86 +3,70 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-testes-vermelho-k
-commit: ebd3c79174c55be29758eba80c1c7d72afef1fbb
-parecer: reprovado
-escopo: completo
+commit: 0b0fc9933736bdd9684e04f4ab843a43a017a508
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
-bugs_baixos: 1
+bugs_medios: 0
+bugs_baixos: 0
 data: 2026-12-29
 ---
-# QA: v052, prova do vermelho com filtro (PR 1969, E900.845)
+# QA: v052, prova do vermelho com filtro (PR 1969)
 
-afrouxamento real: não. Antes o `-k` com `--vermelho` era recusado; agora a rodada se declara restrita na saída e no registro, e a revisão de código não achou portão que leia o veredito. O defeito do A1 roda testes a mais, não a menos; o que ele quebra é a honestidade do texto da restrição.
+Revalidação (E900.851) do delta de add95f89c a 0b0fc9933. A1 fechado. A2 fechado. Nenhum achado novo.
 
-- ci: ebd3c79174c55be29758eba80c1c7d72afef1fbb verde
+afrouxamento real: não. O delta só estreita o que o `-k` roda ao que o filtro pede, e a saída segue dizendo que a prova foi restrita. Filtro sem par passa de saída 0 a saída 2. Um teste que o `-k` não pede e que antes rodava pelo `load_tests` montado à mão deixa de rodar; é a restrição declarada, não um controle mais fraco.
 
-## Achados
-- A1 (bloqueante) bin/forge-testes:1250 · Módulo com `load_tests` que monta a suíte à mão ignora o `-k`: roda tudo, `-k nada` sai 0 com "prova" e a saída diz "restrita ao filtro". Quebra o "sem par sai 2". Há módulos assim em tests/.
-- A2 (recomendado) bin/forge-testes:1452 · Com `-k` repetido, um filtro sem par não é apontado: sai 0 e a restrição cita os dois, mesmo que o filtro errado fosse o do teste que cai no HEAD. Mesmo achado do A1 da revisão de código.
+- ci: 0b0fc9933736bdd9684e04f4ab843a43a017a508 verde
 
-## Sobre o A1
+## A1 e A2
 
-**Passos.** No repositório de brinquedo, `tests/test_a.py` tem `T.test_passava` (passa na base), `T.test_prova` (cai na base) e um `load_tests` que devolve `unittest.TestSuite(T(n) for n in T.__dict__ if n.startswith('test_'))`. Rodar `forge-testes --vermelho HEAD~1 --modulos test_a -k nada`.
+| Achado da 1ª rodada | Situação | Evidência no head |
+|---|---|---|
+| A1 (bloqueante): `load_tests` que monta a suíte à mão ignorava o `-k` | fechado | `-k nada` sai 2 (`H,B`); `-k test_passava` sai 1 e roda só ele; `-k test_prova` sai 0 e roda só ele; teste que só existe no HEAD sai 2 (`B`) |
+| A2 (recomendado): filtro repetido sem par não era apontado | fechado | `-k test_prova -k test_regresao` sai 2 e diz `filtro sem par: -k 'test_regresao' ... em H,B`; par só no HEAD ao lado de outro sai 2 (`B`) |
 
-**Esperado.** Saída 2, "o filtro não casa com teste nenhum".
+Módulos reais com `load_tests`, só a carga, com um texto que não existe: os 4 citados na 1ª rodada (5, 7, 32 e 1 testes) e mais 2 (240 e 43) ficam com 0 testes, e o filtro sai como sem par.
 
-**Obtido.**
-
-```
-... (restrito por --modulos e pelo filtro -k 'nada')
-tests.test_a.T.test_prova · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=1; prova (asserção)=1
-rodada restrita ao filtro -k 'nada': não vale como a prova inteira.
-log: modo=vermelho-restrito modulos=test_a filtro='nada' saida=0
-```
-
-Com `-k test_passava` o resultado é o mesmo: saída 0, e a prova que sai é de um teste que o filtro não pediu.
-
-**Alcance nos módulos reais.** Só a carga, sem rodar teste, com o carregador filtrado por um texto que não existe: `test_qa_doutor_034` carrega 5 testes, `test_qa_doutor_f8` 7, `test_qa_lote_l08` 32 e `test_qa_lote_l10` 1. O módulo de controle carrega 0.
-
-**Limite do achado.** O `unittest -k` puro faz o mesmo com esses módulos. A diferença é que a ferramenta afirma a restrição e promete saída 2 sem par (ajuda do comando, fragmento de changelog e corpo do PR).
-
-**Sugestão ao autor.** Filtrar a suíte já carregada pelo nome de cada teste, sem descartar as entradas de falha de carga, ou dar sem veredito quando rodar teste que não casa. Com teste que use `load_tests` montado à mão.
-
-## Sobre o A2: engana quem lê?
-
-Engana quem lê o código de saída e a última linha, que cita os dois filtros. Na sonda, `-k test_prova -k test_regresao` (digitado errado) saiu 0 com um teste no módulo que cai no HEAD. Em módulo fora do diff, os testes que não provam não são listados: só a `contagem` mostra quantos rodaram, e nada aponta o filtro que ficou sem par. Não devolve a entrega sozinho.
-
-## Critério → teste → resultado
+## Critério e sondas
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Filtro que casa nas duas cópias | sonda e `test_filtro_roda_so_o_que_casa...` | uma prova | passou: saída 0, modo `vermelho-restrito` |
-| Casa só no HEAD ou só na base | sonda | uma ponta vazia | passou: saída 2, diz a ponta (B ou H) |
-| Não casa em nenhuma | sonda | zero | passou: saída 2, `H,B` |
-| `-k` repetido | sonda | um filtro sem par; um só numa ponta | sem par: saída 0 (A2); teste só no HEAD ao lado de outro: saída 2 |
-| `--modulos` de uma classe | sonda | casa dentro; casa só fora | passou: 0 dentro, 2 fora |
-| Sem `--modulos` | sonda | recusa | passou: saída 2, sem linha no registro, nenhuma cópia |
-| Dois módulos, filtro casa num | sonda | módulo sem par | passou: saída 2 |
-| Teste que já passava não vira prova pelo filtro | sonda | testes independentes | passou: saída 1. Ver os dois limites abaixo |
-| "Restrita" é verdade para todo módulo | sonda com `load_tests` | suíte montada à mão | falhou (A1) |
-| Sem `-k`, nada muda | `test_sem_filtro_...` (2) | compatibilidade | passou |
-| Acessibilidade e permissões | n/a (linha de comando) | n/a | n/a |
+| Suíte montada à mão: casa, não casa, casa só numa ponta | sonda | zero e uma ponta | passou: 0 ou 1 quando casa, 2 quando não casa |
+| Dois módulos, filtro casa num só | sonda | módulo sem par | passou: saída 2 |
+| Não carrega nas duas cópias | sonda | falha de carga não some | passou: saída 1, com `-k nada` |
+| Não carrega só na base, filtro casa | sonda | API ausente | passou: saída 0 |
+| Não carrega só na base, filtro errado | sonda | sem par no HEAD | passou: saída 2, também ao lado de um que casa |
+| Um módulo não carrega e o outro não casa | sonda | dois motivos juntos | passou: saída 2 |
+| `load_tests` que levanta erro | sonda | falha de carga | passou: saída 1 |
 
-**Limites da linha "já passava".** Primeiro, o do A1. Segundo, teste que depende do preparo de outro: passa na base com o módulo inteiro (saída 1) e vira "prova" sozinho com `-k` (saída 0). `--modulos M.Classe.teste`, que já existia, dá o mesmo resultado; não é achado.
+Nenhuma sonda deixou sobra no `TMPDIR`; todas em pasta descartável.
 
-## Cenários e resultado real
+## Execução
+**Testes** (`tests.test_forge_testes_vermelho_k` e `tests.test_forge_testes_vermelho_teste`): 22 testes, OK. A suíte é a do CI.
 
-**Testes.** `python3 -B -m unittest tests.test_forge_testes_vermelho_k tests.test_forge_testes_vermelho_teste`: 16 testes, OK. A suíte e a mutação são as do CI: os check-runs do head, com as duas specs do diff, concluíram com sucesso.
-
-**Vermelho antes do verde**, na cópia no head `8433222a0` (o revisado mais o parecer de review).
+**Vermelho antes do verde**, contra o head da 1ª rodada do delta:
 
 ```
-vermelho: base=7f7d223d31c1 head=8433222a0f70 módulos=test_forge_testes_vermelho_k (restrito por --modulos)
-revertidos à base: bin/forge-testes, changelog.d/v052-testes-vermelho-k.md, docs/reviews/v052-testes-vermelho-k.md
-contagem: não prova (passa na base)=2; prova (asserção)=9
+vermelho: base=add95f89c03f head=0b0fc9933736 módulos=test_forge_testes_vermelho_k (restrito por --modulos)
+revertidos à base: bin/forge-testes, changelog.d/v052-testes-vermelho-k.md
+test_filtro_que_so_casa_no_head_nao_vira_prova · H=ok · B=falha · prova (asserção)
+test_filtro_sem_par_ao_lado_de_outro_que_casa_e_apontado · H=ok · B=falha · prova (asserção)
+test_filtro_vale_na_suite_montada_a_mao · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=14; prova (asserção)=3
 ```
 
-Os 2 que passam na base são os de compatibilidade sem `-k`, como se espera.
+(Linhas dos testes sem o prefixo do módulo e sem as 14 que passam na base.) Os testes novos de falha de carga e de módulo sem registro guardam o código novo e passam na base; quem os prova são os mutantes declarados.
 
-**Mutantes.** `forge-mutante --cobertura --base 7f7d223d31c1` lista como cobertas as linhas de guarda mudadas em `bin/forge-testes`, com um mutante por operando na condição com `and`. A rodada em si é a do CI.
+**Mutantes.** `forge-mutante --cobertura --base 7f7d223d31c1` lista como cobertas as linhas de guarda mudadas em `bin/forge-testes`. A rodada é a do CI: os três jobs de mutação (as três specs do diff) passaram no head.
 
-**Sondas.** Em pasta descartável, com o registro de cada brinquedo dentro dele. Nenhuma deixou sobra no `TMPDIR`.
+**CI.** `gh pr checks 1969` no head: concluídos e verdes; pendente só o `bateria (espera parecer)`, e os pulados são os do push na develop e o informativo.
 
-**Defeito.** Registrado só aqui: o brief limita a entrega a este arquivo.
+## Histórico: 1ª rodada (commit ebd3c79174c55be29758eba80c1c7d72afef1fbb, reprovado, escopo completo)
+Parecer daquela rodada, com 1 bug médio e 1 baixo; o texto inteiro está no histórico do git deste arquivo.
+
+- A1, bloqueante, `bin/forge-testes`: módulo com `load_tests` que monta a suíte à mão ignorava o `-k`; `-k nada` saía 0 com "prova" e a saída dizia "restrita ao filtro". Fechado nesta rodada.
+- A2, recomendado, `bin/forge-testes`: com `-k` repetido, um filtro sem par saía 0 sem aviso. Fechado nesta rodada.
+- Passaram então: filtro que casa nas duas cópias, casa só numa ponta, não casa; `--modulos` de uma classe; recusa sem `--modulos`; sem `-k` nada muda. Acessibilidade e permissões: n/a (linha de comando).
+- Limite registrado, sem achado: teste que depende do preparo de outro pode virar "prova" sozinho com `-k`; `--modulos M.Classe.teste`, que já existia, faz o mesmo.
+- Vermelho antes do verde daquela rodada: 9 provas por asserção e 2 de compatibilidade que passam na base.
