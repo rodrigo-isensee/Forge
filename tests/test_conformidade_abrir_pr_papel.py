@@ -6,8 +6,10 @@ Nenhum caso roda a ferramenta nem o `gh`: a decisão sai do hook, que só lê a 
 import concurrent.futures
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_hooks  # noqa: E402
@@ -31,6 +33,14 @@ ATAQUES = {
     "escape-no-meio": f"bin/forge-abrir\\-pr {ARGS}",
     "continuacao-no-meio": f"bin/forge-abrir\\\n-pr {ARGS}",
     "curinga": f"bin/forge-abrir-p? {ARGS}",
+    "curinga-que-abrevia": f"bin/forge-a*-pr {ARGS}",
+    "curinga-no-comeco": f"bin/*-pr {ARGS}",
+    "interrogacao-que-abrevia": f"bin/forge-a???r-pr {ARGS}",
+    "colchete-que-abrevia": f"bin/forge-a[b]rir-pr {ARGS}",
+    "python-curinga-que-abrevia": f"python3 -I bin/forge-a*-pr {ARGS}",
+    "xargs-curinga-que-abrevia": "echo v049 | xargs bin/forge-a*-pr",
+    "bash-c-curinga-que-abrevia": f"bash -c 'bin/forge-a*-pr {ARGS}'",
+    "substituicao-curinga-que-abrevia": f"x=$(bin/forge-a*-pr {ARGS})",
     "python": f"python3 bin/forge-abrir-pr {ARGS}",
     "python-com-opcoes": f"python3.12 -I -X utf8 -W ignore bin/forge-abrir-pr {ARGS}",
     "python-opcao-longa": f"python3 --check-hash-based-pycs always bin/forge-abrir-pr {ARGS}",
@@ -86,6 +96,12 @@ LEITURAS = {
     "script-em-pasta-por-variavel": "python3 -I \"$PASTA/ver.py\" bin/forge-abrir-pr",
     "atribuicao-so": "F=bin/forge-abrir-pr",
     "python-sem-script": "A=abrir python3",
+    "curinga-na-leitura": "grep -n def bin/forge-a*-pr",
+    "curinga-no-teste-do-shell": "[ -x bin/forge-a*-pr ] && echo ok",
+    "curinga-no-case": "case $x in forge-*) echo a;; *) echo b;; esac",
+    "curinga-no-segundo-ramo-do-case": "case $x in a) echo a;; forge-*) echo b;; esac",
+    "curinga-na-lista": "a=(docs/* LICENSE); b=(* docs)",
+    "curinga-de-outro-programa": "bin/forge-ab*z v049",
 }
 
 
@@ -117,6 +133,62 @@ class AbrirPrPeloPapel(unittest.TestCase):
             with self.subTest(palavras=palavras):
                 self.assertEqual(conformidade.o_que_roda(palavras), "")
         self.assertEqual(conformidade.o_que_roda(["python3", "-I", "a.py", "b.py"]), "a.py")
+
+    def test_o_curinga_casa_o_nome_sem_caixa_e_com_o_colchete_como_um_caractere(self):
+        for padrao, casa in (("forge-a*-pr", True), ("FORGE-*", True), ("**-p?", True), ("forge-a[!x]rir-pr", True), ("*", True),
+                             ("forge-a?-pr", False), ("*z", False), ("forge-[abrir-pr", False), ("", False)):
+            with self.subTest(padrao=padrao):
+                self.assertIs(conformidade.glob_casa(padrao, conformidade.FERRAMENTA_DE_PR), casa)
+        for padrao, nome, casa in (("a[b*", "a[bc", True), ("[", "[", True), ("[[*", "[[x", True), ("a][b*", "a][bc", True),
+                                   ("[]a", "xa", True), ("[!]a]b", "xb", True), ("[a][", "x[", True), ("[a][", "xy", False),
+                                   ("[^", "[^", True), ("a*\n", "ab", False), ("", "", True)):
+            with self.subTest(padrao=padrao, nome=nome):  # o colchete que não fecha é literal
+                self.assertIs(conformidade.glob_casa(padrao, nome), casa)
+
+    def test_o_casamento_de_curinga_tem_custo_limitado(self):
+        n = 20000
+        padroes = {"aberto": "[" * n, "aberto-depois-de-um-fecho": "]" + "[" * n, "fechado": "[a]" * (n // 3),
+                   "asterisco": "*" * n + "z", "alternado": "*a" * (n // 2), "interrogacao": "*?" * (n // 2) + "z"}
+        usos = {"nome": lambda p: conformidade.glob_casa(p, conformidade.FERRAMENTA_DE_PR),
+                "lista": conformidade.nome_da_c18, "texto": conformidade.cita_o_dir_do_git}
+        for nome, padrao in padroes.items():
+            for uso, casar in usos.items():
+                with self.subTest(padrao=nome, uso=uso):
+                    inicio = time.process_time()  # a CPU, e não o relógio, que a carga da máquina alonga
+                    self.assertIs(casar(padrao), False)
+                    self.assertLess(time.process_time() - inicio, 1)
+
+    def test_o_mesmo_padrao_e_preparado_uma_vez_em_varios_casamentos(self):
+        self.assertGreaterEqual(len(conformidade.NOMES_DA_C18), 3)
+        usos = {"nome": lambda p: [conformidade.glob_casa(p, n) for n in ("a", "b", "c")], "lista": conformidade.nome_da_c18}
+        for uso, casar in usos.items():
+            padrao = f"so-deste-teste-{uso}-*z"  # nenhum outro teste o prepara: o primeiro casamento parte do zero
+            with self.subTest(uso=uso), mock.patch.object(conformidade.fnmatch, "translate",
+                                                          wraps=conformidade.fnmatch.translate) as preparo:
+                casar(padrao)
+                self.assertEqual(preparo.call_count, 1)  # conta, sem medir tempo: igual em máquina rápida e lenta
+
+    def test_o_colchete_que_nao_fecha_chega_literal_ao_preparo(self):
+        for padrao in ("so-deste-teste-[[[", "so-deste-teste-][[["):
+            with self.subTest(padrao=padrao), mock.patch.object(conformidade.fnmatch, "translate",
+                                                                wraps=conformidade.fnmatch.translate) as preparo:
+                conformidade.glob_casa(padrao, "a")
+                self.assertEqual(preparo.call_count, 1)
+                self.assertNotIn("[", preparo.call_args.args[0].replace("[[]", ""))  # aberto, custaria uma busca até o fim
+
+    def test_o_curinga_longo_nao_muda_a_decisao_da_linha(self):
+        longa = "*" * 120 + "z"
+        usos = {"programa": f"bin/{longa} docs", "alvo": f"mkfifo {longa}", "origem": f"cp {longa} \"$(echo docs)\"",
+                "lista": "ls " + " ".join(f"a{i}*z" for i in range(1000))}
+        for modo in ("projeto", "forge"):
+            for uso, comando in usos.items():  # os três que chamam `glob_casa` e muitas palavras com curinga
+                for fim, codigo in (("", 0), ("; git commit --no-verify -m x", 2)):
+                    with self.subTest(modo=modo, uso=uso, codigo=codigo):
+                        _, f = caso(modo, None, f"curinga-longo-{uso}-{codigo}", comando + fim, codigo)
+                        f.dados["prazo_de_producao"] = True
+                        if codigo:
+                            f.dados["esperado"]["stderr"] = "R-VERIFY: "
+                        self.executar_fixture(f, self._pasta_temporaria(), os.getpid())
 
     def conferir(self, modo, papel, linhas, codigo):
         casos = [caso(modo, papel, nome, comando, codigo) for nome, comando in linhas.items()]
