@@ -10,15 +10,15 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
-fc = SourceFileLoader("forge_check_git_em_lote", str(AQUI.parent / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_git_em_lote", AQUI.parent / "bin" / "forge-check")
 
 FALTA = "f" * 40  # sha40 que não existe no repositório
 

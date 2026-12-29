@@ -12,14 +12,14 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
-fc = SourceFileLoader("forge_check_base_igual", str(AQUI.parent / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_base_igual", AQUI.parent / "bin" / "forge-check")
 _spec = importlib.util.spec_from_file_location("catraca_base_igual", AQUI / "catraca.py")
 catraca = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(catraca)

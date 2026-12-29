@@ -2,15 +2,18 @@
 contariam como decisão do dono; o que eles não contam (citação no meio da linha, linha da ferramenta) segue entrando. Sem rede: o
 pedido é de mentira, em pasta temporária."""
 import shutil
+import sys
 import tempfile
 import unicodedata
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
-fc = SourceFileLoader("forge_check_anotar_historico", str(RAIZ / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_anotar_historico", RAIZ / "bin" / "forge-check")
 dono = fc.modulo_do_dono()
 
 PEDIDO = """---

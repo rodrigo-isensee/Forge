@@ -6,17 +6,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from apoio_carregar import carregar  # noqa: E402
 from apoio_conferida import gravar_conferida  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")
-fc = SourceFileLoader("forge_check_isencoes", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_isencoes", FORGE_CHECK)
 
 REVIEW = ("---\ntipo: review\ncontrato: 1\npedido: p1\nbranch: melhoria/x\ncommit: {c}\nparecer: aprovado\n"
           "revisor: forge:tech-lead\ndata: 2026-10-12\n---\n# Review\n")

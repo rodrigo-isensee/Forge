@@ -6,11 +6,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402
 from test_voltas import FORGE_CHECK, Raiz  # noqa: E402
 from test_forge import ambiente_limpo  # noqa: E402
@@ -177,7 +177,7 @@ class RaizDoRegistroNoForge(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.fc = SourceFileLoader("forge_check_raiz_do_registro", str(FORGE_CHECK)).load_module()
+        cls.fc = carregar("forge_check_raiz_do_registro", FORGE_CHECK)
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-raiz-registro-")).resolve()

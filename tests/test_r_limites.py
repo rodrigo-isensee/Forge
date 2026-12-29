@@ -4,13 +4,14 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-fc = SourceFileLoader("forge_check_r_limites", str(RAIZ / "bin" / "forge-check")).load_module()
 sys.path.insert(0, str(RAIZ / "tests"))
+from apoio_carregar import carregar  # noqa: E402
 from apoio_regra_id import ids  # noqa: E402
+
+fc = carregar("forge_check_r_limites", RAIZ / "bin" / "forge-check")
 
 
 class CitacaoDeTrecho(unittest.TestCase):

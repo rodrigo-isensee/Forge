@@ -88,8 +88,8 @@ class TetoDoRegistro(unittest.TestCase):
 
     def test_fuso_e_variavel_de_ambiente_nao_adiam_o_prazo(self):
         """Em subprocesso, com o relógio real em UTC: vencimento ontem dá o teto de hoje; vencimento hoje dá o ampliado."""
-        prova = ("import datetime,sys\nfrom importlib.machinery import SourceFileLoader\n"
-                 "fc=SourceFileLoader('fc','bin/forge-check').load_module();fe=fc.modulo_do_bin('forge_erros')\n"
+        prova = ("import datetime,sys\nsys.path.insert(0,'tests')\nfrom apoio_carregar import carregar\n"
+                 "fc=carregar('fc','bin/forge-check');fe=fc.modulo_do_bin('forge_erros')\n"
                  "d=datetime.datetime.now(datetime.timezone.utc).date()\n"
                  "for fim in (d-datetime.timedelta(days=1),d):fe.FIM_DO_AMPLIADO=fim;print(fc.teto_de_leitura('docs/pedidos/v049.md'))")
         for fuso in ("AAA+24:59", "AAA-24:59"):
