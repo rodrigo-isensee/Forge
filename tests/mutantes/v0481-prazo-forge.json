@@ -4,9 +4,9 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E7.23: na sessão do Forge, o prazo vencido recusa a linha com o marcador crítico (ou sem ele calculado)",
+      "guarda": "E7.23: na sessão do Forge, o prazo vencido recusa (v049 E1.4311: toda linha, com ou sem o marcador)",
       "arquivo": "hooks/_comum.py",
-      "de": "    if critico is not None and hook.marcado is not False and e_clone_do_forge(raiz_declarada()):",
+      "de": "    if critico is not None and e_clone_do_forge(raiz_declarada()):",
       "para": "    if False:",
       "testes": [
         "tests.test_hooks.PrazoVencidoNaSessaoDoForge.test_sessao_do_forge_recusa_so_a_linha_marcada"
