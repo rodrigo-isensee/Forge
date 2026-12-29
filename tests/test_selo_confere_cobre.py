@@ -16,9 +16,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_selo_e_entrega as harness  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 DECISAO_DA_E1_1 = '- DECISÃO DO DONO (2026-01-01 10:01): "na E1.1 use a função f".\n'
-PEDIDO = harness.PEDIDO.replace("- E1.2 (tech-lead): review do recurso X.\n",
+PEDIDO = trocar(harness.PEDIDO, "- E1.2 (tech-lead): review do recurso X.\n",
                                 "- E1.2 (tech-lead): review do recurso X.\n- E1.3 (node-backend): ajuste do recurso X.\n")
 BRIEF = "docs/briefs/exemplo-node-backend-1.md"
 VOLTA = "docs/briefs/exemplo-node-backend-2.md"
@@ -46,15 +47,15 @@ class Base(harness.Repositorio):
         self.assertEqual(rc, 0, saida)
         arq = self.proj / BRIEF
         texto = arq.read_text(encoding="utf-8").split("\n", 1)[1]
-        texto = texto.replace(f"Cobre: {cobre}\n", f"Cobre: {cobre}\n\n## Objetivo\nFazer X (E1).\n")
+        texto = trocar(texto, f"Cobre: {cobre}\n", f"Cobre: {cobre}\n\n## Objetivo\nFazer X (E1).\n")
         texto = re.sub(r'^- "E1\.\d+ \([^)]*\): [^"]*" \(E1\.\d+\)\n', "", texto, flags=re.M)  # a etapa citada fica só na linha abaixo
-        texto = texto.replace("- PREENCHER: o que esta etapa entrega, cada item citando o ID do pedido\n", f"- a função f em bin/app ({entregar})\n")
-        texto = texto.replace("- arquivos: PREENCHER: caminhos, pastas/ ou globs que esta etapa toca, tirados do desenho", "- arquivos: bin/app, docs/notas/")
+        texto = trocar(texto, "- PREENCHER: o que esta etapa entrega, cada item citando o ID do pedido\n", f"- a função f em bin/app ({entregar})\n")
+        texto = trocar(texto, "- arquivos: PREENCHER: caminhos, pastas/ ou globs que esta etapa toca, tirados do desenho", "- arquivos: bin/app, docs/notas/")
         corte, pronto = texto.index("## Marca de corte"), texto.index("## Pronto quando")
         texto = texto[:corte] + texto[pronto:]
         pronto, autor = texto.index("## Pronto quando"), texto.index("- PQ-N (cmd, do autor)")
         texto = (texto[:pronto] + "## Pronto quando\n- PQ-1 (cmd): `git rev-parse HEAD` · espera: rc=0\n- PQ-2 (arquivo): `test -e bin/app` · existe\n"
-                 + texto[autor:].replace("PQ-N", "PQ-3", 1))
+                 + trocar(texto[autor:], "PQ-N", "PQ-3", 1))
         for de, para in trocas:
             self.assertIn(de, texto)
             texto = texto.replace(de, para)
@@ -70,8 +71,8 @@ class Base(harness.Repositorio):
         texto = anterior.read_text(encoding="utf-8")
         sha = harness.hashlib.sha256(anterior.read_bytes()).hexdigest()
         cabecalho = re.search(r"^Etapa: .*\n", texto, re.M).group(0)
-        texto = texto.replace("Tipo: codigo\n", "Tipo: volta\n").replace(cabecalho, f"{cabecalho}Volta-de: {BRIEF} sha256 {sha}\n")
-        texto = texto.replace("## Entregar\n", "## Entregar (volta 1)\n")
+        texto = trocar(trocar(texto, "Tipo: codigo\n", "Tipo: volta\n"), cabecalho, f"{cabecalho}Volta-de: {BRIEF} sha256 {sha}\n")
+        texto = trocar(texto, "## Entregar\n", "## Entregar (volta 1)\n")
         for de, para in trocas:
             self.assertIn(de, texto)
             texto = texto.replace(de, para)
