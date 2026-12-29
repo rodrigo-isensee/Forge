@@ -32,7 +32,7 @@ PERMITIDAS = re.compile(r"core\.(?:repositoryformatversion|filemode|bare|logallr
                         r"|extensions\.objectformat|remote\.origin\.(?:url|fetch)|branch\..+\.(?:remote|merge)|user\.(?:name|email)")
 # Chave e valor exatos (sem prefixo): o que o `forge-copia clone` (SEM_GC) e o `git clone --no-tags` gravam. Não é a
 # CONFIG_PERMITIDA do forge-copia: chave vizinha (gc.recentObjectsHook, extensions.worktreeConfig) roda código ou esconde config.
-FIXAS = {"gc.auto": "0", "maintenance.auto": "false", "remote.origin.tagopt": "--no-tags"}
+FIXAS = {"gc.auto": "0", "maintenance.auto": "false", "remote.origin.tagopt": "--no-tags", "core.hookspath": ".githooks"}  # os hooks: o GIT_SEGURO anula
 
 
 def ambiente():

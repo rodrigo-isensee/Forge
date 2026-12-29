@@ -42,9 +42,9 @@ Como rodar sem o corte:
 - Log sem `fim:`, ou com `fim: código` 143, 130, 129 ou 1, não é sucesso: confira o PR no GitHub (aberto, `MERGED` ou fechado) e rode `bin/forge-fechar <pedido> --ref <branch> --limpar` para terminar a limpeza do que já foi mesclado; não repita o merge à mão.
 
 ## Ler a falha de um check
-Ao parar no passo 4 com check vermelho ou desconhecido, o script imprime, em stderr e no log, uma linha `para ler: ...` por execução (só imprime, nunca roda). O número vem do link do check (`/runs/<n>/job/<j>`, só dígitos); o nome do check e o resto do link nunca entram no comando, e link fora do padrão não gera linha. O resumo verde (`check <nome> <estado> run=<id> job=<id>`) usa a mesma extração do número. No sandbox o comando de leitura do log só funciona com o cache do `gh` numa pasta gravável, por isso a linha leva `XDG_CACHE_HOME=` apontando para o `TMPDIR` (entre aspas simples); sem `TMPDIR` sai `gh run view <run> --log-failed` puro, nunca com um `/tmp` previsível. Para ler à mão:
+Ao parar no passo 4 com check vermelho ou desconhecido, o script imprime, em stderr e no log, uma linha `para ler: ...` por execução (só imprime, nunca roda). O número vem do link do check (`/runs/<n>/job/<j>`, só dígitos); o nome do check e o resto do link nunca entram no comando, e link fora do padrão não gera linha. O resumo verde (`check <nome> <estado> run=<id> job=<id>`) usa a mesma extração do número. No sandbox o comando de leitura do log só funciona com o cache do `gh` numa pasta gravável, por isso a linha leva `XDG_CACHE_HOME=` apontando para o `TMPDIR` (entre aspas simples); sem `TMPDIR` sai `gh run view <run> --log-failed` puro, nunca com um `/tmp` previsível. Para ler à mão, com o caminho por extenso, sem variável:
 ```bash
-XDG_CACHE_HOME="$TMPDIR" gh run view <run> --log-failed
+XDG_CACHE_HOME=/tmp/claude-<uid>/s/<sessão>/scratchpad gh run view <run> --log-failed
 ```
 Medido contra o hook `conformidade` (sonda em pasta descartável): esse comando passa para os papéis que escrevem (por exemplo o `tech-lead`) e o papel só de leitura (`conferente`) o recusa por "variável na linha"; o hook não se afrouxa para isso, então o conferente lê o motivo pelo log do script ou pede ao integrador.
 
