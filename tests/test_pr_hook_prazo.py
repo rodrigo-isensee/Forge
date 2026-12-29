@@ -28,9 +28,15 @@ from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 BASE = FIXTURES / "parecer" / "pr-com-pareceres-aprovados.json"
 REFEZ = 97
+# A casa do `pwd` trocada pela do teste (`CASA_DO_TESTE`, só destes lançadores): o hook nunca lê a área do Forge da máquina.
+CASA_FICTICIA = """
+import os, pwd, types
+if os.environ.get("CASA_DO_TESTE"):
+    pwd.getpwuid = lambda uid: types.SimpleNamespace(pw_dir=os.environ["CASA_DO_TESTE"])
+"""
 # O hook como o Claude Code o roda (vigia de prazo de produção), com a checagem cara trocada por `os._exit(97)` e o tempo da decisão
 # (do início do processo, com a carga do `forge-check` como módulo, até a saída) gravado no arquivo do 3.o argumento.
-LANCADOR_SO_LE = """
+LANCADOR_SO_LE = CASA_FICTICIA + """
 import atexit, os, runpy, sys, time
 inicio = time.monotonic()
 sys.path.insert(0, sys.argv[1])
@@ -45,7 +51,7 @@ sys.argv = [sys.argv[2]]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
 # A1 do review (E20.11): o mesmo hook com a conferência de hoje (`cmd_pr`) lenta, para o vigia de produção vencer nela.
-LANCADOR_LENTO = """
+LANCADOR_LENTO = CASA_FICTICIA + """
 import runpy, sys, time
 sys.path.insert(0, sys.argv[1])
 import _comum
@@ -102,14 +108,16 @@ class PrHookPrazo(unittest.TestCase):
         tempo = self._pasta_temporaria() / "tempo"
         lancador = [sys.executable, "-c", LANCADOR_SO_LE, str(HOOKS), str(HOOKS / "parecer.py"), str(tempo)]
         with mock.patch.object(test_hooks, "lancador", lambda *a: lancador):
-            r = rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), {}, producao=True)
+            r = rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), getattr(self, "ambiente", {}),
+                      producao=True)
         return r, float(tempo.read_text(encoding="utf-8")) if tempo.exists() else None
 
     def hook_lento(self, raiz):
         """O hook com o vigia de produção e o `cmd_pr` lento: o prazo vence na conferência de hoje."""
         lancador = [sys.executable, "-I", "-c", LANCADOR_LENTO, str(HOOKS), str(HOOKS / "parecer.py")]
         with mock.patch.object(test_hooks, "lancador", lambda *a: lancador):
-            return rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), {}, producao=True)
+            return rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None),
+                         getattr(self, "ambiente", {}), producao=True)
 
     def um_registro(self, raiz):
         """(pasta, o registro do head): conta antes de desempacotar, para a base sem gravação falhar por asserção (A1 do QA, E20.11)."""
