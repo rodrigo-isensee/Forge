@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "LIMPEZA-AO-FIM-DO-ITEM: clone confere stash e todas as refs",
       "arquivo": "bin/forge-copia",
-      "de": "    if worktree:\n        conferir.append",
-      "para": "    if not worktree:\n        conferir.append",
+      "de": "    if worktree:\n        if commits:\n            conferir.append",
+      "para": "    if not worktree:\n        if commits:\n            conferir.append",
       "testes": [
         "tests.test_forge_copia.Limpar.test_stash_fica"
       ]
