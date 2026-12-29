@@ -26,8 +26,8 @@ upstream e sem cair na base; branch que não está no remoto: apaga o clone e sa
 allowWrite da sessão; no projeto, fica dentro da pasta dele (gravável no sandbox), fora do git por um .gitignore `*`. Recusa destino fora dela (inclusive por `..` ou
 link simbólico), a própria pasta, destino já ocupado, e nome de branch ou base que pareça opção. Nunca força nada.
 COPIA-LIGA-HOOKS (v052 E900.678): o clone cujo commit traz a pasta .githooks nasce com core.hooksPath=.githooks na config dele, e a
-saída diz; sem a pasta, com a gravação falhando ou com core.hooksPath já dado pela config do usuário, só avisa. O --revisao fica sem:
-o commit e o envio do revisor rodariam código da branch de outra pessoa.
+saída diz; sem a pasta, com a gravação falhando ou com outro core.hooksPath já na config do usuário, só avisa; se o de lá já é a
+.githooks, diz que os hooks já rodam. O --revisao não liga: o commit e o envio do revisor rodariam código da branch de outra pessoa.
 CLONE-NOME-UNICO: destino já ocupado (cópia de outra branch ou em uso por outro agente) nunca é reusado; a recusa diz a branch dele
 e sugere um nome livre na mesma pasta, <branch-sem-prefixo>-<papel> (sem --papel, <branch-sem-prefixo>), com -2, -3... se já tomado.
 O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópia só do agente destino (branch e papel; E172.7).
@@ -360,9 +360,13 @@ def ligar_hooks(copia, revisao):
     if revisao:  # os hooks da branch rodariam no commit e no envio de quem revisa
         print("forge-copia: cópia de revisão: não liguei os hooks, que são código da branch revisada", file=sys.stderr)
         return
+    do_usuario = ler(["git", "-C", copia, "config", "--get", "core.hooksPath"])[1].strip()
     if ler(["git", "-C", copia, "cat-file", "-t", f"HEAD:{GANCHOS_DO_FORGE}"])[1].strip() != "tree":
         motivo = f"o commit copiado não tem a pasta {GANCHOS_DO_FORGE}; quando tiver"  # repositório sem hooks é normal: sem `aviso:`
-    elif ler(["git", "-C", copia, "config", "--get", "core.hooksPath"])[1].strip():  # como no forge-init: o do usuário não se troca
+    elif os.path.normpath(do_usuario) == GANCHOS_DO_FORGE:
+        print(f"forge-copia: os hooks do repositório já rodam nesta cópia: a sua config já tem core.hooksPath={do_usuario}", file=sys.stderr)
+        return
+    elif do_usuario:  # como no forge-init: o do usuário não se troca
         motivo = "aviso: core.hooksPath já vem da sua config e fica como está; para usar os do repositório"
     elif git("config", "--file", os.path.join(copia, ".git", "config"), "core.hooksPath", GANCHOS_DO_FORGE):
         motivo = "aviso: o git não gravou a config da cópia; para tentar de novo"

@@ -19,6 +19,16 @@ from ambiente_git import sem_manutencao  # noqa: E402
 BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
 
 
+def versionar(git, pasta, caminho=".githooks/pre-push"):
+    """Commit na branch corrente de `pasta`, pelo `git` do teste, com um hook que deixa a marca `rodou` na raiz da cópia em que roda."""
+    hook = pasta / caminho
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\ntouch rodou\n")
+    hook.chmod(0o755)
+    git(pasta, "add", caminho)
+    git(pasta, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "hooks")
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         proc_legivel.ligar(self)
@@ -183,19 +193,12 @@ class LigaHooks(Base):
     def setUp(self):
         super().setUp()
         self.config_global = self.home / "gitconfig"
-        self.config_global.write_text("[user]\n\tname = t\n\temail = t@t\n")
+        self.config_global.touch()
         self.env["GIT_CONFIG_GLOBAL"] = str(self.config_global)
 
-    def versionar(self, caminho=".githooks/pre-push"):
-        """Commit na branch corrente da origem com um hook que deixa a marca `rodou` na raiz da cópia."""
-        hook = self.origem / caminho
-        hook.parent.mkdir(exist_ok=True)
-        hook.write_text("#!/bin/sh\ntouch rodou\n")
-        hook.chmod(0o755)
-        self.git(self.origem, "add", caminho)
-        self.git(self.origem, "commit", "-q", "-m", "hooks")
-
-    def clonar(self, *extra, branch="melhoria/h"):
+    def clonar(self, *extra, branch="melhoria/h", hook=".githooks/pre-push"):
+        if hook:
+            versionar(self.git, self.origem, hook)
         d = self.pasta / "wt" / "h"
         r = self.copia("clone", str(d), "--branch", branch, "--origem", str(self.origem), *extra)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -203,8 +206,7 @@ class LigaHooks(Base):
 
     def valor(self, d):
         """Os valores de core.hooksPath na config da própria cópia."""
-        return subprocess.run(["git", "config", "--local", "--get-all", "core.hooksPath"], cwd=d, env=self.env,
-                              capture_output=True, text=True).stdout.split()
+        return [linha.split()[-1] for linha in (d / ".git" / "config").read_text().splitlines() if "hooksPath" in linha]
 
     def assertAvisa(self, d, saida, motivo):
         self.assertEqual(self.valor(d), [])
@@ -213,43 +215,45 @@ class LigaHooks(Base):
         self.assertNotIn("liguei os hooks", saida)
 
     def test_clone_nasce_com_os_hooks_ligados_e_o_envio_os_roda(self):
-        self.versionar()
-        antes = self.config_global.read_bytes(), (self.origem / ".git" / "config").read_bytes()
+        antes =self.config_global.read_bytes(), (self.origem / ".git" / "config").read_bytes()
         d, saida = self.clonar()
         self.assertEqual(self.valor(d), [".githooks"])
         self.assertIn("liguei os hooks do repositório nesta cópia (core.hooksPath=.githooks)", saida)
-        self.assertNotIn("a cópia está sem os hooks", saida)
         self.assertEqual((self.config_global.read_bytes(), (self.origem / ".git" / "config").read_bytes()), antes)
         self.git(d, "push", "-q", "origin", "melhoria/h")
         self.assertTrue((d / "rodou").exists(), "o pre-push versionado não rodou no envio")
 
     def test_sem_a_pasta_no_commit_avisa_e_a_copia_segue(self):
-        self.assertAvisa(*self.clonar(), "não tem a pasta .githooks")
+        self.assertAvisa(*self.clonar(hook=None), "não tem a pasta .githooks")
 
     def test_githooks_que_nao_e_pasta_nao_liga(self):
-        self.versionar(".githooks")  # um arquivo comum com o nome da pasta
-        self.assertAvisa(*self.clonar(), "não tem a pasta .githooks")
+        self.assertAvisa(*self.clonar(hook=".githooks"), "não tem a pasta .githooks")  # um arquivo comum com o nome da pasta
 
     def test_hooks_da_config_do_usuario_nao_sao_trocados(self):
-        self.versionar()
-        with self.config_global.open("a") as f:
-            f.write("[core]\n\thooksPath = /outra/ferramenta\n")
+        self.config_global.write_text("[core]\n\thooksPath = /outra/ferramenta\n")
         self.assertAvisa(*self.clonar(), "já vem da sua config")
 
+    def test_config_do_usuario_que_ja_liga_os_do_repositorio_e_dita(self):
+        self.config_global.write_text("[core]\n\thooksPath = ./.githooks/\n")  # a mesma pasta, noutra escrita
+        d, saida = self.clonar()
+        self.assertEqual(self.valor(d), [])
+        self.assertIn("os hooks do repositório já rodam nesta cópia", saida)
+        self.assertNotIn("a cópia está sem os hooks", saida)
+        self.git(d, "push", "-q", "origin", "melhoria/h")
+        self.assertTrue((d / "rodou").exists(), "a saída diz que os hooks rodam, e o pre-push não rodou")
+
     def test_gravacao_que_falha_avisa_e_a_copia_segue(self):
-        self.versionar()
-        falsos = self.home / "falsos"
-        falsos.mkdir()
-        (falsos / "git").write_text(f'#!/bin/sh\n[ "$1 $2" = "config --file" ] && exit 4\nexec {shutil.which("git")} "$@"\n')
-        (falsos / "git").chmod(0o755)
-        self.env["PATH"] = f"{falsos}:{self.env['PATH']}"
+        falso = self.fora / "git"
+        falso.write_text(f'#!/bin/sh\n[ "$1 $2" = "config --file" ] && exit 4\nexec {shutil.which("git")} "$@"\n')
+        falso.chmod(0o755)
+        self.env["PATH"] = f"{self.fora}:{self.env['PATH']}"
         self.assertAvisa(*self.clonar(), "o git não gravou a config da cópia")
 
     def test_copia_de_revisao_nasce_sem_os_hooks_da_branch(self):
         self.git(self.origem, "switch", "-q", "-c", "melhoria/r")
-        self.versionar()
+        versionar(self.git, self.origem)
         self.git(self.origem, "switch", "-q", "develop")
-        d, saida = self.clonar("--revisao", branch="melhoria/r")
+        d, saida = self.clonar("--revisao", branch="melhoria/r", hook=None)
         self.assertEqual(self.valor(d), [])
         self.assertIn("cópia de revisão: não liguei os hooks", saida)
         self.git(d, "push", "-q", "origin", "HEAD:refs/heads/melhoria/r2")
@@ -704,16 +708,9 @@ class Limpar(Base):
         self.assertFalse(d.exists())
 
     def test_clone_que_nasceu_com_os_hooks_ligados_e_apagado(self):
-        """COPIA-LIGA-HOOKS: o valor que o clone grava é o que a limpeza aceita."""
-        (self.origem / ".githooks").mkdir()
-        (self.origem / ".githooks" / "pre-push").write_text("#!/bin/sh\n")
-        self.git(self.origem, "add", ".githooks/pre-push")
-        self.git(self.origem, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "hooks")
-        d = self.clone()
-        self.assertIn("hooksPath = .githooks", (d / ".git" / "config").read_text())
-        r = self.copia("limpar", str(d))
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertFalse(d.exists())
+        """COPIA-LIGA-HOOKS: a limpeza aceita o valor que o clone grava (que ele grava, quem prova é o LigaHooks)."""
+        versionar(self.git, self.origem)
+        self.test_clone_de_pr_fechado_sem_merge_e_apagado()
 
     def test_worktree_de_pr_fechado_sai_e_a_branch_fica(self):
         d = self.pasta / "wt" / "w1"
