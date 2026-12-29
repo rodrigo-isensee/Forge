@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-fechar-limpar-reflog",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "E900.718: o arquivo do .git que o git não lê inteiro segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if git_ilegivel; then return 0; fi\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_link_sem_alvo_no_git_e_nomeado"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "E900.718: o reflog que cita commit ausente segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "--tags='arquivo/*' 2>&1 | mudancas",
+      "para": "--tags='arquivo/*' 2>/dev/null | mudancas",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_que_cita_commit_ausente_fica"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "E900.718: o servidor que chega vazio à comparação não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "awk '!dela { v[$0]; next }",
+      "para": "awk 'NR == FNR { v[$0]; next }",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_servidor_que_chega_vazio_a_comparacao_fica"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "E900.718: o reflog que chega vazio à comparação não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "END { exit !n }' <(",
+      "para": "END { exit 0 }' <(",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_que_chega_vazio_a_comparacao_fica"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "E900.718: a última linha do reflog sem quebra segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$(tail -c 1 \"$1\" | wc -l)\" -eq 1 ]",
+      "para": "true",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_com_linha_estragada_fica"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "E900.718: o grep que falha ao conferir o reflog segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$?\" -eq 1 ]; }; }'",
+      "para": "[ \"$?\" -ne 0 ]; }; }'",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_que_o_grep_nao_confere_fica"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "E900.718: a linha do reflog fora do formato segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "grep -qavE \"$0\" \"$1\";",
+      "para": "false;",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_com_linha_estragada_fica"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "E900.718: o reflog vazio não segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "'[ ! -s \"$1\" ] || {",
+      "para": "'false || {",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_vazio_ou_ausente_nao_prende_o_clone"
+      ]
+    }
+  ]
+}

@@ -1075,7 +1075,7 @@ indice_sem_marca() {
 # branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
 # (só do clone) faz o rev-list falhar: fica. Submódulo (gitlink no índice ou `.git/modules`): fica, porque o `status` não entra nele (o git
 # filho do submódulo leria os filtros da config dele, SEG-GIT-FORA-DO-SANDBOX). Usa `g`, `d`, `pontas` e `lida` de quem chama (limpar_clones,
-# limpar_antigos). Antes de tudo, pasta_em_outro_lugar; por último, so_no_reflog: as duas definem `segura` para quem chama.
+# limpar_antigos). Antes de tudo, pasta_em_outro_lugar; por último, git_ilegivel e so_no_reflog: as três definem `segura` para quem chama.
 preso_na_copia() {
   local fora
   segura=""
@@ -1090,17 +1090,35 @@ preso_na_copia() {
     || mudanca_na_copia || [ -n "$fora" ] \
     || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
   then return 0; fi
+  if git_ilegivel; then return 0; fi
   so_no_reflog
 }
-# LIMPAR-GIT-PONTOS-CEGOS (v052 E900.651), os dois casos que o `forge-copia limpar` já segura. Cada uma dá 0 (fica) com o aviso na tela e, em
-# `segura`, a leitura que mostra o motivo; erro do git também segura.
+# LIMPAR-GIT-PONTOS-CEGOS (v052 E900.651, E900.718), os casos que o `forge-copia limpar` já segura e o reflog estragado. Cada uma dá 0 (fica) com o
+# aviso na tela e, em `segura`, a leitura que mostra o motivo; erro do git também segura. O `return 0` é explícito: aviso que não se escreve não solta.
 # pasta_em_outro_lugar: a pasta de trabalho do git de "${g[@]}" não é "$d" (core.worktree): o status olha a outra, e o que está em "$d" sumiria calado.
 pasta_em_outro_lugar() {
   local topo
   topo="$("${g[@]}" rev-parse --show-toplevel 2>/dev/null)" || topo=""
   [ "$topo" != "$(cd "$d" && pwd -P)" ] || return 1
-  segura="rev-parse --show-toplevel"
-  echo "aviso: o clone $d tem a pasta de trabalho em outro lugar, ou o git não a diz; confira com $(conferencia "$d" "$segura")" >&2
+  segura="$(conferencia "$d" rev-parse --show-toplevel)"
+  echo "aviso: o clone $d tem a pasta de trabalho em outro lugar, ou o git não a diz; confira com $segura" >&2
+  return 0
+}
+# git_ilegivel (E900.718): o git pula calado o reflog que não abre e a linha dele que não entende (estragada, ou a última sem quebra de linha). O find
+# acha o primeiro arquivo do `.git` sem leitura ou link sem alvo (como o fora_da_vista do forge-copia) e o primeiro reflog com linha fora do formato.
+git_ilegivel() {
+  local ruim formato='^[0-9a-f]{40}([0-9a-f]{24})? [0-9a-f]{40}([0-9a-f]{24})? [^>]*> [1-9][0-9]* [+-][0-9]{4}'
+  ruim="$(find "$d/.git" ! -readable -print -quit 2>/dev/null)" || ruim="$d/.git"
+  if [ -z "$ruim" ] && [ -e "$d/.git/logs" ]; then
+    # shellcheck disable=SC2016  # $0 e $1 são do sh de dentro: o formato e o reflog; só o código 1 do grep prova que toda linha casa
+    ruim="$(LC_ALL=C find "$d/.git/logs/" -xtype f ! -exec sh -c \
+      '[ ! -s "$1" ] || { [ "$(tail -c 1 "$1" | wc -l)" -eq 1 ] && { grep -qavE "$0" "$1"; [ "$?" -eq 1 ]; }; }' "$formato" {} \; \
+      -print -quit 2>/dev/null)" || ruim="$d/.git/logs"
+  fi
+  [ -n "$ruim" ] || return 1
+  segura="ls -ld -- $(printf '%q' "$ruim")"
+  echo "aviso: o clone $d tem no .git o que o git não lê inteiro (link sem alvo, arquivo sem leitura ou reflog estragado): $(printf '%q' "$ruim"); confira com $segura" >&2
+  return 0
 }
 # mudancas <git>: dos commits da entrada, uma linha por arquivo mudado contra cada pai, sem repetir: modo e blob finais (zeros: apagado) e caminho.
 mudancas() {
@@ -1111,19 +1129,20 @@ mudancas() {
 # Commit do servidor é o que as pontas lidas agora ou os heads mesclados alcançam, nunca "o objeto existe" (os objetos podem ser compartilhados).
 # Emendado, dividido ou refeito com os mesmos arquivos sai, como o commit vazio; versão intermediária não enviada fica. O da tag arquivo/* não conta,
 # como no --all. Roda depois da conta do --all, que já provou na origem as refs remotas do clone. Servidor lido pela metade só segura mais.
-# O git pula calado o reflog que não abre: o find o acha (arquivo sem leitura ou link sem alvo no `.git`, como o fora_da_vista do forge-copia).
+# O reflog que cita commit ausente só dá aviso, com código 0: o `2>&1` leva o aviso ao diff-tree, que repete a linha que não é sha, e ela segura.
+# Na comparação, o servidor vazio segura tudo, e os restos que não chegam ao awk dão erro.
 so_no_reflog() {
   local restos
-  restos="$("${g[@]}" rev-list --reflog --not --remotes --tags='arquivo/*' 2>/dev/null | mudancas "${g[@]}" || echo erro)"
+  restos="$("${g[@]}" rev-list --reflog --not --remotes --tags='arquivo/*' 2>&1 | mudancas "${g[@]}" || echo erro)"
   if [ -n "$restos" ]; then
     # shellcheck disable=SC2086  # uma ponta por palavra
     [ -n "$no_servidor" ] || no_servidor="$(printf '%s\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git)"
-    restos="$(LC_ALL=C awk 'NR == FNR { v[$0]; next } !($0 in v)' <(printf '%s\n' "$no_servidor") - <<<"$restos" || echo erro)"
+    restos="$(LC_ALL=C awk '!dela { v[$0]; next } { n++ } !($0 in v) { print } END { exit !n }' <(printf '%s\n' "$no_servidor") dela=1 - <<<"$restos" || echo erro)"
   fi
-  restos="$restos$(find "$d/.git" ! -readable -print -quit 2>/dev/null || echo erro)"
   [ -n "$restos" ] || return 1
-  segura="rev-list --oneline --reflog --not --remotes"
-  echo "aviso: o clone $d guarda só no reflog conteúdo que não está no servidor, ou o reflog não se lê; confira com $(conferencia "$d" "$segura")" >&2
+  segura="$(conferencia "$d" rev-list --oneline --reflog --not --remotes)"
+  echo "aviso: o clone $d guarda só no reflog conteúdo que não está no servidor, ou o reflog não se lê; confira com $segura" >&2
+  return 0
 }
 limpar_clones() {
   local d url_aqui url_dela sha_dela comum h ancestral marcado segura="" pontas="" no_servidor="" lida=0
@@ -1157,7 +1176,7 @@ $(conferencia "$d" remote -v)"
       if [ -n "$segura" ]; then
         pend_cmds="$pend_cmds
 # confira o que segura o clone; só apague depois de decidir
-$(conferencia "$d" "$segura")"
+$segura"
         continue
       fi
       if [ "$marcado" = 1 ]; then pend_cmds="$pend_cmds

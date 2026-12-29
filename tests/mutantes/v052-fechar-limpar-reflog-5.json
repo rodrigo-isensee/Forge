@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-fechar-limpar-reflog",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "E900.718: o clone sem reflog não fica preso",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -z \"$ruim\" ] && [ -e \"$d/.git/logs\" ]; then\n",
+      "para": "  if [ -z \"$ruim\" ]; then\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_vazio_ou_ausente_nao_prende_o_clone"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "E900.718: a varredura do reflog que falha segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| ruim=\"$d/.git/logs\"",
+      "para": "|| :",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_varredura_do_reflog_que_falha_fica"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "E900.718: o .git que o git lê inteiro não segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -n \"$ruim\" ] || return 1\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_conteudo_so_na_tag_arquivo_nao_prende_o_clone"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "E900.718: o arquivo já achado não é trocado pela varredura do reflog",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -z \"$ruim\" ] && [ -e \"$d/.git/logs\" ]; then\n",
+      "para": "  if [ -e \"$d/.git/logs\" ]; then\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_link_sem_alvo_no_git_e_nomeado"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "E900.718: a data zerada, que o git recusa, conta como linha estragada",
+      "arquivo": "bin/forge-fechar",
+      "de": "[^>]*> [1-9][0-9]* ",
+      "para": "[^>]*> [0-9]* ",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_com_linha_estragada_fica"
+      ]
+    }
+  ]
+}

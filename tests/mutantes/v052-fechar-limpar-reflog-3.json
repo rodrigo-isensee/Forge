@@ -51,6 +51,36 @@
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_refeito_que_deixou_conteudo_fora_do_servidor_fica"
       ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E900.718: o aviso da pasta de trabalho que não se escreve não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "ou o git não a diz; confira com $segura\" >&2\n  return 0\n",
+      "para": "ou o git não a diz; confira com $segura\" >&2\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_que_nao_se_escreve_nao_solta_o_clone"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E900.718: o aviso do reflog que não se escreve não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "ou o reflog não se lê; confira com $segura\" >&2\n  return 0\n",
+      "para": "ou o reflog não se lê; confira com $segura\" >&2\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_que_nao_se_escreve_nao_solta_o_clone"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "E900.718: o aviso do arquivo que o git não lê, quando não se escreve, não solta o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "$(printf '%q' \"$ruim\"); confira com $segura\" >&2\n  return 0\n",
+      "para": "$(printf '%q' \"$ruim\"); confira com $segura\" >&2\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_que_nao_se_escreve_nao_solta_o_clone"
+      ]
     }
   ]
 }

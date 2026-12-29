@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "E900.651: o conteúdo que só o reflog guarda segura o clone",
       "arquivo": "bin/forge-fechar",
-      "de": "  then return 0; fi\n  so_no_reflog\n",
-      "para": "  then return 0; fi\n  false\n",
+      "de": "return 0; fi\n  so_no_reflog\n",
+      "para": "return 0; fi\n  false\n",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_commit_so_no_reflog_fica"
       ]

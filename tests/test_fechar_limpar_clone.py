@@ -8,6 +8,7 @@ import os
 import pty
 import re
 import select
+import shutil
 import signal
 import subprocess
 import sys
@@ -425,13 +426,23 @@ class LimparCloneNaoListado(unittest.TestCase):
         (d / "novo").write_text("so aqui\n", encoding="utf-8")
         self.assertEqual(self.git("status", "--porcelain", cwd=d), "")
 
-    def fica_com(self, d, r, leitura, motivo):
+    def fica_por(self, d, r, comando, motivo):
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertTrue(d.is_dir())
         self.assertTrue(self.resumo(r)[0].endswith(" clone=pendente"), r.stdout)
-        self.assertIn(f"# confira o que segura o clone; só apague depois de decidir\n{PREFIXO}{d} {leitura}\n", r.stdout)
+        self.assertIn(f"# confira o que segura o clone; só apague depois de decidir\n{comando}\n", r.stdout)
         self.assertIn(f"aviso: o clone {d} {motivo}", r.stderr)
         self.assertNotIn("rm -rf", r.stdout)
+
+    def fica_com(self, d, r, leitura, motivo):
+        self.fica_por(d, r, f"{PREFIXO}{d} {leitura}", motivo)
+
+    def fica_pelo_arquivo(self, d, r, arquivo):  # o aviso nomeia o arquivo do `.git`, e a leitura sugerida mostra algo
+        nome = str(arquivo).replace(" ", "\\ ")
+        self.fica_por(d, r, f"ls -ld -- {nome}", "tem no .git o que o git não lê inteiro (link sem alvo, arquivo sem leitura ou reflog "
+                                                 f"estragado): {nome}; confira com ls -ld -- {nome}\n")
+        leitura = subprocess.run(["bash", "-c", f"ls -ld -- {nome}"], capture_output=True, text=True, timeout=30)
+        self.assertIn(str(arquivo), leitura.stdout, leitura.stderr)
 
     def test_commit_so_no_reflog_fica(self):
         d = self.clone()
@@ -546,12 +557,99 @@ class LimparCloneNaoListado(unittest.TestCase):
     def test_varredura_do_git_que_falha_fica(self):
         d = self.clone()
         self.embrulhar("find", 'case " $* " in *" ! -readable "*) exit 1 ;; esac')
-        self.fica_com(d, self.limpar(), self.NO_REFLOG, self.MOTIVO)
+        self.fica_pelo_arquivo(d, self.limpar(), d / ".git")
+
+    def test_varredura_do_reflog_que_falha_fica(self):
+        d = self.clone()
+        self.embrulhar("find", 'case "$1" in */.git/logs/) exit 1 ;; esac')
+        self.fica_pelo_arquivo(d, self.limpar(), d / ".git" / "logs")
+
+    def test_reflog_que_o_grep_nao_confere_fica(self):
+        d = self.clone()
+        shutil.rmtree(d / ".git" / "logs" / "refs")
+        self.embrulhar("grep", 'case "$1" in -qavE) exit 2 ;; esac')
+        self.fica_pelo_arquivo(d, self.limpar(), d / ".git" / "logs" / "HEAD")
+
+    # O awk que compara o reflog com o servidor é o único com `($0 in v)`.
+    def com_a_comparacao(self, antes):
+        self.embrulhar("awk", f'case "$1" in *"(\\$0 in v)"*) {antes} ;; esac')
 
     def test_comparacao_com_o_servidor_que_falha_fica(self):
         d, = self.refeito(lambda d: self.commit(d, "rascunho", novo="1\n2\n"))
-        self.embrulhar("awk", 'case "$1" in "NR == FNR { v[\\$0]; next }"*) exit 1 ;; esac')
+        self.com_a_comparacao("exit 1")
         self.fica_com(d, self.limpar(), self.NO_REFLOG, self.MOTIVO)
+
+    def test_servidor_que_chega_vazio_a_comparacao_fica(self):
+        d = self.clone()
+        self.so_no_reflog(d)
+        self.com_a_comparacao('set -- "$1" /dev/null "${@:3}"')
+        self.fica_com(d, self.limpar(), self.NO_REFLOG, self.MOTIVO)
+
+    def test_reflog_que_chega_vazio_a_comparacao_fica(self):
+        d = self.clone()
+        self.so_no_reflog(d)
+        self.com_a_comparacao("exec < /dev/null")
+        self.fica_com(d, self.limpar(), self.NO_REFLOG, self.MOTIVO)
+
+    # A tela que recusa escrita, com o SIGPIPE ignorado: o primeiro aviso derruba quem grava o log e os seguintes falham no `echo`.
+    def test_aviso_que_nao_se_escreve_nao_solta_o_clone(self):
+        clones = [self.clone(f"c{i}") for i in range(4)]
+        for d in clones[:2]:
+            self.so_no_reflog(d)
+        self.pasta_em_outro_lugar(clones[2])
+        self.estragar_reflog(clones[3], lambda linha, sha: linha.replace(sha, "z" * 40))
+        self.mesclado()
+        with open("/dev/full", "w") as cheia:
+            r = subprocess.run(["bash", str(ff.fechar_base.SCRIPT), "p1", "--ref", "melhoria/x", "--limpar"], cwd=self.proj, env=self.env,
+                               stdout=subprocess.PIPE, stderr=cheia, text=True, timeout=60,
+                               preexec_fn=lambda: signal.signal(signal.SIGPIPE, signal.SIG_IGN), restore_signals=False)
+        self.assertEqual([d.is_dir() for d in clones], [True] * 4, r.stdout)
+
+    # E900.718: o git pula calado a linha do reflog que não entende; só o HEAD guarda aqui o commit desfeito, na última linha.
+    def estragar_reflog(self, d, estrago):
+        sha = self.so_no_reflog(d)
+        (d / ".git" / "logs" / "refs" / "heads" / "melhoria" / "x").unlink()
+        reflog = d / ".git" / "logs" / "HEAD"
+        *antes, linha, _ = reflog.read_text(encoding="utf-8").splitlines(keepends=True)
+        self.assertIn(sha, linha)
+        reflog.write_text("".join(antes) + estrago(linha, sha), encoding="utf-8")
+        self.assertEqual(self.git("rev-list", "--reflog", "--not", "--remotes", cwd=d), "")
+        return reflog
+
+    def test_reflog_com_linha_estragada_fica(self):
+        casos = {
+            "sha que não é hexadecimal": lambda linha, sha: linha.replace(sha, "z" * 40),
+            "sha cortado": lambda linha, sha: linha.replace(sha, sha[:39]),
+            "autor sem o fim": lambda linha, sha: linha.replace(">", ""),
+            "data zerada": lambda linha, sha: re.sub(r"> \d+ ", "> 0 ", linha),
+            "última linha sem quebra": lambda linha, sha: linha.rstrip("\n"),
+        }
+        clones = [self.clone(f"c{i}") for i in range(len(casos))]
+        reflogs = [self.estragar_reflog(d, estrago) for d, estrago in zip(clones, casos.values())]
+        r = self.limpar()
+        for caso, d, reflog in zip(casos, clones, reflogs):
+            with self.subTest(caso=caso):
+                self.fica_pelo_arquivo(d, r, reflog)
+
+    def test_reflog_que_cita_commit_ausente_fica(self):  # a linha tem forma boa: o git só avisa, com código 0
+        d = self.clone()
+        self.estragar_reflog(d, lambda linha, sha: linha.replace(sha, "1" * 40))
+        self.fica_com(d, self.limpar(), self.NO_REFLOG, self.MOTIVO)
+
+    def test_reflog_vazio_ou_ausente_nao_prende_o_clone(self):
+        vazio, ausente = self.clone("c1"), self.clone("c2")
+        (vazio / ".git" / "logs" / "HEAD").write_text("")
+        shutil.rmtree(ausente / ".git" / "logs")
+        r = self.limpar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual([vazio.exists(), ausente.exists()], [False, False], r.stderr)
+
+    def test_link_sem_alvo_no_git_e_nomeado(self):
+        d = self.clone()
+        link = d / ".git" / "hooks" / "um gancho"
+        link.parent.mkdir(exist_ok=True)
+        link.symlink_to(self.tmp / "nao-existe")
+        self.fica_pelo_arquivo(d, self.limpar(), link)
 
     def test_reflog_que_o_git_nao_le_fica(self):
         d = self.clone()
@@ -565,7 +663,7 @@ class LimparCloneNaoListado(unittest.TestCase):
         (d / ".git" / "logs" / "HEAD").symlink_to(self.tmp / "nao-existe")
         (d / ".git" / "logs" / "refs" / "heads" / "melhoria" / "x").unlink()
         self.assertEqual(self.git("rev-list", "--reflog", "--not", "--remotes", cwd=d), "")
-        self.fica_com(d, self.limpar(), self.NO_REFLOG, self.MOTIVO)
+        self.fica_pelo_arquivo(d, self.limpar(), d / ".git" / "logs" / "HEAD")
 
     def test_pasta_de_trabalho_em_outro_lugar_fica(self):
         d = self.clone()
