@@ -6285,9 +6285,10 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         entregar.append(f"- {PREENCHER}: nenhum achado bloqueante lido dos pareceres\n")
     seguro = interpolacao_segura(pedido=pedido_id, branch=branch, base=a.base, sha=sha_base)  # G-5: a Branch do anterior é `\S+`
     provas = provas_do_pq(pedido_id, branch, nome_do_papel(destino))
+    pelo_ci = e_o_forge(Path(raiz))  # corte 1C (E900.755): no Forge a prova é o CI, sem os logs do autor, como no `montar_brief`
     if seguro:  # BRIEF-VOLTA-LOGS-DE-NOME-COMUM: o Entregar cria os logs que o PQ do autor lê (a conferência do brief, EJ 96)
         _, mutantes, _, pronto_log = provas.split()
-        entregar.append(f"- grave a rodada de mutantes em {mutantes} e a de pronto em {pronto_log} (os logs do PQ do autor, por pedido, branch e papel)\n")
+        entregar += [] if pelo_ci else [f"- grave a rodada de mutantes em {mutantes} e a de pronto em {pronto_log} (os logs do PQ do autor, por pedido, branch e papel)\n"]
     for p in pareceres:
         for achado in p["achados"]:
             if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos:
@@ -6314,10 +6315,12 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     comando = forge_check_da_entrega(raiz, anteriores + "".join(entregar))
     pronto = [f"- PQ-{proximo} (cmd, do autor): `{comando} entrega {caminho_impresso(pedido_id)} --branch {caminho_impresso(branch)} --base {caminho_impresso(a.base)} --base-sha {sha_base}{provas} "
               f"--etapa codigo --desde {desde_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base))[0] if bases else PREENCHER}` · espera: rc=0"] if seguro else []
+    if seguro and pelo_ci:
+        pronto = [pq_da_entrega_pelo_ci(f"PQ-{proximo}", comando, pedido_id, branch)]
     if a.etapa in ETAPAS_DE_MERGE:
         pronto.append(pq_de_merge(a.base).replace("PQ-N", f"PQ-{proximo + len(pronto)}"))
     pronto.append(f"- PQ-{proximo + len(pronto)} (cmd, do autor): `bin/forge-mutante --cobertura --base {sha_base}` · espera: rc=0")
-    saida += acrescentar(copiado("Pronto quando"), pronto)
+    saida += acrescentar(copiado("Pronto quando"), pronto + ([COMO_GRAVAR_OS_LOGS] if seguro and not pelo_ci else []))
     saida += copiado("Relatório")
     return "".join(saida), 0, []
 
@@ -12312,12 +12315,31 @@ TESTE_DOS_ACHADOS = "tests.test_forge_mutante.ConferirTodas"  # H3 (a): o AR-12 
 
 # G3-ENTREGA-PELO-CI (v0481 E28.6, F2 partes 2 e 3): no Forge, a prova do pronto é o CI do PR no head entregue, que a conferência da
 # entrega lê (`prova_do_ci`); o brief de código não pede o D2 nem a bateria local ao autor, só os testes afetados para se guiar.
+# BRIEF-GERAR-DEFEITOS, corte 1C (v052 E900.755): os dois status do espera.yml que a `FORA_DA_ENTREGA` já não conta, ditos no brief
+STATUS_DE_ESPERA = ("os status `bateria (espera parecer)` e `catraca (espera rótulo)` ficam pendentes até o parecer e o rótulo e "
+                    "também não contam")
 PQ_DO_CI = ("- PQ-N (pr, do autor): `gh pr checks <n>` no head entregue · espera: concluídos e verdes "
-            f"{FORA_DA_LINHA_DO_CI} · a prova do pronto é o CI do PR no head, que a conferência da entrega lê "
+            f"{FORA_DA_LINHA_DO_CI}; {STATUS_DE_ESPERA} · a prova do pronto é o CI do PR no head, que a conferência da entrega lê "
             "(G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: rode só os testes afetados para se guiar")
 # BRIEF-SEM-PR-PROVA-PENDENTE (v048 E14.1262): a branch sem PR não cumpre as provas que o leem (o CI do head e a entrega pelo CI)
 PENDENTE_ATE_O_PR = (" · pendente até o PR: a branch ainda não tem PR e esta prova o lê; relate `pendente até o PR`, não "
                      "`não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)")
+# Corte 1C: fora do Forge a entrega lê os logs do autor; a receita é a do `stacks/<nome>/pronto.md`, com o caminho que o PQ já traz
+COMO_GRAVAR_OS_LOGS = ("- logs do PQ da entrega: grave no caminho do `--mutantes` a mutação e no do `--pronto` o comando de pronto da stack "
+                       "(stacks/<nome>/pronto.md), cada um com `{ echo head=$(git rev-parse HEAD); <comando>; } > <log> 2>&1 && echo rc=0 "
+                       ">> <log> || echo rc=1 >> <log>`; o `--log` do `forge-mutante` grava outro nome (`forge-mutantes-<branch>.log`): "
+                       "não o use aqui; diff só de teste ou de documento não precisa dos logs, a ferramenta não os lê")
+# Corte 1C: o portão para no commit (`ENVIO_DO_PARECER`); o remoto só é prova quando o envio foi dele
+PQ_DO_COMMIT_DO_PARECER = ("- PQ-N (sha): `git log -1 --format=%H` na sua cópia, o commit só do parecer, sem push; só se o envio foi seu, "
+                           "`git ls-remote origin refs/heads/{branch}` igual a ele")
+
+
+def pq_da_entrega_pelo_ci(numero, comando, pedido_id, branch, pasta=""):
+    """Corte 1C (v052 E900.755): no Forge, o PQ da entrega na forma por pedido, só leitura: lê o brief selado, o git e o CI do PR no
+    head, sem os logs `--mutantes` e `--pronto` que a forma antiga cobra e que o `PQ_DO_CI` dispensa. `pasta`: a do `--raiz-pedidos`."""
+    fora = f" --raiz-pedidos {caminho_impresso(pasta)}" if pasta else ""
+    return (f"- {numero} (cmd, do autor): `{comando} entrega --pedido {caminho_impresso(pedido_id)}{fora} --branch {caminho_impresso(branch)} "
+            "--etapa codigo --so-leitura` · espera: rc=0 · na sua cópia, limpa e no head enviado; não pede log de mutação nem de pronto")
 
 
 # PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE (v049 E1.1159): o item que muda o conferente (o script ou um módulo dele) confere a própria entrega
@@ -12391,7 +12413,7 @@ def portao_na_branch(raiz, pedido_id, etapa, branch, base):
 # PARECER-LE-O-CI (G3, v0481 E8.1): o review e o QA leem o CI do head em vez de rodar a bateria, e só eles (o `pr` confere a linha)
 PORTOES_QUE_LEEM_O_CI = ("review", "qa")
 LINHA_LE_O_CI = ("- G3 (PARECER-LE-O-CI): não rode a suíte inteira; leia `gh pr checks` do PR, concluídos e verdes no `Revisar-sha` "
-                 f"{FORA_DA_LINHA_DO_CI}, e grave no parecer `- ci: <sha40 do Revisar-sha> verde` (sem ela, o `forge-check pr` recusa o aprovado); run do "
+                 f"{FORA_DA_LINHA_DO_CI}; {STATUS_DE_ESPERA}; grave no parecer `- ci: <sha40 do Revisar-sha> verde` (sem ela, o `forge-check pr` recusa o aprovado); run do "
                  "`Revisar-sha` cancelado pelo envio de outro parecer: `- ci: <sha40 do Revisar-sha> verde via <sha40 do descendente>`, "
                  f"com o diff dele só em {', '.join(PASTAS_DOS_PARECERES)} (G3.7); à mão, só os "
                  "testes que o diff toca e os mutantes declarados; o CI do head basta, sem esperar a conferência da entrega (G3-ENTREGA-PELO-CI)")
@@ -12407,7 +12429,7 @@ def linha_do_ci_do_parecer(raiz, branch, etapa=None):
     pr, _ = pr_da_branch(raiz, branch)
     if pr:
         # PQ-PARECER-CHECKS-DE-ESPERA (v049 E1.1119): rc=0 nunca fecha (os checks de espera ficam pendentes até o parecer e o rótulo)
-        return [f"- PQ-N (pr): `gh pr checks {pr['number']}` no head · espera: concluídos e verdes {FORA_DA_LINHA_DO_CI} · aprova só "
+        return [f"- PQ-N (pr): `gh pr checks {pr['number']}` no `Revisar-sha` ({STATUS_DE_ESPERA}), com ele no head · espera: concluídos e verdes {FORA_DA_LINHA_DO_CI} · aprova só "
                 "com o CI do head todo verde, e2e incluso, fora deles; check pendente ou vermelho não aprova", *extra]
     if pr == {}:
         return [SEM_PR_NO_PORTAO if le_o_ci else
@@ -12709,7 +12731,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- PQ-N (cmd): `<comando>` · espera: rc=0 | contém '<t>' | igual '<t>' | linhas=N | linhas>=N · {PREENCHER}",
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
-        saida.append(f"- PQ-N (push): `git ls-remote origin refs/heads/{branch}` igual ao head local · {PREENCHER}")
+        saida.append(PQ_DO_COMMIT_DO_PARECER.format(branch=branch) if etapa in ETAPAS_DE_PARECER else
+                     f"- PQ-N (push): `git ls-remote origin refs/heads/{branch}` igual ao head local · {PREENCHER}")
     saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
     if branch and etapa in ETAPAS_DE_PARECER:
         saida += linha_do_ci_do_parecer(raiz, branch, etapa)
@@ -12719,12 +12742,14 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         pasta = pasta_fora_do_clone(raiz, caminho_pedido)
         if interpolacao_segura(pedido=pedido_id, branch=branch, base=base, sha=sha_base, **({"raiz": pasta} if pasta else {})):
             comando = forge_check_da_entrega(raiz, dados["etapas"][coberta][1] if coberta else "")
-            saida.append(f"- PQ-N (cmd, do autor): `{comando} entrega {caminho_impresso(pedido_id)}{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
-                         f"--branch {branch} --base {base} --base-sha {sha_base}{provas_do_pq(pedido_id, branch, papel_destino)} --etapa codigo` · espera: rc=0")
             if e_o_forge(Path(raiz)):  # G3-ENTREGA-PELO-CI (v0481 E28.6): no lugar do D2 (D2-NO-BRIEF), o CI do PR no head
-                saida.append(PQ_DO_CI)
+                saida += [pq_da_entrega_pelo_ci("PQ-N", comando, pedido_id, branch, pasta), PQ_DO_CI]
                 if pr_da_branch(raiz, branch)[0] == {}:  # BRIEF-SEM-PR-PROVA-PENDENTE: a entrega e o CI leem o PR; sem gh, nada se afirma
                     saida[-2:] = [linha + PENDENTE_ATE_O_PR for linha in saida[-2:]]
+            else:
+                saida.append(f"- PQ-N (cmd, do autor): `{comando} entrega {caminho_impresso(pedido_id)}{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
+                             f"--branch {branch} --base {base} --base-sha {sha_base}{provas_do_pq(pedido_id, branch, papel_destino)} --etapa codigo` · espera: rc=0")
+                saida.append(COMO_GRAVAR_OS_LOGS)
     if etapa in ("review", "seguranca", "qa"):  # o bloco ## Achados e o teto em caracteres saem do `forge-check docs` (P3)
         nome = base.removeprefix("origin/")  # FC-DOCS-CAMINHO: no fluxo de entrega, só os documentos do diff da branch
         saida.append(f"- PQ-N (cmd): `forge-check docs{f' --base {nome}' if nome in BASES_DO_FLUXO else ''}` · espera: rc=0")

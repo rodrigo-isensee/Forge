@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-brief-prova-possivel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PP-M1",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): no Forge, o PQ da entrega é a forma só leitura",
+      "arquivo": "bin/forge-check",
+      "de": "\"--etapa codigo --so-leitura` · espera: rc=0 · na sua cópia",
+      "para": "\"--etapa codigo` · espera: rc=0 · na sua cópia",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaDaEntrega"
+      ]
+    },
+    {
+      "id": "PP-M2",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): o pedido fora do clone leva o --raiz-pedidos",
+      "arquivo": "bin/forge-check",
+      "de": "    fora = f\" --raiz-pedidos {caminho_impresso(pasta)}\" if pasta else \"\"",
+      "para": "    fora = \"\"",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaDaEntrega"
+      ]
+    },
+    {
+      "id": "PP-M3",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): fora do Forge o brief diz como gravar os logs",
+      "arquivo": "bin/forge-check",
+      "de": "                saida.append(COMO_GRAVAR_OS_LOGS)",
+      "para": "                pass",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaDaEntrega"
+      ]
+    },
+    {
+      "id": "PP-M4",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): a volta no Forge não manda gravar os logs",
+      "arquivo": "bin/forge-check",
+      "de": "entregar += [] if pelo_ci else [",
+      "para": "entregar += [] if False else [",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaDaVolta"
+      ]
+    },
+    {
+      "id": "PP-M5",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): a volta no Forge prova pela forma por pedido",
+      "arquivo": "bin/forge-check",
+      "de": "    if seguro and pelo_ci:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaDaVolta"
+      ]
+    },
+    {
+      "id": "PP-M6",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): a volta fora do Forge diz como gravar os logs",
+      "arquivo": "bin/forge-check",
+      "de": "([COMO_GRAVAR_OS_LOGS] if seguro and not pelo_ci else [])",
+      "para": "([COMO_GRAVAR_OS_LOGS] if seguro and pelo_ci else [])",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaDaVolta"
+      ]
+    },
+    {
+      "id": "PP-M7",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): o brief de parecer prova o commit local, não o envio",
+      "arquivo": "bin/forge-check",
+      "de": "PQ_DO_COMMIT_DO_PARECER.format(branch=branch) if etapa in ETAPAS_DE_PARECER else",
+      "para": "PQ_DO_COMMIT_DO_PARECER.format(branch=branch) if False else",
+      "testes": [
+        "tests.test_brief_prova_possivel.ChecksEParecer"
+      ]
+    },
+    {
+      "id": "PP-M8",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): os status de espera são os que a entrega não conta",
+      "arquivo": "bin/forge-check",
+      "de": "STATUS_DE_ESPERA = (\"os status `bateria (espera parecer)` e `catraca (espera rótulo)`",
+      "para": "STATUS_DE_ESPERA = (\"os status `bateria (espera parecer)`",
+      "testes": [
+        "tests.test_brief_prova_possivel.ChecksEParecer"
+      ]
+    }
+  ]
+}
