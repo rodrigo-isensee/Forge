@@ -81,7 +81,7 @@ class Mapa(unittest.TestCase):
         casos = {
             "bin/forge-changelog": ["evals.test_erros_por_papel", "evals.test_regressao_forma", "test_changelog", "test_changelog_guarda",
                                     "test_conferir_release", "test_forge",
-                                    "test_indice_forge", "test_pre_push_afetados", "test_predicado_parecer"],
+                                    "test_indice_forge", "test_pre_push_afetados", "test_predicado_parecer", "test_changelog_contagens"],
             "bin/forge-placar": ["evals.test_placar", "test_forge", "test_indice_forge", "test_json_raso", "test_placar_prometido"],  # 0.43.1, frente I; v0478 E44.1, E110.5
             ".devcontainer/devcontainer.json": ["test_ambiente_recriacao", "test_forge"],  # 0.43.1, frente A; v0478 E119.1: o teste lê o postStart
             "bin/forge-doutor": ["test_atualizar", "test_doutor", "test_doutor_branch_atrasada", "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio",
@@ -711,7 +711,7 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
 
     def test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa(self):
         self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_cobertura_por_operando", "test_ferramentas_git_neutro", "test_forge", "test_forge_mutante", "test_forge_mutante_log_branch",
-                                                                                     "test_abrir_pr_create_sem_dica", "test_forge_abrir_pr",
+                                                                                     "test_abrir_pr_create_sem_dica", "test_forge_abrir_pr", "test_diario_mutantes_prazo", "test_suite_partes",
                                                                                      "test_forge_mutante_teto", "test_indice_forge", "test_placar_duracao", "test_placar_recusa_folga",
                                                                                      "test_mutante_compilado_velho", "test_mutante_controle_nomeia", "test_mutante_import_da_copia","test_mutante_vez_na_pasta", "test_prazo_do_git_sem_veredito", "test_pre_push_patch", "test_semaforo_carga", "test_semaforo_rodada"]))
 
@@ -801,7 +801,7 @@ class Execucao(unittest.TestCase):
         for modulo in ("test_forge_mutante", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto",
                        "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando",
                        "test_mutante_vez_na_pasta", "test_placar_duracao", "test_semaforo_carga", "test_ferramentas_git_neutro",
-                       "test_forge_abrir_pr", "test_abrir_pr_create_sem_dica"):  # o mapa os cita
+                       "test_forge_abrir_pr", "test_abrir_pr_create_sem_dica", "test_diario_mutantes_prazo", "test_suite_partes"):  # o mapa os cita
             (self.dir / "tests" / f"{modulo}.py").write_text("x = 1\n", encoding="utf-8")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "bin")
@@ -809,8 +809,8 @@ class Execucao(unittest.TestCase):
         git(self.dir, "mv", "bin/forge-sugerir", "bin/forge-mutante")
         r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "melhoria/x", "--listar"], cwd=self.dir,
                            env=AMBIENTE, capture_output=True, text=True)
-        self.assertIn("dirigido (test_abrir_pr_create_sem_dica, test_cobertura_por_operando, test_ferramentas_git_neutro, test_forge, test_forge_abrir_pr, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
-                      "test_placar_duracao, test_placar_recusa_folga, test_pre_push_patch, test_semaforo_carga, test_semaforo_rodada, test_sugerir)", r.stdout)  # test_sugerir vem do caminho antigo
+        self.assertIn("dirigido (test_abrir_pr_create_sem_dica, test_cobertura_por_operando, test_diario_mutantes_prazo, test_ferramentas_git_neutro, test_forge, test_forge_abrir_pr, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
+                      "test_placar_duracao, test_placar_recusa_folga, test_pre_push_patch, test_semaforo_carga, test_semaforo_rodada, test_sugerir, test_suite_partes)", r.stdout)  # test_sugerir vem do caminho antigo
 
     # FORGE-TESTES-CAMINHOS: classe "a ferramenta recusa a forma de chamada que os briefs mandam usar". Variantes:
     # caminho relativo, absoluto, com `..`, a partir de subpasta, vários, fora do repositório, junto de opção
