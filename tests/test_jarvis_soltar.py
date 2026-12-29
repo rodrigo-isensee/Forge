@@ -25,6 +25,7 @@ TESTES = Path(__file__).resolve().parent
 RAIZ = TESTES.parent
 sys.path.insert(0, str(TESTES))
 from ambiente_git import sem_git_herdado  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 DORME = shutil.which("sleep")
 # o sleep falso grava "<intervalo> <pid> <pai>" e dorme pouco (STUB_DORME, padrão 0,05 s); o claude falso sai quando STUB_ARQ tem STUB_N linhas com STUB_ALVO
@@ -96,7 +97,7 @@ class Mundo:
                             ("forge-doutor", "exit 0")):
             if nome != "git" or self.GIT_FALSO:
                 self.escrever(bin_falso / nome, corpo)
-        self.escrever(bin_falso / "forge-copia", COPIA_FALSA.replace("ORIGEM", "do-path"), bash=False)
+        self.escrever(bin_falso / "forge-copia", trocar(COPIA_FALSA, "ORIGEM", "do-path"), bash=False)
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("FORGE_", "STUB_", "XDG_", "CLAUDE_")) and k not in ("TMUX", "PYTHONPATH")}
         self.env = sem_git_herdado(env, HOME=str(self.home), PATH=f"{bin_falso}:{env['PATH']}", XDG_STATE_HOME=str(self.estado),
@@ -308,7 +309,7 @@ class Mundo:
                 if marcador is None:
                     arquivo.unlink()
                 else:
-                    arquivo.write_text(originais[arquivo].replace(marcador, "def outra("), encoding="utf-8")
+                    arquivo.write_text(trocar(originais[arquivo], marcador, "def outra("), encoding="utf-8")
                 r = self.rodar(FORGE_SOLTAR_S="60", STUB_ARQ=str(self.reg_sono), STUB_N="3")
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertGreaterEqual(self.sonos().count("60"), 3, "o laço rodou")
@@ -325,13 +326,13 @@ class Projeto(Mundo, unittest.TestCase):
         self.script = self.plugin / "scripts" / "jarvis"
         self.script.parent.mkdir(parents=True)
         shutil.copy(RAIZ / "scripts" / "jarvis", self.script)
-        self.escrever(self.plugin / "bin" / "forge-copia", COPIA_FALSA.replace("ORIGEM", "do-plugin"), bash=False)
+        self.escrever(self.plugin / "bin" / "forge-copia", trocar(COPIA_FALSA, "ORIGEM", "do-plugin"), bash=False)
         self.escrever(self.plugin / "hooks" / "agentes.py", AGENTES_FALSO, bash=False)
         self.raiz_ferramenta = self.plugin
         projeto = self.home / "proj"
         (projeto / ".forge" / "wt").mkdir(parents=True)
         (projeto / ".forge" / "config.json").write_text("{}\n", encoding="utf-8")
-        self.escrever(projeto / "bin" / "forge-copia", COPIA_FALSA.replace("ORIGEM", "do-projeto"), bash=False)
+        self.escrever(projeto / "bin" / "forge-copia", trocar(COPIA_FALSA, "ORIGEM", "do-projeto"), bash=False)
         subprocess.run(["git", "init", "-q", str(projeto)], env=self.env, check=True, capture_output=True, timeout=30)
         self.cwd, self.cwd_ferramenta = self.home, projeto
         self.fila = projeto / ".forge" / "wt" / ".soltar.jsonl"
@@ -355,10 +356,10 @@ class Forge(Mundo, unittest.TestCase):
     def montar(self):
         forge = self.home / "Forge"
         forge.mkdir(parents=True)
-        self.escrever(forge / "bin" / "forge-copia", COPIA_FALSA.replace("ORIGEM", "do-projeto"), bash=False)
+        self.escrever(forge / "bin" / "forge-copia", trocar(COPIA_FALSA, "ORIGEM", "do-projeto"), bash=False)
         vigente = self.home / ".local/share/forge/vigente"
         (vigente / ".git").mkdir(parents=True)
-        self.escrever(vigente / "bin" / "forge-copia", COPIA_FALSA.replace("ORIGEM", "do-plugin"), bash=False)
+        self.escrever(vigente / "bin" / "forge-copia", trocar(COPIA_FALSA, "ORIGEM", "do-plugin"), bash=False)
         self.escrever(vigente / "hooks" / "agentes.py", AGENTES_FALSO, bash=False)
         self.raiz_ferramenta = vigente
         self.script = RAIZ / "scripts" / "jarvis-forge"
@@ -369,7 +370,7 @@ class Forge(Mundo, unittest.TestCase):
 
     # vigente antiga, sem o modo --entregues: nem passada de fundo nem final (o fechar de sempre segue)
     def test_vigente_sem_o_modo_nao_chama(self):
-        self.vigente_copia.write_text(self.vigente_copia.read_text(encoding="utf-8").replace('; "--entregues"', ""), encoding="utf-8")
+        self.vigente_copia.write_text(trocar(self.vigente_copia.read_text(encoding="utf-8"), '; "--entregues"', ""), encoding="utf-8")
         self.com_fila()
         r = self.rodar(FORGE_SOLTAR_S="60", STUB_ARQ=str(self.reg_sono), STUB_N="3")
         self.assertEqual(r.returncode, 0, r.stderr)

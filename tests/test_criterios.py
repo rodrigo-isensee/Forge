@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
@@ -109,7 +110,7 @@ class Criterios(unittest.TestCase):
 
     def test_brief_alterado_depois_do_selo_nao_prova(self):
         self.montar(" 2026-10-19 10:00: aberto", self.selo, self.conferida)
-        self.gravar("docs/briefs/p1-dev-exemplo-1.md", BRIEF.format(provas=PROVAS.replace("cobre: C-1", "cobre: C-1, C-2")))
+        self.gravar("docs/briefs/p1-dev-exemplo-1.md", BRIEF.format(provas=trocar(PROVAS, "cobre: C-1", "cobre: C-1, C-2")))
         self.assertEqual(self.criterios(), (1, [
             "criterios: pedido p1 · 2 critérios · 0 entregues · 2 não entregues",
             "criterios: C-1 · não entregue · Dado o pedido, quando roda, então sai a tabela · `confirmado`",
@@ -123,7 +124,7 @@ class Criterios(unittest.TestCase):
         self.montar(" 2026-10-19 10:00: aberto", f" 2026-10-19 10:30: brief selado docs/briefs/p1-dev-exemplo-3.md {sha_z}",
                     self.selo, self.conferida)
         self.gravar("docs/briefs/p1-dev-exemplo-3.md", z)
-        self.gravar("docs/briefs/p1-dev-exemplo-1.md", BRIEF.format(provas=PROVAS.replace("cobre: C-1", "cobre: C-1, C-2")))
+        self.gravar("docs/briefs/p1-dev-exemplo-1.md", BRIEF.format(provas=trocar(PROVAS, "cobre: C-1", "cobre: C-1, C-2")))
         self.assertEqual(self.criterios(), (1, [
             "criterios: pedido p1 · 2 critérios · 0 entregues · 2 não entregues",
             "criterios: C-1 · não entregue · Dado o pedido, quando roda, então sai a tabela · `confirmado`",
@@ -131,13 +132,13 @@ class Criterios(unittest.TestCase):
 
     def test_outro_brief_alterado_depois_do_selo_nao_confere_a_etapa(self):
         """Segurança A2 (S2): o brief Y, de etapa já conferida, editado depois do selo para o `Cobre:` da etapa X não a torna conferida."""
-        y = BRIEF.format(provas="- PQ-1 (cmd): `true` · espera: rc=0").replace("Cobre: E1.1", "Cobre: E2.1")
+        y = trocar(BRIEF.format(provas="- PQ-1 (cmd): `true` · espera: rc=0"), "Cobre: E1.1", "Cobre: E2.1")
         sha_y = hashlib.sha256(y.encode("utf-8")).hexdigest()
         self.montar(" 2026-10-19 10:00: aberto", f" 2026-10-19 10:30: brief selado docs/briefs/p1-dev-exemplo-2.md {sha_y}",
                     self.conferida, self.selo)
         self.gravar("docs/briefs/p1-dev-exemplo-2.md", y)
         self.assertEqual(self.criterios()[1][0], "criterios: pedido p1 · 2 critérios · 0 entregues · 2 não entregues")  # Y intacto
-        self.gravar("docs/briefs/p1-dev-exemplo-2.md", y.replace("Cobre: E2.1", "Cobre: E1.1"))
+        self.gravar("docs/briefs/p1-dev-exemplo-2.md", trocar(y, "Cobre: E2.1", "Cobre: E1.1"))
         rc, linhas = self.criterios()
         self.assertEqual(rc, 1, linhas)
         self.assertEqual(linhas[0], "criterios: pedido p1 · 2 critérios · 0 entregues · 2 não entregues")

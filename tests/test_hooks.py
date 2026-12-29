@@ -71,6 +71,7 @@ from prova_de_carga import (APROVEITAMENTO_MINIMO, FOLGA_DA_CPU_NO_PRAZO_S, PARC
                             aproveitamento_da_cpu, carga_explica_a_recusa, referencia_da_cpu)
 from apoio_sandbox import exigir, sinais_de_ci  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from apoio_time_parado import REASON_DO_TIME_PARADO, TETO_DO_REASON  # noqa: E402  (emenda da ADR 0003, item 7; F4)
+from trocar_texto import trocar  # noqa: E402
 
 HOOKS = RAIZ / "hooks"
 FIXTURES = Path(__file__).resolve().parent / "hooks"
@@ -1385,7 +1386,7 @@ class Hooks(unittest.TestCase):
                     with self.assertRaises(AssertionError):
                         self.liberar_ou_provar_a_carga("parecer/caso", f)
         dados = json.loads(json.dumps(f.dados))
-        dados["arquivos"]["lento/git"][1] = dados["arquivos"]["lento/git"][1].replace("sleep 3.5", "sleep 0")
+        dados["arquivos"]["lento/git"][1] = trocar(dados["arquivos"]["lento/git"][1], "sleep 3.5", "sleep 0")
         del dados["git"][2]  # sem os pareceres
         with self.assertRaises(AssertionError):  # recusa de regra (R-REVIEW sem review), rápida: nada de carga
             self.liberar_ou_provar_a_carga("parecer/sem-pareceres", Fixture(f.caminho, dados))
@@ -4222,7 +4223,7 @@ class EscritaPublica(unittest.TestCase):
 
     def funcao(self, hooks, agent_type, caminho, raiz, ramo, cwd, env=None, codigo=0, troca=""):
         hostil = {"CLAUDE_PROJECT_DIR": str(RAIZ), "FORGE_GUARDA_ABERTA": "1"}  # a raiz da sessão é um clone do Forge
-        chamada = CHAMADA_DA_ESCRITA.replace("import conformidade as c; ", "import conformidade as c; " + troca)
+        chamada = trocar(CHAMADA_DA_ESCRITA, "import conformidade as c; ", "import conformidade as c; " + troca)
         r = subprocess.run([sys.executable, "-I", "-c", chamada, str(hooks), agent_type or "", caminho,
                             str(raiz), ramo, str(cwd)], cwd=cwd, env={**ambiente_limpo(), **(env or {}), **hostil},
                            capture_output=True, text=True, timeout=120)
