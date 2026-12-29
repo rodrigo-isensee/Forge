@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from quarentenas import TETO_PULADOS_ORIGINAL, quarentenas_abertas, teto_passa_da_quarentena  # noqa: E402
+from trocar_texto import trocar  # noqa: E402  (TROCAR-QUE-FALHA: a variante cujo trecho não existe derruba o teste)
 
 AQUI = Path(__file__).resolve().parent
 _EM_CI = os.environ.pop("GITHUB_ACTIONS", None)  # a suíte roda como execução local; os testes de CI definem a variável
@@ -507,7 +508,7 @@ class Hooks(Base):
 
 class Testes(Base):
     def test_testes_novos_passam_e_queda_barra(self):
-        self.repo.escreve("tests/test_y.py", TESTE.replace("pass", "self.assertTrue(True)"))
+        self.repo.escreve("tests/test_y.py", trocar(TESTE, "pass", "self.assertTrue(True)"))
         self.passa()
         self.repo.escreve("tests/test_x.py", "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n")
         self.repo.escreve("tests/test_y.py", "")
@@ -555,10 +556,10 @@ class TestesEnfraquecidos(Base):
             with self.subTest(dec):
                 repo = Repo()
                 self.addCleanup(repo.fecha)
-                repo.escreve("tests/test_x.py", TESTE.replace("    def test_a", f"    {dec}\n    def test_a"))
+                repo.escreve("tests/test_x.py", trocar(TESTE, "    def test_a", f"    {dec}\n    def test_a"))
                 repo.commit()
                 self.assertTrue(any("skip/skipIf/skipUnless/expectedFailure" in v for v in repo.violacoes()), dec)
-        self.repo.escreve("tests/test_x.py", TESTE.replace("def test_a(self): pass", "def test_a(self):\n        self.skipTest('x')"))
+        self.repo.escreve("tests/test_x.py", trocar(TESTE, "def test_a(self): pass", "def test_a(self):\n        self.skipTest('x')"))
         self.barra("subiram de 0 para 1")
 
     def test_acrescentar_asserts_e_testes_com_corpo_passa(self):
@@ -603,7 +604,7 @@ class TestesAfrouxados(Base):
         return [v for v in self.repo.violacoes() if v.startswith("R-CONFORMIDADE: o teste ")]
 
     def test_assercao_levada_a_outro_teste_barra_com_a_soma_igual(self):
-        novo = self.Y.replace("        self.assertTrue(f())\n", "        f()\n").replace("        f()\n    def ajuda", "        self.assertTrue(f())\n    def ajuda")
+        novo = trocar(trocar(self.Y, "        self.assertTrue(f())\n", "        f()\n"), "        f()\n    def ajuda", "        self.assertTrue(f())\n    def ajuda")
         achadas = self.afrouxados(novo)
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn("tests/test_y.py::T.test_b perdeu asserção.", achadas[0])
@@ -615,11 +616,11 @@ class TestesAfrouxados(Base):
                          ("assertEqual(soma(1, 2), 3,", "assertTrue(soma(1, 2),")):
             with self.subTest(de):
                 self.repo.git("reset", "-q", "--hard", "base")
-                self.assertEqual(self.afrouxados(self.Y.replace(de, para)), [])
+                self.assertEqual(self.afrouxados(trocar(self.Y, de, para)), [])
                 self.assertEqual(catraca.valores_para_conferir(self.repo.dir, "base"), ["tests/test_y.py::T.test_a"])
 
     def test_valor_trocado_com_outra_perda_barra_pela_outra_e_nao_fica_listado(self):
-        achadas = self.afrouxados(self.Y.replace("        assert dobro(2) == 4\n", ""))
+        achadas = self.afrouxados(trocar(self.Y, "        assert dobro(2) == 4\n", ""))
         self.assertEqual([a.split(". Por quê")[0] for a in achadas], ["R-CONFORMIDADE: o teste tests/test_y.py::T.test_a perdeu asserção"])
         self.assertEqual(catraca.valores_para_conferir(self.repo.dir, "base"), [])
 
@@ -627,7 +628,7 @@ class TestesAfrouxados(Base):
         self.repo.escreve("eventos.json", "[]")
         resumo = self.repo.dir / "resumo.md"
         argv = ["--raiz", str(self.repo.dir), "--base", "base", "--eventos", str(self.repo.dir / "eventos.json")]
-        for texto, esperado in ((self.Y, ""), (self.Y.replace("== 4", "== 5"), "tests/test_y.py::T.test_a")):
+        for texto, esperado in ((self.Y, ""), (trocar(self.Y, "== 4", "== 5"), "tests/test_y.py::T.test_a")):
             with self.subTest(esperado or "sem troca"):
                 self.afrouxados(texto)
                 resumo.write_text("", encoding="utf-8")
@@ -653,20 +654,20 @@ class TestesAfrouxados(Base):
         return self.repo.git("rev-parse", "HEAD").strip()
 
     def test_valor_trocado_na_volta_contra_a_versao_aprovada_barra(self):
-        self.assertEqual(self.afrouxados(self.Y.replace("), 3,", "), 4,")), [])
+        self.assertEqual(self.afrouxados(trocar(self.Y, "), 3,", "), 4,")), [])
         aprovado = self.head()
         self.aprova(aprovado)
-        self.assertEqual(self.afrouxados(self.Y.replace("), 3,", "), 4,")), [])
-        achadas = self.afrouxados(self.Y.replace("), 3,", "), 4,").replace("== 4", "== 5"))
+        self.assertEqual(self.afrouxados(trocar(self.Y, "), 3,", "), 4,")), [])
+        achadas = self.afrouxados(trocar(trocar(self.Y, "), 3,", "), 4,"), "== 4", "== 5"))
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
 
     def test_valor_que_a_base_trocou_e_entrou_por_merge_depois_da_aprovacao_nao_barra(self):
         """A1 do review e da segurança (S1): a develop troca o valor depois da aprovação, a branch a traz por merge."""
-        self.afrouxados(self.Y.replace("        f()\n    def ajuda", "        self.assertTrue(f())\n    def ajuda"))
+        self.afrouxados(trocar(self.Y, "        f()\n    def ajuda", "        self.assertTrue(f())\n    def ajuda"))
         self.aprova(self.head())
         self.repo.git("checkout", "-q", "-B", "develop", "base")
-        self.afrouxados(self.Y.replace("== 4", "== 5"))
+        self.afrouxados(trocar(self.Y, "== 4", "== 5"))
         self.repo.git("checkout", "-q", "pr")
         self.repo.git("merge", "-q", "--no-edit", "develop")
         self.assertIsNotNone(catraca.commit_aprovado(self.repo.dir, "develop", "HEAD"))
@@ -674,14 +675,14 @@ class TestesAfrouxados(Base):
 
     # I-007 (v049 E1.299; #1082, run 46570323482): a develop troca outro valor do MESMO teste depois da aprovação; o merge não é
     # mudança da branch. A volta mede contra a versão aprovada com a base mesclada, não contra a aprovada crua.
-    ESPACADO = Y.replace('msg="m")\n', 'msg="m")\n        x = 1\n        y = 2\n        z = 3\n')
+    ESPACADO = trocar(Y, 'msg="m")\n', 'msg="m")\n        x = 1\n        y = 2\n        z = 3\n')
 
     def volta_com_a_base(self, da_branch, da_develop, resolve=None):
         """Base espaçada (hunks sem conflito); a branch troca `), 3,` e é aprovada; a develop aplica `da_develop`; a branch faz o
         merge (com `resolve`, o conflito sai com esse texto) e depois aplica `da_branch` ao arquivo. Devolve as violações dos testes."""
         self.afrouxados(self.ESPACADO)
         self.repo.git("tag", "-f", "base")
-        self.afrouxados(self.ESPACADO.replace("), 3,", "), 4,"))
+        self.afrouxados(trocar(self.ESPACADO, "), 3,", "), 4,"))
         aprovado = self.head()
         self.aprova(aprovado)
         self.repo.git("checkout", "-q", "-B", "develop", "base")
@@ -698,32 +699,32 @@ class TestesAfrouxados(Base):
         return [v for v in catraca.violacoes_das_regras(self.repo.dir, "develop", "HEAD") if " o teste " in v], aprovado
 
     def test_valor_que_a_base_trocou_no_mesmo_teste_depois_da_aprovacao_nao_barra(self):
-        achadas, _ = self.volta_com_a_base(lambda t: t, lambda t: t.replace("== 4", "== 5"))
+        achadas, _ = self.volta_com_a_base(lambda t: t, lambda t: trocar(t, "== 4", "== 5"))
         self.assertEqual(achadas, [])
 
     def test_valor_que_a_branch_troca_no_teste_que_a_base_tambem_trocou_barra(self):
-        achadas, aprovado = self.volta_com_a_base(lambda t: t.replace("), 4,", "), 6,"), lambda t: t.replace("== 4", "== 5"))
+        achadas, aprovado = self.volta_com_a_base(lambda t: trocar(t, "), 4,", "), 6,"), lambda t: trocar(t, "== 4", "== 5"))
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
 
     def test_conflito_com_a_base_mede_contra_a_versao_aprovada(self):
         """Sem merge limpo da versão aprovada com a base, a medida é a de antes (contra a aprovada crua): mais estrito."""
-        resolvido = self.ESPACADO.replace("), 3,", "), 6,")
-        achadas, aprovado = self.volta_com_a_base(lambda t: t, lambda t: t.replace("), 3,", "), 5,"), resolve=resolvido)
+        resolvido = trocar(self.ESPACADO, "), 3,", "), 6,")
+        achadas, aprovado = self.volta_com_a_base(lambda t: t, lambda t: trocar(t, "), 3,", "), 5,"), resolve=resolvido)
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
 
     def test_conflito_resolvido_com_o_valor_da_base_nao_barra(self):
         """E1.2469 (diário, D3H1): o conflito recua à versão aprovada crua; o valor que a branch adotou da develop não é dela."""
-        resolvido = self.ESPACADO.replace("), 3,", "), 5,")
-        achadas, _ = self.volta_com_a_base(lambda t: t, lambda t: t.replace("), 3,", "), 5,"), resolve=resolvido)
+        resolvido = trocar(self.ESPACADO, "), 3,", "), 5,")
+        achadas, _ = self.volta_com_a_base(lambda t: t, lambda t: trocar(t, "), 3,", "), 5,"), resolve=resolvido)
         self.assertEqual(achadas, [])
 
     def test_merge_union_no_gitattributes_da_arvore_nao_desliga_o_recuo_ao_aprovado(self):
         """A1 da segurança (S1): o `merge=union` posto na árvore depois da aprovação juntaria as duas linhas do conflito no
         `merge-tree` (árvore mesclada ilegível); com os atributos da árvore vazia, o conflito recua à versão aprovada."""
-        duas = self.Y.replace('soma(1, 2), 3, msg="m")', "soma(1, 2),\n                         1)")
-        valor = lambda v: duas.replace("                         1)", f"                         {v})")
+        duas = trocar(self.Y, 'soma(1, 2), 3, msg="m")', "soma(1, 2),\n                         1)")
+        valor = lambda v: trocar(duas, "                         1)", f"                         {v})")
         self.afrouxados(duas)
         self.repo.git("tag", "-f", "base")
         self.afrouxados(valor(2))
@@ -742,17 +743,17 @@ class TestesAfrouxados(Base):
         self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
 
     def test_volta_que_restaura_o_valor_da_base_barra_so_pela_perda_dura(self):
-        self.afrouxados(self.Y.replace("== 4", "== 5"))
+        self.afrouxados(trocar(self.Y, "== 4", "== 5"))
         self.aprova(self.head())
-        achadas = self.afrouxados(self.Y.replace("    def test_a", "    @unittest.skip('x')\n    def test_a"))
+        achadas = self.afrouxados(trocar(self.Y, "    def test_a", "    @unittest.skip('x')\n    def test_a"))
         self.assertEqual([a.split(". Por quê")[0] for a in achadas], ["R-CONFORMIDADE: o teste tests/test_y.py::T.test_a ganhou skip/skipIf/skipUnless/expectedFailure/skipTest"])
 
     def test_assercao_so_de_constantes_nao_conta(self):
         """A2 do review (S2) e da segurança (S3): `assert True` no lugar da asserção, ou teste trocado por um vácuo de mesmas constantes."""
-        casos = {"assert True": (self.Y.replace("dobro(2) == 4", "True"), "::T.test_a perdeu asserção"),
-                 "assertTrue(1)": (self.Y.replace("self.assertTrue(f())", "self.assertTrue(1)"), "::T.test_b perdeu asserção"),
-                 "vácuo renomeado": (self.Y.replace("    def test_a(self):\n", "    def test_novo(self):\n")
-                                     .replace("soma(1, 2), 3", "1 + 2, 3").replace("dobro(2) == 4", "(2 and 4)"), "::T.test_a foi apagado ou renomeado")}
+        casos = {"assert True": (trocar(self.Y, "dobro(2) == 4", "True"), "::T.test_a perdeu asserção"),
+                 "assertTrue(1)": (trocar(self.Y, "self.assertTrue(f())", "self.assertTrue(1)"), "::T.test_b perdeu asserção"),
+                 "vácuo renomeado": (trocar(trocar(trocar(self.Y, "    def test_a(self):\n", "    def test_novo(self):\n"),
+                                                   "soma(1, 2), 3", "1 + 2, 3"), "dobro(2) == 4", "(2 and 4)"), "::T.test_a foi apagado ou renomeado")}
         for nome, (novo, esperado) in casos.items():
             with self.subTest(nome):
                 self.repo.git("reset", "-q", "--hard", "base")
@@ -762,9 +763,9 @@ class TestesAfrouxados(Base):
         self.assertEqual(catraca._perfil_do_teste(ast.parse("def test_a(self):\n    self.assertTrue()\n    assert x\n").body[0], 0)[0], 2)
 
     def test_na_volta_vale_a_versao_aprovada_mais_nova_de_qualquer_revisor(self):
-        self.afrouxados(self.Y.replace("), 3,", "), 4,"))
+        self.afrouxados(trocar(self.Y, "), 3,", "), 4,"))
         self.aprova(self.head())
-        self.afrouxados(self.Y.replace("), 3,", "), 4,").replace("== 4", "== 5"))
+        self.afrouxados(trocar(trocar(self.Y, "), 3,", "), 4,"), "== 4", "== 5"))
         self.aprova(self.head()[:12], tipo="qa", pasta="docs/qa")
         self.assertEqual(catraca.commit_aprovado(self.repo.dir, "base", "HEAD"), self.repo.git("rev-parse", "HEAD~1").strip())
         self.assertEqual([v for v in self.repo.violacoes() if v.startswith("R-CONFORMIDADE: o teste ")], [])
@@ -779,9 +780,9 @@ class TestesAfrouxados(Base):
         for nome, campos in casos.items():
             with self.subTest(nome):
                 self.repo.git("reset", "-q", "--hard", "base")
-                self.afrouxados(self.Y.replace("), 3,", "), 4,"))
+                self.afrouxados(trocar(self.Y, "), 3,", "), 4,"))
                 self.aprova(**{"commit": self.head(), **campos})
-                self.assertEqual(self.afrouxados(self.Y.replace("), 3,", "), 4,").replace("== 4", "== 5")), [])
+                self.assertEqual(self.afrouxados(trocar(trocar(self.Y, "), 3,", "), 4,"), "== 4", "== 5")), [])
                 self.assertIsNone(catraca.commit_aprovado(self.repo.dir, "base", "HEAD"))
 
     def test_parecer_apagado_pela_branch_nao_quebra_a_busca_da_aprovacao(self):
@@ -790,12 +791,12 @@ class TestesAfrouxados(Base):
         self.repo.commit()
         self.repo.git("tag", "-f", "base")
         (self.repo.dir / "docs/reviews/velho.md").unlink()
-        self.afrouxados(self.Y.replace("), 3,", "), 4,"))
+        self.afrouxados(trocar(self.Y, "), 3,", "), 4,"))
         self.aprova(self.head())
         self.assertEqual(catraca.commit_aprovado(self.repo.dir, "base", "HEAD"), self.repo.git("rev-parse", "HEAD~1").strip())
 
     def test_so_a_mensagem_da_assercao_trocada_passa(self):
-        self.assertEqual(self.afrouxados(self.Y.replace('msg="m"', 'msg="outra"')), [])
+        self.assertEqual(self.afrouxados(trocar(self.Y, 'msg="m"', 'msg="outra"')), [])
         self.assertEqual(catraca.valores_para_conferir(self.repo.dir, "base"), [])
 
     def test_skip_no_teste_na_classe_ou_skiptest_barra(self):
@@ -805,21 +806,21 @@ class TestesAfrouxados(Base):
         for nome, (de, para, testes) in casos.items():
             with self.subTest(nome):
                 self.repo.git("reset", "-q", "--hard", "base")
-                achadas = self.afrouxados(self.Y.replace(de, para))
+                achadas = self.afrouxados(trocar(self.Y, de, para))
                 self.assertEqual(len(achadas), len(testes), achadas)
                 for t, a in zip(testes, achadas):
                     self.assertIn(f"::{t} ganhou skip", a)
 
     def test_teste_sem_assercao_esvaziado_barra(self):
-        achadas = self.afrouxados(self.Y.replace("        f()\n    def ajuda", "        pass\n    def ajuda"))
+        achadas = self.afrouxados(trocar(self.Y, "        f()\n    def ajuda", "        pass\n    def ajuda"))
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn("::T.test_c ficou vazio", achadas[0])
 
     def test_teste_apagado_renomeado_afrouxado_ou_modulo_ilegivel_barra(self):
-        for nome, novo, quantos in (("apagado", self.Y.replace("    def test_b(self):\n        self.assertTrue(f())\n", ""), 1),
-                                    ("renomeado com asserção a mais", self.Y.replace("def test_b(self):\n", "def test_b2(self):\n        assert g\n"), 1),
-                                    ("renomeado com valor esperado novo", self.Y.replace("def test_b", "def test_b2").replace("f())", "f(1))"), 1),
-                                    ("renomeado e pulado", self.Y.replace("    def test_b", "    @unittest.skip('x')\n    def test_b2"), 1),
+        for nome, novo, quantos in (("apagado", trocar(self.Y, "    def test_b(self):\n        self.assertTrue(f())\n", ""), 1),
+                                    ("renomeado com asserção a mais", trocar(self.Y, "def test_b(self):\n", "def test_b2(self):\n        assert g\n"), 1),
+                                    ("renomeado com valor esperado novo", trocar(trocar(self.Y, "def test_b", "def test_b2"), "f())", "f(1))"), 1),
+                                    ("renomeado e pulado", trocar(self.Y, "    def test_b", "    @unittest.skip('x')\n    def test_b2"), 1),
                                     ("ilegível", self.Y + ")\n", 3)):
             with self.subTest(nome):
                 self.repo.git("reset", "-q", "--hard", "base")
@@ -828,23 +829,23 @@ class TestesAfrouxados(Base):
                 self.assertIn("::T.test_b foi apagado ou renomeado", "".join(achadas))
 
     def test_teste_renomeado_com_as_mesmas_assercoes_passa(self):
-        self.assertEqual(self.afrouxados(self.Y.replace("def test_b", "def test_b2")), [])
+        self.assertEqual(self.afrouxados(trocar(self.Y, "def test_b", "def test_b2")), [])
         self.repo.git("reset", "-q", "--hard", "base")
-        self.assertEqual(self.afrouxados(self.Y.replace("def test_b", "def test_b2").replace("self.assertTrue(f())", "self.assertTrue(g())")), [])
+        self.assertEqual(self.afrouxados(trocar(trocar(self.Y, "def test_b", "def test_b2"), "self.assertTrue(f())", "self.assertTrue(g())")), [])
 
     def test_teste_novo_serve_de_renomeado_a_um_teste_so(self):
         self.repo.escreve("tests/test_y.py", self.Y + "    def test_e(self):\n        self.assertTrue(h())\n")
         self.repo.commit()
         self.repo.git("tag", "-f", "base")
-        sem_os_dois = self.Y.replace("    def test_b(self):\n        self.assertTrue(f())\n", "")
+        sem_os_dois = trocar(self.Y, "    def test_b(self):\n        self.assertTrue(f())\n", "")
         achadas = self.afrouxados(sem_os_dois + "    def test_novo(self):\n        self.assertTrue(f())\n")
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn("::T.test_e foi apagado ou renomeado", achadas[0])
 
     def test_teste_de_nome_da_base_nao_serve_de_renomeado(self):
         """O teste que já existia na base com o nome dele não é o novo nome de outro apagado."""
-        achadas = self.afrouxados(self.Y.replace("    def test_b(self):\n        self.assertTrue(f())\n", "")
-                                  .replace("        f()\n    def ajuda", "        self.assertTrue(f())\n    def ajuda"))
+        achadas = self.afrouxados(trocar(trocar(self.Y, "    def test_b(self):\n        self.assertTrue(f())\n", ""),
+                                         "        f()\n    def ajuda", "        self.assertTrue(f())\n    def ajuda"))
         self.assertIn("::T.test_b foi apagado ou renomeado", "".join(achadas))
 
     def test_teste_movido_de_modulo_passa_e_afrouxado_na_mudanca_barra(self):
@@ -852,24 +853,24 @@ class TestesAfrouxados(Base):
         self.assertEqual(self.afrouxados(self.Y, "tests/test_w.py"), [])
         self.repo.git("reset", "-q", "--hard", "base")
         self.repo.escreve("tests/test_y.py", "")
-        achadas = self.afrouxados(self.Y.replace("        assert dobro(2) == 4\n", ""), "tests/test_w.py")
+        achadas = self.afrouxados(trocar(self.Y, "        assert dobro(2) == 4\n", ""), "tests/test_w.py")
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn("tests/test_y.py::T.test_a perdeu asserção", achadas[0])
 
     def test_entre_copias_vale_a_que_so_trocou_valor(self):
         """Duas cópias movidas com uma perda cada: a que só trocou o valor ganha da pulada (o critério conta as perdas que barram)."""
         self.repo.escreve("tests/test_y.py", "")
-        self.repo.escreve("tests/test_v.py", self.Y.replace("    def test_a", "    @unittest.skip('x')\n    def test_a"))
-        self.assertEqual(self.afrouxados(self.Y.replace("== 4", "== 5"), "tests/test_w.py"), [])
+        self.repo.escreve("tests/test_v.py", trocar(self.Y, "    def test_a", "    @unittest.skip('x')\n    def test_a"))
+        self.assertEqual(self.afrouxados(trocar(self.Y, "== 4", "== 5"), "tests/test_w.py"), [])
 
     def test_copia_forte_em_outro_modulo_nao_libera_o_afrouxado_no_proprio(self):
         self.repo.escreve("tests/test_w.py", self.Y)
-        achadas = self.afrouxados(self.Y.replace("        assert dobro(2) == 4\n", ""))
+        achadas = self.afrouxados(trocar(self.Y, "        assert dobro(2) == 4\n", ""))
         self.assertEqual(len(achadas), 1, achadas)
 
     def test_acrescimos_ajudante_e_arquivo_fora_de_tests_passam(self):
-        novo = (self.Y.replace("        f()\n    def ajuda", "        self.assertIsNone(f(), 7)\n    def ajuda")
-                .replace("    def ajuda(self):\n        return 1\n", "") + "    def test_d(self):\n        assert self\n")
+        novo = (trocar(trocar(self.Y, "        f()\n    def ajuda", "        self.assertIsNone(f(), 7)\n    def ajuda"),
+                       "    def ajuda(self):\n        return 1\n", "") + "    def test_d(self):\n        assert self\n")
         self.assertEqual(self.afrouxados(novo), [])
         self.assertEqual(self.afrouxados("", "scripts/test_z.py"), [])
         self.assertEqual(self.afrouxados("", "tests/catraca.py"), [])
@@ -939,19 +940,19 @@ class AssercaoNoAjudante(Base):
             with self.subTest(nome):
                 self.repo.git("reset", "-q", "--hard", "base")
                 teste, ajudante = alvo.get(nome, ("test_guarda", "fica"))
-                self.assertEqual(self.afrouxados(self.A.replace(de, para)),
+                self.assertEqual(self.afrouxados(trocar(self.A, de, para)),
                                  [f"R-CONFORMIDADE: o teste tests/test_a.py::T.{teste} perdeu asserção (estava no ajudante {ajudante})"])
 
     def test_ajudante_invertido_fica_listado_para_o_revisor(self):
-        invertido = self.A.replace('        self.fica("a")\n', '        self.sai("a")\n')
+        invertido = trocar(self.A, '        self.fica("a")\n', '        self.sai("a")\n')
         self.assertEqual(self.afrouxados(invertido), [])
         self.assertEqual(catraca.valores_para_conferir(self.repo.dir, "base"), ["tests/test_a.py::T.test_guarda"])
 
     def test_renomeado_sem_assercao_barra_e_com_ajudante_passa(self):
-        self.assertEqual(self.afrouxados(self.A.replace("def test_so_chama", "def test_so_chama2")),
+        self.assertEqual(self.afrouxados(trocar(self.A, "def test_so_chama", "def test_so_chama2")),
                          ["R-CONFORMIDADE: o teste tests/test_a.py::T.test_so_chama foi apagado ou renomeado"])
         self.repo.git("reset", "-q", "--hard", "base")
-        self.assertEqual(self.afrouxados(self.A.replace("def test_guarda", "def test_guarda2")), [])
+        self.assertEqual(self.afrouxados(trocar(self.A, "def test_guarda", "def test_guarda2")), [])
         self.assertFalse(catraca.mesmas_assercoes((0, 0, False, catraca.Counter()), (0, 0, False, catraca.Counter())))
 
     CONSTANTES = 'class T:\n    def h(self, x, y=0):\n        assert x == 1\n    def test_x(self):\n        self.h("p", y="a")\n'
@@ -964,13 +965,13 @@ class AssercaoNoAjudante(Base):
         antes = self.perfil_x(self.CONSTANTES)
         for nome, (de, para) in {"posicional": ('"p"', '"q"'), "nomeado": ('y="a"', 'y="b"'), "corpo": ("x == 1", "x == 2")}.items():
             with self.subTest(nome):
-                self.assertEqual(catraca.afrouxamentos(antes, self.perfil_x(self.CONSTANTES.replace(de, para))), [catraca.VALOR_TROCADO])
+                self.assertEqual(catraca.afrouxamentos(antes, self.perfil_x(trocar(self.CONSTANTES, de, para))), [catraca.VALOR_TROCADO])
 
     def test_ajudante_em_cadeia_conta_ate_o_fim(self):
         cadeia = "class T:\n    def test_x(self):\n        self.um()\n    def um(self):\n        self.dois()\n" \
                  "    def dois(self):\n        tres()\ndef tres():\n    assert y\n"
         self.assertEqual(self.perfil_x(cadeia)[0], 1)
-        self.assertEqual(catraca.afrouxamentos(self.perfil_x(cadeia), self.perfil_x(cadeia.replace("assert y", "y"))),
+        self.assertEqual(catraca.afrouxamentos(self.perfil_x(cadeia), self.perfil_x(trocar(cadeia, "assert y", "y"))),
                          ["perdeu asserção (estava no ajudante dois, tres, um)", catraca.VALOR_TROCADO])
 
     def test_modulo_que_estoura_o_teto_conta_so_as_diretas_e_barra_quem_perde_as_dos_ajudantes(self):
@@ -1587,11 +1588,11 @@ class GuardasDosHooks(Base):
                 "testes": ["tests.test_x.T.test_a"]}
 
     def test_guarda_mudada_sem_spec_barra(self):
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
         self.barra("guarda de hooks/x.py mudada sem mutante declarado: sem mutante · hooks/x.py:2", "R-QA")
 
     def test_guarda_mudada_com_mutante_na_spec_do_diff_passa(self):
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
         self.spec([self.mutante()])
         self.passa()
 
@@ -1599,11 +1600,11 @@ class GuardasDosHooks(Base):
         self.spec([self.mutante()])
         self.repo.commit()
         self.repo.git("tag", "-f", "base")
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
         self.barra("sem mutante · hooks/x.py:2")
 
     def test_mutante_de_outro_arquivo_ou_que_nao_cobre_a_condicao_barra(self):
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
         self.repo.escreve("hooks/y.py", "Y = 1\n")
         self.spec([self.mutante() | {"arquivo": "hooks/y.py", "de": "Y = 1", "para": "Y = 2"}])
         self.barra("sem mutante · hooks/x.py:2")
@@ -1635,13 +1636,13 @@ class GuardasDosHooks(Base):
         self.barra("apagada · hooks/x.py:2(base)", "R-QA")
 
     def test_mudanca_sem_guarda_e_arquivo_que_nao_e_python_passam(self):
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("'bloqueia'", "'bloqueia agora'"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "'bloqueia'", "'bloqueia agora'"))
         self.repo.escreve("hooks/dados.json", "{\"if\": 1}\n")
         self.passa()
 
     def test_guarda_fora_do_controle_nao_entra_na_regra(self):
-        self.repo.escreve("exemplos/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
-        self.repo.escreve("tests/test_hooks_x.py", self.HOOK.replace("valor > 10", "valor > 11"))  # teste não pede mutante
+        self.repo.escreve("exemplos/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
+        self.repo.escreve("tests/test_hooks_x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))  # teste não pede mutante
         self.passa()
 
     def test_guarda_do_protegido_em_tests_entra_na_regra(self):  # E1.567: a catraca e a neutralidade são controle, não teste
@@ -1651,7 +1652,7 @@ class GuardasDosHooks(Base):
         self.repo.commit()
         self.repo.git("tag", "-f", "base")
         for arq in arquivos:
-            self.repo.escreve(arq, self.HOOK.replace("valor > 10", "valor > 11"))
+            self.repo.escreve(arq, trocar(self.HOOK, "valor > 10", "valor > 11"))
         for arq in arquivos:
             self.barra(f"guarda de {arq} mudada sem mutante declarado: sem mutante · {arq}:2", "R-QA")
         self.spec([self.mutante() | {"id": f"M{i}", "arquivo": arq} for i, arq in enumerate(arquivos, 1)])
@@ -1664,8 +1665,8 @@ class GuardasDosHooks(Base):
         self.repo.escreve("bin/forge-z", "#!/usr/bin/env bash\nif [ 1 -gt 10 ]; then :; fi\n")
         self.repo.commit()
         self.repo.git("tag", "-f", "base")
-        self.repo.escreve("scripts/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
-        self.repo.escreve("bin/forge-y", "#!/usr/bin/env python3\n" + self.HOOK.replace("valor > 10", "valor > 12"))
+        self.repo.escreve("scripts/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
+        self.repo.escreve("bin/forge-y", "#!/usr/bin/env python3\n" + trocar(self.HOOK, "valor > 10", "valor > 12"))
         self.repo.escreve("bin/forge-z", "#!/usr/bin/env bash\nif [ 1 -gt 11 ]; then :; fi\n")
         self.barra("guarda de scripts/x.py mudada sem mutante declarado", "R-QA")
         self.barra("guarda de bin/forge-y mudada sem mutante declarado", "R-QA")
@@ -1673,7 +1674,7 @@ class GuardasDosHooks(Base):
         self.assertFalse(any("bin/forge-z" in v for v in self.repo.violacoes()), self.repo.violacoes())
 
     def test_spec_invalida_barra(self):
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
         self.repo.escreve("tests/mutantes/p.json", "{quebrado")
         self.barra("spec de mutantes inválida: tests/mutantes/p.json", "R-QA")
         self.spec([self.mutante() | {"testes": []}])
@@ -1686,7 +1687,7 @@ class GuardasDosHooks(Base):
         self.assertTrue(any("não consegui analisar as guardas de hooks/x.py" in v for v in achadas), achadas)
 
     def test_forge_mutante_que_nao_carrega_barra(self):
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("valor > 10", "valor > 11"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "valor > 10", "valor > 11"))
         self.spec([self.mutante()])
         self.repo.commit()
         with mock.patch.object(catraca, "forge_mutante", side_effect=OSError("sumiu")):
@@ -1695,7 +1696,7 @@ class GuardasDosHooks(Base):
 
     def test_muitas_faltas_mostram_as_primeiras_e_a_contagem(self):
         corpo = "".join(f"    if valor > {i}:\n        return {i}\n" for i in range(20, 28))
-        self.repo.escreve("hooks/x.py", self.HOOK.replace("    return 'passa'\n", corpo + "    return 'passa'\n"))
+        self.repo.escreve("hooks/x.py", trocar(self.HOOK, "    return 'passa'\n", corpo + "    return 'passa'\n"))
         self.repo.commit()
         (achada,) = [v for v in self.repo.violacoes() if v.startswith("R-QA:")]
         self.assertIn("e mais 3", achada)
@@ -1745,7 +1746,7 @@ class MutanteRemovido(Base):
         self.barra(f"{self.SPEC} M1 ({self.ALVO}); {self.SPEC} Y1 (exemplos/y.sh)")
 
     def test_mesmo_trecho_com_a_troca_em_outro_ponto_passa(self):
-        self.spec(self.m("M1", self.A, self.A.replace("die", "true")), self.resto())
+        self.spec(self.m("M1", self.A, trocar(self.A, "die", "true")), self.resto())
         self.passa()
 
     def test_trecho_coberto_no_proprio_diff_nao_procura_outras_specs(self):
@@ -1772,7 +1773,7 @@ class MutanteRemovido(Base):
 
     def test_trecho_que_mudou_saiu_ou_arquivo_apagado_passa(self):
         self.spec(self.resto())
-        self.repo.escreve(self.ALVO, self.FONTE.replace('"$a"', '"${a:-}"'))
+        self.repo.escreve(self.ALVO, trocar(self.FONTE, '"$a"', '"${a:-}"'))
         self.passa()
         self.repo.escreve(self.ALVO, self.FONTE.split("\n", 1)[1])
         self.passa()
@@ -1873,7 +1874,7 @@ class MutanteRemovido(Base):
         self.nova_base()
         self.spec(self.m("D", '"$b"', '"x"'))
         self.barra(f"{self.SPEC} D ")
-        self.repo.escreve(self.ALVO, self.FONTE.replace('"$c"', '"$d"'))
+        self.repo.escreve(self.ALVO, trocar(self.FONTE, '"$c"', '"$d"'))
         self.passa()
 
     def test_trecho_com_crlf_ao_lado_de_byte_fora_do_utf8_barra(self):

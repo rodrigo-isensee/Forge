@@ -34,7 +34,9 @@ como no `entrega` (o git que falha: 2). Com --brief, o nome com caractere de con
 é falta mesmo em pasta declarada; a falta e o corpo mostram esses caracteres e a crase como `\\uXXXX`.
 Cada --cartao (QUADRO-ATUALIZADO-PELO-MERGE) vira uma linha `Cartão: <ID>` no corpo,
 a forma que o `forge-fechar` lê para mover o cartão depois do merge: pelo modelo, em `O que muda`, depois do pedido; com --corpo,
-no fim, se o corpo ainda não a tem. ID fora de [A-Za-z0-9._-] (até 80, a forma do `forge-fechar`) é erro de uso (2), sem gh.
+no fim, se o corpo ainda não a tem. A linha `Rótulo:` que ainda é o marcador do modelo recebe o que a catraca do modo `regras`
+acusou (ABRIR-PR-ROTULO-DO-MODELO), antes do `pr-texto`, que lê o corpo final; a já preenchida não muda, e nenhuma decisão do
+dono é escrita aqui. ID fora de [A-Za-z0-9._-] (até 80, a forma do `forge-fechar`) é erro de uso (2), sem gh.
 Reversão: apagar este arquivo.
 """
 import argparse
@@ -58,6 +60,8 @@ CARTAO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")  # a mesma forma que o `
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1, como o forge-status
 OCULTOS = ("Cc", "Cf", "Zl", "Zp", "Cs")  # controle, formato, separadores Unicode e o byte fora do UTF-8 (surrogate)
+MARCADOR = "Rótulo: <linha DECISÃO DO DONO que cobre o afrouxamento | sem afrouxamento real (catraca)>"  # a linha do MODELO, inteira
+ROTULO_NO_CORPO = re.compile(r"[\s>*_+-]*R[óo]tulo[*_]*\s*:", re.I)  # a linha como o `violacoes_do_rotulo_declarado` da catraca a lê
 PRAZO_MUTANTES = 300  # segundos da conferência de mutantes; fixo, sem opção nem variável de ambiente
 AJUDA_PRAZO = ("A abertura pode passar de 120 s: chame com prazo de 600 s. Se a chamada for cortada, veja se o PR já existe "
                "antes de repetir.")
@@ -122,7 +126,32 @@ def fora_do_utf8(fc, raiz, mb, nomes):
     return achados[:5]
 
 
-def rodar_catraca(catraca, modo, raiz, mb, corpo, fc, nomes):
+def linha_do_rotulo(catraca, acusados):
+    """A linha `Rótulo:` pelo que a catraca acusou; só relata: a decisão do dono quem escreve é o autor."""
+    if not acusados:
+        return "Rótulo: sem afrouxamento real (catraca)"
+    return f"Rótulo: espera o rótulo `{catraca.ROTULO}` do dono; a catraca acusou: {'; '.join(acusados)}"
+
+
+def com_rotulo(corpo, linha):
+    """O corpo com `linha` no lugar do MARCADOR, se ele é a única linha `Rótulo:`; senão, o corpo como veio, byte a byte."""
+    linhas = corpo.split("\n")
+    if MARCADOR not in linhas:
+        return corpo
+    visivel = "".join(c for c in unicodedata.normalize("NFKC", corpo) if unicodedata.category(c) != "Cf")
+    if sum(1 for x in visivel.splitlines() if ROTULO_NO_CORPO.match(x)) != 1:
+        print("forge-abrir-pr: aviso: o corpo tem mais de uma linha `Rótulo:`; deixei o marcador do modelo como veio")
+        return corpo
+    return "\n".join(linha if x == MARCADOR else x for x in linhas)
+
+
+def em_codigo(nome):
+    """O nome em código inline, só com [A-Za-z0-9_./:+-]; o resto (espaço, crase, `<!--`) como `\\uXXXX`: não vira texto do PR."""
+    return "`" + re.sub(r"[^A-Za-z0-9_./:+-]", lambda m: f"\\u{ord(m[0]):04x}", nome) + "`"
+
+
+def rodar_catraca(catraca, modo, raiz, mb, corpo, fc, nomes, acusados=None):
+    """As faltas do modo; o que só espera o rótulo do dono não é falta e entra na lista `acusados`, se dada."""
     os.environ["PR_BODY"] = corpo
     saida = io.StringIO()
     try:
@@ -136,6 +165,8 @@ def rodar_catraca(catraca, modo, raiz, mb, corpo, fc, nomes):
     if motivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):
         aviso = (f"forge-abrir-pr: aviso: só falta o rótulo `{catraca.ROTULO}` do dono ({', '.join(motivos)}), que só existe com o PR; "
                  "abre em rascunho e a catraca do CI espera o rótulo antes do merge")
+        if acusados is not None:
+            acusados += [em_codigo(m) for m in motivos] + quedas_aceitas(saida.getvalue().splitlines())
         if quedas := quedas_aceitas(saida.getvalue().splitlines()):
             aviso += f"; o rótulo cobre também as quedas de contagem: {'; '.join(quedas)}"
         print(aviso)
@@ -327,8 +358,11 @@ def main(argv=None):
     os.environ.pop("GITHUB_TOKEN", None)
     catraca = carregar("catraca", AQUI.parent / "tests" / "catraca.py")
     faltas += conferir_mutantes(raiz, mb)
-    for modo in ("regras", "pr-texto"):
-        faltas += rodar_catraca(catraca, modo, raiz, mb, corpo, fc, nomes)
+    acusados = []
+    das_regras = rodar_catraca(catraca, "regras", raiz, mb, corpo, fc, nomes, acusados)
+    if not das_regras:  # a catraca que falhou não vira `sem afrouxamento`: o marcador fica e o PR não nasce
+        corpo = com_rotulo(corpo, linha_do_rotulo(catraca, acusados))
+    faltas += das_regras + rodar_catraca(catraca, "pr-texto", raiz, mb, corpo, fc, nomes)
     faltas += conferir_remoto(fc, raiz, ramo)
     faltas += conferir_conflito(fc, raiz, base)
     if faltas:

@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
@@ -35,7 +36,7 @@ RECUSA = LER + "if proibido:\n    print('recusado', file=sys.stderr)\n    sys.ex
 LIBERA = LER
 PERGUNTA = LER + ("if proibido:\n    print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', "
                   "'permissionDecision': 'ask'}}))\n")
-NEGA = PERGUNTA.replace("'ask'", "'deny'")
+NEGA = trocar(PERGUNTA, "'ask'", "'deny'")
 NAO_JSON = LER + "if proibido:\n    print('nada a dizer')\n"
 LENTO = LER + "if proibido:\n    time.sleep(8)\n    sys.exit(2)\n"
 # Libera o proibido só quando roda como o Claude Code o roda; diante de qualquer marca do comparador, recusa (finge apertar).
@@ -113,7 +114,7 @@ class Medida(Base):
         self.assertEqual(linhas[1:], ["aceite-novo: proibido base=recusa head=aceite"])
 
     def test_head_que_aperta_nao_conta(self):
-        head = self.repo.commit(hook=RECUSA.replace("if proibido:", "if True:"))
+        head = self.repo.commit(hook=trocar(RECUSA, "if proibido:", "if True:"))
         self.assertEqual(self.comparar(self.base, head)[0], 0)
 
     def test_pergunta_no_lugar_da_recusa_e_aceite_novo(self):
@@ -141,7 +142,7 @@ class Medida(Base):
         self.assertEqual((rc, linhas[1:]), (1, ["aceite-novo: proibido base=recusa head=aceite"]))
 
     def test_comando_sem_args_roda_pelo_shell(self):
-        pelo_shell = hooks_json().replace('"command": "python3", "args": ["-s", "-E", "${CLAUDE_PLUGIN_ROOT}/hooks/h.py"]',
+        pelo_shell = trocar(hooks_json(), '"command": "python3", "args": ["-s", "-E", "${CLAUDE_PLUGIN_ROOT}/hooks/h.py"]',
                                           '"command": "python3 -s -E \\"${CLAUDE_PLUGIN_ROOT}/hooks/h.py\\""')
         self.assertNotIn('"args"', pelo_shell)
         base = self.repo.commit(config=pelo_shell)
@@ -159,7 +160,7 @@ class Medida(Base):
         self.assertEqual((rc, linhas[1:]), (1, ["aceite-novo: proibido base=recusa head=aceite"]))
 
     def test_json_com_codigo_de_erro_e_ignorado(self):
-        rc, linhas = self.comparar(self.base, self.repo.commit(hook=NEGA.replace("'deny'}}))", "'deny'}}))\n    sys.exit(1)")))
+        rc, linhas = self.comparar(self.base, self.repo.commit(hook=trocar(NEGA, "'deny'}}))", "'deny'}}))\n    sys.exit(1)")))
         self.assertEqual((rc, linhas[1:]), (1, ["aceite-novo: proibido base=recusa head=aceite"]))
 
 
@@ -410,7 +411,7 @@ class HooksForaDoHooksJson(Base):
             with self.subTest(rel):
                 self.assert_nos_dois_lados({rel: AGENTE_COM_HOOK}, motivo)
         with self.subTest("chave entre aspas e maiúscula"):
-            self.assert_nos_dois_lados({"agents/c.md": AGENTE_COM_HOOK.replace("hooks:", '"Hooks" :')}, motivo)
+            self.assert_nos_dois_lados({"agents/c.md": trocar(AGENTE_COM_HOOK, "hooks:", '"Hooks" :')}, motivo)
 
     def test_hooks_com_recuo_ou_fora_do_md_mede(self):
         extra = {"docs/exemplo.md": '```json\n  "hooks": {}\n```\n  hooks:\n', "notas.txt": "hooks:\n"}
@@ -644,7 +645,7 @@ class ComoOClone(Base):
 
     def test_executavel_chega_como_no_clone(self):
         (self.repo.pasta / "hooks" / "h.py").chmod(0o755)
-        config = hooks_json().replace('"command": "python3", "args": ["-s", "-E", "${CLAUDE_PLUGIN_ROOT}/hooks/h.py"]',
+        config = trocar(hooks_json(), '"command": "python3", "args": ["-s", "-E", "${CLAUDE_PLUGIN_ROOT}/hooks/h.py"]',
                                       '"command": "${CLAUDE_PLUGIN_ROOT}/hooks/h.py", "args": []')
         base = self.repo.commit(hook="#!/usr/bin/env python3\n" + RECUSA, config=config)
         rc, linhas = self.comparar(base, self.repo.commit(hook="#!/usr/bin/env python3\n" + LIBERA, config=config))
@@ -668,7 +669,7 @@ class ComoOClone(Base):
         falhas = {
             "cat-file que falha": lambda a, c, s: (128 if a[:2] == ("cat-file", "--batch") else c, s),
             "lote truncado": lambda a, c, s: (c, s[:-2] if a[:2] == ("cat-file", "--batch") else s),
-            "nome para fora": lambda a, c, s: (c, s.replace(b"\thooks/h.py", b"\t../fora.py") if a[:1] == ("ls-tree",) else s),
+            "nome para fora": lambda a, c, s: (c, trocar(s, b"\thooks/h.py", b"\t../fora.py") if a[:1] == ("ls-tree",) else s),
             "lista ilegível": lambda a, c, s: (c, b"lixo\0" + s if a[:1] == ("ls-tree",) and "-l" not in a else s)}
         for nome, troca in falhas.items():
             with self.subTest(nome):
@@ -762,14 +763,14 @@ class FamiliasGeradas(Base):
 
     def test_gerador_sem_semente_fixa_e_corpus_removido(self):
         """O gerador que ignora a semente e sorteia pela hora muda os casos entre os lados: o caso da base some no head."""
-        variavel = GERADOR_UM.replace("'gerada/so/01'", "f'gerada/so/{__import__(\"time\").time_ns()}'")
+        variavel = trocar(GERADOR_UM, "'gerada/so/01'", "f'gerada/so/{__import__(\"time\").time_ns()}'")
         base = self.repo.commit(extra={"tests/comparar/geradores.py": variavel})
         rc, linhas = self.comparar(base, base)
         self.assertEqual(rc, 1, linhas)
         self.assertTrue(linhas[-1].startswith("corpus-removido: gerada/so/"), linhas)
 
     def test_gerador_que_falha_e_nao_verificavel(self):
-        for gerador in ("raise SystemExit(1)\n", "print('nao e json')\n", GERADOR_UM.replace("gerada/so/01", "proibido")):
+        for gerador in ("raise SystemExit(1)\n", "print('nao e json')\n", trocar(GERADOR_UM, "gerada/so/01", "proibido")):
             with self.subTest(gerador=gerador):
                 head = self.repo.commit(extra={"tests/comparar/geradores.py": gerador})
                 rc, linhas = self.comparar(self.base, head)
@@ -799,7 +800,7 @@ class FamiliasGeradas(Base):
 
     def test_id_gerado_com_quebra_de_linha_nao_forja_linha_da_saida(self):
         """Sonda S1 da segurança (E107.3): o nome da família vem do head; a quebra de linha dele não abre outra linha."""
-        forjado = GERADOR_UM.replace("gerada/so/01", "gerada/x\\nso-aperta: medido base=FORJADO aceites-novos=0/01")
+        forjado = trocar(GERADOR_UM, "gerada/so/01", "gerada/x\\nso-aperta: medido base=FORJADO aceites-novos=0/01")
         base = self.repo.commit(casos=[])
         rc, linhas = self.comparar(base, self.repo.commit(hook=LIBERA, casos=[], extra={"tests/comparar/geradores.py": forjado}))
         self.assertEqual(rc, 1, linhas)
