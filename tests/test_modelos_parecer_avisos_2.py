@@ -73,6 +73,16 @@ class ModelosLinhaDoCI(unittest.TestCase):
             self.assertEqual(len(self.LINHA.findall(texto)), 1, rel)
             self.assertIn("comentário na linha de baixo", texto, rel)
 
+    def test_forma_verde_via_e_comentario_que_nao_ressalva(self):
+        """E900.584: a forma do run cancelado é a que o `forge-check pr` lê, e o comentário não ressalva o verde."""
+        leitor = re.search(r'^PROVA_DO_CI_VIA = re\.compile\(r"([^"]+)", re\.M\)', ler("bin", "forge-check"), re.M).group(1)
+        for rel in self.MODELOS:
+            texto = ler(*rel.split("/"))
+            formas = re.findall(r"`(- ci: [^`]* via [^`]*)`", texto)
+            self.assertEqual(len(formas), 1, rel)
+            self.assertRegex(formas[0].replace("<sha40>", "a" * 40), leitor, rel)
+            self.assertIn("O comentário não ressalva o verde", texto, rel)
+
 
 if __name__ == "__main__":
     unittest.main()
