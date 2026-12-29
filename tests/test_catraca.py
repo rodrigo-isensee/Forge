@@ -2799,6 +2799,106 @@ class PoliticaDeConformidade(Base):
         self.assertEqual(self.roda([self.evento("dona")]).returncode, 0)
 
 
+class ModulosQueDecidemVeredito(Base):
+    """v052 E900.623: os arquivos que decidem um veredito, ou rodam no processo da catraca, pedem o rótulo ao mudar."""
+    MODULOS = tuple(f"bin/forge_{n}.py" for n in ("apoio_testes", "semaforo", "erros", "pronto", "run", "dono", "decisor", "controle",
+                                                  "repo_codigo", "git", "comparar"))
+    HOOKS = tuple(f"hooks/{n}.py" for n in ("_gh_api", "parecer", "_comum", "_autoria", "_maquina"))
+    ARQUIVOS = ("bin/forge-mutante",) + HOOKS + MODULOS
+    JA_PROTEGIDOS = ("bin/forge_tamanho.py", "bin/forge_pareceres.py", "bin/forge_autorizacao.py")
+    # Roda a catraca com um gancho de auditoria e imprime, no fim, todo arquivo de bin/ que o processo dela abriu.
+    ESPIAO = ("import atexit, os, runpy, sys\n"
+              "pasta, abertos = sys.argv[1], set()\n"
+              "def ver(evento, args):\n"
+              "    if evento == 'open' and isinstance(args[0], str) and os.path.abspath(args[0]).startswith(pasta + os.sep):\n"
+              "        abertos.add('bin/' + os.path.relpath(args[0], pasta))\n"
+              "sys.addaudithook(ver)\n"
+              "atexit.register(lambda: print('\\nabertos:', *sorted(abertos)))\n"
+              "sys.argv = sys.argv[2:]\n"
+              "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+
+    def com_base(self, arquivos):
+        """Repositório novo com cada um dos `arquivos` já na base do PR."""
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        for rel in arquivos:
+            repo.escreve(rel, "x = 1\n")
+        repo.commit()
+        repo.git("tag", "-f", "base")
+        return repo
+
+    def pedem_o_rotulo(self, repo, arquivos):
+        repo.commit()
+        achadas = repo.violacoes()
+        for rel in arquivos:
+            with self.subTest(rel):
+                self.assertIn(catraca.msg_protegido(rel), achadas)
+
+    def test_modulos_que_decidem_veredito_pedem_o_rotulo(self):
+        self.assertEqual([rel for rel in self.ARQUIVOS if not (AQUI.parent / rel).is_file()], [])  # nome errado não protege nada
+        repo = self.com_base(self.ARQUIVOS)
+        for rel in self.ARQUIVOS:
+            repo.escreve(rel, "x = 2\n")
+        self.pedem_o_rotulo(repo, self.ARQUIVOS)
+
+    def test_pasta_com_o_nome_do_modulo_pede_o_rotulo(self):
+        """O nome do módulo vale para arquivo, pasta e link."""
+        nomes = [rel.removesuffix(".py") for rel in self.MODULOS + self.JA_PROTEGIDOS + self.HOOKS]
+        with self.subTest(como="pasta"):
+            pacotes = [nome + "/__init__.py" for nome in nomes + ["hooks/conformidade"]]
+            repo = self.com_base(())
+            for rel in pacotes:
+                repo.escreve(rel, "x = 1\n")
+            self.pedem_o_rotulo(repo, pacotes)
+        with self.subTest(como="link"):
+            repo = self.com_base(("docs/pacote/__init__.py",))
+            for pasta in ("bin", "hooks"):
+                (repo.dir / pasta).mkdir(exist_ok=True)
+            for nome in nomes:
+                (repo.dir / nome).symlink_to("../docs/pacote")
+            self.pedem_o_rotulo(repo, nomes)
+
+    def test_modulo_protegido_apagado_movido_ou_link_pede_o_rotulo(self):
+        for como in ("apagado", "movido", "link"):
+            with self.subTest(como=como):
+                repo = self.com_base(self.ARQUIVOS)
+                for rel in self.ARQUIVOS:
+                    arquivo = repo.dir / rel
+                    if como == "movido":
+                        repo.escreve("docs/" + arquivo.name, arquivo.read_text(encoding="utf-8"))
+                    arquivo.unlink()
+                    if como == "link":
+                        arquivo.symlink_to("../tests/test_x.py")
+                self.pedem_o_rotulo(repo, self.ARQUIVOS)
+
+    def test_modulo_que_so_mede_e_comentario_seguem_sem_rotulo(self):
+        medem = ("bin/forge_dora.py", "bin/forge_voltas.py", "hooks/_json_raso.py", "hooks/salvar.py")
+        repo = self.com_base(medem + ("bin/forge_pronto.py",))
+        for rel in medem:
+            repo.escreve(rel, "x = 2\n")
+        repo.escreve("bin/forge_pronto.py", "x = 1\n# nota\n")
+        repo.commit()
+        self.assertEqual(repo.violacoes(), [])
+        self.assertFalse(catraca.POLITICA.startswith(catraca.PROTEGIDOS))  # a política tem regra própria
+
+    def test_todo_modulo_que_a_catraca_carrega_e_protegido(self):
+        """O módulo novo de bin/ que a catraca passar a carregar e ficar fora de PROTEGIDOS cai aqui."""
+        self.repo.escreve("hooks/x.py", GuardasDosHooks.HOOK)  # guarda sem mutante: a regra carrega o forge-mutante
+        self.repo.commit()
+        bin_, abertos = str(AQUI.parent / "bin"), set()
+        limpo = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "PR_", "HEAD_", "BASE", "GIT_"))}
+        for modo in ("regras", "pr-texto", "pareceres"):
+            with self.subTest(modo=modo), tempfile.TemporaryDirectory() as compilados:  # sem .pyc pronto, o fonte é aberto
+                r = subprocess.run([sys.executable, "-I", "-X", f"pycache_prefix={compilados}", "-c", self.ESPIAO, bin_, str(AQUI / "catraca.py"),
+                                    "--modo", modo, "--raiz", str(self.repo.dir), "--base", "base", "--ramo", "pr", "--base-ref", "develop"],
+                                   capture_output=True, text=True, env=limpo, timeout=120)
+                self.assertIn("\nabertos: ", r.stdout, r.stderr)
+                abertos |= set(r.stdout.rsplit("\nabertos: ", 1)[1].split())
+        self.assertLessEqual({"bin/forge-check", "bin/forge-mutante", "bin/forge_apoio_testes.py", "bin/forge_semaforo.py", "bin/forge_tamanho.py"},
+                             abertos)
+        self.assertEqual([rel for rel in sorted(abertos) if not rel.startswith(catraca.PROTEGIDOS)], [])
+
+
 class LinhaDeComando(Base):
     """A saída e o código de saída do script, com e sem o rótulo."""
 

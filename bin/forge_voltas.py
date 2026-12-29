@@ -5,7 +5,7 @@ biblioteca padrão.
 Importado pelo `bin/forge-check` só quando um desses dois roda. `ctx` traz do forge-check os nomes que ele divide com `retro`, `medida`,
 `transcricao custo` e o quadro (`_sem_acento`, `_ler_tabela`, `_hora`, `_minutos`, `_numero`, `ISO8601`, `rodadas_de_brief`,
 `relogios_do_cartao`, `tipo_da_espera`, `linhas_da_secao`, `cartoes_do_pedido`, `nome_seguro`, `sem_controle`, `COLUNAS_NA_DEVELOP`
-e `tempo_ativo`, de forge_medidas, para a linha `entrega:` do `voltas --tempo`).
+e `tempo_ativo`, de forge_medidas, para as linhas `entrega:` e `grande:` do `voltas --tempo`).
 VOLTAS-NAO-MEDIDO-NO-V049: as voltas do pedido também saem dos briefs de volta (docs/briefs) selados e provados no `## Histórico`.
 """
 import datetime
@@ -153,6 +153,7 @@ def linha_do_tempo(nome, movimentos, rodadas, ctx):
 
 
 # ---- H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): as horas de uma entrega grande cortada em partes `<MAE>-P<n>` (n de 1 a 9) ----
+META_DA_GRANDE, ALVO_DA_GRANDE = 120, 60  # minutos de parede da entrega inteira (v052 E900.2)
 CAMPOS_DA_ENTREGA = ("partes", "parede", "esforco", "autor", *FASES_DO_PROCESSO, "dono", "ultima")
 
 
@@ -227,6 +228,18 @@ def linha_da_entrega(mae, por_cartao, ctx):
     medida = horas_da_entrega(por_cartao, mae, ctx)
     return f"voltas: {mae} entrega: " + " ".join(
         f"{f}={medida[f] if isinstance(medida[f], str) else ctx['_numero'](medida[f])}" for f in CAMPOS_DA_ENTREGA)
+
+
+def linha_da_grande(mae, por_cartao, ctx):
+    """`voltas: <MAE> grande: minutos=… meta=120 alvo=60 dentro=sim|nao|- no_alvo=sim|nao|-` (v052 E900.2): a `parede` de
+    `horas_da_entrega` ao lado da meta e do alvo; sem medida, o `nao-medido:<motivo>` sai como veio e a comparação sai `-`."""
+    minutos = horas_da_entrega(por_cartao, mae, ctx)["parede"]
+    dentro = no_alvo = "-"
+    if not isinstance(minutos, str):
+        dentro = "sim" if minutos <= META_DA_GRANDE else "nao"
+        no_alvo = "sim" if minutos <= ALVO_DA_GRANDE else "nao"
+        minutos = ctx["_numero"](minutos)
+    return f"voltas: {mae} grande: minutos={minutos} meta={META_DA_GRANDE} alvo={ALVO_DA_GRANDE} dentro={dentro} no_alvo={no_alvo}"
 
 
 # ---- VOLTAS-NAO-MEDIDO-NO-V049: as voltas do pedido pelos briefs de volta selados e provados no `## Histórico` (só leitura) ----
@@ -371,6 +384,7 @@ def cmd_voltas(raiz, pedido, ctx, tempo=False):
             print(linha_do_tempo(nome, sorted(por_cartao.get(chave, []), key=lambda m: m[0]), rodadas, ctx))
         if tempo and (entrega := linha_da_entrega(nome, por_cartao, ctx)):
             print(entrega)
+            print(linha_da_grande(nome, por_cartao, ctx))  # ao lado, não no lugar: quem lê `entrega:` segue igual
         if reversoes := reversoes_do_pedido(pasta / f"{nome}.md", ctx):  # L11 (OK-6): o placar da escolha provisória revertida pelo dono
             print(f"voltas: {nome} reversoes={reversoes}")
         if movimento or linhas:

@@ -4,7 +4,9 @@ espera enquanto o agregador renomeado sai verde, e `success` quando a espera aca
 `while`, `sleep` nem consulta à lista de runs, e o job termina numa passada. O script do job roda de verdade com um `gh` e um `sleep`
 falsos no PATH; a fixação de 9 itens prende o que o job, o único com `statuses: write`, pode gravar (o ci.yml e o catraca.yml, que
 rodam o código do PR, seguem sem nenhuma escrita)."""
+import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,13 +25,17 @@ BATERIA = "bateria (espera parecer)"
 CATRACA_ESPERA = "catraca (espera rótulo)"
 BATERIA_JOB = "bateria (suíte verde, falta parecer)"  # o job agregador em espera (E1.83): nome próprio, nunca o do status
 CATRACA_JOB = "catraca (conferência verde, falta rótulo)"
-# o gh falso anota cada chamada; os jobs e o status vêm já filtrados (o filtro jq é do gh e a chamada guarda o texto dele)
+# o gh falso anota cada chamada; os jobs e o status vêm já filtrados (a chamada guarda o texto do filtro, que roda em FiltrosComJqReal)
 GH = ('#!/bin/sh\necho "$*" >> "$FALSO_LOG"\ncase "$*" in\n'
       '  *"-f state="*) exit 0 ;;\n'
       '  *"/jobs"*) [ "$FALHA" = jobs ] && exit 1; n=$(grep -c /jobs "$FALSO_LOG")\n'
       '    case "$FALHA" in jobs404) n=0 ;; jobs404x2) [ "$n" -gt 2 ] && n=9 ;; *) n=9 ;; esac\n'
       '    [ "$n" -lt 9 ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; printf "%s" "$JOBS" ;;\n'
       '  *"/statuses"*) [ "$FALHA" = status ] && exit 1; echo "$ATUAL" ;;\n  *) exit 1 ;;\nesac\n')
+# o gh de FiltrosComJqReal: JOBS e ATUAL são o JSON cru da API, e o `--jq` da chamada roda no jq de verdade, com o ambiente do script
+GH_JQ = ('#!/bin/sh\necho "$*" >> "$FALSO_LOG"\ncase "$*" in\n  *"-f state="*) exit 0 ;;\n'
+         '  *"/jobs"*) corpo=$JOBS ;;\n  *"/statuses"*) corpo=$ATUAL ;;\n  *) exit 1 ;;\nesac\n'
+         '[ "$3" = --jq ] || exit 1\nprintf "%s" "$corpo" | jq -r "$4"\n')
 SLEEP = '#!/bin/sh\necho dormiu >> "$FALSO_LOG"\n'
 
 
@@ -43,11 +49,11 @@ def script():
 
 
 class EsperaRoda(unittest.TestCase):
-    def roda(self, fluxo, conclusao, jobs, atual="nenhum", falha=""):
+    def roda(self, fluxo, conclusao, jobs, atual="nenhum", falha="", gh=GH):
         """`conclusao` é a do run que disparou o evento; os `jobs` são os verdes dele; devolve (rc, POSTs, todas as chamadas)."""
         with tempfile.TemporaryDirectory() as tmp:
             pasta = Path(tmp)
-            for nome, corpo in (("gh", GH), ("sleep", SLEEP)):
+            for nome, corpo in (("gh", gh), ("sleep", SLEEP)):
                 (pasta / nome).write_text(corpo, encoding="utf-8")
                 (pasta / nome).chmod(0o755)
             log = pasta / "chamadas"
@@ -136,6 +142,38 @@ class EsperaRoda(unittest.TestCase):
         self.assertNotRegex(yml, r"(?m)^\s+(matrix|strategy):")
         self.assertEqual(self.roda("CI", "success", [BATERIA_JOB])[2].count("dormiu"), 0)
         self.assertLessEqual(int(re.findall(r"timeout-minutes: (\d+)", yml)[0]), 5)  # um passe curto, não os 45 min da espera
+
+
+class FiltrosComJqReal(unittest.TestCase):
+    """E900.584: os dois filtros do espera.yml rodam com o `jq` real sobre JSON no formato da API."""
+    FLUXOS = (("CI", BATERIA, "bateria", BATERIA_JOB), ("Catraca", CATRACA_ESPERA, "catraca", CATRACA_JOB))
+
+    def setUp(self):
+        # teste que não rodou não aprova: sem `jq`, falha em vez de pular
+        self.assertIsNotNone(shutil.which("jq", path="/usr/bin:/bin"), "jq ausente: o ubuntu do CI traz; instale-o para rodar este teste")
+
+    def estados(self, fluxo, jobs, sinais=()):
+        """Os estados gravados; `jobs` são pares (nome, conclusão) e `sinais`, pares (contexto, estado) do mais novo ao mais antigo."""
+        corpo = json.dumps({"jobs": [{"name": n, "conclusion": c} for n, c in jobs]})
+        atual = json.dumps([{"context": c, "state": e} for c, e in sinais])
+        rc, posts, _ = EsperaRoda.roda(self, fluxo, "success", [corpo], atual, gh=GH_JQ)
+        self.assertEqual(rc, 0)
+        return [re.search(r"-f state=(\w+)", p).group(1) for p in posts]
+
+    def test_so_o_job_verde_conta(self):
+        for fluxo, contexto, exato, espera in self.FLUXOS:
+            with self.subTest(fluxo=fluxo):
+                self.assertEqual(self.estados(fluxo, [("lint", "success"), (espera, "success")]), ["pending"])
+                for conclusao in ("failure", "cancelled", "skipped", None):
+                    self.assertEqual(self.estados(fluxo, [(espera, conclusao), (exato, conclusao)], [(contexto, "pending")]), [])
+
+    def test_so_o_sinal_mais_novo_do_proprio_contexto_conta(self):
+        for fluxo, contexto, exato, _ in self.FLUXOS:
+            verde = [(exato, "success")]
+            with self.subTest(fluxo=fluxo):
+                self.assertEqual(self.estados(fluxo, verde, [("outro", "success"), (contexto, "pending"), (contexto, "success")]), ["success"])
+                for sinais in ([], [("outro", "pending")], [(contexto, "success"), (contexto, "pending")]):
+                    self.assertEqual(self.estados(fluxo, verde, sinais), [], sinais)
 
 
 class FixacaoDoWorkflowDeEspera(unittest.TestCase):

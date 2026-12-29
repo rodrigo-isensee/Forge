@@ -78,6 +78,8 @@ sem `--modulos` é a exceção: usa os módulos de teste do diff mais o plano do
 A suíte completa sem `-k` (pedida ou vinda do plano) só roda pelo `.githooks/pre-push --suite` da cópia deste script
 (trava e fila, R-TETO; MAQ-I9): de outra cópia, ou sem o pre-push executável, sai 2, sem recuo para o `discover`; a
 que vem do plano sai 2 na hora com a suíte rodando (só a saída 1 do `--status` é livre).
+Como root (uid 0) e fora do CI, a rodada (dirigida ou completa, nunca o --listar) avisa uma vez no stderr que falha de
+permissão de arquivo não aparece; o CI roda sem root.
 Cada execução dirigida, ou completa com `-k`, anota uma linha em `.forge/run/testes.log` (ignorado pelo git):
 data UTC, modo, módulos, duração e código de saída.
 
@@ -206,7 +208,7 @@ FORGE_CHECK = ("test_anotar", "test_jarvis_forge_gh_token", "test_arquivar_histo
 REAPROVEITAM_O_LOTE = ("test_esperar_estado", "test_hook_ansi_c", "test_hook_git_comum", "test_hooks_fila27", "test_hooks_parecer_repo",
                        "test_hooks_parecer_pasta", "test_hook_destino_opaco", "test_hook_erro_libera",
                        "test_estado_ilegivel", "test_hooks_agentes_autor", "test_conformidade_vscode_container",
-                       "test_conformidade_pareceres", "test_hooks_desarma_auto", "test_fixtures_libera_velhas", "test_hook_conformidade_trecho") + VOLTA_UNICA
+                       "test_conformidade_pareceres", "test_hooks_desarma_auto", "test_fixtures_libera_velhas", "test_hook_conformidade_trecho", "test_hooks_lote_pid") + VOLTA_UNICA
 JUNTO_DO_MODULO = {"test_hooks": REAPROVEITAM_O_LOTE}
 # v052 E900.55: o módulo de teste novo que usa o forge-check entra sozinho no FORGE_CHECK, sem editar a lista acima. A regra é
 # a do teste `MapaDoForgeCheck`, que guarda a cópia dele e confere esta. `^\s*` e não a IMPORTA: só a linha de importação.
@@ -1694,6 +1696,17 @@ def pedir_a_vez(raiz):
         print("semáforo da máquina passou do teto ou falhou; a rodada segue sem a vez.", file=sys.stderr)
 
 
+SINAIS_DE_CI = ("CI", "GITHUB_ACTIONS")  # qualquer valor não vazio, como em tests/apoio_sandbox.py
+
+
+def avisar_root():
+    """SIMPLIFICA-CI (v052 E900.586): o root lê e grava apesar do modo do arquivo, e a falha de permissão só cai no CI. Só
+    aviso, no stderr (o stdout é o plano, que outra ferramenta lê); não muda o plano nem o código de saída."""
+    if os.geteuid() == 0 and not any(os.environ.get(sinal) for sinal in SINAIS_DE_CI):
+        print("forge-testes: aviso: rodada como root (uid 0): falha de permissão de arquivo não aparece aqui; o CI roda sem root.",
+              file=sys.stderr)
+
+
 def suite_na_trava(raiz, pedida):
     """`execv` de `pre-push --suite`; sem recuo para o `discover`. A completa que vem do plano só com o `--status` em 1
     (livre): com a suíte rodando, sai 2 na hora em vez de entrar na fila; a pedida (`--completa`) entra na fila."""
@@ -1877,6 +1890,7 @@ def main(argv=None):
             comandos[0] += ["-k", filtro]
     if args.listar:
         return 0
+    avisar_root()
     if modo == "completo" and not args.filtros:
         return suite_na_trava(raiz, args.completa)
     if modulos or modo == "completo":
