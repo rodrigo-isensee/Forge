@@ -88,9 +88,12 @@ próprio também segura. A conferência não entra no submódulo.
 COPIA-LIMPAR-CONFIG (limpar e varrer): a cópia com config local fora da lista permitida do varrer fica, lida antes do status e
 relida antes de apagar e antes da busca na rede feita na cópia; o motivo diz a chave, sem o valor e com `***` no lugar da
 parte que tenha endereço. A busca do PR mesclado não entra em submódulo.
-COPIA-LIMPAR-CORRIDA (limpar, v052 E900.719): o clone sai como a worktree, por troca de nome para o .lixo/ da mesma pasta, e é conferido
+COPIA-LIMPAR-CORRIDA (limpar, v052 E900.719): o clone sai como a worktree, por troca de nome para o .lixo/ da pasta das cópias, e é conferido
 de novo ali: o que foi escrito no meio o devolve ao nome (sai 1, com o motivo). Parado no meio, o varrer --apagar da pasta das cópias
 devolve ou termina a sobra. A cópia de outro origin que o da pasta de onde o limpar roda fica (sai 2).
+COPIA-LIMPAR-LIXO-E-TRAVA (limpar, v052 E900.747): apaga com a trava do varrer --apagar no modo dividido (dois limpar não se barram);
+com a limpeza geral em curso, a cópia fica (sai 2) e basta repetir. A cópia mais abaixo também passa pelo .lixo/ da pasta das cópias:
+parada antes da nova conferência, o varrer --apagar a devolve à pasta das cópias, não à pasta de dentro.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -1832,10 +1835,15 @@ def pelo_lixo(real, marca, branch, admin=".git"):
     """COPIA-LIMPAR-CORRIDA (v052 E900.719): a cópia do limpar, clone ou worktree (`admin`: a administração dela), sai como no remover do
     varrer --apagar, por troca de nome para o .lixo/, nova conferência ali e rmtree pelos fds abertos sem seguir link: o que foi escrito
     entre a conferência e a troca a devolve ao nome. A pasta movida tem de ser a conferida (`marca`: dispositivo e inode); senão volta
-    ao nome. None se saiu, senão o motivo para ela ficar; OSError ao apagar sobe."""
-    casa, lixo = abrir_pasta(os.path.dirname(real))
+    ao nome. None se saiu, senão o motivo para ela ficar; OSError ao apagar sobe. O .lixo/ é o da pasta das cópias, o único que o varrer
+    lê, também para a cópia mais abaixo (COPIA-LIMPAR-LIXO-E-TRAVA); noutra partição, o rename falha e ela fica."""
+    pasta = pasta_das_copias()
+    casa = os.open(os.path.dirname(real), SEM_LINK)  # a pasta de onde ela sai, e a que volta se algo mudou
+    topo, lixo = abrir_pasta(pasta)
     if lixo is None:
+        os.close(casa)
         return f"não abri a pasta dela nem o {LIXO} sem seguir link (é link ou não é pasta)"
+    os.close(topo)
     try:
         nome = os.path.basename(real)
         novo = f"{nome}-{int(time.time())}"
@@ -1848,7 +1856,7 @@ def pelo_lixo(real, marca, branch, admin=".git"):
             except OSError:
                 os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
-        if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), admin, branch):
+        if fica := mudou_no_lixo(os.path.join(pasta, LIXO, novo), admin, branch):
             return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
         sobra = marcar(lixo, novo)
         try:
@@ -1873,7 +1881,13 @@ def limpar(destino, base, seco=False):
         de = "em --detach (clone do fechamento)" if solto else f"da branch {branch!r} (item acabou)"
         print(f"forge-copia: --seco: a cópia {real!r} {de} sairia: limpa e com tudo na origem; nada apagado")
         return 0
-    return apagar(*copia)
+    trava, motivo = travar_com_a_limpeza()  # só agora: a consulta do item ao gh não segura a limpeza geral, e o apagar relê a cópia
+    if motivo:
+        return recusa(f"a cópia {copia[1]} fica: {motivo}; nada foi apagado")
+    try:
+        return apagar(*copia)
+    finally:
+        os.close(trava)
 
 
 def do_origin(topo):
@@ -2170,6 +2184,28 @@ def travar():
     except OSError:
         return None
     return fd
+
+
+def travar_com_a_limpeza():
+    """COPIA-LIMPAR-LIXO-E-TRAVA: (fd, None) com a trava da limpeza geral no modo dividido, ou (None, motivo): o limpar não corre junto com
+    o varrer --apagar nem com o deps --selar, e dois limpar não se barram. Não espera; morto o processo, o sistema solta a trava. Abre só
+    para leitura: o sandbox não escreve no estado(), e o flock não precisa."""
+    try:
+        os.makedirs(estado(), exist_ok=True)
+        fd = os.open(os.path.join(estado(), "limpeza.trava"), os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as erro:
+        return None, f"não abri a trava da limpeza ({erro}); se ela ainda não existe, rode o mesmo comando uma vez fora do sandbox, que a cria"
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None, "outra limpeza em curso (varrer --apagar ou deps --selar); rode o mesmo comando de novo quando ela acabar"
+    return fd, None
+
+
+def pasta_das_copias():
+    """A pasta que o varrer lê, e o .lixo dela: ~/.forge-contrib/wt; num projeto, <projeto>/.forge/wt."""
+    return raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
 
 
 def abrir_pasta(pasta):
@@ -2523,7 +2559,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
         env = (ramos_vivos(dados[0]), set(), set())
         if not env[0]:
             return recusa("--entregues: o ls-remote do origin falhou, passou do teto ou saiu fora da forma; nada apagado")
-    pasta = raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
+    pasta = pasta_das_copias()
     if apagar and travar() is None:
         return recusa("outra limpeza em curso (ou não abri a trava)")
     casa, lixo = abrir_pasta(pasta) if apagar else (None, None)
