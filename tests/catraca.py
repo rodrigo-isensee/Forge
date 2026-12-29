@@ -49,6 +49,10 @@ PROTEGIDOS = (".github/workflows/", ".github/rulesets/", ".github/CODEOWNERS", "
               "tests/neutralidade.py", "hooks/conformidade.py", "hooks/parecer.py", "hooks/_comum.py", "bin/forge-check",
               "hooks/_autoria.py", "hooks/_maquina.py",  # o registro que fica na pasta da máquina (v052 E900.523)
               "bin/forge_pareceres.py", "bin/forge_autorizacao.py", "bin/forge_tamanho.py", "bin/forge_check_",
+              # os que decidem um veredito ou rodam na catraca (v052 E900.623): sem o .py, o prefixo pega o módulo e a pasta de mesmo nome
+              "bin/forge-mutante", "bin/forge_apoio_testes", "bin/forge_semaforo", "bin/forge_erros", "bin/forge_pronto", "bin/forge_run",
+              "bin/forge_dono", "bin/forge_decisor", "bin/forge_controle", "bin/forge_repo_codigo", "bin/forge_git", "bin/forge_comparar",
+              "bin/forge_tamanho/", "bin/forge_pareceres/", "bin/forge_autorizacao/",  # a pasta com o nome do módulo
               ".github/pareceres-lista-fechada.json",  # a lista fechada (G2 R10): só por prefixo, que pega a pasta e o link no caminho
               "scripts/arvore-testada.py", "scripts/conferir-release.py")
 SENSIVEIS = ("hooks/", "bin/", "scripts/", "migrations/", ".github/workflows/", "tests/catraca.py")
