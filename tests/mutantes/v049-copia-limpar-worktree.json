@@ -46,8 +46,8 @@
       "id": "M6",
       "guarda": "WORKTREE-REMOVE-LIMPAR-E-FECHAR (v049 E1.2949): o .lixo que não abre sem seguir link segura a worktree",
       "arquivo": "bin/forge-copia",
-      "de": "    casa, lixo = abrir_pasta(os.path.dirname(real))\n    if lixo is None:",
-      "para": "    casa, lixo = abrir_pasta(os.path.dirname(real))\n    if False:",
+      "de": "    topo, lixo = abrir_pasta(pasta)\n    if lixo is None:",
+      "para": "    topo, lixo = abrir_pasta(pasta)\n    if False:",
       "testes": [
         "tests.test_forge_copia_limpar_worktree.LimparWorktree.test_lixo_que_e_link_fica_e_o_alvo_tambem"
       ]
