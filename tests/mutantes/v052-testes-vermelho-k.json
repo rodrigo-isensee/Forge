@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-testes-vermelho-k",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o executor aplica o filtro ao carregar os testes",
+      "arquivo": "bin/forge-testes",
+      "de": "    if filtros:\n        carregador = unittest.TestLoader()",
+      "para": "    if False:\n        carregador = unittest.TestLoader()",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o carregador do filtro é próprio, não o defaultTestLoader que um teste usa",
+      "arquivo": "bin/forge-testes",
+      "de": "        carregador = unittest.TestLoader()  # próprio",
+      "para": "        carregador = unittest.defaultTestLoader  # próprio",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_nao_alcanca_o_carregador_que_o_teste_usa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o padrão com curinga vale como está, como no unittest -k",
+      "arquivo": "bin/forge-testes",
+      "de": "[f if \"*\" in f else f\"*{f}*\" for f in filtros]",
+      "para": "[f for f in filtros]",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_repetido_soma_e_o_curinga_vale_como_no_unittest"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o filtro chega ao executor das duas cópias",
+      "arquivo": "bin/forge-testes",
+      "de": "    so = [f\"--filtros-json={json.dumps(filtros)}\"] if filtros else []",
+      "para": "    so = []",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_so_casa_no_head_nao_vira_prova"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a primeira linha da saída diz o filtro",
+      "arquivo": "bin/forge-testes",
+      "de": "        if filtros:\n            restrito = f\"",
+      "para": "        if False:\n            restrito = f\"",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "filtro que não casa com teste nenhum não vira prova",
+      "arquivo": "bin/forge-testes",
+      "de": "            if filtros and vazios:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_nao_casa_com_nada_nao_vira_prova"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a recusa do filtro vazio só vale com filtro",
+      "arquivo": "bin/forge-testes",
+      "de": "            if filtros and vazios:",
+      "para": "            if vazios:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_sem_filtro_a_classe_sem_teste_segue_como_nenhum_teste"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a recusa do filtro só vale quando uma das cópias ficou sem teste",
+      "arquivo": "bin/forge-testes",
+      "de": "            if filtros and vazios:",
+      "para": "            if filtros:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o filtro que só não casa na base também é recusado",
+      "arquivo": "bin/forge-testes",
+      "de": "vazios = [l for l in lados if not lados[l]]",
+      "para": "vazios = [l for l in \"H\" if not lados[l]]",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_so_casa_no_head_nao_vira_prova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a última linha da saída diz que a rodada foi restrita",
+      "arquivo": "bin/forge-testes",
+      "de": "    if filtros:\n        print(f\"rodada restrita",
+      "para": "    if False:\n        print(f\"rodada restrita",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_so_pega_quem_nao_prova_sai_1_e_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o testes.log não registra a rodada restrita como vermelho inteiro",
+      "arquivo": "bin/forge-testes",
+      "de": "anotar(\"vermelho-restrito\" if filtros else \"vermelho\",",
+      "para": "anotar(\"vermelho\",",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a saída escapa a quebra de linha e o controle do filtro",
+      "arquivo": "bin/forge-testes",
+      "de": "f\"-k {ascii(f)}\"",
+      "para": "f\"-k '{f}'\"",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_hostil_sai_escapado_e_nao_forja_linha_nem_campo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o filtro não imita outro campo do testes.log",
+      "arquivo": "bin/forge-testes",
+      "de": "\",\".join(map(ascii, filtros)).replace(\" \", \"\\\\x20\")",
+      "para": "\",\".join(map(ascii, filtros))",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_hostil_sai_escapado_e_nao_forja_linha_nem_campo"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o -k sem --modulos é recusado",
+      "arquivo": "bin/forge-testes",
+      "de": "    if args.vermelho is not None and args.filtros and args.modulos is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_sem_modulos_ou_com_um_teste_so_o_filtro_e_recusado_antes_de_rodar"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o -k com --modulos é aceito",
+      "arquivo": "bin/forge-testes",
+      "de": "    if args.vermelho is not None and args.filtros and args.modulos is None:",
+      "para": "    if args.vermelho is not None and args.filtros:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o -k com M.Classe.teste é recusado, porque o carregador ignoraria o filtro",
+      "arquivo": "bin/forge-testes",
+      "de": "        if args.filtros and any(map(TESTE_NO_FIM.search, modulos_pedidos)):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_sem_modulos_ou_com_um_teste_so_o_filtro_e_recusado_antes_de_rodar"
+      ]
+    }
+  ]
+}
