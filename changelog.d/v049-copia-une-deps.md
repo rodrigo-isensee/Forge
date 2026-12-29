@@ -1,2 +1,0 @@
-### Alterado
-- forge-copia --instalar: a instalação própria das dependências divide os blocos dos arquivos iguais com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo) e, no que faltou, com a do repositório principal, antes de ir à espera. A união não dá confiança: não põe a marca do modelo nem dispensa a instalação ou o deps --selar. Sem irmã que sirva, um aviso o diz e vale só o repositório principal; os 60 s contam também a escolha da irmã, e o código de saída não muda (COPIA-LEVE-DISCO, v049 E1.4190)

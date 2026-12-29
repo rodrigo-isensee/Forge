@@ -1,2 +1,0 @@
-### Alterado
-- forge-copia clone: a cópia nova divide os blocos dos arquivos iguais primeiro com a cópia base da pasta das cópias, e só o que faltou vai ao repositório principal; o arquivo unido por inteiro na base não é lido de novo. Sem a base (ausente, link ou sem .git), uma linha o diz e vale só o repositório principal; os 60 s e as 200 mil entradas valem para as duas fontes juntas, e o código de saída não muda (COPIA-LEVE-DISCO, v049 E1.4194)

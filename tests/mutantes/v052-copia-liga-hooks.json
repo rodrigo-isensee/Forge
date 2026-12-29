@@ -1,0 +1,88 @@
+{
+  "pedido": "v052-copia-liga-hooks",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-LIGA-HOOKS (E900.678): a cópia de revisão nasce sem os hooks da branch revisada",
+      "arquivo": "bin/forge-copia",
+      "de": "    if revisao:  # os hooks da branch rodariam",
+      "para": "    if False:  # os hooks da branch rodariam",
+      "testes": [
+        "tests.test_forge_copia.LigaHooks.test_copia_de_revisao_nasce_sem_os_hooks_da_branch"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-LIGA-HOOKS (E900.678): só liga se .githooks é uma pasta no commit copiado",
+      "arquivo": "bin/forge-copia",
+      "de": "f\"HEAD:{GANCHOS_DO_FORGE}\"])[1].strip() != \"tree\":",
+      "para": "f\"HEAD:{GANCHOS_DO_FORGE}\"])[1].strip() == \"\":",
+      "testes": [
+        "tests.test_forge_copia.LigaHooks.test_githooks_que_nao_e_pasta_nao_liga"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-LIGA-HOOKS (E900.678): o core.hooksPath da config do usuário não é trocado",
+      "arquivo": "bin/forge-copia",
+      "de": "    elif do_usuario:  # como no forge-init",
+      "para": "    elif False:  # como no forge-init",
+      "testes": [
+        "tests.test_forge_copia.LigaHooks.test_hooks_da_config_do_usuario_nao_sao_trocados"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-LIGA-HOOKS (E900.678): a gravação que falha vira aviso, não um falso `liguei`",
+      "arquivo": "bin/forge-copia",
+      "de": "    elif git(\"config\", \"--file\", os.path.join(copia, \".git\", \"config\"), \"core.hooksPath\", GANCHOS_DO_FORGE):",
+      "para": "    elif git(\"config\", \"--file\", os.path.join(copia, \".git\", \"config\"), \"core.hooksPath\", GANCHOS_DO_FORGE) < 0:",
+      "testes": [
+        "tests.test_forge_copia.LigaHooks.test_gravacao_que_falha_avisa_e_a_copia_segue"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-LIGA-HOOKS (E900.678): o clone novo chama a ligação dos hooks",
+      "arquivo": "bin/forge-copia",
+      "de": "    ligar_hooks(real, a.revisao)\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia.LigaHooks.test_clone_nasce_com_os_hooks_ligados_e_o_envio_os_roda",
+        "tests.test_forge_copia.LigaHooks.test_sem_a_pasta_no_commit_avisa_e_a_copia_segue"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-LIGA-HOOKS (E900.701): a config do usuário que já liga a .githooks é dita, em vez de `sem os hooks`",
+      "arquivo": "bin/forge-copia",
+      "de": "    elif os.path.normpath(do_usuario) == GANCHOS_DO_FORGE:",
+      "para": "    elif False:",
+      "testes": [
+        "tests.test_forge_copia.LigaHooks.test_config_do_usuario_que_ja_liga_os_do_repositorio_e_dita"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FIXAS do salvar (E900.701): o par exato core.hookspath=.githooks é aceito, e o trabalho da cópia nova é gravado",
+      "arquivo": "hooks/salvar.py",
+      "de": ", \"core.hookspath\": \".githooks\"}",
+      "para": "}",
+      "testes": [
+        "tests.test_salvar_clone_forge_copia.ConfigDoClone.test_clone_do_forge_copia_passa_no_salvar",
+        "tests.test_salvar_clone_forge_copia.ConfigDoClone.test_trabalho_na_copia_com_hooks_e_gravado_sem_rodar_os_hooks"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "GIT_SEGURO do salvar (E900.701): com o par aceito, o git do hook segue sem rodar os hooks da cópia",
+      "arquivo": "hooks/salvar.py",
+      "de": "\"-c\", \"core.hooksPath=/dev/null\", ",
+      "para": "",
+      "testes": [
+        "tests.test_salvar_clone_forge_copia.ConfigDoClone.test_trabalho_na_copia_com_hooks_e_gravado_sem_rodar_os_hooks"
+      ]
+    }
+  ]
+}

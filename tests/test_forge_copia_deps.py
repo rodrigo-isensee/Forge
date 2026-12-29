@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import redirect_stderr
@@ -33,6 +34,11 @@ case "$CP_MODO" in
   corta) mkdir -p "$d/parcial"; kill -9 $$;;
   troca) rm -rf "$d"; mkdir -p "$CP_FORA"; ln -s "$CP_FORA" "$d"; exit 0;;
   espera) p=$(dirname "$d"); mv "$p" "$p.x"; mkdir -p "$d"; exit 0;;
+  barreira) for a; do case $a in -*) ;; *) o=$a; break;; esac; done
+    mkdir "$d" && cd "$d" || exit 1
+    {CP_REAL} "$o/propria" . && : > "$CP_FORA/metade"
+    i=0; until [ -e "$CP_FORA/segue" ]; do i=$((i+1)); [ $i -le 1200 ] || exit 1; sleep 0.05; done
+    {CP_REAL} -R "$o/.marca" "$o/.bin" "$o/@x" .; r=$?; : > "$CP_FORA/fim"; exit $r;;
 esac
 for a; do shift; [ "$a" = --reflink=always ] && a=--reflink=auto; set -- "$@" "$a"; done
 exec {CP_REAL} "$@"
@@ -42,6 +48,11 @@ SPEC = {"detecta": ["marca.lock"], "comandos": [INSTALA],
         "modelo": {"pasta": "dm", "versao": ["sh", "-c", "echo v20.11.1"], "config": [".cfg"]}}
 SPEC_CONFERE = {**SPEC, "modelo": {**SPEC["modelo"], "conferencia": {"marca.lock": ["propria", "igual"]}}}  # M3.5: sem ela, não há espera
 CHAVE = re.compile(r"sem modelo de dependências da chave ([0-9a-f]{64})")
+
+
+def apagando(e):
+    """Onde fica a espera `e` cuja remoção começou e não acabou (COPIA-ESPERA-APAGA, v052 E900.645)."""
+    return e.with_name(f"apagando-{e.name}")
 
 
 def id_da_casa(casa):
@@ -1745,14 +1756,15 @@ class LimpaEspera(tfc.Base):
                         "    apagar(nome, dir_fd=dir_fd)\nm.shutil.rmtree = cai")
         for e, erro in ((funda, "RecursionError.*funda"), (sem_fd, "OSError.*sem fd")):
             self.assertRegex(self.linha(r, e), rf"; não consegui apagar \({erro}.*\)\Z")
-            self.assertTrue(e.is_dir())
+            self.assertTrue(apagando(e).is_dir())
+            self.assertFalse(e.exists())
         self.assertTrue(self.linha(r, livre).endswith("; apagada"))
         self.assertFalse(livre.exists())
 
     def test_arvore_funda_de_verdade_nao_para_as_outras(self):
         """4000 níveis com o teto de 256 descritores: apagada ou não, a rodada segue, sai 0 e sem traceback."""
         funda, livre = self.outra("a", x=1), self.outra("b", x=1)
-        self.addCleanup(subprocess.run, ["rm", "-rf", str(funda)], check=True)
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(funda), str(apagando(funda))], check=True)
         fd = os.open(funda, os.O_RDONLY)
         for _ in range(4000):
             os.mkdir("n", dir_fd=fd)
@@ -1810,9 +1822,9 @@ class LimpaEspera(tfc.Base):
         r = self.gancho("def cai(nome, dir_fd):\n    if nome.endswith('a' * 16):\n        os.unlink(nome + '/registro.json', dir_fd=dir_fd)\n"
                         "    raise OSError(errno.EIO, 'disco')\nm.shutil.rmtree = cai")
         self.assertRegex(self.linha(r, e), r"; não consegui apagar \(OSError: .*disco.*\)\Z")
-        self.assertTrue((e / "registro.json").is_file())
+        self.assertTrue((apagando(e) / "registro.json").is_file())
         self.assertTrue(self.linha(self.selar("--selar"), e).endswith("; apagada"))
-        self.assertFalse(e.exists())
+        self.assertFalse(e.exists() or apagando(e).exists())
 
     def test_vigente_sem_declaracao_nao_apaga(self):
         """O instalar.json sem `conferencia` ou sem `ausentes` do lockfile: o defeito é da vigente; com a declaração, a espera promove."""
@@ -2023,8 +2035,9 @@ class EsperaVencida(tfc.Base):
         self.vista_ha(self.e, HORA + 60)
         r = self.gancho("def cai(*a, **k):\n    raise OSError(errno.EIO, 'disco')\nm.shutil.rmtree = cai")
         self.assertRegex(self.linha(r, self.e), r"; não consegui apagar \(OSError: .*disco.*\)\Z")
-        self.assertTrue(self.e.is_dir() and self.vista(self.e).is_file())
-        self.sai(self.e, "sem registro.json")
+        self.assertTrue(apagando(self.e).is_dir() and self.vista(self.e).is_file())
+        self.assertRegex(self.linha(self.selar("--selar"), self.e), rf"\Asobra apagando-{self.e.name}: .*; apagada\Z")
+        self.assertFalse(self.e.exists() or apagando(self.e).exists() or self.vista(self.e).exists())
 
     def test_nome_fora_do_padrao_fica_sempre_e_sem_vista(self):
         fora = self.e.rename(self.e.with_name(f"{self.k}-{'0' * 15}"))
@@ -2033,6 +2046,103 @@ class EsperaVencida(tfc.Base):
         self.vista_ha(fora, 30 * DIA)
         self.fica(fora)
         self.assertTrue(self.vista(fora).is_file())
+
+
+class CloneEmCurso(tfc.Base):
+    """COPIA-ESPERA-APAGA (v052 E900.645): a rodada que apaga a espera vencida com o clone ainda a preenchê-la nunca deixa modelo
+    incompleto. A corrida vai por barreira: o `cp` copia só `propria` e para; o `rmdir` da pasta já esvaziada o solta e o espera acabar."""
+    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
+    selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
+    na_casa, gancho = Promover.na_casa, Promover.gancho
+    vista, vista_ha, linha = EsperaVencida.vista, EsperaVencida.vista_ha, LimpaEspera.linha
+    NO_MEIO = "def cai(*a, **k):\n    {}\nm.shutil.rmtree = cai"
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.deps = self.pasta / "deps"
+        self.na_casa(self.pasta)
+        self.lista = json.loads((self.e / "manifesto.json").read_text())
+
+    def ate(self, caminho):
+        fim = time.monotonic() + 60
+        while not caminho.exists():
+            self.assertLess(time.monotonic(), fim, f"a barreira {caminho.name} não chegou")
+            time.sleep(0.02)
+
+    def vencida(self):
+        (self.e / "registro.json").unlink()
+        self.vista_ha(self.e, HORA + 60)
+
+    def test_apagar_com_o_clone_em_curso_nunca_promove_modelo_incompleto(self):
+        shutil.rmtree(self.e)
+        barreira = self.fora / "barreira"
+        barreira.mkdir()
+        self.env.update(CP_MODO="barreira", CP_FORA=str(barreira))
+        dito = []
+        clone = threading.Thread(target=lambda: dito.append(self.direto(self.wt / "a0", SPEC_SELAR)))
+        clone.start()
+        try:
+            self.ate(barreira / "metade")
+            [self.e] = self.esperas()
+            self.vista_ha(self.e, HORA + 60)
+            r = self.gancho("import time\nrmdir = os.rmdir\ndef barra(nome, *a, **k):\n"
+                            f"    if nome == 'dm':\n        open({str(barreira / 'segue')!r}, 'w').close()\n"
+                            f"        fim = time.monotonic() + 60\n        while not os.path.exists({str(barreira / 'fim')!r}):\n"
+                            "            assert time.monotonic() < fim, 'o clone não acabou'\n            time.sleep(0.02)\n"
+                            "    rmdir(nome, *a, **k)\nos.rmdir = barra")
+        finally:
+            (barreira / "segue").touch()
+            clone.join(90)
+        self.assertRegex(self.linha(r, self.e), r"sem registro\.json .*; não consegui apagar \(OSError: ")
+        segunda = self.selar("--selar")
+        self.assertNotIn("promovida", segunda.stdout)
+        self.assertFalse((self.deps / self.k).exists() or self.ancora.exists())
+        self.assertIn("sem espera da chave", dito[0])
+        self.assertRegex(self.linha(segunda, self.e), rf"\Asobra apagando-{self.e.name}: remoção interrompida; apagada\Z")
+        self.assertEqual(self.esperas(), [])
+
+    def test_registro_gravado_depois_do_rename_fica_so_na_sobra(self):
+        """O clone já passou da conferência do caminho quando a rodada tira a espera: o registro vai pelo fd e cai na sobra."""
+        shutil.rmtree(self.e)
+        gravar = MOD.gravar
+
+        def no_fim(nome, *a):
+            if nome == "registro.json.novo":
+                [self.e] = self.esperas()
+                self.vista_ha(self.e, HORA + 60)
+                self.linha(self.gancho(self.NO_MEIO.format("raise OSError(errno.EIO, 'disco')")), self.e)
+            gravar(nome, *a)
+        with mock.patch.object(MOD, "gravar", no_fim):
+            self.direto(self.wt / "a0", SPEC_SELAR)
+        self.assertTrue((apagando(self.e) / "registro.json").is_file())
+        self.assertFalse(self.e.exists())
+        r = self.selar("--selar")
+        self.assertTrue(self.linha(r, self.e).endswith("; apagada"))
+        self.assertNotIn("promovida", r.stdout)
+
+    def test_rodada_morta_no_meio_deixa_a_sobra_fora_do_nome_e_a_seguinte_a_recolhe(self):
+        self.vencida()
+        self.assertEqual(self.gancho(self.NO_MEIO.format("os._exit(9)")).returncode, 9)
+        self.assertEqual(self.esperas(), [apagando(self.e)])
+        antes = self.fotografia()
+        self.assertTrue(self.linha(self.selar(), self.e).endswith("; apagaria"))
+        self.assertEqual(self.fotografia(), antes)
+        self.assertTrue(self.linha(self.selar("--selar"), self.e).endswith("; apagada"))
+        self.assertEqual((self.esperas(), self.vista(self.e).exists()), ([], False))
+
+    def test_sem_o_rename_a_espera_fica_inteira(self):
+        self.vencida()
+        r = self.gancho("def nega(*a, **k):\n    raise OSError(errno.EACCES, 'negado')\nos.rename = nega")
+        self.assertRegex(self.linha(r, self.e), r"; não consegui apagar \(PermissionError: .*negado.*\)\Z")
+        self.assertEqual(MOD.manifesto(str(self.e / "dm")), self.lista)
+        self.assertTrue(self.vista(self.e).is_file())
+
+    def test_so_o_nome_exato_da_sobra_sai(self):
+        fora = self.e.rename(self.e.with_name(f"apagando-{self.e.name}0"))
+        self.assertNotIn("apaga", self.linha(self.selar("--selar"), fora).replace("apagando-", ""))
+        self.assertEqual(MOD.manifesto(str(fora / "dm")), self.lista)
 
 
 class AncoraOrfa(tfc.Base):

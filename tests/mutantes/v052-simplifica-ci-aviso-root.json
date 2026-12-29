@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-simplifica-ci-aviso-root",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o aviso é só do root (uid 0)",
+      "arquivo": "bin/forge-testes",
+      "de": "    if os.geteuid() == 0 and not any(",
+      "para": "    if True and not any(",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoDeRoot.test_outro_uid_nao_avisa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "no CI não há aviso, por qualquer dos dois sinais",
+      "arquivo": "bin/forge-testes",
+      "de": "    if os.geteuid() == 0 and not any(os.environ.get(sinal) for sinal in SINAIS_DE_CI):",
+      "para": "    if os.geteuid() == 0:",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoDeRoot.test_no_ci_nao_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o --listar não roda teste e não avisa: o aviso vem depois dele",
+      "arquivo": "bin/forge-testes",
+      "de": "    if args.listar:\n        return 0\n    avisar_root()\n",
+      "para": "    avisar_root()\n    if args.listar:\n        return 0\n",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoDeRoot.test_listar_nao_roda_teste_e_nao_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "os dois sinais de CI contam",
+      "arquivo": "bin/forge-testes",
+      "de": "SINAIS_DE_CI = (\"CI\", \"GITHUB_ACTIONS\")",
+      "para": "SINAIS_DE_CI = (\"CI\",)",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoDeRoot.test_no_ci_nao_avisa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a completa também avisa: o aviso vem antes do execv",
+      "arquivo": "bin/forge-testes",
+      "de": "    avisar_root()\n    if modo == \"completo\" and not args.filtros:\n        return suite_na_trava(raiz, args.completa)\n",
+      "para": "    if modo == \"completo\" and not args.filtros:\n        return suite_na_trava(raiz, args.completa)\n    avisar_root()\n",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoDeRoot.test_a_completa_avisa_antes_de_passar_ao_pre_push"
+      ]
+    }
+  ]
+}

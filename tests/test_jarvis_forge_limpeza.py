@@ -2,14 +2,16 @@
 `--limpar` e ao fechar a sessão, sempre pela `forge-copia varrer --apagar` da cópia vigente, rodada a partir do ~/Forge.
 Corte C10b do COPIA-LEVE-DISCO (D3 = 4b): ao fechar, depois do `varrer --apagar`, o `varrer --apagar --enviadas`, no que
 sobra do mesmo teto, se a vigente tem o modo (os testes do C10b, no fim).
+LACO-SANDBOX-RUNTIME-INERTE (v052 E900.632): com SANDBOX_RUNTIME herdada, a abertura avisa que a limpeza periódica não roda.
 
 Mundo temporário: HOME com ~/Forge e a cópia vigente (só o `.git` e o `bin/forge-copia` falso, em Python, que grava cwd,
 argumentos e se rodou isolado, `python3 -I`),
-`git`, `claude` e `tmux` falsos no PATH (molde de `tests.test_forge.JarvisForgeVigente`). Ambiente sem `GIT_*` nem `FORGE_*`
-herdados (AR-4). Nunca a rede, nunca o repositório real.
+`git`, `claude` e `tmux` falsos no PATH (molde de `tests.test_forge.JarvisForgeVigente`). Ambiente sem `GIT_*`, `FORGE_*` nem
+`SANDBOX_RUNTIME` herdados (AR-4). Nunca a rede, nunca o repositório real.
 Rodar: python3 -m unittest tests.test_jarvis_forge_limpeza
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,7 +89,7 @@ class Limpeza(unittest.TestCase):
             self.escrever(bin_falso / nome, corpo)
         self.reg_copia, self.reg_claude = tmp / "copia.log", tmp / "claude.log"
         self.estado, self.reg_teto = tmp / "estado", tmp / "teto.log"
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "STUB_", "XDG_")) and k not in ("TMUX", "CLAUDE_PROJECT_DIR")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "STUB_", "XDG_")) and k not in ("TMUX", "CLAUDE_PROJECT_DIR", "SANDBOX_RUNTIME")}
         self.env = sem_git_herdado(env, HOME=str(self.home), PATH=f"{bin_falso}:{env['PATH']}", XDG_STATE_HOME=str(self.estado),
                                    REGISTRO_COPIA=str(self.reg_copia), REGISTRO_CLAUDE=str(self.reg_claude),
                                    REGISTRO_TETO=str(self.reg_teto), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
@@ -311,6 +313,67 @@ class Limpeza(unittest.TestCase):
         r = self.rodar("--sem-tmux", FORGE_LIMPEZA_TETO="010")
         self.assertEqual((r.returncode, self.chamadas_copia()), (0, self.FECHAR), r.stderr)
         self.assertIn(self.tetos()[1], (9, 10), self.tetos())
+
+    # LACO-SANDBOX-RUNTIME-INERTE: a forge-copia recusa a passada do laço com a variável no ambiente, e só o registro sabia
+    AVISO_LACO = "a limpeza periódica das cópias entregues não vai funcionar"
+
+    def avisos_do_laco(self, r):
+        return [linha for linha in (r.stdout + r.stderr).splitlines() if self.AVISO_LACO in linha]
+
+    def test_sandbox_runtime_herdada_avisa_uma_vez_antes_da_sessao(self):
+        # o laço dá três voltas com a sessão aberta: o aviso segue um só, e sai antes de o claude abrir
+        bin_falso, voltas = Path(self._tmp.name) / "bin", Path(self._tmp.name) / "voltas.log"
+        self.escrever(bin_falso / "sleep", f'echo "$1" >> "{voltas}"\nexec {shutil.which("sleep")} 0.05')
+        self.escrever(bin_falso / "claude", CLAUDE_FALSO.replace("exit \"$", f"""echo SESSAO-ABERTA >&2
+for _ in $(seq 200); do [ "$(grep -c '^600$' "{voltas}" 2>/dev/null)" -ge 3 ] && break; {shutil.which("sleep")} 0.05; done
+exit "$"""))
+        for valor in ("1", ""):  # a forge-copia recusa pela presença da variável, mesmo vazia
+            with self.subTest(valor=valor):
+                voltas.unlink(missing_ok=True)
+                self.reg_copia.unlink(missing_ok=True)
+                r = self.rodar("--sem-tmux", SANDBOX_RUNTIME=valor, STUB_CLAUDE_RC="7")
+                self.assertEqual((r.returncode, self.chamadas_copia()), (7, self.FECHAR), r.stderr)
+                self.assertGreaterEqual(voltas.read_text().split().count("600"), 3, "o laço rodou")
+                avisos = self.avisos_do_laco(r)
+                self.assertEqual(len(avisos), 1, r.stderr)
+                self.assertIn("SANDBOX_RUNTIME", avisos[0])
+                self.assertIn("num terminal fora do sandbox", avisos[0])
+                self.assertLess(r.stderr.index(self.AVISO_LACO), r.stderr.index("SESSAO-ABERTA"))
+
+    def test_sem_sandbox_runtime_ou_com_a_limpeza_desligada_nao_avisa(self):
+        for env in ({}, {"SANDBOX_RUNTIME": "1", "FORGE_LIMPEZA": "0"}):
+            with self.subTest(env=env):
+                r = self.rodar("--sem-tmux", **env)
+                self.assertEqual((r.returncode, self.avisos_do_laco(r)), (0, []), r.stderr)
+        self.assertEqual(self.sessoes(), 2)
+
+    # no tmux, o laço herda o ambiente do servidor: é ele que decide o aviso, não o do terminal
+    def test_no_tmux_o_aviso_segue_o_ambiente_da_sessao(self):
+        r = self.rodar(SANDBOX_RUNTIME="1")
+        self.assertEqual((r.returncode, self.sessoes(), self.avisos_do_laco(r)), (0, 1, []), r.stderr)
+        self.escrever(Path(self._tmp.name) / "bin" / "tmux", TMUX_FALSO.replace("TMUX=falso", "TMUX=falso SANDBOX_RUNTIME=1"))
+        r = self.rodar()
+        self.assertEqual((r.returncode, self.sessoes(), len(self.avisos_do_laco(r))), (0, 2, 1), r.stderr)
+
+    # com terminal, o claude toma a tela logo em seguida: a pausa de 3 s dos outros avisos vale para este também
+    def test_com_terminal_o_aviso_tem_a_pausa_de_leitura(self):
+        bin_falso, pausas = Path(self._tmp.name) / "bin", Path(self._tmp.name) / "pausas.log"
+        self.escrever(bin_falso / "gh", 'case "$*" in "auth token") echo token-falso ;; *) echo false ;; esac')
+        self.escrever(bin_falso / "sleep", f'echo "$1" >> "{pausas}"\n[ "$1" = 3 ] || exec {shutil.which("sleep")} 30')
+        sem_token = dict.fromkeys(("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"), "")  # AR-4: o aviso do token também pausa
+        for env, esperado in (({"SANDBOX_RUNTIME": "1"}, 1), ({}, 0)):
+            with self.subTest(env=env):
+                pausas.unlink(missing_ok=True)
+                mestre, terminal = os.openpty()
+                try:
+                    r = subprocess.run(["bash", str(SCRIPT), "--sem-tmux"], env={**self.env, **sem_token, **env}, stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=terminal, timeout=60, cwd=self._tmp.name)
+                finally:
+                    os.close(terminal)
+                    os.close(mestre)
+                self.assertEqual(r.returncode, 0)
+                feitas = pausas.read_text().split() if pausas.exists() else []
+                self.assertEqual(feitas.count("3"), esperado, feitas)
 
 
 if __name__ == "__main__":
