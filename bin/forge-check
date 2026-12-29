@@ -12335,10 +12335,11 @@ PQ_DO_ENVIO = dict.fromkeys(ETAPAS_DE_PARECER, "- PQ-N (sha): `git log -1 --form
                             "só se o envio foi seu, `git ls-remote origin refs/heads/{branch}` igual a ele")
 
 
-def pq_da_entrega_pelo_ci(numero, comando, pedido_id, branch, fora=""):
+def pq_da_entrega_pelo_ci(numero, comando, pedido_id, branch, fora=" "):
     """Corte 1C (v052 E900.755): no Forge, o PQ da entrega na forma por pedido, só leitura: lê o brief selado, o git e o CI do PR no
-    head, sem os logs `--mutantes` e `--pronto` que a forma antiga cobra e que o `PQ_DO_CI` dispensa. `fora`: o ` --raiz-pedidos <pasta>`."""
-    return (f"- {numero} (cmd, do autor): `{comando} entrega --pedido {caminho_impresso(pedido_id)}{fora} --branch {caminho_impresso(branch)} "
+    head, sem os logs `--mutantes` e `--pronto` que a forma antiga cobra e que o `PQ_DO_CI` dispensa. `fora`: o espaço ou
+    ` --raiz-pedidos <pasta> `, entre o pedido e o --branch."""
+    return (f"- {numero} (cmd, do autor): `{comando} entrega --pedido {caminho_impresso(pedido_id)}{fora}--branch {caminho_impresso(branch)} "
             "--etapa codigo --so-leitura` · espera: rc=0 · na sua cópia, limpa e no head enviado; não pede log de mutação nem de pronto")
 
 
@@ -12741,13 +12742,13 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         pasta = pasta_fora_do_clone(raiz, caminho_pedido)
         if interpolacao_segura(pedido=pedido_id, branch=branch, base=base, sha=sha_base, **({"raiz": pasta} if pasta else {})):
             comando = forge_check_da_entrega(raiz, dados["etapas"][coberta][1] if coberta else "")
-            fora = f" --raiz-pedidos {caminho_impresso(pasta)}" if pasta else ""
+            fora = f"{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
             if e_o_forge(Path(raiz)):  # G3-ENTREGA-PELO-CI (v0481 E28.6): no lugar do D2 (D2-NO-BRIEF), o CI do PR no head
                 saida += [pq_da_entrega_pelo_ci("PQ-N", comando, pedido_id, branch, fora), PQ_DO_CI]
                 if pr_da_branch(raiz, branch)[0] == {}:  # BRIEF-SEM-PR-PROVA-PENDENTE: a entrega e o CI leem o PR; sem gh, nada se afirma
                     saida[-2:] = [linha + PENDENTE_ATE_O_PR for linha in saida[-2:]]
             else:
-                saida.append(f"- PQ-N (cmd, do autor): `{comando} entrega {caminho_impresso(pedido_id)}{fora} "
+                saida.append(f"- PQ-N (cmd, do autor): `{comando} entrega {caminho_impresso(pedido_id)}{fora}"
                              f"--branch {branch} --base {base} --base-sha {sha_base}{provas_do_pq(pedido_id, branch, papel_destino)} --etapa codigo` · espera: rc=0")
                 saida.append(COMO_GRAVAR_OS_LOGS)
     if etapa in ("review", "seguranca", "qa"):  # o bloco ## Achados e o teto em caracteres saem do `forge-check docs` (P3)

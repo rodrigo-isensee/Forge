@@ -14,10 +14,10 @@
     },
     {
       "id": "PP-M2",
-      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): o pedido fora do clone leva o --raiz-pedidos",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): o pedido fora do clone leva o --raiz-pedidos na forma por pedido",
       "arquivo": "bin/forge-check",
-      "de": "            fora = f\" --raiz-pedidos {caminho_impresso(pasta)}\" if pasta else \"\"",
-      "para": "            fora = f\" --raiz-pedidos {caminho_impresso(pasta)}\" if False else \"\"",
+      "de": "pq_da_entrega_pelo_ci(\"PQ-N\", comando, pedido_id, branch, fora)",
+      "para": "pq_da_entrega_pelo_ci(\"PQ-N\", comando, pedido_id, branch)",
       "testes": [
         "tests.test_brief_prova_possivel.ProvaDaEntrega"
       ]
