@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-abrir-pr-papel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "E1.4262 (v049): na sessão do Forge, a palavra que traz o nome é conferida mesmo sem curinga",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "para": "if escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_sessao_do_forge_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "E1.4262 (v049): na sessão do Forge, o curinga sozinho no comando (padrão de `case`) passa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "para": "if \"abrir\" in p or p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_ler_procurar_ou_citar_passa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "E1.4262 (v049): na sessão do Forge, a lista que começa por um curinga puro passa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "para": "if \"abrir\" in p or escritas[1:2] and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_ler_procurar_ou_citar_passa_nos_dois_modos"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "E1.4262 (v049): na sessão do Forge, o `*` que abrevia o nome é conferido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "para": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_sessao_do_forge_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "E1.4262 (v049): na sessão do Forge, o `?` que abrevia o nome é conferido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "para": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_sessao_do_forge_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "E1.4262 (v049): na sessão do Forge, o colchete que abrevia o nome é conferido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p or \"[\" in p):\n                            self.abrir_pr",
+      "para": "if \"abrir\" in p or escritas[1:2] and p[-2:] not in SO_CURINGA and (\"*\" in p or \"?\" in p):\n                            self.abrir_pr",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_sessao_do_forge_recusa_cada_grafia_de_quem_nao_tem_o_papel"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "E1.4288 (v049): o curinga longo não muda a decisão da linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return re.compile(fnmatch.translate(COLCHETE.sub(\"?\", padrao[:fim]) + padrao[fim:].replace(\"[\", \"[[]\")), re.I)",
+      "para": "    return re.compile(\"\".join(\".*\" if c == \"*\" else \".\" if c == \"?\" else re.escape(c) for c in COLCHETE.sub(\"?\", padrao)), re.I)",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_curinga_longo_nao_muda_a_decisao_da_linha"
+      ]
+    }
+  ]
+}
