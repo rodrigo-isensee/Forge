@@ -1,13 +1,18 @@
 """bin/forge-fechar --limpar: o que alguém escreve na cópia entre a conferência e a remoção não se perde (LIMPAR-CORRIDA, v052 E900.752).
 Só cópias fictícias, no HOME temporário de `test_fechar.Fechar`; o git, o find e o gh são os falsos dos testes vizinhos."""
+import shlex
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+import proc_legivel  # noqa: E402
 import test_fechar_limpar_clone as vizinho  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
 import test_forge_fechar as ff  # noqa: E402
 
+COPIA = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
 # a leitura da conferência em que a janela abre, como padrão do bash: a última do clone e a do tempo de mudança da solta
 CLONE, SOLTA = ("git", r"-C\ {}\ rev-list\ --reflog\ "), ("find", r"\ {}\ -mmin\ ")
 
@@ -57,6 +62,32 @@ class FecharLimparCorrida(unittest.TestCase):
                            (self.wt(".lixo/a.log-*"), f"echo outro > {log}"))
         self.assertTrue((pasta / "escrito").is_file(), r.stderr)
         self.assertEqual({p.read_text() for p in self.wt("").glob("a.log*")}, {"x\naqui\n", "outro\n"}, r.stderr)
+
+    def comando_do_varrer(self):
+        self.env["XDG_STATE_HOME"] = str(self.tmp / "estado-forge")  # a trava do --apagar nunca é a da máquina
+        return [sys.executable, *proc_legivel.programa(COPIA), "varrer", "--apagar"]
+
+    def test_varrer_ao_mesmo_tempo_devolve_a_copia_e_o_aviso_diz_onde(self):  # E900.757
+        d, varrer = self.clone(), shlex.join(self.comando_do_varrer())
+        r = self.na_janela(CLONE, (self.wt(".lixo/c1-*"), f"cd {self.wt('.lixo')}/c1-* && echo aqui > escrito; cd {self.proj}; {varrer}"))
+        self.assertEqual((d / "escrito").read_text(), "aqui\n", r.stderr)
+        self.assertIn(f"não se conferiu fora do nome; está em {d}\n", r.stderr)
+        self.assertIn(f"-C {d} status", r.stdout)
+        self.assertNotIn(".lixo", r.stdout + r.stderr)
+
+    def test_morta_no_lixo_o_varrer_devolve_a_nao_conferida_e_termina_a_conferida(self):  # E900.757
+        for conferida in (False, True):
+            with self.subTest(conferida=conferida):
+                self.git("branch", "-f", "melhoria/x", "origin/melhoria/x")
+                d, bin2 = self.clone(), self.tmp / "bin2"
+                self.embrulhar("mv", f'para="${{@: -1}}"\nif [[ "$para" == */.lixo/c1-* && "$para" {"==" if conferida else "!="} *-ok ]]; then\n'
+                               '/bin/mv "$@"; echo aqui > "$para/escrito"; kill -KILL "$PPID"; exit 0\nfi')
+                self.assertEqual((self.limpar().returncode, d.exists()), (-9, False))
+                shutil.rmtree(bin2)
+                r = subprocess.run(self.comando_do_varrer(), cwd=self.proj, env=self.env, capture_output=True, text=True, timeout=120)
+                self.assertEqual((r.returncode, d.exists(), list(self.wt(".lixo").iterdir())), (0, not conferida, []), r.stdout + r.stderr)
+                self.assertEqual((d / "escrito").is_file(), not conferida)
+                shutil.rmtree(d, ignore_errors=True)
 
     def test_lixo_que_e_link_nada_sai(self):
         d = self.clone()

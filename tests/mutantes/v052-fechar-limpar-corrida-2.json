@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_forge_fechar.LimparClones.test_rm_que_falha_fica_pendente_com_o_comando"
       ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a cópia que o varrer já devolveu é achada pelo inode, e o aviso aponta o nome",
+      "arquivo": "bin/forge-fechar",
+      "de": "mudar_nome \"$sobra\" \"$volta\" \"$id\"; then",
+      "para": "mudar_nome \"$sobra\" \"$volta\"; then",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_varrer_ao_mesmo_tempo_devolve_a_copia_e_o_aviso_diz_onde"
+      ]
     }
   ]
 }

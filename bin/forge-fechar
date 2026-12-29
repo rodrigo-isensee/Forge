@@ -1147,10 +1147,11 @@ so_no_reflog() {
   echo "aviso: o clone $d guarda só no reflog conteúdo que não está no servidor, ou o reflog não se lê; confira com $segura" >&2
   return 0
 }
-# mudar_nome <de> <para>: o rename que não sobrescreve nada; 0 só se <para> passou a ser o que <de> era (o `mv -n` que pula pode sair com 0).
+# mudar_nome <de> <para> [<id>]: o rename que não sobrescreve nada; 0 só se <para> passou a ser o que <de> era (o `mv -n` que pula pode sair com 0).
+# Com o <id> (dispositivo e inode), 0 também se outro processo já tinha levado <de> para <para>.
 mudar_nome() {
-  local id
-  id="$(stat -c %d:%i -- "$1" 2>/dev/null)" || return 1
+  local id="${3-}"
+  [ -n "$id" ] || id="$(stat -c %d:%i -- "$1" 2>/dev/null)" || return 1
   mv -nT -- "$1" "$2" 2>/dev/null || true
   [ "$(stat -c %d:%i -- "$2" 2>/dev/null || true)" = "$id" ]
 }
@@ -1159,8 +1160,9 @@ mudar_nome() {
 # escrito no meio a devolve ao nome. Os nomes são os do terminar_lixo do `forge-copia varrer`: `<nome>-<época>` volta, `-ok` (só pasta, conferida)
 # ele termina e `fica-` nunca sai. O link sai no lugar: nada se escreve nele. Devolve 0 (saiu), 1 (fica) ou 2 (o rm falhou; o resto está em `sobra`).
 tirar_pelo_lixo() {
-  local aqui="$d" casa="${d%/*}" nome volta ok=""
+  local aqui="$d" casa="${d%/*}" nome volta ok="" id
   if [ -L "$d" ]; then rm -f -- "$d"; return; fi
+  id="$(stat -c %d:%i -- "$d" 2>/dev/null)" || id=""
   [ ! -d "$d" ] || ok=-ok
   nome="${d##*/}-$(date +%s)"
   sobra="$casa/.lixo/$nome"
@@ -1179,7 +1181,7 @@ tirar_pelo_lixo() {
     return 2
   fi
   for volta in "$aqui" "$casa/$nome" "$casa/.lixo/fica-$nome" "$sobra"; do
-    if mudar_nome "$sobra" "$volta"; then break; fi
+    if mudar_nome "$sobra" "$volta" "$id"; then break; fi  # o `varrer --apagar` ao mesmo tempo pode já a ter devolvido: diz onde ela está
   done
   segura="ls -ld -- $(printf '%q' "$volta")"
   echo "aviso: $aqui mudou entre a conferência e a remoção, ou não se conferiu fora do nome; está em $volta" >&2
