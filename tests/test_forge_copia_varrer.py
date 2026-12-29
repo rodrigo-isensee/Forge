@@ -690,6 +690,39 @@ class Apagar(BaseVarrer):
                 self.assertIs(mod.principal_confiavel(str(self.fora)), confia)
         self.assertFalse(mod.principal_confiavel(str(self.fora / "sem-config")))
 
+    FORJADO = "c1\nforge-copia: --seco: a cópia 'x' sairia\t\x1b[2K\x85\u2028\u202e\u2066"  # PR1290-A1-REPR-NO-MOTIVO: o nome que forja linha
+    ESCAPADO = r"c1\nforge-copia: --seco: a cópia 'x' sairia\t\x1b[2K\x85\u2028\u202e\u2066"
+
+    def so_uma_linha(self, texto):
+        self.assertIn(f"{self.wt}/{self.ESCAPADO}", texto)
+        self.assertEqual(len(texto.splitlines()), 1, texto)  # o splitlines também parte no \x85 e no \u2028
+        self.assertNotRegex(texto, "[\x1b\u202e]")
+
+    def test_nome_da_pasta_nao_forja_linha_na_recusa(self):
+        d = self.novo(self.FORJADO)
+        (d / "novo").write_text("x\n")
+        r = self.copia("limpar", "--seco", str(d))
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.so_uma_linha(r.stderr)
+        self.assertFica(self.varrer(), self.FORJADO, f"{self.wt}/{self.ESCAPADO} tem mudança")
+
+    def test_nome_da_pasta_nao_forja_linha_no_limpar(self):
+        d = self.novo(self.FORJADO)
+        for rc, trocas in ((1, {"pelo_lixo": lambda *_: "motivo"}), (1, {"pelo_lixo": OSError(13, "negado")}), (0, {})):
+            with self.subTest(rc=rc, trocas=trocas):
+                erro = io.StringIO()
+                with redirect_stderr(erro):
+                    saiu, saida, _ = self.no_processo(argv=("limpar", str(d)), **trocas)
+                self.assertEqual(saiu, rc, erro.getvalue())
+                self.so_uma_linha(saida + erro.getvalue())
+        self.assertFalse(d.exists())
+
+    def test_caminho_comum_sai_como_e_na_recusa(self):
+        d = self.novo("cópia de 'ação' \\n")
+        (d / "novo").write_text("x\n")
+        r = self.copia("limpar", "--seco", str(d))
+        self.assertEqual(r.stderr, f"forge-copia: recusado: a cópia {d} tem mudança ou arquivo novo (ou ignorado); ela fica\n")
+
     def test_principal_com_worktreeconfig_yes_nao_remove_worktree(self):
         self.git(self.origem, "config", "core.repositoryformatversion", "1")
         self.git(self.origem, "config", "extensions.worktreeConfig", "yes")

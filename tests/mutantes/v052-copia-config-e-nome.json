@@ -52,6 +52,66 @@
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_worktreeconfig_vale_como_o_git_le"
       ]
+    },
+    {
+      "id": "CN6",
+      "guarda": "a recusa sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{motivo.translate(CONTROLES)}{lista}",
+      "para": "{motivo}{lista}",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_na_recusa"
+      ]
+    },
+    {
+      "id": "CN7",
+      "guarda": "a falha ao apagar sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{real}: {e}\".translate(CONTROLES)",
+      "para": "{real}: {e}\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_no_limpar"
+      ]
+    },
+    {
+      "id": "CN8",
+      "guarda": "o motivo de a cópia ficar no limpar sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "fica: {fica}\".translate(CONTROLES)",
+      "para": "fica: {fica}\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_no_limpar"
+      ]
+    },
+    {
+      "id": "CN9",
+      "guarda": "o aviso de cópia apagada sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{de}; limpa e com tudo na origem)\".translate(CONTROLES)",
+      "para": "{de}; limpa e com tudo na origem)\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_no_limpar"
+      ]
+    },
+    {
+      "id": "CN10",
+      "guarda": "cada entrada do varrer sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{nome!r}: {motivo}\".translate(CONTROLES)",
+      "para": "{nome!r}: {motivo}\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_na_recusa"
+      ]
+    },
+    {
+      "id": "CN11",
+      "guarda": "separador de linha e troca de direção também são escapados",
+      "arquivo": "bin/forge-copia",
+      "de": "*range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}",
+      "para": "*range(127, 160))}",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_na_recusa"
+      ]
     }
   ]
 }
