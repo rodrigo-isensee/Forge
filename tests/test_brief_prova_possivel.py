@@ -23,7 +23,8 @@ fc = base.fc
 COM_PR = base.LeOCiNoBrief.COM_PR
 REVISOR = "forge:revisor-exemplo"
 LOGS = ("--mutantes", "--pronto", "forge-mutantes-", "forge-pronto-")
-RECEITA = "{ echo head=$(git rev-parse HEAD); <comando>; } > <log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>"
+ABRE, GRAVA = "git log -1 --format=head=%H > <log>", "(<comando>) >> <log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>"
+RECEITA = f"`{ABRE}` e, na chamada seguinte, `{GRAVA}`"
 
 
 def linha_com(saida, trecho):
@@ -72,10 +73,10 @@ class ProvaDaEntrega(unittest.TestCase):
                                   capture_output=True, text=True, env=ambiente_limpo()).stdout.strip()
         git("init", "-q")
         git("commit", "-q", "--allow-empty", "-m", "c")
-        for comando, aceito in (("echo Ran 3 tests", True), ("false", False)):
+        for comando, aceito in (("echo Ran 3 tests", True), ("false", False), ("echo Ran 3 tests; false", False)):
             with self.subTest(comando=comando):
-                receita = RECEITA.replace("<comando>", comando).replace("<log>", "p.log")
-                subprocess.run(["bash", "-c", receita], cwd=repo, env=ambiente_limpo())
+                for passo in (ABRE, GRAVA):
+                    subprocess.run(["bash", "-c", passo.replace("<comando>", comando).replace("<log>", "p.log")], cwd=repo, env=ambiente_limpo())
                 self.assertIs(fc.motivo_da_prova(repo / "p.log", git("rev-parse", "HEAD"), "pronto", {}) is None, aceito)
 
 
