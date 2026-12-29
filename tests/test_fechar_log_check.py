@@ -16,12 +16,24 @@ RUN = "https://github.com/o/r/actions/runs/{}/job/{}"
 
 
 class FecharLogCheck(unittest.TestCase):
-    setUp = base.Fechar.setUp
     tearDown = base.Fechar.tearDown
     git = base.Fechar.git
     fechar = base.Fechar.fechar
     fechar_sem = base.Fechar.fechar_sem
     chamadas = base.Fechar.chamadas
+
+    def setUp(self):
+        base.Fechar.setUp(self)
+        self.mktemp_falso(self.tmp)
+
+    def mktemp_falso(self, pasta):
+        """Sem TMPDIR o `mktemp` do passo 1 cairia em /tmp (só leitura no sandbox) e o teste pararia por falha do ambiente;
+        o falso põe o TMPDIR só no processo dele, e o script segue com o ambiente que o teste lhe deu."""
+        real = shutil.which("mktemp")
+        self.assertIsNotNone(real)
+        falso = self.tmp / "bin" / "mktemp"
+        falso.write_text(f'#!/usr/bin/env bash\nTMPDIR={shlex.quote(str(pasta))} exec {shlex.quote(real)} "$@"\n')
+        falso.chmod(0o755)
 
     def checks(self, *linhas):
         (self.estado / "checks").write_text("".join(f"{l}\n" for l in linhas))
@@ -63,15 +75,9 @@ class FecharLogCheck(unittest.TestCase):
         escapada = str(pasta).replace(aspa, aspa + chr(92) + aspa + aspa)
         r = self.fechar("p1", "--ref", "melhoria/x", TMPDIR=str(pasta))
         self.assertEqual(self.dicas(r), [f"para ler: XDG_CACHE_HOME='{escapada}' gh run view 12 --log-failed"])
-        # sem TMPDIR o `mktemp` do passo 1 cairia em /tmp (só leitura no sandbox, e a dica sairia vazia por falha do ambiente);
-        # o `mktemp` falso põe o TMPDIR só no processo dele, e o script segue sem a variável
-        # E1.2067: os dois caminhos vão por shlex.quote; o TMPDIR do falso é a `pasta` (espaço e aspa), para o teste
+        # E1.2067: os dois caminhos do falso vão por shlex.quote; o TMPDIR dele é a `pasta` (espaço e aspa), para o teste
         # quebrar sem as aspas mesmo quando o TMPDIR do ambiente não tem espaço
-        real = shutil.which("mktemp")
-        self.assertIsNotNone(real)
-        falso = self.tmp / "bin" / "mktemp"
-        falso.write_text(f'#!/usr/bin/env bash\nTMPDIR={shlex.quote(str(pasta))} exec {shlex.quote(real)} "$@"\n')
-        falso.chmod(0o755)
+        self.mktemp_falso(pasta)
         r = self.fechar_sem("p1", "--ref", "melhoria/x", remover=("TMPDIR",))
         self.assertEqual(r.returncode, 1, r.stderr)  # a parada é a do check vermelho, não a falha do ambiente
         self.assertEqual(self.dicas(r), ["para ler: gh run view 12 --log-failed"])

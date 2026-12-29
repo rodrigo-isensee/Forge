@@ -25,6 +25,9 @@ COPIA-REVISAO (clone --revisao): o clone do revisor (o caminho -rev, -qa ou -sec
 upstream e sem cair na base; branch que não está no remoto: apaga o clone e sai 1. Só no clone (a worktree esbarra no sandbox). No Forge, a pasta liberada é a do
 allowWrite da sessão; no projeto, fica dentro da pasta dele (gravável no sandbox), fora do git por um .gitignore `*`. Recusa destino fora dela (inclusive por `..` ou
 link simbólico), a própria pasta, destino já ocupado, e nome de branch ou base que pareça opção. Nunca força nada.
+COPIA-LIGA-HOOKS (v052 E900.678): o clone cujo commit traz a pasta .githooks nasce com core.hooksPath=.githooks na config dele, e a
+saída diz; sem a pasta, com a gravação falhando ou com outro core.hooksPath já na config do usuário, só avisa; se o de lá já é a
+.githooks, diz que os hooks já rodam. O --revisao não liga: o commit e o envio do revisor rodariam código da branch de outra pessoa.
 CLONE-NOME-UNICO: destino já ocupado (cópia de outra branch ou em uso por outro agente) nunca é reusado; a recusa diz a branch dele
 e sugere um nome livre na mesma pasta, <branch-sem-prefixo>-<papel> (sem --papel, <branch-sem-prefixo>), com -2, -3... se já tomado.
 O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópia só do agente destino (branch e papel; E172.7).
@@ -49,6 +52,8 @@ P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora 
 link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
 registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
 pelo mtime da espera, que o agente muda). A vista sai com a espera; a que não é arquivo comum só avisa, e a espera fica.
+A espera que sai vai antes para `apagando-<espera>`, fora da promoção: um clone em curso nunca a completa no nome (COPIA-ESPERA-APAGA,
+v052 E900.645); a sobra de uma remoção interrompida sai na rodada seguinte (`sobra <nome>: remoção interrompida; apagada`).
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
 LIMPEZA-AO-FIM-DO-ITEM (limpar): apaga a cópia (clone ou worktree) de um item que acabou, no Forge e nos projetos: PR da branch MERGED
 ou CLOSED sem nenhum OPEN (`gh pr list`), ou, sem PR, `forge-check vazio` = `vazio: sim`. Só com a cópia limpa (sem mudança nem arquivo
@@ -145,6 +150,12 @@ COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais ao
 Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
 compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
 60 s e 200 mil entradas. Falha, teto, sistema sem suporte ou falta do principal: um aviso só, com o mesmo código de saída.
+COPIA-UNE-BASE (clone, v049 E1.4194): antes do principal, a primeira fonte é a cópia `base` da pasta das cópias; o que ela uniu por
+inteiro não volta. Ausente, link ou sem .git: uma linha o diz, e só o principal vale. Os tetos somam as duas fontes.
+COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo divide os blocos com a do principal e, no que faltou,
+com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo), antes de ir à espera. O principal vem antes
+(v052 E900.583): o bloco dividido só entre irmãs volta a contar inteiro na última que sobra. Não dá confiança (U8):
+não põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -159,6 +170,7 @@ import math
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import stat
@@ -189,6 +201,7 @@ AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
 TMP_PACK, TMP_PACK_S = re.compile(r"tmp_pack_[A-Za-z0-9]{6}"), 86400  # COPIA-TMP-PACK: o nome inteiro (fullmatch) e a idade que solta
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
+CONFERIDA = "-ok"  # COPIA-APAGA-AO-ENVIAR: o fim do nome, no .lixo, da cópia já reconferida; o primeiro nome ali acaba sempre na época
 URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*")  # COPIA-BASE-OBJETOS (AR-3)
 URL_PROPRIA = re.compile(  # COPIA-BASE-LOCAL (M5): sem usuário, `..`, `%`, `?`, `#` nem `-` no começo de um nome
     r"https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*){2,}")
@@ -339,6 +352,29 @@ def seguir_a_branch(copia, branch, ponto):
     if ler(["git", "-C", copia, "config", "--get", f"branch.{branch}.remote"])[0] == 0 and git("branch", "--unset-upstream", branch, cwd=copia):
         return f"não consegui tirar o upstream de {branch}"
     return ""
+
+
+def ligar_hooks(copia, revisao):
+    """COPIA-LIGA-HOOKS: grava o GANCHOS_DO_FORGE no .git/config do clone novo, pelo caminho do arquivo (nunca a config global nem a do
+    principal), se a pasta existe no commit copiado. Não falha: o que impede vira aviso, com o comando para ligar à mão."""
+    if revisao:  # os hooks da branch rodariam no commit e no envio de quem revisa
+        print("forge-copia: cópia de revisão: não liguei os hooks, que são código da branch revisada", file=sys.stderr)
+        return
+    do_usuario = ler(["git", "-C", copia, "config", "--get", "core.hooksPath"])[1].strip()
+    if ler(["git", "-C", copia, "cat-file", "-t", f"HEAD:{GANCHOS_DO_FORGE}"])[1].strip() != "tree":
+        motivo = f"o commit copiado não tem a pasta {GANCHOS_DO_FORGE}; quando tiver"  # repositório sem hooks é normal: sem `aviso:`
+    elif os.path.normpath(do_usuario) == GANCHOS_DO_FORGE:
+        print(f"forge-copia: os hooks do repositório já rodam nesta cópia: a sua config já tem core.hooksPath={do_usuario}", file=sys.stderr)
+        return
+    elif do_usuario:  # como no forge-init: o do usuário não se troca
+        motivo = "aviso: core.hooksPath já vem da sua config e fica como está; para usar os do repositório"
+    elif git("config", "--file", os.path.join(copia, ".git", "config"), "core.hooksPath", GANCHOS_DO_FORGE):
+        motivo = "aviso: o git não gravou a config da cópia; para tentar de novo"
+    else:
+        print(f"forge-copia: liguei os hooks do repositório nesta cópia (core.hooksPath={GANCHOS_DO_FORGE})", file=sys.stderr)
+        return
+    print(f"forge-copia: a cópia está sem os hooks do repositório: {motivo}, rode: "
+          f"git -C {shlex.quote(copia)} config core.hooksPath {GANCHOS_DO_FORGE}", file=sys.stderr)
 
 
 def origem_real(origem):
@@ -734,12 +770,86 @@ def para_espera(pasta, modelo, chave, dados, detecta):
 FIDEDUPERANGE, FAIXA = 0xC0189436, "=QQHHIqQQiI"  # COPIA-UNE-ARVORE (U2): o único ioctl que compara antes de unir, e a struct dele
 PASSO_UNIAO, TETO_UNIAO_S, TETO_UNIAO_ENTRADAS = 16 << 20, 60, 200_000  # U6: bytes por chamada, tempo e entradas vistas por passada
 FORA_DA_UNIAO, SEM_SUPORTE = (".git", ".env*", ".lixo"), (errno.EOPNOTSUPP, errno.ENOTTY, errno.EXDEV)  # U5 e U7
+FORA_DAS_IRMAS = (*PROTEGIDOS, "-*", LIXO)  # COPIA-UNE-DEPS: os nomes que não são cópia irmã, em cada nível
+
+
+def topo_corrente():
+    """O topo git da pasta corrente, lido sem ambiente nem config herdados; "" fora de um git."""
+    return ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()
+
+
+def pasta_da_uniao(topo):
+    """U5: a pasta das cópias, de onde saem a `base` e as irmãs: a do projeto ou, no Forge, a wt/ da pasta liberada."""
+    return raiz(topo) if raiz_do_projeto(topo) else os.path.join(raiz(topo), "wt")
 
 
 def principal_da_uniao(topo):
     """U5: a fonte da união sai do código: [a raiz do projeto ou, no Forge, o `topo` fora da pasta das cópias], ou []."""
     principal = raiz_do_projeto(topo) or os.path.realpath(topo)
     return [principal] if topo and not (principal + os.sep).startswith(raiz(topo) + os.sep) else []
+
+
+def base_da_uniao(topo, copia):
+    """COPIA-UNE-BASE (E1.4194): [a cópia `base` da pasta das cópias], a primeira fonte, também com o caminho saído do código (U5); ou
+    [], com uma linha que diz por quê: não ter a `base` é comum, e só a estragada ou trocada por link vira aviso."""
+    base = os.path.join(pasta_da_uniao(topo), "base")
+    if os.path.realpath(base) != base:
+        motivo = "aviso: a cópia `base` é um link"
+    elif not os.path.lexists(base):
+        motivo = "sem a cópia `base`"
+    elif not git_da_pasta(base):
+        motivo = "aviso: a cópia `base` está sem um .git que seja pasta dela"
+    elif os.path.realpath(copia) == base:
+        motivo = "a cópia nova é a própria `base`"
+    else:
+        return [base]
+    print(f"forge-copia: {motivo}: os blocos vêm só do repositório principal", file=sys.stderr)
+    return []
+
+
+def irma_da_uniao(topo, copia, rel, lockfile, fim):
+    """COPIA-UNE-DEPS (E1.4190): [os níveis da cópia irmã], a segunda fonte das dependências: entre as cópias da pasta delas, ou um nível
+    abaixo, que têm a pasta <rel>, a mais nova com o mesmo lockfile, byte a byte. Sem seguir link (U1) e até `fim` (U6); ou [], com um aviso."""
+    def lido(niveis):
+        fd = abrir_sem_link([*niveis, *rel.split("/")[:-1]])
+        try:
+            return ler_teto(lockfile, fd, TETO_ARQUIVO)
+        finally:
+            os.close(fd)
+
+    def no_prazo():
+        if time.monotonic() > fim or len(fila) > TETO_UNIAO_ENTRADAS:
+            raise TimeoutError
+
+    propria, fila, achadas, motivo = os.path.realpath(copia), [(pasta_da_uniao(topo),)], [], "sem cópia irmã de mesmo lockfile"
+    try:
+        meu = lido([propria])
+        for niveis in fila:  # cresce no laço: a pasta das cópias, o que há nela e, na pasta que não é cópia, o que há dentro
+            no_prazo()
+            if os.path.join(*niveis) == propria:
+                continue
+            with contextlib.suppress(OSError):
+                fd = abrir_sem_link(niveis)
+                try:
+                    if ha(".git", fd):
+                        s = os.stat(rel, dir_fd=fd, follow_symlinks=False)
+                        if stat.S_ISDIR(s.st_mode):
+                            achadas.append((s.st_mtime_ns, niveis))
+                    elif len(niveis) < 3:
+                        fila += [(*niveis, n) for n in os.listdir(fd) if not any(fnmatch.fnmatchcase(n, fora) for fora in FORA_DAS_IRMAS)]
+                finally:
+                    os.close(fd)
+        for _, niveis in sorted(achadas, reverse=True):
+            no_prazo()
+            with contextlib.suppress(OSError, ValueError):
+                if lido(niveis) == meu:
+                    return [niveis]
+    except TimeoutError:
+        motivo = "a busca da cópia irmã parou no teto"
+    except (OSError, ValueError):
+        pass  # o lockfile da própria cópia não se lê: nenhuma irmã se compara com ela
+    print(f"forge-copia: aviso: {motivo}: os blocos das dependências vêm só do repositório principal", file=sys.stderr)
+    return []
 
 
 def abrir_dois(abrir, da_copia, da_fonte):
@@ -768,6 +878,7 @@ def unir_arquivo(copia, fonte, tamanho, fim, conta):
         feito += unidos
         conta["bytes"] += unidos
     conta["iguais"] += 1
+    conta["unidos"].add(os.fstat(copia)[1:3])  # E1.4194: (inode, dispositivo) do que não volta na fonte seguinte
 
 
 def unir_pastas(copia, fonte, fim, conta):
@@ -796,6 +907,8 @@ def unir_pastas(copia, fonte, fim, conta):
                 if time.monotonic() > fim:
                     raise TimeoutError
                 sa = os.stat(nome, dir_fd=a, follow_symlinks=False)
+                if sa[1:3] in conta["unidos"]:
+                    continue  # a fonte anterior já o uniu por inteiro
                 try:
                     sb = os.stat(nome, dir_fd=b, follow_symlinks=False)
                 except FileNotFoundError:
@@ -823,20 +936,30 @@ def unir_pastas(copia, fonte, fim, conta):
             os.close(b)
 
 
-def unir(copia, rel, fontes):
-    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes` dividem os blocos
-    com eles. Só poupa disco: nunca levanta nem devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7)."""
-    inicio, conta = time.monotonic(), dict.fromkeys(("vistas", "iguais", "bytes", "pulados"), 0)
-    motivo = None if fontes else "sem o repositório principal como fonte"
+def unir(copia, rel, fontes, inicio=None):
+    """COPIA-UNE-ARVORE (E1.4189): os arquivos de <copia>/<rel> iguais aos de mesmo caminho em cada uma das `fontes`, na ordem, dividem
+    os blocos com eles; o unido por inteiro não volta na seguinte, e os tetos somam todas (E1.4194). Só poupa disco: nunca levanta nem
+    devolve código, e diz uma linha, que vira aviso se algo parou ou foi pulado (U7). A fonte é o caminho ou os níveis dele, abertos um a
+    um sem seguir link; o `inicio` é o de quem já gastou tempo na escolha das fontes (E1.4190)."""
+    inicio, conta = time.monotonic() if inicio is None else inicio, dict.fromkeys(("vistas", "iguais", "bytes", "pulados"), 0)
+    conta["unidos"], motivos = set(), [] if fontes else ["sem o repositório principal como fonte"]
     for fonte in fontes:
         try:
-            motivo = unir_pastas([copia, *rel.split("/")], [fonte, *rel.split("/")], inicio + TETO_UNIAO_S, conta)
+            motivo = unir_pastas([copia, *rel.split("/")], [*([fonte] if isinstance(fonte, str) else fonte), *rel.split("/")], inicio + TETO_UNIAO_S, conta)
         except OSError:
             motivo = "a fonte ou a cópia não abre"
+        motivos.append(motivo)
+    motivo = "; ".join(dict.fromkeys(filter(None, motivos)))  # o que parou numa fonte segue dito com a outra inteira
     if conta["pulados"]:
         motivo = f"{motivo}; {conta['pulados']} pulados" if motivo else f"{conta['pulados']} pulados"
     print(f"forge-copia: {f'aviso: união parcial ({motivo})' if motivo else 'união de blocos'}: {conta['iguais']} arquivos, "
           f"{conta['bytes'] / (1 << 20):.1f} MB iguais, {time.monotonic() - inicio:.1f} s", file=sys.stderr)
+
+
+def unir_deps(copia, pasta, lockfile, modelo):
+    """COPIA-UNE-DEPS (E1.4190): a instalação própria se une à do principal e, no que sobrou, à da irmã; sem marca nem conferência (U8)."""
+    inicio, topo, rel = time.monotonic(), topo_corrente(), os.path.relpath(os.path.join(pasta, modelo["pasta"]), os.path.realpath(copia))
+    unir(copia, rel, principal_da_uniao(topo) + irma_da_uniao(topo, copia, rel, lockfile, inicio + TETO_UNIAO_S), inicio)
 
 
 def stacks():
@@ -889,6 +1012,8 @@ def instalar(copia):
             if rc:
                 print(f"forge-copia: a instalação falhou (rc={rc}): {' '.join(cmd)}", file=sys.stderr)
                 return 1
+        if "modelo" in spec:
+            unir_deps(copia, pasta, lockfile, spec["modelo"])  # antes da espera, que nasce dos blocos já unidos
         if chave and ESPERA_AUTOMATICA:
             para_espera(pasta, spec["modelo"], chave, dados, detecta)  # C6b: antes de a cópia voltar
     if not achou:
@@ -1065,6 +1190,7 @@ def abrir_se_ha(niveis):
 
 
 APAGADA = "; apagada"
+NOME_DA_ESPERA, APAGANDO = r"[0-9a-f]{64}-[0-9a-f]{16}", "apagando-"  # sem ponto no começo: o `ls` do atalho conta a sobra
 JA_EXISTE = "o modelo ou a âncora da chave já existe"
 
 
@@ -1136,8 +1262,13 @@ def venceu(nome, ancoras, motivo, seco):
 
 def apagar_espera(nome, esperas):
     """P4.1: apaga a espera (ou a sobra do `tirar_sobras`) pelo fd, sem seguir link; a que não sai (árvore funda demais) só é dita, e a rodada segue. O
-    registro.json sai por último: sem ele, a rodada seguinte tomaria a sobra por espera em escrita e não a diria."""
+    registro.json sai por último: sem ele, a rodada seguinte tomaria a sobra por espera em escrita e não a diria.
+    COPIA-ESPERA-APAGA (v052 E900.645): a espera sai antes do nome, para `apagando-<nome>`, que nunca promove: o `para_espera` ainda em curso
+    não acha mais o caminho dele e, se já passou da conferência, completa só a sobra. Sem o rename, nada é apagado."""
     try:
+        if re.fullmatch(NOME_DA_ESPERA, nome):  # o modelo pela metade e a âncora .novo do `tirar_sobras` não têm quem os escreva
+            os.rename(nome, APAGANDO + nome, src_dir_fd=esperas, dst_dir_fd=esperas)
+            nome = APAGANDO + nome
         if not stat.S_ISDIR(os.lstat(nome, dir_fd=esperas).st_mode):  # link, arquivo ou FIFO: o unlink tira só o nome
             os.unlink(nome, dir_fd=esperas)
             return APAGADA
@@ -1152,6 +1283,15 @@ def apagar_espera(nome, esperas):
     except (OSError, RecursionError) as e:
         return f"; não consegui apagar ({type(e).__name__}: {str(e)!r})"
     return APAGADA
+
+
+def terminar_apagar(sobra, esperas, ancoras, seco):
+    """COPIA-ESPERA-APAGA: a `apagando-<espera>` de uma rodada que caiu no meio sai nesta, e a vista da espera com ela; nunca se confere."""
+    dito = "; apagaria" if seco else apagar_espera(sobra, esperas)
+    if dito == APAGADA:
+        with contextlib.suppress(OSError):  # como no `selar_esperas`: a vista que não sai não para a rodada
+            os.unlink(f"{sobra.removeprefix(APAGANDO)}.vista", dir_fd=ancoras)
+    print(f"sobra {sobra}: remoção interrompida{dito}")
 
 
 def prever(chave, deps, ancoras):
@@ -1259,7 +1399,10 @@ def selar_esperas(casa, specs, seco):
             tirar_sobras(*fds[1:])
         fd, feitas = fds[0], set()  # as chaves que a rodada promoveu ou, com `seco`, promoveria: a segunda espera delas é repetida
         for nome in sorted(n for n in os.listdir(fd) if n != ".gitignore"):
-            valido, orfa = re.fullmatch(r"[0-9a-f]{64}-[0-9a-f]{16}", nome), None
+            if re.fullmatch(APAGANDO + NOME_DA_ESPERA, nome):
+                terminar_apagar(nome, fd, fds[2], seco)
+                continue
+            valido, orfa = re.fullmatch(NOME_DA_ESPERA, nome), None
             try:
                 bateu = conferir_espera(fd, nome, specs) if valido else "nome fora de <chave>-<16 hex>"
                 if not isinstance(bateu, str) and nome[:64] not in feitas:  # P4.5
@@ -1452,11 +1595,12 @@ def fora_da_vista(real, dele):
     return None
 
 
-def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False):
+def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False, commits=True):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada, marca no índice) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
-    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5).
+    git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5). Sem `commits` (só o mudou_no_lixo, na worktree), o commit
+    fora da origem não conta.
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
     projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
     COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
@@ -1466,7 +1610,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
-        conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
+        if commits:
+            conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     consultou = False
@@ -1626,7 +1771,7 @@ def apagar(g, real, worktree, branch, solto):
         return recusa(f"{depois} (mudou durante a consulta ao gh)")
     if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)
         try:
-            fica = tirar_worktree(g, real, (conferida_em.st_dev, conferida_em.st_ino))
+            fica = tirar_worktree(g, real, (conferida_em.st_dev, conferida_em.st_ino), branch)
         except OSError as e:
             print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
             return 1
@@ -1644,7 +1789,19 @@ def apagar(g, real, worktree, branch, solto):
     return 0
 
 
-def tirar_worktree(g, real, marca):
+def mudou_no_lixo(dentro, comum, ident, branch):
+    """COPIA-APAGA-AO-ENVIAR: o que mudou na worktree do limpar entre a última conferência e a troca de nome, ou None. O GIT_DIR vai
+    explícito: achado pelo .git, o git poderia regravar na administração o caminho do .lixo. Sem gh nem rede: o commit novo não se perde,
+    porque a branch fica; por isso basta o HEAD seguir nela."""
+    g = ["/usr/bin/env", f"GIT_DIR={os.path.join(comum, 'worktrees', ident)}", f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
+    if fora := config_fora(g, dentro):
+        return fora
+    if ler([*g, "symbolic-ref", "-q", "HEAD"]) != (0, f"refs/heads/{branch}\n"):
+        return "a branch dela mudou"
+    return sujeira(g, dentro, True, branch, commits=False)
+
+
+def tirar_worktree(g, real, marca, branch):
     """WORKTREE-REMOVE-SEGUE-LINK no limpar (v049 E1.2949): a worktree sai como no remover do varrer --apagar, por troca de nome
     para o .lixo/ e rmtree pelos fds abertos sem seguir link, e a administração <comum>/worktrees/<id> dela depois, pelo fd; nunca
     `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. A pasta movida tem de ser a conferida
@@ -1670,7 +1827,9 @@ def tirar_worktree(g, real, marca):
             except OSError:
                 os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
-        shutil.rmtree(novo, dir_fd=lixo)
+        if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), comum, ident, branch):
+            return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
+        shutil.rmtree(marcar(lixo, novo), dir_fd=lixo)
     finally:
         os.close(casa)
         os.close(lixo)
@@ -2006,13 +2165,43 @@ def abrir_pasta(pasta):
         return None, None
 
 
-def terminar_lixo(lixo, onde):
-    """COPIA-VARRER-APAGAR (A9): apaga pelo fd o que sobrou no .lixo de uma varredura interrompida (o rmtree por fd não segue
-    link); a sobra `fica-*` (sujou e não voltou ao nome, J9) nunca sai e é listada, e a em uso espera. Devolve o número de falhas."""
+def voltar(casa, lixo, novo, nome):
+    """COPIA-APAGA-AO-ENVIAR: devolve a cópia `novo` do .lixo ao `nome`; tomado, ao nome com a época; tomado também, ela vira `fica-*`,
+    que o terminar_lixo nunca apaga (J9). Nada é sobrescrito. Diz para onde foi; o OSError do último passo sobe."""
+    for volta in (nome, novo):
+        with contextlib.suppress(OSError):
+            os.rename(novo, volta, src_dir_fd=lixo, dst_dir_fd=casa)
+            return f"voltou ao nome {volta!r}"
+    os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)
+    return f"não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
+
+
+def marcar(lixo, novo):
+    """COPIA-APAGA-AO-ENVIAR: dá a marca de conferida à cópia `novo` do .lixo, só depois da reconferência e antes do rmtree: a remoção
+    parada no meio é terminada, nunca devolvida pela metade. Devolve o nome marcado."""
+    os.rename(novo, novo + CONFERIDA, src_dir_fd=lixo, dst_dir_fd=lixo)
+    return novo + CONFERIDA
+
+
+def terminar_lixo(casa, lixo, onde):
+    """COPIA-VARRER-APAGAR (A9): apaga pelo fd a sobra conferida (CONFERIDA) de uma varredura interrompida (o rmtree por fd não segue
+    link); a sem a marca volta ao nome, e a mesma passada a confere (COPIA-APAGA-AO-ENVIAR); a `fica-*` (sujou e não voltou ao nome, J9)
+    e o que não é pasta nunca saem e são listados, e a em uso espera. Devolve o número de falhas."""
     falhas = 0
     for nome in sorted(os.listdir(lixo)):
         if nome.startswith("fica-"):
             print(f"fica {LIXO}/{nome!r}: sujou numa varredura e não voltou ao nome; confira e tire à mão")
+            continue
+        if not nome.endswith(CONFERIDA):
+            try:
+                if stat.S_ISDIR(os.stat(nome, dir_fd=lixo, follow_symlinks=False).st_mode):
+                    volta = voltar(casa, lixo, nome, re.sub(r"-[0-9]+\Z", "", nome))
+                    print(f"{LIXO}/{nome!r}: remoção interrompida antes da reconferência; {volta}")
+                else:
+                    print(f"fica {LIXO}/{nome!r}: não é pasta; confira e tire à mão")
+            except OSError as e:
+                falhas += 1
+                print(f"fica {LIXO}/{nome!r}: não consegui devolver ao nome ({e})")
             continue
         motivo = em_uso(os.path.join(onde, nome))
         if motivo:
@@ -2185,13 +2374,9 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     if not sujou and env and not registrar(real, **entregue, **({"desfecho": "tentativa"} if pedido else {})):
         sujou = "não gravei o limpeza.jsonl (registro do --enviadas)"
     if sujou:
-        for volta in (nome, novo):
-            with contextlib.suppress(OSError):
-                os.rename(novo, volta, src_dir_fd=lixo, dst_dir_fd=casa)
-                return f"{sujou}; mudou no rename e voltou ao nome {volta!r}"
-        os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
-        return f"{sujou}; mudou no rename e não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
+        return f"{sujou}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
     try:
+        novo = marcar(lixo, novo)
         shutil.rmtree(novo, dir_fd=lixo)
     except OSError as erro:
         if pedido:  # COPIA-APAGA-AO-ENVIAR (A2 do QA): a tentativa ganha o par `falhou: <motivo>`; a sobra no .lixo sai depois (A4)
@@ -2319,7 +2504,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
     casa, lixo = abrir_pasta(pasta) if apagar else (None, None)
     if apagar and lixo is None:
         return recusa(f"não abri {pasta!r} nem o {LIXO} dela sem seguir link (é link ou não é pasta)")
-    falhas = terminar_lixo(lixo, os.path.join(os.path.realpath(pasta), LIXO)) if apagar else 0
+    falhas = terminar_lixo(casa, lixo, os.path.join(os.path.realpath(pasta), LIXO)) if apagar else 0
     tirar_tmp_pack(dados[0], pasta, apagar, time.time())
     wt_ok = principal_confiavel(dados[1])  # lida uma vez: o sandbox não escreve a config do principal
     try:
@@ -2659,7 +2844,7 @@ def main(argv=None):
     if motivo:
         return recusa(motivo)
     real = os.path.abspath(os.path.expanduser(a.destino))  # FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido, conferido acima pelo real
-    topo = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()  # "": a pasta corrente
+    topo = topo_corrente()  # "": a pasta corrente
     base, sem = base_conferida(origem, os.path.abspath(topo), *([a.origem] if os.path.isdir(a.origem) else []))
     if sem:
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
@@ -2677,7 +2862,8 @@ def main(argv=None):
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
-    unir(real, ".", principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
+    ligar_hooks(real, a.revisao)
+    unir(real, ".", base_da_uniao(topo, real) + principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
     return instalar(real) if a.instalar else 0
 
 

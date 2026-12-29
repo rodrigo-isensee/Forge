@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-abrir-pr-papel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M40",
+      "guarda": "E1.4343 (v049): o colchete que não fecha é literal, com custo limitado",
+      "arquivo": "hooks/conformidade.py",
+      "de": "COLCHETE.sub(\"?\", padrao[:fim]) + padrao[fim:].replace(\"[\", \"[[]\")",
+      "para": "COLCHETE.sub(\"?\", padrao)",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_colchete_que_nao_fecha_chega_literal_ao_preparo"
+      ]
+    },
+    {
+      "id": "M41",
+      "guarda": "E1.4343 (v049): o padrão é preparado uma vez por palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "@lru_cache(maxsize=64)\ndef curinga_preparado(padrao):",
+      "para": "def curinga_preparado(padrao):",
+      "testes": [
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_mesmo_padrao_e_preparado_uma_vez_em_varios_casamentos"
+      ]
+    }
+  ]
+}

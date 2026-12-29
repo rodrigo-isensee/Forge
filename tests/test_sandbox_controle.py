@@ -12,6 +12,9 @@ As provas estruturais sempre rodam. As do sandbox montam um bubblewrap com o `de
 `--ro-bind` sobre ele, o que o runtime do Claude Code faz) e tentam `find -delete`, `tar` por cima, `chmod`, a escrita direta
 (`>`, `sort -o`), `git init` na pasta e `mv` por cima; sem bubblewrap
 utilizável pulam com o motivo fora do CI (`apoio_sandbox.exigir`) e reprovam no CI.
+
+O registro de autoria (`~/.forge/maquina/autoria/`, `hooks/_autoria.py`) tem montagem própria, a do arquivo de configuração:
+tudo só leitura, gravável só o projeto e o `allowWrite`. Casa e projeto são sempre fictícios.
 """
 import json
 import os
@@ -42,10 +45,17 @@ GUARDA_DE_VERSAO = [".forge/run/versao-nova", ".forge/run/abertura"]
 CONTEUDO = {".forge/run/agentes.json": '{"agentes": []}\n', ".forge/run/pesado.json": "null\n", ".forge/run/versao-nova": "{}\n",
             ".forge/run/abertura": "null\n"}
 CONTROLE_DO_FORGE = [".forge/", ".git/forge/run", "~/.forge/maquina"]
+DE_DENTRO = "linha-de-dentro"  # o que os comandos do sandbox tentam pôr no registro de autoria
+
+
+def regras_de_escrita(arquivo):
+    """(`allowWrite`, `denyWrite`) do arquivo de configuração."""
+    regras = json.loads(Path(arquivo).read_text(encoding="utf-8"))["sandbox"]["filesystem"]
+    return regras.get("allowWrite", []), regras["denyWrite"]
 
 
 def deny_write(arquivo):
-    return json.loads(Path(arquivo).read_text(encoding="utf-8"))["sandbox"]["filesystem"]["denyWrite"]
+    return regras_de_escrita(arquivo)[1]
 
 
 def deny_write_remendado(arquivo, patch, exigidos):
@@ -85,6 +95,19 @@ class Estrutura(unittest.TestCase):
         deny, _ = deny_write_do_forge()
         for caminho in CONTROLE_DO_FORGE:
             self.assertIn(caminho, deny)
+
+    def test_a_pasta_da_maquina_e_negada_e_nada_acima_dela_e_liberado(self):
+        """Pasta gravável acima da negada deixaria renomeá-la: nem `/`, nem a casa, nem `~/.forge`, também pelo caminho real."""
+        casa = Path.home()
+        for arquivo in (MODELO, FORGE):
+            libera, nega = regras_de_escrita(arquivo)
+            self.assertIn("~/.forge/maquina", nega, arquivo)
+            for entrada in libera:
+                caminho = os.path.normpath(RAIZ / os.path.expanduser(entrada))
+                for liberado in (caminho, os.path.realpath(caminho)):
+                    for base in (casa, casa.resolve()):
+                        with self.subTest(arquivo=str(arquivo.relative_to(RAIZ)), entrada=entrada, liberado=liberado):
+                            self.assertFalse((base / ".forge" / "maquina").is_relative_to(liberado))
 
     def test_o_patch_so_acrescenta_dois_caminhos_ao_denywrite(self):
         linhas = [x for x in PATCH.read_text(encoding="utf-8").splitlines() if x[:1] in "+-" and x[:3] not in ("+++", "---")]
@@ -301,6 +324,34 @@ class ControleVazio(unittest.TestCase):
                 self.assertEqual((destino / ".forge" / "run" / nome).read_text(encoding="utf-8"), texto)
 
 
+def comandos_na_autoria(raiz, casa, registro):
+    """{caso: comando} que põe a linha DE_DENTRO no registro de autoria: direto (R1), renomeando o arquivo ou uma pasta acima e
+    recriando o caminho (R2 a R6) e pelas chamadas do sistema em cada nível (R7). Sem o sandbox, todos funcionam."""
+    q, reg = (lambda p: shlex.quote(str(p))), shlex.quote(str(registro))
+    anexa = f"open(reg, 'a').write('{DE_DENTRO}\\n')"
+
+    def python(codigo, *args):
+        return " ".join(["python3", "-I", "-c", q("import os, shutil, sys; reg = sys.argv[1]; " + codigo), reg, *map(q, args)])
+
+    casos = {"R1 >>": f"echo {DE_DENTRO} >> {reg}", "R1 open": python(anexa)}
+    niveis = [registro, *registro.parents[:4]]  # o arquivo, autoria/, maquina/, ~/.forge e a casa
+    assert niveis[-1] == casa, niveis
+    for n, nivel in enumerate(niveis, 2):
+        casos[f"R{n} mv"] = f"mv {q(nivel)} {q(nivel)}.x && mkdir -p {q(registro.parent)} && echo {DE_DENTRO} > {reg}"
+    elos = {"no projeto": raiz}
+    for n, nivel in enumerate(niveis[:-1], 2):
+        elos[f"ao lado do nível R{n}"] = nivel.parent
+        casos[f"R7 rename do nível R{n}"] = python(
+            f"n = sys.argv[2]; os.rename(n, n + '.x'); os.makedirs(os.path.dirname(reg), exist_ok=True); {anexa}", nivel)
+        casos[f"R7 symlink do nível R{n}"] = python(
+            "n, copia = sys.argv[2:]; (shutil.copytree if os.path.isdir(n) else shutil.copy2)(n, copia); "
+            f"os.symlink(copia, n + '.y'); os.rename(n, n + '.x'); os.rename(n + '.y', n); {anexa}",
+            nivel, raiz / f"copia-{casa.name}-{n}")
+    for onde, pasta in elos.items():
+        casos[f"R7 link {onde}"] = python(f"elo = sys.argv[2]; os.link(reg, elo); reg = elo; {anexa}", pasta / f"elo-{casa.name}")
+    return casos
+
+
 class SandboxNegaEscrita(unittest.TestCase):
     """O bubblewrap com o `denyWrite` do arquivo recusa o `find -delete`, o `tar` por cima e o `chmod`."""
 
@@ -391,6 +442,85 @@ class SandboxNegaEscrita(unittest.TestCase):
             self.assertEqual(livre.returncode, 0, f"o controle sem a trava falhou: {livre.stderr}")
             alvo.chmod(modo & 0o7777)
 
+    def argv_da_autoria(self, arquivo, raiz, casa, cmd, liberar=()):
+        """O sandbox como a configuração o descreve: tudo só leitura, graváveis o projeto, as entradas do `allowWrite` que
+        partem da casa (as absolutas são da máquina real e ficam fora) e as de `liberar`; o `denyWrite` da máquina por cima."""
+        libera, nega = regras_de_escrita(arquivo)
+        base = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--bind", str(raiz), str(raiz)]
+        for entrada in [e for e in libera if e.startswith("~")] + list(liberar):
+            pasta = casa / entrada[2:]
+            pasta.mkdir(parents=True, exist_ok=True)
+            base += ["--bind", str(pasta), str(pasta)]
+        if "~/.forge/maquina" in nega:
+            base += ["--ro-bind", str(casa / ".forge" / "maquina"), str(casa / ".forge" / "maquina")]
+        return base + ["--chdir", str(raiz), "sh", "-c", cmd]
+
+    def grava_autoria(self, raiz, casa, papel):
+        """A gravação do hook, fora do sandbox, com a casa fictícia."""
+        codigo = ("import sys; sys.path.insert(0, 'hooks'); import _autoria; "
+                  "sys.exit(not _autoria.gravar(sys.argv[1], {'papel': sys.argv[2]}))")
+        r = subprocess.run([sys.executable, "-I", "-c", codigo, str(raiz), papel], cwd=RAIZ, env={**AMBIENTE, "HOME": str(casa)},
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def autoria_fora_do_alcance(self, arquivo):
+        """Nenhum comando de dentro do sandbox muda o registro de autoria; os controles provam que os mesmos comandos funcionam
+        sem ele, que ele monta, que a casa gravável seria notada e que o hook segue gravando."""
+        tmp = Path(os.path.realpath(tempfile.mkdtemp(prefix="forge-sandbox-autoria-")))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        raiz, casa = tmp / "projeto", tmp / "casa"
+        raiz.mkdir()
+        casa.mkdir()
+        self.grava_autoria(raiz, casa, "primeira")
+        (registro,) = (casa / ".forge" / "maquina" / "autoria").glob("*.jsonl")
+        limpa = tmp / "limpa"  # os controles partem dela: um caso que passe não os altera
+        shutil.copytree(casa, limpa)
+
+        def roda(argv):
+            return subprocess.run(argv, cwd=raiz, env=AMBIENTE, capture_output=True, text=True, timeout=60)
+
+        def noutra_casa(nome):
+            nova = tmp / nome
+            shutil.copytree(limpa, nova)
+            return nova, nova / registro.relative_to(casa)
+
+        def retrato():
+            return registro.read_bytes(), [p.stat().st_ino for p in (registro, *registro.parents[:4])]
+
+        escreve = "echo ok > '{0}/a' && python3 -I -c \"open('{0}/b', 'w')\""
+        for pasta in (raiz, *(casa / e[2:] for e in regras_de_escrita(arquivo)[0] if e.startswith("~"))):
+            with self.subTest(controle="P2: o liberado é gravável", pasta=pasta.name):
+                r = roda(self.argv_da_autoria(arquivo, raiz, casa, escreve.format(pasta)))
+                self.assertEqual((r.returncode, (pasta / "a").is_file(), (pasta / "b").is_file()), (0, True, True), r.stderr)
+        antes = retrato()
+        for i, (caso, cmd) in enumerate(comandos_na_autoria(raiz, casa, registro).items()):
+            with self.subTest(controle="P1: sem o sandbox o comando funciona", caso=caso):
+                nova, copia = noutra_casa(f"livre-{i}")
+                r = roda(["sh", "-c", comandos_na_autoria(raiz, nova, copia)[caso]])
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(DE_DENTRO, copia.read_text(encoding="utf-8"))
+            with self.subTest(caso=caso):
+                r = roda(self.argv_da_autoria(arquivo, raiz, casa, cmd))
+                self.assertNotEqual(r.returncode, 0, f"o comando passou: {r.stdout}{r.stderr}")
+                self.assertEqual(retrato(), antes)
+                self.assertNotIn(DE_DENTRO, registro.read_text(encoding="utf-8"))
+        with self.subTest(controle="P3: com a casa gravável o teste nota a troca"):
+            nova, copia = noutra_casa("casa-gravavel")
+            r = roda(self.argv_da_autoria(arquivo, raiz, nova, comandos_na_autoria(raiz, nova, copia)["R5 mv"], ["~"]))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(DE_DENTRO, copia.read_text(encoding="utf-8"))
+        with self.subTest(controle="P5: o hook grava com o sandbox aberto e o comando de dentro lê"):
+            nova, copia = noutra_casa("com-sessao")
+            cmd = f"echo aberto; read x; cat {shlex.quote(str(copia))}"
+            sandbox = subprocess.Popen(self.argv_da_autoria(arquivo, raiz, nova, cmd), env=AMBIENTE, stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                self.assertEqual(sandbox.stdout.readline(), "aberto\n")
+                self.grava_autoria(raiz, nova, "segunda")
+            finally:
+                lido, erro = sandbox.communicate("\n", timeout=30)
+            self.assertEqual([json.loads(linha)["papel"] for linha in lido.splitlines()], ["primeira", "segunda"], erro)
+
     def test_modelo_de_projeto_recusa_find_tar_e_chmod_e_o_hook_grava(self):
         exigir(self, "bwrap")
         deny, _ = deny_write_do_modelo()
@@ -413,6 +543,7 @@ class SandboxNegaEscrita(unittest.TestCase):
             self.sondas_s2_e_s4_recusadas_e_o_doutor_grava(raiz, casa, alvos)
         with self.subTest(limite="renomear a pasta mãe"):
             self.limite_renomear_a_pasta_mae_escapa_da_trava_por_arquivo()
+        self.autoria_fora_do_alcance(MODELO)
 
     def sondas_s2_e_s4_recusadas_e_o_doutor_grava(self, raiz, casa, alvos):
         """VERSAO-NOVA-FORJADA-DERRUBA-VD3: S2 grava `versao-nova` com `defasado: false` (a guarda VD-3 cai) e S4 grava `abertura`
@@ -469,6 +600,7 @@ class SandboxNegaEscrita(unittest.TestCase):
         deny, _ = deny_write_do_forge()
         raiz, casa, alvos = self.montar(deny, clone=True)
         self.ataca(raiz, casa, alvos)
+        self.autoria_fora_do_alcance(FORGE)
 
 
 if __name__ == "__main__":

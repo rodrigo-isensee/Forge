@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-vd3-prova-na-maquina-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "S17: sem conseguir a trava, o doutor não grava na máquina",
+      "arquivo": "hooks/doutor.py",
+      "de": "        while True:\n            try:\n                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+      "para": "        while False:\n            try:\n                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_s17_trava_da_maquina_presa_nao_cala_o_doutor"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "S9: cada consulta só mexe na entrada da própria versão",
+      "arquivo": "hooks/doutor.py",
+      "de": "for versao, prova in antes.items() if versao != atual}",
+      "para": "for versao, prova in antes.items() if False}",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_s9_projeto_em_dia_noutra_versao_nao_apaga_a_prova_do_atrasado"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "desenho: em dia com tag apaga a entrada, não a grava",
+      "arquivo": "hooks/doutor.py",
+      "de": "            if defasada:\n                depois[atual]",
+      "para": "            if True:\n                depois[atual]",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_em_dia_com_ultima_apaga_so_a_entrada_da_versao_atual"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "sem mudança na prova, nada é gravado na máquina",
+      "arquivo": "hooks/doutor.py",
+      "de": "            if depois != antes:",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_vd3_prova_maquina.ProvaNaMaquina.test_em_dia_sem_prova_anterior_nao_cria_o_arquivo"
+      ]
+    }
+  ]
+}

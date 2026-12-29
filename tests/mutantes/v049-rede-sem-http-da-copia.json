@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RSH-M1",
+      "guarda": "E1.4219: a leitura de rede do git_lido passa pelo ponto comum",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if args[0] in OPCOES_DE_REDE:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_proxy_da_copia"
+      ]
+    },
+    {
+      "id": "RSH-M2",
+      "guarda": "E1.4219: o git_lido com a config ilegível não roda",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "            if lidas is None:\n                return 128, \"\"",
+      "para": "            if False:\n                return 128, \"\"",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_config_ilegivel_nao_roda"
+      ]
+    },
+    {
+      "id": "RSH-M3",
+      "guarda": "E1.4219: o comando do forge-check e do contador com a config ilegível não roda",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if lidas is None:\n        return None, args, env, []",
+      "para": "    if False:\n        return None, args, env, []",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_leitura_da_config_que_falha_fecha"
+      ]
+    },
+    {
+      "id": "RSH-M4",
+      "guarda": "E1.4219: código de erro da leitura da config é falha, não config vazia",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if r.returncode not in (0, 1):  # 1: nenhuma chave\n        return None\n",
+      "para": "    if False:  # 1: nenhuma chave\n        return None\n",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_config_ilegivel_nao_roda"
+      ]
+    },
+    {
+      "id": "RSH-M5",
+      "guarda": "E1.4219: sem chave da cópia, nenhum processo a mais",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if not chaves:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_git_neutro.RedeDoUsuario.test_custo_de_um_processo_por_comando_de_rede"
+      ]
+    },
+    {
+      "id": "RSH-M6",
+      "guarda": "E1.4219: o cabeçalho do checkout do CI segue",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "!= b\"extraheader\" and",
+      "para": "!= b\"\" and",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    },
+    {
+      "id": "RSH-M7",
+      "guarda": "E1.4219: a chave da cópia que só restringe segue",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": " and valor.lower() not in HTTP_SO_RESTRINGE.get(nome, ())]",
+      "para": "]",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    },
+    {
+      "id": "RSH-M8",
+      "guarda": "E1.4219: a lista de endereços da cópia é apagada, e a do usuário reposta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if nome == b\"curloptresolve\":",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_rede_sem_http_da_copia.RedeSemHttpDaCopia.test_valor_de_cada_chave"
+      ]
+    }
+  ]
+}

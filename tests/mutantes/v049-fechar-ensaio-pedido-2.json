@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-fechar-ensaio-pedido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o pedido que abre sem critério C-n (código 2) passa",
+      "arquivo": "bin/forge-fechar",
+      "de": "      2:*\"(sem item \\`C-n\\` no \\`## Critério de pronto\\`)\") return 0 ;;\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_pedido_que_existe_e_aceito"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o critério que cita a frase do erro não recusa o pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "    case \"$rc:$resposta\" in\n",
+      "para": "    case \"$rc:$saida\" in\n      *\"(o arquivo do pedido não abre)\"*) ;;\n",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_criterio_que_cita_a_frase_do_erro_nao_recusa_o_pedido"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o nome da pasta recusada não vale como resposta",
+      "arquivo": "bin/forge-fechar",
+      "de": "    case \"$rc:$resposta\" in\n",
+      "para": "    case \"$rc:$saida\" in\n      2:*\"criterios: pedido \"*) return 0 ;;\n",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_pasta_recusada_com_o_nome_da_resposta_nao_passa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: a resposta só vale no começo da linha",
+      "arquivo": "bin/forge-fechar",
+      "de": "sed -n 's/^criterios: pedido //p' <<<",
+      "para": "sed -n 's/^.*criterios: pedido //p' <<<",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_resposta_so_vale_no_comeco_da_linha_e_com_o_codigo_dela"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: a resposta só vale com o código de saída dela",
+      "arquivo": "bin/forge-fechar",
+      "de": "      1:?*) return 0 ;;\n",
+      "para": "      *:?*) return 0 ;;\n",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_resposta_so_vale_no_comeco_da_linha_e_com_o_codigo_dela"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o código 1 sem a linha de resposta não é aceito",
+      "arquivo": "bin/forge-fechar",
+      "de": "      1:?*) return 0 ;;\n",
+      "para": "      1:*) return 0 ;;\n",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_forge_check_que_quebra_recusa"
+      ]
+    }
+  ]
+}

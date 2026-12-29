@@ -237,7 +237,8 @@ case "$1 $2" in
 esac
 exec "$REAL_GIT_FALSO" "$@"
 '''
-CHECK_FALSO = '#!/usr/bin/env bash\necho "forge-check $*" >> "$REGISTRO"\nexit "${CHECK_RC:-0}"\n'
+# FECHAR-DRYRUN-PEDIDO: a leitura do pedido no --dry-run (`criterios`) acha o p1 e fica fora do registro; quem a prova é o test_fechar_dryrun_pedido
+CHECK_FALSO = '#!/usr/bin/env bash\n[ "$1" != criterios ] || exit 0\necho "forge-check $*" >> "$REGISTRO"\nexit "${CHECK_RC:-0}"\n'
 # FF-1: promover-homolog falso (rodado com `python3 -I`); anota os argumentos em $ESTADO/<marca> e sai com o rc dado (o padrão lê PROMOVER_RC)
 PROMOVER_FALSO = """import os, sys
 with open(os.path.join(os.environ["ESTADO"], "{marca}"), "a") as f: f.write(" ".join(sys.argv[1:]) + "\\n")

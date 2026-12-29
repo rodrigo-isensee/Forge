@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-catraca-protegidos-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M13",
+      "guarda": "PROTEGIDOS: o nome bin/forge_tamanho vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_tamanho\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "PROTEGIDOS: o nome bin/forge_pareceres vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_pareceres\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "PROTEGIDOS: o nome bin/forge_autorizacao vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_autorizacao\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "PROTEGIDOS: o item sem o .py pega a pasta de mesmo nome",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_pronto\",",
+      "para": "\"bin/forge_pronto.py\",",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "PROTEGIDOS: o prefixo não pega o módulo que só mede",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_comparar\",",
+      "para": "\"bin/forge_\",",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulo_que_so_mede_e_comentario_seguem_sem_rotulo"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "PROTEGIDOS: o nome do módulo, sem barra, pega o link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_tamanho\",",
+      "para": "\"bin/forge_tamanho/\",",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "PROTEGIDOS: hooks/_gh_api.py é protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_gh_api.py\", \"hooks/_gh_api\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulos_que_decidem_veredito_pedem_o_rotulo"
+      ]
+    }
+  ]
+}

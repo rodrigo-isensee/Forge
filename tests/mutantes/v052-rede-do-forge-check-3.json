@@ -46,7 +46,7 @@
       "id": "RFC-M31",
       "guarda": "E900.101: as chaves de protocolo e de desvio ficam fora do aviso",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "for c in dict(copia) if not c.startswith((b\"protocol.\", b\"http.\"))]",
+      "de": "for c in dict(copia) if c.startswith((b\"core.\", b\"alias.\", b\"credential.\")) or c.endswith(b\".uploadpack\")]",
       "para": "for c in dict(copia) if True]",
       "testes": [
         "tests.test_git_neutro.RedeDoUsuario.test_aviso_so_na_falha_e_so_com_o_nome_da_chave"
