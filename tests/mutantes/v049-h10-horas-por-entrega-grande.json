@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-h10-horas-por-entrega-grande",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "H10 a linha grande: (v052 E900.2): sem medida, a comparação sai `-`",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if not isinstance(minutos, str):\n        dentro",
+      "para": "    if True:\n        dentro",
+      "testes": [
+        "tests.test_voltas.VoltasTempo.test_grande_com_parte_aberta_e_nao_medido_e_nao_diz_dentro"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "H10 a linha grande: (v052 E900.2): a parede medida é comparada",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if not isinstance(minutos, str):\n        dentro",
+      "para": "    if False:\n        dentro",
+      "testes": [
+        "tests.test_voltas.VoltasTempo.test_grande_compara_a_parede_com_a_meta_e_o_alvo_no_limite_e_acima"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "H10 a linha grande: (v052 E900.2): 120 min ainda é dentro da meta",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "minutos <= META_DA_GRANDE",
+      "para": "minutos < META_DA_GRANDE",
+      "testes": [
+        "tests.test_voltas.VoltasTempo.test_grande_compara_a_parede_com_a_meta_e_o_alvo_no_limite_e_acima"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "H10 a linha grande: (v052 E900.2): acima de 120 min é fora da meta",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "\"sim\" if minutos <= META_DA_GRANDE else \"nao\"",
+      "para": "\"sim\"",
+      "testes": [
+        "tests.test_voltas.VoltasTempo.test_grande_compara_a_parede_com_a_meta_e_o_alvo_no_limite_e_acima"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "H10 a linha grande: (v052 E900.2): 60 min ainda é no alvo",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "minutos <= ALVO_DA_GRANDE",
+      "para": "minutos < ALVO_DA_GRANDE",
+      "testes": [
+        "tests.test_voltas.VoltasTempo.test_grande_compara_a_parede_com_a_meta_e_o_alvo_no_limite_e_acima"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "H10 a linha grande: (v052 E900.2): acima de 60 min é fora do alvo",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "\"sim\" if minutos <= ALVO_DA_GRANDE else \"nao\"",
+      "para": "\"sim\"",
+      "testes": [
+        "tests.test_voltas.VoltasTempo.test_grande_compara_a_parede_com_a_meta_e_o_alvo_no_limite_e_acima"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "H10 a linha grande: (v052 E900.2): a linha sai junto da `entrega:`",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "            print(linha_da_grande(nome, por_cartao, ctx))",
+      "para": "            pass",
+      "testes": [
+        "tests.test_voltas.VoltasTempo.test_grande_sai_depois_da_entrega_que_nao_muda_e_so_com_tempo"
+      ]
+    }
+  ]
+}

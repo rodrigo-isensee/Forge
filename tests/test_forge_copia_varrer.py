@@ -400,18 +400,18 @@ class Apagar(BaseVarrer):
         self.assertEqual(self.lixo(), [])
 
     def test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia(self):
-        sobra = self.wt / ".lixo" / "c9-123"
+        sobra = self.wt / ".lixo" / "c9-123-ok"
         (sobra / "sub").mkdir(parents=True)
         (sobra / "sub" / "a").write_text("x\n")
-        (self.wt / ".lixo" / "link").symlink_to(self.fora)
+        (self.wt / ".lixo" / "link-ok").symlink_to(self.fora)
         (self.fora / "dado").write_text("x\n")
         seco = self.copia("varrer", "--seco")
         self.assertNotIn(".lixo", seco.stdout)
         self.assertTrue(sobra.is_dir())
         r = self.apagar(rc=1)  # o link no .lixo não é seguido: fica, e a varredura diz que falhou
-        self.assertIn("terminei .lixo/'c9-123'", r.stdout)
+        self.assertIn("terminei .lixo/'c9-123-ok'", r.stdout)
         self.assertNotIn("fica '.lixo'", r.stdout)
-        self.assertEqual(self.lixo(), ["link"])
+        self.assertEqual(self.lixo(), ["link-ok"])
         self.assertTrue((self.fora / "dado").is_file())
 
     def test_trava_segura_outra_varredura(self):
