@@ -818,7 +818,7 @@ class Limpar(Base):
     def test_clone_com_worktree_ligada_fica(self):
         d = self.clone()
         self.git(d, "worktree", "add", "-q", "-b", "outra", str(self.pasta / "wt" / "lig"), "origin/develop")
-        self.fica(d, "worktree ligada")
+        self.fica(d, "tem worktree ligada; ele fica")  # o motivo inteiro: o do registro em worktrees/ também diz "worktree ligada"
 
     def test_pr_aberto_fica(self):
         self.estados.write_text("CLOSED false\nOPEN false\n")
