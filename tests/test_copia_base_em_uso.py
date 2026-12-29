@@ -1,5 +1,7 @@
 """bin/forge-copia base --desligar com cópia que ainda lê da base (COPIA-BASE-EM-USO, v052 E900.754).
 Só repositório, base e pasta de estado fictícios, em pasta temporária; o origin é falso e nada vai à rede."""
+import collections
+import contextlib
 import fcntl
 import os
 import sys
@@ -49,7 +51,8 @@ class BaseEmUso(base.Clone):
 
     def test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue(self):
         uma, funda, solta = self.copia(), self.copia("wt/grupo/c2"), self.repositorio(self.pasta / "wt/solta")
-        err = self.assertRecusa("(2)", repr(str(uma)), repr(str(funda)), "forge-copia limpar <cópia>", "repack -adq", "fetch --refetch origin")
+        err = self.assertRecusa("(2)", repr(str(uma)), repr(str(funda)), "forge-copia limpar <cópia>", "repack -adq", "fetch --refetch origin",
+                                "dentro do sandbox, nunca no terminal de fora")
         self.assertNotIn(str(solta), err)
         self.assertInteira(uma, "status")
         self.assertEqual(self.rodar("base", "--atualizar")[0], 0, "só o --desligar confere quem depende")
@@ -134,7 +137,79 @@ class BaseEmUso(base.Clone):
         a, b = self.pasta / "wt/a", self.pasta / "wt/b"
         self.repositorio(a, f"{b}/.git/objects\n")
         self.repositorio(b, f"{a}/.git/objects\n")
-        self.assertDesliga()
+        with self.contando():
+            self.assertDesliga()
+
+    @contextlib.contextmanager
+    def contando(self, teto=2000):
+        """Conta as leituras de cada alternates; passou do teto de visitas, falha em vez de não terminar."""
+        leituras, visitas, ler, comum = collections.Counter(), [], MOD.conteudo, os.path.commonpath
+
+        def conteudo(caminho):
+            leituras[str(caminho)] += str(caminho).endswith("/info/alternates")
+            return ler(caminho)
+
+        def commonpath(caminhos):
+            visitas.append(1)
+            if len(visitas) > teto:
+                raise AssertionError(f"mais de {teto} visitas")
+            return comum(caminhos)
+        with mock.patch.object(MOD, "conteudo", conteudo), mock.patch.object(MOD.os.path, "commonpath", commonpath):
+            yield leituras
+
+    def test_copias_que_se_citam_sao_lidas_uma_vez_e_nenhuma_esconde_outra(self):
+        copias = [self.repositorio(self.pasta / f"wt/c{i}") for i in range(8)]
+        citam = {c / ".git/objects/info/alternates": "".join(f"{d}/.git/objects\n" for d in copias if d != c) for c in copias}
+        for arq, texto in citam.items():
+            arq.write_text(texto)
+        ultimo = copias[-1] / ".git/objects/info/alternates"
+        ultimo.write_text(f"{citam[ultimo]}{self.base}/objects\n")  # só uma lê direto da base; as outras, por ela
+        with self.contando():
+            self.assertRecusa("(8)", *(repr(str(c)) for c in copias))
+        ultimo.write_text(citam[ultimo])
+        with self.contando() as leituras:
+            self.assertDesliga()
+        self.assertEqual({str(a): leituras[str(a)] for a in citam}, {str(a): 1 for a in citam})
+
+    def test_corrente_longa_de_pastas_de_objetos_chega_a_base(self):
+        elos = [self.tmp / "elos" / str(i) for i in range(sys.getrecursionlimit() + 100)]
+        for elo, proximo in zip(elos, [*elos[1:], self.base / "objects"]):
+            (elo / "info").mkdir(parents=True)
+            (elo / "info/alternates").write_text(f"{proximo}\n")
+        d = self.repositorio(self.pasta / "wt/c1", f"{elos[0]}\n")
+        self.assertRecusa("(1)", repr(str(d)))
+
+    def test_nome_hostil_nao_forja_linha_na_recusa(self):
+        d, real = self.pasta / "wt" / "c\n- forjada\x1b[2K", os.scandir
+
+        def conferir():
+            err = self.assertRecusa("(1)", repr(str(d)), "não li")
+            self.assertEqual(([x for x in err.splitlines() if x.startswith("- forjada")], "\x1b" in err), ([], False), err)
+
+        def listar(caminho):
+            if str(caminho) == str(d):
+                raise OSError(f"não abriu: {caminho}")
+            return real(caminho)
+        alternates = self.repositorio(d) / ".git/objects/info/alternates"
+        with self.subTest("FIFO no alternates"):
+            os.mkfifo(alternates)
+            try:
+                conferir()
+            finally:
+                alternates.unlink()
+        with self.subTest("pasta que não abre"), mock.patch.object(MOD.os, "scandir", listar):
+            conferir()
+        with self.subTest(".git fora da forma"):
+            (d / ".git").rename(self.tmp / "git-longe")
+            (d / ".git").write_text("lixo\n")
+            conferir()
+
+    def test_com_a_base_ja_ausente_a_recusa_nao_diz_que_ela_segue_no_lugar(self):
+        d = self.copia()
+        self.assertRecusa("segue no lugar")
+        self.base.rename(self.tmp / "base-longe")
+        rc, err = self.rodar("base", "--desligar")
+        self.assertEqual((rc, "já não existe" in err, "segue no lugar" in err, repr(str(d)) in err), (2, True, False, True), err)
 
     def soltar(self, d):
         (d / ".git/objects/info/alternates").rename(d / ".git/alternates.fora")

@@ -2729,13 +2729,15 @@ def base_de_objetos(desligar):
         return recusa(f"não consegui travar {base}.trava ({erro}): fora do sandbox, uma atualização por vez")
     try:
         if desligar and (presas := dependentes(topo, comum, base)):
-            return recusa(f"a base {base} segue no lugar; dependem dela ({len(presas)}):\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
+            como = "segue no lugar" if os.path.lexists(base) else "já não existe"
+            return recusa(f"a base {base} {como}; dependem dela ({len(presas)}):\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
         return atualizar_base(g, url, topo if modo == "local" else None, comum, base, desligar)
     finally:
         os.close(trava)
 
 
 SOLTAR = """O que fazer, em cada cópia e sem agente nela, antes de rodar o --desligar de novo:
+(rode os `git -C <cópia>` abaixo dentro do sandbox, nunca no terminal de fora: a config da cópia pode mandar o git rodar um programa)
 - o item acabou: forge-copia limpar <cópia>
 - ela fica, e `git -C <cópia> fsck` sai 0: `git -C <cópia> repack -adq` e mova o .git/objects/info/alternates dela para fora
 - ela fica, e o fsck dá erro (base estragada): mova antes o alternates para fora e rode `git -C <cópia> fetch --refetch origin`
@@ -2752,31 +2754,43 @@ def objetos_do_git(dele):
     return os.path.join(dele, os.fsdecode(conteudo(os.path.join(dele, "commondir")).rstrip(b"\n")), "objects")
 
 
-def usa_a_base(objetos, base, vistas=()):
-    """COPIA-BASE-EM-USO: se a pasta de objetos lê da base, direto ou por outra (o git segue o alternates do alternates)."""
-    real = os.path.realpath(objetos)
-    if os.path.commonpath([base, real]) == base:
-        return True
-    if real in vistas:  # o ciclo, e a linha vazia, que dá na própria pasta
-        return False
+def citadas(real):
+    """COPIA-BASE-EM-USO: as pastas de objetos, pelo caminho real, que o alternates da pasta de objetos dada cita."""
     os.stat(real)  # a pasta que falta ou não se lê sobe OSError: o alternates ausente só vale "não usa" com ela no lugar
     linhas = [x for x in conteudo(os.path.join(real, "info", "alternates")).split(b"\n") if not x.startswith(b"#")]
     if any(x.startswith(b'"') for x in linhas):
         raise OSError("alternates com caminho entre aspas")
-    return any(usa_a_base(os.path.join(real, os.fsdecode(x)), base, (*vistas, real)) for x in linhas)
+    return [os.path.realpath(os.path.join(real, os.fsdecode(x))) for x in linhas]
+
+
+def usa_a_base(objetos, base, lidas):
+    """COPIA-BASE-EM-USO: se a pasta de objetos lê da base, direto ou por outra (o git segue o alternates do alternates). `lidas` vale
+    para a procura toda e guarda só o que cada pasta cita, não se ela usa a base: uma cópia não esconde outra."""
+    pilha = [os.path.realpath(objetos)]
+    vistas = set(pilha)
+    while pilha:
+        real = pilha.pop()
+        if os.path.commonpath([base, real]) == base:
+            return True
+        if real not in lidas:
+            lidas[real] = citadas(real)
+        novas = {x for x in lidas[real] if x not in vistas}  # fora o ciclo, e a linha vazia, que dá na própria pasta
+        vistas |= novas
+        pilha += sorted(novas)
+    return False
 
 
 def dependentes(topo, comum, base):
     """COPIA-BASE-EM-USO: o repositório corrente e cada cópia da pasta das cópias, em qualquer nível, que lê da base; o que não se lê
     conta. Não desce na cópia achada nem em link (a própria pasta das cópias pode ser um repositório: nela, desce)."""
-    achadas, casa = {}, raiz(topo)
+    achadas, casa, lidas = {}, raiz(topo), {}
 
     def olhar(onde, dele):
         try:
-            if usa_a_base(objetos_do_git(dele), base):
+            if usa_a_base(objetos_do_git(dele), base, lidas):
                 achadas[os.path.realpath(onde)] = repr(onde)
-        except (OSError, ValueError) as erro:
-            achadas[os.path.realpath(onde)] = f"{onde!r} (não li, conta como dependente: {erro})"
+        except (OSError, ValueError) as erro:  # o texto do erro traz o nome da cópia: escapado, não forja linha na recusa
+            achadas[os.path.realpath(onde)] = f"{onde!r} (não li, conta como dependente: {str(erro)!r})"
     olhar(topo, comum)
     pilha = [casa] if os.path.lexists(casa) else []
     while pilha:
@@ -2785,7 +2799,7 @@ def dependentes(topo, comum, base):
             with os.scandir(pasta) as itens:
                 dentro = {i.name: i.is_dir() for i in itens}
         except OSError as erro:
-            achadas[pasta] = f"{pasta!r} (não li, conta como dependente: {erro})"
+            achadas[pasta] = f"{pasta!r} (não li, conta como dependente: {str(erro)!r})"
             continue
         if ".git" in dentro:
             olhar(pasta, os.path.join(pasta, ".git"))

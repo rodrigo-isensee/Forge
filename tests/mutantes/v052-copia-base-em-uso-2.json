@@ -6,15 +6,15 @@
       "id": "M8",
       "guarda": "a leitura da cópia que falha conta como dependente",
       "arquivo": "bin/forge-copia",
-      "de": "        except (OSError, ValueError) as erro:\n            achadas[os.path.realpath(onde)] = f\"{onde!r} (não li, conta como dependente: {erro})\"",
-      "para": "        except (OSError, ValueError):\n            pass",
+      "de": "            achadas[os.path.realpath(onde)] = f\"{onde!r} (não li, conta como dependente: {str(erro)!r})\"",
+      "para": "            str(erro)",
       "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_o_que_nao_se_le_conta_como_dependente"]
     },
     {
       "id": "M9",
       "guarda": "a pasta que não abre conta como dependente",
       "arquivo": "bin/forge-copia",
-      "de": "            achadas[pasta] = f\"{pasta!r} (não li, conta como dependente: {erro})\"\n",
+      "de": "            achadas[pasta] = f\"{pasta!r} (não li, conta como dependente: {str(erro)!r})\"\n",
       "para": "            str(erro)\n",
       "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_pasta_que_nao_abre_conta_como_dependente"]
     },
@@ -46,8 +46,8 @@
       "id": "M13",
       "guarda": "a dependência por outra pasta de objetos conta",
       "arquivo": "bin/forge-copia",
-      "de": "    return any(usa_a_base(os.path.join(real, os.fsdecode(x)), base, (*vistas, real)) for x in linhas)",
-      "para": "    return any(os.path.commonpath([base, os.path.realpath(os.path.join(real, os.fsdecode(x)))]) == base for x in linhas)",
+      "de": "        pilha += sorted(novas)\n",
+      "para": "        return any(os.path.commonpath([base, x]) == base for x in novas)\n",
       "testes": ["tests.test_copia_base_em_uso.BaseEmUso.test_dependencia_por_outra_copia_por_worktree_por_link_e_no_principal"]
     },
     {
