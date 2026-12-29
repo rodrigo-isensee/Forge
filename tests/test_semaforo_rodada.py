@@ -1,8 +1,9 @@
 """O7-SEMAFORO-PESADO (E14.1425): a rodada pesada de agente e de portão (`bin/forge-testes` dirigido e `bin/forge-mutante`) pede
 a vez ao semáforo do hook `pesado` antes de rodar, espera e nunca falha. Resto do envio, que já pede (`test_pre_push_semaforo`).
 
-Cada teste roda a ferramenta de verdade num repositório descartável com um `hooks/pesado.py` de brinquedo que grava o evento
-que recebeu e a hora em `semaforo.json`; o teste de brinquedo diz se o semáforo veio antes dele. Classe do defeito: a rodada
+Cada teste roda a ferramenta de verdade, de `plugin/`, num repositório descartável à parte, `projeto/`, com um `hooks/pesado.py`
+de brinquedo no plugin que grava o evento que recebeu e o cwd em `semaforo.json`; o teste de brinquedo diz se o semáforo do
+forge-testes veio antes dele. As duas pastas não se confundem: a vez nasce na certa e só nela. Classe do defeito: a rodada
 pesada sem fila, ou o semáforo que barra a rodada. Variantes: forge-testes pede, forge-mutante pede, sob o envio não pede
 (o pre-push já tem a vez), semáforo que falha ou passa do teto (a rodada segue) e pasta da máquina não gravável (pula).
 """
@@ -29,7 +30,7 @@ ALVO = "bin/forge-" + "sugerir"
 SEMAFORO = "import json, os, pathlib, sys\npathlib.Path('semaforo.json').write_text(json.dumps(dict(argv=sys.argv[1:], cwd=os.getcwd())))\n{}\n"
 LIB = "def limite(x):\n    if x > 10:\n        return 2\n    return 0\n"
 TESTE = ("import unittest, pathlib\nimport lib\n\n\nclass T(unittest.TestCase):\n    def test_borda(self):\n"
-         "        pathlib.Path('ordem').write_text('antes' if pathlib.Path('semaforo.json').exists() else 'depois')\n"
+         "        pathlib.Path('ordem').write_text('antes' if pathlib.Path('../plugin/semaforo.json').exists() else 'depois')\n"
          "        self.assertEqual(lib.limite(11), 2)\n")
 SPEC = {"pedido": "v1", "executor": "unittest", "mutantes": [
     {"id": "M1", "guarda": "limite", "arquivo": "lib.py", "de": "x > 10", "para": "x >= 100", "testes": ["tests.test_lib.T.test_borda"]}]}
@@ -40,16 +41,15 @@ class SemaforoDaRodada(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         base = Path(self._tmp.name)
-        self.repo = base / "repo"
-        (self.repo / "bin").mkdir(parents=True)
-        (self.repo / "hooks").mkdir()
-        (self.repo / "tests").mkdir()
+        self.plugin, self.repo = base / "plugin", base / "projeto"
+        for pasta in (self.plugin / "bin", self.plugin / "hooks", self.repo / "bin", self.repo / "tests"):
+            pasta.mkdir(parents=True)
         for nome in ("forge-testes", "forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
-            shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
+            shutil.copy(RAIZ / "bin" / nome, self.plugin / "bin" / nome)
         self.env = dict(AMBIENTE, HOME=str(base / "home"), FORGE_MAQUINA=str(base / "maquina"), XDG_RUNTIME_DIR=str(base))
         self.env.pop("FORGE_ENTRADA", None)
         (self.repo / ".gitignore").write_text("semaforo.json\nordem\n__pycache__/\n")
-        self.escrever("hooks/pesado.py", SEMAFORO.format("sys.exit(0)"))
+        self.hook("sys.exit(0)")
         self.escrever("lib.py", LIB)
         self.escrever("tests/test_lib.py", TESTE)
         self.escrever(ALVO, "x = 1\n")
@@ -62,50 +62,63 @@ class SemaforoDaRodada(unittest.TestCase):
     def escrever(self, nome, texto):
         (self.repo / nome).write_text(texto)
 
+    def hook(self, fim):
+        (self.plugin / "hooks" / "pesado.py").write_text(SEMAFORO.format(fim))
+
+    def hook_por_symlink(self):
+        (self.plugin / "hooks" / "pesado.py").unlink(missing_ok=True)
+        (self.plugin / "hooks" / "real.py").write_text(SEMAFORO.replace("{}", "sys.exit(0)"))
+        (self.plugin / "hooks" / "pesado.py").symlink_to("real.py")
+
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.repo, env=AMBIENTE, capture_output=True, text=True, check=True)
 
-    def roda(self, *args, **env):
-        for nome in ("semaforo.json", "ordem"):
-            (self.repo / nome).unlink(missing_ok=True)
-        return subprocess.run([sys.executable, "-I", *args], cwd=self.repo, env={**self.env, **env}, capture_output=True,
-                              text=True, timeout=120)
+    def roda(self, ferramenta, *args, **env):
+        for arquivo in (self.plugin / "semaforo.json", self.repo / "semaforo.json", self.repo / "ordem"):
+            arquivo.unlink(missing_ok=True)
+        return subprocess.run([sys.executable, "-I", str(self.plugin / "bin" / ferramenta), *args], cwd=self.repo,
+                              env={**self.env, **env}, capture_output=True, text=True, timeout=120)
 
     def rodar_testes(self, **env):
         self.escrever(ALVO, "x = 2\n")
         self.escrever("tests/test_sugerir.py", TESTE)
-        return self.roda("bin/forge-testes", "--afetados", "--", ALVO, **env)
+        return self.roda("forge-testes", "--afetados", "--", ALVO, **env)
 
-    def evento(self):
-        arquivo = self.repo / "semaforo.json"
-        return json.loads(arquivo.read_text()) if arquivo.exists() else None
+    def eventos(self):
+        """O evento gravado em cada pasta, pelo cwd do hook: {"plugin": ..., "projeto": ...}, só as que têm."""
+        return {pasta.name: ler_ou_nada(pasta / "semaforo.json") for pasta in (self.plugin, self.repo)
+                if (pasta / "semaforo.json").exists()}
+
+    def confere_vez_em(self, pasta):
+        eventos = self.eventos()
+        self.assertEqual(list(eventos), [pasta.name], "a vez nasce só na pasta certa")
+        self.assertEqual(eventos[pasta.name]["argv"], ["--rodada"])
+        self.assertEqual(Path(eventos[pasta.name]["cwd"]).resolve(), pasta.resolve())
 
     def test_forge_testes_pede_a_vez_antes_do_teste(self):
         r = self.rodar_testes()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((self.repo / "ordem").read_text(), "antes", "a vez vem antes da rodada pesada")
-        evento = self.evento()
-        self.assertEqual(evento["argv"], ["--rodada"])
-        self.assertEqual(Path(evento["cwd"]).resolve(), self.repo.resolve())
+        self.confere_vez_em(self.plugin)  # contrato de hoje do `pedir_a_vez` do forge-testes: o cwd no clone da ferramenta
 
     def test_forge_mutante_pede_a_vez_antes_da_rodada(self):
-        r = self.roda("bin/forge-mutante", "spec.json")
+        r = self.roda("forge-mutante", "spec.json")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIsNotNone(self.evento(), "o mutante pede a vez ao semáforo")
+        self.confere_vez_em(self.repo)  # E1.1490: o cwd no repositório da rodada, não no do plugin
 
     def test_sob_o_envio_nao_pede_de_novo(self):
         r = self.rodar_testes(FORGE_ENTRADA="push")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIsNone(self.evento(), "o pre-push já tem a vez")
+        self.assertEqual(self.eventos(), {}, "o pre-push já tem a vez")
 
     def test_semaforo_que_falha_nao_barra_a_rodada(self):
-        self.escrever("hooks/pesado.py", SEMAFORO.format("sys.exit(3)"))
+        self.hook("sys.exit(3)")
         r = self.rodar_testes()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((self.repo / "ordem").read_text(), "antes")
 
     def test_semaforo_que_passa_do_teto_e_encerrado_e_a_rodada_segue(self):
-        self.escrever("hooks/pesado.py", SEMAFORO.format("import time; time.sleep(60)"))
+        self.hook("import time; time.sleep(60)")
         inicio = time.monotonic()
         r = self.rodar_testes(FORGE_SEMAFORO_ESPERA_S="1")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -113,23 +126,18 @@ class SemaforoDaRodada(unittest.TestCase):
         self.assertLess(time.monotonic() - inicio, 30, "o semáforo é encerrado, não esperado até o fim")
 
     def test_hook_ausente_ou_symlink_nao_barra_a_rodada(self):
-        (self.repo / "hooks" / "pesado.py").unlink()
+        (self.plugin / "hooks" / "pesado.py").unlink()
         self.assertEqual(self.rodar_testes().returncode, 0)
-        (self.repo / "hooks" / "real.py").write_text(SEMAFORO.replace("{}", "sys.exit(0)"))
-        (self.repo / "hooks" / "pesado.py").symlink_to("real.py")
+        self.hook_por_symlink()
         r = self.rodar_testes()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIsNone(self.evento(), "o symlink não roda")
+        self.assertEqual(self.eventos(), {}, "o symlink não roda")
 
     def test_forge_mutante_com_symlink_nao_roda_o_hook(self):
-        (self.repo / "hooks" / "pesado.py").unlink()
-        (self.repo / "hooks" / "real.py").write_text(SEMAFORO.replace("{}", "sys.exit(0)"))
-        (self.repo / "hooks" / "pesado.py").symlink_to("real.py")
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "symlink")
-        r = self.roda("bin/forge-mutante", "spec.json")
+        self.hook_por_symlink()
+        r = self.roda("forge-mutante", "spec.json")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIsNone(self.evento(), "o symlink não roda")
+        self.assertEqual(self.eventos(), {}, "o symlink não roda")
 
     def test_pasta_da_maquina_so_leitura_nao_pede_a_vez(self):
         """Pasta que existe mas não grava (o sandbox): sem evento. Carrega o hook de verdade, com o acesso negado."""
