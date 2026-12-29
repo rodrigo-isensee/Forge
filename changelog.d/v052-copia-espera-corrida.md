@@ -1,2 +1,0 @@
-### Corrigido
-- forge-copia deps --selar: a espera que sai muda antes de nome (`apagando-<espera>`, fora da promoção) e só então é apagada. Apagada no lugar com um clone ainda a preenchê-la, ela podia se completar com arquivos a menos e virar modelo na rodada seguinte. A remoção interrompida deixa a sobra fora do nome, e a rodada seguinte a recolhe; nenhuma recusa muda (COPIA-ESPERA-APAGA-COM-CLONE-EM-CURSO, v052 E900.645)
