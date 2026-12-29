@@ -22,6 +22,9 @@ Evidência: a evidência não muda para caber (`reproduzido` não vira `visto`);
 
 Parecer curto: a mitigação do modelo de ameaças é citada pelo ID dela (ex.: `M1.1`), com a evidência `arquivo:linha` e o teste que a prova, sem recopiar o texto da mitigação. Na volta, não recopie a rodada anterior (ela fica no git): só o delta lido (`forge-check parecer delta`), o que já foi lido e os achados anteriores com o estado de cada um.
 
+Bloqueante já fechado, na volta: sai do bloco `## Achados`; o estado dele (`A<n> fechado`) vai em prosa, em `## Detalhe dos achados`, com a prova (`arquivo:linha`, commit ou teste).
+Bloqueante que segue aberto fica no bloco, com o mesmo id, e o parecer segue `reprovado` (ou `riscos-aceitos`, com o aceite do usuário).
+
 ## Gatilhos
 Gatilhos em uma linha: `Gatilhos: <itens da R-SEGURANCA tocados, separados por vírgula>` (ou `Gatilhos: nenhum`).
 

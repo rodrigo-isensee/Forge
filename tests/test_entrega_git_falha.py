@@ -16,6 +16,7 @@ GIT_FALSO = '#!/bin/sh\ncase "$*" in $PADRAO) n=$(cat "$CONTAGEM" 2>/dev/null ||
 LINHA = "escopo: o git falhou ("
 SEM_COMMIT = "escopo: sem commit (nada a conferir)"
 TRES = "*--name-only*...*"  # diff `de...ate`
+LISTA = "*diff-tree*--name-only*"  # a lista da entrega (E900.581); com "todas", porque a falha do `--merge-base` tem uma 2.ª leitura
 DOIS = "*--name-only*[!.]..[!.]*"  # diff `de..ate`
 
 
@@ -82,7 +83,7 @@ class FalhaDoGit(Repositorio):
 
     def test_passos_do_caminho_simples_em_toda_etapa(self):
         for etapa in ("codigo", "review", "merge-integracao"):
-            for nome, padrao, ordem in (("diff da entrega", TRES, 1), ("rev-list dos pais do head", "*rev-list --parents -n 1*", 1),
+            for nome, padrao, ordem in (("diff da entrega", LISTA, "todas"), ("rev-list dos pais do head", "*rev-list --parents -n 1*", 1),
                                         ("contagens do diff", "*--numstat*", 1)):
                 with self.subTest(etapa=etapa, passo=nome):
                     self.reprova(padrao, ordem, "--etapa", etapa, passo=nome)
@@ -105,7 +106,7 @@ class FalhaDoGit(Repositorio):
     def test_so_o_diff_que_falha_nao_anuncia_a_base_ausente(self):  # AR-1: o rótulo "base da entrega" só vale com a base ilegível
         for etapa in ("codigo", "review", "merge-integracao"):
             with self.subTest(etapa=etapa):
-                rc, saida = self.falhar(TRES, 1, "--etapa", etapa)
+                rc, saida = self.falhar(LISTA, "todas", "--etapa", etapa)
                 self.assertEqual(rc, 1, saida)
                 self.assertIn(LINHA + "diff da entrega)", saida)
                 self.assertNotIn("base da entrega", saida)
@@ -122,8 +123,8 @@ class FalhaDoGit(Repositorio):
         self.commitar({"b.txt": "2\n"}, "segunda delegação")
         self.gravar_pedido([self.c1])
         for etapa in ("codigo", "review"):
-            for nome, padrao, ordem in (("diff da entrega", DOIS, 1), ("diff da entrega", TRES, 2),
-                                        ("diff do que a branch já mudou até a conferida", TRES, 3)):
+            for nome, padrao, ordem in (("diff da entrega", DOIS, 1), ("diff da entrega", LISTA, "todas"), ("diff da entrega", TRES, 1),
+                                        ("diff do que a branch já mudou até a conferida", TRES, 2)):
                 with self.subTest(etapa=etapa, ordem=ordem):
                     self.reprova(padrao, ordem, "--desde", self.c1, "--etapa", etapa, passo=nome)
 
@@ -134,7 +135,7 @@ class FalhaDoGit(Repositorio):
                                         ("rev-list dos commits próprios", "*rev-list*--not*", 1),
                                         ("diff contra um dos pais", DOIS, 2), ("diff contra um dos pais", DOIS, 3),
                                         ("diff contra um dos pais", "*--numstat*", 1),
-                                        ("diff do que a branch já mudou até a conferida", TRES, 3)):
+                                        ("diff do que a branch já mudou até a conferida", TRES, 2)):
                 with self.subTest(etapa=etapa, passo=nome, ordem=ordem):
                     self.reprova(padrao, ordem, "--desde", self.c1, "--etapa", etapa, passo=nome)
 
@@ -177,7 +178,7 @@ class FalhaDoGit(Repositorio):
         git("switch", "-q", "melhoria/x", cwd=self.repo)
         rc, saida = self.rodar("*nunca-casa*", 1, "sobreposicao", "--base", "develop")
         self.assertIn("a.txt", saida)
-        rc, saida = self.rodar("*--name-only*...*", 1, "sobreposicao", "--base", "develop")
+        rc, saida = self.rodar(LISTA, "todas", "sobreposicao", "--base", "develop")
         self.assertEqual(rc, 0, saida)
         self.assertNotIn("a.txt", saida)
 
@@ -200,7 +201,7 @@ class FalhaDoGit(Repositorio):
         self.gravar_pedido()
         rc, saida = self.falhar("*nunca-casa*", 1, "--etapa", "review")
         self.assertEqual((rc, SEM_COMMIT in saida), (0, True), saida)
-        self.reprova(TRES, 1, "--etapa", "review", passo="diff da entrega")
+        self.reprova(LISTA, "todas", "--etapa", "review", passo="diff da entrega")
 
     def test_git_que_falha_exige_todos_os_portoes_sem_excecao(self):  # C-4: o `cmd_pr` e o hook `parecer` nunca exigem menos
         fc = carregar_forge_check()

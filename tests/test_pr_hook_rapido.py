@@ -32,7 +32,8 @@ class AtalhoDoReadyEDoMerge(unittest.TestCase):
     hook_lento = test_pr_hook_prazo.PrHookPrazo.hook_lento
 
     def montar(self, acao, com_resultado=True):
-        """O clone do Forge com os três pareceres aprovados (review, QA e segurança, E1.363) de feature/x (pedido p1, base develop) e a entrada `gh pr <acao>`."""
+        """O clone do Forge com os três pareceres aprovados (review, QA e segurança, E1.363) de feature/x (pedido p1, base develop) e a
+        entrada `gh pr <acao>`: na área do Forge de uma casa fictícia, com a sessão no próprio clone (`self.ambiente`)."""
         dados = json.loads(READY.read_text(encoding="utf-8"))
         self.assertNotIn("resultado_do_pr", dados)
         if com_resultado:
@@ -40,12 +41,20 @@ class AtalhoDoReadyEDoMerge(unittest.TestCase):
         dados["entrada"]["tool_input"]["command"] = COMANDOS[acao]
         self.tmp = self._pasta_temporaria()
         f = Fixture(self.tmp / "parecer" / "caso.json", dados)
-        raiz, self.entrada = f.montar(self.tmp, os.getpid())
-        f.executar_passos(raiz, None)
+        montada, self.entrada = f.montar(self.tmp, os.getpid())
+        f.executar_passos(montada, None)
+        casa = self.tmp / "casa"
+        area = casa / ".forge-contrib" / "wt"
+        area.mkdir(parents=True)
+        raiz = montada.rename(area / "clone")
+        self.entrada["cwd"] = str(raiz)
+        self.ambiente = {"CASA_DO_TESTE": str(casa), "HOME": str(casa), "CLAUDE_PROJECT_DIR": str(raiz)}
         return raiz
 
     def hook(self, raiz):
-        return rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), {})
+        """O hook na casa fictícia: a área do Forge sai do `pwd`, e com a casa da máquina o clone ficaria fora dela."""
+        with mock.patch.object(test_hooks, "LANCADOR", test_pr_hook_prazo.CASA_FICTICIA + test_hooks.LANCADOR):
+            return rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), self.ambiente)
 
     def test_aprovado_do_mesmo_head_libera_so_lendo_no_prazo(self):
         _comum = modulos_dos_hooks()[0]
