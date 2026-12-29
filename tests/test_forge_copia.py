@@ -8,13 +8,13 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import proc_legivel  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
 
@@ -625,7 +625,7 @@ class Disco(unittest.TestCase):
         self.addCleanup(t.cleanup)
         self.home = Path(t.name).resolve()
         (self.home / ".forge-contrib").mkdir()
-        self.mod = SourceFileLoader("forge_copia_teste", str(BIN)).load_module()
+        self.mod = carregar("forge_copia_teste", BIN)
         self.gits = []
         for alvo in (mock.patch.dict(os.environ, {"HOME": str(self.home)}),
                      mock.patch.object(self.mod, "git", lambda *a, cwd=None: self.gits.append(a) or 0),
@@ -836,7 +836,7 @@ class Limpar(Base):
 
     def test_escrita_durante_a_consulta_ao_gh_fica(self):
         d = self.clone()
-        mod = SourceFileLoader("forge_copia_corrida", str(BIN)).load_module()
+        mod = carregar("forge_copia_corrida", BIN)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.origem)  # o limpar confere o origin da pasta corrente
 
@@ -1059,7 +1059,7 @@ class Limpar(Base):
 
     def test_rm_que_falha_sai_1_e_diz(self):
         d = self.clone()
-        mod = SourceFileLoader("forge_copia_limpar", str(BIN)).load_module()
+        mod = carregar("forge_copia_limpar", BIN)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.origem)  # o limpar confere o origin da pasta corrente
         erro = io.StringIO()
@@ -1267,7 +1267,7 @@ class VarrerPorFd(Base):
     def no_processo(self, depois_do_1o=None, antes_do_1o=None):
         """Roda o `varrer --apagar` no processo; a ação `antes_do_1o` roda logo antes do rename da cópia para o .lixo e `depois_do_1o`,
         logo depois; devolve (rc, saída, [a c1 do espelho estava no lugar depois de cada rename])."""
-        mod = SourceFileLoader("forge_copia_fd", str(BIN)).load_module()
+        mod = carregar("forge_copia_fd", BIN)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.origem)
         original, no_lugar, saida = os.rename, [], io.StringIO()

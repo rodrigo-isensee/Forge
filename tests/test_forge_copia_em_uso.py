@@ -5,13 +5,13 @@ import os
 import subprocess
 import sys
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer as varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 OUTRO = "4999999"  # acima do maior pid do Linux: só o /proc fingido o mostra
@@ -49,7 +49,7 @@ class EmUso(varrer.BaseVarrer):
     no_processo, lixo = varrer.Apagar.no_processo, varrer.Apagar.lixo
 
     def modulo(self):
-        return SourceFileLoader("forge_copia_em_uso", str(varrer.BIN)).load_module()
+        return carregar("forge_copia_em_uso", varrer.BIN)
 
     def rodar(self, *modo):
         r = self.copia("varrer", "--apagar", *modo)
