@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge import ARQ, FORGE_CHECK_CC, ID, Cenario, carregar_forge_check, git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 SHA_A, SHA_B, BASE_SHA = "a" * 40, "b" * 40, "c" * 40
 SEM_WORKTREE = "--entrega exige --worktree <pasta absoluta existente> e não aceita --anterior, --ref nem --parecer"
@@ -21,7 +22,7 @@ CABECALHO = f"Etapa: codigo   Cobre: E1.1\nBranch: melhoria/x   Base: develop   
 class MensagemPelaEtapaDoBrief(Cenario):
     def setUp(self):
         super().setUp()
-        self.completo = self.completo.replace("Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1)
+        self.completo = trocar(self.completo, "Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1)
         self.gravar(ARQ, self.completo)
         self.pasta = self.tmp / "wt"
         self.pasta.mkdir()
@@ -118,7 +119,7 @@ class MensagemPelaEtapaDoBrief(Cenario):
     def test_brief_sem_etapa_branch_base_ou_base_sha_recusa_a_entrega(self):
         for faltando in ("Etapa: codigo   ", "Branch: melhoria/x   ", "Base: develop   ", f"   Base-sha: {BASE_SHA}"):
             with self.subTest(faltando=faltando):
-                self.gravar(ARQ, self.completo.replace(faltando, "", 1))
+                self.gravar(ARQ, trocar(self.completo, faltando,"", 1))
                 self.recusa(SEM_CABECALHO, "--worktree", str(self.pasta))
 
 
@@ -137,8 +138,8 @@ class DesdeNaBranchNova(Cenario):
         self.velha = self.commitar("branch anterior, integrada por squash")
         git("switch", "-q", "--no-track", "-c", "melhoria/x", self.base, cwd=self.pasta)
         self.c1 = self.commitar("branch nova")
-        self.gravar(ARQ, self.completo.replace("Agente destino: forge:dev-exemplo\n",
-                                               "Agente destino: forge:dev-exemplo\n" + CABECALHO.replace(BASE_SHA, self.base), 1))
+        self.gravar(ARQ, trocar(self.completo, "Agente destino: forge:dev-exemplo\n",
+                                     "Agente destino: forge:dev-exemplo\n" + trocar(CABECALHO, BASE_SHA, self.base), 1))
 
     def commitar(self, mensagem):
         git("-c", "user.name=Teste", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", mensagem, cwd=self.pasta)
@@ -184,8 +185,8 @@ class UniaoDeEntregas(Cenario):  # UM-BRIEF: a união saiu; o um brief só de ho
 
     def brief_de(self, papel, tipo, sha=BASE_SHA, n=1):
         nome = f"docs/briefs/{ID}-{papel}-{n}.md"
-        cabecalho = f"Agente destino: forge:{papel}\n" + (f"Tipo: {tipo}\n" if tipo else "") + CABECALHO.replace(BASE_SHA, sha)
-        self.gravar(nome, self.completo.replace("Agente destino: forge:dev-exemplo\n", cabecalho, 1))
+        cabecalho = f"Agente destino: forge:{papel}\n" + (f"Tipo: {tipo}\n" if tipo else "") + trocar(CABECALHO, BASE_SHA, sha)
+        self.gravar(nome, trocar(self.completo, "Agente destino: forge:dev-exemplo\n", cabecalho, 1))
         return nome
 
     def uniao(self, *arquivos, extra=("--entrega", "--worktree")):
@@ -211,8 +212,8 @@ class UniaoDeEntregas(Cenario):  # UM-BRIEF: a união saiu; o um brief só de ho
                  ("review", f"`git log -1 --format=%H {SHA_A}`"): False, ("codigo", "`git rev-parse HEAD`"): False}
         for (tipo, comando), avisa in casos.items():
             with self.subTest(tipo=tipo, comando=comando):
-                tipado = self.completo.replace("forge:dev-exemplo\n", f"forge:dev-exemplo\nTipo: {tipo}\nCobre: E1.1\n", 1)
-                self.gravar(ARQ, tipado.replace(pq, comando))
+                tipado = trocar(self.completo, "forge:dev-exemplo\n",f"forge:dev-exemplo\nTipo: {tipo}\nCobre: E1.1\n", 1)
+                self.gravar(ARQ, trocar(tipado, pq, comando))
                 rc, saida = self.brief()
                 rcs.add(rc)
                 self.assertEqual("aviso: PQ-2 de parecer lê HEAD; fixe o sha40 do commit do parecer" in "\n".join(saida), avisa, saida)
