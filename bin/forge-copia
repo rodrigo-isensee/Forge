@@ -147,9 +147,10 @@ compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa
 60 s e 200 mil entradas. Falha, teto, sistema sem suporte ou falta do principal: um aviso só, com o mesmo código de saída.
 COPIA-UNE-BASE (clone, v049 E1.4194): antes do principal, a primeira fonte é a cópia `base` da pasta das cópias; o que ela uniu por
 inteiro não volta. Ausente, link ou sem .git: uma linha o diz, e só o principal vale. Os tetos somam as duas fontes.
-COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo divide os blocos com a da cópia irmã mais nova de mesmo
-lockfile (na pasta das cópias ou um nível abaixo) e, no que faltou, com a do principal, antes de ir à espera. Não dá confiança (U8): não
-põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
+COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo divide os blocos com a do principal e, no que faltou,
+com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo), antes de ir à espera. O principal vem antes
+(v052 E900.583): o bloco dividido só entre irmãs volta a contar inteiro na última que sobra. Não dá confiança (U8):
+não põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -778,7 +779,7 @@ def base_da_uniao(topo, copia):
 
 
 def irma_da_uniao(topo, copia, rel, lockfile, fim):
-    """COPIA-UNE-DEPS (E1.4190): [os níveis da cópia irmã], a primeira fonte das dependências: entre as cópias da pasta delas, ou um nível
+    """COPIA-UNE-DEPS (E1.4190): [os níveis da cópia irmã], a segunda fonte das dependências: entre as cópias da pasta delas, ou um nível
     abaixo, que têm a pasta <rel>, a mais nova com o mesmo lockfile, byte a byte. Sem seguir link (U1) e até `fim` (U6); ou [], com um aviso."""
     def lido(niveis):
         fd = abrir_sem_link([*niveis, *rel.split("/")[:-1]])
@@ -927,9 +928,9 @@ def unir(copia, rel, fontes, inicio=None):
 
 
 def unir_deps(copia, pasta, lockfile, modelo):
-    """COPIA-UNE-DEPS (E1.4190): a instalação própria se une à da irmã e à do principal. Não grava marca nem confere nada (U8)."""
+    """COPIA-UNE-DEPS (E1.4190): a instalação própria se une à do principal e, no que sobrou, à da irmã; sem marca nem conferência (U8)."""
     inicio, topo, rel = time.monotonic(), topo_corrente(), os.path.relpath(os.path.join(pasta, modelo["pasta"]), os.path.realpath(copia))
-    unir(copia, rel, irma_da_uniao(topo, copia, rel, lockfile, inicio + TETO_UNIAO_S) + principal_da_uniao(topo), inicio)
+    unir(copia, rel, principal_da_uniao(topo) + irma_da_uniao(topo, copia, rel, lockfile, inicio + TETO_UNIAO_S), inicio)
 
 
 def stacks():
