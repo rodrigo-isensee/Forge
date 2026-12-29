@@ -92,5 +92,12 @@
         "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_branch_fora_da_forma_fica_com_o_marcador"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "corpo or '<corpo do PR>'",
+      "motivo": "o marcador do corpo entrou no `else` do `if corpo` da mesma função, provado por BD2-M5, BD2-M6 e PL-M9"
+    }
   ]
 }
