@@ -14,6 +14,7 @@ TESTES = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TESTES))
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 PLACAR = TESTES.parent / "bin" / "forge-placar"
 CAB_CONF = ("| data-hora | pedido | brief | modo | rodada | resultado | mérito (s/n/parcial) | nota | classe | autor |\n"
@@ -210,12 +211,12 @@ class Propostas(Placar):
 
     def test_cada_falta_tem_a_sua_linha(self):
         casos = {
-            "métrica fora do placar": (self.BOA.replace("| taxa_forma |", "| qualidade |"), "Métrica tem de começar"),
-            "sem tipo de mudança": (self.BOA.replace("código: trava", "trava"), "Mudança tem de começar"),
-            "sem critério de reversão": (self.BOA.replace("sobe 2 semanas", "—"), "sem critério de reversão"),
-            "sem prazo": (self.BOA.replace("2026-11-15", "depois"), "nasce com prazo"),
-            "prazo longo": (self.BOA.replace("2026-11-15", "2026-12-31"), "Revisão de 1 a 30 dias"),
-            "resultado sem veredito": (self.BOA.replace(" | |\n", " | parece melhor |\n"), "Resultado tem de começar"),
+            "métrica fora do placar": (trocar(self.BOA, "| taxa_forma |", "| qualidade |"), "Métrica tem de começar"),
+            "sem tipo de mudança": (trocar(self.BOA, "código: trava", "trava"), "Mudança tem de começar"),
+            "sem critério de reversão": (trocar(self.BOA, "sobe 2 semanas", "—"), "sem critério de reversão"),
+            "sem prazo": (trocar(self.BOA, "2026-11-15", "depois"), "nasce com prazo"),
+            "prazo longo": (trocar(self.BOA, "2026-11-15", "2026-12-31"), "Revisão de 1 a 30 dias"),
+            "resultado sem veredito": (trocar(self.BOA, " | |\n", " | parece melhor |\n"), "Resultado tem de começar"),
         }
         for nome, (linha, trecho) in casos.items():
             with self.subTest(nome):
@@ -227,11 +228,11 @@ class Propostas(Placar):
         rc, saida = self.checar(self.BOA, hoje="2026-11-15")
         self.assertEqual(rc, 1, saida)
         self.assertIn("forge-placar comparar --antes 2026-11-08 --depois 2026-11-08 --metrica taxa_forma", saida)
-        fechada = self.BOA.replace(" | |\n", " | manter (veredito: manter; taxa_forma 20% -> 10%) |\n")
+        fechada = trocar(self.BOA, " | |\n", " | manter (veredito: manter; taxa_forma 20% -> 10%) |\n")
         self.assertEqual(self.checar(fechada, hoje="2026-11-15")[0], 0)
 
     def test_uma_causa_por_vez(self):
-        outra = self.BOA.replace("M-1", "M-2")
+        outra = trocar(self.BOA, "M-1", "M-2")
         rc, saida = self.checar(self.BOA, outra)
         self.assertEqual(rc, 1, saida)
         self.assertIn("abertas: 2 (M-1, M-2), máximo 1: uma causa por vez", saida)
@@ -895,7 +896,7 @@ class CiPrimeira(unittest.TestCase):
         data_ruim = [dict(bons[0], createdAt="2026-13-45T10:00:00Z"), bons[1]]
         for nome, cru in (("não JSON", "{"), ("não lista", json.dumps({"runs": bons})), ("campo faltando", json.dumps(sem_campo)),
                           ("data inválida", json.dumps(data_ruim)), ("item não objeto", json.dumps(bons + [1])),
-                          ("aninhado", json.dumps([dict(bons[0], jobs="FUNDO"), bons[1]]).replace('"FUNDO"', "[" * 200 + "]" * 200))):
+                          ("aninhado", trocar(json.dumps([dict(bons[0], jobs="FUNDO"), bons[1]]), '"FUNDO"',"[" * 200 + "]" * 200))):
             with self.subTest(nome):
                 rc, saida, _ = self.rodar(None, [pr(1)], cru=cru)
                 self.assertEqual(rc, 2)
