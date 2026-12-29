@@ -1,2 +1,0 @@
-### Corrigido
-- forge-check: a linha de envio do brief de review, de QA e de segurança diz o mesmo que a skill: gravar a cópia e publicar antes do commit, um commit só do parecer, parar sem push solto e, quando o envio é do revisor, `git pull --rebase origin <branch>`. O registro de achados recorrentes entra no commit só quando a classe se repete, e o brief avisa que a junção recusa esse commit (BRIEF-GERAR-DEFEITOS, corte 1A, v052 E900.753)
