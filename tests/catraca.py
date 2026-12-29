@@ -50,7 +50,9 @@ PROTEGIDOS = (".github/workflows/", ".github/rulesets/", ".github/CODEOWNERS", "
               "hooks/_autoria.py", "hooks/_maquina.py",  # o registro que fica na pasta da máquina (v052 E900.523)
               "bin/forge_pareceres.py", "bin/forge_autorizacao.py", "bin/forge_tamanho.py", "bin/forge_check_",
               # os que decidem um veredito ou rodam na catraca (v052 E900.623): o nome do módulo vale para arquivo, pasta e link
-              "hooks/_gh_api.py", "bin/forge_tamanho", "bin/forge_pareceres", "bin/forge_autorizacao",
+              "hooks/_gh_api.py", "hooks/_gh_api", "hooks/parecer", "hooks/_comum", "hooks/_autoria", "hooks/_maquina",
+              "hooks/conformidade/",  # com a barra: hooks/conformidade.json tem regra própria (POLITICA)
+              "bin/forge_tamanho", "bin/forge_pareceres", "bin/forge_autorizacao",
               "bin/forge-mutante", "bin/forge_apoio_testes", "bin/forge_semaforo", "bin/forge_erros", "bin/forge_pronto", "bin/forge_run",
               "bin/forge_dono", "bin/forge_decisor", "bin/forge_controle", "bin/forge_repo_codigo", "bin/forge_git", "bin/forge_comparar",
               ".github/pareceres-lista-fechada.json",  # a lista fechada (G2 R10): só por prefixo, que pega a pasta e o link no caminho

@@ -2803,7 +2803,8 @@ class ModulosQueDecidemVeredito(Base):
     """v052 E900.623: os arquivos que decidem um veredito, ou rodam no processo da catraca, pedem o rótulo ao mudar."""
     MODULOS = tuple(f"bin/forge_{n}.py" for n in ("apoio_testes", "semaforo", "erros", "pronto", "run", "dono", "decisor", "controle",
                                                   "repo_codigo", "git", "comparar"))
-    ARQUIVOS = ("bin/forge-mutante", "hooks/_gh_api.py") + MODULOS
+    HOOKS = tuple(f"hooks/{n}.py" for n in ("_gh_api", "parecer", "_comum", "_autoria", "_maquina"))
+    ARQUIVOS = ("bin/forge-mutante",) + HOOKS + MODULOS
     JA_PROTEGIDOS = ("bin/forge_tamanho.py", "bin/forge_pareceres.py", "bin/forge_autorizacao.py")
     # Roda a catraca com um gancho de auditoria e imprime, no fim, todo arquivo de bin/ que o processo dela abriu.
     ESPIAO = ("import atexit, os, runpy, sys\n"
@@ -2842,16 +2843,17 @@ class ModulosQueDecidemVeredito(Base):
 
     def test_pasta_com_o_nome_do_modulo_pede_o_rotulo(self):
         """O nome do módulo vale para arquivo, pasta e link."""
-        nomes = [rel.removesuffix(".py") for rel in self.MODULOS + self.JA_PROTEGIDOS]
+        nomes = [rel.removesuffix(".py") for rel in self.MODULOS + self.JA_PROTEGIDOS + self.HOOKS]
         with self.subTest(como="pasta"):
-            pacotes = [nome + "/__init__.py" for nome in nomes]
+            pacotes = [nome + "/__init__.py" for nome in nomes + ["hooks/conformidade"]]
             repo = self.com_base(())
             for rel in pacotes:
                 repo.escreve(rel, "x = 1\n")
             self.pedem_o_rotulo(repo, pacotes)
         with self.subTest(como="link"):
             repo = self.com_base(("docs/pacote/__init__.py",))
-            (repo.dir / "bin").mkdir(exist_ok=True)
+            for pasta in ("bin", "hooks"):
+                (repo.dir / pasta).mkdir(exist_ok=True)
             for nome in nomes:
                 (repo.dir / nome).symlink_to("../docs/pacote")
             self.pedem_o_rotulo(repo, nomes)
@@ -2870,13 +2872,14 @@ class ModulosQueDecidemVeredito(Base):
                 self.pedem_o_rotulo(repo, self.ARQUIVOS)
 
     def test_modulo_que_so_mede_e_comentario_seguem_sem_rotulo(self):
-        medem = ("bin/forge_dora.py", "bin/forge_voltas.py")
+        medem = ("bin/forge_dora.py", "bin/forge_voltas.py", "hooks/_json_raso.py", "hooks/salvar.py")
         repo = self.com_base(medem + ("bin/forge_pronto.py",))
         for rel in medem:
             repo.escreve(rel, "x = 2\n")
         repo.escreve("bin/forge_pronto.py", "x = 1\n# nota\n")
         repo.commit()
         self.assertEqual(repo.violacoes(), [])
+        self.assertFalse(catraca.POLITICA.startswith(catraca.PROTEGIDOS))  # a política tem regra própria
 
     def test_todo_modulo_que_a_catraca_carrega_e_protegido(self):
         """O módulo novo de bin/ que a catraca passar a carregar e ficar fora de PROTEGIDOS cai aqui."""

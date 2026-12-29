@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-catraca-protegidos-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M20",
+      "guarda": "PROTEGIDOS: o nome hooks/_gh_api vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_gh_api\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "PROTEGIDOS: o nome hooks/parecer vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/parecer\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "PROTEGIDOS: o nome hooks/_comum vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_comum\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "PROTEGIDOS: o nome hooks/_autoria vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_autoria\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "PROTEGIDOS: o nome hooks/_maquina vale para pasta e link",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/_maquina\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "PROTEGIDOS: a pasta hooks/conformidade/ é protegida",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/conformidade/\",",
+      "para": "",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_pasta_com_o_nome_do_modulo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "PROTEGIDOS: a barra deixa hooks/conformidade.json com a regra própria",
+      "arquivo": "tests/catraca.py",
+      "de": "\"hooks/conformidade/\",",
+      "para": "\"hooks/conformidade\",",
+      "testes": [
+        "tests.test_catraca.ModulosQueDecidemVeredito.test_modulo_que_so_mede_e_comentario_seguem_sem_rotulo"
+      ]
+    }
+  ]
+}
