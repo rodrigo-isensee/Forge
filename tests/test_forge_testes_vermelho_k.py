@@ -64,6 +64,7 @@ class VermelhoComFiltro(unittest.TestCase):
         r = self.rodar("--modulos", "test_lib", "-k", "test_novo")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("test_lib · sem veredito (o filtro -k 'test_novo' não casa com teste nenhum em B)", r.stdout)
+        self.assertIn("filtro sem par: -k 'test_novo' não casa com teste nenhum em B\n", r.stdout)
 
     def test_filtro_hostil_sai_escapado_e_nao_forja_linha_nem_campo(self):
         r = self.rodar("--modulos", "test_lib", "-k", "x\nprova (asserção) saida=0\x1b[31m\x7f\u202e")
@@ -87,6 +88,66 @@ class VermelhoComFiltro(unittest.TestCase):
         r = self.rodar("--modulos", "test_lib", "-k", "test_carregador")
         self.assertEqual(self.vereditos(r), ["tests.test_lib.U.test_carregador · H=ok · B=ok · não prova (passa na base)"],
                          r.stdout + r.stderr)
+
+    def montar_a_mao(self, corpo):
+        """O módulo do molde com um `load_tests` que não usa o carregador (e por isso nunca vê o filtro)."""
+        self.gravar("tests/test_lib.py", molde.TESTE.format(n=2, d=4)
+                    + "\n\ndef load_tests(loader, tests, pattern):\n" + corpo)
+        self.salvar("load_tests")
+
+    def test_filtro_vale_na_suite_montada_a_mao(self):  # A1 do QA
+        self.montar_a_mao("    return unittest.TestSuite([unittest.TestSuite([T('test_um'), T('test_dois')]), U('test_u')])\n")
+        r = self.rodar("--modulos", "test_lib", "-k", "nada")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.vereditos(r), [], r.stdout)
+        self.assertIn("test_lib · sem veredito (o filtro -k 'nada' não casa com teste nenhum em H,B)", r.stdout)
+        r = self.rodar("--modulos", "test_lib", "-k", "test_um")
+        self.assertEqual(self.vereditos(r), [SEM_PROVA_UM], r.stdout + r.stderr)
+
+    def test_falha_de_carga_nao_some_pelo_filtro_nem_vira_filtro_sem_par(self):
+        self.montar_a_mao("    raise RuntimeError('carga')\n")
+        r = self.rodar("--modulos", "test_lib", "-k", "nada")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(len(self.vereditos(r)), 1, r.stdout)
+        self.assertIn("tests.test_lib · H=erro · B=erro · ", r.stdout)
+        self.assertIn("há teste que falha no HEAD", r.stdout)
+        self.assertNotIn("não casa", r.stdout)
+
+    def test_filtro_sem_par_ao_lado_de_outro_que_casa_e_apontado(self):  # A2 do QA
+        r = self.rodar("--modulos", "test_lib", "-k", "test_dois", "-k", "test_regresao")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.vereditos(r), [PROVA_DOIS], r.stdout)
+        self.assertEqual([l for l in r.stdout.splitlines() if l.startswith("filtro sem par")],
+                         ["filtro sem par: -k 'test_regresao' não casa com teste nenhum em H,B"])
+        self.assertIn(" saida=2", self.log())
+
+    def test_filtro_que_casa_so_num_dos_modulos_tem_par(self):
+        self.gravar("tests/test_outro.py", "import unittest\n\n\nclass O(unittest.TestCase):\n    def test_o(self):\n        pass\n")
+        self.gravar("lib.py", molde.LIB_CERTA)
+        molde.git(self.dir, "add", "-A")
+        molde.git(self.dir, "commit", "-q", "--amend", "-m", "corrige")
+        r = self.rodar("--modulos", "test_lib,test_outro", "-k", "test_dois", "-k", "test_o")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("filtro sem par", r.stdout)
+
+    def test_modulo_que_nao_carrega_na_base_nao_deixa_filtro_sem_par(self):
+        """A API que falta na base derruba a carga: lá não dá para saber o que o filtro casaria, e a prova segue."""
+        self.gravar("lib.py", molde.LIB_CERTA + "\n\nNOVA = 1\n")
+        self.gravar("tests/test_nova.py", "import unittest\nfrom lib import NOVA\n\n\nclass N(unittest.TestCase):\n"
+                    "    def test_nova(self):\n        self.assertEqual(NOVA, 1)\n")
+        molde.git(self.dir, "add", "-A")
+        molde.git(self.dir, "commit", "-q", "--amend", "-m", "corrige")
+        r = self.rodar("--modulos", "test_nova", "-k", "test_nova")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.vereditos(r), ["tests.test_nova.N.test_nova · H=ok · B=erro · prova (API ausente)"], r.stdout)
+
+    def test_modulo_sem_registro_nao_deixa_filtro_sem_par(self):
+        self.gravar("tests/test_lib.py", "import os\nos._exit(3)\n")
+        self.salvar("morre")
+        r = self.rodar("--modulos", "test_lib", "-k", "test_dois")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("executor sem registro em H,B", r.stdout)
+        self.assertNotIn("não casa", r.stdout)
 
     def test_sem_modulos_ou_com_um_teste_so_o_filtro_e_recusado_antes_de_rodar(self):
         for args, motivo in ((("-k", "x"), "-k não combina com --vermelho sem --modulos"),

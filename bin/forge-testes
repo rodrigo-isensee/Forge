@@ -61,7 +61,8 @@ Os módulos do plano dirigido rodam em paralelo por `scripts/suite-partes.py` (o
                 cada cópia; os módulos de teste do diff rodam primeiro.
                 Com `-k` (só junto de --modulos com módulo ou classe; repetido, soma), roda nas duas cópias só os testes que
                 casam com o filtro, e a prova é restrita: a primeira linha, a última e o testes.log dizem o filtro. Módulo em
-                que o filtro não casa com teste nenhum, numa das cópias, sai 2. A prova restrita não vale como a inteira.
+                que o filtro não casa com teste nenhum, numa das cópias, sai 2; o filtro repetido que não
+                casa em módulo nenhum também, e a saída diz qual. A prova restrita não vale como a inteira.
 
 Convenção (O2, 0.44.1): sem regra no mapa, bin/forge-x leva a tests/test_forge_x.py, hooks/x.py e scripts/x.py a
 tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as duas (E14.1): bin/forge-x leva a tests/test_x.py,
@@ -96,6 +97,7 @@ script, `--vermelho` incluído: ele é evidência que o autor e o QA colam no pa
 """
 import argparse
 import ast
+import fnmatch
 import functools
 import importlib.util
 import io
@@ -1239,16 +1241,42 @@ class Registro(unittest.TestResult):
             self.anotar(teste, "falha" if issubclass(err[0], teste.failureException) else "erro", err)
 
 
+def filtrar(suite, filtros):
+    """Deixa na `suite` já carregada só os testes que casam com algum filtro, pela regra do `unittest -k` (sem `*`, o texto
+    em qualquer ponto do nome), e devolve os filtros sem par. É depois da carga porque o `load_tests` que monta a suíte à
+    mão não passa pelo filtro do carregador. A falha de carga fica sempre, e com ela nenhum filtro é dado como sem par."""
+    padroes = {f: f if "*" in f else f"*{f}*" for f in filtros}
+    sem_par = set(padroes)
+
+    def fica(item):
+        if isinstance(item, unittest.BaseTestSuite):
+            item._tests = [t for t in item if fica(t)]  # no lugar: a suíte de classe própria segue com o `run` dela
+            return True
+        if type(item).__module__ == "unittest.loader":  # o que o carregador põe no lugar do que não carregou
+            sem_par.clear()
+            return True
+        casam = {f for f, padrao in padroes.items() if fnmatch.fnmatchcase(item.id(), padrao)}
+        sem_par.difference_update(casam)
+        return bool(casam)
+
+    fica(suite)
+    return sorted(sem_par)
+
+
+def arquivo_sem_par(registro):
+    """Onde o executor deixa os filtros sem par, ao lado do registro dos testes."""
+    return Path(f"{registro}.sem-par")
+
+
 def executar(modulo, registro, filtros=()):
     """Roda `tests.<modulo>` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste).
-    Com `filtros`, só os testes que casam, pela regra do `unittest -k` (sem `*`, o texto em qualquer ponto do nome)."""
+    Com `filtros`, só os testes que casam (`filtrar`)."""
     sys.path.insert(0, os.getcwd())
     resultado = Registro()
-    carregador = unittest.defaultTestLoader
+    suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
     if filtros:
-        carregador = unittest.TestLoader()  # próprio: o filtro não alcança o `defaultTestLoader` que um teste use
-        carregador.testNamePatterns = [f if "*" in f else f"*{f}*" for f in filtros]
-    carregador.loadTestsFromName(f"tests.{modulo}").run(resultado)
+        arquivo_sem_par(registro).write_text(json.dumps(filtrar(suite, filtros)), encoding="utf-8")
+    suite.run(resultado)
     Path(registro).write_text("".join(json.dumps(e) + "\n" for e in resultado.por_id.values()), encoding="utf-8")
     return 0
 
@@ -1431,6 +1459,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
         montar_copia(raiz, base_dir, cabeca)
         devolver_producao(base_dir, ancora, producao)
         linhas, contagem, sem_veredito, falhou = [], {}, False, False
+        sem_par = {"H": set(filtros), "B": set(filtros)}  # sai o filtro que casa em algum módulo daquela cópia
         progresso(f"{len(modulos)} módulos em duas cópias, em série; prazo de {prazo} s por módulo e cópia "
                   f"(teto {2 * len(modulos) * prazo} s)")
         # VERMELHO-COM-PROGRESSO (v0478 E18.1): os módulos de teste do diff, os que provam, rodam primeiro
@@ -1441,6 +1470,10 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
                 comeco = time.monotonic()
                 lados[lado] = ler_registro(registro) if rodar_modulo(copia, modulo, registro, prazo, filtros) else None
                 segundos[lado] = time.monotonic() - comeco
+                if lados[lado] is None:  # não se sabe o que casaria, e a rodada já sai 2
+                    sem_par[lado].clear()
+                elif filtros:
+                    sem_par[lado].intersection_update(json.loads(arquivo_sem_par(registro).read_text(encoding="utf-8")))
             progresso(f"[{numero}/{len(modulos)}] {modulo} H {segundos['H']:.1f} s, B {segundos['B']:.1f} s; "
                       f"{time.monotonic() - inicio:.0f} s no total")
             if lados["H"] is None or lados["B"] is None:
@@ -1470,6 +1503,10 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
                 falhou |= h["res"] in ("falha", "erro")
                 if classe != "não prova (passa na base)" or arquivo in modificados:
                     linhas.append(f"{ident} · H={h['res']} · B={(b or {}).get('res', '-')} · {classe}")
+        for filtro in sorted(sem_par["H"] | sem_par["B"]):
+            quem = ",".join(l for l in sem_par if filtro in sem_par[l])
+            linhas.append(f"filtro sem par: {filtros_visiveis([filtro])} não casa com teste nenhum em {quem}")
+            sem_veredito = True
         depois = estado_da_arvore()
     except (RuntimeError, OSError) as erro:
         print(f"forge-testes --vermelho: {erro}", file=sys.stderr)

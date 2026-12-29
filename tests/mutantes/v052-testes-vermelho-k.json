@@ -4,30 +4,30 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "o executor aplica o filtro ao carregar os testes",
+      "guarda": "o executor filtra a suíte carregada",
       "arquivo": "bin/forge-testes",
-      "de": "    if filtros:\n        carregador = unittest.TestLoader()",
-      "para": "    if False:\n        carregador = unittest.TestLoader()",
+      "de": "    if filtros:\n        arquivo_sem_par(registro)",
+      "para": "    if False:\n        arquivo_sem_par(registro)",
       "testes": [
         "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
       ]
     },
     {
       "id": "M2",
-      "guarda": "o carregador do filtro é próprio, não o defaultTestLoader que um teste usa",
+      "guarda": "o filtro alcança a suíte que o load_tests montou à mão",
       "arquivo": "bin/forge-testes",
-      "de": "        carregador = unittest.TestLoader()  # próprio",
-      "para": "        carregador = unittest.defaultTestLoader  # próprio",
+      "de": "item._tests = [t for t in item if fica(t)]",
+      "para": "item._tests = [t for t in item if fica(t) or True]",
       "testes": [
-        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_nao_alcanca_o_carregador_que_o_teste_usa"
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_vale_na_suite_montada_a_mao"
       ]
     },
     {
       "id": "M3",
       "guarda": "o padrão com curinga vale como está, como no unittest -k",
       "arquivo": "bin/forge-testes",
-      "de": "[f if \"*\" in f else f\"*{f}*\" for f in filtros]",
-      "para": "[f for f in filtros]",
+      "de": "{f: f if \"*\" in f else f\"*{f}*\" for f in filtros}",
+      "para": "{f: f for f in filtros}",
       "testes": [
         "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_repetido_soma_e_o_curinga_vale_como_no_unittest"
       ]

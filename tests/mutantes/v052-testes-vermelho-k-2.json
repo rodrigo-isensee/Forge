@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "o padrão com curinga não ganha outro curinga nas pontas",
       "arquivo": "bin/forge-testes",
-      "de": "[f if \"*\" in f else f\"*{f}*\" for f in filtros]",
-      "para": "[f if False else f\"*{f}*\" for f in filtros]",
+      "de": "{f: f if \"*\" in f else f\"*{f}*\" for f in filtros}",
+      "para": "{f: f if False else f\"*{f}*\" for f in filtros}",
       "testes": [
         "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_repetido_soma_e_o_curinga_vale_como_no_unittest"
       ]
