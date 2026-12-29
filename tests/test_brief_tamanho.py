@@ -46,7 +46,8 @@ class BriefDePedidoGrande(unittest.TestCase):
 
     def test_pedido_de_600_etapas_fica_abaixo_do_teto(self):
         self.assertEqual(len(fc.ler_pedido_brief(pedido(600))["etapas"]), 600)
-        for etapa, cobre, destino in (("codigo", "E1.1", "forge:dev-exemplo"), ("review", "E1.2", "forge:revisor-exemplo")):
+        for etapa, cobre, destino in (("codigo", "E1.1", "forge:dev-exemplo"), ("review", "E1.2", "forge:revisor-exemplo"),
+                                      ("qa", "E1.2", "forge:revisor-exemplo"), ("seguranca", "E1.2", "forge:revisor-exemplo")):
             with self.subTest(etapa):
                 saida = self.gerar(etapa, cobre, destino)
                 self.assertLess(len(saida), TETO_DO_BRIEF)
