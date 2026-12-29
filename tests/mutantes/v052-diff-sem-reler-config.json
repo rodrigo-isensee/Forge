@@ -16,8 +16,8 @@
       "id": "DC-M2",
       "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): o intervalo não é um commit",
       "arquivo": "bin/forge-check",
-      "de": "return \"\" if \"..\" in ref else f\"{ref}^{{commit}}\"",
-      "para": "return f\"{ref}^{{commit}}\"",
+      "de": "return \"\" if \"..\" in ref else",
+      "para": "return \"\" if False else",
       "testes": [
         "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_so_um_commit_vale_como_ref"
       ]
