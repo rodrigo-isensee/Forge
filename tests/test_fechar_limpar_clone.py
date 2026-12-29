@@ -591,19 +591,29 @@ class LimparCloneNaoListado(unittest.TestCase):
         self.com_a_comparacao("exec < /dev/null")
         self.fica_com(d, self.limpar(), self.NO_REFLOG, self.MOTIVO)
 
-    # A tela que recusa escrita, com o SIGPIPE ignorado: o primeiro aviso derruba quem grava o log e os seguintes falham no `echo`.
-    def test_aviso_que_nao_se_escreve_nao_solta_o_clone(self):
-        clones = [self.clone(f"c{i}") for i in range(4)]
-        for d in clones[:2]:
-            self.so_no_reflog(d)
-        self.pasta_em_outro_lugar(clones[2])
-        self.estragar_reflog(clones[3], lambda linha, sha: linha.replace(sha, "z" * 40))
+    # A tela que recusa escrita, com o SIGPIPE ignorado: o aviso do 1.º clone derruba quem grava o log e o do 2.º, o do teste, falha no `echo`.
+    def fica_sem_o_aviso(self, preparar):
+        clones = [self.clone("c1"), self.clone("c2")]
+        self.so_no_reflog(clones[0])
+        preparar(clones[1])
         self.mesclado()
         with open("/dev/full", "w") as cheia:
             r = subprocess.run(["bash", str(ff.fechar_base.SCRIPT), "p1", "--ref", "melhoria/x", "--limpar"], cwd=self.proj, env=self.env,
                                stdout=subprocess.PIPE, stderr=cheia, text=True, timeout=60,
                                preexec_fn=lambda: signal.signal(signal.SIGPIPE, signal.SIG_IGN), restore_signals=False)
-        self.assertEqual([d.is_dir() for d in clones], [True] * 4, r.stdout)
+        self.assertEqual([d.is_dir() for d in clones], [True, True], r.stdout)
+
+    def test_aviso_do_reflog_que_nao_se_escreve_nao_solta_o_clone(self):
+        self.fica_sem_o_aviso(self.so_no_reflog)
+
+    def test_aviso_da_pasta_que_nao_se_escreve_nao_solta_o_clone(self):
+        self.fica_sem_o_aviso(self.pasta_em_outro_lugar)
+
+    def test_aviso_do_arquivo_que_nao_se_escreve_nao_solta_o_clone(self):
+        self.fica_sem_o_aviso(lambda d: self.estragar_reflog(d, lambda linha, sha: linha.replace(sha, "z" * 40)))
+
+    def test_aviso_da_marca_que_nao_se_escreve_nao_solta_o_clone(self):
+        self.fica_sem_o_aviso(lambda d: self.git("update-index", "--assume-unchanged", "a", cwd=d))
 
     # E900.718: o git pula calado a linha do reflog que não entende; só o HEAD guarda aqui o commit desfeito, na última linha.
     def estragar_reflog(self, d, estrago):

@@ -26,8 +26,8 @@
       "id": "M27",
       "guarda": "E900.718: o servidor que chega vazio à comparação não solta o clone",
       "arquivo": "bin/forge-fechar",
-      "de": "awk '!dela { v[$0]; next }",
-      "para": "awk 'NR == FNR { v[$0]; next }",
+      "de": "END { exit !n }' <(",
+      "para": "END { exit 0 }' <(",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_servidor_que_chega_vazio_a_comparacao_fica"
       ]

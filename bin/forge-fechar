@@ -1130,14 +1130,14 @@ mudancas() {
 # Emendado, dividido ou refeito com os mesmos arquivos sai, como o commit vazio; versão intermediária não enviada fica. O da tag arquivo/* não conta,
 # como no --all. Roda depois da conta do --all, que já provou na origem as refs remotas do clone. Servidor lido pela metade só segura mais.
 # O reflog que cita commit ausente só dá aviso, com código 0: o `2>&1` leva o aviso ao diff-tree, que repete a linha que não é sha, e ela segura.
-# Na comparação, o servidor vazio segura tudo, e os restos que não chegam ao awk dão erro.
+# Na comparação, `n` conta os restos lidos depois do servidor: com qualquer dos dois lados vazio, ele é zero e o awk sai com erro.
 so_no_reflog() {
   local restos
   restos="$("${g[@]}" rev-list --reflog --not --remotes --tags='arquivo/*' 2>&1 | mudancas "${g[@]}" || echo erro)"
   if [ -n "$restos" ]; then
     # shellcheck disable=SC2086  # uma ponta por palavra
     [ -n "$no_servidor" ] || no_servidor="$(printf '%s\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git)"
-    restos="$(LC_ALL=C awk '!dela { v[$0]; next } { n++ } !($0 in v) { print } END { exit !n }' <(printf '%s\n' "$no_servidor") dela=1 - <<<"$restos" || echo erro)"
+    restos="$(LC_ALL=C awk 'NR == FNR { v[$0]; next } { n++ } !($0 in v) { print } END { exit !n }' <(printf '%s\n' "$no_servidor") - <<<"$restos" || echo erro)"
   fi
   [ -n "$restos" ] || return 1
   segura="$(conferencia "$d" rev-list --oneline --reflog --not --remotes)"

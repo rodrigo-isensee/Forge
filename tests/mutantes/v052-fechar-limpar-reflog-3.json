@@ -59,7 +59,7 @@
       "de": "ou o git não a diz; confira com $segura\" >&2\n  return 0\n",
       "para": "ou o git não a diz; confira com $segura\" >&2\n",
       "testes": [
-        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_que_nao_se_escreve_nao_solta_o_clone"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_da_pasta_que_nao_se_escreve_nao_solta_o_clone"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "ou o reflog não se lê; confira com $segura\" >&2\n  return 0\n",
       "para": "ou o reflog não se lê; confira com $segura\" >&2\n",
       "testes": [
-        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_que_nao_se_escreve_nao_solta_o_clone"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_do_reflog_que_nao_se_escreve_nao_solta_o_clone"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "$(printf '%q' \"$ruim\"); confira com $segura\" >&2\n  return 0\n",
       "para": "$(printf '%q' \"$ruim\"); confira com $segura\" >&2\n",
       "testes": [
-        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_que_nao_se_escreve_nao_solta_o_clone"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_aviso_do_arquivo_que_nao_se_escreve_nao_solta_o_clone"
       ]
     }
   ]
