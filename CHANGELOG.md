@@ -4,6 +4,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.51.1] - 2026-12-29
+### Adicionado
+- forge-check voltas --tempo: a entrega dividida em partes ganha a linha grande:, com os minutos do primeiro movimento até a última parte na develop ao lado da meta de 120 min e do alvo de 60; a linha entrega: não muda (v052 E900.2)
+- doutor: a consulta do dia que acha uma versão nova do Forge passa a guardar a prova de atraso também na pasta da máquina (`~/.forge/maquina/versao-nova.json`), uma entrada por versão do plugin; a versão em dia apaga só a própria entrada, e a consulta que falha, desligada ou com `FORGE_REPO_URL` não toca nela. A trava da máquina presa por outro processo não segura o doutor: ele desiste em 0,5 s, registra no `erros.log`, e o aviso e a prova do projeto saem como antes. Ninguém lê a prova da máquina ainda (VD3-GUARDA-SEM-PROVA-FORA-DE-WT, corte 1, v049 E1.4284).
+- Registro de autoria dos pareceres: módulo próprio (hooks/_autoria.py) para gravar e ler na pasta da máquina, ainda sem uso; ele e o hooks/_maquina.py entram na lista protegida da catraca (v052 E900.523)
+- Teste do sandbox para o registro de autoria dos pareceres: com o sandbox montado como nos dois arquivos de configuração versionados, nenhum dos comandos ensaiados de dentro dele muda o registro na pasta da máquina, e o hook segue gravando; um teste estrutural confere que nada acima dessa pasta é liberado para escrita (v052 E900.578)
+### Alterado
+- forge-copia clone: a cópia nova divide os blocos dos arquivos iguais primeiro com a cópia base da pasta das cópias, e só o que faltou vai ao repositório principal; o arquivo unido por inteiro na base não é lido de novo. Sem a base (ausente, link ou sem .git), uma linha o diz e vale só o repositório principal; os 60 s e as 200 mil entradas valem para as duas fontes juntas, e o código de saída não muda (COPIA-LEVE-DISCO, v049 E1.4194)
+- forge-copia --instalar: a instalação própria das dependências divide os blocos dos arquivos iguais com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo) e, no que faltou, com a do repositório principal, antes de ir à espera. A união não dá confiança: não põe a marca do modelo nem dispensa a instalação ou o deps --selar. Sem irmã que sirva, um aviso o diz e vale só o repositório principal; os 60 s contam também a escolha da irmã, e o código de saída não muda (COPIA-LEVE-DISCO, v049 E1.4190)
+- `forge-mutante`: a linha do controle vermelho diz quais testes caíram (até 5 ids, com a contagem do resto), sem precisar rodá-los à mão; veredito e código de saída não mudam (v049 E1.4302).
+- Pareceres e CI: os modelos de review e de QA trazem a forma `- ci: <sha40> verde via <sha40>` e dizem que o comentário não ressalva o verde; os dois filtros do espera.yml passam a ser testados com o jq real; o devops-engineer roda, antes do envio de workflow do Forge, o que o `bin/forge-testes --listar` aponta (v052 E900.584)
+### Corrigido
+- hook `conformidade`: o curinga que abrevia o nome do `forge-abrir-pr` também segue a política `pr_criar`, no projeto e na sessão do Forge; ler, procurar ou citar o arquivo segue livre, salvo a lista do shell que começa por um curinga que casa com o nome (ABRIR-PR-PORTOES, v049 E1.4271)
+- hook `conformidade`: o casamento de curinga usa a biblioteca padrão e prepara o padrão uma vez por palavra, com o mesmo resultado de antes (v049 E1.4288, E1.4343); a prova conta os preparos, sem medir tempo (v049 E1.4350)
+- forge-abrir-pr: o prazo estourado da conferência de mutantes vira falta legível, as outras conferências seguem e nada é criado; o --help avisa que a abertura pode passar de 120 s e pede prazo de 600 s (v049 E1.4319).
+- Catraca: o mutante que some de uma spec de tests/mutantes/ com o trecho dele ainda no arquivo barra, também na spec apagada; realinhar o trecho, mover de spec ou trocar o id passa, e a spec ilegível na base é recusada (v049 E1.4223).
+- Skill esperar-estado: no fim=sem-ci, ler antes o mergeStateStatus do PR; em conflito o CI não roda, então trazer a base e enviar (v049 E1.4303).
+- `forge-fechar --dry-run`: o ensaio de uma branch confere o pedido antes do passo 1, como a rodada real, inclusive com `--raiz-pedidos`; o nome da branch ou o pedido que não existe sai com código 1, sem escrever nada, e a mensagem diz como repetir o comando. O texto do pedido e o nome da pasta não mudam a resposta (v049 E1.4242 e E1.4301).
+- hooks: na sessão do Forge, o prazo vencido da trava de comandos recusa sempre antes de a ferramenta rodar, com ou sem o marcador crítico; divida a chamada em comandos menores para seguir (v049 E1.4311)
+- O `forge-check parecer publicar` busca o head do PR que falta na cópia com a configuração de rede do usuário e do ambiente; se ele não vem, ou a cópia é rasa, a recusa diz qual comando rodar, e "não é ancestral" fica para a história reescrita de verdade (PUBLICAR-ANCESTRAL-FALSO, v049 E1.4308)
+- Leitura de rede do forge-check, do forge-contador e dos pareceres: o http, o proxy e os ganchos vêm da configuração do usuário e do ambiente, não da configuração local da cópia, salvo a chave que só restringe e o cabeçalho que o checkout do CI grava; se a leitura falha por isso, o erro diz a chave que não valeu, também nos pareceres; a chave sem valor e a numérica seguem o sentido que o git lhes dá (GIT-LIDO-CONFIG-DA-COPIA, v049 E1.4219)
+- testes da ferramenta defasada no projeto: o prazo do comando passa de 60 s para 300 s, folga contra travamento e não medida de tempo; a máquina carregada não derruba mais o teste, e o comando travado continua a derrubar (v049 E1.4299)
+- forge-copia: a remoção de cópia interrompida (sinal ou disco cheio) antes do fim da segunda conferência volta ao nome e é conferida de novo na passada seguinte, em vez de sair sem conferir; o limpar da worktree também reconfere depois da troca de nome (v052 E900.561)
+- teste da união de blocos do forge-copia clone que caía às vezes no CI: a falha simulada na base só acaba na chamada do próprio arquivo, e o teste roda nas duas ordens de leitura da pasta (v052 E900.524)
+- forge-testes: o corte do limite local mantém as quatro classes de teste que varrem a fonte, que só o CI mostrava vermelhas (v052 E900.544).
+
 ## [0.51.0] - 2026-12-28
 ### Alterado
 - O brief gerado diz, na linha da cópia, que ela sai só pelo `forge-copia limpar`, nunca por `rm`, que no sandbox deixa a pasta com o arquivo protegido (COPIA-LEVE-DISCO, v049 E1.4193)
