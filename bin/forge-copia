@@ -136,7 +136,8 @@ base de objetos do origin do principal (E1.4117), com a trava dela na mão: ocup
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
-(+refs/heads/*, sem prune); --desligar a apaga (a cópia que a usa perde os objetos). Antes do rename, o .novo passa pelo fsck
+(+refs/heads/*, sem prune); --desligar a apaga, só sem cópia que dependa dela (COPIA-BASE-EM-USO, v052 E900.754: sai 2, diz quais e
+como soltar; o que não se lê conta; o --help diz onde procura e o que não vê). Antes do rename, o .novo passa pelo fsck
 --full, sem alternates, e ganha forge.conferida; a base sem ela passa pelo fsck antes do fetch (E1.2154: o principal, que o agente
 escreve, não põe objeto falso na base). Recusa (sai 2, nada escrito): no sandbox (SANDBOX_RUNTIME) ou com a pasta de estado e o
 que ele deixa o agente escrever se cruzando, nas duas direções (o repositório, a pasta das cópias, o allowWrite dos settings.json
@@ -2727,9 +2728,70 @@ def base_de_objetos(desligar):
     except OSError as erro:
         return recusa(f"não consegui travar {base}.trava ({erro}): fora do sandbox, uma atualização por vez")
     try:
+        if desligar and (presas := dependentes(topo, comum, base)):
+            return recusa(f"a base {base} segue no lugar; dependem dela ({len(presas)}):\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
         return atualizar_base(g, url, topo if modo == "local" else None, comum, base, desligar)
     finally:
         os.close(trava)
+
+
+SOLTAR = """O que fazer, em cada cópia e sem agente nela, antes de rodar o --desligar de novo:
+- o item acabou: forge-copia limpar <cópia>
+- ela fica, e `git -C <cópia> fsck` sai 0: `git -C <cópia> repack -adq` e mova o .git/objects/info/alternates dela para fora
+- ela fica, e o fsck dá erro (base estragada): mova antes o alternates para fora e rode `git -C <cópia> fetch --refetch origin`
+Depois de mover, `git -C <cópia> fsck` tem de sair 0; senão, devolva o alternates ao lugar e não desligue a base."""
+
+
+def objetos_do_git(dele):
+    """COPIA-BASE-EM-USO: a pasta objects/ do .git dado: a pasta ou, na worktree, o arquivo que leva ao gitdir e ao commondir."""
+    if not os.path.isdir(dele):
+        texto = conteudo(dele)
+        if not texto.startswith(b"gitdir: "):
+            raise OSError(f"{dele} fora da forma")
+        dele = os.path.join(os.path.dirname(dele), os.fsdecode(texto[8:].rstrip(b"\n")))
+    return os.path.join(dele, os.fsdecode(conteudo(os.path.join(dele, "commondir")).rstrip(b"\n")), "objects")
+
+
+def usa_a_base(objetos, base, vistas=()):
+    """COPIA-BASE-EM-USO: se a pasta de objetos lê da base, direto ou por outra (o git segue o alternates do alternates)."""
+    real = os.path.realpath(objetos)
+    if os.path.commonpath([base, real]) == base:
+        return True
+    if real in vistas:
+        return False
+    os.stat(real)  # a pasta que falta ou não se lê sobe OSError: o alternates ausente só vale "não usa" com ela no lugar
+    linhas = [x for x in conteudo(os.path.join(real, "info", "alternates")).split(b"\n") if x and not x.startswith(b"#")]
+    if any(x.startswith(b'"') for x in linhas):
+        raise OSError("alternates com caminho entre aspas")
+    return any(usa_a_base(os.path.join(real, os.fsdecode(x)), base, (*vistas, real)) for x in linhas)
+
+
+def dependentes(topo, comum, base):
+    """COPIA-BASE-EM-USO: o repositório corrente e cada cópia da pasta das cópias, em qualquer nível, que lê da base; o que não se lê
+    conta. Não desce na cópia achada nem em link (a própria pasta das cópias pode ser um repositório: nela, desce)."""
+    achadas, casa = {}, raiz(topo)
+
+    def olhar(onde, dele):
+        try:
+            if usa_a_base(objetos_do_git(dele), base):
+                achadas[os.path.realpath(onde)] = repr(onde)
+        except (OSError, ValueError) as erro:
+            achadas[os.path.realpath(onde)] = f"{onde!r} (não li, conta como dependente: {erro})"
+    olhar(topo, comum)
+    pilha = [casa] if os.path.lexists(casa) else []
+    while pilha:
+        pasta = pilha.pop()
+        try:
+            with os.scandir(pasta) as itens:
+                dentro = {i.name: i.is_dir() for i in itens}
+        except OSError as erro:
+            achadas[pasta] = f"{pasta!r} (não li, conta como dependente: {erro})"
+            continue
+        if ".git" in dentro:
+            olhar(pasta, os.path.join(pasta, ".git"))
+        if pasta == casa or not (".git" in dentro or os.path.islink(pasta)):
+            pilha += [os.path.join(pasta, n) for n, e_pasta in dentro.items() if e_pasta and n != ".git"]
+    return sorted(achadas.values())
 
 
 def objetos_da_url(url):
@@ -2842,7 +2904,9 @@ def main(argv=None):
     p.add_argument("--enviadas", action="store_true", help="varrer: solta também a cópia limpa com tudo num ramo vivo do origin")
     p.add_argument("--entregues", action="store_true", help="varrer: só as cópias da fila de entregues, sem gh (fora do sandbox)")
     p.add_argument("--atualizar", action="store_true", help="base: cria ou atualiza a base de objetos (fora do sandbox)")
-    p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox)")
+    p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox); recusa "
+                   "com cópia que dependa dela no repositório corrente ou na pasta das cópias dele; não vê cópia em outro lugar ou dentro de "
+                   "outra cópia, repositório nu, submódulo nem clone em curso")
     p.add_argument("--selar", action="store_true", help="deps: promove as esperas de dependências conferidas a modelo (fora do sandbox)")
     a = p.parse_args(argv)
     if a.base.startswith("-"):

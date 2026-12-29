@@ -1,0 +1,173 @@
+"""bin/forge-copia base --desligar com cópia que ainda lê da base (COPIA-BASE-EM-USO, v052 E900.754).
+Só repositório, base e pasta de estado fictícios, em pasta temporária; o origin é falso e nada vai à rede."""
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_forge_copia_base as base  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+
+COBRE = ("bin/forge-copia",)
+MOD = base.MOD
+
+
+class BaseEmUso(base.Clone):
+    def setUp(self):
+        super().setUp()
+        self.com_base()
+        self.pasta = self.home / ".forge-contrib"
+
+    def copia(self, nome="wt/c1"):
+        rc, err, destino = self.clonar(nome)
+        self.assertEqual((rc, self.alternates(destino)), (0, [str(self.base / "objects")]), err)
+        return destino
+
+    def repositorio(self, caminho, alternates=None):
+        """Um repositório vazio, com o alternates dado."""
+        self.git(self.tmp, "init", "-q", str(caminho))
+        if alternates is not None:
+            (caminho / ".git/objects/info/alternates").write_text(alternates)
+        return caminho
+
+    def assertRecusa(self, *textos):
+        rc, err = self.rodar("base", "--desligar")
+        self.assertEqual((rc, self.na_base("cat-file", "-t", self.c2).stdout.strip()), (2, "commit"), err)
+        for texto in textos:
+            self.assertIn(texto, err)
+        return err
+
+    def assertDesliga(self):
+        rc, err = self.rodar("base", "--desligar")
+        self.assertEqual((rc, os.path.lexists(self.base)), (0, False), err)
+
+    def assertInteira(self, destino, *a):
+        r = self.da_copia(destino, *(a or ("fsck",)))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_com_copia_dependente_recusa_diz_quais_e_a_copia_segue(self):
+        uma, funda, solta = self.copia(), self.copia("wt/grupo/c2"), self.repositorio(self.pasta / "wt/solta")
+        err = self.assertRecusa("(2)", repr(str(uma)), repr(str(funda)), "forge-copia limpar <cópia>", "repack -adq", "fetch --refetch origin")
+        self.assertNotIn(str(solta), err)
+        self.assertInteira(uma, "status")
+
+    def test_sem_dependente_desliga_como_antes(self):
+        self.repositorio(self.pasta / "wt/solta", "# comentário\n\n")
+        outra = self.repositorio(self.tmp / "outra")
+        self.repositorio(self.pasta / "wt/de-outra", f"{outra}/.git/objects\n")
+        self.assertDesliga()
+
+    def test_sem_a_pasta_das_copias_desliga(self):
+        self.pasta.rmdir()
+        self.assertDesliga()
+
+    def test_a_pasta_das_copias_que_e_link_e_repositorio_nao_esconde_a_copia(self):
+        c = self.copia()
+        self.repositorio(self.pasta)
+        longe = self.tmp / "longe"
+        self.pasta.rename(longe)
+        self.pasta.symlink_to(longe, target_is_directory=True)
+        self.assertRecusa("(1)", repr(str(longe / c.relative_to(self.pasta))))
+
+    def test_dependencia_por_outra_copia_por_worktree_por_link_e_no_principal(self):
+        longe = self.repositorio(self.tmp / "longe", f"{self.base}/objects\n")
+        self.git(longe, "fetch", "-q", str(self.remoto), "develop")
+        casos = {"por outra": lambda d: self.repositorio(d, f"{longe}/.git/objects\n"),
+                 "relativo": lambda d: self.repositorio(d, os.path.relpath(self.base / "objects", d / ".git/objects") + "\n"),
+                 "worktree": lambda d: self.git(longe, "worktree", "add", "-q", "--detach", str(d), "FETCH_HEAD"),
+                 "link": lambda d: d.symlink_to(longe, target_is_directory=True)}
+        (self.pasta / "wt").mkdir()
+        for nome, criar in casos.items():
+            with self.subTest(nome):
+                d = self.pasta / "wt" / "c"
+                criar(d)
+                self.assertRecusa("(1)", repr(str(d)))
+                d.rename(self.tmp / f"fora-{nome}")
+        (self.principal / ".git/objects/info/alternates").write_text(f"{self.base}/objects\n")
+        self.assertRecusa("(1)", repr(str(self.principal)))
+
+    def test_o_que_nao_se_le_conta_como_dependente(self):
+        d = self.repositorio(self.pasta / "wt/c1")
+        alternates, dele = d / ".git/objects/info/alternates", d / ".git"
+
+        def trocar(texto):
+            dele.rename(self.tmp / "git-longe")
+            dele.write_text(texto)
+        with self.subTest("FIFO"):
+            os.mkfifo(alternates)
+            self.assertRecusa("(1)", repr(str(d)), "não li")
+            alternates.unlink()
+        with self.subTest("caminho entre aspas"):
+            alternates.write_text('"/tmp/a\\tb"\n')
+            self.assertRecusa("(1)", "entre aspas")
+        with self.subTest("byte nulo"):
+            alternates.write_bytes(b"/tmp/a\0b\n")
+            self.assertRecusa("(1)", "não li")
+        alternates.unlink()
+        with self.subTest("worktree sem o gitdir"):
+            trocar(f"gitdir: {self.tmp}/sumiu\n")
+            self.assertRecusa("(1)", "não li")
+        with self.subTest(".git fora da forma"):
+            dele.write_text("lixo\n")
+            self.assertRecusa("(1)", "fora da forma")
+
+    def test_pasta_que_nao_abre_conta_como_dependente(self):
+        fechada, real = self.pasta / "wt/fechada", os.scandir
+        fechada.mkdir(parents=True)
+
+        def listar(caminho):
+            if str(caminho) == str(fechada):
+                raise PermissionError(13, "Permission denied")
+            return real(caminho)
+        with mock.patch.object(MOD.os, "scandir", listar):
+            self.assertRecusa("(1)", repr(str(fechada)), "não li")
+        self.assertDesliga()
+
+    def test_alternates_em_ciclo_termina(self):
+        a, b = self.pasta / "wt/a", self.pasta / "wt/b"
+        self.repositorio(a, f"{b}/.git/objects\n")
+        self.repositorio(b, f"{a}/.git/objects\n")
+        self.assertDesliga()
+
+    def soltar(self, d):
+        (d / ".git/objects/info/alternates").rename(d / ".git/alternates.fora")
+
+    def test_o_caminho_da_recusa_solta_a_copia_com_a_base_boa(self):
+        d = self.copia()
+        self.assertInteira(d)
+        self.assertInteira(d, "repack", "-adq")
+        self.soltar(d)
+        self.assertInteira(d)
+        self.assertDesliga()
+        self.assertInteira(d)
+
+    def test_o_caminho_da_recusa_solta_a_copia_com_a_base_estragada(self):
+        d, blob = self.copia(), self.base_solta()
+        self.git(d, "remote", "set-url", "origin", f"file://{self.remoto}")
+        so_na_copia = self.commit(d, "so na copia")
+        self.solto(self.base / "objects", blob, b"falso\n")
+        self.assertNotEqual(self.da_copia(d, "fsck").returncode, 0, "a sonda armada")
+        self.assertRecusa("(1)", repr(str(d)))
+        self.soltar(d)
+        self.assertInteira(d, "fetch", "-q", "--refetch", "origin")
+        self.assertInteira(d)
+        self.assertDesliga()
+        self.assertInteira(d)
+        self.assertEqual(self.da_copia(d, "rev-parse", "HEAD").stdout.strip(), so_na_copia)
+
+    def test_a_ajuda_diz_onde_procura_e_o_que_nao_ve(self):
+        with mock.patch.dict(os.environ, {"COLUMNS": "1000"}), self.assertRaises(SystemExit), mock.patch("sys.stdout") as tela:
+            MOD.main(["--help"])
+        ajuda = "".join(c.args[0] for c in tela.write.call_args_list)
+        for texto in ("pasta das cópias", "não vê", "dentro de outra cópia", "repositório nu", "submódulo", "clone em curso"):
+            self.assertIn(texto, ajuda)
+
+
+def load_tests(_loader, _tests, _pattern):
+    """Só os testes daqui: a classe herda o preparo do Clone, e os testes dele já rodam no módulo dele."""
+    return unittest.TestSuite(BaseEmUso(n) for n in vars(BaseEmUso) if n.startswith("test_"))
+
+
+if __name__ == "__main__":
+    unittest.main()
