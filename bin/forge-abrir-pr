@@ -23,7 +23,7 @@ ser o HEAD conferido: push pendente ou remoto à frente é falta. Depois dele, o
 não roda o CI de PR em conflito). Com --brief, cada arquivo do diff fora da linha `arquivos:`
 do brief selado (lida pelo `escopo_declarado` do `forge-check` com a raiz, o HEAD e o merge-base, como no `entrega`: valem os
 realinhados, a spec de outro pedido realinhada e o caso `tests/hooks/<pasta>/` que o teste declarado lê) é falta `brief: ...`; não acusa testes `tests/test_*.py`
-(o oráculo `tests/test_oraculo_*.py`, que é do portão, só entra declarado no brief),
+(o oráculo `tests/test_oraculo_*.py`, que é do portão, e o teste que saiu ou mudou de nome só entram declarados no brief),
 specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
 `docs/security` e `docs/devops`, os derivados de `GERADORES` (`scripts/gerar-derivados.py`) nem o arquivo que o
 `isencao_do_dono` do `forge-check entrega` isenta (`patch do dono aplicado <arquivo> commit <sha40>` no `## Histórico` do
@@ -115,7 +115,8 @@ def quedas_aceitas(linhas):
 
 
 def fora_do_utf8(fc, raiz, mb, nomes):
-    """Até 5 arquivos do diff cujo conteúdo, no HEAD ou no merge-base (o apagado só existe lá), não se lê como UTF-8."""
+    """(até 5 nomes, quantos ficaram de fora) dos arquivos do diff cujo conteúdo, no HEAD ou no merge-base (o apagado só existe lá),
+    não se lê como UTF-8; sem corte, o segundo é 0 ou negativo."""
     achados = []
     for nome in nomes:
         try:
@@ -123,7 +124,7 @@ def fora_do_utf8(fc, raiz, mb, nomes):
                 fc.git(raiz, "cat-file", "blob", f"{ref}:{nome}", bruto=True)[1].decode("utf-8")
         except UnicodeDecodeError:
             achados.append(mostrar(nome))
-    return achados[:5]
+    return achados[:5], len(achados) - 5
 
 
 def linha_do_rotulo(catraca, acusados):
@@ -158,7 +159,8 @@ def rodar_catraca(catraca, modo, raiz, mb, corpo, fc, nomes, acusados=None):
         with contextlib.redirect_stdout(saida):  # a catraca que quebra sobe a exceção: sai com 1, sem chegar ao gh
             rc = catraca.main(["--modo", modo, "--base", mb, "--head", "HEAD", "--raiz", str(raiz)])
     except UnicodeDecodeError:  # nome ou conteúdo fora do UTF-8: vira falta, sem esconder as outras
-        quais = ", ".join(fora_do_utf8(fc, raiz, mb, nomes))
+        lista, resto = fora_do_utf8(fc, raiz, mb, nomes)
+        quais = ", ".join(lista) + (f" (e mais {resto})" if resto > 0 else "")
         return [f"catraca {modo}: não li um nome ou arquivo do diff fora do UTF-8" + (f": {quais}" if quais else "")]
     if rc == 0:
         return []
@@ -242,6 +244,8 @@ def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset(), raiz=None
               for n in ocultos]
 
     def remedio(n):
+        if aceito.fullmatch(n):  # dos sempre aceitos, só o teste que o HEAD não tem chega a ser falta
+            return "; o teste saiu ou mudou de nome: devolva-o ou peça um brief selado que declare este nome"
         return "; é o oráculo do portão e só entra declarado no brief" if re.fullmatch(r"tests/test_oraculo_[^/]*\.py", n) else ""
 
     return faltas + [f"brief: {mostrar(n)} fora da linha arquivos: do brief{remedio(n)}" for n in [x for x in nomes if x not in ocultos]
