@@ -1,0 +1,66 @@
+"""bin/forge-fechar --limpar: o que alguém escreve na cópia entre a conferência e a remoção não se perde (LIMPAR-CORRIDA, v052 E900.752).
+Só cópias fictícias, no HOME temporário de `test_fechar.Fechar`; o git, o find e o gh são os falsos dos testes vizinhos."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+import test_fechar_limpar_clone as vizinho  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+import test_forge_fechar as ff  # noqa: E402
+
+# a leitura da conferência em que a janela abre, como padrão do bash: a última do clone e a do tempo de mudança da solta
+CLONE, SOLTA = ("git", r"-C\ {}\ rev-list\ --reflog\ "), ("find", r"\ {}\ -mmin\ ")
+
+
+class FecharLimparCorrida(unittest.TestCase):
+    A = ff.LimparAntigos
+    setUp, tearDown, git, fechar, resumo, clone = A.setUp, A.tearDown, A.git, A.fechar, A.resumo, A.clone
+    mesclado, limpar, wt, velho, embrulhar = A.mesclado, A.limpar, A.wt, A.velho, vizinho.LimparCloneNaoListado.embrulhar
+
+    def na_janela(self, leitura, *acoes):
+        """O --limpar com cada `(cópia, bash)` rodado uma vez, logo depois dessa leitura na cópia (caminho ou padrão)."""
+        self.embrulhar(leitura[0], "\n".join(
+            f'if [[ " $* " == *{leitura[1].format(d)}* ]] && mkdir "$ESTADO/janela{i}" 2>/dev/null; then\n'
+            f'PATH="${{PATH#*:}}"; {leitura[0]} "$@"; rc=$?; ( {acao} ) >/dev/null 2>&1; exit "$rc"\nfi' for i, (d, acao) in enumerate(acoes)))
+        return self.limpar()
+
+    def soltas(self):  # pasta, log, link relativo e a sobra que não voltou ao nome; nada em wt mudou há 2 dias
+        for pasta in ("sonda", ".lixo"):
+            self.wt(pasta).mkdir(parents=True)
+        for arquivo in ("sonda/f", "a.log", ".lixo/fica-x"):
+            self.wt(arquivo).write_text("x\n")
+        self.wt("atalho").symlink_to("c4")
+        ff.envelhecer(self.wt(""))
+        return self.wt("sonda"), self.wt("a.log")
+
+    def test_clone_mudado_na_janela_fica_e_o_intocado_sai(self):
+        arquivo, commit, branch, origin, _ = [self.clone(f"c{i}") for i in range(5)]
+        antigo, _ = [self.velho(nome, "melhoria/y", nova=True) for nome in ("v0", "v1")]
+        self.soltas()
+        r = self.na_janela(CLONE, (arquivo, f"echo aqui > {arquivo}/escrito"), (antigo, f"echo aqui > {antigo}/escrito"),
+                           (commit, f"git -C {commit} -c user.name=t -c user.email=t@t commit --allow-empty -m na-janela"),
+                           (branch, f"git -C {branch} switch -c outra"), (origin, f"git -C {origin} remote set-url origin /outro"))
+        self.assertEqual(sorted(p.name for p in self.wt("").iterdir()), [".lixo", "c0", "c1", "c2", "c3", "v0"], r.stderr)
+        self.assertEqual([(d / "escrito").read_text() for d in (arquivo, antigo)], ["aqui\n"] * 2)
+        self.assertEqual(self.git("log", "-1", "--format=%s", cwd=commit), "na-janela")
+        self.assertEqual((r.returncode, self.resumo(r)[0].split()[-1]), (3, "clone=pendente"), r.stdout)
+        self.assertIn(f"-C {arquivo} status", r.stdout)
+        self.assertIn("apaguei 2 soltas e 1 clones", r.stdout)  # o atalho, para o clone c4, sai com ele
+        for d in (arquivo, commit, branch, origin, antigo):
+            self.assertIn(f"aviso: {d} mudou entre a conferência e a remoção, ou não se conferiu fora do nome; está em {d}\n", r.stderr)
+        self.assertNotIn(".lixo", r.stdout + r.stderr)  # o que se manda conferir está no nome de volta
+        self.assertEqual([p.name for p in self.wt(".lixo").iterdir()], ["fica-x"])
+
+    def test_solta_mudada_na_janela_fica_e_o_nome_tomado_nao_e_sobrescrito(self):
+        pasta, log = self.soltas()
+        r = self.na_janela(SOLTA, (pasta, f"echo aqui > {pasta}/escrito"), (log, f"echo aqui >> {log}"),
+                           (self.wt(".lixo/a.log-*"), f"echo outro > {log}"))
+        self.assertTrue((pasta / "escrito").is_file(), r.stderr)
+        self.assertEqual({p.read_text() for p in self.wt("").glob("a.log*")}, {"x\naqui\n", "outro\n"}, r.stderr)
+
+    def test_lixo_que_e_link_nada_sai(self):
+        d = self.clone()
+        self.wt(".lixo").symlink_to(self.estado)
+        r = self.limpar()
+        self.assertEqual((r.returncode, d.is_dir()), (3, True), r.stderr)
+        self.assertIn(f"aviso: não levei {d} ao .lixo", r.stderr)
