@@ -30,7 +30,28 @@ outra marca de ação crítica é recusado pela `conformidade`.
 Vale a mesma forma do envio longo: lance-o no lugar de `<envio>`; o `fim=rc=<n>` é o código de saída dele (E1.774), e a
 linha `fim: código <n>` do log diz o mesmo. 0 é fechado e limpo; o `fim=rc=3` é sucesso com pendência (integrado,
 limpeza pendente), nunca falha (rode o comando da linha `limpeza:`, ou o `--limpar`); 1 parou; 4 outra sessão fecha o mesmo
-PR; 6 espera o rótulo do dono (o mesmo comando retoma depois dele).
+PR; 5 integrado, mas o CI da `develop` depois dele não ficou verde (vermelho, cancelado ou sem fim no prazo): leia o
+`aviso:` do passo 8 e trate a `develop` antes do próximo item; pode haver também limpeza pendente; 6 espera o rótulo do
+dono (o mesmo comando retoma depois dele).
+
+## Uma rodada do CI, pelo número
+Para o PR, use o laço da `SKILL.md`; este é para uma rodada só, como a da `develop` ou a relançada. O número sai de
+`gh run list --branch <branch>`. Troque `123` por ele e rode na pasta do repositório, em primeiro plano:
+
+```bash
+n=123; fim=""; for i in $(seq 1 5); do s=$(gh run view "$n" --json status,conclusion --jq '"rodada=\(.status)/\(.conclusion)."' 2>&1); c=$?; case "$c $s" in "0 "*"rodada=completed/success."*) fim=verde;; "0 "*"rodada=completed/cancelled."*) fim=cancelada;; "0 "*"rodada=completed/"*) fim=vermelho;; "0 "*"rodada="*) ;; *"HTTP 404"*) fim=inexistente;; *) fim=erro;; esac; [ -z "$fim" ] || break; sleep 30; done; echo "fim=${fim:-teto}"; [ -n "$fim" ]
+```
+
+O código é 1 só no `fim=teto`; nos outros é 0, como no laço do PR: decida pela linha `fim=`, não pelo código.
+
+| Saída | O que fazer |
+|---|---|
+| `fim=verde` | A rodada passou: siga. |
+| `fim=vermelho` | Terminou sem `success` (falha, prazo estourado, pulada): leia `gh run view <n> --log-failed`. |
+| `fim=cancelada` | Não prova nada: ache a rodada que a substituiu com `gh run list --branch <branch>` e espere essa. |
+| `fim=inexistente` | O GitHub respondeu 404: confira o número, a pasta do repositório e o acesso a ele; não repita. |
+| `fim=erro` | O `gh` não leu a rodada (rede, credencial): relate. |
+| `fim=teto` | Ainda na fila ou rodando: repita a chamada, até 20 vezes (50 min), e relate. |
 
 ## Pasta temporária no mesmo comando
 O comando longo que escreve em pasta temporária cria a sua no mesmo comando, fora de `~/.forge-contrib` (o `mktemp -d`

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-publicar-rele-404",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "R401",
+      "guarda": "E900.556 T1: o 404 passageiro da releitura se repete",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "ESPERAS = (1, 2, 4, 8, 15)",
+      "para": "ESPERAS = ()",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t1_404_passageiro_publica"
+      ]
+    },
+    {
+      "id": "R402",
+      "guarda": "E900.556 T2: a releitura tem teto",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    for espera in ESPERAS:\n",
+      "para": "    for espera in (*ESPERAS, 15, 15):\n",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t2_404_sempre_recusa_no_teto"
+      ]
+    },
+    {
+      "id": "R403",
+      "guarda": "E900.556 T3: só o 404 se repete",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        except NaoAchado:\n            time.sleep(espera)",
+      "para": "        except Recusa:\n            time.sleep(espera)",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t3_outro_erro_nao_repete"
+      ]
+    },
+    {
+      "id": "R404",
+      "guarda": "E900.556 T4: o corpo relido depois da espera é comparado (M5.3)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if normalizar(str(lido.get(\"body\"))) != normalizar(texto):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t4_corpo_diferente_depois_da_espera"
+      ]
+    },
+    {
+      "id": "R405",
+      "guarda": "E900.556 T5: a mensagem diz o método e a rota",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "{rota}\" if rota else",
+      "para": "{rota}\" if False else",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t5_404_num_post_nao_repete"
+      ]
+    },
+    {
+      "id": "R406",
+      "guarda": "E900.556 T6: o comentário que ficou sem status é aproveitado",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if criado is None:\n",
+      "para": "        if True:\n",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t6_o_comando_repetido_aproveita_o_comentario"
+      ]
+    },
+    {
+      "id": "R407",
+      "guarda": "E900.556 T7: só o comentário da conta aceita se aproveita",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "                  if login(c.get(\"user\")) in contas_aceitas(raiz)\n",
+      "para": "                  if True\n",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t7_comentario_de_outra_conta"
+      ]
+    },
+    {
+      "id": "R408",
+      "guarda": "E900.556 T8: só o comentário de texto igual se aproveita",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "and normalizar(str(c.get(\"body\"))) == normalizar(texto)",
+      "para": "and True",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t8_comentario_com_uma_letra_diferente"
+      ]
+    }
+  ]
+}

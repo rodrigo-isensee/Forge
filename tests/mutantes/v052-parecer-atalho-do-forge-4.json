@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-parecer-atalho-do-forge",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "todas as palavras do gh se leem",
+      "arquivo": "hooks/parecer.py",
+      "de": "    while fila:\n        nome, igual, valor",
+      "para": "    while False:\n        nome, igual, valor",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "só a opção com valor leva a palavra seguinte",
+      "arquivo": "hooks/parecer.py",
+      "de": "if nome in MERGE_PR_COM_VALOR and not igual + valor:",
+      "para": "if True and not igual + valor:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_outro_repositorio_indicado_refaz"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "a opção com o valor colado não leva a palavra seguinte",
+      "arquivo": "hooks/parecer.py",
+      "de": "if nome in MERGE_PR_COM_VALOR and not igual + valor:",
+      "para": "if nome in MERGE_PR_COM_VALOR and True:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "a palavra seguinte à opção com valor é o valor dela",
+      "arquivo": "hooks/parecer.py",
+      "de": "if nome in MERGE_PR_COM_VALOR and not igual + valor:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_repositorio_no_valor_de_outra_opcao_nao_e_o_destino"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "só a opção sem valor abre o grupo de curtas",
+      "arquivo": "hooks/parecer.py",
+      "de": "elif nome in PR_SEM_VALOR and not igual:",
+      "para": "elif True and not igual:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "a opção sem valor com o igual não abre grupo",
+      "arquivo": "hooks/parecer.py",
+      "de": "elif nome in PR_SEM_VALOR and not igual:",
+      "para": "elif nome in PR_SEM_VALOR and True:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.NoForge.test_clone_da_area_libera_so_lendo"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o repositório no grupo de opções curtas conta",
+      "arquivo": "hooks/parecer.py",
+      "de": "elif nome in PR_SEM_VALOR and not igual:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_todo_repositorio_citado_tem_de_ser_o_forge"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "a opção que o hook não conhece não se lê",
+      "arquivo": "hooks/parecer.py",
+      "de": "if not set(lidas) <= PR_SEM_VALOR | MERGE_PR_COM_VALOR | {\"\"} or",
+      "para": "if False or",
+      "testes": [
+        "tests.test_parecer_atalho_do_forge.Destino.test_palavra_que_o_hook_nao_le_refaz"
+      ]
+    }
+  ]
+}

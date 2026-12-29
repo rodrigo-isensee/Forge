@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-publicar-rele-404-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "R417",
+      "guarda": "E900.556 T5: a rota é o argumento `repos/...`",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if a.startswith(\"repos/\")",
+      "para": "if False",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t5_404_num_post_nao_repete"
+      ]
+    },
+    {
+      "id": "R418",
+      "guarda": "E900.556 T5: a escrita sai como POST",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "'POST' if 'POST' in args else",
+      "para": "'POST' if False else",
+      "testes": [
+        "tests.test_publicar_releitura.Releitura.test_t5_404_num_post_nao_repete"
+      ]
+    }
+  ]
+}
