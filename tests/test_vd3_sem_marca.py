@@ -37,15 +37,21 @@ def is_file_do_312(caminho, **_):
         raise
 
 
-def carregar():
-    carregador = importlib.machinery.SourceFileLoader("forge_check_vd3", str(RAIZ / "bin/forge-check"))
-    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check_vd3", carregador))
+def modulo_de(nome, arquivo):
+    carregador = importlib.machinery.SourceFileLoader(nome, str(arquivo))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(nome, carregador))
     carregador.exec_module(modulo)
+    return modulo
+
+
+def carregar():
+    modulo = modulo_de("forge_check_vd3", RAIZ / "bin/forge-check")
     modulo.versao_real, modulo.versao_da_propria_copia = modulo.versao_da_propria_copia, lambda: VERSAO
     return modulo
 
 
 FC = carregar()
+VERSOES = modulo_de("forge_versoes_vd3", RAIZ / "bin/forge_versoes.py")
 
 
 class Base(unittest.TestCase):
@@ -620,6 +626,114 @@ class RamoDeFalha(Base):
         alheio = self.repo(self.tmp / "alheio", marcador=False)
         with mock.patch.dict(os.environ, DESLIGADA):
             self.assertEqual(FC.comparar_com_o_cache_do_projeto(alheio), ("ok", ""))
+
+
+class ProvaDaMaquina(Base):
+    """VD3-GUARDA-SEM-PROVA-FORA-DE-WT, corte 2: a leitura de `~/.forge/maquina/versao-nova.json` (S6 a S9). Ela nunca devolve `ok`:
+    sem prova desta versão é None, e quem chama fica com o resultado que já tinha. A casa é sempre a temporária, nunca a real."""
+    ILEGIVEL = ("erro", "a prova de versão em ~/.forge/maquina/versao-nova.json está ilegível")
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(VERSOES.pwd, "getpwuid", return_value=types.SimpleNamespace(pw_dir=str(self.tmp)))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.pasta = self.tmp / ".forge/maquina"
+        self.pasta.mkdir(parents=True)
+        self.arquivo = self.pasta / "versao-nova.json"
+
+    def ler(self, conteudo):
+        texto = conteudo if isinstance(conteudo, (str, bytes)) else json.dumps(conteudo)
+        self.arquivo.write_bytes(texto if isinstance(texto, bytes) else texto.encode())
+        return VERSOES.prova_da_maquina(VERSAO)
+
+    def ilegivel(self):
+        self.assertEqual(VERSOES.prova_da_maquina(VERSAO), self.ILEGIVEL)
+
+    def test_atraso_desta_versao(self):
+        self.assertEqual(self.ler({VERSAO: ATRASO}), ("atrasada", VERSAO))
+
+    def test_mesmo_veredito_e_texto_do_cache_do_projeto(self):  # a regra de uma correção não pode divergir entre as duas leituras
+        cache = self.tmp / "cache"
+        for ultima, estado in (("1.0.1", "correcao"), ("1.0.2", "atrasada"), ("1.1.1", "atrasada"), ("2.0.1", "atrasada")):
+            with self.subTest(ultima=ultima):
+                dados = {**ATRASO, "ultima": ultima}
+                cache.write_text(json.dumps(dados), encoding="utf-8")
+                lida = self.ler({VERSAO: dados})
+                self.assertEqual(lida[0], estado)
+                self.assertEqual(lida, FC.ler_o_cache(cache, False))
+
+    def test_ausente_nao_e_ok_nem_erro(self):
+        self.assertIsNone(VERSOES.prova_da_maquina(VERSAO))
+        self.pasta.rmdir()
+        self.assertIsNone(VERSOES.prova_da_maquina(VERSAO))
+        self.pasta.parent.rmdir()
+        self.assertIsNone(VERSOES.prova_da_maquina(VERSAO))
+
+    def test_s9_prova_de_projeto_em_outra_versao_nao_conta(self):
+        outra = {"0.9.0": OUTRA_VERSAO}
+        self.assertIsNone(self.ler(outra))
+        self.assertIsNone(self.ler({}))
+        self.assertEqual(self.ler({**outra, VERSAO: ATRASO}), ("atrasada", VERSAO))
+
+    def test_s8_conteudo_fora_da_forma(self):
+        casos = {"vazio": "", "json quebrado": "{", "lista": [], "texto": '"0.9.0"', "nulo": "null", "não é UTF-8": b"\xff\xfe",
+                 "aninhado": "[" * 60000, "número enorme": '{"1.0.0": ' + "9" * 5000 + "}",
+                 "acima do teto": json.dumps({VERSAO: ATRASO}) + " " * 65536,
+                 "entrada nula": {VERSAO: None}, "entrada lista": {VERSAO: []}, "entrada vazia": {VERSAO: {}},
+                 "chave diferente de atual": {VERSAO: OUTRA_VERSAO}, "não defasada": {VERSAO: {**ATRASO, "defasado": False}},
+                 "defasado que não é booleano": {VERSAO: {**ATRASO, "defasado": 1}},
+                 "sem ultima": {VERSAO: {"defasado": True, "atual": VERSAO}},
+                 "ultima enorme": {VERSAO: {**ATRASO, "ultima": "0.0." + "9" * 5000}},
+                 "ultima igual": {VERSAO: {**ATRASO, "ultima": VERSAO}}, "ultima menor": {VERSAO: {**ATRASO, "ultima": "0.9.0"}}}
+        for nome, conteudo in casos.items():
+            with self.subTest(nome):
+                self.assertEqual(self.ler(conteudo), self.ILEGIVEL)
+
+    def test_s8_no_teto_ainda_se_le(self):
+        texto = json.dumps({VERSAO: ATRASO})
+        self.assertEqual(self.ler(texto + " " * (65536 - len(texto))), ("atrasada", VERSAO))
+
+    def test_s8_o_que_nao_e_arquivo(self):
+        alvo = self.tmp / "alvo.json"
+        alvo.write_text(json.dumps({VERSAO: ATRASO}), encoding="utf-8")
+        casos = {"pasta": self.arquivo.mkdir, "fifo": lambda: os.mkfifo(self.arquivo), "link": lambda: os.symlink(alvo, self.arquivo),
+                 "link quebrado": lambda: os.symlink("nao-existe", self.arquivo)}
+        for nome, criar in casos.items():
+            with self.subTest(nome):
+                criar()
+                self.ilegivel()
+                self.arquivo.rename(self.tmp / nome)
+
+    def test_s8_pasta_da_maquina_que_e_link(self):
+        real = self.tmp / "real"
+        self.pasta.rename(real)
+        (real / "versao-nova.json").write_text(json.dumps({VERSAO: ATRASO}), encoding="utf-8")
+        os.symlink(real, self.pasta)
+        self.ilegivel()
+        (real / "versao-nova.json").unlink()  # sem o arquivo do outro lado, o link também não vale como ausente
+        self.ilegivel()
+
+    def test_s8_pasta_que_nao_se_le_nao_vale_como_ausente(self):
+        self.pasta.rmdir()
+        self.pasta.write_text("", encoding="utf-8")  # um arquivo no lugar da pasta
+        self.ilegivel()
+        self.pasta.parent.rename(self.tmp / "antes")
+        os.symlink(".forge", self.tmp / ".forge")  # laço de link: nem a pasta de cima se lê
+        self.ilegivel()
+
+    def test_s6_s7_o_ambiente_nao_desvia_a_leitura(self):
+        vazia = str(self.tmp / "vazia")
+        with mock.patch.dict(os.environ, {"HOME": vazia, "FORGE_MAQUINA": vazia, **DESLIGADA}):
+            self.assertEqual(self.ler({VERSAO: ATRASO}), ("atrasada", VERSAO))
+
+    def test_le_o_que_o_doutor_grava(self):
+        codigo = ("import sys; sys.path.insert(0, sys.argv[1]); import doutor; "
+                  "doutor.gravar_prova_na_maquina(None, {'estado': 'defasada', 'atual': sys.argv[2], 'ultima': sys.argv[3]})")
+        self.pasta.chmod(0o700)
+        subprocess.run([sys.executable, "-I", "-c", codigo, str(RAIZ / "hooks"), VERSAO, ULTIMA], check=True, capture_output=True,
+                       env={**self.env, "FORGE_MAQUINA": str(self.pasta)}, timeout=60)
+        self.assertEqual(VERSOES.prova_da_maquina(VERSAO), ("atrasada", VERSAO))
 
 
 if __name__ == "__main__":

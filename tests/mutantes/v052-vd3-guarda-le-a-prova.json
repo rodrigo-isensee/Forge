@@ -1,0 +1,110 @@
+{
+  "pedido": "v052-vd3-guarda-le-a-prova",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "S6: a casa vem do pwd, nunca do HOME",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "pasta = Path(pwd.getpwuid(os.getuid()).pw_dir) / \".forge\"",
+      "para": "pasta = Path.home() / \".forge\"",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s6_s7_o_ambiente_nao_desvia_a_leitura"]
+    },
+    {
+      "id": "M2",
+      "guarda": "S8: a pasta da máquina que é link é erro",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if stat.S_ISLNK(os.lstat(pasta).st_mode):",
+      "para": "if False:",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_pasta_da_maquina_que_e_link"]
+    },
+    {
+      "id": "M3",
+      "guarda": "S8: só o arquivo que falta é ausência",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "except FileNotFoundError:  # só este erro é ausência",
+      "para": "except OSError:  # só este erro é ausência",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_pasta_que_nao_se_le_nao_vale_como_ausente"]
+    },
+    {
+      "id": "M4",
+      "guarda": "S8: a leitura tem teto",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "PROVA_DA_MAQUINA, LIMITE_PROVA))",
+      "para": "PROVA_DA_MAQUINA, 2 * LIMITE_PROVA))",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_conteudo_fora_da_forma"]
+    },
+    {
+      "id": "M5",
+      "guarda": "S8: o JSON que não é objeto é erro, não ausência",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if not isinstance(provas, dict):",
+      "para": "if False:",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_conteudo_fora_da_forma"]
+    },
+    {
+      "id": "M6",
+      "guarda": "S9: a prova de outra versão não conta",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if minha not in provas:",
+      "para": "if False:",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s9_prova_de_projeto_em_outra_versao_nao_conta"]
+    },
+    {
+      "id": "M7",
+      "guarda": "a entrada tem de dizer que está defasada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if prova[\"defasado\"] is not True or prova[\"atual\"]",
+      "para": "if prova[\"atual\"]",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_conteudo_fora_da_forma"]
+    },
+    {
+      "id": "M8",
+      "guarda": "S8: a chave tem de ser a versão da entrada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "or prova[\"atual\"] != minha or atual",
+      "para": "or atual",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_conteudo_fora_da_forma"]
+    },
+    {
+      "id": "M9",
+      "guarda": "a última tem de ser maior que a atual",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "!= minha or atual >= ultima:",
+      "para": "!= minha or atual > ultima:",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_conteudo_fora_da_forma"]
+    },
+    {
+      "id": "M10",
+      "guarda": "S8: qualquer erro de leitura vira erro, também o RecursionError",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "except Exception:  # noqa: BLE001 - JSON aninhado demais",
+      "para": "except ValueError:  # noqa: BLE001 - JSON aninhado demais",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_conteudo_fora_da_forma"]
+    },
+    {
+      "id": "M11",
+      "guarda": "S8: a prova ilegível é erro, nunca ok",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "return \"erro\", f\"a prova de versão em",
+      "para": "return \"ok\", f\"a prova de versão em",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_s8_conteudo_fora_da_forma"]
+    },
+    {
+      "id": "M12",
+      "guarda": "uma correção atrás só vale no mesmo X.Y",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:",
+      "para": "if ultima[2] - atual[2] == 1:",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_mesmo_veredito_e_texto_do_cache_do_projeto"]
+    },
+    {
+      "id": "M13",
+      "guarda": "só uma correção atrás é tolerada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:",
+      "para": "if atual[:2] == ultima[:2]:",
+      "testes": ["tests.test_vd3_sem_marca.ProvaDaMaquina.test_mesmo_veredito_e_texto_do_cache_do_projeto"]
+    }
+  ]
+}

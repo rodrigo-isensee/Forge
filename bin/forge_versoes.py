@@ -9,6 +9,7 @@ import http.client
 import ipaddress
 import json
 import os
+import pwd
 import re
 import shutil
 import signal
@@ -1011,6 +1012,45 @@ def _ler_limitado(caminho, limite):
         return None
     finally:
         os.close(fd)
+
+
+# Prova de atraso da máquina (VD3-GUARDA-SEM-PROVA-FORA-DE-WT) ------------------------------------
+PROVA_DA_MAQUINA = "versao-nova.json"  # em `~/.forge/maquina`, gravada pelo hook doutor: uma entrada por versão do plugin atrasada
+LIMITE_PROVA = 64 * 1024  # o mesmo teto do `_maquina.ler`
+
+
+def _provas_da_maquina():
+    """O objeto do arquivo; {} só se ele ou a pasta não existe. O que existe e não se lê levanta. A casa é a do usuário do processo
+    (`pwd`), nunca `HOME` nem `FORGE_MAQUINA`, que quem chama a guarda pode trocar (S6)."""
+    pasta = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".forge" / "maquina"
+    try:
+        if stat.S_ISLNK(os.lstat(pasta).st_mode):  # antes de procurar o arquivo: o link para uma pasta vazia não é ausência
+            raise ValueError("a pasta da máquina é link")
+        os.lstat(pasta / PROVA_DA_MAQUINA)
+    except FileNotFoundError:  # só este erro é ausência: laço de link ou permissão negada não prova que o arquivo falta (S8)
+        return {}
+    provas = json.loads(_ler_limitado(pasta / PROVA_DA_MAQUINA, LIMITE_PROVA))  # None (ilegível) levanta TypeError
+    if not isinstance(provas, dict):
+        raise ValueError("a prova da máquina não é um objeto")
+    return provas
+
+
+def prova_da_maquina(minha):
+    """("correcao" | "atrasada" | "erro", texto) da prova que o doutor guardou para a versão `minha` do plugin, com os textos do
+    `ler_o_cache` do forge-check; None sem prova desta versão. Nunca `ok`: a prova da máquina só agrava o resultado de quem chama."""
+    try:
+        provas = _provas_da_maquina()
+        if minha not in provas:
+            return None
+        prova = provas[minha]
+        atual, ultima = versao_de(prova["atual"]), versao_de(prova["ultima"])
+        if prova["defasado"] is not True or prova["atual"] != minha or atual >= ultima:
+            raise ValueError("entrada fora da forma")
+    except Exception:  # noqa: BLE001 - JSON aninhado demais, número enorme, chave ou tipo errado: nada disso prova que está em dia
+        return "erro", f"a prova de versão em ~/.forge/maquina/{PROVA_DA_MAQUINA} está ilegível"
+    if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:
+        return "correcao", f"{minha} uma versão de correção atrás de {'.'.join(map(str, ultima))}"
+    return "atrasada", minha
 
 
 def pasta_do_forge_valida(pasta, raiz):
