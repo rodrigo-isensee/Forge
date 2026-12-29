@@ -55,7 +55,7 @@ class EnvioDoParecer(Base):
                 linha = linhas[0]
                 self.assertIn("`pedido: trilha`", linha)
                 self.assertIn("`git push origin melhoria/x`", linha)
-                self.assertIn("`git pull --rebase`", linha)
+                self.assertIn("`git pull --rebase origin melhoria/x`", linha)
                 self.assertIn("nunca merge nem `--force`", linha)
                 self.assertNotIn("traga por merge", saida)
 

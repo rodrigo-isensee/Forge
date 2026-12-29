@@ -17,6 +17,7 @@ from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 import test_estado_da_branch as eb  # noqa: E402  (B1: o repositório com origin e a volta)
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")
@@ -180,22 +181,22 @@ class LoteDoBriefG1(Base):
 
     def test_a_etapa_do_cobre_no_fora_do_escopo_sem_marca_reprova(self):
         texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2"), cobre="")
-        rc, saida = self.conferir(texto.replace("\n\n## Objetivo", "\nCobre: E1.5\n\n## Objetivo", 1))
+        rc, saida = self.conferir(trocar(texto, "\n\n## Objetivo", "\nCobre: E1.5\n\n## Objetivo", 1))
         self.assertIn('corte: sem marca "E1.5" (etapa do próprio papel cortada: o cabeçalho a delega em Cobre) (R-BRIEF)', saida)
         self.assertEqual(rc, 1, saida)
-        rc, saida = self.conferir(texto.replace("\n\n## Objetivo", "\nCobre: E1.2\n\n## Objetivo", 1), "ok.md")
+        rc, saida = self.conferir(trocar(texto, "\n\n## Objetivo", "\nCobre: E1.2\n\n## Objetivo", 1), "ok.md")
         self.assertNotIn("etapa do próprio papel cortada", saida)
         self.assertEqual(rc, 0, saida)
 
     def test_a_etapa_do_cobre_de_outro_papel_cortada_nao_reprova(self):  # QA A2: o corte legítimo da etapa de outro papel
         texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2"), cobre="")
-        rc, saida = self.conferir(texto.replace("\n\n## Objetivo", "\nCobre: E1.4\n\n## Objetivo", 1))
+        rc, saida = self.conferir(trocar(texto, "\n\n## Objetivo", "\nCobre: E1.4\n\n## Objetivo", 1))
         self.assertNotIn("etapa do próprio papel cortada", saida)
 
     def test_caminho_do_pq_com_curinga_nao_e_cobrado(self):  # review A1: `ls tests/test_*.py` não é "tests/test_"
         self.gravar("tests/existe.py", "x\n")
         pq = "- PQ-2 (cmd): `ls tests/test_*.py tests/dado?.txt tests/[ab].md tests/{a,b}.md` · espera: rc=0\n"
-        texto = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace("\n\n## Relatório", "\n" + pq + "\n## Relatório")
+        texto = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), "\n\n## Relatório", "\n" + pq + "\n## Relatório")
         rc, saida = self.conferir(texto)
         self.assertNotIn("pq:", saida)
         self.assertEqual(rc, 0, saida)
@@ -203,18 +204,18 @@ class LoteDoBriefG1(Base):
     def test_caminho_do_pq_que_nao_existe_nem_e_criado_reprova(self):
         self.gravar("bin/existe", "x\n")
         pq = "- PQ-2 (cmd): `bin/existe bin/nao-existe refs/heads/x origin/develop` · espera: rc=0\n"
-        texto = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace("\n\n## Relatório", "\n" + pq + "\n## Relatório")
+        texto = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), "\n\n## Relatório", "\n" + pq + "\n## Relatório")
         rc, saida = self.conferir(texto)
         self.assertIn('pq: PQ-2 cita "bin/nao-existe", que não existe nem é criado pelo Entregar (R-PROVA)', saida)
         self.assertEqual([l for l in saida.splitlines() if l.startswith("pq:")], ['pq: PQ-2 cita "bin/nao-existe", que não existe nem é criado pelo Entregar (R-PROVA)'])
         self.assertEqual(rc, 1, saida)
-        rc, saida = self.conferir(texto.replace("Mesclar (E1.5).", "Mesclar (E1.5) e criar `bin/nao-existe`."), "ok.md")
+        rc, saida = self.conferir(trocar(texto, "Mesclar (E1.5).", "Mesclar (E1.5) e criar `bin/nao-existe`."), "ok.md")
         self.assertNotIn("pq:", saida)
         self.assertEqual(rc, 0, saida)
 
     def test_no_rev_falta_a_decisao_do_pedido_de_origem_reprova(self):
-        rev = self.gravar("docs/pedidos/exemplo-REV.md", PEDIDO.replace('DECISÃO DO DONO (2026-01-01): "A".', "nenhuma."))
-        sem = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace('DECISÃO DO DONO (2026-01-01): "A".', "nada.")
+        rev = self.gravar("docs/pedidos/exemplo-REV.md", trocar(PEDIDO, 'DECISÃO DO DONO (2026-01-01): "A".', "nenhuma."))
+        sem = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), 'DECISÃO DO DONO (2026-01-01): "A".', "nada.")
         rc, saida = self.rodar("brief", self.gravar("b.md", sem), "--pedido", rev)
         self.assertIn('decisões: falta "DECISÃO DO DONO (2026-01-01): \\"A\\"." (docs/pedidos/exemplo.md:21)', saida)
         self.assertEqual(rc, 1, saida)
@@ -223,8 +224,8 @@ class LoteDoBriefG1(Base):
         self.assertEqual(rc, 0, saida)
 
     def test_no_pr_falta_a_decisao_do_pedido_de_origem_reprova(self):  # QA A1: o -PR também cobra a origem (E1)
-        pr = self.gravar("docs/pedidos/exemplo-PR.md", PEDIDO.replace('DECISÃO DO DONO (2026-01-01): "A".', "nenhuma."))
-        sem = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace('DECISÃO DO DONO (2026-01-01): "A".', "nada.")
+        pr = self.gravar("docs/pedidos/exemplo-PR.md", trocar(PEDIDO, 'DECISÃO DO DONO (2026-01-01): "A".', "nenhuma."))
+        sem = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), 'DECISÃO DO DONO (2026-01-01): "A".', "nada.")
         rc, saida = self.rodar("brief", self.gravar("b.md", sem), "--pedido", pr)
         self.assertIn('decisões: falta "DECISÃO DO DONO (2026-01-01): \\"A\\"." (docs/pedidos/exemplo.md:21)', saida)
         self.assertEqual(rc, 1, saida)
@@ -466,13 +467,13 @@ class QuatroDefeitosDoScript(Repo):
         self.assertNotIn("papel errado", saida)
 
     def test_decisao_ausente_a_linha_do_pedido_falta_no_brief(self):
-        sem = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace('DECISÃO DO DONO (2026-01-01): "A".', "nada.")
+        sem = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), 'DECISÃO DO DONO (2026-01-01): "A".', "nada.")
         rc, saida = self.conferir(sem)
         self.assertIn('decisões: falta "DECISÃO DO DONO (2026-01-01): \\"A\\"."', saida)
         self.assertEqual(rc, 1)
 
     def test_pedido_contraditorio_o_entregar_manda_o_que_o_fora_do_escopo_do_pedido_exclui(self):
-        self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("## Decisões", "## Fora do escopo\n- O review (E1.2) não entra nesta rodada · `confirmado`\n\n## Decisões"))
+        self.gravar("docs/pedidos/exemplo.md", trocar(PEDIDO, "## Decisões", "## Fora do escopo\n- O review (E1.2) não entra nesta rodada · `confirmado`\n\n## Decisões"))
         rc, saida = self.conferir(brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")))
         self.assertIn("contradição: o Entregar manda E1.2, que o `Fora do escopo` do pedido exclui (R-BRIEF)", saida)
         self.assertEqual(rc, 1)
@@ -484,11 +485,11 @@ class QuatroDefeitosDoScript(Repo):
         for item in ("Envio dos textos: pedido EXEMPLO-E1.2-ENVIO · `técnico`",
                      "Mudar o processo sem o dono: a proposta do E1.2 que afrouxa controle vai a ele · `confirmado`"):
             with self.subTest(item=item):
-                self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("## Decisões", f"## Fora do escopo\n- {item}\n\n## Decisões"))
+                self.gravar("docs/pedidos/exemplo.md", trocar(PEDIDO, "## Decisões", f"## Fora do escopo\n- {item}\n\n## Decisões"))
                 rc, saida = self.conferir(brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")))
                 self.assertNotIn("contradição:", saida)
                 self.assertEqual(rc, 0, saida)
-        self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("## Decisões", "## Fora do escopo\n- E1.2 e E1.3: pedido seguinte\n\n## Decisões"))
+        self.gravar("docs/pedidos/exemplo.md", trocar(PEDIDO, "## Decisões", "## Fora do escopo\n- E1.2 e E1.3: pedido seguinte\n\n## Decisões"))
         rc, saida = self.conferir(brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")))
         self.assertIn("contradição: o Entregar manda E1.2", saida)
 
@@ -496,7 +497,7 @@ class QuatroDefeitosDoScript(Repo):
         self.entrega({"src/app.py": "v2\n"})
         self.git("add", "docs/pedidos/exemplo.md"); self.git("commit", "-q", "-m", "historico")
         head = self.git("rev-parse", "HEAD")
-        texto = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace("\n\n## Objetivo", self.CABECALHO, 1)
+        texto = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), "\n\n## Objetivo", self.CABECALHO, 1)
         rc, saida = self.conferir(texto)
         self.assertNotIn("commit:", saida, "sem remoto conhecido não há o que conferir (como parecer_commitado)")
         self.git("update-ref", "refs/remotes/origin/develop", self.git("rev-parse", "develop"))
@@ -514,7 +515,7 @@ class QuatroDefeitosDoScript(Repo):
         self.entrega({"src/app.py": "v2\n"})
         self.git("add", "docs/pedidos/exemplo.md"); self.git("commit", "-q", "-m", "historico")
         self.git("update-ref", "refs/remotes/origin/melhoria/x", self.git("rev-parse", "HEAD"))
-        texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")).replace("\n\n## Objetivo", self.CABECALHO, 1)
+        texto = trocar(brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")), "\n\n## Objetivo", self.CABECALHO, 1)
         rc, saida = self.conferir(texto)
         self.assertIn("(origin/melhoria/x atrás); rode git fetch origin", saida)
         self.assertEqual(rc, 1)
@@ -526,7 +527,7 @@ class QuatroDefeitosDoScript(Repo):
         self.git("commit", "-q", "-m", mensagem)
 
     def brief_de(self, etapa="review"):
-        return brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")).replace("\n\n## Objetivo", self.CABECALHO.replace("review", etapa), 1)
+        return trocar(brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")), "\n\n## Objetivo", trocar(self.CABECALHO, "review", etapa), 1)
 
     def a_frente(self, arquivos, etapa="review"):
         """Entrega enviada (remoto conferido) e um commit local com `arquivos` à frente; devolve (rc, saída) do brief."""
@@ -653,18 +654,18 @@ class QuatroDefeitosDoScript(Repo):
         self.com_remoto()
         self.entrega({"src/app.py": "v2\n"})
         self.git("add", "docs/pedidos/exemplo.md"); self.git("commit", "-q", "-m", "historico")
-        codigo = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace("\n\n## Objetivo", self.CABECALHO.replace("review", "codigo"), 1)
+        codigo = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), "\n\n## Objetivo", trocar(self.CABECALHO, "review", "codigo"), 1)
         rc, saida = self.conferir(codigo)
         self.assertNotIn("commit:", saida)
         self.assertEqual(rc, 0, saida)
-        self.assertIn("commit: o head", self.conferir(codigo.replace("Etapa: codigo", "Etapa: review"))[1])
+        self.assertIn("commit: o head", self.conferir(trocar(codigo, "Etapa: codigo", "Etapa: review"))[1])
         self.assertIn("Etapa: PREENCHER   Cobre: E1.1\n", self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:dev-exemplo", "--cobre", "E1.1")[1])
 
     def test_o_brief_mecanico_nao_dispensa_o_conferente(self):
         """Decisão do dono "C" (2026-10-24): o fixture que antes saía `conferente: dispensado (brief mecânico)` (primeira rodada, etapa
         `codigo`, branch no remoto, só cópias literais do pedido) não imprime linha `conferente:` nenhuma; todo brief passa pelo conferente."""
         self.com_remoto()
-        texto = brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace("\n\n## Objetivo", self.CABECALHO.replace("review", "codigo"), 1)
+        texto = trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), "\n\n## Objetivo", trocar(self.CABECALHO, "review", "codigo"), 1)
         rc, saida = self.conferir(texto)
         self.assertEqual(rc, 0, saida)
         self.assertNotIn("dispensado", saida)
@@ -672,7 +673,7 @@ class QuatroDefeitosDoScript(Repo):
         self.assertTrue(saida.endswith("resultado: aprovado\n"), saida)
 
     def fora_do_pedido(self, item):
-        self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("## Decisões", f"## Fora do escopo\n- {item}\n\n## Decisões"))
+        self.gravar("docs/pedidos/exemplo.md", trocar(PEDIDO, "## Decisões", f"## Fora do escopo\n- {item}\n\n## Decisões"))
 
     def test_o_trecho_copiado_do_fora_do_escopo_contradiz_so_com_20_caracteres_ou_mais_e_se_o_entregar_o_traz(self):
         """QA A2 e A3: o trecho entre aspas (sem id) de 20 caracteres ou mais que o Entregar copia contradiz; com 19, ou ausente do Entregar, não."""
@@ -703,7 +704,7 @@ class QuatroDefeitosDoScript(Repo):
         self.entrega({"src/app.py": "v3\n"})
         self.com_remoto()
         self.git("reset", "-q", "--hard", atras)
-        texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")).replace("\n\n## Objetivo", self.CABECALHO, 1)
+        texto = trocar(brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")), "\n\n## Objetivo", self.CABECALHO, 1)
         rc, saida = self.conferir(texto)
         self.assertNotIn("commit:", saida)
         self.assertEqual(rc, 0, saida)
@@ -711,8 +712,8 @@ class QuatroDefeitosDoScript(Repo):
     def test_branch_sem_commit_local_nao_reprova_nem_quebra(self):
         """QA A1 (sonda X3): `Branch:` que não existe na worktree não tem head a conferir (sem traceback)."""
         self.com_remoto()
-        texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")).replace(
-            "\n\n## Objetivo", self.CABECALHO.replace("melhoria/x", "melhoria/outra"), 1)
+        texto = trocar(brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2")),
+                       "\n\n## Objetivo", trocar(self.CABECALHO, "melhoria/x", "melhoria/outra"), 1)
         rc, saida = self.conferir(texto)
         self.assertNotIn("commit:", saida)
         self.assertNotIn("Traceback", saida)
@@ -742,8 +743,8 @@ class ReviewProprio(Repo):
     com_remoto = QuatroDefeitosDoScript.com_remoto
 
     def texto(self, branch="melhoria/nova"):
-        cab = self.CABECALHO.replace("review", "codigo").replace("melhoria/x", branch)
-        return brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")).replace("\n\n## Objetivo", cab, 1)
+        cab = trocar(trocar(self.CABECALHO, "review", "codigo"), "melhoria/x", branch)
+        return trocar(brief("revisor-exemplo", ["Mesclar (E1.5)."], fora_sem("E1.5")), "\n\n## Objetivo", cab, 1)
 
     def test_branch_nova_sem_etapa_de_review_avisa_e_o_rc_nao_muda(self):
         rc_sem_rede, saida = self.conferir(self.texto())
@@ -755,9 +756,9 @@ class ReviewProprio(Repo):
 
     def test_pedido_com_etapa_de_code_review_nao_avisa(self):
         self.com_remoto()
-        self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("(revisor-exemplo): review do", "(revisor-exemplo): code review do"))
+        self.gravar("docs/pedidos/exemplo.md", trocar(PEDIDO, "(revisor-exemplo): review do", "(revisor-exemplo): code review do"))
         self.assertIn(self.AVISO, self.conferir(self.texto())[1], "code review de outro papel não é a etapa do tech-lead")
-        self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("(revisor-exemplo): review do", "(tech-lead): code review do"))
+        self.gravar("docs/pedidos/exemplo.md", trocar(PEDIDO, "(revisor-exemplo): review do", "(tech-lead): code review do"))
         self.assertNotIn("branch nova", self.conferir(self.texto())[1])
 
     def test_branch_ja_no_remoto_nao_avisa(self):
@@ -908,14 +909,14 @@ class VoltaIdentica(unittest.TestCase):
         self.assertEqual(linhas, [f'volta: bloco "{n}" idêntico ao anterior (exigido)' for n in ("Objetivo", "Relatório")])
 
     def test_bloco_alterado_nao_e_marcado(self):
-        linhas = [l for l, _ in fc.blocos_identicos(self.ANTES.replace("Objetivo\nA.", "Objetivo\nZ."), self.ANTES)]
+        linhas = [l for l, _ in fc.blocos_identicos(trocar(self.ANTES, "Objetivo\nA.", "Objetivo\nZ."), self.ANTES)]
         self.assertNotIn('volta: bloco "Objetivo" idêntico ao anterior (exigido)', linhas)
         self.assertEqual(len(linhas), 1)
 
 
     def test_bloco_ausente_no_anterior_nao_e_marcado(self):
-        sem_fora = self.ANTES.replace("## Fora do escopo\n- b\n\n", "")
-        novo = self.ANTES.replace("- b\n", "")  # o bloco existe, vazio, no brief novo
+        sem_fora = trocar(self.ANTES, "## Fora do escopo\n- b\n\n", "")
+        novo = trocar(self.ANTES, "- b\n", "")  # o bloco existe, vazio, no brief novo
         linhas = [l for l, _ in fc.blocos_identicos(novo, sem_fora)]
         self.assertNotIn('volta: bloco "Fora do escopo" idêntico ao anterior (exigido)', linhas)
 
@@ -962,7 +963,7 @@ class PqDoExecutor(eb.Repo):
     def test_pedido_fora_do_clone_leva_raiz_pedidos(self):
         contrib = self.tmp / "home" / ".forge-contrib"
         (contrib / "docs" / "pedidos").mkdir(parents=True)
-        (contrib / "docs" / "pedidos" / "fora.md").write_text(eb.PEDIDO.replace("id: exemplo", "id: fora"), encoding="utf-8")
+        (contrib / "docs" / "pedidos" / "fora.md").write_text(trocar(eb.PEDIDO, "id: exemplo", "id: fora"), encoding="utf-8")
         rc, saida, erro = self.rodar("brief", "gerar", "--pedido", "fora", "--destino", "forge:dev-exemplo", "--etapa", "codigo",
                                      "--branch", "melhoria/x", "--base", "develop")
         self.assertEqual(rc, 0, saida + erro)
@@ -984,14 +985,14 @@ class PqDoExecutor(eb.Repo):
             self.sem_pq(f"branch fora da forma ({ruim})", *self.gerar("--etapa", "codigo", "--branch", ruim)[1:])
 
     def test_pedido_fora_da_forma_avisa_e_nao_gera(self):
-        (self.repo / "docs" / "pedidos" / "ruim.md").write_text(eb.PEDIDO.replace("id: exemplo", "id: a;rm"), encoding="utf-8")
+        (self.repo / "docs" / "pedidos" / "ruim.md").write_text(trocar(eb.PEDIDO, "id: exemplo", "id: a;rm"), encoding="utf-8")
         self.sem_pq("pedido fora da forma (a;rm)", *self.rodar("brief", "gerar", "--pedido", "ruim", "--destino", "forge:dev-exemplo", "--etapa", "codigo",
                                                                "--branch", "melhoria/x", "--base", "develop")[1:])
 
     def test_volta_com_branch_fora_da_forma_nao_gera(self):
         eb.Volta.anterior(self)
         arq = self.repo / "docs" / "briefs" / "exemplo-dev-exemplo-1.md"  # G1.1: a `Branch:` do anterior é a do --branch
-        arq.write_text(arq.read_text(encoding="utf-8").replace("Branch: melhoria/x ", "Branch: melhoria/x;rm ", 1), encoding="utf-8")
+        arq.write_text(trocar(arq.read_text(encoding="utf-8"), "Branch: melhoria/x ", "Branch: melhoria/x;rm ", 1), encoding="utf-8")
         eb.selar(self.repo / "docs" / "pedidos" / "exemplo.md", arq)  # selado com o conteúdo novo (BRIEF-VOLTA-CONTA-SEM-SELO)
         self.pareceres(self.c1, p="reprovado", corpo="## Achados\n- A1 (bloqueante) src/app.py:1 · o valor está errado\n")
         eb.conferida(self.repo / "docs" / "pedidos" / "exemplo.md", eb.git("rev-parse", "HEAD", cwd=self.repo))  # E14.875: conferida da branch (o pedido mora no repo: a do head)
@@ -1068,7 +1069,7 @@ class GerarComCumpridas(Base):
         self.assertLess(len(fora), len(inteiro) // 10, fora)  # E3.48: o id no lugar do texto, abertas incluídas
 
     def test_o_brief_gerado_e_preenchido_passa_no_corte(self):
-        texto = preencher(self.gerar()).replace("- Mesclar o commit aprovado.\n", "")
+        texto = trocar(preencher(self.gerar()), "- Mesclar o commit aprovado.\n", "")
         rc, conferido = self.rodar("brief", self.gravar("b.md", texto), "--pedido", self.pedido)
         self.assertEqual(rc, 0, conferido)
         self.assertNotIn("corte: sem marca", conferido)

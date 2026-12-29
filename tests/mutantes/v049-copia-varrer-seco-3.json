@@ -26,8 +26,8 @@
       "id": "M19",
       "guarda": "COPIA-VARRER-SECO: no projeto, a pasta das cópias é .forge/wt",
       "arquivo": "bin/forge-copia",
-      "de": "pasta = raiz() if raiz_do_projeto() else",
-      "para": "pasta = raiz() if False else",
+      "de": "    return raiz() if raiz_do_projeto() else",
+      "para": "    return raiz() if False else",
       "testes": [
         "tests.test_forge_copia_varrer.Varrer.test_no_projeto_varre_a_pasta_forge_wt"
       ]
