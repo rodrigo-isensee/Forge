@@ -5,7 +5,7 @@
     {
       "arquivo": "hooks/conformidade.py",
       "trecho": "a.startswith((\"--get\", \"--show-\")) for a in args)",
-      "motivo": "a mesma condição desceu para depois da leitura das opções e lê `leitura`, provada pelo CCV-M2"
+      "motivo": "a saída antecipada virou um termo de `grava`, que lê só as opções, provado pelo CCV-M2"
     }
   ],
   "mutantes": [
@@ -23,8 +23,8 @@
       "id": "CCV-M2",
       "guarda": "E900.685: só a ação de leitura dada como opção é leitura",
       "arquivo": "hooks/conformidade.py",
-      "de": "a.startswith((\"--get\", \"--show-\")) for a in leitura):",
-      "para": "a.startswith((\"--get\", \"--show-\")) for a in args):",
+      "de": " and not CONFIG_ACAO_QUE_LE & set(opcoes))",
+      "para": " and not CONFIG_ACAO_QUE_LE & set(args))",
       "testes": [
         "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_acao_de_leitura_depois_da_chave_e_valor",
         "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_valor_de_opcao_nao_e_acao_de_leitura"
@@ -34,8 +34,8 @@
       "id": "CCV-M3",
       "guarda": "E900.685: o subcomando get segue leitura com as opções depois do nome dele",
       "arquivo": "hooks/conformidade.py",
-      "de": "leitura = args if args[:1] == [\"get\"] else opcoes",
-      "para": "leitura = args if False else opcoes",
+      "de": "if args[:1] == [\"get\"] and CONFIG_LEITURA & set(args):",
+      "para": "if False:",
       "testes": [
         "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_leituras_seguem_aceitas"
       ]
@@ -44,8 +44,8 @@
       "id": "CCV-M4",
       "guarda": "E900.685: o --worktree só vale como opção, antes da chave",
       "arquivo": "hooks/conformidade.py",
-      "de": "if \"--worktree\" in opcoes and not do_merge:",
-      "para": "if \"--worktree\" in args and not do_merge:",
+      "de": "if \"--worktree\" in opcoes and not do_merge and not duvida:",
+      "para": "if \"--worktree\" in args and not do_merge and not duvida:",
       "testes": [
         "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_worktree_so_vale_antes_da_chave"
       ]
@@ -84,10 +84,10 @@
       "id": "CCV-M8",
       "guarda": "E900.685: com o -- repetido, na dúvida o comando grava",
       "arquivo": "hooks/conformidade.py",
-      "de": "if args.count(\"--\") > 1:",
-      "para": "if False:",
+      "de": "or args.count(\"--\") > 1 or",
+      "para": "or",
       "testes": [
-        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_valor_de_opcao_nao_e_acao_de_leitura"
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_traco_duplo_repetido_conta_como_gravacao"
       ]
     }
   ]

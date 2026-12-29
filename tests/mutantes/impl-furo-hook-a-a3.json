@@ -127,8 +127,8 @@
       "id": "A3-m13",
       "guarda": "a leitura de git config segue livre",
       "arquivo": "hooks/conformidade.py",
-      "de": "if any(a in CONFIG_LEITURA or a.startswith((\"--get\", \"--show-\")) for a in leitura):",
-      "para": "if False:",
+      "de": " and not CONFIG_ACAO_QUE_LE & set(opcoes))",
+      "para": ")",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
       ]
@@ -147,8 +147,8 @@
       "id": "A3-m15",
       "guarda": "o subcomando set/unset grava mesmo com so a chave",
       "arquivo": "hooks/conformidade.py",
-      "de": "grava = subcomando or len(chaves) > 1",
-      "para": "grava = len(chaves) > 1",
+      "de": "grava = (subcomando or duvida",
+      "para": "grava = (duvida",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_lote_furo_hook_a"
       ]

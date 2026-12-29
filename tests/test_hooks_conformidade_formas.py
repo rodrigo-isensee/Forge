@@ -164,6 +164,7 @@ class ConfigChaveEValor(Hook):
 
     def test_depois_do_traco_duplo_nada_e_opcao(self):
         self.assert_rc(["git config -- --get core.useReplaceRefs"], 2)
+        self.assert_rc(["git config --local -- user.name", "git config -- core.useReplaceRefs"], 0)
 
     def test_worktree_so_vale_antes_da_chave(self):
         self.assert_rc(["git config user.name --worktree", "git config user.name v --worktree"], 2)
@@ -176,6 +177,47 @@ class ConfigChaveEValor(Hook):
                         "git config -l --show-origin", "git config --show-scope --get user.name", "git config -- user.name",
                         "git config get user.name", "git config list --show-origin",
                         "git config get --show-origin core.useReplaceRefs"], 0)
+
+    def test_traco_duplo_inicial_nao_encerra_as_opcoes(self):
+        self.assert_rc(["git config -- --unset user.name", "git config -- --add user.name v", "git config -- --local user.name v",
+                        "git config -- -- user.name v", "git config -- --bool core.bare true",
+                        "git config -- --comment -- user.name v"], 2)
+        self.assert_rc(["git config -- --get user.name", "git config -- --local user.name"], 0)
+
+    def test_traco_duplo_repetido_conta_como_gravacao(self):
+        self.assert_rc(["git config --type -- -- core.bare"], 2)
+
+    def test_opcao_desconhecida_conta_como_gravacao(self):
+        self.assert_rc(["git config --opcao-nova user.name", "git config --opcao-nova x user.name v",
+                        "git config --opcao-nova --get user.name", "git config --worktree --opcao-nova user.name v"], 2)
+
+    def test_opcao_com_valor_separado(self):
+        self.assert_rc(["git config -t bool core.bare true", "git config set -t bool core.bare true"], 2)
+        self.assert_rc(["git config -t bool core.bare", "git config -t bool --get core.bare"], 0)
+
+    def test_opcao_de_exibicao_nao_e_acao_de_leitura(self):
+        self.assert_rc(["git config --show-names user.name v", "git config --show-origin user.name v",
+                        "git config --show-scope user.name v"], 2)
+
+    def test_opcao_de_gravacao_vale_com_so_a_chave(self):
+        self.assert_rc(["git config --unset user.name", "git config --unset-all user.name", "git config unset --all user.name"], 2)
+
+    def test_opcao_de_gravacao_conhecida_guarda_a_posicao_da_chave(self):
+        self.assert_rc(["git config --add x.y user.name", "git config set --all x.y user.name",
+                        "git config set --append x.y user.name", "git config set --comment=c x.y user.name"], 0)
+
+    def test_leituras_com_opcoes_seguem_aceitas(self):
+        self.assert_rc(["git config --type=bool core.bare", "git config --bool core.bare", "git config --default v --get user.name",
+                        "git config --no-includes --get user.name", "git config -z --name-only --list",
+                        "git config --get-regexp user.name", "git config --get-urlmatch user.name https://x.invalid",
+                        "git config --get-all user.name v", "git config --get-color core.x red",
+                        "git config --show-names --get-regexp core.x"], 0)
+
+    def test_a_dica_diz_onde_vai_a_opcao(self):
+        for comando, trecho in (("git config user.name v --worktree", "use --worktree antes da chave"),
+                                ("git config --opcao-nova user.name", "opção que o hook não conhece")):
+            with self.subTest(comando=comando):
+                self.assertIn(trecho, self.conformidade(comando, "forge:tech-lead").stderr)
 
 
 class FormaPelaFuncao(unittest.TestCase):
