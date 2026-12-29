@@ -210,7 +210,7 @@ class Publicar(Ancestral):
         self.assertIn(h[:7], saida)
         self.assertTrue(self.buscou(), "tentou buscar o head ausente")
         self.assertIn("origin", self.buscou()[0])
-        self.assertIn(BRANCH, self.buscou()[0])
+        self.assertIn(f"refs/heads/{BRANCH}", self.buscou()[0])
 
     def test_publicar_head_ausente_busca_o_head_e_passa(self):
         """O head existe só na cópia de outro portão: o publicar busca (`git fetch origin <branch>`) e, com o head só de parecer
@@ -227,7 +227,7 @@ class Publicar(Ancestral):
         self.assertEqual(rc, 0, saida)
         self.assertEqual(len(self.buscou()), 1)
         self.assertIn("origin", self.buscou()[0])
-        self.assertIn(BRANCH, self.buscou()[0])
+        self.assertIn(f"refs/heads/{BRANCH}", self.buscou()[0])
         self.assertTrue(all(next(x for x in c if "/statuses/" in x).endswith(f"/statuses/{self.x}") for c in self.gravou_status()))
 
 

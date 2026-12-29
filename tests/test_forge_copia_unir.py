@@ -502,12 +502,22 @@ class DuasFontes(ComPrincipalDepois, BaseUnir):
         self.grava(self.copia, "grande.bin", b"g" * (17 * MIB))
         self.grava(self.fonte, "grande.bin", b"g" * (16 * MIB) + b"x" * MIB)
         self.grava(self.principal, "grande.bin", b"g" * (17 * MIB))
-        self.nucleo.falhas = {"controle.txt": ("status", errno.EACCES)}
-        self.nucleo.depois = self.nucleo.falhas.clear
-        self.unir()
-        self.assertEqual([c for c in self.nucleo.chamadas if c[0] == "grande.bin"],
-                         [("grande.bin", 0, 16 * MIB), ("grande.bin", 16 * MIB, MIB)] * 2)
-        self.assertEqual(sum(c[0] == "controle.txt" for c in self.nucleo.chamadas), 2)
+        listar = os.listdir
+
+        def so_na_base():  # a falha acaba na chamada do próprio arquivo: a de outro, lido antes, não a limpa
+            if self.nucleo.chamadas[-1][0] == "controle.txt":
+                self.nucleo.falhas.clear()
+        self.nucleo.depois = so_na_base
+        for ao_contrario in (False, True):  # o sistema de arquivos não promete a ordem do os.listdir
+            with self.subTest(ao_contrario=ao_contrario):
+                self.nucleo.chamadas.clear()
+                self.nucleo.falhas = {"controle.txt": ("status", errno.EACCES)}
+                with mock.patch.object(os, "listdir", lambda *a, r=ao_contrario: sorted(listar(*a), reverse=r)):
+                    self.unir()
+                self.assertEqual(self.nucleo.chamadas[0][0], "grande.bin" if ao_contrario else "controle.txt")
+                self.assertEqual([c for c in self.nucleo.chamadas if c[0] == "grande.bin"],
+                                 [("grande.bin", 0, 16 * MIB), ("grande.bin", 16 * MIB, MIB)] * 2)
+                self.assertEqual(sum(c[0] == "controle.txt" for c in self.nucleo.chamadas), 2)
 
     def test_base_que_sumiu_ou_virou_link_nao_derruba_a_passada_nem_perde_o_aviso(self):
         self.grava(self.fora, "controle.txt", b"controle" * 100)

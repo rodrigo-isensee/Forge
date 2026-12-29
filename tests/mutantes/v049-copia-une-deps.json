@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-une-deps",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): a busca da irmã para no relógio (U6)",
+      "arquivo": "bin/forge-copia",
+      "de": "if time.monotonic() > fim or len(fila)",
+      "para": "if len(fila)",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_o_relogio_estoura_ja_com_as_irmas_na_mao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): a busca da irmã para no teto de entradas (U6)",
+      "arquivo": "bin/forge-copia",
+      "de": "> fim or len(fila) > TETO_UNIAO_ENTRADAS:",
+      "para": "> fim:",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_o_teto_de_entradas_vale_na_escolha"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): o relógio vale também na comparação dos lockfiles (U6)",
+      "arquivo": "bin/forge-copia",
+      "de": "        for _, niveis in sorted(achadas, reverse=True):\n            no_prazo()\n",
+      "para": "        for _, niveis in sorted(achadas, reverse=True):\n",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_o_relogio_estoura_ja_com_as_irmas_na_mao"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): a busca que parou no teto diz isso, sem derrubar (U7)",
+      "arquivo": "bin/forge-copia",
+      "de": "    except TimeoutError:\n        motivo = \"a busca",
+      "para": "    except ZeroDivisionError:\n        motivo = \"a busca",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_o_teto_de_entradas_vale_na_escolha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): a cópia nova não é irmã dela mesma",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.path.join(*niveis) == propria:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_as_protegidas_e_a_lixeira_nao_servem_em_nenhum_nivel"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): a pasta sem .git não é cópia irmã (U5)",
+      "arquivo": "bin/forge-copia",
+      "de": "if ha(\".git\", fd):",
+      "para": "if len(niveis) > 1:",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_a_irma_trocada_por_link_ou_estragada_nao_serve"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): a pasta do modelo que é link ou arquivo não serve (U1)",
+      "arquivo": "bin/forge-copia",
+      "de": "if stat.S_ISDIR(s.st_mode):\n                            achadas",
+      "para": "if True:\n                            achadas",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_a_irma_trocada_por_link_ou_estragada_nao_serve"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-UNE-DEPS (E1.4190): a busca só desce um nível",
+      "arquivo": "bin/forge-copia",
+      "de": "elif len(niveis) < 3:",
+      "para": "elif True:",
+      "testes": [
+        "tests.test_forge_copia_unir_deps.NoInstalar.test_a_irma_um_nivel_abaixo_serve_dos_dois_lados_e_dois_niveis_nao"
+      ]
+    }
+  ]
+}
