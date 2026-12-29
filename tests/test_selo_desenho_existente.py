@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from test_selo_e_entrega import FORGE_CHECK, Repositorio, fc  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 PEDIDO = """---
 id: exemplo
@@ -125,7 +126,7 @@ class Unidade(unittest.TestCase):
     def test_t7_desenho_so_na_raiz_de_brief_reprova(self):
         (self.raiz / "docs/arquitetura/x-antigo.md").unlink()
         self.gravar("docs/arquitetura/y.md", "CARD-X\n", base=self.contrib)
-        self.assertEqual(self.premissas(), [(LINHA.replace("docs/arquitetura/x-antigo.md", f"{self.contrib}/docs/arquitetura/y.md"), True)])
+        self.assertEqual(self.premissas(), [(trocar(LINHA, "docs/arquitetura/x-antigo.md", f"{self.contrib}/docs/arquitetura/y.md"), True)])
 
     def test_t8_citacao_so_no_fora_do_escopo_nao_dispensa(self):
         self.assertEqual(self.premissas(fora="- docs/arquitetura/x-antigo.md fica para outro"), [(LINHA, True)])
@@ -180,9 +181,9 @@ class FimAFim(Repositorio):
         self.assertEqual(rc, 0, saida)
         arq = self.proj / "docs" / "briefs" / "exemplo-software-architect-1.md"
         texto = arq.read_text(encoding="utf-8").split("\n", 1)[1]  # sem o comentário do gerador
-        texto = texto.replace("Cobre: E1.1\n", "Cobre: E1.1\n\n## Objetivo\nDesenhar X (E1).\n")
-        texto = texto.replace("- PREENCHER: o que esta etapa entrega, cada item citando o ID do pedido\n", f"{linhas}\n")
-        texto = texto.replace("- arquivos: PREENCHER: caminhos, pastas/ ou globs que esta etapa toca, tirados do desenho",
+        texto = trocar(texto, "Cobre: E1.1\n", "Cobre: E1.1\n\n## Objetivo\nDesenhar X (E1).\n")
+        texto = trocar(texto, "- PREENCHER: o que esta etapa entrega, cada item citando o ID do pedido\n", f"{linhas}\n")
+        texto = trocar(texto, "- arquivos: PREENCHER: caminhos, pastas/ ou globs que esta etapa toca, tirados do desenho",
                               "- arquivos: docs/arquitetura/x-novo.md")
         texto = texto[:texto.index("## Marca de corte")] + texto[texto.index("## Pronto quando"):]
         pronto = texto.index("## Pronto quando")  # o arquiteto não tem Bash: só a prova de arquivo (v049 E1.3096)

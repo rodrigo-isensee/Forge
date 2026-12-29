@@ -16,6 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("catraca", Path(__file__).resolve().parent / "catraca.py")
 catraca = importlib.util.module_from_spec(_spec)
@@ -100,7 +101,7 @@ class SoQuandoAfrouxa(unittest.TestCase):
 
     def endurece(self):
         """A12: o hook barra mais um caminho, com a fixture de bloqueio nova."""
-        self.repo.escreve(HOOK, "RAIZES = ('/etc', '/root')\n" + CODIGO.replace("'/etc'", "RAIZES"))  # nome novo comum
+        self.repo.escreve(HOOK, "RAIZES = ('/etc', '/root')\n" + trocar(CODIGO, "'/etc'", "RAIZES"))  # nome novo comum
         self.repo.escreve(FIX + "root-bloqueia.json", json.dumps({**BLOQ, "entrada": {"p": "/root/x"}}))
         self.repo.commit()
 
@@ -177,7 +178,7 @@ class SoQuandoAfrouxa(unittest.TestCase):
         self.endurece()
         velho = self.head()
         self.publica(sha=velho)
-        self.repo.escreve(HOOK, CODIGO.replace("return 2", "return 0"))
+        self.repo.escreve(HOOK, trocar(CODIGO, "return 2", "return 0"))
         self.repo.commit()
         self.gh.pr["headRefOid"] = self.head()
         self.pede()
@@ -206,7 +207,7 @@ class SoQuandoAfrouxa(unittest.TestCase):
         self.endurece()
         n = self.publica(afrouxa="")
         assinado = self.gh.comentarios[n]
-        lidos = iter([{**assinado, "body": assinado["body"].replace("parecer: aprovado\n", "parecer: aprovado\nafrouxa: não\n")}])
+        lidos = iter([{**assinado, "body": trocar(assinado["body"], "parecer: aprovado\n", "parecer: aprovado\nafrouxa: não\n")}])
         self.gh.comentarios = type("Leituras", (dict,), {"__getitem__": lambda s, k: next(lidos, assinado)})()
         self.pede()
         self.gh = None
@@ -341,7 +342,7 @@ class SoQuandoAfrouxa(unittest.TestCase):
 
     def test_a12_nome_novo_de_modulo_ja_importado_mantem_a_dispensa(self):
         self.endurece()
-        self.repo.escreve(HOOK, (self.repo.dir / HOOK).read_text(encoding="utf-8").replace("import path", "import path, sep"))
+        self.repo.escreve(HOOK, trocar((self.repo.dir / HOOK).read_text(encoding="utf-8"), "import path", "import path, sep"))
         self.repo.commit()
         self.publica()
         self.assertNotIn(protegido(HOOK), self.resta())
