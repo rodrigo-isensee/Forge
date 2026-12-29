@@ -3,16 +3,16 @@ aberto depois da mudança sem a linha `DECISÃO DO DONO (...): recibo confirmado
 hora no futuro, que reprova desde a 0.43.3 (EJ 63/79)."""
 import sys
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
 from test_voltas import FORGE_CHECK, Raiz  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "brief"
 PEDIDO = (FIXTURES / "pedido.md").read_text(encoding="utf-8")
 BRIEF = (FIXTURES / "etapa-outro-papel.md").read_text(encoding="utf-8")
-DATA_DO_RECIBO = SourceFileLoader("forge_check_historico_hora", FORGE_CHECK).load_module().DATA_DO_RECIBO
+DATA_DO_RECIBO = carregar("forge_check_historico_hora", FORGE_CHECK).DATA_DO_RECIBO
 ULTIMA_DECISAO = 'DECISÃO DO DONO (2026-01-02): "sem custo".\n'
 
 

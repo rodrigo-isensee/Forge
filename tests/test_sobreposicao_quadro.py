@@ -11,12 +11,12 @@ import sys
 import tempfile
 import time
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
@@ -950,7 +950,7 @@ def secao(titulo, *cartoes):
     return f"## {titulo}\n| {' | '.join(fc.COLUNAS)} |\n|---|---|---|---|---|---|---|\n" + "".join(f"| {c} |\n" for c in cartoes)
 
 
-fc = SourceFileLoader("forge_check_quadro", str(FERRAMENTA)).load_module()
+fc = carregar("forge_check_quadro", FERRAMENTA)
 NOTA = "# Quadro\n\n> nota do agile-coach: fica byte a byte\n\n"
 QUADRO = NOTA + secao("Em andamento (WIP 1 por agente)", "K-1 | Da ponte | p-1 | forge:dev | 2026-09-01 | x | y",
                       "K-9 | Sem movimento | p-1 | forge:qa | 2026-09-01 | x | y", "K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y") + \

@@ -8,11 +8,11 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
@@ -90,7 +90,7 @@ class Rodar(unittest.TestCase):
 class PqCitaORun(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.fc = SourceFileLoader("forge_check_run", FORGE_CHECK).load_module()
+        cls.fc = carregar("forge_check_run", FORGE_CHECK)
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-run-pq-"))
@@ -149,7 +149,7 @@ class TmpdirDaProva(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.fc = SourceFileLoader("forge_check_tmpdir", FORGE_CHECK).load_module()
+        cls.fc = carregar("forge_check_tmpdir", FORGE_CHECK)
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-prova-tmpdir-")).resolve()
@@ -223,7 +223,7 @@ class PrazoDoPqComCi(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.fc = SourceFileLoader("forge_check_prazo_do_pq", FORGE_CHECK).load_module()
+        cls.fc = carregar("forge_check_prazo_do_pq", FORGE_CHECK)
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-prazo-pq-")).resolve()

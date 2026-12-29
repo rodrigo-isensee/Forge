@@ -6,15 +6,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
-fc = SourceFileLoader("forge_check_portao", str(AQUI.parent / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_portao", AQUI.parent / "bin" / "forge-check")
 
 CORPO = "".join(f"linha {i}\n" for i in range(1, 21))
 

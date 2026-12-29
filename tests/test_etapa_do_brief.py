@@ -9,19 +9,19 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR; teste sem rede)
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 import test_estado_da_branch as eb  # noqa: E402  (B1: o repositório com origin e a volta)
 from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")
-fc = SourceFileLoader("forge_check_etapa_do_brief", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_etapa_do_brief", FORGE_CHECK)
 
 PEDIDO = """---
 id: exemplo

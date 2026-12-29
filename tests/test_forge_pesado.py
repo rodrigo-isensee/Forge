@@ -13,13 +13,13 @@ import tempfile
 import threading
 import time
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "tests"))
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 BIN = RAIZ / "bin" / "forge-pesado"
 PID_MORTO = 4_194_303 + 1  # acima do pid_max de 64 bits do Linux: nunca é processo vivo
@@ -196,7 +196,7 @@ class TravaQueSomeNaLeitura(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.fp = SourceFileLoader("forge_pesado_corrida", str(BIN)).load_module()
+        cls.fp = carregar("forge_pesado_corrida", BIN)
 
     def setUp(self):
         self.run_dir = Path(tempfile.mkdtemp(prefix="forge-pesado-corrida-"))

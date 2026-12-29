@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-testes-vermelho-k",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o testes.log grava o filtro da rodada restrita",
+      "arquivo": "bin/forge-testes",
+      "de": ".replace(\" \", \"\\\\x20\") if filtros else \"\"",
+      "para": ".replace(\" \", \"\\\\x20\") if False else \"\"",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o padrão com curinga não ganha outro curinga nas pontas",
+      "arquivo": "bin/forge-testes",
+      "de": "{f: f if \"*\" in f else f\"*{f}*\" for f in filtros}",
+      "para": "{f: f if False else f\"*{f}*\" for f in filtros}",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_repetido_soma_e_o_curinga_vale_como_no_unittest"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o filtro só vai ao executor quando foi pedido, e vai quando foi",
+      "arquivo": "bin/forge-testes",
+      "de": "{json.dumps(filtros)}\"] if filtros else []",
+      "para": "{json.dumps(filtros)}\"] if False else []",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_nao_casa_com_nada_nao_vira_prova"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "o registro só é lido depois de o módulo rodar com o filtro",
+      "arquivo": "bin/forge-testes",
+      "de": "if rodar_modulo(copia, modulo, registro, prazo, filtros) else None",
+      "para": "if True else None",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "a cópia em que o filtro não casou com nada é apontada",
+      "arquivo": "bin/forge-testes",
+      "de": "vazios = [l for l in lados if not lados[l]]",
+      "para": "vazios = [l for l in lados if False]",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_que_nao_casa_com_nada_nao_vira_prova"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o modo do testes.log separa a rodada restrita da inteira",
+      "arquivo": "bin/forge-testes",
+      "de": "\"vermelho-restrito\" if filtros else \"vermelho\"",
+      "para": "\"vermelho-restrito\" if True else \"vermelho\"",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_sem_filtro_a_saida_e_o_registro_seguem_como_eram"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "a recusa do M.Classe.teste só vale com filtro",
+      "arquivo": "bin/forge-testes",
+      "de": "        if args.filtros and any(map(TESTE_NO_FIM.search, modulos_pedidos)):",
+      "para": "        if any(map(TESTE_NO_FIM.search, modulos_pedidos)):",
+      "testes": [
+        "tests.test_forge_testes_vermelho_teste.VermelhoPorTeste.test_teste_pedido_roda_so_ele_e_da_o_veredito_dele"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "a recusa do filtro só vale para M.Classe.teste, não para módulo ou classe",
+      "arquivo": "bin/forge-testes",
+      "de": "        if args.filtros and any(map(TESTE_NO_FIM.search, modulos_pedidos)):",
+      "para": "        if args.filtros:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_k.VermelhoComFiltro.test_filtro_roda_so_o_que_casa_e_a_saida_diz_que_foi_restrita"
+      ]
+    }
+  ]
+}
