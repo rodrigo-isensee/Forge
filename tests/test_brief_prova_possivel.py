@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_pq_entrega_do_head as pq  # noqa: E402  (os módulos, não as classes: os testes deles não rodariam de novo aqui)
@@ -49,8 +50,9 @@ class ProvaDaEntrega(unittest.TestCase):
         self.assertIn("nenhum brief selado e intacto do pedido", r.stdout)
 
     def test_pedido_fora_do_clone_leva_a_raiz(self):
-        linha = fc.pq_da_entrega_pelo_ci("PQ-3", "bin/forge-check", "p1", "melhoria/x", "/x/pedidos")
-        self.assertTrue(linha.startswith("- PQ-3 (cmd, do autor): `bin/forge-check entrega --pedido p1 --raiz-pedidos /x/pedidos --branch"))
+        for forge, forma in ((True, "--pedido exemplo"), (False, "exemplo")):
+            with self.subTest(forge=forge), mock.patch.object(fc, "pasta_fora_do_clone", return_value="/x/pedidos"):
+                self.assertIn(f"`forge-check entrega {forma} --raiz-pedidos /x/pedidos --branch melhoria/x ", self.gerar("codigo", "E1.1", forge=forge))
 
     def test_fora_do_forge_diz_como_gravar_os_logs(self):
         saida = self.gerar("codigo", "E1.1", forge=False)

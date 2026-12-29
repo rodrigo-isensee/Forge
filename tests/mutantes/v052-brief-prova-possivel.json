@@ -16,8 +16,8 @@
       "id": "PP-M2",
       "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): o pedido fora do clone leva o --raiz-pedidos",
       "arquivo": "bin/forge-check",
-      "de": "    fora = f\" --raiz-pedidos {caminho_impresso(pasta)}\" if pasta else \"\"",
-      "para": "    fora = \"\"",
+      "de": "            fora = f\" --raiz-pedidos {caminho_impresso(pasta)}\" if pasta else \"\"",
+      "para": "            fora = f\" --raiz-pedidos {caminho_impresso(pasta)}\" if False else \"\"",
       "testes": [
         "tests.test_brief_prova_possivel.ProvaDaEntrega"
       ]
@@ -46,8 +46,8 @@
       "id": "PP-M5",
       "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): a volta no Forge prova pela forma por pedido",
       "arquivo": "bin/forge-check",
-      "de": "    if seguro and pelo_ci:",
-      "para": "    if False:",
+      "de": "comando, pedido_id, branch) if pelo_ci else",
+      "para": "comando, pedido_id, branch) if not pelo_ci else",
       "testes": [
         "tests.test_brief_prova_possivel.ProvaDaVolta"
       ]
@@ -56,8 +56,8 @@
       "id": "PP-M6",
       "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): a volta fora do Forge diz como gravar os logs",
       "arquivo": "bin/forge-check",
-      "de": "([COMO_GRAVAR_OS_LOGS] if seguro and not pelo_ci else [])",
-      "para": "([COMO_GRAVAR_OS_LOGS] if seguro and pelo_ci else [])",
+      "de": "                                        COMO_GRAVAR_OS_LOGS + \"\\n\"]",
+      "para": "                                        ]",
       "testes": [
         "tests.test_brief_prova_possivel.ProvaDaVolta"
       ]
@@ -66,8 +66,8 @@
       "id": "PP-M7",
       "guarda": "BRIEF-GERAR-DEFEITOS 1C (E900.755): o brief de parecer prova o commit local, não o envio",
       "arquivo": "bin/forge-check",
-      "de": "PQ_DO_COMMIT_DO_PARECER.format(branch=branch) if etapa in ETAPAS_DE_PARECER else",
-      "para": "PQ_DO_COMMIT_DO_PARECER.format(branch=branch) if False else",
+      "de": "PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH)",
+      "para": "PQ_DO_PUSH",
       "testes": [
         "tests.test_brief_prova_possivel.ChecksEParecer"
       ]
