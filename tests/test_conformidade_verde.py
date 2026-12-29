@@ -769,7 +769,7 @@ class TrocaDeBranchAtrasDoBusybox(CloneDoForge):  # A8 da segurança (S21): nem 
 
 class CorpoDoPrNoBrief(ComProjeto):
     """BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): o PQ da catraca que o `brief gerar` escreve passa pela conformidade; o mesmo
-    comando com `$TMPDIR` no lugar do caminho literal ela recusa (a sonda morde)."""
+    corpo lido por `$(cat $TMPDIR/...)` para a catraca, a forma antiga com variável, ela recusa (a sonda morde)."""
 
     def test_o_pq_da_catraca_do_brief_passa_e_com_tmpdir_nao(self):
         import importlib.machinery
@@ -781,7 +781,7 @@ class CorpoDoPrNoBrief(ComProjeto):
         with mock.patch.object(fc, "e_o_forge", return_value=True):
             linha = fc.pqs_de_pre_envio(RAIZ, "codigo", "", "melhoria/x")[0]
         comando, corpo = re.search(r"`([^`]+)`", linha).group(1), fc.corpo_do_pr("melhoria/x")
-        self.assertIn(f"$(cat {corpo})", comando)
-        for c, rc in ((comando, 0), (comando.replace(corpo, "$TMPDIR/corpo-x.md"), 2)):
+        self.assertIn(f"--corpo {corpo}", comando)
+        for c, rc in ((comando, 0), ('PR_BODY="$(cat $TMPDIR/corpo-x.md)" python3 tests/catraca.py --modo pr-texto', 2)):
             r = self.rodar("Bash", {"command": c}, "forge:tech-lead")
             self.assertEqual(r.returncode, rc, f"{c}: {r.stderr}")

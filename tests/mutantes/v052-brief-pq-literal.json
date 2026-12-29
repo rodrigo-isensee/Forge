@@ -1,0 +1,103 @@
+{
+  "pedido": "v052-brief-pq-literal",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PL-M1",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a prova da descrição do PR não lê variável do shell",
+      "arquivo": "bin/forge-check",
+      "de": "`bin/forge-check pronto --so-corpo --corpo {corpo}`",
+      "para": "`PR_BODY=$(cat {corpo}) python3 tests/catraca.py --modo pr-texto`",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita"
+      ]
+    },
+    {
+      "id": "PL-M2",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a prova dos afetados leva a linha das refs, como o git a passa",
+      "arquivo": "bin/forge-check",
+      "de": "%(refname) %(objectname) %(refname) {'0' * 40}'",
+      "para": "%(refname) %(refname) {'0' * 40}'",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_os_afetados_trazem_a_linha_pronta"
+      ]
+    },
+    {
+      "id": "PL-M3",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a receita dos logs não abre com chaves",
+      "arquivo": "bin/forge-check",
+      "de": "`(<comando>) >> \"\n                       \"<log> 2>&1 &&",
+      "para": "`{ <comando>; } >> \"\n                       \"<log> 2>&1 &&",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita"
+      ]
+    },
+    {
+      "id": "PL-M4",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a receita dos logs grava o head sem $(...)",
+      "arquivo": "bin/forge-check",
+      "de": "`git log -1 --format=head=%H > <log>` e, na",
+      "para": "`echo head=$(git rev-parse HEAD) > <log>` e, na",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.VoltaLiteral.test_a_volta_fora_do_forge_tambem"
+      ]
+    },
+    {
+      "id": "PL-M5",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o brief diz como gravar o código de saída",
+      "arquivo": "bin/forge-check",
+      "de": "(`R-DECISAO`).\", COMO_LER_O_RC]",
+      "para": "(`R-DECISAO`).\"]",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_todo_brief_diz_como_gravar_o_codigo_de_saida"
+      ]
+    },
+    {
+      "id": "PL-M6",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o --so-corpo não roda os outros passos",
+      "arquivo": "bin/forge-check",
+      "de": "    if so_corpo:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_bom_sai_0_sem_rodar_os_outros_passos"
+      ]
+    },
+    {
+      "id": "PL-M7",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o corpo reprovado sai 1",
+      "arquivo": "bin/forge-check",
+      "de": "        return min(len(falhas), 1)",
+      "para": "        return 0",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_que_a_catraca_reprova_sai_1_com_o_motivo"
+      ]
+    },
+    {
+      "id": "PL-M8",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o --so-corpo da linha de comando chega ao cmd_pronto",
+      "arquivo": "bin/forge-check",
+      "de": "a.corpo, a.so_corpo)",
+      "para": "a.corpo)",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_bom_sai_0_sem_rodar_os_outros_passos"
+      ]
+    },
+    {
+      "id": "PL-M9",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a branch fora da forma não vai ao shell",
+      "arquivo": "bin/forge-check",
+      "de": "\"<corpo do PR>\", \"<branch>\", f",
+      "para": "\"<corpo do PR>\", ramo, f",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_branch_fora_da_forma_fica_com_o_marcador"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "corpo or '<corpo do PR>'",
+      "motivo": "o marcador do corpo entrou no `else` do `if corpo` da mesma função, provado por BD2-M5, BD2-M6 e PL-M9"
+    }
+  ]
+}
