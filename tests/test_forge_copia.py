@@ -39,7 +39,8 @@ class Base(unittest.TestCase):
         self.pasta.mkdir(parents=True)
         self.fora = Path(t.name).resolve() / "fora"
         self.fora.mkdir()
-        self.env = sem_manutencao({**os.environ, "HOME": str(self.home), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+        self.casa = {"HOME": str(self.home), "XDG_STATE_HOME": str(self.home / ".local" / "state")}  # a trava nunca é a da máquina (AR-4)
+        self.env = sem_manutencao({**os.environ, **self.casa, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
         self.origem = self.pasta / "origem"
         self.git(self.pasta, "init", "-q", "-b", "develop", str(self.origem))
         self.git(self.origem, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i")
@@ -818,7 +819,7 @@ class Limpar(Base):
     def test_clone_com_worktree_ligada_fica(self):
         d = self.clone()
         self.git(d, "worktree", "add", "-q", "-b", "outra", str(self.pasta / "wt" / "lig"), "origin/develop")
-        self.fica(d, "worktree ligada")
+        self.fica(d, "tem worktree ligada; ele fica")  # o motivo inteiro: o do registro em worktrees/ também diz "worktree ligada"
 
     def test_pr_aberto_fica(self):
         self.estados.write_text("CLOSED false\nOPEN false\n")
@@ -836,12 +837,14 @@ class Limpar(Base):
     def test_escrita_durante_a_consulta_ao_gh_fica(self):
         d = self.clone()
         mod = SourceFileLoader("forge_copia_corrida", str(BIN)).load_module()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.origem)  # o limpar confere o origin da pasta corrente
 
         def escreve(*_):  # A2: alguém escreve na cópia enquanto o gh responde
             (d / "novo").write_text("x\n")
 
         erro = io.StringIO()
-        with mock.patch.dict(os.environ, {"HOME": str(self.home)}), mock.patch.object(mod, "fim_do_item", side_effect=escreve), \
+        with mock.patch.dict(os.environ, self.casa), mock.patch.object(mod, "fim_do_item", side_effect=escreve), \
                 redirect_stderr(erro):
             rc = mod.main(["limpar", str(d)])
         self.assertEqual(rc, 2, erro.getvalue())
@@ -1057,14 +1060,17 @@ class Limpar(Base):
     def test_rm_que_falha_sai_1_e_diz(self):
         d = self.clone()
         mod = SourceFileLoader("forge_copia_limpar", str(BIN)).load_module()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.origem)  # o limpar confere o origin da pasta corrente
         erro = io.StringIO()
-        with mock.patch.dict(os.environ, {"HOME": str(self.home)}), mock.patch.object(mod, "fim_do_item", return_value=None), \
+        with mock.patch.dict(os.environ, self.casa), mock.patch.object(mod, "fim_do_item", return_value=None), \
                 mock.patch.object(mod.shutil, "rmtree", side_effect=OSError(13, "negado")), redirect_stderr(erro):
             rc = mod.main(["limpar", str(d)])
         self.assertEqual(rc, 1, erro.getvalue())
         self.assertIn("não consegui apagar", erro.getvalue())
-        self.assertTrue(d.is_dir())
-
+        sobra, = (d.parent / ".lixo").iterdir()  # inteira e já conferida: o varrer --apagar a termina
+        self.assertIn(f"está em .lixo/{sobra.name!r}", erro.getvalue())
+        self.assertTrue(sobra.name.endswith("-ok") and (sobra / ".git").is_dir(), sobra)
 
     # COPIA-LIMPAR-SECO: o --seco faz a mesma conferência do limpar e nunca apaga nem renomeia nada.
     def arvore(self, d):

@@ -88,6 +88,12 @@ próprio também segura. A conferência não entra no submódulo.
 COPIA-LIMPAR-CONFIG (limpar e varrer): a cópia com config local fora da lista permitida do varrer fica, lida antes do status e
 relida antes de apagar e antes da busca na rede feita na cópia; o motivo diz a chave, sem o valor e com `***` no lugar da
 parte que tenha endereço. A busca do PR mesclado não entra em submódulo.
+COPIA-LIMPAR-CORRIDA (limpar, v052 E900.719): o clone sai como a worktree, por troca de nome para o .lixo/ da pasta das cópias, e é conferido
+de novo ali: o que foi escrito no meio o devolve ao nome (sai 1, com o motivo). Parado no meio, o varrer --apagar da pasta das cópias
+devolve ou termina a sobra. A cópia de outro origin que o da pasta de onde o limpar roda fica (sai 2).
+COPIA-LIMPAR-LIXO-E-TRAVA (limpar, v052 E900.747): apaga com a trava do varrer --apagar no modo dividido (dois limpar não se barram);
+com a limpeza geral em curso, a cópia fica (sai 2) e basta repetir. A cópia mais abaixo também passa pelo .lixo/ da pasta das cópias:
+parada antes da nova conferência, o varrer --apagar a devolve à pasta das cópias, não à pasta de dentro.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
@@ -130,7 +136,8 @@ base de objetos do origin do principal (E1.4117), com a trava dela na mão: ocup
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
-(+refs/heads/*, sem prune); --desligar a apaga (a cópia que a usa perde os objetos). Antes do rename, o .novo passa pelo fsck
+(+refs/heads/*, sem prune); --desligar a apaga, só sem cópia que dependa dela (COPIA-BASE-EM-USO, v052 E900.754: sai 2, diz quais e
+como soltar; o que não se lê conta; o --help diz onde procura e o que não vê). Antes do rename, o .novo passa pelo fsck
 --full, sem alternates, e ganha forge.conferida; a base sem ela passa pelo fsck antes do fetch (E1.2154: o principal, que o agente
 escreve, não põe objeto falso na base). Recusa (sai 2, nada escrito): no sandbox (SANDBOX_RUNTIME) ou com a pasta de estado e o
 que ele deixa o agente escrever se cruzando, nas duas direções (o repositório, a pasta das cópias, o allowWrite dos settings.json
@@ -1695,15 +1702,21 @@ def url_normal(url):
     return u.removesuffix(".git")
 
 
+OUTRO_ORIGIN = "o origin dela não é o desta pasta (clone de outro repositório fica; rode o limpar no repositório dela)"
+
+
+def outro_origin(g):
+    """COPIA-LIMPAR-CORRIDA (I2312-0735): a cópia é de outro repositório (o origin não é o da pasta de onde o limpar roda) ou não se leu."""
+    aqui, dela = ler(["git", "remote", "get-url", "origin"]), ler([*g, "remote", "get-url", "origin"])
+    return bool(aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]))
+
+
 def fora_do_fechamento(g, real, worktree, base):
     """FORGE-COPIA-CAMINHO-REAL: None se a cópia em --detach é o clone do fechamento (o --d2, ou o da develop que o forge-fechar pede):
-    clone, não worktree, do mesmo origin da pasta de onde o limpar roda, sem branch local além da padrão do clone e com o HEAD contido
-    na base; senão o motivo para ela ficar."""
+    clone, não worktree, sem branch local além da padrão do clone e com o HEAD contido na base; senão o motivo para ela ficar. O mesmo
+    origin da pasta de onde o limpar roda é do outro_origin."""
     if worktree:
         return "a cópia não está numa branch (só o clone em --detach do fechamento sai; a worktree fica)"
-    aqui, dela = ler(["git", "remote", "get-url", "origin"]), ler([*g, "remote", "get-url", "origin"])
-    if aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]):
-        return "a cópia não está numa branch e o origin dela não é o desta pasta (clone de outro repositório fica)"
     padrao = "refs/heads/" + ler([*g, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"])[1].strip().removeprefix("refs/remotes/origin/")
     rc, locais = ler([*g, "for-each-ref", "--format=%(refname)", "refs/heads/"])
     if rc or any(b != padrao for b in locais.split()):  # o clone de item (--branch) posto em --detach não é o do fechamento
@@ -1748,6 +1761,8 @@ def avaliar(destino, base, env=None, comum=None):
     if motivo:
         return motivo, None
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
+    if outro_origin(g):
+        return f"a cópia {real} fica: {OUTRO_ORIGIN}", None
     antes = sujeira(g, real, worktree, branch)
     if antes:
         return antes, None
@@ -1763,58 +1778,73 @@ def avaliar(destino, base, env=None, comum=None):
 def apagar(g, real, worktree, branch, solto):
     """Apaga a cópia que o avaliar soltou, depois de conferir a sujeira de novo. Devolve 0, 1 ou 2."""
     try:
-        conferida_em = os.lstat(real)  # a pasta que a sujeira confere; a worktree só sai se a movida for ela (E1.2949)
+        conferida_em = os.lstat(real)  # a pasta que a sujeira confere; a cópia só sai se a movida for ela (E1.2949)
     except OSError:
         return recusa(f"a cópia {real} sumiu durante a consulta ao gh")
     depois = config_fora(g, real) or sujeira(g, real, worktree, branch)  # de novo, logo antes de apagar: a escrita feita durante a consulta ao gh não se perde (A2)
     if depois:
         return recusa(f"{depois} (mudou durante a consulta ao gh)")
-    if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)
-        try:
-            fica = tirar_worktree(g, real, (conferida_em.st_dev, conferida_em.st_ino), branch)
-        except OSError as e:
-            print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
-            return 1
-        if fica:
-            print(f"forge-copia: a worktree {real} fica: {fica}", file=sys.stderr)
-            return 1
-    else:
-        try:
-            shutil.rmtree(real)
-        except OSError as e:
-            print(f"forge-copia: não consegui apagar {real}: {e.strerror}", file=sys.stderr)
-            return 1
+    marca = conferida_em.st_dev, conferida_em.st_ino
+    try:
+        if worktree:  # como o varrer --apagar: nunca `git worktree remove` (E1.2949)
+            fica = tirar_worktree(g, real, marca, branch)
+        else:
+            fica = pelo_lixo(real, marca, branch)
+    except OSError as e:
+        print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
+        return 1
+    if fica:
+        print(f"forge-copia: a cópia {real} fica: {fica}", file=sys.stderr)
+        return 1
     de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
     print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)")
     return 0
 
 
-def mudou_no_lixo(dentro, comum, ident, branch):
-    """COPIA-APAGA-AO-ENVIAR: o que mudou na worktree do limpar entre a última conferência e a troca de nome, ou None. O GIT_DIR vai
-    explícito: achado pelo .git, o git poderia regravar na administração o caminho do .lixo. Sem gh nem rede: o commit novo não se perde,
-    porque a branch fica; por isso basta o HEAD seguir nela."""
-    g = ["/usr/bin/env", f"GIT_DIR={os.path.join(comum, 'worktrees', ident)}", f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
+def mudou_no_lixo(dentro, admin, branch):
+    """COPIA-APAGA-AO-ENVIAR: o que mudou na cópia do limpar entre a última conferência e a troca de nome, ou None. O GIT_DIR vai
+    explícito: achado pelo .git, o git poderia regravar na administração (`admin`, absoluta; no clone, `.git`) o caminho do .lixo. Na
+    worktree, sem gh nem rede: o commit novo não se perde, porque a branch fica; por isso basta o HEAD seguir nela. No clone
+    (COPIA-LIMPAR-CORRIDA) o commit sairia com a pasta, e a conferência é a inteira. Em --detach, a `branch` é vazia, e o HEAD segue solto."""
+    g = ["/usr/bin/env", f"GIT_DIR={os.path.join(dentro, admin)}", f"GIT_WORK_TREE={dentro}", "git", *BLINDADO, "-C", dentro]
     if fora := config_fora(g, dentro):
         return fora
-    if ler([*g, "symbolic-ref", "-q", "HEAD"]) != (0, f"refs/heads/{branch}\n"):
+    if outro_origin(g):
+        return OUTRO_ORIGIN
+    if ler([*g, "symbolic-ref", "-q", "HEAD"]) != ((0, f"refs/heads/{branch}\n") if branch else (1, "")):
         return "a branch dela mudou"
-    return sujeira(g, dentro, True, branch, commits=False)
+    return sujeira(g, dentro, admin != ".git", branch, commits=False)  # o commits=False só vale na worktree
 
 
 def tirar_worktree(g, real, marca, branch):
-    """WORKTREE-REMOVE-SEGUE-LINK no limpar (v049 E1.2949): a worktree sai como no remover do varrer --apagar, por troca de nome
-    para o .lixo/ e rmtree pelos fds abertos sem seguir link, e a administração <comum>/worktrees/<id> dela depois, pelo fd; nunca
-    `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. A pasta movida tem de ser a conferida
-    (`marca`: dispositivo e inode); senão volta ao nome. None se saiu, senão o motivo para ela ficar; OSError ao apagar sobe."""
+    """WORKTREE-REMOVE-SEGUE-LINK no limpar (v049 E1.2949): a worktree sai pelo_lixo, e a administração <comum>/worktrees/<id> dela
+    depois, pelo fd; nunca `git worktree remove` nem `prune`, que apagam pelo caminho e seguem o link trocado no meio. None se saiu,
+    senão o motivo para ela ficar; OSError ao apagar sobe."""
     comum = os.path.realpath(ler([*g, "rev-parse", "--path-format=absolute", "--git-common-dir"])[1].strip())
     ident = administracao(real, comum)  # confere que <comum>/worktrees/<id> aponta para ela: o comum lido errado não passa
     if ident is None:
         return "a administração da worktree em <comum>/worktrees não aponta para ela (ou não abre sem seguir link)"
     if os.path.lexists(os.path.join(comum, "worktrees", ident, "locked")):
         return "worktree travada (git worktree lock)"
-    casa, lixo = abrir_pasta(os.path.dirname(real))
+    fica = pelo_lixo(real, marca, branch, os.path.join(comum, "worktrees", ident))
+    if not fica:
+        tirar_administracao(comum, ident)
+    return fica
+
+
+def pelo_lixo(real, marca, branch, admin=".git"):
+    """COPIA-LIMPAR-CORRIDA (v052 E900.719): a cópia do limpar, clone ou worktree (`admin`: a administração dela), sai como no remover do
+    varrer --apagar, por troca de nome para o .lixo/, nova conferência ali e rmtree pelos fds abertos sem seguir link: o que foi escrito
+    entre a conferência e a troca a devolve ao nome. A pasta movida tem de ser a conferida (`marca`: dispositivo e inode); senão volta
+    ao nome. None se saiu, senão o motivo para ela ficar; OSError ao apagar sobe. O .lixo/ é o da pasta das cópias, o único que o varrer
+    lê, também para a cópia mais abaixo (COPIA-LIMPAR-LIXO-E-TRAVA); noutra partição, o rename falha e ela fica."""
+    pasta = pasta_das_copias()
+    casa = os.open(os.path.dirname(real), SEM_LINK)  # a pasta de onde ela sai, e a que volta se algo mudou
+    topo, lixo = abrir_pasta(pasta)
     if lixo is None:
+        os.close(casa)
         return f"não abri a pasta dela nem o {LIXO} sem seguir link (é link ou não é pasta)"
+    os.close(topo)
     try:
         nome = os.path.basename(real)
         novo = f"{nome}-{int(time.time())}"
@@ -1827,13 +1857,17 @@ def tirar_worktree(g, real, marca, branch):
             except OSError:
                 os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
-        if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), comum, ident, branch):
+        if fica := mudou_no_lixo(os.path.join(pasta, LIXO, novo), admin, branch):
             return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
-        shutil.rmtree(marcar(lixo, novo), dir_fd=lixo)
+        sobra = marcar(lixo, novo)
+        try:
+            shutil.rmtree(sobra, dir_fd=lixo)
+        except OSError as erro:
+            raise OSError(erro.errno, f"{erro.strerror}; a sobra, já conferida, está em {LIXO}/{sobra!r}, e o varrer --apagar da pasta das "
+                          "cópias a termina") from erro
     finally:
         os.close(casa)
         os.close(lixo)
-    tirar_administracao(comum, ident)
     return None
 
 
@@ -1848,7 +1882,13 @@ def limpar(destino, base, seco=False):
         de = "em --detach (clone do fechamento)" if solto else f"da branch {branch!r} (item acabou)"
         print(f"forge-copia: --seco: a cópia {real!r} {de} sairia: limpa e com tudo na origem; nada apagado")
         return 0
-    return apagar(*copia)
+    trava, motivo = travar_com_a_limpeza()  # só agora: a consulta do item ao gh não segura a limpeza geral, e o apagar relê a cópia
+    if motivo:
+        return recusa(f"a cópia {copia[1]} fica: {motivo}; nada foi apagado")
+    try:
+        return apagar(*copia)
+    finally:
+        os.close(trava)
 
 
 def do_origin(topo):
@@ -2145,6 +2185,28 @@ def travar():
     except OSError:
         return None
     return fd
+
+
+def travar_com_a_limpeza():
+    """COPIA-LIMPAR-LIXO-E-TRAVA: (fd, None) com a trava da limpeza geral no modo dividido, ou (None, motivo): o limpar não corre junto com
+    o varrer --apagar nem com o deps --selar, e dois limpar não se barram. Não espera; morto o processo, o sistema solta a trava. Abre só
+    para leitura: o sandbox não escreve no estado(), e o flock não precisa."""
+    try:
+        os.makedirs(estado(), exist_ok=True)
+        fd = os.open(os.path.join(estado(), "limpeza.trava"), os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as erro:
+        return None, f"não abri a trava da limpeza ({erro}); se ela ainda não existe, rode o mesmo comando uma vez fora do sandbox, que a cria"
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None, "outra limpeza em curso (varrer --apagar ou deps --selar); rode o mesmo comando de novo quando ela acabar"
+    return fd, None
+
+
+def pasta_das_copias():
+    """A pasta que o varrer lê, e o .lixo dela: ~/.forge-contrib/wt; num projeto, <projeto>/.forge/wt."""
+    return raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
 
 
 def abrir_pasta(pasta):
@@ -2498,7 +2560,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
         env = (ramos_vivos(dados[0]), set(), set())
         if not env[0]:
             return recusa("--entregues: o ls-remote do origin falhou, passou do teto ou saiu fora da forma; nada apagado")
-    pasta = raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
+    pasta = pasta_das_copias()
     if apagar and travar() is None:
         return recusa("outra limpeza em curso (ou não abri a trava)")
     casa, lixo = abrir_pasta(pasta) if apagar else (None, None)
@@ -2666,9 +2728,70 @@ def base_de_objetos(desligar):
     except OSError as erro:
         return recusa(f"não consegui travar {base}.trava ({erro}): fora do sandbox, uma atualização por vez")
     try:
+        if desligar and (presas := dependentes(topo, comum, base)):
+            return recusa(f"a base {base} segue no lugar; dependem dela ({len(presas)}):\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
         return atualizar_base(g, url, topo if modo == "local" else None, comum, base, desligar)
     finally:
         os.close(trava)
+
+
+SOLTAR = """O que fazer, em cada cópia e sem agente nela, antes de rodar o --desligar de novo:
+- o item acabou: forge-copia limpar <cópia>
+- ela fica, e `git -C <cópia> fsck` sai 0: `git -C <cópia> repack -adq` e mova o .git/objects/info/alternates dela para fora
+- ela fica, e o fsck dá erro (base estragada): mova antes o alternates para fora e rode `git -C <cópia> fetch --refetch origin`
+Depois de mover, `git -C <cópia> fsck` tem de sair 0; senão, devolva o alternates ao lugar e não desligue a base."""
+
+
+def objetos_do_git(dele):
+    """COPIA-BASE-EM-USO: a pasta objects/ do .git dado: a pasta ou, na worktree, o arquivo que leva ao gitdir e ao commondir."""
+    if not os.path.isdir(dele):
+        texto = conteudo(dele)
+        if not texto.startswith(b"gitdir: "):
+            raise OSError(f"{dele} fora da forma")
+        dele = os.path.join(os.path.dirname(dele), os.fsdecode(texto[8:].rstrip(b"\n")))
+    return os.path.join(dele, os.fsdecode(conteudo(os.path.join(dele, "commondir")).rstrip(b"\n")), "objects")
+
+
+def usa_a_base(objetos, base, vistas=()):
+    """COPIA-BASE-EM-USO: se a pasta de objetos lê da base, direto ou por outra (o git segue o alternates do alternates)."""
+    real = os.path.realpath(objetos)
+    if os.path.commonpath([base, real]) == base:
+        return True
+    if real in vistas:  # o ciclo, e a linha vazia, que dá na própria pasta
+        return False
+    os.stat(real)  # a pasta que falta ou não se lê sobe OSError: o alternates ausente só vale "não usa" com ela no lugar
+    linhas = [x for x in conteudo(os.path.join(real, "info", "alternates")).split(b"\n") if not x.startswith(b"#")]
+    if any(x.startswith(b'"') for x in linhas):
+        raise OSError("alternates com caminho entre aspas")
+    return any(usa_a_base(os.path.join(real, os.fsdecode(x)), base, (*vistas, real)) for x in linhas)
+
+
+def dependentes(topo, comum, base):
+    """COPIA-BASE-EM-USO: o repositório corrente e cada cópia da pasta das cópias, em qualquer nível, que lê da base; o que não se lê
+    conta. Não desce na cópia achada nem em link (a própria pasta das cópias pode ser um repositório: nela, desce)."""
+    achadas, casa = {}, raiz(topo)
+
+    def olhar(onde, dele):
+        try:
+            if usa_a_base(objetos_do_git(dele), base):
+                achadas[os.path.realpath(onde)] = repr(onde)
+        except (OSError, ValueError) as erro:
+            achadas[os.path.realpath(onde)] = f"{onde!r} (não li, conta como dependente: {erro})"
+    olhar(topo, comum)
+    pilha = [casa] if os.path.lexists(casa) else []
+    while pilha:
+        pasta = pilha.pop()
+        try:
+            with os.scandir(pasta) as itens:
+                dentro = {i.name: i.is_dir() for i in itens}
+        except OSError as erro:
+            achadas[pasta] = f"{pasta!r} (não li, conta como dependente: {erro})"
+            continue
+        if ".git" in dentro:
+            olhar(pasta, os.path.join(pasta, ".git"))
+        if pasta == casa or not (".git" in dentro or os.path.islink(pasta)):
+            pilha += [os.path.join(pasta, n) for n, e_pasta in dentro.items() if e_pasta]
+    return sorted(achadas.values())
 
 
 def objetos_da_url(url):
@@ -2781,7 +2904,9 @@ def main(argv=None):
     p.add_argument("--enviadas", action="store_true", help="varrer: solta também a cópia limpa com tudo num ramo vivo do origin")
     p.add_argument("--entregues", action="store_true", help="varrer: só as cópias da fila de entregues, sem gh (fora do sandbox)")
     p.add_argument("--atualizar", action="store_true", help="base: cria ou atualiza a base de objetos (fora do sandbox)")
-    p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox)")
+    p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox); recusa "
+                   "com cópia que dependa dela no repositório corrente ou na pasta das cópias dele; não vê cópia em outro lugar ou dentro de "
+                   "outra cópia, repositório nu, submódulo nem clone em curso")
     p.add_argument("--selar", action="store_true", help="deps: promove as esperas de dependências conferidas a modelo (fora do sandbox)")
     a = p.parse_args(argv)
     if a.base.startswith("-"):
