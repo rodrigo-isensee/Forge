@@ -260,7 +260,7 @@ class Destino(Base):
         pasta = Path(self.ambiente["HOME"]) / ".config" / "gh"
         pasta.mkdir(parents=True)
         (pasta / "config.yml").write_text(f"aliases:\n    junta: pr merge -R {PROJETO}\n", encoding="utf-8")
-        self.refaz(raiz, "gh junta feature/x --merge")
+        self.refaz(raiz, "gh junta feature/x --merge", f"gh junta feature/x --merge -R {FORGE}")
 
     def test_verificar_sem_o_destino_nao_usa_o_atalho(self):
         """O valor padrão não libera: quem chama tem de dizer o destino."""

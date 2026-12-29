@@ -52,7 +52,9 @@ class AtalhoDoReadyEDoMerge(unittest.TestCase):
         return raiz
 
     def hook(self, raiz):
-        return rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), self.ambiente)
+        """O hook na casa fictícia: a área do Forge sai do `pwd`, e com a casa da máquina o clone ficaria fora dela."""
+        with mock.patch.object(test_hooks, "LANCADOR", test_pr_hook_prazo.CASA_FICTICIA + test_hooks.LANCADOR):
+            return rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), self.ambiente)
 
     def test_aprovado_do_mesmo_head_libera_so_lendo_no_prazo(self):
         _comum = modulos_dos_hooks()[0]
