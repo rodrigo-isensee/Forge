@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-autoria-modulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem fcntl a gravação responde False",
+      "arquivo": "hooks/_autoria.py",
+      "de": "    except ImportError:\n        return False",
+      "para": "    except KeyError:\n        return False",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_sem_fcntl_nao_grava_nem_quebra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a base da linha é a do argumento",
+      "arquivo": "hooks/_autoria.py",
+      "de": "registro | {\"base\": os.path.realpath(base)}",
+      "para": "{\"base\": os.path.realpath(base)} | registro",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_a_base_gravada_e_a_do_argumento"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a conferência começa na casa, não na pasta da máquina",
+      "arquivo": "hooks/_autoria.py",
+      "de": "maquina.parts[-2:] == NIVEIS",
+      "para": "False",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_link_para_pasta_vazia_nao_recebe_nada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "as pastas acima também são conferidas",
+      "arquivo": "hooks/_autoria.py",
+      "de": "            _maquina.pasta()  # confere também as pastas acima da casa\n",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_casa_aberta_ao_grupo_nao_grava"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "uma gravação por vez",
+      "arquivo": "hooks/_autoria.py",
+      "de": "                fcntl.flock(trava, fcntl.LOCK_EX)\n",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_a_gravacao_espera_a_trava"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a recusa ao gravar vira False",
+      "arquivo": "hooks/_autoria.py",
+      "de": "    except OSError:\n        return False",
+      "para": "    except KeyError:\n        return False",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_link_em_qualquer_nivel_e_recusado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a casa da leitura é a do pwd",
+      "arquivo": "hooks/_autoria.py",
+      "de": "pwd.getpwuid(os.getuid()).pw_dir",
+      "para": "os.path.expanduser(\"~\")",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_o_ambiente_nao_muda_a_leitura"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem a pasta da máquina a leitura responde None",
+      "arquivo": "hooks/_autoria.py",
+      "de": "    except FileNotFoundError:\n        return None",
+      "para": "    except FileNotFoundError:\n        return []",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_ler_nao_cria_e_distingue_sem_pasta_de_sem_registro"
+      ]
+    }
+  ]
+}

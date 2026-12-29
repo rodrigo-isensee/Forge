@@ -1,0 +1,31 @@
+{
+  "descricao": "VIGIA-PRAZO-TRAVA (v049 E1.4311): na sessão do Forge, o prazo vencido recusa toda linha, também a leitura sem o marcador crítico.",
+  "arquivos": {
+    "src/app.js": "v1\n",
+    ".claude-plugin/plugin.json": "{\"name\": \"forge\"}\n"
+  },
+  "forge": false,
+  "env": {
+    "HOME": "{tmp}/home",
+    "CLAUDE_PROJECT_DIR": "{tmp}/proj"
+  },
+  "forcar": {
+    "onde": "identificar_sessao",
+    "como": "prazo"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat src/app.js"
+    },
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_1",
+    "cwd": "{tmp}/proj",
+    "agent_type": "forge:tech-lead"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "não decidiu",
+    "erros_log": "prazo de"
+  }
+}

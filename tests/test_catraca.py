@@ -2749,8 +2749,9 @@ class PoliticaDeConformidade(Base):
 
     def test_hooks_e_validador_que_decidem_o_bloqueio_sao_protegidos(self):
         """Review #57: `parecer.py` (e_clone_do_forge), `_comum.py` (falhar_fechado, executar) e o `forge-check`
-        (validade do parecer que o hook `parecer` e o modo `pareceres` consultam) decidem o bloqueio."""
-        for rel in ("hooks/parecer.py", "hooks/_comum.py", "bin/forge-check"):
+        (validade do parecer que o hook `parecer` e o modo `pareceres` consultam) decidem o bloqueio.
+        `_autoria.py` e `_maquina.py` guardam o registro que fica na pasta da máquina (v052 E900.523)."""
+        for rel in ("hooks/parecer.py", "hooks/_comum.py", "bin/forge-check", "hooks/_autoria.py", "hooks/_maquina.py"):
             with self.subTest(rel):
                 self.assertIn(rel, catraca.PROTEGIDOS)
                 repo = Repo()
