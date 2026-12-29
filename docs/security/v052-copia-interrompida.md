@@ -16,7 +16,7 @@ data: 2026-12-28
 - afrouxamento real: não. Toda sobra que saía sem conferir passa a ser conferida, e nenhuma trava sai (motivo na seção "Afrouxamento").
 
 ## Gatilhos
-Gatilhos: nenhum da lista da `R-SEGURANCA`; review pedido no brief, por remover pasta fora do sandbox, ao lado do sandbox vivo.
+Gatilhos: controle do Forge em caminho protegido da catraca (`bin/forge-copia`).
 
 ## Achados
 
