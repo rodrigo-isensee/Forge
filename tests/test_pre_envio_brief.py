@@ -47,10 +47,10 @@ id: exemplo
 DECISÃO DO DONO (2026-01-01): "A".
 """
 
-CATRACA = "python3 tests/catraca.py --modo pr-texto"
+CATRACA = "bin/forge-check pronto --so-corpo --corpo "
 TEXTO = "`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo tests.test_metricas_texto " \
         "tests.test_orcamento_instrucao`"
-AFETADOS = "`FORGE_PREPUSH_SUITE=afetados .githooks/pre-push`"
+AFETADOS = "`bin/forge-testes --afetados --base refs/remotes/origin/develop`"
 ACHADOS = "`python3 -m unittest tests.test_forge_mutante.ConferirTodas`"
 
 
@@ -402,14 +402,14 @@ class SemPrECorpoLiteral(unittest.TestCase):
 
     def test_corpo_do_pr_em_caminho_literal(self):  # que a conformidade aceita: tests/test_conformidade_verde.py, CorpoDoPrNoBrief
         linha = self.linha(self.gerar("codigo", "E1.1"), CATRACA)
-        self.assertIn(f'`PR_BODY="$(cat {self.CORPO})" {CATRACA}`', linha)
+        self.assertIn(f"`{CATRACA}{self.CORPO}`", linha)
         self.assertIn(f"--body-file {self.CORPO}", linha)
         self.assertNotIn("<corpo do PR>", linha)
 
     def test_branch_fora_da_forma_fica_com_o_marcador(self):
         with mock.patch.object(fc, "e_o_forge", return_value=True), redirect_stderr(io.StringIO()):
             linhas = fc.pqs_de_pre_envio(RAIZ, "codigo", "", "x;rm -rf ~")
-        self.assertIn('`PR_BODY="$(cat <corpo do PR>)" ', linhas[0])
+        self.assertIn(f"`{CATRACA}<corpo do PR>`", linhas[0])
         self.assertIn("PREENCHER: o corpo do `gh pr create --body-file`", linhas[0])
         self.assertNotIn("rm -rf", linhas[0])
         self.assertIsNone(fc.corpo_do_pr("melhoria/a~1"))  # a forma do caminho aceita o `~`; a da branch (git check-ref-format), não

@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-brief-pq-literal",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PL-M1",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a prova da descrição do PR não lê variável do shell",
+      "arquivo": "bin/forge-check",
+      "de": "`bin/forge-check pronto --so-corpo --corpo {corpo or '<corpo do PR>'}`",
+      "para": "`PR_BODY=$(cat {corpo or '<corpo do PR>'}) python3 tests/catraca.py --modo pr-texto`",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita"
+      ]
+    },
+    {
+      "id": "PL-M2",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a prova dos afetados traz a base por extenso",
+      "arquivo": "bin/forge-check",
+      "de": "`bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera",
+      "para": "`bin/forge-testes --afetados` · espera",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_os_afetados_trazem_a_linha_pronta"
+      ]
+    },
+    {
+      "id": "PL-M3",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a receita dos logs não abre com chaves",
+      "arquivo": "bin/forge-check",
+      "de": "`(<comando>) >> \"\n                       \"<log> 2>&1 &&",
+      "para": "`{ <comando>; } >> \"\n                       \"<log> 2>&1 &&",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita"
+      ]
+    },
+    {
+      "id": "PL-M4",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a receita dos logs grava o head sem $(...)",
+      "arquivo": "bin/forge-check",
+      "de": "`git log -1 --format=head=%H > <log>` e, na",
+      "para": "`echo head=$(git rev-parse HEAD) > <log>` e, na",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.VoltaLiteral.test_a_volta_fora_do_forge_tambem"
+      ]
+    },
+    {
+      "id": "PL-M5",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): quem não tem Bash não recebe a linha do código de saída",
+      "arquivo": "bin/forge-check",
+      "de": "    if not destino_sem_bash(destino):\n        saida.append(COMO_LER_O_RC)",
+      "para": "    if True:\n        saida.append(COMO_LER_O_RC)",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_como_ler_o_rc_sai_a_quem_roda_comando"
+      ]
+    },
+    {
+      "id": "PL-M6",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): a linha do código de saída sai no brief",
+      "arquivo": "bin/forge-check",
+      "de": "        saida.append(COMO_LER_O_RC)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.ProvasLiterais.test_como_ler_o_rc_sai_a_quem_roda_comando"
+      ]
+    },
+    {
+      "id": "PL-M7",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o --so-corpo não roda os outros passos",
+      "arquivo": "bin/forge-check",
+      "de": "    if so_corpo:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_bom_sai_0_sem_rodar_os_outros_passos"
+      ]
+    },
+    {
+      "id": "PL-M8",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o corpo reprovado sai 1",
+      "arquivo": "bin/forge-check",
+      "de": "        return 1 if falhas else 0\n    return pronto.conferir(",
+      "para": "        return 0\n    return pronto.conferir(",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_que_a_catraca_reprova_sai_1_com_o_motivo"
+      ]
+    },
+    {
+      "id": "PL-M9",
+      "guarda": "BRIEF-PQ-SEM-VARIAVEL-NEM-RC (E900.853): o --so-corpo da linha de comando chega ao cmd_pronto",
+      "arquivo": "bin/forge-check",
+      "de": "a.corpo, a.so_corpo)",
+      "para": "a.corpo)",
+      "testes": [
+        "tests.test_brief_gerar_pq_literal.SoCorpo.test_corpo_bom_sai_0_sem_rodar_os_outros_passos"
+      ]
+    }
+  ]
+}

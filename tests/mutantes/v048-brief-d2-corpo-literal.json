@@ -47,8 +47,8 @@
       "id": "BD2-M5",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, o comando da catraca fica com o marcador",
       "arquivo": "bin/forge-check",
-      "de": "$(cat {corpo or '<corpo do PR>'})",
-      "para": "$(cat {corpo})",
+      "de": "--corpo {corpo or '<corpo do PR>'}`",
+      "para": "--corpo {corpo}`",
       "testes": [
         "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
       ]

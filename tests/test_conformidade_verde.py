@@ -781,7 +781,7 @@ class CorpoDoPrNoBrief(ComProjeto):
         with mock.patch.object(fc, "e_o_forge", return_value=True):
             linha = fc.pqs_de_pre_envio(RAIZ, "codigo", "", "melhoria/x")[0]
         comando, corpo = re.search(r"`([^`]+)`", linha).group(1), fc.corpo_do_pr("melhoria/x")
-        self.assertIn(f"$(cat {corpo})", comando)
+        self.assertIn(f"--corpo {corpo}", comando)
         for c, rc in ((comando, 0), (comando.replace(corpo, "$TMPDIR/corpo-x.md"), 2)):
             r = self.rodar("Bash", {"command": c}, "forge:tech-lead")
             self.assertEqual(r.returncode, rc, f"{c}: {r.stderr}")

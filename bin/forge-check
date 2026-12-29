@@ -1382,10 +1382,11 @@ def portoes_da_classe(classe, infra):
     return ["autor", list(paralelos), "CI"]
 
 
-def cmd_pronto(raiz, base, corpo_arquivo=None):
+def cmd_pronto(raiz, base, corpo_arquivo=None, so_corpo=False):
     """D2-PORTAO-ENTREGA-AUTOR (v0481 E11.1): o portão de entrega do autor (bin/forge_pronto.py) na branch do HEAD contra a base comum
     com `base`. O corpo vem do `--corpo` (o arquivo do --body-file) ou do PR aberto da branch. Saída 0 ou 1; 2 sem base comum ou diff,
-    ou não verificável no portão (passo que sai 2, gh em erro sem --corpo)."""
+    ou não verificável no portão (passo que sai 2, gh em erro sem --corpo). `so_corpo` (v052 E900.853): só o teto H1 e o pr-texto da
+    catraca sobre o corpo, a prova da descrição do PR no brief sem variável do shell; não roda os outros passos."""
     cod, ancora = git(raiz, "merge-base", base, "HEAD")
     numstat = None if cod else contagens_do_intervalo(raiz, ancora, "HEAD", estrito=True, modos=True)
     if numstat is None:
@@ -1409,6 +1410,10 @@ def cmd_pronto(raiz, base, corpo_arquivo=None):
         corpo = pr["body"] if pr and pr.get("state") == "OPEN" else None
         titulo = pr.get("title") if corpo is not None else None  # PR-TITULO-DO-BRIEF: o título do PR aberto
     total = modulo_do_bin("forge_tamanho").linhas_de_codigo(numstat, e_codigo)
+    if so_corpo:
+        falhas = pronto.tamanho_e_corpo(raiz, ancora, total, corpo, titulo)
+        print("\n".join(f"pronto: {falha}" for falha in falhas) or "pronto: corpo do PR: ok (só o corpo; o resto não foi conferido)")
+        return 1 if falhas else 0
     return pronto.conferir(raiz, base, ancora, total, titulo=titulo, corpo=corpo, sem_corpo=motivo)
 
 
@@ -12326,9 +12331,12 @@ PENDENTE_ATE_O_PR = (" · pendente até o PR: a branch ainda não tem PR e esta 
                      "`não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)")
 # Corte 1C: fora do Forge a entrega lê os logs do autor; a receita é a do `stacks/<nome>/pronto.md`, com o caminho que o PQ já traz
 COMO_GRAVAR_OS_LOGS = ("- logs do PQ da entrega: grave no caminho do `--mutantes` a mutação e no do `--pronto` o comando de pronto da stack "
-                       "(stacks/<nome>/pronto.md), cada um com `{ echo head=$(git rev-parse HEAD); <comando>; } > <log> 2>&1 && echo rc=0 "
-                       ">> <log> || echo rc=1 >> <log>`; o `--log` do `forge-mutante` grava outro nome (`forge-mutantes-<branch>.log`): "
+                       "(stacks/<nome>/pronto.md), cada um com `git log -1 --format=head=%H > <log>` e, na chamada seguinte, `(<comando>) >> "
+                       "<log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>`; o `--log` do `forge-mutante` grava outro nome (`forge-mutantes-<branch>.log`): "
                        "não o use aqui; diff só de teste ou de documento não precisa dos logs, a ferramenta não os lê")
+# BRIEF-PQ-SEM-VARIAVEL-NEM-RC (v052 E900.853): como provar o `rc=0` sem ler variável do shell, que a conformidade recusa na ação crítica
+COMO_LER_O_RC = ("- código de saída: a ferramenta o mostra quando não é 0; para gravá-lo, `<comando> > <log> 2>&1 && echo rc=0 >> <log> "
+                 "|| echo rc=1 >> <log>`, com o caminho do log por extenso, sem variável do shell")
 # Corte 1C: a prova do envio por etapa. O portão para no commit (`ENVIO_DO_PARECER`); o remoto só é prova quando o envio foi dele
 PQ_DO_PUSH = f"- PQ-N (push): `git ls-remote origin refs/heads/{{branch}}` igual ao head local · {PREENCHER}"
 PQ_DO_ENVIO = dict.fromkeys(ETAPAS_DE_PARECER, "- PQ-N (sha): `git log -1 --format=%H` na sua cópia, o commit só do parecer, sem push; "
@@ -12372,12 +12380,13 @@ def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
     corpo = corpo_do_pr(branch)
-    linhas = [f"- PQ-N (cmd, do autor): `PR_BODY=\"$(cat {corpo or '<corpo do PR>'})\" python3 tests/catraca.py --modo pr-texto` · "
+    linhas = [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo or '<corpo do PR>'}` · "
               f"espera: rc=0 · {f'o corpo do `gh pr create --body-file {corpo}`' if corpo else f'{PREENCHER}: o corpo do `gh pr create --body-file`'}",
               f"- PQ-N (cmd, do autor): `python3 -m unittest {' '.join(TESTES_DE_TEXTO)}` · espera: rc=0 · tamanho de texto"]
     if (etapa or "codigo") == "codigo" and CAMINHO_DE_CODIGO.search(entregar):
-        linhas.append("- PQ-N (cmd, do autor): `FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · rode só os testes "
-                      "afetados para se guiar; a prova é o CI do PR no head · refs no stdin, em segundo plano, log até `rc=` (esperar-estado)")
+        linhas.append("- PQ-N (cmd, do autor): `bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0 · rode só "
+                      "os testes afetados para se guiar; a prova é o CI do PR no head · em segundo plano, log até `rc=` (esperar-estado) · as "
+                      "checagens baratas (sintaxe, shellcheck, neutralidade, changelog) o hook do envio roda no push")
         linhas.append(f"- PQ-N (cmd, do autor): `python3 -m unittest {TESTE_DOS_ACHADOS}` · espera: rc=0 · achados recorrentes (AR-12, H3)")
     return linhas
 
@@ -12731,6 +12740,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     saida += ["", "## Pronto quando: formato das provas (`R-PROVA`; numere PQ-1, PQ-2… e apague o que não usar)",
               f"- PQ-N (cmd): `<comando>` · espera: rc=0 | contém '<t>' | igual '<t>' | linhas=N | linhas>=N · {PREENCHER}",
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
+    if not destino_sem_bash(destino):
+        saida.append(COMO_LER_O_RC)
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
         saida.append(PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH).format(branch=branch))
     saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
@@ -14500,6 +14511,7 @@ def main():
                         "afetados, teto H1 e corpo do PR num comando só; rc 0 passa, 1 reprova, 2 não verificável")
     pt.add_argument("--base", default="origin/develop", help="base da comparação (padrão: origin/develop)")
     pt.add_argument("--corpo", help="o arquivo do corpo do PR (o do --body-file); sem ele, o corpo do PR aberto da branch")
+    pt.add_argument("--so-corpo", action="store_true", help="só o teto H1 e as seções do corpo do PR, sem testes nem os outros passos")
     pr = sub.add_parser("pr", parents=[comum], help="pareceres de review e QA de um pedido; sem --ref, o parecer do disco precisa estar commitado, igual ao do HEAD")
     pr.add_argument("pedido", help="id do pedido, o `pedido:` do frontmatter dos pareceres (ex.: v049); numa branch `melhoria/<slug>`, o "
                     "<slug> também vale e vira o `pedido:` dos pareceres dela (se for um só)")
@@ -14670,7 +14682,7 @@ def executar(a, raiz):
     if a.cmd == "parecer" and a.acao == "delta":
         return cmd_parecer_delta(raiz, a.arquivo, a.ate, a.base, a.repo)
     if a.cmd == "pronto":
-        return cmd_pronto(raiz, a.base, a.corpo)
+        return cmd_pronto(raiz, a.base, a.corpo, a.so_corpo)
     if a.cmd == "classe":
         return cmd_classe(raiz, a.base, a.head, a.como_json)
     if a.cmd == "delta":

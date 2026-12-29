@@ -1,0 +1,111 @@
+"""BRIEF-PQ-SEM-VARIAVEL-NEM-RC (v052 E900.853): as provas do `brief gerar`, no Forge e fora dele, trazem o comando como o agente o roda:
+nenhum `$` (variável, `$?`, `$(...)`) nem crase dentro dele, a base dos afetados por extenso, e a conformidade aceita cada um. A
+descrição do PR é provada pelo `pronto --so-corpo`, que lê o corpo do arquivo. Sem rede."""
+import concurrent.futures
+import re
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_forge_pronto as fp  # noqa: E402  (os módulos, não as classes: os testes deles não rodariam de novo aqui)
+import test_pq_entrega_do_head as pq  # noqa: E402
+import test_pq_sem_variavel_skills as hook  # noqa: E402
+import test_pre_envio_brief as base  # noqa: E402
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+
+COBRE = ("bin/forge-check",)
+fc = base.fc
+CRASE = re.compile(r"`([^`]*)`")
+CASOS = (("codigo", "E1.1", "forge:dev-exemplo"), ("pr", "E1.3", "forge:dev-exemplo"), ("review", "E1.4", "forge:revisor-exemplo"),
+         ("seguranca", "E1.4", "forge:revisor-exemplo"), ("qa", "E1.4", "forge:revisor-exemplo"))
+CATRACA_FALSA = ("import os, sys\nassert sys.argv[1:3] == ['--modo', 'pr-texto']\n"
+                 "sys.exit('falta a seção' if 'incompleto' in os.environ['PR_BODY'] else 0)\n")
+
+
+def provas(saida):
+    """As linhas do `Pronto quando` e a que diz como gravar os logs (na volta, ela sai no Entregar)."""
+    bloco = saida.split("## Pronto quando", 1)[1].split("\n## ", 1)[0]
+    return [linha for linha in bloco.splitlines() if linha.startswith("- ")] + \
+           [linha for linha in saida.splitlines() if linha.startswith("- logs do PQ da entrega: ") and linha not in bloco]
+
+
+def comandos(linhas):
+    return [trecho for linha in linhas for trecho in CRASE.findall(linha) if " " in trecho.strip()]
+
+
+def literal(comando):
+    """O comando com cada marcador trocado por um valor, como o agente faz."""
+    for marcador, valor in (("<comando>", ".githooks/pre-push"), ("<log>", hook.LOG), ("<n>", "7")):
+        comando = comando.replace(marcador, valor)
+    return re.sub(r"<[^<>&|]+>", "x", comando)
+
+
+class ProvasLiterais(unittest.TestCase):
+    setUp, gerar = base.Gerar.setUp, base.Gerar.gerar
+
+    def test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita(self):
+        achados = {}
+        for forge in (True, False):
+            for etapa, cobre, destino in CASOS:
+                with self.subTest(forge=forge, etapa=etapa):
+                    linhas = provas(self.gerar(etapa, cobre, forge=forge, destino=destino))
+                    self.assertGreaterEqual(len(linhas), 3)
+                    self.assertEqual([linha for linha in linhas if "$" in linha or linha.count("`") % 2], [])
+                    achados.update(dict.fromkeys((forge, literal(c)) for c in comandos(linhas)))
+        self.assertGreaterEqual(len(achados), 15, achados)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            vereditos = list(pool.map(lambda c: hook.decidir("brief", hook.AMBIENTES["forge" if c[0] else "projeto"], c[1]), achados))
+        self.assertEqual([(c, erro) for c, (codigo, erro) in zip(achados, vereditos) if codigo], [])
+
+    def test_a_receita_antiga_com_chaves_o_hook_recusa_no_projeto(self):  # controle: o hook está de pé e morde
+        codigo, erro = hook.decidir("brief", hook.AMBIENTES["projeto"], "{ .githooks/pre-push; } > /tmp/forge-tmp/p.log 2>&1")
+        self.assertEqual(codigo, 2, erro)
+
+    def test_os_afetados_trazem_a_linha_pronta(self):
+        linha = next(li for li in provas(self.gerar("codigo", "E1.1")) if "afetados" in li)
+        self.assertIn("(cmd, do autor): `bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0", linha)
+        self.assertNotIn("stdin", linha)
+
+    def test_como_ler_o_rc_sai_a_quem_roda_comando(self):
+        for sem_bash, vezes in ((False, 1), (True, 0)):
+            with self.subTest(sem_bash=sem_bash), mock.patch.object(fc, "destino_sem_bash", return_value=sem_bash):
+                self.assertEqual(self.gerar("codigo", "E1.1").count(fc.COMO_LER_O_RC), vezes)
+
+
+class VoltaLiteral(pq.eb.Repo):
+    ANTERIOR, volta = pq.Volta.ANTERIOR, pq.Volta.volta
+
+    def test_a_volta_fora_do_forge_tambem(self):
+        linhas = provas(self.volta("src/app.py", False))
+        self.assertIn(fc.COMO_GRAVAR_OS_LOGS, linhas)
+        self.assertEqual([linha for linha in linhas if "$" in linha], [])
+
+
+class SoCorpo(unittest.TestCase):
+    setUp, pronto = fp.CmdPronto.setUp, fp.CmdPronto.pronto
+
+    def so_corpo(self, texto):
+        (self.dir / "tests").mkdir(exist_ok=True)
+        (self.dir / "tests" / "catraca.py").write_text(CATRACA_FALSA, encoding="utf-8")
+        (self.dir / "corpo.md").write_text(texto, encoding="utf-8")
+        return self.pronto("--base", "develop", "--so-corpo", "--corpo", str(self.dir / "corpo.md"))
+
+    def test_corpo_bom_sai_0_sem_rodar_os_outros_passos(self):
+        r = self.so_corpo("completo")
+        self.assertEqual((r.returncode, r.stdout), (0, "pronto: corpo do PR: ok (só o corpo; o resto não foi conferido)\n"), r.stderr)
+
+    def test_corpo_que_a_catraca_reprova_sai_1_com_o_motivo(self):
+        r = self.so_corpo("incompleto")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("falta a seção", r.stdout)
+
+    def test_sem_corpo_nem_pr_reprova(self):
+        r = self.pronto("--base", "develop", "--so-corpo")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("corpo do PR não conferido", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
