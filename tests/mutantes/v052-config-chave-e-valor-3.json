@@ -1,0 +1,56 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CCV-M17",
+      "guarda": "E900.724: só o -- é descartado no começo da linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a == \"--\" and i == 0:",
+      "para": "elif i == 0:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_palavra_depois_da_chave_e_valor"
+      ]
+    },
+    {
+      "id": "CCV-M18",
+      "guarda": "E900.724: o -- que não abre a linha encerra as opções",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a == \"--\" and i == 0:",
+      "para": "elif a == \"--\":",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_depois_do_traco_duplo_nada_e_opcao"
+      ]
+    },
+    {
+      "id": "CCV-M19",
+      "guarda": "E900.724: a saída antecipada é só do subcomando get",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if args[:1] == [\"get\"] and CONFIG_LEITURA & set(args):",
+      "para": "if CONFIG_LEITURA & set(args):",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_acao_de_leitura_depois_da_chave_e_valor"
+      ]
+    },
+    {
+      "id": "CCV-M20",
+      "guarda": "E900.724: o get sem opção de leitura segue conferido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if args[:1] == [\"get\"] and CONFIG_LEITURA & set(args):",
+      "para": "if args[:1] == [\"get\"]:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_get_sem_opcao_segue_conferido"
+      ]
+    },
+    {
+      "id": "CCV-M21",
+      "guarda": "E900.724: com opção desconhecida, a palavra protegida é lida primeiro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "not CONFIG_PROTEGIDA.match(c))",
+      "para": "bool(CONFIG_PROTEGIDA.match(c)))",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_opcao_desconhecida_conta_como_gravacao"
+      ]
+    }
+  ]
+}

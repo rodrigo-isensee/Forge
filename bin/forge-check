@@ -12287,7 +12287,7 @@ LINHA_DO_GITHOOKS = ("- `.githooks/` é do usuário (o hook `conformidade` barra
 # BRIEF-GERAR-DEFEITOS, corte 1A (v052 E900.753): os passos e a ordem da skill (skills/briefs-e-conferencia/envio-de-parecer.md, itens 2 a 4)
 ENVIO_DO_PARECER = ("- envio: na sua cópia (a do `## Ler`), uma ação por chamada: antes do commit, grave pelo Write o mesmo texto em "
                     "`.forge/pareceres/{pedido}/{tipo}.md` e rode `forge-check parecer publicar .forge/pareceres/{pedido}/{tipo}.md`; "
-                    "recusado, não commite: relate; um commit só do parecer (`git add <caminho>`), com `pedido: {pedido}` no frontmatter "
+                    "se ele recusar, não commite: relate; um commit só do parecer (`git add <caminho>`), com `pedido: {pedido}` no frontmatter "
                     "(o id do pedido, nunca o nome da branch, que o `forge-check docs` recusa), mais `docs/engineering/achados-recorrentes.md` "
                     "só se a classe do achado se repete; pare no commit, sem push, e relate a cópia: quem fecha a rodada junta os pareceres "
                     "e envia uma vez; só com o parecer sozinho na rodada ou a junção recusada (ela recusa o commit com 2 arquivos), "

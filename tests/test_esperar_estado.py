@@ -241,6 +241,90 @@ class LacoDoPr(unittest.TestCase):
                                 r"traga a base e envie\. Senão, `gh run list --branch <branch>`")
 
 
+# `gh` falso da rodada: aceita só `run view 123 --json status,conclusion --jq ...` (outra chamada sai com 9) e anota a leitura.
+# A N-ésima leitura responde pela linha N de `rodadas` (a última se repete): `ok <status> <conclusion>` escreve o que o --jq
+# do laço escreveria; `falha <texto>` vai ao stderr, com código 1; `mudo` sai com 0 sem dizer nada. A `dica` vai ao stderr antes.
+GH_RODADA = """d=$(dirname "$0")
+[ "$1 $2 $3 $4 $5 $6" = "run view 123 --json status,conclusion --jq" ] || { echo "gh falso: $*" >&2; exit 9; }
+[ "$7" = '"rodada=\\(.status)/\\(.conclusion)."' ] || { echo "gh falso: jq $7" >&2; exit 9; }
+echo v >> "$d/vistas"; n=$(wc -l < "$d/vistas")
+l=$(sed -n "${n}p" "$d/rodadas"); [ -n "$l" ] || l=$(tail -n 1 "$d/rodadas")
+[ -f "$d/dica" ] && cat "$d/dica" >&2
+case $l in
+  ok*) set -- $l; echo "rodada=$2/$3." ;;
+  falha*) echo "${l#falha }" >&2; exit 1 ;;
+esac
+exit 0
+"""
+
+
+class LacoDaRodada(unittest.TestCase):
+    """ESPERAR-ESTADO, corte 2 (v052 E900.699): a forma pronta para esperar uma rodada do CI pelo número dela."""
+
+    def laco(self):
+        blocos = [b for b in BLOCOS_DO_DETALHE if "gh run view" in b]
+        self.assertEqual(len(blocos), 1, "o detalhe da skill tem um laço da rodada só")
+        return blocos[0]
+
+    def rodar(self, *rodadas, dica=None):
+        pasta = pasta_com_gh(GH_RODADA)
+        (pasta / "rodadas").write_text("\n".join(rodadas) + "\n", encoding="utf-8")
+        if dica:
+            (pasta / "dica").write_text(dica + "\n", encoding="utf-8")
+        sleep = pasta / "sleep"
+        sleep.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        sleep.chmod(0o755)
+        env = {"PATH": f"{pasta}{os.pathsep}{os.environ.get('PATH', os.defpath)}", "HOME": str(pasta), "LC_ALL": "C.UTF-8"}
+        r = subprocess.run(["bash", "--norc", "--noprofile", "-c", self.laco()], env=env, capture_output=True, text=True, timeout=60)
+        vistas = pasta / "vistas"
+        return r.stdout, r.stderr, r.returncode, len(vistas.read_text(encoding="utf-8").splitlines()) if vistas.exists() else 0
+
+    def test_rodada_verde(self):
+        self.assertEqual(self.rodar("ok completed success"), ("fim=verde\n", "", 0, 1))
+
+    def test_rodada_vermelha_e_todo_resultado_que_nao_e_success(self):
+        for resultado in ("failure", "timed_out", "startup_failure", "action_required", "skipped", "neutral", "stale", ""):
+            with self.subTest(resultado=resultado):
+                self.assertEqual(self.rodar(f"ok completed {resultado}"), ("fim=vermelho\n", "", 0, 1))
+
+    def test_rodada_cancelada(self):
+        self.assertEqual(self.rodar("ok completed cancelled"), ("fim=cancelada\n", "", 0, 1))
+
+    def test_rodada_inexistente(self):
+        erro = "falha failed to get run: HTTP 404: Not Found (https://api.github.com/repos/x/y/actions/runs/123)"
+        self.assertEqual(self.rodar(erro), ("fim=inexistente\n", "", 0, 1))
+
+    def test_erro_de_leitura(self):
+        for linha in ("falha error connecting to api.github.com", "falha HTTP 403: Resource not accessible", "mudo"):
+            with self.subTest(linha=linha):
+                self.assertEqual(self.rodar(linha), ("fim=erro\n", "", 0, 1))
+
+    def test_rodada_em_andamento_sai_no_teto_com_codigo_1(self):
+        for estado in ("queued", "in_progress", "waiting", "requested", "pending"):
+            with self.subTest(estado=estado):
+                self.assertEqual(self.rodar(f"ok {estado}"), ("fim=teto\n", "", 1, VOLTAS))
+
+    def test_rodada_que_termina_no_meio_encerra_na_hora(self):
+        self.assertEqual(self.rodar("ok queued", "ok in_progress", "ok completed success"), ("fim=verde\n", "", 0, 3))
+
+    def test_a_dica_do_gh_nao_confunde_o_laco(self):
+        dica = "To wait for the run, use `gh event listen` until it is completed/success"
+        self.assertEqual(self.rodar("ok in_progress", "ok completed failure", dica=dica), ("fim=vermelho\n", "", 0, 2))
+        self.assertEqual(self.rodar("mudo", dica=dica), ("fim=erro\n", "", 0, 1))
+
+    def test_dentro_do_teto_por_chamada(self):
+        bloco = self.laco()
+        self.assertLessEqual(int(re.search(r"seq 1 (\d+)", bloco).group(1)) * int(re.search(r"sleep (\d+)", bloco).group(1)), TETO_S)
+        for proibido in ("sh -c", "timeout", "--watch", "run_in_background"):
+            self.assertNotIn(proibido, bloco)
+
+    def test_a_tabela_diz_o_que_fazer_em_cada_saida_e_a_skill_aponta(self):
+        secao = DETALHE.read_text(encoding="utf-8").partition("## Uma rodada do CI")[2].partition("\n## ")[0]
+        self.assertEqual(re.findall(r"(?m)^\| `fim=(\w+)` \| \S", secao),
+                         ["verde", "vermelho", "cancelada", "inexistente", "erro", "teto"])
+        self.assertIn("Uma rodada do CI: `envio-longo.md`", SKILL.read_text(encoding="utf-8"))
+
+
 class LacoDoLog(unittest.TestCase):
     """BG-MORRE-TURNO: a linha de lançamento da skill, com `git` falso, grava `rc=` no log; o laço sai nele ou no teto."""
 
@@ -281,6 +365,10 @@ class LacoDoLog(unittest.TestCase):
         self.assertNotIn("echo rc=1", texto)
         self.assertIn("(3 do fechamento: sucesso com pendência)", SKILL.read_text(encoding="utf-8"))
         self.assertIn("o `fim=rc=3` é sucesso com pendência", DETALHE.read_text(encoding="utf-8"))
+
+    def test_o_detalhe_lista_o_codigo_5_do_fechamento(self):  # v052 E900.699: o CI da develop não verde, conferido no script
+        secao = DETALHE.read_text(encoding="utf-8").partition("## O `bin/forge-fechar")[2].partition("\n## ")[0]
+        self.assertRegex(" ".join(secao.split()), r"; 5 integrado, mas o CI .* não ficou verde")
 
     def test_log_sem_rc_sai_no_teto_depois_de_5_voltas(self):
         r, sonos = self.rodar()
