@@ -47,7 +47,14 @@ CURINGA = re.compile(r"[*?\[\]\\]")  # pathspec do git casa curinga: caminho com
 REESCRITA = ("head_ref_force_pushed", "head_ref_deleted", "head_ref_restored")
 PROTEGIDOS = (".github/workflows/", ".github/rulesets/", ".github/CODEOWNERS", ".github/dependabot.yml", ".githooks/", "tests/catraca.py",
               "tests/neutralidade.py", "hooks/conformidade.py", "hooks/parecer.py", "hooks/_comum.py", "bin/forge-check",
+              "hooks/_autoria.py", "hooks/_maquina.py",  # o registro que fica na pasta da máquina (v052 E900.523)
               "bin/forge_pareceres.py", "bin/forge_autorizacao.py", "bin/forge_tamanho.py", "bin/forge_check_",
+              # os que decidem um veredito ou rodam na catraca (v052 E900.623): o nome do módulo vale para arquivo, pasta e link
+              "hooks/_gh_api.py", "hooks/_gh_api", "hooks/parecer", "hooks/_comum", "hooks/_autoria", "hooks/_maquina",
+              "hooks/conformidade/",  # com a barra: hooks/conformidade.json tem regra própria (POLITICA)
+              "bin/forge_tamanho", "bin/forge_pareceres", "bin/forge_autorizacao",
+              "bin/forge-mutante", "bin/forge_apoio_testes", "bin/forge_semaforo", "bin/forge_erros", "bin/forge_pronto", "bin/forge_run",
+              "bin/forge_dono", "bin/forge_decisor", "bin/forge_controle", "bin/forge_repo_codigo", "bin/forge_git", "bin/forge_comparar",
               ".github/pareceres-lista-fechada.json",  # a lista fechada (G2 R10): só por prefixo, que pega a pasta e o link no caminho
               "scripts/arvore-testada.py", "scripts/conferir-release.py")
 SENSIVEIS = ("hooks/", "bin/", "scripts/", "migrations/", ".github/workflows/", "tests/catraca.py")
@@ -1097,20 +1104,19 @@ def _texto_no(raiz, ref, arq):
     return texto
 
 
-def _specs_do_diff(raiz, h, fm, mudados):
-    """(mutantes, isentas, violações) das specs de tests/mutantes/ que o diff acrescenta ou edita."""
+def _specs_do_diff(raiz, ref, fm, mudados, acusar=lambda spec, motivo: msg_guarda(f"spec de mutantes inválida: {spec} ({motivo})")):
+    """(mutantes, isentas, violações) das specs de tests/mutantes/ entre os `mudados`, lidas em `ref`; a ausente é pulada."""
     mutantes, isentas, v = [], [], []
     for spec in filter(SPEC_DE_MUTANTES.fullmatch, mudados):
-        texto = _texto_no(raiz, h, spec)
-        if not texto:
+        if not existe(raiz, ref, spec):
             continue
         try:
-            dados = json_raso(texto)
+            dados = json_raso(_texto_no(raiz, ref, spec))
             problemas = fm.validar_spec(dados)
         except (ValueError, TypeError, AttributeError, KeyError) as e:
             problemas = [type(e).__name__]
         if problemas:
-            v.append(msg_guarda(f"spec de mutantes inválida: {spec} ({neutralizar('; '.join(map(str, problemas)))[:CORTE_DA_DECISAO]})"))
+            v.append(acusar(spec, neutralizar("; ".join(map(str, problemas)))))
             continue
         mutantes += [(spec, m) for m in dados["mutantes"]]
         isentas += list(dados.get("isentas", []))
@@ -1180,6 +1186,81 @@ def regra_guardas_dos_hooks(raiz, b, h):
         if faltas:
             mais = f" e mais {len(faltas) - MOSTRADAS_POR_ARQUIVO}" if len(faltas) > MOSTRADAS_POR_ARQUIVO else ""
             v.append(msg_guarda(f"guarda de {arq} mudada sem mutante declarado: {'; '.join(faltas[:MOSTRADAS_POR_ARQUIVO])}{mais}"))
+    return v
+
+
+def msg_prova(oque, corrigir):
+    return msg("R-QA", oque, "o mutante que sai com a guarda ainda no código leva junto a prova dela, e a mutação do CI segue verde",
+               f"{corrigir}, ou declare `R-QA` no `[{ROTULO}: ...]` do título e peça o rótulo ao dono", "docs/regras/R-QA.md")
+
+
+def _faixas_da_troca(texto, de, para):
+    """As faixas (início, fim) de `texto` que a troca muda, uma por ocorrência do `de`: ele sem o começo e o fim comuns ao `para`
+    (o alinhamento de `por_que_a_troca_nao_cobre` do forge-mutante)."""
+    prefixo, sufixo = len(os.path.commonprefix([de, para])), len(os.path.commonprefix([de[::-1], para[::-1]]))
+    comum = min(prefixo + sufixo, len(de), len(para))
+    return [(m.start() + comum - sufixo, m.start() + len(de) - comum + prefixo) for m in re.finditer(f"(?={re.escape(de)})", texto)]
+
+
+def _mesmo_ponto(a, b, c, d):
+    """As faixas (a, b) e (c, d) se sobrepõem; só encostadas são guardas vizinhas, salvo quando uma é vazia (inserção)."""
+    vazia = a == b or c == d
+    return a < d + vazia and c < b + vazia
+
+
+def _coberta(texto, troca, trocas_do_head, trocas_da_base):
+    """A `troca` retirada segue provada: uma do head muda o mesmo ponto do `texto` (trecho realinhado) ou é substituta, com o mesmo
+    trecho e ausente da base. A que já estava na base, com o mesmo trecho e outro ponto, prova outra guarda."""
+    faixas = _faixas_da_troca(texto, *troca)
+    return any(de == troca[0] and (de, para) not in trocas_da_base
+               or any(_mesmo_ponto(*x, *y) for x in faixas for y in _faixas_da_troca(texto, de, para)) for de, para in trocas_do_head)
+
+
+def _outras_specs(raiz, h, arq, mudadas):
+    """As specs do head fora do diff que citam `arq`."""
+    cod, saida = git(raiz, "grep", "-l", "-z", "-F", "-e", arq, h, "--", "tests/mutantes")
+    if cod > 1:  # 1 é "nenhuma"
+        raise ErroDeGit(msg_falha_git(f"o `git grep` das specs que citam {arq} falhou"))
+    return sorted({n.split(":", 1)[1] for n in saida.split("\0") if n} - set(mudadas))
+
+
+def regra_mutante_removido(raiz, b, h):
+    """CATRACA-DEFEITOS-TRIADOS: mutante que some de uma spec editada ou apagada, com o trecho dele ainda no arquivo do head e
+    sem outro mutante do head no mesmo ponto, barra. A spec ilegível na base também: não se sabe o que ela provava. Limite: o trecho
+    que muda no arquivo, mesmo só num espaço ou comentário, conta como guarda mudada."""
+    specs = [a for a in alterados(raiz, b, h) if SPEC_DE_MUTANTES.fullmatch(a)]
+    if not specs:
+        return []
+    try:
+        fm = forge_mutante()
+    except (OSError, SyntaxError, ImportError) as e:
+        return [msg_prova(f"não consegui carregar bin/forge-mutante para comparar as specs ({type(e).__name__})", "conserte o arquivo")]
+    antes, _, v = _specs_do_diff(raiz, b, fm, specs, lambda spec, motivo: msg_prova(
+        f"spec de mutantes ilegível na base: {spec} ({motivo})", "deixe a spec como está"))
+    textos, do_head, retirados = {}, _specs_do_diff(raiz, h, fm, specs)[0], []
+
+    @functools.cache
+    def fora(arq):  # as specs fora do diff são iguais na base e no head
+        return _specs_do_diff(raiz, h, fm, _outras_specs(raiz, h, arq, specs))[0]
+
+    def descoberto(m, iguais):
+        no_head, na_base = ([t for _, n in ms + iguais if n["arquivo"] == m["arquivo"] for t in fm.trocas(n)]
+                            for ms in (do_head, antes))
+        return not all(_coberta(textos[m["arquivo"]], t, no_head, na_base) for t in fm.trocas(m))
+
+    for spec, m in antes:
+        arq = m["arquivo"]
+        if arq not in textos:
+            dados = ler_bytes(raiz, h, arq) if existe(raiz, h, arq) else b""  # bytes: o modo texto do `git` trocaria o CRLF
+            if dados is None:
+                raise ErroDeGit(msg_falha_git(f"o `git show` de {arq} em {h} falhou"))
+            textos[arq] = dados.decode("utf-8", "replace")
+        if all(de in textos[arq] for de, _ in fm.trocas(m)) and descoberto(m, []) and descoberto(m, fora(arq)):
+            retirados.append(neutralizar(f"{spec} {m['id']} ({arq})"))
+    if retirados:
+        mais = f" e mais {len(retirados) - MOSTRADAS_POR_ARQUIVO}" if len(retirados) > MOSTRADAS_POR_ARQUIVO else ""
+        v.append(msg_prova(f"mutante retirado com o trecho ainda no código: {'; '.join(retirados[:MOSTRADAS_POR_ARQUIVO])}{mais}",
+                           "devolva o mutante ou declare outro no mesmo ponto do arquivo"))
     return v
 
 
@@ -1399,7 +1480,7 @@ def _violacoes_das_regras(raiz, base, head):
             + regra_testes_enfraquecidos(raiz, b, head) + regra_controles_enfraquecidos(raiz, b, head)
             + regra_testes_afrouxados(raiz, b, head, commit_aprovado(raiz, b, head))
             + regra_testes_no_ci(raiz, b, head, cb, ch) + regra_teto_pulados(cb, ch) + regra_guardas_dos_hooks(raiz, b, head)
-            + regra_politica(raiz, b, head)
+            + regra_mutante_removido(raiz, b, head) + regra_politica(raiz, b, head)
             + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head) + regra_compilados(raiz, b, head)
             + regra_lista_so_diminui(raiz, b, head))
 

@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-copia-espera-corrida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EC1",
+      "guarda": "a espera sai do nome antes de ser apagada: o clone em curso não a completa",
+      "arquivo": "bin/forge-copia",
+      "de": "        if re.fullmatch(NOME_DA_ESPERA, nome):  # o modelo",
+      "para": "        if False:  # o modelo",
+      "testes": [
+        "tests.test_forge_copia_deps.CloneEmCurso.test_apagar_com_o_clone_em_curso_nunca_promove_modelo_incompleto",
+        "tests.test_forge_copia_deps.CloneEmCurso.test_registro_gravado_depois_do_rename_fica_so_na_sobra"
+      ]
+    },
+    {
+      "id": "EC2",
+      "guarda": "só a espera muda de nome: o modelo pela metade do tirar_sobras fica no dele, para a rodada seguinte achar",
+      "arquivo": "bin/forge-copia",
+      "de": "        if re.fullmatch(NOME_DA_ESPERA, nome):  # o modelo",
+      "para": "        if True:  # o modelo",
+      "testes": [
+        "tests.test_forge_copia_deps.Promover.test_a3_2_modelo_pela_metade_que_e_link_ou_que_nao_sai"
+      ]
+    },
+    {
+      "id": "EC3",
+      "guarda": "a sobra de uma remoção interrompida sai na rodada seguinte",
+      "arquivo": "bin/forge-copia",
+      "de": "            if re.fullmatch(APAGANDO + NOME_DA_ESPERA, nome):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.CloneEmCurso.test_rodada_morta_no_meio_deixa_a_sobra_fora_do_nome_e_a_seguinte_a_recolhe"
+      ]
+    },
+    {
+      "id": "EC4",
+      "guarda": "só o nome exato da sobra sai; o parecido fica",
+      "arquivo": "bin/forge-copia",
+      "de": "            if re.fullmatch(APAGANDO + NOME_DA_ESPERA, nome):",
+      "para": "            if re.match(APAGANDO + NOME_DA_ESPERA, nome):",
+      "testes": [
+        "tests.test_forge_copia_deps.CloneEmCurso.test_so_o_nome_exato_da_sobra_sai"
+      ]
+    },
+    {
+      "id": "EC5",
+      "guarda": "com --seco a sobra só é dita",
+      "arquivo": "bin/forge-copia",
+      "de": "    dito = \"; apagaria\" if seco else apagar_espera(sobra, esperas)",
+      "para": "    dito = \"; apagaria\" if False else apagar_espera(sobra, esperas)",
+      "testes": [
+        "tests.test_forge_copia_deps.CloneEmCurso.test_rodada_morta_no_meio_deixa_a_sobra_fora_do_nome_e_a_seguinte_a_recolhe"
+      ]
+    },
+    {
+      "id": "EC6",
+      "guarda": "a vista da espera sai com a sobra",
+      "arquivo": "bin/forge-copia",
+      "de": "apagar_espera(sobra, esperas)\n    if dito == APAGADA:",
+      "para": "apagar_espera(sobra, esperas)\n    if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.CloneEmCurso.test_rodada_morta_no_meio_deixa_a_sobra_fora_do_nome_e_a_seguinte_a_recolhe"
+      ]
+    },
+    {
+      "id": "EC7",
+      "guarda": "a vista só sai quando a sobra saiu",
+      "arquivo": "bin/forge-copia",
+      "de": "apagar_espera(sobra, esperas)\n    if dito == APAGADA:",
+      "para": "apagar_espera(sobra, esperas)\n    if True:",
+      "testes": [
+        "tests.test_forge_copia_deps.CloneEmCurso.test_rodada_morta_no_meio_deixa_a_sobra_fora_do_nome_e_a_seguinte_a_recolhe"
+      ]
+    },
+    {
+      "id": "EC8",
+      "guarda": "a sobra sem vista não para a rodada",
+      "arquivo": "bin/forge-copia",
+      "de": "        with contextlib.suppress(OSError):  # como no `selar_esperas`",
+      "para": "        with contextlib.suppress():  # como no `selar_esperas`",
+      "testes": [
+        "tests.test_forge_copia_deps.LimpaEspera.test_sobra_do_apagar_que_caiu_no_meio_e_dita"
+      ]
+    }
+  ]
+}

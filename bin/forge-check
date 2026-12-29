@@ -4378,13 +4378,19 @@ def pareceres_do_pr(raiz, r, x, branch, pedido):
 
 def aceito_no_publicar(raiz, pareceres, x, branch):
     """E1.1593 (PR-3a do B1, portões em paralelo): o `aceito` do `publicar`. O head do PR diferente de `x` passa só com todo commit
-    de `x..head` só de parecer (`fora_de_parecer`). Head ausente na cópia: um `git fetch origin <branch>` sem a config da cópia
-    (`git_lido`, como a `lista_fechada`, M10.1); se segue ausente, o `fora_de_parecer` não o lê e recusa (falha fechada, nada gravado).
-    A recusa diz o motivo."""
+    de `x..head` só de parecer (`fora_de_parecer`). Head ausente na cópia: uma busca da branch pelo `git()`, que leva a config de rede do
+    usuário e do ambiente e não grava ref nem FETCH_HEAD (E1.4308); vale só o sha `head`, nunca a ponta trazida. Se ele segue ausente, ou o
+    prazo vence, recusa com o que fazer; na cópia rasa, `x` fora da história não prova reescrita, e a recusa diz isso. Nada é gravado."""
     def aceito(head):
         if not pareceres.tem_commit(raiz, head):
-            pareceres.git_lido(raiz, "fetch", "-q", "origin", branch)
+            with contextlib.suppress(subprocess.TimeoutExpired):  # o prazo vencido recusa logo abaixo, pelo head ausente
+                git(raiz, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", f"refs/heads/{branch}")
+            if not pareceres.tem_commit(raiz, head):
+                raise pareceres.Recusa(f"o commit {x[:7]} não é o head do PR ({head[:7]}): o head não está nesta cópia e a busca não o "
+                                       "trouxe; rode `git fetch origin` e publique de novo")
         if motivo := fora_de_parecer(raiz, x, head):
+            if not e_ancestral(raiz, x, head) and git(raiz, "rev-parse", "--is-shallow-repository")[1] == "true":
+                motivo = "a cópia é rasa e não mostra a história entre os dois; rode `git fetch --unshallow origin` e publique de novo"
             raise pareceres.Recusa(f"o commit {x[:7]} não é o head do PR ({head[:7]}): {motivo}")
         return True
     return aceito

@@ -5,6 +5,7 @@ import errno
 import hashlib
 import io
 import os
+import shutil
 import stat
 import struct
 import sys
@@ -62,6 +63,8 @@ def foto(pasta):
 
 
 class BaseUnir(unittest.TestCase):
+    mais_fontes = ()  # E1.4194: o nome das pastas que vêm depois da `fonte`
+
     def setUp(self):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
@@ -91,11 +94,14 @@ class BaseUnir(unittest.TestCase):
             return fd
         with redirect_stderr(io.StringIO()) as erro, mock.patch.object(self.mod.fcntl, "ioctl", self.nucleo.ioctl), \
                 mock.patch.object(os, "open", anota):
-            self.assertIsNone(self.mod.unir(str(self.copia), ".", [str(self.fonte)] if fontes is None else fontes))
+            self.assertIsNone(self.mod.unir(str(self.copia), ".", self.fontes() if fontes is None else fontes))
         self.assertEqual((foto(self.copia), foto(self.fonte)), antes, "a união mudou o conteúdo de um arquivo")
         self.assertEqual(sorted(os.listdir("/proc/self/fd")), fds, "a união deixou fd aberto")
         self.assertEqual(erro.getvalue().count("\n"), 1, erro.getvalue())
         return erro.getvalue()
+
+    def fontes(self):
+        return [str(self.fonte), *(str(self.t / n) for n in self.mais_fontes)]
 
     def abriu(self, pedaco):
         return [c for c, _ in self.abertos if pedaco in c]
@@ -416,6 +422,128 @@ class U7FalhaNaoDerruba(BaseUnir):
         self.assertEqual(self.nucleo.chamadas, [])
 
 
+class ComPrincipalDepois:
+    """E1.4194: a cópia `base` é a primeira fonte. Cada defesa roda de novo com ela na frente e o principal, sem nenhum dos arquivos,
+    atrás: o que a defesa segura na fonte única, segura na `base`."""
+    mais_fontes = ("principal",)
+
+    def setUp(self):
+        super().setUp()
+        (self.t / "principal").mkdir()
+
+
+class UneNaBase(ComPrincipalDepois, Une):
+    pass
+
+
+class U1NaBase(ComPrincipalDepois, U1SemLink):
+    pass
+
+
+class U2NaBase(ComPrincipalDepois, U2SoComparando):
+    pass
+
+
+class U3NaBase(ComPrincipalDepois, U3Sha256):
+    pass
+
+
+class U4NaBase(ComPrincipalDepois, U4SoLeitura):
+    pass
+
+
+class U5NaBase(ComPrincipalDepois, U5Fontes):
+    pass
+
+
+class U6NaBase(ComPrincipalDepois, U6Tetos):
+    def test_o_teto_de_entradas_conta_tudo_o_que_foi_visto(self):
+        """O teto é da passada, não de cada fonte: as sete entradas da cópia contam nas duas."""
+        for i in range(6):
+            self.grava(self.copia, f"so-na-copia-{i}", b"x")
+        with mock.patch.object(self.mod, "TETO_UNIAO_ENTRADAS", 14):
+            self.assertNotIn("aviso", self.unir())
+        with mock.patch.object(self.mod, "TETO_UNIAO_ENTRADAS", 13):
+            self.assertIn("aviso: união parcial (teto de 13 entradas): 1 arquivos", self.unir())
+
+    def test_o_relogio_e_um_so_para_as_duas_fontes(self):
+        for i in range(4):
+            self.grava(self.copia, f"{i}.py", b"novo")
+            self.grava(self.fonte, f"{i}.py", b"velh")
+            self.grava(self.t / "principal", f"{i}.py", b"novo")
+        self.passa(13)
+        saida = self.unir()
+        self.assertEqual(len(self.nucleo.chamadas), 5)  # a base gasta os 65 s; o principal já não começa
+        self.assertIn("aviso: união parcial (teto de 60 s): 1 arquivos", saida)
+
+
+class U7NaBase(ComPrincipalDepois, U7FalhaNaoDerruba):
+    pass
+
+
+class DuasFontes(ComPrincipalDepois, BaseUnir):
+    """E1.4194: o que a `base` uniu por inteiro não volta; só o que faltou vai ao principal."""
+    def setUp(self):
+        super().setUp()
+        self.principal = self.t / "principal"
+        self.grava(self.principal, "controle.txt", b"controle" * 100)
+
+    def test_o_unido_na_base_nao_volta_e_so_o_que_faltou_vai_ao_principal(self):
+        for rel in ("mudou.py", "p/so-no-principal.py"):
+            self.grava(self.copia, rel, b"novo")
+            self.grava(self.principal, rel, b"novo")
+        self.grava(self.fonte, "mudou.py", b"velh")
+        saida = self.unir()
+        self.assertEqual(sorted(n for n, _, _ in self.nucleo.chamadas), ["controle.txt", "mudou.py", "mudou.py", "so-no-principal.py"])
+        self.assertEqual(self.abriu(str(self.principal / "controle.txt")), [])
+        self.assertIn("união de blocos: 3 arquivos", saida)
+
+    def test_o_que_falhou_ou_uniu_so_o_comeco_na_base_vai_ao_principal(self):
+        self.grava(self.copia, "grande.bin", b"g" * (17 * MIB))
+        self.grava(self.fonte, "grande.bin", b"g" * (16 * MIB) + b"x" * MIB)
+        self.grava(self.principal, "grande.bin", b"g" * (17 * MIB))
+        listar = os.listdir
+
+        def so_na_base():  # a falha acaba na chamada do próprio arquivo: a de outro, lido antes, não a limpa
+            if self.nucleo.chamadas[-1][0] == "controle.txt":
+                self.nucleo.falhas.clear()
+        self.nucleo.depois = so_na_base
+        for ao_contrario in (False, True):  # o sistema de arquivos não promete a ordem do os.listdir
+            with self.subTest(ao_contrario=ao_contrario):
+                self.nucleo.chamadas.clear()
+                self.nucleo.falhas = {"controle.txt": ("status", errno.EACCES)}
+                with mock.patch.object(os, "listdir", lambda *a, r=ao_contrario: sorted(listar(*a), reverse=r)):
+                    self.unir()
+                self.assertEqual(self.nucleo.chamadas[0][0], "grande.bin" if ao_contrario else "controle.txt")
+                self.assertEqual([c for c in self.nucleo.chamadas if c[0] == "grande.bin"],
+                                 [("grande.bin", 0, 16 * MIB), ("grande.bin", 16 * MIB, MIB)] * 2)
+                self.assertEqual(sum(c[0] == "controle.txt" for c in self.nucleo.chamadas), 2)
+
+    def test_base_que_sumiu_ou_virou_link_nao_derruba_a_passada_nem_perde_o_aviso(self):
+        self.grava(self.fora, "controle.txt", b"controle" * 100)
+        elo = self.t / "elo"
+        elo.symlink_to(self.fora)
+        for base in (self.t / "nada", elo):
+            with self.subTest(base=base.name):
+                self.nucleo.chamadas.clear()
+                saida = self.unir([str(base), str(self.principal)])
+                self.assertEqual(self.nucleo.nomes(), {"controle.txt"})
+                self.assertIn("aviso: união parcial (a fonte ou a cópia não abre): 1 arquivos", saida)
+                self.assertEqual(self.abriu(str(self.fora)), [])
+
+    def test_base_em_sistema_sem_suporte_nao_impede_o_principal(self):
+        self.nucleo.falhas = {"controle.txt": ("exceção", errno.EXDEV)}
+        ioctl = self.nucleo.ioctl
+
+        def so_a_base(fonte, pedido, faixa):
+            try:
+                return ioctl(fonte, pedido, faixa)
+            finally:
+                self.nucleo.falhas.clear()
+        self.nucleo.ioctl = so_a_base
+        self.assertIn("aviso: união parcial (sem suporte a dividir blocos): 1 arquivos", self.unir())
+
+
 class NoClone(test_forge_copia.Base):
     """O `clone` inteiro, no processo e com o ioctl falso: quem é a fonte, a hora da união e o código de saída."""
     def setUp(self):
@@ -468,6 +596,61 @@ class NoClone(test_forge_copia.Base):
                 self.assertEqual((rc, [f[2] for f in fontes]), (0, [[]]), erro)
                 self.assertIn("aviso: união parcial (sem o repositório principal como fonte)", erro)
                 self.assertTrue((self.pasta / "wt" / nome / "a.py").exists())
+
+    def cria_base(self, pasta):
+        self.git(self.fora, "clone", "-q", str(self.origem), str(pasta / "base"))
+        return pasta / "base"
+
+    def test_a_base_e_a_primeira_fonte_e_o_arquivo_unido_nela_nao_volta(self):
+        base = self.cria_base(self.pasta / "wt")
+        for cwd, nome, resto in ((self.principal, "c", [str(self.principal)]), (base, "d", [])):  # de dentro da base, só ela
+            with self.subTest(cwd=cwd.name):
+                self.nucleo.chamadas.clear()
+                rc, erro, fontes = self.clona(cwd, destino=self.pasta / "wt" / nome)
+                self.assertEqual((rc, [f[2] for f in fontes]), (0, [[str(base), *resto]]), erro)
+                self.assertEqual([n for n, _, _ in self.nucleo.chamadas], ["a.py"])
+                self.assertIn("união de blocos: 1 arquivos", erro)
+                self.assertNotIn("cópia `base`", erro)
+
+    def test_no_projeto_a_base_e_a_da_pasta_das_copias_dele(self):
+        (self.principal / ".forge").mkdir()
+        (self.principal / ".forge" / "config.json").write_text("{}")
+        self.cria_base(self.pasta / "wt")  # a do Forge não serve ao projeto
+        base = self.cria_base(self.principal / ".forge" / "wt")
+        rc, erro, fontes = self.clona(self.principal, destino=self.principal / ".forge" / "wt" / "n" / "a")
+        self.assertEqual((rc, [f[2] for f in fontes]), (0, [[str(base), str(self.principal)]]), erro)
+
+    def test_base_ausente_link_ou_estragada_segue_so_com_o_principal_e_uma_linha(self):
+        base, real = self.pasta / "wt" / "base", self.cria_base(self.fora)
+        base.parent.mkdir(parents=True, exist_ok=True)
+
+        def sem_git():
+            base.mkdir()
+            (base / "a.py").write_bytes(b"conteudo\n")
+
+        def git_por_link():
+            sem_git()
+            (base / ".git").symlink_to(real / ".git")
+        sem_git_dela = "aviso: a cópia `base` está sem um .git que seja pasta dela"
+        for nome, faz, motivo in (("ausente", lambda: None, "sem a cópia `base`"), ("link", lambda: base.symlink_to(real), "aviso: a cópia `base` é um link"),
+                                  ("arquivo", lambda: base.write_text("x"), sem_git_dela),
+                                  ("fifo", lambda: os.mkfifo(base), sem_git_dela),
+                                  ("sem-git", sem_git, sem_git_dela), ("git-por-link", git_por_link, sem_git_dela)):
+            with self.subTest(nome):
+                faz()
+                rc, erro, fontes = self.clona(self.principal, destino=self.pasta / "wt" / nome)
+                self.assertEqual((rc, [f[2] for f in fontes]), (0, [[str(self.principal)]]), erro)
+                self.assertEqual(erro.count(f"forge-copia: {motivo}: os blocos vêm só do repositório principal\n"), 1, erro)
+                self.assertIn("união de blocos: 1 arquivos", erro)
+                if base.is_dir() and not base.is_symlink():
+                    shutil.rmtree(base)
+                else:
+                    base.unlink(missing_ok=True)
+
+    def test_a_base_recem_criada_nao_e_fonte_dela_mesma(self):
+        rc, erro, fontes = self.clona(self.principal, destino=self.pasta / "wt" / "base")
+        self.assertEqual((rc, [f[2] for f in fontes]), (0, [[str(self.principal)]]), erro)
+        self.assertIn("forge-copia: a cópia nova é a própria `base`: ", erro)
 
     def test_com_o_ioctl_de_verdade_a_copia_sai_inteira_em_qualquer_sistema_de_arquivos(self):
         r = self.copia("clone", str(self.destino), "--branch", "melhoria/x", "--origem", str(self.origem), cwd=self.principal)

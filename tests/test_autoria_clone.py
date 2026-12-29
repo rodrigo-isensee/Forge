@@ -227,7 +227,7 @@ class PublicarDeClone(AutoriaDeClone):
         rc, saida = self.publicar(forjado, arq)
         self.assertEqual(rc, 1, saida)
         self.assertIn(f"o commit {sha[:7]} não é o head do PR (", saida)  # a recusa do `pr_aberto` com ancestral (PR 1412)
-        self.assertIn(f"o commit {sha[:7]} não é ancestral do head", saida)
+        self.assertIn(f"({self.sha[:7]}): o head não está nesta cópia e a busca não o trouxe", saida)  # E1.4308: o clone não o tem
         self.assertNotIn("autoria:", saida)
         self.assertEqual(self.postou(), [], "nada publicado")
 
@@ -711,6 +711,7 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
             with self.subTest(sonda=nome):
                 clone = montar()
                 arq = self.gravar(clone, texto)
+                antes = len(self.postou())  # o log do `gh` falso é um só: o POST de um caso não conta nos seguintes
                 sem_o_forge(forma) if forma != "nenhuma" else None
                 self.ancora = ancora
                 try:
@@ -720,7 +721,7 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
                     com_o_forge(forma)
                 self.assertEqual(rc, 1, saida)
                 self.assertIn("autoria: sem registro", saida)
-                self.assertEqual(self.postou(), [], "nada publicado")
+                self.assertEqual(self.postou()[antes:], [], "nada publicado")
 
     def test_publicar_casa_trocada_no_ambiente_recusa(self):
         """T2 (N12, A2; o 2.º subTest cai na base): a casa do ambiente em `<h>`, o clone em `<h>/.forge-contrib/wt/c` e a linha com a

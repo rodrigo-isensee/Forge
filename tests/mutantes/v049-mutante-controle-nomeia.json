@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-mutante-controle-nomeia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "MCN-M1",
+      "guarda": "só falha e erro entram na lista",
+      "arquivo": "bin/forge-mutante",
+      "de": "sem_controle(e[\"id\"]) for e in registro if e[\"res\"] in (\"falha\", \"erro\")",
+      "para": "sem_controle(e[\"id\"]) for e in registro if e[\"res\"] in (\"falha\", \"erro\", \"pulado\")",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.CaidosDe.test_so_falha_e_erro_entram_na_ordem_em_que_rodaram"
+      ]
+    },
+    {
+      "id": "MCN-M2",
+      "guarda": "sem caído, a linha não ganha a lista",
+      "arquivo": "bin/forge-mutante",
+      "de": "if not ids:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.CaidosDe.test_sem_nenhum_caido_a_linha_fica_como_era"
+      ]
+    },
+    {
+      "id": "MCN-M3",
+      "guarda": "o teto de largura corta o id longo",
+      "arquivo": "bin/forge-mutante",
+      "de": "i if len(i) <= LARGURA_DO_CAIDO else",
+      "para": "i if True else",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.CaidosDe.test_teto_de_largura_guarda_o_fim_do_id"
+      ]
+    },
+    {
+      "id": "MCN-M4",
+      "guarda": "o id no teto de largura sai inteiro",
+      "arquivo": "bin/forge-mutante",
+      "de": "len(i) <= LARGURA_DO_CAIDO",
+      "para": "len(i) < LARGURA_DO_CAIDO",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.CaidosDe.test_teto_de_largura_guarda_o_fim_do_id"
+      ]
+    },
+    {
+      "id": "MCN-M5",
+      "guarda": "a contagem do resto só sai acima do teto de quantidade",
+      "arquivo": "bin/forge-mutante",
+      "de": "if len(ids) > MAXIMO_DE_CAIDOS else",
+      "para": "if len(ids) >= MAXIMO_DE_CAIDOS else",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.CaidosDe.test_teto_de_quantidade_diz_quantos_ficaram_de_fora"
+      ]
+    },
+    {
+      "id": "MCN-M6",
+      "guarda": "o teto de quantidade corta a lista",
+      "arquivo": "bin/forge-mutante",
+      "de": "in ids[:MAXIMO_DE_CAIDOS]]",
+      "para": "in ids]",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.CaidosDe.test_teto_de_quantidade_diz_quantos_ficaram_de_fora"
+      ]
+    },
+    {
+      "id": "MCN-M7",
+      "guarda": "o id sai sem caractere de controle",
+      "arquivo": "bin/forge-mutante",
+      "de": "[sem_controle(e[\"id\"]) for",
+      "para": "[e[\"id\"] for",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.CaidosDe.test_id_sai_sem_caractere_de_controle"
+      ]
+    },
+    {
+      "id": "MCN-M8",
+      "guarda": "a linha do controle vermelho leva a lista",
+      "arquivo": "bin/forge-mutante",
+      "de": "aviso += caidos + motivo_sem_registro",
+      "para": "aviso += motivo_sem_registro",
+      "testes": [
+        "tests.test_mutante_controle_nomeia.LinhaDoControle.test_controle_reusado_mostra_a_mesma_lista_sem_rodar_de_novo"
+      ]
+    }
+  ]
+}

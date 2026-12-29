@@ -46,8 +46,8 @@
       "id": "M29",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): sem fonte, avisa (U7)",
       "arquivo": "bin/forge-copia",
-      "de": "motivo = None if fontes else",
-      "para": "motivo = None if True else",
+      "de": "motivos = set(), [] if fontes else",
+      "para": "motivos = set(), [] if True else",
       "testes": [
         "tests.test_forge_copia_unir.U7FalhaNaoDerruba.test_sem_fonte_ou_com_fonte_que_sumiu_so_avisa"
       ]
@@ -76,7 +76,7 @@
       "id": "M32",
       "guarda": "COPIA-UNE-ARVORE (E1.4189): o clone une a árvore depois do criei",
       "arquivo": "bin/forge-copia",
-      "de": "    unir(real, \".\", principal_da_uniao(topo))",
+      "de": "    unir(real, \".\", base_da_uniao(topo, real) + principal_da_uniao(topo))",
       "para": "    pass",
       "testes": [
         "tests.test_forge_copia_unir.NoClone.test_no_forge_a_fonte_e_o_principal_nunca_o_origem_e_a_uniao_vem_depois_do_criei"

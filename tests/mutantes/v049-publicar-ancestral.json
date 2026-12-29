@@ -47,8 +47,8 @@
       "id": "PA4",
       "guarda": "o head ausente na cópia é buscado com `git fetch origin <branch>` antes de ler o intervalo",
       "arquivo": "bin/forge-check",
-      "de": "        if not pareceres.tem_commit(raiz, head):\n            pareceres.git_lido(raiz, \"fetch\"",
-      "para": "        if False:\n            pareceres.git_lido(raiz, \"fetch\"",
+      "de": "        if not pareceres.tem_commit(raiz, head):\n            with contextlib.suppress(",
+      "para": "        if False:\n            with contextlib.suppress(",
       "testes": [
         "tests.test_publicar_ancestral.Publicar.test_publicar_head_ausente_busca_o_head_e_passa"
       ]

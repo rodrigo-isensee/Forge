@@ -20,6 +20,8 @@ sys.path.insert(0, str(TESTES))
 sys.path.insert(0, str(RAIZ / "hooks"))
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 import salvar  # noqa: E402
+import test_hooks  # noqa: E402  (o módulo, não a classe: importada aqui, os testes dela rodariam de novo)
+from test_forge_copia import versionar  # noqa: E402
 
 FORGE_COPIA = RAIZ / "bin" / "forge-copia"
 
@@ -38,7 +40,7 @@ class ConfigDoClone(unittest.TestCase):
         self.git(self.tmp, "init", "-q", "--bare", "-b", "develop", str(self.remoto))
         remoto_sem_manutencao(self.remoto)
         self.git(self.tmp, "clone", "-q", str(self.remoto), str(self.principal))
-        self.git(self.principal, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i")
+        versionar(self.git, self.principal)  # sem a .githooks, o `forge-copia clone` não grava o core.hooksPath
         self.git(self.principal, "push", "-q", "origin", "HEAD:develop")
         self.git(self.principal, "fetch", "-q", "origin")
         prazo = mock.patch.object(salvar, "FIM", time.monotonic() + 30)  # o FIM nasce no import; o prazo é deste teste
@@ -87,7 +89,29 @@ class ConfigDoClone(unittest.TestCase):
                            timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("maintenance.auto=false", self.local(destino))
+        self.assertIn("core.hookspath=.githooks", self.local(destino))
         self.assertTrue(self.permitida(destino), self.local(destino))
+
+    def test_trabalho_na_copia_com_hooks_e_gravado_sem_rodar_os_hooks(self):
+        """v052 E900.701: o hook inteiro, como processo, na cópia que o `forge-copia clone` cria com os hooks ligados."""
+        h = test_hooks.SalvarAoParar()
+        self.addCleanup(h.doCleanups)
+        h.setUp()
+        versionar(self.git, h.raiz, ".githooks/pre-commit")
+        self.git(h.raiz, "push", "-q", "origin", "develop")
+        (h.raiz / ".forge" / "config.json").write_text("{}\n", encoding="utf-8")
+        h.copia = h.raiz / ".forge" / "wt" / "nova"
+        subprocess.run([sys.executable, "-I", str(FORGE_COPIA), "clone", str(h.copia), "--branch", "melhoria/x",
+                        "--origem", str(h.raiz)], cwd=h.raiz, env=self.env, capture_output=True, check=True, timeout=60)
+        for chave in ("user.name", "user.email"):
+            self.git(h.copia, "config", chave, "t@example.com")
+        h.brief()
+        h.gravar({"hooks/x.py": "x = 1\n"})
+        h.parar()
+        self.assertEqual(h.salvo(), "x = 1\n", "o trabalho não foi gravado na cópia")
+        self.assertFalse((h.copia / "rodou").exists(), "o git do salvar rodou um hook da cópia")
+        self.git(h.copia, "commit", "-q", "--allow-empty", "-m", "isca")
+        self.assertTrue((h.copia / "rodou").exists(), "a isca não dispara no git comum: o teste não provaria nada")
 
     # controles (verdes na base e depois da correção)
     def test_clone_simples_passa(self):
@@ -96,7 +120,7 @@ class ConfigDoClone(unittest.TestCase):
 
     def test_outro_valor_nas_chaves_novas_segue_recusado(self):
         for chave, valor in (("gc.auto", "1"), ("gc.auto", "6700"), ("maintenance.auto", "true"),
-                             ("remote.origin.tagopt", "--tags")):
+                             ("remote.origin.tagopt", "--tags"), ("core.hookspath", "/tmp"), ("core.hookspath", ".githooks/x")):
             with self.subTest(chave=chave, valor=valor):
                 self.assertFalse(self.permitida(self.com_chave(chave, valor)))
 

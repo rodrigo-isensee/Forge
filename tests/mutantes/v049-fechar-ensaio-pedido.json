@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-ensaio-pedido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: só um id sem barra vai ao forge-check; o caminho do arquivo, que ele acharia, é recusado",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [[ \"$pedido\" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then\n",
+      "para": "  if true; then\n",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_caminho_do_arquivo_no_lugar_do_id_e_recusado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o forge-check que sai com 0 achou o pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "      0:*) return 0 ;;\n",
+      "para": "      0:*) ;;\n",
+      "testes": [
+        "tests.test_fechar_raiz_pedidos.RaizPedidos.test_dry_run_sem_a_opcao_nao_mostra_a_opcao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o pedido cujo arquivo não abre não conta como achado",
+      "arquivo": "bin/forge-fechar",
+      "de": "      2:*\"(sem item \\`C-n\\` no \\`## Critério de pronto\\`)\") return 0 ;;\n",
+      "para": "      2:?*) return 0 ;;\n",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_pedido_que_nao_existe_e_recusado_e_nada_e_escrito"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o pedido que abre passa mesmo com critério ainda sem prova (código 1)",
+      "arquivo": "bin/forge-fechar",
+      "de": "      1:?*) return 0 ;;\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_pedido_com_criterio_ainda_sem_prova_e_aceito"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: só o slug da própria branch passa pelos briefs dela",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ \"$pedido\" = \"${ref#melhoria/}\" ] && \"$check\"",
+      "para": "    if true && \"$check\"",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_nome_errado_com_brief_da_branch_e_recusado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o slug só vale com um pedido só nos briefs da branch",
+      "arquivo": "bin/forge-fechar",
+      "de": " && \"$check\" parecer pedido \"$ref\" \"${raiz_check[@]}\" >/dev/null 2>&1; then return 0; fi\n",
+      "para": "; then return 0; fi\n",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_slug_da_branch_sem_brief_ou_com_dois_pedidos_e_recusado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: o pedido que a rodada real não acharia para o ensaio com 1 antes do passo 1",
+      "arquivo": "bin/forge-fechar",
+      "de": "  die \"parou antes do passo 1 do --dry-run: ",
+      "para": "  : \"parou antes do passo 1 do --dry-run: ",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_nome_da_branch_no_lugar_do_pedido_e_recusado"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FECHAR-DRYRUN-PEDIDO: a pasta do --raiz-pedidos entra na busca do pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "criterios \"$pedido\" \"${raiz_check[@]}\" 2>&1)\"",
+      "para": "criterios \"$pedido\" 2>&1)\"",
+      "testes": [
+        "tests.test_fechar_dryrun_pedido.FecharDryRunPedido.test_raiz_pedidos_vale_na_conferencia"
+      ]
+    }
+  ]
+}

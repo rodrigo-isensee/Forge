@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-copia-interrompida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D9",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): o que não é pasta não é movido",
+      "arquivo": "bin/forge-copia",
+      "de": "                if stat.S_ISDIR(os.stat(nome, dir_fd=lixo, follow_symlinks=False).st_mode):",
+      "para": "                if True:",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t8_o_que_nao_e_pasta_fica_no_lixo_e_nada_e_sobrescrito"
+      ]
+    },
+    {
+      "id": "D10",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a sobra sem a marca é devolvida, não só listada",
+      "arquivo": "bin/forge-copia",
+      "de": "                    volta = voltar(casa, lixo, nome, re.sub(",
+      "para": "                    volta = str(re.sub(",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t6_sinal_na_janela_sem_escrita_e_conferida_e_apagada_na_mesma_passada"
+      ]
+    },
+    {
+      "id": "D11",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a sobra que não volta a nome nenhum conta como falha",
+      "arquivo": "bin/forge-copia",
+      "de": "                falhas += 1\n                print(f\"fica {LIXO}/{nome!r}: não consegui devolver",
+      "para": "                falhas += 0\n                print(f\"fica {LIXO}/{nome!r}: não consegui devolver",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_sobra_que_nao_volta_a_nome_nenhum_espera_e_conta_como_falha"
+      ]
+    },
+    {
+      "id": "D12",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a sobra `fica-*` nunca sai do .lixo",
+      "arquivo": "bin/forge-copia",
+      "de": "        if nome.startswith(\"fica-\"):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_t5_nome_e_nome_com_a_epoca_recriados_vira_fica"
+      ]
+    },
+    {
+      "id": "D13",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): a config posta na janela faz a worktree do limpar voltar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if fora := config_fora(g, dentro):",
+      "para": "    if fora := None and config_fora(g, dentro):",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_limpar_reconfere_a_worktree_depois_da_troca_de_nome"
+      ]
+    },
+    {
+      "id": "D14",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): o HEAD fora da branch faz a worktree do limpar voltar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ler([*g, \"symbolic-ref\", \"-q\", \"HEAD\"]) != (0, f\"refs/heads/{branch}\\n\"):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_limpar_reconfere_a_worktree_depois_da_troca_de_nome"
+      ]
+    },
+    {
+      "id": "D15",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): o limpar reconfere a worktree depois da troca de nome",
+      "arquivo": "bin/forge-copia",
+      "de": "        if fica := mudou_no_lixo(",
+      "para": "        if fica := None and mudou_no_lixo(",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_limpar_reconfere_a_worktree_depois_da_troca_de_nome"
+      ]
+    },
+    {
+      "id": "D16",
+      "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): na reconferência do limpar, o commit que segue na branch não segura a worktree",
+      "arquivo": "bin/forge-copia",
+      "de": "        if commits:\n",
+      "para": "        if True:\n",
+      "testes": [
+        "tests.test_forge_copia_interrompida.Interrompida.test_limpar_com_commit_feito_na_janela_sai_e_o_commit_segue_na_branch"
+      ]
+    }
+  ]
+}
