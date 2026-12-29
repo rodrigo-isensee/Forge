@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_forge_copia.Limpar.test_rm_que_falha_sai_1_e_diz"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o clone, sem administração, é conferido no .lixo pelo .git dele",
+      "arquivo": "bin/forge-copia",
+      "de": "    dele = admin or os.path.join(dentro, \".git\")\n",
+      "para": "    dele = admin\n",
+      "testes": [
+        "tests.test_copia_limpar_corrida.LimparCorrida.test_clone_limpo_sai_e_nada_sobra"
+      ]
     }
   ]
 }

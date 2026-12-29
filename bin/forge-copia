@@ -1698,7 +1698,7 @@ def url_normal(url):
     return u.removesuffix(".git")
 
 
-OUTRO_ORIGIN = "o origin dela não é o desta pasta (rode o limpar no repositório dela)"
+OUTRO_ORIGIN = "o origin dela não é o desta pasta (clone de outro repositório fica; rode o limpar no repositório dela)"
 
 
 def outro_origin(g):
@@ -1709,12 +1709,10 @@ def outro_origin(g):
 
 def fora_do_fechamento(g, real, worktree, base):
     """FORGE-COPIA-CAMINHO-REAL: None se a cópia em --detach é o clone do fechamento (o --d2, ou o da develop que o forge-fechar pede):
-    clone, não worktree, do mesmo origin da pasta de onde o limpar roda, sem branch local além da padrão do clone e com o HEAD contido
-    na base; senão o motivo para ela ficar."""
+    clone, não worktree, sem branch local além da padrão do clone e com o HEAD contido na base; senão o motivo para ela ficar. O mesmo
+    origin da pasta de onde o limpar roda é do outro_origin."""
     if worktree:
         return "a cópia não está numa branch (só o clone em --detach do fechamento sai; a worktree fica)"
-    if outro_origin(g):
-        return "a cópia não está numa branch e o origin dela não é o desta pasta (clone de outro repositório fica)"
     padrao = "refs/heads/" + ler([*g, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"])[1].strip().removeprefix("refs/remotes/origin/")
     rc, locais = ler([*g, "for-each-ref", "--format=%(refname)", "refs/heads/"])
     if rc or any(b != padrao for b in locais.split()):  # o clone de item (--branch) posto em --detach não é o do fechamento
@@ -1853,11 +1851,11 @@ def pelo_lixo(real, marca, branch, admin=None):
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
         if fica := mudou_no_lixo(os.path.join(os.path.dirname(real), LIXO, novo), admin, branch):
             return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
-        novo = marcar(lixo, novo)
+        sobra = marcar(lixo, novo)
         try:
-            shutil.rmtree(novo, dir_fd=lixo)
+            shutil.rmtree(sobra, dir_fd=lixo)
         except OSError as erro:
-            raise OSError(erro.errno, f"{erro.strerror}; a sobra, já conferida, está em {LIXO}/{novo!r}, e o varrer --apagar da pasta das "
+            raise OSError(erro.errno, f"{erro.strerror}; a sobra, já conferida, está em {LIXO}/{sobra!r}, e o varrer --apagar da pasta das "
                           "cópias a termina") from erro
     finally:
         os.close(casa)
