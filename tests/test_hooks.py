@@ -4452,19 +4452,27 @@ class PrazoVencidoNaSessaoDoForge(unittest.TestCase):  # v0481 E7.23: segurança
 
     def test_partida_lenta_recusa_o_merge_antes_do_corte(self):
         """A6 da segurança e A1 do review no #888 (E7.40), na parede real: o `parecer.py` de produção (`-s -E`, como no
-        hooks.json), com FIFO no `HEAD` da worktree do Forge (o `git` do hook espera; o FIFO no `commondir` já recusa
-        antes, sem esperar, desde o #886) e `gh pr merge`, parte 3 s atrasado (o `sleep` antes do `exec`, a mesma idade do
-        processo que a CPU carregada dá à partida e aos imports, sem depender da carga da máquina) e ainda recusa antes do
-        corte de 10 s contado do fork. Contando o prazo de depois dos imports, o corte o mataria e liberaria
-        (3 + 7,5 + 0,5 + 0,5 s)."""
-        _, copia = self.worktree(True, "HEAD")
-        entrada = {"tool_name": "Bash", "tool_input": {"command": "gh pr merge melhoria/x --squash"}, "cwd": str(copia),
+        hooks.json), na sessão do Forge, com `gh pr merge` e o `git` lento, parte 2 s atrasado (o `sleep` antes do `exec`,
+        a mesma idade do processo que a CPU carregada dá à partida e aos imports) e ainda recusa antes do corte de 10 s
+        contado do fork. Contando o prazo de depois dos imports, o corte o mataria e liberaria (2 + 7,5 + 0,5 s do
+        registro = 10 s, mais a partida do Python; a carga só soma). E900.684, as folgas: o atraso fica 1 s abaixo do prazo
+        inicial de 3 s (com 3 s, o alarme nascia vencido e disputava com a extensão para 7,5 s); cada `git` dorme 3 s, 2 s
+        abaixo do `GIT_TIMEOUT_S` (o `git` preso num FIFO morria aos 5 s, 2 + 5 s, junto do prazo de 7,5 s)."""
+        raiz = self.pasta(True)
+        git("init", "-q", "-b", "feature/x", cwd=raiz)
+        lento = raiz / "lento" / "git"
+        lento.parent.mkdir()
+        lento.write_text(f'#!/bin/sh\nsleep 3 </dev/null >/dev/null 2>&1\nexec {shlex.quote(shutil.which("git"))} "$@"\n',
+                         encoding="utf-8")
+        lento.chmod(0o755)
+        entrada = {"tool_name": "Bash", "tool_input": {"command": "gh pr merge melhoria/x --squash"}, "cwd": str(raiz),
                    "agent_type": "forge:tech-lead", "hook_event_name": "PreToolUse", "session_id": "s1"}
-        env = {**ambiente_limpo(), "CLAUDE_PROJECT_DIR": str(copia), "HOME": str(copia.parent)}
+        env = {**ambiente_limpo(), "CLAUDE_PROJECT_DIR": str(raiz), "HOME": str(raiz)}
+        env["PATH"] = f"{lento.parent}{os.pathsep}{env['PATH']}"
         env.pop("FORGE_GUARDA_ABERTA", None)
-        comando = ["sh", "-c", 'sleep 3; exec "$0" -s -E "$1"', sys.executable, str(HOOKS / "parecer.py")]
+        comando = ["sh", "-c", 'sleep 2; exec "$0" -s -E "$1"', sys.executable, str(HOOKS / "parecer.py")]
         try:
-            r = subprocess.run(comando, input=json.dumps(entrada), cwd=copia, env=env, capture_output=True, text=True,
+            r = subprocess.run(comando, input=json.dumps(entrada), cwd=raiz, env=env, capture_output=True, text=True,
                                timeout=PRAZO_DO_CLAUDE_CODE_S)
         except subprocess.TimeoutExpired:
             self.fail(f"o corte de {PRAZO_DO_CLAUDE_CODE_S} s matou o hook, e o Claude Code liberaria o merge")
