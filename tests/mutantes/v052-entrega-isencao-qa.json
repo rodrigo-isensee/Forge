@@ -9,7 +9,7 @@
       "de": "    avisar_classe(raiz, ref, resolvida)\n",
       "para": "    print(\"pr: isento de QA\", file=sys.stderr)\n    avisar_classe(raiz, ref, resolvida)\n",
       "testes": [
-        "tests.test_isencoes.PrPelaClasse.test_md_em_hooks_e_classe_c_e_nunca_isento"
+        "tests.test_isencoes.PrComIsencao.test_md_em_hooks_e_classe_c_e_nunca_isento"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "\"C\": (\"review\", \"qa\", \"revisao-seguranca\")}",
       "para": "\"C\": (\"review\", \"revisao-seguranca\")}",
       "testes": [
-        "tests.test_isencoes.PrPelaClasse.test_md_em_hooks_e_classe_c_e_nunca_isento"
+        "tests.test_isencoes.PrComIsencao.test_md_em_hooks_e_classe_c_e_nunca_isento"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "PARECERES_DA_CLASSE = {\"T\": (\"review\",),",
       "para": "PARECERES_DA_CLASSE = {\"T\": (\"review\", \"qa\"),",
       "testes": [
-        "tests.test_isencoes.QaPelaClasse.test_so_o_md_comum_dispensa_o_qa"
+        "tests.test_isencoes.IsencaoDoDiff.test_regra_unica"
       ]
     }
   ],

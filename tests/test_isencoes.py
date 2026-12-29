@@ -65,12 +65,12 @@ class Repo(unittest.TestCase):
         return r.returncode, r.stdout, r.stderr
 
 
-class QaPelaClasse(unittest.TestCase):
+class IsencaoDoDiff(unittest.TestCase):
     def exigidos(self, *nomes):
         classe = fc.classe_das_mudancas([fc.Mudanca(n) for n in nomes], fc.carregar_catraca(), lambda _: (21, False))[0]
         return fc.pareceres_exigidos(classe, False, [])
 
-    def test_so_o_md_comum_dispensa_o_qa(self):
+    def test_regra_unica(self):
         self.assertEqual(self.exigidos("docs/x.md", "README.md"), ["review"])
         for controle in ("agents/x.md", "skills/a/SKILL.md", "stacks/s/agents/x.md", "stacks/s/skills/y/SKILL.md", "docs/regras/R-X.md",
                          "stacks/s/seguranca.md", "stacks/s/pronto.md", "templates/projeto/README.md", "templates/projeto/docs/x.md",
@@ -82,7 +82,7 @@ class QaPelaClasse(unittest.TestCase):
         self.assertIn("qa", self.exigidos())
 
 
-class PrPelaClasse(Repo):
+class PrComIsencao(Repo):
     def test_md_comum_com_review_e_sem_qa_passa(self):
         self.entrega({"docs/x.md": "# x\n"})
         rc, saida, erro = self.pr()
