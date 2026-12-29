@@ -18,6 +18,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-check"
@@ -512,7 +513,7 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
                 self.assertRegex(self.secoes()["Code review (WIP 2)"].split("\n")[4], rf"^\| {re.escape(cartao)} \| — \| — \| — \| ")
 
     def test_cartao_em_duas_secoes_recusa_sem_fundir(self):  # A2 do review; MOVIMENTO-ID-REPETIDO (v048): fundir perdia linhas
-        self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| K-1 | três |"), encoding="utf-8")
+        self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "| K-3 | três |", "| K-1 | três |"), encoding="utf-8")
         antes = self.quadro.read_text(encoding="utf-8")
         rc, saida = self.mover("K-1", "--de", "Code review", "--para", "Pronto")
         self.assertEqual(rc, 1, saida)
@@ -522,7 +523,7 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
 
     def test_linha_movida_tira_o_cartao_repetido_das_duas_secoes(self):  # A2 do review: defesa da função sem IO, que o
         # movimento só chama depois de recusar o ID repetido (a linha pode repetir entre a conferência e a escrita)
-        texto = self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| K-1 | três |")
+        texto = trocar(self.quadro.read_text(encoding="utf-8"), "| K-3 | três |", "| K-1 | três |")
         novo, aviso = fc.linha_movida(texto, "K-1", "Pronto", "2026-11-05T10:00:00+00:00", "—", {})
         self.assertIsNone(aviso)
         secoes = re.split(r"^## ", novo, flags=re.M)
@@ -531,7 +532,7 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
         self.assertNotIn("| K-1 | um |", novo)
 
     def test_quadro_com_utf8_invalido_nao_e_reescrito(self):  # A4 da segurança
-        dados = self.quadro.read_bytes().replace(b"nota da se", b"nota \xff da se")
+        dados = trocar(self.quadro.read_bytes(), b"nota da se", b"nota \xff da se")
         self.quadro.write_bytes(dados)
         rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
         self.assertEqual(rc, 0, saida)
@@ -597,16 +598,16 @@ class MovimentoVarios(unittest.TestCase):  # M2-MOVER-VARIOS e MOVIMENTO-ID-REPE
         self.assertEqual(rc, 0, saida)
 
     def test_id_em_duas_secoes_recusa_sem_fundir(self):  # MOVIMENTO-ID-REPETIDO: o aviso vem antes, e nada se perde
-        self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| K-1 | três |"), encoding="utf-8")
+        self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "| K-3 | três |", "| K-1 | três |"), encoding="utf-8")
         saida = self.recusa("K-1", "--de", "Code review", "--para", "Pronto", trecho='cartão "K-1": ID em 2 linhas do KANBAN.md')
         self.assertIn('"Em andamento", "Code review"', saida)
 
     def test_id_repetido_em_um_dos_varios_recusa_todos(self):
-        self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| k-2 | três |"), encoding="utf-8")
+        self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "| K-3 | três |", "| k-2 | três |"), encoding="utf-8")
         self.recusa("K-1", "K-2", "--de", "Em andamento", "--para", "Pronto", trecho='cartão "K-2": ID em 2 linhas')
 
     def test_id_repetido_na_mesma_secao_nomeia_a_secao_uma_vez(self):  # A2 do review (c74e355): conta linhas, lista seções distintas
-        self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-2 | dois |", "| K-1 | dois |"), encoding="utf-8")
+        self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "| K-2 | dois |", "| K-1 | dois |"), encoding="utf-8")
         self.recusa("K-1", "--de", "Em andamento", "--para", "Pronto", trecho='cartão "K-1": ID em 2 linhas do KANBAN.md ("Em andamento");')
 
     def test_cartao_repetido_na_chamada_recusa(self):
@@ -637,8 +638,8 @@ class MovimentoTopo(unittest.TestCase):  # MOVIMENTO-TOPO (v049 E1.960): `--topo
 
     def setUp(self):
         MovimentoVarios.setUp(self)
-        self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace(
-            "| K-3 | três | p2 | forge:qa | 2026-11-03 | 2026-11-03 | — |\n",
+        self.quadro.write_text(trocar(
+            self.quadro.read_text(encoding="utf-8"), "| K-3 | três | p2 | forge:qa | 2026-11-03 | 2026-11-03 | — |\n",
             "| K-3 | três | p2 | forge:qa | 2026-11-03 | 2026-11-03 | — |\n| K-4 | quatro | p2 | forge:qa | 2026-11-04 | 2026-11-04 | — |\n"),
             encoding="utf-8")
 
@@ -662,7 +663,8 @@ class MovimentoTopo(unittest.TestCase):  # MOVIMENTO-TOPO (v049 E1.960): `--topo
         rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
         self.assertEqual(rc, 0, saida)
         linha = "| K-1 | um | p1 | forge:qa | 2026-11-01 | H | — |\n"
-        esperado = antes.replace("| K-1 | um | p1 | forge:qa | 2026-11-01 | 2026-11-01 | — |\n", "").replace(
+        esperado = trocar(
+            trocar(antes, "| K-1 | um | p1 | forge:qa | 2026-11-01 | 2026-11-01 | — |\n", ""),
             "| K-4 | quatro | p2 | forge:qa | 2026-11-04 | 2026-11-04 | — |\n",
             "| K-4 | quatro | p2 | forge:qa | 2026-11-04 | 2026-11-04 | — |\n" + linha)
         self.assertEqual(self.sem_hora(self.quadro.read_text(encoding="utf-8")), esperado)
@@ -691,7 +693,7 @@ class MovimentoTopo(unittest.TestCase):  # MOVIMENTO-TOPO (v049 E1.960): `--topo
         self.assertIn("| H | K-1 | Em andamento | Code review | m |\n", linhas[1])
 
     def test_ataque6_cartao_em_duas_secoes_sai_de_todas_e_entra_no_topo_uma_vez(self):
-        texto = self.quadro.read_text(encoding="utf-8").replace("| K-2 | dois |", "| K-4 | dois |")
+        texto = trocar(self.quadro.read_text(encoding="utf-8"), "| K-2 | dois |", "| K-4 | dois |")
         novo, aviso = fc.linha_movida(texto, "K-4", "Code review", "2026-11-05T10:00:00+00:00", "—", {}, topo=0)
         self.assertIsNone(aviso)
         self.assertEqual(novo.count("| K-4 |"), 1)
@@ -997,7 +999,7 @@ class QuadroGerado(unittest.TestCase):
 
     def test_texto_fora_das_tabelas_igual_quadro_passa_no_kanban_e_regerar_da_o_mesmo(self):
         historico = [mov(2, "K-1", "Code review"), mov(1, "N-1", "Pronto", "ok · atributos: titulo=T; pedido=p; responsavel=forge:dev")]
-        legitimo = QUADRO.replace("| K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y |\n", "")
+        legitimo = trocar(QUADRO, "| K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y |\n", "")
         texto, _, _ = self.montar(*historico, quadro=legitimo)
         fora = lambda t: [l for l in t.split("\n") if not l.startswith("|")]  # noqa: E731
         self.assertEqual(fora(texto), fora(QUADRO))
@@ -1009,7 +1011,7 @@ class QuadroGerado(unittest.TestCase):
 
     def test_motivo_em_duas_celulas_nao_duplica_o_cartao_ao_regerar(self):  # A1 do review g2: as células a mais se juntam com /
         historico = [[*mov(1, "A-1", "Code review", "a"), "b · atributos: titulo=T; pedido=p; responsavel=forge:dev"]]
-        texto = self.montar(*historico, quadro=QUADRO.replace("| K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y |\n", ""))[0]
+        texto = self.montar(*historico, quadro=trocar(QUADRO, "| K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y |\n", ""))[0]
         self.assertEqual([l.count("|") for l in texto.split("\n") if l.startswith("| A-1 | T | p | forge:dev |")], [8])  # uma vez, 7 colunas
         self.assertEqual(self.montar(*historico, quadro=texto)[0], texto)
         with tempfile.TemporaryDirectory() as tmp:
@@ -1056,7 +1058,7 @@ class KanbanGerar(unittest.TestCase):
         self.kanban, self.hist = self.raiz / "KANBAN.md", self.raiz / "docs" / "kanban" / "historico.md"
         self.hist.parent.mkdir(parents=True)
         self.fora.write_text(SEGREDO, encoding="utf-8")
-        self.kanban.write_text(QUADRO.replace("| K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y |\n", ""), encoding="utf-8")
+        self.kanban.write_text(trocar(QUADRO, "| K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y |\n", ""), encoding="utf-8")
         self.hist.write_text("| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n" + "".join(f"| {' | '.join(m)} |\n" for m in (
             mov(2, "K-1", "Code review"), mov(1, "N-1", "Em andamento", "ok · atributos: titulo=T; pedido=p; responsavel=forge:qa"))), encoding="utf-8")
 
@@ -1073,7 +1075,7 @@ class KanbanGerar(unittest.TestCase):
         self.assertIn(b"| K-1 | Da ponte | p-1 | forge:dev |", gerado.split(b"## Code review")[1])
         linhas, rc = fc.cmd_kanban_gerar(self.raiz)
         self.assertEqual((rc, self.kanban.read_bytes(), "editado" in "\n".join(linhas)), (0, gerado, False))
-        self.kanban.write_bytes(gerado.replace(b"forge:dev | " + mov(2, "", "")[0][:10].encode(), b"forge:dev | 2000-01-01"))  # o título é da ponte
+        self.kanban.write_bytes(trocar(gerado, b"forge:dev | " + mov(2, "", "")[0][:10].encode(), b"forge:dev | 2000-01-01"))  # o título é da ponte
         self.assertIn("kanban --gerar: aviso: quadro editado fora do movimento: K-1", fc.cmd_kanban_gerar(self.raiz)[0])
 
     def test_link_grande_fifo_ou_ausente_recusa_com_o_quadro_e_o_alvo_intactos(self):  # C-1, C-5 sem "Bloqueado" e a trava sem seguir link; casos 1, 2 e 3
@@ -1101,7 +1103,7 @@ class KanbanGerar(unittest.TestCase):
             self.recusa("trava do quadro ocupada")
 
     def test_separador_alinhado_nao_conta_como_cartao_editado(self):  # AE2 (v0481 E10.5): o aviso usa o predicado único de cartão
-        self.kanban.write_text(self.kanban.read_text(encoding="utf-8").replace("|---|---|---|---|---|---|---|", "|:--|:--|:--|:--|:--|:--|:--|"),
+        self.kanban.write_text(trocar(self.kanban.read_text(encoding="utf-8"), "|---|---|---|---|---|---|---|", "|:--|:--|:--|:--|:--|:--|:--|"),
                                encoding="utf-8")
         linhas, rc = fc.cmd_kanban_gerar(self.raiz)
         self.assertEqual(rc, 0, linhas)

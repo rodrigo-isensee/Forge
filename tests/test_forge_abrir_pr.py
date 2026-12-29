@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-abrir-pr"
@@ -148,8 +149,8 @@ class AbrirPr(Repo):
         """Sondas S2 e S3 da segurança (v049): o portão julga o commit do PR (--rev HEAD), não a árvore de trabalho."""
         self.salvar("if x > 8:")
         spec = self.dir / "tests" / "mutantes" / "x.json"  # S1 (o --rev HEAD do forge-mutante): Conferir, test_forge_mutante
-        casos = {"S2: spec corrigida só na árvore": lambda: spec.write_text(spec.read_text(encoding="utf-8").replace(
-                     "if x > 8:", "if x > 9:"), encoding="utf-8"),
+        casos = {"S2: spec corrigida só na árvore": lambda: spec.write_text(trocar(
+                     spec.read_text(encoding="utf-8"), "if x > 8:", "if x > 9:"), encoding="utf-8"),
                  "S3: spec apagada só na árvore": spec.unlink}
         for nome, mexer in casos.items():
             with self.subTest(nome):
@@ -421,7 +422,7 @@ class ArquivosDoBrief(BriefSelado):
         self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_brief_mudado_depois_do_selo_sai_1_sem_gh(self):
-        self.brief.write_text(BRIEF.replace("lib.py, bin/", "*"), encoding="utf-8")
+        self.brief.write_text(trocar(BRIEF, "lib.py, bin/", "*"), encoding="utf-8")
         self.salvar("if x > 9:")
         self.commitar(("outro.py",))
         r = self.abrir("--brief", str(self.brief))
@@ -483,7 +484,7 @@ class NomesDoDiff(BriefSelado):
                               check=True).stdout.strip()
 
     def abrir_declarando(self, declarados, nomes):
-        self.selar(BRIEF.replace("lib.py, bin/", declarados))
+        self.selar(trocar(BRIEF, "lib.py, bin/", declarados))
         self.commitar(nomes)
         return self.abrir("--brief", str(self.brief))
 
@@ -1030,7 +1031,7 @@ class TesteApagadoDepoisDoPr(Repo):
 
     def mudar_teste(self, de, para):
         arq = self.dir / "tests" / "test_y.py"
-        arq.write_text(arq.read_text(encoding="utf-8").replace(de, para), encoding="utf-8")
+        arq.write_text(trocar(arq.read_text(encoding="utf-8"), de, para), encoding="utf-8")
         self.git("commit", "-qam", "teste mudado")
         self.git("push", "-q", "origin", "melhoria/x")
 
@@ -1084,14 +1085,14 @@ class TesteApagadoDepoisDoPr(Repo):
         apagado = catraca._msg_afrouxado("tests/test_y.py", "T.test_c", ["foi apagado ou renomeado"])
         queda = ("R-CONFORMIDADE: testes `test_*` caíram de 2 para 1. Por quê: teste que some deixa a regra sem proteção. "
                  "Corrigir: restaure os testes ou peça o rótulo ao dono (docs/regras/R-CONFORMIDADE.md)")
-        assercoes = queda.replace("testes `test_*` caíram", "asserções em tests/ caíram")
+        assercoes = trocar(queda, "testes `test_*` caíram", "asserções em tests/ caíram")
         self.assertEqual(so_falta_o_rotulo(catraca, [queda, apagado, assercoes]), ["tests/test_y.py::T.test_c"])
         self.assertEqual(so_falta_o_rotulo(catraca, [queda]), [])
         self.assertEqual(so_falta_o_rotulo(catraca, [assercoes]), [])
         protegido = catraca.msg_protegido(".githooks/pre-push")
         self.assertEqual(so_falta_o_rotulo(catraca, [protegido, queda]), [])  # a queda sem teste apagado que a explique
         self.assertEqual(so_falta_o_rotulo(catraca, [protegido, assercoes]), [])
-        self.assertEqual(so_falta_o_rotulo(catraca, [apagado.replace("Corrigir: restaure", "Corrigir: apague")]), [])
+        self.assertEqual(so_falta_o_rotulo(catraca, [trocar(apagado, "Corrigir: restaure", "Corrigir: apague")]), [])
         afrouxado = catraca._msg_afrouxado("tests/test_y.py", "T.test_c", ["foi apagado ou renomeado", "perdeu asserção"])
         self.assertEqual(so_falta_o_rotulo(catraca, [afrouxado]), [])
 
@@ -1102,8 +1103,8 @@ class TesteApagadoDepoisDoPr(Repo):
         queda = ("R-CONFORMIDADE: testes `test_*` que o `discover` da suíte vê caíram de 3 para 1. Por quê: x. Corrigir: y "
                  "(docs/regras/R-CONFORMIDADE.md)")
         self.assertEqual(so_falta_o_rotulo(catraca, [apagado, queda]), [])
-        self.assertEqual(so_falta_o_rotulo(catraca, [apagado, queda.replace("de 3 para", "de 2 para")]), ["tests/test_y.py::T.test_c"])
-        assercoes = queda.replace("testes `test_*` que o `discover` da suíte vê", "asserções em tests/").replace("de 3 para", "de 9 para")
+        self.assertEqual(so_falta_o_rotulo(catraca, [apagado, trocar(queda, "de 3 para", "de 2 para")]), ["tests/test_y.py::T.test_c"])
+        assercoes = trocar(trocar(queda, "testes `test_*` que o `discover` da suíte vê", "asserções em tests/"), "de 3 para", "de 9 para")
         self.assertEqual(so_falta_o_rotulo(catraca, [apagado, assercoes]), ["tests/test_y.py::T.test_c"])  # sem teto por teste
 
     def test_a7_teste_renomeado_junto_do_protegido_abre_com_os_dois_no_aviso(self):

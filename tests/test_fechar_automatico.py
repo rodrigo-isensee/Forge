@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
+from trocar_texto import trocar  # noqa: E402
 
 # um arquivo de cada prefixo do portão (a catraca e os extras do script); o caminho do forge-check vai em dois pedaços, senão o mapa FORGE_CHECK do forge-testes
 # trataria este módulo como executor do script
@@ -340,10 +341,10 @@ class Automatico(unittest.TestCase):
         self.para_no_parecer("reviews", parecer_texto("review", parecer="riscos-aceitos") + "parecer: aprovado\n", "não é aprovado puro")
 
     def test_veredito_repetido_no_frontmatter_para(self):
-        self.para_no_parecer("reviews", parecer_texto("review").replace("parecer: aprovado\n", "parecer: aprovado\nparecer: aprovado\n"), "não é aprovado puro")
+        self.para_no_parecer("reviews", trocar(parecer_texto("review"), "parecer: aprovado\n","parecer: aprovado\nparecer: aprovado\n"), "não é aprovado puro")
 
     def test_aceite_repetido_no_frontmatter_para(self):
-        self.para_no_parecer("qa", parecer_texto("qa").replace("aceite_usuario: nao\n", "aceite_usuario: nao\naceite_usuario: nao\n"), "aceite do dono")
+        self.para_no_parecer("qa", trocar(parecer_texto("qa"), "aceite_usuario: nao\n","aceite_usuario: nao\naceite_usuario: nao\n"), "aceite do dono")
 
     def test_parecer_de_outra_branch_com_o_nome_do_pedido_nao_vale(self):  # review A1/A3, QA A1, segurança A1 (S1)
         self.pareceres(**{p: None for p in PASTAS})  # tira os da branch (x)
@@ -376,9 +377,9 @@ class Automatico(unittest.TestCase):
         self.parou(self.rodar(), "aceite do dono")
 
     def test_campos_sem_espaco_depois_dos_dois_pontos_valem_como_no_forge_check(self):  # segurança A2 (S2)
-        texto = parecer_texto("qa").replace("aceite_usuario: nao", "aceite_usuario:sim").replace("bugs_medios: 0", "bugs_medios:1")
+        texto = trocar(trocar(parecer_texto("qa"), "aceite_usuario: nao", "aceite_usuario:sim"), "bugs_medios: 0", "bugs_medios:1")
         self.para_no_parecer("qa", texto, "aceite do dono")
-        self.para_no_parecer("qa", parecer_texto("qa", bugs_medios="1").replace("bugs_medios: 1", "bugs_medios:1"), "bugs_medios aberto")
+        self.para_no_parecer("qa", trocar(parecer_texto("qa", bugs_medios="1"), "bugs_medios: 1","bugs_medios:1"), "bugs_medios aberto")
 
     def test_aprovado_puro_mescla_e_aceite_nao_ou_ausente_passam(self):
         self.pareceres(qa=parecer_texto("qa", aceite_usuario=None, bugs_medios=None, bugs_baixos=None))
@@ -425,7 +426,7 @@ class Automatico(unittest.TestCase):
         self.parou(self.rodar(), "aceite do dono")
 
     def test_vigente_com_crlf_e_aceite_do_dono_nao_cai_no_aprovado_antigo(self):  # segurança A4, S2
-        texto = parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1").replace("\n", "\r\n")
+        texto = trocar(parecer_texto("qa", data="2026-12-19", aceite_usuario="sim", bugs_medios="1"), "\n", "\r\n")
         self.grava("docs/" "qa/y.md", texto.encode())
         self.parou(self.rodar(), "aceite do dono")
 
@@ -533,7 +534,7 @@ class Automatico(unittest.TestCase):
     def test_commit_ausente_malformado_ou_repetido_para(self):
         for texto in (parecer_texto("review", commit=None), parecer_texto("review", commit="abc123"), parecer_texto("review", commit="A" * 40),
                       parecer_texto("review", commit=("a" * 40) + " x"),
-                      parecer_texto("review").replace("commit: @BASE@\n", "commit: @BASE@\ncommit: @BASE@\n")):
+                      trocar(parecer_texto("review"), "commit: @BASE@\n","commit: @BASE@\ncommit: @BASE@\n")):
             with self.subTest(texto=texto):
                 self.setUp()
                 self.pareceres(reviews=texto)

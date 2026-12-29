@@ -30,6 +30,7 @@ RAIZ = TESTES.parent
 sys.path.insert(0, str(TESTES))
 from ambiente_git import sem_git_herdado  # noqa: E402
 from test_jarvis_forge_limpeza import GIT_FALSO  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 SCRIPT = RAIZ / "scripts" / "jarvis-forge"
 CLAUDE_FALSO = '[ "${1:-}" = plugin ] && exit 0\necho "claude|sessao" >> "$REGISTRO"\nexit "${STUB_CLAUDE_RC:-0}"'
@@ -73,21 +74,21 @@ class BaseNaAberturaDoForge(unittest.TestCase):
         self.vigente = self.home / ".local/share/forge/vigente"
         (self.vigente / ".git").mkdir(parents=True)
         (self.vigente / "bin").mkdir()
-        self.escrever(self.vigente / "bin/forge-copia", COPIA_FALSA.replace("@ROTULO@", "vigente"))
+        self.escrever(self.vigente / "bin/forge-copia", trocar(COPIA_FALSA, "@ROTULO@","vigente"))
         (self.vigente / "bin/forge_disco.py").write_text('ORIGEM = "vigente"\n', encoding="utf-8")
         # P0.1 e P0.2: a ferramenta e o módulo do ~/Forge (o cwd), e o que só o PYTHONPATH traria
-        self.escrever(self.forge / "bin/forge-copia", COPIA_FALSA.replace("@ROTULO@", "do-forge"))
-        (self.forge / "forge_disco.py").write_text(MARCADOR.replace("@ROTULO@", "disco-do-forge"), encoding="utf-8")
-        (self.forge / "bin/forge_disco.py").write_text(MARCADOR.replace("@ROTULO@", "disco-do-forge-bin"), encoding="utf-8")
+        self.escrever(self.forge / "bin/forge-copia", trocar(COPIA_FALSA, "@ROTULO@","do-forge"))
+        (self.forge / "forge_disco.py").write_text(trocar(MARCADOR, "@ROTULO@","disco-do-forge"), encoding="utf-8")
+        (self.forge / "bin/forge_disco.py").write_text(trocar(MARCADOR, "@ROTULO@","disco-do-forge-bin"), encoding="utf-8")
         pythonpath = tmp / "pythonpath"
         pythonpath.mkdir()
-        (pythonpath / "forge_disco.py").write_text(MARCADOR.replace("@ROTULO@", "disco-do-pythonpath"), encoding="utf-8")
-        (pythonpath / "sitecustomize.py").write_text(MARCADOR.replace("@ROTULO@", "site-do-pythonpath"), encoding="utf-8")
+        (pythonpath / "forge_disco.py").write_text(trocar(MARCADOR, "@ROTULO@","disco-do-pythonpath"), encoding="utf-8")
+        (pythonpath / "sitecustomize.py").write_text(trocar(MARCADOR, "@ROTULO@","site-do-pythonpath"), encoding="utf-8")
         bin_falso = tmp / "bin"
         bin_falso.mkdir()
         for nome, corpo in (("git", GIT_FALSO), ("claude", CLAUDE_FALSO), ("tmux", TMUX_FALSO), ("timeout", TIMEOUT_FALSO), ("gh", "exit 1")):
             self.escrever(bin_falso / nome, f"#!/usr/bin/env bash\n{corpo}\n")
-        self.escrever(bin_falso / "forge-copia", COPIA_FALSA.replace("@ROTULO@", "do-path"))
+        self.escrever(bin_falso / "forge-copia", trocar(COPIA_FALSA, "@ROTULO@","do-path"))
         self.registro, self.marcador = tmp / "registro.log", tmp / "marcador.log"
         self.estado = tmp / "estado"
         self.outro = tmp / "outro"  # P0.3: o cwd do dono, que não é git
