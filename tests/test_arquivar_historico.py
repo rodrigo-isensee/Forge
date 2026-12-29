@@ -8,12 +8,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
-fc = SourceFileLoader("forge_check_arquivar_historico", str(RAIZ / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_arquivar_historico", RAIZ / "bin" / "forge-check")
 fe = fc.modulo_do_bin("forge_erros")
 
 SELO = "- 2026-01-01 09:05: brief selado docs/briefs/exemplo-dev-1.md " + "a" * 64

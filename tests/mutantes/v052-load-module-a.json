@@ -1,0 +1,22 @@
+{
+  "pedido": "v052-load-module-a",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "R803A1",
+      "guarda": "E900.803: a execução que falha tira do registro o módulo novo",
+      "arquivo": "tests/apoio_carregar.py",
+      "de": "if modulo is novo:",
+      "para": "if False:",
+      "testes": ["tests.test_apoio_carregar.Carregar.test_execucao_que_falha_tira_o_modulo_novo_do_registro"]
+    },
+    {
+      "id": "R803A2",
+      "guarda": "E900.803: a execução que falha mantém o módulo que já estava registrado",
+      "arquivo": "tests/apoio_carregar.py",
+      "de": "if modulo is novo:",
+      "para": "if True:",
+      "testes": ["tests.test_apoio_carregar.Carregar.test_execucao_que_falha_mantem_o_modulo_que_ja_estava"]
+    }
+  ]
+}

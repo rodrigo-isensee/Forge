@@ -18,12 +18,12 @@ import pwd
 import subprocess
 import sys
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from apoio_carregar import carregar  # noqa: E402
 from test_forge_pareceres import PEDIDO, RAIZ, GhFalso, fc, fp, parecer  # noqa: E402
 from test_hooks import rodar  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
@@ -791,7 +791,7 @@ class ParidadeDaArea(AutoriaDeClone):
         Recusa juntos. Quebra se um dos dois mudar a área ou a pasta sem o outro."""
         sys.path.insert(0, str(RAIZ / "hooks"))
         self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
-        conf = SourceFileLoader("conformidade_autoria_clone", str(RAIZ / "hooks" / "conformidade.py")).load_module()
+        conf = carregar("conformidade_autoria_clone", RAIZ / "hooks" / "conformidade.py")
         proj = self.criar(self.tmp / "proj", OUTRO)  # o projeto tem o `origin` dele; o do Forge da área o faria o Forge (A1)
         (proj / ".forge" / "run").mkdir(parents=True)
         (proj / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")

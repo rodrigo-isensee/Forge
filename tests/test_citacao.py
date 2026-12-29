@@ -7,12 +7,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")
-fc = SourceFileLoader("forge_check_citacao", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_citacao", FORGE_CHECK)
 REGRA = RAIZ.joinpath("docs", "regras", "R-BRIEF.md").read_text(encoding="utf-8").splitlines()
 TRECHO_DA_REGRA = "O `forge:conferente` é **opcional**, só para dúvida de conteúdo"
 

@@ -10,15 +10,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
-fc = SourceFileLoader("forge_check_versoes_citam", str(AQUI.parent / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_versoes_citam", AQUI.parent / "bin" / "forge-check")
 
 BRANCH = "melhoria/x"
 PASTAS = ("docs/reviews/", "docs/qa/")

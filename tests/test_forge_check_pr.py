@@ -11,16 +11,16 @@ import shutil
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (o Repo roda git num repositório temporário)
 from test_isencoes import Repo, git  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
-fc = SourceFileLoader("forge_check_e345", str(RAIZ / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_e345", RAIZ / "bin" / "forge-check")
 
 HEAD = "a" * 40
 PR_VIEW = ("pr", "view", "melhoria/x", "--json", "number,state,isDraft,headRefOid,baseRefName")
