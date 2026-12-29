@@ -9,13 +9,13 @@ import sys
 import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_interrompida as interrompida  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
 import test_forge_copia_varrer as varrer  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
@@ -25,7 +25,7 @@ class LimparCorrida(interrompida.Parada, varrer.BaseVarrer):
     def limpar(self, d, na_janela):
         """O limpar no processo, com `na_janela()` logo depois da última conferência feita no nome da cópia (a do apagar). Devolve
         (rc, saída e erro)."""
-        mod = SourceFileLoader("forge_copia_limpar_corrida", str(varrer.BIN)).load_module()
+        mod = carregar("forge_copia_limpar_corrida", varrer.BIN)
         original, vistas = mod.sujeira, []
 
         def sujeira(g, real, *a, **k):
