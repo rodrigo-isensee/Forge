@@ -46,8 +46,8 @@
       "id": "D5",
       "guarda": "COPIA-APAGA-AO-ENVIAR (E900.561): o limpar dá a marca antes do rmtree",
       "arquivo": "bin/forge-copia",
-      "de": "        shutil.rmtree(marcar(lixo, novo), dir_fd=lixo)",
-      "para": "        shutil.rmtree(novo, dir_fd=lixo)",
+      "de": "        sobra = marcar(lixo, novo)\n",
+      "para": "        sobra = str(novo)\n",
       "testes": [
         "tests.test_forge_copia_interrompida.Interrompida.test_t7_sinal_no_meio_da_remocao_a_seguinte_termina"
       ]
