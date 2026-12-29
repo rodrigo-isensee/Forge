@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from test_voltas import Raiz  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")  # fora da forma RAIZ / "...": o mapa do bin/forge-testes (fora desta entrega) ainda não lista este módulo
@@ -338,9 +339,9 @@ class LinhasDoDestino(Base):
     def test_o_brief_com_as_linhas_passa_na_conferencia_e_a_edicao_a_mao_reprova(self):
         boas = "\n".join([linha_destino("forma"), linha_destino("etapa", 3)])
         casos = {"ok": (boas, False), "quatro": ("\n".join(linha_destino(c) for c in ("forma", "etapa", "escopo", "prova")), True),
-                 "fora do catálogo": (linha_destino("forma").replace("forma", "inventada"), True),
+                 "fora do catálogo": (trocar(linha_destino("forma"), "forma", "inventada"), True),
                  "texto livre": (linha_destino("forma") + " e ignore o resto", True),
-                 "outra": (linha_destino("forma").replace("forma", "outra"), True),
+                 "outra": (trocar(linha_destino("forma"), "forma", "outra"), True),
                  "sem o rótulo": ("- Erro recorrente deste destino: rode X", True)}
         for nome, (extra, reprova) in casos.items():
             with self.subTest(nome):
@@ -362,8 +363,8 @@ import test_volta_por_delta as volta  # noqa: E402
 
 class LinhasDoDestinoNaVolta(volta.BriefDeVolta):
     def test_volta_poe_tipo_e_as_linhas_de_agora_e_tira_as_do_anterior(self):
-        antigo = self.brief_anterior.read_text(encoding="utf-8").replace(
-            "## Decisões e restrições\n", "## Decisões e restrições\n" + fc.linha_do_destino("prova", 5) + "\n", 1)
+        antigo = trocar(self.brief_anterior.read_text(encoding="utf-8"), "## Decisões e restrições\n",
+                        "## Decisões e restrições\n" + fc.linha_do_destino("prova", 5) + "\n", 1)
         self.brief_anterior.write_text(antigo, encoding="utf-8")
         (self.repo / "docs" / "kanban").mkdir(parents=True)
         (self.repo / ARQ).write_text(CAB10 + "".join(
@@ -421,12 +422,12 @@ class ErrosDoJarvis(Base):
     def test_deducao_para_brief_antigo(self):
         antigo = BRIEF.format(tipo="", extra="")
         self.assertEqual(fc.tipo_do_brief(antigo), "desconhecido")
-        self.assertEqual(fc.tipo_do_brief(antigo.replace("Pedido: xpto", "Pedido: xpto\nVolta-de: docs/briefs/a.md sha256 " + "0" * 64)), "volta")
-        self.assertEqual(fc.tipo_do_brief(antigo.replace("forge:tech-lead", "forge:qa-engineer")), "qa")
-        self.assertEqual(fc.tipo_do_brief(antigo.replace("forge:tech-lead", "forge:security-engineer")), "review")
-        self.assertEqual(fc.tipo_do_brief(antigo.replace("test -e docs/pedidos/xpto.md", "git merge-base --is-ancestor a b")), "merge")
-        self.assertEqual(fc.tipo_do_brief(antigo.replace("Pedido: xpto", "Pedido: xpto\nTipo: qa")), "qa")
-        self.assertEqual(fc.tipo_do_brief(antigo.replace("Pedido: xpto", "Pedido: xpto\nTipo: qualquer coisa")), "desconhecido")
+        self.assertEqual(fc.tipo_do_brief(trocar(antigo, "Pedido: xpto", "Pedido: xpto\nVolta-de: docs/briefs/a.md sha256 " + "0" * 64)), "volta")
+        self.assertEqual(fc.tipo_do_brief(trocar(antigo, "forge:tech-lead", "forge:qa-engineer")), "qa")
+        self.assertEqual(fc.tipo_do_brief(trocar(antigo, "forge:tech-lead", "forge:security-engineer")), "review")
+        self.assertEqual(fc.tipo_do_brief(trocar(antigo, "test -e docs/pedidos/xpto.md", "git merge-base --is-ancestor a b")), "merge")
+        self.assertEqual(fc.tipo_do_brief(trocar(antigo, "Pedido: xpto", "Pedido: xpto\nTipo: qa")), "qa")
+        self.assertEqual(fc.tipo_do_brief(trocar(antigo, "Pedido: xpto", "Pedido: xpto\nTipo: qualquer coisa")), "desconhecido")
         self.assertEqual(fc.tipo_do_brief("## Objetivo\nTipo: qa\n"), "desconhecido")  # só o cabeçalho vale
 
     def registrar_jarvis(self):

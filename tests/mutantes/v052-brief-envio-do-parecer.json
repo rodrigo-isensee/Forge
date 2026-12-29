@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-brief-envio-do-parecer",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EP-M1",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1A (E900.753): o nome da cópia publicada sai do tipo do parecer, não da etapa",
+      "arquivo": "bin/forge-check",
+      "de": "tipo=TIPO_DO_PORTAO[etapa]))",
+      "para": "tipo=etapa))",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.EnvioComoNaSkill"
+      ]
+    },
+    {
+      "id": "EP-M2",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1A (E900.753): o pull --rebase leva origin e a branch",
+      "arquivo": "bin/forge-check",
+      "de": "`git pull --rebase origin {branch}` e o push de novo",
+      "para": "`git pull --rebase` e o push de novo",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.EnvioComoNaSkill"
+      ]
+    },
+    {
+      "id": "EP-M3",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1A (E900.753): o revisor para no commit, sem push solto",
+      "arquivo": "bin/forge-check",
+      "de": "pare no commit, sem push, e relate a cópia",
+      "para": "envie e relate a cópia",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.EnvioComoNaSkill"
+      ]
+    },
+    {
+      "id": "EP-M4",
+      "guarda": "BRIEF-GERAR-DEFEITOS 1A (E900.753): com o código fora, o brief diz que não se publica",
+      "arquivo": "bin/forge-check",
+      "de": "sem `forge-check parecer publicar`, que recusa sem PR aberto da branch, e sem envio ao ",
+      "para": "sem envio ao ",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.EnvioComOCodigoFora"
+      ]
+    }
+  ]
+}

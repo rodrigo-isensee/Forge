@@ -1,0 +1,118 @@
+{
+  "pedido": "v052-corpus-transcript",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "SIMPLIFICA-HOOKS: a fala humana conta por origin.kind, também a que esperou na fila",
+      "arquivo": "hooks/vigia.py",
+      "de": "    return isinstance(origem, dict) and origem.get(\"kind\") == \"human\"\n",
+      "para": "    return isinstance(origem, dict) and origem.get(\"kind\") == \"human\" and registro.get(\"promptSource\") != \"queued\"\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M2",
+      "guarda": "SIMPLIFICA-HOOKS: isMeta sem origin não é fala do dono",
+      "arquivo": "hooks/vigia.py",
+      "de": "marca = re.compile(r\"is[A-Z]\")",
+      "para": "marca = re.compile(r\"is(?!Meta)[A-Z]\")",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M3",
+      "guarda": "SIMPLIFICA-HOOKS: a tarefa que abre o subagente (sidechain) não é fala do dono",
+      "arquivo": "hooks/vigia.py",
+      "de": "marca = re.compile(r\"is[A-Z]\")",
+      "para": "marca = re.compile(r\"is(?!Sidechain)[A-Z]\")",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M4",
+      "guarda": "SIMPLIFICA-HOOKS: o resumo de compactação não é fala do dono",
+      "arquivo": "hooks/vigia.py",
+      "de": "marca = re.compile(r\"is[A-Z]\")",
+      "para": "marca = re.compile(r\"is(?!Compact|Visible)[A-Z]\")",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M5",
+      "guarda": "SIMPLIFICA-HOOKS: a notificação de tarefa na sessão principal não é fala do dono",
+      "arquivo": "hooks/vigia.py",
+      "de": "    return isinstance(origem, dict) and origem.get(\"kind\") == \"human\"\n",
+      "para": "    return isinstance(origem, dict)\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M6",
+      "guarda": "SIMPLIFICA-HOOKS: só o tipo user decidindo, toda linha user do cliente viraria fala do dono (mensagem de outro agente, resumo)",
+      "arquivo": "hooks/vigia.py",
+      "de": "    if not digitado_pelo_dono(registro):\n",
+      "para": "    if not isinstance(registro, dict) or registro.get(\"type\") != \"user\":\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M7",
+      "guarda": "SIMPLIFICA-HOOKS: o aviso na fila (attachment) não é lido pelo vigia",
+      "arquivo": "hooks/vigia.py",
+      "de": "        texto = texto_do_dono(registro)\n",
+      "para": "        texto = texto_do_dono(registro) or (registro.get(\"attachment\") or {}).get(\"prompt\")\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M8",
+      "guarda": "SIMPLIFICA-HOOKS: o registro da fila (queue-operation) não é lido pelo vigia",
+      "arquivo": "hooks/vigia.py",
+      "de": "        texto = texto_do_dono(registro)\n",
+      "para": "        texto = texto_do_dono(registro) or registro.get(\"content\")\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M9",
+      "guarda": "SIMPLIFICA-HOOKS: a gravação do registro feita em sidechain baixa a lista",
+      "arquivo": "hooks/vigia.py",
+      "de": "        mensagem = registro.get(\"message\") if isinstance(registro, dict) else None\n        blocos = mensagem.get(\"content\") if isinstance(mensagem, dict) else None\n        if any(",
+      "para": "        mensagem = registro.get(\"message\") if isinstance(registro, dict) else None\n        blocos = mensagem.get(\"content\") if isinstance(mensagem, dict) else None\n        if not registro.get(\"isSidechain\") and any(",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    },
+    {
+      "id": "M10",
+      "guarda": "SIMPLIFICA-HOOKS: na sessão principal, a notificação e o aviso na fila não terminam o shell do subagente",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "        if not (isinstance(entrada, dict) and entrada.get(\"isSidechain\") is True):\n",
+      "para": "        if not isinstance(entrada, dict):\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_segundo_plano_decide_como_hoje"]
+    },
+    {
+      "id": "M11",
+      "guarda": "SIMPLIFICA-HOOKS: a notificação de tarefa no subagente termina o shell mesmo com isMeta",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    if entrada.get(\"type\") == \"user\" and isinstance(origem, dict) and origem.get(\"kind\") == \"task-notification\":\n",
+      "para": "    if entrada.get(\"type\") == \"user\" and not entrada.get(\"isMeta\") and isinstance(origem, dict) and origem.get(\"kind\") == \"task-notification\":\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_segundo_plano_decide_como_hoje"]
+    },
+    {
+      "id": "M12",
+      "guarda": "SIMPLIFICA-HOOKS: o aviso na fila com o término da tarefa termina o shell do subagente",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    elif entrada.get(\"type\") == \"attachment\" and isinstance(anexo, dict) and anexo.get(\"commandMode\") == \"task-notification\":\n",
+      "para": "    elif False:\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_segundo_plano_decide_como_hoje"]
+    },
+    {
+      "id": "M13",
+      "guarda": "SIMPLIFICA-HOOKS: o bloco citado na tarefa ou no resumo do subagente (user sem origin) não termina o shell",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    if entrada.get(\"type\") == \"user\" and isinstance(origem, dict) and origem.get(\"kind\") == \"task-notification\":\n",
+      "para": "    if entrada.get(\"type\") == \"user\":\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_segundo_plano_decide_como_hoje"]
+    },
+    {
+      "id": "M14",
+      "guarda": "SIMPLIFICA-HOOKS: a fala humana digitada conta",
+      "arquivo": "hooks/vigia.py",
+      "de": "    return isinstance(origem, dict) and origem.get(\"kind\") == \"human\"\n",
+      "para": "    return False\n",
+      "testes": ["tests.test_corpus_transcript.CorpusDoTranscript.test_vigia_decide_como_hoje"]
+    }
+  ]
+}

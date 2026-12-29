@@ -12281,9 +12281,15 @@ LINHA_DE_PARALELO = "- paralelo na mesma branch: parecer, lê a branch sem escre
 LINHA_DO_GITHOOKS = ("- `.githooks/` é do usuário (o hook `conformidade` barra a escrita do agente): entregue o diff como proposta (um "
                      "`.patch` ou um bloco `diff` num documento de proposta), que o dono aplica; não edite o arquivo (K-252)")
 # BRIEF-PORTAO-REBASE (v0478 E91.1): o envio do parecer é o do papel e do pre-push; o merge entre pareceres em paralelo não se escreve
-ENVIO_DO_PARECER = ("- envio: commit só do parecer (`git add <caminho>`), com `pedido: {pedido}` no frontmatter (o id do pedido, nunca o "
-                    "nome da branch, que o `forge-check docs` recusa); `git push origin {branch}`; se o remoto avançou, `git pull --rebase` "
-                    "sobre o commit do parecer e reenvie (nunca merge nem `--force`; R-VERIFY)")
+# BRIEF-GERAR-DEFEITOS, corte 1A (v052 E900.753): os passos e a ordem da skill (skills/briefs-e-conferencia/envio-de-parecer.md, itens 2 a 4)
+ENVIO_DO_PARECER = ("- envio: na sua cópia (a do `## Ler`), uma ação por chamada: antes do commit, grave pelo Write o mesmo texto em "
+                    "`.forge/pareceres/{pedido}/{tipo}.md` e rode `forge-check parecer publicar .forge/pareceres/{pedido}/{tipo}.md`; "
+                    "se ele recusar, não commite: relate; um commit só do parecer (`git add <caminho>`), com `pedido: {pedido}` no frontmatter "
+                    "(o id do pedido, nunca o nome da branch, que o `forge-check docs` recusa), mais `docs/engineering/achados-recorrentes.md` "
+                    "só se a classe do achado se repete; pare no commit, sem push, e relate a cópia: quem fecha a rodada junta os pareceres "
+                    "e envia uma vez; só com o parecer sozinho na rodada ou a junção recusada (ela recusa o commit com 2 arquivos), "
+                    "`git push origin {branch}`; atrás do remoto, `git pull --rebase origin {branch}` e o push de novo (nunca merge nem "
+                    "`--force`; R-VERIFY)")
 
 
 # Orkastery 6 (0.44.2): o agente começa pela ferramenta; regra que só ferramenta verifica vale pelo ID (a ferramenta a aplica).
@@ -12504,9 +12510,10 @@ def copia_sugerida(raiz, branch, papel, reusar=False):
 
 # BRIEF-REPO-DE-CODIGO-FORA-SEM-PUSH-NEM-CLONE (v049 E1.2326): o código num repositório diferente do de controle (o que guarda o pedido
 # e os briefs) sai sem envio nem clone, pela forma local da skill checagem-do-brief (por-tema.md, "Código em outro repositório")
-ENVIO_LOCAL = ("- envio: commit local só do parecer (`git add <caminho>`), com `pedido: {pedido}` no frontmatter, na cópia: ele cai na "
-               "branch `{ramo}`, que a linha da cópia cria no Revisar-sha; sem envio ao remoto: informe a branch no relatório, e o dono do "
-               "repositório do código a junta a `{branch}` e a envia")
+ENVIO_LOCAL = ("- envio: na sua cópia (a do `## Ler`), um commit local só do parecer (`git add <caminho>`), com `pedido: {pedido}` no "
+               "frontmatter, mais `docs/engineering/achados-recorrentes.md` só se a classe do achado se repete; ele cai na branch `{ramo}`, que "
+               "a linha da cópia cria no Revisar-sha; sem `forge-check parecer publicar`, que recusa sem PR aberto da branch, e sem envio ao "
+               "remoto: informe a branch no relatório, e o dono do repositório do código a junta a `{branch}` e a envia")
 
 
 def mesmo_repositorio(uma, outra):
@@ -12685,7 +12692,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     if etapa in ETAPAS_DE_PARECER:  # Z10: o parecer lê a branch e roda junto da escrita (hook `agentes`, AG-1b)
         saida += [LINHA_DE_PARALELO, LINHA_DOS_ACHADOS]
         if branch and interpolacao_segura(pedido=pedido_id, branch=branch):  # G-5: só valor na forma fechada vai ao comando
-            saida.append((ENVIO_LOCAL if codigo_em else ENVIO_DO_PARECER).format(pedido=pedido_id, branch=branch, ramo=ramo_do_parecer))
+            saida.append((ENVIO_LOCAL if codigo_em else ENVIO_DO_PARECER).format(
+                pedido=pedido_id, branch=branch, ramo=ramo_do_parecer, tipo=TIPO_DO_PORTAO[etapa]))
     if citar:
         saida += bloco_de_citacoes(raiz, citar)
     saida += ["", TITULO_DO_FORA]

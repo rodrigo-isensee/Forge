@@ -1,0 +1,70 @@
+{
+  "pedido": "v052-copia-limpar-trava",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem a trava, o limpar não apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        return recusa(f\"a cópia {copia[1]} fica",
+      "para": "    if False:\n        return recusa(f\"a cópia {copia[1]} fica",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_com_a_limpeza_geral_em_curso_a_copia_fica_e_depois_sai"]
+    },
+    {
+      "id": "M2",
+      "guarda": "a trava ocupada é recusa com motivo, não erro",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        os.close(fd)\n        return None, \"outra limpeza",
+      "para": "    except ValueError:\n        os.close(fd)\n        return None, \"outra limpeza",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_com_a_limpeza_geral_em_curso_a_copia_fica_e_depois_sai"]
+    },
+    {
+      "id": "M3",
+      "guarda": "a trava que não abre segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as erro:\n        return None, f\"não abri a trava",
+      "para": "    except ValueError as erro:\n        return None, f\"não abri a trava",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_trava_que_nao_abre_segura_a_copia"]
+    },
+    {
+      "id": "M4",
+      "guarda": "a trava do limpar é dividida: dois limpar não se barram",
+      "arquivo": "bin/forge-copia",
+      "de": "fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)",
+      "para": "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_so_leitura_como_no_sandbox_serve_e_dois_limpar_nao_se_barram"]
+    },
+    {
+      "id": "M5",
+      "guarda": "a trava abre só para leitura, como o sandbox permite",
+      "arquivo": "bin/forge-copia",
+      "de": "\"limpeza.trava\"), os.O_RDONLY | os.O_CREAT",
+      "para": "\"limpeza.trava\"), os.O_RDWR | os.O_CREAT",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_so_leitura_como_no_sandbox_serve_e_dois_limpar_nao_se_barram"]
+    },
+    {
+      "id": "M6",
+      "guarda": "a trava solta no fim do limpar",
+      "arquivo": "bin/forge-copia",
+      "de": "        return apagar(*copia)\n    finally:\n        os.close(trava)\n",
+      "para": "        return apagar(*copia)\n    finally:\n        str(trava)\n",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_durante_o_limpar_a_limpeza_geral_recusa_e_a_trava_solta_no_fim"]
+    },
+    {
+      "id": "M7",
+      "guarda": "a cópia aninhada vai para o .lixo que o varrer lê",
+      "arquivo": "bin/forge-copia",
+      "de": "    pasta = pasta_das_copias()\n    casa = os.open(",
+      "para": "    pasta = os.path.dirname(real)\n    casa = os.open(",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_sobra_da_copia_aninhada_a_limpeza_geral_termina"]
+    },
+    {
+      "id": "M8",
+      "guarda": "a cópia aninhada que mudou na janela volta à pasta dela",
+      "arquivo": "bin/forge-copia",
+      "de": "        if fica := mudou_no_lixo(os.path.join(pasta, LIXO, novo), admin, branch):",
+      "para": "        if fica := None and mudou_no_lixo(os.path.join(pasta, LIXO, novo), admin, branch):",
+      "testes": ["tests.test_copia_limpar_trava.LimparTrava.test_aninhada_que_mudou_na_janela_ou_noutra_particao_fica_na_pasta_dela"]
+    }
+  ]
+}
