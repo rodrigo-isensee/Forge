@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-fechar-limpar-reflog",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.651: a pasta de trabalho em outro lugar segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if pasta_em_outro_lugar; then return 0; fi\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_pasta_de_trabalho_em_outro_lugar_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.651: erro do git ao dizer a pasta de trabalho segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "rev-parse --show-toplevel 2>/dev/null)\" || topo=\"\"",
+      "para": "rev-parse --show-toplevel 2>/dev/null)\" || :",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_pasta_de_trabalho_que_o_git_nao_diz_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.651: a pasta de trabalho no próprio clone não o segura",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$topo\" != \"$(cd \"$d\" && pwd -P)\" ] || return 1\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_de_commit_que_a_origin_tem_sai"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.651: o conteúdo que só o reflog guarda segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "return 0; fi\n  so_no_reflog\n",
+      "para": "return 0; fi\n  false\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_commit_so_no_reflog_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.672: erro do git ao ler o reflog ou os commits dele segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "| mudancas \"${g[@]}\" || echo erro)",
+      "para": "| mudancas \"${g[@]}\" || :)",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_que_o_git_nao_le_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.672: sem commit só do reflog, o servidor não é lido",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -n \"$restos\" ]; then\n",
+      "para": "  if true; then\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_sem_commit_so_no_reflog_o_servidor_nao_e_lido"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.672: o conteúdo que as pontas da origin alcançam não segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "printf '%s\\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git",
+      "para": "printf '%s\\n' $merged_heads | git rev-list --stdin 2>/dev/null | mudancas git",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_de_commit_que_a_origin_tem_sai"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.672: o conteúdo que o head mesclado alcança não segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "printf '%s\\n' $merged_heads $pontas | git rev-list --stdin 2>/dev/null | mudancas git",
+      "para": "printf '%s\\n' $pontas | git rev-list --stdin 2>/dev/null | mudancas git",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_de_commit_que_so_o_head_mesclado_alcanca_sai"
+      ]
+    }
+  ]
+}
