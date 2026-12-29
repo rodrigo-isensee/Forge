@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import ligar_git_neutro, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "suite-partes.py"
@@ -235,7 +236,7 @@ class PuladosDasPartes(unittest.TestCase):
         texto = um.read_text()
         casos = {"faltando": lambda: um.unlink(),
                  "repetida": lambda: (self.pasta / "outra.json").write_text(texto),
-                 "outro N": lambda: um.write_text(texto.replace("1/3", "1/4")),
+                 "outro N": lambda: um.write_text(trocar(texto, "1/3", "1/4")),
                  "contagem errada": lambda: um.write_text(json.dumps(dict(json.loads(texto), pulados=7))),
                  "ilegível": lambda: um.write_text("{quebrado")}
         for nome, estraga in casos.items():

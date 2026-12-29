@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / "hooks" / "conformidade.py"
@@ -139,7 +140,7 @@ class ReleituraAspas(unittest.TestCase):
         """O bash real roda `modelo` com `touch <sentinela>` no lugar da carga, numa pasta temporária sem `.git`."""
         pasta = Path(tempfile.mkdtemp(prefix="forge-releitura-bash-", dir=self.base))
         sentinela = pasta / "sentinela"
-        comando = modelo.replace(CARGA, f"touch {sentinela}")
+        comando = trocar(modelo, CARGA, f"touch {sentinela}")
         subprocess.run(["bash", "--norc", "--noprofile", "-c", comando], cwd=pasta, env=self.env, capture_output=True,
                        text=True, timeout=30)
         return sentinela.exists()
@@ -166,7 +167,7 @@ class ReleituraAspas(unittest.TestCase):
     def test_legitimos_seguem_livres_e_a_sentinela_nao_roda(self):
         for modelo in LEGITIMOS:
             with self.subTest(modelo=modelo):
-                r = self.conformidade(modelo.replace(CARGA, P))
+                r = self.conformidade(trocar(modelo, CARGA, P))
                 self.assertEqual(r.returncode, 0, f"recusado: {modelo!r}\n{r.stderr}")
                 self.assertFalse(self.roda_a_sentinela(modelo), f"o bash rodou a carga de {modelo!r}")
 

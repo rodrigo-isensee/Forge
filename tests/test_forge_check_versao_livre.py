@@ -8,14 +8,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
-fc = SourceFileLoader("forge_check_versao_livre", str(AQUI.parent / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_versao_livre", AQUI.parent / "bin" / "forge-check")
 
 PLUGIN = ".claude-plugin/plugin.json"
 MANIFESTO = {"name": "forge", "version": "1.0.0", "description": "a fábrica", "hooks": "./hooks/hooks.json"}

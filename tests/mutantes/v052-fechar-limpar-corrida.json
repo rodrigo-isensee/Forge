@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-fechar-limpar-corrida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a conferência roda de novo no .lixo antes do rm",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if ! \"$@\" 2>/dev/null && {",
+      "para": "  if {",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_clone_mudado_na_janela_fica_e_o_intocado_sai",
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_solta_mudada_na_janela_fica_e_o_nome_tomado_nao_e_sobrescrito"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a volta ao nome não sobrescreve o que apareceu nele",
+      "arquivo": "bin/forge-fechar",
+      "de": "  mv -nT -- ",
+      "para": "  mv -T -- ",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_solta_mudada_na_janela_fica_e_o_nome_tomado_nao_e_sobrescrito"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o rename pulado não conta como feito: a cópia vai ao nome seguinte",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$(stat -c %d:%i -- \"$2\" 2>/dev/null || true)\" = \"$id\" ]",
+      "para": "  true",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_solta_mudada_na_janela_fica_e_o_nome_tomado_nao_e_sobrescrito"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o link sai no lugar, sem ir ao .lixo, onde o relativo não resolve",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -L \"$d\" ]; then rm -f -- \"$d\"; return; fi\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_clone_mudado_na_janela_fica_e_o_intocado_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o .lixo que é link não recebe cópia",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -L \"$casa/.lixo\" ] || ! mudar_nome",
+      "para": "  if ! mudar_nome",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_lixo_que_e_link_nada_sai"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a pasta conferida ganha o -ok que o varrer termina",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ ! -d \"$d\" ] || ok=-ok\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_fechar.LimparClones.test_rm_que_falha_fica_pendente_com_o_comando"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "de volta ao nome, a leitura sugerida é a do motivo, com o caminho certo",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$volta\" = \"$aqui\" ]; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_clone_mudado_na_janela_fica_e_o_intocado_sai"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a faxina não toma o .lixo por entrada solta",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ \"${d##*/}\" = .lixo ] || antigo_preso",
+      "para": "    if antigo_preso",
+      "testes": [
+        "tests.test_fechar_limpar_corrida.FecharLimparCorrida.test_faxina_nao_toma_o_lixo_velho_por_solta"
+      ]
+    }
+  ]
+}

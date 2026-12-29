@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho ta
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_mutantes_id_unico import LEGADO, problemas, repetidos  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-mutante"
@@ -1217,7 +1218,7 @@ class Cobertura(unittest.TestCase):
 
     def test_condicao_movida_coberta_noutro_arquivo_sai_movida_e_0_e_a_so_apagada_sai_1(self):
         self.salvar({"lib.py": "x = 1\n" + self.MOVIDA + "if z < 3:\n    pass\n"}, base=True)
-        novo = self.MOVIDA.replace("x > 100 and y", "(x  >  100) and y")  # espaços e parênteses: o mesmo texto
+        novo = trocar(self.MOVIDA, "x > 100 and y", "(x  >  100) and y")  # espaços e parênteses: o mesmo texto
         um_por_operando = [mutante("M1", "(x  >  100) and y", "(x  >  101) and y", arquivo="mod.py"),
                            mutante("M2", "100) and y:", "100) and not y:", arquivo="mod.py")]  # v049 E1.1418
         self.salvar({"lib.py": "x = 1\n", "mod.py": novo,
@@ -1231,7 +1232,7 @@ class Cobertura(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:3]), (0, ["movida · lib.py:3(base) · mod.py:2", coberta]))
 
     def test_movida_exige_coberta_e_uma_coberta_por_apagada(self):
-        dupla = self.MOVIDA + self.MOVIDA.replace("def f", "def g")
+        dupla = self.MOVIDA + trocar(self.MOVIDA, "def f", "def g")
         self.salvar({"lib.py": "x = 1\n" + dupla}, base=True)
         self.salvar({"lib.py": "x = 1\n", "mod.py": self.MOVIDA})  # sem mutante: segue apagada
         r = self.cobertura()
@@ -1448,7 +1449,7 @@ class Cobertura(unittest.TestCase):
     def test_yaml_bloco_de_run_sai_uma_vez_pela_primeira_linha_nova(self):  # ataque 3
         tres = self.YML.replace("run: echo a", "run: |\n          echo a\n          echo b\n          echo c")
         self.assertEqual(self.yaml(tres), (1, [f"sem mutante · {self.WF}:7 · run: |"]))
-        corpo = self.YML.replace("run: echo a", "run: |\n          echo a")
+        corpo = trocar(self.YML, "run: echo a", "run: |\n          echo a")
         self.assertEqual(self.yaml(tres, base=corpo), (1, [f"sem mutante · {self.WF}:9 · echo b"]))
         dois = self.YML.replace("        run:", self.IF + "\n        run: |\n          echo b\n        run:")
         self.assertEqual(self.yaml(dois), (1, [f"sem mutante · {self.WF}:7 · if: github.ref == 'refs/heads/main'",
@@ -1457,8 +1458,8 @@ class Cobertura(unittest.TestCase):
     def test_yaml_outra_chave_e_comentario_saem_como_texto(self):  # ataques 4 e 5
         com = self.YML + "        with:\n          x: 1\n"
         self.assertEqual(self.yaml(com), (0, [f"texto sem mutante · {self.WF}:8 · with:"]))
-        depois = self.YML.replace("run: echo a", "run: |\n          echo a") + "      - name: b\n"
-        self.assertEqual(self.yaml(depois, base=self.YML.replace("run: echo a", "run: |\n          echo a")),
+        depois = trocar(self.YML, "run: echo a", "run: |\n          echo a") + "      - name: b\n"
+        self.assertEqual(self.yaml(depois, base=trocar(self.YML, "run: echo a", "run: |\n          echo a")),
                          (0, [f"texto sem mutante · {self.WF}:9 · - name: b"]))
         self.assertEqual(self.yaml(self.YML + "        # if: x\n#run: y\n"), (0, []))
         self.assertEqual(self.yaml(self.YML + "        ifx: 1\n"), (0, [f"texto sem mutante · {self.WF}:8 · ifx: 1"]))
@@ -1488,11 +1489,11 @@ class Cobertura(unittest.TestCase):
 
     def test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda(self):  # volta 2: segurança A4/A5 (S4 a S6), gerado
         decoracoes = ("{k}", "'{k}'", '"{k}"', "!!str {k}", "&a {k}", '!!str &a "{k}"')
-        posicoes = {"bloco": (self.YML.replace("        run:", "        {d}: v\n        run:"), 7),
+        posicoes = {"bloco": (trocar(self.YML, "        run:", "        {d}: v\n        run:"), 7),
                     "mapa em fluxo": (self.YML + "      - {{name: b, {d}: v}}\n", 8),
                     "sequência em fluxo": (self.YML + "  u:\n    runs-on: x\n    steps: [{d}: v]\n", 10),
                     "sequência em fluxo, 2.º item": (self.YML + "      - [b, {d}: v]\n", 8),
-                    "chave complexa": (self.YML.replace("        run:", "        ? {d}\n        : v\n        run:"), 7),
+                    "chave complexa": (trocar(self.YML, "        run:", "        ? {d}\n        : v\n        run:"), 7),
                     "chave complexa em fluxo": (self.YML + "      - {{? {d} : v}}\n", 8)}
         chaves = [(d.format(k=k), True) for d in decoracoes for k in ("if", "run")] + [('"\\x69f"', True), ('"\\x72un"', True)]
         chaves += [(d.format(k="ifx"), False) for d in decoracoes]  # a chave que não é guarda segue texto, em toda posição
@@ -1520,14 +1521,14 @@ class Cobertura(unittest.TestCase):
         for chave in ('? "i\\\n          f"', "? |-\n          if", "? >-\n          if", '? !!str "i\\\n          f"',
                       '? "\\x69\n          f"'):
             with self.subTest(chave):
-                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                novo = trocar(self.YML, "        run:", f"        {chave}\n        : {x}\n        run:")
                 rc, linhas = self.yaml(novo)
                 self.assertEqual((rc, [y for y in linhas if y.startswith(f"sem mutante · {self.WF}:7 · ")] != []), (1, True), linhas)
         rc, linhas = self.yaml(self.YML + '      - {? "i\\\n          f" : v}\n')  # no fluxo, só as aspas duplas
         self.assertEqual((rc, linhas[0]), (1, f'sem mutante · {self.WF}:8 · - {{? "i\\'))
         for chave in ('? "nome"', "? 'i\n          f'", '? nome |'):  # fechada, aspas simples (a quebra vira espaço), `|` no meio
             with self.subTest(chave):
-                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                novo = trocar(self.YML, "        run:", f"        {chave}\n        : {x}\n        run:")
                 self.assertEqual(self.yaml(novo)[0], 0)
 
     def test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda(self):  # volta 4: review A8 (S2), segurança A7
@@ -1535,21 +1536,21 @@ class Cobertura(unittest.TestCase):
         for topo in ("? # c", "?", "? ", "? !!str", "? &a", "? &a !!str # c"):  # S2, S9 a S11: o `if` abaixo
             for chave in ("if", "'run'", '"if"'):
                 with self.subTest(topo=topo, chave=chave):
-                    novo = self.YML.replace("        run:", f"        {topo}\n          {chave}\n        : {x}\n        run:")
+                    novo = trocar(self.YML, "        run:", f"        {topo}\n          {chave}\n        : {x}\n        run:")
                     rc, linhas = self.yaml(novo)
                     self.assertEqual((rc, [y for y in linhas if y.startswith(f"sem mutante · {self.WF}:7 · ")] != []), (1, True), linhas)
         rc, linhas = self.yaml(self.YML + "      - ? # c\n          if\n        : v\n")  # no item: abaixo do `?`, não do `-`
         self.assertEqual((rc, linhas[0]), (1, f"sem mutante · {self.WF}:8 · - ? # c"))  # o `: v` segue texto (docstring)
-        so_a_chave = self.YML.replace("        run:", f"        ? # c\n          if\n        : {x}\n        run:")
-        rc, linhas = self.yaml(so_a_chave, base=self.YML.replace("        run:", f"        ? # c\n          ifx\n        : {x}\n        run:"))
+        so_a_chave = trocar(self.YML, "        run:", f"        ? # c\n          if\n        : {x}\n        run:")
+        rc, linhas = self.yaml(so_a_chave, base=trocar(self.YML, "        run:", f"        ? # c\n          ifx\n        : {x}\n        run:"))
         self.assertEqual((rc, linhas), (1, [f"sem mutante · {self.WF}:8 · if"]))  # só a chave abaixo nova: o `?` abre o bloco
         for chave in ("? if # c", '? "if" #c', "? 'if'#c", "? run #: v"):  # S2: o comentário depois da chave
             with self.subTest(chave):
-                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                novo = trocar(self.YML, "        run:", f"        {chave}\n        : {x}\n        run:")
                 self.assertEqual(self.yaml(novo)[0], 1)
         for chave in ("? ifx # c", "? if#c", "? x: y"):  # outra chave, o `#` colado (é texto) e a chave mapa
             with self.subTest(chave):
-                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                novo = trocar(self.YML, "        run:", f"        {chave}\n        : {x}\n        run:")
                 self.assertEqual(self.yaml(novo)[0], 0)
 
     def test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear(self):  # volta 3: review A6 (S1)
@@ -2648,7 +2649,7 @@ class MutacaoDirigida(unittest.TestCase):
         self.assertNotIn("morreu", r.stdout)
 
     def test_teste_enfraquecido_entre_base_e_rev_roda_o_mutante_e_sobrevive(self):  # sondas S1 e S2 da v046 E7
-        self.gravar("tests/test_lib.py", TESTE.replace("lib.limite(11), 2", "lib.limite(11), lib.limite(11)"))
+        self.gravar("tests/test_lib.py", trocar(TESTE, "lib.limite(11), 2", "lib.limite(11), lib.limite(11)"))
         self.gravar("outro.py", self.OUTRO + "# mudou\n")
         self.salvar()
         r = self.rodar(self.spec(*self.dois), "--base", self.base)
@@ -2671,9 +2672,9 @@ class MutacaoDirigida(unittest.TestCase):
 
     def test_helper_de_tests_enfraquecido_poe_todos_os_mutantes_no_diff(self):  # sonda S2 da v046 E7.7 (A4)
         self.gravar("tests/apoio.py", "def igual(caso, a, b):\n    caso.assertEqual(a, b)\n")
-        self.gravar("tests/test_lib.py", TESTE.replace("self.assertEqual(lib.limite(11), 2)",
-                                                       "apoio.igual(self, lib.limite(11), 2)")
-                    .replace("import lib\n", "import lib\nfrom tests import apoio\n"))
+        self.gravar("tests/test_lib.py", trocar(trocar(TESTE, "self.assertEqual(lib.limite(11), 2)",
+                                                              "apoio.igual(self, lib.limite(11), 2)"),
+                                                       "import lib\n", "import lib\nfrom tests import apoio\n"))
         self.salvar()
         base = git(self.dir, "rev-parse", "HEAD").strip()
         self.gravar("tests/apoio.py", "def igual(caso, a, b):\n    return None\n")
@@ -2688,8 +2689,8 @@ class MutacaoDirigida(unittest.TestCase):
     def enfraquecer_apoio(self, caminho, importacao):
         """Helper em `caminho` que o `tests/test_lib.py` importa; depois ele deixa de afirmar e só o `outro.py` muda."""
         self.gravar(caminho, "def igual(caso, a, b):\n    caso.assertEqual(a, b)\n")
-        self.gravar("tests/test_lib.py", TESTE.replace("self.assertEqual(lib.limite(11), 2)", "igual(self, lib.limite(11), 2)")
-                    .replace("import lib\n", f"import lib\n{importacao}\n"))
+        self.gravar("tests/test_lib.py", trocar(trocar(TESTE, "self.assertEqual(lib.limite(11), 2)", "igual(self, lib.limite(11), 2)"),
+                                                       "import lib\n", f"import lib\n{importacao}\n"))
         self.salvar()
         base = git(self.dir, "rev-parse", "HEAD").strip()
         self.gravar(caminho, "def igual(caso, a, b):\n    return None\n")
@@ -2929,7 +2930,7 @@ class ConferirTrechoDoDono(unittest.TestCase):
         return r
 
     def test_trecho_que_apaga_a_ancora_de_spec_fora_do_diff_sai_1_nos_tres_modos(self):  # o 1219: M25 a M28
-        patch = self.trecho({"hooks/travado.py": TRAVADO.replace("77777", "88888")})
+        patch = self.trecho({"hooks/travado.py": trocar(TRAVADO, "77777", "88888")})
         for modo in (("--base", self.base), ("--base", self.base, "--rev", "HEAD"), ("--todas",)):
             with self.subTest(modo):
                 self.assertEqual(self.conferir(*modo).returncode, 0)  # sem o trecho, tudo no lugar
@@ -2939,7 +2940,7 @@ class ConferirTrechoDoDono(unittest.TestCase):
                                            "hooks/travado.py (precisa de uma) · 'if y != 77777:'\n")
 
     def test_trecho_que_leva_a_spec_junto_sai_0_e_a_spec_nova_do_trecho_e_conferida(self):
-        patch = self.trecho({"hooks/travado.py": TRAVADO.replace("77777", "88888"),
+        patch = self.trecho({"hooks/travado.py": trocar(TRAVADO, "77777", "88888"),
                              "tests/mutantes/velha.json": spec_trecho("velha", ("M25", "hooks/travado.py", "if y != 88888:"))})
         r = self.conferir("--base", self.base, "--trecho", patch)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -2956,7 +2957,7 @@ class ConferirTrechoDoDono(unittest.TestCase):
         self.assertIn("tests/mutantes/dono.json: id de mutante repetido: M1 (também em tests/mutantes/nova.json)", r.stdout)
 
     def test_spec_de_arquivo_que_o_trecho_nao_toca_fica_fora_do_base(self):
-        self.salvar({"lib.py": LIB_TRECHO.replace("-5000", "-5001")})  # a `outra` já velha na base: é do --todas
+        self.salvar({"lib.py": trocar(LIB_TRECHO, "-5000", "-5001")})  # a `outra` já velha na base: é do --todas
         base = self.git("rev-parse", "HEAD").strip()
         patch = self.trecho({"hooks/travado.py": TRAVADO + "z = 0\n"})
         r = self.conferir("--base", base, "--trecho", patch)
@@ -2980,7 +2981,7 @@ class ConferirTrechoDoDono(unittest.TestCase):
         self.assertIn("tests/mutantes/velha.json: isenta 1 · linha_base 40 de hooks/travado.py", r.stdout)
 
     def test_com_rev_as_specs_do_trecho_vem_do_commit_e_sem_rev_da_arvore(self):
-        patch = self.trecho({"hooks/travado.py": TRAVADO.replace("77777", "88888")})
+        patch = self.trecho({"hooks/travado.py": trocar(TRAVADO, "77777", "88888")})
         (self.dir / "tests/mutantes/velha.json").unlink()  # só na árvore; o commit ainda a tem
         r = self.conferir("--base", self.base, "--rev", "HEAD", "--trecho", patch)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
@@ -2990,7 +2991,7 @@ class ConferirTrechoDoDono(unittest.TestCase):
 
     def test_trecho_que_apaga_uma_spec_tira_ela_da_conferencia(self):
         (self.dir / "tests/mutantes/velha.json").unlink()
-        patch = self.trecho({"hooks/travado.py": TRAVADO.replace("77777", "88888")})
+        patch = self.trecho({"hooks/travado.py": trocar(TRAVADO, "77777", "88888")})
         for modo in (("--todas",), ("--base", self.base)):
             with self.subTest(modo):
                 r = self.conferir(*modo, "--trecho", patch)
@@ -3012,8 +3013,8 @@ class ConferirTrechoDoDono(unittest.TestCase):
                 self.assertIn("M25 · o trecho aparece 0 vezes em hooks/travado.py", r.stdout)
 
     def test_trecho_que_nao_aplica_ilegivel_ou_vazio_sai_2_sem_conferir(self):
-        velho = self.trecho({"hooks/travado.py": TRAVADO.replace("77777", "88888")})
-        self.salvar({"hooks/travado.py": TRAVADO.replace("y = 1", "y = 5")})  # o contexto do patch mudou
+        velho = self.trecho({"hooks/travado.py": trocar(TRAVADO, "77777", "88888")})
+        self.salvar({"hooks/travado.py": trocar(TRAVADO, "y = 1", "y = 5")})  # o contexto do patch mudou
         vazio = self.raiz / "vazio.patch"
         vazio.write_text("", encoding="utf-8")
         for patch, motivo in ((velho, "o trecho não aplica"), (str(self.raiz / "nao-existe.patch"), "nao-existe.patch"),

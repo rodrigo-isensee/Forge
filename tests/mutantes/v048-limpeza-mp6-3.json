@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "limpar_antigos: o clone preso (sujo) fica",
       "arquivo": "bin/forge-fechar",
-      "de": "    if ! preso_na_copia && rm -rf -- \"$d\"; then",
-      "para": "    if rm -rf -- \"$d\"; then",
+      "de": "  preso_na_copia\n}",
+      "para": "  false\n}",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_sujo_fica"
       ]
@@ -26,8 +26,8 @@
       "id": "M19",
       "guarda": "limpar_antigos: branch apagada no origin sai sem estar mesclada",
       "arquivo": "bin/forge-fechar",
-      "de": "    if [ -n \"$br\" ] && ! grep -qxF -- \"$br\" <<<\"$heads\"; then :; elif",
-      "para": "    if false; then :; elif",
+      "de": "  if [ -n \"$br\" ] && ! grep -qxF -- \"$br\" <<<\"$heads\"; then :; elif",
+      "para": "  if false; then :; elif",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_commit_enviado_por_outra_copia_sai"
       ]
@@ -76,8 +76,8 @@
       "id": "M24",
       "guarda": "limpar_antigos: a solta com repositorio dentro (.git em qualquer nivel) fica",
       "arquivo": "bin/forge-fechar",
-      "de": "      if ! out=\"$(find \"$d\" -name .git -print -quit 2>/dev/null)\" || [ -n \"$out\" ]; then continue; fi",
-      "para": "      if ! out=\"$(find \"$d\" -name .git -print -quit 2>/dev/null)\" || [ -n \"\" ]; then continue; fi",
+      "de": "    ! out=\"$(find \"$d\" -name .git -print -quit 2>/dev/null)\" || [ -n \"$out\" ]",
+      "para": "    ! out=\"$(find \"$d\" -name .git -print -quit 2>/dev/null)\" || [ -n \"\" ]",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_solta_com_clone_dentro_fica",
         "tests.test_forge_fechar.LimparAntigos.test_git_quebrado_nao_e_solta"

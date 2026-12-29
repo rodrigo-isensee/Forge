@@ -1,6 +1,8 @@
 """v052 E900.331: o prazo do git estourado ao resolver a base ou o head é falta de veredito (uma linha no stderr e saída 2),
 no `forge-testes --vermelho` e no `forge-mutante`, e não a saída 1 de "teste que não prova". O estouro é injetado no
-`subprocess.run` do `rev-parse` da referência: nenhum teste espera o prazo de verdade."""
+`subprocess.run` do comando do git: nenhum teste espera o prazo de verdade.
+E900.488: o mesmo nos dois pontos vizinhos, o `rev-parse --show-toplevel` do `main` do `forge-testes` e o `show` do
+`specs_fora_do_commit` no `forge-mutante`."""
 import json
 import os
 import subprocess
@@ -14,7 +16,7 @@ from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
 
 COBRE = ("bin/forge-testes", "bin/forge-mutante")
 RAIZ = Path(__file__).resolve().parent.parent
-# Roda a ferramenta com o `rev-parse` de `alvo` falhando com `erro`; os outros comandos do git rodam de verdade.
+# Roda a ferramenta com o comando do git de último argumento `alvo` falhando com `erro`; os outros comandos do git rodam de verdade.
 # A ferramenta é compilada do texto do arquivo: o `.pyc` vale por segundo e tamanho, e o do controle servia ao mutante de
 # mesmo tamanho gravado no mesmo segundo (o `-I` ignora o `PYTHONPYCACHEPREFIX` do forge-mutante).
 MOTORISTA = """
@@ -22,7 +24,8 @@ import importlib.machinery, importlib.util, subprocess, sys
 caminho, alvo, erro, *argv = sys.argv[1:]
 real = subprocess.run
 def run(cmd, *args, **kwargs):
-    if "rev-parse" in cmd and cmd[-1] == alvo + "^{commit}":
+    ultimo = str(cmd[-1])
+    if ultimo in (alvo, alvo + "^{commit}") or (alvo.startswith(":") and ultimo.endswith(alvo)):
         raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout")) if erro == "prazo" else OSError("injetado")
     return real(cmd, *args, **kwargs)
 subprocess.run = run
@@ -53,9 +56,9 @@ class Base(unittest.TestCase):
         return subprocess.run([sys.executable, "-I", "-B", "-c", MOTORISTA, str(RAIZ / "bin" / ferramenta), alvo, erro, *argv],
                               cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
 
-    def sem_veredito(self, r, prefixo):
+    def sem_veredito(self, r, prefixo, motivo=MOTIVO):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertEqual(r.stderr.splitlines(), [f"{prefixo}: {MOTIVO}; sem veredito."])
+        self.assertEqual(r.stderr.splitlines(), [f"{prefixo}: {motivo}; sem veredito."])
 
 
 class Carga(Base):
@@ -92,6 +95,20 @@ class ForgeTestes(Base):
         self.assertIn("RuntimeError: git rev-parse: não rodou (OSError)", r.stderr)
 
 
+    def test_prazo_na_raiz_sai_2_com_o_motivo(self):
+        self.sem_veredito(self.rodar("forge-testes", ["--listar"], alvo="--show-toplevel"), "forge-testes")
+
+    def test_outro_erro_e_fora_de_repositorio_na_raiz_como_hoje(self):
+        r = self.rodar("forge-testes", ["--listar"], alvo="--show-toplevel", erro="outro")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("fora de um repositório git (git rev-parse: não rodou (OSError))", r.stderr)
+        self.env["GIT_CEILING_DIRECTORIES"] = str(self.repo.parent.parent)
+        self.repo = self.repo.parent
+        r = self.rodar("forge-testes", ["--listar"])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("fora de um repositório git", r.stderr)
+
+
 class ForgeMutante(Base):
     def test_prazo_na_base_sai_2_com_o_motivo(self):
         argv = [str(self.spec), "--base", "base"]
@@ -110,6 +127,19 @@ class ForgeMutante(Base):
             r = self.rodar("forge-mutante", argv, alvo=alvo, erro="outro")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("RuntimeError: git rev-parse: não rodou (OSError)", r.stderr)
+
+    def spec_no_repo(self):
+        (self.repo / "spec.json").write_bytes(self.spec.read_bytes())
+        return "spec.json"
+
+    def test_prazo_na_leitura_da_spec_no_commit_sai_2_com_o_motivo(self):
+        r = self.rodar("forge-mutante", [self.spec_no_repo()], alvo=":spec.json")
+        self.sem_veredito(r, "forge-mutante", "git show: não rodou (TimeoutExpired)")
+
+    def test_outro_erro_na_leitura_da_spec_segue_como_hoje(self):
+        r = self.rodar("forge-mutante", [self.spec_no_repo()], alvo=":spec.json", erro="outro")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("RuntimeError: git show: não rodou (OSError)", r.stderr)
 
 
 if __name__ == "__main__":

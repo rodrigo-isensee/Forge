@@ -17,6 +17,7 @@ import test_brief_volta_selada  # noqa: E402
 from test_forge import ambiente_limpo  # noqa: E402
 from test_volta_por_delta import carregar_forge_check, selar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 
 class _Base(test_brief_volta_selada._SemTestesHerdados):
@@ -78,7 +79,7 @@ class SeladoSemProva(_Base):
         criados = self.voltas_seladas_apagadas(2)
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
-        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = trocar(self.preenchido(saida), "## Entregar (volta 3)\n","## Entregar (volta 1)\n")
         a_mao = "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l)
         nome = "pedido-sintetico-dev-exemplo-a-mao.md"
         for arq in criados:
@@ -91,7 +92,7 @@ class SeladoSemProva(_Base):
         criados = self.voltas_seladas_apagadas(2)
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
-        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = trocar(self.preenchido(saida), "## Entregar (volta 3)\n","## Entregar (volta 1)\n")
         a_mao = "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l)
         rc, conferencia = self.conferir(a_mao, nome=criados[-1].name)
         self.assertNotEqual(rc, 0, conferencia)
@@ -148,7 +149,7 @@ class SeladoSemProva(_Base):
         selar(self.pedido, self.brief_anterior)
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
-        a_mao = self.preenchido(saida).replace("## Entregar (volta 1)\n", "## Entregar (volta 2)\n")
+        a_mao = trocar(self.preenchido(saida), "## Entregar (volta 1)\n","## Entregar (volta 2)\n")
         rc, conferencia = self.conferir(a_mao, nome="pedido-sintetico-dev-exemplo-v2.md")
         self.assertNotEqual(rc, 0, conferencia)
         self.assertIn("(volta 0); Corrigir: gere com `forge-check brief gerar --volta`", conferencia)
@@ -173,7 +174,7 @@ class VoltaContaPeloHistorico(_Base):
         self.voltas_seladas_apagadas(2)
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
-        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = trocar(self.preenchido(saida), "## Entregar (volta 3)\n","## Entregar (volta 1)\n")
         a_mao = "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l)
         rc, conferencia = self.conferir(a_mao, nome="pedido-sintetico-dev-exemplo-a-mao.md")
         self.assertNotEqual(rc, 0, conferencia)
@@ -193,7 +194,7 @@ class VoltaContaPeloHistorico(_Base):
         outro = self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-outra.md"
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
-        texto = self.preenchido(saida).replace("Branch: melhoria/x ", "Branch: melhoria/outra ")  # volta de outro item, outro anterior
+        texto = trocar(self.preenchido(saida), "Branch: melhoria/x ","Branch: melhoria/outra ")  # volta de outro item, outro anterior
         texto = "".join("Volta-de: docs/briefs/outro-anterior.md sha256 " + "3" * 64 + "\n" if l.startswith("Volta-de:") else l
                         for l in texto.splitlines(keepends=True))
         outro.write_text(texto, encoding="utf-8")
@@ -241,7 +242,7 @@ class ProprioPelosBytesConferidos(_Base):
         volta1.unlink()  # como na sonda: o à mão parte do original, sem sucessor presente
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
-        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = trocar(self.preenchido(saida), "## Entregar (volta 3)\n","## Entregar (volta 1)\n")
         a_mao = "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l)
         self.assertEqual(alvo.read_bytes(), selado)  # 2.a leitura: o selado; 1.a (o texto conferido): o à mão
         linhas = self.contar(a_mao, alvo)
@@ -264,7 +265,7 @@ class AtaquesDaContagem(ProprioPelosBytesConferidos):
         volta1.unlink()
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
-        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = trocar(self.preenchido(saida), "## Entregar (volta 3)\n","## Entregar (volta 1)\n")
         return alvo, selado, "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l).encode("utf-8")
 
     def rodar(self, troca, *args, lidos=None):

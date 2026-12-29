@@ -20,6 +20,7 @@ from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from ambiente_git import remoto_sem_manutencao  # noqa: E402
 from gh_falso import com_gh_falso  # noqa: E402
 from remoto_local import repo_com_remoto  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
 SHA_FALSO = "0123456789012345678901234567890123456789"
@@ -788,7 +789,7 @@ class BriefAnterior(unittest.TestCase):
         self.assertIn(f"anterior: {len(self.texto.encode())} bytes sha256 {sha}", saida)
         self.assertIn("delta: nenhum\n", saida)
         self.assertTrue(saida.endswith("resultado: aprovado\n"), saida)
-        novo = self.texto.replace("- NÃO tocar: hooks/.", "- NÃO tocar: hooks/.\n- Nova restrição.").replace("- Recurso A no módulo de exemplo, em um commit (E1, E1.1).\n", "")
+        novo = trocar(trocar(self.texto, "- NÃO tocar: hooks/.", "- NÃO tocar: hooks/.\n- Nova restrição."), "- Recurso A no módulo de exemplo, em um commit (E1, E1.1).\n", "")
         rc, saida = self.brief(novo, "--anterior", "docs/briefs/p-dev-exemplo-1.md")
         linhas = [l for l in saida.splitlines() if l.startswith("delta:")]
         self.assertEqual(linhas, ["delta: - Entregar: - Recurso A no módulo de exemplo, em um commit (E1, E1.1).",
@@ -1086,16 +1087,16 @@ class BriefDeVolta(Repositorio):
         rc, saida = self.gerar()
         segundo = self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-2.md"
         segundo.write_text(saida, encoding="utf-8")
-        texto = saida.replace(f"Volta-de: {self.rel_anterior} sha256 {hashlib.sha256(self.ANTERIOR.read_bytes()).hexdigest()}",
+        texto = trocar(saida, f"Volta-de: {self.rel_anterior} sha256 {hashlib.sha256(self.ANTERIOR.read_bytes()).hexdigest()}",
                               f"Volta-de: docs/briefs/pedido-sintetico-dev-exemplo-2.md sha256 {hashlib.sha256(saida.encode()).hexdigest()}")
         rc, conferencia = self.conferir(texto, nome="pedido-sintetico-dev-exemplo-3.md", ref=None)  # volta de volta, ainda "volta 1"
         self.assertIn("volta: numeração contornada", conferencia)
-        rc, conferencia = self.conferir(texto.replace("## Entregar (volta 1)", "## Entregar (volta 2)"), nome="pedido-sintetico-dev-exemplo-3.md", ref=None)
+        rc, conferencia = self.conferir(trocar(texto, "## Entregar (volta 1)", "## Entregar (volta 2)"), nome="pedido-sintetico-dev-exemplo-3.md", ref=None)
         self.assertNotIn("numeração contornada", conferencia)
         self.assertNotIn("do item) sem", conferencia)  # R-QA: a 2ª volta vai sem o dono e sem a restrição
-        terceira = saida.replace("## Entregar (volta 1)", "## Entregar (volta 3)")
+        terceira = trocar(saida, "## Entregar (volta 1)", "## Entregar (volta 3)")
         segundo.write_text(terceira, encoding="utf-8")
-        quarta = self.volta_de(saida, "docs/briefs/pedido-sintetico-dev-exemplo-2.md", terceira.encode()).replace("## Entregar (volta 1)", "## Entregar (volta 4)")
+        quarta = trocar(self.volta_de(saida, "docs/briefs/pedido-sintetico-dev-exemplo-2.md", terceira.encode()), "## Entregar (volta 1)", "## Entregar (volta 4)")
         rc, conferencia = self.conferir(quarta, nome="pedido-sintetico-dev-exemplo-3.md", ref=None)
         self.assertEqual(rc, 1, conferencia)
         self.assertIn(f'volta: Entregar (volta 4 do item) sem "{self.DUPLA}" (R-QA)', conferencia)
@@ -1124,7 +1125,7 @@ class BriefDeVolta(Repositorio):
 
     def volta_de(self, texto, rel, conteudo):
         """O `texto` gerado apontando o `Volta-de:` para `rel` (com o sha256 de `conteudo`)."""
-        return texto.replace(f"Volta-de: {self.rel_anterior} sha256 {hashlib.sha256(self.ANTERIOR.read_bytes()).hexdigest()}",
+        return trocar(texto, f"Volta-de: {self.rel_anterior} sha256 {hashlib.sha256(self.ANTERIOR.read_bytes()).hexdigest()}",
                              f"Volta-de: {rel} sha256 {hashlib.sha256(conteudo).hexdigest()}")
 
     def test_volta_conta_o_item_e_nao_a_cadeia(self):  # G1.1 (review A1 e S1, segurança A2 e S5)
@@ -1173,18 +1174,18 @@ class BriefDeVolta(Repositorio):
         self.assertNotIn("sem a linha Volta-de", conferencia)
 
     def test_brief_de_codigo_na_branch_com_parecer_reprovado_e_volta(self):  # R-QA: a volta sem a marca Volta-de conta
-        texto = self.ANTERIOR.read_text(encoding="utf-8").replace("Branch: melhoria/x", "Tipo: codigo\nBranch: melhoria/x", 1)
+        texto = trocar(self.ANTERIOR.read_text(encoding="utf-8"), "Branch: melhoria/x", "Tipo: codigo\nBranch: melhoria/x", 1)
         rc, conferencia = self.conferir(texto, ref="melhoria/x")
         self.assertEqual(rc, 1, conferencia)
         self.assertIn('volta: a branch "melhoria/x" já tem parecer reprovado (docs/reviews/p1.md)', conferencia)
         _, conferencia = self.conferir(texto, ref=None)  # sem a origin/melhoria/x, nada lido
         self.assertNotIn("já tem parecer reprovado", conferencia)
-        _, conferencia = self.conferir(texto.replace("Tipo: codigo", "Tipo: review"), ref="melhoria/x")  # o parecer não é volta
+        _, conferencia = self.conferir(trocar(texto, "Tipo: codigo", "Tipo: review"), ref="melhoria/x")  # o parecer não é volta
         self.assertNotIn("já tem parecer reprovado", conferencia)
         # segurança S1: conferir na branch melhoria/x (parecer reprovado em docs/reviews/p1.md) o brief tests/fixtures/brief/volta-anterior.md sem linha Tipo, ref melhoria/x
         # segurança S2: o mesmo brief com "Tipo: volta" e sem Volta-de, ref melhoria/x
         # segurança S3: controle: o mesmo brief com "Tipo: codigo", ref melhoria/x
-        for caso in (self.ANTERIOR.read_text(encoding="utf-8"), texto.replace("Tipo: codigo", "Tipo: volta")):
+        for caso in (self.ANTERIOR.read_text(encoding="utf-8"), trocar(texto, "Tipo: codigo", "Tipo: volta")):
             with self.subTest(caso[:60]):
                 self.assertNotIn("Volta-de:", caso)
                 rc, conferencia = self.conferir(caso, ref="melhoria/x")
@@ -1255,7 +1256,7 @@ class BriefDeVolta(Repositorio):
         sem_branch = "".join(l for l in saida.splitlines(keepends=True) if not l.startswith("Branch:"))
         (self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-2.md").write_text(sem_branch, encoding="utf-8")
         texto = self.volta_de(saida, "docs/briefs/pedido-sintetico-dev-exemplo-2.md", sem_branch.encode())
-        rc, conferencia = self.conferir(texto.replace("## Entregar (volta 1)", "## Entregar (volta 2)"), nome="pedido-sintetico-dev-exemplo-3.md", ref=None)
+        rc, conferencia = self.conferir(trocar(texto, "## Entregar (volta 1)", "## Entregar (volta 2)"), nome="pedido-sintetico-dev-exemplo-3.md", ref=None)
         self.assertEqual(rc, 1, conferencia)
         self.assertIn('volta: o anterior "docs/briefs/pedido-sintetico-dev-exemplo-2.md" não tem `Branch:`', conferencia)
 
@@ -1296,15 +1297,15 @@ class BriefDeVolta(Repositorio):
 
     def test_conferencia_da_quarta_volta_cobra_o_trabalho_em_dupla_sem_decisao(self):  # R-QA (17:07): nenhuma decisão do dono troca a dupla
         rc, saida = self.gerar()
-        terceira = saida.replace("## Entregar (volta 1)", "## Entregar (volta 3)")
+        terceira = trocar(saida, "## Entregar (volta 1)", "## Entregar (volta 3)")
         (self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-2.md").write_text(terceira, encoding="utf-8")
-        texto = self.volta_de(saida, "docs/briefs/pedido-sintetico-dev-exemplo-2.md", terceira.encode()).replace("## Entregar (volta 1)", "## Entregar (volta 4)")
+        texto = trocar(self.volta_de(saida, "docs/briefs/pedido-sintetico-dev-exemplo-2.md", terceira.encode()), "## Entregar (volta 1)", "## Entregar (volta 4)")
         modulo = carregar_forge_check()
         pedido = self.pedido.read_text(encoding="utf-8")
         for pedido_txt in (pedido, pedido + "- DECISÃO DO DONO (2026-11-21): mais uma volta para melhoria/x\n"):
             linhas = [l for l, r in modulo.conferir_volta(self.repo, texto, pedido_txt, "pedido-sintetico", None, None) if r]
             self.assertIn(f'volta: Entregar (volta 4 do item) sem "{self.DUPLA}" (R-QA); Corrigir: gere com `forge-check brief gerar --volta`', linhas)
-        com_dupla = texto.replace("## Entregar (volta 4)\n", f"## Entregar (volta 4)\n- Volta 4 (R-QA): {self.DUPLA} (review).\n"
+        com_dupla = trocar(texto, "## Entregar (volta 4)\n", f"## Entregar (volta 4)\n- Volta 4 (R-QA): {self.DUPLA} (review).\n"
                                   "- Restrição: só corrige o que o portão apontou, sem mudar lógica nem enfraquecer teste\n")
         linhas = [l for l, _ in modulo.conferir_volta(self.repo, com_dupla, pedido, "pedido-sintetico", None, None)]
         self.assertFalse([l for l in linhas if "do item) sem" in l], linhas)
@@ -1427,8 +1428,8 @@ class BriefDeVolta(Repositorio):
                 rc, saida = self.conferir(brief)
                 self.assertEqual(rc, 1, saida)
                 self.assertIn(esperado, saida)
-        corte = texto.replace(f"- (review {self.head()[:7]} A3) falta teste do caso de borda [tests/x.py:10]\n", "")
-        marcado = corte.replace("## Decisões e restrições", f'- Retira do escopo original: "falta teste do caso de borda" · justificativa: x · consequência: y · decisão: z (review {self.head()[:7]} A3)\n\n## Decisões e restrições', 1)
+        corte = trocar(texto, f"- (review {self.head()[:7]} A3) falta teste do caso de borda [tests/x.py:10]\n", "")
+        marcado = trocar(corte, "## Decisões e restrições", f'- Retira do escopo original: "falta teste do caso de borda" · justificativa: x · consequência: y · decisão: z (review {self.head()[:7]} A3)\n\n## Decisões e restrições', 1)
         rc, saida = self.conferir(marcado)
         self.assertNotIn('falta achado "A3"', saida)  # achado cortado com a marca passa
         rc, saida = self.conferir(texto, ref=None)
@@ -1796,7 +1797,7 @@ class DocsEstritoNoDelta(Repositorio):
 
     def test_base_do_fluxo_confere_so_o_diff_no_estrito_e_sem_diff_reprova(self):  # FC-DOCS-CAMINHO (v0478 E91.1)
         velho = "---\ntipo: review\ncontrato: 1\npedido: p1\n---\n# velho\n"
-        nenhum = self.LONGO.replace("tipo: review", "tipo: revisao-seguranca").split("## Achados")[0] + "## Achados\n- Nenhum.\n"
+        nenhum = trocar(self.LONGO, "tipo: review", "tipo: revisao-seguranca").split("## Achados")[0] + "## Achados\n- Nenhum.\n"
         self.pedido.write_text("# p1\n", encoding="utf-8")
         self.commitar({"docs/reviews/velho.md": velho}, "parecer antigo fora do formato")
         self.com_origem(self.head())

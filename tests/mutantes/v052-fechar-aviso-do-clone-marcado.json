@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "E900.250: o clone sem marca segue com o status, sem herdar o motivo do anterior",
       "arquivo": "bin/forge-fechar",
-      "de": "    ancestral=1 marcado=0\n",
-      "para": "    ancestral=1\n    marcado=${marcado:-0}\n",
+      "de": "  segura=\"\" marcado=0\n",
+      "para": "  segura=\"\"\n  marcado=${marcado:-0}\n",
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_mudanca_comum_depois_do_clone_marcado_segue_com_o_status"
       ]

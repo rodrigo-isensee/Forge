@@ -35,7 +35,8 @@ class ContornoComOBinarioDoPlugin(unittest.TestCase):
         """A linha da recusa do `gh pr ready` com o vigia de produção e o `cmd_pr` lento, com `extra` no ambiente do hook."""
         lancador = [sys.executable, "-I", "-c", codigo, str(HOOKS), str(HOOKS / "parecer.py")]
         with mock.patch.object(test_hooks, "lancador", lambda *a: lancador):
-            r = rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), extra, producao=True)
+            r = rodar("parecer", self.entrada, raiz, montar_proc(self._pasta_temporaria(), None), {**self.ambiente, **extra},
+                      producao=True)
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("R-REVIEW: o hook não decidiu", r.stderr)
         return r.stderr.strip()

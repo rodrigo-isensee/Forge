@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import SINAIS_DE_CUSTO, remoto_sem_manutencao, sem_manutencao  # noqa: E402
 import apoio_versao_defasada as ap  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 DOUTOR = RAIZ / "bin" / "forge-doutor"
@@ -1799,9 +1800,9 @@ class PatchSemGuardaNoCache(unittest.TestCase):
         duas = ("0.50.1", "0.50.2")
         _, completa = self.tags(*duas, marcas=duas)
         casos = {
-            "V1.1b nome com prefixo": completa.replace("refs/tags/sem-guarda/v0.50.2", "refs/tags/x/refs/tags/sem-guarda/v0.50.2"),
-            "V1.1b zero à esquerda": completa.replace("sem-guarda/v0.50.2", "sem-guarda/v0.50.02"),
-            "V1.1c outro sha": completa.replace(f"{502:040x}\trefs/tags/sem", f"{999:040x}\trefs/tags/sem"),
+            "V1.1b nome com prefixo": trocar(completa, "refs/tags/sem-guarda/v0.50.2", "refs/tags/x/refs/tags/sem-guarda/v0.50.2"),
+            "V1.1b zero à esquerda": trocar(completa, "sem-guarda/v0.50.2", "sem-guarda/v0.50.02"),
+            "V1.1c outro sha": trocar(completa, f"{502:040x}\trefs/tags/sem", f"{999:040x}\trefs/tags/sem"),
             "V1.1c anotada": completa + f"\n{777:040x}\trefs/tags/v0.50.2^{{}}",
             "V1.1d buraco": self.tags(*duas, marcas=duas[1:])[1],
             "V1.1d sem a ultima": self.tags(*duas, marcas=duas[:1])[1],

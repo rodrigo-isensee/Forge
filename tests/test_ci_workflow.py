@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 CI = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -156,10 +157,10 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
                  {"artefatos": {"artifacts": []}}, {"artefatos": {"artifacts": [{"name": "base-" + "c" * 40 + "-1", "expired": False}]}},
                  {"artefatos": {"artifacts": [{"name": f"base-{BASE}-1", "expired": True}]}},
                  {"jobs": JOBS[1:]}, {"jobs": JOBS[:10]}, {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS]},
-                 {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS[:5]] + JOBS[5:]},
+                 {"jobs": [{**j, "name": trocar(j["name"], "3.12", "3.14")} for j in JOBS[:5]] + JOBS[5:]},
                  # 10 dos 11 jobs da suíte servem; o 11.º falhou, é repetido ou é o teto do 3.14: contado, daria 11
                  {"jobs": JOBS[:10] + [{**JOBS[10], "conclusion": "failure"}]}, {"jobs": JOBS[:10] + [JOBS[0]]},
-                 {"jobs": JOBS[:10] + [{**JOBS[10], "name": JOBS[10]["name"].replace("3.12", "3.14")}]})
+                 {"jobs": JOBS[:10] + [{**JOBS[10], "name": trocar(JOBS[10]["name"], "3.12", "3.14")}]})
         for troca in ruins:
             with self.subTest(troca=list(troca)):
                 self.setUp()

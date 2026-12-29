@@ -1,0 +1,94 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "a.startswith((\"--get\", \"--show-\")) for a in args)",
+      "motivo": "a saída antecipada virou um termo de `grava`, que lê só as opções, provado pelo CCV-M2"
+    }
+  ],
+  "mutantes": [
+    {
+      "id": "CCV-M1",
+      "guarda": "E900.685: depois da chave, a palavra igual a uma opção de escopo também é valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                chaves = args[i:]\n",
+      "para": "                chaves = [c for c in args[i:] if c not in CONFIG_ESCOPO]\n",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_palavra_depois_da_chave_e_valor"
+      ]
+    },
+    {
+      "id": "CCV-M2",
+      "guarda": "E900.685: só a ação de leitura dada como opção é leitura",
+      "arquivo": "hooks/conformidade.py",
+      "de": " and not CONFIG_ACAO_QUE_LE & set(opcoes))",
+      "para": " and not CONFIG_ACAO_QUE_LE & set(args))",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_acao_de_leitura_depois_da_chave_e_valor",
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_valor_de_opcao_nao_e_acao_de_leitura"
+      ]
+    },
+    {
+      "id": "CCV-M3",
+      "guarda": "E900.685: o subcomando get segue leitura com as opções depois do nome dele",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if args[:1] == [\"get\"] and CONFIG_LEITURA & set(args):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_leituras_seguem_aceitas"
+      ]
+    },
+    {
+      "id": "CCV-M4",
+      "guarda": "E900.685: o --worktree só vale como opção, antes da chave",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"--worktree\" in opcoes and not do_merge and not duvida:",
+      "para": "if \"--worktree\" in args and not do_merge and not duvida:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_worktree_so_vale_antes_da_chave"
+      ]
+    },
+    {
+      "id": "CCV-M5",
+      "guarda": "E900.685: a palavra com hífen antes da chave é opção, não chave",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            elif a.startswith(\"-\"):\n                opcoes.append(a)\n",
+      "para": "            elif False:\n                opcoes.append(a)\n",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_palavra_depois_da_chave_e_valor"
+      ]
+    },
+    {
+      "id": "CCV-M6",
+      "guarda": "E900.685: set e unset são o subcomando que grava, não a chave",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a in (\"set\", \"unset\"):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_palavra_depois_da_chave_e_valor"
+      ]
+    },
+    {
+      "id": "CCV-M7",
+      "guarda": "E900.685: o -- que separa a chave é o da vez, não o que é valor de uma opção",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                chaves = args[i + 1:]\n",
+      "para": "                chaves = args[args.index(\"--\") + 1:]\n",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_valor_de_opcao_nao_e_acao_de_leitura"
+      ]
+    },
+    {
+      "id": "CCV-M8",
+      "guarda": "E900.685: com o -- repetido, na dúvida o comando grava",
+      "arquivo": "hooks/conformidade.py",
+      "de": "or args.count(\"--\") > 1 or",
+      "para": "or",
+      "testes": [
+        "tests.test_hooks_conformidade_formas.ConfigChaveEValor.test_traco_duplo_repetido_conta_como_gravacao"
+      ]
+    }
+  ]
+}

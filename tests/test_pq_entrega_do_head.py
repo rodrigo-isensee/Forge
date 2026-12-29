@@ -36,8 +36,9 @@ id: exemplo
 DECISÃO DO DONO (2026-01-01): "A".
 """
 
-DO_HEAD = "- PQ-N (cmd, do autor): `bin/forge-check entrega exemplo "
-VIGENTE = "- PQ-N (cmd, do autor): `forge-check entrega exemplo "
+DO_HEAD = "- PQ-N (cmd, do autor): `bin/forge-check entrega --pedido exemplo "  # v052 E900.755: no Forge, a forma por pedido
+VIGENTE = "- PQ-N (cmd, do autor): `forge-check entrega --pedido exemplo "
+FORA_DO_FORGE = "- PQ-N (cmd, do autor): `forge-check entrega exemplo "
 
 
 class Gerar(unittest.TestCase):
@@ -48,7 +49,7 @@ class Gerar(unittest.TestCase):
         return base.Gerar.gerar(self, "codigo", cobre, forge=forge)
 
     def linha(self, saida):
-        linhas = [l for l in saida.splitlines() if "forge-check entrega exemplo " in l]
+        linhas = [l for l in saida.splitlines() if "forge-check entrega " in l]
         self.assertEqual(len(linhas), 1, saida)
         return linhas[0]
 
@@ -62,7 +63,7 @@ class Gerar(unittest.TestCase):
 
     def test_3_ataque_parecidos_ou_fora_do_forge_seguem_o_vigente(self):
         self.assertTrue(self.linha(self.gerar("E1.4")).startswith(VIGENTE))
-        self.assertTrue(self.linha(self.gerar("E1.1", forge=False)).startswith(VIGENTE))
+        self.assertTrue(self.linha(self.gerar("E1.1", forge=False)).startswith(FORA_DO_FORGE))
         for texto in ("stacks/x/bin/forge-check", "bin/forge-checklist", "bin/forge-check-2", "bin/forge_run.pyc", "bin/forge-x"):
             with self.subTest(texto=texto):
                 self.assertEqual(fc.forge_check_da_entrega(self.tmp, texto), "forge-check")
@@ -107,10 +108,10 @@ class Volta(eb.Repo):
         return saida
 
     def test_5_volta_com_o_forge_check_nos_arquivos_roda_o_da_copia(self):
-        self.assertIn("- PQ-2 (cmd, do autor): `bin/forge-check entrega exemplo --branch melhoria/x", self.volta("bin/forge-check, tests/test_x.py", True))
+        self.assertIn("- PQ-2 (cmd, do autor): `bin/forge-check entrega --pedido exemplo --branch melhoria/x", self.volta("bin/forge-check, tests/test_x.py", True))
 
     def test_6_volta_sem_o_forge_check_ou_fora_do_forge_segue_o_vigente(self):
-        self.assertIn("- PQ-2 (cmd, do autor): `forge-check entrega exemplo --branch melhoria/x", self.volta("src/app.py", True))
+        self.assertIn("- PQ-2 (cmd, do autor): `forge-check entrega --pedido exemplo --branch melhoria/x", self.volta("src/app.py", True))
 
     def test_7_volta_fora_do_forge_segue_o_vigente(self):
         self.assertIn("- PQ-2 (cmd, do autor): `forge-check entrega exemplo --branch melhoria/x", self.volta("bin/forge-check", False))

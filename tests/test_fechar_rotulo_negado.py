@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
+from trocar_texto import trocar  # noqa: E402
 
 ROTULO = "- [x] Rótulo `afrouxa-regra`"
 PEDIDO = f"{ROTULO} pedido ao dono"
@@ -42,7 +43,7 @@ class ItemPedeRotulo(unittest.TestCase):
                     self.assertEqual((r.stdout, r.stderr), (f"{esperado}\n", ""))
 
     def test_negacao_exata_nao_pede(self):
-        self.confere("segue", NEGA, f"{NEGA}.", f"{PEDIDO}: não se aplica", NEGA.replace("- [x]", "* [X]"), NEGA.replace("- [x]", "1. [x]"))
+        self.confere("segue", NEGA, f"{NEGA}.", f"{PEDIDO}: não se aplica", trocar(NEGA, "- [x]", "* [X]"), trocar(NEGA, "- [x]", "1. [x]"))
 
     def test_o_que_vem_depois_do_item_nao_conta(self):
         self.confere("segue", f"{NEGA}\n- [ ] outro item", f"{NEGA}\n{NEGA}", f"{NEGA}\n\nO motivo, em outro parágrafo: o dono sabe.")
@@ -53,10 +54,10 @@ class ItemPedeRotulo(unittest.TestCase):
     def test_texto_do_modelo_marcado_so_nao_pede_com_a_negacao(self):
         # lido do arquivo: se o modelo mudar, a forma aceita no script tem de mudar junto
         linha, = [l for l in MODELO.read_text(encoding="utf-8").splitlines() if "Rótulo `afrouxa-regra`" in l]
-        marcada = linha.replace("- [ ]", "- [x]")
+        marcada = trocar(linha, "- [ ]", "- [x]")
         negada = f"{marcada}: não se aplica"
         self.confere("pede", marcada)
-        self.confere("segue", linha, negada, negada.replace("a mudança", "a leva"))  # "a leva": o corpo do lote, do próprio forge-fechar
+        self.confere("segue", linha, negada, trocar(negada, "a mudança", "a leva"))  # "a leva": o corpo do lote, do próprio forge-fechar
 
     def test_outro_texto_depois_da_negacao_pede(self):
         self.confere("pede", *(NEGA + fim for fim in (

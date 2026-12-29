@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "clone em --detach de outro origin fica",
       "arquivo": "bin/forge-copia",
-      "de": "    if aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]):",
-      "para": "    if False:",
+      "de": "    return bool(aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]))",
+      "para": "    return False",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_em_detach_de_outro_repositorio_fica"
       ]

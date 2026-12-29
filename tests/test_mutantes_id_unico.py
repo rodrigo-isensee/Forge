@@ -32,7 +32,7 @@ LEGADO = {pedido: set(ids.split()) for pedido, ids in {
     "v0456": "M1 M2 M3 M4 M5 M6",
     "v0457": "M1 M2 M3 M4 M5 M6",
     "v0457-f6": "M1 M2 M3 M4 M5 M6 M7 M8",
-    "v046": "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10",
+    "v046": "M1 M2 M3 M4 M5 M6 M7 M8",
     "v047": "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 M23 M24 M25 M27 M29 M30 "
         "M32 M34 M35 M36 M37 M38 M39 M40 M41 M42 M43 M44 M45 M46 M47 M48 M49 M50 M51 M52 M53 M54 M55 M56",
     "v047-conferencia-patch-dono": "M1 M2 M3 M4 M5 M6 M7 M8",

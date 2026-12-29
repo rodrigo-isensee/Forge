@@ -8,6 +8,7 @@ from test_forge import git  # noqa: E402
 from test_volta_por_delta import Repositorio  # noqa: E402
 from test_selo_e_entrega import Repositorio as ProjetoSelado, fc  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from trocar_texto import trocar  # noqa: E402
 
 PARECER = "---\ntipo: {t}\ncontrato: 1\npedido: x\nbranch: melhoria/x\ncommit: {c}\nparecer: {p}\n{extra}data: 2026-10-29\n---\n# {t}\n{achados}"
 ACHADO = "\n## Achados\n- A1 (bloqueante) notas.md:1 · corrige\n"
@@ -83,7 +84,7 @@ class MergeIntegracao(Repositorio):
                     self.assertIn(f'escopo: confira "{arquivo}"', saida)
 
     def test_dois_pedidos_nos_reviews_do_squash_reprovam(self):
-        outro = review(self.codigo)["docs/reviews/x.md"].replace("pedido: x", "pedido: z")
+        outro = trocar(review(self.codigo)["docs/reviews/x.md"], "pedido: x","pedido: z")
         self.commitar({**review(self.codigo), "docs/reviews/z.md": outro}, "dois reviews")
         rc, saida = self.entrega(etapa="merge-integracao", branch=self.squash())
         self.assertEqual((rc, SEM_PARECER in saida), (1, True), saida)
@@ -118,8 +119,8 @@ class AnexosImplicitos(Repositorio):
 
     def test_parecer_trazido_por_merge_so_vale_com_tipo_parecer_e_branch_do_pedido(self):
         qa = PARECER.format(t="qa", c="0" * 40, p="aprovado", extra="escopo: completo\n", achados="")
-        for nome, texto in {"parecer qualquer": qa.replace("parecer: aprovado", "parecer: talvez"), "outra branch": qa.replace("melhoria/x", "melhoria/y"),
-                            "tipo trocado": qa.replace("tipo: qa", "tipo: review")}.items():
+        for nome, texto in {"parecer qualquer": trocar(qa, "parecer: aprovado", "parecer: talvez"), "outra branch": trocar(qa, "melhoria/x", "melhoria/y"),
+                            "tipo trocado": trocar(qa, "tipo: qa","tipo: review")}.items():
             with self.subTest(nome):
                 lateral = "p" + nome.split()[0]
                 git("switch", "-q", "-c", lateral, self.base, cwd=self.repo)
@@ -167,7 +168,7 @@ class PatchDoDono(ProjetoSelado):
         sha = sha or self.x
         texto = self.original
         if decisao:
-            texto = texto.replace("\n## Histórico", f"DECISÃO DO DONO (2026-11-12 11:37): aplicado {decisao.format(nome=nome, sha=sha)}\n\n## Histórico")
+            texto = trocar(texto, "\n## Histórico",f"DECISÃO DO DONO (2026-11-12 11:37): aplicado {decisao.format(nome=nome, sha=sha)}\n\n## Histórico")
         texto += f"- 2026-11-12 11:37: patch do dono aplicado `{nome}` commit {sha}\n" if linha is None else linha
         (self.proj / "docs/pedidos/exemplo.md").write_text(texto, encoding="utf-8")
         return texto
@@ -210,7 +211,7 @@ class PatchDoDono(ProjetoSelado):
             "C10 pasta": dict(nome="templates/projeto/.forge/"),
             "C10 curinga": dict(nome="templates/projeto/.forge/*.json"),
             "C10 ponto": dict(nome="./" + CONFIG),
-            "C10 barra dupla": dict(nome=CONFIG.replace("/", "//", 1)),
+            "C10 barra dupla": dict(nome=trocar(CONFIG, "/", "//", 1)),
         }
         for caso, kw in casos.items():
             with self.subTest(caso):
@@ -287,7 +288,7 @@ class PareceresPeloPedido(Repositorio):
 
     def review(self, pedido):
         texto = PARECER.format(t="review", c=self.codigo, p="aprovado", extra="revisor: forge:tech-lead\n", achados="")
-        self.commitar({"docs/reviews/x.md": texto.replace("pedido: x", f"pedido: {pedido}")}, "review")
+        self.commitar({"docs/reviews/x.md": trocar(texto, "pedido: x", f"pedido: {pedido}")}, "review")
 
     def setUp(self):
         super().setUp()
@@ -318,8 +319,8 @@ class PareceresPeloPedido(Repositorio):
         """Volta 1 (review A1, A3; sonda S1): o parecer de outra branch com o id do pedido (vindo da develop) não troca o slug pelo id; o
         parecer da branch, pelo slug, segue valendo."""
         texto = PARECER.format(t="review", c=self.codigo, p="aprovado", extra="revisor: forge:tech-lead\n", achados="")
-        self.commitar({"docs/reviews/x.md": texto, "docs/reviews/p1.md": texto.replace("pedido: x", "pedido: p1")
-                       .replace("branch: melhoria/x", "branch: melhoria/outra")}, "review e parecer de outra branch")
+        self.commitar({"docs/reviews/x.md": texto, "docs/reviews/p1.md": trocar(
+            trocar(texto, "pedido: x", "pedido: p1"), "branch: melhoria/x", "branch: melhoria/outra")},"review e parecer de outra branch")
         rc, saida = self.entrega(etapa="merge-integracao")
         self.assertEqual(rc, 0, saida)
         self.assertIn(OK_INTEGRACAO, saida)

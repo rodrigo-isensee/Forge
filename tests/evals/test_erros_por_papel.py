@@ -28,6 +28,7 @@ sys.path.insert(0, str(TESTES))  # os apoios de tests/ também no modo `tests.ev
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from evals.test_regressao_forma import BRIEF, CABECALHO, RaizSintetica  # noqa: E402
+from trocar_texto import trocar  # noqa: E402
 
 RAIZ = TESTES.parent
 FORGE_PLACAR = str(RAIZ / "bin" / "forge-placar")
@@ -56,13 +57,13 @@ class PastaTemporariaComum(RaizSintetica):
     PAPEL = "jarvis"
 
     def test_pasta_tmp_sem_o_id_do_pedido_no_entregar_reprova(self):
-        brief = BRIEF.replace("## Entregar\n", "## Entregar\n- Monte o clone em /tmp/qa-comum/repo e rode a suíte lá.\n", 1)
+        brief = trocar(BRIEF, "## Entregar\n", "## Entregar\n- Monte o clone em /tmp/qa-comum/repo e rode a suíte lá.\n", 1)
         self.assertBarra(*self.conferir(brief), "pasta comum aos agentes em paralelo")
 
     def test_controle_pasta_com_o_id_do_pedido_e_modelo_do_mktemp_passam(self):
         for pasta in ("/tmp/qa-pedido-sintetico/repo", "/tmp/qa.XXXXXX"):
             with self.subTest(pasta):
-                brief = BRIEF.replace("## Entregar\n", f"## Entregar\n- Monte o clone em {pasta} (E1).\n", 1)
+                brief = trocar(BRIEF, "## Entregar\n", f"## Entregar\n- Monte o clone em {pasta} (E1).\n", 1)
                 self.assertEqual(self.conferir(brief)[0], 0)
 
 
@@ -73,7 +74,7 @@ class FerramentaQueODestinoNaoTem(RaizSintetica):
     @unittest.expectedFailure
     def test_brief_que_manda_o_destino_usar_sendmessage_reprova(self):
         """ERRO EJ 97: o `forge-check brief` ainda não lê o `tools:` do agente destino em agents/<nome>.md."""
-        brief = BRIEF.replace("## Entregar\n", "## Entregar\n- Avise o revisor pela ferramenta SendMessage ao terminar (E1).\n", 1)
+        brief = trocar(BRIEF, "## Entregar\n", "## Entregar\n- Avise o revisor pela ferramenta SendMessage ao terminar (E1).\n", 1)
         self.assertBarra(*self.conferir(brief))
 
 
@@ -82,8 +83,8 @@ class BranchDoTechLead(RaizSintetica):
     PAPEL = "tech-lead"
 
     def test_brief_com_o_prefixo_duplicado_nao_chega_ao_tech_lead(self):
-        brief = BRIEF.replace("Agente destino: forge:dev-exemplo\n",
-                              "Agente destino: forge:dev-exemplo\n" + CABECALHO.replace("melhoria/x", "melhoria/melhoria/x"), 1)
+        brief = trocar(BRIEF, "Agente destino: forge:dev-exemplo\n",
+                              "Agente destino: forge:dev-exemplo\n" + trocar(CABECALHO, "melhoria/x", "melhoria/melhoria/x"), 1)
         self.assertBarra(*self.conferir(brief), "branch: prefixo duplicado")
 
 
@@ -173,7 +174,7 @@ class EtapaJaResolvidaNaDevelop(RaizSintetica):
             subprocess.run(["git", "-C", str(self.tmp), *args], check=True, capture_output=True, env=env, timeout=60)
 
     def brief_da_etapa(self):
-        return BRIEF.replace("Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1)
+        return trocar(BRIEF, "Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\n" + CABECALHO, 1)
 
     def test_controle_etapa_sem_commit_na_develop_passa(self):
         self.develop_com("feat(outro): recurso B (pedido-sintetico E1.2)")

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-fechar-limpar-reflog",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "E900.718: o clone sem reflog não fica preso",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -z \"$ruim\" ] && [ -e \"$d/.git/logs\" ]; then\n",
+      "para": "  if [ -z \"$ruim\" ]; then\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_vazio_ou_ausente_nao_prende_o_clone"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "E900.718: a varredura do reflog que falha segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| ruim=\"$d/.git/logs\"",
+      "para": "|| :",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_varredura_do_reflog_que_falha_fica"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "E900.718: o .git que o git lê inteiro não segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -n \"$ruim\" ] || return 1\n",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_conteudo_so_na_tag_arquivo_nao_prende_o_clone"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "E900.718: o arquivo já achado não é trocado pela varredura do reflog",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -z \"$ruim\" ] && [ -e \"$d/.git/logs\" ]; then\n",
+      "para": "  if [ -e \"$d/.git/logs\" ]; then\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_link_sem_alvo_no_git_e_nomeado"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "E900.718: a data zerada, que o git recusa, conta como linha estragada",
+      "arquivo": "bin/forge-fechar",
+      "de": "[^>]*> [1-9][0-9]* ",
+      "para": "[^>]*> [0-9]* ",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_com_linha_estragada_fica"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "E900.733: o sha do reflog tem o tamanho do formato do repositório",
+      "arquivo": "bin/forge-fechar",
+      "de": "  formato=\"^[0-9a-f]{$n} [0-9a-f]{$n} ",
+      "para": "  formato=\"^[0-9a-f]{40}([0-9a-f]{24})? [0-9a-f]{40}([0-9a-f]{24})? ",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_com_linha_estragada_fica"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "E900.733: o clone de repositório sha256 sem nada único sai",
+      "arquivo": "bin/forge-fechar",
+      "de": "!= sha256 ] || n=64\n",
+      "para": "!= sha256 ] || :\n",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_clone_de_repositorio_sha256_sem_nada_unico_sai"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "E900.733: o byte nulo no reflog segura o clone",
+      "arquivo": "bin/forge-fechar",
+      "de": " && tr -d \"\\\\000\" <\"$1\" | cmp -s - \"$1\"",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_reflog_com_bloco_de_zeros_fica"
+      ]
+    }
+  ]
+}
