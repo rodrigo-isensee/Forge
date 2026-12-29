@@ -1,7 +1,7 @@
 """GIT-LIDO-CONFIG-DA-COPIA (v052 E900.581): `arquivos_da_entrega`, `mudancas_da_entrega`, `linhas_do_diff` e `commit_vale`
 (bin/forge-check) comparam commits pelo `diff-tree`, que não lê os filtros da config (um processo a menos por leitura) nem segue
-o `diff.ignoreSubmodules`, o `diff.algorithm`, o `diff.orderFile` e o `diff.relative` do usuário. Sem essas chaves, a resposta é
-a do `git diff`, conferida aqui caso a caso; a falha do git nunca vira diferença vazia."""
+o `diff.ignoreSubmodules`, o `diff.algorithm`, o `diff.orderFile` e o `diff.relative` do usuário, nem o `ignore` do submódulo. Sem
+essas chaves, a resposta é a do `git diff`, conferida aqui caso a caso; a falha do git nunca vira diferença vazia."""
 import os
 import shutil
 import subprocess
@@ -204,6 +204,17 @@ class FalhaNuncaViraVazio(Repositorio):
                 with mock.patch.object(self.fc, "arquivos_da_entrega", return_value=["a.py"]):
                     self.assertEqual(self.fc.mudancas_da_entrega(self.rep, opcao, "main"), (None, None))
 
+    def test_so_um_commit_vale_como_ref(self):
+        """O intervalo e o `--` dariam 0 e vazio no `diff-tree`; o `x^@` compararia com o pai, e não com o `x`."""
+        for ref in ("main..x", "main...x", "x^!", "x^@", "--"):
+            with self.subTest(ref):
+                self.assertEqual(self.fc.commit_vale(self.rep, self.de, ref), f"não foi possível comparar com {ref}")
+                self.assertEqual(self.fc.commit_vale(self.rep, ref, self.ate), "commit não existe no repositório")
+                self.assertIsNone(self.fc.linhas_do_diff(self.rep, self.de, ref, ["a.py"]))
+                self.assertIsNone(self.fc.linhas_do_diff(self.rep, ref, self.ate, ["a.py"]))
+                self.assertIsNone(self.fc.arquivos_da_entrega(self.rep, ref, "main"))
+                self.assertEqual(self.fc.mudancas_da_entrega(self.rep, ref, "main"), (None, None))
+
     def test_ref_com_nome_de_arquivo_vale_como_ref(self):
         """O `--` diz que é ref: o arquivo de mesmo nome não troca a comparação nem a impede."""
         self.gravar("x", "1\n")
@@ -275,6 +286,34 @@ class SemAConfigDoUsuario(Repositorio):
 
     def test_ignore_submodules(self):
         self.conferir("ignoreSubmodules", "all")
+
+    def conferir_ignore_do_submodulo(self, arquivo):
+        """O `submodule.<nome>.ignore` vale pelo caminho que o `.gitmodules` da cópia dá ao nome."""
+        sem = self.respostas()
+        modulos = '[submodule "sub"]\n\tpath = sub\n\turl = ./nada\n'
+        (self.rep / ".gitmodules").write_text(modulos, encoding="utf-8")
+        with arquivo.open("a", encoding="utf-8") as f:
+            f.write('[submodule "sub"]\n\tignore = all\n')
+        self.assertNotIn("sub", self.fc.git(self.rep, "diff-tree", "-r", "--name-only", self.de, self.ate)[1].split(),
+                         "a chave chega ao git da leitura")
+        com = self.respostas()
+        for leitura, resposta in sem.items():
+            with self.subTest(leitura):
+                self.assertEqual(com[leitura], resposta)
+
+    def test_ignore_do_submodulo_no_gitconfig(self):
+        self.conferir_ignore_do_submodulo(self.casa / ".gitconfig")
+
+    def test_ignore_do_submodulo_no_gitmodules(self):
+        self.conferir_ignore_do_submodulo(self.rep / ".gitmodules")
+
+    def test_submodulo_apagado_com_ignore_segue_apagado(self):
+        """O status vem do `--raw` de `mudancas_da_entrega`, que não é a leitura dos nomes."""
+        shutil.rmtree(self.sub)
+        self.commit("apaga o submódulo")
+        (self.rep / ".gitmodules").write_text('[submodule "sub"]\n\tpath = sub\n\tignore = all\n', encoding="utf-8")
+        apagados = [m.nome for m in self.fc.mudancas_da_entrega(self.rep, "x", "main")[0] if m.removido]
+        self.assertEqual(apagados, ["sub"])
 
     def test_algorithm(self):
         self.conferir("algorithm", "histogram")

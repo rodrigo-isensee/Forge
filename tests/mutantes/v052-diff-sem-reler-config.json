@@ -14,30 +14,30 @@
     },
     {
       "id": "DC-M2",
-      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): commit_vale recusa nome de arquivo no lugar da ref",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): o intervalo não é um commit",
       "arquivo": "bin/forge-check",
-      "de": "\"--name-only\", \"-z\", \"--no-renames\", \"--end-of-options\", commit, ate, \"--\", bruto=True)",
-      "para": "\"--name-only\", \"-z\", \"--no-renames\", \"--end-of-options\", commit, ate, bruto=True)",
+      "de": "return \"\" if \"..\" in ref else f\"{ref}^{{commit}}\"",
+      "para": "return f\"{ref}^{{commit}}\"",
       "testes": [
-        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_nome_de_arquivo_no_lugar_da_ref_e_recusado"
+        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_so_um_commit_vale_como_ref"
       ]
     },
     {
       "id": "DC-M3",
-      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): commit_vale recusa opção no lugar da ref",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): `x^!`, `x^@` e `--` não são um commit",
       "arquivo": "bin/forge-check",
-      "de": "\"--name-only\", \"-z\", \"--no-renames\", \"--end-of-options\", commit, ate, \"--\", bruto=True)",
-      "para": "\"--name-only\", \"-z\", \"--no-renames\", commit, ate, \"--\", bruto=True)",
+      "de": "return \"\" if \"..\" in ref else f\"{ref}^{{commit}}\"",
+      "para": "return \"\" if \"..\" in ref else ref",
       "testes": [
-        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_opcao_no_lugar_da_ref_e_recusada"
+        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_so_um_commit_vale_como_ref"
       ]
     },
     {
       "id": "DC-M4",
       "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): sem ref, arquivos_da_entrega compara com o HEAD",
       "arquivo": "bin/forge-check",
-      "de": "\"--no-renames\"), (ref or \"HEAD\", \"--\")",
-      "para": "\"--no-renames\"), (ref or \"\", \"--\")",
+      "de": "(so_um_commit(ref or \"HEAD\"), \"--\")",
+      "para": "(so_um_commit(ref or \"\"), \"--\")",
       "testes": [
         "tests.test_diff_entre_commits.MesmaResposta.test_sem_ref_vale_o_head"
       ]
@@ -46,28 +46,28 @@
       "id": "DC-M5",
       "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): o caminho vale ao pé da letra, sem curinga",
       "arquivo": "bin/forge-check",
-      "de": "\"--end-of-options\", de, ate, \"--\", *nomes, bruto=True, ambiente={\"GIT_LITERAL_PATHSPECS\": \"1\"})",
-      "para": "\"--end-of-options\", de, ate, \"--\", *nomes, bruto=True)",
+      "de": " \"--\", *nomes, bruto=True,\n                     ambiente={\"GIT_LITERAL_PATHSPECS\": \"1\"})",
+      "para": " \"--\", *nomes, bruto=True)",
       "testes": [
         "tests.test_diff_entre_commits.MesmaResposta.test_caminho_limitado_vale_ao_pe_da_letra"
       ]
     },
     {
       "id": "DC-M6",
-      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): linhas_do_diff recusa opção no lugar da ref",
+      "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): commit_vale só compara com um commit",
       "arquivo": "bin/forge-check",
-      "de": "\"--end-of-options\", de, ate, \"--\", *nomes, bruto=True, ambiente={\"GIT_LITERAL_PATHSPECS\": \"1\"})",
-      "para": "de, ate, \"--\", *nomes, bruto=True, ambiente={\"GIT_LITERAL_PATHSPECS\": \"1\"})",
+      "de": "so_um_commit(commit), so_um_commit(ate), \"--\", bruto=True)",
+      "para": "commit, ate, \"--\", bruto=True)",
       "testes": [
-        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_opcao_no_lugar_da_ref_e_recusada"
+        "tests.test_diff_entre_commits.FalhaNuncaViraVazio.test_so_um_commit_vale_como_ref"
       ]
     },
     {
       "id": "DC-M7",
       "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): mudancas_da_entrega não segue a config do usuário",
       "arquivo": "bin/forge-check",
-      "de": "git(raiz, \"diff-tree\", \"-r\", \"--raw\", \"-z\", \"--no-renames\", mb, ref or \"HEAD\"",
-      "para": "git(raiz, \"diff\", \"--raw\", \"-z\", \"--no-renames\", mb, ref or \"HEAD\"",
+      "de": "git(raiz, \"diff-tree\", \"-r\", \"--raw\", \"-z\", \"--no-renames\", SEM_IGNORAR_SUBMODULO, mb",
+      "para": "git(raiz, \"diff\", \"--raw\", \"-z\", \"--no-renames\", SEM_IGNORAR_SUBMODULO, mb",
       "testes": [
         "tests.test_diff_entre_commits.SemAConfigDoUsuario.test_relative"
       ]
@@ -76,8 +76,8 @@
       "id": "DC-M8",
       "guarda": "GIT-LIDO-CONFIG-DA-COPIA (E900.581): sem ref, mudancas_da_entrega compara com o HEAD",
       "arquivo": "bin/forge-check",
-      "de": "\"--raw\", \"-z\", \"--no-renames\", mb, ref or \"HEAD\", \"--\", bruto=True)",
-      "para": "\"--raw\", \"-z\", \"--no-renames\", mb, ref or \"\", \"--\", bruto=True)",
+      "de": "SEM_IGNORAR_SUBMODULO, mb, ref or \"HEAD\", \"--\", bruto=True)",
+      "para": "SEM_IGNORAR_SUBMODULO, mb, ref or \"\", \"--\", bruto=True)",
       "testes": [
         "tests.test_diff_entre_commits.MesmaResposta.test_sem_ref_vale_o_head"
       ]
