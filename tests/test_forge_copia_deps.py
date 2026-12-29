@@ -17,14 +17,16 @@ import threading
 import time
 import unittest
 from contextlib import redirect_stderr
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia as tfc  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
-MOD = SourceFileLoader("forge_copia_deps", str(tfc.BIN)).load_module()
+MOD = carregar("forge_copia_deps", tfc.BIN)
+# Vai na frente dos programas que o teste roda com `python3 -I -c`.
+CARGA = f"import sys\nsys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\nfrom apoio_carregar import carregar\n"
 CP_REAL = shutil.which("cp")
 CP_FALSO = f"""#!/bin/sh
 printf '%s\\n' "$*" >> "$CP_LOG"
@@ -606,8 +608,7 @@ class Modelo(tfc.Base):
 
 
 FILHO = """import os, sys
-from importlib.machinery import SourceFileLoader
-m = SourceFileLoader("fc", sys.argv[1]).load_module()
+m = carregar("fc", sys.argv[1])
 pasta, modo = sys.argv[2], sys.argv[3]
 fila, real = os.path.join(pasta, "fila"), os.path.join(sys.argv[4], "real")
 if modo == "troca":  # o lstat vê um arquivo comum e o open acha a FIFO: a troca entre os dois (S2)
@@ -648,7 +649,7 @@ class ManifestoPorFd(unittest.TestCase):
     def filho(self, modo):
         """Num processo à parte: na base, o open da FIFO pendura, e o teto de 10 s derruba o teste (nunca a suíte)."""
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
-        return subprocess.run([sys.executable, "-I", "-c", FILHO, str(tfc.BIN), str(self.dm), modo, str(self.fora)],
+        return subprocess.run([sys.executable, "-I", "-c", CARGA + FILHO, str(tfc.BIN), str(self.dm), modo, str(self.fora)],
                               env=env, capture_output=True, text=True, timeout=10)
 
     def test_mesma_lista_de_saida_que_o_os_walk(self):
@@ -1176,8 +1177,7 @@ class Selar(tfc.Base):
 
 
 GANCHO = """import errno, os, sys
-from importlib.machinery import SourceFileLoader
-m = SourceFileLoader("forge_copia_gancho", sys.argv[1]).load_module()
+m = carregar("forge_copia_gancho", sys.argv[1])
 rename, gravar, conferir = os.rename, m.gravar, m.conferir_espera
 {gancho}
 sys.exit(m.main(["deps", "--selar"]))
@@ -1215,7 +1215,7 @@ class Promover(tfc.Base):
 
     def gancho(self, codigo):
         """O deps --selar real num filho, com `codigo` trocando os passos dele (a espera e a chave em sys.argv)."""
-        return subprocess.run([sys.executable, "-I", "-c", GANCHO.format(gancho=codigo), str(self.bin), str(self.e), self.k],
+        return subprocess.run([sys.executable, "-I", "-c", CARGA + GANCHO.format(gancho=codigo), str(self.bin), str(self.e), self.k],
                               cwd=self.origem, env=self.env, capture_output=True, text=True)
 
     def promovida(self, r):

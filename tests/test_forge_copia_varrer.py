@@ -14,7 +14,6 @@ import tempfile
 import time
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from unittest import mock
 from pathlib import Path
 
@@ -22,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import proc_legivel  # noqa: E402
 import test_forge_copia  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from test_forge_copia import BIN, GH_ESTADOS, Base  # noqa: E402
 
 
@@ -274,7 +274,7 @@ class Apagar(BaseVarrer):
         """Roda o `varrer --apagar` no processo, com as funções de `trocas` (nome: side_effect) no lugar e, para cada nome de `antes`,
         a ação chamada com os mesmos argumentos logo antes da função original (a que falta no módulo não é trocada); devolve
         (rc, saída, módulo)."""
-        mod = SourceFileLoader("forge_copia_apagar", str(BIN)).load_module()
+        mod = carregar("forge_copia_apagar", BIN)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.origem)
         saida = io.StringIO()
@@ -910,7 +910,7 @@ class Submodulo(BaseVarrer):
     def test_ls_files_stage_que_falha_fica(self):
         """O erro do `ls-files --stage` segura a cópia; não achei estado real em que ele falhe e o `ls-files -v` passe."""
         d = self.novo("c1")
-        mod = SourceFileLoader("forge_copia_stage", str(BIN)).load_module()
+        mod = carregar("forge_copia_stage", BIN)
         original, falhas, erro = mod.ler, [], io.StringIO()
 
         def ler(cmd, cwd=None):
@@ -1037,7 +1037,7 @@ class SobraDeSubmodulo(BaseVarrer):
     def limpar_com(self, alvo, nome, efeito):
         """O limpar do clone c1 no processo, com `efeito(original, *a)` no lugar de `alvo(mod).nome`; devolve (rc, erro, cópia)."""
         d = self.novo("c1")
-        mod = SourceFileLoader("forge_copia_sobra", str(BIN)).load_module()
+        mod = carregar("forge_copia_sobra", BIN)
         dono, erro = alvo(mod), io.StringIO()
         original = getattr(dono, nome)
         self.addCleanup(os.chdir, os.getcwd())
@@ -1513,7 +1513,7 @@ class Enviadas(BaseVarrer):
     def test_git_que_decide_falhando_segura(self):
         """O reflog ou o rev-list do critério que falha: a cópia fica (a saída vazia de um git falho não solta nada)."""
         self.novo("c1")
-        ler = SourceFileLoader("forge_copia_ler", str(BIN)).load_module().ler
+        ler = carregar("forge_copia_ler", BIN).ler
         for sinal in ("-g", "--ignore-missing"):
             rc, saida, _ = self.no_processo(ler=lambda cmd, cwd=None, _s=sinal: (128, "") if _s in cmd else ler(cmd, cwd),
                                             argv=("varrer", "--enviadas", "--seco"))
@@ -2069,14 +2069,14 @@ class Entregues(Base):
 
     def copia(self, *a, cwd=None):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
-                 f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
+        carga = (proc_legivel.CARGA + "from apoio_carregar import carregar\n"
+                 f"m = carregar('forge_copia', {str(BIN)!r})\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=cwd or self.origem, env=self.env,
                               capture_output=True, text=True)
 
     def modulo(self):
-        mod = SourceFileLoader("forge_copia_entregues", str(BIN)).load_module()
+        mod = carregar("forge_copia_entregues", BIN)
         mod.PROTOCOLOS += ":file"  # A5: o file só no teste
         return mod
 
@@ -2144,8 +2144,8 @@ class Autores(unittest.TestCase):
 
     def copia(self, *a):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
-                 f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
+        carga = (proc_legivel.CARGA + "from apoio_carregar import carregar\n"
+                 f"m = carregar('forge_copia', {str(BIN)!r})\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=self.principal, env=self.env,
                               capture_output=True, text=True)
@@ -2227,7 +2227,7 @@ class Autores(unittest.TestCase):
 
     def no_processo(self, argv, **trocas):
         """Roda o forge-copia no processo, com o ambiente do teste só (AR-4) e as funções de `trocas` no lugar; (rc, saída)."""
-        mod = SourceFileLoader("forge_copia_autores", str(BIN)).load_module()
+        mod = carregar("forge_copia_autores", BIN)
         mod.PROTOCOLOS += ":file"
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.principal)
@@ -2242,7 +2242,7 @@ class Autores(unittest.TestCase):
         """A9: a releitura do agentes.json antes do rename também lê `autores`."""
         d = self.entregue()
         self.gravar(estado([autor()]))
-        original = SourceFileLoader("forge_copia_autores_real", str(BIN)).load_module().branches_vigentes
+        original = carregar("forge_copia_autores_real", BIN).branches_vigentes
         leituras = []
 
         def vigentes(topo, autores=False):

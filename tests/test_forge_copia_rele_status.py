@@ -7,13 +7,13 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
@@ -252,7 +252,7 @@ class IndiceDeCommits(BaseRele):
         self.git(self.fora, "clone", "-q", "--bare", str(self.origem), str(nua))
         remoto_sem_manutencao(nua)
         arq = self.cortar_indice(nua, nua)
-        mod = SourceFileLoader("forge_copia_fsck", str(test_forge_copia_varrer.BIN)).load_module()
+        mod = carregar("forge_copia_fsck", test_forge_copia_varrer.BIN)
         with mock.patch.dict(os.environ, sem_manutencao(self.env), clear=True), redirect_stderr(io.StringIO()) as erro:
             self.assertNotEqual(mod.conferir(["git", *mod.BLINDADO], str(nua)), 0)
             self.assertIn("não confere com o hash", erro.getvalue())
