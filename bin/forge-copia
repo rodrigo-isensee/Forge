@@ -617,17 +617,31 @@ def pelo_novo(topo, pasta, nome, origem, ancora):
             return None
     except OSError as e:
         motivo = f"o clone de blocos falhou ({e})"
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError), preso_no_lugar(novo) as novo:
         os.unlink(novo) if os.path.islink(novo) else shutil.rmtree(novo)
     return motivo
+
+
+@contextlib.contextmanager
+def preso_no_lugar(novo):
+    """COPIA-SOBRA-NO-LUGAR (v052 E900.906): o <pasta>.novo pelo fd da pasta dele, que uma troca de nome depois daqui não desvia. A pasta
+    que não está mais no caminho pedido, ou com link em algum nível (o kernel diz onde o fd está), sobe OSError: nada se apaga."""
+    pasta, nome = os.path.split(novo)
+    fd = os.open(pasta, SEM_LINK)
+    try:
+        if os.readlink(f"/proc/self/fd/{fd}") != pasta:
+            raise OSError(f"a pasta saiu do lugar: {pasta}")
+        yield f"/proc/self/fd/{fd}/{nome}"
+    finally:
+        os.close(fd)
 
 
 def sem_sobra(topo, novo):
     """C6a: True se não há o <pasta>.novo, depois de apagar o que um forge-copia morto no meio do clone deixou: o que não está no
     git da cópia. O rmtree não segue link (o .novo que é link sobe OSError e fica); o versionado fica, e a cópia instala a própria."""
     if ler(["git", "-C", topo, "ls-files", "--", novo]) == (0, ""):  # sem o .novo, o rmtree sobe OSError
-        with contextlib.suppress(OSError):
-            shutil.rmtree(novo)
+        with contextlib.suppress(OSError), preso_no_lugar(novo) as preso:
+            shutil.rmtree(preso)
     return not os.path.lexists(novo)
 
 
