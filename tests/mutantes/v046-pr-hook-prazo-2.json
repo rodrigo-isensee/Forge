@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M9",
+      "id": "PHP9",
       "guarda": "PR-HOOK-PRAZO: resultado gravado sem pedido da branch recusa (nenhum parecer)",
       "arquivo": "bin/forge-check",
       "de": "    if registros and not pedidos:\n",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "PHP10",
       "guarda": "PR-HOOK-PRAZO: o reprovado gravado recusa só lendo",
       "arquivo": "bin/forge-check",
       "de": "        if r.get(\"resultado\") == \"reprovado\":\n",
