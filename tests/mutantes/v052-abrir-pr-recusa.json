@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-abrir-pr-recusa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o teste que saiu ganha o remedio dele",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        if aceito.fullmatch(n):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_abrir_pr_recusa.Recusa.test_teste_que_saiu_ou_mudou_de_nome_diz_o_remedio"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o oraculo e a pasta com nome de teste nao ganham o remedio do teste que saiu",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        if aceito.fullmatch(n):",
+      "para": "        if teste_do_head(n):",
+      "testes": [
+        "tests.test_abrir_pr_recusa.Recusa.test_so_o_teste_ganha_o_remedio"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a lista cortada diz quantos ficaram de fora",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "(f\" (e mais {resto})\" if resto > 0 else \"\")",
+      "para": "\"\"",
+      "testes": [
+        "tests.test_abrir_pr_recusa.Recusa.test_lista_fora_do_utf8_diz_quantos_ficaram_de_fora"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "com cinco arquivos nada ficou de fora",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if resto > 0 else",
+      "para": "if resto >= 0 else",
+      "testes": [
+        "tests.test_abrir_pr_recusa.Recusa.test_lista_fora_do_utf8_diz_quantos_ficaram_de_fora"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a conta desconta os cinco mostrados",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "len(achados) - 5",
+      "para": "len(achados)",
+      "testes": [
+        "tests.test_abrir_pr_recusa.Recusa.test_lista_fora_do_utf8_diz_quantos_ficaram_de_fora"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o nome hostil do teste sai escapado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "f\"brief: {mostrar(n)} fora da linha",
+      "para": "f\"brief: {n} fora da linha",
+      "testes": [
+        "tests.test_abrir_pr_recusa.Recusa.test_nome_de_teste_hostil_sai_escapado_numa_linha"
+      ]
+    }
+  ]
+}

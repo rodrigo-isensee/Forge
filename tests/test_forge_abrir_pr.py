@@ -683,7 +683,8 @@ class RealinhadoComoNoEntrega(Repo):
         r = self.apagar("test_velho.py")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
-                         ["brief: tests/test_velho.py fora da linha arquivos: do brief"])
+                         ["brief: tests/test_velho.py fora da linha arquivos: do brief; o teste saiu ou mudou de nome: devolva-o ou peça "
+                          "um brief selado que declare este nome"])
         self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_teste_removido_declarado_no_brief_passa(self):
@@ -807,7 +808,7 @@ class FaltaForaDoUtf8(Repo):
 
     def test_a_lista_para_em_cinco_arquivos(self):
         self.commitar_bytes({f"l{i}.txt": LATIN1 for i in range(7)})
-        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: l0.txt, l1.txt, l2.txt, l3.txt, l4.txt"])
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: l0.txt, l1.txt, l2.txt, l3.txt, l4.txt (e mais 2)"])
 
     def test_sem_arquivo_achado_a_falta_continua(self):
         class Quebra:
