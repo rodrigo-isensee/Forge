@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-aviso-root",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o --texto avisa",
+      "arquivo": "bin/forge-testes",
+      "de": "uma linha de resumo.\"\"\"\n    avisar_root()\n",
+      "para": "uma linha de resumo.\"\"\"\n",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoNosOutrosModos.test_cada_modo_avisa_uma_vez_e_so_no_stderr"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o --versoes avisa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modulos:  # sem teste afetado, nada roda\n        avisar_root()\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoNosOutrosModos.test_cada_modo_avisa_uma_vez_e_so_no_stderr"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o --versoes sem teste afetado não avisa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modulos:  # sem teste afetado, nada roda\n",
+      "para": "    if True:  # sem teste afetado, nada roda\n",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoNosOutrosModos.test_sem_teste_a_rodar_nao_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o --vermelho avisa",
+      "arquivo": "bin/forge-testes",
+      "de": "    avisar_root()\n    anterior = signal.signal(",
+      "para": "    anterior = signal.signal(",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoNosOutrosModos.test_cada_modo_avisa_uma_vez_e_so_no_stderr"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o --vermelho recusado antes de rodar não avisa",
+      "arquivo": "bin/forge-testes",
+      "de": "    raiz = Path.cwd()\n    try:\n        base = resolver(base_pedida)\n",
+      "para": "    raiz = Path.cwd()\n    avisar_root()\n    try:\n        base = resolver(base_pedida)\n",
+      "testes": [
+        "tests.test_forge_testes_aviso_root.AvisoNosOutrosModos.test_vermelho_recusado_antes_de_rodar_nao_avisa"
+      ]
+    }
+  ]
+}

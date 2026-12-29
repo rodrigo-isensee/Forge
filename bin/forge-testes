@@ -82,8 +82,8 @@ sem `--modulos` é a exceção: usa os módulos de teste do diff mais o plano do
 A suíte completa sem `-k` (pedida ou vinda do plano) só roda pelo `.githooks/pre-push --suite` da cópia deste script
 (trava e fila, R-TETO; MAQ-I9): de outra cópia, ou sem o pre-push executável, sai 2, sem recuo para o `discover`; a
 que vem do plano sai 2 na hora com a suíte rodando (só a saída 1 do `--status` é livre).
-Como root (uid 0) e fora do CI, a rodada (dirigida ou completa, nunca o --listar) avisa uma vez no stderr que falha de
-permissão de arquivo não aparece; o CI roda sem root.
+Como root (uid 0) e fora do CI, a rodada (dirigida, completa, --texto, --versoes ou --vermelho; nunca o --listar) avisa uma
+vez no stderr que falha de permissão de arquivo não aparece; o CI roda sem root.
 Cada execução dirigida, ou completa com `-k`, anota uma linha em `.forge/run/testes.log` (ignorado pelo git):
 data UTC, modo, módulos, duração e código de saída.
 
@@ -1450,6 +1450,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
     print(f"revertidos à base: {', '.join(c for _, c in producao) or '-'}")
     print(f"mantidos no HEAD: {', '.join(mantidos) or '-'}")
 
+    avisar_root()
     anterior = signal.signal(signal.SIGTERM, lambda numero, quadro: sys.exit(143))  # o `finally` apaga as cópias
     trabalho = Path(tempfile.mkdtemp(prefix="forge-vermelho-"))
     inicio = time.monotonic()
@@ -1539,6 +1540,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
 
 def texto():
     """`--texto`: os `TESTES_DE_TEXTO` num `unittest` só, da raiz; devolve o código dele, com uma linha de resumo."""
+    avisar_root()
     inicio = time.monotonic()
     codigo = subprocess.run([sys.executable, "-m", "unittest", "-q", *TESTES_DE_TEXTO]).returncode
     segundos = time.monotonic() - inicio
@@ -1730,6 +1732,8 @@ def versoes(base):
         return 2
     for nota in notas:
         print(f"forge-testes: {nota}", file=sys.stderr)
+    if modulos:  # sem teste afetado, nada roda
+        avisar_root()
     codigo = 0
     for versao in lista:
         caminho = interprete(versao)
