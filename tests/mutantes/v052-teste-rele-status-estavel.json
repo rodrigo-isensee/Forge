@@ -31,6 +31,16 @@
       "testes": [
         "tests.test_forge_copia_em_uso.Negado.test_caminho_longo_demais_segura_e_diz_qual"
       ]
+    },
+    {
+      "id": "L4",
+      "guarda": "COPIA-EM-USO-FICA (E1.4118): no apoio dos testes, a leitura negada do /proc segue virando processo que sumiu",
+      "arquivo": "tests/proc_legivel.py",
+      "de": "        except OSError as e:\n            if not isinstance(e, PermissionError) and e.errno != errno.ENAMETOOLONG:",
+      "para": "        except OSError as e:\n            if e.errno != errno.ENAMETOOLONG:",
+      "testes": [
+        "tests.test_forge_copia_em_uso.ProcLegivel.test_so_a_negacao_do_proc_vira_processo_que_sumiu"
+      ]
     }
   ]
 }
