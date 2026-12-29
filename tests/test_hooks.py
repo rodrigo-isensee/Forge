@@ -4396,7 +4396,7 @@ class HookSessaoDoForge(unittest.TestCase):
 
 
 class PrazoVencidoNaSessaoDoForge(unittest.TestCase):  # v0481 E7.23: segurança no #885 (A2) e no #886 (fora do delta)
-    """Na sessão do Forge, o prazo vencido recusa a linha com o marcador crítico: FIFO no `commondir` ou no `gitdir` de uma
+    """Na sessão do Forge, o prazo vencido recusa toda linha (v049 E1.4311). A origem: FIFO no `commondir` ou no `gitdir` de uma
     worktree prendia o `git` do hook e a leitura do disco, e push na main, `--force` e `--no-verify` passavam pelo corte de
     10 s. O FIFO ou o nó no `.git` é trava nas duas sessões (fixtures `fifo-*`)."""
     executar_em_lote = Hooks.executar_em_lote
@@ -4492,7 +4492,7 @@ class PrazoVencidoNaSessaoDoForge(unittest.TestCase):  # v0481 E7.23: segurança
         (outra / ".forge" / "versao").unlink()  # nem projeto nem Forge
         with mock.patch.object(_comum, "sessao_vigiada", return_value=False):
             with mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(forge)}):
-                for marcado, esperado in ((True, 2), (None, 2), (False, None)):
+                for marcado, esperado in ((True, 2), (None, 2), (False, 2)):  # v049 E1.4311: a sem marcador também
                     with self.subTest(marcado=marcado):
                         codigo, texto = self.vencer(self.hook(forge, marcado))
                         self.assertEqual(codigo, esperado)
@@ -4515,19 +4515,84 @@ class PrazoVencidoNaSessaoDoForge(unittest.TestCase):  # v0481 E7.23: segurança
     def test_registro_que_nao_termina_nao_muda_a_decisao(self):
         """A1 da segurança no #888 (E7.27): a sessão se decide antes do registro, e o registro no erros.log que passa do seu
         vigia (o `git` do `Hook.run` sob carga) ou falha não muda a decisão: na sessão do Forge, a linha sem o marcador
-        libera e a marcada recusa. O sono de 5 s só acaba pelo vigia real de 0,5 s."""
+        e a marcada recusam (v049 E1.4311). O sono de 5 s só acaba pelo vigia real de 0,5 s."""
         _comum, _, _ = modulos_dos_hooks()
         forge = self.pasta(True)
         efeitos = {"lento": lambda *_: time.sleep(5), "falha": OSError("disco")}
         with mock.patch.object(_comum, "sessao_vigiada", return_value=False), \
                 mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(forge)}):
-            for (nome, efeito), (marcado, esperado) in itertools.product(efeitos.items(), ((False, None), (True, 2))):
+            for (nome, efeito), (marcado, esperado) in itertools.product(efeitos.items(), ((False, 2), (True, 2))):
                 with self.subTest(registro=nome, marcado=marcado), \
                         mock.patch.object(_comum.Hook, "registrar_erro", side_effect=efeito) as registro:
                     inicio = time.monotonic()
                     self.assertEqual(self.vencer(self.hook(forge, marcado))[0], esperado)
                     self.assertLess(time.monotonic() - inicio, 4)
                     registro.assert_called_once()
+
+    PRAZO_FORCADO = {"onde": "identificar_sessao", "como": "prazo"}  # a 1.a etapa do hook, antes de toda saída dele
+    LINHAS_COMUNS = (
+        "ls", "ls -la docs", "ls docs/*.md", "pwd", "cat notas.txt", "head -20 notas.txt", "tail -5 notas.txt", "wc -l notas.txt",
+        "grep -rn forge docs", "grep -c x notas.txt | sort", "find . -name '*.md'", "git status --short", "git log --oneline -5",
+        "git diff --stat", "git show HEAD:notas.txt", "git branch --list", "echo ok", "for f in a b; do echo $f; done",
+        "python3 -m unittest tests.test_forge", "test -f notas.txt && echo sim", "sed -n 1,20p notas.txt", "date +%H:%M")
+
+    def sessao(self, forge=True):
+        """Raiz de sessão com git: a do Forge ou uma pasta que não é Forge nem projeto."""
+        raiz = self.pasta(forge)
+        if not forge:
+            (raiz / ".forge" / "versao").unlink()
+        git("init", "-q", "-b", "feature/x", cwd=raiz)
+        return raiz
+
+    @staticmethod
+    def rodar_na_sessao(raiz, entrada, casa=None, **opcoes):
+        base = {"tool_name": "Bash", "tool_input": {"command": "ls docs"}, "cwd": str(raiz),
+                "agent_type": "forge:tech-lead", "hook_event_name": "PreToolUse", "session_id": "s1"}
+        return rodar("conformidade", {**base, **entrada}, raiz,
+                     extra={"CLAUDE_PROJECT_DIR": str(raiz), "HOME": str(casa or raiz.parent)}, **opcoes)
+
+    def test_forge_recusa_em_todo_papel_ferramenta_e_pasta(self):
+        """v049 E1.4311 (C2.1 a C2.4): na sessão do Forge, o prazo vencido recusa a leitura simples, com qualquer papel, no Bash
+        e nas ferramentas de arquivo, com a pasta corrente na raiz, em `wt/`, no controle e fora de tudo, e registra."""
+        raiz, casa = self.sessao(), self.pasta(True)
+        pastas = [casa / ".forge-contrib" / "wt" / "x-tech-lead", casa / ".forge-contrib" / "docs", casa / "fora"]
+        for pasta in pastas:
+            pasta.mkdir(parents=True)
+        fora = str(casa / "fora" / "x.txt")
+        casos = [{}, {"agent_type": None}, {"agent_type": "forge:leitura"}, {"agent_type": "forge:aq"},
+                 {"tool_name": "Write", "tool_input": {"file_path": fora, "content": "x"}},
+                 {"tool_name": "Edit", "tool_input": {"file_path": fora, "old_string": "x", "new_string": "y"}},
+                 *({"cwd": str(p)} for p in pastas)]
+        log = raiz / ".forge" / "run" / "erros.log"
+        for i, caso in enumerate(casos, 1):
+            with self.subTest(caso=caso):
+                r = self.rodar_na_sessao(raiz, caso, casa, forcar=self.PRAZO_FORCADO)
+                self.assertEqual(r.returncode, 2, r.stderr[:300])
+                self.assertRegex(r.stderr, r"^R-CONFORMIDADE: o hook não decidiu em .*Corrigir: divida a chamada")
+                self.assertEqual(log.read_text(encoding="utf-8").count("da decisão vencido"), i)
+
+    def test_depois_da_ferramenta_e_fora_do_forge_o_prazo_libera(self):
+        """v049 E1.4311 (C2.7 e C2.8): o PostToolUse nunca recusa, e a sessão fora do Forge e de projeto segue como antes."""
+        for forge, evento in ((True, "PostToolUse"), (False, "PreToolUse"), (False, "PostToolUse")):
+            with self.subTest(forge=forge, evento=evento):
+                r = self.rodar_na_sessao(self.sessao(forge), {"hook_event_name": evento}, forcar=self.PRAZO_FORCADO)
+                self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_passo_lento_na_sessao_do_forge_recusa_antes_do_corte(self):
+        """v049 E1.4311 (C2.5): sem forçar o prazo, o passo lento injetado recusa pelo vigia de produção antes do `timeout`."""
+        r = self.rodar_na_sessao(self.sessao(), {}, como_o_claude_code=True, lento=True)
+        self.assertEqual(r.returncode, 2, r.stderr[:300])
+        self.assertIn("R-CONFORMIDADE: o hook não decidiu em 3 s", r.stderr)
+
+    def test_linhas_comuns_passam_na_sessao_do_forge(self):
+        """v049 E1.4311 (C2.9): 22 linhas comuns, sem forçar o prazo, seguem liberadas."""
+        raiz = self.sessao()
+        self.assertEqual(len(set(self.LINHAS_COMUNS)), 22)
+        with concurrent.futures.ThreadPoolExecutor(trabalhadores_do_pool(nucleos_do_processo())) as pool:
+            resultados = list(pool.map(lambda c: self.rodar_na_sessao(raiz, {"tool_input": {"command": c}}), self.LINHAS_COMUNS))
+        for comando, r in zip(self.LINHAS_COMUNS, resultados):
+            with self.subTest(comando=comando):
+                self.assertEqual((r.returncode, r.stderr), (0, ""))
 
     def test_erro_interno_com_registro_lento_nao_espera_o_corte(self):
         """A4 da segurança no #888 (E7.27): no erro interno, o registro no erros.log roda sob o vigia próprio; o que não
