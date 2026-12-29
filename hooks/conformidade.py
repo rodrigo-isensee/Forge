@@ -3919,29 +3919,35 @@ class Guarda:
         """`git config` que grava identidade, `core.*`, assinatura, `include*`, alias ou `help.autocorrect` (A13): fora
         do papel de todos. Numa worktree, sem `--worktree` ele grava no `.git/config` comum a todas as cópias
         (R-CONFORMIDADE); o `help.autocorrect` e as chaves do merge, também com `--worktree`."""
-        if any(a in CONFIG_LEITURA or a.startswith(("--get", "--show-")) for a in args):
-            return
-        chaves, pulo, subcomando = [], False, False
-        for a in args:
+        chaves, opcoes, pulo, subcomando = [], [], False, False
+        for i, a in enumerate(args):  # como no git: as opções acabam na chave, e o que vem depois dela é valor
             if pulo:
                 pulo = False
-            elif not chaves and not subcomando and a in ("set", "unset"):  # git 2.46: `git config set <chave> <valor>` grava
+            elif a in ("set", "unset"):  # git 2.46: `git config set <chave> <valor>` grava
                 subcomando = True  # as opções dele (`--all`, `--append`, `--comment`) vêm antes da chave e não contam
             elif a in CONFIG_COM_VALOR:
                 pulo = True
             elif a == "--":  # depois do `--` tudo é chave ou valor, mesmo com `-` na frente (`mergeoptions -- --squash`)
-                chaves += args[args.index("--") + 1:]
+                chaves = args[i + 1:]
                 break
-            elif not a.startswith("-") or (chaves and a not in CONFIG_ESCOPO):  # depois da chave, toda palavra é valor
-                chaves.append(a)
+            elif a.startswith("-"):
+                opcoes.append(a)
+            else:
+                chaves = args[i:]
+                break
+        leitura = args if args[:1] == ["get"] else opcoes  # git 2.46: o `get` só lê e leva as opções depois do nome dele
+        if any(a in CONFIG_LEITURA or a.startswith(("--get", "--show-")) for a in leitura):
+            return
         grava = subcomando or len(chaves) > 1 or any(a in CONFIG_ESCRITA for a in args)  # só a chave é leitura
+        if args.count("--") > 1:  # `--` repetido: na dúvida, grava
+            grava = True
         if grava and any(CITA_TROCA.search(c) for c in chaves):  # N2: refspec de troca ou core.useReplaceRefs, todo escopo
             self.barrar("R-REVIEW", "git config com refs/replace ou core.useReplaceRefs: objeto de troca faz o forge-check "
                                     "ler outro parecer", "não troque objetos do repositório")
         if not (grava and chaves[:1] and CONFIG_PROTEGIDA.match(chaves[0])):
             return
         do_merge = bool(CONFIG_DO_MERGE.match(chaves[0])) or chaves[0].lower().startswith("help.autocorrect")  # A13
-        if "--worktree" in args and not do_merge:  # as chaves do merge valem em toda worktree
+        if "--worktree" in opcoes and not do_merge:  # as chaves do merge valem em toda worktree
             return
         dica = "deixe ao usuário (R-DECISAO)" if do_merge else "use --worktree ou deixe ao usuário (R-DECISAO)"
         self.barrar("R-CONFORMIDADE", f"git config grava {chaves[0]} na configuração compartilhada do repositório", dica)

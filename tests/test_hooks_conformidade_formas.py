@@ -147,6 +147,34 @@ class RegrasDaLinhaSeguem(Hook):
                         P + "while echo $?; do git push origin main; done", P + "echo rc=$?\ngit push origin main"], 2)
 
 
+class ConfigChaveEValor(Hook):
+    """v052 E900.685: no `git config`, as opções vêm antes da chave; o que vem depois dela é valor, como no git."""
+
+    def test_palavra_depois_da_chave_e_valor(self):
+        self.assert_rc(["git config user.name --local", "git config user.name --global", "git config --local user.name --system",
+                        "git config user.name --type", "git config user.name --", "git config set user.name --local"], 2)
+
+    def test_acao_de_leitura_depois_da_chave_e_valor(self):
+        self.assert_rc(["git config user.name --get", "git config user.name v --list", "git config set user.name --show-origin",
+                        "git config -- user.name --get"], 2)
+
+    def test_valor_de_opcao_nao_e_acao_de_leitura(self):
+        self.assert_rc(["git config --comment --get user.name v", "git config --comment -- -- user.name v",
+                        "git config --type -- -- core.useReplaceRefs"], 2)
+
+    def test_worktree_so_vale_antes_da_chave(self):
+        self.assert_rc(["git config user.name --worktree", "git config user.name v --worktree"], 2)
+        self.assert_rc(["git config --worktree user.name v"], 0)
+
+    def test_leituras_seguem_aceitas(self):
+        self.assert_rc(["git config user.name", "git config --local user.name", "git config --global user.name",
+                        "git config --get user.name", "git config --local --get user.name", "git config --get-all user.name",
+                        "git config --type bool core.bare", "git config --file .git/config user.name", "git config --list",
+                        "git config -l --show-origin", "git config --show-scope --get user.name", "git config -- user.name",
+                        "git config get user.name", "git config list --show-origin",
+                        "git config get --show-origin core.useReplaceRefs"], 0)
+
+
 class FormaPelaFuncao(unittest.TestCase):
     """`rc_so_impresso` sem subprocesso: o recorte da forma (R2 a R5), sem decidir a linha."""
 
