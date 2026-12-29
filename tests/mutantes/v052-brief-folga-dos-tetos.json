@@ -1,0 +1,78 @@
+{
+  "pedido": "v052-brief-folga-dos-tetos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "fonte de tetos ausente não derruba o brief",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    except (OSError, ValueError):\n        return {}",
+      "para": "    except ValueError:\n        return {}",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
+    },
+    {
+      "id": "M2",
+      "guarda": "fonte de tetos ilegível não derruba o brief",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    except (OSError, ValueError):\n        return {}",
+      "para": "    except OSError:\n        return {}",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
+    },
+    {
+      "id": "M3",
+      "guarda": "com dois tetos vale o mais apertado",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "tetos[nome] = min(teto, tetos.get(nome, teto))",
+      "para": "tetos[nome] = teto",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_a_folga_vem_das_duas_fontes_em_caracteres_e_vale_o_teto_mais_apertado"]
+    },
+    {
+      "id": "M4",
+      "guarda": "arquivo com teto que sumiu sai sem medida",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        except (OSError, ValueError):\n            folgas[nome] = None",
+      "para": "        except ValueError:\n            folgas[nome] = None",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
+    },
+    {
+      "id": "M5",
+      "guarda": "arquivo com teto fora do UTF-8 sai sem medida",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        except (OSError, ValueError):\n            folgas[nome] = None",
+      "para": "        except OSError:\n            folgas[nome] = None",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
+    },
+    {
+      "id": "M6",
+      "guarda": "só o arquivo citado ganha linha",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        if nome not in citados:",
+      "para": "        if False:",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_so_o_arquivo_citado_inteiro_ganha_linha"]
+    },
+    {
+      "id": "M7",
+      "guarda": "o arquivo ilegível não vira número",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        if folga is None:",
+      "para": "        if False:",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
+    },
+    {
+      "id": "M8",
+      "guarda": "no limite cabem zero, não é acima do teto",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        elif folga < 0:",
+      "para": "        elif folga <= 0:",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_no_limite_cabem_zero"]
+    },
+    {
+      "id": "M9",
+      "guarda": "acima do teto é dito como acima",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        elif folga < 0:",
+      "para": "        elif False:",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_acima_do_teto_diz_quanto_passou"]
+    }
+  ]
+}
