@@ -102,6 +102,10 @@ class Casamento(unittest.TestCase):
             "OP2.1 a OP2.5", "OP2, 3")])
         self.conferir(True, [("itens: OP2. itens: todos", "sem ID nenhum")])
 
+    def test_na_duvida_entra_com_palavra_em_maiusculas(self):
+        """Nem `TODOS` nem `guarda-chuva` é ID: o campo não abre com ID, e a decisão entra."""
+        self.conferir(True, [("itens: TODOS", "sem ID nenhum"), ("itens: guarda-chuva", "sem ID nenhum")])
+
     def test_lista_que_se_le_ate_o_fim_nao_deixa_duvida(self):
         self.conferir(False, [(f"itens: {lista}", "sem ID nenhum") for lista in (
             "OP2", "OP2, DC4.", "OP2; prazo sexta", "OP2 — aprovado", "OP2 (parcial)", "OP2 a OP5: use f", "SUG-ABC e OP2: f")])

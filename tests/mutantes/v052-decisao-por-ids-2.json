@@ -1,0 +1,146 @@
+{
+  "pedido": "v052-decisao-por-ids-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "palavra que nao e ID para a lista",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "while m and (m[5] is None or e_id(m[5])):",
+      "para": "while m and (m[5] is None or True):",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "so a faixa confere as pontas",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "if m[5] is None and (m[3]",
+      "para": "if (m[3]",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_lista_que_se_le_ate_o_fim_nao_deixa_duvida"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "faixa entre prefixos deixa duvida",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "m[3].casefold() not in (\"\", m[1].casefold()) or int",
+      "para": "int",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "faixa invertida deixa duvida",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": " or int(m[2]) > int(m[4])):",
+      "para": "):",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "campo que nao abre com ID deixa duvida",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "return not fim or SOBRA",
+      "para": "return SOBRA",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "lista que continua deixa duvida",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "return not fim or SOBRA.match(resto, fim) is not None",
+      "para": "return not fim",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "sem o campo nao entra",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "if not campos:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_sem_o_campo_nao_entra"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "na duvida entra",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "if any(em_duvida(resto) for resto in campos):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "o ID citado casa",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "return (any(mesmo_item(a, b) for a in da_decisao for b in ids)\n            or any(na_faixa(a, faixas) for a in da_decisao) or any(na_faixa(b, faixas_dela) for b in ids))",
+      "para": "return (any(na_faixa(a, faixas) for a in da_decisao) or any(na_faixa(b, faixas_dela) for b in ids))",
+      "testes": [
+        "tests.test_decisao_por_ids.NoPedido.test_a_decisao_com_itens_entra_no_brief_que_cobre_os_itens"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "faixa do brief vale",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "return (any(mesmo_item(a, b) for a in da_decisao for b in ids)\n            or any(na_faixa(a, faixas) for a in da_decisao) or any(na_faixa(b, faixas_dela) for b in ids))",
+      "para": "return (any(mesmo_item(a, b) for a in da_decisao for b in ids)\n            or any(na_faixa(b, faixas_dela) for b in ids))",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_faixa_vale_pelos_do_meio"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "faixa da decisao vale",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "return (any(mesmo_item(a, b) for a in da_decisao for b in ids)\n            or any(na_faixa(a, faixas) for a in da_decisao) or any(na_faixa(b, faixas_dela) for b in ids))",
+      "para": "return (any(mesmo_item(a, b) for a in da_decisao for b in ids)\n            or any(na_faixa(a, faixas) for a in da_decisao))",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_faixa_vale_pelos_do_meio"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "a que ja entrava fica",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "if d in aplicaveis or aplica(",
+      "para": "if aplica(",
+      "testes": [
+        "tests.test_decisao_por_ids.NoPedido.test_nenhuma_que_entrava_deixa_de_entrar"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "a que cita item entra",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "if d in aplicaveis or aplica(d[2], ids, faixas)]",
+      "para": "if d in aplicaveis]",
+      "testes": [
+        "tests.test_decisao_por_ids.NoPedido.test_a_decisao_com_itens_entra_no_brief_que_cobre_os_itens"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "o ID vai ate o fim da palavra",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "[A-Za-z][^\\W_]*(?:[-_][^\\W_]+|",
+      "para": "[A-Za-z][^\\W_]*(?:",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_so_por_id_inteiro"
+      ]
+    }
+  ]
+}
