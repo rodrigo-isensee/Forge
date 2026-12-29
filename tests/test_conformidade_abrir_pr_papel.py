@@ -9,6 +9,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_hooks  # noqa: E402
@@ -156,6 +157,24 @@ class AbrirPrPeloPapel(unittest.TestCase):
                     inicio = time.process_time()  # a CPU, e não o relógio, que a carga da máquina alonga
                     self.assertIs(casar(padrao), False)
                     self.assertLess(time.process_time() - inicio, 1)
+
+    def test_o_mesmo_padrao_e_preparado_uma_vez_em_varios_casamentos(self):
+        self.assertGreaterEqual(len(conformidade.NOMES_DA_C18), 3)
+        usos = {"nome": lambda p: [conformidade.glob_casa(p, n) for n in ("a", "b", "c")], "lista": conformidade.nome_da_c18}
+        for uso, casar in usos.items():
+            padrao = f"so-deste-teste-{uso}-*z"  # nenhum outro teste o prepara: o primeiro casamento parte do zero
+            with self.subTest(uso=uso), mock.patch.object(conformidade.fnmatch, "translate",
+                                                          wraps=conformidade.fnmatch.translate) as preparo:
+                casar(padrao)
+                self.assertEqual(preparo.call_count, 1)  # conta, sem medir tempo: igual em máquina rápida e lenta
+
+    def test_o_colchete_que_nao_fecha_chega_literal_ao_preparo(self):
+        for padrao in ("so-deste-teste-[[[", "so-deste-teste-][[["):
+            with self.subTest(padrao=padrao), mock.patch.object(conformidade.fnmatch, "translate",
+                                                                wraps=conformidade.fnmatch.translate) as preparo:
+                conformidade.glob_casa(padrao, "a")
+                self.assertEqual(preparo.call_count, 1)
+                self.assertNotIn("[", preparo.call_args.args[0].replace("[[]", ""))  # aberto, custaria uma busca até o fim
 
     def test_o_curinga_longo_nao_muda_a_decisao_da_linha(self):
         longa = "*" * 120 + "z"

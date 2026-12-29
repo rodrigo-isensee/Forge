@@ -9,7 +9,7 @@
       "de": "COLCHETE.sub(\"?\", padrao[:fim]) + padrao[fim:].replace(\"[\", \"[[]\")",
       "para": "COLCHETE.sub(\"?\", padrao)",
       "testes": [
-        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_casamento_de_curinga_tem_custo_limitado"
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_colchete_que_nao_fecha_chega_literal_ao_preparo"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "@lru_cache(maxsize=64)\ndef curinga_preparado(padrao):",
       "para": "def curinga_preparado(padrao):",
       "testes": [
-        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_casamento_de_curinga_tem_custo_limitado"
+        "tests.test_conformidade_abrir_pr_papel.AbrirPrPeloPapel.test_o_mesmo_padrao_e_preparado_uma_vez_em_varios_casamentos"
       ]
     }
   ]
