@@ -211,7 +211,6 @@ BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=fals
 BLINDADO += ("-c", "log.showSignature=false", "-c", "core.untrackedCache=false")  # nem o gpg.program da cópia no `stash list` (J5)
 BLINDADO += ("--no-replace-objects",)  # COPIA-LIMPAR-PYCACHE: o `git replace` da cópia não troca a árvore nem o commit conferidos
 BLINDADO += ("-c", "core.commitGraph=false")  # COPIA-LEVE-DISCO (v049 E1.4095): o histórico vem dos objetos, não do índice de commits gravado
-BLINDADO += ("-c", "core.alternateRefsCommand=true")  # COPIA-SECO-NAO-GRAVA: o alternates do ensaio não roda programa da config
 COM_INDICE = ("-c", "core.commitGraph=true")  # depois do BLINDADO, religa o índice onde o erro dele já segurava: nada passa a sair por isso
 AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
@@ -1532,6 +1531,8 @@ def head_do_pr_mesclado(g, real, branch, rede):
     """COPIA-LIMPAR-PR-MESCLADO: com a branch remota apagada, o sha do refs/pull/<n>/head de um PR MERGED da branch (do próprio
     repositório) que contém o HEAD; senão None. O squash ou o rebase do merge deixam o commit fora das refs do origin, não do PR.
     `rede` é o git do ls-remote e do fetch: no --apagar, o do principal (config protegida; os objetos chegam à sombra pelo alternates)."""
+    # o alternates (o do ensaio ou o da base) não roda programa da config; fora do BLINDADO: o clone da base usa as refs do --reference
+    rede = [*rede, "-c", "core.alternateRefsCommand=true"]
     rc, saida = ler([*rede, "ls-remote", "--heads", "origin", f"refs/heads/{branch}"])
     if rc or saida.strip():  # a branch remota existe (ou o origin não respondeu): vale a conferência de sempre
         return None

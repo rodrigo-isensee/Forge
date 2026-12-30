@@ -110,8 +110,8 @@
       "id": "ES45",
       "guarda": "o alternates do ensaio não roda programa da config",
       "arquivo": "bin/forge-copia",
-      "de": "BLINDADO += (\"-c\", \"core.alternateRefsCommand=true\")",
-      "para": "BLINDADO += ()",
+      "de": "rede = [*rede, \"-c\", \"core.alternateRefsCommand=true\"]",
+      "para": "rede = [*rede]",
       "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_o_alternates_do_ensaio_nao_roda_programa_da_config"]
     },
     {
