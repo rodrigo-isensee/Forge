@@ -6,6 +6,7 @@ nenhum commit enviado à branch do PR, nenhuma limpeza, uma linha de registro po
 """
 import fcntl
 import json
+import os
 import re
 import sys
 import unittest
@@ -54,15 +55,31 @@ class Disparo(unittest.TestCase):
         self.assertEqual(self.registro_de_juncoes(), [])
 
     def test_outro_texto_no_arquivo_tambem_desliga(self):
-        for texto in ("", "desligada\n", "Ligada\n", "ligada nao\n"):
+        for texto in (b"", b"desligada\n", b"Ligada\n", b"ligada nao\n", b"lig\0ada\n", b"ligada\n\n"):
             with self.subTest(texto=texto):
-                self.botao.write_text(texto)
+                self.botao.write_bytes(texto)
                 self.parou(self.rodar(), "DESLIGADA")
 
-    def test_desligar_no_meio_da_espera_para_a_juncao(self):
+    def test_desligada_diz_como_ligar(self):
         self.botao.unlink()
-        (self.estado / "botao").write_text("ligada\n")
-        self.botao.symlink_to(self.estado / "botao")
+        self.parou(self.rodar(), f"para ligar: echo ligada > {self.botao}")
+
+    def test_link_para_um_arquivo_que_diz_ligada_conta_como_desligado(self):
+        alvo = self.tmp / "alvo"
+        self.botao.rename(alvo)
+        self.botao.symlink_to(alvo)
+        self.parou(self.rodar(), "passo 3c: a mescla automática está DESLIGADA")
+
+    def test_botao_de_outro_usuario_conta_como_desligado(self):
+        """O `id` falso faz o usuário da rodada ser outro que não o dono do arquivo (trocar o dono pediria root)."""
+        falso = self.tmp / "bin" / "id"
+        falso.write_text(f"#!/bin/sh\necho {os.getuid() + 1}\n", encoding="utf-8")
+        falso.chmod(0o755)
+        self.parou(self.rodar(), "passo 3c: a mescla automática está DESLIGADA")
+
+    def test_desligar_no_meio_da_espera_para_a_juncao(self):
+        # o botão é arquivo comum: o nome do estado, que o `gh` falso regrava no meio, é outro nome do mesmo arquivo (hard link)
+        os.link(self.botao, self.estado / "botao")
         self.depois("botao", "desligada\n")
         r = self.rodar()
         self.parou(r, "DESLIGADA")
@@ -109,6 +126,26 @@ class Disparo(unittest.TestCase):
                 self.statuses(lista)
                 self.parou(self.rodar(), "parecer-qa publicado não está aprovado")
 
+    def test_parecer_devops_fora_de_aprovado_para(self):
+        for caso in ({"estado": "failure"}, {"estado": "pending"}, {"veredito": "riscos-aceitos"}):
+            with self.subTest(caso=caso):
+                self.statuses(tres() + [status("parecer-devops", **caso)])
+                self.parou(self.rodar(), "passo 3c: o parecer-devops publicado não está aprovado")
+
+    def test_parecer_devops_reprovado_depois_da_elegibilidade_para(self):
+        self.statuses(tres() + [status("parecer-devops")])
+        self.depois("statuses.json", json.dumps(tres() + [status("parecer-devops"), status("parecer-devops", "failure", hora="2026-12-18T11:00:00Z")]))
+        self.parou(self.rodar(), "passo 6: o parecer-devops publicado não está aprovado")
+
+    def test_parecer_devops_aprovado_ou_de_outra_conta_nao_segura(self):
+        self.statuses(tres() + [status("parecer-devops"), status("parecer-outro", "failure", conta="outra")])
+        self.mesclou(self.rodar())
+
+    def test_rodada_mais_nova_sem_sucesso_no_instante_do_merge_para(self):
+        self.depois("check_runs", "bateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\n"
+                                  "catraca\t903\tcompleted\tsuccess\ncatraca\t904\tcompleted\tfailure\n")
+        self.parou(self.rodar(), "passo 6: o check obrigatório catraca")
+
     def test_conta_dona_que_nao_se_le_para(self):
         (self.estado / "falha_dona").write_text("1\n")
         self.parou(self.rodar(), "conta dona não lida")
@@ -119,20 +156,27 @@ class Disparo(unittest.TestCase):
             self.parou(self.rodar(), "outra junção automática em curso")
         self.mesclou(self.rodar())
 
-    def andar_a_develop(self, arquivo, texto):
+    def andar_a_develop(self, arquivo, texto, enviar=True):
         self.git("switch", "-q", "develop")
         (self.proj / arquivo).write_text(texto)
         self.git("add", arquivo)
         self.git("commit", "-q", "-m", "feat: outro")
-        self.git("push", "-q", "origin", "develop")
+        if enviar:
+            self.git("push", "-q", "origin", "develop")
 
-    def test_base_que_andou_sem_arquivo_em_comum_junta_sem_enviar_nada(self):
-        sha = self.git("rev-parse", "melhoria/x")
-        self.andar_a_develop("z", "z\n")
-        self.mesclou(self.rodar())
-        self.assertEqual(self.git("ls-remote", "origin", "refs/heads/melhoria/x").split()[0], sha)
+    def develop_anda_na_leitura(self, marca):
+        """O commit local da develop chega ao servidor durante a 1ª chamada do gh que traz `marca` (a origin/develop local fica como estava)."""
+        real, feito = self.tmp / "gh_real", self.estado / "andou"
+        (self.tmp / "gh").rename(real)
+        (self.tmp / "gh").write_text(f"""#!/usr/bin/env bash
+if [[ "$*" == *"{marca}"* ]] && [ ! -f "{feito}" ]; then git push -q "{self.remoto}" develop:refs/heads/develop && : > "{feito}"; fi
+exec "{real}" "$@"
+""", encoding="utf-8")
+        (self.tmp / "gh").chmod(0o755)
+        return feito
 
-    def test_base_que_andou_em_arquivo_do_pr_vai_a_mao_sem_enviar_nada(self):
+    def pr_que_muda_f(self):
+        """O PR muda a 1ª linha do f, que a develop também tem; devolve as linhas da develop."""
         linhas = [f"{i}\n" for i in range(20)]
         self.andar_a_develop("f", "".join(linhas))
         self.git("switch", "-q", "melhoria/x")
@@ -142,6 +186,30 @@ class Disparo(unittest.TestCase):
         self.git("push", "-q", "origin", "melhoria/x")
         self.git("switch", "-q", "develop")
         self.pareceres(reviews=auto.parecer_texto("review", data="2026-12-19"))
+        return linhas
+
+    def test_develop_que_anda_no_passo_4_em_arquivo_do_pr_para(self):
+        linhas = self.pr_que_muda_f()
+        self.andar_a_develop("f", "".join([*linhas[:-1], "base\n"]), enviar=False)
+        feito = self.develop_anda_na_leitura("pr checks")
+        self.parou(self.rodar(), "passo 6: a develop andou desde o passo 2b")
+        self.assertTrue(feito.exists())
+
+    def test_develop_que_anda_vermelha_depois_do_6b_para(self):
+        self.andar_a_develop("z", "z\n", enviar=False)
+        (self.estado / f"runs_{self.git('rev-parse', 'develop')}").write_text("1\tcompleted\tfailure\n")
+        feito = self.develop_anda_na_leitura("/check-runs?")
+        self.parou(self.rodar(), "passo 6: a develop andou desde o passo 2b")
+        self.assertTrue(feito.exists())
+
+    def test_base_que_andou_sem_arquivo_em_comum_junta_sem_enviar_nada(self):
+        sha = self.git("rev-parse", "melhoria/x")
+        self.andar_a_develop("z", "z\n")
+        self.mesclou(self.rodar())
+        self.assertEqual(self.git("ls-remote", "origin", "refs/heads/melhoria/x").split()[0], sha)
+
+    def test_base_que_andou_em_arquivo_do_pr_vai_a_mao_sem_enviar_nada(self):
+        linhas = self.pr_que_muda_f()
         sha = self.git("rev-parse", "melhoria/x")
         self.andar_a_develop("f", "".join([*linhas[:-1], "base\n"]))
         self.parou(self.rodar(), "a base andou em arquivo que o PR também muda (f)")
@@ -161,7 +229,21 @@ class LacoDoDisparo(unittest.TestCase):
         r = self.fechar("--laco", "--disparo")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("DESLIGADA", r.stdout)
+        self.assertIn(f"para ligar: echo ligada > {self.tmp / '.forge-contrib' / 'mescla-automatica'}\n", r.stdout)
         self.assertEqual(self.chamadas(), [])
+
+    def test_pr_que_fica_de_fora_diz_o_motivo_so_no_disparo(self):
+        self.ligar()
+        for n in (31, 32):
+            (self.estado / f"data_{n}").write_text("2025-12-31T23:00:00Z\n")  # 1 h antes do relógio: sem o aviso do parado
+        self.lista((31, "melhoria/a", "MERGEABLE\t1"), (32, "melhoria/b", "CONFLICTING\t0"), (33, "docs/x", laco.VERDE))
+        motivos = ("PR #31 (melhoria/a): check vermelho; fica de fora.", "PR #32 (melhoria/b): em conflito com a develop; fica de fora.",
+                   "PR #33 (docs/x): a branch não é melhoria/*; fica de fora.")
+        r = self.fechar("--laco", "--disparo")
+        self.assertEqual((r.returncode, self.itens()), (0, []), r.stderr + r.stdout)
+        for m in motivos:
+            self.assertIn(m, r.stdout)
+        self.assertNotIn("fica de fora", self.fechar("--laco").stdout)  # sem o --disparo, a saída de sempre
 
     def test_ligado_fecha_um_por_vez_com_o_disparo_e_sem_corte_da_versao(self):
         self.ligar()

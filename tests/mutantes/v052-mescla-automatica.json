@@ -36,10 +36,10 @@
     },
     {
       "id": "M5",
-      "guarda": "só o texto ligada liga o botão",
+      "guarda": "só o conteúdo exato liga o botão",
       "arquivo": "bin/forge-fechar",
-      "de": "ligada() { [ \"$(cat \"$INTERRUPTOR\" 2>/dev/null)\" = ligada ]; }",
-      "para": "ligada() { true; }",
+      "de": "cmp -s \"$INTERRUPTOR\" <(echo ligada)",
+      "para": "true",
       "testes": ["tests.test_fechar_disparo.Disparo.test_outro_texto_no_arquivo_tambem_desliga"]
     },
     {
