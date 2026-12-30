@@ -6,6 +6,7 @@ Uso: scripts/promover-homolog.py [--dry-run] [--ref origin/develop] [--base orig
 Passos, em ordem; para no primeiro erro:
   1. refs: só develop -> homolog (qualquer outro par, a main inclusive, é recusado); há commit a promover.
   2. pareceres: cada parecer de docs/{reviews,qa,security,devops}/ que a promoção traz (lido da ref) é `parecer: aprovado`.
+     O cabeçalho com erro pelo critério do forge-check para a promoção.
   3. versão e CHANGELOG (lidos da ref): versão nova é maior que a da homolog; `## [<versão>]` existe; `[Não publicado]`
      vazio; sem fragmento em changelog.d/. Sem versão nova a promoção não é release e o CHANGELOG não é conferido
      (a mesma regra do CI, scripts/conferir-release.py --so-se-versao-mudou). Na release, `bin/forge-check pr
@@ -112,8 +113,11 @@ def frontmatter(texto):
 
 
 def frontmatter_limpo(texto):
-    """Sem erro pelo critério do forge-check (ler_frontmatter): cada linha, cortada só no LF, é `chave: valor` em coluna 0 e
-    minúscula, sem chave repetida nem lista malformada; outro separador de linha (CR solto, FF, U+2028...) é erro (E1.2436)."""
+    """Sem erro pelo critério do forge-check (ler_frontmatter): a primeira linha é `---` e cada linha, cortada só no LF, é
+    `chave: valor` em coluna 0 e minúscula, sem chave repetida nem lista malformada; outro separador de linha (CR solto, FF,
+    U+2028...) é erro (E1.2436)."""
+    if texto.split("\n")[0].strip() != "---":
+        return False
     vistas = set()
     for linha in texto.split("\n")[1:]:
         if len(linha.splitlines()) > 1:
@@ -176,6 +180,8 @@ def conferir_pareceres(ref, base):
             problemas.append(f"{arquivo}: sem frontmatter")
         elif campos.get("parecer") != "aprovado":
             problemas.append(f"{arquivo}: parecer '{campos.get('parecer', '')}' (esperado aprovado)")
+        elif not frontmatter_limpo(texto):  # o aprovado só conta com o cabeçalho que o forge-check lê sem erro (E900.913)
+            problemas.append(f"{arquivo}: cabeçalho malformado (uma `chave: valor` por linha, sem repetir)")
     if problemas:
         parar("pareceres não aprovados na ref:\n  " + "\n  ".join(problemas))
     print(f"pareceres: {len(arquivos) - len(outros)} arquivo(s) da promoção, todos aprovados")
