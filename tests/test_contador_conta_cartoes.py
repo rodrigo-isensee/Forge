@@ -39,7 +39,7 @@ class ContaCartoes(unittest.TestCase):
         self.git("init", "-q", "-b", "develop", str(self.raiz), cwd=self.dir)
 
     def git(self, *a, cwd=None, quando=None):
-        env = self.env | ({"GIT_COMMITTER_DATE": quando, "GIT_AUTHOR_DATE": quando} if quando else {})
+        env = sem_manutencao(self.env | ({"GIT_COMMITTER_DATE": quando, "GIT_AUTHOR_DATE": quando} if quando else {}))
         return subprocess.run(["git", *a], cwd=cwd or self.raiz, env=env, capture_output=True, text=True, check=True)
 
     def commit(self, quando, **arquivos):
