@@ -9,8 +9,7 @@
       "de": "|merge[.].*[.]driver)$\"",
       "para": ")$\"",
       "testes": [
-        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita",
-        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_no_hook_parecer"
+        "tests.test_git_neutro.GitNeutro.test_driver_de_merge_zerado_e_false_e_nao_vazio"
       ]
     },
     {
@@ -61,7 +60,8 @@
       "para": "| (GIT_SEM_TRANSPORTE if rede else GIT_SEM_TRANSPORTE)",
       "testes": [
         "tests.test_git_neutro.GitNeutro.test_comando_de_rede_segue_com_transporte"
-      ]
+      ],
+      "equivalente": "na rede, a rede_do_usuario (v052 E900.101) regrava GIT_ALLOW_PROTOCOL e GIT_NO_LAZY_FETCH antes do comando; até ali só rodam leituras de config, sem transporte"
     }
   ]
 }
