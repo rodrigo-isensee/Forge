@@ -43,11 +43,16 @@ class ParadaPeloSinal(unittest.TestCase):
         self.addCleanup(self._t.cleanup)
         for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):  # o teste vermelho não deixa o tratador para os outros
             self.addCleanup(signal.signal, s, signal.getsignal(s))
-        self.mascara = signal.pthread_sigmask(signal.SIG_BLOCK, [])
-        self.addCleanup(signal.pthread_sigmask, signal.SIG_SETMASK, self.mascara)
         self.addCleanup(self.f.ABORTAR.clear)
-        for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):  # descarta o sinal que ficou pendente no teste vermelho
-            self.addCleanup(signal.signal, s, signal.SIG_IGN)
+        fim = threading.Event()  # na suíte há outra thread, e o sistema pode entregar o sinal a ela
+        outra = threading.Thread(target=fim.wait)
+        outra.start()
+        self.addCleanup(outra.join)
+        self.addCleanup(fim.set)
+
+    def sinalizar(self, sinal):
+        os.kill(os.getpid(), sinal)
+        time.sleep(0.05)  # entregue a outra thread, o tratador roda na principal um instante depois
 
     def rodada(self, provar, quantos=2):
         """(código da saída pelo sinal, stdout) de uma `principal` com o `provar` dublê, em série."""
@@ -82,15 +87,15 @@ class ParadaPeloSinal(unittest.TestCase):
 
     def test_sinal_antes_de_a_rodada_comecar_apaga_a_pasta_e_devolve_os_tratadores(self):
         criar = tempfile.mkdtemp
-        for sinal in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        tratadores = {signal.SIGTERM: signal.SIG_DFL, signal.SIGHUP: signal.SIG_DFL, signal.SIGINT: signal.default_int_handler}
+        for sinal in tratadores:
             with self.subTest(sinal.name):
-                for s, tratador in ((signal.SIGTERM, signal.SIG_DFL), (signal.SIGHUP, signal.SIG_DFL),
-                                    (signal.SIGINT, signal.default_int_handler)):
+                for s, tratador in tratadores.items():
                     signal.signal(s, tratador)
 
                 def criar_e_sinalizar(*args, **nomeados):
                     pasta = criar(*args, **nomeados)
-                    os.kill(os.getpid(), sinal)
+                    self.sinalizar(sinal)
                     return pasta
 
                 chamados = []
@@ -99,15 +104,14 @@ class ParadaPeloSinal(unittest.TestCase):
                 self.assertEqual(codigo, 128 + sinal)
                 self.assertIn(f"parou pelo sinal (saída {128 + sinal}) com 0 de 2 mutantes prontos; nada foi provado", saida)
                 self.assertEqual((chamados, os.listdir(self._t.name)), ([], []))
-                self.assertEqual([signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)], [signal.SIG_DFL] * 2)
-                self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, []), self.mascara)
+                self.assertEqual({s: signal.getsignal(s) for s in tratadores}, tratadores)
 
     def test_sinal_entre_dois_envios_encerra_o_mutante_ja_enviado(self):
         encerrou, enviar = [], self.f.concurrent.futures.ThreadPoolExecutor.submit
 
         def enviar_e_sinalizar(pool, *args):
             futuro = enviar(pool, *args)
-            os.kill(os.getpid(), signal.SIGTERM)
+            self.sinalizar(signal.SIGTERM)
             return futuro
 
         def provar(m, *_):
@@ -121,16 +125,25 @@ class ParadaPeloSinal(unittest.TestCase):
         self.assertIn("com 0 de 2 mutantes prontos; nada foi provado", saida)
         self.assertEqual(os.listdir(self._t.name), [])
 
-    def test_os_testes_do_mutante_nascem_sem_sinal_bloqueado(self):  # o filho herda a máscara: bloqueado, não morreria
-        mascaras = []
+    def test_ctrl_c_ignorado_por_quem_chamou_segue_ignorado(self):  # o shell ignora o SIGINT do segundo plano
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        criar, chamados = tempfile.mkdtemp, []
+
+        def criar_e_sinalizar(*args, **nomeados):
+            self.sinalizar(signal.SIGINT)
+            return criar(*args, **nomeados)
 
         def provar(m, *_):
-            mascaras.append(signal.pthread_sigmask(signal.SIG_BLOCK, []))
+            chamados.append(m["id"])
+            os.kill(os.getpid(), signal.SIGINT)
             os.kill(os.getpid(), signal.SIGTERM)
+            self.f.ABORTAR.wait(5)
             return f"{m['id']} · morreu · lib.py:2", 0, True
 
-        self.rodada(provar, quantos=1)
-        self.assertEqual(mascaras, [self.mascara])
+        with mock.patch.object(self.f.tempfile, "mkdtemp", criar_e_sinalizar):
+            codigo, _ = self.rodada(provar, quantos=1)
+        self.assertEqual((codigo, chamados), (128 + signal.SIGTERM, ["M1"]))
+        self.assertEqual(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
 
 
 class CondicaoEditada(unittest.TestCase):

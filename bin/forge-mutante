@@ -1775,9 +1775,8 @@ def principal(specs, sha, prazo, processos=1):
     antes = estado_da_arvore()
     hashes = " ".join(f"spec={hashlib.sha256(spec_bytes).hexdigest()}" for spec_bytes, _ in specs)
     print(f"forge-mutante: pedido={specs[0][1]['pedido']} rev={sha[:12]} {hashes}")
-    # o sinal espera, bloqueado, até o `try` que encerra e limpa
-    mascara = signal.pthread_sigmask(signal.SIG_BLOCK, {*SINAIS_DE_PARADA, signal.SIGINT})
-    anteriores = {s: signal.signal(s, sair_pelo_sinal) for s in SINAIS_DE_PARADA}  # o `finally` apaga as cópias
+    adiados = []  # o sinal só se anota até o `try` que encerra e limpa (a máscara não serve: vale por thread)
+    anteriores = {s: signal.signal(s, lambda numero, _: adiados.append(numero)) for s in (*SINAIS_DE_PARADA, signal.SIGINT)}
     trabalho = Path(tempfile.mkdtemp(prefix="forge-mutante-"))
     mutantes = [m for _, dados in specs for m in dados["mutantes"]]
     controles, resultados = Controles(), []
@@ -1787,7 +1786,10 @@ def principal(specs, sha, prazo, processos=1):
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(processos, len(mutantes)))) as pool:
             futuros = {}
             try:  # a árvore se confere a cada mutante pronto: na primeira mudança, a rodada para (MUTANTE-ARVORE-MUDOU)
-                signal.pthread_sigmask(signal.SIG_SETMASK, mascara)  # antes do 1.º envio: os testes herdam a máscara
+                for s in anteriores:  # o SIGINT volta ao de antes: ignorado no segundo plano, segue ignorado
+                    signal.signal(s, anteriores[s] if s == signal.SIGINT else sair_pelo_sinal)
+                for s in adiados:
+                    signal.raise_signal(s)
                 for m in mutantes:
                     futuros[pool.submit(provar, m, sha, raiz, trabalho, prazo, controles)] = m["id"]
                 for prontos, f in enumerate(concurrent.futures.as_completed(futuros), 1):
