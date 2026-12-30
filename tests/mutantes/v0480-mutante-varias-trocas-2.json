@@ -76,8 +76,8 @@
       "id": "M16",
       "guarda": "MUTANTE-VARIAS-TROCAS: par_que_nao_sobrevive: par morto sozinho é inválido",
       "arquivo": "bin/forge-mutante",
-      "de": "if classe != \"sobreviveu\":\n            return f\"o par",
-      "para": "if classe == \"inválido\":\n            return f\"o par",
+      "de": "if classe != \"sobreviveu\":\n                return f\"o par",
+      "para": "if classe == \"inválido\":\n                return f\"o par",
       "testes": [
         "tests.test_forge_mutante.Execucao.test_par_isca_que_morre_sozinho_torna_o_mutante_invalido"
       ]

@@ -1,0 +1,126 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DV-M17",
+      "guarda": "o controle do mutante de várias trocas roda também os testes do diff, que decidem a morte",
+      "arquivo": "bin/forge-mutante",
+      "de": "    for n, testes in enumerate(conjuntos(m), 1):",
+      "para": "    for n, testes in enumerate(conjuntos(m)[-1:], 1):",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_do_diff_vermelho_sem_os_de_fora_e_controle_vermelho"
+      ]
+    },
+    {
+      "id": "DV-M18",
+      "guarda": "o controle que não passa num conjunto não é coberto pelo do outro",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if estado != \"ok\":\n            break\n",
+      "para": "        if False:\n            break\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_do_diff_vermelho_sem_os_de_fora_e_controle_vermelho"
+      ]
+    },
+    {
+      "id": "DV-M19",
+      "guarda": "o controle guardado é o do conjunto de testes, não o do outro",
+      "arquivo": "bin/forge-mutante",
+      "de": "controles.obter(testes, lambda: controle(testes, n))",
+      "para": "controles.obter(m[\"id\"], lambda: controle(testes, n))",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho"
+      ]
+    },
+    {
+      "id": "DV-M20",
+      "guarda": "o controle roda o conjunto pedido",
+      "arquivo": "bin/forge-mutante",
+      "de": "rodar(copia, testes, trabalho / f\"controle-",
+      "para": "rodar(copia, m[\"testes\"], trabalho / f\"controle-",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_que_so_juntas_morrem_seguem_verdes"
+      ]
+    },
+    {
+      "id": "DV-M21",
+      "guarda": "o controle cobra registro de cada teste do conjunto",
+      "arquivo": "bin/forge-mutante",
+      "de": "None if registro is None else veredito(testes, registro)\n",
+      "para": "None if registro is None else veredito(m[\"testes\"], registro)\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas"
+      ]
+    },
+    {
+      "id": "DV-M22",
+      "guarda": "o teste de fora com falha esperada é recusado no controle",
+      "arquivo": "bin/forge-mutante",
+      "de": "        marcados = marcados_de(testes, registro)",
+      "para": "        marcados = marcados_de(m[\"testes\"], registro)",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas"
+      ]
+    },
+    {
+      "id": "DV-M23",
+      "guarda": "a recusa do controle diz o teste de fora que não está no commit",
+      "arquivo": "bin/forge-mutante",
+      "de": "        fora = [t for t in testes if not",
+      "para": "        fora = [t for t in m[\"testes\"] if not",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas"
+      ]
+    },
+    {
+      "id": "DV-M24",
+      "guarda": "cada par sozinho roda também os testes inteiros",
+      "arquivo": "bin/forge-mutante",
+      "de": "        for k, testes in enumerate(conjuntos(m), 1):",
+      "para": "        for k, testes in enumerate(conjuntos(m)[:1], 1):",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_um_teste_fora_do_diff_mata_sozinho_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M25",
+      "guarda": "cada par sozinho roda também os testes do diff, que decidem a morte",
+      "arquivo": "bin/forge-mutante",
+      "de": "        for k, testes in enumerate(conjuntos(m), 1):",
+      "para": "        for k, testes in enumerate(conjuntos(m)[-1:], 1):",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_morre_sozinho_so_nos_testes_do_diff_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M26",
+      "guarda": "o par sozinho roda o conjunto pedido",
+      "arquivo": "bin/forge-mutante",
+      "de": "rodar(copia, testes, trabalho / f\"par-",
+      "para": "rodar(copia, m[\"testes\"], trabalho / f\"par-",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_que_so_juntas_morrem_seguem_verdes"
+      ]
+    },
+    {
+      "id": "DV-M27",
+      "guarda": "o teste de fora pulado não prova que o par sobrevive sozinho",
+      "arquivo": "bin/forge-mutante",
+      "de": "veredito(testes, registro, erro_mata=True)[0]",
+      "para": "veredito(m[\"testes\"], registro, erro_mata=True)[0]",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas"
+      ]
+    },
+    {
+      "id": "DV-M28",
+      "guarda": "sem corte, os dois conjuntos são um só",
+      "arquivo": "bin/forge-mutante",
+      "de": "list(dict.fromkeys((tuple(m[\"testes\"]), tuple(m.get(\"testes_inteiros\", m[\"testes\"])))))",
+      "para": "[tuple(m[\"testes\"]), tuple(m.get(\"testes_inteiros\", m[\"testes\"]))]",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_sem_corte_os_testes_rodam_uma_vez_so"
+      ]
+    }
+  ]
+}

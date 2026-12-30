@@ -243,7 +243,7 @@ class LogDeProvaCortado(unittest.TestCase):
 
 class CorteDosTestes(unittest.TestCase):
     """Com --base, o corte dos testes não tira o que desmente o mutante: o equivalente roda inteiro; o de varias trocas é
-    morto pelos testes do diff, com o controle e cada par sozinho nos testes inteiros."""
+    morto pelos testes do diff, com o controle e cada par sozinho nos do diff e nos inteiros."""
     LIB = "def limite(x):\n    a = x > 10\n    b = x > 20\n    return 2 if a or b else 0\n"
     CARGA = ("import runpy\nimport unittest\nfrom pathlib import Path\n\n"
              "limite = runpy.run_path(str(Path(__file__).resolve().parent.parent / 'bin' / 'lim.py'))['limite']\n\n\n"
@@ -310,6 +310,71 @@ class CorteDosTestes(unittest.TestCase):
         self.assertEqual(codigo, 1, saida)
         self.assertIn("M1 · sobreviveu", saida)
         self.assertIn("testes fora dos módulos do diff: M1 · tests.test_b25.T.test_t", saida)
+
+    # o teste do diff só vê o PRONTO quando o módulo de fora, na mesma rodada, carregou
+    APOIO = ("import os\nimport unittest\n\nos.environ['PRONTO'] = '1'\n\n\n"
+             "class T(unittest.TestCase):\n    def test_t(self):\n        pass\n")
+
+    def com_testes(self, **modulos):
+        """Os `modulos` de tests/ (nome=texto) entram na base; o diff segue só com bin/lim.py."""
+        for nome, texto in modulos.items():
+            (self.dir / "tests" / f"{nome}.py").write_text(texto, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "testes")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        (self.dir / "bin" / "lim.py").write_text(f"{self.LIB}# depois de {self.base}\n",encoding="utf-8")
+        self.git("commit", "-qam", "lim de novo")
+
+    def do_diff(self, corpo):
+        return "import os\n" + self.CARGA.format(0, 0).replace("self.assertEqual(limite(0), 0)", corpo)
+
+    def test_varias_trocas_com_teste_do_diff_vermelho_sem_os_de_fora_e_controle_vermelho(self):
+        sondas = (  # (entrada da sonda do parecer, literal; corpo do teste do diff; as trocas)
+            ("forge-mutante <spec de duas trocas sem efeito> --base <base>, conjunto cortado vermelho sem a troca e inteiro verde",
+             "self.assertEqual((limite(50), os.environ.get('PRONTO')), (2, '1'))", ("a = x >= 11", "b = x >= 21")),
+            ("--base, duas trocas, testes [do diff, de fora]; o do diff só passa com o módulo de fora carregado e não lê o arquivo mutado",
+             "self.assertEqual(os.environ.get('PRONTO'), '1')", ("a = False", "b = False")))
+        for sonda, corpo, (a, b) in sondas:
+            with self.subTest(sonda):
+                self.com_testes(test_apoio=self.APOIO, test_lim=self.do_diff(corpo))
+                codigo, saida = self.dirigida(self.varias("tests.test_apoio.T.test_t", a=a, b=b))
+                self.assertEqual(codigo, 2, saida)
+                self.assertIn("M1 · controle vermelho · bin/lim.py · caíram no controle: tests.test_lim.T.test_t", saida)
+
+    def test_par_que_morre_sozinho_so_nos_testes_do_diff_e_invalido(self):
+        corpo = "self.assertEqual(limite(50 if os.environ.get('PRONTO') else 15), 2)"
+        self.com_testes(test_apoio=self.APOIO, test_lim=self.do_diff(corpo))
+        codigo, saida = self.dirigida(self.varias("tests.test_apoio.T.test_t"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("M1 · inválido", saida)
+        self.assertIn("o par 1 morre sozinho", saida)
+
+    def test_varias_trocas_que_so_juntas_morrem_seguem_verdes(self):
+        codigo, saida = self.dirigida(self.varias("tests.test_b25.T.test_t"))
+        self.assertEqual(codigo, 0, saida)
+        self.assertIn("M1 · morreu", saida)
+        self.assertIn("testes fora dos módulos do diff: M1 · tests.test_b25.T.test_t", saida)
+
+    def test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas(self):
+        classe = "import unittest\n\n\nclass T(unittest.TestCase):\n"
+        self.com_testes(
+            test_vazio=classe + "    pass\n",
+            test_marcado=classe + "    @unittest.expectedFailure\n    def test_t(self):\n        self.fail()\n",
+            test_pulado=classe + "    @unittest.skip('sem o recurso')\n    def test_t(self):\n        pass\n")
+        for fora, motivo in (("tests.test_vazio.T", "M1 · controle vermelho"),
+                             ("tests.test_ausente.T.test_t", ": tests.test_ausente.T.test_t (commite o teste e rode de novo)"),
+                             ("tests.test_marcado.T.test_t", "teste declarado marcado expectedFailure: tests.test_marcado.T.test_t"),
+                             ("tests.test_pulado.T.test_t", "o par 1 sozinho sai sem veredito")):
+            with self.subTest(fora):
+                codigo, saida = self.dirigida(self.varias(fora))
+                self.assertEqual(codigo, 2, saida)
+                self.assertIn(motivo, saida)
+
+    def test_sem_corte_os_testes_rodam_uma_vez_so(self):
+        f, m = carregar(), self.varias("tests.test_b25.T.test_t")
+        self.assertEqual(f.conjuntos(m), [tuple(m["testes"])])
+        self.assertEqual(f.conjuntos({**m, "testes": [self.DO_DIFF], "testes_inteiros": m["testes"]}),
+                         [(self.DO_DIFF,), tuple(m["testes"])])
 
 
 if __name__ == "__main__":

@@ -97,8 +97,8 @@
       "id": "M10",
       "guarda": "controle vermelho para antes da troca, em série e em paralelo",
       "arquivo": "bin/forge-mutante",
-      "de": "    if estado != \"ok\":\n",
-      "para": "    if False:\n",
+      "de": "    if estado != \"ok\":\n        fora = ",
+      "para": "    if False:\n        fora = ",
       "testes": [
         "tests.test_forge_mutante.Execucao.test_controle_vermelho_sai_2"
       ]

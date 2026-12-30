@@ -1672,28 +1672,30 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
         linha, valido = linha_do_equivalente(sha, m)
         return linha, 0 if valido else 2, False
     copia = trabalho / m["id"]
-    inteiros = testes_inteiros(m)
     montar_copia(raiz, copia, sha)
 
-    def controle():  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
-        registro = rodar(copia, inteiros, trabalho / f"controle-{m['id']}.jsonl", prazo,
-                         trabalho / f"pyc-controle-{m['id']}", estouro=PRAZO_ESTOURADO)
+    def controle(testes, n):  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
+        registro = rodar(copia, testes, trabalho / f"controle-{m['id']}-{n}.jsonl", prazo,
+                         trabalho / f"pyc-controle-{m['id']}-{n}", estouro=PRAZO_ESTOURADO)
         if registro == PRAZO_ESTOURADO:
             return PRAZO_ESTOURADO
-        resultado = None if registro is None else veredito(inteiros, registro)
+        resultado = None if registro is None else veredito(testes, registro)
         if resultado is None:
             return "sem veredito"
-        marcados = marcados_de(inteiros, registro)  # sob o mutante, passar viraria falha e contaria como morte
+        marcados = marcados_de(testes, registro)  # sob o mutante, passar viraria falha e contaria como morte
         if marcados:
             return f"{MARCADO}{', '.join(marcados)} (a falha é esperada: não mata nem deixa sobreviver)"
         # o pulo decide-se no mutante; a lista dos caídos fica com o estado: o controle reusado mostra a mesma
         return "ok" if resultado[0] in ("sobreviveu", "sem veredito") else "vermelho\n" + caidos_de(registro)
 
-    estado, _, caidos = controles.obter(tuple(inteiros), controle).partition("\n")
+    for n, testes in enumerate(conjuntos(m), 1):  # o que decide a morte primeiro, na cópia limpa; para no que não passa
+        estado, _, caidos = controles.obter(testes, lambda: controle(testes, n)).partition("\n")
+        if estado != "ok":
+            break
     if estado.startswith(MARCADO):
         return f"{m['id']} · sem veredito · {m['arquivo']} · {estado}", 2, False
     if estado != "ok":
-        fora = [t for t in inteiros if not teste_no_commit(sha, t)] if estado == "vermelho" else []
+        fora = [t for t in testes if not teste_no_commit(sha, t)] if estado == "vermelho" else []
         aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""
         aviso += caidos + motivo_sem_registro(estado, prazo)
         return f"{m['id']} · {'controle vermelho' if estado == 'vermelho' else 'sem veredito'} · {m['arquivo']}{aviso}", 2, False
@@ -1721,24 +1723,27 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
     return texto, {"inválido": 2, "sobreviveu": 1}.get(classe, 0), True
 
 
-def testes_inteiros(m):
-    """Os `testes` da spec, sem o corte do --base (`limitar`): os do controle e os de cada par sozinho."""
-    return m.get("testes_inteiros", m["testes"])
+def conjuntos(m):
+    """Os conjuntos de testes do controle e de cada par sozinho: os `testes`, que decidem a morte, e os da spec sem o
+    corte do --base (`limitar`). Iguais, um só."""
+    return list(dict.fromkeys((tuple(m["testes"]), tuple(m.get("testes_inteiros", m["testes"])))))
 
 
 def par_que_nao_sobrevive(m, sha, copia, trabalho, prazo):
-    """MUTANTE-VARIAS-TROCAS: roda cada par do mutante sozinho, na mesma cópia restaurada e com os testes da spec,
-    sem o corte do --base. O motivo de inválido do primeiro par que não sobrevive sozinho, ou None se todos sobrevivem."""
-    alvo, original, testes = alvo_seguro(copia, m["arquivo"]), ler_no_commit(sha, m["arquivo"]), testes_inteiros(m)
+    """MUTANTE-VARIAS-TROCAS: roda cada par do mutante sozinho, na mesma cópia restaurada e com cada um dos `conjuntos`.
+    O motivo de inválido do primeiro par que não sobrevive sozinho, ou None se todos sobrevivem."""
+    alvo, original = alvo_seguro(copia, m["arquivo"]), ler_no_commit(sha, m["arquivo"])
     for n, (de, para) in enumerate(trocas(m), 1):
         gravar(alvo, original)
         _, motivo = mutar(copia, {**m, "de": de, "para": para})
         if motivo:
             return f"o par {n} não roda sozinho: {motivo}"
-        registro = rodar(copia, testes, trabalho / f"par-{m['id']}-{n}.jsonl", prazo, trabalho / f"pyc-{m['id']}-{n}")
-        classe = "sem veredito" if registro is None else veredito(testes, registro, erro_mata=True)[0]
-        if classe != "sobreviveu":
-            return f"o par {n} {'morre sozinho: vira mutante próprio' if classe == 'morreu' else 'sozinho sai ' + classe}"
+        for k, testes in enumerate(conjuntos(m), 1):
+            registro = rodar(copia, testes, trabalho / f"par-{m['id']}-{n}-{k}.jsonl", prazo,
+                             trabalho / f"pyc-{m['id']}-{n}-{k}")
+            classe = "sem veredito" if registro is None else veredito(testes, registro, erro_mata=True)[0]
+            if classe != "sobreviveu":
+                return f"o par {n} {'morre sozinho: vira mutante próprio' if classe == 'morreu' else 'sozinho sai ' + classe}"
     return None
 
 

@@ -94,10 +94,10 @@
     },
     {
       "id": "DV-M10",
-      "guarda": "o controle do mutante de várias trocas roda os testes inteiros",
+      "guarda": "o controle do mutante de várias trocas roda também os testes inteiros",
       "arquivo": "bin/forge-mutante",
-      "de": "    inteiros = testes_inteiros(m)\n",
-      "para": "    inteiros = m[\"testes\"]\n",
+      "de": "    for n, testes in enumerate(conjuntos(m), 1):",
+      "para": "    for n, testes in enumerate(conjuntos(m)[:1], 1):",
       "testes": [
         "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho"
       ]
