@@ -3,51 +3,43 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-rede-neutra-resto
-commit: 046a2774df333940fae0af10f7b6d047728f9c6b
+commit: ce3398c8fd01c10e6fdbdbb5b4734d47b3b5eafc
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-30
 ---
-# Review de segurança: v052, etapa E900.1017 (PR 1994)
+# Review de segurança: v052, etapa E900.1034 (PR 1994, revalidação)
 
 Gatilhos: controle do Forge (atualização do projeto e abertura pelo atalho, que rodam fora do sandbox)
 
-- ci: 046a2774df333940fae0af10f7b6d047728f9c6b verde
+- ci: ce3398c8fd01c10e6fdbdbb5b4734d47b3b5eafc verde
 
-Resumo: nas duas ferramentas, a busca da develop usa a rede do usuário. Nas sondas da classe, nenhuma chave de programa, proxy ou verificação do https posta só na cópia valeu na busca. Sobra um ponto sem caminho de ataque (A1). O que o autor deixou aberto não segura o PR.
+Resumo: os dois pontos da rodada anterior estão fechados. O caminho novo de rede usa a rede do usuário, não roda programa indicado pela cópia e só acrescenta objetos ao repositório. O resto declarado pelo autor é de severidade baixa e não segura o PR.
 
-afrouxamento real: não. A mudança só acrescenta recusas e troca a origem das chaves de rede. Nenhuma conferência saiu, e as specs de mutação antigas só acompanham as linhas que mudaram.
-
-## Achados
-- A1 (recomendado) bin/forge_sempre_atual.py:60 · não explorável: `fetch.bundleURI` da cópia ainda leva a busca a um segundo endereço; a develop sai certa, e quem grava a chave já escolhe o `origin` no mesmo arquivo. Incluir a chave no padrão que recusa a troca de endereço, com a mensagem ajustada.
+afrouxamento real: não. O delta só acrescenta uma recusa e uma parada antes de mesclar ou trocar de branch. Nenhuma conferência saiu, e as specs de mutação alteradas acompanham as linhas que mudaram.
 
 ## Sondas
 
 ## Detalhe dos achados
-Lido: o diff de `9466a7606..046a2774d` nas duas ferramentas, o teste novo, as specs de mutação e a função comum de rede, que não muda neste PR.
+Lido: o delta `046a2774d..ce3398c8f` nas duas ferramentas, o teste e as specs de mutação da etapa.
 
-**A classe inteira.** Cada chave foi posta só na cópia, em repositórios de brinquedo, com um commit novo a buscar; as mesmas sondas rodaram na base para comparar.
+**A1 fechado.** `fetch.bundleURI` da cópia entrou no padrão que recusa a busca (`bin/forge_sempre_atual.py:60`). Na mesma sonda, o segundo endereço não é mais contatado e a develop fica como estava, com o que fazer no aviso. Teste: `test_segundo_endereco_da_copia`.
 
-| Família | Resultado no head | Gravidade da sobra |
-|---|---|---|
-| Programas da rede, apelidos, ganchos e vigia | não rodam | nenhuma |
-| Proxy, autoridade certificadora e verificação do https | valem os do usuário | nenhuma |
-| Troca de endereço (`insteadOf`), direta ou por include | recusa antes da busca, com o que fazer | nenhuma |
-| Grupo com o nome do remoto, mapa de branches, tags e poda | a develop certa | nenhuma |
-| Cópia parcial, na abertura | busca o objeto que falta com a rede do usuário, ou não busca | nenhuma |
-| Pacote de objetos (`fetch.bundleURI`) | a develop certa; o segundo endereço é contatado | informativa (A1) |
-| Cabeçalho extra do https | o da cópia ainda vai ao servidor do `origin` | informativa |
-| Referência simbólica local no lugar de `origin/develop` | a busca grava na branch apontada | informativa |
+**Cópia parcial (o "aberto 1" anterior) fechada no caso comum.** O avanço da develop, a mesclagem na branch do upgrade e a troca para a develop recebem antes os arquivos que faltam (`trazer_arquivos`, em `bin/forge-atualizar`). Na mesma sonda, o programa indicado pela cópia rodava no avanço e agora não roda.
 
-**A1.** Severidade informativa, esforço P, dono: o autor do PR. Já era assim na base.
+**O caminho novo de rede.** Sondado em cópia parcial e em cópia inteira:
 
-**Cabeçalho extra.** A função comum o mantém de propósito, porque o CI guarda ali a credencial. Ele não troca o endereço nem o certificado.
+| O que se conferiu | Resultado |
+|---|---|
+| Programas de rede, ganchos, vigia, filtros e programas de diff ou de mesclagem da cópia | não rodam |
+| Troca de endereço e `uploadpack` da cópia | não busca; para e diz o que fazer |
+| O que grava | só objetos; referências, config, índice e arquivos de trabalho iguais antes e depois |
+| Arquivos que faltavam na diferença, binários inclusos | todos trazidos |
+| Cópia inteira | nenhum contato com a rede |
 
-**Referência simbólica.** Não é config: pede escrita direta nas referências do repositório, e quem a tem já move a branch sem a ferramenta. O valor gravado é o da develop do `origin`.
+**Segundo remoto de objetos na cópia parcial.** Severidade informativa; não segura o PR. Se a config da cópia declara outro remoto como fonte de objetos, o que falta pode vir do endereço dele, com o ssh do usuário. O git confere cada objeto pelo hash, e a develop não muda. É a mesma confiança dada ao endereço do `origin`, que está no mesmo arquivo, e o git comum já fazia isso antes do PR.
 
-**Aberto 1: cópia parcial no `forge atualizar`** (`bin/forge-atualizar:288` e a mesclagem na branch do upgrade). Severidade baixa; não segura o PR. A busca usa a rede do usuário, mas o avanço local e a mesclagem que vêm depois ainda podem buscar um objeto ausente com a config da cópia. Já era assim na base, em linhas que este PR não muda. Não dá poder novo: a config do repositório principal não é gravável pelo time, e esses mesmos comandos já rodam os ganchos do projeto, o que a sonda confirmou. Vai por cartão.
-
-**Aberto 2: o endereço do `origin` vem da cópia.** Severidade informativa; não segura o PR. A ferramenta serve a qualquer projeto e não tem um endereço esperado para comparar. Ela confia no `origin` como o git comum, e o arquivo que o guarda tem a mesma proteção acima.
+**Resto declarado: mesclagem com mais de uma base comum.** Severidade baixa; não segura o PR. Confirmado: nesse caso o git ainda pode buscar, com a config da cópia, um arquivo das bases dessas bases. Pede três condições juntas: cópia parcial, histórico cruzado e config da cópia alterada. Não dá poder novo, porque a mesma mesclagem já roda os ganchos do projeto, e quem altera a config também os alcança. Já era assim na base. Nas sondas, quando a busca falhou, a mesclagem foi desfeita e a branch ficou como estava. Vai por cartão.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Leitura do diff, o módulo de teste da etapa (15 testes, verde) e sondas locais em repositório, casa e remoto descartáveis, sem saída para a rede. A atualização de verdade não foi rodada. Suíte e mutação são as do CI.
+Nenhum risco aceito. Leitura do delta, o módulo de teste da etapa (24 testes, verde), as sondas da rodada anterior e as do caminho novo, em repositório, casa e remoto descartáveis, sem saída para a rede. A atualização de verdade não foi rodada. Suíte e mutação são as do CI.
