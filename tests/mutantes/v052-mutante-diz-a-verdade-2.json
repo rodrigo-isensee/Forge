@@ -1,0 +1,136 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DV-M17",
+      "guarda": "a conferência em cópia limpa é só do mutante aceito: o sobrevivente segue 1",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if classe not in (\"inválido\", \"sobreviveu\") and \"testes_inteiros\" in m:",
+      "para": "    if \"testes_inteiros\" in m:",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_o_sobrevivente_segue_sobrevivente_com_o_teste_de_fora_vermelho"
+      ]
+    },
+    {
+      "id": "DV-M18",
+      "guarda": "sem corte não há conferência: a rodada é a de sempre",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if classe not in (\"inválido\", \"sobreviveu\") and \"testes_inteiros\" in m:",
+      "para": "    if classe not in (\"inválido\", \"sobreviveu\"):",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_a_conferencia_e_so_dos_cortados"
+      ]
+    },
+    {
+      "id": "DV-M19",
+      "guarda": "a recusa da conferência em cópia limpa sai com 2",
+      "arquivo": "bin/forge-mutante",
+      "de": "            codigo = principal(cortados,",
+      "para": "            principal(cortados,",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_um_teste_fora_do_diff_mata_sozinho_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M20",
+      "guarda": "o controle que não passa para antes da troca",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if recusa:\n        return recusa\n    linha, motivo",
+      "para": "    if False:\n        return recusa\n    linha, motivo",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_controle_vermelho_sai_2"
+      ]
+    },
+    {
+      "id": "DV-M21",
+      "guarda": "os testes inteiros têm de passar sem a troca",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if recusa:  # os inteiros",
+      "para": "    if False:  # os inteiros",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho"
+      ]
+    },
+    {
+      "id": "DV-M22",
+      "guarda": "o controle da conferência é o dos testes inteiros, não o dos cortados",
+      "arquivo": "bin/forge-mutante",
+      "de": "recusa_do_controle({**m, \"testes\": m[\"testes_inteiros\"]}, sha,",
+      "para": "recusa_do_controle(m, sha,",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho"
+      ]
+    },
+    {
+      "id": "DV-M23",
+      "guarda": "o equivalente se confere inteiro; o de várias trocas, par a par",
+      "arquivo": "bin/forge-mutante",
+      "de": "    alvos = [(\"o equivalente declarado\", m)] if \"equivalente\" in m else [",
+      "para": "    alvos = [(\"o equivalente declarado\", m)] if True else [",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_que_so_juntas_morrem_seguem_verdes"
+      ]
+    },
+    {
+      "id": "DV-M24",
+      "guarda": "a conferência roda também os testes do diff em cópia limpa",
+      "arquivo": "bin/forge-mutante",
+      "de": "((\"diff\", m[\"testes\"]), (\"inteiros\", m[\"testes_inteiros\"]))",
+      "para": "((\"inteiros\", m[\"testes_inteiros\"]),)",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_so_os_testes_do_diff_matam_na_copia_limpa_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M25",
+      "guarda": "a conferência roda também os testes inteiros",
+      "arquivo": "bin/forge-mutante",
+      "de": "((\"diff\", m[\"testes\"]), (\"inteiros\", m[\"testes_inteiros\"]))",
+      "para": "((\"diff\", m[\"testes\"]),)",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_equivalente_que_um_teste_fora_do_diff_mata_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M26",
+      "guarda": "cada rodada da conferência tem a sua cópia limpa",
+      "arquivo": "bin/forge-mutante",
+      "de": "            copia = pasta / f\"{n}-{nome}\"\n            montar_copia(raiz, copia, sha)\n",
+      "para": "            copia = pasta / \"controle\"\n            gravar(copia / m[\"arquivo\"], ler_no_commit(sha, m[\"arquivo\"]))\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_so_sobrevive_com_o_arquivo_da_rodada_anterior_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M27",
+      "guarda": "a troca que não se aplica na cópia limpa não prova nada",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if classe is None:\n",
+      "para": "            if True:\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_troca_que_so_existe_na_copia_que_o_teste_mudou_e_invalida"
+      ]
+    },
+    {
+      "id": "DV-M28",
+      "guarda": "só o que sobrevive em cópia limpa fica aceito",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if classe != \"sobreviveu\":\n                return f\"{m['id']} · inválido",
+      "para": "            if classe == \"morreu\":\n                return f\"{m['id']} · inválido",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas"
+      ]
+    },
+    {
+      "id": "DV-M29",
+      "guarda": "a rodada sem registro não prova que o par sobrevive",
+      "arquivo": "bin/forge-mutante",
+      "de": "veredito(testes, registro, erro_mata=True)[0] if registro else \"sem veredito\"",
+      "para": "veredito(testes, registro, erro_mata=True)[0] if True else \"sem veredito\"",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas"
+      ]
+    }
+  ]
+}

@@ -10,7 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
+
+RAIZ =Path(__file__).resolve().parent.parent
 TEXTO = (RAIZ / "agents" / "conferente.md").read_text(encoding="utf-8")
 COMANDOS_SHA = "15958629fd08a65801fd9842f3f6b34225ac3d6c270af9773e74f0b4ac164f34"  # E14.115 da v048 (decisão Q1 do dono, 14/11): `git branch -a` e `--show-current`
 
@@ -59,7 +62,8 @@ class AgenteNoPlugin(unittest.TestCase):
             tmp.joinpath(rel).write_text("---\nid: p\n---\n", encoding="utf-8")
         (plugin / "agents" / "c.md").symlink_to("a.md")  # link dentro do plugin
         (plugin / "stacks" / "t" / "agents").symlink_to(tmp / "fora")  # pasta que resolve fora do plugin
-        for nome in ("forge-check", "forge_erros.py"):  # v049 E1.3650: o teto do pedido vem do forge_erros
+        copiar_forge_check(plugin / "bin")
+        for nome in ("forge_erros.py",):  # v049 E1.3650: o teto do pedido vem do forge_erros
             shutil.copy(RAIZ / "bin" / nome, plugin / "bin" / nome)
         esperado = {"a": str(plugin / "agents" / "a.md"), "b": str(plugin / "stacks" / "s" / "agents" / "b.md")}
         for nome in ("a", "b", "c", "d", "dup", "ausente", "../x", ""):  # "": sem --destino nem `Agente destino:`

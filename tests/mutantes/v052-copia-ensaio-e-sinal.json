@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-copia-ensaio-e-sinal",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ES40",
+      "guarda": "a mescla do forge-check vazio também grava fora da cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    rc, saida = ler([*desvio, sys.executable,",
+      "para": "    rc, saida = ler([sys.executable,",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_branch_sem_pr_e_fora_da_develop_fica_nos_dois"]
+    },
+    {
+      "id": "ES41",
+      "guarda": "o sinal que quem chamou ignora segue ignorado no ensaio",
+      "arquivo": "bin/forge-copia",
+      "de": "if (tratador := signal.getsignal(s)) != signal.SIG_IGN}",
+      "para": "if [tratador := signal.getsignal(s)]}",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_o_sinal_que_quem_chamou_ignora_segue_ignorado_no_ensaio"]
+    },
+    {
+      "id": "ES42",
+      "guarda": "o sinal apaga a pasta do ensaio antes de a ferramenta sair",
+      "arquivo": "bin/forge-copia",
+      "de": "    def apagar_e_morrer(sinal, _):\n        shutil.rmtree(pasta, ignore_errors=True)",
+      "para": "    def apagar_e_morrer(sinal, _):\n        pass",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_pasta_do_ensaio_some_no_sinal_e_a_saida_e_por_ele"]
+    },
+    {
+      "id": "ES43",
+      "guarda": "a ferramenta sai pelo sinal que recebeu no ensaio",
+      "arquivo": "bin/forge-copia",
+      "de": "        signal.signal(sinal, signal.SIG_DFL)\n        os.kill(os.getpid(), sinal)",
+      "para": "        sys.exit(1)",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_pasta_do_ensaio_some_no_sinal_e_a_saida_e_por_ele"]
+    },
+    {
+      "id": "ES25",
+      "guarda": "o status do ensaio é o da rodada real, sem o desvio dos objetos",
+      "arquivo": "bin/forge-copia",
+      "de": "ler_com_aviso([*g, *COM_INDICE, *cmd])",
+      "para": "ler_com_aviso([*lido, *COM_INDICE, *cmd])",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_repositorio_aninhado_estragado_da_o_mesmo_motivo_nos_dois"]
+    },
+    {
+      "id": "ES17",
+      "guarda": "o ensaio põe os objetos novos fora da cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    with ensaio(g, real) if seco else",
+      "para": "    with ensaio(g, real) if False else",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
+    },
+    {
+      "id": "ES18",
+      "guarda": "o limpar --seco é ensaio",
+      "arquivo": "bin/forge-copia",
+      "de": "avaliar(destino, base, seco=seco)",
+      "para": "avaliar(destino, base)",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
+    },
+    {
+      "id": "ES19",
+      "guarda": "o varrer --seco é ensaio",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir_entrada(caminho, dados, base, env, entregues, not apagar)",
+      "para": "conferir_entrada(caminho, dados, base, env, entregues, False)",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
+    },
+    {
+      "id": "ES20",
+      "guarda": "o ensaio lê os objetos da cópia: o veredito é o da rodada real",
+      "arquivo": "bin/forge-copia",
+      "de": "write_bytes(os.fsencode(f\"{objetos}\\n\"))",
+      "para": "write_bytes(b\"\")",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
+    },
+    {
+      "id": "ES21",
+      "guarda": "o refspec da config não cria ref na busca do PR",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--refmap=\", \"origin\", ref]",
+      "para": "\"origin\", ref]",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_refspec_da_config_nao_cria_ref_no_ensaio"]
+    },
+    {
+      "id": "ES22",
+      "guarda": "a busca do PR não dispara a limpeza do git",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--no-auto-gc\", ",
+      "para": "",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_busca_do_pr_nao_dispara_a_limpeza_do_git"]
+    },
+    {
+      "id": "ES23",
+      "guarda": "os objetos da worktree são os do principal",
+      "arquivo": "bin/forge-copia",
+      "de": "ler([*g, \"rev-parse\", \"--git-path\", \"objects\"])[1].removesuffix(\"\\n\")",
+      "para": "\".git/objects\"",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_worktree_de_pr_mesclado_nao_grava_no_principal"]
+    },
+    {
+      "id": "ES44",
+      "guarda": "a conta do varrer --enviadas --seco lê os objetos do PR na pasta do ensaio",
+      "arquivo": "bin/forge-copia",
+      "de": "enviada([*so_no_ensaio.get(\"desvio\", ()), *g], real",
+      "para": "enviada(g, real",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_enviadas_com_pr_mesclado_da_o_mesmo_veredito_nos_dois"]
+    },
+    {
+      "id": "ES45",
+      "guarda": "o alternates do ensaio não roda programa da config",
+      "arquivo": "bin/forge-copia",
+      "de": "rede = [*rede, \"-c\", \"core.alternateRefsCommand=true\"]",
+      "para": "rede = [*rede]",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_o_alternates_do_ensaio_nao_roda_programa_da_config"]
+    },
+    {
+      "id": "ES46",
+      "guarda": "o ensaio recusa a pasta temporária com dois-pontos no caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.seco and os.pathsep in tempfile.gettempdir():",
+      "para": "    if a.seco and False:",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_dois_pontos_na_pasta_temporaria_recusa_sem_veredito"]
+    },
+    {
+      "id": "ES47",
+      "guarda": "a recusa da pasta temporária com dois-pontos é só do ensaio: a rodada real não a usa",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.seco and os.pathsep in tempfile.gettempdir():",
+      "para": "    if True and os.pathsep in tempfile.gettempdir():",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_dois_pontos_na_pasta_temporaria_recusa_sem_veredito"]
+    }
+  ]
+}

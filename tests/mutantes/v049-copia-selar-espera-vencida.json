@@ -36,8 +36,8 @@
       "id": "EV4",
       "guarda": "--seco não cria a vista",
       "arquivo": "bin/forge-copia",
-      "de": "        if not seco:\n            gravar(f\"{nome}.vista\"",
-      "para": "        if True:\n            gravar(f\"{nome}.vista\"",
+      "de": "    if not seco:\n        gravar(vista, marca, ancoras)",
+      "para": "    if True:\n        gravar(vista, marca, ancoras)",
       "testes": [
         "tests.test_forge_copia_deps.EsperaVencida.test_seco_nao_cria_vista_nem_apaga"
       ]
@@ -46,8 +46,8 @@
       "id": "EV5",
       "guarda": "a rodada sem --seco cria a vista",
       "arquivo": "bin/forge-copia",
-      "de": "        if not seco:\n            gravar(f\"{nome}.vista\"",
-      "para": "        if False:\n            gravar(f\"{nome}.vista\"",
+      "de": "    if not seco:\n        gravar(vista, marca, ancoras)",
+      "para": "    if False:\n        gravar(vista, marca, ancoras)",
       "testes": [
         "tests.test_forge_copia_deps.EsperaVencida.test_sem_registro_sai_com_mais_de_1_h_de_vista"
       ]
