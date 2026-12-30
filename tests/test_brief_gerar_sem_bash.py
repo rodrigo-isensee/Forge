@@ -23,8 +23,8 @@ class BriefSemBash(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-sem-bash-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
-        subprocess.run(["git", "init", "-q", "-b", "develop", str(self.tmp)], check=True, env=env, timeout=60)
+        self.env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
+        subprocess.run(["git", "init", "-q", "-b", "develop", str(self.tmp)], check=True, env=self.env, timeout=60)
         (self.tmp / "docs" / "pedidos").mkdir(parents=True)
         (self.tmp / "docs" / "pedidos" / "exemplo.md").write_text(PEDIDO, encoding="utf-8")
         sem_host = mock.patch.object(fc, "RAIZES_DE_BRIEF", ())
@@ -77,7 +77,7 @@ class BriefSemBash(unittest.TestCase):
     def test_o_brief_traz_a_folga_do_arquivo_citado_medida_no_commit_da_base(self):
         """BRIEF-SEM-PR-PROVA-PENDENTE: a folga sai do commit do Base-sha, não da árvore de quem gera (que pode estar atrasada)."""
         git = lambda *a: subprocess.run(["git", "-C", str(self.tmp), "-c", "user.name=t", "-c", "user.email=t@example.com", *a],  # noqa: E731
-                                        check=True, capture_output=True, timeout=60)
+                                        check=True, env=self.env, capture_output=True, timeout=60)
         for rel, texto in (("tests/fixtures/metricas-texto.json", '{"agents/x.md": {"caracteres": 10}}'), ("agents/x.md", "ação\n")):
             (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.tmp / rel).write_text(texto, encoding="utf-8")
