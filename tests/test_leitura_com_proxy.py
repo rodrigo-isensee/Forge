@@ -43,7 +43,7 @@ class Tunel(socketserver.StreamRequestHandler):
     """O proxy que exige a senha já no primeiro CONNECT: sem ela, fecha sem responder, e o git não tem como negociar o método."""
 
     def handle(self):
-        pedido, senha = self.rfile.readline().decode(), False
+        pedido, senha = self.rfile.readline().decode(), False  # `senha` é só se ela veio, sem valor: forge:exemplo
         while (linha := self.rfile.readline().strip()):
             senha |= linha.lower().startswith(b"proxy-authorization: basic ")
         self.server.chegou.append(senha)
