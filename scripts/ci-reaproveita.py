@@ -16,8 +16,9 @@ JOBS = re.compile(r"^suíte \(python 3\.12, parte ([1-9]|10)/10\)$|^teto de pula
 
 
 def ids_do_ci(dados, repo):
-    return [r["id"] for r in dados.get("workflow_runs", []) if r.get("path") == ".github/workflows/ci.yml"
-            and (r.get("head_repository") or {}).get("full_name") == repo]
+    ids = [r["id"] for r in dados.get("workflow_runs", []) if r.get("path") == ".github/workflows/ci.yml"
+           and (r.get("head_repository") or {}).get("full_name") == repo]
+    return ids
 
 
 def run_anterior(dados, repo):
