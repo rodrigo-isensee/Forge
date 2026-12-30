@@ -10,8 +10,7 @@
 # pre-push) e recomeça a cadeia no head novo, uma vez por cadeia; fora de melhoria/* ou na cadeia recomeçada, avisa e segue sem trazer (E8);
 # F3 (v0481 E30.1): o 2b é o único lugar em que a base entra sem conflito; o parecer aprovado no head revisado vale no head com a base
 # só quando o merge não muda o patch (patch-id igual), com a linha "pareceres de <head> valem para <head novo>"; senão para (v049 E1.544).
-# FECHAR-REPETE-2B-QUANDO-BASE-MUDA-NO-MERGE (v052 E900.990): merge do (6) recusado porque a base andou naquele instante recomeça a cadeia desde
-# o (1), uma vez (TETO_REPETE_2B): nada é juntado sem os pareceres, o 2b e os checks conferidos de novo no head da vez.
+# FECHAR-REPETE-2B-QUANDO-BASE-MUDA-NO-MERGE (v052 E900.990): base que anda no merge do (6) recomeça a cadeia do (1), uma vez e só com o mesmo PR.
 # (4) espera e lê os checks; (5) recusa rótulo pedido (título que o cita ou item do checklist marcado) e ainda não aplicado; (6) merge preso ao head conferido
 # (logo antes dele, a execução mais recente de cada check-run obrigatório do head, catraca incluída, tem de estar em completed/success:
 # falha terminada para; pendente ou ausente espera até --espera e relê; FECHAR-CHECKS-ANTES-DO-MERGE); no (6) o PR em rascunho vira pronto,
@@ -158,7 +157,20 @@ p3_cancelado=0  # PROMOCAO-P6-CANCELADO: só o P3 o liga; o ambiente não o herd
 if [ -n "${LC_ALL:-}" ]; then LANG="$LC_ALL"; unset "${!LC_@}"; export LANG; fi
 export LC_COLLATE=C
 
-die() { echo "forge-fechar: $*" >&2; exit 1; }
+pr_n="" mesclado_por=""  # o PR da rodada (o do passo 3; na repetição, o da 1.ª) e quem o juntou, se não foi ela: nascem vazios, nada do ambiente
+# o_que_houve <frase da parada> (v052 E900.990): com o PR conhecido, ela não nega o PR que existe nem, relido o estado, a junção de outra sessão.
+o_que_houve() {
+  local frase="$1" estado nega='nada foi ([a-z]+ nem )?mesclado'
+  [ -n "$pr_n" ] || { printf '%s' "$frase"; return 0; }
+  frase="$(sed -E "s/nada foi aberto nem mesclado/nada foi mesclado/g; s/nada foi enviado nem aberto/nada foi enviado/g; s/(nenhum PR|nada) foi aberto/o PR #$pr_n já existe/g" <<<"$frase")"
+  if [[ "$frase" =~ $nega ]]; then
+    estado="$("$gh" pr view "$pr_n" --json state --jq .state 2>/dev/null)" || estado=""
+    [ "$estado" != MERGED ] || frase="${frase/"${BASH_REMATCH[0]}"/"o PR #$pr_n já consta MERGED por outra sessão"}"
+    [ -n "$estado" ] || frase="$frase (não reli o PR #$pr_n: confira no GitHub se outra sessão o juntou)"
+  fi
+  printf '%s' "$frase"
+}
+die() { echo "forge-fechar: $(o_que_houve "$*")" >&2; exit 1; }
 # GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
 # script roda fora do sandbox em cópias cujo .git/config o agente grava. A config vai pelo ambiente (GIT_CONFIG_COUNT, escopo de linha de
 # comando, depois das chaves herdadas); o argv só ganha uma opção no `status` e, na rede, quando a config da cópia pede (E1.3662). Em todo git: sem
@@ -353,7 +365,7 @@ while [ $# -gt 0 ]; do
     --sem-limpar) sem_limpar=1; shift ;;
     --dry-run) seco=1; shift ;;
     --trazida) trazida=1; shift ;;  # interno (H4): esta cadeia já trouxe a base uma vez (passo 2b)
-    --repetida) repetida=$((repetida + 1)); shift ;;  # interno: um por recomeço de repetir_do_2b
+    --repetida) [[ "${2-}" =~ ^[0-9]{1,9}$ ]] || die "--repetida (interno) pede o número do PR da 1.ª rodada"; repetida=$((repetida + 1)) pr_n="$2"; shift 2 ;;
     --lote) lote=1; shift ;;
     --laco) laco=1; shift ;;
     --corte) corte=1; shift ;;
@@ -840,7 +852,7 @@ catraca_parada_no_rotulo() {
 # espera não segura processo (o segundo plano do agente morre no fim do turno): a linha `esperando rótulo <head>` e o código 6, sem merge.
 esperando_rotulo() {
   echo "esperando rótulo $remoto_sha"
-  echo "forge-fechar: parou no passo $1 esperando o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12}: a catraca o pede e nada dela roda; nada foi mesclado (código 6). Depois do rótulo, rode o mesmo comando: com o head igual, retoma do PR aberto; o script nunca aplica rótulo" >&2
+  echo "forge-fechar: $(o_que_houve "parou no passo $1 esperando o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12}: a catraca o pede e nada dela roda; nada foi mesclado (código 6). Depois do rótulo, rode o mesmo comando: com o head igual, retoma do PR aberto; o script nunca aplica rótulo")" >&2
   exit 6
 }
 # item_pede_rotulo <título e corpo> (FECHAR-ROTULO-LE-NEGACAO, v049 E1.4059 e E1.4077): algum item marcado do corpo (`- [x]`, `* [X]`, `+ [x]`,
@@ -1714,7 +1726,9 @@ ler_pr_antes_do_merge() {
   [ "$pre_base" = "$alvo" ] || die "parou no passo 6: o PR tem base $pre_base, não $alvo"
   [ "$pre_fork" != true ] || die "parou no passo 6: o PR #$pr_n vem de um fork (isCrossRepository); o fechamento só vale para PR do próprio repositório"
   [ "$pre_head" = "$remoto_sha" ] || die "parou no passo 6: o head do PR #$pr_n (${pre_head:-desconhecido}) difere do conferido no passo 2 ($remoto_sha); confira e rode de novo"
+  [ "${pre_estado:-OPEN}" != MERGED ] || [ -n "$mesclado_por" ] || { mesclado_por=- pre_rascunho=false; echo "o PR #$pr_n já consta MERGED por outra sessão; o merge não se repete."; }
   [ "${pre_estado:-OPEN}" != MERGED ] || return 0
+  [ "${pre_estado:-OPEN}" != CLOSED ] || die "parou no passo 6: o PR #$pr_n foi fechado sem junção; nada foi mesclado; se ele ainda vale, reabra-o e rode de novo"
   por_nome="$(ler "$gh" pr view "$ref" --json number --jq '.number')" || die "parou no passo 6: não consegui reler o PR pelo nome da branch"
   [ "$por_nome" = "$pr_n" ] || die "parou no passo 6: o nome da branch $ref resolve para o PR #${por_nome:-desconhecido}, não para o #$pr_n guardado; há mais de um PR aberto desse head; feche o outro e rode de novo"
 }
@@ -1758,6 +1772,7 @@ esperar_catraca_do_pronto() {
       completed/success) echo "catraca do head ${remoto_sha:0:12} verde na rodada do pronto (check-run ${catraca_lida%% *})."; return 0 ;;
       completed/*) die "parou no passo 6: a catraca do head ${remoto_sha:0:12} terminou em ${catraca_lida#* completed/} na rodada do pronto (check-run ${catraca_lida%% *}); nada foi mesclado" ;;
     esac
+    if ja_consta_merged; then return 0; fi
     [ $((SECONDS - ini_pronto)) -lt "$espera" ] \
       || die "parou no passo 6: a catraca da rodada do pronto não ficou verde no head ${remoto_sha:0:12} após ${espera}s (lida: ${catraca_lida:-ausente}); o PR ficou pronto e nada foi mesclado; rode de novo quando ela estiver verde"
     echo "catraca do head ${remoto_sha:0:12}: espero a rodada do pronto (${catraca_lida:-ausente}); releio em ${intervalo}s."
@@ -1783,6 +1798,7 @@ esperar_merge_liberado() {
       "BLOCKED $remoto_sha"|"UNKNOWN $remoto_sha") ;;
       *) die "parou no passo 6: o estado de merge do PR #$pr_n é ${m_estado:-vazio} (só CLEAN libera o merge; BLOCKED e UNKNOWN esperam); nada foi mesclado" ;;
     esac
+    if ja_consta_merged; then return 0; fi  # o GitHub devolve UNKNOWN para o PR já juntado: o CLEAN não viria
     [ $((SECONDS - ini_estado)) -lt "$espera" ] \
       || die "parou no passo 6: o estado de merge do PR #$pr_n não ficou CLEAN após ${espera}s (último lido: $m_estado); nada foi mesclado; rode de novo quando o GitHub o liberar"
     echo "estado de merge do PR #$pr_n: $m_estado; releio em ${intervalo}s."
@@ -1799,10 +1815,9 @@ estado_do_pr() {
   read -r pr_estado pr_head pr_base pr_merge <<<"$linha"
 }
 
-# repetir_do_2b (passo 6, FECHAR-REPETE-2B-QUANDO-BASE-MUDA-NO-MERGE): o GitHub recusou o merge porque a base andou naquele instante. Busca a
-# base e recomeça a cadeia inteira, desde o passo 1, no lugar de repetir o merge: o 2b julga a base nova (conflito, rótulo ou patch mudado
-# param; em melhoria/* o head novo passa pelo CI outra vez) e cada espera tem o prazo de sempre. O teto conta a cadeia toda, pelos --repetida
-# que cada recomeço acumula; o --trazida sai, para o 2b poder trazer a base nova. Não volta a quem chama.
+# repetir_do_2b (passo 6, FECHAR-REPETE-2B-QUANDO-BASE-MUDA-NO-MERGE): a base andou no instante do merge. Busca a base e recomeça a cadeia inteira,
+# desde o passo 1, no lugar de repetir o merge. O teto conta a cadeia toda, pelos --repetida acumulados; o --trazida sai, para o 2b trazer a base
+# nova; o número do PR segue em todo recomeço, e só ele é juntado (conferir_o_pr_repetido). Não volta a quem chama.
 readonly TETO_REPETE_2B=1
 repetir_do_2b() {
   local rc=0 args=("${args_originais[@]}")
@@ -1811,18 +1826,12 @@ repetir_do_2b() {
     || die "parou no passo 6: a $alvo andou na hora da junção e a busca dela falhou; nada foi mesclado; rode: $(comando_de_busca "$alvo"), e rode de novo"
   [ "${args[-1]}" != --trazida ] || unset 'args[-1]'
   echo "a $alvo andou na hora da junção; nada foi mesclado. Recomeço a cadeia para o 2b conferir a base nova (repetição $((repetida + 1)) de $TETO_REPETE_2B)."
-  em_fundo env FORGE_FECHAR_LOTE_PAI="$$" FORGE_FECHAR_TRAVA_DE="${trava_de:-$$}" bash "$eu" "${args[@]}" --repetida || rc=$?
+  em_fundo env FORGE_FECHAR_LOTE_PAI="$$" FORGE_FECHAR_TRAVA_DE="${trava_de:-$$}" bash "$eu" "${args[@]}" --repetida "$pr_n" || rc=$?
   exit "$rc"
 }
 
-# ja_consta_merged (passos 6a e 6b, I2312-0254 e I2312-0265): outra sessão mesclou o PR durante os checks? A develop que andou é então o merge
-# dele, e o "nada foi mesclado" seria falso. Só pula essas duas conferências, que são de antes do merge: o passo 6 relê o PR e confere o head, a
-# base e o commit de merge. É a leitura do passo 6 (`ler_pr_antes_do_merge`): a que falha, ou mostra outro head ou outra base, para.
-ja_consta_merged() {
-  ler_pr_antes_do_merge
-  [ "${pre_estado:-OPEN}" = MERGED ] || return 1
-  echo "o PR #$pr_n já consta MERGED por outra sessão; a conferência de antes do merge não se aplica."
-}
+# ja_consta_merged (6a, 6b e esperas do 6, I2312-0254 e I2312-0265): outra sessão mesclou o PR (mesclado_por)? Leitura que falha ou outro head para.
+ja_consta_merged() { ler_pr_antes_do_merge; [ -n "$mesclado_por" ]; }
 
 # esperar_o_merged (passo 6): depois do merge direto, relê o estado até MERGED (o GitHub pode levar um instante a gravá-lo), até o fim de
 # --espera, e para. A leitura que falha deixa o estado vazio e sai da espera: a conferência do MERGED, logo depois, usa esta leitura (não
@@ -1857,8 +1866,7 @@ conflito_com() {
 # lida do servidor), sem nada à mão; a branch local (e a worktree dela, por fast-forward, só limpa) anda junto; o envio é `git push origin` de
 # sempre (pre-push; sem forçar nem pular o hook: R-VERIFY) e a cadeia recomeça no head novo com --trazida (pareceres, 1c, PR e merge presos a
 # ele). Falha de escrita ou do envio para (falha fechada); não volta a quem chama.
-# FECHAR-2B-HEAD-NOVO-E-ROTULO-EM-LACO (v049 E1.544): só roda depois que a motivo_parada_2b viu o patch igual (parada_pelo_patch); com o envio
-# aceito, grava a linha "pareceres de <head conferido> valem para <head novo>".
+# FECHAR-2B-HEAD-NOVO-E-ROTULO-EM-LACO (v049 E1.544): só com o patch igual (parada_pelo_patch); a linha "pareceres de X valem para Y" sai após o envio.
 trazer_a_base() {
   local novo ramo="refs/heads/$ref" rc=0
   novo="$(git commit-tree "$arvore_mt" -p "$remoto_sha" -p "$1" -m "Merge $base em $ref (forge-fechar, merge-tree limpo)")" \
@@ -1944,8 +1952,7 @@ motivo_parada_2b() {
     printf '%s' "$1, mas o PR aberto já tem o rótulo afrouxa-regra e arquivo em comum com o que a base andou ($(printf '%s\n' "$comuns" | paste -sd, - | sed 's/,/, /g')): trazer a base enviaria um head novo e o rótulo, aplicado antes dele, deixaria de valer na catraca; nada foi enviado nem mesclado. Traga a base (git merge $base, git push origin $ref), peça ao dono que reaplique o rótulo no head novo e rode de novo com --esperar-rotulo"
   fi
 }
-# parada_pelo_patch <head> <base> <merge> (FECHAR-2B-HEAD-NOVO-E-ROTULO-EM-LACO e FECHAR-2B-DRYRUN-E-LOG): a frase da parada se o merge muda o
-# patch (o patch-id do diff contra a base antes e depois); senão, nada. O 2b real e o ensaio a leem; leitura que falha para (sai com 1).
+# parada_pelo_patch <head> <base> <merge> (FECHAR-2B-DRYRUN-E-LOG): a frase da parada se o merge muda o patch-id; o 2b real e o ensaio a leem.
 parada_pelo_patch() {
   local mb antes depois
   [[ "$3" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die "parou no passo 2b: o merge-tree não devolveu uma árvore; nada foi aberto"
@@ -1984,6 +1991,7 @@ rotulo_no_pr_aberto() {
 conferir_base_no_merge() {
   local srv local_base
   [ -n "$base_2b" ] || return 0  # o 2b não rodou (head já na base ou PR já MERGED)
+  [ -z "$mesclado_por" ] || return 0  # outra sessão já o juntou: a base que andou é o merge dele
   srv="$(remoto_exato "$alvo")" || die "parou no passo 6a: não consegui ler a $alvo no servidor; nada foi mesclado"
   [ -n "$srv" ] || die "parou no passo 6a: não consegui ler a $alvo no servidor (resposta vazia); nada foi mesclado"
   [ "$srv" != "$base_2b" ] || return 0
@@ -2520,9 +2528,8 @@ item_da_lista() {
   echo "aviso: o título do #$1 não traz o motivo ([afrouxa-regra: ...], sem <, > nem crase) e o pedido ((<pedido> E<n>)); preencha a linha dele no PR da main." >&2
   echo "- #$1 · preencha à mão o motivo e o pedido de origem (a catraca do PR da main segura até lá)"
 }
-# regras_do_titulo <título> (I2312-1931): os IDs que a marca `[afrouxa-regra: ...]` do título declara, um por linha, como a catraca os lê
-# (I-230); sem marca ou sem ID nela, R-CONFORMIDADE, a que a catraca supõe. A linha `Regras declaradas...` do corpo os traz sem repetir, e o
-# V3 põe os mesmos no título do PR da main: sem eles, a catraca não solta ali a regra que o dono já soltou no item. O rótulo segue do dono.
+# regras_do_titulo <título> (I2312-1931): os IDs da marca `[afrouxa-regra: ...]`, um por linha, como a catraca os lê (I-230; sem ID, supõe
+# R-CONFORMIDADE). O corpo e o título do PR da main os levam, para a catraca soltar ali o que o dono já soltou no item. O rótulo segue do dono.
 regras_do_titulo() {
   grep -oE '\[afrouxa-regra\b[^]]*' <<<"$1" | grep -oE '\bR-[A-Z]+(-[A-Z]+)*\b' || echo R-CONFORMIDADE
 }
@@ -2994,9 +3001,8 @@ so_parecer_ausente() {
 
 conferir_arvore_da_branch
 
-# tirar_as_corrigidas (I2312-2215): tira de `falta` (de quem chama) o sha40 da linha `parecer conferido` que outra linha do Histórico corrige
-# (`no lugar do blob <h>`), pela leitura única do forge-check ao lado (`conferidos_do_historico`), que confere o vínculo. Leitura que falha
-# não tira nada: segue a busca e o aviso de sempre.
+# tirar_as_corrigidas (I2312-2215): tira de `falta` (de quem chama) o sha40 que outra linha do Histórico corrige (`no lugar do blob <h>`), pela
+# leitura do forge-check ao lado (`conferidos_do_historico`), que confere o vínculo. Leitura que falha não tira nada.
 tirar_as_corrigidas() {
   local corrigidas leitor="${eu%/*}/forge-check"
   [ "${#falta[@]}" != 0 ] || return 0
@@ -3237,14 +3243,25 @@ for a in (x for x in saida.split("\0") if x):
   echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
 }
 
+# conferir_o_pr_repetido (passo 3, antes do 2b): a repetição só segue com o PR da 1.ª rodada aberto, ou MERGED com o head conferido; não abre outro.
+conferir_o_pr_repetido() {
+  case "$(awk -v n="$pr_n" '$1 == n {print $2, $3, $4; exit}' <<<"$lista")" in
+    "OPEN "*|"MERGED $alvo $remoto_sha") ;;
+    "MERGED "*) die "parou no passo 3: o PR #$pr_n, da primeira rodada, consta MERGED com outro head ou outra base, não com o conferido ($remoto_sha em $alvo); não conto como sucesso nem abro outro PR; confira no GitHub" ;;
+    *) die "parou no passo 3: o PR #$pr_n, da primeira rodada, não está mais aberto; não o junto nem abro outro PR; se ele ainda vale, reabra-o e rode de novo" ;;
+  esac
+}
+
 passo 3 "PR para $alvo"
 ja_mesclado=0
 if git merge-base --is-ancestor "$remoto_sha" "$base" 2>/dev/null; then
+  [ "$repetida" = 0 ] || [ "$(ler "$gh" pr view "$pr_n" --json state --jq .state)" != CLOSED ] || die "parou no passo 3: o PR #$pr_n foi fechado, e o head dele já está em $base; confira no GitHub"
   ja_mesclado=1
   echo "o head de $ref já está em $base; nada a abrir nem a mesclar."
 else
   lista="$(ler "$gh" pr list --head "$ref" --state all --limit 30 --json number,state,baseRefName,headRefOid,isCrossRepository \
     --jq '.[] | "\(.number) \(.state) \(.baseRefName) \(.headRefOid) \(.isCrossRepository)"')" || die "parou no passo 3: não consegui ler os PRs de $ref"
+  [ "$repetida" = 0 ] || conferir_o_pr_repetido
   if printf '%s\n' "$lista" | awk -v s="$remoto_sha" -v b="$alvo" '$2=="MERGED" && $3==b && $4==s {f=1} END {exit !f}'; then
     ja_mesclado=1
     echo "já existe PR MERGED em $alvo com o head de $ref; nada a abrir nem a mesclar."
@@ -3428,7 +3445,6 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge
-    mesclado_por=""
     # RB3 (v049 E1.2717): o PR que volta a rascunho depois do 3c não é posto em pronto pelo --disparo (o gh pr ready vem antes da releitura)
     if [ "$automatico" = 1 ] && [ "$pre_rascunho" = true ]; then
       die "parou no passo 6: o PR #$pr_n voltou a rascunho depois da elegibilidade (RB3); o --disparo não o põe em pronto; nada foi mesclado"
@@ -3456,7 +3472,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       printf '%s\n' "$saida_merge" >&2
       estado_do_pr || true
       if [ "$pr_estado" = OPEN ] && [[ "$saida_merge" == *"Base branch was modified"* ]]; then repetir_do_2b; fi
-      [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)"
+      [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)$([ -n "$pr_estado" ] || echo "; não reli o PR #$pr_n: confira no GitHub se ele foi juntado")"
       echo "o merge devolveu erro, mas o PR consta como MERGED; confiro o head, a base e o commit de merge abaixo."
     fi
     esperar_o_merged

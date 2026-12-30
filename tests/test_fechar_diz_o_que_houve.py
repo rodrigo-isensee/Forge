@@ -27,7 +27,11 @@ COBRE = ("bin/forge-fechar",)
 # $ESTADO/mescla_em "<comando>": nessa leitura (`pr checks` ou `run list`), outra sessão mescla o PR.
 # $ESTADO/head_novo_vermelho <sha>: os check-runs de qualquer head diferente do <sha> trazem a bateria em failure.
 # $ESTADO/falha_pre: a leitura do PR de antes do merge (base, estado e head) falha.
+# $ESTADO/ao_ver "<trecho>": na 1.ª chamada que traz o trecho, outra sessão age ($ESTADO/outra_sessao, um sh).
+# $ESTADO/falha_releitura: a leitura só do estado (a que a parada faz) falha.
 GH_JUNCAO = r'''#!/usr/bin/env bash
+if [ -f "$ESTADO/ao_ver" ] && [[ "$*" == *"$(cat "$ESTADO/ao_ver")"* ]]; then rm "$ESTADO/ao_ver"; sh "$ESTADO/outra_sessao"; fi
+if [ -f "$ESTADO/falha_releitura" ] && [[ "$*" == *"--json state --jq .state" ]]; then exit 1; fi
 if [ -f "$ESTADO/falha_pre" ] && [[ "$*" == *"baseRefName,isDraft,state,headRefOid"* ]]; then exit 1; fi
 if [ "$1 $2" = "$(cat "$ESTADO/mescla_em" 2>/dev/null)" ]; then echo MERGED > "$ESTADO/estado"; fi
 if [ "$1 $2" = "pr merge" ] && [ "$(cat "$ESTADO/base_modificada" 2>/dev/null || echo 0)" -gt 0 ]; then
@@ -140,13 +144,21 @@ class BaseAndaNaJuncao(Ambiente):
         r = self.fecha()
         self.assert_rc(r, 1)
         self.assertIn(esperado, r.stderr)
+        for falso in ("nenhum PR foi aberto", "nada foi aberto", "nem aberto"):  # a 1.ª rodada abriu o #7
+            self.assertNotIn(falso, r.stderr)
         self.assertEqual((self.heads_juntados(), self.head_no_origin("melhoria/p")), ([self.antigo], self.antigo))
 
     def test_base_nova_que_muda_o_patch_para_no_2b(self):  # a linha 5 é contexto do patch da linha 2
         self.para_no_2b_com_a_linha(5, "o merge de origin/develop muda o patch de melhoria/p")
 
     def test_base_nova_com_conflito_para_no_2b(self):
-        self.para_no_2b_com_a_linha(2, "o merge de origin/develop em melhoria/p tem conflito")
+        self.para_no_2b_com_a_linha(2, "o merge de origin/develop em melhoria/p tem conflito (o PR #7 já existe)")
+
+    def test_conflito_na_primeira_rodada_sem_pr_segue_dizendo_que_nenhum_foi_aberto(self):
+        self.base_anda({"c": self.texto({2: "da base\n"})})
+        r = self.fecha()
+        self.assert_rc(r, 1)
+        self.assertIn("tem conflito (nenhum PR foi aberto)", r.stderr)
 
     def test_com_o_rotulo_do_dono_a_repeticao_para_no_2b_sem_enviar(self):
         self.develop_futura(1, {"outro.md": "x\n"})
@@ -180,6 +192,80 @@ class BaseAndaNaJuncao(Ambiente):
         self.assertNotIn("Recomeço a cadeia", r.stdout)
 
 
+class PrDaPrimeiraRodada(Ambiente):
+    """A repetição só junta o PR da primeira rodada: fechado, trocado ou juntado com outro head, para, e nenhum outro PR nasce."""
+
+    # forge-check falso: na N-ésima chamada de `pr`, outra sessão age antes ($ESTADO/no_pr_<N>); a 1.ª é a da primeira rodada, a 2.ª a da
+    # repetição e a 3.ª a do recomeço do 2b
+    CHECK = '''#!/usr/bin/env bash
+echo "forge-check $*" >> "$REGISTRO"
+[ "$1" = pr ] || exit 0
+echo x >> "$ESTADO/prs"; n="$(wc -l < "$ESTADO/prs" | tr -d ' ')"
+[ ! -f "$ESTADO/no_pr_$n" ] || sh "$ESTADO/no_pr_$n"
+'''
+
+    def setUp(self):
+        super().setUp()
+        self.antigo = self.ramo_que_edita_c(2)
+        (self.tmp / "check").write_text(self.CHECK)
+        self.marca("base_modificada", "1")
+        self.marca("numero_criado", "7")
+
+    def sai_da_lista(self, linha, estado, aberto=""):
+        """sh de outra sessão: o #7 passa a `linha` na lista e a `estado` na leitura por número; `aberto` é o PR aberto da branch, se há."""
+        troca = f'echo "{aberto}" > "$ESTADO/aberto"' if aberto else 'rm -f "$ESTADO/aberto"'
+        return f'{troca}; echo "{linha}" > "$ESTADO/lista_extra"; echo {estado} > "$ESTADO/estado"; echo 8 > "$ESTADO/numero_criado"\n'
+
+    def repete(self, chamada, acao, rc):
+        self.develop_futura(1, {"outro.md": "x\n"})
+        self.marca(f"no_pr_{chamada}", acao)
+        r = self.fechar("p1", "--ref", "melhoria/p")
+        self.assert_rc(r, rc)
+        self.assertIn("Recomeço a cadeia", r.stdout)
+        self.assertEqual((len(self.criacoes()), self.heads_juntados()), (1, [self.antigo]))  # só o #7, da primeira rodada, e só a 1.ª junção
+        return r
+
+    def para(self, chamada, acao, esperado):
+        r = self.repete(chamada, acao, 1)
+        self.assertIn(f"parou no passo 3: o PR #7, da primeira rodada, {esperado}", r.stderr)
+        self.assert_sem_trava()
+
+    def test_fechado_na_repeticao_para_antes_de_enviar_a_base(self):
+        self.para(2, self.sai_da_lista(f"7 CLOSED develop {self.antigo} false", "CLOSED"), "não está mais aberto")
+        self.assertEqual(self.head_no_origin("melhoria/p"), self.antigo)
+
+    def test_fechado_depois_do_envio_do_2b_nao_abre_outro(self):
+        self.para(3, self.sai_da_lista(f"7 CLOSED develop {self.antigo} false", "CLOSED"), "não está mais aberto")
+
+    def test_outro_pr_aberto_no_lugar_nao_e_juntado(self):
+        self.para(2, self.sai_da_lista(f"7 CLOSED develop {self.antigo} false", "CLOSED", "8 develop"), "não está mais aberto")
+
+    def test_juntado_com_outro_head_nao_conta_nem_abre_outro(self):
+        self.para(2, self.sai_da_lista(f"7 MERGED develop {'f' * 40} false", "MERGED"), "consta MERGED com outro head")
+
+    def test_juntado_com_o_head_conferido_fecha_sem_repetir_o_merge(self):
+        r = self.repete(2, self.sai_da_lista(f"7 MERGED develop {self.antigo} false", "MERGED"), 0)
+        self.assertIn("já existe PR MERGED em develop com o head de melhoria/p", r.stdout)
+
+    def test_fechado_com_o_head_ja_na_base_para(self):
+        arvore, develop = self.git("rev-parse", "melhoria/p^{tree}"), self.git("rev-parse", "develop")
+        com_ele = self.git("commit-tree", arvore, "-p", develop, "-p", self.antigo, "-m", "merge por fora")
+        self.git("push", "-q", "origin", f"{com_ele}:refs/heads/por-fora")
+        self.marca("na_juncao_1", f"git --git-dir={shlex.quote(str(self.remoto))} update-ref refs/heads/develop {com_ele}\n")
+        self.marca("no_pr_2", self.sai_da_lista(f"7 CLOSED develop {self.antigo} false", "CLOSED"))
+        r = self.fechar("p1", "--ref", "melhoria/p")
+        self.assert_rc(r, 1)
+        self.assertIn("parou no passo 3: o PR #7 foi fechado, e o head dele já está em origin/develop", r.stderr)
+
+    def test_a_opcao_interna_sem_numero_de_pr_para(self):
+        for valor in ((), ("x",)):
+            with self.subTest(valor=valor):
+                r = self.fechar("p1", "--ref", "melhoria/p", "--repetida", *valor)
+                self.assert_rc(r, 1)
+                self.assertIn("--repetida (interno) pede o número do PR", r.stderr)
+                self.assertEqual(self.chamadas(), [])
+
+
 class TravaDoRecomeco(unittest.TestCase):
     """A trava por PR passa a todo recomeço da cadeia, em qualquer profundidade, e a mais ninguém."""
     setUp, tearDown, git = trava_pr.TravaPorPr.setUp, trava_pr.TravaPorPr.tearDown, trava_pr.TravaPorPr.git
@@ -193,10 +279,12 @@ class TravaDoRecomeco(unittest.TestCase):
         self.addCleanup(dona.kill)
         self.gravar_trava(f"rodando {dona.pid} {trava_pr.inicio_do_pid(dona.pid)} {self.ns()} {int(time.time())} melhoria/x")
         filho, da_dona = {"FORGE_FECHAR_LOTE_PAI": str(os.getpid())}, {"FORGE_FECHAR_TRAVA_DE": str(dona.pid)}
-        for args, env in (((), {**filho, **da_dona}), (("--repetida",), filho), (("--repetida",), da_dona)):
+        (self.estado / "aberto").write_text("7 develop\n")
+        repetida = ("--repetida", "7")
+        for args, env in (((), {**filho, **da_dona}), (repetida, filho), (repetida, da_dona)):
             with self.subTest(args=args, env=sorted(env)):
                 self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x", *args, **env), "outra sessão (pid ")
-        self.assert_fechou(self.fechar("p1", "--ref", "melhoria/x", "--repetida", **filho, **da_dona))
+        self.assert_fechou(self.fechar("p1", "--ref", "melhoria/x", *repetida, **filho, **da_dona))
 
 
 class MescladoPorOutraSessao(Ambiente):
@@ -258,6 +346,74 @@ class MescladoPorOutraSessao(Ambiente):
         self.assertIn("parou no passo 6: não consegui ler a base do PR", r.stderr)
         self.assertNotIn("[6b]", r.stdout)
         self.assertEqual(self.merges(), [])
+
+
+class OutraSessaoNoPasso6(Ambiente):
+    """O PR que outra sessão junta ou fecha dentro do passo 6: a rodada lê o estado, diz o que houve e não gasta o --espera."""
+    JUNTA = 'echo MERGED > "$ESTADO/estado"; echo UNKNOWN > "$ESTADO/merge_estado"\n'  # o GitHub devolve UNKNOWN para o PR já juntado
+    CONSTA = "o PR #7 já consta MERGED por outra sessão"
+
+    def fecha(self, ao_ver, acao, *args):
+        self.marca("ao_ver", ao_ver)
+        self.marca("outra_sessao", acao)
+        return self.fechar("p1", "--ref", "melhoria/x", "--espera", "20", *args)
+
+    def junta_e_segue_ate_o_fim(self, ao_ver):
+        """Outra sessão junta o PR nessa chamada, e a develop do servidor anda com o merge dele: nada a conferir com ela nem a mesclar."""
+        self.develop_futura(9, {"outro.md": "x\n"})
+        r = self.fecha(ao_ver, self.JUNTA + (self.estado / "na_juncao_9").read_text())
+        self.assert_rc(r, 0)
+        self.assertEqual(r.stdout.count(self.CONSTA), 1)
+        self.assertNotIn("andou durante os checks", r.stdout)
+        self.assertNotIn("nada foi mesclado", r.stderr + r.stdout)
+        self.assertEqual(self.merges(), [])
+
+    def test_juntado_na_espera_do_clean(self):
+        self.junta_e_segue_ate_o_fim("mergeStateStatus")
+
+    def test_juntado_no_pr_ready(self):
+        self.marca("pre", "develop true")
+        self.junta_e_segue_ate_o_fim("pr ready")
+
+    def test_juntado_na_leitura_dos_check_runs_nao_e_posto_em_pronto(self):
+        self.marca("pre", "develop true")
+        self.junta_e_segue_ate_o_fim("/check-runs?")
+        self.assertEqual([c for c in self.chamadas() if c.startswith("gh pr ready")], [])
+
+    def test_fechado_na_espera_do_clean_para_na_hora(self):
+        r = self.fecha("mergeStateStatus", 'echo CLOSED > "$ESTADO/estado"; echo UNKNOWN > "$ESTADO/merge_estado"\n')
+        self.assert_rc(r, 1)
+        self.assertIn("parou no passo 6: o PR #7 foi fechado sem junção; nada foi mesclado;", r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_parada_por_check_vermelho_diz_que_ja_consta_juntado(self):
+        self.marca("head_novo_vermelho", "nenhum")
+        r = self.fecha("/check-runs?", self.JUNTA)
+        self.assert_rc(r, 1)
+        self.assertIn(self.CONSTA, r.stderr)
+        self.assertNotIn("nada foi mesclado", r.stderr)
+
+    def test_parada_sem_reler_o_pr_nao_afirma_sozinha(self):
+        self.marca("head_novo_vermelho", "nenhum")
+        self.marca("falha_releitura")
+        r = self.fecha("nunca", "")
+        self.assert_rc(r, 1)
+        self.assertIn("(não reli o PR #7: confira no GitHub se outra sessão o juntou)", r.stderr)
+
+    def test_merge_com_erro_e_estado_que_nao_se_le(self):
+        self.marca("base_modificada", "1")
+        self.marca("na_juncao_1", 'echo 9 > "$ESTADO/falha_estado"\n')
+        r = self.fecha("nunca", "")
+        self.assert_rc(r, 1)
+        self.assertIn("parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2); não reli o PR #7: confira", r.stderr)
+
+    def test_espera_do_rotulo_com_o_pr_ja_juntado(self):
+        self.marca("checks", "bateria\tpass\t1m\turl\nbateria (python 3.14)\tpass\t1m\turl\ncatraca (conferência)\tpass\t5s\turl\n"
+                             "catraca (conferência verde, falta rótulo)\tpass\t5s\turl\n")
+        r = self.fecha("pr checks", self.JUNTA, "--esperar-rotulo")
+        self.assert_rc(r, 6)
+        self.assertIn(self.CONSTA, r.stderr)
+        self.assertNotIn("nada foi mesclado", r.stderr)
 
 
 class EnsaioELogDo2b(Ambiente):
