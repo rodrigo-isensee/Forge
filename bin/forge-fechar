@@ -10,6 +10,8 @@
 # pre-push) e recomeça a cadeia no head novo, uma vez por cadeia; fora de melhoria/* ou na cadeia recomeçada, avisa e segue sem trazer (E8);
 # F3 (v0481 E30.1): o 2b é o único lugar em que a base entra sem conflito; o parecer aprovado no head revisado vale no head com a base
 # só quando o merge não muda o patch (patch-id igual), com a linha "pareceres de <head> valem para <head novo>"; senão para (v049 E1.544).
+# FECHAR-REPETE-2B-QUANDO-BASE-MUDA-NO-MERGE (v052 E900.990): merge do (6) recusado porque a base andou naquele instante recomeça a cadeia desde
+# o (1), uma vez (TETO_REPETE_2B): nada é juntado sem os pareceres, o 2b e os checks conferidos de novo no head da vez.
 # (4) espera e lê os checks; (5) recusa rótulo pedido (título que o cita ou item do checklist marcado) e ainda não aplicado; (6) merge preso ao head conferido
 # (logo antes dele, a execução mais recente de cada check-run obrigatório do head, catraca incluída, tem de estar em completed/success:
 # falha terminada para; pendente ou ausente espera até --espera e relê; FECHAR-CHECKS-ANTES-DO-MERGE); no (6) o PR em rascunho vira pronto,
@@ -323,6 +325,7 @@ copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
 raiz_pedidos="" raiz_check=()  # FECHAR-RAIZ-PEDIDOS: nascem vazias (nada herdado do ambiente)
 esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
 automatico=0  # AUTOMATICO-ELEGIVEL: nasce 0, só a linha de comando o liga
+repetida=0 trava_de=""  # FECHAR-REPETE-2B: quantos recomeços pela base que andou na junção, e o pid da rodada que tem a trava
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -350,6 +353,7 @@ while [ $# -gt 0 ]; do
     --sem-limpar) sem_limpar=1; shift ;;
     --dry-run) seco=1; shift ;;
     --trazida) trazida=1; shift ;;  # interno (H4): esta cadeia já trouxe a base uma vez (passo 2b)
+    --repetida) repetida=$((repetida + 1)); shift ;;  # interno: um por recomeço de repetir_do_2b
     --lote) lote=1; shift ;;
     --laco) laco=1; shift ;;
     --corte) corte=1; shift ;;
@@ -1795,6 +1799,22 @@ estado_do_pr() {
   read -r pr_estado pr_head pr_base pr_merge <<<"$linha"
 }
 
+# repetir_do_2b (passo 6, FECHAR-REPETE-2B-QUANDO-BASE-MUDA-NO-MERGE): o GitHub recusou o merge porque a base andou naquele instante. Busca a
+# base e recomeça a cadeia inteira, desde o passo 1, no lugar de repetir o merge: o 2b julga a base nova (conflito, rótulo ou patch mudado
+# param; em melhoria/* o head novo passa pelo CI outra vez) e cada espera tem o prazo de sempre. O teto conta a cadeia toda, pelos --repetida
+# que cada recomeço acumula; o --trazida sai, para o 2b poder trazer a base nova. Não volta a quem chama.
+readonly TETO_REPETE_2B=1
+repetir_do_2b() {
+  local rc=0 args=("${args_originais[@]}")
+  [ "$repetida" -lt "$TETO_REPETE_2B" ] || die "parou no passo 6: a $alvo andou de novo na hora da junção e o teto de repetições do 2b ($TETO_REPETE_2B) acabou; nada foi mesclado; rode de novo"
+  git fetch -q origin "+refs/heads/$alvo:refs/remotes/origin/$alvo" \
+    || die "parou no passo 6: a $alvo andou na hora da junção e a busca dela falhou; nada foi mesclado; rode: $(comando_de_busca "$alvo"), e rode de novo"
+  [ "${args[-1]}" != --trazida ] || unset 'args[-1]'
+  echo "a $alvo andou na hora da junção; nada foi mesclado. Recomeço a cadeia para o 2b conferir a base nova (repetição $((repetida + 1)) de $TETO_REPETE_2B)."
+  em_fundo env FORGE_FECHAR_LOTE_PAI="$$" FORGE_FECHAR_TRAVA_DE="${trava_de:-$$}" bash "$eu" "${args[@]}" --repetida || rc=$?
+  exit "$rc"
+}
+
 # ja_consta_merged (passos 6a e 6b, I2312-0254 e I2312-0265): outra sessão mesclou o PR durante os checks? A develop que andou é então o merge
 # dele, e o "nada foi mesclado" seria falso. Só pula essas duas conferências, que são de antes do merge: o passo 6 relê o PR e confere o head, a
 # base e o commit de merge. É a leitura do passo 6 (`ler_pr_antes_do_merge`): a que falha, ou mostra outro head ou outra base, para.
@@ -1860,7 +1880,7 @@ trazer_a_base() {
   echo "merge limpo de $base em $ref: $novo (árvore do merge-tree); envio com o pre-push de sempre."
   git push origin "$novo:$ramo" || die "parou no passo 2b: o envio do merge foi recusado; o commit $novo não subiu (nada foi aberto); confira e envie com git push origin $ref"
   echo "recomeço a cadeia no head novo $novo."
-  em_fundo env FORGE_FECHAR_LOTE_PAI="$$" bash "$eu" "${args_originais[@]}" --trazida || rc=$?
+  em_fundo env FORGE_FECHAR_LOTE_PAI="$$" FORGE_FECHAR_TRAVA_DE="${trava_de:-$$}" bash "$eu" "${args_originais[@]}" --trazida || rc=$?
   exit "$rc"
 }
 
@@ -2816,8 +2836,8 @@ travar_pr() {
     idade=$((agora - ep))
     case "$est" in
       rodando)
-        if [ "$trazida" = 1 ] && [ "$pid" = "$PPID" ] && [ "${FORGE_FECHAR_LOTE_PAI:-}" = "$PPID" ]; then
-          rm -f "$trava.$$"; trava_minha=""; return 0  # o recomeço do 2b: a trava é do pai, que a solta
+        if [ "$trazida$repetida" != 00 ] && [ "$pid" = "${FORGE_FECHAR_TRAVA_DE:-$PPID}" ] && [ "${FORGE_FECHAR_LOTE_PAI:-}" = "$PPID" ]; then
+          rm -f "$trava.$$"; trava_minha="" trava_de="$pid"; return 0  # o recomeço: a trava é da 1.ª rodada da cadeia, que a solta
         fi
         if [ "$ns" = "$(ns_pid)" ]; then
           [ "$(inicio_do_pid "$pid")" != "$ini" ] || parar_trava "outra sessão (pid $pid, há ${idade}s) fecha $ref agora; espere o fim dela e confira o PR"
@@ -3426,8 +3446,11 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
     if [ -n "$mesclado_por" ]; then :
-    elif ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
+    elif saida_merge="$(mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}" 2>&1)"; then printf '%s' "${saida_merge:+$saida_merge$'\n'}"
+    else
+      printf '%s\n' "$saida_merge" >&2
       estado_do_pr || true
+      if [ "$pr_estado" = OPEN ] && [[ "$saida_merge" == *"Base branch was modified"* ]]; then repetir_do_2b; fi
       [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)"
       echo "o merge devolveu erro, mas o PR consta como MERGED; confiro o head, a base e o commit de merge abaixo."
     fi

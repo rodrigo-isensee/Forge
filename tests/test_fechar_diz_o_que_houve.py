@@ -83,6 +83,122 @@ class Ambiente(dois_b.Ambiente):
         self.assertEqual([p.read_text() for p in (self.tmp / ".forge-contrib" / "run" / "fechar-trava").iterdir()], [])
 
 
+class BaseAndaNaJuncao(Ambiente):
+    """FECHAR-REPETE-2B-QUANDO-BASE-MUDA-NO-MERGE: o merge recusado porque a base andou recomeça a cadeia uma vez, com todas as conferências."""
+
+    def setUp(self):
+        super().setUp()
+        self.antigo = self.ramo_que_edita_c(2)
+        self.marca("base_modificada", "1")
+
+    def fecha(self, *args):
+        return self.fechar("p1", "--ref", "melhoria/p", *args)
+
+    def test_a_base_que_andou_e_conferida_de_novo_e_o_head_novo_e_o_juntado(self):
+        nova = self.develop_futura(1, {"outro.md": "x\n"})
+        r = self.fecha()
+        self.assert_rc(r, 0)
+        self.assertIn("Base branch was modified", r.stderr)
+        self.assertIn("a develop andou na hora da junção; nada foi mesclado. Recomeço a cadeia para o 2b conferir a base nova (repetição 1 de 1).", r.stdout)
+        primeiro, novo = self.heads_juntados()
+        self.assertEqual(primeiro, self.antigo)
+        self.assertTrue(self.traz(nova, novo) and self.traz(self.antigo, novo))
+        # os pareceres, o CI da base e os checks do head novo são lidos de novo, antes do segundo merge
+        chamadas = self.chamadas()
+        self.assertEqual(len([c for c in chamadas if c.startswith("forge-check pr p1")]), 3)  # a 1.ª, a repetição e o recomeço do 2b
+        depois = chamadas[chamadas.index(f"gh pr merge melhoria/p --merge --match-head-commit {self.antigo}"):]
+        self.assertTrue([c for c in depois if f"commits/{novo}/check-runs" in c])
+        self.assertTrue([c for c in depois if f"--event push --commit {nova}" in c])
+
+    def test_o_teto_para_quando_a_base_anda_de_novo(self):
+        self.marca("base_modificada", "9")
+        self.develop_futura(1, {"outro.md": "x\n"})
+        r = self.fecha()
+        self.assert_rc(r, 1)
+        self.assertIn("a develop andou de novo na hora da junção e o teto de repetições do 2b (1) acabou; nada foi mesclado", r.stderr)
+        self.assertEqual(len(self.merges()), 2)
+        self.assert_sem_trava()
+
+    def test_a_cadeia_que_ja_trouxe_a_base_traz_a_nova_uma_vez(self):
+        primeira = self.base_anda({"antes.md": "x\n"}) or self.git("rev-parse", "develop")  # o 2b já traz esta antes do 1.º merge
+        nova = self.develop_futura(1, {"outro.md": "x\n"})
+        r = self.fecha()
+        self.assert_rc(r, 0)
+        meio, novo = self.heads_juntados()
+        self.assertTrue(self.traz(primeira, meio) and not self.traz(nova, meio) and self.traz(nova, novo))
+
+    def test_head_novo_com_check_vermelho_nao_e_juntado(self):
+        self.develop_futura(1, {"outro.md": "x\n"})
+        self.marca("head_novo_vermelho", self.antigo)
+        r = self.fecha()
+        self.assert_rc(r, 1)
+        self.assertIn("o check obrigatório bateria do head", r.stderr)
+        self.assertEqual(self.heads_juntados(), [self.antigo])
+
+    def para_no_2b_com_a_linha(self, linha, esperado):
+        self.develop_futura(1, {"c": self.texto({linha: "da base\n"})})
+        r = self.fecha()
+        self.assert_rc(r, 1)
+        self.assertIn(esperado, r.stderr)
+        self.assertEqual((self.heads_juntados(), self.head_no_origin("melhoria/p")), ([self.antigo], self.antigo))
+
+    def test_base_nova_que_muda_o_patch_para_no_2b(self):  # a linha 5 é contexto do patch da linha 2
+        self.para_no_2b_com_a_linha(5, "o merge de origin/develop muda o patch de melhoria/p")
+
+    def test_base_nova_com_conflito_para_no_2b(self):
+        self.para_no_2b_com_a_linha(2, "o merge de origin/develop em melhoria/p tem conflito")
+
+    def test_com_o_rotulo_do_dono_a_repeticao_para_no_2b_sem_enviar(self):
+        self.develop_futura(1, {"outro.md": "x\n"})
+        with (self.estado / "na_juncao_1").open("a") as f:
+            f.write('echo afrouxa-regra > "$ESTADO/rotulos"\n')
+        r = self.fecha()
+        self.assert_rc(r, 1)
+        self.assertIn("parou no passo 2b: a base andou 1 commit sem conflito com melhoria/p, mas o PR aberto já tem o rótulo afrouxa-regra", r.stderr)
+        self.assertEqual((self.heads_juntados(), self.head_no_origin("melhoria/p")), ([self.antigo], self.antigo))
+
+    def test_busca_da_base_que_falha_para_sem_repetir(self):
+        self.develop_futura(1, {"outro.md": "x\n"})
+        self.marca("falha_fetch_develop")
+        r = self.fecha()
+        self.assert_rc(r, 1)
+        self.assertIn("a develop andou na hora da junção e a busca dela falhou; nada foi mesclado; rode: git fetch origin develop, e rode de novo", r.stderr)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_outro_erro_ou_pr_ja_mesclado_nao_repete(self):
+        self.marca("erro_do_merge", "GraphQL: Head branch was modified. Review and try the merge again.\n")
+        r = self.fecha()
+        self.assert_rc(r, 1)
+        self.assertIn("Head branch was modified", r.stderr)
+        self.assertIn("parou no passo 6: o merge falhou", r.stderr)
+        self.assertNotIn("Recomeço a cadeia", r.stdout)
+        (self.estado / "erro_do_merge").unlink()
+        self.marca("base_modificada", "1")
+        self.marca("na_juncao_2", 'echo MERGED > "$ESTADO/estado"\n')
+        r = self.fecha()
+        self.assert_rc(r, 0)
+        self.assertNotIn("Recomeço a cadeia", r.stdout)
+
+
+class TravaDoRecomeco(unittest.TestCase):
+    """A trava por PR passa a todo recomeço da cadeia, em qualquer profundidade, e a mais ninguém."""
+    setUp, tearDown, git = trava_pr.TravaPorPr.setUp, trava_pr.TravaPorPr.tearDown, trava_pr.TravaPorPr.git
+    fechar, chamadas, ns = trava_pr.TravaPorPr.fechar, trava_pr.TravaPorPr.chamadas, trava_pr.TravaPorPr.ns
+    trava, gravar_trava = trava_pr.TravaPorPr.trava, trava_pr.TravaPorPr.gravar_trava
+    assert_parou_sem_passo, assert_fechou = trava_pr.TravaPorPr.assert_parou_sem_passo, trava_pr.TravaPorPr.assert_fechou
+
+    def test_so_o_recomeco_filho_da_cadeia_herda_a_trava_da_primeira_rodada(self):
+        dona = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(dona.wait)
+        self.addCleanup(dona.kill)
+        self.gravar_trava(f"rodando {dona.pid} {trava_pr.inicio_do_pid(dona.pid)} {self.ns()} {int(time.time())} melhoria/x")
+        filho, da_dona = {"FORGE_FECHAR_LOTE_PAI": str(os.getpid())}, {"FORGE_FECHAR_TRAVA_DE": str(dona.pid)}
+        for args, env in (((), {**filho, **da_dona}), (("--repetida",), filho), (("--repetida",), da_dona)):
+            with self.subTest(args=args, env=sorted(env)):
+                self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x", *args, **env), "outra sessão (pid ")
+        self.assert_fechou(self.fechar("p1", "--ref", "melhoria/x", "--repetida", **filho, **da_dona))
+
+
 class MescladoPorOutraSessao(Ambiente):
     """I2312-0254 e I2312-0265: o PR que outra sessão mesclou durante os checks não vira "a develop andou" nem "nada foi mesclado"."""
 
