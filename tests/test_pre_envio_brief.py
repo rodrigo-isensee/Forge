@@ -201,8 +201,7 @@ class QaLeOCiSemEsperarAConferencia(unittest.TestCase):
             for previo in (False, True):
                 with self.subTest(base=base, previo=previo), mock.patch.multiple(
                         fc, cmd_pr=vazio, tamanho_do_pr=vazio, checks_do_head=vazio, aviso_t1_do_pr=vazio, avisar_classe=vazio,
-                        isencoes_da_entrega=mock.Mock(return_value=False), promocao=mock.Mock(return_value=False),
-                        base_sem_flag_do_pr=mock.Mock(return_value=None), base_do_delta=mock.Mock(return_value=("origin/develop", None)),
+                        promocao=mock.Mock(return_value=False), base_sem_flag_do_pr=mock.Mock(return_value=None), base_do_delta=mock.Mock(return_value=("origin/develop", None)),
                         linhas_da_conferencia=mock.Mock(return_value=[self.FALTA])), redirect_stderr(io.StringIO()):
                     saida = fc.pr_da_cli(self.tmp, "p", ref="melhoria/x", base=base, branch="melhoria/x", previo=previo)
                     self.assertEqual(saida, [] if previo else [self.FALTA])
