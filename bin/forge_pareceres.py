@@ -421,7 +421,7 @@ def proxy_do_ambiente(raiz, env):
     saida = subprocess.run(["git", f"--git-dir={os.devnull}", "config", "--no-includes", "-z", "--get-regexp", PROXY_DO_AMBIENTE],
                            cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env | do_git | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}).stdout
-    return [item.partition("\n")[::2] for item in saida.split("\0") if item]
+    return [par.partition("\n")[::2] for par in saida.split("\0")[:-1]]  # cada par termina em NUL
 
 
 def config_repassada(raiz, env):
