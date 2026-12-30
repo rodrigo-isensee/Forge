@@ -3161,12 +3161,13 @@ def conferidos_do_historico(raiz, texto):
 
 def motivo_do_ilegivel(raiz, p):
     """HIST-PARECER-SHA-NAO-COMMIT: por que o git não lê o `parecer conferido` P. O objeto que não é commit não se resolve com git
-    fetch (o blob pede a linha de correção); o ausente e o commit sem pai seguem com o texto de antes."""
+    fetch (o blob pede a linha de correção); o ausente e o commit sem pai mandam buscar o próprio sha: o git fetch sem ele não traz o
+    commit de PR com a branch apagada (E900.1068)."""
     tipo = git(raiz, "cat-file", "-t", p)[1]  # o ausente: vazio
     if tipo not in ("", "commit"):
         dica = f": grave depois dele `parecer conferido <commit do parecer> (no lugar do blob {p[:8]})`" if tipo == "blob" else ""
         return f"não é commit ({tipo}){dica} (HIST-PARECER-SHA-NAO-COMMIT)"
-    return "o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
+    return f"o git não lê o commit nem o pai dele; rode git fetch origin {p} (VOLTAS-REVISOR-WT)"
 
 
 def ultimos_do_historico(raiz, texto, branch=None, ref="HEAD"):

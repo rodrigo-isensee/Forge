@@ -19,7 +19,7 @@ from test_volta_por_delta import SHA_FALSO  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 REVIEW, SEGURANCA = "docs/reviews/x.md", "docs/security/x.md"
-ANTIGO = "o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
+AUSENTE = "o git não lê o commit nem o pai dele; rode git fetch origin {} (VOLTAS-REVISOR-WT)"
 
 
 def linha(sha, resto="(review E1.1 aprovado)", minuto=10):
@@ -72,8 +72,8 @@ class Leitura(Base):
         self.assertEqual(fc.motivo_do_ilegivel(self.repo, self.x),
                          f"não é commit (blob): grave depois dele `parecer conferido <commit do parecer> (no lugar do blob "
                          f"{self.x[:8]})` (HIST-PARECER-SHA-NAO-COMMIT)")
-        self.assertEqual(fc.motivo_do_ilegivel(self.repo, SHA_FALSO), ANTIGO)  # o ausente: o texto de antes, com o git fetch
-        self.assertEqual(fc.motivo_do_ilegivel(self.repo, self.base), ANTIGO)  # o commit sem pai também
+        self.assertEqual(fc.motivo_do_ilegivel(self.repo, SHA_FALSO), AUSENTE.format(SHA_FALSO))  # o ausente: o git fetch do próprio sha
+        self.assertEqual(fc.motivo_do_ilegivel(self.repo, self.base), AUSENTE.format(self.base))  # o commit sem pai também
 
     def test_a1_commit_ausente_nunca_sai_pela_correcao(self):
         self.assertEqual(self.ler(linha(SHA_FALSO), correcao(self.p1, SHA_FALSO[:8])), ({REVIEW: self.p1}, [SHA_FALSO]))
