@@ -64,7 +64,7 @@
       "arquivo": "bin/forge-copia",
       "de": "    with sem_sinal():  # sem os arquivos",
       "para": "    with contextlib.nullcontext():  # sem os arquivos",
-      "testes": ["tests.test_copia_criacao_desfaz.GitAindaCriando.test_com_o_registro_ainda_sem_head"]
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_worktree_parada_em_cada_ponto"]
     },
     {
       "id": "CD47",
