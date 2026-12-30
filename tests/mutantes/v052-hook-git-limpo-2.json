@@ -1,0 +1,47 @@
+{
+  "pedido": "v052-hook-git-limpo-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "sem o registro do git, a recusa segue pelo código de saída",
+      "arquivo": "hooks/parecer.py",
+      "de": "    except OSError:  # o git não chegou a rodar",
+      "para": "    except ZeroDivisionError:  # o git não chegou a rodar",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "senha que falta é falta de credencial",
+      "arquivo": "hooks/parecer.py",
+      "de": "(?:Username|Password)",
+      "para": "Username",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_erro_do_git_diz_se_falta_credencial",
+        "tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_https"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "credencial recusada pelo remoto é falta de credencial",
+      "arquivo": "hooks/parecer.py",
+      "de": "|Authentication failed for\")",
+      "para": "\")",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_erro_do_git_diz_se_falta_credencial"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "o erro do git que não é de credencial fica com o texto geral",
+      "arquivo": "hooks/parecer.py",
+      "de": "sem_credencial = codigo and falta_credencial(eventos)",
+      "para": "sem_credencial = codigo and True",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_erro_do_git_diz_se_falta_credencial"
+      ]
+    }
+  ]
+}

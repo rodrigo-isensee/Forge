@@ -19,7 +19,8 @@ AGREGADO = "pareceres"
 ESTADOS = {"aprovado": "success", "riscos-aceitos": "success", "reprovado": "failure"}
 TETO_DA_DESCRICAO = 140  # limite do GitHub; acima, recusa (M7.1)
 DESCRICAO_APROVADA = re.compile(r"^(aprovado|riscos-aceitos) · sha256 [0-9a-f]{64} · ")
-REMOTO = re.compile(r"(?:(?:https|ssh)://(?:[^@/]+@)?|[^@/:]+@)([^/:@]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?")  # M18.1 (A1: sem http://)
+# M18.1 (A1: sem http://). E900.954: só a forma que o git lê igual; o usuário e o host sem `?` nem `#`, e a sem esquema com o `:` do ssh
+REMOTO = re.compile(r"(?:(?:https|ssh)://(?:[^@/?#]+@)?|[^@/:?#]+@(?=[^/]+:))([^/:@?#]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?")
 URL_DO_PR = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/[0-9]+")
 URL_DO_COMENTARIO = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)#issuecomment-([0-9]+)")  # M6.1
 DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]{64}) · [0-9]+ bloqueantes · [0-9]+ recomendados")

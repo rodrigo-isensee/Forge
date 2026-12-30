@@ -3,6 +3,7 @@ local atrás de um `ssh` falso, `gh` falso e, no https, um proxy local fechado."
 import ast
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -87,7 +88,59 @@ class ConfigDaCopia(saida.Promocao):
         r = self.hook(saida.PRONTO)
         self.assertFalse(self.marca.exists())
         self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("não li o remoto: o git ls-remote saiu com 128", r.stderr)
+        self.assertIn("não li o remoto: falta a credencial do seu usuário", r.stderr)
+        self.assertNotIn("127.0.0.1", r.stderr)  # nem o erro cru do git nem o endereço
+
+
+class EnderecoLido(saida.Promocao):
+    """O endereço conferido é o que a leitura do remoto usa. O `ssh` falso responde por qualquer host: sem a recusa, passaria."""
+    FORA = "o origin desta cópia não é o repositório do Forge"
+
+    def recusado_pelo_origin(self, **ambiente):
+        r = self.hook(saida.PRONTO, **ambiente)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn(self.FORA, r.stderr)
+        self.assertNotIn("outro.invalid", r.stderr)
+        self.assertEqual(self.gh_chamadas(), [])
+
+    def test_forma_que_o_git_le_de_outro_jeito(self):
+        self.pronta()
+        self.marcar()
+        repo = "github.com/rodrigo-isensee/Forge"
+        subprocess.run(["git", "clone", "-q", "--mirror", str(self.remoto), str(self.proj / f"git@{repo}")], check=True, env=self.env)
+        for url in (f"https://outro.invalid#@{repo}", f"https://outro.invalid?@{repo}", f"ssh://outro.invalid#@{repo}",
+                    f"ssh://outro.invalid?@{repo}", "outro.invalid#@github.com:rodrigo-isensee/Forge",
+                    f"git@{repo}"):  # a última, sem o `:`, é uma pasta para o git
+            self.git("config", "remote.origin.url", url)
+            with self.subTest(url=url):
+                self.recusado_pelo_origin()
+
+    def test_formas_legitimas_seguem_aceitas(self):
+        remoto = parecer.forge_check().modulo_do_bin("forge_pareceres").REMOTO
+        for base in ("https://github.com/", "https://usuario@github.com/", "https://usuario:senha@github.com/", "ssh://github.com/",
+                     "ssh://git@github.com/", "git@github.com:"):
+            for fim in ("", ".git", "/", ".git/"):
+                with self.subTest(base=base, fim=fim):
+                    self.assertEqual(remoto.fullmatch(f"{base}dono/repo{fim}").groups(), ("github.com", "dono", "repo"))
+
+    def test_desvio_na_config_da_copia(self):
+        self.pronta()
+        self.marcar()
+        self.git("config", "url.ssh://git@outro.invalid/.insteadOf", "git@github.com:")
+        self.recusado_pelo_origin()
+
+    def test_desvio_no_ambiente_da_sessao(self):
+        self.pronta()
+        self.marcar()
+        self.recusado_pelo_origin(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="url.ssh://git@outro.invalid/.insteadOf",
+                                  GIT_CONFIG_VALUE_0="git@github.com:")
+
+    def test_ambiente_que_conserta_o_origin_da_copia_nao_basta(self):
+        self.pronta()
+        self.marcar()
+        self.git("remote", "set-url", "origin", "ssh://git@outro.invalid/rodrigo-isensee/Forge")
+        self.recusado_pelo_origin(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="url.ssh://git@github.com/.insteadOf",
+                                  GIT_CONFIG_VALUE_0="ssh://git@outro.invalid/")
 
 
 class Recusas(saida.Promocao):
@@ -115,12 +168,41 @@ class Recusas(saida.Promocao):
         return git, erro.getvalue()
 
     def test_leitura_sem_resposta_ou_com_erro_recusa(self):
-        for erro in (subprocess.TimeoutExpired("git", 5), OSError("x"), ValueError("x")):
+        for erro in (subprocess.SubprocessError("x"), OSError("x"), ValueError("x")):
             with self.subTest(erro=erro):
                 self.assertIn(f"não li o remoto ({type(erro).__name__})", self.recusado(side_effect=erro)[1])
         git, texto = self.recusado(return_value=(128, ""))
         self.assertIn("não li o remoto: o git ls-remote saiu com 128", texto)
-        self.assertEqual(git.call_args.kwargs["ambiente"], {**parecer.SEM_SUBSTITUICAO, "GIT_TERMINAL_PROMPT": "0"})
+        ambiente = dict(git.call_args.kwargs["ambiente"])
+        self.assertFalse(Path(ambiente.pop("GIT_TRACE2_EVENT")).parent.exists())  # a pasta do registro sumiu
+        self.assertEqual(ambiente, {**parecer.SEM_SUBSTITUICAO, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"})
+
+    def test_prazo_vencido_diz_o_limite(self):
+        texto = self.recusado(side_effect=subprocess.TimeoutExpired(["git", "https://u:segredo@exemplo.invalid"], 5))[1]
+        self.assertIn("não li o remoto: prazo vencido, sem resposta do git em 5 s. Corrigir: confira a rede e tente de novo", texto)
+        self.assertNotIn("exemplo.invalid", texto)
+
+    def test_erro_do_git_diz_se_falta_credencial(self):
+        endereco = "'https://u@exemplo.invalid'"
+        for erro, causa in ((f"could not read Username for {endereco}: terminal prompts disabled", "falta a credencial"),
+                            (f"could not read Password for {endereco}: terminal prompts disabled", "falta a credencial"),
+                            (f"Authentication failed for {endereco}", "falta a credencial"),
+                            (f"unable to access {endereco}: Could not resolve host", "o git ls-remote saiu com 128")):
+            def falha(*_, ambiente, erro=erro):
+                Path(ambiente["GIT_TRACE2_EVENT"]).write_text(json.dumps({"event": "error", "msg": erro}), encoding="utf-8")
+                return 128, ""
+            with self.subTest(erro=erro):
+                texto = self.recusado(side_effect=falha)[1]
+                self.assertIn(f"não li o remoto: {causa}", texto)
+                self.assertIn("tente de novo", texto)  # o caminho de volta cabe na mensagem
+                self.assertNotIn("exemplo.invalid", texto)
+
+    def test_leitura_que_deu_certo_depois_de_um_erro_registrado_vale(self):
+        def certo(*_, ambiente):
+            Path(ambiente["GIT_TRACE2_EVENT"]).write_text("Authentication failed for 'x'", encoding="utf-8")
+            return 0, "lido"
+        with mock.patch.object(parecer, "git", side_effect=certo):
+            self.assertEqual(parecer.git_na_promocao(AQUI, "o remoto", "ls-remote", "origin"), "lido")
 
     def test_programa_da_promocao_nao_recebe_git_herdado(self):
         with mock.patch.dict(os.environ, {"GIT_DIR": "/nao-existe"}):
