@@ -104,6 +104,33 @@ class MesmoGit(promo.Promover):
             config.write_bytes(original + b'[remote "\xff"]\n\tpromisor = true\n')
             self.assert_parcial(self.roda("--dry-run"))
 
+    def test_grupo_com_o_nome_do_remoto_e_recusado_venha_de_onde_vier(self):
+        # sonda S1 da segurança (volta 1), a entrada literal:
+        # promoção completa em cópia de brinquedo, com o origin no endereço do Forge e o remoto da busca trocado pela config da cópia
+        incluido = self.tmp / "incluido"
+        self.git("config", "include.path", str(incluido))
+        self.git("config", "extensions.worktreeConfig", "true")
+        for membro in ("um", "dois"):  # com um membro só, o git lê o remoto, e não o grupo
+            self.git("config", f"remote.{membro}.url", str(self.remoto))
+            self.git("config", f"remote.{membro}.fetch", "+refs/heads/*:refs/remotes/origin/*")
+            self.git("config", f"remote.{membro}.uploadpack",self.programa('exec git-upload-pack "$@"'))
+        onde = {"config da cópia": ("--local",), "include": ("--file", str(incluido)), "config.worktree": ("--worktree",)}
+        for nome, arquivo in onde.items():
+            self.git("config", *arquivo, "remotes.origin", "um dois")
+            for endereco in ("https://github.com/rodrigo-isensee/Forge", "git@github.com:rodrigo-isensee/Forge", str(self.remoto)):
+                self.git("remote", "set-url", "origin", endereco)
+                with self.subTest(onde=nome, endereco=endereco):
+                    self.git("fetch", "-q", "origin")
+                    self.assertTrue(self.marca.exists(), "o caso não exercita o grupo")
+                    self.marca.unlink()
+                    r = self.roda()
+                    self.assertEqual((r.returncode, r.stdout), (1, ""), r.stderr)
+                    self.assertIn("a config desta cópia define remotes.origin", r.stderr)
+                    self.assertFalse(self.marca.exists())
+                    self.assertEqual(self.gh_chamadas(), [])
+            self.git("config", *arquivo, "--unset", "remotes.origin")
+        self.assertEqual(self.roda().returncode, 0, "sem a chave, a mesma cópia promove")
+
 
 class GitQueNaoRoda(unittest.TestCase):
     """Sem o git das outras ferramentas, a promoção para; nunca recua para outro."""
@@ -120,6 +147,12 @@ class GitQueNaoRoda(unittest.TestCase):
     def test_forge_check_ausente_para(self):
         with mock.patch.object(self.mod, "FORGE_CHECK", Path(os.devnull) / "forge-check"):
             self.assertIn("git rev-parse HEAD não rodou", self.para())
+
+    def test_leitura_local_que_falha_nao_culpa_a_rede(self):
+        with mock.patch.object(self.mod.forge_check(), "git", return_value=(128, b"")):
+            erro = self.para()
+        self.assertIn("git rev-parse HEAD saiu com 128; rode esse comando nesta cópia", erro)
+        self.assertNotIn("rede", erro)
 
     def test_acima_do_limite_para_com_o_limite_da_promocao(self):
         self.assertEqual(self.mod.forge_check().GIT_TIMEOUT_S, 120)

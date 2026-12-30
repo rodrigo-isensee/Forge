@@ -76,7 +76,7 @@
       "id": "G8",
       "guarda": "a cópia parcial é conferida antes de qualquer passo",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "    recusar_copia_parcial()\n",
+      "de": "    recusar_config_da_copia()\n",
       "para": "",
       "testes": [
         "tests.test_promover_git_limpo.MesmoGit.test_copia_parcial_e_recusada_sem_buscar_objeto"

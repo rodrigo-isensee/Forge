@@ -1020,16 +1020,8 @@ class RefsPeloNomeInteiro(Promover):
 
     def test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr(self):
         self.pronta()
-        spec = importlib.util.spec_from_file_location("promover_homolog", SCRIPT)
-        modulo = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(modulo)
-        antes = os.getcwd()
-        self.addCleanup(os.chdir, antes)
-        os.chdir(self.proj)
-        with mock.patch.dict(os.environ, self.env, clear=True):
-            r = modulo.git("rev-list", "--count", "HEAD")
-        os.chdir(antes)
-        self.assertEqual(r.stderr, "")
+        r = self.roda("--dry-run")  # o stderr do processo: o do git não chega a quem roda
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
 
     def test_fetch_segue_com_a_configuracao_do_ambiente(self):
         self.pronta()

@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-promover-git-limpo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "V1",
+      "guarda": "o grupo de remotos com o nome do origin para antes da busca",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if \"remotes.origin\" in nomes:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_grupo_com_o_nome_do_remoto_e_recusado_venha_de_onde_vier"
+      ]
+    },
+    {
+      "id": "V2",
+      "guarda": "a leitura local que falha não culpa a rede",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "configuração desta cópia\" if args[0] == \"fetch\"",
+      "para": "configuração desta cópia\" if True",
+      "testes": [
+        "tests.test_promover_git_limpo.GitQueNaoRoda.test_leitura_local_que_falha_nao_culpa_a_rede"
+      ]
+    },
+    {
+      "id": "V3",
+      "guarda": "a busca que falha manda conferir a rede",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "configuração desta cópia\" if args[0] == \"fetch\"",
+      "para": "configuração desta cópia\" if False",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_busca_que_falha_para_com_o_comando_e_a_correcao"
+      ]
+    },
+    {
+      "id": "V4",
+      "guarda": "o stderr do git não chega a quem roda a promoção",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "codigo, saida = forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO)",
+      "para": "codigo, saida = (lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", *args], stdout=subprocess.PIPE, env=os.environ | SEM_SUBSTITUICAO))",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr"
+      ]
+    }
+  ]
+}

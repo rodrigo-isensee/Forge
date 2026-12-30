@@ -28,7 +28,8 @@ As refs se leem pelo nome inteiro (`refs/remotes/origin/...`, `show-ref --verify
 release, a conferência recusa o clone com `git replace`, pai enxertado, história rasa ou commit-graph que não confere,
 porque o forge-check não os ignora. Só essas quatro formas: objeto adulterado à mão no clone não é detectado.
 --dry-run: roda só as leituras locais dos passos 1 a 3, o forge-check pr inclusive (nenhum fetch, nenhum gh, nenhum PR, nenhuma escrita) e descreve 4 a 7.
-Todo git roda pelo `git()` do bin/forge-check ao lado, como as outras ferramentas; a cópia parcial (clone com --filter) para.
+Todo git roda pelo `git()` do bin/forge-check ao lado, como as outras ferramentas; param a cópia parcial (clone com --filter)
+e a que define um grupo de remotos com o nome do `origin` (`remotes.origin`).
 Sem --dry-run, antes do passo 1 roda `git fetch origin` (atualiza as refs remotas; é a única escrita local).
 Código de saída: 0 pronta para o merge direto (checks obrigatórios verdes; ou dry-run sem problema); 1 parou (inclui
 check vermelho); 3 preparada, mas o rótulo do dono por vir (rode de novo); 4 checks pendentes ou ainda sem check,
@@ -94,16 +95,22 @@ def git(*args, ok_vazio=False, cru=False):
     except OSError as erro:  # sem o git ou sem o forge-check ao lado: nunca o git direto
         parar(f"{comando} não rodou: {erro}")
     if codigo and not ok_vazio:
-        parar(f"{comando} saiu com {codigo}; confira a rede, a credencial e a configuração desta cópia")
+        parar(f"{comando} saiu com {codigo}; " + ("confira a rede, a credencial e a configuração desta cópia" if args[0] == "fetch"
+                                                 else "rode esse comando nesta cópia para ver o erro do git"))
     texto = saida.decode("utf-8", "replace" if cru else "strict")
     if not cru:
         texto = texto.replace("\r\n", "\n").replace("\r", "\n")
     return subprocess.CompletedProcess(args, codigo, texto, "")
 
 
-def recusar_copia_parcial():
-    """O `git()` não busca o objeto que falta, e a leitura dele pareceria arquivo ausente: a cópia parcial para aqui."""
+def recusar_config_da_copia():
+    """Antes de qualquer passo, a config que muda o que a promoção lê para aqui, venha do arquivo que vier. Na cópia parcial, o
+    `git()` não busca o objeto que falta, e a leitura dele pareceria arquivo ausente. Com o grupo `remotes.origin`, a busca leria os
+    remotos do grupo no lugar do `origin`."""
     nomes = git("config", "--list", "--name-only", "-z", cru=True).stdout.split("\0")
+    if "remotes.origin" in nomes:
+        parar("a config desta cópia define remotes.origin, um grupo com o nome do remoto, e a busca não leria o origin; ache a chave "
+              "com git config --show-origin --get-all remotes.origin, tire-a e rode de novo")
     if any(n.endswith((".promisor", ".partialclonefilter", "extensions.partialclone")) for n in nomes):
         parar("esta cópia é parcial (a config tem partialClone, partialclonefilter ou promisor): pode faltar objeto, e a "
               "promoção não o busca durante a leitura; rode numa cópia completa (git clone sem --filter)")
@@ -569,7 +576,7 @@ def principal():
         nome = None
     if nome != "forge":
         parar("este não é o repositório do Forge (sem .claude-plugin/plugin.json com name forge); a promoção é do tech-lead no Forge (R-CONTRIB)")
-    recusar_copia_parcial()
+    recusar_config_da_copia()
     sys.exit(conferir_ref(args.conferir_ref, args.homolog) if args.conferir_ref is not None else promover(args))
 
 

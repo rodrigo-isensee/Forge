@@ -6,7 +6,7 @@ Propósito: tirar da conversa os passos determinísticos da promoção `develop`
 ```bash
 scripts/promover-homolog.py [--dry-run] [--ref origin/develop] [--base origin/homolog]
 ```
-Rode na raiz do repositório do Forge (fora dele, ou sem `.claude-plugin/plugin.json` com `"name": "forge"`, o script para). Só aceita o par `develop` → `homolog`; qualquer outro, a `main` inclusive, é recusado (`R-MAIN`, `R-FLUXO`).
+Rode na raiz do repositório do Forge (fora dele, ou sem `.claude-plugin/plugin.json` com `"name": "forge"`, o script para). Só aceita o par `develop` → `homolog`; qualquer outro, a `main` inclusive, é recusado (`R-MAIN`, `R-FLUXO`). Antes de qualquer passo, também para na cópia parcial (`git clone --filter`) e na que define `remotes.origin`, um grupo de remotos com o nome do `origin`; a mensagem diz como corrigir.
 
 ## Passos (em ordem; para no primeiro erro)
 1. Refs: `origin/develop` tem commit que `origin/homolog` não tem; senão para com "nada a promover".
