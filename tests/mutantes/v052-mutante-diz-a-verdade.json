@@ -51,6 +51,26 @@
       "testes": [
         "tests.test_mutante_diz_a_verdade.CondicaoEditada.test_o_par_sem_nome_em_comum_fica_gasto_e_nao_solta_outro"
       ]
+    },
+    {
+      "id": "DV-M6",
+      "guarda": "o log de prova vazio ou cortado manda apagar, sem dizer que é de outra branch",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if texto.count(\"\\n\") < 2:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.LogDeProvaCortado.test_log_vazio_ou_cortado_recusa_e_manda_apagar"
+      ]
+    },
+    {
+      "id": "DV-M7",
+      "guarda": "o log que a própria rodada acabou de criar, vazio, não é recusado",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if texto and (recusa := ",
+      "para": "        if (recusa := ",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_dois_itens_com_o_mesmo_tmpdir_gravam_logs_distintos_cada_um_com_a_sua_prova"
+      ]
     }
   ]
 }

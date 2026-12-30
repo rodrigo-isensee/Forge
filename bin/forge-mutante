@@ -44,7 +44,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            todo caractere fora de `[A-Za-z0-9._-]` trocado por `-`): `head=<sha40>`, `branch=<branch>`, a saída (com o
            `só os ids:` do --ids e o `base=` do --base) e `rc=<n>`, a forma que o `forge-check entrega --mutantes` lê
            (MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES). Cada item tem o seu log, e a prova de outro não aparece: o log de outra
-           branch com o mesmo nome, o link simbólico no lugar do log e o HEAD sem branch saem 2, antes de rodar e sem escrever.
+           branch com o mesmo nome, o link simbólico no lugar do log e o HEAD sem branch saem 2, antes de rodar e sem escrever;
+           o log vazio ou cortado também, com a orientação de apagá-lo.
   --prazo  por execução de testes, em segundos (padrão 600)
   --processos  quantos mutantes rodam de cada vez, de 1 a 4 (padrão 1, em série); cada um na sua cópia, e o veredito é o
            mesmo em série e em paralelo. Um erro ou o sinal encerra todos e apaga as cópias; um processo que falha não conta como morto
@@ -1559,6 +1560,18 @@ def anotar(segundos, codigo):
         print(f"forge-mutante: aviso: não gravei {LOG} ({erro}); o veredito acima vale.", file=sys.stderr)
 
 
+def recusa_do_log(caminho, branch, texto):
+    """Por que o log de prova que já existe, com este `texto`, não serve à `branch`; None se a 2.ª linha é a dela. O vazio
+    ou cortado não diz de quem é: só a pessoa o apaga."""
+    dono = texto.splitlines()[1:2]
+    if dono == [f"branch={branch}"]:
+        return None
+    if texto.count("\n") < 2:
+        return (f"o log de prova {caminho} está vazio ou cortado, sem a linha da branch; se nenhuma rodada o está gravando, "
+                "apague-o e rode de novo")
+    return f"o log de prova {caminho} não é da branch {branch} (2.ª linha: {''.join(dono)!r})"
+
+
 def log_da_branch():
     """MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES (E1.688): (caminho, branch) do log de prova da rodada, por branch, no TMPDIR
     comum a todos os agentes; o log que já existe só se reusa se for da mesma branch. A recusa sai como texto (str)."""
@@ -1576,10 +1589,7 @@ def log_da_branch():
     except OSError as erro:
         return f"log de prova ilegível ({caminho}: {erro})"
     with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as f:
-        dono = f.read(4096).splitlines()[1:2]
-    if dono != [f"branch={branch}"]:
-        return f"o log de prova {caminho} não é da branch {branch} (2.ª linha: {''.join(dono)!r})"
-    return caminho, branch
+        return recusa_do_log(caminho, branch, f.read(4096)) or (caminho, branch)
 
 
 class Eco(io.TextIOBase):
@@ -1606,8 +1616,8 @@ def com_log(caminho, branch, sha, preambulo, rodada):
         return 2
     with f:
         texto = f.read(4096)
-        if texto and texto.splitlines()[1:2] != [f"branch={branch}"]:
-            print(f"forge-mutante: o log de prova {caminho} não é da branch {branch}. Nada foi executado.", file=sys.stderr)
+        if texto and (recusa := recusa_do_log(caminho, branch, texto)):  # vazio: o que o O_CREAT acabou de criar
+            print(f"forge-mutante: {recusa}. Nada foi executado.", file=sys.stderr)
             return 2
         f.seek(0)
         f.truncate()

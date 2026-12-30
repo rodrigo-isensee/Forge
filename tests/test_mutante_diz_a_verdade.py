@@ -115,5 +115,58 @@ class CondicaoEditada(unittest.TestCase):
                               ["apagada · lib.py:1(base) · not alfa in beta", "apagada · lib.py:3(base) · gama"])
 
 
+class LogDeProvaCortado(unittest.TestCase):
+    """O log vazio ou sem a linha inteira da branch segue recusado, e a recusa diz o que fazer; o de outra branch, não."""
+    CORTADOS = ("", "head=" + "1" * 40, "head=" + "1" * 40 + "\nbranch=melho")
+
+    def setUp(self):
+        self.f = carregar()
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.log = Path(self._t.name) / "forge-mutantes-melhoria-a.log"
+
+    def da_branch(self):
+        with mock.patch.object(self.f, "git", return_value="melhoria/a\n"), \
+                mock.patch.object(self.f.tempfile, "tempdir", self._t.name):
+            return self.f.log_da_branch()
+
+    def gravar(self):
+        """(código, stderr, se a rodada rodou) da reconferência na hora de gravar."""
+        rodou = []
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as erro:
+            codigo = self.f.com_log(self.log, "melhoria/a", "0" * 40, "", lambda: rodou.append(1) or 0)
+        return codigo, erro.getvalue(), bool(rodou)
+
+    def test_log_vazio_ou_cortado_recusa_e_manda_apagar(self):
+        for texto in self.CORTADOS:
+            with self.subTest(texto):
+                self.log.write_text(texto, encoding="utf-8")
+                recusa = self.da_branch()
+                self.assertIsInstance(recusa, str)
+                self.assertIn(f"o log de prova {self.log} está vazio ou cortado", recusa)
+                self.assertIn("apague-o e rode de novo", recusa)
+                self.assertEqual(self.log.read_text(encoding="utf-8"), texto)
+
+    def test_log_cortado_depois_da_conferencia_recusa_com_a_mesma_orientacao(self):
+        for texto in self.CORTADOS[1:]:  # o vazio aqui é o que a própria rodada acabou de criar
+            with self.subTest(texto):
+                self.log.write_text(texto, encoding="utf-8")
+                codigo, erro, rodou = self.gravar()
+                self.assertEqual((codigo, rodou), (2, False))
+                self.assertIn("apague-o e rode de novo. Nada foi executado.", erro)
+                self.assertEqual(self.log.read_text(encoding="utf-8"), texto)
+
+    def test_log_inteiro_de_outra_branch_recusa_sem_mandar_apagar(self):
+        self.log.write_text("head=" + "1" * 40 + "\nbranch=melhoria-a\nrc=0\n", encoding="utf-8")
+        for recusa in (self.da_branch(), self.gravar()[1]):
+            self.assertIn("não é da branch melhoria/a (2.ª linha: 'branch=melhoria-a')", recusa)
+            self.assertNotIn("apague", recusa)
+
+    def test_log_da_mesma_branch_se_reusa(self):
+        self.log.write_text("head=" + "1" * 40 + "\nbranch=melhoria/a\nrc=0\n", encoding="utf-8")
+        self.assertEqual(self.da_branch(), (self.log, "melhoria/a"))
+        self.assertEqual(self.gravar()[::2], (0, True))
+
+
 if __name__ == "__main__":
     unittest.main()
