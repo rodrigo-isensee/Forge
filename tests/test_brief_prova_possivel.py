@@ -88,11 +88,59 @@ class ProvaDaVolta(pq.eb.Repo):
         self.assertIn("- PQ-2 (cmd, do autor): `forge-check entrega --pedido exemplo --branch melhoria/x --etapa codigo --so-leitura`", saida)
         self.assertEqual([log for log in LOGS if log in saida], [])
         self.assertIn("- PQ-3 (cmd, do autor): `bin/forge-mutante --cobertura", saida)
+        self.assertIn(AutorNaoEsperaOCi.RELATE, linha_com(saida, "forge-check entrega "))
 
     def test_fora_do_forge_a_volta_diz_como_gravar(self):
         saida = self.volta("src/app.py", False)
         self.assertIn("- grave a rodada de mutantes em ", saida)
         self.assertIn(RECEITA, linha_com(saida, "- logs do PQ da entrega: "))
+
+
+class AutorNaoEsperaOCi(unittest.TestCase):
+    """ESPERAR-ESTADO-ESPERA, corte 1 (v052 E900.1222): no Forge, o autor entrega com o CI em curso; a conferência da entrega e o
+    merge seguem exigindo o CI verde, e os guias dizem quem acompanha os checks."""
+    setUp, gerar = base.Gerar.setUp, base.Gerar.gerar
+    RELATE = "não espere o CI: relate `pendente: CI em curso`, não `não cumprido`, e entregue"
+    GUIAS = ("skills/briefs-e-conferencia/autor-ate-o-merge.md", "skills/esperar-estado/SKILL.md")
+
+    def test_no_forge_as_duas_provas_que_leem_o_ci_aceitam_a_pendencia(self):
+        for pr in (({}, None), COM_PR, (None, "sem gh")):
+            with self.subTest(pr=pr):
+                saida = self.gerar("codigo", "E1.1", pr=pr)
+                for prova in ("forge-check entrega ", "`gh pr checks <n>`"):
+                    linha = linha_com(saida, prova)
+                    self.assertIn(self.RELATE, linha)
+                    self.assertIn("a sessão principal acompanha, o vermelho volta a você", linha)
+                    self.assertIn("conferência e merge exigem o CI verde", linha)
+                self.assertEqual(saida.count("CI em curso"), 2)
+
+    def test_fora_do_forge_e_no_parecer_nada_muda(self):
+        self.assertNotIn("CI em curso", self.gerar("codigo", "E1.1", forge=False))
+        for etapa in fc.ETAPAS_DE_PARECER:
+            with self.subTest(etapa=etapa):
+                self.assertNotIn("CI em curso", self.gerar(etapa, "E1.4", destino=REVISOR, pr=COM_PR))
+
+    def test_ci_em_curso_reprova_na_entrega_e_no_merge(self):
+        head = "a" * 40
+        pr = {"number": 9, "headRefOid": head, "baseRefName": "develop", "title": "feat(x): y", "state": "OPEN", "isDraft": False}
+        for bucket, barra in (("pending", True), ("pass", False)):
+            checks = [{"name": par.split("/", 1)[1].replace(" (*)", " (x)"), "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
+            checks.append({"name": "bateria (python 3.14)", "bucket": bucket, "workflow": "CI"})
+            with self.subTest(bucket=bucket), mock.patch.object(fc, "gh_json", lambda raiz, *a: (pr if a[1] == "view" else checks, "")), \
+                    mock.patch.object(fc, "checks_exigidos", return_value=([], None)), mock.patch.object(fc, "sha_do_commit", return_value=head):
+                self.assertEqual([reprova for _, reprova in fc.prova_do_ci(self.tmp, "melhoria/x", head)], [barra])
+                self.assertEqual(len(fc.checks_do_head(self.tmp, head, "melhoria/x")), int(barra))
+
+    def test_os_guias_dizem_quem_acompanha(self):
+        for guia in self.GUIAS:
+            with self.subTest(guia=guia):
+                regra = linha_com((RAIZ / guia).read_text(encoding="utf-8"), "`pendente: CI em curso`")
+                self.assertIn("No Forge, o autor não espera o CI", regra)
+                self.assertRegex(regra, r"(?i)a sessão principal acompanha .*em até 15 min.* devolve o vermelho ao mesmo autor")
+        guia, skill = ((RAIZ / g).read_text(encoding="utf-8") for g in self.GUIAS)
+        self.assertIn("A conferência da entrega e o merge seguem exigindo o CI verde", linha_com(guia, "`pendente: CI em curso`"))
+        self.assertIn("salvo a regra 7", linha_com(skill, "6. **CI longo"))
+        self.assertIn("autor no Forge: regra 7", linha_com(skill, "| `fim=teto` |"))
 
 
 class ChecksEParecer(unittest.TestCase):

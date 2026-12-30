@@ -132,7 +132,7 @@
 # --corte (CORTE-PELO-CONTADOR, D4 do estudo determinístico; ordem do dono de 24/11: corte ao chegar a 20 itens): V1 busca develop, homolog
 # e main e lê a versão do plugin.json de cada uma e o PR homolog -> main aberto. Develop à frente da homolog (a marca mesclada): sem PR da
 # main aberto, V2 roda o --promover no commit que mudou a versão na develop (com o PR aberto, espera o dono). Homolog à frente da main sem
-# PR aberto: V3 abre o PR homolog -> main (o merge é só do dono), com o corpo citando os itens da versão com o rótulo afrouxa-regra. V4 lê o bin/forge-contador da origin/develop; com N de teto ou mais, V5
+# PR aberto: V3 abre o PR homolog -> main (o merge é só do dono), com o corpo citando os itens da versão com o rótulo afrouxa-regra. V4 lê o bin/forge-contador da origin/develop com o KANBAN.md do --quadro (N são cartões, não PRs; sem ele, não corta); com N de teto ou mais, V5
 # grava a marca (forge-changelog release <versão> numa cópia sem worktree sobre a origin/develop, FECHAR-ANEXAR-SEM-WORKTREE-REMOVE), envia melhoria/marca-<versão> e abre o PR em
 # rascunho para a develop, que segue o fluxo de sempre (pareceres e --laco). Ramo da marca já no origin, nada faz. Rodar de novo retoma.
 # CORTE-MARCA-PRONTA (v0481 E13.15): a seção sai com o dia local; o corpo do PR da marca traz a linha de teto que o 1c cobra e os pareceres
@@ -2605,7 +2605,11 @@ $itens")" \
     rotulo_da_promocao "$v_hom" "$url"
   fi
   passo V4 "contador da versão na develop (bin/forge-contador)"
-  linha="$(python3 -I "$(dirname "$eu")/forge-contador" --raiz . --ref refs/remotes/origin/develop)" || die "parou no passo V4: o forge-contador falhou (nada foi cortado)"
+  # CONTADOR-CONTA-CARTOES (v052 E900.1117, ordem do dono de 30/12): a versão fecha por entregas (cartões em Pronto), nunca por PRs; sem quadro, não corta
+  if [ -f "$quadro/KANBAN.md" ]; then
+    linha="$(python3 -I "$(dirname "$eu")/forge-contador" --raiz . --ref refs/remotes/origin/develop --quadro "$quadro/KANBAN.md")" || die "parou no passo V4: o forge-contador falhou (nada foi cortado)"
+    linha="${linha%%$'\n'*}"
+  else linha="não há $quadro/KANBAN.md; a versão fecha por cartões, não por PRs (use --quadro)"; fi
   echo "contador: $linha"
   [[ "$linha" =~ ^([0-9]+\.[0-9]+\.[0-9]+):\ ([0-9]+)\ de\ ([0-9]+)$ ]] || { echo "corte: sem contagem legível; nada a cortar."; return 0; }
   v="${BASH_REMATCH[1]}"
@@ -3020,20 +3024,23 @@ print(*citados - {p for p, _, _ in fc.conferidos_do_historico(raiz, texto)}, sep
 # FECHAR-BUSCA-PARECERES-CITADOS (v0478 E132.1): os commits de `parecer conferido <sha40>` do `## Histórico` do pedido (o de
 # ~/.forge-contrib, senão o da cópia principal deste repositório) que esta cópia não lê vêm só por leitura, sem ref nova nem FETCH_HEAD:
 # da origin pelo sha40, depois da cópia --principal (branch do parecer já apagada na origin). Os que faltam em todas viram aviso; o
-# veredito segue do forge-check pr (VOLTAS-REVISOR-WT).
+# veredito segue do forge-check pr (VOLTAS-REVISOR-WT). O pedido vem com as provas arquivadas (v052 E900.929); a parte que não confere para aqui.
 buscar_pareceres_citados() {
-  local d fonte falta=() fontes=(origin)
+  local d fonte texto="" falta=() fontes=(origin) forge_check_provas="${eu%/*}/forge_check_provas.py"
   if [ -n "$copia_principal" ]; then
     copia_principal="$(cd "$copia_principal" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)" \
       || die "parou antes do passo 1: --principal pede a pasta de uma cópia git (nada foi aberto nem buscado)"
     fontes+=("$copia_principal")
   fi
-  mapfile -t falta < <({ for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
+  for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
     [ -f "$d/docs/pedidos/$pedido.md" ] || continue
-    awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' "$d/docs/pedidos/$pedido.md" \
-      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p'
+    texto="$(python3 -I -c "$RODAR_CONFERIDO" "$forge_check_provas" "$(blob_conferido "bin/${forge_check_provas##*/}")" \
+      "$d/docs/pedidos/$pedido.md")" || die "parou antes do passo 1: não li o pedido $pedido com as provas arquivadas (motivo acima); nada foi aberto nem buscado"
     break
-  done; commits_dos_pareceres "$sha_conferido"; } | sort -u | faltam)
+  done
+  mapfile -t falta < <({ awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' <<<"$texto" \
+      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p'
+    commits_dos_pareceres "$sha_conferido"; } | sort -u | faltam)
   buscar_pelos_prs "${falta[@]}"
   mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
   tirar_as_corrigidas  # antes da busca pelo sha40: a correção já aqui poupa a busca do que não é commit
@@ -3297,6 +3304,7 @@ if [ "$ja_mesclado" = 0 ]; then
   # Sem a lista o passo nem roda: um forge-check sem o `parecer agregar` (o do plugin antes da versão) não para o fechamento dormente.
   # D3 (G2 R10): o caminho da lista sai do leitor único (LISTA_FECHADA do forge_pareceres.py ao lado, lido pela árvore sintática, sem
   # rodar o módulo), nunca copiado aqui; módulo ausente ou sem a constante para, sem merge.
+  # E900.1139: a lista é a do commit como o servidor o tem (--no-replace-objects), como no forge_pareceres.py.
   corpo_do_merge=() lista_fechada=""
   if [ "$alvo" = develop ]; then
     lista_fechada="$(python3 -I -c 'import ast, sys
@@ -3305,7 +3313,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
            and [getattr(a, "id", "") for a in n.targets] == ["LISTA_FECHADA"] and isinstance(n.value.value, str) and n.value.value))' \
       "${eu%/*}/forge_pareceres.py")" || die "parou no passo 3b: não li LISTA_FECHADA de ${eu%/*}/forge_pareceres.py; nada foi mesclado"
   fi
-  if [ "$alvo" = develop ] && git cat-file -e "$base_2b:$lista_fechada" 2>/dev/null; then
+  if [ "$alvo" = develop ] && git --no-replace-objects cat-file -e "$base_2b:$lista_fechada" 2>/dev/null; then
     passo "3b" "agregado: $check parecer agregar $pedido --ref $ref_check --base $base --branch $ref"
     linhas_parecer="$("$check" parecer agregar "$pedido" --ref "$ref_check" --base "$base" --branch "$ref")" \
       || die "parou no passo 3b: o agregado pareceres não ficou success (forge-check parecer agregar); nada foi mesclado"

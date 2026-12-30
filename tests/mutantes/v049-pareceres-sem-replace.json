@@ -15,12 +15,12 @@
     },
     {
       "id": "PSR2",
-      "guarda": "sem rede e sem o ref local da develop: dormente (None), não Recusa (o RQ2 espera a D-2)",
+      "guarda": "sem origin configurado e sem o ref local da develop: dormente (None), não Recusa",
       "arquivo": "bin/forge_pareceres.py",
       "de": "    if not tem_commit(raiz, alvo):  #",
       "para": "    if False:  #",
       "testes": [
-        "tests.test_forge_pareceres.ListaFechada.test_sem_rede_e_sem_ref_local_dormente"
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_sem_origin_e_sem_ref_local_dormente"
       ]
     },
     {

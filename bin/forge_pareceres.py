@@ -52,6 +52,8 @@ OPCOES_DE_REDE = {"ls-remote": ("--upload-pack=git-upload-pack",),
 HTTP_E_PROXY = r"^(http[.].*|remote[.].*[.]proxy(authmethod)?)$"
 PROGRAMAS_DE_REDE = (r"^(core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|alias[.].*|"
                      r"remote[.].*[.]uploadpack|protocol[.](.*[.])?allow|hook[.].*[.].*)$|" + HTTP_E_PROXY)
+# E900.1179: as únicas chaves do ambiente do git que o `git_lido` repassa; credencial, endereço, TLS e programa seguem fora
+PROXY_DO_AMBIENTE = r"^http[.](.*[.])?proxy(authmethod)?$"
 # E1.4219: o padrão do git para a chave http que nem o usuário define; fora daqui vale o vazio, que o git lê como ausente ou recusa
 # (o comando falha com aviso, e a chave da cópia não vale)
 HTTP_PADRAO = {b"sslverify": b"true", b"followredirects": b"initial", b"emptyauth": b"auto", b"useragent": b"git/2",
@@ -412,18 +414,30 @@ def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
     return None
 
 
+def proxy_do_ambiente(raiz, env):
+    """E900.1179: os pares (chave, valor) de `PROXY_DO_AMBIENTE` que quem chama pôs em `GIT_CONFIG_COUNT` ou `GIT_CONFIG_PARAMETERS`
+    (o `git -c`), sem `include`. O git os lê, com a cópia (`--git-dir`) e os arquivos do usuário fora desta leitura."""
+    do_git = {k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")}
+    saida = subprocess.run(["git", f"--git-dir={os.devnull}", "config", "--no-includes", "-z", "--get-regexp", PROXY_DO_AMBIENTE],
+                           cwd=raiz, capture_output=True, text=True, timeout=30,
+                           env=env | do_git | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}).stdout
+    return [par.partition("\n")[::2] for par in saida.split("\0")[:-1]]  # cada par termina em NUL
+
+
 def config_repassada(raiz, env):
     """As chaves `credential.*`, `safe.directory` e, da `http.*`, só o proxy e a autoridade do TLS (E1.4219) da config de sistema e da
     global, em `GIT_CONFIG_KEY_<n>` (escopo de comando, que vale para o `safe.directory`): seguem lidas pelo `git_lido`, e o
     `insteadOf` e o `include` delas ficam fora (A1 da segurança e do review de E1.721; lista positiva, AR-3). O `credential.helper`
     vazio, o primeiro par, zera os da config da cópia, lida antes, e mantém os do usuário, lidos depois (E1.3504). Para cada
-    ajudante deles, por nome, o apelido `credential-<nome>` vale `!false`: sem o programa instalado, o git usaria o da cópia."""
+    ajudante deles, por nome, o apelido `credential-<nome>` vale `!false`: sem o programa instalado, o git usaria o da cópia. O
+    proxy do ambiente (`proxy_do_ambiente`) entra depois e vence o dos arquivos, como no git."""
     pares = [("credential.helper", "")]
     for escopo in ("--system", "--global"):
         saida = subprocess.run(["git", "config", escopo, "--no-includes", "-z", "--get-regexp",
                                 r"^(credential\..*|safe\.directory|http\.(.*\.)?(proxy.*|sslca(info|path)))$"],
                                cwd=raiz, capture_output=True, text=True, timeout=30, env=env).stdout
         pares += [item.partition("\n")[::2] for item in saida.split("\0") if item]
+    pares += proxy_do_ambiente(raiz, env)
     for ajudante in [v for chave, v in pares if chave.endswith(".helper") and v[:1] not in ("", "!", "/")]:
         try:
             nome = shlex.split(f"credential-{ajudante}")[0]  # o git passa `git credential-<valor>` ao shell
@@ -592,10 +606,19 @@ def tem_commit(raiz, sha):
 def lista_fechada(raiz):
     """C2b (M20.1, transição por lista fechada): os números dos PRs que ainda valem pelo parecer em arquivo, lidos de
     `LISTA_FECHADA` (uma lista JSON de inteiros) na develop do `origin`, no commit que o `git ls-remote` lê (M10.1), nunca no head;
-    sem rede, no ref local; os objetos de `git replace` não valem (RQ1 da M10.2). Sem o arquivo, pelo `ls-tree`: None (dormente,
-    o caminho de arquivo segue); entrada que não é arquivo comum ou que não se lê: Recusa (RQ3). Commit remoto fora da cópia: um
+    sem `origin` configurado, no ref local; `origin` que não responde ou cuja config não se lê: Recusa (RQ2 da M10.2, E9 da ADR 0019);
+    os objetos de `git replace` não valem (RQ1 da M10.2). Sem o arquivo, pelo `ls-tree`: None (dormente, o caminho de arquivo
+    segue); entrada que não é arquivo comum ou que não se lê: Recusa (RQ3). Commit remoto fora da cópia: um
     `git fetch origin develop`; se segue fora, Recusa (falha fechada, M10.1). Conteúdo fora da forma: Recusa."""
-    saida = git_lido(raiz, "ls-remote", "origin", "refs/heads/develop")[1]  # sem rede, vazia; o padrão casa o fim do nome
+    cod, saida = git_lido(raiz, "ls-remote", "origin", "refs/heads/develop")  # o padrão casa o fim do nome
+    if cod and git_lido(raiz, "config", "--get-regexp", r"^remote\.origin\.")[0] != 1:  # 1: nenhuma chave, sem `origin`
+        raise Recusa("o origin não respondeu ao git ls-remote ou a config dele não se lê; a lista fechada não se lê (M10.2). Rode "
+                     "git ls-remote origin refs/heads/develop nesta cópia. Se ele falhar, corrija o que acusar (rede, credencial, "
+                     "endereço; só https, ssh e arquivo valem); se for a chave ssh na sessão do agente, o sandbox pode escondê-la: "
+                     "repita no seu terminal ou ponha o origin em https, com a credencial na config global do git. Se ele responder, a "
+                     "causa é o que esta leitura ignora por segurança: as variáveis GIT_* (menos o proxy), o insteadOf da config global "
+                     "e o core.sshCommand; grave no origin o endereço completo (git remote set-url origin <endereço>) e a chave ou o host "
+                     "no ~/.ssh/config. Depois, repita o comando")
     remoto = [x.split("\t")[0] for x in saida.splitlines() if x.endswith("\trefs/heads/develop")]
     if remoto and not tem_commit(raiz, remoto[0]):
         git_lido(raiz, "fetch", "-q", "origin", "develop")  # uma vez; o resultado vale pelo commit, não pelo código
@@ -604,7 +627,7 @@ def lista_fechada(raiz):
                          "a lista fechada não se lê (M10.1)")
     alvo = remoto[0] if remoto else "refs/remotes/origin/develop"
     if not tem_commit(raiz, alvo):  # com rede, o commit remoto já está na cópia (acima)
-        return None  # sem rede e sem o ref local: dormente, como antes (o RQ2 da M10.2 espera a D-2 do dono)
+        return None  # sem `origin` ou sem a develop nele, e sem o ref local: dormente
     cod, entrada = git_lido(raiz, "ls-tree", "--full-tree", alvo, "--", LISTA_FECHADA)
     if cod == 0 and not entrada:
         return None
