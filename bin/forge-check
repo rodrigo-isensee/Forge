@@ -12285,7 +12285,7 @@ def bloco_de_citacoes(raiz, citar):
 
 
 ETAPAS_DE_PARECER = ("review", "seguranca", "qa")  # as do hook `agentes` (Z10): o parecer não escreve a branch
-LINHA_DE_PARALELO = "- paralelo na mesma branch: parecer, lê a branch sem escrever nela (Z10)"
+LINHA_DE_PARALELO = "- paralelo na mesma branch: parecer; só ele vai à branch, pelo passo `envio`, e o resto dela não se toca (Z10)"
 LINHA_DO_GITHOOKS = ("- `.githooks/` é do usuário (o hook `conformidade` barra a escrita do agente): entregue o diff como proposta (um "
                      "`.patch` ou um bloco `diff` num documento de proposta), que o dono aplica; não edite o arquivo (K-252)")
 # BRIEF-PORTAO-REBASE (v0478 E91.1): o envio do parecer é o do papel e do pre-push; o merge entre pareceres em paralelo não se escreve
@@ -12585,6 +12585,16 @@ def url_do_origin(pasta):
     return git(pasta, "config", "--get", "remote.origin.url")[1].removesuffix("/").removesuffix(".git")  # sem ela, saída vazia
 
 
+# Forma fechada (G-5): a URL vai ao comando do brief; com usuário que não seja `git`, pode levar credencial e não casa
+ORIGEM_DE_CLONE = re.compile(r"\A(?:https?://|ssh://(?:git@)?|git@|/)[A-Za-z0-9._:/~-]+\Z")
+
+
+def origem_do_clone(raiz):
+    """O `--origem` do `forge-copia clone` no brief: a URL do `origin` de `raiz` como está na configuração, ou PREENCHER, que o selo
+    recusa, sem ela ou fora de `ORIGEM_DE_CLONE` (v052 E900.946)."""
+    return next(iter(ORIGEM_DE_CLONE.findall(git(raiz, "config", "--get", "remote.origin.url")[1])), PREENCHER)
+
+
 # COPIA-LEVE-DISCO (v049 E1.3988, K5): a cópia nova reaproveita as dependências já conferidas
 DEPS_DA_COPIA = "as dependências vêm pelo --instalar: nunca as instale nem as copie à mão"
 # COPIA-LEVE-DISCO (v049 E1.4193, corte 6): o `rm` no sandbox não tira o arquivo que ele protege, e a pasta fica para trás
@@ -12696,7 +12706,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             saida.append(LINHA_DE_ACHADOS)
         so_a_etapa = f"--etapa {coberta}" if coberta else "--etapa <a etapa do Cobre>"  # E3.48: o pedido inteiro leva minutos
         saida.append(f"- comece por `forge-check proximo {id_impresso} {so_a_etapa}` (passo, dono, bloqueios); {LINHA_DO_PROXIMO}")  # orkastery 6: o agente começa pela ferramenta
-        saida.append(f"- docs/pedidos/{sem_controle(caminho_pedido.name)}: só `## Escopo`, `## Etapas` e `## Decisões` e, do `## Histórico`, só as linhas que este brief cita; "
+        saida.append(f"- {caminho_impresso(caminho_pedido)}: só `## Escopo`, `## Etapas` e `## Decisões` e, do `## Histórico`, só as linhas que este brief cita; "
                      "nunca o pedido inteiro (docs/economia-de-tokens.md, regra 4)")
         reusar = etapa not in ETAPAS_DE_PARECER  # o revisor parte do head remoto, num clone novo (COPIA-REVISAO)
         copia = copia_sugerida(raiz, branch, papel_destino, reusar) if branch else None
@@ -12706,12 +12716,12 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             saida.append(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch {branch} e limpa; trabalhe nela, "
                          f"sem criar outra; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
-            saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino} --revisao --instalar` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
+            saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --origem {origem_do_clone(raiz)} --branch {branch} "
+                         f"--papel {papel_destino} --revisao --instalar` (o head remoto da branch, nunca git clone à mão); "
                          f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         elif copia and valor_de_shell_seguro("raiz", copia):  # CLONE-NOME-UNICO: dois agentes nunca na mesma cópia
-            saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino} --instalar` e o --origem do repositório (no Forge, worktree no lugar de clone); "
+            saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --origem {origem_do_clone(raiz)} --branch {branch} "
+                         f"--papel {papel_destino} --instalar` (no Forge, worktree no lugar de clone); "
                          f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         if revalidacao:
             saida.append(revalidacao)
@@ -13630,7 +13640,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
             if prova is not None:  # S5 (0.44.2): o PQ cita a execução capturada; lida do run.json, não roda de novo (vale no --so-leitura)
                 saida.append((f"{rotulo}: {sem_controle(prova[0])}", prova[1]))
                 continue
-            if comando and re.match(r"\s*forge-check entrega\b", comando.group(1)):
+            if comando and re.match(r"\s*(?:bin/)?forge-check entrega\b", comando.group(1)):
                 saida.append((f"{rotulo}: ok (é esta conferência)", False))
                 continue
             if so_leitura:

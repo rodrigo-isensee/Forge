@@ -17,8 +17,8 @@
       "id": "M2",
       "guarda": "a cópia nova do parecer leva --instalar",
       "arquivo": "bin/forge-check",
-      "de": "--revisao --instalar` e o --origem",
-      "para": "--revisao` e o --origem",
+      "de": "--revisao --instalar` (o head",
+      "para": "--revisao` (o head",
       "testes": [
         "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_parecer_traz_instalar_e_a_frase"
       ]
@@ -37,8 +37,8 @@
       "id": "M4",
       "guarda": "a cópia nova do código leva --instalar",
       "arquivo": "bin/forge-check",
-      "de": "--papel {papel_destino} --instalar` e o",
-      "para": "--papel {papel_destino}` e o",
+      "de": "--papel {papel_destino} --instalar` (no",
+      "para": "--papel {papel_destino}` (no",
       "testes": [
         "tests.test_brief_copia_instala.BriefMandaInstalar.test_a_copia_nova_do_codigo_traz_instalar_e_a_frase"
       ]

@@ -1,0 +1,106 @@
+{
+  "pedido": "v052-brief-comandos-certos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a prova da entrega com bin/ na frente é esta conferência",
+      "arquivo": "bin/forge-check",
+      "de": "re.match(r\"\\s*(?:bin/)?forge-check entrega\\b\"",
+      "para": "re.match(r\"\\s*forge-check entrega\\b\"",
+      "testes": [
+        "tests.test_brief_comandos_certos.ProvaDaEntregaComESemBin.test_e_esta_conferencia_com_e_sem_bin"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o prefixo bin/ literal vale: outra pasta não é esta conferência",
+      "arquivo": "bin/forge-check",
+      "de": "re.match(r\"\\s*(?:bin/)?forge-check entrega\\b\"",
+      "para": "re.match(r\"\\s*(?:.*bin/)?forge-check entrega\\b\"",
+      "testes": [
+        "tests.test_brief_comandos_certos.ProvaDaEntregaComESemBin.test_outro_comando_nao_e_esta_conferencia"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a linha do paralelo não proíbe o envio do parecer",
+      "arquivo": "bin/forge-check",
+      "de": "parecer; só ele vai à branch, pelo passo `envio`, e o resto dela não se toca (Z10)",
+      "para": "parecer, lê a branch sem escrever nela (Z10)",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_o_parecer_se_envia_e_o_resto_da_branch_nao_se_toca"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o pedido sai no caminho absoluto",
+      "arquivo": "bin/forge-check",
+      "de": "f\"- {caminho_impresso(caminho_pedido)}: só `## Escopo`",
+      "para": "f\"- docs/pedidos/{sem_controle(caminho_pedido.name)}: só `## Escopo`",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_o_pedido_sai_no_caminho_que_abre_de_qualquer_pasta"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o caminho do pedido sai sem caractere de controle",
+      "arquivo": "bin/forge-check",
+      "de": "f\"- {caminho_impresso(caminho_pedido)}: só `## Escopo`",
+      "para": "f\"- {caminho_pedido}: só `## Escopo`",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_o_caminho_do_pedido_sai_sem_caractere_de_controle"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a cópia do parecer leva a origem",
+      "arquivo": "bin/forge-check",
+      "de": " --origem {origem_do_clone(raiz)} --branch {branch} \"\n                         f\"--papel {papel_destino} --revisao",
+      "para": " --branch {branch} \"\n                         f\"--papel {papel_destino} --revisao",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_o_comando_da_copia_leva_a_origem_do_repositorio"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a cópia do código leva a origem",
+      "arquivo": "bin/forge-check",
+      "de": " --origem {origem_do_clone(raiz)} --branch {branch} \"\n                         f\"--papel {papel_destino} --instalar",
+      "para": " --branch {branch} \"\n                         f\"--papel {papel_destino} --instalar",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_o_comando_da_copia_leva_a_origem_do_repositorio"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a URL com usuário que não seja git, que pode levar credencial, não vai ao brief",
+      "arquivo": "bin/forge-check",
+      "de": "(?:https?://|ssh://(?:git@)?|git@|/)[A-Za-z0-9._:/~-]+",
+      "para": "(?:https?://|ssh://(?:git@)?|git@|/)[A-Za-z0-9._:/~@-]+",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_origem_ausente_com_credencial_ou_fora_da_forma_vira_preencher"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a URL fora da forma inteira não casa pelo começo",
+      "arquivo": "bin/forge-check",
+      "de": "|git@|/)[A-Za-z0-9._:/~-]+\\Z",
+      "para": "|git@|/)[A-Za-z0-9._:/~-]+",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_origem_ausente_com_credencial_ou_fora_da_forma_vira_preencher"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem origem o comando sai com PREENCHER, que o selo recusa",
+      "arquivo": "bin/forge-check",
+      "de": "\"--get\", \"remote.origin.url\")[1])), PREENCHER)",
+      "para": "\"--get\", \"remote.origin.url\")[1])), \"\")",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_origem_ausente_com_credencial_ou_fora_da_forma_vira_preencher"
+      ]
+    }
+  ]
+}

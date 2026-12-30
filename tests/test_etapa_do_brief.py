@@ -303,7 +303,7 @@ class GerarComCobre(Base):
         import agentes  # noqa: E402
         rc, parecer = self.gerar("revisor-exemplo", "--etapa", "review", "--cobre", "E1.2")
         self.assertEqual(rc, 0, parecer)
-        self.assertIn("\n- paralelo na mesma branch: parecer, lê a branch sem escrever nela (Z10)\n", parecer)
+        self.assertIn("\n- paralelo na mesma branch: parecer; só ele vai à branch, pelo passo `envio`, e o resto dela não se toca (Z10)\n", parecer)
         self.assertTrue(agentes.tem_excecao(parecer))
         rc, codigo = self.gerar("dev-exemplo", "--etapa", "codigo")
         self.assertEqual(rc, 0, codigo)
