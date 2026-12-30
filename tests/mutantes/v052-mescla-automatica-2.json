@@ -62,7 +62,7 @@
       "id": "M24",
       "guarda": "a conclusão das rodadas é relida no instante do merge",
       "arquivo": "bin/forge-fechar",
-      "de": "  espera=0 checks_do_head_verdes 6 \"$inicio\" prova  #",
+      "de": "  espera=0 checks_do_head_verdes 6 \"$SECONDS\" prova  #",
       "para": "  : #",
       "testes": ["tests.test_fechar_disparo.Disparo.test_rodada_mais_nova_sem_sucesso_no_instante_do_merge_para"]
     },

@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "INTEGRADOR-EM-LACO (E173.1): só melhoria/* entra",
       "arquivo": "bin/forge-fechar",
-      "de": "melhoria/*) ;; *) continue ;; esac",
-      "para": "melhoria/*) ;; *) ;; esac",
+      "de": "melhoria/*) ;; *) fora \"a branch não é melhoria/*\"; continue ;; esac",
+      "para": "melhoria/*) ;; *) fora \"a branch não é melhoria/*\" ;; esac",
       "testes": [
         "tests.test_fechar_laco.Laco.test_so_entram_os_aprovados_com_um_pedido_so"
       ]

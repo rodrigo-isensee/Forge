@@ -3187,7 +3187,7 @@ reler_no_merge() {
     || die "parou no passo 6: não reli as rodadas do head no instante do merge (RB3); nada foi mesclado"
   rodando="$(printf '%s\n' "$rodando" | awk -F'\t' '$3 != "completed" {print $1}')"
   [ -z "$rodando" ] || die "parou no passo 6: há rodada do head em andamento no instante do merge (RB3): $(printf '%s' "$rodando" | tr '\n' ' '); nada foi mesclado"
-  espera=0 checks_do_head_verdes 6 "$inicio" prova  # aqui não se espera: o que não está verde agora para
+  espera=0 checks_do_head_verdes 6 "$SECONDS" prova  # aqui não se espera: o que não está verde agora para
   cita="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) fim"')" \
     || die "parou no passo 6: não reli o título do PR no instante do merge (RB3); nada foi mesclado"
   read -r rasc _ _ _ cita _ <<<"$cita"
