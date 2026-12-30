@@ -3,40 +3,30 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-ensaio-e-sinal
-commit: 6a97cac747e7fe1f5ee90ea4419060fcfe9dbe2f
+commit: ffb4674800e0339d0c3f744b716f85c115f14b36
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, E900.1054 (PR 1993)
+# Review: v052, E900.1077 (PR 1993)
 
 ## Parecer
-Aprovado, sem achado novo. É revalidação: li só o delta `f1175a36a..6a97cac74` em `bin/forge-copia`, no teste, na spec de mutantes e no fragmento do changelog. O que o parecer anterior aprovou não mudou.
+Aprovado, sem achado. É revalidação: li só o delta `6a97cac74..ffb467480`, que é a entrada da develop (15d93b6c4) com um conflito resolvido numa linha de `tests/test_testes_tocados.py`. O que o parecer anterior aprovou sobre 6a97cac74 não mudou.
 
-### Achado do parecer anterior (head f1175a36a)
-- **A1, fechado:** `test_enviadas_com_pr_mesclado_da_o_mesmo_veredito_nos_dois` põe o ramo vivo um commit além da cópia, só alcançável com os objetos do PR. Compara o `--enviadas --seco` com o `--enviadas --apagar` na mesma cópia e confere que o ensaio não grava nela. O mutante novo que tira o desvio dessa conta está em `tests/mutantes/v052-copia-ensaio-e-sinal.json`, e a mutação da spec está verde no CI.
+### O conflito
+- A linha é a lista de testes esperados para `bin/forge-copia`. Ela ficou com os dois testes: `test_agentes_copia_por_link`, que veio da develop, e `test_copia_ensaio_e_sinal`, do item. Nenhum outro nome saiu, e os dois arquivos de teste existem no head.
+- Comparada por palavra com a develop, a linha só ganha `test_copia_ensaio_e_sinal`, a mesma e única palavra que o item acrescentava antes.
+- As demais mudanças desse arquivo no delta vieram da develop.
 
-### A opção do alternates está no lugar certo
-- **Alcance:** a opção entra em `head_do_pr_mesclado`, que concentra a busca do PR, e vale nas três chamadas de rede da função, no ensaio e na rodada real. As contas de commits que vêm depois não consultam as refs do alternates.
-- **Por que não no conjunto comum:** a criação da base de objetos clona com `--reference-if-able` e depende do comportamento padrão. Num repositório descartável, o mesmo clone com `--reference` ficou com 4 KB de objetos no padrão e 2944 KB com a opção: ele deixa de aproveitar os objetos locais e baixa tudo de novo.
-- **Consistência:** é o mesmo valor que `bin/forge_pareceres.py` já usa. O comentário no código diz o motivo do lugar.
-- **Veredito:** a opção só muda o que o git anuncia ao buscar, não o que a conta decide.
-
-### A recusa com dois-pontos na pasta temporária
-- Sai 2, sem nada na saída padrão, antes de avaliar qualquer cópia, no `limpar` e no `varrer`; a mensagem diz a correção.
-- Lê a mesma `tempfile.gettempdir()` que o ensaio usa para criar a pasta, então a conferência e o uso não divergem.
-- A rodada real não passa por ela. Dois mutantes declarados cobrem os dois lados da condição.
-
-### Ajuda e changelog
-A ajuda diz a recusa e o limite da pasta de objetos sem escrita; o fragmento do changelog diz a recusa.
-
-### Junção com a develop
-Com 1fb8d59926988a5947a5658b9f87210884cfef26, o `git merge-tree` sai sem conflito.
+### O resto do item
+- **Fora desse arquivo, igual:** o patch-id de `bin`, `tests` e `changelog.d` sem `tests/test_testes_tocados.py` é 377c68d97758bc9b2aa2a7188807750e4615964c antes e depois.
+- **Patch inteiro:** vai de b21b33c54ca36e98177031fe88b3b5abc856cd51 para 7791ba5a2522d65e85f57e05a7b7330ab52af04f, os valores que o autor informou. A diferença vem só da linha do conflito, que agora traz também o teste da develop.
+- Entre o head aprovado e o merge só entraram pareceres, e a develop não mexeu em `bin/forge-copia` nesse intervalo.
 
 ## Provas
-- `python3 -m unittest -v tests.test_copia_ensaio_e_sinal`: 17 testes, OK, em 19,3 s.
+- `python3 -m unittest tests.test_testes_tocados`: 256 testes, OK, 1 pulado (o sandbox não dá o `/proc` que ele lê), em 227 s.
 - A suíte e a mutação (seis specs do diff) são as do CI, verdes neste head; não rodei nenhuma das duas aqui.
 
-afrouxamento real: não. Nenhuma cópia que ficava passa a sair: a opção só restringe a busca do PR, a recusa só acrescenta uma parada ao ensaio, e nenhuma asserção nem mutante saiu.
+afrouxamento real: não. A resolução soma as duas listas; nenhum teste, asserção, guarda ou mutante saiu.
 
-- ci: 6a97cac747e7fe1f5ee90ea4419060fcfe9dbe2f verde
+- ci: ffb4674800e0339d0c3f744b716f85c115f14b36 verde
