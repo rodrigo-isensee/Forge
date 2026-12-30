@@ -90,8 +90,9 @@ def forge_check():
     return modulo
 
 
-def git(*args, ok_vazio=False, cru=False, ambiente=()):
+def git(*args, ok_vazio=False, cru=False, em_bytes=False, ambiente=()):
     """O `git()` do forge-check na pasta atual (E900.955), com os objetos sem substituição; ele não devolve o stderr do git.
+    `em_bytes`: a saída como veio, para o `nomes_z` do forge-check.
     `cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436). `ambiente`: variáveis a
     mais, só nesta chamada."""
     comando = f"git {' '.join(args)}"
@@ -104,6 +105,8 @@ def git(*args, ok_vazio=False, cru=False, ambiente=()):
     if codigo and not ok_vazio:
         parar(f"{comando} saiu com {codigo}; " + ("confira a rede, a credencial e a configuração desta cópia" if args[0] == "fetch"
                                                  else "rode esse comando nesta cópia para ver o erro do git"))
+    if em_bytes:
+        return subprocess.CompletedProcess(args, codigo, saida, b"")
     texto = saida.decode("utf-8", "replace" if cru else "strict")
     if not cru:
         texto = texto.replace("\r\n", "\n").replace("\r", "\n")
@@ -152,6 +155,17 @@ def mostrar(ref, caminho, cru=False):
     """Texto do arquivo na ref; None se não existe lá."""
     r = git("show", f"{ref}:{caminho}", ok_vazio=True, cru=cru)
     return r.stdout if r.returncode == 0 else None
+
+
+def nomes_md(comando, *args):
+    """Os `.md` (`.MD` também) de uma lista de arquivos do git, com o nome como está no disco: sem o `-z`, o git põe entre aspas o nome
+    com acento, aspas ou controle, e o arquivo sairia da conta. O byte fora do UTF-8 fica no nome, que segue abrindo o arquivo."""
+    return [n for n in forge_check().nomes_z(git(comando, "-z", *args, em_bytes=True).stdout) if n.lower().endswith(".md")]
+
+
+def imprimivel(texto):
+    """O texto numa linha só: com quebra de linha, controle ou byte fora do UTF-8 (que o `print` não grava), sai com escape."""
+    return texto if texto.isprintable() else repr(texto)
 
 
 def frontmatter(texto):
@@ -221,14 +235,15 @@ def conferir_refs(ref, base):
 
 
 def conferir_pareceres(ref, base):
-    nomes = git("diff", "--name-only", "--no-renames", "--diff-filter=AM", base, ref, "--", *PASTAS_DE_PARECER).stdout.split("\n")
-    arquivos = [n for n in nomes if n.endswith(".md") and not Path(n).name.startswith("_")
-                and str(Path(n).parent) in PASTAS_DE_PARECER]
+    nomes = nomes_md("diff", "--name-only", "--no-renames", "--diff-filter=AM", base, ref, "--", *PASTAS_DE_PARECER)
+    arquivos = [n for n in nomes if not Path(n).name.startswith("_") and str(Path(n).parent) in PASTAS_DE_PARECER]
     problemas, outros = [], []
     for arquivo in sorted(arquivos):
-        texto = mostrar(ref, arquivo, cru=True) or ""  # o CR solto chega ao frontmatter_limpo (E1.2436)
-        campos = frontmatter(texto)
-        if str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
+        texto = mostrar(ref, arquivo, cru=True)  # o CR solto chega ao frontmatter_limpo (E1.2436)
+        campos = frontmatter(texto or "")
+        if texto is None:  # está na lista, mas não se lê: nunca documento livre
+            problemas.append(f"{arquivo}: não consegui ler o arquivo na ref")
+        elif str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
             outros.append(arquivo)
         elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos and frontmatter_limpo(texto):  # anterior ao contrato (E1.1685; E1.2385)
             outros.append(arquivo)
@@ -239,10 +254,10 @@ def conferir_pareceres(ref, base):
         elif not frontmatter_limpo(texto):  # o aprovado só conta com o cabeçalho que o forge-check lê sem erro (E900.913)
             problemas.append(f"{arquivo}: cabeçalho malformado (uma `chave: valor` por linha, sem repetir)")
     if problemas:
-        parar("pareceres não aprovados na ref:\n  " + "\n  ".join(problemas))
+        parar("pareceres não aprovados na ref:\n  " + "\n  ".join(map(imprimivel, problemas)))
     print(f"pareceres: {len(arquivos) - len(outros)} arquivo(s) da promoção, todos aprovados")
     if outros:
-        print(f"pareceres: {len(outros)} documento(s) livre(s), fora da conta: {', '.join(outros)}")
+        print(f"pareceres: {len(outros)} documento(s) livre(s), fora da conta: {', '.join(map(imprimivel, outros))}")
 
 
 def conferir_versao(ref, base):
@@ -261,8 +276,7 @@ def conferir_versao(ref, base):
     m = re.search(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     if m and any(linha.strip() for linha in m.group(1).splitlines()):
         problemas.append(f"'## [Não publicado]' com conteúdo na {ref}; converta em '## [{atual}] - data'")
-    ls = git("ls-tree", "--name-only", ref, "changelog.d/", ok_vazio=True).stdout.split("\n")
-    pendentes = [n for n in ls if n.endswith(".md") and Path(n).name.lower() != "readme.md"]
+    pendentes = [imprimivel(n) for n in nomes_md("ls-tree", "--name-only", ref, "changelog.d/") if Path(n).name.lower() != "readme.md"]
     if pendentes:
         problemas.append(f"fragmento(s) pendente(s) na {ref}: {', '.join(pendentes)}; rode bin/forge-changelog release")
     if problemas:

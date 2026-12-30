@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-promover-nome-com-acento",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a lista de arquivos se lê com o nome como está no disco",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "git(comando, \"-z\", *args, em_bytes=True)",
+      "para": "git(comando, *args, em_bytes=True)",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_um_so_parecer_com_acento_basta_para_parar"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a extensão em maiúsculas também conta",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if n.lower().endswith(\".md\")]",
+      "para": "if n.endswith(\".md\")]",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_parecer_reprovado_para_com_qualquer_nome"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "arquivo da lista que não se lê para e diz qual",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        if texto is None:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_arquivo_da_lista_que_nao_se_le_para_e_diz_qual"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o arquivo que não se lê não derruba a leitura do cabeçalho",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "campos = frontmatter(texto or \"\")",
+      "para": "campos = frontmatter(texto)",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_arquivo_da_lista_que_nao_se_le_para_e_diz_qual"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "nome com quebra de linha ou controle sai numa linha só",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "return texto if texto.isprintable() else",
+      "para": "return texto if True else",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_parecer_reprovado_para_com_qualquer_nome"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o nome do parecer não aprovado sai imprimível",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"\\n  \".join(map(imprimivel, problemas))",
+      "para": "\"\\n  \".join(problemas)",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_parecer_reprovado_para_com_qualquer_nome"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o nome do documento livre sai imprimível",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "', '.join(map(imprimivel, outros))",
+      "para": "', '.join(outros)",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_parecer_aprovado_e_documento_livre_passam_com_qualquer_nome"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o nome do fragmento pendente sai imprimível",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "pendentes = [imprimivel(n) for n in",
+      "para": "pendentes = [n for n in",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_fragmento_pendente_para_com_qualquer_nome"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a lista chega em bytes, sem troca do que não é UTF-8",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if em_bytes:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_um_so_parecer_com_acento_basta_para_parar"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o modelo (nome com _ no início) segue fora da conta",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "not Path(n).name.startswith(\"_\")",
+      "para": "True",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_leva_de_nomes_comuns_segue_com_a_mesma_saida"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "só o arquivo direto na pasta de parecer conta",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "str(Path(n).parent) in PASTAS_DE_PARECER",
+      "para": "True",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_leva_de_nomes_comuns_segue_com_a_mesma_saida"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o README da pasta de fragmentos segue fora da conta",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "Path(n).name.lower() != \"readme.md\"",
+      "para": "True",
+      "testes": [
+        "tests.test_promover_homolog.Versao.test_fragmento_pendente_em_changelog_d_para_mas_readme_nao"
+      ]
+    }
+  ]
+}
