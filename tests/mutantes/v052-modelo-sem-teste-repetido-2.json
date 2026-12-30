@@ -6,7 +6,7 @@
    "id": "M15",
    "guarda": "rodada só na primeira tentativa",
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
-   "de": " and .run_attempt == 1",
+   "de": " and .[0].run_attempt == 1",
    "para": "",
    "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_rodada_reexecutada_ate_ficar_verde_roda"]
   },

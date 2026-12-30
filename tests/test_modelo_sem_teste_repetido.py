@@ -39,6 +39,10 @@ def pr(sha, **muda):
     return {**base, **muda}
 
 
+def evento(*nomes):
+    return [{"event": n} for n in nomes]
+
+
 def jobs(arvore, job="success", passo="success", numero=7, base="develop"):
     nome = f"{PREFIXO}{arvore}, PR {numero} para {base}"
     # o nome sem PR e base (o de uma rodada de modelo anterior) vem junto em toda resposta: sozinho, ele não é prova
@@ -64,11 +68,12 @@ class Juncao(unittest.TestCase):
         (self.dir / "bin" / "gh").write_text(GH_DE_MENTIRA, encoding="utf-8")
         (self.dir / "bin" / "gh").chmod(0o755)
 
-    def provar(self, prs=..., rodadas=..., passos=..., sha=None, fluxo="ci.yml"):
+    def provar(self, prs=..., rodadas=..., passos=..., eventos=..., sha=None, fluxo="ci.yml"):
         respostas = {f"repos/dono/app/commits/{self.sha}/pulls": [pr(self.sha)] if prs is ... else prs,
                      f"repos/dono/app/actions/workflows/{fluxo}/runs?head_sha={CABECA}&event=pull_request&":
                          {"workflow_runs": [rodada()]} if rodadas is ... else rodadas,
-                     "repos/dono/app/actions/runs/20/jobs": jobs(self.arvore) if passos is ... else passos}
+                     "repos/dono/app/actions/runs/20/jobs": jobs(self.arvore) if passos is ... else passos,
+                     "repos/dono/app/issues/7/events?": evento("merged", "closed") if eventos is ... else eventos}
         (self.dir / "respostas.json").write_text(json.dumps(respostas))
         saida = self.dir / "saida"
         saida.write_text("")
@@ -115,15 +120,25 @@ class Juncao(unittest.TestCase):
         self.roda_a_suite(passos=jobs(self.arvore, numero=77))
         self.roda_a_suite(passos=jobs(self.arvore, base="main"))  # o PR trocou de base depois da rodada
 
-    def test_vale_a_rodada_mais_recente(self):
-        self.roda_a_suite(rodadas={"workflow_runs": [rodada(), rodada(30)]})  # a 30 não tem o passo
-
-    def test_sem_rodada_ou_com_pagina_cheia_roda(self):
+    def test_sem_rodada_ou_com_mais_de_uma_roda(self):
         self.roda_a_suite(rodadas={"workflow_runs": []})
-        self.roda_a_suite(rodadas={"workflow_runs": [rodada()] * 100})
+        for outra in (10, 30):  # as duas verdes, e a que tem o passo é a 20
+            self.roda_a_suite(rodadas={"workflow_runs": [rodada(), rodada(outra)]})
+
+    def test_pr_que_trocou_de_base_roda(self):
+        for troca in ("base_ref_changed", "automatic_base_change_succeeded"):
+            self.roda_a_suite(eventos=evento(troca, "merged", "closed"))
+
+    def test_eventos_vazios_ou_com_pagina_cheia_roda(self):
+        self.roda_a_suite(eventos=[])
+        self.roda_a_suite(eventos=evento(*["labeled"] * 100))
+
+    def test_base_com_nome_que_comeca_igual_roda(self):
+        self.roda_a_suite(passos=jobs(self.arvore, base="develop-2"))
+        self.roda_a_suite(prs=[pr(self.sha, base={"ref": "develop-2"})])
 
     def test_sem_resposta_da_api_roda(self):
-        for chamada in ("prs", "rodadas", "passos"):
+        for chamada in ("prs", "rodadas", "passos", "eventos"):
             self.roda_a_suite(**{chamada: None})
 
     def test_envio_direto_ou_pr_que_nao_serve_roda(self):

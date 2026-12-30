@@ -30,7 +30,7 @@ jobs:
     permissions:
       contents: read
       actions: read # só leitura: as rodadas e os passos do PR
-      pull-requests: read # só leitura: o PR mesclado neste commit
+      pull-requests: read # só leitura: o PR mesclado neste commit e os eventos dele
     outputs:
       so_documento: ${{ steps.detecta.outputs.so_documento }}
       ja_testada: ${{ steps.prova.outputs.ja_testada }}
@@ -57,10 +57,10 @@ jobs:
             done <<< "$arquivos"
           fi
           echo "so_documento=$so_documento" >> "$GITHUB_OUTPUT"
-      # Só no push. A prova exige, juntos: PR do próprio repositório mesclado neste commit e nesta branch; todas as rodadas deste
-      # workflow no head do PR verdes na primeira tentativa (vermelha, cancelada ou reexecutada nunca é passada por cima); e a mais
-      # recente com o passo da suíte que leva a árvore DESTE commit (a do merge de teste que ela testou, não a do head), o número
-      # desse PR e esta branch como base. Rodada de outro PR, ou de antes de uma troca de base, não vale. Na dúvida, a suíte roda.
+      # Só no push. A prova exige, juntos: PR do próprio repositório mesclado neste commit e nesta branch; uma só rodada deste
+      # workflow no head do PR, verde e na primeira tentativa; PR que nunca trocou de base; e, nessa rodada, o passo da suíte que
+      # leva a árvore DESTE commit (a do merge de teste que ela testou, não a do head), o número desse PR e esta branch como base.
+      # Na dúvida ou com falha na consulta, a suíte roda.
       - name: Junção com árvore já testada no PR
         id: prova
         if: github.event_name == 'push'
@@ -79,8 +79,10 @@ jobs:
              pr=$(ler "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.merge_commit_sha == env.SHA and .merged_at != null and .base.ref == env.RAMO and .head.repo.full_name == env.REPO) | "\(.number) \(.head.sha)"') &&
              [[ "$pr" =~ ^([0-9]+)\ ([0-9a-f]{40})$ ]] &&
              numero=${BASH_REMATCH[1]} cabeca=${BASH_REMATCH[2]} &&
-             rodada=$(ler "repos/$REPO/actions/workflows/${fluxo##*/}/runs?head_sha=$cabeca&event=pull_request&per_page=100" --jq '.workflow_runs | if length > 0 and length < 100 and all(.[]; .status == "completed" and .conclusion == "success" and .run_attempt == 1) then (map(.id) | max) else empty end') &&
+             rodada=$(ler "repos/$REPO/actions/workflows/${fluxo##*/}/runs?head_sha=$cabeca&event=pull_request&per_page=100" --jq '.workflow_runs | if length == 1 and .[0].status == "completed" and .[0].conclusion == "success" and .[0].run_attempt == 1 then .[0].id else empty end') &&
              [[ "$rodada" =~ ^[0-9]+$ ]] &&
+             base=$(ler "repos/$REPO/issues/$numero/events?per_page=100" --jq 'if length > 0 and length < 100 and all(.[]; .event != "base_ref_changed" and .event != "automatic_base_change_succeeded") then "mesma" else empty end') &&
+             [ "$base" = mesma ] &&
              passos=$(ler "repos/$REPO/actions/runs/$rodada/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .steps[] | select(.conclusion == "success") | .name') &&
              grep -qxF "suíte verde na árvore $arvore, PR $numero para $RAMO" <<< "$passos"; then
             ja_testada=true
