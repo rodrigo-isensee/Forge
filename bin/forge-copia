@@ -231,6 +231,10 @@ VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5)
 PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
 SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)  # COPIA-CRIACAO-INTEIRA: os que param a criação
+# O post-checkout como o `git worktree add` o chama: o hook de quem chamou, na cópia nova, com o ambiente do git e sem o GIT_DIR dele.
+POST_CHECKOUT = """h=$(git rev-parse --path-format=absolute --git-path hooks/post-checkout) || exit 1; [ -x "$h" ] || exit 0
+GIT_PREFIX=$(git rev-parse --show-prefix); GIT_EXEC_PATH=$(git --exec-path); PATH=$GIT_EXEC_PATH:$PATH; export GIT_PREFIX GIT_EXEC_PATH
+unset GIT_DIR GIT_WORK_TREE; cd "$0" && exec "$h" "$@" </dev/null >&2"""
 # O que forja linha ou mexe no terminal, escrito como no repr: controles, separadores de linha e troca de direção do texto (PR1290-A1).
 CONTROLES = {n: repr(chr(n))[1:-1] for n in (*range(32), *range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
@@ -550,8 +554,8 @@ def worktree(real, branch, base, criada):
     with sem_sinal():  # sem os arquivos, o git acaba logo: a parada espera, e nunca vê o registro pela metade nem o git a apagá-lo
         if not criada.abrir() and git("worktree", "add", "--no-checkout", "--", real, branch) == 0:
             criada.registro = ler(["git", "rev-parse", "--resolve-git-dir", os.path.join(real, ".git")])[1].removesuffix("\n")
-    if criada.registro and git("--git-dir", criada.registro, "--work-tree", real, "switch", "--discard-changes", "--no-recurse-submodules",
-                               branch, cwd=real) == 0:
+    if criada.registro and git("--git-dir", criada.registro, "--work-tree", real, "read-tree", "--reset", "-u", "--no-recurse-submodules",
+                               "HEAD", cwd=real) == 0 and filho(["sh", "-c", POST_CHECKOUT, real, "0" * len(sha), sha, "1"]) == 0:
         return 0
     print(f"forge-copia: a worktree falhou; {criada.desfazer(True) or f'apaguei a branch {branch} que criei para ela'}", file=sys.stderr)
     return 1

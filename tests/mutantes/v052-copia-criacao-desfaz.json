@@ -126,8 +126,8 @@
       "id": "CD51",
       "guarda": "o GIT_DIR de quem chamou não desvia a gravação dos arquivos",
       "arquivo": "bin/forge-copia",
-      "de": "git(\"--git-dir\", criada.registro, \"--work-tree\", real, \"switch\"",
-      "para": "git(\"switch\"",
+      "de": "git(\"--git-dir\", criada.registro, \"--work-tree\", real, \"read-tree\"",
+      "para": "git(\"read-tree\"",
       "testes": ["tests.test_copia_criacao_desfaz.GitAindaCriando.test_o_git_dir_de_quem_chamou_nao_desvia_a_gravacao"]
     }
   ]

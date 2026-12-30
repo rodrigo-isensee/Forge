@@ -146,7 +146,7 @@ class Desfaz(BaseCriacao):
         self.nada_fica_e_repetir_funciona("clone", "clone", "checkout", "switch", "npm", "npm-neto")
 
     def test_worktree_parada_em_cada_ponto(self):
-        self.nada_fica_e_repetir_funciona("worktree", "update-ref", "worktree add", "checkout", "switch", "npm", "npm-neto")
+        self.nada_fica_e_repetir_funciona("worktree", "update-ref", "worktree add", "checkout", "read-tree", "npm", "npm-neto")
 
     def test_os_outros_sinais_tambem_desfazem(self):
         for sinal in (signal.SIGHUP, signal.SIGINT):
@@ -261,6 +261,78 @@ class GitAindaCriando(BaseCriacao):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.branch_de(self.d), self.branch_de(self.origem)), ("melhoria/n", "develop"))
         self.assertEqual([self.git(p, "status", "--porcelain").stdout for p in (self.d, self.origem)], ["", ""])
+
+
+class HookDaCriacao(BaseCriacao):
+    """O `post-checkout` da criação por worktree recebe o mesmo que o `git worktree add` lhe daria (QA da volta 2, A5; review, A4)."""
+
+    def setUp(self):
+        super().setUp()
+        self.visto = self.home.parent / "visto"
+        self.hook = self.origem / ".hk" / "post-checkout"
+        self.hook.parent.mkdir()
+        self.gravar("da branch nova")
+        (self.origem / "sub").mkdir()
+        (self.origem / "sub" / "x").write_text("x\n")
+        self.git(self.origem, "add", ".")
+        self.git(self.origem, *QUEM, "commit", "-q", "-m", "hook")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.gravar("de quem chamou")
+        self.git(self.origem, "config", "core.hooksPath", ".hk")
+
+    def gravar(self, qual, fim="exit 0"):
+        self.hook.write_text(f'#!/bin/sh\n{{ echo "{qual}"; echo "$@"; pwd -P; ls; readlink /proc/self/fd/0; env | grep -E "^(GIT_|PATH=)" | sort\n'
+                             f'git -C {self.origem} rev-parse --show-toplevel; }} >> {self.visto}\necho fala-do-hook\n{fim}\n')
+        self.hook.chmod(0o755)
+
+    def recebido(self, criar):
+        """O que o hook gravou na criação feita por `criar`, com a saída padrão dela; a cópia e a branch saem no fim."""
+        self.visto.unlink(missing_ok=True)
+        r = criar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("fala-do-hook", r.stderr)
+        self.assertNotIn("fala-do-hook", r.stdout)
+        self.git(self.origem, "worktree", "remove", "--force", str(self.d))
+        self.git(self.origem, "branch", "-q", "-D", "melhoria/n")
+        return self.visto.read_text()
+
+    def test_recebe_o_mesmo_que_o_git_worktree_add_da(self):
+        """Argumentos, pasta, arquivos já gravados, entrada, ambiente e qual hook roda, também chamado de uma subpasta."""
+        sha = self.git(self.origem, "rev-parse", "HEAD").stdout.strip()
+        for pasta in (self.origem, self.origem / "sub"):
+            with self.subTest(pasta=pasta.name):
+                puro, forge = (self.recebido(lambda c=cmd: subprocess.run(c, cwd=pasta, env=self.env, capture_output=True, text=True)) for cmd in (
+                    ["git", "worktree", "add", "-b", "melhoria/n", str(self.d), "origin/develop"],
+                    ["python3", *proc_legivel.programa(copia.BIN), *self.args("worktree")]))
+                self.assertEqual(forge.splitlines()[:3], ["de quem chamou", f"{'0' * 40} {sha} 1", str(self.d.resolve())])
+                self.assertNotRegex(forge, "(?m)^GIT_(DIR|WORK_TREE)=")
+                self.assertEqual(forge, puro)
+
+    def test_o_git_dir_de_quem_chamou_nao_chega_ao_hook(self):
+        self.env.update(GIT_DIR=str(self.origem / ".git"), GIT_WORK_TREE=str(self.origem))
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotRegex(self.visto.read_text(), "(?m)^GIT_(DIR|WORK_TREE)=")
+
+    def test_o_hook_sem_permissao_de_executar_nao_roda_nem_barra(self):
+        self.hook.chmod(0o644)
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual((r.returncode, self.visto.exists()), (0, False), r.stderr)
+
+    def test_sem_saber_qual_e_o_hook_a_criacao_falha_e_se_desfaz(self):
+        antes = self.refs()
+        self.falso("git", f'case " $* " in *" hooks/post-checkout "*) exit 1;; esac\nexec {shutil.which("git")} "$@"')
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual((r.returncode, os.listdir(self.wt), self.refs()), (1, [], antes), r.stderr)
+
+    def test_a_parada_no_meio_do_hook_desfaz_tudo(self):
+        antes = self.refs()
+        self.gravar("de quem chamou", f": > {self.armado}; exec sleep 300")
+        for em_grupo in (False, True):
+            with self.subTest(em_grupo=em_grupo):
+                self.assertIn("apaguei o que ela criou", self.parar("worktree", "nenhum", em_grupo=em_grupo))
+                self.assertEqual((os.listdir(self.wt), self.refs()), ([], antes))
+                self.assertEqual(self.git(self.origem, "worktree", "list").stdout.count("\n"), 1)
 
 
 class SoODesta(BaseCriacao):
