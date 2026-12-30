@@ -114,20 +114,40 @@
     },
     {
       "id": "M1258A",
-      "guarda": "E900.1258 o CR solto separa linha na conta das linhas de portão",
+      "guarda": "E900.1278 toda quebra do splitlines() separa linha, não só o CR",
       "arquivo": "hooks/conformidade.py",
-      "de": "texto.replace(\"\\r\", \"\\n\")",
-      "para": "texto",
+      "de": "forma.findall(\"\\n\".join(texto.splitlines()))",
+      "para": "forma.findall(texto.replace(\"\\r\", \"\\n\"))",
       "testes": [
-        "tests.test_partes_protegidas.PartesProtegidas.test_cr_solto_separa_linha_no_pedido_e_na_parte"
+        "tests.test_partes_protegidas.PartesProtegidas.test_toda_quebra_dos_leitores_separa_linha"
+      ]
+    },
+    {
+      "id": "M1278A",
+      "guarda": "E900.1278 a linha tirada é contada com a quebra dos leitores",
+      "arquivo": "hooks/conformidade.py",
+      "de": "linhas_de_decisao(texto) | linhas_da_forma(LINHA_PROTEGIDA, texto)",
+      "para": "linhas_de_decisao(texto) | collections.Counter(LINHA_PROTEGIDA.findall(texto))",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_toda_quebra_dos_leitores_separa_linha"
+      ]
+    },
+    {
+      "id": "M1278B",
+      "guarda": "E900.1278 a referência vai até o CR: a escrita idêntica em arquivo CRLF não conta como linha nova",
+      "arquivo": "hooks/conformidade.py",
+      "de": "docs/pedidos/arquivo/[^\\r\\n]*\"",
+      "para": "docs/pedidos/arquivo/.*$\"",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_quebra_crlf_anota_e_nao_forja"
       ]
     },
     {
       "id": "M1258B",
-      "guarda": "E900.1258 a leitura com o CR entra na conta",
+      "guarda": "E900.1258 a leitura com a quebra dos leitores entra na conta",
       "arquivo": "hooks/conformidade.py",
-      "de": "findall(texto), *com_cr])",
-      "para": "findall(texto)])",
+      "de": "forma.findall(texto), *do_leitor])",
+      "para": "forma.findall(texto)])",
       "testes": [
         "tests.test_partes_protegidas.PartesProtegidas.test_cr_solto_separa_linha_no_pedido_e_na_parte"
       ]
@@ -136,8 +156,8 @@
       "id": "M1258C",
       "guarda": "E900.1258 o texto que não é str não tem linha de portão",
       "arquivo": "hooks/conformidade.py",
-      "de": "uma não compensa a outra na conta de quem compara.\"\"\"\n    if not isinstance(texto, str):",
-      "para": "uma não compensa a outra na conta de quem compara.\"\"\"\n    if False:",
+      "de": "Texto que não é str vale vazio (falha fechada).\"\"\"\n    if not isinstance(texto, str):",
+      "para": "Texto que não é str vale vazio (falha fechada).\"\"\"\n    if False:",
       "testes": [
         "tests.test_partes_protegidas.PartesProtegidas.test_edicao_sem_texto_novo_nao_vira_erro"
       ]

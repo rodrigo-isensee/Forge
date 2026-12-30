@@ -62,7 +62,7 @@ FERRAMENTAS_DE_ARQUIVO = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 # cópia) é recusada, onde quer que grave: o hook não segue `cd` nem variável até o pedido (falha fechada, ADR 0009).
 # A referência às provas arquivadas (v052 E900.920) vale como elas: sem data na frente, é a linha que o leitor troca pelas da parte.
 E_PEDIDO = re.compile(r"(?:^|/)docs/pedidos/(?:arquivo/)?[^/]+\.md$")  # o pedido ou a parte arquivada, pelo caminho real
-REFERENCIA_DA_PARTE = r"^[^\S\n]*Provas arquivadas: docs/pedidos/arquivo/.*$"
+REFERENCIA_DA_PARTE = r"^[^\S\n]*Provas arquivadas: docs/pedidos/arquivo/[^\r\n]*"  # sem o CR do CRLF
 CITA_PORTAO = re.compile(r"brief selado\s+\S*docs/briefs/\S+\s+[0-9a-f]{64}|entrega conferida\s+[0-9a-f]{40}|"
                          r"Provas arquivadas:\s+\S*docs/pedidos/arquivo/\S+\s+[0-9a-f]{64}")
 ESCRITA_NA_LINHA = re.compile(r">|<<|\b(?:tee|sed|dd|cp|mv|install|python\w*|perl\w*|ruby\w*|node|awk|gawk|nawk|printf)\b")
@@ -1839,14 +1839,19 @@ def opcao_de_merge_que_muda_o_resultado(args):
     return None
 
 
-def linhas_de_portao(texto):
-    """O multiconjunto das linhas de `LINHA_DE_PORTAO` do texto (cada linha com a data, o arquivo e o hash dela), lido duas vezes:
-    como está e com o CR valendo quebra, como o `read_text` dos leitores o vê (v052 E900.1258). Cada leitura tem a chave
-    dela: uma não compensa a outra na conta de quem compara."""
+def linhas_da_forma(forma, texto):
+    """O multiconjunto das linhas de `forma` no texto, a conta única da linha acrescentada e da tirada. Lê duas vezes: como
+    está e com cada quebra do `splitlines()` valendo LF, como os leitores (v052 E900.1278). Cada leitura tem a chave dela:
+    uma não compensa a outra na conta de quem compara. Texto que não é str vale vazio (falha fechada)."""
     if not isinstance(texto, str):
         return collections.Counter()
-    com_cr = [("\r", linha) for linha in LINHA_DE_PORTAO.findall(texto.replace("\r", "\n"))]
-    return collections.Counter([*LINHA_DE_PORTAO.findall(texto), *com_cr])
+    do_leitor = [("splitlines", linha) for linha in forma.findall("\n".join(texto.splitlines()))]
+    return collections.Counter([*forma.findall(texto), *do_leitor])
+
+
+def linhas_de_portao(texto):
+    """As linhas de `LINHA_DE_PORTAO` do texto (cada uma com a data, o arquivo e o hash dela), pela `linhas_da_forma`."""
+    return linhas_da_forma(LINHA_DE_PORTAO, texto)
 
 
 def acrescenta_linha_de_portao(caminho, entrada, pasta):
@@ -1911,9 +1916,8 @@ def linhas_de_decisao(texto):
 
 def linhas_protegidas(texto):
     """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA` unido ao das de decisão pelo predicado do leitor (o maior
-    dos dois por linha); texto que não é str vale vazio (falha fechada)."""
-    return linhas_de_decisao(texto) | (
-        collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter())
+    dos dois por linha), pela `linhas_da_forma`; texto que não é str vale vazio (falha fechada)."""
+    return linhas_de_decisao(texto) | linhas_da_forma(LINHA_PROTEGIDA, texto)
 
 
 def quebra_simples(texto):

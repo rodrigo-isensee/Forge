@@ -149,6 +149,37 @@ class PartesProtegidas(unittest.TestCase):
             self.conferir({"cr-sem-linha": edit(caminho, "## Hist", "nota\rnota\n## Hist"),
                            "write-cr-sem-linha": write(caminho, texto + "nota\rnota\n")}, 0)
 
+    def test_toda_quebra_dos_leitores_separa_linha(self):
+        """Um caso por separador do `splitlines()`, no pedido e na parte: a linha depois dele não se escreve nem sai. Só no
+        projeto: a conta é a mesma na sessão do Forge, que o teste do CR confere."""
+        separadores = [chr(n) for n in range(0x3000) if len(f"a{chr(n)}b".splitlines()) == 2 and chr(n) != "\n"]
+        self.assertGreaterEqual(len(separadores), 9)
+        conferida = base.CONFERIDA.replace("b" * 40, "9" * 40)
+        novo, tirado, prontos = "escrita à mão", "não saem nem mudam", {}
+        for sep in separadores:
+            for nome, caminho, texto in (("pedido", P, SO_REF), ("parte", A, PARTE)):
+                com_linha = f"{texto}nota{sep}{OUTRO}\n"
+                for caso, motivo, antes, chamada in (
+                        ("edit-escreve", novo, texto, edit(caminho, "## Hist", f"nota{sep}{OUTRO}\n## Hist")),
+                        ("write-escreve", novo, texto, write(caminho, f"{texto}nota{sep}{conferida}\n")),
+                        ("edit-tira", tirado, com_linha, edit(caminho, sep + OUTRO, "")),
+                        ("write-tira", tirado, com_linha, write(caminho, texto + "nota\n"))):
+                    prontos[ascii(sep), nome, caso, motivo] = montar(chamada, False, **{nome: antes})
+        for chave, (codigo, erro) in base.HistoricoSemRemoverSelo.rodar_todos(self, prontos).items():
+            with self.subTest(caso=chave[:3]):
+                self.assertEqual(codigo, 2, erro)
+                self.assertIn(chave[3], erro)
+
+    def test_quebra_crlf_anota_e_nao_forja(self):
+        """No arquivo de quebra CRLF com a referência, a escrita idêntica e a que só anota passam; a linha nova recusa."""
+        for nome, caminho, texto in (("pedido", P, SO_REF), ("parte", A, PARTE + REF + "\n")):
+            crlf = {nome: texto.replace("\n", "\r\n")}
+            nota, forjada = NOTA.replace("\n", "\r\n"), REF_2 + "\r\n"
+            self.conferir({"write-identico": write(caminho, crlf[nome]), "write-anota": write(caminho, crlf[nome] + nota),
+                           "edit-identico": edit(caminho, REF, REF), "edit-anota": edit(caminho, REF, REF + "\n" + NOTA[:-1])}, 0, **crlf)
+            self.conferir({"write-forja": write(caminho, crlf[nome] + forjada),
+                           "edit-forja": edit(caminho, REF, REF + "\n" + REF_2)}, 2, **crlf)
+
     def test_edicao_sem_texto_novo_nao_vira_erro(self):
         """O texto que não é str não tem linha de portão: no pedido sem linha protegida, segue livre e sem erro do hook."""
         self.conferir({"sem-new-string": ("Edit", {"file_path": P, "old_string": "aberto"})}, 0, pedido=SEM_LINHA)
