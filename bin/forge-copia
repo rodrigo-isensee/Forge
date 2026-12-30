@@ -165,10 +165,13 @@ COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo
 com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo), antes de ir à espera. O principal vem antes
 (v052 E900.583): o bloco dividido só entre irmãs volta a contar inteiro na última que sobra. Não dá confiança (U8):
 não põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
+COPIA-SIGTERM-LS-REMOTE (v052 E900.980): parada por SIGTERM, SIGHUP ou Ctrl-C, a ferramenta para antes os processos que ela abriu, e só
+eles: pede (SIGTERM) e, em 3 s, força (SIGKILL). Ela sai pelo mesmo sinal. O SIGKILL nela não se trata: aí os processos ficam.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import contextlib
+import ctypes
 import datetime
 import errno
 import fcntl
@@ -222,6 +225,7 @@ CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "et
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
 PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
+PRAZO_PARAR_S = 3  # COPIA-SIGTERM-LS-REMOTE: do pedido para sair ao SIGKILL, nos processos que a ferramenta abriu
 # O que forja linha ou mexe no terminal, escrito como no repr: controles, separadores de linha e troca de direção do texto (PR1290-A1).
 CONTROLES = {n: repr(chr(n))[1:-1] for n in (*range(32), *range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
@@ -2664,6 +2668,56 @@ def cruza_o_sandbox(*topos, copias=None):
     return None
 
 
+def abertos():
+    """COPIA-SIGTERM-LS-REMOTE: os pids vivos de quem descende deste processo, pela árvore do /proc. No sandbox o /proc numera pelo espaço
+    de fora: a linha NSpid diz o número de cada um aqui dentro, que é o que o kill entende. Sem /proc que sirva, nenhum."""
+    def ficha(pid):
+        texto = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace")
+        return [re.search(rf"^{campo}:\s*(.+)$", texto, re.M)[1].split() for campo in ("State", "PPid", "NSpid")]
+    filhos, vivos = {}, []
+    try:
+        pilha, nivel = [os.readlink("/proc/self")], len(ficha("self")[2]) - 1
+        nomes = os.listdir("/proc")
+    except (OSError, TypeError):  # TypeError: o status sem um dos campos
+        return []
+    for pid in nomes:
+        with contextlib.suppress(OSError, TypeError):  # sumiu no meio, ou o nome não é de processo
+            estado, pai, numeros = ficha(pid)
+            filhos.setdefault(pai[0], []).append((pid, estado[0], numeros))
+    while pilha:
+        for pid, estado, numeros in filhos.get(pilha.pop(), ()):
+            pilha.append(pid)
+            if estado not in ("Z", "X"):  # o morto que ninguém recolheu não segura o prazo
+                vivos.append(int(numeros[nivel]))
+    return vivos
+
+
+def parar(sinal, _=None):
+    """COPIA-SIGTERM-LS-REMOTE: o sinal que para a ferramenta para antes os processos que ela abriu, e só eles: o SIGTERM, uma vez (o git
+    apaga o temporário dele), e o SIGKILL em quem passa do prazo. Depois a ferramenta sai pelo próprio sinal, como sem este tratador."""
+    avisados, inicio = set(), time.monotonic()
+    while (vivos := abertos()) and (gasto := time.monotonic() - inicio) < 2 * PRAZO_PARAR_S:
+        for pid in vivos if gasto >= PRAZO_PARAR_S else set(vivos) - avisados:
+            with contextlib.suppress(OSError):  # acabou de sair, ou trocou de dono
+                os.kill(pid, signal.SIGKILL if gasto >= PRAZO_PARAR_S else signal.SIGTERM)
+        avisados.update(vivos)
+        time.sleep(0.05)
+    if sinal == signal.SIGINT:
+        raise KeyboardInterrupt
+    signal.signal(sinal, signal.SIG_DFL)
+    os.kill(os.getpid(), sinal)
+
+
+def ligar_parada():
+    """COPIA-SIGTERM-LS-REMOTE: liga o `parar`; o sinal que quem chamou ignora (o nohup) segue ignorado. O neto que perde o pai passa a
+    ser filho da ferramenta (PR_SET_CHILD_SUBREAPER), e o `abertos` ainda o acha."""
+    with contextlib.suppress(OSError, AttributeError):  # sem prctl, só esse neto escapa
+        ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        if signal.getsignal(s) != signal.SIG_IGN:
+            signal.signal(s, parar)
+
+
 def com_teto(cmd, teto):
     """O rc do comando em sessão própria, ou 124 no teto (M7): no teto e no SIGTERM ou SIGHUP (o `timeout` do atalho, que não alcança
     a outra sessão), o grupo inteiro morre, com o git neto preso num FIFO. O sinal já ignorado ou tratado por outro fica como está."""
@@ -2674,7 +2728,7 @@ def com_teto(cmd, teto):
         with contextlib.suppress(ProcessLookupError):  # sem grupo, o sinal veio dentro do Popen: morre logo depois dele
             for g in grupo:
                 os.killpg(g, signal.SIGKILL)
-    nossos = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) == signal.SIG_DFL]
+    nossos = {s: antes for s in (signal.SIGTERM, signal.SIGHUP) if (antes := signal.getsignal(s)) in (signal.SIG_DFL, parar)}
     for s in nossos:
         signal.signal(s, matar)
     try:
@@ -2690,8 +2744,8 @@ def com_teto(cmd, teto):
                     raise
                 rc = 124
     finally:
-        for s in nossos:
-            signal.signal(s, signal.SIG_DFL)
+        for s, antes in nossos.items():
+            signal.signal(s, antes)
     if sinais:
         sys.exit(128 + sinais[0])
     return rc
@@ -3056,4 +3110,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(errors="backslashreplace")  # caminho não UTF-8 sai escapado, nunca cru (COPIA-LIMPAR-NOME-NAO-UTF8)
+    ligar_parada()
     sys.exit(main())

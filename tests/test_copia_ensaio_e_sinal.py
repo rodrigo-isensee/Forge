@@ -1,0 +1,237 @@
+"""bin/forge-copia: parar a ferramenta para os processos dela (COPIA-SIGTERM-LS-REMOTE, v052 E900.980).
+
+O sinal vai a um forge-copia de verdade, com o git preso num servidor local que aceita a conexão e nunca responde. Só cópias fictícias,
+em pasta temporária; o gh e o origin são falsos."""
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proc_legivel  # noqa: E402
+import test_forge_copia_varrer as varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+from apoio_carregar import carregar  # noqa: E402
+
+COBRE = ("bin/forge-copia",)
+QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
+MOD = carregar("forge_copia_ensaio_e_sinal", varrer.BIN)
+
+
+def ate(condicao, prazo=30):
+    """Espera `condicao()` valer; devolve o último valor dela."""
+    fim = time.monotonic() + prazo
+    while not (valor := condicao()) and time.monotonic() < fim:
+        time.sleep(0.05)
+    return valor
+
+
+def tabela():
+    """{pid: linha de comando} dos processos vivos, pelo número que o kill deste processo entende (no sandbox, o /proc dá o de fora)."""
+    def campo(pid, nome):
+        return next(l.split()[1:] for l in Path(f"/proc/{pid}/status").read_text(errors="replace").splitlines() if l.startswith(nome + ":"))
+    nivel, achados = len(campo("self", "NSpid")) - 1, {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if campo(pid, "State")[0] not in "ZX":
+                achados[int(campo(pid, "NSpid")[nivel])] = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace")
+        except (OSError, IndexError, StopIteration):  # sumiu no meio, ou é de fora do espaço deste processo
+            continue
+    return achados
+
+
+def vivo(pid):
+    return pid in tabela()
+
+
+class Sinal(varrer.BaseVarrer):
+    def setUp(self):
+        super().setUp()
+        self.env.update(NO_PROXY="*", no_proxy="*")
+        self.pids = self.home.parent / "pids"
+
+    def presos(self, texto):
+        """Os pids vivos com `texto` na linha de comando."""
+        return [pid for pid, linha in tabela().items() if texto in linha]
+
+    def servidor_mudo(self):
+        """O endereço de um origin que aceita a conexão e nunca responde: o ls-remote fica preso com os processos dele."""
+        s = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(s.close)
+        return f"https://127.0.0.1:{s.getsockname()[1]}/a/b.git"
+
+    def com_commit_local(self, url=None):
+        """A cópia com commit fora da origem: o limpar vai perguntar ao origin."""
+        d = self.novo("c1")
+        self.git(d, *QUEM, "commit", "-q", "--allow-empty", "-m", "local")
+        for repo in (d, self.origem) if url else ():
+            self.git(repo, "remote", "set-url", "origin", url)
+        return d
+
+    def git_que_prende(self, corpo):
+        """Um `git` no PATH que roda `corpo` no ls-remote e, no resto, é o de verdade."""
+        falso = self.home.parent / "falsos" / "git"
+        falso.write_text(f'#!/bin/sh\ncase " $* " in *" ls-remote "*)\n{corpo}\n;; esac\nexec {shutil.which("git")} "$@"\n')
+        falso.chmod(0o755)
+
+    def abrir(self, *args, cwd=None, **mais):
+        p = subprocess.Popen(["python3", *proc_legivel.programa(varrer.BIN), *args], cwd=cwd or self.origem, env=self.env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, **mais)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p
+
+    def matar_depois(self, pids):
+        """O que o teste deixou preso (só no vermelho) sai no fim."""
+        for pid in pids:
+            self.addCleanup(lambda pid=pid: vivo(pid) and os.kill(pid, signal.SIGKILL))
+
+    def test_parar_encerra_o_git_preso_e_so_ele(self):
+        url = self.servidor_mudo()
+        d = self.com_commit_local(url)
+        vizinho = subprocess.Popen(["/bin/sh", "-c", "sleep 300; :", url], start_new_session=True)  # de outro dono, com o mesmo texto
+        self.addCleanup(vizinho.wait)
+        self.addCleanup(lambda: os.killpg(vizinho.pid, signal.SIGKILL))
+        for sinal in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            with self.subTest(sinal=sinal):
+                p = self.abrir("limpar", str(d))
+                nossos = ate(lambda: [x for x in self.presos(url) if x != vizinho.pid])
+                self.assertTrue(nossos, "a sonda armada: o git preso no servidor mudo")
+                self.matar_depois(nossos)
+                p.send_signal(sinal)
+                self.assertEqual(p.wait(30), -sinal, "o motivo da saída é o sinal recebido")
+                self.assertEqual([x for x in self.presos(url) if x != vizinho.pid], [])
+                self.assertTrue(vivo(vizinho.pid))
+                self.assertTrue(d.is_dir())
+
+    def test_o_git_em_sessao_propria_do_entregues_tambem_para(self):
+        url, principal = self.servidor_mudo(), self.home.parent / "principal"  # o --entregues recusa o principal na pasta das cópias
+        self.git(self.home, "clone", "-q", str(self.origem), str(principal))
+        self.git(principal, "remote", "set-url", "origin", url)
+        self.env.pop("SANDBOX_RUNTIME", None)  # só aqui, em pasta descartável
+        p = self.abrir("varrer", "--apagar", "--entregues", cwd=principal)
+        nossos = ate(lambda: self.presos(url) or p.poll() is not None)
+        self.assertIsNot(nossos, True, "o --entregues recusou antes do ls-remote")
+        self.matar_depois(nossos)
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(p.wait(30), -signal.SIGTERM)
+        self.assertEqual(self.presos(url), [])
+
+    def preso_no_falso(self, corpo):
+        """O limpar preso no `git` falso, que grava o pid a vigiar; devolve (processo, pid)."""
+        d = self.com_commit_local()
+        self.git_que_prende(corpo)
+        p = self.abrir("limpar", str(d))
+        self.assertTrue(ate(lambda: self.pids.exists() and self.pids.read_text().endswith("\n")), "a sonda armada")
+        pid = int(self.pids.read_text())
+        self.matar_depois([pid])
+        return p, pid
+
+    def test_quem_ignora_o_pedido_morre_no_prazo(self):
+        p, pid = self.preso_no_falso(f"trap '' TERM; echo $$ > {self.pids}; while :; do sleep 1; done")
+        inicio = time.monotonic()
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(p.wait(30), -signal.SIGTERM)
+        self.assertFalse(vivo(pid))
+        self.assertGreaterEqual(time.monotonic() - inicio, MOD.PRAZO_PARAR_S)
+
+    def test_o_pedido_vem_antes_da_forca_e_uma_vez_so(self):
+        """O git que recebe o TERM apaga o arquivo temporário dele: quem trata o pedido termina a própria limpeza."""
+        feito = self.home.parent / "feito"
+        p, pid = self.preso_no_falso(f"trap 'echo t >> {feito}; sleep 1; echo fim >> {feito}; exit 1' TERM; echo $$ > {self.pids}\n"
+                                     "while :; do sleep 0.1; done")
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(p.wait(30), -signal.SIGTERM)
+        self.assertEqual(feito.read_text(), "t\nfim\n")
+        self.assertFalse(vivo(pid))
+
+    def test_o_neto_que_perdeu_o_pai_tambem_para(self):
+        p, pid = self.preso_no_falso(f"sh -c 'sleep 300 & echo $! > {self.pids}'; exec sleep 300")
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(p.wait(30), -signal.SIGTERM)
+        self.assertFalse(vivo(pid))
+
+    def test_sinal_ignorado_por_quem_chamou_segue_ignorado(self):
+        p, pid = self.preso_no_falso(f"echo $$ > {self.pids}; exec sleep 300")
+        p.send_signal(signal.SIGTERM)
+        p.wait(30)
+        self.pids.unlink()
+        p = self.abrir("limpar", str(self.wt / "c1"), preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))  # o nohup
+        self.assertTrue(ate(lambda: self.pids.exists() and self.pids.read_text().endswith("\n")), "a sonda armada")
+        self.matar_depois([int(self.pids.read_text())])
+        p.send_signal(signal.SIGHUP)
+        time.sleep(1)
+        self.assertIsNone(p.poll())
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(p.wait(30), -signal.SIGTERM)
+
+    def test_so_o_filho_vivo_conta_e_sem_proc_ninguem(self):
+        filho, morto = subprocess.Popen(["sleep", "300"]), subprocess.Popen(["true"])
+        self.addCleanup(morto.wait)
+        self.addCleanup(filho.wait)
+        self.addCleanup(filho.kill)
+        self.assertTrue(ate(lambda: morto.pid not in tabela()))
+        achados = MOD.abertos()
+        self.assertIn(filho.pid, achados)
+        self.assertNotIn(morto.pid, achados, "o morto que ninguém recolheu não segura o prazo")
+        self.assertNotIn(os.getpid(), achados)
+        with mock.patch.object(MOD.os, "readlink", side_effect=FileNotFoundError):
+            self.assertEqual(MOD.abertos(), [])
+
+    def test_o_numero_do_proc_de_fora_vira_o_daqui(self):
+        """No sandbox o /proc numera pelo espaço de fora: vale a coluna do NSpid deste processo, também para quem está num mais fundo."""
+        fichas = {"self": "State:\tS\nPPid:\t1\nNSpid:\t70\t4\n", "70": "State:\tS\nPPid:\t1\nNSpid:\t70\t4\n",
+                  "71": "State:\tS\nPPid:\t70\nNSpid:\t71\t5\n", "72": "State:\tS\nPPid:\t71\nNSpid:\t72\t6\t1\n",
+                  "73": "State:\tZ\nPPid:\t70\nNSpid:\t73\t7\n", "74": "State:\tS\nPPid:\t1\nNSpid:\t74\n", "75": "lixo\n"}
+        with mock.patch.object(MOD.os, "readlink", return_value="70"), mock.patch.object(MOD.os, "listdir", return_value=[*fichas, "76"]), \
+                mock.patch.object(MOD.Path, "read_text", autospec=True, side_effect=lambda c, **_: fichas[c.parent.name] if
+                                  c.parent.name in fichas else (_ for _ in ()).throw(FileNotFoundError())):
+            self.assertEqual(sorted(MOD.abertos()), [5, 6])
+
+    def parar_sem_matar(self, *rodadas):
+        """O `parar` no processo, com `rodadas` como o que o `abertos` acha em cada volta (a última se repete); devolve os sinais dados.
+        O processo que já saiu (o kill falha) não interrompe."""
+        dados, fila = [], list(rodadas)
+
+        def kill(pid, sinal):
+            dados.append((pid, sinal))
+            raise ProcessLookupError
+        with mock.patch.object(MOD, "abertos", side_effect=lambda: fila.pop(0) if len(fila) > 1 else fila[0]), \
+                mock.patch.object(MOD.os, "kill", side_effect=kill), mock.patch.object(MOD, "PRAZO_PARAR_S", 0.3), \
+                self.assertRaises(KeyboardInterrupt):
+            MOD.parar(signal.SIGINT)
+        return dados
+
+    def test_um_pedido_por_processo_e_a_forca_tem_fim(self):
+        dados = self.parar_sem_matar([11], [11, 12])
+        self.assertEqual([d for d in dados if d[1] == signal.SIGTERM], [(11, signal.SIGTERM), (12, signal.SIGTERM)])
+        self.assertEqual(dados[-1], (12, signal.SIGKILL))
+
+    def test_sem_processo_aberto_a_saida_nao_espera(self):
+        with mock.patch.object(MOD.time, "sleep") as dormiu:
+            self.assertEqual(self.parar_sem_matar([]), [])
+        dormiu.assert_not_called()
+
+    def test_sem_prctl_os_sinais_ainda_sao_tratados(self):
+        with mock.patch.object(MOD.ctypes, "CDLL", side_effect=OSError), mock.patch.object(MOD.signal, "signal") as ligou, \
+                mock.patch.object(MOD.signal, "getsignal", return_value=signal.SIG_DFL):
+            MOD.ligar_parada()
+        self.assertEqual([c.args for c in ligou.call_args_list],
+                         [(s, MOD.parar) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)])
+
+    def test_o_com_teto_da_base_segue_dono_do_sinal_e_devolve_o_tratador(self):
+        antes = signal.signal(signal.SIGTERM, MOD.parar)
+        self.addCleanup(signal.signal, signal.SIGTERM, antes)
+        with self.assertRaises(SystemExit) as saida:
+            MOD.com_teto(["/bin/sh", "-c", f"kill -TERM {os.getpid()}; exec sleep 300"], 60)
+        self.assertEqual(saida.exception.code, 128 + signal.SIGTERM)
+        self.assertIs(signal.getsignal(signal.SIGTERM), MOD.parar)
+
+
+if __name__ == "__main__":
+    unittest.main()

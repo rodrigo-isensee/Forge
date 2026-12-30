@@ -26,8 +26,8 @@
       "id": "K35",
       "guarda": "A9: o sinal ignorado segue ignorado",
       "arquivo": "bin/forge-copia",
-      "de": "if signal.getsignal(s) == signal.SIG_DFL]",
-      "para": "if True]",
+      "de": "if (antes := signal.getsignal(s)) in (signal.SIG_DFL, parar)}",
+      "para": "if [antes := signal.getsignal(s)]}",
       "testes": [
         "tests.test_forge_copia_base.Principal.test_sinal_ignorado_segue_ignorado_e_o_tratador_de_antes_volta"
       ]
@@ -46,7 +46,7 @@
       "id": "K37",
       "guarda": "A9: o tratador de antes volta",
       "arquivo": "bin/forge-copia",
-      "de": "            signal.signal(s, signal.SIG_DFL)",
+      "de": "            signal.signal(s, antes)",
       "para": "            pass",
       "testes": [
         "tests.test_forge_copia_base.Principal.test_sinal_ignorado_segue_ignorado_e_o_tratador_de_antes_volta"
