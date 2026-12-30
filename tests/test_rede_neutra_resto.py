@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho ta
 sys.path.insert(0, str(RAIZ / "bin"))
 import forge_sempre_atual as fsa  # noqa: E402
 import test_rede_sem_http_da_copia as rede  # noqa: E402  (o módulo, não a classe: os testes dela não rodam de novo aqui)
+from ambiente_git import sem_manutencao  # noqa: E402
 from test_atualizar_grava_git_neutro import carregar  # noqa: E402
 
 COBRE = ("bin/forge-atualizar", "bin/forge_sempre_atual.py")
@@ -186,6 +187,145 @@ class RedeNeutraResto(unittest.TestCase):
         self.git_comum("show", "origin/develop:.forge/versao")
         self.assertTrue(self.marca.exists(), "o git comum não buscou o objeto que falta; o caso não prova nada")
 
+    def test_leitura_local_com_o_endereco_trocado_nao_busca(self):
+        self.parcial()
+        self.versao_nova()
+        self.assertTrue(self.buscar()[0])  # traz o commit, sem o conteúdo
+        self.usou.unlink()
+        ler = ("show", "origin/develop:.forge/versao")
+        self.copia("url.ssh://trocado.invalid/.insteadOf", "ssh://exemplo.invalid/")
+        self.assertNotEqual(self.rodada().git_do_projeto(ler, fsa.PRAZO_LEITURA)[0], 0)
+        self.assertFalse(self.usou.exists(), "a leitura buscou no endereço que a cópia pôs no lugar")
+        self.git("config", "--unset", "url.ssh://trocado.invalid/.insteadOf", cwd=self.rep)
+        self.assertEqual(self.rodada().git_do_projeto(ler, fsa.PRAZO_LEITURA), (0, "0.2.0"))
+
+    def chamar(self, funcao, *args):
+        saida = io.StringIO()
+        with contextlib.redirect_stdout(saida):
+            return funcao(self.rep, *args), saida.getvalue()
+
+    def com_a_rede_da_copia(self, preparar, acao, faltou):
+        """`acao` numa cópia parcial, depois da busca: com o ssh da cópia trocado, os arquivos vêm pela rede do usuário; com o
+        `uploadpack`, que ali nada vence, não vêm e ela para. O programa da cópia não roda em nenhum dos dois."""
+        for chave in ("core.sshCommand", "remote.origin.uploadpack"):
+            with self.subTest(chave=chave):
+                self.doCleanups()
+                self.setUp()
+                self.do_usuario("user.name", "t")
+                self.do_usuario("user.email", "t@t")
+                preparar()
+                self.copia(chave, self.isca)
+                deu, texto = acao()
+                self.assertFalse(self.marca.exists(), "rodou o programa que a cópia indica")
+                certo = chave == "core.sshCommand"
+                self.assertEqual((deu, faltou in texto), (certo, not certo), texto)
+
+    def test_copia_parcial_avanco_da_develop(self):
+        def preparar():
+            self.parcial()
+            self.versao_nova()
+
+        self.com_a_rede_da_copia(preparar, lambda: self.chamar(self.atualizar.adiantar_develop_local), "Segui com a develop que já está")
+        self.git_comum("merge", "--ff-only", "origin/develop")
+        self.assertTrue(self.marca.exists(), "o git comum não buscou o que falta; o caso não prova nada")
+
+    def test_copia_parcial_mesclagem_na_branch_do_upgrade(self):
+        """O conteúdo da base da mesclagem também falta: os dois lados mudaram o mesmo arquivo em linhas distantes."""
+        def gravar(raiz, *linhas):
+            (raiz / "x").write_text("".join(f"{linha}\n" for linha in linhas), encoding="utf-8")
+            self.git("add", "x", cwd=raiz)
+            self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x", cwd=raiz)
+
+        def preparar():
+            gravar(self.autor, *range(9))
+            self.git("push", "-q", str(self.nu), "develop", cwd=self.autor)
+            self.git("pull", "-q", "--ff-only", str(self.nu), "develop", cwd=self.rep)
+            base = self.git("rev-parse", "HEAD:x", cwd=self.rep)
+            self.git("switch", "-q", "-c", "forge/upgrade-9.9.9", cwd=self.rep)
+            gravar(self.rep, "nosso", *range(1, 9))
+            self.git("repack", "-q", "-a", "-d", cwd=self.rep)
+            self.parcial()
+            for pacote in (self.rep / ".git" / "objects" / "pack").glob("*.pack"):  # solta os objetos para tirar só o da base
+                fora = self.tmp / pacote.name
+                pacote.rename(fora)
+                pacote.with_suffix(".idx").unlink()
+                with fora.open("rb") as entrada:
+                    subprocess.run(["git", "unpack-objects", "-q"], cwd=self.rep, stdin=entrada, check=True,
+                                   env=sem_manutencao())
+            (self.rep / ".git" / "objects" / base[:2] / base[2:]).unlink()
+            gravar(self.autor, *range(8), "deles")
+            self.git("push", "-q", str(self.nu), "develop", cwd=self.autor)
+
+        def integrar():
+            deu, texto = self.chamar(self.atualizar.integrar_develop, "9.9.9")
+            self.assertTrue(deu)  # sem a develop nova a atualização segue
+            linhas = (self.rep / "x").read_text(encoding="utf-8").split()
+            return linhas == ["nosso", *map(str, range(1, 8)), "deles"], texto
+
+        self.com_a_rede_da_copia(preparar, integrar, "ficou sem a develop nova")
+        self.git_comum("merge", "--no-edit", "origin/develop")
+        self.assertTrue(self.marca.exists(), "o git comum não buscou o que falta; o caso não prova nada")
+
+    def test_copia_parcial_troca_para_a_develop(self):
+        """O `forge-upgrade` troca para a develop: o que falta dela vem antes do ponto de retorno, ou nada começa."""
+        class Passou(Exception):
+            pass
+
+        def preparar():
+            self.git("switch", "-q", "-c", "trabalho", cwd=self.rep)
+            self.parcial()
+            self.versao_nova()
+            self.assertTrue(self.buscar()[0])
+            self.git("update-ref", "refs/heads/develop", ORIGIN, cwd=self.rep)
+
+        def atualizar():
+            with mock.patch.object(self.atualizar.fv, "problemas_do_doutor", side_effect=Passou):
+                try:
+                    codigo, texto = self.chamar(self.atualizar.atualizar, "url", "1.0.0", "9.9.9", self.instalada)
+                except Passou:
+                    return self.git_comum("switch", "-q", "develop") == 0, ""
+            self.assertEqual(codigo, 1)
+            return False, texto
+
+        self.com_a_rede_da_copia(preparar, atualizar, "Parei antes de atualizar")
+        self.git_comum("switch", "-q", "develop")
+        self.assertTrue(self.marca.exists(), "o git comum não buscou o que falta; o caso não prova nada")
+
+    def test_atualizar_sem_develop_local_nao_para(self):
+        self.git("switch", "-q", "-c", "trabalho", cwd=self.rep)
+        self.git("branch", "-q", "-D", "develop", cwd=self.rep)
+        with mock.patch.object(self.atualizar.fv, "problemas_do_doutor", side_effect=InterruptedError), \
+                self.assertRaises(InterruptedError):  # chegou ao passo seguinte
+            self.chamar(self.atualizar.atualizar, "url", "1.0.0", "9.9.9", self.instalada)
+
+    def test_config_recusada_nao_da_os_arquivos_por_trazidos(self):
+        with mock.patch.object(fsa, "git_da_copia", side_effect=fsa.ConfigRecusada("x")):
+            deu, texto = self.chamar(self.atualizar.trazer_arquivos, [("HEAD", "HEAD")], "E agora.")
+        self.assertFalse(deu)
+        self.assertIn("E agora.", texto)
+
+    # o aviso
+
+    def test_transporte_que_o_forge_nao_busca(self):
+        _, env, _ = fsa.git_da_copia(self.rep, BUSCAR, {**os.environ, "LC_ALL": "pt_BR.UTF-8"})
+        self.assertEqual(env["LC_ALL"], "C")  # a causa é lida no erro do git, que não pode vir traduzido
+        for endereco in ("git://127.0.0.1:1/r.git", "ajudante::r.git"):
+            with self.subTest(endereco=endereco):
+                self.git("config", "remote.origin.url", endereco, cwd=self.rep)
+                self.confere(certo=False, dito="troque por https ou ssh (git remote set-url origin <endereço>)")
+
+    def test_o_que_fazer_cabe_no_registro_da_abertura(self):
+        self.por_ssh()
+        self.do_usuario("core.sshCommand", "false")
+        for chave in ("core.sshCommand", "core.askPass", "credential.helper", "http.proxy", "remote.origin.uploadpack"):
+            self.copia(chave, "false")  # uma chave e, a cada volta, mais uma
+            with self.subTest(ate=chave):
+                self.confere(certo=False, dito="grave-a na sua (git config --global; para uma pasta, includeIf) e tire de lá: core.")
+        for chave in ("fetch.bundleURI", "url.a.insteadOf", "url.b.insteadOf"):
+            self.copia(chave, "x")
+            with self.subTest(ate=chave):
+                self.confere(certo=False, dito="grave a chave na sua (git config --global) e tire de lá: ")
+
     # outro remoto, outro endereço, outra branch
 
     def outro_remoto(self):
@@ -203,7 +343,7 @@ class RedeNeutraResto(unittest.TestCase):
         self.confere(certo=False)
 
     def test_endereco_trocado_pela_copia(self):
-        chave, dito = f"url.{self.outro_remoto()}.insteadOf", "troca o endereço do remoto"
+        chave, dito = f"url.{self.outro_remoto()}.insteadOf", "leva a busca a outro endereço"
         incluido = self.tmp / "incluido"
         self.git("config", "--file", str(incluido), chave, f"{self.url}/r.git")
         for onde, valor in ((chave, f"{self.url}/r.git"), ("include.path", incluido)):
@@ -214,6 +354,13 @@ class RedeNeutraResto(unittest.TestCase):
         self.copia("extensions.worktreeConfig", "true")
         self.git("config", "--worktree", chave, f"{self.url}/r.git", cwd=self.rep)
         self.confere(certo=False, dito=dito)
+
+    def test_segundo_endereco_da_copia(self):
+        self.copia("fetch.bundleURI", f"{self.desvio}/pacote")
+        self.confere(certo=False, dito="fetch.bundleuri")
+        self.assertEqual(self.estranho, [])
+        self.git_comum(*BUSCAR)
+        self.assertTrue(self.estranho, "o git comum não foi ao segundo endereço; o caso não prova nada")
 
     def test_endereco_trocado_pelo_usuario_vale(self):
         self.git("config", "remote.origin.url", "apelido:r.git", cwd=self.rep)
@@ -240,7 +387,7 @@ class RedeNeutraResto(unittest.TestCase):
     def test_lista_de_protocolos_de_quem_chama(self):
         self.por_ssh()
         with mock.patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL": "https"}):
-            self.assertFalse(self.buscar()[0])
+            self.assertEqual(self.buscar(), (False, ""))  # o ssh que só quem chama barrou não é transporte a trocar
         self.assertFalse(self.usou.exists())
 
     def test_config_que_nao_se_le(self):

@@ -57,7 +57,8 @@ GANCHO_DA_SUITE = Path(__file__).resolve().parent.parent / ".githooks" / "pre-pu
 SEM_HOOKS = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": os.devnull}
 # v052 E900.991: o git na cópia do projeto não roda hook, vigia nem manutenção dela, e a rede é a do usuário (`git_da_copia`).
 SEM_PROGRAMA = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false")
-DESVIO = r"^url[.].*[.]insteadof$"
+DESVIO = r"^(url[.].*[.]insteadof|fetch[.]bundleuri)$"
+TRANSPORTE_RECUSADO = re.compile(r"^fatal: transport '(?!(?:https?|ssh|file)')[^'\n]*' not allowed", re.M)
 # A develop pelo nome inteiro e sem o mapa de branches da config (`--refmap=`): outra branch não toma o lugar dela.
 BUSCA_DA_DEVELOP = ("--no-tags", "--refmap=", "origin", "+refs/heads/develop:refs/remotes/origin/develop")
 
@@ -142,26 +143,41 @@ class ConfigRecusada(Exception):
 
 def git_da_copia(raiz, args, env, prazo=None):
     """(comando, ambiente, chaves da cópia trocadas) do git em `raiz`, com o ssh, a credencial e o proxy do usuário, nunca os da
-    config da cópia (`rede_do_usuario`). Vale também para a busca que a cópia parcial faz sozinha; ali nenhuma opção vence o
-    `uploadpack` da cópia, e com ele a busca não sai."""
+    config da cópia (`rede_do_usuario`). Vale também para a busca que a cópia parcial faz sozinha numa leitura local.
+    Limites: só `fetch` e `ls-remote` são recusados (`ConfigRecusada`) pelo `DESVIO`; na leitura local, com ele ou com o
+    `uploadpack` da cópia, que ali nenhuma opção vence, o objeto que falta não é buscado e o git falha. A leitura não atualiza
+    nada: `origin/develop` só é a do remoto depois de uma busca aceita. O endereço do `origin` e o `http.extraheader` seguem os da
+    cópia, e os filtros dela não são conferidos aqui (`config_recusada`)."""
     rede = args[0] in fp.OPCOES_DE_REDE
     opcoes, da_rede, novo, trocadas = fp.rede_do_usuario(raiz, SEM_PROGRAMA, [], args if rede else ("fetch",), env, prazo)
     desvio = fp.por_escopo(raiz, SEM_PROGRAMA, DESVIO, env, prazo)
     if opcoes is None or desvio is None:
         raise ConfigRecusada("a config do projeto não pôde ser lida")
     if rede and desvio[1]:
-        raise ConfigRecusada("a config do projeto troca o endereço do remoto (url.<endereço>.insteadOf); passe a chave para a sua "
-                             "(git config --global)")
+        raise ConfigRecusada("a config do projeto leva a busca a outro endereço; grave a chave na sua (git config --global) e tire de "
+                             "lá: " + ", ".join(fp.nomes_trocados([chave for chave, _ in desvio[1]], [])))
     if "GIT_ALLOW_PROTOCOL" in env:  # a lista de quem chama segue valendo
         novo["GIT_ALLOW_PROTOCOL"] = env["GIT_ALLOW_PROTOCOL"]
     comando = ["git", "-C", str(raiz), *SEM_PROGRAMA, *opcoes]
     if rede:
-        return [*comando, *da_rede], novo, trocadas
-    if "--upload-pack=git-upload-pack" in da_rede:
+        return [*comando, *da_rede], novo | {"LC_ALL": "C"}, trocadas  # o `motivo_da_rede` lê o erro do git
+    if desvio[1] or "--upload-pack=git-upload-pack" in da_rede:
         novo["GIT_ALLOW_PROTOCOL"] = "none"
     else:
         novo["GIT_NO_LAZY_FETCH"] = env.get("GIT_NO_LAZY_FETCH", "0")
     return [*comando, *args], novo, []
+
+
+def motivo_da_rede(saida, trocadas, senao=""):
+    """Por que o git de rede falhou e o que fazer, ou `senao` sem causa conhecida. O que fazer vem antes da lista de chaves: o registro
+    da abertura corta em `RESUMO_MAX`."""
+    if TRANSPORTE_RECUSADO.search(saida):
+        return ("o origin usa git:// ou um ajudante próprio, que o Forge não busca; troque por https ou ssh "
+                "(git remote set-url origin <endereço>)")
+    if trocadas:
+        return ("a rede definida na config do projeto não vale; grave-a na sua (git config --global; para uma pasta, includeIf) e "
+                "tire de lá: " + ", ".join(trocadas))
+    return senao
 
 
 def dentro(pasta, raiz):
@@ -907,8 +923,8 @@ class Rodada:
         except OSError as erro:
             return -1, str(erro)
         rc, saida = self.rodar(comando, self.neutro, cap, env, so_resposta=cap == PRAZO_LEITURA)
-        if rc and trocadas:
-            saida = fp.aviso_de_rede(args[0], trocadas).removeprefix("forge-check: aviso: ")
+        if rc:
+            saida = motivo_da_rede(saida, trocadas, saida)
         return rc, saida
 
     def projeto_recusado(self):

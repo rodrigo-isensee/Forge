@@ -54,8 +54,8 @@
       "id": "M7",
       "guarda": "git_da_copia: com o uploadpack da cópia, a leitura não busca sozinha",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if \"--upload-pack=git-upload-pack\" in da_rede:",
-      "para": "if False:",
+      "de": "if desvio[1] or \"--upload-pack=git-upload-pack\" in da_rede:",
+      "para": "if desvio[1]:",
       "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_com_uploadpack_nao_busca_sozinha"]
     },
     {
@@ -100,33 +100,33 @@
     },
     {
       "id": "M13",
-      "guarda": "git_do_projeto: a rede que falha diz a chave da cópia que não valeu; sem chave na cópia, vale o erro do git",
+      "guarda": "motivo_da_rede: a rede que falha diz a chave da cópia que não valeu; sem chave na cópia, vale o erro do git",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "if rc and trocadas:",
-      "para": "if rc:",
+      "de": "    if trocadas:\n        return (\"a rede",
+      "para": "    if True:\n        return (\"a rede",
       "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_o_aviso_da_chave_so_sai_na_falha_de_quem_a_tem"]
     },
     {
       "id": "M14",
       "guarda": "buscar_develop: a config recusada para a busca",
       "arquivo": "bin/forge-atualizar",
-      "de": "Segui com a que já está nesta cópia.\")\n        return False",
-      "para": "Segui com a que já está nesta cópia.\")\n        return True",
+      "de": "{erro}. Segui com a que já está nesta cópia.\")\n        return False",
+      "para": "{erro}. Segui com a que já está nesta cópia.\")\n        return True",
       "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_endereco_trocado_pela_copia"]
     },
     {
       "id": "M15",
       "guarda": "buscar_develop: a busca que falha não é dada por feita",
       "arquivo": "bin/forge-atualizar",
-      "de": "capture_output=True).returncode != 0:\n        if trocadas:",
-      "para": "capture_output=True).returncode < 0:\n        if trocadas:",
+      "de": "    if r.returncode != 0:\n        motivo =",
+      "para": "    if r.returncode < 0:\n        motivo =",
       "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_grupo_com_o_nome_do_remoto"]
     },
     {
       "id": "M16",
       "guarda": "buscar_develop: a busca que falha diz a chave da cópia que não valeu",
       "arquivo": "bin/forge-atualizar",
-      "de": "        if trocadas:",
+      "de": "        if motivo:",
       "para": "        if False:",
       "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_so_a_copia_tem_o_programa"]
     }

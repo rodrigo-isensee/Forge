@@ -257,11 +257,32 @@ def buscar_develop(projeto):
     except fsa.ConfigRecusada as erro:
         print(f"Não busquei a develop do remoto: {erro}. Segui com a que já está nesta cópia.")
         return False
-    if subprocess.run(comando, env=env, capture_output=True).returncode != 0:
-        if trocadas:
-            print(fsa.fp.aviso_de_rede("fetch", trocadas).removeprefix("forge-check: aviso: "))
+    r = subprocess.run(comando, env=env, capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        motivo = fsa.motivo_da_rede(r.stderr, trocadas)
+        if motivo:
+            print(f"Não busquei a develop do remoto: {motivo}. Segui com a que já está nesta cópia.")
         return False
     return tem_remoto_develop(projeto)
+
+
+def trazer_arquivos(projeto, pares, senao):
+    """Numa cópia parcial, traz com a rede do usuário os arquivos que mudam entre os commits de cada par, os que a troca ou a
+    mesclagem seguinte vai ler; sem isso, o git os buscaria sozinho no meio dela, com a rede da config do projeto. Ela segue no
+    git comum, porque os ganchos do projeto rodam ali. Se algo ficou faltando, diz o que fazer e o `senao`, e devolve False. Na
+    cópia completa só lê."""
+    ler = ("diff", "--numstat", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules")
+    for de, para in pares:
+        try:
+            comando, env, _ = fsa.git_da_copia(projeto, (*ler, de, para, "--"), dict(os.environ))
+            trouxe = subprocess.run(comando, env=env, capture_output=True).returncode == 0
+        except fsa.ConfigRecusada:
+            trouxe = False
+        if not trouxe:
+            print("Faltam nesta cópia arquivos da develop, e não consegui trazê-los com a sua rede. Confira a conexão; se a rede está só na "
+                  f"config do projeto, grave-a na sua (git config --global) e tire de lá. {senao}")
+            return False
+    return True
 
 
 def adiantar_develop_local(projeto):
@@ -285,6 +306,8 @@ def adiantar_develop_local(projeto):
               "da develop local e as mudanças do remoto entram nela por mesclagem local, se houver.")
         return False
     if git(projeto, "branch", "--show-current")[1] == "develop":
+        if not trazer_arquivos(projeto, [(local, remota)], "Segui com a develop que já está nesta cópia."):
+            return False
         deu = git(projeto, "merge", "-q", "--ff-only", "origin/develop")[0] == 0
     else:
         deu = git(projeto, "update-ref", "refs/heads/develop", remota, local)[0] == 0
@@ -323,6 +346,10 @@ def integrar_develop(projeto, nova):
     if not buscar_develop(projeto) or git(projeto, "merge-base", "--is-ancestor", "origin/develop", "HEAD")[0] == 0:
         return True
     _, antes = git(projeto, "rev-parse", "HEAD")
+    bases = git(projeto, "merge-base", "--all", antes, "origin/develop")[1].split()
+    if not trazer_arquivos(projeto, [(de, para) for de in bases for para in (antes, "origin/develop")],
+                           "A branch do upgrade ficou sem a develop nova: traga-a depois."):
+        return True
     # em bytes: o merge escreve nomes na saída, e um fora do UTF-8 estouraria aqui, com a mesclagem aberta
     if git_em_bytes(projeto, "merge", "--no-edit", "-m", "chore(forge): traz a develop para a atualização", "origin/develop").returncode == 0:
         print("A develop do projeto avançou durante a atualização: fiz um merge local de origin/develop na branch do upgrade (nada foi enviado).")
@@ -500,6 +527,11 @@ def main():
 
 def atualizar(projeto, url, atual, nova, forge_novo, no_usuario=False):
     avancou = adiantar_develop_local(projeto)
+    # o `forge-upgrade` troca para a develop local: o que falta dela vem antes, ou nada começa
+    local = "refs/heads/develop"
+    if git(projeto, "rev-parse", "-q", "--verify", local)[0] == 0 and not trazer_arquivos(
+            projeto, [("HEAD", local)], "Parei antes de atualizar: o plugin e os arquivos do projeto não mudaram."):
+        return 1
     problemas_antes, _ = fv.problemas_do_doutor(RAIZ / "bin", projeto)
     _, ramo_antes = git(projeto, "branch", "--show-current")
     _, cabeca = git(projeto, "rev-parse", "HEAD")
