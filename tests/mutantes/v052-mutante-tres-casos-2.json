@@ -137,7 +137,17 @@
       "guarda": "só as cópias do mesmo texto entram na conta",
       "arquivo": "bin/forge-mutante",
       "de": "for no in nos_de_condicao(arvore) if ast.unparse(no) == texto]",
-      "para": "for no in nos_de_condicao(arvore)]",
+      "para": "for no in nos_de_condicao(arvore) if True]",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC30",
+      "guarda": "o índice da mostrada conta só as cópias do mesmo texto",
+      "arquivo": "bin/forge-mutante",
+      "de": "nos = [c[3:] for c in velhas if texto == c[0]]",
+      "para": "nos = [c[3:] for c in velhas if True]",
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
       ]
