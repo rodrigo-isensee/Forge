@@ -851,6 +851,17 @@ class Hooks(unittest.TestCase):
                 self.executar_fixture(f, self._pasta_temporaria(), outro.pid)
         return verificados + puladas
 
+    def test_fixture_nao_herda_o_home_com_o_tmpdir_em_pasta_vigiada(self):  # FIXTURES-DE-HOOKS-HERDAM-HOME (v052)
+        nomes = {"sem-forge-versao", "sem-forge-versao-escrita", "trava-reset-hard-padrao-libera", "trava-reset-hard-pergunta-iniciante"}
+        casos = [(f.caminho.stem, f) for f in self.fixtures if f.hook == "conformidade" and f.caminho.stem in nomes]
+        self.assertEqual(len(casos), len(nomes))
+        casa = self._pasta_temporaria()
+        vigiada = casa / ".forge-contrib"
+        vigiada.mkdir()
+        with mock.patch.dict(os.environ, {"HOME": str(casa)}), mock.patch.object(tempfile, "tempdir", str(vigiada)):
+            self.assertEqual(self._pasta_temporaria().parent, vigiada.resolve(), "a fixture nasce na pasta vigiada")
+            self.assertEqual(self.executar_em_lote(casos), len(casos))
+
     def _pasta_temporaria(self):
         tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
@@ -864,7 +875,8 @@ class Hooks(unittest.TestCase):
         """Monta (ou recebe montado: (raiz, entrada) de `Fixture.montar`) e roda o fixture, conferindo o esperado."""
         raiz, entrada = montado or f.montar(tmp, outro_pid)
         proc = montar_proc(tmp, f.dados.get("proc"))
-        extra = {k: v.replace("{tmp}", str(tmp)) for k, v in f.dados.get("env", {}).items()}
+        # HOME próprio, salvo o que a fixture declara: com o TMPDIR sob o ~/.forge-contrib de quem roda, a pasta seria vigiada
+        extra = {"HOME": str(tmp / "casa"), **{k: v.replace("{tmp}", str(tmp)) for k, v in f.dados.get("env", {}).items()}}
         extra["FORGE_NPROC"] = str((f.dados.get("proc") or {}).get("nproc", 8))
         if f.dados.get("pathlib_312"):  # a fixture provoca erro interno por Path.exists (tests/apoio_pathlib_312)
             extra["PYTHONPATH"] = str(PATHLIB_312)

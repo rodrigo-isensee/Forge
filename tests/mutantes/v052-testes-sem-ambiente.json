@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-testes-sem-ambiente",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o modulo que trava deixa de reprovar no prazo dele, com a pilha de onde parou",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "\"    faulthandler.dump_traceback_later(prazo, exit=True)\\n\"",
+      "para": "\"    pass\\n\"",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_trava_reprova_e_diz_onde"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o prazo volta a ser da soma: armado so no primeiro modulo",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "\"    faulthandler.dump_traceback_later(prazo, exit=True)\\n\"",
+      "para": "\"    n == sys.argv[2] and faulthandler.dump_traceback_later(prazo, exit=True)\\n\"",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_a_soma_das_cargas_passa_do_prazo_e_nao_reprova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o prazo de fora volta a ser fixo, e nao a soma dos prazos dos modulos",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "timeout=prazo * (len(nomes) + 1)",
+      "para": "timeout=prazo",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_a_soma_das_cargas_passa_do_prazo_e_nao_reprova"
+      ]
+    }
+  ]
+}

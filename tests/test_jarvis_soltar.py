@@ -6,8 +6,9 @@ antes do `varrer --apagar`, a `forge-copia varrer --apagar --entregues` do plugi
 
 Mundo temporário: plugin falso (cópia do script, `bin/forge-copia` falso em Python que grava cwd, argumentos, pid e se rodou
 isolado), HOME com o projeto (ou o ~/Forge e a vigente), e `claude`, `sleep`, `git` (só no Forge), `tmux` e `forge-doutor`
-falsos no PATH. O `sleep` falso grava o intervalo pedido e dorme 0,05 s, e o `claude` falso espera o que o teste pede antes
-de sair. Ambiente sem `GIT_*`, `FORGE_*`, `XDG_*` nem `TMUX` herdados (AR-4). Nunca a rede, nunca o repositório real.
+falsos no PATH, com um `gh` falso sem login. O `sleep` falso grava o intervalo pedido e dorme 0,05 s, e o `claude` falso
+espera o que o teste pede antes de sair. Ambiente sem `GIT_*`, `FORGE_*`, `GH_*`, `GITHUB_*`, `XDG_*` nem `TMUX` herdados
+(AR-4). Nunca a rede, nunca o repositório real.
 Rodar: python3 -m unittest tests.test_jarvis_soltar
 """
 import os
@@ -20,6 +21,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TESTES = Path(__file__).resolve().parent
 RAIZ = TESTES.parent
@@ -94,12 +96,12 @@ class Mundo:
         bin_falso.mkdir()
         self.reg_copia, self.reg_sono, self.reg_claude = self.tmp / "copia.log", self.tmp / "sono.log", self.tmp / "claude.log"
         for nome, corpo in (("claude", CLAUDE_FALSO), ("sleep", SLEEP_FALSO), ("git", GIT_FALSO), ("tmux", "exit 1"),
-                            ("forge-doutor", "exit 0")):
+                            ("forge-doutor", "exit 0"), ("gh", "exit 1")):  # gh sem login: o real nunca é chamado
             if nome != "git" or self.GIT_FALSO:
                 self.escrever(bin_falso / nome, corpo)
         self.escrever(bin_falso / "forge-copia", trocar(COPIA_FALSA, "ORIGEM", "do-path"), bash=False)
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("FORGE_", "STUB_", "XDG_", "CLAUDE_")) and k not in ("TMUX", "PYTHONPATH")}
+               if not k.startswith(("FORGE_", "STUB_", "XDG_", "CLAUDE_", "GH_", "GITHUB_")) and k not in ("TMUX", "PYTHONPATH")}
         self.env = sem_git_herdado(env, HOME=str(self.home), PATH=f"{bin_falso}:{env['PATH']}", XDG_STATE_HOME=str(self.estado),
                                    REGISTRO_COPIA=str(self.reg_copia), REGISTRO_SONO=str(self.reg_sono),
                                    REGISTRO_CLAUDE=str(self.reg_claude), FORGE_BASE="0", GIT_CONFIG_NOSYSTEM="1",
@@ -377,6 +379,28 @@ class Forge(Mundo, unittest.TestCase):
         self.assertGreaterEqual(self.sonos().count("60"), 3, "o laço rodou")
         self.assertEqual(self.entregues(), [])
         self.assertTrue(self.chamadas(), "o fechar de sempre rodou")
+
+
+class SemCredencialDeQuemRoda(unittest.TestCase):  # TESTE-SOLTAR-USA-GH-REAL (v052)
+    def test_nao_herda_a_credencial_nem_chama_o_gh_de_quem_roda(self):
+        fora = tempfile.TemporaryDirectory()
+        self.addCleanup(fora.cleanup)
+        chamado = Path(fora.name) / "gh.log"
+        Mundo.escrever(Path(fora.name) / "gh", f'echo "$*" >> "{chamado}"\nexit 1')
+
+        class Caso(Forge):
+            def runTest(self):
+                r = self.rodar(FORGE_SOLTAR_S="60", STUB_ARQ=str(self.reg_sono))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn("ignorei o GH_TOKEN", r.stderr)
+                self.assertIn("não consegui ler um token válido do gh", r.stderr, "o atalho passou pela leitura do gh")
+                self.assertEqual([k for k in self.env if k.startswith(("GH_", "GITHUB_"))], [])
+
+        caso, resultado = Caso(), unittest.TestResult()
+        with mock.patch.dict(os.environ, {"PATH": f"{fora.name}:{os.environ['PATH']}", "GH_TOKEN": "de-mentira", "GITHUB_TOKEN": "de-mentira"}):
+            caso.run(resultado)
+        self.assertEqual((resultado.testsRun, resultado.errors + resultado.failures), (1, []))
+        self.assertFalse(chamado.exists(), "o gh de quem roda foi chamado")
 
 
 class LimpezaDaPasta(unittest.TestCase):
