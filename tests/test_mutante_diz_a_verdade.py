@@ -248,8 +248,8 @@ class LogDeProvaCortado(unittest.TestCase):
 
 
 class CorteDosTestes(unittest.TestCase):
-    """Com --base, o corte dos testes não tira o que desmente o mutante: o equivalente roda inteiro; o de varias trocas é
-    morto pelos testes do diff, com o controle e cada par sozinho nos do diff e nos inteiros."""
+    """Com --base, o corte dos testes não tira o que desmente o mutante: aceito com os do diff, o equivalente e o de várias
+    trocas ainda passam pelos do diff e pelos inteiros, cada rodada em cópia limpa, e essa conferência só recusa."""
     LIB = "def limite(x):\n    a = x > 10\n    b = x > 20\n    return 2 if a or b else 0\n"
     CARGA = ("import runpy\nimport unittest\nfrom pathlib import Path\n\n"
              "limite = runpy.run_path(str(Path(__file__).resolve().parent.parent / 'bin' / 'lim.py'))['limite']\n\n\n"
@@ -293,18 +293,24 @@ class CorteDosTestes(unittest.TestCase):
     def varias(self, fora, a="a = False", b="b = False"):
         return mutante(de=["a = x > 10", "b = x > 20"], para=[a, b], arquivo="bin/lim.py", testes=(self.DO_DIFF, fora))
 
+    def equivalente(self, fora, de="a = x > 10", para="a = x > 18"):
+        return mutante(de=de, para=para, arquivo="bin/lim.py", testes=(self.DO_DIFF, fora),
+                       equivalente="declarado equivalente para o teste do corte")
+
     def test_equivalente_que_um_teste_fora_do_diff_mata_e_invalido(self):
-        falso = mutante(de="a = x > 10", para="a = x > 18", arquivo="bin/lim.py", testes=(self.DO_DIFF, "tests.test_b15.T.test_t"),
-                        equivalente="declarado equivalente sem ser, para o teste")
-        codigo, saida = self.dirigida(falso)
+        codigo, saida = self.dirigida(self.equivalente("tests.test_b15.T.test_t"))
         self.assertEqual(codigo, 2, saida)
-        self.assertIn("M1 · inválido · bin/lim.py:2 · declarado equivalente, mas os testes listados o matam", saida)
-        self.assertNotIn("testes fora dos módulos do diff", saida)
+        self.assertIn("M1 · inválido · bin/lim.py · o equivalente declarado, em cópia limpa, testes (inteiros): morreu", saida)
+
+    def test_equivalente_que_os_dois_conjuntos_confirmam_segue_verde(self):
+        codigo, saida = self.dirigida(self.equivalente("tests.test_b25.T.test_t"))
+        self.assertEqual(codigo, 0, saida)
+        self.assertIn("M1 · equivalente · bin/lim.py:2", saida)
 
     def test_par_que_um_teste_fora_do_diff_mata_sozinho_e_invalido(self):
         codigo, saida = self.dirigida(self.varias("tests.test_b15.T.test_t"))
         self.assertEqual(codigo, 2, saida)
-        self.assertIn("o par 1 morre sozinho", saida)
+        self.assertIn("M1 · inválido · bin/lim.py · o par 1 sozinho, em cópia limpa, testes (inteiros): morreu", saida)
 
     def test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho(self):
         codigo, saida = self.dirigida(self.varias("tests.test_verm.T.test_t"))
@@ -316,6 +322,11 @@ class CorteDosTestes(unittest.TestCase):
         self.assertEqual(codigo, 1, saida)
         self.assertIn("M1 · sobreviveu", saida)
         self.assertIn("testes fora dos módulos do diff: M1 · tests.test_b25.T.test_t", saida)
+
+    def test_o_sobrevivente_segue_sobrevivente_com_o_teste_de_fora_vermelho(self):  # a conferência é só do aceito
+        codigo, saida = self.dirigida(self.varias("tests.test_verm.T.test_t", a="a = x > 26", b="b = x > 30"))
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("M1 · sobreviveu", saida)
 
     # o teste do diff só vê o PRONTO quando o módulo de fora, na mesma rodada, carregou
     APOIO = ("import os\nimport unittest\n\nos.environ['PRONTO'] = '1'\n\n\n"
@@ -355,6 +366,65 @@ class CorteDosTestes(unittest.TestCase):
         self.assertIn("M1 · inválido", saida)
         self.assertIn("o par 1 morre sozinho", saida)
 
+    # sondas da segurança (A3 e A4 do 0d697ed): a develop recusa com 2; o teste de fora deixa o arquivo na cópia
+    DEIXA = "(RAIZ / 'pronto').write_text('1')"
+    DEPENDE = "self.assertEqual(limite(50 if (RAIZ / 'pronto').exists() else 15), 2)"
+    SUJA_E_DEPENDE = "p = RAIZ / 'pronto'; e = p.exists(); p.write_text('1'); self.assertEqual(limite(50 if e else 15), 2)"
+
+    def com_arquivo(self, do_diff, fora="pass"):
+        """Os testes do diff e de fora com esses corpos; `RAIZ` é a cópia."""
+        raiz = "from pathlib import Path\nRAIZ = Path(__file__).resolve().parent.parent\n"
+        self.com_testes(test_lim=raiz + self.do_diff(do_diff), test_arq=raiz + self.do_diff(fora))
+
+    def test_arquivo_deixado_pelo_teste_de_fora_nao_salva_o_par_que_morre_nos_do_diff(self):
+        self.com_arquivo(self.DEPENDE, self.DEIXA)
+        codigo, saida = self.dirigida(self.varias("tests.test_arq.T.test_t"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("o par 1 morre sozinho", saida)
+
+    def test_arquivo_deixado_pelo_teste_de_fora_nao_salva_o_controle_vermelho_dos_do_diff(self):
+        self.com_arquivo("self.assertTrue((RAIZ / 'pronto').exists())", self.DEIXA)
+        codigo, saida = self.dirigida(self.varias("tests.test_arq.T.test_t", a="a = x >= 11", b="b = x >= 21"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("M1 · controle vermelho", saida)
+
+    def test_equivalente_que_so_os_testes_do_diff_desmentem_e_recusado(self):
+        for corpo, para, motivo in (
+                ("self.assertEqual((limite(50), os.environ.get('PRONTO')), (2, '1'))", "a = x >= 11", "M1 · controle vermelho"),
+                ("self.assertEqual(limite(50 if os.environ.get('PRONTO') else 15), 2)", "a = x > 18", "M1 · inválido")):
+            with self.subTest(motivo):
+                self.com_testes(test_apoio=self.APOIO, test_lim=self.do_diff(corpo))
+                codigo, saida = self.dirigida(self.equivalente("tests.test_apoio.T.test_t", para=para))
+                self.assertEqual(codigo, 2, saida)
+                self.assertIn(motivo, saida)
+
+    def test_par_que_so_sobrevive_com_o_arquivo_da_rodada_anterior_e_invalido(self):
+        self.com_arquivo("self.assertEqual(limite(50), 2)", self.SUJA_E_DEPENDE)
+        codigo, saida = self.dirigida(self.varias("tests.test_arq.T.test_t"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("o par 1 sozinho, em cópia limpa, testes (inteiros): morreu", saida)
+
+    def test_par_que_so_os_testes_do_diff_matam_na_copia_limpa_e_invalido(self):  # com o de fora carregado, sobrevive
+        self.com_arquivo(self.SUJA_E_DEPENDE.replace("p.exists()", "p.exists() or 'PRONTO' in os.environ"))
+        self.com_testes(test_apoio=self.APOIO)
+        codigo, saida = self.dirigida(self.varias("tests.test_apoio.T.test_t"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("o par 1 sozinho, em cópia limpa, testes (diff): morreu", saida)
+
+    def test_par_que_cai_na_copia_usada_segue_recusado(self):  # a cópia limpa soma-se à rodada de antes, não a troca
+        self.com_arquivo("p = RAIZ / 'n'; n = len(p.read_text()) if p.exists() else 0; p.write_text('x' * (n + 1)); "
+                         "self.assertNotEqual(n, 2); self.assertEqual(limite(50), 2)")
+        codigo, saida = self.dirigida(self.varias("tests.test_arq.T.test_t"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("o par 1 morre sozinho", saida)
+
+    def test_troca_que_so_existe_na_copia_que_o_teste_mudou_e_invalida(self):
+        self.com_arquivo("p = RAIZ / 'bin' / 'lim.py'; p.write_text(p.read_text().replace('x > 10', 'x > 11')); "
+                         "self.assertEqual(limite(50), 2)")
+        codigo, saida = self.dirigida(self.equivalente("tests.test_arq.T.test_t", de="a = x > 11", para="a = x >= 12"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("em cópia limpa, testes (diff): o trecho aparece 0 vezes", saida)
+
     def test_varias_trocas_que_so_juntas_morrem_seguem_verdes(self):
         codigo, saida = self.dirigida(self.varias("tests.test_b25.T.test_t"))
         self.assertEqual(codigo, 0, saida)
@@ -366,21 +436,24 @@ class CorteDosTestes(unittest.TestCase):
         self.com_testes(
             test_vazio=classe + "    pass\n",
             test_marcado=classe + "    @unittest.expectedFailure\n    def test_t(self):\n        self.fail()\n",
+            test_para=self.do_diff("limite(15) or os._exit(3)"),  # sob o par 1, o executor sai sem registro
             test_pulado=classe + "    @unittest.skip('sem o recurso')\n    def test_t(self):\n        pass\n")
         for fora, motivo in (("tests.test_vazio.T", "M1 · controle vermelho"),
                              ("tests.test_ausente.T.test_t", ": tests.test_ausente.T.test_t (commite o teste e rode de novo)"),
                              ("tests.test_marcado.T.test_t", "teste declarado marcado expectedFailure: tests.test_marcado.T.test_t"),
-                             ("tests.test_pulado.T.test_t", "o par 1 sozinho sai sem veredito")):
+                             ("tests.test_para.T.test_t", "o par 1 sozinho, em cópia limpa, testes (inteiros): sem veredito"),
+                             ("tests.test_pulado.T.test_t", "o par 1 sozinho, em cópia limpa, testes (inteiros): sem veredito")):
             with self.subTest(fora):
                 codigo, saida = self.dirigida(self.varias(fora))
                 self.assertEqual(codigo, 2, saida)
                 self.assertIn(motivo, saida)
 
-    def test_sem_corte_os_testes_rodam_uma_vez_so(self):
-        f, m = carregar(), self.varias("tests.test_b25.T.test_t")
-        self.assertEqual(f.conjuntos(m), [tuple(m["testes"])])
-        self.assertEqual(f.conjuntos({**m, "testes": [self.DO_DIFF], "testes_inteiros": m["testes"]}),
-                         [(self.DO_DIFF,), tuple(m["testes"])])
+    def test_so_o_equivalente_e_o_de_varias_trocas_cortados_levam_os_testes_inteiros(self):
+        f, fora = carregar(), "tests.test_b25.T.test_t"
+        for m, leva in ((self.varias(fora), True), (self.equivalente(fora), True), (mutante(testes=(self.DO_DIFF, fora)), False)):
+            with self.subTest(m["de"]), mock.patch("sys.stdout", new_callable=io.StringIO):
+                self.assertEqual(f.limitar(m, {"test_lim"}).get("testes_inteiros"), m["testes"] if leva else None)
+                self.assertNotIn("testes_inteiros", f.limitar(m, {"test_lim", "test_b25"}))  # sem corte, a rodada de sempre
 
 
 if __name__ == "__main__":

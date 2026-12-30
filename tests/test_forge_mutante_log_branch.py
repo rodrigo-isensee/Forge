@@ -194,7 +194,7 @@ class LogPorBranch(unittest.TestCase):
         """Sonda S3 da revisão de segurança (e5599ba, E1.781): o `--base` num commit da branch depois da spec, com o arquivo do
         mutante retocado, não imprime `fora do diff:` mas corta o teste vermelho sem a troca (`testes fora dos módulos do
         diff:`); a rodada sai rc=0 e a entrega recusa o log por ser dirigida. A spec inteira dá controle vermelho. O caso da
-        sonda, o equivalente falso, já não se corta (v052 E900.956, tests/test_mutante_diz_a_verdade.py)."""
+        sonda, o equivalente falso, já não sai verde (v052 E900.956, tests/test_mutante_diz_a_verdade.py)."""
         pasta = self.base / "s3"
         (pasta / "tests" / "mutantes").mkdir(parents=True)
         (pasta / "bin").mkdir()

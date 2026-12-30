@@ -34,8 +34,10 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            `apoio de teste no diff: <arquivos>`. Nenhum no diff, ou SHA que não é commit: saída 2. H5: dos mutantes que
            rodam, os `testes` ficam só os dos módulos que `forge-testes --listar` aponta para os caminhos do diff
            (`testes fora dos módulos do diff: <id> · <testes>`); sem plano dirigido (suíte completa, erro) ou sem
-           nenhum teste do mutante nesses módulos, os testes declarados rodam inteiros. O corte não alcança o equivalente
-           declarado nem, no mutante de várias trocas, o controle e cada par sozinho. A 1.ª rodada do QA é a spec
+           nenhum teste do mutante nesses módulos, os testes declarados rodam inteiros. Cortado e aceito, o
+           equivalente declarado e o de várias trocas ainda passam por uma conferência que só recusa: os testes inteiros
+           passam sem a troca, e o equivalente (ou cada par sozinho) sobrevive aos do diff e aos inteiros, cada rodada
+           em cópia limpa. A 1.ª rodada do QA é a spec
            inteira, sem --base; a --base serve só à revalidação, com SHA = o head que o QA já aprovou, e o parecer
            confere a linha `base=` da saída contra esse head.
   --ids M1,M2  com SPEC, roda só os mutantes destes ids (o resto da spec não roda; a linha `só os ids: ...` diz quais);
@@ -1652,6 +1654,33 @@ class Controles:
             return self.estados[chave]
 
 
+def recusa_do_controle(m, sha, copia, trabalho, prazo, controles):
+    """A recusa, na forma do `provar`, se os testes do mutante não passam na `copia` sem a troca; senão, None."""
+    def controle():  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
+        registro = rodar(copia, m["testes"], trabalho / f"controle-{m['id']}.jsonl", prazo,
+                         trabalho / f"pyc-controle-{m['id']}", estouro=PRAZO_ESTOURADO)
+        if registro == PRAZO_ESTOURADO:
+            return PRAZO_ESTOURADO
+        resultado = None if registro is None else veredito(m["testes"], registro)
+        if resultado is None:
+            return "sem veredito"
+        marcados = marcados_de(m["testes"], registro)  # sob o mutante, passar viraria falha e contaria como morte
+        if marcados:
+            return f"{MARCADO}{', '.join(marcados)} (a falha é esperada: não mata nem deixa sobreviver)"
+        # o pulo decide-se no mutante; a lista dos caídos fica com o estado: o controle reusado mostra a mesma
+        return "ok" if resultado[0] in ("sobreviveu", "sem veredito") else "vermelho\n" + caidos_de(registro)
+
+    estado, _, caidos = controles.obter(tuple(m["testes"]), controle).partition("\n")
+    if estado.startswith(MARCADO):
+        return f"{m['id']} · sem veredito · {m['arquivo']} · {estado}", 2, False
+    if estado != "ok":
+        fora = [t for t in m["testes"] if not teste_no_commit(sha, t)] if estado == "vermelho" else []
+        aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""
+        aviso += caidos + motivo_sem_registro(estado, prazo)
+        return f"{m['id']} · {'controle vermelho' if estado == 'vermelho' else 'sem veredito'} · {m['arquivo']}{aviso}", 2, False
+    return None
+
+
 def teste_no_commit(sha, teste):
     """O commit `sha` tem o teste `tests.x[.Classe[.teste]]`: o módulo dele e, abaixo do módulo, o `def` ou a `class` do
     último nome. O controle vermelho mais comum é o teste só na árvore de trabalho, e a cópia é do commit."""
@@ -1673,32 +1702,9 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
         return linha, 0 if valido else 2, False
     copia = trabalho / m["id"]
     montar_copia(raiz, copia, sha)
-
-    def controle(testes, n):  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
-        registro = rodar(copia, testes, trabalho / f"controle-{m['id']}-{n}.jsonl", prazo,
-                         trabalho / f"pyc-controle-{m['id']}-{n}", estouro=PRAZO_ESTOURADO)
-        if registro == PRAZO_ESTOURADO:
-            return PRAZO_ESTOURADO
-        resultado = None if registro is None else veredito(testes, registro)
-        if resultado is None:
-            return "sem veredito"
-        marcados = marcados_de(testes, registro)  # sob o mutante, passar viraria falha e contaria como morte
-        if marcados:
-            return f"{MARCADO}{', '.join(marcados)} (a falha é esperada: não mata nem deixa sobreviver)"
-        # o pulo decide-se no mutante; a lista dos caídos fica com o estado: o controle reusado mostra a mesma
-        return "ok" if resultado[0] in ("sobreviveu", "sem veredito") else "vermelho\n" + caidos_de(registro)
-
-    for n, testes in enumerate(conjuntos(m), 1):  # o que decide a morte primeiro, na cópia limpa; para no que não passa
-        estado, _, caidos = controles.obter(testes, lambda: controle(testes, n)).partition("\n")
-        if estado != "ok":
-            break
-    if estado.startswith(MARCADO):
-        return f"{m['id']} · sem veredito · {m['arquivo']} · {estado}", 2, False
-    if estado != "ok":
-        fora = [t for t in testes if not teste_no_commit(sha, t)] if estado == "vermelho" else []
-        aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""
-        aviso += caidos + motivo_sem_registro(estado, prazo)
-        return f"{m['id']} · {'controle vermelho' if estado == 'vermelho' else 'sem veredito'} · {m['arquivo']}{aviso}", 2, False
+    recusa = recusa_do_controle(m, sha, copia, trabalho, prazo, controles)
+    if recusa:
+        return recusa
     linha, motivo = mutar(copia, m)
     if motivo:
         return f"{m['id']} · inválido · {m['arquivo']} · {motivo}", 2, False
@@ -1719,31 +1725,52 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
         sozinho = par_que_nao_sobrevive(m, sha, copia, trabalho, prazo)
         if sozinho:
             classe, motivo = "inválido", sozinho
+    if classe not in ("inválido", "sobreviveu") and "testes_inteiros" in m:  # só o aceito: aqui se recusa, nunca se absolve
+        recusa = recusa_em_copia_limpa(m, sha, raiz, trabalho, prazo, controles)
+        if recusa:
+            return recusa
     texto = f"{m['id']} · {classe} · {onde}" + (f" · {motivo}" if motivo else "")
     return texto, {"inválido": 2, "sobreviveu": 1}.get(classe, 0), True
 
 
-def conjuntos(m):
-    """Os conjuntos de testes do controle e de cada par sozinho: os `testes`, que decidem a morte, e os da spec sem o
-    corte do --base (`limitar`). Iguais, um só."""
-    return list(dict.fromkeys((tuple(m["testes"]), tuple(m.get("testes_inteiros", m["testes"])))))
+def recusa_em_copia_limpa(m, sha, raiz, trabalho, prazo, controles):
+    """O mutante aceito com os testes cortados pelo --base (`limitar`): os testes inteiros têm de passar sem a troca, e o
+    equivalente, ou cada par sozinho, sobreviver aos do diff e aos inteiros. Cada rodada numa cópia limpa: o arquivo que
+    um teste deixa não muda o resultado da seguinte. A recusa, na forma do `provar`, ou None."""
+    pasta = trabalho / f"limpo-{m['id']}"
+    pasta.mkdir()
+    montar_copia(raiz, pasta / "controle", sha)
+    recusa = recusa_do_controle({**m, "testes": m["testes_inteiros"]}, sha, pasta / "controle", pasta, prazo, controles)
+    if recusa:  # os inteiros não passam sem a troca: nada a conferir
+        return recusa
+    alvos = [("o equivalente declarado", m)] if "equivalente" in m else [
+        (f"o par {n} sozinho", {**m, "de": de, "para": para}) for n, (de, para) in enumerate(trocas(m), 1)]
+    for n, (quem, alvo) in enumerate(alvos, 1):
+        for nome, testes in (("diff", m["testes"]), ("inteiros", m["testes_inteiros"])):
+            copia = pasta / f"{n}-{nome}"
+            montar_copia(raiz, copia, sha)
+            classe = mutar(copia, alvo)[1]  # o motivo de não rodar, se um teste mudou o arquivo na cópia anterior
+            if classe is None:
+                registro = rodar(copia, testes, pasta / f"{n}-{nome}.jsonl", prazo, pasta / f"pyc-{n}-{nome}")
+                classe = veredito(testes, registro, erro_mata=True)[0] if registro else "sem veredito"
+            if classe != "sobreviveu":
+                return f"{m['id']} · inválido · {m['arquivo']} · {quem}, em cópia limpa, testes ({nome}): {classe}", 2, True
+    return None
 
 
 def par_que_nao_sobrevive(m, sha, copia, trabalho, prazo):
-    """MUTANTE-VARIAS-TROCAS: roda cada par do mutante sozinho, na mesma cópia restaurada e com cada um dos `conjuntos`.
-    O motivo de inválido do primeiro par que não sobrevive sozinho, ou None se todos sobrevivem."""
-    alvo, original = alvo_seguro(copia, m["arquivo"]), ler_no_commit(sha, m["arquivo"])
+    """MUTANTE-VARIAS-TROCAS: roda cada par do mutante sozinho, na mesma cópia restaurada e com os mesmos testes. O
+    motivo de inválido do primeiro par que não sobrevive sozinho, ou None se todos sobrevivem."""
+    alvo, original, testes = alvo_seguro(copia, m["arquivo"]), ler_no_commit(sha, m["arquivo"]), m["testes"]
     for n, (de, para) in enumerate(trocas(m), 1):
         gravar(alvo, original)
         _, motivo = mutar(copia, {**m, "de": de, "para": para})
         if motivo:
             return f"o par {n} não roda sozinho: {motivo}"
-        for k, testes in enumerate(conjuntos(m), 1):
-            registro = rodar(copia, testes, trabalho / f"par-{m['id']}-{n}-{k}.jsonl", prazo,
-                             trabalho / f"pyc-{m['id']}-{n}-{k}")
-            classe = "sem veredito" if registro is None else veredito(testes, registro, erro_mata=True)[0]
-            if classe != "sobreviveu":
-                return f"o par {n} {'morre sozinho: vira mutante próprio' if classe == 'morreu' else 'sozinho sai ' + classe}"
+        registro = rodar(copia, testes, trabalho / f"par-{m['id']}-{n}.jsonl", prazo, trabalho / f"pyc-{m['id']}-{n}")
+        classe = "sem veredito" if registro is None else veredito(testes, registro, erro_mata=True)[0]
+        if classe != "sobreviveu":
+            return f"o par {n} {'morre sozinho: vira mutante próprio' if classe == 'morreu' else 'sozinho sai ' + classe}"
     return None
 
 
@@ -1975,15 +2002,13 @@ def modulos_candidatos(ident):
 
 def limitar(m, modulos):
     """H5: o mutante só com os `testes` dos `modulos` do plano; sem nenhum deles (ou com todos), fica como está.
-    O equivalente não se corta: o teste de fora pode desmenti-lo. O de várias trocas leva também os `testes_inteiros`."""
-    if "equivalente" in m:
-        return m
+    O equivalente e o de várias trocas levam também os `testes_inteiros`: o de fora pode desmentir o aceite."""
     testes = m.get("testes", [])
     dentro = [t for t in testes if modulos_candidatos(t) & modulos]
     if not dentro or len(dentro) == len(testes):
         return m
     print(f"testes fora dos módulos do diff: {m['id']} · {', '.join(sorted(set(testes) - set(dentro)))}")
-    return {**m, "testes": dentro, **({"testes_inteiros": testes} if len(trocas(m)) > 1 else {})}
+    return {**m, "testes": dentro, **({"testes_inteiros": testes} if len(trocas(m)) > 1 or "equivalente" in m else {})}
 
 
 def pedir_a_vez(raiz, pasta):
