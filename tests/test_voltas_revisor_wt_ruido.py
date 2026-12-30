@@ -20,13 +20,13 @@ class IlegiveisNumaLinha(ComParecer):
     def test_varios_shas_ilegiveis_dao_uma_linha_com_a_contagem(self):
         self.historico(*FALSOS, FALSOS[0])  # o sha repetido no Histórico conta uma vez
         rc, linhas = self.ilegiveis()
-        self.assertEqual(linhas, [f"docs/pedidos: parecer conferido {FALSOS[0][:7]} e mais 2: {ILEGIVEL}; rode git fetch (VOLTAS-REVISOR-WT)"])
+        self.assertEqual(linhas, [f"docs/pedidos: parecer conferido {FALSOS[0][:7]} e mais 2: {ILEGIVEL}; rode git fetch origin {FALSOS[0]} (VOLTAS-REVISOR-WT)"])
         self.assertNotEqual(rc, 0)  # agrupar não afrouxa: a branch de trabalho segue reprovada
 
     def test_um_sha_ilegivel_segue_sem_contagem(self):
         self.historico(FALSOS[1])
         _, linhas = self.ilegiveis()
-        self.assertEqual(linhas, [f"docs/pedidos: parecer conferido {FALSOS[1][:7]}: {ILEGIVEL}; rode git fetch (VOLTAS-REVISOR-WT)"])
+        self.assertEqual(linhas, [f"docs/pedidos: parecer conferido {FALSOS[1][:7]}: {ILEGIVEL}; rode git fetch origin {FALSOS[1]} (VOLTAS-REVISOR-WT)"])
 
 
 if __name__ == "__main__":

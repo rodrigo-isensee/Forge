@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 _SPEC = importlib.util.spec_from_file_location("forge_semaforo_carga", RAIZ / "bin" / "forge_semaforo.py")
@@ -144,9 +145,10 @@ class FilaCheiaSabida(PastaDeBrinquedo):
 
     def test_fila_cheia_mutante_acima_do_teto_recusa(self):
         """C4 e ataque (d): o `forge-mutante` de verdade, sem a vez e com a carga acima do teto, recusa e não começa."""
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
             (self.pasta / "bin").mkdir(exist_ok=True)
             shutil.copy(RAIZ / "bin" / nome, self.pasta / "bin" / nome)
+        copiar_forge_check(self.pasta / "bin")
         (self.pasta / "hooks").symlink_to(RAIZ / "hooks", target_is_directory=True)
         (self.pasta / "tests").mkdir()
         (self.pasta / ".gitignore").write_text("__pycache__/\nordem\n.forge/\nhooks\n")

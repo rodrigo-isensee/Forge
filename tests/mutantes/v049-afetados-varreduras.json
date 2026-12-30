@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "varreduras: o diff sem teste nem spec (só docs/) não traz as classes",
       "arquivo": "bin/forge-testes",
-      "de": "    if not any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):\n        return set()",
-      "para": "    if not caminhos:\n        return set()",
+      "de": "    if any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):\n        levam += VARREDURAS",
+      "para": "    if caminhos:\n        levam += VARREDURAS",
       "testes": [
         "tests.test_testes_tocados.VarredurasNoPlano.test_diff_so_de_docs_nao_traz_as_varreduras"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "varreduras: a classe não entra quando o módulo inteiro já está no plano",
       "arquivo": "bin/forge-testes",
-      "de": "return {v for v in VARREDURAS if v.split(\".\")[0] not in modulos and arquivo_do_modulo",
-      "para": "return {v for v in VARREDURAS if arquivo_do_modulo",
+      "de": "return {v for v in levam if v.split(\".\")[0] not in modulos and arquivo_do_modulo",
+      "para": "return {v for v in levam if arquivo_do_modulo",
       "testes": [
         "tests.test_testes_tocados.VarredurasNoPlano.test_diff_de_spec_ou_de_teste_traz_as_quatro_varreduras"
       ]

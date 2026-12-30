@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-diario-alerta-e-pacotes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o aviso procura só a issue aberta pelo próprio fluxo",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": " --app github-actions --search",
+      "para": " --search",
+      "testes": [
+        "tests.test_diario_alerta_e_pacotes.AlertaNaIssueDoProprioFluxo.test_issue_de_outro_autor_nao_recebe_o_aviso"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o autor é o app do github.token, pelo nome exato",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "--app github-actions",
+      "para": "--app github",
+      "testes": [
+        "tests.test_diario_alerta_e_pacotes.AlertaNaIssueDoProprioFluxo.test_entre_as_abertas_escolhe_a_do_proprio_fluxo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o update não lê as fontes de terceiros do runner",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": " -o Dir::Etc::sourceparts=/dev/null",
+      "para": "",
+      "testes": [
+        "tests.test_diario_alerta_e_pacotes.PacotesSoDoUbuntu.test_servidor_externo_fora_do_ar_nao_derruba_a_instalacao"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o update lê as fontes do Ubuntu, como no ci.yml",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": " -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources",
+      "para": "",
+      "testes": [
+        "tests.test_diario_alerta_e_pacotes.PacotesSoDoUbuntu.test_os_comandos_do_apt_sao_os_mesmos_do_ci"
+      ]
+    }
+  ]
+}

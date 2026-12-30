@@ -88,6 +88,34 @@ class HeadNovoNo2b(Ambiente):
     def test_outro_arquivo_traz_e_grava_que_os_pareceres_valem(self):
         self.traz_e_grava_a_linha({"outro.md": "x\n"})
 
+    def test_base_que_so_muda_o_recuo_do_contexto_para_sem_enviar(self):
+        # FECHAR-PATCHID-VERBATIM (v052 E900.912): a linha 3 é contexto do patch da linha 5; só o recuo dela muda, e o patch já não é o mesmo
+        self.ramo_que_edita_c(5)
+        self.base_anda({"c": self.texto({3: "    linha 3\n"})})
+        r = self.fechar("p1", "--ref", "melhoria/p")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 2b: o merge de origin/develop muda o patch de melhoria/p", r.stderr)
+        self.assertNotIn("valem para", r.stdout)
+        self.nada_enviado()
+
+    def test_recuo_longe_do_patch_traz_e_grava_que_os_pareceres_valem(self):
+        self.traz_e_grava_a_linha({"c": self.texto({18: "    linha 18\n"})})  # fora do contexto da linha 2: o patch é o mesmo
+
+    def test_git_sem_a_opcao_verbatim_para_sem_enviar(self):
+        # o git anterior ao 2.39 recusa o `patch-id --verbatim` com 129, e dois ids vazios não podem valer como patch igual
+        self.ramo_que_edita_c(2)
+        self.base_anda({"outro.md": "x\n"})
+        falso = self.tmp / "bin" / "git"
+        recusa = 'case "$*" in *"patch-id --verbatim"*) echo "usage: git patch-id [--stable | --unstable]" >&2; exit 129 ;; esac\n'
+        inicio, resto = falso.read_text(encoding="utf-8").split("\n", 1)
+        falso.write_text(f"{inicio}\n{recusa}{resto}", encoding="utf-8")
+        r = self.fechar("p1", "--ref", "melhoria/p")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("usage: git patch-id", r.stderr)
+        self.assertIn("parou no passo 2b: não consegui comparar o patch de melhoria/p antes do merge", r.stderr)
+        self.assertNotIn("valem para", r.stdout)
+        self.nada_enviado()
+
     def test_leitura_que_falha_para_sem_enviar(self):
         self.ramo_que_edita_c(2)
         self.base_anda({"outro.md": "x\n"})

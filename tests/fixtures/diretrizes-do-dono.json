@@ -134,9 +134,9 @@
   },
   "21": {
    "onde": "fabrica",
-   "resumo": "a versão é só a marca, sem esperar o pedido inteiro (fecha com 20 itens: ordem do dono de 26/11)",
+   "resumo": "a versão é só a marca, sem esperar o pedido inteiro (fecha com 20 cartões entregues: ordens do dono de 26/11 e 30/12)",
    "trechos": [
-    "Com 20 itens integrados na `develop`, o `tech-lead` marca"
+    "Com 20 cartões entregues na `develop`, o `tech-lead` marca"
    ]
   },
   "22": {
@@ -216,11 +216,11 @@
   },
   "34": {
    "onde": "fabrica",
-   "resumo": "Jarvis não trava e versão com 20 itens integrados (ordem do dono de 26/11)",
+   "resumo": "Jarvis não trava e versão com 20 cartões entregues (ordens do dono de 26/11 e 30/12)",
    "trechos": [
     "Não trava \\(diretriz 34\\): decisão pendente é perguntada uma vez e o time segue com o que não depende dela",
     "bloqueio de ambiente vira na hora o comando exato para o dono",
-    "a versão fecha com 20 itens integrados \\(diretriz 34\\)"
+    "a versão fecha com 20 cartões entregues \\(diretriz 34\\)"
    ]
   }
  }

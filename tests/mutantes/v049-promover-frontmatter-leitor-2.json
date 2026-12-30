@@ -36,8 +36,8 @@
       "id": "F12",
       "guarda": "a saída crua do git é decodificada",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "    if cru:\n        r.stdout, r.stderr",
-      "para": "    if False:\n        r.stdout, r.stderr",
+      "de": "texto = saida.decode(\"utf-8\", \"replace\" if cru else \"strict\")",
+      "para": "texto = str(saida)",
       "testes": [
         "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
       ]
@@ -46,8 +46,8 @@
       "id": "F13",
       "guarda": "a leitura crua tira o modo texto do subprocess (sem a troca de CR por LF)",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "capture_output=True, text=not cru,",
-      "para": "capture_output=True, text=True,",
+      "de": "    if not cru:\n",
+      "para": "    if True:\n",
       "testes": [
         "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
       ]

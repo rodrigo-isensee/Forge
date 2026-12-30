@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
@@ -139,7 +140,8 @@ class Decisor(ComRaiz):
         repo = self.tmp / "r"
         shutil.copytree(RAIZ / ".githooks", repo / ".githooks")
         (repo / "bin").mkdir()
-        for nome in ("forge-check", "forge_decisor.py"):
+        copiar_forge_check(repo / "bin")
+        for nome in ("forge_decisor.py",):
             shutil.copy(RAIZ / "bin" / nome, repo / "bin" / nome)
         env = sem_manutencao(dict(os.environ, HOME=str(self.tmp / "home"), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1"))
         g = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c",  # noqa: E731

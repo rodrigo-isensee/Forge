@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "FECHAR-DRYRUN-COPIA-CERTA: o --dry-run roda a mesma conferência de lugar da rodada real",
       "arquivo": "bin/forge-fechar",
-      "de": "  parar_na_copia_da_branch \"$(git worktree list",
-      "para": "  : \"$(git worktree list",
+      "de": "  conferir_arvore_da_branch\n  conferir_pedido_do_ensaio\n",
+      "para": "  conferir_pedido_do_ensaio\n",
       "testes": [
         "tests.test_forge_fechar.DryRunNaCopiaDaBranch.test_dry_run_na_copia_da_branch_para_como_a_rodada_real"
       ]

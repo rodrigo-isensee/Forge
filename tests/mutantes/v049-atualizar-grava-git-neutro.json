@@ -44,21 +44,20 @@
     },
     {
       "id": "M5",
-      "guarda": "forge_versoes.git: nem a troca de branch nem a busca da develop descem ao aninhado",
+      "guarda": "forge_versoes.git: a troca de branch não desce ao aninhado",
       "arquivo": "bin/forge_versoes.py",
       "de": "\"-c\", \"submodule.recurse=false\", *args]",
       "para": "*args]",
       "testes": [
-        "tests.test_atualizar_grava_git_neutro.TrocarDeBranch.test_troca_de_branch_nao_desce_ao_aninhado",
-        "tests.test_atualizar_grava_git_neutro.Buscar.test_busca_do_atualizar_nao_desce_ao_aninhado"
+        "tests.test_atualizar_grava_git_neutro.TrocarDeBranch.test_troca_de_branch_nao_desce_ao_aninhado"
       ]
     },
     {
       "id": "M6",
       "guarda": "forge_sempre_atual: a busca da develop não desce ao aninhado",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "\"--no-tags\", \"--no-recurse-submodules\", \"origin\", \"develop\"",
-      "para": "\"--no-tags\", \"origin\", \"develop\"",
+      "de": "\"--quiet\", \"--no-recurse-submodules\", *BUSCA_DA_DEVELOP",
+      "para": "\"--quiet\", *BUSCA_DA_DEVELOP",
       "testes": [
         "tests.test_atualizar_grava_git_neutro.Buscar.test_busca_da_abertura_nao_desce_ao_aninhado"
       ]

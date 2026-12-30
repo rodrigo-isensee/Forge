@@ -1,2 +1,0 @@
-### Alterado
-- catraca: a recusa diz a causa em dois casos que não diziam: o arquivo fora do UTF-8 sai como violação, com o nome dele e o que corrigir, no lugar do rastro de erro do Python; e a regra violada que o título do PR não declara ganha uma linha com os IDs que faltam e a marca `[afrouxa-regra: ...]` a pôr no título. O que é recusado, o código de saída e quando o rótulo é exigido não mudam (CATRACA-UNICODE-COMO-FALHA e CATRACA-MSG-ID-NAO-DECLARADO, v052 E900.918)
