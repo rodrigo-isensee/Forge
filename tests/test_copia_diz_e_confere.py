@@ -19,7 +19,7 @@ import test_forge_copia_gerados as gerados  # noqa: E402
 import test_forge_copia_nome as nome_unico  # noqa: E402
 from apoio_carregar import carregar  # noqa: E402
 
-COBRE = ("bin/forge-copia",)
+COBRE = ("bin/forge-copia", "hooks/conformidade.py")  # o hook: a regra do nome, que o aviso repete
 MOD = base.MOD
 HOOK = Path(__file__).resolve().parent.parent / "hooks" / "conformidade.py"
 
@@ -58,6 +58,13 @@ class NomeDaCopia(unittest.TestCase):
         (wt / "x-tech-lead" / "f").write_text("de outro\n")
         r = self.clone(wt / "x-tech-lead-e23", "melhoria/x", "--papel", "tech-lead")
         self.assertIn(f"use {str(wt / 'x-tech-lead-2')!r}", r.stderr)
+
+    def test_o_clone_sem_branch_tambem_avisa(self):
+        d = self.pasta / "wt" / "solto"
+        r = subprocess.run([sys.executable, "-I", str(nome_unico.BIN), "clone", str(d), "--d2", "--papel", "tech-lead", "--origem",
+                            str(self.origem)], cwd=self.origem, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"use {str(d.with_name('d2-tech-lead'))!r}", r.stderr)
 
     def test_sem_papel_ou_fora_da_pasta_das_copias_nao_avisa(self):
         for destino, extra in ((self.pasta / "wt" / "x", ()), (self.pasta / "x", ("--papel", "tech-lead"))):
