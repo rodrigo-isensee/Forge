@@ -99,7 +99,8 @@
 # só lê, com a base andada sem conflito, a lista de PRs da branch e os rótulos do aberto: em melhoria/*, com o rótulo afrouxa-regra, para no 2b
 # com a frase e o código 1 da rodada real; leitura que falha para com 1 (FECHAR-DRYRUN-DIVERGE-DO-REAL).
 # Rodado da cópia principal na própria branch, o --dry-run para antes do passo 1 como a rodada real (FECHAR-DRYRUN-COPIA-CERTA).
-# Com --promover, o --dry-run roda de verdade só o P2 (o mesmo --conferir-ref, só leitura, sem busca; FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE).
+# Com --promover, o --dry-run roda de verdade só o P2 (o mesmo --conferir-ref, só leitura, sem busca; FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE) e,
+# depois dele, a conferência da versão do P1 (PROMOVER-DRYRUN-SEM-P1).
 # Para teste, com FORGE_FECHAR_TESTE=1: FORGE_CHECK, FORGE_GH, FORGE_PROMOVER (substituem os comandos) e FORGE_FECHAR_INTERVALO
 # (segundos entre leituras dos checks). Sem FORGE_FECHAR_TESTE=1 as três primeiras são ignoradas, com aviso, e a cópia precisa dos ganchos do
 # projeto (.githooks) e do repositório do Forge como origin, pela rede do usuário: fora disso, recusa e diz como corrigir (conferir_envio e
@@ -150,6 +151,10 @@
 # para --dry-run. Serve para quando o comando é cortado pelo teto de tempo.
 set -euo pipefail
 p3_cancelado=0  # PROMOCAO-P6-CANCELADO: só o P3 o liga; o ambiente não o herda
+# FECHAR-FAIXA-ASCII (I2312-0573): em en_US.utf8 o `é` casa [A-Za-z] e [0-9a-f]. A ordem do C vale aqui e nos programas chamados. O LC_ALL, que
+# a encobriria, vira LANG; as outras LC_*, que ele já encobria, saem.
+if [ -n "${LC_ALL:-}" ]; then LANG="$LC_ALL"; unset "${!LC_@}"; export LANG; fi
+export LC_COLLATE=C
 
 die() { echo "forge-fechar: $*" >&2; exit 1; }
 # GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
@@ -368,6 +373,7 @@ if [ "$lote" = 1 ]; then
     if [ "$ped_it" = "$item" ] || ! [[ "$ped_it" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]]; then die "--lote: item fora da forma <pedido>:<branch>: $item"; fi
     git check-ref-format --branch "$br_it" >/dev/null 2>&1 || die "--lote: branch inválida no item $item"
     case "$br_it" in main|master|develop|homolog) die "--lote: a branch do item não pode ser $br_it (R-FLUXO)" ;; esac
+    case "$br_it" in refs/*) die "--lote: o item $item pede só o nome da branch, sem refs/heads/ nem refs/remotes/origin/" ;; esac
     case "$vistas" in *" $br_it "*) die "--lote: a branch $br_it aparece duas vezes" ;; esac
     vistas="$vistas$br_it "
   done
@@ -411,6 +417,8 @@ if [ "$lote" = 1 ]; then ref="lote"; fi  # só para as checagens de nome abaixo
 [ "$limpar" = 0 ] || [ "$sem_limpar" = 0 ] || die "--limpar e --sem-limpar não combinam: um só roda a limpeza, o outro a pula"
 [ "$limpar" = 0 ] || [ -z "$copia_principal" ] || die "--principal não combina com --limpar: a busca dos pareceres é do passo 1, que o --limpar não roda"
 case "$ref" in main|master|develop|homolog) die "a branch da entrega não pode ser $ref (R-FLUXO, R-VERIFY)" ;; esac
+# FECHAR-REF-COM-REFS: o nome completo viraria origin/refs/..., que não existe, e a mensagem mandaria buscar isso.
+case "$ref" in refs/*) die "--ref pede só o nome da branch, sem refs/heads/ nem refs/remotes/origin/ (recebi: $ref); nada foi feito" ;; esac
 # Branch de integração do projeto: a primeira palavra entre crases na linha do CLAUDE.md da raiz que cita "integração"; sem a linha, só a lista fixa.
 raiz_proj=$(git rev-parse --show-toplevel 2>/dev/null || true)
 if [ -n "$raiz_proj" ] && [ -f "$raiz_proj/CLAUDE.md" ]; then
@@ -2232,6 +2240,19 @@ sys.exit(0 if ok else 1)' "$catraca" "$blob_catraca" "$1" "$2" 2>&1 >/dev/null)"
   return "$rc"
 }
 
+# ler_versao_da_marca (P1): define versao, a do plugin.json na marca, e para se ela não está na tabela de promoções. A rodada real e o ensaio
+# chamam a mesma (PROMOVER-DRYRUN-SEM-P1).
+ler_versao_da_marca() {
+  local sha="$promover_sha" r
+  versao="$(git show "$sha:.claude-plugin/plugin.json" 2>/dev/null | sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([0-9A-Za-z.-]\{1,40\}\)".*/\1/p' | head -n 1)" || versao=""
+  [ -n "$versao" ] || die "parou no passo P1: não li a versão X.Y.Z do .claude-plugin/plugin.json no commit $sha (nada foi promovido)"
+  par_de_promocao "promocao/$versao" homolog || {
+    r=$?
+    [ "$r" = 1 ] || die "parou no passo P1: não consegui ler a tabela de promoções de $catraca (rc $r: ${motivo_par:-sem motivo}); a versão $versao não foi julgada (nada foi promovido)"
+    die "parou no passo P1: promocao/$versao -> homolog não está na tabela de promoções (PROMOCOES em tests/catraca.py, a do CI); a versão $versao não é X.Y.Z (nada foi promovido)"
+  }
+}
+
 # promover_marca (RELEASE-EM-1H, diretriz 27): a homolog recebe exatamente o commit da marca, nunca o topo da develop, pelo ramo
 # promocao/<versão> preso a ele. Cada passo é "se já feito, retoma" (ramo no mesmo sha, PR aberto ou MERGED), para a espera rodar em segundo
 # plano e voltar depois de uma queda com o mesmo comando. Não volta: sai com 0, 3 (ramo de promoção não apagado) ou 1.
@@ -2244,13 +2265,7 @@ promover_marca() {
     die "parou no passo P1: sem o commit da marca ou o topo da develop aqui; rode git fetch origin develop homolog (nada foi promovido)"
   fi
   git merge-base --is-ancestor "$sha" "$dev" 2>/dev/null || die "parou no passo P1: o commit $sha não está na develop do servidor; a promoção leva um commit da develop (R-FLUXO)"
-  versao="$(git show "$sha:.claude-plugin/plugin.json" 2>/dev/null | sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([0-9A-Za-z.-]\{1,40\}\)".*/\1/p' | head -n 1)" || versao=""
-  [ -n "$versao" ] || die "parou no passo P1: não li a versão X.Y.Z do .claude-plugin/plugin.json no commit $sha (nada foi promovido)"
-  par_de_promocao "promocao/$versao" homolog || {
-    r=$?
-    [ "$r" = 1 ] || die "parou no passo P1: não consegui ler a tabela de promoções de $catraca (rc $r: ${motivo_par:-sem motivo}); a versão $versao não foi julgada (nada foi promovido)"
-    die "parou no passo P1: promocao/$versao -> homolog não está na tabela de promoções (PROMOCOES em tests/catraca.py, a do CI); a versão $versao não é X.Y.Z (nada foi promovido)"
-  }
+  ler_versao_da_marca
   echo "marca $sha, versão $versao; a develop tem $(git rev-list --count "$sha..$dev") commit(s) depois dela, que ficam para a versão seguinte."
   passo P2 "a marca é promovível: $promover --conferir-ref $sha"
   mapfile -t falta < <(commits_dos_pareceres "$sha" | sort -u | faltam)
@@ -2593,6 +2608,16 @@ for a in (x for x in saida.split("\0") if x):
   fi
 }
 
+# comando_de_busca <branch>: o git fetch que o ensaio pede para ter a origin/<branch> aqui. No clone sem o refspec padrão, o curto só grava o
+# FETCH_HEAD e a parada se repetiria: vai com o destino (FECHAR-DRYRUN-FETCH-SEM-REFSPEC).
+comando_de_busca() {
+  if git config --get-all remote.origin.fetch 2>/dev/null | grep -xF '+refs/heads/*:refs/remotes/origin/*' >/dev/null; then
+    printf 'git fetch origin %s' "$1"
+  else
+    printf 'git fetch origin %q' "+refs/heads/$1:refs/remotes/origin/$1"
+  fi
+}
+
 if [ "$laco" = 1 ]; then fechar_laco; fi
 if [ "$corte" = 1 ]; then corte_da_versao; exit 0; fi
 if [ "$seco" = 0 ] && [ "$lote" = 1 ]; then fechar_lote; fi
@@ -2607,7 +2632,7 @@ if [ "$seco" = 1 ] && [ "$lote" = 1 ]; then
   exit 0
 fi
 if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
-  echo "forge-fechar --promover --dry-run: nada será executado além do P2, que só lê (contra a origin/homolog local, sem busca)."
+  echo "forge-fechar --promover --dry-run: nada será executado além da versão do P1 e do P2, que só leem (contra a origin/homolog local, sem busca)."
   passo P1 "o commit $promover_sha está na develop do servidor; a versão vem do .claude-plugin/plugin.json dele"
   passo P2 "python3 -I $promover --conferir-ref $promover_sha"
   # FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE (v049 E1.906): o P2 roda de verdade, só leitura e sem busca, como o 1c do --dry-run; a recusa que
@@ -2615,18 +2640,19 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
   git cat-file -e "$promover_sha^{commit}" 2>/dev/null \
     || die "parou no passo P2 do --dry-run: $promover_sha não é um commit deste clone; rode git fetch origin develop e repita (nada foi aberto nem mesclado)"
   homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
-    || die "parou no passo P2 do --dry-run: sem a origin/homolog neste clone, o P2 não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
+    || die "parou no passo P2 do --dry-run: sem a origin/homolog neste clone, o P2 não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita (nada foi aberto nem mesclado)"
   alvo=homolog  # como no promover_marca: a mensagem da recusa fala da homolog
   conferir_1c "$promover_sha" "
---dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
+--dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita"
   echo "P2: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
+  # I-175 e I-281: o aviso do --dry-run da branch, sobre a leva que a catraca do PR de promoção mede (desde o merge-base com a homolog).
+  avisar_controle "$homolog_dry" "$promover_sha" "a leva develop→homolog (${promover_sha:0:12})" \
+    ", salvo o já posto pelo dono no PR mesclado que mudou o arquivo, de mesmo blob (S-16)"
+  ler_versao_da_marca  # depois do aviso, que diz se a catraca, de onde sai a tabela de promoções, não carregou
   passo P3 "$gh run list --branch develop --event push --commit $promover_sha: verde (cancelado avisa e segue; o CI do PR decide)"
   passo P4 "git push origin $promover_sha:refs/heads/promocao/<versão> (se já existe no mesmo sha, retoma)"
   passo P5 "$gh pr create --base homolog --head promocao/<versão> (reusa o aberto ou o MERGED)"
   passo P6 "check-runs obrigatórios de $promover_sha verdes (falha para; pendente espera até ${espera}s); $gh pr merge promocao/<versão> --merge --match-head-commit $promover_sha --subject 'chore(promoção): <versão> para a homolog (#<n>)' --body <corpo em português>; espera o MERGED até ${espera}s; apaga o ramo"
-  # I-175 e I-281: o aviso do --dry-run da branch, sobre a leva que a catraca do PR de promoção mede (desde o merge-base com a homolog).
-  avisar_controle "$homolog_dry" "$promover_sha" "a leva develop→homolog (${promover_sha:0:12})" \
-    ", salvo o já posto pelo dono no PR mesclado que mudou o arquivo, de mesmo blob (S-16)"
   exit 0
 fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
@@ -2644,6 +2670,24 @@ parar_na_copia_da_branch() {
   if [ "$(cd "$1" && pwd -P)/.git" = "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ] && [ "$sem_limpar" = 0 ]; then
     die "parou antes do passo 1: a cópia $1 está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --origem \"\$(git remote get-url origin)\" --d2 --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
   fi
+}
+# conferir_arvore_da_branch: define arvore_lock, a worktree de $ref, e para se ela tem lock ou é a cópia principal. A rodada real e o ensaio
+# chamam a mesma (FECHAR-DRYRUN-SEM-INDEX-LOCK).
+# Lock órfão (LOTE-0307-A): um `index.lock` na pasta git da worktree da branch (resto de envio que morreu com a tarefa) trava o avanço da branch
+# sem aviso. Só lê e avisa: nunca apaga o lock (quem apaga é o dono ou o Jarvis, depois de conferir que nenhum git está rodando).
+conferir_arvore_da_branch() {
+  local pasta_git mtime_lock idade_lock="desconhecida"
+  arvore_lock="$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
+  if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (registro órfão): o passo 7 a deixa pendente
+    pasta_git="$(git -C "$arvore_lock" rev-parse --git-dir 2>/dev/null)" || die "parou antes do passo 1: não consegui ler a pasta git da worktree $arvore_lock"
+    case "$pasta_git" in /*) ;; *) pasta_git="$arvore_lock/$pasta_git" ;; esac
+    if [ -e "$pasta_git/index.lock" ]; then
+      mtime_lock="$(stat -c %Y "$pasta_git/index.lock" 2>/dev/null || stat -f %m "$pasta_git/index.lock" 2>/dev/null || echo "")"
+      [[ "$mtime_lock" =~ ^[0-9]+$ ]] && idade_lock="$(( ($(date +%s) - mtime_lock) / 60 )) min"
+      die "parou antes do passo 1: há um lock do git na worktree de $ref: $pasta_git/index.lock (idade: $idade_lock). Nada foi apagado. Confira que nenhum git está rodando nela e, só então, rode: rm $(printf '%q' "$pasta_git/index.lock")"
+    fi
+  fi
+  parar_na_copia_da_branch "$arvore_lock"
 }
 # conferir_pedido_do_ensaio (FECHAR-DRYRUN-PEDIDO, v049 E1.4242): o ensaio só segue com um pedido que o passo 1 real acharia: o arquivo dele nas
 # raízes de pedidos (`criterios`, só leitura, acha-o com a mesma busca do `pr` e recebe o --raiz-pedidos; aqui só conta se o arquivo abre) ou o
@@ -2665,7 +2709,7 @@ conferir_pedido_do_ensaio() {
   die "parou antes do passo 1 do --dry-run: $(printf '%q' "$pedido") não é um pedido que a rodada real acharia ($saida). Nada foi feito; rode de novo com o id do pedido (o nome de docs/pedidos/<id>.md) no lugar dele e a branch só no --ref: forge-fechar <id> --ref $ref --dry-run; se o pedido mora em outra pasta, acrescente --raiz-pedidos <pasta>"
 }
 if [ "$seco" = 1 ]; then
-  parar_na_copia_da_branch "$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
+  conferir_arvore_da_branch
   conferir_pedido_do_ensaio
   echo "forge-fechar --dry-run: nada será executado além do 1c, que só lê (sem a branch local, ela nasce da origin/$ref só para o 1c e sai no fim)."
   # Só leitura local: o passo 1 real passa o nome da branch local (FECHAR-REF-POR-NOME), o número do PR só existe depois do passo 3 (o --dry-run não chama gh nem o servidor, salvo as leituras do 2b em ensaio_2b).
@@ -2674,21 +2718,21 @@ if [ "$seco" = 1 ]; then
   # (branch_criada, FECHAR-CRIA-BRANCH): deixada, o passo real seguinte usaria a origin/<branch> velha em vez do servidor.
   if ! sha_dry="$(git rev-parse --verify -q "refs/heads/$ref^{commit}" 2>/dev/null)"; then
     sha_dry="$(git rev-parse --verify -q "refs/remotes/origin/$ref^{commit}" 2>/dev/null)" \
-      || die "parou no --dry-run: sem a branch local $ref e sem a origin/$ref neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin $ref e repita"
+      || die "parou no --dry-run: sem a branch local $ref e sem a origin/$ref neste clone, o 1c não roda (o --dry-run não busca no servidor); rode $(comando_de_busca "$ref") e repita"
     git branch --no-track "$ref" "$sha_dry" >/dev/null 2>&1 || die "parou no --dry-run: não consegui criar a branch local $ref na origin/$ref (${sha_dry:0:12}); o 1c não rodou"
     branch_criada="$sha_dry"
-    echo "registro: criei a branch local $ref na origin/$ref (${sha_dry:0:12}, sem rastreio); ela sai no fim do --dry-run e o passo real lê o servidor (para conferir um head mais novo, git fetch origin $ref e repita)"
+    echo "registro: criei a branch local $ref na origin/$ref (${sha_dry:0:12}, sem rastreio); ela sai no fim do --dry-run e o passo real lê o servidor (para conferir um head mais novo, $(comando_de_busca "$ref") e repita)"
   fi
   passo 1 "$check pr $pedido --ref refs/heads/$ref --base $base${raiz_pedidos:+ --raiz-pedidos $(printf '%q' "$raiz_pedidos")}"
   passo "1c" "python3 -I $promover --conferir-ref $sha_dry (a árvore que entra na $alvo é promovível; rc diferente de 0, prazo de 300 s ou script ausente param; o passo real antes busca a origin/homolog)"
   # FECHAR-DRY-RUN-1C (v0478): o --conferir-ref roda de verdade (só leitura), contra a origin/homolog local, sem busca (o --dry-run não fala com o servidor).
   # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, o --conferir-ref sairia com o fatal do git; para antes, claro.
   homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
-    || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
+    || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita (nada foi aberto nem mesclado)"
   merge_para_o_1c "$sha_dry"  # I-216: a mesma árvore do passo real (o merge com a base, se ela não está no head), não só o head
   echo "1c: confiro $arvore_1c."
   conferir_1c "$sha_1c" "
---dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
+--dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo 2 "git ls-remote origin refs/heads/$ref (igual ao head local de $ref; ausente com o head já em $alvo, PR MERGED ou na base, segue sem pedir push)"
   ensaio_2b "$sha_dry" || exit 1  # FECHAR-DRYRUN-DIVERGE-DO-REAL: onde o 2b real para pelo rótulo, o ensaio para com a mesma frase
@@ -2902,20 +2946,7 @@ so_parecer_ausente() {
   [ "$n" -gt 0 ]
 }
 
-# Lock órfão (LOTE-0307-A): um `index.lock` na pasta git da worktree da branch (resto de envio que morreu com a tarefa) trava o avanço da branch
-# sem aviso. Só lê e avisa: nunca apaga o lock (quem apaga é o dono ou o Jarvis, depois de conferir que nenhum git está rodando).
-arvore_lock="$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
-if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (registro órfão): o passo 7 a deixa pendente
-  pasta_git="$(git -C "$arvore_lock" rev-parse --git-dir 2>/dev/null)" || die "parou antes do passo 1: não consegui ler a pasta git da worktree $arvore_lock"
-  case "$pasta_git" in /*) ;; *) pasta_git="$arvore_lock/$pasta_git" ;; esac
-  if [ -e "$pasta_git/index.lock" ]; then
-    mtime_lock="$(stat -c %Y "$pasta_git/index.lock" 2>/dev/null || stat -f %m "$pasta_git/index.lock" 2>/dev/null || echo "")"
-    idade_lock="desconhecida"
-    [[ "$mtime_lock" =~ ^[0-9]+$ ]] && idade_lock="$(( ($(date +%s) - mtime_lock) / 60 )) min"
-    die "parou antes do passo 1: há um lock do git na worktree de $ref: $pasta_git/index.lock (idade: $idade_lock). Nada foi apagado. Confira que nenhum git está rodando nela e, só então, rode: rm $(printf '%q' "$pasta_git/index.lock")"
-  fi
-  parar_na_copia_da_branch "$arvore_lock"
-fi
+conferir_arvore_da_branch
 
 # FECHAR-BUSCA-PARECERES-CITADOS (v0478 E132.1): os commits de `parecer conferido <sha40>` do `## Histórico` do pedido (o de
 # ~/.forge-contrib, senão o da cópia principal deste repositório) que esta cópia não lê vêm só por leitura, sem ref nova nem FETCH_HEAD:
