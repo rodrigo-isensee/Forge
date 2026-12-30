@@ -2959,6 +2959,23 @@ so_parecer_ausente() {
 
 conferir_arvore_da_branch
 
+# tirar_as_corrigidas (I2312-2215): tira de `falta` (de quem chama) o sha40 da linha `parecer conferido` que outra linha do Histórico corrige
+# (`no lugar do blob <h>`), pela leitura única do forge-check ao lado (`conferidos_do_historico`), que confere o vínculo. Leitura que falha
+# não tira nada: segue a busca e o aviso de sempre.
+tirar_as_corrigidas() {
+  local corrigidas leitor="${eu%/*}/forge-check"
+  [ "${#falta[@]}" != 0 ] || return 0
+  corrigidas="$(python3 -I -c "$CARREGAR_CONFERIDO"'
+import pathlib
+caminho, esperado, pedido, ref = sys.argv[1:5]
+fc, raiz = carregar(caminho, esperado, "forge_check"), pathlib.Path.cwd()
+texto = fc.pedido_da_conferencia(raiz, pedido, ref)[1] or ""
+citados = {m[1] for linha in fc.secoes_por(texto, fc.CABECALHO_PEDIDO).get("Histórico", []) if (m := fc.PARECER_CONFERIDO.match(linha))}
+print(*citados - {p for p, _, _ in fc.conferidos_do_historico(raiz, texto)}, sep="\n")' \
+    "$leitor" "$(blob_conferido "bin/${leitor##*/}")" "$pedido" "$ref" 2>/dev/null)" || return 0
+  mapfile -t falta < <(printf '%s\n' "${falta[@]}" | grep -vxF -e "$corrigidas")
+}
+
 # FECHAR-BUSCA-PARECERES-CITADOS (v0478 E132.1): os commits de `parecer conferido <sha40>` do `## Histórico` do pedido (o de
 # ~/.forge-contrib, senão o da cópia principal deste repositório) que esta cópia não lê vêm só por leitura, sem ref nova nem FETCH_HEAD:
 # da origin pelo sha40, depois da cópia --principal (branch do parecer já apagada na origin). Os que faltam em todas viram aviso; o
@@ -2978,10 +2995,12 @@ buscar_pareceres_citados() {
   done; commits_dos_pareceres "$sha_conferido"; } | sort -u | faltam)
   buscar_pelos_prs "${falta[@]}"
   mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
+  tirar_as_corrigidas  # antes da busca pelo sha40: a correção já aqui poupa a busca do que não é commit
   for fonte in "${fontes[@]}"; do
     buscar_de "$fonte" "${falta[@]}"
     mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
   done
+  tirar_as_corrigidas  # de novo: a correção pode ter chegado nesta busca
   [ "${#falta[@]}" = 0 ] || echo "aviso: parecer conferido do pedido sem commit aqui nem em ${fontes[*]}: ${falta[*]}" >&2
 }
 buscar_pareceres_citados

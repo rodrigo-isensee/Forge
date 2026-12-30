@@ -82,5 +82,61 @@ class TituloDaMain(unittest.TestCase):
                 self.assertNotIn("Regras declaradas", self.corpo_da_main())
 
 
+class ParecerCorrigido(base.AmbienteFechar, unittest.TestCase):
+    """I2312-2215: a linha `parecer conferido` que outra corrigiu não é buscada nem avisada."""
+    fechar = base.Fechar.fechar
+    AVISO = "aviso: parecer conferido do pedido sem commit"
+
+    def setUp(self):
+        super().setUp()
+        # C: o commit do parecer, só no origin; X: o blob que ele grava, anotado por engano no lugar do commit
+        self.outra = self.tmp / "outra"
+        self.git("clone", "-q", str(self.remoto), str(self.outra), cwd=self.tmp)
+        (self.outra / "docs" / "reviews").mkdir(parents=True)
+        (self.outra / "docs" / "reviews" / "p1.md").write_text("parecer\n")
+        for args in (("switch", "-q", "-c", "parecer/c", "origin/develop"), ("add", "docs"), ("commit", "-q", "-m", "docs(review): c"),
+                     ("push", "-q", "origin", "parecer/c")):
+            self.git("-C", str(self.outra), *args)
+        self.c = self.git("-C", str(self.outra), "rev-parse", "HEAD")
+        self.x = self.git("-C", str(self.outra), "rev-parse", "HEAD:docs/reviews/p1.md")
+
+    def pedido(self, corrigida):
+        pasta = self.tmp / ".forge-contrib" / "docs" / "pedidos"
+        pasta.mkdir(parents=True, exist_ok=True)
+        linhas = [f"- 2026-12-01 10:00: review aprovado: parecer conferido {self.x}\n"]
+        if corrigida:
+            linhas.append(f"- 2026-12-01 11:00: parecer conferido {self.c} (no lugar do blob {self.x[:8]})\n")
+        (pasta / "p1.md").write_text(f"# Pedido p1\n\n## Histórico\n{''.join(linhas)}", encoding="utf-8")
+
+    def roda(self, *args, script=None):
+        r = subprocess.run(["bash", str(script or base.SCRIPT), "p1", "--ref", "melhoria/x", "--sem-limpar", *args], cwd=self.proj,
+                           env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertIn("[1c]", r.stdout, r.stderr)
+        return r
+
+    def test_linha_corrigida_nao_avisa_com_a_correcao_ja_aqui_nem_na_que_a_busca_traz(self):
+        self.pedido(corrigida=True)
+        r = self.roda()  # a correção chega na busca desta rodada
+        self.assertEqual(self.git("cat-file", "-t", self.c), "commit")
+        self.assertNotIn(self.AVISO, r.stderr)
+
+    def test_linha_corrigida_com_o_commit_aqui_nao_e_buscada(self):
+        self.pedido(corrigida=True)
+        self.git("fetch", "-q", "origin", "parecer/c")
+        self.git("push", "-q", "origin", "--delete", "parecer/c")
+        r = self.roda()
+        self.assertNotIn(self.AVISO, r.stderr)
+
+    def test_linha_errada_sem_correcao_segue_avisada(self):
+        self.pedido(corrigida=False)
+        self.assertIn(f"{self.AVISO} aqui nem em origin: {self.x}", self.roda().stderr)
+
+    def test_forge_check_ausente_nao_tira_nada_e_segue_avisando(self):
+        self.pedido(corrigida=True)
+        (self.tmp / "fab" / "bin").mkdir(parents=True)
+        copia = shutil.copy(base.SCRIPT, self.tmp / "fab" / "bin" / "forge-fechar")
+        self.assertIn(f"{self.AVISO} aqui nem em origin: {self.x}", self.roda(script=copia).stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
