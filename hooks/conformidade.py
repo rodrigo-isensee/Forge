@@ -4975,8 +4975,9 @@ def clone_liberado(hook, topo, comum):
         return False
     if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:
         return False
-    meu = origin_do_disco(comum)
-    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))
+    # I2312-2218 (decisão do dono de 30/12): só um `.git` do fim não conta; o resto do endereço, ao pé da letra
+    meu, da_sessao = ((origin_do_disco(c) or "").removesuffix(".git") for c in (comum, diretorio_comum(sessao)))
+    return bool(meu) and meu == da_sessao
 
 
 def origin_do_disco(comum):
