@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-contribuicao-env-renomeado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a lista de nomes traz todo estado do diff menos o apagado",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "--name-only -z --diff-filter=d",
+      "para": "--name-only -z --diff-filter=AM",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_renomeado_para_env",
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_tipo_trocado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o .env apagado não conta",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "--name-only -z --diff-filter=d",
+      "para": "--name-only -z",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_renomeado_para_modelo_e_env_apagado_passam"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a lista de nomes se lê separada por NUL",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "while IFS= read -r -d '' arq; do",
+      "para": "while IFS= read -r arq; do",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_renomeado_para_env"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o nome do .env vale com qualquer caixa",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": ".[Ee][Nn][Vv] | .[Ee][Nn][Vv].*)",
+      "para": ".env | .env.*)",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_maiusculas"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o nome com sufixo também conta",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": ".[Ee][Nn][Vv] | .[Ee][Nn][Vv].*)",
+      "para": ".[Ee][Nn][Vv])",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_maiusculas"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o nome sai da última parte do caminho",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "case \"${arq##*/}\" in",
+      "para": "case \"$arq\" in",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_pasta_com_sinais_no_nome"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o caractere de controle do nome não vai para o log",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "relatar \"${arq//[[:cntrl:]]/?}\"",
+      "para": "relatar \"$arq\"",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_pasta_com_sinais_no_nome"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "os modelos seguem passando",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "    .env.example | .env.sample | .env.template) ;;\n",
+      "para": "",
+      "testes": [
+        "tests.test_contribuicao_env_renomeado.ArquivoEnv.test_modelo_e_nome_parecido_passam"
+      ]
+    }
+  ]
+}

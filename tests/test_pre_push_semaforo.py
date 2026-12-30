@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_pre_push_parecer_curto as curto  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -57,8 +58,9 @@ class PrePushSemaforo(unittest.TestCase):
         self.repo = base / "repo"
         (self.repo / "tests").mkdir(parents=True)
         (self.repo / "bin").mkdir()
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
+        copiar_forge_check(self.repo / "bin")
         self.git("init", "-q", "-b", "melhoria/x")
         self.git("config", "user.email", "t@example.com")
         self.git("config", "user.name", "t")

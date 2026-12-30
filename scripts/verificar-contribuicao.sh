@@ -28,13 +28,14 @@ pessoal='/(home|Users)/[[:alnum:]_][[:alnum:]_.-]*/'
 achados=0
 relatar() { echo "  $1: $2"; achados=$((achados + 1)); }
 
-# Arquivos .env adicionados (exceto modelos .env.example).
-while IFS= read -r arq; do
-  case "$(basename "$arq")" in
+# Arquivos .env que o diff deixa na ponta, com qualquer caixa e em qualquer estado menos o apagado (o renomeado e o copiado saem
+# pelo nome novo), exceto os modelos. Nome separado por NUL, que o git não cita; na saída, caractere de controle vira "?".
+while IFS= read -r -d '' arq; do
+  case "${arq##*/}" in
     .env.example | .env.sample | .env.template) ;;
-    .env | .env.*) relatar "$arq" "arquivo .env não pode ser versionado" ;;
+    .[Ee][Nn][Vv] | .[Ee][Nn][Vv].*) relatar "${arq//[[:cntrl:]]/?}" "arquivo .env não pode ser versionado" ;;
   esac
-done < <(git -c core.quotepath=false diff --no-color --no-ext-diff --no-textconv --name-only --diff-filter=AM "$base"..."$ponta")
+done < <(git diff --no-color --no-ext-diff --no-textconv --name-only -z --diff-filter=d "$base"..."$ponta")
 
 # Linhas adicionadas: "arquivo<TAB>linha<TAB>texto"; nome só do cabeçalho (antes do @@), sem citar acento nem o TAB final.
 linhas=$(git -c core.quotepath=false diff --no-color --no-ext-diff --no-textconv --text -U0 --submodule=short "$base"..."$ponta" | awk '

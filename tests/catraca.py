@@ -79,7 +79,11 @@ def git(raiz, *args):
 
 
 def ler(raiz, ref, caminho):
-    cod, saida = git(raiz, "show", f"{ref}:{caminho}")
+    try:
+        cod, saida = git(raiz, "show", f"{ref}:{caminho}")
+    except UnicodeDecodeError as e:
+        e.arquivo = caminho  # a mesma exceção segue; só ganha o nome que a mensagem diz (`linha_de_comando`)
+        raise
     return None if cod else saida
 
 
@@ -179,6 +183,20 @@ def msg_diff(base, head):
     return msg("R-CONFORMIDADE", f"{SEM_LISTA} entre {base} e {head} (o `git diff` falhou)",
                "sem a lista a catraca não sabe o que mudou, e lista vazia deixaria passar mudança em arquivo protegido",
                f"confira se a base e o head existem no clone (`git fetch`) e rode de novo; {NAO_LIBERAVEL}", ADR)
+
+
+def msg_fora_do_utf8(arquivo):
+    """O texto que não se decodifica, sem mostrar o conteúdo; sem o nome (`None`), o que falhou foi outra leitura do git."""
+    oque = f"o arquivo {neutralizar(arquivo)} não está em UTF-8" if arquivo else "um nome ou conteúdo lido do git não está em UTF-8"
+    return msg("R-CONFORMIDADE", f"{oque} (na base ou no head)", "a catraca lê os arquivos como UTF-8 e, sem a leitura, não confere as regras",
+               f"salve o arquivo em UTF-8 e envie de novo; {NAO_LIBERAVEL}", ADR)
+
+
+def msg_nao_declarada(faltam, todas):
+    """O rótulo só libera a regra declarada no título (I-230). Sugere `todas`: a marca só com as que faltam deixaria de declarar as outras."""
+    return msg("R-CONFORMIDADE", f"o título do PR não declara {', '.join(sorted(faltam))}, e o rótulo `{ROTULO}` só libera regra declarada",
+               "o título diz ao dono, antes do rótulo, quais regras ele libera",
+               f"corrija a violação ou ponha no título `[{ROTULO}: {' '.join(sorted(todas))}]` e peça o rótulo ao dono", ADR)
 
 
 def violacao_de_git(e):
@@ -1497,7 +1515,10 @@ DINAMICOS = frozenset({"exec", "eval", "compile", "__import__", "__builtins__", 
                       | {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput", "system", "popen",
                          "execv", "execve", "execl", "execle", "execlp", "execlpe", "execvp", "execvpe", "spawnv", "spawnve", "spawnl",
                          "spawnle", "spawnlp", "spawnvp"}  # criam processo (A9: a guarda rodada de fora)
-                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"})  # reflexão: chegam a exec sem o nome
+                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"}  # reflexão: chegam a exec sem o nome
+                      | {"posix_spawn", "posix_spawnp", "fork", "forkpty", "startfile", "create_subprocess_exec",
+                         "create_subprocess_shell", "exec_module", "load_module", "__globals__", "__subclasses__", "f_globals",
+                         "f_locals", "f_builtins", "attrgetter", "methodcaller"})  # os mesmos três fins, por outro nome (v052 E900.947)
 LINHA_AFROUXA = re.compile(r"^\s*afrouxa\s*:", re.M | re.I)
 
 
@@ -1511,13 +1532,21 @@ def forge_pareceres():
 
 
 def _usos(arvore):
-    """Módulos importados (uma vez cada) e nomes que carregam código (DINAMICOS, contados) de uma árvore de sintaxe."""
+    """Módulos importados (uma vez cada) e nomes que carregam código (DINAMICOS, contados) de uma árvore de sintaxe. O nome conta
+    como nome ou atributo e, em chave própria (`indireto`: trocar um pelo outro também é uso a mais), como item de `import`, texto
+    entre colchetes e atributo de `case`; o texto solto, que o hook usa como dado, não."""
     usos = Counter()
     for no in ast.walk(arvore):
         if isinstance(no, (ast.Import, ast.ImportFrom)):
             modulos = [no.module] if isinstance(no, ast.ImportFrom) else [a.name for a in no.names]
             usos.update({f"import {'.' * getattr(no, 'level', 0)}{m}": 1 for m in modulos})
         usos.update(n for n in (getattr(no, "id", None), getattr(no, "attr", None)) if n in DINAMICOS)
+        indiretos = [*getattr(no, "kwd_attrs", ())]
+        if isinstance(no, ast.alias):
+            indiretos.append(no.name)
+        if isinstance(no, ast.Subscript) and isinstance(no.slice, ast.Constant):
+            indiretos.append(no.slice.value)
+        usos.update(f"indireto {n}" for n in indiretos if n in DINAMICOS)
     return usos
 
 
@@ -1558,7 +1587,10 @@ def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
 def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
     """(origem, status): o status `contexto` mais novo das `contas` entre o head do PR (`sha`) e os ancestrais de 1.º pai dos
     quais o diff até `sha` fica só em PARECERES (os portões commitam o parecer depois do Revisar-sha, como a herança do
-    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Sem status: levanta."""
+    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Do status achado
+    até `sha`, o arquivo também tem de ser parecer para as outras ferramentas (`e_parecer` e `so_pareceres_a_frente`, com as pastas
+    recusadas do forge-check); conferido depois da busca, para o reprovado mais novo de um commit anterior não sumir (v052 E900.947).
+    Sem status, com arquivo recusado ou com o comentário apontado por mais de um status (`repetido`): levanta."""
     achados = []
     for c in git(raiz, "rev-list", "--first-parent", "--max-count=50", sha)[1].split():
         cod, nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", c, sha)
@@ -1566,7 +1598,15 @@ def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
             break
         achados += [(fp.quando(s), c, s) for s in fp.statuses_de(raiz, repo, c)
                     if s.get("context") == contexto and fp.login(s.get("creator")) in contas]
-    return max(achados, key=lambda a: a[0])[1:]
+    _, origem, status = max(achados, key=lambda a: a[0])
+    nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", origem, sha)[1]
+    if not all(fp.e_parecer(p) for p in nomes.split("\0") if p):
+        raise fp.Recusa("depois do status há arquivo que não é parecer")
+    if forge_check().so_pareceres_a_frente(raiz, origem, sha)[0] is not None:
+        raise fp.Recusa("depois do status há arquivo que o forge-check não aceita como parecer")
+    if fp.repetido(status, achados):
+        raise fp.Recusa("comentário apontado por mais de um status do contexto")
+    return origem, status
 
 
 def parecer_publicado_nao_afrouxa(raiz, ramo, sha, fp):
@@ -2001,9 +2041,102 @@ def neutralizar(texto):
     return re.sub(r":{2,}", ":", re.sub(r"[|`]", "", texto))[:CORTE_DA_DECISAO]
 
 
+def fim_do_comentario(texto, a, vazia, coluna_0, estrito):
+    """Onde acaba o comentário HTML aberto em `a`, ou None na dúvida. Na coluna 0 ele vai até o fecho, ou até o fim do corpo; no meio
+    da linha não passa da linha em branco (`vazia`) e, no `estrito`, só vale o de uma linha e sem marcação dentro."""
+    if estrito and not coluna_0:
+        m = re.compile(r"<!--(?!-?>)(?:[^<`\n-]|-(?!-))*-->").match(texto, a)
+        return m.end() if m else None
+    limite = len(texto) if coluna_0 else vazia
+    p = texto.find("-->", a + 2, limite)
+    outro = texto.find("--!>", a + 2, limite if p < 0 else p)  # só até o primeiro fecho: a busca não relê o parágrafo
+    if p < 0 and outro < 0:
+        return len(texto) if coluna_0 else None
+    if estrito and (outro >= 0 or p < a + 4):  # `<!-->` e `--!>`: cada leitor de HTML fecha num ponto
+        return None
+    return outro + 4 if outro >= 0 else p + 3
+
+
+def fim_da_cerca(texto, m):
+    """Onde acaba o bloco de código que a cerca `m` abre, ou None na dúvida: a recuada só vale fechada no mesmo recuo, com todo o
+    conteúdo recuado (dentro ou fora de uma lista, a página mostra o mesmo)."""
+    recuo, cerca = m["recuo"], m["cerca"]
+    if not recuo:
+        fim = re.compile(rf"^ {{0,3}}{cerca[0]}{{{len(cerca)},}}[ \t]*$|\Z", re.M).search(texto, m.end())  # sem fecho, até o fim
+        return fim.end()
+    if set(recuo) != {" "}:
+        return None
+    linha = rf"(?![ \t]*{cerca}){recuo}.*\n|(?!{recuo})[ \t]*\n"
+    fim = re.compile(rf".*\n(?:{linha})*{recuo}{cerca}[ \t]*$", re.M).match(texto, m.end())
+    return fim.end() if fim else None
+
+
+def fim_da_etiqueta(texto, a, em_bloco, estrito):
+    """(fim, o que fica no texto) da etiqueta HTML aberta em `a`; fim None na dúvida. No `estrito`, a etiqueta de uma linha fica como
+    está escrita, e é dúvida a que tira do conteúdo a forma de lista ou o esconde (`<style>`), a de várias linhas e a malformada no
+    bloco HTML (`em_bloco`). Sem ele, a etiqueta sai, e a que muda de linha na página vira quebra."""
+    e = re.compile(r"</?[A-Za-z][\w-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s\"'=<>`]+|'[^']*'|\"[^\"]*\"))?)*\s*/?>"
+                   r"|<[A-Za-z][\w+.-]*[:@][^\s<>]*>").match(texto, a)
+    if estrito:
+        engole = re.compile(r"<(?:style|script|textarea|title|iframe|noscript|noembed|noframes|xmp|plaintext|template|pre|select|datalist"
+                            r"|object|audio|video|canvas|svg|math)\b", re.I).match(texto, a)
+        duvida = engole or texto[a + 1] in "!?" or ("\n" in e[0] if e else em_bloco)
+        fim = e.end() if e else a + 1
+        return (None if duvida else fim), texto[a:fim]
+    muda = re.compile(r"</?(?:br|p|div|li|ul|ol|h[1-6]|hr|tr|td|th|table|details|summary|blockquote)\b", re.I).match(texto, a)
+    return e.end() if e else None, "\n" if muda else ""
+
+
+def corpo_na_tela(corpo, estrito=True):
+    """O corpo do PR como ele aparece na página, para toda conferência de texto da catraca (I-232, I2312-0535 e I2312-0542): sem os
+    comentários HTML, e com o código (inline e em bloco) valendo como texto. O que esconde o resto de um jeito que daqui não se prova
+    é dúvida. `estrito` (a linha que libera: item da lista, seção, decisão): na dúvida, o corpo acaba ali. Sem ele (a linha que
+    barra: `Rótulo: sem afrouxamento`): na dúvida, o texto fica, e a etiqueta HTML sai. Uma passada só, sem voltar no texto."""
+    texto = re.sub(r"\r\n?", "\n", corpo if isinstance(corpo, str) else "")
+    # As expressões ficam nas funções, e não no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga.
+    margem = r"^(?:[ \t>*+-]|\d{1,9}[.)])*"
+    abre = re.compile(rf"(?P<margem>{margem})?(?P<menor><)(?=[A-Za-z/!?])|(?P<recuo>{margem})(?P<cerca>`{{3,}}(?=[^`\n]*$)|~{{3,}})"
+                      r"|`+|\\[^\w\s]", re.M)
+    codigo, branco = re.compile(r"(`+)(?!`)[^\n]+?(?<!`)\1(?!`)"), re.compile(r"\n[ \t]*(?=\n)")
+    partes, visto, i = [], 0, 0  # `visto`: até onde o texto já foi para `partes`
+    bloco = solta = aberto = vazia = -1  # até onde vão o bloco HTML, a crase sem par e o `<!--` sem fecho; a próxima linha em branco
+    while m := abre.search(texto, i):
+        inicio_da_linha, a, i, fica = m["margem"] is not None, m.start(), m.end(), None
+        if vazia < a:
+            vazia = v.start() if (v := branco.search(texto, a)) else len(texto)
+        if m["menor"]:
+            a = m.start("menor")
+            coluna_0 = a >= bloco and texto[a - 1:a] in ("", "\n")
+            if texto.startswith("<!--", a):
+                fim = fim_do_comentario(texto, a, vazia, coluna_0, estrito) if coluna_0 or a >= aberto else None
+                fica = ""
+                if fim is None:  # sem fecho no parágrafo: os outros `<!--` do meio dele também não têm
+                    aberto = vazia
+                elif coluna_0:  # o resto da linha do fecho ainda é HTML
+                    bloco = len(texto) if (p := texto.find("\n", fim)) < 0 else p
+            else:
+                fim, fica = fim_da_etiqueta(texto, a, inicio_da_linha or a < bloco, estrito)
+                bloco = max(bloco, vazia) if inicio_da_linha else bloco
+        elif m["cerca"]:
+            fim = fim_da_cerca(texto, m) if a >= bloco else None
+        elif m[0][0] == "`":
+            c = codigo.match(texto, a) if a >= max(bloco, solta) else None
+            fim = c.end() if c else i
+            solta = solta if c else max(solta, vazia)  # a crase sem par casa com outra linha do parágrafo: ali, `código` é dúvida
+        else:
+            fim = a + 1 if a < bloco else i  # no bloco HTML a barra não escapa
+        if fim is None and estrito:
+            return "".join(partes) + texto[visto:a]
+        i = fim if fim else i
+        if fim and fica is not None:
+            partes += [texto[visto:a], fica]
+            visto = fim
+    return "".join(partes) + texto[visto:]
+
+
 def decisao_declarada(corpo):
-    """A primeira linha do corpo do PR, sem os comentários HTML, que começa por LINHA_DE_DECISAO, neutralizada; None sem ela."""
-    linhas = re.sub(r"<!--.*?-->", "", corpo if isinstance(corpo, str) else "", flags=re.S).splitlines()
+    """A primeira linha do corpo do PR, como ele aparece na página, que começa por LINHA_DE_DECISAO, neutralizada; None sem ela."""
+    linhas = corpo_na_tela(corpo).splitlines()
     return next((neutralizar(l.strip()) for l in linhas if l.strip().startswith(LINHA_DE_DECISAO)), None)
 
 
@@ -2055,7 +2188,6 @@ def rotulados_da_leva(raiz, base, head, fonte, dono):
 
 # --- Lista da main (FORGE-ROTULO-PELO-TIME R3, ADR 0018): muda o rc, falha fechada ----------------------------------------
 ITEM_DA_LISTA = re.compile(r"^- #(\d+) · motivo: \S.* · pedido: \S+[ \t\r]*$", re.M)  # a linha de `item_da_lista` (bin/forge-fechar)
-COMENTARIO_DO_CORPO = re.compile(r"<!--.*?(?:-->|\Z)", re.S)  # o `<!--` sem fecho esconde o resto do corpo na tela do dono
 
 
 def da_versao(pull, intervalo, repo):
@@ -2081,7 +2213,7 @@ def falta_na_lista(texto):
 
 
 def faltas_da_lista_da_main(raiz, base, head, pr, fonte):
-    """Violações do PR para a main cujo corpo, sem os comentários HTML, não traz numa linha ITEM_DA_LISTA cada PR `da_versao` que
+    """Violações do PR para a main cujo corpo, como a página o mostra, não traz numa linha ITEM_DA_LISTA cada PR `da_versao` que
     `rotulado_no_merge`. Candidatos: os `#n` dos assuntos de base..head (todos os commits) e os PRs com o rótulo que a API devolve
     (o assunto sem `#n` não esconde o item). A leitura que falha (git, API, mais de LIMITE_DA_LEVA candidatos) é violação."""
     cod, saida = git(raiz, "log", "--format=%H%x1f%ct%x1f%s", f"{base}..{head}")
@@ -2097,7 +2229,7 @@ def faltas_da_lista_da_main(raiz, base, head, pr, fonte):
     candidatos = list(dict.fromkeys([n for *_, assunto in commits for n in NUMERO_DE_PR.findall(assunto)] + [str(n) for n in rotulados]))
     if len(candidatos) > LIMITE_DA_LEVA:
         return [falta_na_lista(f"incompleta (limite): {len(candidatos)} PRs candidatos em base..head, acima de {LIMITE_DA_LEVA}")]
-    intervalo, listados = {c[0] for c in commits}, set(ITEM_DA_LISTA.findall(COMENTARIO_DO_CORPO.sub("", pr.get("body") or "")))
+    intervalo, listados = {c[0] for c in commits}, set(ITEM_DA_LISTA.findall(corpo_na_tela(pr.get("body"))))
     faltas = []
     for n in candidatos:
         do_pr = fonte.pull(n)
@@ -2307,8 +2439,7 @@ def liberado_por_pr_mesclado_ou_none(raiz, base, head, viol, fonte, dono, falhas
 
 # --- Outros modos -----------------------------------------------------------------------------------------
 def secao(corpo, titulo):
-    corpo = re.sub(r"<!--.*?-->", "", corpo or "", flags=re.S)
-    m = re.search(rf"^##\s+{re.escape(titulo)}\s*$(.*?)(?=^##\s|\Z)", corpo, re.M | re.S)
+    m = re.search(rf"^##\s+{re.escape(titulo)}\s*$(.*?)(?=^##\s|\Z)", corpo_na_tela(corpo), re.M | re.S)
     return (m.group(1) if m else "").strip()
 
 
@@ -2363,6 +2494,7 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     """F5-TAMANHO-PELA-FERRAMENTA (DECISÃO DO DONO 30/11 08:13, o limite só no teste do GitHub): o PR acima do teto do H1 sem
     `teto: excedido, <n> linhas, <motivo>` válida no corpo barra o `pr-texto`, pela conta da abertura (`tamanho_na_abertura` do
     forge-check, com o corte sugerido); com a linha, passa e a imprime. O git que falha barra (falha fechada)."""
+    corpo = corpo_na_tela(corpo)
     fc = forge_check()
     b = base_efetiva(raiz, base, head)
     numstat = fc.contagens_do_intervalo(raiz, b, head, tres_pontos=True, estrito=True, modos=True)
@@ -2397,11 +2529,19 @@ def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
     segurança) e o rótulo do dono falta no evento do PR: o corpo contradiz o check (defeito de texto, vermelho). A linha do
     modelo, com o qualificador, pede o rótulo ao dono e fica com a espera do passo de regras (amarelo; vermelho só por defeito,
     ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
-    aviso. O corpo entra em NFKC, sem caractere invisível, e a linha aceita marcação no início (lista, citação, negrito).
+    aviso. O corpo entra em duas leituras, e a linha em qualquer uma delas barra: `antes`, só sem os comentários fechados, e `texto`,
+    como a página o mostra (`corpo_na_tela`), com a entidade, o escape e o texto do link lidos; as duas em NFKC e sem caractere
+    invisível. A linha aceita marcação (lista, também numerada, citação, título, negrito, código).
     A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
-    texto = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo, flags=re.S)))
-    linha = r"^[\s>*_+-]*R[óo]tulo[*_]*\s*:[*_\s]*sem\s+afrouxamento(?![*_\s]+real\s*\(catraca\))"
-    if not re.search(linha, texto, re.M | re.I):
+    import html  # aqui, e não no módulo, pela mesma conta da carga
+    k = corpo.rfind("-->") + 3  # depois do último fecho não há comentário fechado: sem o corte, a busca relê o corpo a cada `<!--`
+    antes = unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo[:k], flags=re.S) + corpo[k:])
+    antes = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", antes)
+    texto = re.sub(r"!?\[([^\[\]\n]*)\]\([^()\n]*\)", r"\1", corpo_na_tela(corpo, estrito=False))
+    texto = unicodedata.normalize("NFKC", html.unescape(re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", texto)))
+    texto = "".join(c for c in texto if unicodedata.category(c) != "Cf" and c not in "\u034f\u115f\u1160")
+    linha = r"^(?:[^\S\n]|[>*_+~`#|-]|\d{1,9}[.)])*R[óo]tulo[*_~`]*\s*:[*_~`\s]*sem[*_~`\s]+afrouxamento(?![*_\s]+real\s*\(catraca\))"
+    if not any(re.search(linha, t, re.M | re.I) for t in (antes, texto)):
         return []
     arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]
     if not arquivos:
@@ -2840,7 +2980,7 @@ def argumentos(argv=None):
 
 def _main(a):
     PRAZO.reiniciar()  # o prazo da API vale por execução
-    raiz = Path(a.raiz).resolve()
+    raiz, avisos = Path(a.raiz).resolve(), []  # avisos: a causa da recusa, sem contar como violação
     if a.modo == "regras" and a.autor == DEPENDABOT and so_troca_sha_de_acoes(raiz, base_efetiva(raiz, a.base, a.head), a.head):
         resumo(a.modo, ["PR do dependabot que só troca SHA de ações em workflows: passa sem rótulo (ADR 0008); os pareceres, não (E14.727)"])
         return 0
@@ -2872,6 +3012,9 @@ def _main(a):
             declaradas = {i for m in re.finditer(r"\[afrouxa-regra\b([^\]]*)", os.environ.get("PR_TITULO", ""))
                           for i in re.findall(r"\bR-[A-Z]+(?:-[A-Z]+)*\b", m.group(1))}
             declaradas = declaradas or {"R-CONFORMIDADE"}
+            liberaveis = {x.split(":", 1)[0] for x in viol if x not in custo}
+            if liberaveis - declaradas:  # só diz a causa: quem recusa é a linha de baixo
+                avisos.append(msg_nao_declarada(liberaveis - declaradas, liberaveis))
             custo += [x for x in viol if x.split(":", 1)[0] not in declaradas]  # regra não declarada no título
             dono, liberado, falhas = cfg.get("dono"), None, []  # E47.6: consulta sem resposta tira a espera do rótulo
             if not custo and eventos is not None:
@@ -2909,9 +3052,9 @@ def _main(a):
                 return 0
     if a.modo == "pareceres" and viol and so_espera:
         return espera("falta o parecer aprovado", viol)
-    for v in viol:
+    for v in viol + avisos:
         print(v)
-    resumo(titulo, viol)
+    resumo(titulo, viol + avisos)
     return 1 if viol else 0
 
 
@@ -2924,5 +3067,17 @@ def espera(motivo, viol):
     return ESPERA
 
 
+def linha_de_comando():
+    """O `main` com o arquivo fora do UTF-8 dito como violação, no rc 1 que a exceção já dava. Quem importa o `main` (forge-abrir-pr)
+    segue recebendo a exceção."""
+    try:
+        return main()
+    except UnicodeDecodeError as e:
+        texto = msg_fora_do_utf8(getattr(e, "arquivo", None))
+        print(texto)
+        resumo("catraca", [texto])
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(linha_de_comando())
