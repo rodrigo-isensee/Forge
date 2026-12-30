@@ -220,6 +220,8 @@ CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "et
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
 PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
+# O que forja linha ou mexe no terminal, escrito como no repr: controles, separadores de linha e troca de direção do texto (PR1290-A1).
+CONTROLES = {n: repr(chr(n))[1:-1] for n in (*range(32), *range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
@@ -267,8 +269,9 @@ def ignorar_no_projeto():
     return None
 
 
-def recusa(motivo):
-    print(f"forge-copia: recusado: {motivo}", file=sys.stderr)
+def recusa(motivo, lista=""):
+    """Diz o motivo numa linha só, com o caractere de controle escapado; a `lista`, já escapada por quem chama, sai como veio."""
+    print(f"forge-copia: recusado: {motivo.translate(CONTROLES)}{lista}", file=sys.stderr)
     return 2
 
 
@@ -1805,13 +1808,13 @@ def apagar(g, real, worktree, branch, solto):
         else:
             fica = pelo_lixo(real, marca, branch)
     except OSError as e:
-        print(f"forge-copia: não consegui apagar {real}: {e}", file=sys.stderr)
+        print(f"forge-copia: não consegui apagar {real}: {e}".translate(CONTROLES), file=sys.stderr)
         return 1
     if fica:
-        print(f"forge-copia: a cópia {real} fica: {fica}", file=sys.stderr)
+        print(f"forge-copia: a cópia {real} fica: {fica}".translate(CONTROLES), file=sys.stderr)
         return 1
     de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
-    print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)")
+    print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)".translate(CONTROLES))
     return 0
 
 
@@ -2330,10 +2333,14 @@ def sombra(real, worktree, comum):
 
 
 def principal_confiavel(comum):
-    """COPIA-VARRER-APAGAR (S-C): a config do principal (protegida) sem include, includeIf nem worktreeConfig, lida uma vez."""
-    rc, saida = ler(["git", "config", "--file", os.path.join(comum, "config"), "--no-includes", "--list"])
-    return rc == 0 and not any(c.startswith(("include.", "includeif.")) or c == "extensions.worktreeconfig=true"
-                               for c in saida.lower().splitlines())
+    """COPIA-VARRER-APAGAR (S-C): a config do principal (protegida) sem include, includeIf nem worktreeConfig, lida uma vez.
+    O git diz se o worktreeConfig vale (`yes`, `on`, `1`); rc 1 é a chave ausente, e o valor que ele não entende não é confiável."""
+    g = ["git", "config", "--file", os.path.join(comum, "config"), "--no-includes"]
+    rc, saida = ler([*g, "--list"])
+    rc_wt, vale = ler([*g, "--type=bool", "--get-all", "extensions.worktreeConfig"])
+    if rc_wt not in (0, 1) or "true" in vale:
+        return False
+    return rc == 0 and not any(c.startswith(("include.", "includeif.")) for c in saida.lower().splitlines())
 
 
 def conferida(real, worktree, comum, branch, rede, env=None, pr_mesclado=True):
@@ -2613,7 +2620,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
                 fica, falhas = f"não consegui apagar ({erro})", falhas + 1
             veredito, motivo = ("fica", fica) if fica else ("apagada", motivo)
         conta[veredito] += 1
-        print(f"{veredito} {nome!r}: {motivo}")
+        print(f"{veredito} {nome!r}: {motivo}".translate(CONTROLES))
     if apagar:
         print(f"forge-copia: --apagar: {conta['apagada']} apagadas e {conta['fica']} ficam em {pasta!r}")
         return 1 if falhas else 0
@@ -2744,7 +2751,7 @@ def base_de_objetos(desligar):
     try:
         if desligar and (presas := dependentes(topo, comum, base)):
             como = "segue no lugar" if os.path.lexists(base) else "já não existe"
-            return recusa(f"a base {base} {como}; dependem dela ({len(presas)}):\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
+            return recusa(f"a base {base} {como}; dependem dela ({len(presas)}):", "\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
         return atualizar_base(g, url, topo if modo == "local" else None, comum, base, desligar)
     finally:
         os.close(trava)
